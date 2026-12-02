@@ -1,10 +1,15 @@
-//! The work token's routes (see [`super`]): reading its ticket and the ticket's ancestors with
-//! their attachments, commenting on its own ticket, sending the ticket's saved work as a git
-//! bundle, which the hub's machine pushes to the ticket's saved-work ref, and claiming, landing
-//! and releasing the ticket (see `dispatch_cloud_work.rs`).
+//! The work token's routes (see [`super`]): reading any ticket with its attachments, commenting
+//! on any ticket, telling any ticket's holder, filing tickets, sending the token's ticket's saved
+//! work as a git bundle, which the hub's machine pushes to the ticket's saved-work ref, and
+//! claiming, landing and releasing the token's ticket (see `dispatch_cloud_work.rs`).
 //!
-//! A ticket that is neither the token's own nor one of its ancestors answers 404, as an unknown
-//! ticket does, so a token learns nothing about other tickets.
+//! A cloud session is trusted as much as a fleet worker, so its ticket reads and writes reach
+//! every ticket, through the private routes' own handlers, with no limits beyond a fleet
+//! worker's. A leaked work token is limited by the protections it already has: it expires 24
+//! hours after it was minted, it is revoked when its ticket lands, is released or closes, the
+//! hub redacts tokens from digests, transcripts and everything a session writes on a ticket, and
+//! the cloud listener has body limits and a request rate per token. Claiming, landing, releasing
+//! and saved work stay limited to the token's own ticket.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -14,9 +19,13 @@ use serde_json::json;
 use ignite_core::ids::{SessionId, TicketId};
 use ignite_core::protocol::cloud::{BundleStored, CloudClaim, CloudComment, CloudRelease};
 use ignite_core::protocol::hub::Landed;
-use ignite_core::protocol::tickets::{BatchRequest, Operation};
+use ignite_core::protocol::tell::{self as shared, CloudTell, CloudTold, TellStore, Told};
+use ignite_core::protocol::tickets::{
+    BatchRequest, Operation, Status, Ticket, TicketDetail, TicketQuery,
+};
 use ignite_core::time::Timestamp;
 use ignite_core::traits::Error as GitError;
+use ignite_store::StoreError;
 use ignite_store::hub::batch::{self, BatchOutcome};
 use ignite_store::hub::cloud_tokens::{self, Grant};
 use ignite_store::hub::{attachments, tickets};
@@ -26,31 +35,48 @@ use crate::attachments::AttachmentFiles;
 use crate::routes::Response;
 use crate::routes::attachments::file_response;
 use crate::routes::dispatch::{CloudWorker, claim_for_cloud, land_for_cloud, release_for_cloud};
+use crate::routes::tickets::apply_batch_as;
 
 /// The longest comment a cloud session may post, in bytes.
 const MAX_COMMENT_BYTES: usize = 64 * 1024;
 
-/// The most comments one session may write on its ticket, and their most bytes in total.
+/// The most comments one session may write on one ticket, and their most bytes in total.
 const MAX_SESSION_COMMENTS: u64 = 200;
 const MAX_SESSION_COMMENT_BYTES: u64 = 1024 * 1024;
 
 /// Gives each bundle being pushed in this process a distinct file name.
 static NEXT_BUNDLE: AtomicU64 = AtomicU64::new(0);
 
-/// The token's ticket and its ancestors, nearest first.
-fn chain(grant: &Grant) -> Vec<TicketId> {
-    std::iter::successors(Some(grant.ticket.clone()), TicketId::parent).collect()
+/// `ticket` and its ancestors, nearest first.
+fn chain(ticket: &TicketId) -> Vec<TicketId> {
+    std::iter::successors(Some(ticket.clone()), TicketId::parent).collect()
+}
+
+/// The ticket whose chain the attachment routes read: the one `?ticket=<id>` names, or the
+/// token's own.
+fn attachment_ticket(
+    conn: &Connection,
+    grant: &Grant,
+    query: &[(String, String)],
+) -> Result<TicketId, Response> {
+    let Some((_, id)) = query.iter().find(|(key, _)| key == "ticket") else {
+        return Ok(grant.ticket.clone());
+    };
+    match tickets::resolve(conn, id) {
+        Ok(Some(resolved)) => Ok(resolved),
+        Ok(None) => Err(not_found()),
+        Err(error) => Err(failure(500, &error.to_string())),
+    }
 }
 
 fn not_found() -> Response {
     failure(404, "no such ticket")
 }
 
-/// `GET /cloud/v1/tickets/<id>`: the token's ticket or one of its ancestors, with its comments
-/// and attachments, and its history with `?history=1`.
+/// `GET /cloud/v1/tickets/<id>`: any ticket, with its comments and attachments, and its history
+/// with `?history=1`.
 pub(super) fn ticket(
     conn: &Connection,
-    grant: &Grant,
     id: &str,
     query: &[(String, String)],
     now: Timestamp,
@@ -60,9 +86,6 @@ pub(super) fn ticket(
         Ok(None) => return not_found(),
         Err(error) => return failure(500, &error.to_string()),
     };
-    if !chain(grant).contains(&resolved) {
-        return not_found();
-    }
     let history = query
         .iter()
         .any(|(key, value)| key == "history" && matches!(value.as_str(), "1" | "true"));
@@ -80,11 +103,19 @@ pub(super) fn ticket(
     Response::json(200, &value)
 }
 
-/// `GET /cloud/v1/attachments`: the attachments of the token's ticket and its ancestors,
+/// `GET /cloud/v1/attachments[?ticket=<id>]`: the attachments of the ticket and its ancestors,
 /// nearest ticket first.
-pub(super) fn attachments(conn: &Connection, grant: &Grant) -> Response {
+pub(super) fn attachments(
+    conn: &Connection,
+    grant: &Grant,
+    query: &[(String, String)],
+) -> Response {
+    let ticket = match attachment_ticket(conn, grant, query) {
+        Ok(ticket) => ticket,
+        Err(response) => return response,
+    };
     let mut found = Vec::new();
-    for id in chain(grant) {
+    for id in chain(&ticket) {
         match attachments::list(conn, id.as_str()) {
             Ok(list) => found.extend(list),
             Err(error) => return failure(500, &error.to_string()),
@@ -93,15 +124,20 @@ pub(super) fn attachments(conn: &Connection, grant: &Grant) -> Response {
     Response::json(200, &json!(found))
 }
 
-/// `GET /cloud/v1/attachments/<name>`: the file of the nearest ticket in the chain that has an
-/// attachment of that name.
+/// `GET /cloud/v1/attachments/<name>[?ticket=<id>]`: the file of the nearest ticket in the
+/// ticket's chain that has an attachment of that name.
 pub(super) fn attachment(
     conn: &Connection,
     grant: &Grant,
     name: &str,
+    query: &[(String, String)],
     files: &AttachmentFiles,
 ) -> Response {
-    for id in chain(grant) {
+    let ticket = match attachment_ticket(conn, grant, query) {
+        Ok(ticket) => ticket,
+        Err(response) => return response,
+    };
+    for id in chain(&ticket) {
         match attachments::get(conn, id.as_str(), name) {
             Ok(Some(found)) if found.removed_at.is_some() => {
                 return failure(410, "the file was removed");
@@ -114,9 +150,9 @@ pub(super) fn attachment(
     failure(404, "no such attachment")
 }
 
-/// `POST /cloud/v1/comments`: a [`CloudComment`] on the token's own ticket, and nothing else.
-/// The body names no ticket, so it cannot reach another one, and it becomes one comment
-/// operation, never a general batch.
+/// `POST /cloud/v1/comments`: a [`CloudComment`] on the ticket it names, or on the token's own
+/// ticket when it names none, applied as the private `POST /batch` applies a comment and
+/// answered as that route answers.
 pub(super) fn comment(
     conn: &mut Connection,
     grant: &Grant,
@@ -131,34 +167,144 @@ pub(super) fn comment(
         return failure(400, "a comment holds 1 to 65536 bytes");
     }
     let text = redact_text(text);
-    match cloud_tokens::session_comments(conn, &grant.ticket, &grant.session) {
+    let target = match comment.id {
+        None => grant.ticket.clone(),
+        Some(id) => match tickets::resolve(conn, &id) {
+            Ok(Some(resolved)) => resolved,
+            Ok(None) => return not_found(),
+            Err(error) => return failure(500, &error.to_string()),
+        },
+    };
+    match cloud_tokens::session_comments(conn, &target, &grant.session) {
         Ok((count, bytes))
             if count < MAX_SESSION_COMMENTS
                 && bytes + text.len() as u64 <= MAX_SESSION_COMMENT_BYTES => {}
         Ok(_) => return failure(507, "the session has written all the comments it may"),
         Err(error) => return failure(500, &error.to_string()),
     }
-    let writer = cloud_writer(grant);
     let request = BatchRequest {
         preconditions: Vec::new(),
         ops: vec![Operation::Comment {
-            id: grant.ticket.as_str().to_owned(),
+            id: target.as_str().to_owned(),
             text,
         }],
     };
-    match batch::apply(conn, &request, &writer.actor, writer.machine.as_str(), now) {
-        Ok(BatchOutcome::Applied(_)) => {}
-        Ok(BatchOutcome::Conflict(_)) => return failure(409, "the comment was not stored"),
-        Err(error) => return failure(500, &error.to_string()),
+    apply_batch_as(
+        conn,
+        request,
+        &serde_json::Value::Null,
+        &cloud_writer(grant),
+        now,
+    )
+    .unwrap_or_else(|response| response)
+}
+
+/// `POST /cloud/v1/tickets`: files tickets with the body of the private `POST /batch`, whose
+/// operations must all be `create`, applied and answered as that route does. Anything shaped
+/// like a token is redacted from the body first, as from a comment.
+pub(super) fn create(
+    conn: &mut Connection,
+    grant: &Grant,
+    body: &[u8],
+    now: Timestamp,
+) -> Response {
+    let body = super::redact(body);
+    let Ok(batch) = serde_json::from_slice::<BatchRequest>(&body) else {
+        return failure(400, "the body must be a batch of create operations");
+    };
+    let creates_only = !batch.ops.is_empty()
+        && batch
+            .ops
+            .iter()
+            .all(|op| matches!(op, Operation::Create { .. }));
+    if !creates_only {
+        return failure(400, "every operation must be a create");
     }
-    let stored = tickets::get(conn, grant.ticket.as_str(), true, false, now)
-        .ok()
-        .flatten()
-        .and_then(|detail| detail.comments)
-        .and_then(|comments| comments.into_iter().last());
-    match stored {
-        Some(stored) => Response::json(200, &json!(stored)),
-        None => failure(500, "the stored comment was not found"),
+    let raw = serde_json::from_slice(&body).unwrap_or(serde_json::Value::Null);
+    apply_batch_as(conn, batch, &raw, &cloud_writer(grant), now).unwrap_or_else(|response| response)
+}
+
+/// `POST /cloud/v1/tells`: an `ignite tell` from the token's session, made by
+/// [`ignite_core::protocol::tell`] as a fleet machine's daemon makes it. The sender does not
+/// wait for the holder's daemon to say what an urgent tell did.
+pub(super) fn tell(conn: &mut Connection, grant: &Grant, body: &[u8], now: Timestamp) -> Response {
+    let body = super::redact(body);
+    let Ok(request) = serde_json::from_slice::<CloudTell>(&body) else {
+        return failure(400, "the body must be a tell");
+    };
+    let told = shared::parse(&request.args).and_then(|tell| {
+        let mut store = DatabaseStore { conn, grant, now };
+        shared::tell(&mut store, Some(grant.session.as_str()), tell)
+    });
+    let (refused, text) = match told {
+        Ok(Told::Refused(text)) => (true, text),
+        Ok(Told::Done(text)) => (false, text),
+        Ok(Told::Urgent {
+            ticket, session, ..
+        }) => (
+            false,
+            format!(
+                "told     {ticket} and its session {session}, whose daemon ends the running turn \
+                 when it next reads the hub's feed"
+            ),
+        ),
+        Err(GitError::Invalid(message)) => (true, message),
+        Err(GitError::NotFound(message)) => return failure(404, &message),
+        Err(GitError::Conflict(message)) => return failure(409, &message),
+        Err(error) => return failure(500, &error.to_string()),
+    };
+    Response::json(200, &json!(CloudTold { refused, text }))
+}
+
+/// The tickets a cloud session's tell reads and writes: the hub's database, written as the
+/// session's machine.
+struct DatabaseStore<'a> {
+    conn: &'a mut Connection,
+    grant: &'a Grant,
+    now: Timestamp,
+}
+
+fn store_error(error: &StoreError) -> GitError {
+    match error {
+        StoreError::NotFound(message) => GitError::NotFound(message.clone()),
+        StoreError::Rejected(message) => GitError::Invalid(message.clone()),
+        other => GitError::Io(other.to_string()),
+    }
+}
+
+impl TellStore for DatabaseStore<'_> {
+    fn ticket(&mut self, id: &TicketId) -> ignite_core::traits::Result<TicketDetail> {
+        let resolved = tickets::resolve(self.conn, id.as_str())
+            .map_err(|e| store_error(&e))?
+            .ok_or_else(|| GitError::NotFound(format!("Ticket {id} not found")))?;
+        tickets::get(self.conn, resolved.as_str(), true, false, self.now)
+            .map_err(|e| store_error(&e))?
+            .ok_or_else(|| GitError::NotFound(format!("Ticket {id} not found")))
+    }
+
+    fn in_progress(&mut self) -> ignite_core::traits::Result<Vec<Ticket>> {
+        let query = TicketQuery {
+            status: Some(Status::InProgress),
+            ..TicketQuery::default()
+        };
+        tickets::list(self.conn, &query, self.now).map_err(|e| store_error(&e))
+    }
+
+    fn batch(&mut self, request: &BatchRequest) -> ignite_core::traits::Result<()> {
+        let writer = cloud_writer(self.grant);
+        match batch::apply(
+            self.conn,
+            request,
+            &writer.actor,
+            writer.machine.as_str(),
+            self.now,
+        ) {
+            Ok(BatchOutcome::Applied(_)) => Ok(()),
+            Ok(BatchOutcome::Conflict(_)) => Err(GitError::Conflict(
+                "the ticket changed while the tell was written".to_owned(),
+            )),
+            Err(error) => Err(store_error(&error)),
+        }
     }
 }
 

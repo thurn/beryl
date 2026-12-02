@@ -443,6 +443,64 @@ fn a_cloud_sessions_turn_end_is_blocked_once_then_releases_with_the_note() {
     assert_eq!(cloud.private_calls.load(Ordering::SeqCst), 0);
 }
 
+/// A session tells the holder of another ticket and files a ticket with the same commands a
+/// fleet worker uses, and reaches only the cloud listener.
+#[test]
+fn a_cloud_session_tells_another_tickets_holder_and_files_a_ticket() {
+    let cloud = Cloud::new("tell");
+    let (id, code) = cloud.reserved("Alpha learns to halve", SESSION);
+    let (held, _) = cloud.reserved("Alpha learns to triple", OTHER_SESSION);
+    let holder = "cli-claude-0a1b2c3d";
+    hub::open(&cloud.root.join("hub.db"))
+        .unwrap()
+        .execute(
+            "UPDATE tickets SET status = 'in_progress', assignee = ?1, session = ?1
+             WHERE id = ?2",
+            [holder, held.as_str()],
+        )
+        .unwrap();
+    let session = cloud.container("box");
+    let (status, text) = session.ignite(&[
+        "start",
+        id.as_str(),
+        "--cloud-code",
+        &code,
+        "--cloud-hub",
+        &cloud.listener(),
+    ]);
+    assert_eq!(status, Some(0), "{text}");
+
+    let (status, text) = session.ignite(&["tell", held.as_str(), "Halving lands first."]);
+    assert_eq!(status, Some(0), "{text}");
+    assert!(
+        text.contains(&format!("told     {held} and its session {holder}")),
+        "{text}"
+    );
+    let ticket = cloud.ticket(&held);
+    let comment = &ticket["comments"][0];
+    assert_eq!(
+        comment["text"],
+        format!("from {SESSION}: Halving lands first.")
+    );
+    assert_eq!(ticket["metadata"]["tell"], comment["n"], "{ticket}");
+
+    let (status, text, errors) = session.ignite_split(&[
+        "--json",
+        "ticket",
+        "create",
+        "Alpha overflows on large inputs",
+    ]);
+    assert_eq!(status, Some(0), "{text}{errors}");
+    let created: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+    let filed = TicketId::new(created["results"][0]["id"].as_str().unwrap()).unwrap();
+    let ticket = cloud.ticket(&filed);
+    assert_eq!(
+        ticket["title"], "Alpha overflows on large inputs",
+        "{ticket}"
+    );
+    assert_eq!(cloud.private_calls.load(Ordering::SeqCst), 0);
+}
+
 fn clone(root: &Path, remote: &Path, name: &str) -> PathBuf {
     git(
         root,

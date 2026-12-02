@@ -17,17 +17,20 @@ use serde::de::DeserializeOwned;
 
 use ignite_core::admission::Worked;
 use ignite_core::ids::{MachineId, SessionId, TicketId};
+use ignite_core::protocol::client::{Exit, Reply, Request};
 use ignite_core::protocol::cloud::{BundleStored, CloudClaim, CloudRelease, CloudSessionFile};
 use ignite_core::protocol::hub::{
     AuditReport, CachedResult, Claim, ExplorationFind, FlakyReport, Landed, LandedReply,
     MachineFree, MetricsImport, NewResult, Record, RegressionFiled, RegressionReport, ReportFiled,
     Reservation, ResultKey, TicketBrief, TipClaim, TipClaimReply, TipVerified,
 };
+use ignite_core::protocol::tell::{CloudTell, CloudTold};
 use ignite_core::protocol::tickets::{FeedBatch, Lease, LeaseOp, LeaseReply, TicketDetail};
 use ignite_core::tipround::{TipCandidate, TipCandidateUpdate};
 use ignite_core::traits::{Clock, Error, Hub, Result};
 
 use crate::claim::{ClaimRequest, ReleaseRequest, Target, TicketDesk};
+use crate::server::{Context, Verb};
 
 /// How long one request to the cloud listener may take. A bundle of saved work is the largest
 /// body, at most a few hundred megabytes.
@@ -75,6 +78,11 @@ impl CloudHub {
     /// saved-work ref (`PUT /cloud/v1/bundle`).
     pub fn send_bundle(&self, bundle: &[u8]) -> Result<BundleStored> {
         self.request("PUT", "/bundle", Some(("application/octet-stream", bundle)))
+    }
+
+    /// Makes an `ignite tell` from the session on the hub (`POST /cloud/v1/tells`).
+    pub fn tell(&self, tell: &CloudTell) -> Result<CloudTold> {
+        self.post("/tells", tell)
     }
 
     fn get<T: DeserializeOwned>(&self, path: &str) -> Result<T> {
@@ -353,6 +361,30 @@ impl TicketDesk for CloudHub {
         Err(local_only(
             "close tickets; land the work, or release the ticket with a note",
         ))
+    }
+}
+
+/// `ignite tell` in a cloud session: the hub makes the tell, as a fleet machine's daemon makes
+/// it (see `ignite_core::protocol::tell`), with the session as the sender.
+pub struct CloudTellVerb(pub std::sync::Arc<CloudHub>);
+
+impl Verb for CloudTellVerb {
+    fn name(&self) -> &'static str {
+        "tell"
+    }
+
+    fn run(&self, _ctx: &Context, req: &Request) -> Reply {
+        let tell = CloudTell {
+            args: req.args.clone(),
+        };
+        match self.0.tell(&tell) {
+            Ok(CloudTold {
+                refused: true,
+                text,
+            }) => Reply::text(Exit::Usage, text),
+            Ok(CloudTold { text, .. }) => Reply::text(Exit::Success, text),
+            Err(error) => Reply::text(crate::dispatchd::hub_exit(&error), error.to_string()),
+        }
     }
 }
 

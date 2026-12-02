@@ -4512,16 +4512,26 @@ containers only when the environment's snapshot is rebuilt, which is why
 **Tokens and routes.** The first command is
 `ignite start <ticket> --cloud-code <code> --cloud-hub <listener>`. It trades
 the one-time code at `POST /cloud/v1/exchange` and saves the two tokens it gets
-where only the container's user can read them. The work token reads the
-session's ticket and its ancestors (`GET /cloud/v1/tickets/{id}`,
-`GET /cloud/v1/attachments` and `GET /cloud/v1/attachments/{name}`), comments on
-the ticket (`POST /cloud/v1/comments`) and sends its saved work as a git bundle
-(`PUT /cloud/v1/bundle`). The hub's machine pushes the bundle, because the
-container's GitHub proxy accepts only branches. A landing, release or close of
-the ticket revokes the work token, and it ends 24 hours after it was minted at
-the latest. The report token posts only to the three reporting routes below, and
-expires 2 hours after the work token ends. A route refuses a token of the other
-scope, and the listener answers 404 to every other path.
+where only the container's user can read them. A cloud worker is trusted as much
+as a fleet worker, so the work token reads any ticket
+(`GET /cloud/v1/tickets/{id}`) and its attachments (`GET /cloud/v1/attachments`
+and `GET /cloud/v1/attachments/{name}`, each for the ticket `?ticket=<id>`
+names, or the session's own), comments on any ticket
+(`POST /cloud/v1/comments`), tells any ticket's holder (`POST /cloud/v1/tells`)
+and files tickets (`POST /cloud/v1/tickets`). Each of these runs the private
+API's own handling with the writer taken from the token: the machine
+`cloud-<session>` and the session as the actor. It never reads a machine token
+or `X-Actor`. The work token also sends the session's own ticket's saved work as
+a git bundle (`PUT /cloud/v1/bundle`). The hub's machine pushes the bundle,
+because the container's GitHub proxy accepts only branches. A leaked work token
+is limited by its lifetime, by redaction and by the listener's limits: a
+landing, release or close of the ticket revokes it, it ends 24 hours after it
+was minted at the latest, the hub redacts anything shaped like a token from
+digests, transcripts and what a session writes on a ticket, and the listener has
+body limits and a request rate per token. The report token posts only to the
+three reporting routes below, and expires 2 hours after the work token ends. A
+route refuses a token of the other scope, and the listener answers 404 to every
+other path.
 
 **Reporting.** The repository's hooks in `.claude/settings.json` run
 `tools/src/beryl_tools/cloud_report.py` after every tool call and at every turn
@@ -4605,6 +4615,16 @@ branch and may delete none. Before it trades the code, `ignite start` fetches
 the release ref, which a clone lacks, and builds the release branch's `ignite` and runs again with it when the release branch has
 changed Ignite's source since the commit the container's `ignite` was built
 from.
+
+**Ticket commands.** In a cloud session, `ignite ticket show`,
+`ignite ticket comment`, `ignite ticket create` (and `ignite ticket batch` of
+only `create` operations), `ignite ticket attachment list` and
+`ignite ticket attachment get` reach the cloud listener with the work token, and
+`ignite tell` runs on the hub with the session as its sender. They work on any
+ticket as they do on a fleet machine. An urgent `ignite tell --now` marks the
+comment as a fleet machine's does but does not wait to hear what the holder's
+daemon did. Every other ticket verb, such as `ignite ticket list` or
+`ignite ticket update`, fails with `not available in a cloud session`.
 
 ### Allocating workers
 

@@ -20,6 +20,9 @@ Rules, and why:
 - Follow the next line after a failed ignite check or ignite land. Pass
   ignite test on each failure before you retry.
 
+ignite tell and ignite ticket show, comment, create and attachment work on any
+ticket, as on a fleet machine. Other ticket verbs are not available here.
+
 A command in [pool.cloud.delegates] of ignite.toml reads files only fleet
 machines have: ignite delegate <name> <verb> [args...] runs it on one and saves
 the files it names here. Try one before releasing for its capability.

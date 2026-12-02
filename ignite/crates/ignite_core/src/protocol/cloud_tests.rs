@@ -43,7 +43,12 @@ fn every_message_round_trips() {
         report_expires_at: at(93_600.0),
     });
     round_trip(&CloudComment {
+        id: None,
         text: "Done.".to_owned(),
+    });
+    round_trip(&CloudComment {
+        id: Some("T1.2".to_owned()),
+        text: "Seen.".to_owned(),
     });
     round_trip(&BundleStored {
         saved: "refs/ignite/tickets/EQ1Q2.1".to_owned(),
@@ -110,6 +115,9 @@ fn routes_match_only_their_method_and_shape() {
         scope("GET", "/cloud/v1/tickets/EQ1Q2.1"),
         Some(Some(TokenScope::Work))
     );
+    for path in ["/cloud/v1/tickets", "/cloud/v1/tells", "/cloud/v1/comments"] {
+        assert_eq!(scope("POST", path), Some(Some(TokenScope::Work)), "{path}");
+    }
     assert_eq!(
         scope("PUT", "/cloud/v1/transcript"),
         Some(Some(TokenScope::Report))
@@ -118,6 +126,7 @@ fn routes_match_only_their_method_and_shape() {
         ("GET", "/cloud/v1/exchange"),
         ("GET", "/cloud/v1/tickets/"),
         ("GET", "/cloud/v1/tickets/a/b"),
+        ("POST", "/cloud/v1/tickets/a"),
         ("GET", "/cloud/v1/attachments/a/b"),
         ("POST", "/cloud/v2/exchange"),
         ("POST", "/test/api/batch"),

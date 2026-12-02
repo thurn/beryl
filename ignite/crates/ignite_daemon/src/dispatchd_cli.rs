@@ -63,17 +63,11 @@ pub(super) enum Call {
 }
 
 /// The start of every CLI session and slot placeholder.
-pub(crate) const PREFIX: &str = "cli-";
-/// What follows the app in a slot's placeholder, `cli-<app>-slot-<k>`.
-const SLOT_INFIX: &str = "-slot-";
+pub(crate) const PREFIX: &str = ignite_core::protocol::tell::CLI_PREFIX;
 
 /// The app and slot number of a CLI slot's placeholder, `cli-<app>-slot-<k>`.
 pub(super) fn slot_of(session: &SessionId) -> Option<(&str, u32)> {
-    let (app, index) = session
-        .as_str()
-        .strip_prefix(PREFIX)?
-        .rsplit_once(SLOT_INFIX)?;
-    Some((app, index.parse().ok()?))
+    ignite_core::protocol::tell::cli_slot_of(session)
 }
 
 /// Whether `session` is a CLI slot's placeholder.
@@ -84,7 +78,7 @@ pub(super) fn is_cli_slot(session: &SessionId) -> bool {
 /// Whether `session` is a session the daemon runs as CLI turns, `cli-<app>-<id>`, rather than a
 /// desktop session or a slot's placeholder.
 pub(super) fn is_cli_session(session: &SessionId) -> bool {
-    session.as_str().starts_with(PREFIX) && !is_cli_slot(session)
+    ignite_core::protocol::tell::is_cli_session(session)
 }
 
 /// The app of a CLI session, even after a finished worker leaves the pool.

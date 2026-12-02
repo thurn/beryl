@@ -28,6 +28,7 @@ pub mod host;
 pub mod hub;
 pub mod machine_state;
 pub mod returning;
+pub mod tell;
 pub mod tickets;
 
 use serde::{Deserialize, Serialize};

@@ -78,23 +78,47 @@ pub struct Hub {
     pub actor_title: Option<String>,
     pub retry_for: Duration,
     /// In a cloud session (see `ignite_daemon::cloud`), `base` is the hub's cloud listener and
-    /// `token` the session's work token, which every request carries, reads included. Only the
-    /// reads the cloud listener serves are sent ([`cloud_path`]); anything else is refused here.
+    /// `token` the session's work token, which every request carries, reads included. The
+    /// requests the cloud listener has a route for are sent there ([`cloud_path`] and
+    /// [`cloud_write`]); anything else is refused here with [`CLOUD_REFUSAL`].
     pub cloud: bool,
 }
 
 /// What a ticket command run in a cloud session is told when it asks for something the cloud
-/// listener does not serve.
-pub const CLOUD_REFUSAL: &str = "in a cloud session, the ticket commands only read this \
-     session's ticket, its ancestors and their attachments";
+/// listener has no route for.
+pub const CLOUD_REFUSAL: &str = "not available in a cloud session";
 
-/// The cloud listener's route for the private API's `path`, for the reads it serves: a ticket,
-/// and an attachment's file. The cloud listener serves the attachments of the session's ticket
-/// and its ancestors by name alone, from the nearest ticket in that chain holding the name.
-pub fn cloud_path<'a>(path: &[&'a str]) -> Option<Vec<&'a str>> {
+/// A request's query: each name and value.
+pub type Query = Vec<(&'static str, String)>;
+
+/// The cloud listener's route and query for a read of the private API's `path`: a ticket, and
+/// an attachment's file, which the cloud listener finds by name in the ticket's chain.
+pub fn cloud_path<'a>(path: &[&'a str]) -> Option<(Vec<&'a str>, Query)> {
     match path {
-        ["tickets", id] => Some(vec!["tickets", id]),
-        ["tickets", _, "attachments", name] => Some(vec!["attachments", name]),
+        ["tickets", id] => Some((vec!["tickets", id], Vec::new())),
+        ["tickets", id, "attachments", name] => Some((
+            vec!["attachments", name],
+            vec![("ticket", (*id).to_owned())],
+        )),
+        _ => None,
+    }
+}
+
+/// The cloud listener's route and body for a write of the private API: a `POST /batch` of only
+/// `create` operations files tickets (`/tickets`), and one of a single comment comments on a
+/// ticket (`/comments`).
+pub fn cloud_write(path: &[&str], body: &Value) -> Option<(&'static str, Value)> {
+    if path != ["batch"] {
+        return None;
+    }
+    let ops = body["ops"].as_array().filter(|ops| !ops.is_empty())?;
+    if ops.iter().all(|op| op["op"] == "create") {
+        return Some(("tickets", body.clone()));
+    }
+    match ops.as_slice() {
+        [op] if op["op"] == "comment" => {
+            Some(("comments", json!({"id": op["id"], "text": op["text"]})))
+        }
         _ => None,
     }
 }
@@ -220,7 +244,16 @@ impl Hub {
     /// `POST path`. `replay_safe` says whether repeating the request after an unclear failure
     /// can do no harm.
     pub fn post(&self, path: &[&str], body: &Value, replay_safe: bool) -> Result<Response> {
-        self.refuse_cloud_write()?;
+        if self.cloud {
+            let (route, body) = cloud_write(path, body).ok_or_else(|| usage(CLOUD_REFUSAL))?;
+            return self.send(
+                &self.join(&[route], &[]),
+                Some((WriteMethod::Post, &body)),
+                replay_safe,
+                self.retry_for,
+                None,
+            );
+        }
         self.send(
             &self.url(path, &[])?,
             Some((WriteMethod::Post, body)),
@@ -331,8 +364,7 @@ impl Hub {
             .is_ok_and(|response| response.status().is_success())
     }
 
-    /// Refuses a write in a cloud session: the cloud listener takes none through the ticket
-    /// commands.
+    /// Refuses a write in a cloud session that the cloud listener has no route for.
     fn refuse_cloud_write(&self) -> Result<()> {
         if self.cloud {
             Err(usage(CLOUD_REFUSAL))
@@ -342,13 +374,17 @@ impl Hub {
     }
 
     fn url(&self, path: &[&str], query: &[(&str, String)]) -> Result<String> {
-        let cloud;
-        let path = if self.cloud {
-            cloud = cloud_path(path).ok_or_else(|| usage(CLOUD_REFUSAL))?;
-            &cloud[..]
-        } else {
-            path
-        };
+        if !self.cloud {
+            return Ok(self.join(path, query));
+        }
+        let (path, extra) = cloud_path(path).ok_or_else(|| usage(CLOUD_REFUSAL))?;
+        let mut query = query.to_vec();
+        query.extend(extra);
+        Ok(self.join(&path, &query))
+    }
+
+    /// `base` with `path`'s segments and `query`, each encoded.
+    fn join(&self, path: &[&str], query: &[(&str, String)]) -> String {
         let mut url = self.base.clone();
         for segment in path {
             url.push('/');
@@ -360,7 +396,7 @@ impl Hub {
             url.push('=');
             url.push_str(&encode(value));
         }
-        Ok(url)
+        url
     }
 
     fn send(

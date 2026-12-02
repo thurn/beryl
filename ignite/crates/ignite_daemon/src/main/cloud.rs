@@ -6,9 +6,9 @@
 //! `cloud-<session>`, running Linux and every family that runs there except those
 //! `[pool.cloud] skips` names. Its hub is the session's [`CloudHub`] and its one tree is the
 //! container's checkout (see `crate::trees::checkout_only`). It serves the verbs a session
-//! needs: `start`, `brief`, `release`, the long verbs (`test`, `check`, `land`, `run` and the
-//! rest), `why`, `sync` and `turn-ended`, which the repository's `Stop` hook calls at the end of
-//! each turn (`cloud_turn`).
+//! needs: `start`, `brief`, `release`, `tell`, the long verbs (`test`, `check`, `land`, `run`
+//! and the rest), `why`, `sync` and `turn-ended`, which the repository's `Stop` hook calls at
+//! the end of each turn (`cloud_turn`).
 //! The long verbs run inside the daemon rather than in verb processes, since the daemon lasts
 //! only as long as the command that started it.
 
@@ -29,7 +29,7 @@ use super::{Daemon, DaemonOptions, desk};
 use crate::build::{BuildManager, BuildSettings};
 use crate::checks::verbs::WhyVerb;
 use crate::claim::{BriefVerb, ClaimHook, Claims, CloseVerb, ReleaseVerb, StartVerb, TreeDesk};
-use crate::cloud_hub::CloudHub;
+use crate::cloud_hub::{CloudHub, CloudTellVerb};
 use crate::cloud_trees::{CloudLandTrees, CloudTreeDesk};
 use crate::doctor::{self, NativeHost};
 use crate::hubclient::HubClient;
@@ -87,6 +87,7 @@ impl Daemon {
         let staging = base.config.repository.staging.clone();
         let tree_desk = Arc::new(desk::TreeDeskOver::new(trees.clone(), &staging));
         let inner: Arc<dyn TreeDesk> = tree_desk.clone();
+        let tell = CloudTellVerb(cloud.clone());
         let claims = Claims::new(
             base.clock.clone(),
             cloud.clone(),
@@ -104,6 +105,7 @@ impl Daemon {
         registry.register(Box::new(BriefVerb(claims.clone())));
         registry.register(Box::new(ReleaseVerb(claims.clone())));
         registry.register(Box::new(CloseVerb(claims.clone())));
+        registry.register(Box::new(tell));
         for (verb, _) in assemble::long_verbs(&checks, &landing, &idle) {
             registry.register(verb);
         }

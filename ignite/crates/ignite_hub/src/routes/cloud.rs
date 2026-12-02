@@ -10,9 +10,9 @@
 //! wrong scope. A route that writes builds its own [`Writer`] from the token
 //! ([`cloud_writer`]): machine `cloud-<session>`, actor the session.
 //!
-//! - [`cloud_work`] serves the work token's routes: its ticket and the ticket's ancestors, their
-//!   attachments, comments on its own ticket, its saved work as a bundle, and the ticket's
-//!   claim, landing and release.
+//! - [`cloud_work`] serves the work token's routes: reading any ticket and its attachments,
+//!   commenting on any ticket, telling any ticket's holder and filing tickets, as a fleet worker
+//!   does, and its own ticket's saved work as a bundle, claim, landing and release.
 //! - [`cloud_delegation`] serves the delegated commands' routes: the work token's requests and
 //!   reads of results, and on the private listener the fleet machines that run them.
 //! - [`cloud_report`] serves the report token's routes: the digest, the usage and the one
@@ -173,7 +173,9 @@ pub fn handle(
     let path = call.path;
     match (call.method, path) {
         ("POST", "/comments") => cloud_work::comment(conn, grant, call.body, now),
-        ("GET", "/attachments") => cloud_work::attachments(conn, grant),
+        ("POST", "/tickets") => cloud_work::create(conn, grant, call.body, now),
+        ("POST", "/tells") => cloud_work::tell(conn, grant, call.body, now),
+        ("GET", "/attachments") => cloud_work::attachments(conn, grant, call.query),
         ("PUT", "/bundle") => cloud_work::bundle(conn, grant, call.body, files, now),
         ("POST", "/claim") => cloud_work::claim(conn, grant, call.body, now),
         ("POST", "/landed") => cloud_work::landed(conn, grant, call.body, files, now),
@@ -182,11 +184,11 @@ pub fn handle(
         ("POST", "/usage") => cloud_report::usage(conn, grant, call.body, now),
         ("GET", _) if path.starts_with("/tickets/") => {
             let id = &path["/tickets/".len()..];
-            cloud_work::ticket(conn, grant, id, call.query, now)
+            cloud_work::ticket(conn, id, call.query, now)
         }
         ("GET", _) if path.starts_with("/attachments/") => {
             let name = &path["/attachments/".len()..];
-            cloud_work::attachment(conn, grant, name, files.attachments)
+            cloud_work::attachment(conn, grant, name, call.query, files.attachments)
         }
         _ => unknown(),
     }

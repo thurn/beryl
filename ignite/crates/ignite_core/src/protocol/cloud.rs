@@ -6,10 +6,11 @@
 //! token of the scope its entry names. A session gets its tokens by trading the one-time code its
 //! prompt carries ([`CloudLaunch::code`]) at `POST /cloud/v1/exchange`:
 //!
-//! - the [`TokenScope::Work`] token reads the session's own ticket and its ancestors, comments on
-//!   that ticket, sends its saved work and asks for delegated commands
-//!   ([`crate::protocol::delegation`]); it is revoked when the ticket lands, is released or
-//!   closes, and 24 hours after it was minted at the latest;
+//! - the [`TokenScope::Work`] token reads and comments on any ticket, tells any ticket's holder
+//!   and files tickets, as a fleet worker does, and sends its own ticket's saved work, claims,
+//!   lands and releases it and asks for delegated commands ([`crate::protocol::delegation`]); it
+//!   is revoked when the ticket lands, is released or closes, and 24 hours after it was minted
+//!   at the latest;
 //! - the [`TokenScope::Report`] token only posts the transcript digest, the usage and one whole
 //!   transcript, and expires 2 hours after the work token ends.
 //!
@@ -30,7 +31,8 @@ pub const CLOUD_PREFIX: &str = "/cloud/v1";
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TokenScope {
-    /// Reading the session's ticket and its ancestors, commenting on it and sending its work.
+    /// Reading and writing tickets as a fleet worker does, and claiming, landing, releasing and
+    /// sending the work of the session's own ticket.
     Work,
     /// Posting the session's digest, usage and transcript, and nothing else.
     Report,
@@ -50,13 +52,19 @@ pub struct CloudRoute {
 pub const CLOUD_ROUTES: &[CloudRoute] = &[
     // Trades an `ExchangeRequest` for an `ExchangeReply`.
     route("POST", "/exchange", None),
-    // The token's ticket or one of its ancestors, as a `TicketDetail`; any other ticket is 404.
+    // Any ticket, as a `TicketDetail` with its comments and attachments.
     route("GET", "/tickets/{id}", Some(TokenScope::Work)),
-    // A `CloudComment` on the token's own ticket, answered with the stored `Comment`.
+    // A `CloudComment` on any ticket, answered as the private `POST /batch` answers.
     route("POST", "/comments", Some(TokenScope::Work)),
-    // The attachments of the token's ticket and its ancestors, as a list of `Attachment`.
+    // Files tickets: the private `POST /batch` body with only `create` operations, answered as
+    // that route answers.
+    route("POST", "/tickets", Some(TokenScope::Work)),
+    // A `CloudTell`, an `ignite tell` from the session, answered with a `CloudTold`.
+    route("POST", "/tells", Some(TokenScope::Work)),
+    // The attachments of the ticket `?ticket=<id>` names (the token's own without it) and of
+    // its ancestors, as a list of `Attachment`.
     route("GET", "/attachments", Some(TokenScope::Work)),
-    // One attachment's file, from the nearest ticket in the chain that has that name.
+    // One attachment's file, from the nearest ticket in that chain that has that name.
     route("GET", "/attachments/{name}", Some(TokenScope::Work)),
     // The ticket's saved work as a git bundle in the body, answered with `BundleStored`. The hub
     // pushes it to the remote, because a container may push no ref but a branch.
@@ -178,9 +186,12 @@ impl CloudSessionFile {
     }
 }
 
-/// `POST /cloud/v1/comments`: a comment on the token's own ticket.
+/// `POST /cloud/v1/comments`: a comment on the ticket `id` names, or on the token's own ticket
+/// when it names none.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CloudComment {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     pub text: String,
 }
 

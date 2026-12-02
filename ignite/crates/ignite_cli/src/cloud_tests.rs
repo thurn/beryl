@@ -1,4 +1,4 @@
-//! A cloud session's first command and its ticket reads against a real hub: a private listener,
+//! A cloud session's first command and its ticket verbs against a real hub: a private listener,
 //! where the test files the tickets and their attachments as the fleet would, and a cloud
 //! listener, which is all the session talks to.
 
@@ -143,7 +143,7 @@ fn cloud_hub(dir: &CloudDir) -> Hub {
 }
 
 #[test]
-fn a_cloud_session_reads_its_ticket_and_a_bug_reports_files_through_the_cloud_listener() {
+fn a_cloud_session_uses_the_ticket_verbs_and_a_bug_reports_files_through_the_cloud_listener() {
     let hubs = Hubs::start("reads");
     let epic = hubs.create("Reports", None);
     let bug = hubs.create("Doubled", Some(&epic));
@@ -194,13 +194,24 @@ fn a_cloud_session_reads_its_ticket_and_a_bug_reports_files_through_the_cloud_li
     assert_eq!(got.exit, Exit::Success, "{}", got.text);
     assert_eq!(read(&fetched), "the epic's plan\n");
 
-    // Other tickets are not there, and nothing else is sent.
-    assert_ne!(run(&hub, &format!("show {other}")).exit, Exit::Success);
-    for line in ["list".to_owned(), format!("comment {bug} hello")] {
-        let refused = run(&hub, &line);
-        assert_eq!(refused.exit, Exit::Usage, "{line}");
-        assert_eq!(refused.text, CLOUD_REFUSAL, "{line}");
-    }
+    // Any ticket reads, takes a comment, and a new ticket files, as on a fleet machine.
+    let shown = run(&hub, &format!("show {other}"));
+    assert_eq!(shown.exit, Exit::Success, "{}", shown.text);
+    assert!(shown.text.contains("Elsewhere"), "{}", shown.text);
+    let commented = run(&hub, &format!("comment {other} Seen-from-the-cloud"));
+    assert_eq!(commented.exit, Exit::Success, "{}", commented.text);
+    assert_eq!(commented.text, format!("commented on {other}"));
+    let shown = hubs.fleet(&format!("show {other} --comments"));
+    assert!(shown.text.contains("Seen-from-the-cloud"), "{}", shown.text);
+    let filed = run(&hub, "create Found-while-working");
+    assert_eq!(filed.exit, Exit::Success, "{}", filed.text);
+    let filed = filed.json.unwrap()["results"][0]["id"].clone();
+    let shown = hubs.fleet(&format!("show {}", filed.as_str().unwrap()));
+    assert!(shown.text.contains("Found-while-working"), "{}", shown.text);
+    // A ticket verb with no cloud route says so.
+    let refused = run(&hub, "list");
+    assert_eq!(refused.exit, Exit::Usage);
+    assert_eq!(refused.text, CLOUD_REFUSAL);
 }
 
 #[test]

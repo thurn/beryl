@@ -94,9 +94,23 @@ fn apply_batch(
     request: &Request,
     now: Timestamp,
 ) -> Result<Response, Response> {
-    let mut batch: BatchRequest = body(request)?;
+    let batch: BatchRequest = body(request)?;
     let writer = request.writer.as_ref().expect("checked in handle");
     let raw = serde_json::from_slice::<Value>(&request.body).unwrap_or(Value::Null);
+    apply_batch_as(conn, batch, &raw, writer, now)
+}
+
+/// Applies `batch` as `writer` wrote it, as `POST /batch` does: `raw` is the request's whole
+/// body, which may carry the keys beside the operations (`automatic`, `independent` and
+/// `actor_title`). A cloud session's ticket writes run through here too, so they file and
+/// comment exactly as a fleet machine's do.
+pub(crate) fn apply_batch_as(
+    conn: &mut Connection,
+    mut batch: BatchRequest,
+    raw: &Value,
+    writer: &crate::auth::Writer,
+    now: Timestamp,
+) -> Result<Response, Response> {
     let automatic = raw.get(AUTOMATIC).and_then(Value::as_bool) == Some(true);
     if automatic {
         let machine =
