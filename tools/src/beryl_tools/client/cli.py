@@ -773,8 +773,13 @@ def main(argv: list[str]) -> int:
         )
         return USAGE
     # With no prefix, `list` unpacks the whole pack, which took over ten minutes.
-    if command.name == "list" and all(a.startswith("--") and a != "--full" for a in argv[1:]):
-        print("just client list: a prefix is required, such as `story/`; `--full` is slow.", file=sys.stderr)
+    if command.name == "list" and all(
+        a.startswith("--") and a != "--full" for a in argv[1:]
+    ):
+        print(
+            "just client list: a prefix is required, such as `story/`; `--full` is slow.",
+            file=sys.stderr,
+        )
         return USAGE
     if command.passthrough:
         return command.run(argparse.Namespace(arguments=argv[1:]))
