@@ -151,10 +151,7 @@ pub(super) fn reference_sequences_with<L: Layout>(
             if exclude.contains(slot) {
                 continue;
             }
-            if let Some((_, ability)) = s
-                .abilities(t, slot)
-                .find(|&(_, a)| is_hand_mana(a))
-            {
+            if let Some((_, ability)) = s.abilities(t, slot).find(|&(_, a)| is_hand_mana(a)) {
                 let mana = ability.produces();
                 permanents.push(vec![Activation::of(
                     ManaCost::NONE,

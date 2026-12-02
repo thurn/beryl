@@ -133,12 +133,8 @@ fn hand_mana_can_pay_the_price_of_a_mana_ability() {
     );
     g.give(g.me, GUIDE.name, Zone::Hand);
     g.give(g.me, SIGNET.name, Zone::Battlefield);
-    crate::continuous::layers::refresh(
-        &mut g.s,
-        &g.t,
-        &mut crate::replacement::event::Sink::off(),
-    )
-    .unwrap();
+    crate::continuous::layers::refresh(&mut g.s, &g.t, &mut crate::replacement::event::Sink::off())
+        .unwrap();
     assert_eq!(
         crate::reference::reference_sequences(&g.s, &g.t, g.me, beryl_card::mana("{W}{U}")),
         Some(true)

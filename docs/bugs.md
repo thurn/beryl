@@ -26,8 +26,9 @@ fixed in the same session. Newest first.
   also lets it pay the price of another mana ability.
   `sequence_reference_counts_mana_from_a_card_in_hand_once` guards the
   reference, and the recorded session replay checks it against the solver in a
-  game with sequential mana abilities. `hand_mana_can_pay_the_price_of_a_mana_ability`
-  guards payments that must activate a priced source first.
+  game with sequential mana abilities.
+  `hand_mana_can_pay_the_price_of_a_mana_ability` guards payments that must
+  activate a priced source first.
 
 - **A land with two mana abilities of different amounts stopped a debug build.**
   The mana solver's `read_source` (`beryl_rules`' `mana/sources/production.rs`)
