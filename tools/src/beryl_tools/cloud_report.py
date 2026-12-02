@@ -246,9 +246,7 @@ def digest(
     entries: list[dict[str, object]] = []
     model: str | None = None
 
-    def add(
-        kind: str, text: str, at: str | None, call: int | None = None
-    ) -> None:
+    def add(kind: str, text: str, at: str | None, call: int | None = None) -> None:
         entry: dict[str, object] = {
             "kind": kind,
             "text": text,
@@ -291,7 +289,12 @@ def digest(
                     continue
                 text = result_text(block.get("content")).strip()
                 if text:
-                    add("tool_result", cut(text, TOOL_RESULT_CHARS), at, calls[identifier])
+                    add(
+                        "tool_result",
+                        cut(text, TOOL_RESULT_CHARS),
+                        at,
+                        calls[identifier],
+                    )
     return entries, model
 
 
@@ -346,7 +349,9 @@ def session_ended(lines: list[str]) -> bool:
         for block in blocks_of(event):
             if block.get("type") == "tool_use" and block.get("name") == "Bash":
                 tool_input = block.get("input")
-                command = tool_input.get("command") if isinstance(tool_input, dict) else None
+                command = (
+                    tool_input.get("command") if isinstance(tool_input, dict) else None
+                )
                 identifier = block.get("id")
                 if (
                     isinstance(command, str)
@@ -382,7 +387,9 @@ def send(
         },
     )
     try:
-        with urllib.request.urlopen(request, timeout=min(deadline.left(), 3.0)) as reply:
+        with urllib.request.urlopen(
+            request, timeout=min(deadline.left(), 3.0)
+        ) as reply:
             reply.read()
             return int(reply.status)
     except urllib.error.HTTPError as error:

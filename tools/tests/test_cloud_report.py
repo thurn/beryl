@@ -179,9 +179,7 @@ def test_a_failed_post_is_retried_from_where_it_stopped(
     assert len(hub.posted("/digest")) == 2
 
 
-def test_an_unreachable_hub_is_retried_later(
-    session: Session, hub: FakeHub
-) -> None:
+def test_an_unreachable_hub_is_retried_later(session: Session, hub: FakeHub) -> None:
     (session.cloud / "hub").write_text("http://127.0.0.1:1")
     assert session.call() == 0
     (session.cloud / "hub").write_text(hub.address)
