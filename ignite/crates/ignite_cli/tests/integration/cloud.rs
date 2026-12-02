@@ -282,8 +282,9 @@ impl Container {
 }
 
 /// A session claims its ticket, checks and lands it through the daemon inside each command,
-/// and never reaches the hub's private API. `native`, which the cloud does not run, is left to
-/// tip verification, and the only ref the session pushes is `staging`.
+/// sends the records of its checks to the cloud listener, and never reaches the hub's private
+/// API. `native`, which the cloud does not run, is left to tip verification, and the only ref
+/// the session pushes is `staging`.
 #[test]
 fn a_cloud_session_starts_checks_and_lands_its_ticket() {
     let cloud = Cloud::new("land");
@@ -329,6 +330,17 @@ fn a_cloud_session_starts_checks_and_lands_its_ticket() {
     let ticket = cloud.ticket(&id);
     assert_eq!(ticket["status"], "closed", "{ticket}");
     assert_eq!(ticket["landed"]["note"], "Alpha adds three.");
+
+    // The hub has the records of the session's checks, under the session's machine.
+    let hub_db = hub::open(&cloud.root.join("hub.db")).unwrap();
+    let records: i64 = hub_db
+        .query_row(
+            "SELECT COUNT(*) FROM records WHERE machine = ?1 AND ticket = ?2",
+            [format!("cloud-{SESSION}"), id.to_string()],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(records > 0, "the session sent no records");
 
     let pushes = cloud.pushes();
     assert!(!pushes.is_empty(), "the landing pushed staging");

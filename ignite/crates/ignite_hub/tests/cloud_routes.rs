@@ -1,7 +1,8 @@
 //! The cloud listener's routes against real listeners: a session trades its one-time code for
 //! a work and a report token, the work token reads, comments on, tells and files tickets as a
 //! fleet worker does and claims, saves and lands only its own, reads but never writes the
-//! result cache and check history, the report token only reports,
+//! result cache and check history, stores records only as its own session, the report token
+//! only reports,
 //! and an expired or revoked token gets 401.
 
 use std::io::{Read, Write};
@@ -387,6 +388,60 @@ fn a_work_token_reads_the_result_cache_and_check_history_but_stores_nothing() {
     // The session cannot store a result: the cloud listener has no such route.
     let reply = hubs.cloud("POST", "/results/store", work, stored.as_bytes());
     assert_eq!(reply.status, 404);
+}
+
+#[test]
+fn a_work_token_stores_records_only_as_its_own_session() {
+    let hubs = Hubs::start("records");
+    let id = hubs.create("Cloud work", None);
+    let other = hubs.create("Someone else's", None);
+    let tokens = hubs.session(&id);
+    let work = Some(tokens.work.as_str());
+    let record = |machine: &str, ticket: &str| {
+        json!({
+            "machine": machine, "ticket": ticket, "session": "cli-claude-0a1b2c3d", "tree": null,
+            "verb": "build", "class": "land", "family": "rust-tests", "queued_s": 0.0,
+            "wall_s": 610.0, "cpu_s": 2300.0, "instructions": null, "peak_mb": 900,
+            "outcome": null, "commit": null, "ignite": "abc", "at": "2026-12-02T20:00:00.000Z",
+        })
+    };
+    // The body names a fleet machine and another ticket; the hub stores the session's own.
+    let batch = json!({ "records": [record("m-1", &other)] }).to_string();
+    let reply = hubs.cloud("POST", "/records", work, batch.as_bytes());
+    assert_eq!(reply.status, 200, "{}", reply.text());
+    assert_eq!(reply.json()["ids"].as_array().map(Vec::len), Some(1));
+    let stored: (String, String, String, f64) = hubs
+        .db()
+        .query_row(
+            "SELECT machine, ticket, session, wall_s FROM records",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        stored,
+        (
+            format!("cloud-{SESSION}"),
+            id.clone(),
+            SESSION.to_owned(),
+            610.0
+        )
+    );
+
+    let many: Vec<Value> = (0..201).map(|_| record("m-1", &id)).collect();
+    let batch = json!({ "records": many }).to_string();
+    assert_eq!(
+        hubs.cloud("POST", "/records", work, batch.as_bytes())
+            .status,
+        413
+    );
+    let report = Some(tokens.report.as_str());
+    let batch = json!({ "records": [record("m-1", &id)] }).to_string();
+    assert_eq!(
+        hubs.cloud("POST", "/records", report, batch.as_bytes())
+            .status,
+        401
+    );
 }
 
 #[test]

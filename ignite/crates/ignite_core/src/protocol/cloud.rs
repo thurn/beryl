@@ -9,7 +9,7 @@
 //! - the [`TokenScope::Work`] token reads and comments on any ticket, tells any ticket's holder
 //!   and files tickets, as a fleet worker does, and sends its own ticket's saved work, claims,
 //!   lands and releases it, asks for delegated commands ([`crate::protocol::delegation`]), and
-//!   reads the fleet's result cache and check history; it
+//!   reads the fleet's result cache and check history and sends its own commands' records; it
 //!   is revoked when the ticket lands, is released or closes, and 24 hours after it was minted
 //!   at the latest;
 //! - the [`TokenScope::Report`] token only posts the transcript digest, the usage and one whole
@@ -99,6 +99,10 @@ pub const CLOUD_ROUTES: &[CloudRoute] = &[
     // Recent fix outcomes of one check or of the products, as the private
     // `GET /checks/fix-outcomes` answers.
     route("GET", "/checks/fix-outcomes", Some(TokenScope::Work)),
+    // A `RecordBatch` of the session's own commands, answered as the private `POST /records`
+    // answers (`{"ids": [...]}`). Each record is stored under the session's machine,
+    // `cloud-<session>`, its session and its ticket, whatever the body says.
+    route("POST", "/records", Some(TokenScope::Work)),
 ];
 
 const fn route(method: &'static str, path: &'static str, scope: Option<TokenScope>) -> CloudRoute {

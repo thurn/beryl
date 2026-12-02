@@ -1,7 +1,8 @@
 //! The work token's routes (see [`super`]): reading any ticket with its attachments, commenting
 //! on any ticket, telling any ticket's holder, filing tickets, sending the token's ticket's saved
 //! work as a git bundle, which the hub's machine pushes to the ticket's saved-work ref, and
-//! claiming, landing and releasing the token's ticket (see `dispatch_cloud_work.rs`).
+//! claiming, landing and releasing the token's ticket (see `dispatch_cloud_work.rs`), and
+//! storing the records of the session's own commands.
 //!
 //! A cloud session is trusted as much as a fleet worker, so its ticket reads and writes reach
 //! every ticket, through the private routes' own handlers, with no limits beyond a fleet
@@ -18,7 +19,7 @@ use serde_json::json;
 
 use ignite_core::ids::{SessionId, TicketId};
 use ignite_core::protocol::cloud::{BundleStored, CloudClaim, CloudComment, CloudRelease};
-use ignite_core::protocol::hub::Landed;
+use ignite_core::protocol::hub::{Landed, RecordBatch};
 use ignite_core::protocol::tell::{self as shared, CloudTell, CloudTold, TellStore, Told};
 use ignite_core::protocol::tickets::{
     BatchRequest, Operation, Status, Ticket, TicketDetail, TicketQuery,
@@ -36,6 +37,10 @@ use crate::routes::Response;
 use crate::routes::attachments::file_response;
 use crate::routes::dispatch::{CloudWorker, claim_for_cloud, land_for_cloud, release_for_cloud};
 use crate::routes::tickets::apply_batch_as;
+
+/// The most records one request may hold. A command sends its record when it ends, so a batch
+/// is one record, or the few a session's daemon queued.
+const MAX_RECORDS: usize = 200;
 
 /// The longest comment a cloud session may post, in bytes.
 const MAX_COMMENT_BYTES: usize = 64 * 1024;
@@ -429,4 +434,31 @@ pub(super) fn release(
         saved,
         now,
     )
+}
+
+/// `POST /cloud/v1/records`: the records of the session's own commands, stored as the private
+/// `POST /records` stores a machine's. Each one is stored under the session's machine
+/// (`cloud-<session>`), its session and its ticket, whatever the body says, so a session can
+/// only describe its own work. The hub uses records for costs and the efficiency pages, never
+/// to decide whether a check passed, so a container may send them.
+pub(super) fn records(conn: &mut Connection, grant: &Grant, body: &[u8]) -> Response {
+    let Ok(mut batch) = serde_json::from_slice::<RecordBatch>(body) else {
+        return failure(400, "the body must be a record batch");
+    };
+    if batch.records.len() > MAX_RECORDS {
+        return failure(413, &format!("a batch holds at most {MAX_RECORDS} records"));
+    }
+    let machine = cloud_writer(grant).machine;
+    let Ok(session) = SessionId::new(grant.session.as_str()) else {
+        return failure(500, "the token's session is not a session ID");
+    };
+    for record in &mut batch.records {
+        record.machine = machine.clone();
+        record.session = Some(session.clone());
+        record.ticket = Some(grant.ticket.clone());
+    }
+    match ignite_store::hub::records::insert(conn, &batch.records) {
+        Ok(ids) => Response::json(200, &json!({ "ids": ids })),
+        Err(error) => failure(500, &error.to_string()),
+    }
 }

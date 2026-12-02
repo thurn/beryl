@@ -6,8 +6,9 @@
 //! long as its container. So it claims, lands and releases its own ticket through the cloud
 //! routes. It reads the fleet's result cache and check history there, so a check the fleet has
 //! already run on the same inputs is not run again and the gate scores checks by their record.
-//! It keeps everything else to itself: its own results, records, metrics, flaky reports,
-//! transcripts and verdicts stay in the container's local database (a store sends nothing),
+//! It sends the records of its own commands, which the hub stores under the session's machine.
+//! It keeps everything else to itself: its own results, metrics, flaky reports, transcripts and
+//! verdicts stay in the container's local database (a store sends nothing),
 //! because the fleet does not trust what an unwatched container reports. It is offered no
 //! other work and takes no part in tip verification. The landing
 //! lease is always granted, since the session has one landing tree, and a push that loses a
@@ -19,14 +20,14 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use ignite_core::admission::Worked;
-use ignite_core::ids::{MachineId, SessionId, TicketId};
+use ignite_core::ids::{MachineId, RecordId, SessionId, TicketId};
 use ignite_core::protocol::client::{Exit, Reply, Request};
 use ignite_core::protocol::cloud::{BundleStored, CloudClaim, CloudRelease, CloudSessionFile};
 use ignite_core::protocol::hub::{
     AuditReport, CachedResult, CheckFix, CheckStatsReply, Claim, ExplorationFind, FlakyReport,
     Landed, LandedReply, LookupReply, LookupRequest, MachineFree, MetricsImport, NewResult, Record,
-    RegressionFiled, RegressionReport, ReportFiled, Reservation, ResultKey, TicketBrief, TipClaim,
-    TipClaimReply, TipVerified,
+    RecordBatch, RegressionFiled, RegressionReport, ReportFiled, Reservation, ResultKey,
+    TicketBrief, TipClaim, TipClaimReply, TipVerified,
 };
 use ignite_core::protocol::tell::{CloudTell, CloudTold};
 use ignite_core::protocol::tickets::{FeedBatch, Lease, LeaseOp, LeaseReply, TicketDetail};
@@ -266,8 +267,27 @@ impl Hub for CloudHub {
         })
     }
 
-    fn records(&self, _batch: &[Record]) -> Result<()> {
-        Ok(())
+    fn records(&self, batch: &[Record]) -> Result<()> {
+        self.numbered_records(batch).map(|_| ())
+    }
+
+    /// Sends the records of the session's commands (`POST /cloud/v1/records`), so the hub sees
+    /// what each build and check of a cloud landing cost as it ends. The hub stores them under
+    /// the session's own machine, session and ticket.
+    fn numbered_records(&self, batch: &[Record]) -> Result<Vec<RecordId>> {
+        #[derive(serde::Deserialize)]
+        struct Numbered {
+            #[serde(default)]
+            ids: Vec<RecordId>,
+        }
+        if batch.is_empty() {
+            return Ok(Vec::new());
+        }
+        let request = RecordBatch {
+            records: batch.to_vec(),
+        };
+        let numbered: Numbered = self.post("/records", &request)?;
+        Ok(numbered.ids)
     }
 
     fn metrics(&self, _import: &MetricsImport) -> Result<()> {

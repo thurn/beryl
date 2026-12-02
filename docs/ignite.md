@@ -4667,9 +4667,13 @@ and releases its own ticket there. It also reads the fleet's result cache
 (`POST /cloud/v1/results/lookup`) and check history (`GET /cloud/v1/checks/stats`
 and `/checks/fix-outcomes`) there. A check the fleet already ran on the same
 inputs is then not run again, and the gate scores the rest by their record as a
-fleet machine's gate does. It writes neither: its own results, records and
-verdicts stay in the container's local database, because the fleet does not
-trust what an unwatched container reports. A landing names the families the change may affect that the cloud does
+fleet machine's gate does. It writes neither: its own results and verdicts stay
+in the container's local database, because the fleet does not trust what an
+unwatched container reports. It does send the record of each command as the
+command ends (`POST /cloud/v1/records`), which the hub stores under the
+session's machine, session and ticket whatever the body says. Records only
+measure cost, and the hub's records show what each build and check of a cloud
+landing took while the landing is still running. A landing names the families the change may affect that the cloud does
 not run on a `deferred` line, and tip verification runs them on the machines
 that can. `land` pushes `staging` as any landing does. `release` sends the
 ticket's saved work to the hub as a git bundle, and the hub's machine pushes it
