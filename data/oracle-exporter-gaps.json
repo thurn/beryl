@@ -688,5 +688,119 @@
     "card": "Emrakul, the Aeons Torn",
     "scenario": "generated 5: face an opponent attack on the battlefield",
     "gap": "XMage asks the defending player to choose the permanents annihilator sacrifices even when they have no more than that many, and the exporter has no answer to that choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sneak Attack",
+    "scenario": "Sneak Attack puts a creature onto the battlefield and sacrifices it",
+    "gap": "XMage's Sneak Attack asks for one target card from the hand, up to one, with no yes or no before it. The exporter answers a hidden pick from the hand as a yes or no and then a target."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sneak Attack",
+    "scenario": "Sneak Attack may put no creature onto the battlefield",
+    "gap": "XMage's Sneak Attack asks for one target card from the hand, up to one, with no yes or no before it. The exporter answers a hidden pick from the hand as a yes or no and then a target."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sneak Attack",
+    "scenario": "Sneak Attack does not sacrifice a creature that left and was cast again",
+    "gap": "XMage's Sneak Attack asks for one target card from the hand, up to one, with no yes or no before it. The exporter answers a hidden pick from the hand as a yes or no and then a target."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sneak Attack",
+    "scenario": "generated 2: activate ability 0 on the battlefield",
+    "gap": "XMage's Sneak Attack asks for one target card from the hand, up to one, with no yes or no before it. The exporter answers a hidden pick from the hand as a yes or no and then a target."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sneak Attack",
+    "scenario": "generated 3: activate ability 0 on the battlefield",
+    "gap": "XMage's Sneak Attack asks for one target card from the hand, up to one, with no yes or no before it. The exporter answers a hidden pick from the hand as a yes or no and then a target."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sneak Attack",
+    "scenario": "generated 4: activate ability 0 on the battlefield",
+    "gap": "XMage's Sneak Attack asks for one target card from the hand, up to one, with no yes or no before it. The exporter answers a hidden pick from the hand as a yes or no and then a target."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sneak Attack",
+    "scenario": "generated 5: activate ability 0 on the battlefield",
+    "gap": "XMage's Sneak Attack asks for one target card from the hand, up to one, with no yes or no before it. The exporter answers a hidden pick from the hand as a yes or no and then a target."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sneak Attack",
+    "scenario": "generated 9: activate ability 0 on the battlefield with filter partners",
+    "gap": "XMage's Sneak Attack asks for one target card from the hand, up to one, with no yes or no before it. The exporter answers a hidden pick from the hand as a yes or no and then a target."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sneak Attack",
+    "scenario": "generated 10: activate ability 0 on the battlefield with filter partners",
+    "gap": "XMage's Sneak Attack asks for one target card from the hand, up to one, with no yes or no before it. The exporter answers a hidden pick from the hand as a yes or no and then a target."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sneak Attack",
+    "scenario": "generated 11: activate ability 0 on the battlefield with filter partners",
+    "gap": "XMage's Sneak Attack asks for one target card from the hand, up to one, with no yes or no before it. The exporter answers a hidden pick from the hand as a yes or no and then a target."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sneak Attack",
+    "scenario": "generated 12: activate ability 0 on the battlefield with filter partners",
+    "gap": "XMage's Sneak Attack asks for one target card from the hand, up to one, with no yes or no before it. The exporter answers a hidden pick from the hand as a yes or no and then a target."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sneak Attack",
+    "scenario": "generated 13: activate ability 0 on the battlefield with filter partners",
+    "gap": "XMage's Sneak Attack asks for one target card from the hand, up to one, with no yes or no before it. The exporter answers a hidden pick from the hand as a yes or no and then a target."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sneak Attack",
+    "scenario": "generated 14: activate ability 0 on the battlefield with filter partners",
+    "gap": "XMage's Sneak Attack asks for one target card from the hand, up to one, with no yes or no before it. The exporter answers a hidden pick from the hand as a yes or no and then a target."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sneak Attack",
+    "scenario": "generated 15: activate ability 0 on the battlefield with filter partners",
+    "gap": "XMage's Sneak Attack asks for one target card from the hand, up to one, with no yes or no before it. The exporter answers a hidden pick from the hand as a yes or no and then a target."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Stoneforge Mystic",
+    "scenario": "Stoneforge Mystic searches for an Equipment",
+    "gap": "The exporter reads the search's pick of a card as the pick of a card from the hand, because the card also has a hidden pick from the hand, and queues the yes, the no and the target of that pick."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Stoneforge Mystic",
+    "scenario": "Stoneforge Mystic puts an Equipment from hand onto the battlefield",
+    "gap": "XMage reads the pick of an Equipment from the hand as a queued choice, where the exporter queues a target."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Stoneforge Mystic",
+    "scenario": "generated 3: activate ability 1 on the battlefield",
+    "gap": "XMage asks whether to put an Equipment from the hand even when the hand holds none, where Beryl asks nothing, and the exporter has no answer to the extra question."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Stoneforge Mystic",
+    "scenario": "generated 7: activate ability 1 on the battlefield with filter partners",
+    "gap": "XMage asks whether to put an Equipment from the hand even when the hand holds none, where Beryl asks nothing, and the exporter has no answer to the extra question."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Batterskull",
+    "scenario": "Batterskull under Doubling Season attaches to one of two Germs",
+    "gap": "XMage asks the Equipment's controller which of the two Germs to attach to, where Beryl attaches to the lowest slot, and the exporter has no answer to that question."
   }
 ]

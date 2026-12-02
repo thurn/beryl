@@ -3,7 +3,7 @@
 //! the card that creates it.
 
 use crate::Token;
-use beryl_card::effect::build::{create_tokens, draw, gain_life, you};
+use beryl_card::effect::build::{create_tokens, draw, gain_life, sequence, this, those, you};
 use beryl_card::{
     Ability, Amount, Army, CardDef, Cost, CostPart, Effect, Filter, LayerSpec, ManaColor, ManaCost,
     ManaSet, Modification, Objects, Players, Subtype, Types, Zone, card,
@@ -124,3 +124,29 @@ static CONSTRUCT_LAYER: LayerSpec = LayerSpec {
         &ARTIFACTS_YOU_CONTROL,
     )],
 };
+
+/// The Phyrexian Germ token's name: its subtype plus the word "Token"
+/// ([CR 111.4](https://yawgatog.com/resources/magic-rules/#R1114)).
+pub const PHYREXIAN_GERM_TOKEN: &str = "Phyrexian Germ Token";
+
+/// The 0/0 black Phyrexian Germ creature token that living weapon creates.
+pub static PHYREXIAN_GERM: CardDef = Token::PhyrexianGermToken.card();
+
+/// Living weapon ([CR 702.92a](https://yawgatog.com/resources/magic-rules/#R70292a)): "Living
+/// weapon is a triggered ability. 'Living weapon' means 'When this Equipment enters, create a 0/0
+/// black Phyrexian Germ creature token, then attach this Equipment to it.'" It lives here, not in
+/// `beryl_card`'s `phrases`, because it names [`PHYREXIAN_GERM`], which `beryl_card` cannot see.
+pub const fn living_weapon() -> Ability {
+    Ability::triggered(&beryl_card::Trigger::ENTERS).effect(&LIVING_WEAPON)
+}
+
+/// Living weapon's effect: the Germ is created, then the Equipment is attached to it.
+static LIVING_WEAPON_STEPS: [Effect; 2] = [
+    create_tokens(you(), &PHYREXIAN_GERM, 1),
+    Effect::Attach {
+        objects: this(),
+        to: those(),
+    },
+];
+
+static LIVING_WEAPON: Effect = sequence(&LIVING_WEAPON_STEPS);

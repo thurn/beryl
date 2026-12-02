@@ -2290,3 +2290,15 @@ fixed in the same session. Newest first.
   is reached, upkeep files one incident ticket for a person
   (`upkeep/filing_limit.rs`), added in 54cbf7315. The guard is the test
   `a_step_that_skips_the_regression_filer_gets_three_tickets_not_one_per_check`.
+
+- **Living weapon under Doubling Season left no Equipment attached and two dead
+  Germs.** A Batterskull scenario with Doubling Season on the battlefield showed
+  no Germ left: the Equipment was not attached to either. Living weapon creates
+  the Germs and then attaches to "those", and `actions::attach::instruction`
+  attached only when the instruction named exactly one object to attach to, so
+  with two Germs it did nothing and both died as 0/0 creatures. Batterskull's
+  ruling says the Equipment becomes attached to one of them. Fixed: with several
+  objects named, the attachment goes to the one in the lowest slot. Prevention:
+  the Batterskull scenario "Batterskull under Doubling Season attaches to one of
+  two Germs", which Forge also plays. No lint can state this class,
+  since the instruction's object lists come from card data.

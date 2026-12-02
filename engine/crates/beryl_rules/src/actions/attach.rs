@@ -171,6 +171,11 @@ pub(crate) fn may_equip_in<L: Layout>(
 /// there to attach (see CR 400.7), and an Equipment can't equip more than one creature
 /// (see CR 301.5c), so the instruction moves at most one Equipment onto one creature. An Aura moves
 /// onto what its enchant abilities allow ([`may_enchant`]).
+///
+/// When the instruction names several objects to attach to, as living weapon does after an
+/// effect such as Doubling Season's made two Germs, the attachment goes to one of them, the
+/// one in the lowest slot. Batterskull's ruling is that "the Equipment becomes attached to one
+/// of them"; the Germs are identical tokens, so which one is not observable.
 pub(crate) fn instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
     objects: Objects,
@@ -178,7 +183,7 @@ pub(crate) fn instruction<L: Layout>(
 ) -> Outcome<L> {
     let (Some(attached), Some(host)) = (
         run.permanents(objects).slots().sole(),
-        run.permanents(to).slots().sole(),
+        run.permanents(to).slots().min(|slot| slot),
     ) else {
         return Outcome::NOTHING;
     };

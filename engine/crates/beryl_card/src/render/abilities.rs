@@ -250,6 +250,30 @@ impl Ctx {
         {
             return Some("Storm".to_owned());
         }
+        // Living weapon's whole ability (CR 702.92a): "'Living weapon' means 'When this
+        // Equipment enters, create a 0/0 black Phyrexian Germ creature token, then attach this
+        // Equipment to it.'"
+        if let Behavior::Data(Effect::Sequence(
+            [
+                Effect::CreateTokens { .. },
+                Effect::Attach {
+                    objects: Objects::This,
+                    to: Objects::Those,
+                },
+            ],
+        )) = ability.body()
+            && ability
+                .trigger()
+                .is_some_and(|trigger| trigger.is_this(TriggerEvent::Enters))
+        {
+            return Some(if reminder {
+                "Living weapon (When this Equipment enters, create a 0/0 black Phyrexian Germ \
+                 creature token, then attach this to it.)"
+                    .to_owned()
+            } else {
+                "Living weapon".to_owned()
+            });
+        }
         // Affinity's whole ability (CR 702.41a), with Oracle's reminder text.
         if ability.is_affinity()
             && let Some(rule) = ability.rule()
