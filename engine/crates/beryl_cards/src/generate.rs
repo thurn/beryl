@@ -115,6 +115,11 @@ impl Pools {
                 continue;
             }
             let front = def.front();
+            // A dungeon card is never dealt: a player brings it into the command zone by
+            // venturing (see CR 309.2a), so a hand, a library or a battlefield never holds one.
+            if front.types.contains(Types::DUNGEON) {
+                continue;
+            }
             let basic = front.supertypes.contains(Supertypes::BASIC);
             if front.types.contains(Types::LAND) {
                 let copies = if basic { 3 } else { 1 };
