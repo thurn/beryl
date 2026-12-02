@@ -641,7 +641,11 @@ fn parts_of(def: &'static CardDef) -> Vec<(String, usize)> {
 fn every_ability_of_a_generated_card_is_exercised_by_its_generated_scenarios() {
     let failures = each_card(|def, scenarios| {
         // A dungeon has no generated scenarios: its rooms are played from the cards that venture.
-        if def.front().types.contains(beryl_engine::card::Types::DUNGEON) {
+        if def
+            .front()
+            .types
+            .contains(beryl_engine::card::Types::DUNGEON)
+        {
             return Vec::new();
         }
         coverage::start();
