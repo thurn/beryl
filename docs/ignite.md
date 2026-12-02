@@ -363,6 +363,14 @@ The verbs an agent uses while working:
   each said that no check matches. A name with a real family's prefix still
   lists that family afresh.
 
+  A name that matches no listed check is refused only when every family it
+  needed was listed. When a family could not be listed, because its `list`
+  failed or a product its `list` needs failed to build, the reply names the
+  failure and the names that matched nothing, and exits as a failure. On
+  2026-12-01 a compile error in the Rust test build made `ignite test` answer
+  `no check matches <name>` within seconds for every Rust test, existing or new,
+  and the failed build went unseen.
+
   When every name matched, a `nextest` family found only through its newest
   listing, whose `list` says `{packages}`, is built and listed for the packages
   of the matching tests and the packages the branch changes, and that listing is
@@ -1971,7 +1979,7 @@ not hash file contents itself:
   operating system.
 
 ```text
-$ ignite why rust:beryl_rules::tests::entering::copied_face_aura --inputs
+$ ignite why rust:beryl_rules::tests::divided_damage::an_illegal_damage_target_loses_its_share --inputs
 crate    beryl_rules   tree 4f1c9e0
 crate    beryl_kernel  tree a02d77b
 crate    beryl_card    tree 90be3f4   (+2 more crates)

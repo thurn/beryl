@@ -17,7 +17,7 @@ use ignite_git::changed::WorktreeChanges;
 use super::express::{Asked, express_reply};
 pub(crate) use super::gate::gate_lines;
 use super::gate::scope_line;
-use super::named::test_families;
+use super::named::{test_families, unlisted_lines};
 use super::plan::{self, GateView};
 use super::scope::GateChanges;
 use super::time_lines::{Stopwatch, slow_line, took_line};
@@ -86,7 +86,14 @@ impl Verb for TestVerb {
             }
         }
         run.stage(ctx, "listing", listing);
-        if !unmatched.is_empty() && run.incomplete_families.is_empty() {
+        // A family that could not be listed may hold the unmatched words, so they are refused
+        // only when every family was listed. A failed build of the product a family's `list`
+        // needs leaves it unlisted too: before, a compile error anywhere in the Rust test build
+        // made `ignite test` answer `no check matches <name>` within seconds for every Rust
+        // test, existing or new, and hid the failed build.
+        let unlisted =
+            !run.incomplete_families.is_empty() || !run.listing_build_failures.is_empty();
+        if !unmatched.is_empty() && !unlisted {
             return Reply::text(
                 Exit::Usage,
                 format!("no check matches {}", unmatched.join(", ")),
@@ -108,6 +115,7 @@ impl Verb for TestVerb {
         lines.extend(took_line(&run, started.seconds(ctx)));
         lines.push(("ran".to_owned(), ran_line(&run)));
         lines.extend(failure_lines(&run));
+        lines.extend(unlisted_lines(&run, &unmatched));
         if let Some(first) = run.failures.first() {
             lines.push((
                 "rerun".to_owned(),

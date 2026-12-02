@@ -36,6 +36,31 @@ fn no_match(all: &[(&str, &Family)], words: &[&str], reasons: &[String]) -> Repl
     )
 }
 
+/// The lines that name each family a failed build left unlisted and the words that matched no
+/// check, which may name checks of those families.
+pub(super) fn unlisted_lines(run: &CheckRun, unmatched: &[&str]) -> Vec<(String, String)> {
+    let mut lines: Vec<(String, String)> = run
+        .listing_build_failures
+        .iter()
+        .map(|(family, product)| {
+            (
+                "UNLISTED".to_owned(),
+                format!("{family}: listing it needs {product}, which failed to build"),
+            )
+        })
+        .collect();
+    if !unmatched.is_empty() {
+        lines.push((
+            "unknown".to_owned(),
+            format!(
+                "{} matched no listed check; fix the failure above and run them again",
+                unmatched.join(", ")
+            ),
+        ));
+    }
+    lines
+}
+
 /// Why `word`, which no listing holds, cannot name a check added since the listings were made,
 /// or `None` when it may. Such a check is most often a test the branch has just written, and its
 /// name is then in a file of the tree. Two kinds of word are known not to be one:

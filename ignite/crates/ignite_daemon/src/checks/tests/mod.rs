@@ -9,6 +9,7 @@ mod express;
 mod fail_fast;
 mod hardening;
 mod listings;
+mod named;
 mod observed;
 mod package_listings;
 mod plan;
