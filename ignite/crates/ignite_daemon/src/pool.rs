@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ignite_core::fleet::MachineState;
 use ignite_core::ids::SessionId;
+use ignite_core::protocol::cli::TranscriptLine;
 use ignite_core::protocol::client::{Exit, Reply, Request};
 use ignite_core::protocol::hub::{Pause, WorkerState};
 use ignite_core::time::Timestamp;
@@ -191,7 +192,7 @@ impl Verb for PoolVerb {
             )),
             Some((&"pause", rest)) => self.pause(ctx, req, rest, true),
             Some((&"resume", rest)) => self.pause(ctx, req, rest, false),
-            Some((&"watch", rest)) => self.watch(rest),
+            Some((&"watch", rest)) => self.watch(ctx, rest),
             Some((&"shed", rest)) => self.shed(ctx, req, rest),
             Some((&"stop", rest)) => self.stop(ctx, req, rest),
             Some((&"usage", [])) => Ok(crate::dispatchd::usage_report(
@@ -208,6 +209,26 @@ impl Verb for PoolVerb {
         };
         result.unwrap_or_else(|error| Reply::text(hub_exit(&error), error.to_string()))
     }
+}
+
+/// The digest of the session `target` names (a session ID or a ticket) as the hub stores it,
+/// for a session this machine's pool does not run: a cloud session, or a CLI worker on another
+/// machine. It reads every page, so the lines are numbered as the local pool's are. `None` when
+/// the hub does not know the target or does not answer.
+fn hub_digest(ctx: &Context, target: &str) -> Option<(SessionId, Vec<TranscriptLine>)> {
+    let mut found: Option<SessionId> = None;
+    let mut lines = Vec::new();
+    let mut after = 0;
+    loop {
+        let page = ctx.hub.transcript_page(target, after).ok().flatten()?;
+        let Some(last) = page.lines.last() else {
+            break;
+        };
+        after = last.seq;
+        found = Some(page.session);
+        lines.extend(page.lines.into_iter().map(|stored| stored.line));
+    }
+    found.map(|session| (session, lines))
 }
 
 impl PoolVerb {
@@ -262,7 +283,7 @@ impl PoolVerb {
         }
     }
 
-    fn watch(&self, words: &[&str]) -> Result<Reply> {
+    fn watch(&self, ctx: &Context, words: &[&str]) -> Result<Reply> {
         let mut target = None;
         let mut after = 0usize;
         let mut rest = words.iter();
@@ -280,9 +301,11 @@ impl PoolVerb {
         }
         let target = target
             .ok_or_else(|| Error::Invalid("usage: ignite pool watch <ticket | session>".into()))?;
-        let Some((session, lines)) = self.headless_dispatch.cli_digest(target)? else {
+        let local = self.headless_dispatch.cli_digest(target)?;
+        let Some((session, lines)) = local.or_else(|| hub_digest(ctx, target)) else {
             return Err(Error::NotFound(format!(
-                "no CLI session works or worked {target}; `ignite pool list` shows the slots"
+                "no CLI or cloud session works or worked {target}; `ignite pool list` shows the \
+                 slots"
             )));
         };
         Ok(Reply {

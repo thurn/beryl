@@ -465,6 +465,43 @@ impl Hub for FakeHub {
         Ok(())
     }
 
+    /// Answers as the hub does: a session with lines names itself, otherwise a ticket names the
+    /// last session with lines on it. A line's `seq` is its place in the order sent, from 1.
+    fn transcript_page(
+        &self,
+        target: &str,
+        after: i64,
+    ) -> Result<Option<crate::protocol::cli::TranscriptPage>> {
+        self.reachable()?;
+        let held = lock(&self.transcript_lines);
+        let session = held
+            .iter()
+            .find(|line| line.session.as_str() == target)
+            .or_else(|| {
+                held.iter()
+                    .rev()
+                    .find(|line| line.ticket.as_ref().is_some_and(|t| t.as_str() == target))
+            })
+            .map(|line| line.session.clone());
+        let Some(session) = session else {
+            return Ok(None);
+        };
+        let lines = held
+            .iter()
+            .enumerate()
+            .filter(|(index, line)| line.session == session && *index as i64 + 1 > after)
+            .map(|(index, line)| crate::protocol::cli::StoredTranscriptLine {
+                seq: index as i64 + 1,
+                machine: crate::ids::MachineId::new("fake-machine").expect("a valid machine ID"),
+                line: line.clone(),
+            })
+            .collect();
+        Ok(Some(crate::protocol::cli::TranscriptPage {
+            session,
+            lines,
+        }))
+    }
+
     fn session_title(&self, title: &SessionTitle) -> Result<()> {
         self.reachable()?;
         lock(&self.session_titles).push(title.clone());

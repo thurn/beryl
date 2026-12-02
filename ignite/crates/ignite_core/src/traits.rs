@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use crate::ids::{CheckName, Commit, Oid, RecordId, Seq, SessionId, TicketId, TreeId};
 use crate::protocol::Class;
 use crate::protocol::Usage;
-use crate::protocol::cli::TranscriptAppend;
+use crate::protocol::cli::{TranscriptAppend, TranscriptPage};
 use crate::protocol::hub::{
     AuditReport, CachedResult, Claim, CompileUnit, ExplorationFind, FlakyReport, IncompleteReport,
     JusticiarCleared, JusticiarReport, Landed, LandedCommit, LandedReply, LandingAttribution,
@@ -464,6 +464,13 @@ pub trait Hub: Send + Sync {
     /// no transcripts accepts and drops them.
     fn transcripts(&self, _append: &TranscriptAppend) -> Result<()> {
         Ok(())
+    }
+    /// One page of the digest of the session `target` names, a session ID or a ticket (the last
+    /// session that worked it), with the lines stored after `after`
+    /// (`GET /transcripts/<target>`). `None` when the hub knows no such session or ticket. A hub
+    /// that keeps no transcripts answers `None`.
+    fn transcript_page(&self, _target: &str, _after: i64) -> Result<Option<TranscriptPage>> {
+        Ok(None)
     }
     /// Claims one batch of one family's checks at a tip, so two machines never run the same
     /// batch (`POST /tips/claim`).

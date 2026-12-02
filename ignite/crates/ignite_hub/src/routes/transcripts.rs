@@ -8,6 +8,8 @@
 //!   append wakes, and takes one of the same [`feed::MAX_WAITERS`] places. The session page
 //!   keeps one such request open, so a line shows as soon as the hub stores it.
 //!
+//! `<session>` may also be a ticket ID, which answers the lines of the last session that worked it.
+//!
 //! A transcript can hold secrets, so both routes answer only on the private listener. The public
 //! read-only copy answers 404 for them, as it does for the dashboard's session page. Only the
 //! tailnet reaches the private listener, so there a request may wait without a token, as the
@@ -74,9 +76,12 @@ fn append(conn: &Connection, request: &Request, now: Timestamp) -> Response {
 }
 
 fn page(conn: &Connection, request: &Request, session: &str) -> Response {
-    let Ok(id) = ignite_core::ids::SessionId::new(session) else {
-        return failure(400, "invalid session");
+    let id = match resolve(conn, session) {
+        Ok(Ok(id)) => id,
+        Ok(Err(response)) => return response,
+        Err(error) => return failure(500, &error.to_string()),
     };
+    let session = id.as_str();
     let after = match request.param("after").map(str::parse::<i64>) {
         None => 0,
         Some(Ok(after)) => after,
@@ -105,6 +110,34 @@ fn page(conn: &Connection, request: &Request, session: &str) -> Response {
         }
         feed::wait_for_write(seen, left.min(feed::RECHECK));
     }
+}
+
+/// The session a request names. A session ID that has stored lines names itself. Otherwise a
+/// ticket ID names the last session with lines on that ticket (so `ignite pool watch` can follow
+/// a cloud session or another machine's worker by ticket), and a ticket with none is 404.
+fn resolve(
+    conn: &Connection,
+    target: &str,
+) -> ignite_store::Result<Result<ignite_core::ids::SessionId, Response>> {
+    use ignite_core::ids::{SessionId, TicketId};
+    let session = SessionId::new(target).ok();
+    if let Some(id) = &session
+        && !transcripts::tail(conn, id.as_str(), 1)?.is_empty()
+    {
+        return Ok(Ok(id.clone()));
+    }
+    // A CLI session ID with no lines yet still names itself, so a reader may wait for its first
+    // line. Any other target that no session has lines for is a ticket.
+    if let Some(id) = session.as_ref().filter(|id| id.is_cli()) {
+        return Ok(Ok(id.clone()));
+    }
+    if TicketId::new(target).is_ok() {
+        return Ok(match transcripts::sessions_of(conn, target)?.pop() {
+            Some(last) => Ok(last),
+            None => Err(failure(404, "no session has lines on this ticket")),
+        });
+    }
+    Ok(session.ok_or_else(|| failure(400, "invalid session")))
 }
 
 fn failure(status: u16, message: &str) -> Response {

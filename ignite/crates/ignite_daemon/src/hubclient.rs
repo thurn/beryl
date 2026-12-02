@@ -20,7 +20,7 @@ use serde::de::DeserializeOwned;
 
 use ignite_core::config::HubConfig;
 use ignite_core::ids::{CheckName, Commit, RecordId, Seq, TicketId};
-use ignite_core::protocol::cli::TranscriptAppend;
+use ignite_core::protocol::cli::{TranscriptAppend, TranscriptPage};
 use ignite_core::protocol::hub::{
     AuditReport, CachedResult, Claim, CulpritSearcher, ExplorationFind, FlakyReport,
     IncompleteReport, JusticiarCleared, JusticiarReport, Landed, LandedCommit, LandedReply,
@@ -431,6 +431,16 @@ impl Hub for HubClient {
     fn transcripts(&self, append: &TranscriptAppend) -> Result<()> {
         let _: serde_json::Value = self.post("/transcripts/append", append)?;
         Ok(())
+    }
+
+    fn transcript_page(&self, target: &str, after: i64) -> Result<Option<TranscriptPage>> {
+        match self.get(
+            &format!("/transcripts/{target}"),
+            &[("after", after.to_string())],
+        ) {
+            Err(Error::NotFound(_)) => Ok(None),
+            page => page.map(Some),
+        }
     }
 
     fn session_title(&self, title: &SessionTitle) -> Result<()> {

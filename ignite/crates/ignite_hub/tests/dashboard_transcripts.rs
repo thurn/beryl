@@ -531,3 +531,31 @@ fn a_waiting_reader_gets_the_next_line_as_soon_as_it_is_appended() {
     private.stop();
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn a_ticket_id_reads_the_last_session_that_worked_it() {
+    let dir = ignite_core::test_files::temp_dir()
+        .join(format!("ignite-transcripts-ticket-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let database = dir.join("hub.sqlite");
+    let conn = hub::open(&database).unwrap();
+    let now = Timestamp::parse(NOW).unwrap();
+    transcripts::append(&conn, &MachineId::new("m-1").unwrap(), &lines(), now).unwrap();
+    drop(conn);
+    let server = HubServer {
+        config: Config::parse("ignite.toml", CONFIG).unwrap(),
+        listen: "127.0.0.1:0".to_owned(),
+        database,
+        wordmark: None,
+    };
+    let private = server.start().unwrap();
+
+    let (status, read) = send(private.address(), "GET", "/pj/api/transcripts/TT1", &[], "");
+    assert_eq!(status, 200, "{read}");
+    let read: Value = serde_json::from_str(&read).unwrap();
+    assert_eq!(read["session"], SESSION);
+    assert_eq!(read["lines"].as_array().unwrap().len(), 5);
+    let missing = send(private.address(), "GET", "/pj/api/transcripts/TT9", &[], "");
+    assert_eq!(missing.0, 404);
+}

@@ -4191,16 +4191,18 @@ Messages, usage and repair:
 - The daemon sends a digest of each transcript to the hub, which shows it at
   `/pool/session/<id>` with a box that sends `ignite tell`.
   `ignite pool watch <ticket or session>` follows the same digest in a terminal,
-  read from the local logs (`--no-follow` prints what exists and exits). The
-  digest of a turn is one line for each message the worker wrote, each tool call
-  (its name and the first line of its input) and the turn's result, each cut to
-  2,000 characters. The daemon queues new lines in its outbox, so a hub outage
-  loses none. It forgets what it queued when it restarts and queues a running
-  turn's lines again, which the hub stores once, keyed by session, turn and line
-  number. `ignite pool list` shows each active worker's state and each CLI hold,
-  and `ignite doctor` warns when a configured provider has no program on the
-  daemon's `PATH`. Transcripts can hold secrets, so the hub serves them on the
-  Tailscale listener only.
+  read from the local logs (`--no-follow` prints what exists and exits). For a
+  session this machine does not run, it reads the hub's copy of the digest
+  instead (`GET /transcripts/<ticket or session>`), so it also follows a CLI
+  worker on another machine. The digest of a turn is one line for each message
+  the worker wrote, each tool call (its name and the first line of its input)
+  and the turn's result, each cut to 2,000 characters. The daemon queues new
+  lines in its outbox, so a hub outage loses none. It forgets what it queued
+  when it restarts and queues a running turn's lines again, which the hub stores
+  once, keyed by session, turn and line number. `ignite pool list` shows each
+  active worker's state and each CLI hold, and `ignite doctor` warns when a
+  configured provider has no program on the daemon's `PATH`. Transcripts can
+  hold secrets, so the hub serves them on the Tailscale listener only.
 
 A CLI worker's `ignite turn-ended` blocks if a process under the session is
 still running outside an `ignite` verb. The supervisor ends that process with
@@ -4589,7 +4591,8 @@ use of each finished model request (`POST /cloud/v1/usage`) and, at the turn end
 after `ignite land`, `ignite release` or `ignite close`, the whole transcript
 once (`PUT /cloud/v1/transcript`). It does nothing where there is no report
 token, so a checkout outside the cloud pays nothing, and it always exits 0 so
-that it never fails a turn.
+that it never fails a turn. `ignite pool watch <ticket>` follows a cloud session
+from the hub's copy of this digest.
 
 **The turn-end rule.** A container freezes about 4.5 minutes after a turn ends
 and kills every detached process, so nothing may outlive the turn. A worker runs

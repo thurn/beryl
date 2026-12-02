@@ -3,7 +3,7 @@
 use ignite_core::cli::{Hold, HoldReason, ProbeFailure, Slot, SlotState};
 use ignite_core::protocol::cli::{TranscriptKind, TranscriptLine};
 use ignite_core::protocol::client::Exit;
-use ignite_core::traits::Clock;
+use ignite_core::traits::{Clock, Hub as _};
 
 use super::cli_tests::cli;
 use super::tests::{rig, session, ticket_id};
@@ -106,6 +106,42 @@ fn line(turn: u32, index: u32, kind: TranscriptKind, text: &str) -> TranscriptLi
 }
 
 #[test]
+fn pool_watch_follows_a_session_the_hub_holds_when_the_pool_has_none() {
+    let rig = rig(&[]);
+    cli(&rig, 1);
+    let cloud = session("cloud-cse_0123456789abcdefghij");
+    let at = |index, kind, text: &str| TranscriptLine {
+        session: cloud.clone(),
+        ..line(1, index, kind, text)
+    };
+    rig.hub
+        .transcripts(&ignite_core::protocol::cli::TranscriptAppend {
+            machine: "cloud".parse().unwrap(),
+            lines: vec![
+                at(0, TranscriptKind::Assistant, "starting"),
+                at(1, TranscriptKind::Tool, "Bash: ignite status"),
+                at(2, TranscriptKind::Result, "success: done"),
+            ],
+            sessions: Vec::new(),
+        })
+        .unwrap();
+
+    let first = rig.pool(&["watch", "T.1"], None);
+    assert_eq!(first.exit, Exit::Success, "{}", first.text);
+    assert_eq!(
+        first.text,
+        "turn     1\nsay      starting\ntool     Bash: ignite status\nresult   success: done"
+    );
+    assert_eq!(first.json.as_ref().unwrap()["next"], 3);
+    let after = rig.pool(&["watch", "T.1", "--after", "2"], None);
+    assert_eq!(after.text, "result   success: done");
+
+    let unknown = rig.pool(&["watch", "T.9"], None);
+    assert_ne!(unknown.exit, Exit::Success);
+    assert!(unknown.text.contains("no CLI or cloud session"));
+}
+
+#[test]
 fn pool_watch_prints_the_lines_after_the_ones_already_shown() {
     let rig = rig(&[]);
     let fake = cli(&rig, 1);
@@ -133,5 +169,5 @@ fn pool_watch_prints_the_lines_after_the_ones_already_shown() {
 
     let unknown = rig.pool(&["watch", "T.9"], None);
     assert_ne!(unknown.exit, Exit::Success);
-    assert!(unknown.text.contains("no CLI session"));
+    assert!(unknown.text.contains("no CLI or cloud session"));
 }
