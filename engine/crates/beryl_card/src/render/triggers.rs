@@ -289,27 +289,32 @@ impl Ctx {
             }
         };
         let graveyard = format!("{} graveyard", self.zone_owner(trigger.whose));
-        match trigger.event {
-            TriggerEvent::PutIntoGraveyard { from } => {
-                let from = match from {
-                    None => "anywhere".to_owned(),
-                    Some(zone @ (Zone::Battlefield | Zone::Stack | Zone::Merged)) => {
-                        format!("the {}", zone_name(zone))
-                    }
-                    Some(zone @ (Zone::Exile | Zone::Nowhere)) => zone_name(zone).to_owned(),
-                    Some(zone @ (Zone::Library | Zone::Hand | Zone::Graveyard)) => {
-                        let whose = match trigger.whose {
-                            Players::You => "your",
-                            Players::EachPlayer => "a",
-                            _ => "their",
-                        };
-                        format!("{whose} {}", zone_name(zone))
-                    }
-                };
-                format!("{word} {card} is put into {graveyard} from {from}")
+        let TriggerEvent::PutIntoGraveyard { from } = trigger.event else {
+            return format!("{word} {card} leaves {graveyard}");
+        };
+        let from = match from {
+            None => "anywhere".to_owned(),
+            Some(zone @ (Zone::Battlefield | Zone::Stack | Zone::Merged)) => {
+                format!("the {}", zone_name(zone))
             }
-            _ => format!("{word} {card} leaves {graveyard}"),
-        }
+            Some(zone @ (Zone::Exile | Zone::Nowhere)) => zone_name(zone).to_owned(),
+            Some(zone @ (Zone::Library | Zone::Hand | Zone::Graveyard)) => {
+                let whose = match trigger.whose {
+                    Players::You => "your",
+                    Players::EachPlayer => "a",
+                    Players::EachOpponent
+                    | Players::Target(_)
+                    | Players::ControllerOf(_)
+                    | Players::OwnerOf(_)
+                    | Players::Enchanted
+                    | Players::ThatPlayer
+                    | Players::SubgameNonwinners
+                    | Players::EachOther(_) => "their",
+                };
+                format!("{whose} {}", zone_name(zone))
+            }
+        };
+        format!("{word} {card} is put into {graveyard} from {from}")
     }
 
     /// The player a trigger is about, and whether the verb after takes an "s": "you",

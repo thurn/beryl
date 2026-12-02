@@ -251,12 +251,12 @@ fn duration(trigger: &Trigger) -> Option<(&'static str, Kind, String, Trigger)> 
     ))
 }
 
-#[allow(clippy::too_many_lines)] // One arm per trigger event.
-fn triggers(trigger: &Trigger, ability: &Ability) -> Vec<(&'static str, Kind, String, Trigger)> {
+/// The neighbouring event of a trigger's, or `None` for an event that has none.
+fn neighbour_event(trigger: &Trigger) -> Option<TriggerEvent> {
     use TriggerEvent as Event;
     // Choose an event with the same kind of subject, and prefer adjacent timing for
     // step triggers. The engine matcher rejects combinations it would never read.
-    let event = match trigger.event {
+    Some(match trigger.event {
         Event::Enters | Event::Dies => Event::Leaves,
         // Without "untapped", a permanent that enters tapped triggers it too.
         Event::EntersUntapped => Event::Enters,
@@ -280,11 +280,12 @@ fn triggers(trigger: &Trigger, ability: &Ability) -> Vec<(&'static str, Kind, St
         | Event::Mutates
         | Event::TurnedFaceUp => Event::BecomesTarget,
         // From one zone or from anywhere, and arriving in a graveyard or leaving it.
-        Event::PutIntoGraveyard { from: Some(_) } => Event::PutIntoGraveyard { from: None },
+        Event::PutIntoGraveyard { from: Some(_) } | Event::LeavesGraveyard => {
+            Event::PutIntoGraveyard { from: None }
+        }
         Event::PutIntoGraveyard { from: None } => Event::PutIntoGraveyard {
             from: Some(beryl_card::Zone::Library),
         },
-        Event::LeavesGraveyard => Event::PutIntoGraveyard { from: None },
         Event::FirstStep(step) => Event::Step(step),
         Event::Takes(beryl_card::PlayerDesignation::Monarch) => {
             Event::Takes(beryl_card::PlayerDesignation::Initiative)
@@ -319,7 +320,13 @@ fn triggers(trigger: &Trigger, ability: &Ability) -> Vec<(&'static str, Kind, St
         // its own card as it is drawn: no other event makes it trigger. A room's ability
         // triggers as the venture marker moves into its room, and no other room's event is
         // one this room could have.
-        Event::Reflexive | Event::Miracle | Event::Room(_) => return Vec::new(),
+        Event::Reflexive | Event::Miracle | Event::Room(_) => return None,
+    })
+}
+
+fn triggers(trigger: &Trigger, ability: &Ability) -> Vec<(&'static str, Kind, String, Trigger)> {
+    let Some(event) = neighbour_event(trigger) else {
+        return Vec::new();
     };
     let subject = trigger_subject(trigger, ability);
     let mut out = vec![

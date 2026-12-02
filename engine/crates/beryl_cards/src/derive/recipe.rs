@@ -241,16 +241,7 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
             })
         }
         TriggerEvent::Discards => on(event, |player| Recipe::Discard(player, filter)),
-        // Its source put into a graveyard from the battlefield, or from anywhere.
-        TriggerEvent::PutIntoGraveyard {
-            from: None | Some(Zone::Battlefield),
-        } if matches!(event.subject, Subject::This) => {
-            vec![Recipe::RemoveSource, Recipe::Destroy(P1)]
-        }
-        // A discard puts a card into its owner's graveyard from their hand.
-        TriggerEvent::PutIntoGraveyard {
-            from: None | Some(Zone::Hand),
-        } => on(event, |player| Recipe::Discard(player, filter)),
+        TriggerEvent::PutIntoGraveyard { from } => graveyard(event, from, filter),
         // A draw outside the draw step reaches the second card of a turn, and an `n`th card
         // trigger it doesn't reach is a scenario in which nothing triggers.
         TriggerEvent::Draws(Draws::Each | Draws::Nth(_)) => on(event, Recipe::Draw),
@@ -271,10 +262,8 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
         // own card is revealed while it is drawn, which no recipe of another object reaches.
         // A room's ability triggers as its owner ventures, which the recipes of the
         // instruction that makes them venture reach.
-        // No recipe yet mills a library or takes a card out of a graveyard, so a card with one
-        // of these triggers shows it in scenarios of its own.
-        TriggerEvent::PutIntoGraveyard { .. }
-        | TriggerEvent::LeavesGraveyard
+        // No recipe yet takes a card out of a graveyard.
+        TriggerEvent::LeavesGraveyard
         | TriggerEvent::TurnedFaceUp
         | TriggerEvent::CastsFrom(_)
         | TriggerEvent::Reflexive
@@ -297,6 +286,19 @@ fn trigger(event: Trigger) -> Vec<Recipe> {
             ) => Recipe::WithoutPermanent(*filter),
             _ => Recipe::ObserveState,
         }],
+    }
+}
+
+/// The recipes of a card put into a graveyard from `from`, or from anywhere: its source dying,
+/// or a card discarded. No recipe yet mills a library, so a card whose trigger needs one shows
+/// it in scenarios of its own.
+fn graveyard(event: Trigger, from: Option<Zone>, filter: Filter) -> Vec<Recipe> {
+    match from {
+        None | Some(Zone::Battlefield) if matches!(event.subject, Subject::This) => {
+            vec![Recipe::RemoveSource, Recipe::Destroy(P1)]
+        }
+        None | Some(Zone::Hand) => on(event, |player| Recipe::Discard(player, filter)),
+        Some(_) => Vec::new(),
     }
 }
 
