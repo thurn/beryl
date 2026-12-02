@@ -1,27 +1,31 @@
-//! What one continuous effect does as its layer applies: what it applies to, found against
-//! the results of the layers before it, and the change it makes to each.
+//! What one continuous effect does as its layer applies: the change it makes to each
+//! permanent it applies to. Which permanents those are is in [`members`], and what the
+//! effect reads of the layers before it is in [`reads`].
 //!
 //! Implements: CR 205.1a, CR 305.7, CR 613.4
 
 mod filtering;
+mod members;
+mod reads;
 
 use beryl_kernel::derive::Rederive;
-use beryl_kernel::static_ability::{self, GraveyardScope, LayerResults, NoResults};
+use beryl_kernel::static_ability::{self, GraveyardScope};
 
 use beryl_card::{Amount, Modification, Words};
 
 use crate::bitboard::Bitboard;
 use crate::card::Objects;
 use crate::card::{BasicLandTypes, Colors, Keywords, Types};
-use crate::filter::Filter;
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
-use crate::state::{AbilityMask, Characteristics, Derived, GrantRow, GrantSource, LayerChange};
+use crate::state::{AbilityMask, Derived, GrantRow, GrantSource, LayerChange};
 use crate::table::GameTable;
 use filtering::passes;
 
 pub(crate) use filtering::filter_reads;
+pub(super) use members::{holds_from_base, static_members};
+pub(super) use reads::{amount_reads, existence_reads};
 
 /// Who reads a static ability as its layer applies: the controller of its permanent as the
 /// layers so far left it ("you", see [CR 109.5]: "For a static ability, this is the current
@@ -262,203 +266,6 @@ fn read<L: Layout>(
     })
 }
 
-/// The permanents `ability`, a static ability of the permanent at battlefield position `at`,
-/// applies to now, or none if its "as long as" does not hold. Both
-/// are read against the layer results so far ([CR 611.3a]): "A continuous effect generated
-/// by a static ability isn't 'locked in'; it applies at any given moment to whatever its
-/// text indicates." So "creatures you control" are the permanents that are creatures and
-/// controlled by the ability's controller after layers 2 to 6 have applied, when the effect
-/// applies in layer 7c ([CR 613.1]): "all applicable continuous effects are applied in a
-/// series of layers".
-///
-/// "You" is the controller of the permanent with the ability as the layers so far left it
-/// (see [CR 109.5]): "For a static ability, this is the current controller of the object it's
-/// on."
-///
-/// [CR 611.3a]: https://yawgatog.com/resources/magic-rules/#R6113a
-/// [CR 613.1]: https://yawgatog.com/resources/magic-rules/#R6131
-/// [CR 109.5]: https://yawgatog.com/resources/magic-rules/#R1095
-pub(super) fn static_members<L: Layout>(
-    s: &Rederive<'_, L>,
-    t: &GameTable,
-    at: usize,
-    ability: &'static beryl_card::Ability,
-    words: Words,
-) -> Bitboard<L::Slot> {
-    let slot = s.battlefield()[at];
-    let Some(spec) = ability.layer() else {
-        unreachable!("the recompute lists the static abilities that have a layer effect");
-    };
-    let so_far = SoFar {
-        s,
-        t,
-        at,
-        by: Reader {
-            you: s.rows()[at].controller,
-            words,
-        },
-    };
-    if spec
-        .condition
-        .as_ref()
-        .is_some_and(|condition| !static_ability::holds(s, at, condition, &so_far))
-    {
-        return Bitboard::EMPTY;
-    }
-    let members = match spec.affected {
-        Objects::This => Bitboard::single(slot),
-        Objects::AttachedTo => s
-            .object(slot)
-            .attached_to()
-            .filter(|&a| s.battlefield_position(a).is_some())
-            .map_or(Bitboard::EMPTY, Bitboard::single),
-        Objects::All { filter, .. } | Objects::Everywhere(filter) => so_far.select(filter),
-        // "Each other": never the permanent with the ability, whatever it has become.
-        Objects::Other(&Objects::All { filter, .. }) => {
-            let mut members = so_far.select(filter);
-            members.remove(slot);
-            members
-        }
-        Objects::Other(_)
-        | Objects::Target(_)
-        | Objects::Those
-        | Objects::TriggeredOn
-        | Objects::TriggeredOnIn(_)
-        | Objects::Carried
-        | Objects::CarriedYouControl
-        | Objects::ExiledWithThis
-        | Objects::LibraryTop { .. }
-        | Objects::ExceptThose(_)
-        | Objects::PutOntoBattlefieldWithThis
-        | Objects::Convoked
-        | Objects::InZoneOf { .. }
-        | Objects::CardsIn { .. }
-        | Objects::Paid(_) => {
-            unreachable!("the card table refuses a static ability on any other set")
-        }
-    };
-    if !members.is_empty() {
-        crate::coverage::hit(ability);
-    }
-    members
-}
-
-/// Whether a static ability's "as long as" holds, for one that reads only what the layers
-/// start from ([`static_ability::reads_results`] says no): the same before and after they
-/// run, so read as the recompute lists the ability.
-pub(super) fn holds_from_base<L: Layout>(
-    s: &Rederive<'_, L>,
-    at: usize,
-    condition: &beryl_card::Condition,
-) -> bool {
-    static_ability::holds(s, at, condition, &NoResults)
-}
-
-/// The layer results so far, read for the static ability of the permanent at position `at`
-/// by `by`.
-struct SoFar<'r, 'a, L: Layout> {
-    s: &'r Rederive<'a, L>,
-    t: &'r GameTable,
-    at: usize,
-    by: Reader,
-}
-
-impl<L: Layout> SoFar<'_, '_, L> {
-    fn passes_at(&self, filter: Filter, i: usize) -> bool {
-        passes(self.s, self.t, filter, i, self.by)
-    }
-
-    /// The permanents that pass `filter`. Resolve a subtype word once for the whole
-    /// battlefield so each permanent only tests its subtype bits.
-    fn select(&self, filter: Filter) -> Bitboard<L::Slot> {
-        match filter {
-            Filter::SubtypeWord(word) => {
-                let has = self.t.subtypes().has(word.read(&self.by.words));
-                self.select_rows(|row| has.of(row.subtypes))
-            }
-            Filter::Types(types) => self.select_rows(|row| row.types.intersects(types)),
-            Filter::All(
-                [Filter::Types(types), Filter::SubtypeWord(word)]
-                | [Filter::SubtypeWord(word), Filter::Types(types)],
-            ) => {
-                let has = self.t.subtypes().has(word.read(&self.by.words));
-                self.select_rows(|row| row.types.intersects(*types) && has.of(row.subtypes))
-            }
-            Filter::All(filters) => match filters.split_first() {
-                Some((&first, rest)) => rest.iter().fold(self.select(first), |members, &f| {
-                    if members.is_empty() {
-                        members
-                    } else {
-                        members & self.select(f)
-                    }
-                }),
-                None => self.select_rows(|_| true),
-            },
-            Filter::Any
-            | Filter::Keywords(_)
-            | Filter::Supertypes(_)
-            | Filter::ColorWords(_)
-            | Filter::Whose(_)
-            | Filter::Owned(_)
-            | Filter::Tapped
-            | Filter::AttackedThisTurn
-            | Filter::WithCounter(_)
-            | Filter::Token
-            | Filter::Named(_)
-            | Filter::ManaValueAtMost(_)
-            | Filter::PowerAtMost(_)
-            | Filter::ManaValueAtMostX
-            | Filter::ManaValueAtMostPower
-            | Filter::Not(_)
-            | Filter::AnyOf(_)
-            | Filter::InZone(_)
-            | Filter::Attacking => self
-                .s
-                .battlefield()
-                .iter()
-                .copied()
-                .enumerate()
-                .filter_map(|(i, slot)| self.passes_at(filter, i).then_some(slot))
-                .collect(),
-        }
-    }
-
-    fn select_rows(&self, matches: impl Fn(&Derived<L>) -> bool) -> Bitboard<L::Slot> {
-        self.s
-            .battlefield()
-            .iter()
-            .copied()
-            .zip(self.s.rows())
-            .filter_map(|(slot, row)| matches(row).then_some(slot))
-            .collect()
-    }
-}
-
-impl<L: Layout> LayerResults for SoFar<'_, '_, L> {
-    fn is(&self, filter: Filter) -> bool {
-        self.passes_at(filter, self.at)
-    }
-
-    fn own_hand(&self) -> u32 {
-        self.s.hand_size(self.by.you)
-    }
-
-    fn graveyard_types(&self, scope: GraveyardScope) -> usize {
-        self.s
-            .card_types_in_graveyard_scope(self.t, scope, Some(self.by.you))
-    }
-
-    fn any(&self, filter: Filter) -> bool {
-        filtering::any(self.s, self.t, filter, self.by)
-    }
-
-    fn count(&self, filter: Filter) -> usize {
-        (0..self.s.battlefield().len())
-            .filter(|&i| self.passes_at(filter, i))
-            .count()
-    }
-}
-
 /// Applies one change to the permanent at battlefield index `i`. [`Full`] if it removes an
 /// ability the permanent's mask has no place for ([`AbilityMask`]): all the abilities of a
 /// face with more than the mask is wide, or one past its width.
@@ -689,92 +496,6 @@ fn defined<L: Layout>(
             unreachable!("the card table refuses an amount the layers cannot read")
         }
     })
-}
-
-/// The characteristics finding whether a static ability with the continuous effect `spec`
-/// exists, and what it applies to, read of the layer results: whether its permanent has lost
-/// it, which only a removal of abilities changes; what its filter reads, for a set "each
-/// other" or not; and, for an "as long as" that reads the results, what filters read. The
-/// test of what may depend on what ([`super::dependency`]) and of whether the order of
-/// permanents entering together matters ([`super::together`]) both ask it, so the two never
-/// disagree.
-pub(super) fn existence_reads(spec: &beryl_card::LayerSpec) -> Characteristics {
-    let mut reads = Characteristics::REMOVES_ABILITIES;
-    if let Objects::All { filter, .. }
-    | Objects::Everywhere(filter)
-    | Objects::Other(&Objects::All { filter, .. }) = spec.affected
-    {
-        reads = reads.union(filter_reads(filter));
-    }
-    if (spec.condition.as_ref()).is_some_and(static_ability::reads_results) {
-        reads = reads.union(Characteristics::FILTERED);
-    }
-    reads
-}
-
-/// The characteristics a static ability's change reads to get its amounts as the layer applies,
-/// or the player it names.
-pub(super) fn amount_reads<L: Layout>(
-    spec: &beryl_card::LayerSpec,
-    change: LayerChange<L>,
-) -> Characteristics {
-    fn of(amount: &Amount) -> Characteristics {
-        match *amount {
-            Amount::CardTypesAmong(objects) => match GraveyardScope::of(objects) {
-                Some(GraveyardScope::Controller) => Characteristics::CONTROLLER,
-                Some(GraveyardScope::All) | None => Characteristics::NONE,
-            },
-            Amount::Fixed(_) | Amount::ManaValue(Objects::Those) => Characteristics::NONE,
-            Amount::Times(_, amount)
-            | Amount::Plus(_, amount)
-            | Amount::Half { of: amount, .. } => of(amount),
-            Amount::Count(&Objects::All { filter, .. }) => filter_reads(filter),
-            Amount::X
-            | Amount::ThatMany
-            | Amount::Carried
-            | Amount::ThoseOf(_)
-            | Amount::Count(_)
-            | Amount::Power(_)
-            | Amount::Toughness(_)
-            | Amount::ManaValue(_)
-            | Amount::Counters(..)
-            | Amount::PlayerCounters(..)
-            | Amount::Life(_)
-            | Amount::Most(..)
-            | Amount::SpellsCast(_)
-            | Amount::CardsDrawn(_)
-            | Amount::SpellsCastBefore => Characteristics::FILTERED,
-        }
-    }
-    let part = match change {
-        LayerChange::Read { part, .. } => part,
-        // A static "you control" reads its own permanent's controller ([`settle`]).
-        LayerChange::Control(_) => return Characteristics::CONTROLLER,
-        LayerChange::AddTypes(_)
-        | LayerChange::RemoveTypes(_)
-        | LayerChange::SetTypes(_)
-        | LayerChange::AddSubtype(_)
-        | LayerChange::SetLandTypes(_)
-        | LayerChange::AddKeywords(_)
-        | LayerChange::Grant(..)
-        | LayerChange::SetColors(_)
-        | LayerChange::AddColors(_)
-        | LayerChange::LoseAllAbilities
-        | LayerChange::LoseAbility(_)
-        | LayerChange::DefinedPower(_)
-        | LayerChange::SetBasePt(..)
-        | LayerChange::ModifyPt(..)
-        | LayerChange::SwitchPt
-        | LayerChange::SetSubtype(_)
-        | LayerChange::DefinedPt(..)
-        | LayerChange::AddProtection(_)
-        | LayerChange::GrantEscape
-        | LayerChange::Lend { .. } => return Characteristics::NONE,
-    };
-    match static_ability::amounts_of(spec, part) {
-        (power, None) => of(power),
-        (power, Some(toughness)) => of(power).union(of(toughness)),
-    }
 }
 
 /// Layer 7c's counters ([CR 613.4c]): "Effects and counters that modify power and/or

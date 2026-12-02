@@ -1,0 +1,101 @@
+//! The characteristics a static ability's continuous effect reads of the layer results:
+//! to find whether it exists and what it applies to, and to get the amounts it changes by.
+//!
+//! Implements: none. Read sets for the dependency and simultaneous-entry checks.
+
+use beryl_kernel::static_ability::{self, GraveyardScope};
+
+use beryl_card::Amount;
+
+use super::filter_reads;
+use crate::card::Objects;
+use crate::layout::Layout;
+use crate::state::{Characteristics, LayerChange};
+
+/// The characteristics finding whether a static ability with the continuous effect `spec`
+/// exists, and what it applies to, read of the layer results: whether its permanent has lost
+/// it, which only a removal of abilities changes; what its filter reads, for a set "each
+/// other" or not; and, for an "as long as" that reads the results, what filters read. The
+/// test of what may depend on what ([`super::dependency`]) and of whether the order of
+/// permanents entering together matters ([`super::together`]) both ask it, so the two never
+/// disagree.
+pub(in crate::continuous::layers) fn existence_reads(
+    spec: &beryl_card::LayerSpec,
+) -> Characteristics {
+    let mut reads = Characteristics::REMOVES_ABILITIES;
+    if let Objects::All { filter, .. }
+    | Objects::Everywhere(filter)
+    | Objects::Other(&Objects::All { filter, .. }) = spec.affected
+    {
+        reads = reads.union(filter_reads(filter));
+    }
+    if (spec.condition.as_ref()).is_some_and(static_ability::reads_results) {
+        reads = reads.union(Characteristics::FILTERED);
+    }
+    reads
+}
+
+/// The characteristics a static ability's change reads to get its amounts as the layer applies,
+/// or the player it names.
+pub(in crate::continuous::layers) fn amount_reads<L: Layout>(
+    spec: &beryl_card::LayerSpec,
+    change: LayerChange<L>,
+) -> Characteristics {
+    fn of(amount: &Amount) -> Characteristics {
+        match *amount {
+            Amount::CardTypesAmong(objects) => match GraveyardScope::of(objects) {
+                Some(GraveyardScope::Controller) => Characteristics::CONTROLLER,
+                Some(GraveyardScope::All) | None => Characteristics::NONE,
+            },
+            Amount::Fixed(_) | Amount::ManaValue(Objects::Those) => Characteristics::NONE,
+            Amount::Times(_, amount)
+            | Amount::Plus(_, amount)
+            | Amount::Half { of: amount, .. } => of(amount),
+            Amount::Count(&Objects::All { filter, .. }) => filter_reads(filter),
+            Amount::X
+            | Amount::ThatMany
+            | Amount::Carried
+            | Amount::ThoseOf(_)
+            | Amount::Count(_)
+            | Amount::Power(_)
+            | Amount::Toughness(_)
+            | Amount::ManaValue(_)
+            | Amount::Counters(..)
+            | Amount::PlayerCounters(..)
+            | Amount::Life(_)
+            | Amount::Most(..)
+            | Amount::SpellsCast(_)
+            | Amount::CardsDrawn(_)
+            | Amount::SpellsCastBefore => Characteristics::FILTERED,
+        }
+    }
+    let part = match change {
+        LayerChange::Read { part, .. } => part,
+        // A static "you control" reads its own permanent's controller ([`settle`]).
+        LayerChange::Control(_) => return Characteristics::CONTROLLER,
+        LayerChange::AddTypes(_)
+        | LayerChange::RemoveTypes(_)
+        | LayerChange::SetTypes(_)
+        | LayerChange::AddSubtype(_)
+        | LayerChange::SetLandTypes(_)
+        | LayerChange::AddKeywords(_)
+        | LayerChange::Grant(..)
+        | LayerChange::SetColors(_)
+        | LayerChange::AddColors(_)
+        | LayerChange::LoseAllAbilities
+        | LayerChange::LoseAbility(_)
+        | LayerChange::DefinedPower(_)
+        | LayerChange::SetBasePt(..)
+        | LayerChange::ModifyPt(..)
+        | LayerChange::SwitchPt
+        | LayerChange::SetSubtype(_)
+        | LayerChange::DefinedPt(..)
+        | LayerChange::AddProtection(_)
+        | LayerChange::GrantEscape
+        | LayerChange::Lend { .. } => return Characteristics::NONE,
+    };
+    match static_ability::amounts_of(spec, part) {
+        (power, None) => of(power),
+        (power, Some(toughness)) => of(power).union(of(toughness)),
+    }
+}
