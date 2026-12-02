@@ -81,6 +81,12 @@ def hub_path(cache: Path) -> Path:
     return ignite_home() / "hub" / "hub.db"
 
 
+def cloud_transcripts(cache: Path) -> Path:
+    """Where the hub keeps the transcripts cloud sessions posted: `cloud-transcripts/` beside
+    its database."""
+    return hub_path(cache).parent / "cloud-transcripts"
+
+
 def open_ignite_db(path: Path) -> sqlite3.Connection:
     if not path.exists():
         raise SourceError(f"no Ignite database at {path}")

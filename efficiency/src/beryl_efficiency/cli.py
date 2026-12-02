@@ -62,6 +62,7 @@ def sources() -> list[ingest.Source]:
         *ignite.ticket_sources(cache),
         claude.Sessions(paths.claude_sessions(), checkout, host),
         claude.Transcripts(paths.claude_projects(), checkout, host),
+        claude.CloudTranscripts(ignite.cloud_transcripts(cache)),
         codex.Rollouts(paths.codex_sessions(), checkout, host),
         agy.Transcripts(paths.agy_home(), checkout, host),
         commits.Commits.here(checkout),

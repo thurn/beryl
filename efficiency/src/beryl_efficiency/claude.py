@@ -500,6 +500,48 @@ class Transcripts(LineSource):
         return written + tokens.refresh(db, self.host, PROVIDER, tops)
 
 
+class CloudTranscripts(Transcripts):
+    """The transcripts that cloud sessions posted to the hub (`PUT /cloud/v1/transcript`),
+    read on the machine that runs the hub: `<directory>/<session>.jsonl`, redacted. Each
+    session is its own host, `cloud-<session>`, so its requests, dollars and windows are kept
+    apart from the machines' and reach the ticket page through the same `spend` export.
+    """
+
+    name = "claude-cloud"
+
+    def __init__(self, directory: Path) -> None:
+        super().__init__(directory, Path(), "")
+        self.directory = directory
+
+    def folders(self) -> list[Path]:
+        return [self.directory]
+
+    def files(self) -> list[Path]:
+        try:
+            return sorted(self.directory.glob("*.jsonl"))
+        except OSError:
+            return []
+
+    @staticmethod
+    def host_of(path: Path) -> str:
+        return f"cloud-{path.stem}"
+
+    def parse(self, path: Path, line: bytes) -> list[Row]:
+        self.host = self.host_of(path)
+        return super().parse(path, line)
+
+    def finish(self, db: windows.Connection, changed: list[Path]) -> int:
+        written = 0
+        for path in changed:
+            self.host = self.host_of(path)
+            found = [transcript_of(path)]
+            written += windows.derive(db, self.host, PROVIDER, found)
+            tops = [found[0][0]]
+            written += timing.refresh(db, self.host, PROVIDER, tops)
+            written += tokens.refresh(db, self.host, PROVIDER, tops)
+        return written
+
+
 def iso_from_milliseconds(value: object) -> str | None:
     if not isinstance(value, (int, float)):
         return None

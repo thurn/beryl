@@ -338,3 +338,21 @@ def test_ignite_start_opens_a_window_and_its_other_verbs_do_not() -> None:
     assert claude.enact_commands('ignite start "Fix the badge"') == []
     assert claude.enact_commands("ignite land -m done") == []
     assert claude.enact_commands("grep 'ignite start Tq44s' notes.txt") == []
+
+
+def test_cloud_transcripts_are_read_as_hosts_named_for_their_session(
+    tmp_path: Path,
+) -> None:
+    cloud = tmp_path / "hub" / "cloud-transcripts"
+    Transcript(cloud / "sess-1.jsonl").request(
+        "2026-11-15T10:00:00.000Z", "m1", usage=(3, 40, 500, 7)
+    ).save()
+    db = open_db(tmp_path)
+    ingest.ingest(db, [claude.CloudTranscripts(cloud)], HOST)
+    rows = db.execute(
+        "SELECT host, transcript, sum(input_tokens), sum(output_tokens) FROM requests "
+        "GROUP BY host, transcript"
+    ).fetchall()
+    assert [tuple(r) for r in rows] == [("cloud-sess-1", "sess-1", 3, 7)]
+    # A missing directory (a hub that has had no cloud session) reads nothing.
+    assert claude.CloudTranscripts(tmp_path / "none").files() == []
