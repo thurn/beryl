@@ -15,7 +15,7 @@ by := "uv run --quiet --project tools by"
 # The CPU the `search` profile builds for: a Cargo profile cannot set it (architecture §18).
 # Off Apple silicon, this machine's own.
 
-search_cpu := if os() == "macos" && arch() == "aarch64" { "-C target-cpu=apple-m4" } else { "-C target-cpu=native" }
+search_cpu := if os() == "macos" { if arch() == "aarch64" { "-C target-cpu=apple-m4" } else { "-C target-cpu=native" } } else { "-C target-cpu=native" }
 campaign_cpu := "-C target-cpu=" + env_var_or_default("BERYL_SEARCH_CPU", "native")
 
 # Low priority for long compute: utility QoS, under which macOS gives interactive work and
