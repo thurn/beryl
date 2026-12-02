@@ -47,10 +47,13 @@ install_packages() {
     || { timeout 60 apt-get update -qq > /dev/null 2>&1 \
       && DEBIAN_FRONTEND=noninteractive timeout 90 apt-get install -y -qq pkg-config libssl-dev openjdk-21-jdk-headless maven zstd valgrind > /dev/null 2>&1; }
 }
-# `ignite` is built from `origin/master`, never from the branch the session checked out. It is
-# kept as `$HOME/.ignite/bin/<commit>/ignite`, the layout of Ignite's executable store, so that
-# `ignite start` can tell which commit it was built from and build a newer one when
-# `origin/master` has changed Ignite since.
+# The snapshot's `ignite` is built from `origin/master`, never from the branch the session
+# checked out: a clone holds only branches, and master holds every released change to Ignite.
+# It is kept as `$HOME/.ignite/bin/<commit>/ignite`, the layout of Ignite's executable store, so
+# that `ignite start` can tell which commit it was built from. The daemons run the release ref
+# (`[repository] release`), which moves at each landing of Ignite's source, ahead of master, so
+# `ignite start` builds the release ref's `ignite` when it has changed Ignite since this commit
+# (ignite/crates/ignite_cli/src/cloud_version.rs).
 build_ignite() {
   [ -f "$REPO/ignite/Cargo.toml" ] || return 0
   local tree commit store
