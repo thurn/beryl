@@ -180,8 +180,17 @@ fn read_source<L: Layout>(
         };
         if n > 0 {
             kinds |= k;
-            debug_assert!(amount == 0 || amount == n);
-            amount = n;
+            if amount != 0 && amount != n {
+                // Mana abilities of different amounts and, with an intrinsic one, different
+                // kinds, as Ancient Tomb's {C}{C} under Urborg, Tomb of Yawgmoth's {B}: the
+                // class says the smaller amount of the union of their kinds, which never
+                // says that the source pays what it cannot (`capacity`'s rule for twins).
+                // It is a class of its own, as a conditional source is.
+                conditional = true;
+                amount = amount.min(n);
+            } else {
+                amount = n;
+            }
         }
     }
     if kinds == 0 {

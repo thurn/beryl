@@ -70,6 +70,7 @@ COUNTERS: Mapping[str, str] = {
     "Chorus": "CHORUS",
     "Level": "LEVEL",
     "Burden": "BURDEN",
+    "Charge": "CHARGE",
     "Energy": "ENERGY",
     "Experience": "EXPERIENCE",
     "Poison": "POISON",

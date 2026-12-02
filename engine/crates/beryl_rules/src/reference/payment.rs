@@ -5,10 +5,10 @@
 use crate::bitboard::Bitboard;
 use crate::card::{AbilityKind, CostAction, CostPart, Keywords, ManaCost, Types};
 use crate::ids::Seat;
-use crate::layout::Layout;
+use crate::layout::{Layout, Queue};
 use crate::mana::Paying;
 use crate::state::State;
-use crate::table::{Capability, GameTable};
+use crate::table::{Capability, GameTable, is_hand_mana};
 
 use super::{Units, controls, reference_pays, sequences, spendable};
 
@@ -142,6 +142,21 @@ fn reference_units<L: Layout>(
         if let Some(n) = amount.filter(|_| kinds != 0) {
             for _ in 0..n {
                 units.push(kinds).ok()?;
+            }
+        }
+    }
+    if t.can(Capability::HandMana) {
+        // A card in their hand whose mana ability exiles it makes its mana once, as the
+        // payment may activate it (see CR 605.3a): "A player may activate an activated mana
+        // ability whenever they have priority, whenever they are casting a spell or
+        // activating an ability that requires a mana payment, or whenever a rule or effect
+        // asks for a mana payment".
+        for &slot in s.hand_by_definition(player).as_slice() {
+            let Some((_, a)) = s.abilities(t, slot).find(|&(_, a)| is_hand_mana(a)) else {
+                continue;
+            };
+            for _ in 0..a.produces().amount {
+                units.push(a.produces().colors).ok()?;
             }
         }
     }

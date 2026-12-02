@@ -6,6 +6,17 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A land with two mana abilities of different amounts stopped a debug build.**
+  The mana solver's `read_source` (`beryl_rules`' `mana/sources/production.rs`)
+  asserted that every mana ability of a permanent makes the same amount. Ancient
+  Tomb ({C}{C}) under Urborg, Tomb of Yawgmoth, which makes it a Swamp that also
+  taps for {B}, made two amounts, so the asserting build panicked while the
+  oracle scenarios were generated. The class now takes the smaller amount of the
+  union of the kinds and is a class of its own, which never says a source pays
+  what it cannot. The guard is the generated scenarios of Ancient Tomb played in
+  `just card check`; the solver then pays at most one mana from such a land,
+  which is safe but not exact.
+
 - **A delayed "whenever a creature enters" ability could trigger on a discarded
   creature card.** The delayed-trigger store is offered every event that has a
   kind, and the trigger matcher's arms for "enters" and "discards"

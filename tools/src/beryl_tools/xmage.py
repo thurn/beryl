@@ -27,6 +27,7 @@ trace is what places each Beryl action as XMage commands:
 
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 from typing import cast
 
@@ -391,6 +392,18 @@ class Exporter:
                     continue
                 zone = "EXILED" if key == "exile" else key.upper()
                 names = cast(list[str], setup[key])
+                if key == "hand" and any(
+                    re.search(
+                        r"^Exile this card from your hand: Add ",
+                        self.cards.oracle.get(self.cards.printed_name(n), ""),
+                        re.M,
+                    )
+                    for n in names
+                ):
+                    # XMage's test player pays only from permanents: a card in a hand that
+                    # makes mana is never offered to its payment, and a cast command with
+                    # no source for the mana is refused.
+                    raise Unsupported("a mana ability of a card in a hand")
                 # XMage adds these cards to the top, so enter them bottom first.
                 for name in (
                     reversed(names) if key in ("graveyard", "library") else names
