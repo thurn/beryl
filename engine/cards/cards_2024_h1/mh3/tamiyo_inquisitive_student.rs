@@ -176,6 +176,7 @@ pub mod scenarios {
                 ME.tapped(Card::Island, 1),
             ]),
         Scenario::new("−3 returns a card that is not green without adding mana")
+            .interaction(&[Card::LightningBolt])
             .permanents(
                 P0,
                 &[Permanent::new(STUDENT)
