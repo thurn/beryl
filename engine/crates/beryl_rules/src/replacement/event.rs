@@ -58,6 +58,9 @@ pub(crate) struct Entry<L: Layout = Small> {
     pub preparation: Preparation,
     /// Its controller chose to pay the life an "unless you pay N life" replacement asks.
     pub pay_life: bool,
+    /// Its controller paid, before the move, the cost a replacement that lets it enter only
+    /// if paid asks: a land being played pays before it moves ([`replacement::cost_to_enter`]).
+    pub cost_paid: bool,
     /// What its spell was cast with that its abilities read, which it enters remembering
     /// ([`Memo`]): the kinds of cost paid, such as a kicker cost, and the value of X
     /// (see [CR 107.3m](https://yawgatog.com/resources/magic-rules/#R1073m)).
@@ -625,6 +628,12 @@ fn prepare_move<L: Layout>(
         return Ok(None);
     }
     let mut m = replacement::moving(s, t, sink, proposal)?;
+    if m.to == Zone::Battlefield && !m.entry.cost_paid && t.can(Capability::ChoosesAsEnters) {
+        let Some(paid) = replacement::paying_to_enter(s, t, sink, m)? else {
+            return Ok(None);
+        };
+        m = paid;
+    }
     if auras && m.to == Zone::Battlefield && m.entry.attach.is_none() {
         match replacement::enchants(s, t, sink, slot, m.entry)? {
             replacement::Enchants::NotAnAura => {}

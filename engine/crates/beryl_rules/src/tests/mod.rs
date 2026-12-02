@@ -76,6 +76,7 @@ mod mulligan;
 mod ninjutsu;
 mod opening_hand;
 mod outlet_payment;
+mod paid_entry;
 mod payment;
 mod phasing;
 mod phyrexian;

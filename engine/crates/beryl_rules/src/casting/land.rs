@@ -3,13 +3,17 @@
 //! Implements: CR 116.2a, CR 116.3, CR 305.1
 
 use crate::bitboard::Bitboard;
+use crate::decision::{Decision, Opt};
 use crate::engine::land_face;
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
-use crate::replacement::event::{self, Entry, Reason, Sink};
+use crate::replacement::{
+    self,
+    event::{self, Entry, Reason, Sink},
+};
 use crate::state::{Pending, State, Zone};
-use crate::table::GameTable;
+use crate::table::{Capability, GameTable};
 
 /// Plays a land: a special action that puts it onto the battlefield. A land that enters
 /// tapped unless its controller pays life asks them first, and one that chooses a value as it
@@ -52,8 +56,9 @@ pub(crate) fn play_land<L: Layout>(
     }
 }
 
-/// Puts the land being played onto the battlefield, or first asks for the value it chooses as
-/// it enters ([`Pending::EnterChoosing`]).
+/// Puts the land being played onto the battlefield, or first asks for the cost it enters only
+/// if its controller pays ([`Pending::EnterPaying`]) or the value it chooses as it enters
+/// ([`Pending::EnterChoosing`]).
 pub(crate) fn enter_or_choose<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
@@ -61,11 +66,135 @@ pub(crate) fn enter_or_choose<L: Layout>(
     slot: L::Slot,
     pay_life: bool,
 ) -> Result<(), Full> {
-    let entry = Entry {
+    if t.can(Capability::ChoosesAsEnters) && asks_cost(s, t, sink, slot, pay_life)? {
+        return Ok(());
+    }
+    choose_or_enter(s, t, sink, slot, pay_life)
+}
+
+/// Asks the controller of the land being played for the cost it enters only if they pay
+/// ([`Pending::EnterPaying`]): whether they pay an optional cost, or else which objects pay
+/// it. Returns whether the land has such a cost. One they cannot pay asks nothing: the land
+/// is put into its owner's graveyard ([`decline`]), and it was still played. Out of line:
+/// only a game with a card that chooses as it enters comes here.
+#[cold]
+#[inline(never)]
+fn asks_cost<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    slot: L::Slot,
+    pay_life: bool,
+) -> Result<bool, Full> {
+    let Some((cost, may)) = replacement::cost_to_enter(s, t, slot, played(s, t, slot), None)?
+    else {
+        return Ok(false);
+    };
+    if replacement::payable_with(s, t, s.turn().active(), slot, cost).is_none() {
+        decline(s, t, sink, slot)?;
+        return Ok(true);
+    }
+    s.ask(Pending::EnterPaying {
+        slot,
+        pay_life,
+        picked: (!may).then_some(Bitboard::EMPTY),
+    });
+    Ok(true)
+}
+
+/// Puts the land being played into its owner's graveyard instead of onto the battlefield: its
+/// cost to enter was not paid, so it never enters.
+fn decline<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    slot: L::Slot,
+) -> Result<(), Full> {
+    event::move_batch(
+        s,
+        t,
+        sink,
+        Bitboard::single(slot),
+        Zone::Graveyard,
+        Reason::Effect,
+        Entry::default(),
+    )
+}
+
+/// How the land being played in `slot` enters, before its replacements apply.
+fn played<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> Entry<L> {
+    Entry {
         face: land_face(s, t, slot).expect("a land face"),
         ..Entry::default()
+    }
+}
+
+/// The question of [`Pending::EnterPaying`]: while `picked` is `None`, whether to pay the cost
+/// the land in `slot` enters only if paid; then the next object to pay it with.
+pub(crate) fn paying_decision<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    picked: Option<Bitboard<L::Slot>>,
+) -> Result<Decision<L>, Full> {
+    let player = s.turn().active();
+    let (cost, _) = replacement::cost_to_enter(s, t, slot, played(s, t, slot), None)?
+        .expect("a land that enters only if paid");
+    let able = replacement::payable_with(s, t, player, slot, cost).unwrap_or(Bitboard::EMPTY);
+    match picked {
+        None => replacement::whether_to_enter(player, cost, able),
+        Some(picked) => Ok(replacement::pick_to_enter(s, player, cost, able, picked)),
+    }
+}
+
+/// Applies an answer to [`Pending::EnterPaying`]: a yes asks for the objects, and each object
+/// picked pays once there are enough, before the land enters. A no, or a cost that cannot
+/// be paid, puts the land into its owner's graveyard instead.
+pub(crate) fn answer_paying<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    slot: L::Slot,
+    pay_life: bool,
+    picked: Option<Bitboard<L::Slot>>,
+    answer: (Option<Opt<L>>, Option<L::Slot>),
+) -> Result<(), Full> {
+    let player = s.turn().active();
+    let (cost, _) = replacement::cost_to_enter(s, t, slot, played(s, t, slot), None)?
+        .expect("a land that enters only if paid");
+    let paying = match (picked, answer) {
+        (None, (Some(Opt::Yes), _)) => Some(Bitboard::EMPTY),
+        (Some(mut picked), (_, Some(object))) => {
+            picked.insert(object);
+            Some(picked)
+        }
+        _ => None,
     };
-    match crate::replacement::chosen_to_enter(s, t, slot, entry)? {
+    let Some(picked) = paying else {
+        return decline(s, t, sink, slot);
+    };
+    if !replacement::enough_to_enter::<L>(cost, picked) {
+        s.ask(Pending::EnterPaying {
+            slot,
+            pay_life,
+            picked: Some(picked),
+        });
+        return Ok(());
+    }
+    replacement::pay_to_enter(s, t, sink, slot, player, cost, picked)?;
+    choose_or_enter(s, t, sink, slot, pay_life)
+}
+
+/// Puts the land being played onto the battlefield, or first asks for the value it chooses as
+/// it enters ([`Pending::EnterChoosing`]).
+fn choose_or_enter<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    slot: L::Slot,
+    pay_life: bool,
+) -> Result<(), Full> {
+    match crate::replacement::chosen_to_enter(s, t, slot, played(s, t, slot))? {
         Some(kind) => {
             s.ask(Pending::EnterChoosing {
                 slot,
@@ -82,7 +211,8 @@ pub(crate) fn enter_or_choose<L: Layout>(
 /// of the player playing it, who is the active player
 /// (see [CR 305.3](https://yawgatog.com/resources/magic-rules/#R3053): "A player can’t play a land,
 /// for any reason, if it isn't their turn.") and need not be its owner when a permission lets
-/// them play it from exile.
+/// them play it from exile. A land that enters only if paid has been paid for by now: one not
+/// paid for never gets here.
 pub(crate) fn enter_played<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
@@ -101,9 +231,9 @@ pub(crate) fn enter_played<L: Layout>(
         Reason::Play,
         Entry {
             pay_life,
-            face: land_face(s, t, slot).expect("a land face"),
             controller,
-            ..Entry::default()
+            cost_paid: true,
+            ..played(s, t, slot)
         },
     )
 }

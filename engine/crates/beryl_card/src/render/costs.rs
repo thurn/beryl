@@ -60,7 +60,7 @@ impl Ctx {
 
     /// One part of a cost as an instruction, or `None` for one the cost says elsewhere: a
     /// loyalty change, or the tapping of a waterbend cost.
-    fn cost_part(&mut self, part: CostPart) -> Option<String> {
+    pub(super) fn cost_part(&mut self, part: CostPart) -> Option<String> {
         Some(match part {
             CostPart::This(CostAction::Tap) => "{T}".to_owned(),
             CostPart::This(CostAction::Sacrifice) => format!("sacrifice {}", self.this),

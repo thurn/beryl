@@ -43,6 +43,7 @@ mod draws;
 mod enchant;
 mod entering;
 pub mod event;
+mod paid_entry;
 pub(crate) mod protection;
 pub(crate) mod turns;
 
@@ -53,6 +54,10 @@ pub(crate) use entering::{
     pay_life_to_enter,
 };
 use entering::{entering, entering_copy, entering_destinations, entering_values, selected_copy};
+pub(crate) use paid_entry::{
+    cost_to_enter, enough as enough_to_enter, pay as pay_to_enter, payable_with, paying_to_enter,
+    pick as pick_to_enter, whether as whether_to_enter,
+};
 
 /// A move proposed for one object of a batch, before the state changes: the proposal the
 /// replacement effects of a move rewrite ([`moving`]). Where in a library it goes and why it
@@ -383,7 +388,8 @@ pub(crate) fn may_ask(t: &GameTable) -> bool {
 /// enters.
 ///
 /// A permanent makes such a choice only through a replacement effect of its own entering,
-/// "As this enters" or "enter as a copy" (see CR 614.12: "Such effects may come from the
+/// "As this enters", "enter as a copy" or "If this would enter, you may [pay a cost]
+/// instead" (see CR 614.12: "Such effects may come from the
 /// permanent itself if they affect only that permanent"), or as an Aura that enters other
 /// than by resolving as an Aura spell (see CR 303.4f: "If an Aura is entering the battlefield
 /// under a player's control by any means other than by resolving as an Aura spell, ... that
@@ -419,7 +425,10 @@ fn face_enters_choosing_or_aura(face: &crate::card::Face) -> bool {
         .contains(crate::card::Subtype::Aura)
         || face.abilities.iter().any(|a| {
             a.replacement().is_some_and(|r| {
-                matches!(r.rewrite, Rewrite::Choose(_) | Rewrite::EnterAsCopy { .. })
+                matches!(
+                    r.rewrite,
+                    Rewrite::Choose(_) | Rewrite::EnterAsCopy { .. } | Rewrite::EntersUnless { .. }
+                )
             })
         })
 }
@@ -474,8 +483,9 @@ fn body_may_enter_choosing<L: Layout>(
 }
 
 /// Whether the permanent spell of `entry` has a replacement effect of its own entering that
-/// asks its controller: a value it chooses as it enters ([`Rewrite::Choose`]) or a permanent
-/// it may enter as a copy of ([`Rewrite::EnterAsCopy`]). Read from its copiable values, which
+/// asks its controller: a value it chooses as it enters ([`Rewrite::Choose`]), a permanent
+/// it may enter as a copy of ([`Rewrite::EnterAsCopy`]) or a cost it enters only if they pay
+/// ([`Rewrite::EntersUnless`]). Read from its copiable values, which
 /// are what it enters with (see CR 614.12: "To determine which replacement effects apply and
 /// how they apply, check the characteristics of the permanent as it would exist on the
 /// battlefield"), as entering replacements are read (`entering`). An entry with no spell may ask.
@@ -490,8 +500,12 @@ fn enters_choosing<L: Layout>(s: &State<L>, t: &GameTable, entry: &StackEntry<L>
         return true;
     };
     s.copiable(spell.slot).face(t).abilities.iter().any(|a| {
-        a.replacement()
-            .is_some_and(|r| matches!(r.rewrite, Rewrite::Choose(_) | Rewrite::EnterAsCopy { .. }))
+        a.replacement().is_some_and(|r| {
+            matches!(
+                r.rewrite,
+                Rewrite::Choose(_) | Rewrite::EnterAsCopy { .. } | Rewrite::EntersUnless { .. }
+            )
+        })
     })
 }
 

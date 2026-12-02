@@ -428,8 +428,9 @@ impl<L: Layout> State<L> {
     /// The card in a shared zone that the open question is about, which was claimed for the
     /// player it enters the battlefield under while that question is asked.
     fn claimed_by_question(&self) -> Option<L::Slot> {
-        if let Pending::EnterPayingLife { slot, .. } | Pending::EnterChoosing { slot, .. } =
-            self.pending
+        if let Pending::EnterPayingLife { slot, .. }
+        | Pending::EnterChoosing { slot, .. }
+        | Pending::EnterPaying { slot, .. } = self.pending
         {
             Some(slot)
         } else {

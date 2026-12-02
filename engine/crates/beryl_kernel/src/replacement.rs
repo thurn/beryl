@@ -97,6 +97,9 @@ pub(crate) fn check(def: &CardDef) -> Result<Replaces, Unreplaced> {
                 | Rewrite::Choose(_)
                 | Rewrite::EnterAsCopy { .. },
             ) => {}
+            // The engine pays a discard from the hand or a sacrifice, of a number of objects.
+            (Replaced::ThisEnters, Rewrite::EntersUnless { cost, .. })
+                if cost.paid_to_enter().is_some() => {}
             (Replaced::Draw(players, _), Rewrite::Instead) => {
                 if !reads(&players) {
                     return Err(Unreplaced::Players);
@@ -180,6 +183,7 @@ pub(crate) fn check(def: &CardDef) -> Result<Replaces, Unreplaced> {
                 | Rewrite::Multiply(_)
                 | Rewrite::Plus(_)
                 | Rewrite::PreventAll
+                | Rewrite::EntersUnless { .. }
                 | Rewrite::EnterAsCopy { .. },
             ) => return Err(Unreplaced::Rewrite),
         }

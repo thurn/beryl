@@ -56,6 +56,15 @@ impl Ctx {
             (_, Rewrite::Choose(kind)) => {
                 vec![format!("as {this} enters, choose {}", chosen_kind(kind))]
             }
+            (_, Rewrite::EntersUnless { cost, may }) => {
+                let may = if may { "you may " } else { "" };
+                let cost = self.cost_part(*cost).unwrap_or_default();
+                vec![
+                    format!("if {this} would enter, {may}{cost} instead"),
+                    format!("if you do, put {this} onto the battlefield"),
+                    "if you don't, put it into its owner's graveyard".to_owned(),
+                ]
+            }
             (_, Rewrite::EnterAsCopy { of, except }) => vec![self.enter_as_copy(*of, except)],
             (Replaced::PutInto(&objects, zone), Rewrite::ToZone(instead)) => {
                 vec![self.replaced_put_into(objects, zone, instead)]
@@ -325,6 +334,7 @@ impl Count {
             | Rewrite::Dredge(_)
             | Rewrite::Choose(_)
             | Rewrite::PreventAll
+            | Rewrite::EntersUnless { .. }
             | Rewrite::EnterAsCopy { .. } => Count::Plus(0),
         }
     }

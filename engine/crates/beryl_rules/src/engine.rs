@@ -102,6 +102,7 @@ fn replay_paused<'a, L: Layout>(
         | Pending::TurningFaceUp { .. }
         | Pending::OrderEntered { .. }
         | Pending::EnterChoosing { .. }
+        | Pending::EnterPaying { .. }
         | Pending::ManaColor { .. }
         | Pending::Outlet { .. }
         | Pending::ManaType(_)

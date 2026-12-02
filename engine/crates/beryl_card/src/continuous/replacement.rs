@@ -2,6 +2,7 @@
 //! instead.
 
 use crate::Amount;
+use crate::cost::CostPart;
 use crate::counter::CounterKind;
 use crate::effect::Players;
 use crate::filter::Filter;
@@ -69,6 +70,23 @@ impl Replacement {
     /// Springs)
     pub const fn enters_tapped_unless_pay_life(n: u8) -> Replacement {
         Replacement::this_enters(Rewrite::EntersTappedUnlessPayLife(n))
+    }
+
+    /// "If this would enter, [cost] instead. If you do, put this onto the battlefield. If you
+    /// don't, put it into its owner's graveyard." (Lotus Vale, Scorched Ruins: "sacrifice two
+    /// untapped lands"). Its controller pays the cost if they can, and it never enters if they
+    /// can't. The cost is the discard of cards from their hand or the sacrifice of permanents
+    /// they control, a number of them that a filter accepts: the engine's card table refuses any
+    /// other.
+    pub const fn enters_unless(cost: &'static CostPart) -> Replacement {
+        Replacement::this_enters(Rewrite::EntersUnless { cost, may: false })
+    }
+
+    /// "If this would enter, you may [cost] instead. If you do, put this onto the battlefield.
+    /// If you don't, put it into its owner's graveyard." (Mox Diamond: "discard a land card").
+    /// As [`Replacement::enters_unless`], but its controller may decline to pay.
+    pub const fn enters_unless_you_may(cost: &'static CostPart) -> Replacement {
+        Replacement::this_enters(Rewrite::EntersUnless { cost, may: true })
     }
 
     /// "This enters with N [kind] counters on it" (Dark Depths), or "with X [kind] counters"
@@ -346,6 +364,10 @@ pub enum Rewrite {
     /// the battlefield, so every permanent it counts is another one, and a permanent entering
     /// at the same time is not counted.
     EntersTappedUnlessYouControl(u8, &'static Filter),
+    /// As it would enter, its controller pays `cost` instead, or may if `may`; if they don't
+    /// or can't, it is put into its owner's graveyard and never enters
+    /// ([`Replacement::enters_unless`]).
+    EntersUnless { cost: &'static CostPart, may: bool },
     /// Its controller may pay N life as it enters; if they don't, it enters tapped. Whoever
     /// puts it onto the battlefield asks its controller first.
     EntersTappedUnlessPayLife(u8),

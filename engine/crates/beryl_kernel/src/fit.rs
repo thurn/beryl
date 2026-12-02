@@ -416,6 +416,7 @@ impl<L: Layout> State<L> {
             | Pending::TurningFaceUp { .. }
             | Pending::OrderEntered { .. }
             | Pending::EnterChoosing { .. }
+            | Pending::EnterPaying { .. }
             | Pending::ManaColor { .. }
             | Pending::Outlet { .. }
             | Pending::ManaType(_)

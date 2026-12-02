@@ -284,6 +284,7 @@ impl Scope<'_> {
                 | Rewrite::Multiply(_)
                 | Rewrite::Plus(_)
                 | Rewrite::PreventAll
+                | Rewrite::EntersUnless { .. }
                 | Rewrite::EnterAsCopy { .. } => Ok(()),
                 Rewrite::EntersWithCounters(..) => Err(Malformed::EntersWith),
             },

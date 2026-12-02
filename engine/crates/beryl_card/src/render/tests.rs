@@ -14,6 +14,7 @@ mod library;
 mod life;
 mod mana;
 mod opening;
+mod paid_entry;
 mod protection;
 mod sacrifice;
 mod upkeep;

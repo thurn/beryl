@@ -165,6 +165,37 @@ impl CostPart {
         )
     }
 
+    /// The action and the objects of a part that a permanent's controller may pay as it would
+    /// enter ([`crate::Rewrite::EntersUnless`]): a number of cards discarded from their hand,
+    /// or of permanents they control sacrificed. `None` for any other part.
+    pub const fn paid_to_enter(&self) -> Option<(CostAction, &Chosen)> {
+        match self {
+            Self::Chosen(
+                action @ CostAction::Discard,
+                chosen @ Chosen {
+                    zone: Zone::Hand,
+                    measure: Measure::Count(1..),
+                    ..
+                },
+            )
+            | Self::Chosen(
+                action @ CostAction::Sacrifice,
+                chosen @ Chosen {
+                    zone: Zone::Battlefield,
+                    measure: Measure::Count(1..),
+                    ..
+                },
+            ) => Some((*action, chosen)),
+            Self::This(_)
+            | Self::Chosen(..)
+            | Self::Loyalty(_)
+            | Self::Life(_)
+            | Self::OneOf(_)
+            | Self::DiscardHand
+            | Self::PayCounters(..) => None,
+        }
+    }
+
     /// "{T}" (CR 107.5).
     pub const TAP: CostPart = CostPart::This(CostAction::Tap);
     /// "Sacrifice this permanent".

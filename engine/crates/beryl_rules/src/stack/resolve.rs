@@ -109,6 +109,7 @@ fn resolve_top<L: Layout>(
         | Pending::TurningFaceUp { .. }
         | Pending::OrderEntered { .. }
         | Pending::EnterChoosing { .. }
+        | Pending::EnterPaying { .. }
         | Pending::ManaColor { .. }
         | Pending::Outlet { .. }
         | Pending::ManaType(_)

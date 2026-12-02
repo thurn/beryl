@@ -191,9 +191,11 @@ pub(super) fn entering<L: Layout>(
                 sink.chosen.push((slot, value))?;
             }
             // `EnterAsCopy` is applied first ([`copy_to_enter`]); a copied one finds the event
-            // already modified by a copy effect, which it is one of (CR 614.5). The card table
-            // holds no other rewrite of entering.
+            // already modified by a copy effect, which it is one of (CR 614.5). `EntersUnless`
+            // is applied last, by whatever moves the permanent, which can pay its cost
+            // ([`super::paying_to_enter`]). The card table holds no other rewrite of entering.
             Rewrite::EnterAsCopy { .. }
+            | Rewrite::EntersUnless { .. }
             | Rewrite::None
             | Rewrite::ToZone(_)
             | Rewrite::Instead
@@ -346,6 +348,7 @@ fn copy_to_enter<L: Layout>(
                 | Rewrite::MaySkipTurnToUntap
                 | Rewrite::Multiply(_)
                 | Rewrite::PreventAll
+                | Rewrite::EntersUnless { .. }
                 | Rewrite::Plus(_) => None,
             })
     else {
@@ -454,6 +457,7 @@ fn life_asked(face: &crate::card::Face) -> Option<(AbilityIx, u8)> {
             | Rewrite::Multiply(_)
             | Rewrite::PreventAll
             | Rewrite::Plus(_)
+            | Rewrite::EntersUnless { .. }
             | Rewrite::EnterAsCopy { .. } => None,
         })
 }
@@ -540,6 +544,7 @@ fn chooses(face: &crate::card::Face) -> Option<(AbilityIx, ChosenKind)> {
             | Rewrite::Multiply(_)
             | Rewrite::PreventAll
             | Rewrite::Plus(_)
+            | Rewrite::EntersUnless { .. }
             | Rewrite::EnterAsCopy { .. } => None,
         })
 }

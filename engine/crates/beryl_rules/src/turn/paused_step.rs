@@ -69,6 +69,7 @@ pub(crate) fn step_actions<L: Layout>(
         | Pending::TurningFaceUp { .. }
         | Pending::OrderEntered { .. }
         | Pending::EnterChoosing { .. }
+        | Pending::EnterPaying { .. }
         | Pending::ManaColor { .. }
         | Pending::Outlet { .. }
         | Pending::ManaType(_)

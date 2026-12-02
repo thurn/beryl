@@ -72,7 +72,8 @@ pub enum Capability {
     Dredge,
     /// A card chooses a value as it enters ([`beryl_card::Replacement::choose_as_enters`]),
     /// may enter as a copy of a permanent it chooses
-    /// ([`beryl_card::Replacement::enter_as_copy`]), or is an Aura, which chooses what it
+    /// ([`beryl_card::Replacement::enter_as_copy`]), enters only if its controller pays a
+    /// cost ([`beryl_card::Replacement::enters_unless`]), or is an Aura, which chooses what it
     /// enchants as it enters other than as a resolving Aura spell (see CR 303.4f): a choice that
     /// may come up wherever a permanent enters, so every resolution runs where it can pause for
     /// it (`beryl_rules`' `resolve`).
@@ -172,9 +173,10 @@ pub enum Capability {
     /// ([`beryl_card::Ability::cast_from_graveyard_each_turn`]), so priority decisions look in
     /// graveyards for spells it permits and the permanents remember using it.
     CastsFromGraveyard,
-    /// A card chooses a value as it enters ([`beryl_card::Replacement::choose_as_enters`]) or
+    /// A card chooses a value as it enters ([`beryl_card::Replacement::choose_as_enters`]),
     /// may enter as a copy of a permanent it chooses
-    /// ([`beryl_card::Replacement::enter_as_copy`]). A permanent spell whose face has such a
+    /// ([`beryl_card::Replacement::enter_as_copy`]) or enters only if its controller pays a
+    /// cost ([`beryl_card::Replacement::enters_unless`]). A permanent spell whose face has such a
     /// replacement then asks as it resolves, so `beryl_rules`' `resolve` reads the face of
     /// each resolving permanent spell, and runs those that ask where they can pause. An Aura
     /// alone sets [`Capability::ChoosesAsEnters`] but not this one: a resolving Aura spell
@@ -625,7 +627,7 @@ fn replacement_capabilities(replacement: &Replacement) -> Capabilities {
     }
     if matches!(
         replacement.rewrite,
-        Rewrite::Choose(_) | Rewrite::EnterAsCopy { .. }
+        Rewrite::Choose(_) | Rewrite::EnterAsCopy { .. } | Rewrite::EntersUnless { .. }
     ) {
         found |= Capability::ChoosesAsEnters.bit() | Capability::ChoosesAsSpellResolves.bit();
     }

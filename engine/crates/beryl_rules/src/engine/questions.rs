@@ -4,7 +4,9 @@
 
 use crate::bitboard::Bitboard;
 use crate::card::{ChosenKind, FaceIx, Prompt, Purpose, Types};
-use crate::casting::land::{enter_or_choose, enter_played, permitted_lands};
+use crate::casting::land::{
+    answer_paying, enter_or_choose, enter_played, paying_decision, permitted_lands,
+};
 use crate::decision::{Answers, Candidates, Choice, Decision, DecisionKind, OPTIONS, Opt, Refusal};
 use crate::fixed::Full;
 use crate::game::{companion, start};
@@ -100,6 +102,7 @@ pub(crate) fn decision<L: Layout>(
             Prompt::new(Purpose::PayLife).count(u16::from(life)),
         )?
         .about(Bitboard::single(slot))),
+        Pending::EnterPaying { slot, picked, .. } => paying_decision(s, t, slot, picked),
         // The question is about the permanent whose mana ability is being activated.
         Pending::ManaColor { slot, .. } => catalog::decision_among(
             t,
@@ -419,6 +422,18 @@ pub(super) fn perform_machine<L: Layout>(
             let pay = d.candidates.option(c) == Some(Opt::Yes);
             act(s, &mut x.events, d.player, None);
             let done = enter_or_choose(s, t, &mut x.events, slot, pay);
+            x.events.leave();
+            done
+        }
+        Pending::EnterPaying {
+            slot,
+            pay_life,
+            picked,
+        } => {
+            s.settle_question();
+            let answer = (d.candidates.option(c), d.candidates.object(c));
+            act(s, &mut x.events, d.player, None);
+            let done = answer_paying(s, t, &mut x.events, slot, pay_life, picked, answer);
             x.events.leave();
             done
         }

@@ -1,0 +1,174 @@
+//! The open question in another layout: a part of [`super::Relayout`].
+//!
+//! Implements: none. Converts the open question between storage layouts.
+
+use crate::layout::{Layout, Queue};
+use crate::pending::LethalAssignment;
+use crate::state::{CastStep, Casting, PayingObjects, Pending};
+
+use super::{Relayout, bits, number, queue, slot};
+
+impl<L: Layout> Relayout for Pending<L> {
+    type In<M: Layout> = Pending<M>;
+
+    #[allow(clippy::too_many_lines)]
+    fn relayout<M: Layout>(&self) -> Pending<M> {
+        match self {
+            Pending::None => Pending::None,
+            &Pending::PlayOrDraw { chooser } => Pending::PlayOrDraw { chooser },
+            Pending::Mulligans => Pending::Mulligans,
+            Pending::Discard => Pending::Discard,
+            &Pending::LegendRule { kept } => Pending::LegendRule { kept: bits(kept) },
+            &Pending::OrderEntered { group } => Pending::OrderEntered { group: bits(group) },
+            &Pending::EnterPayingLife { slot: s, life } => Pending::EnterPayingLife {
+                slot: slot(s),
+                life,
+            },
+            &Pending::EnterChoosing {
+                slot: s,
+                kind,
+                pay_life,
+            } => Pending::EnterChoosing {
+                slot: slot(s),
+                kind,
+                pay_life,
+            },
+            &Pending::EnterPaying {
+                slot: s,
+                pay_life,
+                picked,
+            } => Pending::EnterPaying {
+                slot: slot(s),
+                pay_life,
+                picked: picked.map(bits),
+            },
+            &Pending::ManaColor { slot: s, ability } => Pending::ManaColor {
+                slot: slot(s),
+                ability,
+            },
+            &Pending::Outlet {
+                slot: s,
+                ability,
+                paid,
+            } => Pending::Outlet {
+                slot: slot(s),
+                ability,
+                paid: paid.map(slot),
+            },
+            Pending::ManaType(choice) => Pending::ManaType(crate::state::ManaType {
+                source: choice.source.relayout(),
+                player: choice.player,
+                kinds: choice.kinds,
+                remaining: choice.remaining,
+                per_choice: choice.per_choice,
+                production: choice.production,
+            }),
+            &Pending::ManaPrice {
+                slot: s,
+                ability,
+                remaining,
+            } => Pending::ManaPrice {
+                slot: slot(s),
+                ability,
+                remaining,
+            },
+            &Pending::Companion { chooser } => Pending::Companion { chooser },
+            &Pending::CompanionPayment { player, remaining } => {
+                Pending::CompanionPayment { player, remaining }
+            }
+            &Pending::ArrangePiles { group } => Pending::ArrangePiles { group: bits(group) },
+            &Pending::DeclareAttackers { attacker } => Pending::DeclareAttackers {
+                attacker: attacker.map(slot),
+            },
+            &Pending::PayingToAttack { remaining } => Pending::PayingToAttack { remaining },
+            &Pending::DeclareBlockers { blocker } => Pending::DeclareBlockers {
+                blocker: blocker.map(slot),
+            },
+            Pending::CombatDamage {
+                source,
+                done,
+                lethal,
+            } => Pending::CombatDamage {
+                source: slot(*source),
+                done: bits(*done),
+                lethal: queue(lethal.as_slice(), |choice| LethalAssignment {
+                    source: slot(choice.source),
+                    target: slot(choice.target),
+                }),
+            },
+            Pending::ExactCombatDamage(dividing) => Pending::ExactCombatDamage(dividing.relayout()),
+            &Pending::Casting(c) => Pending::Casting(Casting {
+                player: c.player,
+                kind: c.kind,
+                step: match c.step {
+                    CastStep::X => CastStep::X,
+                    CastStep::Phyrexian => CastStep::Phyrexian,
+                    CastStep::Modes(picks) => CastStep::Modes(picks),
+                    CastStep::TargetCount => CastStep::TargetCount,
+                    CastStep::DivideDamage {
+                        place,
+                        remaining,
+                        most,
+                    } => CastStep::DivideDamage {
+                        place,
+                        remaining,
+                        most,
+                    },
+                    CastStep::Target { left } => CastStep::Target { left },
+                    CastStep::Plan => CastStep::Plan,
+                    CastStep::Manual { remaining } => CastStep::Manual {
+                        remaining: remaining.map_generic(number),
+                    },
+                    CastStep::Outlet {
+                        slot: outlet,
+                        ability,
+                        paid,
+                        remaining,
+                    } => CastStep::Outlet {
+                        slot: slot(outlet),
+                        ability,
+                        paid: paid.map(slot),
+                        remaining: remaining.map(|cost| cost.map_generic(number)),
+                    },
+                    CastStep::Objects(p) => CastStep::Objects(PayingObjects {
+                        part: p.part,
+                        graveyard_from: p.graveyard_from,
+                        chosen: bits(p.chosen),
+                        left: p.left,
+                    }),
+                },
+                spec: c.spec,
+                substituted: c.substituted,
+                paid_colors: c.paid_colors,
+                from: c.from,
+                from_graveyard_permission: c.from_graveyard_permission,
+                phyrexian_life: c.phyrexian_life,
+            }),
+            Pending::Resolving(r) => Pending::Resolving(r.relayout()),
+            Pending::StepActions(r) => Pending::StepActions(r.relayout()),
+            Pending::TurnStart(r) => Pending::TurnStart(r.relayout()),
+            &Pending::TurningFaceUp {
+                slot: s,
+                cost,
+                payment,
+            } => {
+                use crate::pending::FaceUpPayment;
+                let payment = match payment {
+                    FaceUpPayment::ChooseCost { morph } => FaceUpPayment::ChooseCost { morph },
+                    FaceUpPayment::Mana(remaining) => FaceUpPayment::Mana(remaining),
+                    FaceUpPayment::Objects(p) => FaceUpPayment::Objects(PayingObjects {
+                        part: p.part,
+                        graveyard_from: p.graveyard_from,
+                        chosen: bits(p.chosen),
+                        left: p.left,
+                    }),
+                };
+                Pending::TurningFaceUp {
+                    slot: slot(s),
+                    cost,
+                    payment,
+                }
+            }
+        }
+    }
+}
