@@ -622,11 +622,12 @@ survive each other's restarts.
 - **The hub** runs on jarvis as a login service of its own, `ignite hub`,
   started from `bin/current`. It serves the shared database over HTTPS on the
   Tailscale network (`IGNITE_HUB_LISTEN`), and a read-only copy for the public
-  address (`IGNITE_HUB_PUBLIC_LISTEN`), and does nothing else. The public copy
-  serves the dashboard's pages and, of the API, only the change feed their
-  script follows; every other API route answers 404 there. So a daemon restart
-  or crash loop on jarvis never takes the hub away from the other machines, and
-  the hub's own restart takes well under a second.
+  address (`IGNITE_HUB_PUBLIC_LISTEN`, `[hub] public_url`), and does nothing
+  else. The public copy serves the dashboard's pages and, of the API, only the
+  change feed their script follows and downloads of build artifacts; every other
+  API route answers 404 there. So a daemon restart or crash loop on jarvis never
+  takes the hub away from the other machines, and the hub's own restart takes
+  well under a second.
 
 How the executable is installed and kept current:
 
@@ -3900,6 +3901,31 @@ saw.
   `/bugfix` releases the epic by setting its allocation to 1. A standalone
   report starts at allocation zero for review. `by bugs attach` adds images to
   tickets filed earlier that have no attachment.
+
+### Build artifacts
+
+The hub keeps large build files that hold nothing secret, such as the prebuilt
+test oracles, so that a machine without a token, such as a cloud container's
+setup script, can download them.
+
+- **Storage.** Each artifact is one file in an `artifacts/` directory beside
+  `hub.db`, named `<kind>-<key>.tar.zst` or `.tar.gz`, such as
+  `oracles-<pins hash>.tar.zst`. The kind is lowercase letters, digits and
+  hyphens, and the key letters and digits. There are no rows: the directory is
+  the record, and a file's modification time says when it was uploaded.
+- **Serving.** `PUT /artifacts/<name>` uploads one on the private listener with
+  a machine's write token, replacing an artifact of the same name.
+  `GET /artifacts/<name>` downloads one on either listener, including the public
+  one at `[hub] public_url`. Both are streamed, never held in memory.
+  `GET /artifacts` lists them, on the private listener only.
+- **Budget and removal.** `[hub] artifact_budget_gb` (default 10) caps the
+  total, and an upload that would pass it is refused with 507. Upkeep keeps the
+  newest 3 artifacts of each kind, deletes the rest, and over the budget deletes
+  the oldest kept ones except the newest of each kind. It deletes an upload's
+  temporary file once it has not been written for an hour.
+- **Commands.** `ignite artifact put <file> [--name <name>]` uploads a file
+  (under its own name by default) and `ignite artifact list` lists the
+  artifacts.
 
 ### Scheduled tickets
 

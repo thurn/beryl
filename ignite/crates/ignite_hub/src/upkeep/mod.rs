@@ -33,6 +33,8 @@
 //!   (`ignite_store::hub::cloud_tokens::revoke_unheld` and `delete_expired`);
 //! - once an hour, removes the attachment files of tickets closed long ago or beyond the
 //!   budget, and files a ticket when open tickets alone fill it ([`attachments`]);
+//! - keeps the newest build artifacts of each kind within their budget, and deletes uploads
+//!   abandoned an hour ago (`crate::artifacts::ArtifactFiles::tidy`);
 //! - once an hour, measures each machine's speed from the last week's check records, which
 //!   dispatch uses to send work that holds `master` back to the fastest machine
 //!   (`ignite_store::hub::machine_speeds`);
@@ -151,6 +153,8 @@ pub struct UpkeepReport {
     pub landings_frozen: Option<bool>,
     /// Tickets whose attachment files were removed.
     pub attachments_removed: Vec<String>,
+    /// Build artifacts and abandoned uploads deleted ([`crate::artifacts::ArtifactFiles::tidy`]).
+    pub artifacts_deleted: Vec<String>,
     pub snapshot: Option<PathBuf>,
     pub export: Option<PathBuf>,
 }
@@ -166,6 +170,8 @@ pub struct Upkeep {
     /// The attachment files to keep within their budget; `None` tidies none.
     attachments: Option<crate::attachments::AttachmentFiles>,
     last_tidy: Option<Timestamp>,
+    /// The build artifacts to keep to the newest of each kind; `None` tidies none.
+    artifacts: Option<crate::artifacts::ArtifactFiles>,
 }
 
 impl Upkeep {
@@ -185,6 +191,7 @@ impl Upkeep {
             last_export_day,
             attachments: None,
             last_tidy: None,
+            artifacts: None,
         })
     }
 
@@ -199,6 +206,13 @@ impl Upkeep {
     #[must_use]
     pub fn with_attachments(mut self, files: crate::attachments::AttachmentFiles) -> Self {
         self.attachments = Some(files);
+        self
+    }
+
+    /// The same upkeep, also tidying the build artifacts `files` on every pass.
+    #[must_use]
+    pub fn with_artifacts(mut self, files: crate::artifacts::ArtifactFiles) -> Self {
+        self.artifacts = Some(files);
         self
     }
 
@@ -271,6 +285,15 @@ impl Upkeep {
                 report.attachments_removed = tidied.removed;
                 note(&mut report, tidied.filed.into_iter().collect());
             }));
+        }
+        // Listing one directory of a few files is cheap enough for every pass.
+        if let Some(files) = &self.artifacts {
+            match files.tidy(now) {
+                Ok(deleted) => report.artifacts_deleted = deleted,
+                Err(error) => keep(Err(StoreError::Invalid(format!(
+                    "tidying the build artifacts: {error}"
+                )))),
+            }
         }
         // After every step that files, so a ticket filed on this pass opens on the same pass.
         keep(source_release::release(conn, now).map(|_| ()));

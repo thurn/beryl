@@ -2,6 +2,7 @@
 //! verbs, which work while the daemon is down) or sends it to the machine's daemon.
 
 mod args;
+mod artifact;
 mod client;
 mod emergency;
 mod flaky;
@@ -104,6 +105,7 @@ fn answer(cli: &Cli, raw: &[String]) -> Reply {
         Command::Gate { command } => replay::run(command, &current_dir()),
         // Answered here from the hub, like the ticket verbs.
         Command::Flaky { command } => flaky::run(command),
+        Command::Artifact { command } => artifact::run(command),
         // Answered here, so a worker can read the `machine` topic while the daemon is down.
         Command::Guide { topic } => ignite_core::guide::reply(topic.as_deref()),
         // Answered here from the nearest `ignite.toml`, so it works while the daemon is down.

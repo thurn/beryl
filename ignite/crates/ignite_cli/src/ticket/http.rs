@@ -222,6 +222,40 @@ impl Hub {
         })
     }
 
+    /// `PUT path` with the file at `file` as the body, streamed, so a file of gigabytes is never
+    /// held in memory. It is sent once: an upload takes as long as it takes, and repeating a
+    /// large one after an unclear failure is the caller's choice.
+    pub fn put_file(&self, path: &[&str], file: &Path) -> Result<Response> {
+        let token = self
+            .token
+            .as_deref()
+            .ok_or_else(|| usage("no write token: run `ignite install`, or set IGNITE_TOKEN"))?;
+        let body =
+            std::fs::File::open(file).map_err(|e| usage(format!("{}: {e}", file.display())))?;
+        let url = self.url(path, &[]);
+        let result = self
+            .agent
+            .put(&url)
+            .header("Authorization", &format!("Bearer {token}"))
+            .header("X-Actor", &self.actor)
+            .header("Content-Type", "application/octet-stream")
+            .send(body);
+        let mut response = match result {
+            Ok(response) => response,
+            Err(error) => return Err(transport_failure(&error, true, &url)?),
+        };
+        let status = response.status().as_u16();
+        let text = response
+            .body_mut()
+            .read_to_string()
+            .map_err(|error| Failure::new(Exit::Unreachable, error))?;
+        if (200..300).contains(&status) {
+            Ok(Response { body: text })
+        } else {
+            Err(http_failure(status, &text))
+        }
+    }
+
     /// `GET path?query`, answering the body's bytes, such as an image.
     pub fn get_bytes(&self, path: &[&str], query: &[(&str, String)]) -> Result<Vec<u8>> {
         self.send_raw(&self.url(path, query), None, true, self.retry_for, None)

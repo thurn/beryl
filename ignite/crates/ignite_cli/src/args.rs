@@ -130,6 +130,11 @@ pub enum Command {
         #[command(subcommand)]
         command: Box<TicketCommand>,
     },
+    /// Upload or list the hub's public build artifacts.
+    Artifact {
+        #[command(subcommand)]
+        command: crate::artifact::ArtifactCommand,
+    },
     /// Show one or more tickets, like `ticket show`. For a check's record use `why`.
     Show {
         #[arg(required = true)]
@@ -723,6 +728,7 @@ impl Command {
             Command::Stop { .. } => "stop",
             // Answered by the same code as `ticket show`.
             Command::Ticket { .. } | Command::Show { .. } => "ticket",
+            Command::Artifact { .. } => "artifact",
             Command::Why { .. } => "why",
             Command::Status { .. } => "status",
             Command::Doctor => "doctor",

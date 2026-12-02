@@ -41,6 +41,7 @@ use ignite_core::time::{SystemClock, Timestamp};
 use ignite_core::traits::Clock;
 use ignite_store::hub;
 
+use crate::artifacts::ArtifactFiles;
 use crate::attachments::AttachmentFiles;
 use crate::auth;
 use crate::dashboard;
@@ -77,11 +78,21 @@ const EVALUATION_RETRY: Duration = Duration::from_secs(600);
 pub const MAX_UNAUTHENTICATED_BODY: u64 = 64 * 1024;
 
 /// The only API routes the public listener serves: those the dashboard's own script fetches on
-/// a page without edit controls. Every other API route answers 404 there, so a route added
-/// later stays private until it is listed here. The dashboard's pages need no list: they
-/// answer only at the addresses `dashboard::serve` knows, and each page leaves out what only
-/// the private listener may show.
-pub const PUBLIC_API: &[&str] = &["/feed"];
+/// a page without edit controls, and downloads of build artifacts. An entry ending in `/` is
+/// every path under it. Every other API route answers 404 there, so a route added later stays
+/// private until it is listed here. The dashboard's pages need no list: they answer only at the
+/// addresses `dashboard::serve` knows, and each page leaves out what only the private listener
+/// may show.
+pub const PUBLIC_API: &[&str] = &["/feed", "/artifacts/"];
+
+/// Whether the public listener serves the API route `api` (see [`PUBLIC_API`]).
+fn public_api(api: &str) -> bool {
+    PUBLIC_API.iter().any(|allowed| {
+        allowed
+            .strip_suffix('/')
+            .map_or(api == *allowed, |_| api.starts_with(allowed))
+    })
+}
 
 /// Which of the hub's listeners a server is. Each has its own request-thread cap and connection
 /// pool, so a flood on one cannot starve another.
@@ -209,6 +220,10 @@ impl HubServer {
                 &self.database,
                 self.config.hub.attachment_budget_bytes(),
             ),
+            artifacts: ArtifactFiles::beside(
+                &self.database,
+                ignite_core::protocol::artifacts::budget_bytes(self.config.hub.artifact_budget_gb),
+            ),
             pool: Mutex::new(Pool {
                 idle: vec![first],
                 open: 1,
@@ -307,6 +322,8 @@ struct Shared {
     database: PathBuf,
     /// The image files attached to tickets, beside the database.
     attachments: AttachmentFiles,
+    /// The build artifacts, beside the database.
+    artifacts: ArtifactFiles,
     /// Idle connections and how many are open; a request takes one, opens a new one while
     /// fewer than [`MAX_CONNECTIONS`] are open, and gives it back.
     pool: Mutex<Pool>,
@@ -380,6 +397,10 @@ impl Shared {
 fn answer(shared: &Shared, mut http: tiny_http::Request) {
     let now = SystemClock.now();
     let path = http.url().split('?').next().unwrap_or_default().to_owned();
+    if let Some(reply) = artifact(shared, &mut http, &path) {
+        let _ = http.respond(reply);
+        return;
+    }
     let response = respond(shared, &mut http, now);
     let new_records = path.ends_with("/api/records") || path.ends_with("/api/metrics/import");
     let evaluate = new_records && response.status == 200;
@@ -395,6 +416,50 @@ fn answer(shared: &Shared, mut http: tiny_http::Request) {
     if evaluate {
         evaluate_rules(shared, now);
     }
+}
+
+/// The answer to a request for one artifact's bytes, streamed by `routes::artifacts` before any
+/// body is read, or `None` for any other request. A write on the public listener is left to
+/// [`respond`], which refuses it, and the cloud listener serves no artifacts.
+fn artifact(
+    shared: &Shared,
+    http: &mut tiny_http::Request,
+    path: &str,
+) -> Option<tiny_http::ResponseBox> {
+    let path = percent_decode(path);
+    let api = api_path(&path, &shared.project)?;
+    let name = routes::artifacts::streamed(api)?;
+    let reads = matches!(http.method().as_str(), "GET" | "HEAD");
+    let served = match shared.listener {
+        Listener::Private => true,
+        Listener::Public => reads && public_api(api),
+        Listener::Cloud => false,
+    };
+    if !served {
+        return None;
+    }
+    let authorized = |http: &tiny_http::Request| {
+        let header = |name: &str| {
+            http.headers()
+                .iter()
+                .find(|h| h.field.as_str().as_str().eq_ignore_ascii_case(name))
+                .map(|h| h.value.as_str())
+        };
+        let Ok(conn) = shared.connection() else {
+            return false;
+        };
+        let writer = auth::authorize(&conn, header("authorization"), header("x-actor"));
+        shared.give_back(conn);
+        writer.is_ok()
+    };
+    let private = shared.listener.private();
+    Some(routes::artifacts::stream(
+        http,
+        name,
+        private,
+        authorized,
+        &shared.artifacts,
+    ))
 }
 
 /// Evaluates the improvement rules after new records or efficiency rows have been stored and
@@ -466,7 +531,7 @@ fn respond(shared: &Shared, http: &mut tiny_http::Request, now: Timestamp) -> Re
     }
     let api = api_path(&path, &shared.project);
     // Not cached, like the dashboard's own 404 page, so a cache never keeps the refusal.
-    if shared.listener == Listener::Public && api.is_some_and(|api| !PUBLIC_API.contains(&api)) {
+    if shared.listener == Listener::Public && api.is_some_and(|api| !public_api(api)) {
         return failure(404, "Unknown route").with_header("Cache-Control", "no-store".to_owned());
     }
     let headers: Vec<(String, String)> = http
@@ -612,6 +677,7 @@ fn api_route(
     let attachments = &shared.attachments;
     routes::tickets::handle(conn, request, now)
         .or_else(|| routes::attachments::handle(conn, request, private, attachments, now))
+        .or_else(|| routes::artifacts::handle(request, private, &shared.artifacts))
         .or_else(|| routes::feed::handle(conn, request, private, now))
         .or_else(|| routes::fleet::handle(conn, request, now))
         .or_else(|| routes::checks::handle(conn, request, now))

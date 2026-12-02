@@ -1,0 +1,204 @@
+//! Build artifacts against real hub listeners: an upload on the private listener downloads
+//! byte for byte from the public one, which refuses uploads; what an upload refuses; and
+//! upkeep, which keeps the newest artifacts of each kind.
+
+use std::fs;
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::time::{Duration, SystemTime};
+
+use ignite_core::config::Config;
+use ignite_core::time::Timestamp;
+use ignite_hub::artifacts::{ArtifactFiles, Refused};
+use ignite_hub::server::HubServer;
+use ignite_hub::upkeep::Upkeep;
+use ignite_store::hub;
+
+const CONFIG: &str = r#"
+[repository]
+remote = "origin"
+staging = "staging"
+master = "master"
+trees = "trees"
+checks = "checks"
+
+[hub]
+url = "http://127.0.0.1:0"
+project = "pj"
+
+[gate]
+threshold = 0.004
+cap = 400
+
+[machine.m1]
+os = "macos"
+ticket_trees = 1
+landing_trees = 1
+trees_disk_gb = 10
+floor = { batch = 1, tip = 1 }
+"#;
+
+/// The status and body of one request.
+fn send(
+    address: SocketAddr,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    body: &[u8],
+) -> (u16, Vec<u8>) {
+    let auth = token.map_or_else(String::new, |token| {
+        format!("Authorization: Bearer {token}\r\nX-Actor: tester\r\n")
+    });
+    let head = format!(
+        "{method} {path} HTTP/1.0\r\nHost: hub\r\nConnection: close\r\n{auth}\
+         Content-Length: {}\r\n\r\n",
+        body.len()
+    );
+    let mut stream = TcpStream::connect(address).unwrap();
+    stream.write_all(head.as_bytes()).unwrap();
+    // The hub may answer a refused body before reading it all.
+    let _ = stream.write_all(body);
+    let mut reply = Vec::new();
+    stream.read_to_end(&mut reply).unwrap();
+    let split = reply.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+    let head = String::from_utf8_lossy(&reply[..split]).into_owned();
+    let status = head.split(' ').nth(1).unwrap().parse().unwrap();
+    (status, reply[split + 4..].to_vec())
+}
+
+fn temp(name: &str) -> std::path::PathBuf {
+    let dir = ignite_core::test_files::temp_dir()
+        .join(format!("ignite-artifacts-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn an_upload_on_the_private_listener_downloads_from_the_public_one() {
+    let dir = temp("routes");
+    let conn = hub::open(&dir.join("hub.sqlite")).unwrap();
+    let token = hub::tokens::issue(&conn, &"m-1".parse().unwrap()).unwrap();
+    let server = HubServer {
+        config: Config::parse("ignite.toml", CONFIG).unwrap(),
+        listen: "127.0.0.1:0".to_owned(),
+        database: dir.join("hub.sqlite"),
+        wordmark: None,
+    };
+    let private = server.start().unwrap();
+    let public = server.start_read_only().unwrap();
+    let (private_at, public_at) = (private.address(), public.address());
+    // Larger than one read buffer, with no repeating pattern a short copy could hide.
+    let bytes: Vec<u8> = (0..3_000_000u32)
+        .map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8)
+        .collect();
+    let path = "/pj/api/artifacts/oracles-3f9a2c.tar.zst";
+
+    // Uploads need a token and a valid name, and only the private listener takes them.
+    assert_eq!(send(private_at, "PUT", path, None, &bytes).0, 401);
+    assert_eq!(send(public_at, "PUT", path, Some(&token), &bytes).0, 405);
+    let bad = "/pj/api/artifacts/oracles.tar.zst";
+    assert_eq!(send(private_at, "PUT", bad, Some(&token), &bytes).0, 400);
+    assert_eq!(send(public_at, "GET", path, None, b"").0, 404);
+
+    let (status, reply) = send(private_at, "PUT", path, Some(&token), &bytes);
+    assert_eq!(status, 200, "{}", String::from_utf8_lossy(&reply));
+    let (status, downloaded) = send(public_at, "GET", path, None, b"");
+    assert_eq!(status, 200);
+    assert!(downloaded == bytes, "the download differs from the upload");
+    let (status, head) = send(public_at, "HEAD", path, None, b"");
+    assert_eq!((status, head.len()), (200, 0));
+
+    // The list is private.
+    let (status, list) = send(private_at, "GET", "/pj/api/artifacts", None, b"");
+    let list: serde_json::Value = serde_json::from_slice(&list).unwrap();
+    assert_eq!(status, 200);
+    assert_eq!(list["artifacts"][0]["name"], "oracles-3f9a2c.tar.zst");
+    assert_eq!(list["artifacts"][0]["bytes"], 3_000_000);
+    assert_eq!(
+        send(public_at, "GET", "/pj/api/artifacts", None, b"").0,
+        404
+    );
+
+    private.stop();
+    public.stop();
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn an_upload_past_the_budget_is_refused_and_leaves_nothing() {
+    let dir = temp("budget");
+    let files = ArtifactFiles::new(dir.clone(), 10);
+    files
+        .write("a-1.tar.gz", &mut &b"123456"[..], Some(6))
+        .unwrap();
+    // A declared length past the budget is refused before reading, and an undeclared one as
+    // the bytes pass it.
+    let declared = files.write("b-1.tar.gz", &mut &b"12345"[..], Some(5));
+    assert!(matches!(declared, Err(Refused::Full(_))), "{declared:?}");
+    let streamed = files.write("b-1.tar.gz", &mut &b"12345"[..], None);
+    assert!(matches!(streamed, Err(Refused::Full(_))), "{streamed:?}");
+    let short = files.write("a-2.tar.gz", &mut &b"12"[..], Some(4));
+    assert!(matches!(short, Err(Refused::Short { .. })), "{short:?}");
+    // Replacing an artifact counts only the new bytes.
+    files
+        .write("a-1.tar.gz", &mut &b"1234567890"[..], None)
+        .unwrap();
+    let names: Vec<String> = fs::read_dir(&dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(names, ["a-1.tar.gz"]);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn upkeep_keeps_the_newest_three_of_each_kind() {
+    let dir = temp("upkeep");
+    let files = ArtifactFiles::new(dir.clone(), 1_000);
+    let start = SystemTime::UNIX_EPOCH + Duration::from_hours(500_000);
+    let put = |name: &str, minutes: u64| {
+        files.write(name, &mut &b"x"[..], Some(1)).unwrap();
+        fs::File::options()
+            .append(true)
+            .open(dir.join(name))
+            .unwrap()
+            .set_modified(start + Duration::from_mins(minutes))
+            .unwrap();
+    };
+    for (minutes, key) in [(1, "a"), (5, "e"), (2, "b"), (4, "d"), (3, "c")] {
+        put(&format!("oracles-{key}.tar.zst"), minutes);
+    }
+    put("forge-z.tar.gz", 0);
+    // An upload abandoned more than an hour ago, and one still in flight.
+    for (name, minutes) in [(".upload-1-0", 0), (".upload-1-1", 100)] {
+        let file = fs::File::create(dir.join(name)).unwrap();
+        file.set_modified(start + Duration::from_mins(minutes))
+            .unwrap();
+    }
+    let now = Timestamp::from_millis(1_800_000_000_000 + 101 * 60_000);
+    let mut conn = hub::open_in_memory().unwrap();
+    let mut upkeep = Upkeep::new(None).unwrap().with_artifacts(files.clone());
+    let mut deleted = upkeep.pass(&mut conn, now).unwrap().artifacts_deleted;
+    deleted.sort();
+    assert_eq!(
+        deleted,
+        [".upload-1-0", "oracles-a.tar.zst", "oracles-b.tar.zst"]
+    );
+    let kept: Vec<String> = files.list().unwrap().into_iter().map(|a| a.name).collect();
+    assert_eq!(
+        kept,
+        [
+            "forge-z.tar.gz",
+            "oracles-c.tar.zst",
+            "oracles-d.tar.zst",
+            "oracles-e.tar.zst"
+        ]
+    );
+    // Over a lowered budget, the oldest go, but never the newest of a kind.
+    let tight = ArtifactFiles::new(dir.clone(), 2);
+    let mut deleted = tight.tidy(now).unwrap();
+    deleted.sort();
+    assert_eq!(deleted, ["oracles-c.tar.zst", "oracles-d.tar.zst"]);
+    let _ = fs::remove_dir_all(dir);
+}

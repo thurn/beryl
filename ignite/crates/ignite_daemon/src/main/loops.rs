@@ -614,6 +614,10 @@ pub fn serve_hub_at(
         .with_attachments(ignite_hub::attachments::AttachmentFiles::beside(
             &database,
             config.hub.attachment_budget_bytes(),
+        ))
+        .with_artifacts(ignite_hub::artifacts::ArtifactFiles::beside(
+            &database,
+            ignite_core::protocol::artifacts::budget_bytes(config.hub.artifact_budget_gb),
         ));
     crash::spawn_loop("ignite-hub-upkeep", move || upkeep.run(conn, &SystemClock));
     Ok(())

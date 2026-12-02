@@ -2,6 +2,7 @@
 //! returns `None` for any other, so [`crate::server`] tries them in turn.
 
 pub mod actions;
+pub mod artifacts;
 pub mod attachments;
 pub mod check_state;
 pub mod checks;

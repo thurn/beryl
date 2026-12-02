@@ -82,6 +82,7 @@ fn the_public_listener_serves_reads_and_refuses_writes_and_export() {
         ("POST", "/pj/api/batch"),
         ("PUT", "/pj/api/tickets/x"),
         ("DELETE", "/pj/api/tickets/x"),
+        ("PUT", "/pj/api/artifacts/oracles-ab.tar.zst"),
     ] {
         assert_eq!(status(public.address(), method, path, register), 405);
     }
@@ -95,11 +96,24 @@ fn the_public_listener_serves_reads_and_refuses_writes_and_export() {
         "/pj/api/fleet",
         "/pj/api/machines/versions",
         "/pj/api/checks/flaky",
+        "/pj/api/artifacts",
     ] {
         assert_eq!(status(public.address(), "GET", path, ""), 404, "{path}");
         assert_eq!(status(public.address(), "HEAD", path, ""), 404, "{path}");
     }
     assert_eq!(status(private.address(), "GET", "/pj/api/tickets", ""), 200);
+    // Build artifacts download from the public listener: a missing one is 404 from the route
+    // itself, not the allowlist, since it names the artifact.
+    let missing = reply(
+        public.address(),
+        "GET",
+        "/pj/api/artifacts/oracles-ab.tar.zst",
+        "",
+    );
+    assert!(
+        missing.contains("no artifact oracles-ab.tar.zst"),
+        "{missing}"
+    );
     // A long poll without a token is answered at once and empty, so strangers cannot hold the
     // request threads. Had it waited instead, this would still pass, but only after a minute.
     let feed = reply(public.address(), "GET", "/api/feed?since=0&wait=60", "");
@@ -241,6 +255,8 @@ fn each_listener_serves_its_own_routes_and_nothing_else() {
         ("GET", "/cloud/v1/exchange"),
         ("DELETE", "/cloud/v1/bundle"),
         ("GET", "/cloud/v1/attachments/a/b"),
+        ("GET", "/pj/api/artifacts/oracles-ab.tar.zst"),
+        ("PUT", "/pj/api/artifacts/oracles-ab.tar.zst"),
     ] {
         assert_eq!(
             status(cloud.address(), method, path, "{}"),

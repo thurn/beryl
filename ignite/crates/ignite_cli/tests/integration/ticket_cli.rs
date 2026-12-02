@@ -243,3 +243,34 @@ fn fleet_edits_are_visible_in_the_cli_and_preserve_other_fields() {
     running.stop();
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn artifact_put_streams_a_file_to_the_hub_and_list_shows_it() {
+    let (dir, token, running) = hub_in_dir("ignite-cli-artifact");
+    let artifact = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_ignite"))
+            .current_dir(&dir)
+            .env("IGNITE_TOKEN", &token)
+            .env("IGNITE_RETRY_FOR_S", "0")
+            .args(["--json", "artifact"])
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let bytes: Vec<u8> = (0..200_000u32).map(|i| (i % 251) as u8).collect();
+    let file = dir.join("build.tar.zst");
+    std::fs::write(&file, &bytes).unwrap();
+    let file = file.to_str().unwrap();
+    let put = json(&artifact(&["put", file, "--name", "oracles-ab12.tar.zst"]));
+    assert_eq!(put["bytes"], 200_000);
+    // The hub serves what it stored, so the stored file is what a download returns.
+    let stored = std::fs::read(dir.join("artifacts").join("oracles-ab12.tar.zst")).unwrap();
+    assert!(stored == bytes, "the stored artifact differs from the file");
+    let list = json(&artifact(&["list"]));
+    assert_eq!(list["artifacts"][0]["name"], "oracles-ab12.tar.zst");
+    // A bad name is refused before anything is sent.
+    let refused = artifact(&["put", file]);
+    assert_eq!(refused.status.code(), Some(1), "{refused:?}");
+    running.stop();
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -1,0 +1,227 @@
+//! The hub's build artifacts: one file per artifact in `artifacts/` beside the database, named
+//! as uploaded (`ignite_core::protocol::artifacts`). Unlike attachments, artifacts have no rows:
+//! the directory is the whole record, and a file's modification time says when it was uploaded.
+//!
+//! An artifact can be over a gigabyte, so an upload is streamed from the request into a
+//! temporary file in the same directory and renamed into place, and a download is streamed from
+//! the file. A reader never sees half a file. Upkeep ([`ArtifactFiles::tidy`]) keeps the newest
+//! [`KEEP_PER_KIND`] artifacts of each kind and deletes temporary files an upload left behind.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::{self, Read};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::UNIX_EPOCH;
+
+use ignite_core::protocol::artifacts::{Artifact, KEEP_PER_KIND, artifact_kind};
+use ignite_core::protocol::attachments::size_text;
+use ignite_core::time::Timestamp;
+
+/// Numbers the temporary files of uploads in flight, so two at once never share one.
+static UPLOADS: AtomicU64 = AtomicU64::new(0);
+
+/// The prefix of an upload's temporary file. No artifact name starts with a dot.
+const TEMPORARY: &str = ".upload-";
+
+/// How old a temporary file must be before upkeep deletes it. An upload in flight writes to its
+/// file continuously, so its modification time stays recent.
+const ABANDONED_SECONDS: f64 = 3_600.0;
+
+/// The directory of artifact files and the budget their total must stay under.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ArtifactFiles {
+    dir: PathBuf,
+    budget: u64,
+}
+
+/// Why an upload was not stored.
+#[derive(Debug)]
+pub enum Refused {
+    /// The artifacts would total more than the budget.
+    Full(String),
+    /// The body ended before its `Content-Length`.
+    Short {
+        expected: u64,
+        received: u64,
+    },
+    Io(io::Error),
+}
+
+impl From<io::Error> for Refused {
+    fn from(error: io::Error) -> Refused {
+        Refused::Io(error)
+    }
+}
+
+impl ArtifactFiles {
+    pub fn new(dir: PathBuf, budget: u64) -> ArtifactFiles {
+        ArtifactFiles { dir, budget }
+    }
+
+    /// The artifacts of the hub whose database is `database`: `artifacts/` in the same directory.
+    pub fn beside(database: &Path, budget: u64) -> ArtifactFiles {
+        ArtifactFiles::new(database.with_file_name("artifacts"), budget)
+    }
+
+    /// The most the stored artifacts may total, in bytes.
+    pub fn budget(&self) -> u64 {
+        self.budget
+    }
+
+    /// Streams `body` into the artifact `name`, which the caller has checked with
+    /// [`artifact_kind`], replacing one of the same name. `length` is the request's
+    /// `Content-Length`, when it sent one. Returns the bytes stored.
+    pub fn write(
+        &self,
+        name: &str,
+        body: &mut dyn Read,
+        length: Option<u64>,
+    ) -> Result<u64, Refused> {
+        // Uploads in flight count too, so two at once cannot both take the last of the room.
+        let others: u64 = self
+            .entries()?
+            .iter()
+            .filter(|artifact| artifact.name != name)
+            .map(|artifact| artifact.bytes)
+            .sum();
+        let room = self.budget.saturating_sub(others);
+        let full = || {
+            Refused::Full(format!(
+                "artifact storage is full: the other artifacts total {} and the budget \
+                 (`[hub] artifact_budget_gb`) is {}",
+                size_text(others),
+                size_text(self.budget)
+            ))
+        };
+        if length.is_some_and(|length| length > room) {
+            return Err(full());
+        }
+        fs::create_dir_all(&self.dir)?;
+        let n = UPLOADS.fetch_add(1, Ordering::Relaxed);
+        let temporary = self
+            .dir
+            .join(format!("{TEMPORARY}{}-{n}", std::process::id()));
+        let stored = (|| {
+            let mut file = fs::File::create(&temporary)?;
+            let received = io::copy(&mut body.take(room.saturating_add(1)), &mut file)?;
+            if received > room {
+                return Err(full());
+            }
+            if let Some(expected) = length.filter(|expected| *expected != received) {
+                return Err(Refused::Short { expected, received });
+            }
+            file.sync_all()?;
+            drop(file);
+            fs::rename(&temporary, self.dir.join(name))?;
+            Ok(received)
+        })();
+        if stored.is_err() {
+            let _ = fs::remove_file(&temporary);
+        }
+        stored
+    }
+
+    /// The artifact `name` opened for reading, with its length; `NotFound` for a name that is
+    /// not an artifact's.
+    pub fn open(&self, name: &str) -> io::Result<(fs::File, u64)> {
+        if artifact_kind(name).is_none() {
+            return Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                "not an artifact name",
+            ));
+        }
+        let file = fs::File::open(self.dir.join(name))?;
+        let bytes = file.metadata()?.len();
+        Ok((file, bytes))
+    }
+
+    /// Every stored artifact, by name; none when the directory does not exist yet. Temporary
+    /// files and any file whose name is not an artifact's are left out.
+    pub fn list(&self) -> io::Result<Vec<Artifact>> {
+        Ok(self
+            .entries()?
+            .into_iter()
+            .filter(|artifact| artifact_kind(&artifact.name).is_some())
+            .collect())
+    }
+
+    /// Every file in the directory, by name.
+    fn entries(&self) -> io::Result<Vec<Artifact>> {
+        let entries = match fs::read_dir(&self.dir) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(error),
+        };
+        let mut files = Vec::new();
+        for entry in entries {
+            let entry = entry?;
+            let metadata = entry.metadata()?;
+            if !metadata.is_file() {
+                continue;
+            }
+            let millis = metadata
+                .modified()?
+                .duration_since(UNIX_EPOCH)
+                .map_or(0, |age| i64::try_from(age.as_millis()).unwrap_or(i64::MAX));
+            files.push(Artifact {
+                name: entry.file_name().to_string_lossy().into_owned(),
+                bytes: metadata.len(),
+                modified: Timestamp::from_millis(millis),
+            });
+        }
+        files.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(files)
+    }
+
+    /// One pass of upkeep at `now`: deletes each artifact older than the newest
+    /// [`KEEP_PER_KIND`] of its kind, then the oldest of the rest until they fit the budget, and
+    /// each temporary file older than an hour. Returns the names deleted.
+    pub fn tidy(&self, now: Timestamp) -> io::Result<Vec<String>> {
+        let mut deleted = Vec::new();
+        let mut kinds: BTreeMap<String, Vec<Artifact>> = BTreeMap::new();
+        for file in self.entries()? {
+            if file.name.starts_with(TEMPORARY) {
+                if now.seconds_since(file.modified) >= ABANDONED_SECONDS {
+                    deleted.push(file.name);
+                }
+            } else if let Some(kind) = artifact_kind(&file.name) {
+                kinds.entry(kind.to_owned()).or_default().push(file);
+            }
+        }
+        // Kept artifacts that are not the newest of their kind, which the budget may take.
+        let mut spare = Vec::new();
+        let mut total = 0u64;
+        for mut artifacts in kinds.into_values() {
+            // Newest first; two uploaded in the same millisecond are ordered by name.
+            artifacts.sort_by(|a, b| (b.modified, &b.name).cmp(&(a.modified, &a.name)));
+            for (rank, artifact) in artifacts.into_iter().enumerate() {
+                if rank >= KEEP_PER_KIND {
+                    deleted.push(artifact.name);
+                    continue;
+                }
+                total += artifact.bytes;
+                if rank > 0 {
+                    spare.push(artifact);
+                }
+            }
+        }
+        // Over the budget, as after it was lowered: the oldest go first, but never the newest
+        // artifact of a kind, which is the one a download asks for.
+        spare.sort_by(|a, b| (a.modified, &a.name).cmp(&(b.modified, &b.name)));
+        for artifact in spare {
+            if total <= self.budget {
+                break;
+            }
+            total -= artifact.bytes;
+            deleted.push(artifact.name);
+        }
+        for name in &deleted {
+            match fs::remove_file(self.dir.join(name)) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+                _ => {}
+            }
+        }
+        Ok(deleted)
+    }
+}

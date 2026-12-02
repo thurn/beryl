@@ -186,6 +186,11 @@ aliases = ["beryl"]
 # Shown at the left of every dashboard page's header in place of the name "Ignite". The hub reads
 # it when it starts, so a change shows after the hub's next restart.
 wordmark = "ignite/wordmark.html"
+# The hub's public read-only listener (Tailscale Funnel, IGNITE_HUB_PUBLIC_LISTEN on jarvis).
+# Anyone can download build artifacts from it without a token, at
+# <public_url>/<project>/api/artifacts/<name>, which is where a cloud container's setup script
+# fetches the prebuilt oracles.
+public_url = "https://jarvis.tail4b0774.ts.net"
 
 # The install buttons in the dashboard's settings menu (docs/ignite.md, "Dashboard actions").
 # Each one makes a release build from the newest commit on `staging` on jarvis, where the

@@ -314,6 +314,12 @@ pub struct HubConfig {
     /// tickets to stay under it, and an upload is refused while open tickets alone fill it.
     #[serde(default)]
     pub attachment_budget_mb: Option<u64>,
+    /// The most the hub's build artifacts may total, in GiB (see `protocol::artifacts`).
+    #[serde(default)]
+    pub artifact_budget_gb: Option<u64>,
+    /// The address of the hub's public read-only listener, which serves build artifacts.
+    #[serde(default)]
+    pub public_url: Option<String>,
 }
 
 impl HubConfig {
