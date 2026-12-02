@@ -30,7 +30,8 @@ COUNTER_WORDS: dict[str, str] = {"PlusOne": "+1/+1", "MinusOne": "-1/-1"}
 CHOICES_AS_TARGETS = ("Search", "PutBack", "Fateseal")
 
 # How many words of an ability's effect follow its cost in the text that names it: enough to
-# tell two abilities of one cost apart.
+# tell two abilities of one cost apart, and no further than a sentence's end: XMage writes
+# a reminder after "Surveil 2."
 EFFECT_WORDS = 3
 
 # A card's reference to itself, which XMage writes as the card's name: the text that names an
@@ -251,14 +252,7 @@ class Cards:
         if len(written) != 1:
             return None
         effect = SELF_REFERENCE.split(written[0][len(oracle) :], maxsplit=1)[0]
-        words: list[str] = []
-        for word in effect.split()[:EFFECT_WORDS]:
-            words.append(word)
-            # XMage writes a keyword action's reminder text after its sentence ("Surveil 2.
-            # (Look at ...)"), so the words of the next sentence would not match.
-            if word.endswith("."):
-                break
-        return " ".join([text, *words])
+        return " ".join([text, *effect.split()[:EFFECT_WORDS]]).split(". ")[0]
 
     def paragraphs(self, card: str) -> list[str]:
         """The paragraphs of the Oracle text of every face of `card`."""
