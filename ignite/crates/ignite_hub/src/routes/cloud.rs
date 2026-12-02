@@ -1,67 +1,309 @@
 //! Cloud workers' routes: everything the hub's cloud listener serves, and the private routes the
 //! launcher daemon calls (see [`ignite_core::protocol::cloud`]).
 //!
-//! The cloud listener answers only the (method, path) pairs in
-//! [`ignite_core::protocol::cloud::CLOUD_ROUTES`] and 404 to every other request, before it opens
-//! a database connection or reads a body. These routes never go through the private listener's
-//! `writer` or `auth::authorize`, so a machine token or an `X-Actor` header means nothing here.
-//! Each listed route answers 501 until its handler is written.
+//! The cloud listener is reachable from the internet, so it answers only the (method, path)
+//! pairs in [`CLOUD_ROUTES`] and 404 to every other request, before it opens a database
+//! connection or reads a body. These routes never go through the private listener's `writer`
+//! or `auth::authorize`, so a machine token or an `X-Actor` header means nothing here. Each
+//! route that takes a token checks it ([`authorize`]) before the server reads the body, and
+//! answers 401 with no detail to a token that is missing, unknown, expired, revoked or of the
+//! wrong scope. A route that writes builds its own [`Writer`] from the token
+//! ([`cloud_writer`]): machine `cloud-<session>`, actor the session.
+//!
+//! - [`cloud_work`] serves the work token's routes: its ticket and the ticket's ancestors, their
+//!   attachments, comments on its own ticket and its saved work as a bundle.
+//! - [`cloud_report`] serves the report token's routes: the digest, the usage and the one
+//!   transcript, each redacted of anything shaped like a code or token ([`redact`]).
+//!
+//! The server enforces the limits around these routes (its request-thread cap, the read timeout,
+//! [`MAX_CLOUD_BODY`] and a request rate per token); the storage caps per token are checked here.
 
+#[path = "cloud_report.rs"]
+mod cloud_report;
+#[path = "cloud_work.rs"]
+mod cloud_work;
+
+use std::path::{Path, PathBuf};
+
+use rusqlite::Connection;
 use serde_json::json;
 
-use ignite_core::protocol::cloud::{SESSIONS_ROUTE, cloud_route};
+use ignite_core::ids::MachineId;
+use ignite_core::protocol::cloud::{
+    CLOUD_PREFIX, CloudRoute, CloudSessionRegister, CloudSessionRegistered, ExchangeReply,
+    ExchangeRequest, SESSIONS_ROUTE, cloud_route,
+};
+use ignite_core::time::Timestamp;
+use ignite_store::hub::cloud_tokens::{
+    self, CODE_PREFIX, Grant, REPORT_PREFIX, WORK_PREFIX,
+};
 
 use super::{Request, Response};
+use crate::attachments::AttachmentFiles;
+use crate::auth::Writer;
 
-/// The cloud listener's answer to `method` on the decoded request path `path`.
-pub fn answer(method: &str, path: &str) -> Response {
-    match cloud_route(method, path) {
-        Some(_) => not_implemented(),
-        // Not cached, so a cache never keeps the refusal of a route added later.
-        None => Response::json(404, &json!({ "error": "Unknown route" }))
-            .with_header("Cache-Control", "no-store".to_owned()),
+pub use cloud_report::store_transcript;
+
+/// The largest body the cloud listener reads, except the transcript's.
+pub const MAX_CLOUD_BODY: u64 = 8 * 1024 * 1024;
+
+/// The largest transcript one report token may send.
+pub const MAX_TRANSCRIPT_BYTES: u64 = 64 * 1024 * 1024;
+
+/// The most digest text one report token may store.
+pub const MAX_DIGEST_BYTES: u64 = 32 * 1024 * 1024;
+
+/// Where a git bundle of a cloud session's saved work goes: the hub's machine's checkout, its
+/// remote and the prefix of the saved-work refs, such as `refs/ignite/tickets/`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BundleTarget {
+    pub repo: PathBuf,
+    pub remote: String,
+    pub saved_prefix: String,
+}
+
+/// What the cloud routes need beyond the database.
+pub struct CloudFiles<'a> {
+    /// The ticket attachments' files.
+    pub attachments: &'a AttachmentFiles,
+    /// The directory the cloud sessions' transcripts are stored in, one file per session.
+    pub transcripts: &'a Path,
+    /// The directory a bundle is written to while it is pushed.
+    pub bundles: &'a Path,
+    /// `None` on a hub with no checkout, which answers 503 to a bundle.
+    pub target: Option<&'a BundleTarget>,
+}
+
+/// One request to a cloud route, its token checked and its body read.
+pub struct CloudCall<'a> {
+    pub route: &'static CloudRoute,
+    /// The path after [`CLOUD_PREFIX`], such as `/tickets/T1.2`.
+    pub path: &'a str,
+    pub method: &'a str,
+    pub query: &'a [(String, String)],
+    /// The token's grant; `None` only for the exchange, which takes no token.
+    pub grant: Option<&'a Grant>,
+    pub body: &'a [u8],
+}
+
+/// The cloud route `method` and the decoded request path `path` name, or `None` for anything
+/// the cloud listener does not serve.
+pub fn route_of(method: &str, path: &str) -> Option<&'static CloudRoute> {
+    cloud_route(method, path)
+}
+
+/// The cloud listener's answer to anything outside [`CLOUD_ROUTES`].
+///
+/// [`CLOUD_ROUTES`]: ignite_core::protocol::cloud::CLOUD_ROUTES
+pub fn unknown() -> Response {
+    // Not cached, so a cache never keeps the refusal of a route added later.
+    Response::json(404, &json!({ "error": "Unknown route" }))
+        .with_header("Cache-Control", "no-store".to_owned())
+}
+
+/// The answer to a refused token, which says nothing about why.
+pub fn refused() -> Response {
+    Response::json(401, &json!({}))
+}
+
+/// The grant of the bearer token in `authorization` for `route`: `Ok(None)` for the exchange,
+/// which takes none, and [`refused`] for a token that is missing, unknown, expired, revoked or
+/// of another scope than the route's.
+pub fn authorize(
+    conn: &Connection,
+    route: &CloudRoute,
+    authorization: Option<&str>,
+    now: Timestamp,
+) -> Result<Option<Grant>, Response> {
+    let Some(scope) = route.scope else {
+        return Ok(None);
+    };
+    let token = authorization
+        .and_then(|value| value.split_once(' '))
+        .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
+        .map(|(_, token)| token.trim())
+        .ok_or_else(refused)?;
+    match cloud_tokens::verify(conn, token, now) {
+        Ok(Some(grant)) if grant.scope == scope => Ok(Some(grant)),
+        Ok(_) => Err(refused()),
+        Err(error) => Err(failure(500, &error.to_string())),
     }
+}
+
+/// The writer of a cloud route's change: the session's ephemeral machine, `cloud-<session>`,
+/// and the session as the actor.
+pub fn cloud_writer(grant: &Grant) -> Writer {
+    let session = grant.session.as_str();
+    Writer {
+        machine: MachineId::new(machine_name(session))
+            .expect("a cloud session ID makes a valid machine ID"),
+        actor: session.to_owned(),
+    }
+}
+
+fn machine_name(session: &str) -> String {
+    format!("cloud-{session}")
+}
+
+/// Answers a cloud route other than the transcript, whose body the server streams to
+/// [`store_transcript`] instead.
+pub fn handle(
+    conn: &mut Connection,
+    call: &CloudCall<'_>,
+    files: &CloudFiles<'_>,
+    now: Timestamp,
+) -> Response {
+    let Some(grant) = call.grant else {
+        return exchange(conn, call.body, now);
+    };
+    let path = call.path;
+    match (call.method, path) {
+        ("POST", "/comments") => cloud_work::comment(conn, grant, call.body, now),
+        ("GET", "/attachments") => cloud_work::attachments(conn, grant),
+        ("PUT", "/bundle") => cloud_work::bundle(grant, call.body, files),
+        ("POST", "/digest") => cloud_report::digest(conn, grant, call.body, now),
+        ("POST", "/usage") => cloud_report::usage(conn, grant, call.body, now),
+        ("GET", _) if path.starts_with("/tickets/") => {
+            let id = &path["/tickets/".len()..];
+            cloud_work::ticket(conn, grant, id, call.query, now)
+        }
+        ("GET", _) if path.starts_with("/attachments/") => {
+            let name = &path["/attachments/".len()..];
+            cloud_work::attachment(conn, grant, name, files.attachments)
+        }
+        _ => unknown(),
+    }
+}
+
+/// `POST /cloud/v1/exchange`: trades a code for the session's tokens, once.
+fn exchange(conn: &mut Connection, body: &[u8], now: Timestamp) -> Response {
+    let Ok(request) = serde_json::from_slice::<ExchangeRequest>(body) else {
+        return failure(400, "the body must be an exchange request");
+    };
+    match cloud_tokens::exchange(conn, request.code.trim(), now) {
+        Ok(Some(tokens)) => Response::json(
+            200,
+            &json!(ExchangeReply {
+                machine: machine_name(tokens.session.as_str()),
+                session: tokens.session,
+                ticket: tokens.ticket,
+                work_token: tokens.work_token,
+                work_expires_at: tokens.work_expires_at,
+                report_token: tokens.report_token,
+                report_expires_at: tokens.report_expires_at,
+            }),
+        )
+        .with_header("Cache-Control", "no-store".to_owned()),
+        Ok(None) => refused(),
+        Err(error) => failure(500, &error.to_string()),
+    }
+}
+
+/// `text` with every string shaped like a cloud code or token replaced by its prefix and
+/// `[redacted]`. A secret is its prefix followed by lowercase hexadecimal digits, so this finds
+/// one in any text, JSON included, without knowing the secret.
+pub fn redact(text: &[u8]) -> Vec<u8> {
+    const MARK: &[u8] = b"[redacted]";
+    let prefixes = [CODE_PREFIX, WORK_PREFIX, REPORT_PREFIX].map(str::as_bytes);
+    let mut out = Vec::with_capacity(text.len());
+    let mut index = 0;
+    while index < text.len() {
+        let found = prefixes
+            .iter()
+            .find(|prefix| text[index..].starts_with(prefix));
+        let Some(prefix) = found else {
+            out.push(text[index]);
+            index += 1;
+            continue;
+        };
+        let start = index + prefix.len();
+        let end = start
+            + text[start..]
+                .iter()
+                .take_while(|byte| byte.is_ascii_hexdigit())
+                .count();
+        out.extend_from_slice(prefix);
+        if end > start {
+            out.extend_from_slice(MARK);
+        }
+        index = end;
+    }
+    out
+}
+
+/// [`redact`] for text, which stays valid UTF-8 since only ASCII is replaced.
+pub fn redact_text(text: &str) -> String {
+    String::from_utf8(redact(text.as_bytes())).unwrap_or_else(|_| String::new())
 }
 
 /// The launcher's routes on the private listener: registering a session it started
 /// (`POST /cloud/sessions`) and reading or recording a tier's routine
-/// (`GET` or `PUT /cloud/routines/<tier>`). `None` for any other path.
-pub fn handle_private(request: &Request) -> Option<Response> {
+/// (`GET` or `PUT /cloud/routines/<tier>`, not written yet). `None` for any other path.
+pub fn handle_private(conn: &Connection, request: &Request, now: Timestamp) -> Option<Response> {
     let method = request.method.as_str();
+    if request.path == SESSIONS_ROUTE {
+        return Some(if method == "POST" {
+            register(conn, request, now)
+        } else {
+            failure(405, "use POST for /cloud/sessions")
+        });
+    }
     let routine = request
         .path
         .strip_prefix("/cloud/routines/")
         .is_some_and(|tier| !tier.is_empty() && !tier.contains('/'));
-    let known = (method == "POST" && request.path == SESSIONS_ROUTE)
-        || (matches!(method, "GET" | "PUT") && routine);
-    known.then(not_implemented)
+    (matches!(method, "GET" | "PUT") && routine)
+        .then(|| failure(501, "not implemented yet"))
 }
 
-fn not_implemented() -> Response {
-    Response::json(501, &json!({ "error": "not implemented yet" }))
+/// `POST /cloud/sessions`: binds the session the launcher started to the ticket's live code, so
+/// the exchange names it. Not accepted when the ticket has no code left to trade.
+fn register(conn: &Connection, request: &Request, now: Timestamp) -> Response {
+    if request.writer.is_none() {
+        return failure(401, "Missing or unknown token");
+    }
+    let body: CloudSessionRegister = match serde_json::from_slice(&request.body) {
+        Ok(body) => body,
+        Err(error) => return failure(400, &format!("invalid session: {error}")),
+    };
+    match cloud_tokens::register_session(conn, &body.ticket, &body.session, now) {
+        Ok(accepted) => Response::json(
+            200,
+            &json!(CloudSessionRegistered {
+                session: body.session,
+                accepted,
+            }),
+        ),
+        Err(error) => failure(500, &error.to_string()),
+    }
+}
+
+/// The path after [`CLOUD_PREFIX`].
+pub fn rest_of(path: &str) -> &str {
+    path.strip_prefix(CLOUD_PREFIX).unwrap_or(path)
+}
+
+fn failure(status: u16, message: &str) -> Response {
+    Response::json(status, &json!({ "error": message }))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ignite_core::protocol::cloud::{CLOUD_PREFIX, CLOUD_ROUTES};
 
     #[test]
-    fn listed_routes_answer_501_and_everything_else_404() {
-        for route in CLOUD_ROUTES {
-            let path = format!("{CLOUD_PREFIX}{}", route.path.replace("{id}", "T1.2"))
-                .replace("{name}", "shot.png");
-            assert_eq!(answer(route.method, &path).status, 501, "{path}");
-        }
-        for (method, path) in [
-            ("GET", "/"),
-            ("GET", "/test/api/feed"),
-            ("POST", "/test/api/batch"),
-            ("GET", "/cirrus.css"),
-            ("DELETE", "/cloud/v1/bundle"),
-            ("GET", "/cloud/v1/exchange"),
-        ] {
-            assert_eq!(answer(method, path).status, 404, "{method} {path}");
-        }
+    fn codes_and_tokens_are_redacted_wherever_they_appear() {
+        let token = format!("{WORK_PREFIX}{}", "ab12".repeat(16));
+        let code = format!("{CODE_PREFIX}{}", "0f".repeat(16));
+        let text = format!(
+            "{{\"cmd\":\"curl -H 'Authorization: Bearer {token}'\",\"code\":\"{code}\"}} \
+             {REPORT_PREFIX}9f and igcx_00 and a commit 0123456789abcdef"
+        );
+        let redacted = redact_text(&text);
+        assert!(!redacted.contains(&token[WORK_PREFIX.len()..]), "{redacted}");
+        assert!(!redacted.contains("0f0f"), "{redacted}");
+        assert!(redacted.contains(&format!("Bearer {WORK_PREFIX}[redacted]'")));
+        assert!(redacted.contains(&format!("{REPORT_PREFIX}[redacted] and igcx_00")));
+        assert!(redacted.ends_with("a commit 0123456789abcdef"));
     }
 }

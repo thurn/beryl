@@ -1,6 +1,7 @@
 //! The listeners published on the public internet. The read-only listener serves reads and
 //! refuses every write, including a machine's first registration, which needs no token on the
-//! private listener. The cloud listener serves only the cloud workers' routes.
+//! private listener. The cloud listener serves only the cloud workers' routes. A test lists the
+//! private listener's routes and checks what each listener answers for every one.
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
@@ -120,10 +121,59 @@ fn the_public_listener_serves_reads_and_refuses_writes_and_export() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// Every API route of the private listener, by method and path under `/pj/api`. The test
+/// checks that the private listener serves each one, so a route renamed or removed shows up
+/// here, and that neither published listener serves any of them except the public feed.
+const PRIVATE_ROUTES: &[(&str, &str)] = &[
+    ("GET", "/tickets"),
+    ("GET", "/tickets/T1"),
+    ("GET", "/graph"),
+    ("GET", "/leases"),
+    ("POST", "/leases/x"),
+    ("GET", "/export"),
+    ("POST", "/batch"),
+    ("POST", "/import"),
+    ("POST", "/tickets/T1/attachments"),
+    ("GET", "/tickets/T1/attachments/a.png"),
+    ("GET", "/fleet"),
+    ("PUT", "/fleet"),
+    ("POST", "/machines/register"),
+    ("POST", "/machines/heartbeat"),
+    ("GET", "/machines/versions"),
+    ("POST", "/next"),
+    ("POST", "/claims"),
+    ("POST", "/landed"),
+    ("POST", "/release"),
+    ("POST", "/close"),
+    ("POST", "/records"),
+    ("POST", "/metrics/import"),
+    ("GET", "/efficiency/records"),
+    ("GET", "/efficiency/metrics"),
+    ("GET", "/efficiency/state"),
+    ("POST", "/listings/lookup"),
+    ("POST", "/verdicts/lookup"),
+    ("GET", "/tips/rounds/last"),
+    ("GET", "/rates"),
+    ("GET", "/checks/flaky"),
+    ("POST", "/checks/state"),
+    ("GET", "/commands/rejected"),
+    ("POST", "/actions/runs"),
+    ("POST", "/transcripts/append"),
+    ("GET", "/transcripts/s1"),
+    ("POST", "/cloud/sessions"),
+    ("GET", "/cloud/routines/light"),
+];
+
+/// Whether a reply is the refusal of a route nobody serves, rather than a served route's
+/// answer such as "Ticket T1 not found".
+fn unknown_route(reply: &str) -> bool {
+    reply.contains("Unknown route") || reply.contains("no route")
+}
+
 #[test]
-fn the_cloud_listener_serves_only_the_cloud_routes() {
-    let dir =
-        ignite_core::test_files::temp_dir().join(format!("ignite-cloud-{}", std::process::id()));
+fn each_listener_serves_its_own_routes_and_nothing_else() {
+    let dir = ignite_core::test_files::temp_dir()
+        .join(format!("ignite-listeners-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let server = HubServer {
@@ -132,38 +182,63 @@ fn the_cloud_listener_serves_only_the_cloud_routes() {
         database: dir.join("hub.sqlite"),
         wordmark: None,
     };
+    let private = server.start().unwrap();
+    let public = server.start_read_only().unwrap();
     let cloud = server.start_as(Listener::Cloud).unwrap();
-    // Every page, asset and API route of the other listeners, reads and writes alike.
+
+    for &(method, route) in PRIVATE_ROUTES {
+        let path = format!("/pj/api{route}");
+        let answer = reply(private.address(), method, &path, "{}");
+        assert!(!unknown_route(&answer), "the private listener serves {method} {path}");
+        let refusal = status(public.address(), method, &path, "{}");
+        assert!(
+            matches!(refusal, 404 | 405),
+            "public {method} {path}: {refusal}"
+        );
+        assert_eq!(status(cloud.address(), method, &path, "{}"), 404, "cloud {method} {path}");
+        // Nor under the cloud prefix.
+        let prefixed = format!("/cloud/v1{route}");
+        if ignite_hub::routes::cloud::route_of(method, &prefixed).is_none() {
+            assert_eq!(status(cloud.address(), method, &prefixed, "{}"), 404, "{prefixed}");
+        }
+    }
+    // The public listener's own API route and pages; the pages with private data are not.
+    assert_eq!(status(public.address(), "GET", "/pj/api/feed?since=0", ""), 200);
+    assert_eq!(status(public.address(), "GET", "/", ""), 200);
+    for path in ["/pool/session/s1", &format!("/attachments/{}", "a".repeat(64))] {
+        assert_eq!(status(public.address(), "GET", path, ""), 404, "{path}");
+    }
+
+    // The cloud listener serves its allowlist and nothing else: no page, no asset, and every
+    // listed route refuses a request without a valid token or code, saying nothing.
     for (method, path) in [
         ("GET", "/"),
         ("HEAD", "/"),
         ("GET", "/pj/"),
         ("GET", "/pool"),
+        ("GET", "/pool/session/s1"),
         ("GET", "/api/feed?since=0"),
-        ("GET", "/pj/api/tickets"),
-        ("GET", "/pj/api/export"),
-        ("POST", "/pj/api/machines/register"),
-        ("POST", "/pj/api/batch"),
-        ("PUT", "/pj/api/fleet"),
-        ("POST", "/pj/api/cloud/sessions"),
+        ("GET", "/cloud/v1"),
         ("GET", "/cloud/v1/tickets"),
         ("POST", "/cloud/v1/tickets/T1"),
+        ("GET", "/cloud/v1/exchange"),
+        ("DELETE", "/cloud/v1/bundle"),
+        ("GET", "/cloud/v1/attachments/a/b"),
     ] {
-        assert_eq!(
-            status(cloud.address(), method, path, "{}"),
-            404,
-            "{method} {path}"
-        );
+        assert_eq!(status(cloud.address(), method, path, "{}"), 404, "{method} {path}");
     }
-    // The cloud routes answer, for now, that they are not written yet.
-    assert_eq!(
-        status(cloud.address(), "POST", "/cloud/v1/exchange", "{}"),
-        501
-    );
-    assert_eq!(
-        status(cloud.address(), "GET", "/cloud/v1/tickets/T1", ""),
-        501
-    );
+    for route in ignite_core::protocol::cloud::CLOUD_ROUTES {
+        let path = format!("/cloud/v1{}", route.path)
+            .replace("{id}", "T1")
+            .replace("{name}", "a.png");
+        let body = if route.scope.is_none() { r#"{"code":"igcc_00"}"# } else { "{}" };
+        let answer = reply(cloud.address(), route.method, &path, body);
+        assert_eq!(answer.split(' ').nth(1), Some("401"), "{} {path}: {answer}", route.method);
+        assert!(answer.ends_with("\r\n\r\n{}"), "{answer}");
+    }
+
+    private.stop();
+    public.stop();
     cloud.stop();
     let _ = std::fs::remove_dir_all(dir);
 }

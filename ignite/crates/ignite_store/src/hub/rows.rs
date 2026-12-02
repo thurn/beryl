@@ -493,4 +493,32 @@ crate::tables! {
         evidence: String,
         at: String,
     }
+
+    /// A cloud session's one-time exchange code, or a token traded for one.
+    CloudToken = "cloud_tokens" {
+        hash: String,
+        scope: String,
+        ticket: String,
+        session: Option<String>,
+        code: Option<String>,
+        created_at: String,
+        expires_at: String,
+        used_at: Option<String>,
+        revoked_at: Option<String>,
+        digest_bytes: i64,
+    }
+
+    /// One model request's token use, reported by a cloud session.
+    CloudUsage = "cloud_usage" {
+        session: String,
+        request: String,
+        ticket: String,
+        model: String,
+        at: String,
+        input_tokens: i64,
+        output_tokens: i64,
+        cache_creation_input_tokens: i64,
+        cache_read_input_tokens: i64,
+        stored_at: String,
+    }
 }

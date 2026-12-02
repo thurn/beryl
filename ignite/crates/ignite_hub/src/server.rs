@@ -6,12 +6,14 @@
 //! seconds for one, then gets 503), and a request without a valid token may send only
 //! [`MAX_UNAUTHENTICATED_BODY`] bytes.
 //!
-//! There are no socket timeouts, so a client that stalls mid-body holds one of the request
-//! threads until it disconnects; the thread cap bounds the harm. `tiny_http` 0.12 never hands
-//! out an accepted socket, and its `Listener` is a closed enum, so a server cannot set
-//! `SO_RCVTIMEO` or `SO_SNDTIMEO` on each connection. Setting them on the listening socket,
-//! which accepted sockets inherit, would also make an idle `accept` time out, and `tiny_http`'s
-//! accept thread stops for good at its first error. Timeouts need a different HTTP server.
+//! The private and public listeners have no socket timeouts, so a client that stalls mid-body
+//! holds one of the request threads until it disconnects; the thread cap bounds the harm.
+//! `tiny_http` 0.12 never hands out an accepted socket, and its `Listener` is a closed enum, so a
+//! server cannot set `SO_RCVTIMEO` or `SO_SNDTIMEO` on each connection. Setting them on the
+//! listening socket, which accepted sockets inherit, would also make an idle `accept` time out,
+//! and `tiny_http`'s accept thread stops for good at its first error. The cloud listener, which
+//! anyone on the internet can reach, is served behind a relay of its own that reads each request
+//! with timeouts ([`gateway`]) and passes it to a `tiny_http` server on the loopback address.
 //!
 //! The server listens on the address it is given, normally the loopback address, and Tailscale
 //! publishes it on the private network, as it did the ticket service. API requests live under
@@ -45,11 +47,20 @@ use crate::dashboard;
 use crate::routes::{self, Request, Response};
 use crate::rules;
 
+#[path = "server_cloud.rs"]
+mod cloud;
+#[path = "server_gateway.rs"]
+pub mod gateway;
+
 /// The largest request body the hub reads, which its clients check before sending.
 const MAX_BODY: u64 = ignite_core::protocol::hub::MAX_BODY_BYTES;
 
 /// The most requests answered at the same time, each on its own thread.
 pub const MAX_REQUEST_THREADS: usize = 64;
+
+/// The most requests the cloud listener answers at the same time, and the most connections its
+/// relay holds open. Cloud sessions are few, and each sends one request at a time.
+pub const MAX_CLOUD_THREADS: usize = 16;
 
 /// The most database connections open at once. The long-poll waiters of `/feed` hold some of
 /// them (`routes::feed::MAX_WAITERS`), so this stays well above that.
@@ -99,6 +110,14 @@ impl Listener {
     pub fn private(self) -> bool {
         self == Listener::Private
     }
+
+    /// The most requests the listener answers at the same time.
+    pub fn max_threads(self) -> usize {
+        match self {
+            Listener::Private | Listener::Public => MAX_REQUEST_THREADS,
+            Listener::Cloud => MAX_CLOUD_THREADS,
+        }
+    }
 }
 
 /// Where and how the hub serves.
@@ -133,15 +152,41 @@ impl HubServer {
     }
 
     /// Starts serving as `listener` in the background. Only the private listener seeds the
-    /// fleet settings from `ignite.toml`.
+    /// fleet settings from `ignite.toml`. A cloud listener started this way has no checkout to
+    /// push a session's saved work from, and answers 503 to it; see [`HubServer::start_cloud`].
     pub fn start_as(&self, listener: Listener) -> io::Result<RunningHub> {
+        self.start_with(listener, None)
+    }
+
+    /// Starts the cloud listener, which pushes the bundles of saved work that cloud sessions
+    /// send from the checkout `repo` to the remote of `ignite.toml`.
+    pub fn start_cloud(&self, repo: PathBuf) -> io::Result<RunningHub> {
+        let target = routes::cloud::BundleTarget {
+            repo,
+            remote: self.config.repository.remote.clone(),
+            saved_prefix: self.config.repository.saved_prefix().to_owned(),
+        };
+        self.start_with(Listener::Cloud, Some(target))
+    }
+
+    fn start_with(
+        &self,
+        listener: Listener,
+        bundles: Option<routes::cloud::BundleTarget>,
+    ) -> io::Result<RunningHub> {
         let mut first = hub::open(&self.database).map_err(io::Error::other)?;
         if listener == Listener::Private {
             let now = SystemClock.now();
             routes::fleet::seed(&mut first, &self.config, now).map_err(io::Error::other)?;
             hub::fleet_settings::migrate_pauses(&mut first, now).map_err(io::Error::other)?;
         }
-        let server = Server::http(&self.listen).map_err(io::Error::other)?;
+        // The cloud listener's server listens on the loopback address behind its relay.
+        let listen = if listener == Listener::Cloud {
+            "127.0.0.1:0"
+        } else {
+            self.listen.as_str()
+        };
+        let server = Server::http(listen).map_err(io::Error::other)?;
         let address = server
             .server_addr()
             .to_ip()
@@ -168,11 +213,12 @@ impl HubServer {
             active: AtomicUsize::new(0),
             listener,
             evaluations: EvaluationGate::default(),
+            cloud: cloud::CloudState::beside(&self.database, bundles),
         });
         let accepting = Arc::clone(&server);
         let thread = thread::spawn(move || {
             for request in accepting.incoming_requests() {
-                if shared.active.fetch_add(1, Ordering::SeqCst) >= MAX_REQUEST_THREADS {
+                if shared.active.fetch_add(1, Ordering::SeqCst) >= listener.max_threads() {
                     shared.active.fetch_sub(1, Ordering::SeqCst);
                     let busy = tiny_http::Response::from_string("{\"error\":\"the hub is busy\"}")
                         .with_status_code(503);
@@ -186,10 +232,24 @@ impl HubServer {
                 });
             }
         });
+        let gateway = if listener == Listener::Cloud {
+            let gateway = match gateway::start(&self.listen, address, MAX_CLOUD_THREADS) {
+                Ok(gateway) => gateway,
+                Err(error) => {
+                    server.unblock();
+                    let _ = thread.join();
+                    return Err(error);
+                }
+            };
+            Some(gateway)
+        } else {
+            None
+        };
         Ok(RunningHub {
-            address,
+            address: gateway.as_ref().map_or(address, gateway::Gateway::address),
             server,
             thread,
+            gateway,
         })
     }
 }
@@ -199,6 +259,8 @@ pub struct RunningHub {
     address: SocketAddr,
     server: Arc<Server>,
     thread: JoinHandle<()>,
+    /// The relay in front of the cloud listener.
+    gateway: Option<gateway::Gateway>,
 }
 
 impl RunningHub {
@@ -209,6 +271,9 @@ impl RunningHub {
 
     /// Stops accepting requests. Requests already being answered finish on their own threads.
     pub fn stop(self) {
+        if let Some(gateway) = self.gateway {
+            gateway.stop();
+        }
         self.server.unblock();
         let _ = self.thread.join();
     }
@@ -219,6 +284,10 @@ impl RunningHub {
     /// serve forever treats a return from this as a failure.
     pub fn wait(self) {
         let _ = self.thread.join();
+        // The relay in front would only refuse connections now.
+        if let Some(gateway) = self.gateway {
+            gateway.stop();
+        }
     }
 }
 
@@ -249,6 +318,8 @@ struct Shared {
     worker_pool: PoolConfig,
     /// `[actions]` from `ignite.toml`: the dashboard's action buttons.
     actions: Actions,
+    /// The cloud listener's rate limits and files.
+    cloud: cloud::CloudState,
 }
 
 struct Pool {
@@ -372,7 +443,7 @@ fn respond(shared: &Shared, http: &mut tiny_http::Request, now: Timestamp) -> Re
     let (path, query) = url.split_once('?').unwrap_or((url.as_str(), ""));
     let path = percent_decode(path);
     if shared.listener == Listener::Cloud {
-        return routes::cloud::answer(http.method().as_str(), &path);
+        return cloud::respond(shared, http, &path, query, now);
     }
     if shared.listener.read_only() && !matches!(http.method().as_str(), "GET" | "HEAD") {
         return failure(405, "this listener is read-only");
@@ -550,7 +621,7 @@ fn api_route(
         .or_else(|| routes::commands::handle(conn, request, now))
         .or_else(|| routes::actions::handle(conn, request, &shared.actions, now))
         .or_else(|| routes::transcripts::handle(conn, request, private, now))
-        .or_else(|| routes::cloud::handle_private(request))
+        .or_else(|| routes::cloud::handle_private(conn, request, now))
         .unwrap_or_else(|| failure(404, "Unknown route"))
 }
 

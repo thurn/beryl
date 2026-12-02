@@ -7,6 +7,7 @@ pub mod capacity;
 pub mod capital_ids;
 pub mod check_state;
 pub mod checks;
+pub mod cloud_tokens;
 pub mod cycles;
 pub mod edges;
 pub mod efficiency;
@@ -373,6 +374,11 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 62,
         sql: include_str!("landing_freeze_retries.sql"),
         code: None,
+    },
+    Migration {
+        version: 63,
+        sql: include_str!("cloud_tokens.sql"),
+        code: Some(cloud_tokens::create_revoke_trigger),
     },
 ];
 

@@ -594,10 +594,10 @@ pub fn serve_hub_at(
         crash::spawn_loop("ignite-hub-public-accept", move || running.wait());
     }
     // The cloud listener (`IGNITE_HUB_CLOUD_LISTEN`), published on a Funnel port of its own,
-    // serves only the cloud workers' routes under `/cloud/v1/` and answers 404 to the rest.
+    // serves only the cloud workers' routes under `/cloud/v1/` and answers 404 to the rest. It
+    // pushes the saved work cloud sessions send from this machine's checkout.
     if let Some(cloud) = &addresses.cloud {
-        let listener = ignite_hub::server::Listener::Cloud;
-        let running = retry_bind(bind_for, || server(cloud).start_as(listener))?;
+        let running = retry_bind(bind_for, || server(cloud).start_cloud(repo.to_owned()))?;
         crash::spawn_loop("ignite-hub-cloud-accept", move || running.wait());
     }
     crash::spawn_loop("ignite-hub-check-families", move || {

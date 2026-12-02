@@ -28,6 +28,9 @@
 //!   (`ignite_store::hub::metrics::delete_expired`);
 //! - deletes transcript digest lines a week after they arrived
 //!   (`ignite_store::hub::transcripts::delete_expired`);
+//! - ends the cloud codes and work tokens of tickets that are neither reserved nor assigned,
+//!   and deletes cloud tokens a week after they expired
+//!   (`ignite_store::hub::cloud_tokens::revoke_unheld` and `delete_expired`);
 //! - once an hour, removes the attachment files of tickets closed long ago or beyond the
 //!   budget, and files a ticket when open tickets alone fill it ([`attachments`]);
 //! - once an hour, measures each machine's speed from the last week's check records, which
@@ -280,6 +283,9 @@ impl Upkeep {
         keep(ignite_store::hub::machine_snapshots::delete_expired(conn, now).map(|_| ()));
         keep(ignite_store::hub::machine_speeds::refresh(conn, now).map(|_| ()));
         keep(ignite_store::hub::transcripts::delete_expired(conn, now).map(|_| ()));
+        // After `fleet::lapse`, so a reservation that lapsed on this pass ends its tokens now.
+        keep(ignite_store::hub::cloud_tokens::revoke_unheld(conn, now).map(|_| ()));
+        keep(ignite_store::hub::cloud_tokens::delete_expired(conn, now).map(|_| ()));
         if let Some(dir) = self.backups.clone() {
             match backup::remove_abandoned(&dir) {
                 Ok(()) => {

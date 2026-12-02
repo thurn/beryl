@@ -391,6 +391,7 @@ name = "ignite_hub"
 version = "0.1.0"
 dependencies = [
  "ignite_core",
+ "ignite_git",
  "ignite_os",
  "ignite_store",
  "rusqlite",

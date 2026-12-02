@@ -3,6 +3,7 @@
 //! [`GitCli`] implements [`ignite_core::traits::Git`] for one repository by calling the
 //! functions of the modules below.
 
+pub mod bundle;
 pub mod changed;
 mod cmd;
 pub mod commit;

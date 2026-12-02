@@ -172,7 +172,7 @@ fn download(
     if let Some(at) = found.removed_at {
         return failure(410, &format!("the file of {name} was removed at {at}"));
     }
-    bytes(request, files, &found.sha256, &found.media_type, None)
+    bytes(request.method == "HEAD", files, &found.sha256, &found.media_type, None)
 }
 
 /// The dashboard's `GET /attachments/<sha256>`: the file, while some attachment keeps it, on the
@@ -191,14 +191,26 @@ pub fn serve_file(
         return failure(405, "use GET for /attachments/<sha256>");
     }
     match attachments::kept_media_type(conn, sha256) {
-        Ok(Some(media_type)) => bytes(request, files, sha256, &media_type, Some(IMMUTABLE)),
+        Ok(Some(media_type)) => bytes(
+            request.method == "HEAD",
+            files,
+            sha256,
+            &media_type,
+            Some(IMMUTABLE),
+        ),
         Ok(None) => failure(404, "no attachment keeps this file"),
         Err(error) => failure(500, &error.to_string()),
     }
 }
 
+/// An attachment's file for the cloud listener's `GET /cloud/v1/attachments/<name>`.
+pub(crate) fn file_response(files: &AttachmentFiles, sha256: &str, media_type: &str) -> Response {
+    bytes(false, files, sha256, media_type, None)
+}
+
+/// The file `sha256` as a response of `media_type`, without its bytes for a `head` request.
 fn bytes(
-    request: &Request,
+    head: bool,
     files: &AttachmentFiles,
     sha256: &str,
     media_type: &str,
@@ -214,7 +226,7 @@ fn bytes(
     let mut response = Response {
         status: 200,
         content_type: static_media_type(media_type),
-        body: if request.method == "HEAD" {
+        body: if head {
             Vec::new()
         } else {
             body

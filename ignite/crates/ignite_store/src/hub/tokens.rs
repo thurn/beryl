@@ -66,11 +66,11 @@ fn load(conn: &Connection) -> Result<BTreeMap<String, String>> {
 }
 
 /// The lowercase hex SHA-256 of a token, as the ticket service stored it.
-fn hash(token: &str) -> String {
+pub(crate) fn hash(token: &str) -> String {
     hex(&Sha256::digest(token.as_bytes()))
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut text, byte| {
         let _ = write!(text, "{byte:02x}");
         text
