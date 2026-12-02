@@ -284,7 +284,8 @@ def oracle_id(card: Json) -> str:
 def is_dungeon(card: Json) -> bool:
     """Whether a record is a dungeon card (CR 309), whose first face's type line begins with
     "Dungeon". No dungeon is legal in Vintage: each is a card outside the game that a player
-    puts into the command zone as they venture. Undercity's back is the initiative's rules."""
+    puts into the command zone as they venture. Undercity's back is the initiative's rules.
+    """
     faces = cast(list[Json], card.get("card_faces", [card]))
     return str(faces[0].get("type_line", "")).startswith("Dungeon")
 
