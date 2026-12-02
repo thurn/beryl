@@ -468,6 +468,8 @@ impl Ctx {
                 list(&self.cost_actions(Cost::of_parts(&ESCAPE_EXILES)), "and")
             ),
             Modification::Lend(lent) => format!("{has} {}", self.lent(lent)),
+            // "Creatures you control are every creature type", as Maskwood Nexus says.
+            Modification::AddEveryCreatureType => format!("{is} every creature type"),
             Modification::ModifyPt(power, toughness) => {
                 format!("{} {}", verb("gets", "get"), pt_change(power, toughness))
             }

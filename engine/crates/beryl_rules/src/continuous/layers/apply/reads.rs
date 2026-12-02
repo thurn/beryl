@@ -95,6 +95,7 @@ pub(in crate::continuous::layers) fn amount_reads<L: Layout>(
         | LayerChange::DefinedPt(..)
         | LayerChange::AddProtection(_)
         | LayerChange::GrantEscape
+        | LayerChange::AddEveryCreatureType
         | LayerChange::Lend { .. } => return Characteristics::NONE,
     };
     match static_ability::amounts_of(spec, part) {

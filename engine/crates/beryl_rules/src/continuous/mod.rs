@@ -203,6 +203,7 @@ pub(crate) fn instruction<L: Layout>(
             | Modification::SwitchPt
             | Modification::AddProtection(_)
             | Modification::GrantEscape
+            | Modification::AddEveryCreatureType
             | Modification::Lend(_)) => {
                 // The definition check refuses "the chosen color" in a resolving effect.
                 let chosen = || unreachable!("a resolving effect with the chosen color");

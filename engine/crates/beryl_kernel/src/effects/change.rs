@@ -103,6 +103,10 @@ pub enum LayerChange<L: Layout = Small> {
         ability: AbilityIx,
         part: u8,
     },
+    /// Layer 4: "is every creature type" or "gains all creature types"
+    /// ([`Modification::AddEveryCreatureType`]). Last, for the same reason as
+    /// [`LayerChange::SetSubtype`].
+    AddEveryCreatureType,
 }
 
 impl<L: Layout> LayerChange<L> {
@@ -166,6 +170,7 @@ impl<L: Layout> LayerChange<L> {
                 LayerChange::AddProtection(colors.read(words))
             }
             Modification::GrantEscape => LayerChange::GrantEscape,
+            Modification::AddEveryCreatureType => LayerChange::AddEveryCreatureType,
         }))
     }
 
@@ -181,7 +186,8 @@ impl<L: Layout> LayerChange<L> {
             | LayerChange::SetTypes(_)
             | LayerChange::AddSubtype(_)
             | LayerChange::SetSubtype(_)
-            | LayerChange::SetLandTypes(_) => Layer::Type,
+            | LayerChange::SetLandTypes(_)
+            | LayerChange::AddEveryCreatureType => Layer::Type,
             LayerChange::SetColors(_) | LayerChange::AddColors(_) => Layer::Color,
             LayerChange::AddKeywords(_)
             | LayerChange::AddProtection(_)
@@ -227,6 +233,7 @@ impl<L: Layout> LayerChange<L> {
             | LayerChange::Read { .. }
             | LayerChange::AddProtection(_)
             | LayerChange::GrantEscape
+            | LayerChange::AddEveryCreatureType
             | LayerChange::Lend { .. } => Ok(()),
         }
     }
@@ -265,6 +272,7 @@ impl<L: Layout> LayerChange<L> {
             LayerChange::DefinedPt(p, t) => LayerChange::DefinedPt(number(p), number(t)),
             LayerChange::AddProtection(c) => LayerChange::AddProtection(c),
             LayerChange::GrantEscape => LayerChange::GrantEscape,
+            LayerChange::AddEveryCreatureType => LayerChange::AddEveryCreatureType,
             LayerChange::Lend {
                 face,
                 ability,
@@ -309,6 +317,7 @@ impl<L: Layout> LayerChange<L> {
                     | LayerChange::AddProtection(_)
                     | LayerChange::Grant(..)
                     | LayerChange::GrantEscape
+                    | LayerChange::AddEveryCreatureType
                     | LayerChange::Lend { .. }
                     | LayerChange::AddColors(_)
                     | LayerChange::ModifyPt(..)
@@ -338,7 +347,9 @@ impl<L: Layout> LayerChange<L> {
             LayerChange::AddSubtype(_) => {
                 Characteristics::SUBTYPES.union(Characteristics::ADDS_ABILITIES)
             }
-            LayerChange::SetSubtype(_) => Characteristics::SUBTYPES,
+            LayerChange::SetSubtype(_) | LayerChange::AddEveryCreatureType => {
+                Characteristics::SUBTYPES
+            }
             LayerChange::SetLandTypes(_) => Characteristics::SUBTYPES
                 .union(Characteristics::ADDS_ABILITIES)
                 .union(Characteristics::REMOVES_ABILITIES),
@@ -387,6 +398,7 @@ pub fn read_layer(modification: Modification) -> Layer {
         | Modification::SwitchPt
         | Modification::AddProtection(_)
         | Modification::GrantEscape
+        | Modification::AddEveryCreatureType
         | Modification::Lend(_) => Layer::PtSetting,
     }
 }

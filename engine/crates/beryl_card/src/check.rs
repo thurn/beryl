@@ -50,6 +50,7 @@ const fn reaches_every_zone(modifications: &[Modification]) -> bool {
                 | Modification::AddColorWords(_)
                 | Modification::AddChosenColor
                 | Modification::GrantEscape
+                | Modification::AddEveryCreatureType
         ) {
             return false;
         }
@@ -347,6 +348,7 @@ impl Scope<'_> {
                 | Modification::SwitchPt
                 | Modification::AddProtection(_)
                 | Modification::GrantEscape
+                | Modification::AddEveryCreatureType
                 | Modification::Lend(_)) => self.modification(modification),
             };
             modifications = both(modifications, checked);

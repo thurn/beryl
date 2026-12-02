@@ -190,6 +190,7 @@ pub(super) fn settle<L: Layout>(
         | LayerChange::DefinedPt(..)
         | LayerChange::AddProtection(_)
         | LayerChange::GrantEscape
+        | LayerChange::AddEveryCreatureType
         | LayerChange::Lend { .. }) => Ok(change),
     }
 }
@@ -260,6 +261,7 @@ fn read<L: Layout>(
         | Modification::SwitchPt
         | Modification::AddProtection(_)
         | Modification::GrantEscape
+        | Modification::AddEveryCreatureType
         | Modification::Lend(_) => {
             unreachable!("the layers read the amounts of a part that has some")
         }
@@ -310,6 +312,7 @@ pub(super) fn apply<L: Layout>(
         | LayerChange::DefinedPt(..)
         | LayerChange::AddProtection(_)
         | LayerChange::GrantEscape
+        | LayerChange::AddEveryCreatureType
         | LayerChange::Lend { .. } => {}
     }
     modify(t, s.results(), i, change)
@@ -359,6 +362,15 @@ fn modify<L: Layout>(
                 d.keywords = d.keywords.union(basic.mana());
             }
             d.subtypes = d.subtypes.with(t.subtypes(), subtype);
+        }
+        // see CR 205.3d: "An object can’t gain a subtype that doesn’t correspond to one of that
+        // object’s types." A creature or kindred gains every creature type, as changeling
+        // gives a card (see CR 702.73a): "“Changeling” means “This object is every creature
+        // type.”"
+        LayerChange::AddEveryCreatureType => {
+            if d.types.intersects(Types::CREATURE.union(Types::KINDRED)) {
+                d.subtypes = d.subtypes.with_every_creature_type();
+            }
         }
         // CR 205.1a: "when an effect sets one or more of an object's subtypes, the new
         // subtype(s) replaces any existing subtypes from the appropriate set (creature types,

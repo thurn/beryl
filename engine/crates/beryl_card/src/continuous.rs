@@ -175,6 +175,18 @@ pub enum Modification {
     ///
     /// [CR 613.1f]: https://yawgatog.com/resources/magic-rules/#R6131f
     Lend(&'static Lent),
+    /// Layer 4: "is every creature type" or "gains all creature types", in addition to its
+    /// other types, as Mutavault, Mirror Entity and Maskwood Nexus say. It gives the object
+    /// what changeling gives a card ([CR 702.73a]): "Changeling is a characteristic-defining
+    /// ability. “Changeling” means “This object is every creature type.”" An object that is
+    /// neither a creature nor a kindred as the change applies gains no creature type
+    /// ([CR 205.3d]): "An object can’t gain a subtype that doesn’t correspond to one of that
+    /// object’s types." So Mutavault's effect makes it a creature before it gives it every
+    /// creature type.
+    ///
+    /// [CR 702.73a]: https://yawgatog.com/resources/magic-rules/#R70273a
+    /// [CR 205.3d]: https://yawgatog.com/resources/magic-rules/#R2053d
+    AddEveryCreatureType,
 }
 
 /// Which abilities a lending effect ([`Modification::Lend`]) gives to the affected permanents
@@ -240,6 +252,7 @@ impl Modification {
             | Modification::SwitchPt
             | Modification::AddProtection(_)
             | Modification::GrantEscape
+            | Modification::AddEveryCreatureType
             | Modification::Lend(_) => None,
         }
     }
@@ -270,6 +283,7 @@ impl Modification {
             | Modification::SwitchPt
             | Modification::AddProtection(_)
             | Modification::GrantEscape
+            | Modification::AddEveryCreatureType
             | Modification::Lend(_) => false,
         }
     }
@@ -299,6 +313,7 @@ impl Modification {
             | Modification::SwitchPt
             | Modification::AddProtection(_)
             | Modification::GrantEscape
+            | Modification::AddEveryCreatureType
             | Modification::Lend(_) => None,
         }
     }

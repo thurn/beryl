@@ -241,6 +241,15 @@ impl GameSubtypes {
         self.with_bit(n)
     }
 
+    /// The set with every creature type added (see
+    /// [CR 702.73a](https://yawgatog.com/resources/magic-rules/#R70273a)): “Changeling”
+    /// means “This object is every creature type.”
+    #[inline]
+    #[must_use]
+    pub fn with_every_creature_type(self) -> GameSubtypes {
+        self.with_bit(EVERY_CREATURE_TYPE)
+    }
+
     /// The members correlated with one of `types`, the card types they belong to
     /// ([CR 205.3c](https://yawgatog.com/resources/magic-rules/#R2053c)).
     #[must_use]

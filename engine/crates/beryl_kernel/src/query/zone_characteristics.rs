@@ -223,6 +223,16 @@ fn apply(t: &GameTable, so_far: &mut SoFar, change: LayerChange) {
             let kept = (so_far.subtypes).without_types(t.subtypes(), subtype.card_type());
             so_far.subtypes = kept.with(t.subtypes(), subtype);
         }
+        // see CR 205.3d: "An object can’t gain a subtype that doesn’t correspond to one of
+        // that object’s types."
+        LayerChange::AddEveryCreatureType => {
+            if so_far
+                .types
+                .intersects(Types::CREATURE.union(Types::KINDRED))
+            {
+                so_far.subtypes = so_far.subtypes.with_every_creature_type();
+            }
+        }
         // see CR 613.1e: "Layer 5: Color-changing effects are applied."
         LayerChange::SetColors(colors) => so_far.colors = colors,
         LayerChange::AddColors(colors) => so_far.colors = so_far.colors.union(colors),
@@ -260,5 +270,6 @@ pub fn reaches<L: Layout>(change: LayerChange<L>) -> bool {
             | LayerChange::SetColors(_)
             | LayerChange::AddColors(_)
             | LayerChange::GrantEscape
+            | LayerChange::AddEveryCreatureType
     )
 }

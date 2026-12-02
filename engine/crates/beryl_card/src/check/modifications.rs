@@ -52,6 +52,7 @@ impl Scope<'_> {
                 | Modification::SwitchPt
                 | Modification::AddProtection(_)
                 | Modification::GrantEscape
+                | Modification::AddEveryCreatureType
                 | Modification::Lend(_) => self.modification(&modifications[i]),
             };
             checked = both(checked, part);
@@ -93,7 +94,8 @@ impl Scope<'_> {
             | Modification::AddChosenColor
             | Modification::SwitchPt
             | Modification::AddProtection(_)
-            | Modification::GrantEscape => Ok(()),
+            | Modification::GrantEscape
+            | Modification::AddEveryCreatureType => Ok(()),
         }
     }
 }
