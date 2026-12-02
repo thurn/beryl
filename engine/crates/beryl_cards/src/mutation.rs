@@ -144,6 +144,18 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
         "the chosen land is in your hand, so you own it and the land enters under your control either way",
     ),
     (
+        "Sneak Attack",
+        "ability 0, step 1",
+        "under Players::You",
+        "the chosen creature is in your hand, so you own it and it enters under your control either way",
+    ),
+    (
+        "Stoneforge Mystic",
+        "ability 1, step 1",
+        "under Players::You",
+        "the chosen Equipment is in your hand, so you own it and it enters under your control either way",
+    ),
+    (
         "Agatha's Soul Cauldron",
         "ability 0, rule",
         "rule governed filter 1 Players::EachPlayer",

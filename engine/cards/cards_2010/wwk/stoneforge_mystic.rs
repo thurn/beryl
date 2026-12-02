@@ -84,6 +84,7 @@ pub mod scenarios {
         Scenario::new("Stoneforge Mystic puts an Equipment from hand onto the battlefield")
             .interaction(&[Card::Skullclamp, Card::LeoninScimitar])
             .hand(P0, &[Card::Skullclamp, Card::LeoninScimitar, Card::Oust])
+            .hand(P1, &[Card::LeoninScimitar])
             .battlefield(P0, &[MYSTIC, Card::Plains, Card::Plains])
             .actions(&[
                 ME.activates(MYSTIC, 1),
@@ -91,6 +92,9 @@ pub mod scenarios {
                 ME.picks_up_to(Card::Skullclamp),
                 ME.controls(Card::Skullclamp, 1),
                 ME.has_cards(Zone::Hand, 2),
+                // Only the Mystic's controller puts an Equipment onto the battlefield.
+                THEM.controls(Card::LeoninScimitar, 0),
+                THEM.has(Zone::Hand, Card::LeoninScimitar, 1),
             ]),
         Scenario::new("Stoneforge Mystic may put no Equipment onto the battlefield")
             .interaction(&[Card::Skullclamp])

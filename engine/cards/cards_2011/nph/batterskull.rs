@@ -47,7 +47,24 @@ pub mod scenarios {
                 ME.controls(SKULL, 1),
                 ME.controls(GERM, 1),
                 ME.token_pt(GERM, 4, 4),
+                THEM.controls(GERM, 0),
             ]),
+        // One Germ enters, not two, so Soul Warden triggers once.
+        Scenario::new("Batterskull creates one Germ")
+            .interaction(&[Card::SoulWarden])
+            .hand(P0, &[SKULL])
+            .battlefield(
+                P0,
+                &[
+                    Card::SoulWarden,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                ],
+            )
+            .actions(&[ME.casts(SKULL), Resolve, Resolve, Resolve, ME.life(21)]),
         // The Equipment attaches to one Germ and the other, a 0/0, dies. The two Germs are
         // identical tokens, so which of them is equipped changes nothing a player can see.
         Scenario::new("Batterskull under Doubling Season attaches to one of two Germs")
