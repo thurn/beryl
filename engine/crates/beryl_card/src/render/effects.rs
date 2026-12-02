@@ -374,7 +374,10 @@ impl Ctx {
                 duration,
             } => {
                 if let Some(text) = self.animate_land(objects, modifications) {
-                    return vec![format!("{text}{}. It's still a land", duration_suffix(duration))];
+                    return vec![format!(
+                        "{text}{}. It's still a land",
+                        duration_suffix(duration)
+                    )];
                 }
                 let text = self.modify(objects, modifications);
                 vec![format!("{text}{}", duration_suffix(duration))]

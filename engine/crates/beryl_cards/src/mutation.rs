@@ -64,6 +64,12 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
          a filter that accepts creature spells accepts that spell as well",
     ),
     (
+        "Green Sun's Zenith",
+        "ability 0, step 1",
+        "Players::ControllerOf",
+        "a card an effect puts into a library goes to its owner's library whoever shuffles it (CR 401.3), and the order a shuffle leaves is random, so a scenario sees the same library holding the spell either way",
+    ),
+    (
         "Tamiyo, Inquisitive Student",
         "Tamiyo, Seasoned Scholar: ability 3",
         "lasting UntilYourNextTurn",

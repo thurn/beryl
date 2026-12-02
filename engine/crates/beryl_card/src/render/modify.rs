@@ -112,7 +112,30 @@ impl Ctx {
                     base = Some((*p, *t));
                 }
                 Modification::AddEveryCreatureType if !all_types => all_types = true,
-                _ => return None,
+                Modification::Control
+                | Modification::AddTypes(_)
+                | Modification::RemoveTypes(_)
+                | Modification::SetTypes(_)
+                | Modification::AddSubtypeWord(_)
+                | Modification::SetSubtypeWord(_)
+                | Modification::SetLandTypeWords(_)
+                | Modification::AddKeywords(_)
+                | Modification::Grant(_)
+                | Modification::SetPower(_)
+                | Modification::SetPt(..)
+                | Modification::ModifyPt(..)
+                | Modification::ModifyPtBy(..)
+                | Modification::LoseAllAbilities
+                | Modification::LoseAbility(_)
+                | Modification::SetColorWords(_)
+                | Modification::AddColorWords(_)
+                | Modification::AddChosenColor
+                | Modification::SetBasePt(..)
+                | Modification::SwitchPt
+                | Modification::AddProtection(_)
+                | Modification::GrantEscape
+                | Modification::Lend(_)
+                | Modification::AddEveryCreatureType => return None,
             }
         }
         let (creature, (power, toughness)) = creature.zip(base)?;
@@ -122,7 +145,10 @@ impl Ctx {
         let who = self.objects(objects);
         let mut text = format!(
             "{who} becomes {}",
-            with_article(&format!("{power}/{toughness} {}", types(creature).join(" ")))
+            with_article(&format!(
+                "{power}/{toughness} {}",
+                types(creature).join(" ")
+            ))
         );
         if all_types {
             text.push_str(" with all creature types");

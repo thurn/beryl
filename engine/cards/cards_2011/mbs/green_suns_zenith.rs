@@ -66,6 +66,30 @@ pub mod scenarios {
                 ME.controls(Prop::GreenCreature, 0),
                 ME.has(Zone::Library, ZENITH, 1),
             ]),
+        // The opponent's Knowledge Pool lets its owner's opponent cast this card for free. The
+        // spell is shuffled into its owner's library, not its caster's.
+        Scenario::new(
+            "Green Sun's Zenith cast by another player shuffles into its owner's library",
+        )
+        .interaction(&[Card::KnowledgePool, Card::LightningBolt])
+        .permanents(
+            P1,
+            &[Permanent::new(Card::KnowledgePool).exiled_with(&[ZENITH])],
+        )
+        .battlefield(P0, &[Card::Mountain])
+        .hand(P0, &[Card::LightningBolt])
+        .library(P0, &[Prop::GreenCreature, Card::Forest])
+        .actions(&[
+            ME.casts(Card::LightningBolt),
+            ME.targets_player(THEM),
+            Resolve,
+            ME.chooses(DecisionKind::CastOffer, ZENITH),
+            stack(1),
+            Resolve,
+            ME.has(Zone::Library, ZENITH, 0),
+            THEM.has(Zone::Library, ZENITH, 1),
+            ME.has(Zone::Graveyard, ZENITH, 0),
+        ]),
         // The spell does not resolve, so none of its effects happen: it goes to the
         // graveyard rather than into the library and nothing is found.
         Scenario::new("a countered Green Sun's Zenith goes to the graveyard")
