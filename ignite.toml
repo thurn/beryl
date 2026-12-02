@@ -154,8 +154,17 @@ rules = [
 [land]
   mode = "verdict"
   max_base_age_hours = 12
-  # Separate edits to one file can each pass the line limit and exceed it after replay.
-  recheck_on_overlap = ["source:file-length"]
+  # Separate edits to one file can each pass the line limit and exceed it after replay. The
+  # client-source counts are rechecked because both sides' edits to data/client/levels.json
+  # are merged by adding up their count changes (tools/src/beryl_tools/client/levels_merge.py),
+  # a prediction these checks confirm before the push.
+  recheck_on_overlap = [
+    "source:file-length",
+    "client-source:crate-size",
+    "client-source:web-citations",
+    "client-source:profile-words",
+    "client-source:protocol-literals",
+  ]
 
 # Landing by verdict can leave a tip that does not compile: two changes that each build alone.
 # Until it is fixed `green` cannot move and later landings pile onto it, and a fix written by an

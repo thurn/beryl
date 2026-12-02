@@ -12,10 +12,10 @@ both sides added. A side that edited or removed an entry of the base version is 
 when the other side left the base entries alone or made the same edit; two different edits
 are a conflict, which falls back to git's text merge with conflict markers.
 
-Git runs it from the worktree's top folder as `python3 <this file> %O %A %B %P` (`install`,
-which `by` runs before every command, sets that up in the repository's config, and
-.gitattributes names the driver). It writes the result into the `%A` file and exits 0, or 1
-on a conflict. Standard library only: git runs this file alone, not through `by`'s
+Git runs it from the worktree's top folder as `python3 <this file> %O %A %B %P`
+(`beryl_tools.merge_drivers.install`, which `by` runs before every command, sets that up
+in the repository's config, and .gitattributes names the driver). It writes the result
+into the `%A` file and exits 0, or 1 on a conflict. Standard library only: git runs this file alone, not through `by`'s
 environment.
 """
 
@@ -87,29 +87,6 @@ def main(argv: list[str]) -> int:
         ["git", "merge-file", *labels, str(ours), str(base), str(theirs)], check=False
     )
     return 1
-
-
-def install(repo: Path) -> None:
-    """Names this driver in `repo`'s git config, which every worktree of it shares, unless it
-    is there already. Git ignores the `merge=` attribute of a driver its config does not name
-    and merges the file as text, so a machine where `by` never ran merges as before."""
-    key = f"merge.{NAME}.driver"
-    python = "python" if sys.platform == "win32" else "python3"
-    driver = f"{python} {SCRIPT} %O %A %B %P"
-
-    def git(*args: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            ["git", "config", *args],
-            cwd=repo,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-
-    if git("--get", key).stdout.strip() == driver:
-        return
-    git(f"merge.{NAME}.name", "Efficiency changes (efficiency_merge.py)")
-    git(key, driver)
 
 
 if __name__ == "__main__":

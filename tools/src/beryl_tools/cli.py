@@ -21,8 +21,8 @@ from . import (
     count_gate,
     disk_usage,
     edit,
-    efficiency_merge,
     fseventsd,
+    merge_drivers,
     model_trial,
     oracle_discovery,
     oracle_pack,
@@ -151,8 +151,8 @@ def entry() -> int:
     """The `by` command: `main`, after the setup every command first makes sure of. Tests call
     `main`, so that this setup's git commands never meet a test's stand-in for subprocess.
     """
-    # So that a rebase keeps both sides' new entries of data/efficiency-changes.json.
-    efficiency_merge.install(paths.REPO)
+    # So that a rebase merges data/efficiency-changes.json and data/client/levels.json.
+    merge_drivers.install(paths.REPO)
     return main()
 
 

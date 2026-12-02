@@ -1355,5 +1355,10 @@
     "label": "The ladder champion stops tree search when the default move has a secure lead, saving 6.6% of engine steps per game in the measured match.",
     "metric": "bead.core-minutes[lane=ladder]",
     "expect": "down"
+  },
+  {
+    "label": "A rebase or landing replay adds up both sides' count changes in data/client/levels.json with a merge driver instead of stopping on a conflict, and the landing rechecks the client-source counts on the replayed commit, so tickets that change the large client crates stop regenerating counts and gating again whenever staging moves.",
+    "metric": "bead.lead-minutes",
+    "expect": "down"
   }
 ]
