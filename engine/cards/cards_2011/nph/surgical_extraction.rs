@@ -35,17 +35,17 @@ pub mod scenarios {
 
     const EXTRACTION: &str = Card::SurgicalExtraction;
 
-    const BOLT: &str = Card::LightningBolt;
+    const VANILLA: &str = Prop::Vanilla;
 
-    /// The opponent has a Lightning Bolt in each of their graveyard, hand and library, and
+    /// The opponent has a copy of the same creature in each of their graveyard, hand and library, and
     /// `ME` casts Surgical Extraction on the one in the graveyard, paying {B}.
     const fn extracting(name: &'static str) -> Scenario {
         Scenario::new(name)
             .hand(P0, &[EXTRACTION])
             .battlefield(P0, &[Card::Swamp])
-            .graveyard(P1, &[BOLT])
-            .hand(P1, &[BOLT])
-            .library(P1, &[BOLT, Card::Island])
+            .graveyard(P1, &[VANILLA])
+            .hand(P1, &[VANILLA])
+            .library(P1, &[VANILLA, Card::Island])
     }
 
     pub const SCENARIOS: &[Scenario] = &[
@@ -53,23 +53,23 @@ pub mod scenarios {
             ME.casts(EXTRACTION),
             ME.answers(DecisionKind::Mode, Pick::Number { n: 0 }),
             Resolve,
-            ME.picks_up_to(BOLT),
-            ME.picks_up_to(BOLT),
-            ME.picks_up_to(BOLT),
-            THEM.has(Zone::Exile, BOLT, 3),
-            THEM.has(Zone::Graveyard, BOLT, 0),
-            THEM.has(Zone::Hand, BOLT, 0),
-            THEM.has(Zone::Library, BOLT, 0),
+            ME.picks_up_to(VANILLA),
+            ME.picks_up_to(VANILLA),
+            ME.picks_up_to(VANILLA),
+            THEM.has(Zone::Exile, VANILLA, 3),
+            THEM.has(Zone::Graveyard, VANILLA, 0),
+            THEM.has(Zone::Hand, VANILLA, 0),
+            THEM.has(Zone::Library, VANILLA, 0),
         ]),
         extracting("Surgical Extraction may leave all of the cards, the target too").actions(&[
             ME.casts(EXTRACTION),
             ME.answers(DecisionKind::Mode, Pick::Number { n: 0 }),
             Resolve,
             ME.done_picking(),
-            THEM.has(Zone::Exile, BOLT, 0),
-            THEM.has(Zone::Graveyard, BOLT, 1),
-            THEM.has(Zone::Hand, BOLT, 1),
-            THEM.has(Zone::Library, BOLT, 1),
+            THEM.has(Zone::Exile, VANILLA, 0),
+            THEM.has(Zone::Graveyard, VANILLA, 1),
+            THEM.has(Zone::Hand, VANILLA, 1),
+            THEM.has(Zone::Library, VANILLA, 1),
         ]),
     ];
 }
