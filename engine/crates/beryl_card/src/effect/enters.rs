@@ -70,6 +70,7 @@ impl Effect {
             | Effect::Unless { .. }
             | Effect::ForEachPlayer { .. }
             | Effect::Choose { .. }
+            | Effect::ChooseCards { .. }
             | Effect::ChooseValue { .. }
             | Effect::ChooseAtRandom(_)
             | Effect::LookAt { .. }

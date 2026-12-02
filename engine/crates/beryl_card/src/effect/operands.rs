@@ -262,6 +262,12 @@ impl Effect {
                 among: objects,
                 ..
             } => Operands::of_players(player).objects(objects),
+            Effect::ChooseCards {
+                player,
+                among,
+                count,
+                ..
+            } => Operands::of_players(player).objects(among).amount(count),
             Effect::MayCast {
                 player,
                 card,

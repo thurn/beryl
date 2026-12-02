@@ -3,6 +3,7 @@
 //! way that card's file writes it; the expected text is the card's Oracle text.
 
 mod keywords;
+mod library;
 mod mana;
 
 use super::{render, render_ability};

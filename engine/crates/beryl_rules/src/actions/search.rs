@@ -2,7 +2,7 @@
 //!
 //! Implements: CR 701.23
 
-use beryl_card::{Amount, Found, Players, prompt};
+use beryl_card::{Amount, Found, Objects, Players, prompt};
 
 use crate::actions::{reveal, shuffle};
 use crate::bitboard::Bitboard;
@@ -191,6 +191,46 @@ pub(crate) fn instruction<L: Layout>(
         all |= cards;
     }
     Ok(Outcome::acted_on(all))
+}
+
+/// [`Effect::ChooseCards`](beryl_card::Effect::ChooseCards): "[Player] searches [zones] for
+/// [count] cards", as Doomsday searches "your library and graveyard for five cards". The
+/// player looks at the cards of a hidden zone among them
+/// ([CR 701.23a](https://yawgatog.com/resources/magic-rules/#R70123a)): "look at all cards in
+/// that zone (even if it's a hidden zone)". With no quality stated, they must find as many as
+/// there are up to `count` (see CR 701.23b), so the pick offers no end, and with no more than
+/// that, all of them are found unasked. Nothing is revealed
+/// ([CR 701.23e](https://yawgatog.com/resources/magic-rules/#R70123e)): "If the effect that
+/// contains the search instruction doesn't also contain instructions to reveal the found
+/// card(s), then they're not revealed." Nothing is shuffled: the instructions after say what
+/// happens to the cards found, which are the outcome.
+#[cold]
+#[inline(never)]
+pub(crate) fn cards_instruction<L: Layout>(
+    run: &mut Run<'_, '_, L>,
+    players: Players,
+    among: Objects,
+    count: Amount,
+    prompt: Prompt,
+) -> Result<Outcome<L>, Stop> {
+    let count = run.scene().count_amount(count)?;
+    let candidates = run.scene().objects(among);
+    let Some(player) = run.one(players) else {
+        return Ok(Outcome::NOTHING);
+    };
+    if count == 0 || candidates.is_empty() {
+        return Ok(Outcome::NOTHING);
+    }
+    if count >= candidates.count() {
+        return Ok(Outcome::acted_on(candidates));
+    }
+    let (game, resolution) = run.resolving();
+    let s = &*game.state;
+    let hidden = candidates.filter(|slot| !s.object(slot).zone().is_public());
+    zones::look_at(game, player, hidden);
+    let prompt = prompt.most(u16::try_from(count).unwrap_or(u16::MAX));
+    let found = choices::pick_up_to(game, resolution, player, candidates, count, count, prompt)?;
+    Ok(Outcome::acted_on(found))
 }
 
 /// The selected cards stay in the library while the others are shuffled.

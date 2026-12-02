@@ -313,6 +313,15 @@ impl RolloutPolicy {
             DecisionKind::ChooseObject if let Some(catalog) = Catalog::of(&p, d) => {
                 pick.choose_fixed(d, |c| catalog.score(c))
             }
+            // A search of more than a library, as Doomsday's of "your library and graveyard":
+            // the first card in library order, with nothing scored, so that a pick among sixty
+            // or more cards costs one pass over them.
+            DecisionKind::ChooseObject
+                if d.prompt.purpose == Purpose::Search
+                    && let Some(first) = beyond_library(obs, d) =>
+            {
+                pick.fixed(d, first)
+            }
             DecisionKind::ChooseObject => pick.choose(d, |c| match c {
                 Candidate::Option(Opt::Cast { slot, face, costs }) => {
                     Some(search_cast(&p, slot, face, costs))
@@ -449,6 +458,33 @@ fn search_cast<L: Layout>(
 ) -> i32 {
     let v = p.cast(slot, face, costs);
     if v > 0 { 1000 + v } else { 0 }
+}
+
+/// Of a search whose candidates are not all in a library, the candidate nearest the top of
+/// its library, or the first candidate when none is in one. `None` for a search of a library
+/// alone, which the policy scores as any other. It reads only where each candidate is, which
+/// the deciding player sees.
+fn beyond_library<L: Layout>(obs: Observation<'_, L>, d: &Decision<L>) -> Option<Choice> {
+    let mut beyond = false;
+    let mut first: Option<(usize, usize)> = None;
+    for_each(d, |i, c| {
+        let Some(slot) = c.object() else {
+            return;
+        };
+        let o = obs.object(slot);
+        if o.zone() != Zone::Library {
+            beyond = true;
+            return;
+        }
+        let library = obs.library(o.owner().unwrap_or(d.player));
+        let depth = library.iter().rev().position(|&s| s == slot);
+        if let Some(depth) = depth
+            && first.is_none_or(|(_, best)| depth < best)
+        {
+            first = Some((i, depth));
+        }
+    });
+    beyond.then(|| Choice(first.map_or(0, |(i, _)| i) as u16))
 }
 
 /// A [`DecisionKind::ChooseUpTo`] candidate's score, or none when it is not worth taking.

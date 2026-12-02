@@ -94,6 +94,18 @@ pub const fn may_choose_hidden(player: Players, among: Objects, prompt: Prompt) 
     }
 }
 
+/// [`Effect::ChooseCards`]: "[player] searches [among] for [count] cards", exactly that many
+/// or all there are, as Doomsday searches "your library and graveyard for five cards". The
+/// cards chosen are [`Objects::Those`] to the next instruction.
+pub const fn choose_cards(player: Players, among: Objects, count: u8) -> Effect {
+    Effect::ChooseCards {
+        player,
+        among,
+        count: Amount::Fixed(count),
+        prompt: Prompt::new(crate::Purpose::Search),
+    }
+}
+
 /// [`Effect::ChooseValue`]: "[player] chooses [a card name]", "choose a color", remembered
 /// for the rest of the resolution.
 pub const fn choose_value(player: Players, kind: ChosenKind) -> Effect {

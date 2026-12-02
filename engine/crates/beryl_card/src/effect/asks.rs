@@ -28,6 +28,7 @@ impl Effect {
             | Effect::Amass { .. }
             | Effect::CreateAttackingTokens { .. }
             | Effect::Choose { .. }
+            | Effect::ChooseCards { .. }
             | Effect::ChooseValue { .. }
             | Effect::AddManaInAnyCombination { .. }
             // The two words are chosen as it resolves.
@@ -43,7 +44,10 @@ impl Effect {
             | Effect::RestartGame { .. }
             | Effect::EndTurn
             | Effect::PutIntoLibrary {
-                position: LibraryPosition::TopOrBottom,
+                position:
+                    LibraryPosition::TopOrBottom
+                    | LibraryPosition::TopAnyOrder
+                    | LibraryPosition::BottomAnyOrder,
                 ..
             } => true,
             Effect::Sequence(effects) => {
@@ -174,7 +178,10 @@ impl Effect {
                 hidden,
                 ..
             } => Some((among, optional, hidden)),
-            Effect::Sequence(_)
+            // With none to choose among, the instructions after it still run, as Doomsday's
+            // loss of life does.
+            Effect::ChooseCards { .. }
+            | Effect::Sequence(_)
             | Effect::If { .. }
             | Effect::May { .. }
             | Effect::Unless { .. }

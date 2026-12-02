@@ -60,8 +60,11 @@ pub(super) fn plural(noun: &str) -> String {
     if matches!(noun, "Equipment" | "Fish" | "Sheep" | "Elk" | "Plains") {
         return noun.to_owned();
     }
-    if let Some(stem) = noun.strip_suffix("ery") {
-        return format!("{stem}eries");
+    // "Sorceries", "libraries", "Allies": a "y" after a consonant becomes "ies".
+    if let Some(stem) = noun.strip_suffix('y')
+        && stem.ends_with(|c: char| c.is_ascii_alphabetic() && !"aeiouAEIOU".contains(c))
+    {
+        return format!("{stem}ies");
     }
     if noun.ends_with('s') || noun.ends_with("ch") || noun.ends_with("sh") {
         return format!("{noun}es");

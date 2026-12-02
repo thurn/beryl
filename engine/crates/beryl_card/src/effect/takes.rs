@@ -95,6 +95,7 @@ impl Effect {
             | Effect::ChangeText { .. }
             | Effect::Explore(_)
             | Effect::Choose { .. }
+            | Effect::ChooseCards { .. }
             | Effect::ChooseAtRandom(_)
             | Effect::LookAt { .. }
             | Effect::ChooseValue { .. }

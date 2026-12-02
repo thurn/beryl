@@ -265,6 +265,10 @@ fn unless_discards<L: Layout>(
 }
 
 /// How many cards `effect` has `player` discard, when it is a discard by that player.
+#[expect(
+    clippy::too_many_lines,
+    reason = "the exhaustive match classifies each effect instruction"
+)]
 fn discards_of<L: Layout>(
     run: &Run<'_, '_, L>,
     effect: &'static Effect,
@@ -280,6 +284,7 @@ fn discards_of<L: Layout>(
         | Effect::Unless { .. }
         | Effect::ForEachPlayer { .. }
         | Effect::Choose { .. }
+        | Effect::ChooseCards { .. }
         | Effect::ChooseAtRandom(_)
         | Effect::LookAt { .. }
         | Effect::ChooseValue { .. }

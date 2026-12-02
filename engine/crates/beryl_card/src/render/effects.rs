@@ -41,6 +41,12 @@ impl Ctx {
                 optional,
                 ..
             } => self.choose(player, among, optional),
+            Effect::ChooseCards {
+                player,
+                among,
+                count,
+                prompt,
+            } => self.choose_cards(player, among, count, prompt),
             Effect::ChooseValue { player, kind } => {
                 let what = super::replacements::chosen_kind(kind);
                 vec![self.clause(player, ("choose", "chooses"), |_| what.to_owned())]
@@ -400,6 +406,30 @@ impl Ctx {
         self.may |= optional;
         let clause = self.clause(player, ("choose", "chooses"), |c| c.one_of(among));
         self.plural = false;
+        vec![clause]
+    }
+
+    /// "Search your library and graveyard for five cards" (a pick for a search), or "choose two
+    /// cards from among the cards in your hand", which later instructions name as "them".
+    fn choose_cards(
+        &mut self,
+        player: Players,
+        among: Objects,
+        count: crate::Amount,
+        prompt: crate::prompt::Prompt,
+    ) -> Vec<String> {
+        let clause = if prompt.purpose == crate::Purpose::Search {
+            self.clause(player, ("search", "searches"), |c| {
+                let cards = c.count_of(count, "card", "cards");
+                format!("{} for {cards}", c.objects(among))
+            })
+        } else {
+            self.clause(player, ("choose", "chooses"), |c| {
+                let cards = c.count_of(count, "card", "cards");
+                format!("{cards} from among {}", c.objects(among))
+            })
+        };
+        self.plural = !matches!(count, crate::Amount::Fixed(1));
         vec![clause]
     }
 

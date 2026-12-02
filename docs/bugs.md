@@ -6,6 +6,15 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **Putting creatures on the bottom of their owners' libraries in an order the
+  owners choose panicked in a debug build.** `Effect::asks` listed only
+  `LibraryPosition::TopOrBottom` as a library placement that asks a question, so
+  an ability with the new `TopAnyOrder` or `BottomAnyOrder` placement did not
+  declare that it pauses. The debug assertion in `Resolution::answer` ("a body
+  asked a question without declaring that it pauses") is the guard that caught
+  it, and the engine tests in `tests/choose_cards.rs` play each placement
+  through a real resolution.
+
 - **A spell could fail while announcing divided damage to nine or more
   targets.** The target list grew when the engine switched to its large layout,
   but damage shares and target legality still used eight places. Per-target

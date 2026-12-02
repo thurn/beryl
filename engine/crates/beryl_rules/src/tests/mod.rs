@@ -18,6 +18,7 @@ mod capabilities;
 mod cascade;
 mod cast;
 mod casting;
+mod choose_cards;
 mod chosen;
 mod class_level;
 mod combat;

@@ -299,7 +299,14 @@ impl Ctx {
             LibraryPosition::Top => {
                 vec![self.acts(("put", "puts"), objects, &format!(" on top of {library}"))]
             }
-            LibraryPosition::Bottom => vec![self.acts(
+            LibraryPosition::TopAnyOrder => vec![self.acts(
+                ("put", "puts"),
+                objects,
+                &format!(" on top of {library} in any order"),
+            )],
+            // "Put all creatures on the bottom of their owners' libraries": the owners
+            // arranging them is the rule (CR 401.4), which the card does not say.
+            LibraryPosition::Bottom | LibraryPosition::BottomAnyOrder => vec![self.acts(
                 ("put", "puts"),
                 objects,
                 &format!(" on the bottom of {library}"),

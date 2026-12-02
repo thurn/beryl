@@ -149,6 +149,29 @@ pub(super) fn local(effect: &'static Effect) -> Vec<(Kind, String, Effect)> {
                 );
             }
         }
+        Effect::ChooseCards {
+            player,
+            among,
+            count,
+            prompt,
+        } => {
+            let build = |player, count| Effect::ChooseCards {
+                player,
+                among,
+                count,
+                prompt,
+            };
+            player_count(player, count, build, &mut add);
+            for (name, among) in objects(among) {
+                let changed = Effect::ChooseCards {
+                    player,
+                    among,
+                    count,
+                    prompt,
+                };
+                add(Kind::EffectObjects, name, changed);
+            }
+        }
         Effect::ChooseAtRandom(among) => {
             for (name, among) in objects(among) {
                 add(Kind::EffectObjects, name, Effect::ChooseAtRandom(among));

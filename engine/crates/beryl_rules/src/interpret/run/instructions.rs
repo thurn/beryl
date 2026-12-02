@@ -91,6 +91,12 @@ impl<L: Layout> Run<'_, '_, L> {
                 optional,
                 hidden,
             } => choices::choose_instruction(self, player, among, prompt, (optional, hidden))?,
+            Effect::ChooseCards {
+                player,
+                among,
+                count,
+                prompt,
+            } => search::cards_instruction(self, player, among, count, prompt)?,
             Effect::ChooseAtRandom(among) => choices::choose_at_random_instruction(self, among),
             Effect::LookAt { player, cards } => zones::look_at_instruction(self, player, cards),
             Effect::ChooseValue { player, kind } => named::instruction(self, player, kind)?,

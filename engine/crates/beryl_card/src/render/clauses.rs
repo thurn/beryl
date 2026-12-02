@@ -696,6 +696,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         Effect::May { effect, .. } | Effect::Unless { effect, .. } => subject_of(effect),
         Effect::If { then, .. } => subject_of(then),
         Effect::Choose { player, .. }
+        | Effect::ChooseCards { player, .. }
         | Effect::ChooseValue { player, .. }
         | Effect::LookAt { player, .. }
         | Effect::PutBack { player, .. }

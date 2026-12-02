@@ -101,6 +101,12 @@ impl Scope<'_> {
             {
                 Err(Malformed::Chosen)
             }
+            // Several objects, picked one at a time: the run of picks the interpreter asks.
+            Effect::ChooseCards { prompt, .. }
+                if !matches!(prompt.purpose.shape(), Shape::Pick) =>
+            {
+                Err(Malformed::Chosen)
+            }
             Effect::MayCast {
                 player: Players::EachPlayer | Players::EachOpponent | Players::EachOther(_),
                 ..
@@ -233,6 +239,7 @@ impl Scope<'_> {
             | Effect::Unless { .. }
             | Effect::ForEachPlayer { .. }
             | Effect::Choose { .. }
+            | Effect::ChooseCards { .. }
             | Effect::ChooseAtRandom(_)
             | Effect::LookAt { .. }
             | Effect::ChooseValue { .. }
