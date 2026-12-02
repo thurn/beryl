@@ -2198,3 +2198,18 @@ fixed in the same session. Newest first.
   `beryl_rules::tests::{surveil,discard,search}` resolve dynamic amounts of 256
   on both two-card zones and full 256-card zones and check the resulting events
   and subsequent instructions.
+
+- **One upkeep pass filed 811 regression tickets.** At 03:31 UTC on 2026-12-02,
+  minutes after the hub took up a new upkeep step, `ignite-upkeep` filed one P1
+  regression ticket for every switched-off regression check. Each ticket counted
+  as holding `master` back, and the pool would have handed them all out. The hub
+  already grouped regressions onto at most three open tickets, but only inside
+  its regression filer (`upkeep::regressions::file`). The new step built its own
+  creates and called `batch::apply_automatic_in` once per check, and its tests
+  switched off only a few checks. The step was reverted in f4cfe646b. Prevention:
+  the store refuses any automatic create labeled `regression` while three
+  tickets hold open regressions, and any other automatic root ticket past 20 in
+  an hour (`ignite_store`'s `batch/automatic.rs`). While that hourly limit is
+  reached, upkeep files one incident ticket for a person
+  (`upkeep/filing_limit.rs`), added in 54cbf7315. The guard is the test
+  `a_step_that_skips_the_regression_filer_gets_three_tickets_not_one_per_check`.
