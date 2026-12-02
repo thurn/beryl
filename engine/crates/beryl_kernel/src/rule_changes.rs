@@ -490,6 +490,7 @@ fn of_a_spells_characteristics(filter: Filter) -> bool {
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
+        | Filter::ManaValueIs(_)
         | Filter::InZone(_) => false,
         Filter::Not(filter) => of_a_spells_characteristics(*filter),
         Filter::All(filters) | Filter::AnyOf(filters) => filters
@@ -730,6 +731,7 @@ fn reads_block_rule_source(filter: Filter) -> bool {
         | Filter::PowerAtMost(_)
         | Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower
+        | Filter::ManaValueIs(_)
         | Filter::InZone(_) => false,
     }
 }

@@ -5,10 +5,12 @@
 use crate::bitboard::Bitboard;
 use crate::card::{Subject, Words};
 use crate::filter::{Evaluate, Filter};
+use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::state::{AttackTarget, ObjectRef, State};
 use crate::table::GameTable;
+use beryl_kernel::Number as _;
 
 /// The subject of a triggered ability, read from the state at the time it triggers.
 ///
@@ -57,6 +59,52 @@ impl<L: Layout> MatchSubject<'_, L> {
                 self.controller,
                 &words(),
             )
+    }
+
+    /// [`MatchSubject::matches`] for the spell of a cast, in a game where a cast trigger's
+    /// filter may compare the spell's mana value with an amount ([`Filter::ManaValueIs`]). The
+    /// amount is read now, for the ability's source, as the spell is cast (see [CR 603.2]):
+    /// "Whenever a game event or game state matches a triggered ability's trigger event, that
+    /// ability automatically triggers." Nothing reads it again: a counter put on the source
+    /// after the trigger changes nothing, unlike an intervening "if" (see CR 603.4).
+    ///
+    /// [CR 603.2]: https://yawgatog.com/resources/magic-rules/#R6032
+    #[cold]
+    #[inline(never)]
+    pub(super) fn matches_cast(
+        &self,
+        spell: ObjectRef<L>,
+        words: impl FnOnce() -> Words,
+    ) -> Result<bool, Full> {
+        let (Subject::A(filter) | Subject::Another(filter)) = self.subject else {
+            return Ok(self.matches(spell, words));
+        };
+        let Some(amount) = filter.reads_amount() else {
+            return Ok(self.matches(spell, words));
+        };
+        if (self.source == Some(spell.slot) && matches!(self.subject, Subject::Another(_)))
+            || !self.state.is_current(spell)
+        {
+            return Ok(false);
+        }
+        let words = words();
+        let x = match self.source {
+            Some(source) => {
+                let count = crate::interpret::counted_amount_through(
+                    self.state, self.table, source, *amount, words,
+                )?;
+                u32::try_from(count.to_i64()).unwrap_or(0)
+            }
+            None => 0,
+        };
+        Ok(filter.matches_x(
+            self.state,
+            self.table,
+            spell.slot,
+            self.controller,
+            &words,
+            x,
+        ))
     }
 
     /// The permanent the source is attached to at the instant the trigger is checked

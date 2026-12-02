@@ -162,6 +162,8 @@ impl Evaluate for Filter {
             Filter::ManaValueAtMost(n) => s.mana_value(t, slot) <= u32::from(n),
             // The reader passes the power of the filter's source where it would pass X.
             Filter::ManaValueAtMostX | Filter::ManaValueAtMostPower => s.mana_value(t, slot) <= x,
+            // The reader passes the amount, read for the filter's source, where it would pass X.
+            Filter::ManaValueIs(_) => s.mana_value(t, slot) == x,
             Filter::PowerAtMost(n) => s.power(t, slot) <= L::Pt::from(n),
             Filter::InZone(zone) => o.zone == zone,
             Filter::Not(_) | Filter::All(_) | Filter::AnyOf(_) => {
@@ -231,6 +233,7 @@ fn combined<L: Layout>(
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
+        | Filter::ManaValueIs(_)
         | Filter::InZone(_) => filter.matches_x(s, t, slot, you, words, x),
     }
 }
@@ -278,6 +281,7 @@ pub(crate) fn passes_so_far<L: Layout>(
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
+        | Filter::ManaValueIs(_)
         | Filter::PowerAtMost(_)
         | Filter::InZone(_) => filter.matches(s, t, slot, you, words),
     }
@@ -359,6 +363,7 @@ fn matches_printed(
         Filter::Whose(players) | Filter::Owned(players) => is_for(players, owner, owner),
         Filter::ManaValueAtMost(n) => mana_value() <= u32::from(n),
         Filter::ManaValueAtMostX | Filter::ManaValueAtMostPower => mana_value() <= x,
+        Filter::ManaValueIs(_) => mana_value() == x,
         Filter::PowerAtMost(n) => front.power.unwrap_or(0) <= n,
         Filter::Named(name) => front.name == name || back.is_some_and(|f| f.name == name),
         Filter::Not(f) => !passes(f),

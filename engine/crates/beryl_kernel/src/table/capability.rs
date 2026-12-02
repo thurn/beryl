@@ -307,9 +307,14 @@ pub enum Capability {
     /// A card creates an emblem with a static ability, so the layers and player rules read
     /// each player's emblems.
     EmblemStatics,
+    /// A cast trigger's spell compares its mana value with an amount
+    /// ([`beryl_card::Filter::ManaValueIs`]), as Chalice of the Void's "a spell with mana value
+    /// equal to the number of charge counters on this artifact", so matching a cast reads that
+    /// amount for the ability's source.
+    ManaValueAmount,
 }
 
-const _: () = assert!((Capability::EmblemStatics as u32) < Capabilities::BITS);
+const _: () = assert!((Capability::ManaValueAmount as u32) < Capabilities::BITS);
 
 impl Capability {
     /// The capabilities of every face and subtype the game can contain.

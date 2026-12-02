@@ -31,6 +31,7 @@ fn requires_basic(filter: Filter) -> bool {
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
+        | Filter::ManaValueIs(_)
         | Filter::Not(_)
         | Filter::AnyOf(_)
         | Filter::InZone(_) => false,

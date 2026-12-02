@@ -455,11 +455,13 @@ fn fires<L: Layout>(
                 from,
                 ..
             },
-        ) if event.matches_cast_from(from)
-            && whose(controller)
-            && subject.matches(spell, words) =>
-        {
-            if cast_number::matches(s, controller, trigger.cast_number) {
+        ) if event.matches_cast_from(from) && whose(controller) => {
+            let matches = if t.can(Capability::ManaValueAmount) {
+                subject.matches_cast(spell, words)?
+            } else {
+                subject.matches(spell, words)
+            };
+            if matches && cast_number::matches(s, controller, trigger.cast_number) {
                 if of.source == Some(spell)
                     && let Some(paid) = paid_kinds(t, of, costs)
                 {

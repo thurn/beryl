@@ -206,6 +206,10 @@ impl Ctx {
                 "with mana value less than or equal to {}'s power",
                 self.this
             )),
+            Filter::ManaValueIs(amount) => {
+                let amount = self.amount(*amount);
+                noun.suffix(format!("with mana value equal to {amount}"));
+            }
             Filter::PowerAtMost(n) => noun.suffix(format!("with power {n} or less")),
             Filter::Not(inner) => self.add_not(noun, *inner, kind),
             Filter::All(
@@ -303,6 +307,7 @@ impl Ctx {
             | Filter::ManaValueAtMostX
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
+            | Filter::ManaValueIs(_)
             | Filter::InZone(_)
             | Filter::Unblocked
             | Filter::Not(_)
@@ -672,6 +677,7 @@ fn in_stack(filter: Filter) -> bool {
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
+        | Filter::ManaValueIs(_)
         | Filter::Not(_)
         | Filter::AnyOf(_)
         | Filter::InZone(_) => false,

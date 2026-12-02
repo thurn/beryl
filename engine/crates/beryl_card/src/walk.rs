@@ -434,6 +434,7 @@ impl Filter {
             | Filter::ManaValueAtMostPower
             | Filter::InZone(_) => {}
             Filter::Whose(players) | Filter::Owned(players) => players.walk(visit),
+            Filter::ManaValueIs(amount) => amount.walk(visit),
             Filter::Not(filter) => filter.walk(visit),
             Filter::All(filters) | Filter::AnyOf(filters) => {
                 for filter in *filters {

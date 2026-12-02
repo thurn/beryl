@@ -205,6 +205,7 @@ impl<L: Layout> SoFar<'_, '_, L> {
             | Filter::PowerAtMost(_)
             | Filter::ManaValueAtMostX
             | Filter::ManaValueAtMostPower
+            | Filter::ManaValueIs(_)
             | Filter::Not(_)
             | Filter::AnyOf(_)
             | Filter::InZone(_)

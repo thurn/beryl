@@ -18,6 +18,7 @@ mod banned;
 mod capabilities;
 mod cascade;
 mod cast;
+mod cast_triggers;
 mod casting;
 mod choose_cards;
 mod chosen;

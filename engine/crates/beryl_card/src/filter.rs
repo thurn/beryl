@@ -92,6 +92,18 @@ pub enum Filter {
     /// filter says it, and a filter has this or [`Filter::ManaValueAtMostX`], never both: the
     /// target rules read the power where they would read X.
     ManaValueAtMostPower,
+    /// Mana value equal to an amount read for the object the filter is printed on, as the
+    /// spell of Chalice of the Void's "Whenever a player casts a spell with mana value equal to
+    /// the number of charge counters on this artifact" or the target of Sanctum Prelate's
+    /// chosen number. A spell's mana value counts its X ([CR 202.3e]).
+    ///
+    /// Only a cast trigger's spell says it ([`crate::Trigger::casts`]), where it is read once,
+    /// as the spell is cast: a counter added to Chalice of the Void after the trigger changes
+    /// nothing. The trigger's reader evaluates the amount for the ability's source and passes
+    /// it where it would pass X, as for [`Filter::ManaValueAtMostPower`].
+    ///
+    /// [CR 202.3e]: https://yawgatog.com/resources/magic-rules/#R2023e
+    ManaValueIs(&'static crate::Amount),
     Not(&'static Filter),
     All(&'static [Filter]),
     AnyOf(&'static [Filter]),
@@ -148,8 +160,50 @@ impl Filter {
             | Filter::ManaValueAtMost(_)
             | Filter::PowerAtMost(_)
             | Filter::ManaValueAtMostX
+            | Filter::ManaValueIs(_)
             | Filter::Keywords(_)
             | Filter::InZone(_) => false,
+        }
+    }
+
+    /// The amount this compares mana value with ([`Filter::ManaValueIs`]), itself or through
+    /// a filter it is made of.
+    pub const fn reads_amount(&self) -> Option<&'static crate::Amount> {
+        match self {
+            Filter::ManaValueIs(amount) => Some(amount),
+            Filter::Not(filter) => filter.reads_amount(),
+            Filter::All(filters) | Filter::AnyOf(filters) => {
+                let mut i = 0;
+                while i < filters.len() {
+                    if let Some(amount) = filters[i].reads_amount() {
+                        return Some(amount);
+                    }
+                    i += 1;
+                }
+                None
+            }
+            Filter::Any
+            | Filter::Types(_)
+            | Filter::Supertypes(_)
+            | Filter::SubtypeWord(_)
+            | Filter::ColorWords(_)
+            | Filter::Colorless
+            | Filter::Colored
+            | Filter::Whose(_)
+            | Filter::Owned(_)
+            | Filter::Tapped
+            | Filter::Attacking
+            | Filter::Unblocked
+            | Filter::AttackedThisTurn
+            | Filter::WithCounter(_)
+            | Filter::Token
+            | Filter::Named(_)
+            | Filter::ManaValueAtMost(_)
+            | Filter::PowerAtMost(_)
+            | Filter::ManaValueAtMostX
+            | Filter::ManaValueAtMostPower
+            | Filter::Keywords(_)
+            | Filter::InZone(_) => None,
         }
     }
 
@@ -178,6 +232,7 @@ impl Filter {
             | Filter::ManaValueAtMostX
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
+            | Filter::ManaValueIs(_)
             | Filter::Not(_)
             | Filter::AnyOf(_)
             | Filter::InZone(_) => None,
@@ -222,6 +277,7 @@ impl Filter {
             | Filter::ManaValueAtMostPower
             | Filter::InZone(_) => false,
             Filter::ManaValueAtMostX => true,
+            Filter::ManaValueIs(amount) => amount.needs_a_resolution(),
             Filter::Whose(players) | Filter::Owned(players) => players.needs_a_resolution(),
             Filter::Not(filter) => filter.needs_a_resolution(),
             Filter::All(filters) | Filter::AnyOf(filters) => {

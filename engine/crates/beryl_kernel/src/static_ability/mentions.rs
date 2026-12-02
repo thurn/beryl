@@ -33,6 +33,7 @@ pub(super) fn mentions_tapped(filter: Filter) -> bool {
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
+        | Filter::ManaValueIs(_)
         | Filter::InZone(_) => false,
     }
 }
@@ -65,6 +66,7 @@ pub(super) fn mentions_counter(filter: Filter) -> bool {
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
+        | Filter::ManaValueIs(_)
         | Filter::InZone(_) => false,
     }
 }

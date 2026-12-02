@@ -231,6 +231,7 @@ pub(in crate::derive) fn printed(
         Filter::Keywords(keywords) => face.keywords.contains(keywords),
         Filter::ManaValueAtMostX
         | Filter::ManaValueAtMostPower
+        | Filter::ManaValueIs(_)
         | Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Not(_)

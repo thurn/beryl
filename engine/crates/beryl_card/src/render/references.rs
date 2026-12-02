@@ -730,6 +730,7 @@ pub(super) fn mentions_owner(filter: Filter) -> bool {
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
+        | Filter::ManaValueIs(_)
         | Filter::Not(_)
         | Filter::AnyOf(_)
         | Filter::InZone(_) => false,
@@ -750,8 +751,7 @@ fn paid(action: CostAction) -> &'static str {
     }
 }
 
-/// The zone `filter` names its objects in ([`Filter::InZone`]), directly or among the filters
-/// it requires all of.
+/// The zone `filter` names its objects in ([`Filter::InZone`]), itself or in a conjunction.
 fn zone_of(filter: Filter) -> Option<Zone> {
     match filter {
         Filter::InZone(zone) => Some(zone),
@@ -777,6 +777,7 @@ fn zone_of(filter: Filter) -> Option<Zone> {
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
+        | Filter::ManaValueIs(_)
         | Filter::Not(_)
         | Filter::AnyOf(_) => None,
     }

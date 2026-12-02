@@ -764,6 +764,7 @@ impl Scope<'_> {
             Filter::Whose(players) | Filter::Owned(players) => self.players(players),
             Filter::Not(filter) => self.filter(filter),
             Filter::All(filters) | Filter::AnyOf(filters) => self.filters(filters),
+            Filter::ManaValueIs(amount) => self.amount(amount),
             Filter::Any
             | Filter::Types(_)
             | Filter::Supertypes(_)

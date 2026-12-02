@@ -452,6 +452,7 @@ pub fn read_by_the_layers(filter: Filter) -> bool {
         Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
+        | Filter::ManaValueIs(_)
         | Filter::PowerAtMost(_)
         | Filter::Attacking
         | Filter::Unblocked

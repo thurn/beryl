@@ -244,6 +244,7 @@ fn depends_on_you(filter: Filter) -> bool {
         | Filter::ManaValueAtMostX
         | Filter::Keywords(_)
         | Filter::ManaValueAtMostPower
+        | Filter::ManaValueIs(_)
         | Filter::InZone(_) => false,
     }
 }
