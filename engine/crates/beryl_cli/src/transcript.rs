@@ -409,6 +409,7 @@ fn option(t: &GameTable, s: &State, o: Opt) -> String {
                     CastingOption::Warp(_) => " for warp",
                     CastingOption::Alternative { .. } => " for its alternative cost",
                     CastingOption::Escape { .. } => " with escape",
+                    CastingOption::Flashback { .. } => " with flashback",
                     CastingOption::Mutate { .. } => " for mutate",
                     CastingOption::Morph(_) => " face down",
                     CastingOption::Fuse => " fused",

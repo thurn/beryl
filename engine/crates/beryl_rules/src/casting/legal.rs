@@ -445,8 +445,8 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
             if free_rule && ways.may_be_free() {
                 free_options(s, t, now, slot, f, ways, from, &in_own_hand, out)?;
             }
-            if ways.granted_escape || ways.printed_escape {
-                escape_options(s, t, now, slot, f, ways, out)?;
+            if ways.granted_escape || ways.printed_graveyard {
+                graveyard_options(s, t, now, slot, f, ways, out)?;
             }
             if ways.miracle {
                 miracle_options(s, t, now, slot, f, from, out)?;
@@ -469,15 +469,15 @@ fn has_morph(face: &Face) -> bool {
         .any(|o| matches!(o, CastingOption::Morph(_)))
 }
 
-/// Appends the casts of `face` with any printed or granted escape cost and the allowed
-/// additional costs. Out of line: only a card that has escape comes here.
+/// Appends the casts of `face` with any printed or granted escape cost or printed flashback
+/// cost and the allowed additional costs. Out of line: only a card that has one comes here.
 #[cold]
 #[inline(never)]
 #[allow(
     clippy::disallowed_methods,
     reason = "reads the face being cast (see CR 709.3b)"
 )]
-fn escape_options<L: Layout, const TARGETS: bool>(
+fn graveyard_options<L: Layout, const TARGETS: bool>(
     s: &State<L>,
     t: &GameTable,
     now: &Situation<L, TARGETS>,
@@ -487,7 +487,7 @@ fn escape_options<L: Layout, const TARGETS: bool>(
     out: &mut L::Queue<Opt<L>, OPTIONS>,
 ) -> Result<(), Full> {
     let def_face = s.copiable(slot).turned(t, face).face(t);
-    for costs in ways.escape_sets(def_face) {
+    for costs in ways.graveyard_sets(def_face) {
         if refused(s, t, now, slot, face, costs, From::Priority, 0).is_none() {
             out.push(Opt::Cast { slot, face, costs })?;
         }

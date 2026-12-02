@@ -30,6 +30,9 @@ pub(super) fn neighbours(face: &Face) -> Vec<(String, Kind, String, Face)> {
             CastingOption::Escape { cost, parts } => ((cost, parts), |cost, parts| {
                 CastingOption::Escape { cost, parts }
             }),
+            CastingOption::Flashback { cost, parts } => ((cost, parts), |cost, parts| {
+                CastingOption::Flashback { cost, parts }
+            }),
             CastingOption::Morph(cost) => ((cost.mana, cost.parts()), |mana, parts| {
                 CastingOption::Morph(Cost::of(mana, parts))
             }),

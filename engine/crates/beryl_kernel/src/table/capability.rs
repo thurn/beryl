@@ -258,8 +258,9 @@ pub enum Capability {
     DividesDamage,
     /// A "blocks" ability can trigger or banding can spread blocks after requirements.
     BlockDeclarationRules,
-    /// A card has a printed escape cost, so priority decisions look in graveyards for it.
-    PrintedEscape,
+    /// A card has a printed escape or flashback cost, so priority decisions look in
+    /// graveyards for casts.
+    GraveyardCasts,
     /// A face or a copy exception gives an object a characteristic-defining color ability.
     DefinesColor,
     /// A card has an ability that acts from an opening hand
@@ -736,7 +737,9 @@ fn casting_capabilities(face: &Face) -> Capabilities {
             | match option {
                 CastingOption::Mutate { .. } => Capability::Merges.bit(),
                 CastingOption::Morph(_) => Capability::Morph.bit(),
-                CastingOption::Escape { .. } => Capability::PrintedEscape.bit(),
+                CastingOption::Escape { .. } | CastingOption::Flashback { .. } => {
+                    Capability::GraveyardCasts.bit()
+                }
                 // Miracle asks only of the first card a player draws each turn, so the cards
                 // each player drew this turn are counted.
                 CastingOption::Miracle(_) => {

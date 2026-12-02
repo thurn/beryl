@@ -299,11 +299,12 @@ impl<L: Layout> Policy<'_, L> {
         let mut evoked = false;
         for option in costs.paid(f) {
             v += match option {
-                // Escape: a card back from the graveyard, for three others there. Mutate: a
-                // cheaper creature whose mutate ability triggers, on one already there.
+                // Escape and flashback: a card back from the graveyard, for its cost. Mutate:
+                // a cheaper creature whose mutate ability triggers, on one already there.
                 CastingOption::Kicker { .. }
                 | CastingOption::Offspring(_)
                 | CastingOption::Escape { .. }
+                | CastingOption::Flashback { .. }
                 | CastingOption::Mutate { .. } => 10,
                 // Miracle: the same spell, cheaper, as its card is drawn.
                 CastingOption::Morph(_)

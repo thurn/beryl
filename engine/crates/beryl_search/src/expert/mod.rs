@@ -1444,6 +1444,7 @@ impl<L: Layout> Expert<'_, L> {
                 | CastingOption::Warp(c)
                 | CastingOption::Alternative { cost: c, .. }
                 | CastingOption::Escape { cost: c, .. }
+                | CastingOption::Flashback { cost: c, .. }
                 | CastingOption::Mutate { cost: c, .. }
                 | CastingOption::Miracle(c) => cost = i32::from(c.mana_value()),
                 CastingOption::Morph(_) => cost = 3,

@@ -598,6 +598,8 @@ fn casting_options(options: impl Iterator<Item = CastingOption>) -> String {
             // CR 702.138a: escape lets a player cast a card from their graveyard for its
             // escape cost, whether printed or granted.
             CastingOption::Escape { .. } => " with escape".to_owned(),
+            // CR 702.34a: a printed flashback cost reads as granted flashback does.
+            CastingOption::Flashback { .. } => " with flashback".to_owned(),
             CastingOption::Mutate { cost, .. } => format!(" with mutate {}", mana_text(cost)),
             CastingOption::Morph(_) => " face down".to_owned(),
             CastingOption::Fuse => String::new(),

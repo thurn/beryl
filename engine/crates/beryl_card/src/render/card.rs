@@ -7,9 +7,9 @@ use super::words::{capitalized, keywords, list, mana_set, mana_text, mana_text_i
 use crate::CastingIx;
 use crate::ability::{Ability, AbilityKind, Behavior};
 use crate::characteristics::{Keywords, Types};
-use crate::cost::{CastingOption, Castings, Cost, CostPart};
+use crate::cost::{CastingOption, Castings, Cost};
 use crate::definition::{CardDef, Face, FaceIx};
-use crate::mana::{ManaCost, ManaSet};
+use crate::mana::ManaSet;
 use crate::trigger::{Subject, TriggerEvent};
 use crate::words::Words;
 
@@ -423,7 +423,10 @@ fn casting_line(ctx: &mut Ctx, types: Types, option: CastingOption, first: bool)
             true,
             format!("Prototype {} \u{2014} {power}/{toughness}", mana_text(cost)),
         ),
-        CastingOption::Escape { cost, parts } => (false, escape_line(ctx, cost, parts)),
+        // The last line: escape (see CR 702.138a) or flashback (see CR 702.34a) with its cost.
+        CastingOption::Escape { .. } | CastingOption::Flashback { .. } => {
+            (false, graveyard_line(ctx, option))
+        }
         // CR 702.94a: "Miracle [cost]", the last line of the text. Its triggered ability
         // ([`crate::Ability::miracle`]) prints nothing of its own.
         CastingOption::Miracle(cost) => (
@@ -438,8 +441,23 @@ fn casting_line(ctx: &mut Ctx, types: Types, option: CastingOption, first: bool)
     (line.0 == first).then_some(line.1)
 }
 
-/// "Escape [cost]" and its reminder text (CR 702.138a).
-fn escape_line(ctx: &mut Ctx, cost: ManaCost, parts: &'static [CostPart]) -> String {
+/// A cost for casting the card from a graveyard, with its reminder text: "Escape--{R}{R},
+/// Exile four other cards from your graveyard.", "Flashback {2}{R}", "Flashback--Sacrifice
+/// three creatures." A cost with parts that are not mana takes the dash, and one of mana
+/// alone a space.
+fn graveyard_line(ctx: &mut Ctx, option: CastingOption) -> String {
+    let (keyword, reminder) = if matches!(option, CastingOption::Flashback { .. }) {
+        (
+            "Flashback",
+            "You may cast this card from your graveyard for its flashback cost. Then exile it.",
+        )
+    } else {
+        (
+            "Escape",
+            "You may cast this card from your graveyard for its escape cost.",
+        )
+    };
+    let (cost, parts) = (option.cost(), option.parts());
     let mana = mana_text_in_pair_order(cost);
     let price = if parts.is_empty() {
         format!(" {mana}")
@@ -453,5 +471,5 @@ fn escape_line(ctx: &mut Ctx, cost: ManaCost, parts: &'static [CostPart]) -> Str
         }
         format!("—{}.", actions.join(", "))
     };
-    format!("Escape{price} (You may cast this card from your graveyard for its escape cost.)")
+    format!("{keyword}{price} ({reminder})")
 }

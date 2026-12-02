@@ -48,6 +48,7 @@ impl From<CastingOption> for CastingName {
             CastingOption::Fuse => CastingName::Fuse,
             CastingOption::Prototype { .. } => CastingName::Prototype,
             CastingOption::Miracle(_) => CastingName::Miracle,
+            CastingOption::Flashback { .. } => CastingName::Flashback,
         }
     }
 }

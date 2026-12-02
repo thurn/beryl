@@ -24,6 +24,7 @@ impl Ctx {
             CastingKind::Miracle => "miracle",
             CastingKind::Alternative => "alternative",
             CastingKind::Mutate => "mutate",
+            CastingKind::Flashback => "flashback",
             CastingKind::Escape => {
                 return if paid {
                     format!("{it} escaped")

@@ -110,6 +110,20 @@ pub enum CastingOption {
     ///
     /// [CR 702.94a]: https://yawgatog.com/resources/magic-rules/#R70294a
     Miracle(ManaCost),
+    /// Flashback printed on a face ([CR 702.34a]): "'Flashback [cost]' means 'You may cast
+    /// this card from your graveyard if the resulting spell is an instant or sorcery spell by
+    /// paying [cost] rather than paying its mana cost' and 'If the flashback cost was paid,
+    /// exile this card instead of putting it anywhere else any time it would leave the
+    /// stack.'" The cost is `cost` and `parts`, as Dread Return's "Flashback--Sacrifice three
+    /// creatures" or Faithless Looting's "Flashback {2}{R}". Flashback an effect grants
+    /// for the card's mana cost is a casting permission instead
+    /// ([`crate::Effect::GainFlashback`]).
+    ///
+    /// [CR 702.34a]: https://yawgatog.com/resources/magic-rules/#R70234a
+    Flashback {
+        cost: ManaCost,
+        parts: &'static [CostPart],
+    },
 }
 
 /// The part of a granted escape cost that is not mana ([`CastingOption::Escape`]): "exile
@@ -137,6 +151,8 @@ pub enum CastingKind {
     Dash,
     Warp,
     Miracle,
+    /// A printed flashback cost ([`CastingOption::Flashback`]).
+    Flashback,
 }
 
 impl CastingKind {
@@ -239,7 +255,8 @@ impl CastingOption {
             | CastingOption::Morph(_)
             | CastingOption::Fuse
             | CastingOption::Prototype { .. }
-            | CastingOption::Miracle(_) => None,
+            | CastingOption::Miracle(_)
+            | CastingOption::Flashback { .. } => None,
         }
     }
 
@@ -279,7 +296,8 @@ impl CastingOption {
             | CastingOption::Morph(_)
             | CastingOption::Fuse
             | CastingOption::Prototype { .. }
-            | CastingOption::Miracle(_) => None,
+            | CastingOption::Miracle(_)
+            | CastingOption::Flashback { .. } => None,
         }
     }
 
@@ -298,6 +316,7 @@ impl CastingOption {
             CastingOption::Escape { .. } => CastingKind::Escape,
             CastingOption::Mutate { .. } => CastingKind::Mutate,
             CastingOption::Miracle(_) => CastingKind::Miracle,
+            CastingOption::Flashback { .. } => CastingKind::Flashback,
             CastingOption::Morph(_) | CastingOption::Fuse | CastingOption::Prototype { .. } => {
                 return None;
             }
@@ -320,6 +339,17 @@ impl CastingOption {
                 | CastingOption::Mutate { .. }
                 | CastingOption::Morph(_)
                 | CastingOption::Miracle(_)
+                | CastingOption::Flashback { .. }
+        )
+    }
+
+    /// Whether it is a cost printed on a face for casting the card from a graveyard: escape
+    /// (see CR 702.138a) or flashback (see CR 702.34a). Only a card in its caster's graveyard
+    /// may be cast for one, and only for one.
+    pub const fn from_graveyard(self) -> bool {
+        matches!(
+            self,
+            CastingOption::Escape { .. } | CastingOption::Flashback { .. }
         )
     }
 
@@ -336,6 +366,7 @@ impl CastingOption {
             | CastingOption::Alternative { cost, .. }
             | CastingOption::Escape { cost, .. }
             | CastingOption::Mutate { cost, .. }
+            | CastingOption::Flashback { cost, .. }
             | CastingOption::Miracle(cost) => cost,
             CastingOption::Morph(_) => ManaCost::generic(3),
             // The prototyped face's own mana cost is the spell's: nothing is added to it.
@@ -348,7 +379,8 @@ impl CastingOption {
         match self {
             CastingOption::Evoke { parts, .. }
             | CastingOption::Alternative { parts, .. }
-            | CastingOption::Escape { parts, .. } => parts,
+            | CastingOption::Escape { parts, .. }
+            | CastingOption::Flashback { parts, .. } => parts,
             CastingOption::Kicker { .. }
             | CastingOption::Offspring(_)
             | CastingOption::Impending { .. }
@@ -451,6 +483,14 @@ impl Castings {
                 && self
                     .paid(face)
                     .any(|option| matches!(option, CastingOption::Escape { .. })))
+    }
+
+    /// Whether it pays a flashback cost printed on `face` ([`CastingOption::Flashback`]).
+    pub fn pays_printed_flashback(self, face: &Face) -> bool {
+        !self.is_empty()
+            && self
+                .paid(face)
+                .any(|option| matches!(option, CastingOption::Flashback { .. }))
     }
 
     /// Whether it has the option at `option` in [`Face::casting`].

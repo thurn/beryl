@@ -3,6 +3,7 @@
 //! Implements: CR 702.34a
 
 use beryl_card::Objects;
+use beryl_kernel::reference::Spell;
 
 use crate::casting::start;
 use crate::fixed::Full;
@@ -11,7 +12,7 @@ use crate::ids::Seat;
 use crate::interpret::{Outcome, Run};
 use crate::layout::{Layout, Queue};
 use crate::resolution::Resolution;
-use crate::state::{Duration, MoveReplacement, ObjectRef, Permission, State};
+use crate::state::{Continuous, Duration, MoveReplacement, ObjectRef, Permission, State};
 
 /// The card in `object`'s slot gains flashback until end of turn, its flashback cost
 /// equal to its mana cost, for `player`
@@ -38,6 +39,24 @@ pub fn grant<L: Layout>(
         replacement: Some(MoveReplacement::Flashback),
     };
     start::permit(game, resolution, object, terms, Duration::EndOfTurn)
+}
+
+/// Starts on `spell`, just cast for a flashback cost printed on its card
+/// ([`beryl_card::CastingOption::Flashback`]), the replacement that exiles it as it leaves
+/// the stack ([CR 702.34a](https://yawgatog.com/resources/magic-rules/#R70234a)): "If the
+/// flashback cost was paid, exile this card instead of putting it anywhere else any time it
+/// would leave the stack." `card` is the spell's card, the source of the replacement, which
+/// ends with the spell. Flashback an effect grants starts the same replacement from its
+/// permission instead.
+#[cold]
+#[inline(never)]
+pub(crate) fn begin_printed<L: Layout>(
+    s: &mut State<L>,
+    spell: Spell<L>,
+    card: L::Card,
+) -> Result<(), Full> {
+    let goes = Continuous::Move(spell.into(), MoveReplacement::Flashback);
+    s.start_effect(card, goes, Duration::Indefinite)
 }
 
 /// Whether the spell was cast for a flashback cost: the replacement that paying one starts

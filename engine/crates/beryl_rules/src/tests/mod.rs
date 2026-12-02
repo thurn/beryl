@@ -47,6 +47,7 @@ mod entering_together;
 mod escape;
 mod events;
 mod every_creature_type;
+mod flashback;
 mod floating_triggers;
 mod free_play;
 mod game;

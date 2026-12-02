@@ -240,6 +240,20 @@ impl CostPart {
         )
     }
 
+    /// "Sacrifice N [filter]s", sacrificed together as the cost is paid, as Dread Return's
+    /// flashback cost "Sacrifice three creatures". [`CostPart::sacrifice`] is one.
+    pub const fn sacrifice_n(filter: Filter, n: u8) -> CostPart {
+        CostPart::Chosen(
+            CostAction::Sacrifice,
+            Chosen {
+                zone: Zone::Battlefield,
+                filter,
+                other: false,
+                measure: Measure::Count(n),
+            },
+        )
+    }
+
     /// "Return a [filter] you control to its owner's hand".
     pub const fn return_to_hand(filter: Filter) -> CostPart {
         CostPart::Chosen(

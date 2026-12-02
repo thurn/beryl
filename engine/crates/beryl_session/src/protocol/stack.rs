@@ -34,6 +34,8 @@ fn paid_costs<L: Layout>(t: &GameTable, e: &StackEntry<L>, flashback: bool) -> V
             | CastingOption::Dash(_)
             | CastingOption::Warp(_)
             | CastingOption::Escape { .. }
+            // The flashback replacement on the spell tags it, printed or granted.
+            | CastingOption::Flashback { .. }
             | CastingOption::Mutate { .. }
             | CastingOption::Morph(_)
             | CastingOption::Fuse

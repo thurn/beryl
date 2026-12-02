@@ -403,10 +403,8 @@ pub(super) fn with_graveyard_payment(
             .faces
             .iter()
             .flat_map(|face| face.casting)
-            .filter_map(|option| match option {
-                CastingOption::Escape { parts, .. } => Some(*parts),
-                _ => None,
-            })
+            .filter(|option| option.from_graveyard())
+            .map(|option| option.parts())
             .collect(),
         Place::Battlefield(face) => def
             .face(face)
@@ -510,14 +508,12 @@ fn red_and_green(def: &'static CardDef, place: Place) -> Vec<&'static str> {
         _ => &[],
     };
     let most = |color: ManaColor| {
-        let escape =
-            def.faces
-                .iter()
-                .flat_map(|face| face.casting)
-                .filter_map(|option| match option {
-                    CastingOption::Escape { cost, .. } if place == Place::Graveyard => Some(*cost),
-                    _ => None,
-                });
+        let escape = def
+            .faces
+            .iter()
+            .flat_map(|face| face.casting)
+            .filter(|option| place == Place::Graveyard && option.from_graveyard())
+            .map(|option| option.cost());
         (def.faces.iter())
             .map(|face| face.cost)
             .chain(escape)

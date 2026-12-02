@@ -64,8 +64,13 @@ impl From {
 /// ([CR 118.9a](https://yawgatog.com/resources/magic-rules/#R1189a)): "Only one alternative
 /// cost can be applied to any one spell as it's being cast." Casting without paying the mana
 /// cost is itself an alternative cost, and so is a flashback cost, so `alternative` (one of
-/// them is paid) excludes the face's own. Escape requires its own permission from the
-/// graveyard (see CR 702.138a), so only the printed escape path requires and accepts it.
+/// them is paid) excludes the face's own. A printed escape or flashback cost is a way to
+/// cast the card from a graveyard (see CR 702.138a), so only the graveyard path
+/// (`GRAVEYARD`) requires and accepts one. It accepts flashback only for a face that is an
+/// instant or sorcery (see [CR 702.34a]): "You may cast this card from your graveyard if
+/// the resulting spell is an instant or sorcery spell".
+///
+/// [CR 702.34a]: https://yawgatog.com/resources/magic-rules/#R70234a
 ///
 /// A prototype card's printed face and its prototyped face list the same options. A cast of
 /// the prototyped face chooses [`CastingOption::Prototype`] and a cast of the printed face
@@ -79,18 +84,18 @@ impl From {
 /// paying [cost] rather than its mana cost".
 ///
 /// [CR 702.185a]: https://yawgatog.com/resources/magic-rules/#R702185a
-pub(super) fn option_sets<'a, const PRINTED_ESCAPE: bool>(
+pub(super) fn option_sets<'a, const GRAVEYARD: bool>(
     face: &'a Face,
     alternative: bool,
     in_own_hand: impl Fn() -> bool + 'a,
 ) -> impl Iterator<Item = Castings> + 'a {
     Castings::subsets(face).filter(move |&costs| {
         if costs.is_empty() {
-            return !PRINTED_ESCAPE && !face.is_prototyped();
+            return !GRAVEYARD && !face.is_prototyped();
         }
         let mut alternatives = 0;
         let mut prototyped = false;
-        let mut escaped = false;
+        let mut from_graveyard = false;
         for option in costs.paid(face) {
             match option {
                 // Only miracle's triggered ability offers its cost ([`miracle_sets`]).
@@ -99,8 +104,13 @@ pub(super) fn option_sets<'a, const PRINTED_ESCAPE: bool>(
                 }
                 CastingOption::Warp(_) if !in_own_hand() => return false,
                 CastingOption::Prototype { .. } => prototyped = true,
-                CastingOption::Escape { .. } if !PRINTED_ESCAPE => return false,
-                CastingOption::Escape { .. } => escaped = true,
+                CastingOption::Escape { .. } | CastingOption::Flashback { .. } if !GRAVEYARD => {
+                    return false;
+                }
+                CastingOption::Flashback { .. } if !face.is_instant_or_sorcery() => return false,
+                CastingOption::Escape { .. } | CastingOption::Flashback { .. } => {
+                    from_graveyard = true;
+                }
                 CastingOption::Kicker { .. }
                 | CastingOption::Offspring(_)
                 | CastingOption::Impending { .. }
@@ -115,7 +125,7 @@ pub(super) fn option_sets<'a, const PRINTED_ESCAPE: bool>(
         }
         alternatives <= usize::from(!alternative)
             && prototyped == face.is_prototyped()
-            && escaped == PRINTED_ESCAPE
+            && from_graveyard == GRAVEYARD
     })
 }
 
@@ -140,6 +150,7 @@ pub(super) fn miracle_sets(face: &Face) -> impl Iterator<Item = Castings> + '_ {
                 | CastingOption::Warp(_)
                 | CastingOption::Alternative { .. }
                 | CastingOption::Escape { .. }
+                | CastingOption::Flashback { .. }
                 | CastingOption::Mutate { .. }
                 | CastingOption::Morph(_)
                 | CastingOption::Fuse
@@ -189,6 +200,7 @@ pub(super) fn x_range_start(face: &Face, costs: Castings, free: bool) -> Option<
                 | CastingOption::Warp(_)
                 | CastingOption::Alternative { .. }
                 | CastingOption::Escape { .. }
+                | CastingOption::Flashback { .. }
                 | CastingOption::Mutate { .. }
                 | CastingOption::Morph(_)
                 | CastingOption::Fuse

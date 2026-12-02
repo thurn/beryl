@@ -64,13 +64,20 @@ pub(crate) fn begin_cast<L: Layout>(
         unreachable!("a cast option");
     };
     let from = s.object(slot).zone();
-    let escaped = from == Zone::Graveyard
-        && !costs.is_empty()
-        && costs.pays_escape(s.copiable(slot).turned(t, face).face(t));
+    let (escaped, printed_flashback) = if from == Zone::Graveyard && !costs.is_empty() {
+        let cast_face = s.copiable(slot).turned(t, face).face(t);
+        (
+            costs.pays_escape(cast_face),
+            costs.pays_printed_flashback(cast_face),
+        )
+    } else {
+        (false, false)
+    };
     // An immediate cast uses the resolving effect's permission (see CR 608.2g).
-    // A cast for escape uses its own alternative cost (see CR 118.9a), so a flashback
-    // permission the card also has does nothing to it.
-    let permission = if resolving.is_none() && !escaped {
+    // A cast for escape or a printed flashback cost uses its own alternative cost (see
+    // CR 118.9a), so a flashback permission the card also has does nothing to it.
+    let own_cost = escaped || printed_flashback;
+    let permission = if resolving.is_none() && !own_cost {
         start::permission(s, player, slot, face)
     } else {
         None
@@ -128,6 +135,9 @@ pub(crate) fn begin_cast<L: Layout>(
     if let Some(permission) = permission {
         start::begin_on_spell(s, spell, permission)?;
     }
+    if printed_flashback {
+        flashback::begin_printed(s, spell, top(s).card())?;
+    }
     // A permission's "without paying its mana cost" is an alternative cost (see CR 118.9), and
     // so is the one a rule change gives ([`Castings::FREE`]).
     let free =
@@ -146,7 +156,7 @@ pub(crate) fn begin_cast<L: Layout>(
         from,
         from_graveyard_permission: resolving.is_none()
             && permission.is_none()
-            && !escaped
+            && !own_cost
             && from == Zone::Graveyard
             && t.can(Capability::CastsFromGraveyard),
         ..Casting::new(player, kind, step)
