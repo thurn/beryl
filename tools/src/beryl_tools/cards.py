@@ -284,20 +284,17 @@ def oracle_id(card: Json) -> str:
 def is_dungeon(card: Json) -> bool:
     """Whether a record is a dungeon card (CR 309), whose first face's type line begins with
     "Dungeon". No dungeon is legal in Vintage: each is a card outside the game that a player
-    puts into the command zone as they venture, and Undercity is the first face of a
-    double-faced token whose back is the initiative's rules."""
+    puts into the command zone as they venture. Undercity's back is the initiative's rules."""
     faces = cast(list[Json], card.get("card_faces", [card]))
     return str(faces[0].get("type_line", "")).startswith("Dungeon")
 
 
-# Cards that stand for a designation (CR 726), kept like a dungeon though no format allows
-# them. The initiative's is the back face of Undercity.
+# Designation cards (CR 726) are kept like dungeons; the initiative's is Undercity's back.
 DESIGNATION_CARDS: frozenset[str] = frozenset({"The Monarch"})
 
 
 def drop_reason(card: Json, excluded: dict[str, str]) -> str | None:
-    """Why a card is out of the pool, or None for a card in it. Dungeon and designation
-    cards stay."""
+    """Why a card is out of the pool, or None; dungeon and designation cards stay."""
     legalities = cast(Json, card.get("legalities", {}))
     kept = is_dungeon(card) or card["name"] in DESIGNATION_CARDS
     if legalities.get("vintage", "not_legal") == "not_legal" and not kept:
