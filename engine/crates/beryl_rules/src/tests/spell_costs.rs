@@ -72,8 +72,9 @@ static SORCERY: Face = Face {
     ..Face::EMPTY
 };
 
-/// A game in which P0 controls `card`.
-fn with_permanent_of(card: &'static str) -> (GameTable, State) {
+/// A game in which P0 controls `card`, and the slot of a card of P0's library, "this" of the
+/// spell whose cost is asked (the faces asked about have no abilities).
+fn with_permanent_of(card: &'static str) -> (GameTable, State, beryl_kernel::Slot) {
     let deck: &[(u8, &str)] = &[(1, card), (9, "Test Land")];
     let t = GameTable::new(Format::CONSTRUCTED, &CARDS, [deck, deck]).unwrap();
     let mut s = State::new(&t, 3, Profile::EXACT).unwrap();
@@ -81,7 +82,8 @@ fn with_permanent_of(card: &'static str) -> (GameTable, State) {
     let permanent = find(&s, &t, Seat::P0, card);
     s.board().place(permanent, Zone::Battlefield).unwrap();
     layers::refresh(&mut s, &t, &mut crate::replacement::event::Sink::off()).unwrap();
-    (t, s)
+    let spell = find(&s, &t, Seat::P0, "Test Land");
+    (t, s, spell)
 }
 
 /// {`generic`}{U}.
@@ -97,8 +99,10 @@ fn blue(generic: u64) -> ManaCost<u64> {
 /// [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
 #[test]
 fn a_reduction_takes_generic_mana_down_to_none() {
-    let (t, s) = with_permanent_of("Test Discount");
-    let cost = |player, generic| rule_change::spell_cost(&s, &t, player, &SORCERY, blue(generic));
+    let (t, s, spell) = with_permanent_of("Test Discount");
+    let cost = |player, generic| {
+        rule_change::spell_cost(&s, &t, player, spell, &SORCERY, blue(generic)).unwrap()
+    };
     assert_eq!(cost(Seat::P0, 3), blue(1));
     assert_eq!(cost(Seat::P0, 1), blue(0));
     assert_eq!(cost(Seat::P1, 3), blue(3));
@@ -108,8 +112,9 @@ fn a_reduction_takes_generic_mana_down_to_none() {
 /// permanent's controller, and instants.
 #[test]
 fn an_increase_is_for_the_players_and_spells_it_names() {
-    let (t, s) = with_permanent_of("Test Tax");
-    let cost = |player, face| rule_change::spell_cost(&s, &t, player, face, blue(1));
+    let (t, s, spell) = with_permanent_of("Test Tax");
+    let cost =
+        |player, face| rule_change::spell_cost(&s, &t, player, spell, face, blue(1)).unwrap();
     assert_eq!(cost(Seat::P1, &INSTANT), blue(2));
     assert_eq!(cost(Seat::P1, &SORCERY), blue(1));
     assert_eq!(cost(Seat::P0, &INSTANT), blue(1));
@@ -120,8 +125,9 @@ fn an_increase_is_for_the_players_and_spells_it_names() {
 /// three or more already costs what it did.
 #[test]
 fn a_floor_makes_up_the_total_in_generic_mana() {
-    let (t, s) = with_permanent_of("Test Floor");
-    let cost = |player, cost| rule_change::spell_cost(&s, &t, player, &SORCERY, cost);
+    let (t, s, spell) = with_permanent_of("Test Floor");
+    let cost =
+        |player, cost| rule_change::spell_cost(&s, &t, player, spell, &SORCERY, cost).unwrap();
     assert_eq!(
         cost(Seat::P1, ManaCost::default()),
         ManaCost::generic(3).map_generic(u64::from)

@@ -188,7 +188,7 @@ impl Ctx {
     /// {3}", "Dredge 3" ([CR 702.122a](https://yawgatog.com/resources/magic-rules/#R702122a),
     /// [CR 702.29a](https://yawgatog.com/resources/magic-rules/#R70229a),
     /// [CR 702.52a](https://yawgatog.com/resources/magic-rules/#R70252a)).
-    fn keyword_line(&self, ability: &Ability, reminder: bool) -> Option<String> {
+    fn keyword_line(&mut self, ability: &Ability, reminder: bool) -> Option<String> {
         if let Some(&Replacement {
             rewrite: Rewrite::Dredge(n),
             ..
@@ -226,6 +226,13 @@ impl Ctx {
                 .is_some_and(|trigger| trigger.is_this(TriggerEvent::Casts))
         {
             return Some("Storm".to_owned());
+        }
+        // Affinity's whole ability (CR 702.41a), with Oracle's reminder text.
+        if ability.is_affinity()
+            && let Some(rule) = ability.rule()
+            && let Some(&quality) = Ability::affinity_quality(rule)
+        {
+            return Some(self.affinity(rule, quality, reminder));
         }
         if ability.kind() != AbilityKind::Activated {
             return None;
@@ -282,6 +289,26 @@ impl Ctx {
         ))
     }
 
+    /// "Affinity for artifacts (This spell costs {1} less to cast for each artifact you
+    /// control.)" ([CR 702.41a]).
+    ///
+    /// [CR 702.41a]: https://yawgatog.com/resources/magic-rules/#R70241a
+    fn affinity(&mut self, rule: &crate::RuleChange, quality: Filter, reminder: bool) -> String {
+        let quality = self.noun(quality, Kind::Permanent).plural(Kind::Permanent);
+        if !reminder {
+            return format!("Affinity for {quality}");
+        }
+        let crate::Governed::SpellCosts {
+            change: crate::SpellCost::LessBy(&Amount::Count(&objects)),
+            ..
+        } = rule.what
+        else {
+            unreachable!("affinity counts permanents");
+        };
+        let each = self.one_of_counted(objects);
+        format!("Affinity for {quality} (This spell costs {{1}} less to cast for each {each}.)")
+    }
+
     /// A static ability's clauses: what its continuous effect does, or the rule it changes,
     /// "as long as" its condition holds
     /// ([CR 604.1](https://yawgatog.com/resources/magic-rules/#R6041)).
@@ -289,7 +316,17 @@ impl Ctx {
         let (condition, text) = if let Some(layer) = ability.layer() {
             (layer.condition, self.layered(layer))
         } else if let Some(rule) = ability.rule() {
-            (ability.condition().copied(), self.rule_change(rule))
+            // A spell's own ability, "This spell costs {1} less to cast for each creature on
+            // the battlefield.", which works on the stack (CR 113.6).
+            let text = if let crate::Governed::SpellCosts { change, .. } = rule.what
+                && ability.zones().includes(ZoneSet::STACK)
+                && !ability.zones().contains(Zone::Battlefield)
+            {
+                self.own_spell_cost(change)
+            } else {
+                self.rule_change(rule)
+            };
+            (ability.condition().copied(), text)
         } else if let Some(spells) = ability.graveyard_cast() {
             let noun = self.noun(*spells, Kind::Spell).singular(Kind::Spell);
             (

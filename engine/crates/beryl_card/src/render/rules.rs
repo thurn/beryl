@@ -5,7 +5,7 @@ use super::Ctx;
 use super::filters::Kind;
 use super::words::number;
 use crate::continuous::{Governed, Named, PlayerRules, RuleChange, SpellCost, When};
-use crate::effect::{Objects, Players};
+use crate::effect::{Amount, Objects, Players};
 use crate::filter::Filter;
 use crate::mana::ManaRestriction;
 
@@ -230,6 +230,10 @@ impl Ctx {
                     noun.plural(Kind::Spell)
                 )
             }
+            SpellCost::LessBy(amount) => {
+                let less = self.less_by(*amount);
+                format!("{}{cast} cost {less}", noun.plural(Kind::Spell))
+            }
             SpellCost::AtLeast(n) => {
                 let n = number(n);
                 format!(
@@ -237,6 +241,69 @@ impl Ctx {
                      {n} mana to cast",
                     noun.singular(Kind::Spell)
                 )
+            }
+        }
+    }
+
+    /// What a spell's own static ability makes it cost: "this spell costs {1} less to cast for
+    /// each creature on the battlefield".
+    pub(super) fn own_spell_cost(&mut self, change: SpellCost) -> String {
+        match change {
+            SpellCost::More(n) => format!("this spell costs {{{n}}} more to cast"),
+            SpellCost::Less(n) => format!("this spell costs {{{n}}} less to cast"),
+            SpellCost::LessBy(amount) => format!("this spell costs {}", self.less_by(*amount)),
+            SpellCost::AtLeast(n) => {
+                let n = number(n);
+                format!("this spell costs at least {n} mana to cast")
+            }
+        }
+    }
+
+    /// "{1} less to cast for each [object]", or "{X} less to cast, where X is [amount]".
+    fn less_by(&mut self, amount: Amount) -> String {
+        match amount {
+            Amount::Count(objects) => {
+                let mut each = self.one_of_counted(*objects);
+                // "for each creature on the battlefield", where no controller names the zone.
+                if matches!(
+                    objects,
+                    Objects::All {
+                        zone: crate::Zone::Battlefield,
+                        ..
+                    }
+                ) && !each.contains(" control")
+                {
+                    each.push_str(" on the battlefield");
+                }
+                format!("{{1}} less to cast for each {each}")
+            }
+            Amount::Counters(objects, kind) => format!(
+                "{{1}} less to cast for each {} counter on {}",
+                kind.name(),
+                self.objects(objects)
+            ),
+            other @ (Amount::Fixed(_)
+            | Amount::X
+            | Amount::ThatMany
+            | Amount::Carried
+            | Amount::ThoseOf(_)
+            | Amount::Times(..)
+            | Amount::Plus(..)
+            | Amount::Half { .. }
+            | Amount::CardTypesAmong(_)
+            | Amount::Power(_)
+            | Amount::Toughness(_)
+            | Amount::ManaValue(_)
+            | Amount::Life(_)
+            | Amount::Most(..)
+            | Amount::SpellsCast(_)
+            | Amount::CardsDrawn(_)
+            | Amount::SpellsCastBefore
+            | Amount::PlayerCounters(..)
+            | Amount::PlayersWho(..)
+            | Amount::Devotion { .. }
+            | Amount::If { .. }) => {
+                format!("{{X}} less to cast, where X is {}", self.amount(other))
             }
         }
     }

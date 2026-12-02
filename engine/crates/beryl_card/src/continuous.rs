@@ -11,7 +11,9 @@ mod mana_change;
 mod rule_change;
 
 pub use mana_change::{Added, ManaChange, Tapped};
-pub use rule_change::{Governed, Named, PlayerRules, RuleChange, SpellCost, When};
+pub use rule_change::{
+    AFFINITY_FOR_ARTIFACTS, Governed, Named, PlayerRules, RuleChange, SpellCost, When,
+};
 
 mod replacement;
 pub use replacement::{ChosenKind, Draws, Replaced, Replacement, Rewrite};

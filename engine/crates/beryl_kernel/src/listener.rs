@@ -11,8 +11,8 @@
 //! Implements: none. Indexes supported triggers for the rules to match.
 
 use beryl_card::{
-    Ability, AbilityIx, AbilityKind, CardDef, CopyChange, Face, FaceIx, Filter, Players, Subject,
-    Trigger, TriggerEvent, Zone, ZoneSet,
+    Ability, AbilityIx, AbilityKind, CardDef, CopyChange, Face, FaceIx, Filter, Governed, Players,
+    Subject, Trigger, TriggerEvent, Zone, ZoneSet,
 };
 
 use crate::event::{EventKind, Listens};
@@ -311,7 +311,8 @@ pub(crate) fn given(def: &CardDef) -> Result<Listens, Unmatched> {
 /// that states which zones it functions in functions only from those zones." A triggered
 /// ability is matched on the battlefield and in the zones of [`AWAY`] ([`listens_to`]).
 /// Priority decisions find activated abilities on the battlefield and in hands, graveyards,
-/// and exile, and printed escape in graveyards. A search finds the casting permissions
+/// and exile, printed escape in graveyards, and a spell's own change to what it costs on the
+/// stack. A search finds the casting permissions
 /// of cards in the library. Other abilities are found in the usual zone for their kind.
 ///
 /// [CR 113.6b]: https://yawgatog.com/resources/magic-rules/#R1136b
@@ -331,6 +332,12 @@ pub fn found_where_it_works(ability: &Ability) -> bool {
                 || (ability.permits_cast_while_searching()
                     && ability.zones() == ZoneSet::of(Zone::Library))
                 || (ability.is_escape() && ability.zones() == ZoneSet::GRAVEYARD)
+                // A spell's own change to what it costs is read of its face as its cost is
+                // determined, when it is on the stack (see CR 601.2a).
+                || (ability.zones() == ZoneSet::STACK
+                    && ability
+                        .rule()
+                        .is_some_and(|rule| matches!(rule.what, Governed::SpellCosts { .. })))
                 // A companion ability works outside the game, which is no zone: the rules read
                 // it of the sideboard's cards before the game begins.
                 || (ability.companion_condition().is_some() && ability.zones().is_empty())

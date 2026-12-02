@@ -85,3 +85,57 @@ fn miracle_renders_as_its_keyword_line_after_the_spell() {
          it if it's the first card you drew this turn.)"
     );
 }
+
+/// Frogmite's affinity for artifacts, with Oracle's reminder text.
+#[test]
+fn affinity_renders_as_its_keyword_with_its_reminder() {
+    use crate::{AFFINITY_FOR_ARTIFACTS, Ability};
+    static FROG: CardDef = one_face(
+        "Test Frog",
+        &[Face::EMPTY
+            .types(Types::ARTIFACT.union(Types::CREATURE))
+            .abilities(&[Ability::affinity(&AFFINITY_FOR_ARTIFACTS)])],
+    );
+    assert_eq!(
+        render(&FROG),
+        "Affinity for artifacts (This spell costs {1} less to cast for each artifact you \
+         control.)"
+    );
+    assert!(FROG.front().abilities[0].is_affinity());
+}
+
+/// A spell's own reduction without a keyword, as Blasphemous Act says it, and a permanent's
+/// reduction by its counters, as Animar, Soul of Elements says it.
+#[test]
+fn a_reduction_by_a_count_renders_its_count() {
+    use crate::effect::build::{creature, permanents};
+    use crate::{Ability, Amount, CounterKind, Filter, Objects, Players, RuleChange, SpellCost};
+    static CREATURES: Amount = Amount::Count(&permanents(creature()));
+    static ACT_RULE: RuleChange = RuleChange::costs_less_for_each(&CREATURES);
+    static ACT: CardDef = one_face(
+        "Test Act",
+        &[Face::EMPTY
+            .types(Types::SORCERY)
+            .abilities(&[Ability::rule_change(&ACT_RULE).on_the_stack()])],
+    );
+    static COUNTERS: Amount = Amount::Counters(Objects::This, CounterKind::PlusOne);
+    static ELEMENTAL_RULE: RuleChange = RuleChange::spell_costs(
+        Players::You,
+        Filter::Types(Types::CREATURE),
+        SpellCost::LessBy(&COUNTERS),
+    );
+    static ELEMENTAL: CardDef = one_face(
+        "Test Elemental",
+        &[Face::EMPTY
+            .types(Types::CREATURE)
+            .abilities(&[Ability::rule_change(&ELEMENTAL_RULE)])],
+    );
+    assert_eq!(
+        render(&ACT),
+        "This spell costs {1} less to cast for each creature on the battlefield."
+    );
+    assert_eq!(
+        render(&ELEMENTAL),
+        "Creature spells you cast cost {1} less to cast for each +1/+1 counter on this creature."
+    );
+}

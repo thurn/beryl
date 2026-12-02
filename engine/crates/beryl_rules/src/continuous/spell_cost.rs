@@ -4,12 +4,13 @@
 //!
 //! [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
 
-use beryl_card::{Face, Filter, Governed, ManaCost, SpellCost};
+use beryl_card::{Face, Filter, Governed, ManaCost, SpellCost, Zone};
 use beryl_kernel::layout::Layout;
 use beryl_kernel::rule_changes::{RuleId, RuleKind, Rules};
 
 use super::rule_change::{accepts, in_a_scene, maker_of, merged_rules};
 use crate::filter;
+use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::interpret;
 use crate::state::State;
@@ -17,21 +18,23 @@ use crate::table::{Capability, GameTable};
 
 /// `cost`, the total cost of the spell `face` would be before the rule changes in force
 /// ([`crate::cast`]'s `spell_cost`), as those that change what casting it costs `player`
-/// leave it, as "Noncreature spells cost {1} more to cast." does. While the game's cards
-/// make no such change, one test and `cost` as it was.
+/// leave it, as "Noncreature spells cost {1} more to cast." does. `spell` is the card being
+/// cast, "this" of its own abilities. While the game's cards make no such change, one test
+/// and `cost` as it was.
 #[inline]
 pub(crate) fn spell_cost<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
+    spell: L::Slot,
     face: &Face,
     cost: ManaCost<u64>,
-) -> ManaCost<u64> {
+) -> Result<ManaCost<u64>, Full> {
     let of_kind = t.rules_of(RuleKind::SpellCost);
     if of_kind.is_empty() {
-        return cost;
+        return Ok(cost);
     }
-    changed_cost(s, t, of_kind, player, face, cost)
+    changed_cost(s, t, of_kind, player, spell, face, cost)
 }
 
 /// Active spell-cost rule changes for one player in one state, cached once per decision.
@@ -73,15 +76,18 @@ impl SpellCosts {
                 let Governed::SpellCosts { spells, change } = rule.what else {
                     unreachable!("a rule change about what a spell costs");
                 };
-                if matches!(spells, Filter::Any) {
-                    add_cost_change(change, &mut any.0, &mut any.1, &mut any.2);
-                } else if len == active.len() {
+                // A reduction by a count is read as each cost is determined, of the permanent
+                // that makes it, which the scan of every permanent does.
+                if matches!(change, SpellCost::LessBy(_)) || len == active.len() {
                     return SpellCosts {
                         any,
                         active,
                         len: 0,
                         overflow: true,
                     };
+                }
+                if matches!(spells, Filter::Any) {
+                    add_cost_change(change, 0, &mut any.0, &mut any.1, &mut any.2);
                 } else {
                     active[len] = Some(id);
                     len += 1;
@@ -96,42 +102,116 @@ impl SpellCosts {
         }
     }
 
+    /// [`spell_cost`], with the rules this found for the player. `spell` is the card being cast.
     #[inline]
     pub(crate) fn apply<L: Layout>(
         &self,
         s: &State<L>,
         t: &GameTable,
         player: Seat,
+        spell: L::Slot,
         face: &Face,
         cost: ManaCost<u64>,
-    ) -> ManaCost<u64> {
+    ) -> Result<ManaCost<u64>, Full> {
         if self.overflow {
-            return changed_cost(s, t, t.rules_of(RuleKind::SpellCost), player, face, cost);
+            let rules = t.rules_of(RuleKind::SpellCost);
+            return changed_cost(s, t, rules, player, spell, face, cost);
         }
         let (mut more, mut less, mut floor) = self.any;
-        if self.len == 0 && (more | less | u64::from(floor)) == 0 {
-            return cost;
+        let own = t.can(Capability::SelfCostReduction);
+        if self.len == 0 && (more | less | u64::from(floor)) == 0 && !own {
+            return Ok(cost);
+        }
+        if own {
+            own_changes(s, t, player, spell, face, &mut more, &mut less, &mut floor)?;
         }
         for id in self.active[..usize::from(self.len)].iter().flatten() {
             let Governed::SpellCosts { spells, change } = t.rule(*id).what else {
                 unreachable!("a rule change about what a spell costs");
             };
             if accepts(spells, face) {
-                add_cost_change(change, &mut more, &mut less, &mut floor);
+                add_cost_change(change, 0, &mut more, &mut less, &mut floor);
             }
         }
-        apply_cost_changes(cost, more, less, floor)
+        Ok(apply_cost_changes(cost, more, less, floor))
     }
 }
 
+/// Adds a change to the totals of increases, reductions and the greatest floor. `by` is the
+/// value of a [`SpellCost::LessBy`]'s amount, found by the caller.
 #[inline]
-fn add_cost_change(change: SpellCost, more: &mut u64, less: &mut u64, floor: &mut u8) {
-    // At most one byte per rule per permanent, of which the slot pool has at most 512.
+fn add_cost_change(change: SpellCost, by: u32, more: &mut u64, less: &mut u64, floor: &mut u8) {
+    // At most one byte per rule per permanent, of which the slot pool has at most 512, and
+    // a count of at most `u32::MAX` for each.
     match change {
         SpellCost::More(n) => *more += u64::from(n),
         SpellCost::Less(n) => *less += u64::from(n),
+        SpellCost::LessBy(_) => *less += u64::from(by),
         SpellCost::AtLeast(n) => *floor = (*floor).max(n),
     }
+}
+
+/// The value of a [`SpellCost::LessBy`]'s amount, read for the object in `slot` as "this" and
+/// `player` as "you", or none for any other change.
+#[inline]
+fn count_of<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    player: Seat,
+    change: SpellCost,
+) -> Result<u32, Full> {
+    match change {
+        SpellCost::LessBy(amount) => interpret::amount_for(s, t, slot, player, *amount),
+        SpellCost::More(_) | SpellCost::Less(_) | SpellCost::AtLeast(_) => Ok(0),
+    }
+}
+
+/// Adds the changes the spell's own static abilities make to what it costs, as affinity does
+/// (see [CR 702.41a]): "Affinity is a static ability that functions while the spell with
+/// affinity is on the stack." The spell is on the stack as its cost is determined (see
+/// [CR 601.2a]): "a player first moves that card (or that copy of a card) from where it is to
+/// the stack." A check of whether it could be cast reads them of the card where it is, as it
+/// would be read there. They count as the cost is determined and are locked in with it (see
+/// [CR 601.2f]): "Then the resulting total cost becomes “locked in.” If effects would change
+/// the total cost after this time, they have no effect."
+///
+/// [CR 702.41a]: https://yawgatog.com/resources/magic-rules/#R70241a
+/// [CR 601.2a]: https://yawgatog.com/resources/magic-rules/#R6012a
+/// [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
+#[cold]
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+fn own_changes<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    spell: L::Slot,
+    face: &Face,
+    more: &mut u64,
+    less: &mut u64,
+    floor: &mut u8,
+) -> Result<(), Full> {
+    for ability in face.abilities {
+        let Some(rule) = ability.rule() else {
+            continue;
+        };
+        let Governed::SpellCosts { spells, change } = rule.what else {
+            continue;
+        };
+        if !ability.zones().contains(Zone::Stack)
+            || !filter::is_for(&rule.players, player, player)
+            || !accepts(spells, face)
+            || !interpret::condition_holds_for(s, t, spell, player, ability)
+        {
+            continue;
+        }
+        #[cfg(debug_assertions)]
+        crate::coverage::hit(ability);
+        let by = count_of(s, t, spell, player, change)?;
+        add_cost_change(change, by, more, less, floor);
+    }
+    Ok(())
 }
 
 #[inline]
@@ -194,9 +274,14 @@ fn changed_cost<L: Layout>(
     t: &GameTable,
     rules: Rules,
     player: Seat,
+    spell: L::Slot,
     face: &Face,
     cost: ManaCost<u64>,
-) -> ManaCost<u64> {
+) -> Result<ManaCost<u64>, Full> {
+    let (mut more, mut less, mut floor) = (0u64, 0u64, 0u8);
+    if t.can(Capability::SelfCostReduction) {
+        own_changes(s, t, player, spell, face, &mut more, &mut less, &mut floor)?;
+    }
     let mut matching = Rules::NONE;
     for id in rules.iter() {
         let Governed::SpellCosts { spells, .. } = t.rule(id).what else {
@@ -207,11 +292,10 @@ fn changed_cost<L: Layout>(
         }
     }
     if matching.is_empty() {
-        return cost;
+        return Ok(apply_cost_changes(cost, more, less, floor));
     }
     let merges = t.can(Capability::Merges);
     let lost = s.any_abilities_lost();
-    let (mut more, mut less, mut floor) = (0u64, 0u64, 0u8);
     for (slot, d) in s.permanents_with_derived() {
         let mut own = s.definition(slot).rules(t);
         if merges {
@@ -225,9 +309,10 @@ fn changed_cost<L: Layout>(
             if filter::is_for(&rule.players, player, d.controller)
                 && cost_rule_holds(s, t, slot, id, lost)
             {
-                add_cost_change(change, &mut more, &mut less, &mut floor);
+                let by = count_of(s, t, slot, d.controller, change)?;
+                add_cost_change(change, by, &mut more, &mut less, &mut floor);
             }
         }
     }
-    apply_cost_changes(cost, more, less, floor)
+    Ok(apply_cost_changes(cost, more, less, floor))
 }

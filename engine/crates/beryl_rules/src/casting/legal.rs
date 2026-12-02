@@ -103,15 +103,16 @@ impl<L: Layout, const TARGETS: bool> Situation<L, TARGETS> {
         &self,
         s: &State<L>,
         t: &GameTable,
+        spell: L::Slot,
         face: &Face,
         cost: ManaCost<u64>,
-    ) -> ManaCost<u64> {
+    ) -> Result<ManaCost<u64>, Full> {
         if t.rules_of(RuleKind::SpellCost).is_empty() {
-            return cost;
+            return Ok(cost);
         }
         self.spell_costs
             .get_or_init(|| rule_change::SpellCosts::of(s, t, self.player))
-            .apply(s, t, self.player, face, cost)
+            .apply(s, t, self.player, spell, face, cost)
     }
 
     /// `Full` if a check needed more classes of sources than [`Funds`] holds, so that its answer was
@@ -249,10 +250,11 @@ fn refused<L: Layout, const TARGETS: bool>(
     let cost = now.apply_spell_cost(
         s,
         t,
+        slot,
         face,
         base_spell_cost(face, costs, x, increase.into(), free),
     );
-    let Ok(cost) = super::costs::fit_cost::<L>(cost) else {
+    let Ok(cost) = cost.and_then(super::costs::fit_cost::<L>) else {
         now.full.set(true);
         return Some(Refusal::Mana);
     };

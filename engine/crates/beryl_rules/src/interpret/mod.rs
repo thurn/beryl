@@ -383,6 +383,47 @@ pub(crate) fn holds_for_source<L: Layout>(
     without_resolution(s, t, &subject, Some(words), |scene| scene.holds(condition))
 }
 
+/// The value of `amount`, never below zero, read for the object in `slot` as "this" and
+/// `player` as "you": a static ability's "for each" as what it changes is found. A spell's own
+/// ability is read with its caster as "you", whose spell it is as the cost is determined
+/// (see CR 601.2f), even before the card is on the stack.
+pub(crate) fn amount_for<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    player: Seat,
+    amount: Amount,
+) -> Result<u32, Full> {
+    let subject = of_player(s, t, slot, player);
+    without_resolution(s, t, &subject, None, |scene| scene.count_amount(amount))
+}
+
+/// Whether the condition of `ability`, a static ability of the object in `slot`, holds with
+/// `player` as "you" ([`amount_for`]).
+pub(crate) fn condition_holds_for<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    player: Seat,
+    ability: &Ability,
+) -> bool {
+    condition_holds(s, t, &of_player(s, t, slot, player), ability)
+}
+
+/// The object in `slot` as the source of an ability with nothing triggering it, with `player`
+/// as its controller.
+fn of_player<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    player: Seat,
+) -> PendingTrigger<L> {
+    let (card, face) = s.definition(slot).record(t);
+    let mut subject = ability_of(s, slot, card, face, TriggeredAbility::default());
+    subject.of.controller = player.into();
+    subject
+}
+
 /// Reads the amount a resolving mana ability makes. The activation keeps its own source
 /// and controller even if paying the cost removed the permanent (see CR 113.7a).
 pub(crate) fn mana_product_amount<L: Layout>(

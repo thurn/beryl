@@ -454,6 +454,14 @@ impl Capability {
             {
                 found |= Capability::TurnStructure.bit();
             }
+            if a.kind() == AbilityKind::Static
+                && a.zones().contains(beryl_card::Zone::Stack)
+                && a.rule().is_some_and(|rule| {
+                    matches!(rule.what, beryl_card::Governed::SpellCosts { .. })
+                })
+            {
+                found |= Capability::SelfCostReduction.bit();
+            }
             if a.rule()
                 .is_some_and(|rule| RuleKind::of(rule).is_ok_and(RuleKind::is_combat))
             {

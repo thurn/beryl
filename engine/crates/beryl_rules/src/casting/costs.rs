@@ -199,6 +199,7 @@ pub(super) fn spell_cost<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
+    spell: L::Slot,
     face: &Face,
     costs: Castings,
     x: u8,
@@ -206,7 +207,7 @@ pub(super) fn spell_cost<L: Layout>(
     free: bool,
 ) -> Result<ManaCost<L::Mana>, Full> {
     let cost = base_spell_cost(face, costs, x, increase, free);
-    fit_cost::<L>(rule_change::spell_cost(s, t, player, face, cost))
+    fit_cost::<L>(rule_change::spell_cost(s, t, player, spell, face, cost)?)
 }
 
 /// Checks the adjusted generic requirement after decreases and the minimum have applied.
@@ -271,7 +272,17 @@ pub(super) fn total_cost<L: Layout>(
     Ok(match (entry.item, entry.ability()) {
         (StackItem::Spell { object, costs, .. }, _) => {
             let increase = s.cost_increase(object);
-            let mut cost = spell_cost(s, t, c.player, face, costs, entry.x, increase, c.free())?;
+            let mut cost = spell_cost(
+                s,
+                t,
+                c.player,
+                object.slot,
+                face,
+                costs,
+                entry.x,
+                increase,
+                c.free(),
+            )?;
             // Cards delve exiled pay for generic mana of the locked-in total (see CR 702.66a),
             // as do creatures tapped for convoke (see CR 702.51a) and artifacts tapped for
             // improvise (see CR 702.126a), and creatures convoke tapped pay for symbols of

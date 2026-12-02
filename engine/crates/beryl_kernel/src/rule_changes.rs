@@ -649,10 +649,14 @@ impl RuleChanges {
         (faces, any)
     }
 
-    /// The rule changes the static abilities of `face` make, by their numbers.
+    /// The rule changes the static abilities of `face` that work on the battlefield make, by
+    /// their numbers. One that works only on the stack, as affinity does, is read of the spell.
     pub(crate) fn of_face(&self, face: &Face) -> Rules {
         (face.abilities.iter())
-            .filter(|ability| ability.kind() == AbilityKind::Static)
+            .filter(|ability| {
+                ability.kind() == AbilityKind::Static
+                    && ability.zones().contains(beryl_card::Zone::Battlefield)
+            })
             .filter_map(|ability| self.id(ability.rule()?))
             .fold(Rules::NONE, Rules::with)
     }

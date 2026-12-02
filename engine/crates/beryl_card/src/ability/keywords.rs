@@ -1,8 +1,8 @@
 //! Keyword abilities that are a fixed ability of their own: cycling, ninjutsu, crew, equip,
-//! offspring, storm, cascade, impending, evoke, dash, warp, escape and miracle.
+//! offspring, storm, cascade, impending, evoke, dash, warp, escape, miracle and affinity.
 
 use crate::characteristics::{Keywords, Types};
-use crate::continuous::{Duration, LayerSpec, Modification};
+use crate::continuous::{Duration, Governed, LayerSpec, Modification, RuleChange, SpellCost};
 use crate::cost::{CastingKind, Cost, CostAction, CostPart};
 use crate::counter::CounterKind;
 use crate::effect::build::{
@@ -389,6 +389,54 @@ impl Ability {
     /// Whether this ability is miracle's triggered ability ([`Ability::miracle`]).
     pub const fn is_miracle(&self) -> bool {
         matches!(self.trigger(), Some(trigger) if matches!(trigger.event, crate::TriggerEvent::Miracle))
+    }
+
+    /// Affinity for [quality] ([CR 702.41a]): "Affinity is a static ability that functions
+    /// while the spell with affinity is on the stack. “Affinity for [text]” means “This spell
+    /// costs {1} less to cast for each [text] you control.”" `rule` says it
+    /// ([`RuleChange::costs_less_for_each`] of the permanents you control the quality accepts),
+    /// as [`crate::AFFINITY_FOR_ARTIFACTS`] does. Frogmite, Thoughtcast and Thought Monitor
+    /// have affinity for artifacts.
+    ///
+    /// # Panics
+    ///
+    /// As the definition compiles, if `rule` is not a reduction for each permanent its
+    /// caster controls that a filter accepts.
+    ///
+    /// [CR 702.41a]: https://yawgatog.com/resources/magic-rules/#R70241a
+    pub const fn affinity(rule: &'static RuleChange) -> Ability {
+        assert!(
+            Self::affinity_quality(rule).is_some(),
+            "affinity reduces a spell's cost for each permanent its caster controls"
+        );
+        Ability {
+            of_kind: OfKind::Affinity,
+            ..Ability::rule_change(rule).on_the_stack()
+        }
+    }
+
+    /// Whether this ability is affinity ([`Ability::affinity`]).
+    pub const fn is_affinity(&self) -> bool {
+        matches!(self.of_kind, OfKind::Affinity)
+    }
+
+    /// What an affinity's permanents are, "artifacts" of "Affinity for artifacts": the filter
+    /// of the permanents its rule counts, without "you control".
+    pub const fn affinity_quality(rule: &RuleChange) -> Option<&'static Filter> {
+        if let Governed::SpellCosts {
+            spells: Filter::Any,
+            change:
+                SpellCost::LessBy(Amount::Count(Objects::All {
+                    zone: Zone::Battlefield,
+                    filter: Filter::All([quality, Filter::Whose(Players::You)]),
+                })),
+        } = rule.what
+            && matches!(rule.players, Players::You)
+        {
+            Some(quality)
+        } else {
+            None
+        }
     }
 
     /// Whether this ability is the face's escape keyword.

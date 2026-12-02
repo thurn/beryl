@@ -60,9 +60,9 @@ pub use characteristics::{
 };
 pub use check::Malformed;
 pub use continuous::{
-    Added, ChosenKind, Draws, Duration, Governed, Layer, LayerSpec, Lends, Lent, LentFrom,
-    MODIFY_PARTS, ManaChange, Modification, Named, PlayerRules, Protection, Replaced, Replacement,
-    Rewrite, RuleChange, SpellCost, Tapped, When,
+    AFFINITY_FOR_ARTIFACTS, Added, ChosenKind, Draws, Duration, Governed, Layer, LayerSpec, Lends,
+    Lent, LentFrom, MODIFY_PARTS, ManaChange, Modification, Named, PlayerRules, Protection,
+    Replaced, Replacement, Rewrite, RuleChange, SpellCost, Tapped, When,
 };
 pub use cost::{
     CastingKind, CastingKinds, CastingOption, Castings, Chosen, Cost, CostAction, CostPart,
@@ -105,16 +105,16 @@ pub mod prelude {
         unless_its_controller_pays, when_enters, whenever_attacks,
     };
     pub use crate::{
-        Ability, Added, Amount, Army, Attacking, BasicLandTypes, CardDef, CastFace, CastNumber,
-        CastTerms, CastingKind, CastingOption, Castings, ChosenKind, Colors, Comparison, Condition,
-        CopyChange, CopyException, Cost, CostAction, CostPart, CounterKind, DeckCondition,
-        Duration, Effect, ExceptIx, ExileMatch, Face, FaceIx, Filter, Found, Governed, GrantIx,
-        Keywords, Kinds, LayerSpec, Lends, Lent, LentFrom, LibraryOrder, LibraryPosition,
-        LibraryRest, ManaChange, ManaColor, ManaCost, ManaRestriction, ManaSet, Modal, Mode,
-        Modification, Named, Objects, Place, PlayerDesignation, PlayerRules, Players, Prevention,
-        Prompt, Protection, Purpose, PutOnto, Recipients, Replacement, Rewrite, RuleChange,
-        SpellCost, Subtype, Subtypes, Supertypes, Taken, Tapped, TargetKind, TargetSpec, Term,
-        TextWord, TextWords, Trigger, TriggerEvent, TurnPhase, TurnStep, Types, When, Zone,
-        ZoneSet, card, card_with_shape, mana,
+        AFFINITY_FOR_ARTIFACTS, Ability, Added, Amount, Army, Attacking, BasicLandTypes, CardDef,
+        CastFace, CastNumber, CastTerms, CastingKind, CastingOption, Castings, ChosenKind, Colors,
+        Comparison, Condition, CopyChange, CopyException, Cost, CostAction, CostPart, CounterKind,
+        DeckCondition, Duration, Effect, ExceptIx, ExileMatch, Face, FaceIx, Filter, Found,
+        Governed, GrantIx, Keywords, Kinds, LayerSpec, Lends, Lent, LentFrom, LibraryOrder,
+        LibraryPosition, LibraryRest, ManaChange, ManaColor, ManaCost, ManaRestriction, ManaSet,
+        Modal, Mode, Modification, Named, Objects, Place, PlayerDesignation, PlayerRules, Players,
+        Prevention, Prompt, Protection, Purpose, PutOnto, Recipients, Replacement, Rewrite,
+        RuleChange, SpellCost, Subtype, Subtypes, Supertypes, Taken, Tapped, TargetKind,
+        TargetSpec, Term, TextWord, TextWords, Trigger, TriggerEvent, TurnPhase, TurnStep, Types,
+        When, Zone, ZoneSet, card, card_with_shape, mana,
     };
 }

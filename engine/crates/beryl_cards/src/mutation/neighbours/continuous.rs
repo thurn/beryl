@@ -495,30 +495,7 @@ fn governed(what: Governed) -> Neighbours<Governed> {
                 mana_abilities: !mana_abilities,
             },
         )],
-        G::SpellCosts { spells, change } => {
-            let (n, build): (_, fn(u8) -> SpellCost) = match change {
-                SpellCost::More(n) => (n, SpellCost::More),
-                SpellCost::Less(n) => (n, SpellCost::Less),
-                SpellCost::AtLeast(n) => (n, SpellCost::AtLeast),
-            };
-            let mut out: Neighbours<_> = costs::unsigned(n)
-                .map(|n| {
-                    (
-                        n.to_string(),
-                        G::SpellCosts {
-                            spells,
-                            change: build(n),
-                        },
-                    )
-                })
-                .collect();
-            out.extend(
-                filters(spells)
-                    .into_iter()
-                    .map(|(name, spells)| (name, G::SpellCosts { spells, change })),
-            );
-            out
-        }
+        G::SpellCosts { spells, change } => spell_cost_neighbours(spells, change),
         G::PreventDamage => Vec::new(),
         G::Player(changes) => player_rule_neighbours(changes),
         G::SpendAsAnyColor(filter) => filters(filter)
@@ -687,4 +664,42 @@ fn objects_of(objects: Objects, build: fn(Objects) -> Governed) -> Neighbours<Go
         .into_iter()
         .map(|(name, objects)| (name, build(objects)))
         .collect()
+}
+
+/// The neighbours of a change to what spells cost: its number one higher and one lower, or
+/// its amount's neighbours, and its filter's.
+fn spell_cost_neighbours(spells: Filter, change: SpellCost) -> Neighbours<Governed> {
+    let mut out: Neighbours<_> = match change {
+        SpellCost::LessBy(amount) => operands::amounts(*amount)
+            .into_iter()
+            .map(|(name, amount)| {
+                let change = SpellCost::LessBy(leak(amount));
+                (name, Governed::SpellCosts { spells, change })
+            })
+            .collect(),
+        SpellCost::More(n) | SpellCost::Less(n) | SpellCost::AtLeast(n) => {
+            let build: fn(u8) -> SpellCost = match change {
+                SpellCost::More(_) => SpellCost::More,
+                SpellCost::Less(_) => SpellCost::Less,
+                SpellCost::AtLeast(_) | SpellCost::LessBy(_) => SpellCost::AtLeast,
+            };
+            costs::unsigned(n)
+                .map(|n| {
+                    (
+                        n.to_string(),
+                        Governed::SpellCosts {
+                            spells,
+                            change: build(n),
+                        },
+                    )
+                })
+                .collect()
+        }
+    };
+    out.extend(
+        filters(spells)
+            .into_iter()
+            .map(|(name, spells)| (name, Governed::SpellCosts { spells, change })),
+    );
+    out
 }

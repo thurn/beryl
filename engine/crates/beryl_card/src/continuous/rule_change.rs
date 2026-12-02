@@ -1,7 +1,7 @@
 //! Changes to the rules of the game rather than to objects' characteristics ([`RuleChange`]).
 
 use crate::characteristics::Types;
-use crate::effect::{Objects, Players};
+use crate::effect::{Amount, Objects, Players};
 use crate::filter::Filter;
 use crate::mana::ManaCost;
 
@@ -244,6 +244,17 @@ pub enum SpellCost {
     ///
     /// [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
     Less(u8),
+    /// "Cost {1} less to cast for each [object]": a cost reduction of as much generic mana as
+    /// the amount is as the total cost is determined, with the same limits as [`Less`]
+    /// ([CR 601.2f]). Read with the object with the ability as "this" and its controller as
+    /// "you": of a spell's own ability ([`crate::Ability::affinity`]), the spell and its
+    /// caster. Affinity for artifacts, "This spell costs {1} less to cast for each creature on
+    /// the battlefield.", and "Creature spells you cast cost {1} less to cast for each +1/+1
+    /// counter on this creature." say it.
+    ///
+    /// [`Less`]: SpellCost::Less
+    /// [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
+    LessBy(&'static Amount),
     /// "Each spell that would cost less than N mana to cast costs N mana to cast": a floor on
     /// the total mana, X counted at its value, applied after every increase and reduction,
     /// as an effect that directly affects the total cost ([CR 601.2f]): "Once the total
@@ -253,6 +264,14 @@ pub enum SpellCost {
     /// [CR 601.2f]: https://yawgatog.com/resources/magic-rules/#R6012f
     AtLeast(u8),
 }
+
+/// Affinity for artifacts ([`crate::Ability::affinity`]): "This spell costs {1} less to cast
+/// for each artifact you control."
+pub static AFFINITY_FOR_ARTIFACTS: RuleChange =
+    RuleChange::costs_less_for_each(&Amount::Count(&Objects::All {
+        zone: crate::ids::Zone::Battlefield,
+        filter: Filter::All(&[Filter::Types(Types::ARTIFACT), Filter::Whose(&Players::You)]),
+    }));
 
 /// What a [`Governed::Player`] changes about the players it applies to, one bit for each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -341,6 +360,14 @@ impl RuleChange {
         }
     }
 
+    /// "This spell costs {1} less to cast for each [`count`]": a change to what casting a spell
+    /// costs its caster, made by a static ability of the spell itself that works on the stack,
+    /// as [`crate::Ability::affinity`] or [`crate::Ability::on_the_stack`] say. Its filter
+    /// accepts every spell, since only the spell with the ability reads it.
+    pub const fn costs_less_for_each(count: &'static Amount) -> RuleChange {
+        RuleChange::spell_costs(Players::You, Filter::Any, SpellCost::LessBy(count))
+    }
+
     /// The change in words, said of who it applies to, as in "player 1 casting sorceries
     /// as though they had flash": how a description of a game names it, as a save's record
     /// of what a checkpoint would lose does.
@@ -406,6 +433,7 @@ impl RuleChange {
                 match change {
                     SpellCost::More(n) => format!("paying {n} more for {spells}"),
                     SpellCost::Less(n) => format!("paying {n} less for {spells}"),
+                    SpellCost::LessBy(_) => format!("paying less for {spells} by a count"),
                     SpellCost::AtLeast(n) => format!("paying at least {n} for {spells}"),
                 }
             }
