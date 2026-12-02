@@ -22,6 +22,12 @@
       "at": "end",
       "shows": "region \"energy counter: 3\""
     },
+    "The monarch": {
+      "recording": "palace-jailer/an-opponents-creature-that-damages-the-jailers-controller-returns-the-exiled-creature",
+      "at": "end",
+      "do": ["hover region \"The Monarch\""],
+      "shows": "region \"The Monarch\""
+    },
     "A protected player": {
       "recording": "player-protection-targets",
       "at": "end",

@@ -1,6 +1,7 @@
 //! Artwork for the game HUD, in its own drawing coordinates.
 
 pub mod companion;
+pub mod crown;
 pub mod orb;
 mod orb_coords;
 pub mod protection;

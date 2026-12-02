@@ -22,6 +22,8 @@ pub struct Furniture {
     pub players: Option<Element>,
     pub companions: Option<Element>,
     pub companion_dialog: Option<Element>,
+    /// The badges of the monarch and other designations with rules of their own.
+    pub badges: Option<Element>,
     pub steps: Option<Element>,
     pub dock_full_control: Option<Element>,
     pub band_full_control: Option<Element>,
@@ -108,6 +110,7 @@ pub fn game(
         && furniture.is_empty()
         && overlays.is_empty()
         && views.companions.is_none()
+        && views.badges.is_none()
         && views.tools.is_none()
         && !layout.anchored_to_window
     {
@@ -125,6 +128,7 @@ pub fn game(
     }
     game.children.extend(shade);
     if !viewing {
+        game.children.extend(views.badges.take());
         game.children.extend(views.companions.take());
         game.children.extend(views.companion_dialog.take());
     }

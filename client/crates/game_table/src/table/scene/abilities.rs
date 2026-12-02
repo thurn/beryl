@@ -120,7 +120,7 @@ impl Table {
     /// Writes the resolved element and the draw record of the ability numbered `id`: `object`,
     /// the stack's `item`, moving if `under_way`, drawn as a card with the board-size
     /// plate face of the ability (its source's picture wearing a plate that says it), or its
-    /// source's face while it has none, or the blank layer 0 when it has no source. The
+    /// source's face while it has none, or the blank layer 0 when no face has its name. The
     /// picture is that of `printing`, the printing the source object shows, when it has one.
     fn write_ability(
         &self,
@@ -131,7 +131,6 @@ impl Table {
         builder: &mut FrameBuilder,
     ) {
         let StackItem::Ability {
-            source,
             name,
             triggered,
             chapter,
@@ -143,19 +142,16 @@ impl Table {
             return;
         };
         // The plate face says the ability over its source's picture (`FaceList::ability_face`).
-        // An ability with no source shows the blank layer 0.
-        let shown = source.and_then(|_| {
-            faces
-                .list()
-                .ability_face(name, printing, *triggered, *nth, text.as_deref())
-        });
+        // An ability with no source object, such as the monarch's (CR 726.2), is drawn with the
+        // card its name names, "The Monarch", as Arena draws it (`gIhJjyoJ0_M` 38:23). One whose
+        // name names no face shows the blank layer 0.
+        let shown = faces
+            .list()
+            .ability_face(name, printing, *triggered, *nth, text.as_deref());
         // Until the plate face's board-size layer lands, the source's face stands in.
         let face = shown
             .and_then(|face| faces.board_layer_of(face))
-            .or_else(|| {
-                let source = source.and(faces.list().ability_source(name, printing))?;
-                faces.board_layer_of(source)
-            });
+            .or_else(|| faces.board_layer_of(faces.list().ability_source(name, printing)?));
         // The phone layout draws the battlefield frame here too, as the web interface's does.
         let full = shown
             .filter(|_| self.layout.style.full_card_faces)

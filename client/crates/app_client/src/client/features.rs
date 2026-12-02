@@ -196,6 +196,9 @@ pub(super) struct Features {
     slots: Slots,
     pub opening: super::viewing::Opening,
     pub shown_companions: [bool; 2],
+    /// The badged designations each player held when the screen was last built
+    /// (`game_hud::hud::badges::held`).
+    pub shown_badges: [u8; 2],
     pub companion_inspected: Option<beryl_protocol::protocol::Side>,
     pub screen_cards: super::viewing::ScreenCards,
     pub screen: Screen,
@@ -229,6 +232,7 @@ impl Default for Features {
             slots: Slots::default(),
             opening: super::viewing::Opening::default(),
             shown_companions: [false; 2],
+            shown_badges: [0; 2],
             companion_inspected: None,
             screen_cards: super::viewing::ScreenCards::default(),
             screen: Screen::Game,

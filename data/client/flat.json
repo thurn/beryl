@@ -3,6 +3,12 @@
   "browser_motion_ms": 150,
   "way_hover_ms": 100,
   "menu_edge": 8,
+  "badge": {
+    "glide_ms": 270,
+    "appear_ms": 300,
+    "appear_scale": 0.6,
+    "crown": 0.55
+  },
   "tooltip": {
     "delay_ms": 500,
     "fade_ms": 120,

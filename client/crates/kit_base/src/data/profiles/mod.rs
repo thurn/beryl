@@ -571,7 +571,9 @@ impl ProfileData {
             | SlotName::PromptWays
             | SlotName::RevealedPile
             | SlotName::CompanionOpponent
-            | SlotName::CompanionYou => false,
+            | SlotName::CompanionYou
+            | SlotName::DesignationOpponent
+            | SlotName::DesignationYou => false,
             SlotName::FullControl => self.hud.table.contains(&Piece::FullControl),
             SlotName::Gear => self.hud.table.contains(&Piece::Gear),
             SlotName::Inspector => self.table.inspector.is_some(),

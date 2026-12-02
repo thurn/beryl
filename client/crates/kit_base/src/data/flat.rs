@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-use super::tuning::{fraction, nonnegative, positive};
+use super::tuning::{fraction, nonnegative, positive, positive_fraction};
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -18,6 +18,25 @@ pub struct Flat {
     pub tooltip: Tooltip,
     pub manual: Manual,
     pub gallery: Gallery,
+    pub badge: Badge,
+}
+
+/// The badge of a player designation such as the monarch (`game_hud::hud::badges`).
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Badge {
+    /// How long the badge takes to glide to the other player's half when its holder changes.
+    #[serde(deserialize_with = "nonnegative")]
+    pub glide_ms: f32,
+    /// How long a badge that appears where there was none takes to grow in and fade in.
+    #[serde(deserialize_with = "nonnegative")]
+    pub appear_ms: f32,
+    /// The scale an appearing badge grows from.
+    #[serde(deserialize_with = "positive_fraction")]
+    pub appear_scale: f32,
+    /// The height of the crown, as a share of the badge's.
+    #[serde(deserialize_with = "positive_fraction")]
+    pub crown: f32,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]

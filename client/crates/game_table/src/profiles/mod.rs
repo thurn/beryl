@@ -307,6 +307,16 @@ impl<'a> Profile<'a> {
         .map(|slot| slot.rect)
     }
 
+    /// The badge of a designation `side` holds, such as the monarch's, in logical points.
+    #[must_use]
+    pub fn designation(self, side: Side) -> Option<Rect> {
+        self.slot(match side {
+            Side::You => SlotName::DesignationYou,
+            Side::Opponent => SlotName::DesignationOpponent,
+        })
+        .map(|slot| slot.rect)
+    }
+
     /// Resolves a group of slots against the same fitted table.
     #[must_use]
     pub fn slots<const N: usize>(self, names: [SlotName; N]) -> [Option<Slot>; N] {
