@@ -1,17 +1,17 @@
-//! Keyword abilities that are a fixed ability of their own: cycling, crew, equip,
+//! Keyword abilities that are a fixed ability of their own: cycling, ninjutsu, crew, equip,
 //! offspring, storm, cascade, impending, evoke, dash, warp and escape.
 
 use crate::characteristics::{Keywords, Types};
 use crate::continuous::{Duration, LayerSpec, Modification};
-use crate::cost::{CastingKind, Cost, CostPart};
+use crate::cost::{CastingKind, Cost, CostAction, CostPart};
 use crate::counter::CounterKind;
 use crate::effect::build::{
     TypecyclingSearch, create_copy_except, exile, if_then, is_typecycling_type, noncreature,
     permit_cast, return_to_hand, sequence,
 };
 use crate::effect::{
-    Amount, CastTerms, Comparison, Condition, Effect, ExileMatch, Found, LibraryPosition, Objects,
-    Players,
+    Amount, Attacking, CastTerms, Comparison, Condition, Effect, ExileMatch, Found,
+    LibraryPosition, Objects, Players, PutOnto,
 };
 use crate::filter::Filter;
 use crate::ids::{TurnStep, Zone, ZoneSet};
@@ -91,7 +91,56 @@ const IMPENDING: Condition = Condition::All(&[
     ),
 ]);
 
+/// Ninjutsu's cost apart from its mana (CR 702.49a): "Reveal this card from your hand, Return
+/// an unblocked attacking creature you control to its owner's hand".
+static NINJUTSU_PARTS: [CostPart; 2] = [
+    CostPart::This(CostAction::Reveal),
+    CostPart::return_to_hand(Filter::All(&[
+        Filter::Types(Types::CREATURE),
+        Filter::Unblocked,
+        Filter::Whose(&Players::You),
+    ])),
+];
+
+/// Ninjutsu's effect (CR 702.49a): "Put this card onto the battlefield from your hand tapped
+/// and attacking", attacking what the returned creature attacked (CR 702.49c).
+static NINJUTSU_ENTERS: Effect = Effect::PutOntoBattlefield(&NINJUTSU_ONTO);
+const NINJUTSU_ONTO: PutOnto = PutOnto {
+    objects: Objects::This,
+    under: None,
+    tapped: true,
+    linked: false,
+    attacking: Some(Attacking::WhatCostAttacked),
+};
+
 impl Ability {
+    /// Ninjutsu ([CR 702.49a]): "Ninjutsu is an activated ability that functions only while
+    /// the card with ninjutsu is in a player's hand. “Ninjutsu [cost]” means “[Cost], Reveal
+    /// this card from your hand, Return an unblocked attacking creature you control to its
+    /// owner's hand: Put this card onto the battlefield from your hand tapped and attacking.”"
+    /// It can be activated whenever its controller could cast an instant, but no creature is
+    /// unblocked until blockers are declared.
+    ///
+    /// [CR 702.49a]: https://yawgatog.com/resources/magic-rules/#R70249a
+    pub const fn ninjutsu(mana: ManaCost) -> Ability {
+        Ability::activated(Cost::of(mana, &NINJUTSU_PARTS))
+            .in_zones(ZoneSet::of(Zone::Hand))
+            .effect(&NINJUTSU_ENTERS)
+    }
+
+    /// Whether this ability is ninjutsu ([`Ability::ninjutsu`]), whatever its mana.
+    pub fn is_ninjutsu(&self) -> bool {
+        self.kind() == AbilityKind::Activated
+            && self.zones() == ZoneSet::of(Zone::Hand)
+            && matches!(self.timing(), Timing::Instant)
+            && self.targets().is_empty()
+            && self.cost().parts() == NINJUTSU_PARTS.as_slice()
+            && matches!(
+                self.body(),
+                Behavior::Data(Effect::PutOntoBattlefield(onto)) if **onto == NINJUTSU_ONTO
+            )
+    }
+
     /// Cycling ([CR 702.29a](https://yawgatog.com/resources/magic-rules/#R70229a)): "Cycling
     /// is an activated ability that functions only while the card with cycling is in a
     /// player's hand. 'Cycling [cost]' means '[Cost], Discard this card: Draw a card.'"

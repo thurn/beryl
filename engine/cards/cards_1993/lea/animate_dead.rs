@@ -39,6 +39,7 @@ pub static CARD: CardDef = Printed::AnimateDead
             ),
             put_onto_battlefield(&PutOnto {
                 linked: true,
+                attacking: None,
                 ..onto_battlefield_under(Objects::AttachedTo, Players::You)
             }),
             attach(this(), Objects::Those),

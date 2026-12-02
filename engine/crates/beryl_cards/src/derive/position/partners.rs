@@ -217,7 +217,10 @@ pub(in crate::derive) fn printed(
         }
         Filter::ColorWords(words) => face.defined_colors().intersects(words.read(&Words::NONE)),
         Filter::Tapped => permanent.tapped,
-        Filter::Attacking | Filter::AttackedThisTurn | Filter::WithCounter(_) => false,
+        Filter::Attacking
+        | Filter::Unblocked
+        | Filter::AttackedThisTurn
+        | Filter::WithCounter(_) => false,
         Filter::Token => permanent.token,
         Filter::Named(name) => face.name == name,
         Filter::ManaValueAtMost(value) => face.cost.mana_value() <= value,
@@ -312,6 +315,7 @@ mod tests {
                         Node::Filter(
                             Filter::Token
                                 | Filter::Attacking
+                                | Filter::Unblocked
                                 | Filter::AttackedThisTurn
                                 | Filter::WithCounter(_)
                         )

@@ -3,6 +3,7 @@
 //!
 //! Implements: CR 110.2a, CR 400.2, CR 400.3, CR 400.4a
 
+mod attacking;
 pub mod counters;
 pub mod drawing;
 pub mod emblems;
@@ -195,12 +196,23 @@ pub(crate) fn put_onto_instruction<L: Layout>(
         None => None,
     };
     let source = run.resolution().source();
+    let attacking = onto.attacking.and_then(|how| {
+        // Under its owner's control, which for the card an ability puts onto the battlefield
+        // from its owner's hand is the player who activated it.
+        let s = run.state();
+        let under = controller.or_else(|| s.object(source.slot).owner());
+        attacking::target(s, how, source, under?)
+    });
     let entry = Entry {
         controller,
         tapped: onto.tapped,
+        attacking,
         ..Entry::default()
     };
     let outcome = onto_battlefield(run, onto.objects, entry)?;
+    if attacking.is_some() {
+        attacking::leave_noncreatures(run.game(), outcome.objects)?;
+    }
     if onto.linked {
         let link = LinkKind::PutOntoBattlefieldWith;
         linked::link(run.game(), outcome.objects, source, link)?;

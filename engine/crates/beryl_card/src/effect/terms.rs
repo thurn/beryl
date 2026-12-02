@@ -273,6 +273,28 @@ pub struct PutOnto {
     /// Each permanent remembers that an ability of this object put it onto the battlefield,
     /// for [`crate::TargetSpec::put_with_this`] and [`Objects::PutOntoBattlefieldWithThis`].
     pub linked: bool,
+    /// "And attacking": what each permanent attacks as it enters, or `None` for not in combat
+    /// ([CR 508.4]): "If a creature is put onto the battlefield attacking, its controller
+    /// chooses which defending player, planeswalker a defending player controls, or battle a
+    /// defending player protects it's attacking as it enters the battlefield (unless the effect
+    /// that put it onto the battlefield specifies what it's attacking)." It was never declared
+    /// as an attacker, so nothing that triggers on attacking does.
+    ///
+    /// [CR 508.4]: https://yawgatog.com/resources/magic-rules/#R5084
+    pub attacking: Option<Attacking>,
+}
+
+/// What a permanent put onto the battlefield attacking attacks ([`PutOnto::attacking`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Attacking {
+    /// What the creature returned to its owner's hand to pay the ability's cost was attacking,
+    /// as ninjutsu says ([CR 702.49c]): "The creature put onto the battlefield with the ninjutsu
+    /// ability enters attacking the same player, planeswalker, or battle as the creature that
+    /// was returned to its owner's hand." Ninja of the Deep Hours and Moon-Circuit Hacker put
+    /// themselves onto the battlefield this way.
+    ///
+    /// [CR 702.49c]: https://yawgatog.com/resources/magic-rules/#R70249c
+    WhatCostAttacked,
 }
 
 /// How much of the next damage a prevention shield prevents

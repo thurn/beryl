@@ -36,10 +36,10 @@ use crate::table::GameTable;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Arrival<L: Layout> {
     pub tapped: bool,
-    /// Put onto the battlefield attacking this player (see [CR 508.4]).
+    /// Put onto the battlefield attacking this player or planeswalker (see [CR 508.4]).
     ///
     /// [CR 508.4]: https://yawgatog.com/resources/magic-rules/#R5084
-    pub attacking: Option<Seat>,
+    pub attacking: Option<AttackTarget<L>>,
     /// Under this player's control rather than its owner's.
     pub controller: Option<Seat>,
     /// The face up.
@@ -465,8 +465,8 @@ impl<L: Layout> State<L> {
         debug_assert!(self.flags.derived_dirty);
         let o = self.object_mut(slot);
         o.flags.set(Flag::Tapped, how.tapped);
-        if let Some(player) = how.attacking {
-            o.combat = CombatRole::attacking(AttackTarget::Player(player));
+        if let Some(target) = how.attacking {
+            o.combat = CombatRole::attacking(target);
         }
         o.face = how.face;
         if let Some(controller) = how.controller {

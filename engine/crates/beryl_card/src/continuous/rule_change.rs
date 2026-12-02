@@ -501,6 +501,7 @@ fn spells(filter: Filter) -> &'static str {
         | Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Attacking
+        | Filter::Unblocked
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped

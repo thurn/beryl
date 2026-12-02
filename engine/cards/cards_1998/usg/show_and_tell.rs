@@ -42,6 +42,7 @@ pub static CARD: CardDef = Printed::ShowAndTell
             under: None,
             tapped: false,
             linked: false,
+            attacking: None,
         }),
     ]))])
     .card();

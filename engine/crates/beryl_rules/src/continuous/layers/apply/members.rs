@@ -168,7 +168,8 @@ impl<L: Layout> SoFar<'_, '_, L> {
             | Filter::Not(_)
             | Filter::AnyOf(_)
             | Filter::InZone(_)
-            | Filter::Attacking => self
+            | Filter::Attacking
+            | Filter::Unblocked => self
                 .s
                 .battlefield()
                 .iter()

@@ -475,6 +475,7 @@ fn without_you(filter: Filter) -> Option<Filter> {
         | Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Attacking
+        | Filter::Unblocked
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped

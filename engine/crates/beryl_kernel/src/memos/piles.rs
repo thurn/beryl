@@ -54,7 +54,9 @@ impl<L: Layout> State<L> {
                 | Memo::CombatBand(_)
                 | Memo::Prepared(_)
                 | Memo::Cast
-                | Memo::Convoked(_) => None,
+                | Memo::Convoked(_)
+                | Memo::CostAttackedPlayer(_)
+                | Memo::CostAttackedPlaneswalker(_) => None,
             })
             .unwrap_or_else(|| super::Link::to(self.object_ref(slot)));
         let mut together = Bitboard::single(slot);

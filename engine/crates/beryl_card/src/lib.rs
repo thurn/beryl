@@ -73,9 +73,9 @@ pub use definition::{
     card_with_shape,
 };
 pub use effect::{
-    Amount, CastFace, CastTerms, Comparison, Condition, CopyChange, CopyException, Effect,
-    ExileMatch, Found, LibraryOrder, LibraryPosition, LibraryRest, Objects, Players, Prevention,
-    PutOnto, Recipients, Regeneration, Taken,
+    Amount, Attacking, CastFace, CastTerms, Comparison, Condition, CopyChange, CopyException,
+    Effect, ExileMatch, Found, LibraryOrder, LibraryPosition, LibraryRest, Objects, Players,
+    Prevention, PutOnto, Recipients, Regeneration, Taken,
 };
 pub use filter::Filter;
 pub use ids::{Seat, TurnPhase, TurnStep, Zone, ZoneSet};
@@ -102,8 +102,8 @@ pub mod prelude {
         unless_its_controller_pays, when_enters, whenever_attacks,
     };
     pub use crate::{
-        Ability, Added, Amount, Army, BasicLandTypes, CardDef, CastFace, CastNumber, CastTerms,
-        CastingKind, CastingOption, Castings, ChosenKind, Colors, Comparison, Condition,
+        Ability, Added, Amount, Army, Attacking, BasicLandTypes, CardDef, CastFace, CastNumber,
+        CastTerms, CastingKind, CastingOption, Castings, ChosenKind, Colors, Comparison, Condition,
         CopyChange, CopyException, Cost, CostAction, CostPart, CounterKind, DeckCondition,
         Duration, Effect, ExceptIx, ExileMatch, Face, FaceIx, Filter, Found, Governed, GrantIx,
         Keywords, Kinds, LayerSpec, Lends, Lent, LentFrom, LibraryOrder, LibraryPosition,

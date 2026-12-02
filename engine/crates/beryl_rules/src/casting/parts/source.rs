@@ -1,5 +1,5 @@
 //! Pays the parts of an ability's cost that act on its own source: tapping it, sacrificing
-//! it, discarding it or removing a counter from it.
+//! it, discarding it, revealing it or removing a counter from it.
 //!
 //! Implements: none. The rules for these parts are implemented in the enclosing module.
 
@@ -78,7 +78,15 @@ pub(super) fn pay_with_source<L: Layout>(
         CostAction::RemoveCounter(kind) => {
             counters::remove_from_object(&mut Game::new(s, t, sink), source, kind, 1.into())
         }
-        CostAction::Exile | CostAction::Reveal | CostAction::ReturnToHand => {
+        // See CR 701.20a: "To reveal a card, show that card to all players for a brief time."
+        // Ninjutsu's card stays revealed while its ability is on the stack (see CR 702.49b),
+        // and every player knows it from here until it is hidden anew.
+        CostAction::Reveal => {
+            let player = top(s).controller();
+            s.reveal(sink, player, source.slot);
+            Ok(())
+        }
+        CostAction::Exile | CostAction::ReturnToHand => {
             unreachable!("the card table refuses a cost the engine cannot pay")
         }
     }

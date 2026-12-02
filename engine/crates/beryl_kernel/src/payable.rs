@@ -61,11 +61,22 @@ fn supports(part: &CostPart, context: CostContext) -> bool {
                 measure: Measure::Count(_),
                 ..
             },
+        )
+        // Ninjutsu's "Return an unblocked attacking creature you control to its owner's hand"
+        // is an activation's (see CR 702.49a).
+        | CostPart::Chosen(
+            CostAction::ReturnToHand,
+            Chosen {
+                zone: Zone::Battlefield,
+                measure: Measure::Count(_),
+                ..
+            },
         ) => true,
         CostPart::This(
             CostAction::Tap
             | CostAction::Sacrifice
             | CostAction::Discard
+            | CostAction::Reveal
             | CostAction::RemoveCounter(_),
         )
         | CostPart::Loyalty(_)
@@ -86,7 +97,7 @@ fn supports(part: &CostPart, context: CostContext) -> bool {
             },
         )
         | CostPart::Chosen(
-            CostAction::Sacrifice | CostAction::ReturnToHand,
+            CostAction::Sacrifice,
             Chosen {
                 zone: Zone::Battlefield,
                 measure: Measure::Count(_),
@@ -374,7 +385,7 @@ mod tests {
         shape: beryl_card::definition::Shape::Single,
         faces: &[Face {
             abilities: &[activated(Cost::of_parts(&[CostPart::This(
-                CostAction::Reveal,
+                CostAction::Exile,
             )]))],
             ..Face::EMPTY
         }],
@@ -598,7 +609,7 @@ mod tests {
             table("Bloodletter").err(),
             refused(
                 "Bloodletter",
-                Unpayable::Part(CostPart::This(CostAction::Reveal))
+                Unpayable::Part(CostPart::This(CostAction::Exile))
             )
         );
         assert!(matches!(
@@ -628,15 +639,18 @@ mod tests {
         for part in [CostPart::TAP, CostPart::crew(2), CostPart::Loyalty(1)] {
             assert!(activation(&part) && !spell(&part));
         }
+        // Ninjutsu's parts are an ability's, and a returned creature can pay a spell's cost too.
         for part in [
             CostPart::Life(1),
             CostPart::discard(Filter::Any),
             CostPart::exile(3, Zone::Graveyard, Filter::Any),
+            CostPart::return_to_hand(Filter::Unblocked),
         ] {
             assert!(activation(&part) && spell(&part));
         }
         // These steps can exile cards from a player's hand or graveyard.
         assert!(!activation(&CostPart::This(CostAction::Exile)));
+        assert!(activation(&CostPart::This(CostAction::Reveal)));
         assert!(!spell(&CostPart::exile(1, Zone::Battlefield, Filter::Any)));
     }
 

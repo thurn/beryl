@@ -52,6 +52,7 @@ mod life_costs;
 mod many_layers;
 mod modal;
 mod mulligan;
+mod ninjutsu;
 mod outlet_payment;
 mod payment;
 mod phasing;

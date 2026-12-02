@@ -99,6 +99,7 @@ pub const fn onto_battlefield_under(objects: Objects, player: Players) -> PutOnt
         under: Some(player),
         tapped: false,
         linked: false,
+        attacking: None,
     }
 }
 
@@ -253,7 +254,8 @@ pub(crate) const fn is_typecycling_type(filter: Filter) -> bool {
         | Filter::Not(_)
         | Filter::AnyOf(_)
         | Filter::InZone(_)
-        | Filter::Attacking => false,
+        | Filter::Attacking
+        | Filter::Unblocked => false,
     }
 }
 

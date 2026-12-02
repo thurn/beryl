@@ -227,6 +227,15 @@ pub enum Memo<L: Layout = Small> {
     ///
     /// [CR 121.1]: https://yawgatog.com/resources/magic-rules/#R1211
     Drawn,
+    /// The card in its owner's hand has an ability on the stack whose cost returned a creature
+    /// that was attacking this player, so the ability puts the card onto the battlefield
+    /// attacking the same one, as ninjutsu does (see CR 702.49c). Written as the cost is paid,
+    /// only in a game with [`crate::Capability::Ninjutsu`]; ends as the card leaves the hand.
+    CostAttackedPlayer(Seat),
+    /// As [`Memo::CostAttackedPlayer`], of a returned creature that was attacking this
+    /// planeswalker. It names the planeswalker by a [`Link`], so a planeswalker that has left
+    /// the battlefield since is attacked by nothing (see CR 508.4a).
+    CostAttackedPlaneswalker(Link<L>),
 }
 
 /// The kinds of memo among a store's entries: its index by kind, so that a reader of a kind
@@ -259,6 +268,8 @@ impl Kinds {
     const CONVOKED: u32 = 1 << 27;
     const MODES: u32 = 1 << 28;
     const DRAWN: u32 = 1 << 30;
+    /// May share its bit with a twelfth kind of cost; readers check each memo's variant.
+    const COST_ATTACKED: u32 = 1 << 31;
     /// The kinds whose memo names a slot ([`Memo::names`]).
     const NAMING: u32 = Kinds::EXILED_WITH
         | Kinds::EXILED_UNTIL
@@ -266,14 +277,16 @@ impl Kinds {
         | Kinds::PART_OF
         | Kinds::PREPARED
         | Kinds::EXILED_FROM_PILE
-        | Kinds::CONVOKED;
+        | Kinds::CONVOKED
+        | Kinds::COST_ATTACKED;
     /// The kinds whose memo may end as a new object arrives in the slot it names
     /// ([`State::forget_links_to`]).
     const LINKS: u32 = Kinds::EXILED_WITH
         | Kinds::PUT_WITH
         | Kinds::EXILED_UNTIL
         | Kinds::EXILED_FROM_PILE
-        | Kinds::CONVOKED;
+        | Kinds::CONVOKED
+        | Kinds::COST_ATTACKED;
 
     /// The bits of the kinds of cost in `paid`.
     #[inline]

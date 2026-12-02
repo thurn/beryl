@@ -95,7 +95,7 @@ pub fn create<L: Layout>(
     }
     let entry = Entry {
         tapped: how.tapped,
-        attacking: how.attacking,
+        attacking: how.attacking.map(AttackTarget::Player),
         face,
         ..Entry::default()
     };

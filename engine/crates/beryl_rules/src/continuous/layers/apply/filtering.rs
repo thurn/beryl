@@ -48,6 +48,7 @@ pub(super) fn passes<L: Layout>(
         | Filter::ManaValueAtMostPower
         | Filter::PowerAtMost(_)
         | Filter::Attacking
+        | Filter::Unblocked
         | Filter::AttackedThisTurn => {
             unreachable!("the card table refuses a filter the layers cannot read")
         }
@@ -85,6 +86,7 @@ pub(crate) fn filter_reads(filter: Filter) -> Characteristics {
         | Filter::Owned(_)
         | Filter::Tapped
         | Filter::Attacking
+        | Filter::Unblocked
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Token

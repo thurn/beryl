@@ -246,6 +246,18 @@ impl Ctx {
         if equips {
             return Some(format!("Equip {}", mana_text(cost.mana)));
         }
+        // Ninjutsu's whole ability (CR 702.49a), with Oracle's reminder text.
+        if ability.is_ninjutsu() {
+            let mana = mana_text(cost.mana);
+            return Some(if reminder {
+                format!(
+                    "Ninjutsu {mana} ({mana}, Return an unblocked attacker you control to hand: \
+                     Put this card onto the battlefield from your hand tapped and attacking.)"
+                )
+            } else {
+                format!("Ninjutsu {mana}")
+            });
+        }
         if !ability.is_cycling() {
             return None;
         }
@@ -566,7 +578,8 @@ fn typecycling_type(filter: Filter, words: &Words) -> String {
         | Filter::Not(_)
         | Filter::AnyOf(_)
         | Filter::InZone(_)
-        | Filter::Attacking => unreachable!("a typecycling filter names only types"),
+        | Filter::Attacking
+        | Filter::Unblocked => unreachable!("a typecycling filter names only types"),
     }
 }
 

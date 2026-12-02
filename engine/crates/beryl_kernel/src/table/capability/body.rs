@@ -48,6 +48,11 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
             }) {
                 found |= Capability::PlayerCounters.bit();
             }
+            // Ninjutsu's "put this card onto the battlefield ... attacking" the same player or
+            // planeswalker as the creature its cost returned, which paying the cost remembers.
+            if effect.enters_attacking_what_cost_attacked() {
+                found |= Capability::Ninjutsu.bit();
+            }
             if copies_itself(effect) {
                 found |= Capability::ReadsDepartedSpell.bit();
             }

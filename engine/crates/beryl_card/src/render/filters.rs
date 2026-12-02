@@ -185,6 +185,7 @@ impl Ctx {
             }
             Filter::Tapped => noun.adjectives.push("tapped".to_owned()),
             Filter::Attacking => noun.adjectives.push("attacking".to_owned()),
+            Filter::Unblocked => noun.adjectives.push("unblocked".to_owned()),
             Filter::AttackedThisTurn => noun.suffix("that attacked this turn".to_owned()),
             Filter::WithCounter(counter) => {
                 let name = counter.name();
@@ -299,6 +300,7 @@ impl Ctx {
             | Filter::Keywords(_)
             | Filter::ManaValueAtMostPower
             | Filter::InZone(_)
+            | Filter::Unblocked
             | Filter::Not(_)
             | Filter::All(_)
             | Filter::AnyOf(_) => {
@@ -654,6 +656,7 @@ fn in_stack(filter: Filter) -> bool {
         | Filter::Owned(_)
         | Filter::Tapped
         | Filter::Attacking
+        | Filter::Unblocked
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Token

@@ -372,6 +372,7 @@ impl Ctx {
                 under: None,
                 tapped,
                 linked: false,
+                attacking: None,
             }),
         ) = (choose, next)
         else {
@@ -400,7 +401,12 @@ impl Ctx {
     /// "Return enchanted creature card to the battlefield under your control", for a
     /// [`PutOnto`]. A card "returns" to the battlefield from a graveyard or from exile.
     pub(super) fn put_onto(&mut self, onto: &PutOnto) -> String {
-        let tapped = if onto.tapped { " tapped" } else { "" };
+        let tapped = match (onto.tapped, onto.attacking.is_some()) {
+            (true, true) => " tapped and attacking",
+            (true, false) => " tapped",
+            (false, true) => " attacking",
+            (false, false) => "",
+        };
         if onto.objects == Objects::This
             && onto.under.is_none()
             && let Some(ability) = self.ability
@@ -414,6 +420,11 @@ impl Ctx {
             };
             if let Some(from) = from {
                 return format!("return this card from {from} to the battlefield{tapped}");
+            }
+            // Ninjutsu's "Put this card onto the battlefield from your hand tapped and
+            // attacking" (CR 702.49a).
+            if ability.zones() == ZoneSet::of(crate::ids::Zone::Hand) {
+                return format!("put this card onto the battlefield from your hand{tapped}");
             }
         }
         let plural = self.is_plural(onto.objects);

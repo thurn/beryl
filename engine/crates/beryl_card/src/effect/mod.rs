@@ -45,7 +45,7 @@ pub use instruction::Effect;
 pub use operands::Operands;
 pub use reference::{Objects, Players, Recipients};
 pub use terms::{
-    CastFace, CastTerms, CopyChange, CopyException, ExileMatch, Found, LibraryOrder,
+    Attacking, CastFace, CastTerms, CopyChange, CopyException, ExileMatch, Found, LibraryOrder,
     LibraryPosition, LibraryRest, Prevention, PutOnto, Regeneration, Taken,
 };
 pub(crate) use traversal::Branches;

@@ -85,6 +85,7 @@ fn mentions_tapped(filter: Filter) -> bool {
         | Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Attacking
+        | Filter::Unblocked
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Token
@@ -115,6 +116,7 @@ fn mentions_counter(filter: Filter) -> bool {
         | Filter::Owned(_)
         | Filter::Tapped
         | Filter::Attacking
+        | Filter::Unblocked
         | Filter::AttackedThisTurn
         | Filter::Token
         | Filter::Named(_)
@@ -473,6 +475,7 @@ pub fn read_by_the_layers(filter: Filter) -> bool {
         | Filter::ManaValueAtMostPower
         | Filter::PowerAtMost(_)
         | Filter::Attacking
+        | Filter::Unblocked
         | Filter::AttackedThisTurn => false,
         Filter::Not(filter) => read_by_the_layers(*filter),
         Filter::All(filters) | Filter::AnyOf(filters) => {

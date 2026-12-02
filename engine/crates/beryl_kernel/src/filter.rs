@@ -149,6 +149,7 @@ impl Evaluate for Filter {
             // See CR 506.4: a creature removed from combat "stops being an attacking,
             // blocking, blocked, and/or unblocked creature."
             Filter::Attacking => o.is_attacking(),
+            Filter::Unblocked => unblocked(s, o),
             Filter::AttackedThisTurn => s.tracked(crate::trackers::Tracker::AttackedThisTurn, slot),
             Filter::WithCounter(kind) => !crate::layout::Number::is_zero(s.counters_of(slot, kind)),
             Filter::Token => o.is_token(),
@@ -164,6 +165,28 @@ impl Evaluate for Filter {
             }
         }
     }
+}
+
+/// Whether `o` is an unblocked attacking creature (see [CR 509.1h]): "one with no creatures
+/// declared as blockers for it becomes an unblocked creature. This remains unchanged until
+/// the creature is removed from combat, an effect says that it becomes blocked or unblocked,
+/// or the combat phase ends". Before blockers are declared no attacker is either, so only
+/// the steps from declare blockers to the end of combat have one.
+///
+/// [CR 509.1h]: https://yawgatog.com/resources/magic-rules/#R5091h
+#[cold]
+#[inline(never)]
+fn unblocked<L: Layout>(s: &State<L>, o: &crate::object::Object<L>) -> bool {
+    use crate::state::TurnStep;
+    o.is_attacking()
+        && !o.is_blocked()
+        && matches!(
+            s.turn().step(),
+            TurnStep::DeclareBlockers
+                | TurnStep::FirstStrikeDamage
+                | TurnStep::CombatDamage
+                | TurnStep::EndOfCombat
+        )
 }
 
 /// [`Evaluate::matches_x`] for a filter made of other filters. Out of line: a loop that calls
@@ -191,6 +214,7 @@ fn combined<L: Layout>(
         | Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Attacking
+        | Filter::Unblocked
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped
@@ -236,6 +260,7 @@ pub(crate) fn passes_so_far<L: Layout>(
         | Filter::Whose(_)
         | Filter::Owned(_)
         | Filter::Attacking
+        | Filter::Unblocked
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped
@@ -325,6 +350,7 @@ fn matches_printed(
         Filter::All(fs) => fs.iter().all(passes),
         Filter::AnyOf(fs) => fs.iter().any(passes),
         Filter::Attacking
+        | Filter::Unblocked
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Tapped

@@ -168,7 +168,10 @@ impl<L: Layout> crate::state::State<L> {
             | Memo::PutOntoBattlefieldWith(link)
             | Memo::ExiledUntil(link)
             | Memo::ExiledFromPileOf(link)
-            | Memo::Convoked(link) => !(link.slot == slot && link.shares_generation(incarnation)),
+            | Memo::Convoked(link)
+            | Memo::CostAttackedPlaneswalker(link) => {
+                !(link.slot == slot && link.shares_generation(incarnation))
+            }
             Memo::Paid(_)
             | Memo::X(_)
             | Memo::Chosen(_)
@@ -186,6 +189,7 @@ impl<L: Layout> crate::state::State<L> {
             | Memo::Solved
             | Memo::CombatBand(_)
             | Memo::Prepared(_)
+            | Memo::CostAttackedPlayer(_)
             | Memo::Cast => true,
         });
         self.settle_ended(done);

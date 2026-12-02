@@ -19,6 +19,7 @@ fn requires_basic(filter: Filter) -> bool {
         | Filter::Owned(_)
         | Filter::Tapped
         | Filter::Attacking
+        | Filter::Unblocked
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Token
@@ -35,6 +36,23 @@ fn requires_basic(filter: Filter) -> bool {
 }
 
 impl Effect {
+    /// Whether carrying this out may put a permanent onto the battlefield attacking what the
+    /// creature its cost returned was attacking ([`super::Attacking::WhatCostAttacked`]), as
+    /// ninjutsu does (see [CR 702.49c]), so that paying the cost has to remember that.
+    ///
+    /// [CR 702.49c]: https://yawgatog.com/resources/magic-rules/#R70249c
+    pub fn enters_attacking_what_cost_attacked(&self) -> bool {
+        self.any(&|instruction| {
+            matches!(
+                instruction,
+                Effect::PutOntoBattlefield(super::PutOnto {
+                    attacking: Some(super::Attacking::WhatCostAttacked),
+                    ..
+                })
+            )
+        })
+    }
+
     /// Whether carrying this out may put a permanent onto the battlefield, so that the
     /// permanent may have a choice to make as it enters, such as the Aura's of what it will
     /// enchant (see CR 303.4f). The resolving permanent spell is not counted: it is not an

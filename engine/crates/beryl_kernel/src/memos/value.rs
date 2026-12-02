@@ -31,6 +31,7 @@ impl<L: Layout> Memo<L> {
             Memo::Convoked(_) => Kinds::CONVOKED,
             Memo::Modes(_) => Kinds::MODES,
             Memo::Drawn => Kinds::DRAWN,
+            Memo::CostAttackedPlayer(_) | Memo::CostAttackedPlaneswalker(_) => Kinds::COST_ATTACKED,
         }
     }
 
@@ -59,7 +60,9 @@ impl<L: Layout> Memo<L> {
             Memo::ExiledWith(_) | Memo::ExiledUntil(_) | Memo::ExiledFromPileOf(_) => Zone::Exile,
             Memo::PartOf(_) => Zone::Merged,
             Memo::Modes(_) => Zone::Stack,
-            Memo::Drawn => Zone::Hand,
+            Memo::Drawn | Memo::CostAttackedPlayer(_) | Memo::CostAttackedPlaneswalker(_) => {
+                Zone::Hand
+            }
         }
     }
 
@@ -99,13 +102,15 @@ impl<L: Layout> Memo<L> {
             | Memo::CombatBand(_)
             | Memo::Solved
             | Memo::Modes(_)
-            | Memo::Drawn => None,
+            | Memo::Drawn
+            | Memo::CostAttackedPlayer(_) => None,
             Memo::Prepared(copy) => copy,
             Memo::ExiledWith(link)
             | Memo::PutOntoBattlefieldWith(link)
             | Memo::ExiledUntil(link)
             | Memo::ExiledFromPileOf(link)
-            | Memo::Convoked(link) => Some(link.slot),
+            | Memo::Convoked(link)
+            | Memo::CostAttackedPlaneswalker(link) => Some(link.slot),
             Memo::PartOf(of) => Some(of),
         }
     }
@@ -136,7 +141,10 @@ impl<L: Layout> Memo<L> {
             | Memo::Cast
             | Memo::Solved
             | Memo::Drawn
-            | Memo::CombatBand(_) => true,
+            | Memo::CombatBand(_)
+            // The planeswalker may have left since: the creature then attacks nothing.
+            | Memo::CostAttackedPlayer(_)
+            | Memo::CostAttackedPlaneswalker(_) => true,
             // Somebody knew the face-down card: at least its controller (see CR 708.5).
             Memo::FaceDownUnder(knew) => !knew.is_empty(),
             // The card of the permanent it was under left a card or a token in its slot.
@@ -177,6 +185,8 @@ impl<L: Layout> Memo<L> {
             Memo::Convoked(link) => Memo::Convoked(link.relayout()),
             Memo::Modes(picks) => Memo::Modes(picks),
             Memo::Drawn => Memo::Drawn,
+            Memo::CostAttackedPlayer(player) => Memo::CostAttackedPlayer(player),
+            Memo::CostAttackedPlaneswalker(link) => Memo::CostAttackedPlaneswalker(link.relayout()),
         }
     }
 
@@ -187,6 +197,12 @@ impl<L: Layout> Memo<L> {
     pub(super) fn same_variant(self, other: Memo<L>) -> bool {
         match (self, other) {
             (Memo::Convoked(a), Memo::Convoked(b)) => a == b,
+            // A card remembers one thing its cost's creature attacked, a player or a
+            // planeswalker.
+            (
+                Memo::CostAttackedPlayer(_) | Memo::CostAttackedPlaneswalker(_),
+                Memo::CostAttackedPlayer(_) | Memo::CostAttackedPlaneswalker(_),
+            ) => true,
             _ => std::mem::discriminant(&self) == std::mem::discriminant(&other),
         }
     }

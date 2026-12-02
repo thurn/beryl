@@ -278,7 +278,9 @@ pub enum Capability {
     /// A card reads the number of colors of mana spent to cast its spell, so a spell
     /// remembers them.
     ColorsSpent,
-    /// A card has ninjutsu, so priority during combat looks in hands for abilities.
+    /// A card has ninjutsu, or another ability that puts a card onto the battlefield attacking
+    /// what the creature its cost returned was attacking, so paying that cost has the card
+    /// remember what the creature attacked ([`crate::State::remember_cost_attacked`]).
     Ninjutsu,
     /// A card can put a stun counter on a permanent, so untapping reads stun counters.
     Stun,

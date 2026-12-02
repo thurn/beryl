@@ -19,3 +19,48 @@ fn devoid_renders_before_kicker_and_other_keywords() {
     assert!(lines[1].starts_with("Kicker {1}{C}"), "{text}");
     assert_eq!(lines[2..], ["Flying"]);
 }
+
+/// Ninja of the Deep Hours' ninjutsu, with Oracle's reminder text, and the parts of its
+/// ability as another card would say them.
+#[test]
+fn ninjutsu_renders_as_its_keyword_with_its_reminder() {
+    use crate::{Ability, Filter, Objects, PutOnto};
+    static NINJA: CardDef = one_face(
+        "Test Ninja",
+        &[Face::EMPTY
+            .types(Types::CREATURE)
+            .abilities(&[Ability::ninjutsu(mana("{1}{U}"))])],
+    );
+    static UNBLOCKED: Filter = Filter::All(&[
+        Filter::Unblocked,
+        Filter::Attacking,
+        Filter::Types(Types::CREATURE),
+    ]);
+    static ATTACKING: PutOnto = PutOnto {
+        objects: Objects::This,
+        under: Some(crate::Players::You),
+        tapped: true,
+        linked: false,
+        attacking: Some(crate::Attacking::WhatCostAttacked),
+    };
+    static RETURN: CardDef = one_face(
+        "Test Return",
+        &[Face::EMPTY
+            .types(Types::CREATURE)
+            .abilities(&[Ability::activated(crate::Cost::mana(mana("{2}")))
+                .effect(&crate::Effect::PutOntoBattlefield(&ATTACKING))])],
+    );
+    assert_eq!(
+        render(&NINJA),
+        "Ninjutsu {1}{U} ({1}{U}, Return an unblocked attacker you control to hand: Put this \
+         card onto the battlefield from your hand tapped and attacking.)"
+    );
+    assert!(NINJA.front().abilities[0].is_ninjutsu());
+    let subject = super::super::render_target_subject(
+        crate::TargetSpec::one(crate::TargetKind::Permanent, UNBLOCKED),
+        &crate::Words::NONE,
+    );
+    assert_eq!(subject.as_deref(), Some("an unblocked attacking creature"));
+    let text = render(&RETURN);
+    assert!(text.contains("tapped and attacking"), "{text}");
+}

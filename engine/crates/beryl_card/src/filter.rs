@@ -91,6 +91,14 @@ pub enum Filter {
     /// Is currently attacking. This includes creatures that entered the battlefield
     /// attacking and ends when the creature leaves combat.
     Attacking,
+    /// An attacking creature that no creature blocked, as ninjutsu's cost names it
+    /// ([CR 509.1h]): "An attacking creature with one or more creatures declared as blockers
+    /// for it becomes a blocked creature; one with no creatures declared as blockers for it
+    /// becomes an unblocked creature." Nothing is unblocked before blockers are declared, so
+    /// only the declare blockers, combat damage and end of combat steps have any.
+    ///
+    /// [CR 509.1h]: https://yawgatog.com/resources/magic-rules/#R5091h
+    Unblocked,
 }
 
 impl Filter {
@@ -119,6 +127,7 @@ impl Filter {
             | Filter::Owned(_)
             | Filter::Tapped
             | Filter::Attacking
+            | Filter::Unblocked
             | Filter::AttackedThisTurn
             | Filter::WithCounter(_)
             | Filter::Token
@@ -143,6 +152,7 @@ impl Filter {
             | Filter::Whose(_)
             | Filter::Owned(_)
             | Filter::Attacking
+            | Filter::Unblocked
             | Filter::AttackedThisTurn
             | Filter::WithCounter(_)
             | Filter::Tapped
@@ -183,6 +193,7 @@ impl Filter {
             | Filter::SubtypeWord(_)
             | Filter::ColorWords(_)
             | Filter::Attacking
+            | Filter::Unblocked
             | Filter::AttackedThisTurn
             | Filter::WithCounter(_)
             | Filter::Tapped

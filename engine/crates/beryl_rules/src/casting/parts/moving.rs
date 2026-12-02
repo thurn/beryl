@@ -6,15 +6,16 @@
 use beryl_kernel::reference::{Graveyard, Hand};
 
 use crate::bitboard::Bitboard;
-use crate::card::{Castings, CostAction, CostPart, Face, Measure};
+use crate::card::{Behavior, Castings, CostAction, CostPart, Face, Measure};
 use crate::fixed::Full;
 use crate::game::{Game, life};
 use crate::ids::{Seat, SlotId};
 use crate::layout::{Layout, Queue};
 use crate::replacement::event::{Reason, Sink};
 use crate::state::{PayingObjects, StackEntry, StackItem, State, Zone};
-use crate::table::GameTable;
+use crate::table::{Capability, GameTable};
 
+use super::super::steps::top;
 use super::{Chosen, candidates, graveyard_start, itself, remember_cost_pick};
 
 const INLINE_COST_PARTS: usize = 8;
@@ -310,6 +311,41 @@ fn subsets_fit<S: SlotId>(
             })
 }
 
+/// Has the source of the ability on top of the stack remember what the creature its cost
+/// returns, among `objects`, is attacking, where the ability puts its source onto the
+/// battlefield attacking the same one (see [CR 702.49c]): "The creature put onto the
+/// battlefield with the ninjutsu ability enters attacking the same player, planeswalker, or
+/// battle as the creature that was returned to its owner's hand." Read before the creature
+/// moves, since it is a new object in its owner's hand with no combat role (see CR 400.7).
+///
+/// [CR 702.49c]: https://yawgatog.com/resources/magic-rules/#R70249c
+#[cold]
+#[inline(never)]
+fn remember_attacked<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    objects: Bitboard<L::Slot>,
+) -> Result<(), Full> {
+    let entry = top(s);
+    let Some(source) = entry.source() else {
+        return Ok(());
+    };
+    let enters_attacking = entry.ability_in(t).is_some_and(|ability| {
+        matches!(ability.body(), Behavior::Data(effect) if effect.enters_attacking_what_cost_attacked())
+    });
+    if !enters_attacking || s.object(source.slot).zone() != Zone::Hand {
+        return Ok(());
+    }
+    // Ninjutsu returns one creature, and no cost that enters attacking returns more.
+    let target = objects
+        .sole()
+        .and_then(|slot| s.object(slot).attack_target());
+    match target {
+        Some(target) => s.remember_cost_attacked(source.slot, target),
+        None => Ok(()),
+    }
+}
+
 /// Does the part's action to all the objects chosen for it, at once.
 pub(crate) fn pay_with_all<L: Layout>(
     s: &mut State<L>,
@@ -327,6 +363,9 @@ pub(crate) fn pay_with_all<L: Layout>(
             crate::actions::sacrifice::sacrifice_all(&mut game, permanents)
         }
         (CostAction::ReturnToHand, Zone::Battlefield) => {
+            if t.can(Capability::Ninjutsu) {
+                remember_attacked(game.state, t, objects)?;
+            }
             // See CR 400.3: "it goes to its owner's corresponding zone."
             crate::zones::move_all(&mut game, objects, Zone::Hand, Reason::Effect)
         }

@@ -375,6 +375,7 @@ impl Filter {
             | Filter::SubtypeWord(_)
             | Filter::ColorWords(_)
             | Filter::Attacking
+            | Filter::Unblocked
             | Filter::AttackedThisTurn
             | Filter::WithCounter(_)
             | Filter::Tapped

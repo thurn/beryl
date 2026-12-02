@@ -27,7 +27,7 @@ use crate::ids::{Seat, SlotId};
 use crate::layout::{Layout, Queue, Small};
 use crate::replacement;
 use crate::stack::trigger;
-use crate::state::{CounterKind, Memo, ObjectRef, State, Tracker, Zone};
+use crate::state::{AttackTarget, CounterKind, Memo, ObjectRef, State, Tracker, Zone};
 use crate::table::{Capability, GameTable};
 use crate::zone::Place;
 use crate::zones::piles;
@@ -42,9 +42,9 @@ pub(crate) use shared::{move_batch_by, move_batch_to_by, move_one_by};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub(crate) struct Entry<L: Layout = Small> {
     pub tapped: bool,
-    /// Put onto the battlefield attacking this player
+    /// Put onto the battlefield attacking this player or planeswalker
     /// (see [CR 508.4](https://yawgatog.com/resources/magic-rules/#R5084)).
-    pub attacking: Option<Seat>,
+    pub attacking: Option<AttackTarget<L>>,
     /// Under this player's control rather than its owner's.
     pub controller: Option<Seat>,
     /// The face up.

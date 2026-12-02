@@ -227,6 +227,7 @@ fn depends_on_you(filter: Filter) -> bool {
         | Filter::ColorWords(_)
         | Filter::Tapped
         | Filter::Attacking
+        | Filter::Unblocked
         | Filter::AttackedThisTurn
         | Filter::WithCounter(_)
         | Filter::Token
