@@ -37,39 +37,39 @@ pub(super) struct Class<L: Layout = Small> {
     pub(super) amount: u8,
     /// The flexibility rank (§10): fewer kinds first, then sources with no other ability,
     /// and sources a plan consumes last. Lower ranks are tapped first.
-    rank: u8,
+    pub(super) rank: u8,
     /// How many members are in `members`, kept beside it so `count()` is a byte load.
-    count: u8,
+    pub(super) count: u8,
     pub(super) members: Bitboard<L::Slot>,
     /// The least card among the members, which orders classes of one rank.
-    least: crate::query::DefinitionKey<L::Card>,
+    pub(super) least: crate::query::DefinitionKey<L::Card>,
     /// Bit flags: [`CLASS_CONSUMED`], [`CLASS_RESTRICTED`], [`CLASS_RIDER`], [`CLASS_COSTLY`],
     /// [`CLASS_HAND`].
-    flags: u8,
+    pub(super) flags: u8,
     /// Of a restricted class, the class of the same member's unrestricted mana, if it has
     /// one, and of that class, the restricted one: tapping the permanent for one leaves it
     /// tapped for the other. Likewise of a consumed class whose member also taps for mana
     /// without being sacrificed ([`sacrifice_alternative`]), and of that other class.
     /// [`NO_TWIN`] for none: a byte, so that the class stays 40 bytes, which a plan's search
     /// copies.
-    twin: u8,
+    pub(super) twin: u8,
 }
 
 // A plan's search copies classes: they stay 40 bytes, and what the rich path needs of a
 // source goes in [`Sources::extras`].
 const _: () = assert!(size_of::<Class<Small>>() == 40);
 
-const CLASS_CONSUMED: u8 = 1;
+pub(super) const CLASS_CONSUMED: u8 = 1;
 const CLASS_RESTRICTED: u8 = 2;
 const CLASS_RIDER: u8 = 4;
 /// Its members' mana ability does more than add mana ([`crate::table::is_costly`]), as "This
 /// land deals 2 damage to you." says: a plan taps it only where the other sources cannot pay.
 const CLASS_COSTLY: u8 = 8;
 /// Cards in the payer's hand whose mana ability exiles them (`mana::hand`): consumed too.
-const CLASS_HAND: u8 = 16;
+pub(super) const CLASS_HAND: u8 = 16;
 
 /// [`Class::twin`] of a class with none.
-const NO_TWIN: u8 = u8::MAX;
+pub(super) const NO_TWIN: u8 = u8::MAX;
 
 impl<L: Layout> Class<L> {
     #[inline]
@@ -105,7 +105,7 @@ impl<L: Layout> Class<L> {
 
     /// Whether another source fits: a plan counts a class's taps in a `u8`, so in a layout of
     /// more slots than that, sources past 255 interchangeable ones form another class.
-    fn has_room(&self) -> bool {
+    pub(super) fn has_room(&self) -> bool {
         self.count < u8::MAX
     }
 
@@ -125,7 +125,7 @@ impl<L: Layout> Class<L> {
 #[derive(Clone, Debug, Default)]
 #[allow(clippy::struct_excessive_bools)]
 pub(crate) struct Sources<L: Layout = Small> {
-    classes: L::Queue<Class<L>, CLASSES>,
+    pub(super) classes: L::Queue<Class<L>, CLASSES>,
     /// Accepted remembered mana, with each entry's place in the pool, its [`ManaColor`]
     /// index and whether its restriction has a rider.
     remembered: L::Queue<(u8, u8, bool), 4>,
@@ -133,7 +133,7 @@ pub(crate) struct Sources<L: Layout = Small> {
     /// Whether any mana activation sacrifices its source.
     pub(super) has_consumed: bool,
     /// Whether any class makes more than one mana per tap.
-    has_several: bool,
+    pub(super) has_several: bool,
     /// Whether any class is costly ([`Class::is_costly`]), and then what tapping each costly
     /// class's source costs its controller in life and the life they have
     /// ([`costly::LifePrices`]).
@@ -159,7 +159,7 @@ const COSTLY_RANK: u8 = 14;
 const _: () = assert!(2 * KINDS + 2 == COSTLY_RANK as usize);
 
 /// The rank of every class a plan consumes, above any other source's.
-const CONSUMED_RANK: u8 = COSTLY_RANK + 1;
+pub(super) const CONSUMED_RANK: u8 = COSTLY_RANK + 1;
 
 /// The rank of every restricted class, the last: after the class of the same permanent's
 /// unrestricted mana, which a plan's search counts first.
@@ -321,7 +321,7 @@ impl<L: Layout> Sources<L> {
         // the rollout benchmark 0.1% in a game with no such card. The sort below puts these
         // classes after every source that costs nothing to use.
         if t.can(Capability::HandMana) {
-            hand_classes(s, t, player, exclude, &mut out)?;
+            super::hand::classes(s, t, player, exclude, &mut out)?;
         }
         let classes = &mut out.classes;
         for (slot, d) in controlled(s, player) {
@@ -717,43 +717,6 @@ pub(crate) fn available<L: Layout>(
 ) -> Result<Supply<L>, Full> {
     let sources = Sources::of(s, t, player, exclude, paying)?;
     Ok(sources.units(s.player(player).mana().amounts(), &Table::filled(0)))
-}
-
-/// Adds to `out` a consumed class for each card in `player`'s hand, but those in `exclude`,
-/// whose mana ability exiles it from the hand (`mana::hand`): one class for the copies of one
-/// card, which are interchangeable. Its rank is that of every consumed class, after every source
-/// that costs nothing to use, so a plan that keeps the card is found and offered first.
-#[cold]
-#[inline(never)]
-fn hand_classes<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-    exclude: Bitboard<L::Slot>,
-    out: &mut Sources<L>,
-) -> Result<(), Full> {
-    super::hand::each_source(s, t, player, exclude, |slot, made| {
-        out.has_consumed = true;
-        out.has_several |= made.amount > 1;
-        let card = s.definition(slot).key();
-        let same = |c: &Class<L>| c.is_hand() && c.least == card && c.has_room();
-        if let Some(i) = out.classes.iter().position(same) {
-            let c = &mut out.classes.as_mut_slice()[i];
-            c.members.insert(slot);
-            c.count += 1;
-            return Ok(());
-        }
-        out.classes.push(Class {
-            kinds: made.colors,
-            amount: made.amount,
-            rank: CONSUMED_RANK,
-            count: 1,
-            members: Bitboard::single(slot),
-            least: card,
-            flags: CLASS_CONSUMED | CLASS_HAND,
-            twin: NO_TWIN,
-        })
-    })
 }
 
 /// Adds to `classes` a class of its own for each source `player` controls, but those in

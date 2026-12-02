@@ -9,8 +9,7 @@
 //! mana payment, or whenever a rule or effect asks for a mana payment". The card being cast is
 //! never its own source: it is on the stack before its cost is paid (see [CR 601.2a]).
 //!
-//! Implements: none. Finds and activates the mana abilities that `mana::pay` activates for a
-//! payment.
+//! Implements: none. Finds and activates the sources `mana::pay` pays with.
 //!
 //! [CR 605.3a]: https://yawgatog.com/resources/magic-rules/#R6053a
 //! [CR 601.2a]: https://yawgatog.com/resources/magic-rules/#R6012a
@@ -28,6 +27,7 @@ use crate::table::Capability;
 use crate::table::{GameTable, is_hand_mana};
 
 use super::KINDS;
+use super::sources::{CLASS_CONSUMED, CLASS_HAND, CONSUMED_RANK, Class, NO_TWIN, Sources};
 
 /// The mana ability of the card in `slot` that works in its owner's hand, if it has one.
 pub(super) fn ability_of<L: Layout>(
@@ -171,4 +171,41 @@ pub(super) fn spend<L: Layout>(
     activate(s, t, sink, player, slot, color)?;
     s.spend_mana(player, color, n);
     Ok(())
+}
+
+/// Adds to `out` a consumed class for each card in `player`'s hand, but those in `exclude`,
+/// whose mana ability exiles it from the hand (`mana::hand`): one class for the copies of one
+/// card, which are interchangeable. Its rank is that of every consumed class, after every source
+/// that costs nothing to use, so a plan that keeps the card is found and offered first.
+#[cold]
+#[inline(never)]
+pub(super) fn classes<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    exclude: Bitboard<L::Slot>,
+    out: &mut Sources<L>,
+) -> Result<(), Full> {
+    each_source(s, t, player, exclude, |slot, made| {
+        out.has_consumed = true;
+        out.has_several |= made.amount > 1;
+        let card = s.definition(slot).key();
+        let same = |c: &Class<L>| c.is_hand() && c.least == card && c.has_room();
+        if let Some(i) = out.classes.iter().position(same) {
+            let c = &mut out.classes.as_mut_slice()[i];
+            c.members.insert(slot);
+            c.count += 1;
+            return Ok(());
+        }
+        out.classes.push(Class {
+            kinds: made.colors,
+            amount: made.amount,
+            rank: CONSUMED_RANK,
+            count: 1,
+            members: Bitboard::single(slot),
+            least: card,
+            flags: CLASS_CONSUMED | CLASS_HAND,
+            twin: NO_TWIN,
+        })
+    })
 }
