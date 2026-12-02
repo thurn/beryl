@@ -71,3 +71,26 @@ fn a_look_that_puts_up_to_one_on_top_renders_as_the_card_says() {
          library and the rest on the bottom of your library in a random order."
     );
 }
+
+/// Mind's Desire and Urza, Lord High Artificer: "Exile the top card of your library. Until end
+/// of turn, you may play that card without paying its mana cost."
+#[test]
+fn a_free_permission_to_play_renders_as_the_card_says() {
+    use crate::Duration;
+    use crate::effect::CastTerms;
+    use crate::effect::build::{exile, permit_cast, sequence, those, top_of_library};
+    const DESIRE: Effect = sequence(&[
+        exile(top_of_library(&Players::You, 1)),
+        permit_cast(
+            you(),
+            those(),
+            Duration::EndOfTurn,
+            CastTerms::PLAIN.played().free(),
+        ),
+    ]);
+    assert_eq!(
+        render_ability(&Ability::spell().effect(&DESIRE)),
+        "Exile the top card of your library. Until end of turn, you may play that card without \
+         paying its mana cost."
+    );
+}

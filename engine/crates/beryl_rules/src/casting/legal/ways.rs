@@ -34,6 +34,9 @@ pub(super) struct Ways {
     pub(super) alternative: bool,
     /// Generic mana the casting permission adds to this face's cost.
     pub(super) increase: u8,
+    /// The casting permission waives the mana cost (see CR 118.9): one of the alternative
+    /// costs `alternative` says is paid.
+    pub(super) free: bool,
     /// With the escape an effect grants a card in a graveyard ([`Castings::ESCAPE`]).
     pub(super) granted_escape: bool,
     /// With a cost printed on a face of a card in a graveyard.
@@ -64,13 +67,14 @@ impl Ways {
                 plain: !miracle,
                 alternative: free,
                 increase: 0,
+                free: false,
                 granted_escape: false,
                 printed_escape: false,
                 graveyard: false,
                 on_adventure: false,
                 miracle,
             },
-            From::Priority => {
+            From::Priority | From::PriorityFree => {
                 let permission = start::permission(s, player, slot, FaceIx::FRONT);
                 // CR 702.138a: escape "functions while the card with escape is in a player's
                 // graveyard". A card in a shared graveyard is in each player's, so either may
@@ -89,8 +93,9 @@ impl Ways {
                         || graveyard
                         || permission.is_some()
                         || s.object(slot).zone() == Zone::Hand,
-                    alternative: permission.is_some_and(|p| p.terms.is_flashback()),
+                    alternative: permission.is_some_and(|p| p.terms.is_flashback() || p.terms.free),
                     increase: permission.map_or(0, |p| p.terms.increase),
+                    free: permission.is_some_and(|p| p.terms.free),
                     granted_escape,
                     printed_escape,
                     graveyard,
@@ -108,9 +113,21 @@ impl Ways {
         let permission = start::permission(s, player, slot, FaceIx::BACK);
         Self {
             plain: permission.is_some(),
-            alternative: permission.is_some_and(|p| p.terms.is_flashback()),
+            alternative: permission.is_some_and(|p| p.terms.is_flashback() || p.terms.free),
             increase: permission.map_or(0, |p| p.terms.increase),
+            free: permission.is_some_and(|p| p.terms.free),
             ..self
+        }
+    }
+
+    /// Where a cast these ways is from: at priority, free if the permission waives the mana
+    /// cost (see CR 118.9).
+    #[inline]
+    pub(super) fn from(self, from: From) -> From {
+        if self.free && from == From::Priority {
+            From::PriorityFree
+        } else {
+            from
         }
     }
 

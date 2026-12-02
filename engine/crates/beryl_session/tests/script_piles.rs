@@ -222,11 +222,8 @@ fn an_exile_permission_marks_only_known_spells_for_its_holder_and_expires() {
     let (known, hidden, land) = (slot(PORTABLE_HOLE), slot(OUST), slot(ISLAND));
     state.forget(Seat::P0, hidden);
     let terms = Permission {
-        player: Seat::P0,
         increase: 2,
-        on_adventure: false,
-        unavailable_on_turn: None,
-        replacement: None,
+        ..Permission::new(Seat::P0)
     };
     let source = state.card_behind(known).unwrap();
     for slot in [known, hidden, land] {
@@ -324,11 +321,8 @@ fn a_later_turn_cast_permission_marks_only_its_holder_and_opens_next_turn() {
         .unwrap();
     let source = state.card_behind(slot).unwrap();
     let terms = Permission {
-        player: Seat::P0,
-        increase: 0,
-        on_adventure: false,
-        replacement: None,
         unavailable_on_turn: Some(state.turn().number()),
+        ..Permission::new(Seat::P0)
     };
     state
         .start_effect(

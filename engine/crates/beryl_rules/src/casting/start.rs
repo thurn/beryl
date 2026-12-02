@@ -8,7 +8,7 @@
 //!
 //! Implements: CR 608.2g
 
-use beryl_card::{Amount, CastFace, CastTerms, Filter, Objects, Players, Types, Words};
+use beryl_card::{Amount, CastFace, CastTerms, Objects, Players};
 use beryl_kernel::reference::Spell;
 
 use crate::bitboard::Bitboard;
@@ -17,7 +17,6 @@ use crate::continuous::layers;
 use beryl_card::FaceIx;
 
 use crate::decision::{Decision, DecisionKind, OPTIONS, Opt};
-use crate::filter::Evaluate;
 use crate::fixed::Full;
 use crate::game::Game;
 use crate::ids::Seat;
@@ -323,6 +322,8 @@ fn grant<L: Layout>(
             .exiled_instead
             .then_some(MoveReplacement::ExileInsteadOfGraveyard),
         unavailable_on_turn: terms.later_turns.then(|| game.state.turn().number()),
+        free: terms.free,
+        plays_land: terms.played,
     };
     permit(game, resolution, object, terms, duration)
 }
@@ -448,17 +449,9 @@ pub(crate) fn permit_instruction<L: Layout>(
         let player = player
             .or_else(|| run.state().object(slot).owner())
             .unwrap_or_else(|| run.taker());
-        let card = run.state().object_ref(slot);
         // See CR 701.18b: "To play a card means to play that card as a land or to cast that card
-        // as a spell, whichever is appropriate." Only casting is permitted here.
-        if terms.played {
-            let (game, _) = run.resolving();
-            // The engine's own filter, which names no word of a card's text.
-            let land = Filter::Types(Types::LAND);
-            if land.matches(game.state, game.table, slot, player, &Words::NONE) {
-                no_primitive(&terms);
-            }
-        }
+        // as a spell, whichever is appropriate." The permission records whether it plays a land.
+        let card = run.state().object_ref(slot);
         let (game, resolution) = run.resolving();
         grant(game, resolution, card, player, duration, terms)?;
     }

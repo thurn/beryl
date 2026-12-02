@@ -219,6 +219,8 @@ fn an_adventure_permission_ends_when_the_card_is_exiled_again() {
                     increase: 0,
                     on_adventure: false,
                     unavailable_on_turn: None,
+                    free: false,
+                    plays_land: false,
                     replacement: None,
                 },
             ),

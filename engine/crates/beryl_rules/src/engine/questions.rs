@@ -4,7 +4,7 @@
 
 use crate::bitboard::Bitboard;
 use crate::card::{ChosenKind, FaceIx, Prompt, Purpose, Types};
-use crate::casting::land::{enter_from_hand, enter_or_choose};
+use crate::casting::land::{enter_or_choose, enter_played, permitted_lands};
 use crate::decision::{Answers, Candidates, Choice, Decision, DecisionKind, OPTIONS, Opt, Refusal};
 use crate::fixed::Full;
 use crate::game::{companion, start};
@@ -217,7 +217,10 @@ pub(crate) fn priority_decision<L: Layout>(
     };
     list.push(Opt::Pass)?;
     if turn::may_play_land(s, player, t.format()) {
-        let lands = turn::hand(s, player).filter(|slot| land_face(s, t, slot).is_some());
+        let mut lands = turn::hand(s, player).filter(|slot| land_face(s, t, slot).is_some());
+        if s.cast_permissions().next().is_some() {
+            lands |= permitted_lands(s, t, player);
+        }
         Candidates::<L>::extend_options(list, collapse(s, lands), |out, slot| {
             out.push(Opt::PlayLand(slot))
         })?;
@@ -415,8 +418,7 @@ pub(super) fn perform_machine<L: Layout>(
             s.settle_question();
             let pay = d.candidates.option(c) == Some(Opt::Yes);
             act(s, &mut x.events, d.player, None);
-            let land = s.card_in(s.object_ref(slot), Hand).expect("a land in hand");
-            let done = enter_or_choose(s, t, &mut x.events, land, pay);
+            let done = enter_or_choose(s, t, &mut x.events, slot, pay);
             x.events.leave();
             done
         }
@@ -475,8 +477,7 @@ pub(super) fn perform_machine<L: Layout>(
             // The land's entering asks the same question again, of the same candidates, and
             // the answer is recorded for it.
             let done = x.events.asking.begin(&[index::<L>(c.0.into())], false);
-            let land = s.card_in(s.object_ref(slot), Hand).expect("a land in hand");
-            let done = done.and_then(|()| enter_from_hand(s, t, &mut x.events, land, pay_life));
+            let done = done.and_then(|()| enter_played(s, t, &mut x.events, slot, pay_life));
             x.events.asking.end();
             x.events.leave();
             done

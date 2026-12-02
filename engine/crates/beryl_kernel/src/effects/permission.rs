@@ -40,9 +40,19 @@ pub struct Permission {
     pub replacement: Option<MoveReplacement>,
     /// The turn during which this permission was granted, if it applies only on later turns.
     pub unavailable_on_turn: Option<u16>,
+    /// The spell is cast without paying its mana cost, an alternative cost
+    /// (see [CR 118.9](https://yawgatog.com/resources/magic-rules/#R1189)): "Alternative costs
+    /// are usually phrased, ... 'You may cast [this object] without paying its mana cost.'"
+    pub free: bool,
+    /// A land card may be played under it as well as a spell cast
+    /// (see [CR 116.2a](https://yawgatog.com/resources/magic-rules/#R1162a)): "To play a land, a
+    /// player puts that land onto the battlefield from the zone it was in (usually that
+    /// player's hand)."
+    pub plays_land: bool,
 }
 
-// A permission that opens immediately hashes as it did before permissions kept a turn.
+// A permission that opens immediately, and costs its mana cost and plays no land, hashes as it
+// did before permissions kept those.
 impl std::hash::Hash for Permission {
     fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
         self.player.hash(h);
@@ -52,10 +62,27 @@ impl std::hash::Hash for Permission {
         if let Some(turn) = self.unavailable_on_turn {
             turn.hash(h);
         }
+        if self.free || self.plays_land {
+            (self.free, self.plays_land).hash(h);
+        }
     }
 }
 
 impl Permission {
+    /// A permission for `player` to cast the card on no terms but the card's own.
+    #[must_use]
+    pub const fn new(player: Seat) -> Permission {
+        Permission {
+            player,
+            increase: 0,
+            on_adventure: false,
+            replacement: None,
+            unavailable_on_turn: None,
+            free: false,
+            plays_land: false,
+        }
+    }
+
     /// Whether this permission's casting window has opened.
     #[inline]
     pub fn available_on(self, turn: u16) -> bool {

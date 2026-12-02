@@ -42,6 +42,7 @@ mod entering_together;
 mod escape;
 mod events;
 mod floating_triggers;
+mod free_play;
 mod game;
 mod grants;
 mod graveyard_return;

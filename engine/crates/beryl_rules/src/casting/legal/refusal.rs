@@ -87,15 +87,17 @@ pub(crate) fn refusal<L: Layout>(
         } else {
             ways
         };
+        let from = ways.from(From::Priority);
         for (costs, increase) in ways.option_sets(face, in_own_hand) {
-            let Some(r) = refused(s, t, &now, slot, f, costs, From::Priority, increase) else {
+            let Some(r) = refused(s, t, &now, slot, f, costs, from, increase) else {
                 return Ok(None);
             };
             keep_furthest(&mut most, r);
         }
     }
     for (face, costs) in special::casts(s, t, player, slot, def, ways) {
-        let Some(r) = refused(s, t, &now, slot, face, costs, From::Priority, ways.increase) else {
+        let from = ways.from(From::Priority);
+        let Some(r) = refused(s, t, &now, slot, face, costs, from, ways.increase) else {
             return Ok(None);
         };
         keep_furthest(&mut most, r);

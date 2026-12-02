@@ -96,7 +96,8 @@ impl Ctx {
     }
 
     /// "Until end of turn, you may cast that card", "you may cast target card this turn", or
-    /// "for as long as that card remains exiled, you may play it", with any extra casting terms.
+    /// "for as long as that card remains exiled, you may play it", with any extra casting terms,
+    /// such as "until end of turn, you may play that card without paying its mana cost".
     pub(super) fn permit_cast(
         &mut self,
         player: Players,
@@ -135,7 +136,15 @@ impl Ctx {
         } else {
             ""
         };
-        let cast = self.clause(player, verb, |_| format!("{it}{after}{timing}"));
+        // "You may play them this turn without paying their mana costs" (see CR 118.9).
+        let free = if !terms.free {
+            ""
+        } else if it == "them" || it.ends_with("cards") {
+            " without paying their mana costs"
+        } else {
+            " without paying its mana cost"
+        };
+        let cast = self.clause(player, verb, |_| format!("{it}{after}{timing}{free}"));
         let mut clauses = vec![format!("{before}{cast}")];
         if terms.costs_more > 0 {
             clauses.push(format!(

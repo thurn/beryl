@@ -141,7 +141,7 @@ fn in_time<L: Layout, const TARGETS: bool>(
     match from {
         // Sorcery timing first: it is three compares, lets any spell be cast, and is how
         // most spells are, so the rule changes are read only outside it.
-        From::Priority => {
+        From::Priority | From::PriorityFree => {
             sorcery_timing(s, now.player)
                 || (instant_speed(s, t, face, now.player)
                     && !rule_change::cast_only_as_sorcery(s, t, now.player, face))
@@ -241,7 +241,7 @@ fn refused<L: Layout, const TARGETS: bool>(
     if !in_time(s, t, now, face, from) || rule_change::cant_cast(s, t, player, face) {
         return Some(Refusal::Timing { by: None });
     }
-    let free = matches!(from, From::Resolution { free: true, .. });
+    let free = from.free();
     // The checks are pure, so their order changes nothing but their cost: the mana, found
     // once for the decision, first, and the targets, which read the battlefield, last.
     // [CR 118.3](https://yawgatog.com/resources/magic-rules/#R1183): "A player can't pay a
@@ -337,6 +337,7 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
             return Ok(());
         };
         let ways = Ways::of(s, t, player, slot, from);
+        let from = ways.from(from);
         let in_own_hand = || {
             let object = s.object(slot);
             object.zone() == Zone::Hand && object.owner() == Some(player)
@@ -346,10 +347,11 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
             if !face.playable() || SEARCH && !face.permits_cast_while_searching() {
                 continue;
             }
-            let ways = if ways.on_adventure && f == FaceIx::BACK {
-                ways.back(s, player, slot)
+            let (ways, from) = if ways.on_adventure && f == FaceIx::BACK {
+                let back = ways.back(s, player, slot);
+                (back, back.from(from))
             } else {
-                ways
+                (ways, from)
             };
             if ways.plain {
                 for costs in option_sets::<false>(face, ways.alternative, in_own_hand) {

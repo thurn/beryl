@@ -50,6 +50,10 @@ pub enum LibraryPosition {
 
 /// What a permission to cast says of a spell cast by it ([`Effect::PermitCast`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is a separate phrase of the permission's Oracle text"
+)]
 pub struct CastTerms {
     /// "A spell cast this way costs {N} more to cast": a cost increase
     /// ([CR 601.2f](https://yawgatog.com/resources/magic-rules/#R6012f)): the total cost is
@@ -63,11 +67,17 @@ pub struct CastTerms {
     /// "May play it" rather than "may cast it"
     /// ([CR 701.18b](https://yawgatog.com/resources/magic-rules/#R70118b)): "To play a card
     /// means to play that card as a land or to cast that card as a spell, whichever is
-    /// appropriate." For a nonland card the two are the same. The engine has no permission
-    /// to play a land from outside a hand, and stops on one (`no_primitive`).
+    /// appropriate." For a nonland card the two are the same. A land card may be played under
+    /// it, which uses one of the player's land plays and only at the time they could play a
+    /// land from their hand.
     pub played: bool,
     /// "On a later turn": the permission starts after the turn that granted it ends.
     pub later_turns: bool,
+    /// "Without paying its mana cost", as Mind's Desire and Urza, Lord High Artificer let the
+    /// exiled card be played: an alternative cost
+    /// ([CR 118.9](https://yawgatog.com/resources/magic-rules/#R1189)), so the face's own
+    /// alternative costs can't be chosen with it, and X is zero.
+    pub free: bool,
 }
 
 impl CastTerms {
@@ -77,6 +87,7 @@ impl CastTerms {
         exiled_instead: false,
         played: false,
         later_turns: false,
+        free: false,
     };
 
     /// These terms, with "on a later turn".
@@ -104,6 +115,12 @@ impl CastTerms {
             played: true,
             ..self
         }
+    }
+
+    /// These terms, with "without paying its mana cost" (CR 118.9).
+    #[must_use]
+    pub const fn free(self) -> CastTerms {
+        CastTerms { free: true, ..self }
     }
 
     /// These terms, with "if that spell would be put into your graveyard, exile it instead".

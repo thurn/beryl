@@ -128,7 +128,8 @@ pub(crate) fn begin_cast<L: Layout>(
     if let Some(permission) = permission {
         start::begin_on_spell(s, spell, permission)?;
     }
-    let free = resolving.unwrap_or(false);
+    // A permission's "without paying its mana cost" is an alternative cost (see CR 118.9).
+    let free = resolving.unwrap_or(false) || permission.is_some_and(|p| p.terms.free);
     let def_face = t.def(card).face(face);
     let kind = CastKind::Spell {
         free,

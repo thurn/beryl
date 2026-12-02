@@ -22,10 +22,24 @@ use super::targets::source_of;
 pub(super) enum From {
     /// At priority, from a hand or under a permission.
     Priority,
+    /// At priority, under a permission to cast the card without paying its mana cost, an
+    /// alternative cost (see CR 118.9).
+    PriorityFree,
     /// During a resolution that offers it (see CR 608.2g), for free or not. With `miracle`,
     /// the resolution is miracle's triggered ability, which offers the cast only for the
     /// miracle cost ([`miracle_sets`]).
     Resolution { free: bool, miracle: bool },
+}
+
+impl From {
+    /// Whether the spell is cast without paying its mana cost.
+    #[inline]
+    pub(super) fn free(self) -> bool {
+        matches!(
+            self,
+            From::PriorityFree | From::Resolution { free: true, .. }
+        )
+    }
 }
 
 /// The sets of a face's casting options that may be chosen together: any of the additional
