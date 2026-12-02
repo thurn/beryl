@@ -74,6 +74,12 @@ def queue_answer(
     pick = cast(Json, action["pick"])
     what = cast(str, pick["pick"])
     card = cast("str | None", pick.get("card"))
+    if action.get("purpose", p.purpose) == "phyrexian-cost":
+        # XMage asks "Pay 2 life instead of {B}?" once for each symbol, in an order the
+        # scenario's one number does not say.
+        raise Unsupported(
+            "a choice of how many Phyrexian mana symbols to pay with life"
+        )
     if kind == "Mode" and what == "Number":
         exporter.modes.append((who, cast(int, pick["n"])))
         return

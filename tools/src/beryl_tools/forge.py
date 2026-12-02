@@ -341,6 +341,11 @@ def step(action: JsonObject, cards: Cards, purpose: object = None) -> JsonObject
             raise Unsupported("assigning an exact share of combat damage")
         if pick["pick"] == "Plan":
             raise Unsupported("a chosen payment plan")
+        if purpose == "phyrexian-cost":
+            # Forge's AI decides itself whether to pay life for a Phyrexian mana symbol.
+            raise Unsupported(
+                "a choice of how many Phyrexian mana symbols to pay with life"
+            )
         if action["kind"] == "Priority" and pick["pick"] == "Card":
             raise Unsupported("a mana ability activated at priority")
         if purpose in ("exile-cost", "exile-other-cost"):

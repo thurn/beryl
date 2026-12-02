@@ -212,6 +212,13 @@
       "Necrotic Ooze: [-as long as-] ~ [-is on the battlefield , it-] has all activated abilities of all creature cards in all graveyards ."
     ]
   },
+  "Prismatic Ending": {
+    "reason": "wording",
+    "note": "Oracle opens with the ability word \"Converge\", which has no rules meaning of its own ([CR 207.2c]), and says \"Exile target nonland permanent if its mana value is less than or equal to the number of colors of mana spent to cast this spell\". The renderer writes the same condition first and says \"at most\" for \"less than or equal to\", then \"exile it\". The condition is read as the spell resolves in both.",
+    "diff": [
+      "Prismatic Ending: [-converge — exile-] {+if+} target nonland [-permanent if its-] {+permanent's+} mana value is [-less than or equal to-] {+at most+} the number of colors of mana spent to cast ~ {+, exile it+} ."
+    ]
+  },
   "Reanimate": {
     "reason": "wording",
     "note": "Both possessives refer to the targeted creature card. The amount reads the card's mana value as it last was in the graveyard.",
@@ -259,6 +266,13 @@
     "note": "A chosen battlefield cost selects a permanent its payer controls, and a tap cost can only tap an untapped permanent. The renderer omits those constraints.",
     "diff": [
       "Springleaf Drum: {T} , Tap [-an untapped-] {+a+} creature [-you control-] : add one mana of any color ."
+    ]
+  },
+  "Surgical Extraction": {
+    "reason": "wording",
+    "note": "Oracle's first sentence chooses the target (\"Choose target card in a graveyard other than a basic land card\") and the second searches. The renderer puts the target's restriction in one clause of the search sentence (\"target card that isn't a basic land card\") and says \"that card's owner\" for \"its owner\". The target is chosen as the spell is cast and the same cards are searched and exiled, then the same player shuffles.",
+    "diff": [
+      "Surgical Extraction: [-choose-] {+search+} target card [-in a graveyard other than-] {+that isn't+} a basic land [-card . search its-] {+card's+} owner's graveyard , hand , and library for any number of cards with the same name as that card and exile them . then that player shuffles ."
     ]
   },
   "Swift Reconfiguration": {

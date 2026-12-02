@@ -44,6 +44,11 @@ pub(super) fn chooser(player: Players) -> Neighbours<Players> {
 pub(super) fn amounts(amount: Amount) -> Neighbours<Amount> {
     match amount {
         Amount::Fixed(n) => {
+            // "Any number" is `u8::MAX`. It has no neighbours: a game with 254 copies of one card
+            // to find cannot be played, so one lower would be a mutant no scenario can kill.
+            if n == u8::MAX {
+                return Vec::new();
+            }
             let mut out = vec![(format!("Amount::Fixed({})", n + 1), Amount::Fixed(n + 1))];
             if n > 0 {
                 out.push((format!("Amount::Fixed({})", n - 1), Amount::Fixed(n - 1)));
