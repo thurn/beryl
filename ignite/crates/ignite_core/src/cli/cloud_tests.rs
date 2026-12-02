@@ -144,7 +144,7 @@ fn the_prompt_carries_the_code_and_no_ticket_text_and_messages_never_start_with_
         ),
         "{prompt}"
     );
-    assert!(prompt.contains("cloud-worker"), "{prompt}");
+    assert!(prompt.contains(&guide_opening()), "{prompt}");
     let message = message_text("--now do this");
     assert!(message.starts_with(MESSAGE_PREFIX));
     assert!(message.ends_with("\n\n--now do this"));
