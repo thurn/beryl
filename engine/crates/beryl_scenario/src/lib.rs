@@ -9,7 +9,6 @@
 //! surface itself stays under test. [`to_json`] serializes scenarios for the oracle exporters
 //! (§17.2), each with its [`trace`].
 
-mod exhaust;
 pub mod facts;
 mod json;
 mod run;
@@ -26,17 +25,14 @@ pub use beryl_scenario_types::{
     Action, Assertion, Counters, Ending, P0, P1, Permanent, Pick, PlayerSetup, Scenario, Setup,
     SharedSetup, prelude,
 };
-pub use exhaust::{
-    Bounds, Check, Found, PositionFound, Searched, exhaust, exhaust_position, invariants,
-};
 pub use json::{Json, to_json};
 pub use run::{
-    DecisionVisitor, LayoutComparison, Live, answer, describe, mana_activation, outcome,
+    DecisionVisitor, LayoutComparison, Live, TRACED, answer, describe, mana_activation, outcome,
     outcome_with, plays_alike_in_both_layouts, run, trace, trace_with, visit, visit_with_layout,
     watch, watch_tagged, watch_with,
 };
 pub use script::{script, setup_source, source};
-pub use setup::{Slots, position};
+pub use setup::{Slots, position, with_layout};
 
 /// Why a scenario failed: at which action, and what went wrong.
 #[derive(Clone, Debug, PartialEq, Eq)]

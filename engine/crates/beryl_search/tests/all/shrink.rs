@@ -21,9 +21,8 @@ use beryl_engine::{
     Choice, Decision, DecisionKind, Format, GameTable, Profile, Replay, Scratch, Seat, State, Step,
     Stops, Zone, ZoneKey, apply, next,
 };
-use beryl_scenario::{
-    Check, Live, Scenario, answer, describe, invariants, script, setup_source, source,
-};
+use beryl_exhaust::{Check, invariants};
+use beryl_scenario::{Live, Scenario, answer, describe, script, setup_source, source};
 use proptest::collection::vec;
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngAlgorithm, TestError, TestRng, TestRunner};

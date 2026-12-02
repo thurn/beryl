@@ -254,6 +254,7 @@ dependencies = [
  "beryl_card_shared",
  "beryl_cards",
  "beryl_engine",
+ "beryl_exhaust",
  "beryl_kernel",
  "beryl_scenario",
  "beryl_scenario_types",
@@ -348,6 +349,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "beryl_exhaust"
+version = "0.1.0"
+dependencies = [
+ "beryl_engine",
+ "beryl_scenario",
+ "beryl_workspace_hack",
+]
+
+[[package]]
 name = "beryl_kernel"
 version = "0.1.0"
 dependencies = [
@@ -433,6 +443,7 @@ dependencies = [
  "beryl_card_names",
  "beryl_cards",
  "beryl_engine",
+ "beryl_exhaust",
  "beryl_scenario",
  "beryl_search_frozen",
  "beryl_workspace_hack",

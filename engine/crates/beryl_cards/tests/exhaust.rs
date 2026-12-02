@@ -20,10 +20,8 @@ use beryl_engine::{
     Choice, DecisionKind, Format, GameTable, Large, Layout, Outcome, Profile, Replay, Scratch,
     Seat, StallReason, State, Step, Stops, TurnStep, apply, next,
 };
-use beryl_scenario::{
-    Action, Bounds, LayoutComparison, Live, P0, P1, Scenario, exhaust, exhaust_position,
-    invariants, outcome_with,
-};
+use beryl_exhaust::{Bounds, exhaust, exhaust_position, invariants};
+use beryl_scenario::{Action, LayoutComparison, Live, P0, P1, Scenario, outcome_with};
 
 /// The default bounds: the whole corpus in a few seconds of a debug build.
 const BOUNDS: Bounds = Bounds {
@@ -190,7 +188,7 @@ enum Pooled {
     /// It ended, or outgrew `Small`, before a quiet priority of its middle turns.
     NoPosition,
     /// The search from its quiet priority, at the turn given.
-    Searched(u16, beryl_scenario::Searched),
+    Searched(u16, beryl_exhaust::Searched),
 }
 
 /// Plays pool game `seed` with seeded random choices to a quiet priority of its middle turns

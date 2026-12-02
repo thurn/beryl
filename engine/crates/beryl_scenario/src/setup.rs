@@ -72,7 +72,7 @@ pub(crate) fn setup(
 /// spent on an ability's X, which only Large holds ([`Capability::SpentOnX`]). A game in a
 /// session widens into Large as it runs out of room; a scenario starts there, so it can inspect
 /// decisions in a subgame or after an activation that records mana.
-pub(crate) fn with_layout<T, Context>(
+pub fn with_layout<T, Context>(
     cards: &'static CardTable,
     scenario: &Scenario,
     slots: Slots,

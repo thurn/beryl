@@ -86,6 +86,8 @@ beryl_test_files = { path = "../beryl_test_files" }
 beryl_workspace_hack = { path = "../beryl_workspace_hack" }
 # Tests read every card's scenarios and check them for surviving mutants.
 beryl_cards = { path = ".", features = ["scenarios"] }
+# The exhaustive search that tests/exhaust.rs runs from every scenario's end position.
+beryl_exhaust = { path = "../beryl_exhaust" }
 
 [features]
 # Every card's scenarios, the `SCENARIOS` table, the generated positions and the dump binary.

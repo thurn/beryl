@@ -20,9 +20,10 @@ use beryl_engine::{
     Small, StallReason, State, Step, apply, next,
 };
 
-use crate::run::TRACED;
-use crate::setup::{Slots, with_layout};
-use crate::{Action, Live, Scenario, answer, describe, script, setup_source, source};
+use beryl_scenario::{
+    Action, Live, Scenario, Slots, TRACED, answer, describe, script, setup_source, source,
+    with_layout,
+};
 
 /// What must hold at every position the search reaches.
 pub type Check<L = Small> = fn(&GameTable, &State<L>) -> Result<(), String>;
