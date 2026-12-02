@@ -738,6 +738,13 @@ fn views_agree<L: Layout>(
         // turn can, are the session's to say, not the position's. Copy `cancellable` before
         // `add_opening_state` because `Pay::open` reads it for Crew prompts.
         theirs.turn.flip_winner = view.turn.flip_winner;
+        // Which cards entered exile this turn is the session's own record (`Game::note_exiled`);
+        // the redealt state does not carry it. Exile is public, so nothing hidden is copied.
+        for object in &mut theirs.objects {
+            if let Some(shown) = view.objects.iter().find(|o| o.slot == object.slot) {
+                object.entered_exile_this_turn = shown.entered_exile_this_turn;
+            }
+        }
         if let (Status::Deciding { decision: a }, Status::Deciding { decision: b }) =
             (&mut theirs.status, &view.status)
         {
