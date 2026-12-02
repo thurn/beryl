@@ -691,6 +691,10 @@ fn joined_by_and(before: &Effect, after: &Effect) -> bool {
 }
 
 /// The player an instruction is about, when it is one a player carries out.
+#[allow(
+    clippy::too_many_lines,
+    reason = "every effect is classified explicitly"
+)]
 pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
     match *effect {
         Effect::Sequence(effects) => effects.first().and_then(subject_of),
@@ -739,6 +743,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::LoseGame(player)
         | Effect::ExtraTurn(player, _) => Some(player),
         Effect::Subgame
+        | Effect::CumulativeUpkeep
         | Effect::EndTurn
         | Effect::AdditionalStep(_)
         | Effect::AdditionalPhases { .. }

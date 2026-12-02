@@ -622,6 +622,7 @@ pub(crate) fn may_instruction<L: Layout>(
         | Effect::LoseGame(_)
         | Effect::ControlPlayer(_)
         | Effect::RestartGame { .. }
+        | Effect::CumulativeUpkeep
         | Effect::EndTurn
         | Effect::AdditionalStep(_)
         | Effect::AdditionalPhases { .. }

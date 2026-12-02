@@ -273,6 +273,11 @@ purposes! {
     /// Whether to pay [`Prompt::count`] life so that the permanent the question is about
     /// does not enter tapped.
     PayLife = "pay-life" => YesNo,
+    /// Whether to pay [`Prompt::count`] life so that an effect does not happen, as it
+    /// resolves ([CR 118.12a](https://yawgatog.com/resources/magic-rules/#R11812a)): "[Do
+    /// something] unless [a player does something else]". Cumulative upkeep paid in life asks
+    /// it with the total for every age counter.
+    UnlessPaysLife = "unless-pays-life" => YesNo,
     /// The value of X ([CR 601.2b](https://yawgatog.com/resources/magic-rules/#R6012b)): "If
     /// the spell has a variable cost that will be paid as it's being cast (such as an {X} in
     /// its mana cost; see rule 107.3), the player announces the value of that variable."

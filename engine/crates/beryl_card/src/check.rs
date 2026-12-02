@@ -333,6 +333,7 @@ impl Scope<'_> {
                 | Rewrite::MaySkipTurnToUntap
                 | Rewrite::Multiply(_)
                 | Rewrite::Plus(_)
+                | Rewrite::PreventAll
                 | Rewrite::EnterAsCopy { .. } => Ok(()),
             },
             None => Ok(()),
@@ -509,11 +510,12 @@ impl Scope<'_> {
         }
     }
 
-    /// A cost paid as an effect resolves ([`Effect::Unless`]): mana alone, or the discard
-    /// of one card from the player's hand that a filter accepts.
+    /// A cost paid as an effect resolves ([`Effect::Unless`]): mana alone, an amount of life
+    /// alone, or the discard of one card from the player's hand that a filter accepts.
     const fn resolution_cost(self, cost: &Cost) -> Checked {
         match cost.parts() {
             [] => Ok(()),
+            [CostPart::Life(n)] if *n > 0 && no_mana(cost) => Ok(()),
             [
                 CostPart::Chosen(
                     CostAction::Discard,

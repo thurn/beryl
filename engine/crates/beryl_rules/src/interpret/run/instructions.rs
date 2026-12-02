@@ -71,6 +71,10 @@ impl<L: Layout> Run<'_, '_, L> {
                 payment::unless_instruction(self, effect, player, cost)?;
                 self.registers.outcome
             }
+            Effect::CumulativeUpkeep => {
+                crate::keywords::cumulative_upkeep::instruction(self)?;
+                self.registers.outcome
+            }
             Effect::ForEachPlayer { players, effect } => {
                 self.for_each_player(players, effect)?;
                 self.registers.outcome

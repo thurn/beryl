@@ -96,7 +96,8 @@ pub enum Malformed {
     /// Exiling from the top until a match only reads one library.
     ExilePlayer,
     /// [`Effect::Unless`] of a cost the engine cannot take as an effect resolves: one other
-    /// than mana alone or the discard of one card from a hand.
+    /// than mana alone, life alone or the discard of one card from a hand. Or cumulative
+    /// upkeep ([`Effect::CumulativeUpkeep`]) of such a cost.
     Cost,
     /// [`Effect::Fateseal`] of a number of cards other than one, which is all the engine fateseals.
     Fateseal,
@@ -186,7 +187,7 @@ impl Malformed {
                 "`Effect::CounterInto` takes only `Zone::Exile` or `Zone::Library`: escalate any other zone in `data/card-escalations.json`"
             }
             Malformed::Cost => {
-                "an `Effect::Unless` cost must be mana alone or the discard of one card from hand: escalate any other cost in `data/card-escalations.json`"
+                "an `Effect::Unless` or cumulative upkeep cost must be mana alone, life alone or the discard of one card from hand: escalate any other cost in `data/card-escalations.json`"
             }
             Malformed::Fateseal => {
                 "`Effect::Fateseal` takes only `Amount::Fixed(1)`: escalate any other count in `data/card-escalations.json`"

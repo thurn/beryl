@@ -1,5 +1,6 @@
 //! Keyword abilities that are a fixed ability of their own: cycling, ninjutsu, crew, equip,
-//! offspring, storm, cascade, impending, evoke, dash, warp, escape, miracle and affinity.
+//! offspring, storm, cascade, impending, evoke, dash, warp, escape, miracle, affinity and
+//! cumulative upkeep.
 
 use crate::characteristics::{Keywords, Types};
 use crate::continuous::{Duration, Governed, LayerSpec, Modification, RuleChange, SpellCost};
@@ -76,6 +77,9 @@ pub(crate) static PROWESS_BONUS: Effect = Effect::Modify {
     modifications: &[Modification::ModifyPt(1, 1)],
     duration: Duration::EndOfTurn,
 };
+
+/// "At the beginning of your upkeep", for [`Ability::cumulative_upkeep`].
+const YOUR_UPKEEP: Trigger = Trigger::step(TurnStep::Upkeep, Players::You);
 
 /// "At the beginning of your end step", for [`Ability::impending_countdown`].
 const YOUR_END_STEP: Trigger = Trigger::step(TurnStep::End, Players::You);
@@ -443,6 +447,28 @@ impl Ability {
     /// Whether this ability is the face's escape keyword.
     pub const fn is_escape(&self) -> bool {
         matches!(self.of_kind, OfKind::Escape)
+    }
+
+    /// Cumulative upkeep ([CR 702.24a]): "Cumulative upkeep is a triggered ability that
+    /// imposes an increasing cost on a permanent. “Cumulative upkeep [cost]” means “At the
+    /// beginning of your upkeep, if this permanent is on the battlefield, put an age counter
+    /// on this permanent. Then you may pay [cost] for each age counter on it. If you don't,
+    /// sacrifice it.”" The ability holds the cost for one age counter, which its effect
+    /// ([`Effect::CumulativeUpkeep`]) multiplies as it resolves: mana (Mystic Remora's
+    /// "Cumulative upkeep {1}") or life (Glacial Chasm's "Cumulative upkeep—Pay 2 life.").
+    ///
+    /// [CR 702.24a]: https://yawgatog.com/resources/magic-rules/#R70224a
+    pub const fn cumulative_upkeep(cost: Cost) -> Ability {
+        Ability {
+            cost,
+            ..Ability::triggered(&YOUR_UPKEEP).effect(&Effect::CumulativeUpkeep)
+        }
+    }
+
+    /// Whether this ability is cumulative upkeep ([`Ability::cumulative_upkeep`]), whatever
+    /// its cost.
+    pub const fn is_cumulative_upkeep(&self) -> bool {
+        matches!(self.body(), Behavior::Data(Effect::CumulativeUpkeep))
     }
 
     /// Evoke's triggered ability

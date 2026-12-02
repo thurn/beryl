@@ -240,6 +240,9 @@ impl Ctx {
         {
             return Some(self.affinity(rule, quality, reminder));
         }
+        if ability.is_cumulative_upkeep() {
+            return Some(cumulative_upkeep(ability, reminder));
+        }
         if ability.kind() != AbilityKind::Activated {
             return None;
         }
@@ -698,4 +701,22 @@ pub(super) fn land_types(set: crate::BasicLandTypes, plural: bool) -> String {
         })
         .collect();
     list(&names, "and")
+}
+
+/// Cumulative upkeep's whole ability (CR 702.24a): a mana cost follows the keyword after a
+/// space, and a cost of life after a dash, as a sentence. The definition check takes mana
+/// alone or life alone.
+fn cumulative_upkeep(ability: &Ability, reminder: bool) -> String {
+    let cost = ability.cost();
+    let keyword = match cost.parts() {
+        [crate::CostPart::Life(n)] => format!("Cumulative upkeep\u{2014}Pay {n} life."),
+        _ => format!("Cumulative upkeep {}", mana_text(cost.mana)),
+    };
+    if !reminder {
+        return keyword;
+    }
+    format!(
+        "{keyword} (At the beginning of your upkeep, put an age counter on this permanent, then \
+         sacrifice it unless you pay its upkeep cost for each age counter on it.)"
+    )
 }

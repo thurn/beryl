@@ -95,6 +95,18 @@ pub(crate) fn can_pay<L: Layout>(s: &State<L>, t: &GameTable, player: Seat, amou
     s.has_life_to_pay(player, amount) && (amount == 0 || rule_change::life_can_change(s, t, player))
 }
 
+/// [`can_pay`] for an amount of life a resolving effect has worked out, which may be more than
+/// a printed cost holds: cumulative upkeep's for each age counter.
+pub(crate) fn can_pay_total<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    amount: L::Life,
+) -> bool {
+    amount.is_zero()
+        || (s.player(player).life() >= amount && rule_change::life_can_change(s, t, player))
+}
+
 /// [`Effect::GainLife`](beryl_card::Effect::GainLife): "[Player] gains [amount] life." The
 /// outcome is the life gained.
 pub(crate) fn gain_instruction<L: Layout>(

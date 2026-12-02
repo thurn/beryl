@@ -475,13 +475,14 @@ pub(crate) fn can_block_any_number<L: Layout>(s: &State<L>, t: &GameTable, slot:
 pub(crate) fn cant_attack<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
     let of_kind = t.rules_of(RuleKind::CantAttack);
     !(s.defending_players()).any(|defending| !attack_forbidden(s, t, slot, defending, of_kind))
+        || super::combat_rules::forbidden_by_a_permanent(s, t, slot)
 }
 
 /// Whether some card of the game restricts attacking ([`cant_attack`]): one test, so that a
 /// declaration of attackers in a game with none asks nothing of each creature.
 #[inline]
 pub(crate) fn attacks_restricted(t: &GameTable) -> bool {
-    !t.rules_of(RuleKind::CantAttack).is_empty()
+    !t.rules_restricting_attacks().is_empty()
 }
 
 /// Whether the creature in `slot` can't attack `defending` ([`cant_attack`]). The permanents
@@ -534,6 +535,9 @@ pub(crate) fn attack_refusal<L: Layout>(
     t: &GameTable,
     slot: L::Slot,
 ) -> Option<crate::decision::Refusal<L>> {
+    if super::combat_rules::forbidden_by_a_permanent(s, t, slot) {
+        return Some(crate::decision::Refusal::CantAttack);
+    }
     let of_kind = t.rules_of(RuleKind::CantAttack);
     if of_kind.is_empty() {
         return None;

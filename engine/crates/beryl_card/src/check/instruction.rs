@@ -74,6 +74,15 @@ impl Scope<'_> {
             Effect::EndTurn if matches!(self.ability.kind(), AbilityKind::Replacement) => {
                 Err(Malformed::EndTurn)
             }
+            // Its cost is the ability's, paid for each age counter: mana alone or life alone.
+            Effect::CumulativeUpkeep => {
+                let cost = self.ability.cost();
+                match cost.parts() {
+                    [] => Ok(()),
+                    [crate::CostPart::Life(n)] if *n > 0 && super::no_mana(cost) => Ok(()),
+                    _ => Err(Malformed::Cost),
+                }
+            }
             Effect::Modify {
                 objects,
                 modifications,

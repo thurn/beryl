@@ -322,3 +322,37 @@ fn life_for_an_untapped_land_is_paid_only_from_above_ten() {
     assert_eq!(pays(11), Some(Opt::Yes));
     assert_eq!(pays(10), Some(Opt::No));
 }
+
+/// Life asked so that an effect does not happen, as cumulative upkeep asks it, is paid only
+/// while more than 5 life would be left: a seat stops paying at five life. The question is the
+/// land's above, asked with the purpose and amount of an "unless".
+#[test]
+fn life_for_an_unless_is_paid_only_while_more_than_five_would_be_left() {
+    use beryl_engine::card::Prompt;
+    const SPRINGS: Scenario = Scenario::new("pay life")
+        .hand(P0, &[names::SINK_INTO_STUPOR])
+        .library(P1, &[names::PLAINS])
+        .actions(&[Action::PlayLand {
+            player: P0,
+            card: names::SINK_INTO_STUPOR,
+        }]);
+    let pays = |life, cost| {
+        let mut live = Live::new(&CARDS, &SPRINGS.life(P0, life)).unwrap();
+        for &action in SPRINGS.actions {
+            live.act(action).unwrap();
+        }
+        let Step::Decide(d) = live.position(Action::pass(P0)).unwrap() else {
+            panic!("the game ended");
+        };
+        let d = Decision {
+            prompt: Prompt::new(Purpose::UnlessPaysLife).count(cost),
+            ..d
+        };
+        let policy = RolloutPolicy::new(live.table());
+        let c = policy.choose(live.table(), Observation::new(live.state(), d.decider), &d);
+        d.candidates.option(c)
+    };
+    assert_eq!(pays(10, 4), Some(Opt::Yes));
+    assert_eq!(pays(9, 4), Some(Opt::No));
+    assert_eq!(pays(7, 2), Some(Opt::No));
+}

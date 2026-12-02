@@ -431,6 +431,14 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
                 ..NONE
             }
         }
+        // Life paid so that an effect does not happen, as cumulative upkeep or Sylvan Library
+        // asks: the land's question with Decline for its no, since nothing enters tapped.
+        Purpose::UnlessPaysLife => Wording {
+            title: composed("Pay {count} life?"),
+            yes: composed("Pay {count} Life"),
+            no: DECLINE,
+            ..NONE
+        },
         // "Select a value for X.", its button "Pay" over the value.
         Purpose::X => {
             const AT: &[&str] = &["0VsYGs88NXA 55:32.0", "3sEoP_s4DQE 25:01.0"];

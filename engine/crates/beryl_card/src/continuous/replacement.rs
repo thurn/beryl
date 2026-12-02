@@ -169,6 +169,15 @@ impl Replacement {
         }
     }
 
+    /// "Prevent all damage that would be dealt to [players]" (Glacial Chasm, Solitary
+    /// Confinement), "you" being the permanent's controller.
+    pub const fn prevents_damage_to(players: Players) -> Replacement {
+        Replacement {
+            replaces: Replaced::DamageTo(players),
+            rewrite: Rewrite::PreventAll,
+        }
+    }
+
     /// "If a source would deal damage to a permanent or player, it deals [N times] that damage
     /// to that permanent or player instead." (Furnace of Rath)
     pub const fn multiplies_damage(n: u8) -> Replacement {
@@ -252,6 +261,11 @@ pub enum Replaced {
     /// recipient ([CR 614.1a](https://yawgatog.com/resources/magic-rules/#R6141a)): "Effects
     /// that use the word 'instead' are replacement effects."
     Damage,
+    /// Damage any source would deal to these players, "you" being the permanent's controller.
+    /// With [`Rewrite::PreventAll`], a prevention effect
+    /// ([CR 615.1a](https://yawgatog.com/resources/magic-rules/#R6151a)): "Effects that use
+    /// the word “prevent” are prevention effects."
+    DamageTo(Players),
     /// One or more tokens an effect would create under the control of `players`, "you" being
     /// the permanent's controller
     /// ([CR 614.1a](https://yawgatog.com/resources/magic-rules/#R6141a)): "Effects that use the
@@ -357,6 +371,9 @@ pub enum Rewrite {
     },
     /// Gives an entering permanent its prepared designation (see CR 723.3a).
     EntersPrepared,
+    /// Prevents all of the damage ([`Replaced::DamageTo`]): "Prevent all damage that would be
+    /// dealt to you." Damage that can't be prevented is still dealt (see CR 615.12).
+    PreventAll,
 }
 
 /// The kind of value a permanent chooses as it enters ([`Rewrite::Choose`]): one entry of a
@@ -432,6 +449,7 @@ impl ChosenKind {
             | Purpose::Explore
             | Purpose::PayCounters
             | Purpose::UnlessPays
+            | Purpose::UnlessPaysLife
             | Purpose::PayLife
             | Purpose::X
             | Purpose::PlayOrDraw

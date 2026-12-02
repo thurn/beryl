@@ -11,13 +11,16 @@
 //!
 //! Implements: none. Classifies and indexes rule changes described by card definitions.
 
-use beryl_card::TurnStep;
 use beryl_card::{
     Ability, AbilityKind, CardDef, Condition, Face, Filter, Governed, Named, Objects, Players,
     RuleChange, When,
 };
+use beryl_card::{TurnStep, Zone};
 
 use crate::event::Replaces;
+
+mod set;
+pub use set::{RuleId, Rules};
 
 /// Why the rules cannot check a rule change: the part of it no code reads.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,80 +46,6 @@ pub enum Unchecked {
     /// The game's cards name more rule changes than a set of them holds
     /// ([`Rules::CAPACITY`]).
     Rules,
-}
-
-/// The number of a rule change in a game: its place among those the game's cards name, in
-/// order of first appearance ([`crate::GameTable::rule`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct RuleId(u8);
-
-impl RuleId {
-    #[inline]
-    pub fn index(self) -> usize {
-        usize::from(self.0)
-    }
-}
-
-/// A set of a game's rule changes, a bit for each [`RuleId`].
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct Rules(u64);
-
-impl Rules {
-    /// The rule changes a game can number: a game whose cards name more has no table
-    /// ([`Unchecked::Rules`]).
-    pub const CAPACITY: usize = u64::BITS as usize;
-
-    pub const NONE: Rules = Rules(0);
-
-    /// The set with `rule` in it too.
-    #[inline]
-    #[must_use]
-    pub const fn with(self, rule: RuleId) -> Rules {
-        Rules(self.0 | 1 << rule.0)
-    }
-
-    #[inline]
-    #[must_use]
-    pub const fn union(self, other: Rules) -> Rules {
-        Rules(self.0 | other.0)
-    }
-
-    /// The rule changes in both sets.
-    #[inline]
-    #[must_use]
-    pub const fn common(self, other: Rules) -> Rules {
-        Rules(self.0 & other.0)
-    }
-
-    /// The rule changes of this set that are not in `other`.
-    #[inline]
-    #[must_use]
-    pub const fn without(self, other: Rules) -> Rules {
-        Rules(self.0 & !other.0)
-    }
-
-    #[inline]
-    pub const fn contains(self, rule: RuleId) -> bool {
-        self.0 & (1 << rule.0) != 0
-    }
-
-    #[inline]
-    pub const fn is_empty(self) -> bool {
-        self.0 == 0
-    }
-
-    /// Its rule changes, in the order the game numbered them.
-    #[inline]
-    pub fn iter(self) -> impl Iterator<Item = RuleId> {
-        let mut left = self.0;
-        std::iter::from_fn(move || {
-            (left != 0).then(|| {
-                let id = u8::try_from(left.trailing_zeros()).expect("a rule bit fits in u8");
-                left &= left - 1;
-                RuleId(id)
-            })
-        })
-    }
 }
 
 /// What the rules check a rule change at: the kinds of change the engine has code for,
@@ -252,6 +181,15 @@ pub enum RuleKind {
     ///
     /// [CR 701.15b]: https://yawgatog.com/resources/magic-rules/#R70115b
     Goaded,
+    /// The creatures a filter accepts, read for the controller of the permanent with the
+    /// ability, can't be declared as attackers, as "Creatures you control can't attack." says
+    /// (see [CR 508.1c]): "The active player checks each creature they control to see whether
+    /// it's affected by any restrictions". Asked of each permanent whose static ability makes
+    /// it, not of the creature, so a game with none asks nothing more of a creature than
+    /// [`RuleKind::CantAttack`] does.
+    ///
+    /// [CR 508.1c]: https://yawgatog.com/resources/magic-rules/#R5081c
+    CreaturesCantAttack,
 }
 
 impl RuleKind {
@@ -259,9 +197,13 @@ impl RuleKind {
         self as usize
     }
 
-    const COUNT: usize = Self::Goaded as usize + 1;
+    const COUNT: usize = Self::CreaturesCantAttack as usize + 1;
 
     /// The kind of change `rule` is, or the part of it no code reads.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "every pair of change and time is classified explicitly"
+    )]
     pub fn of(rule: &RuleChange) -> Result<RuleKind, Unchecked> {
         let for_controller = |kind| {
             if matches!(rule.players, Players::You) {
@@ -312,6 +254,19 @@ impl RuleKind {
                 },
                 When::Never,
             ) => for_controller(RuleKind::CantAttack),
+            // "Creatures you control can't attack": the filter says whose creatures, read for
+            // the controller of the permanent with the ability, so the change is for "you".
+            (
+                Governed::Attack {
+                    attackers:
+                        Objects::All {
+                            zone: Zone::Battlefield,
+                            ..
+                        },
+                    unless_defender_controls: None,
+                },
+                When::Never,
+            ) => for_controller(RuleKind::CreaturesCantAttack),
             // Mana abilities are activated while a cost is paid, which reads no rule change.
             (
                 Governed::ActivateAbilities {
@@ -508,6 +463,10 @@ pub(crate) struct RuleChanges {
     of_every_spell: Rules,
     /// Those of a kind that applies to players ([`RuleKind::of_players`]).
     of_players: Rules,
+    /// Those that keep creatures from attacking, of either kind ([`RuleKind::CantAttack`],
+    /// [`RuleKind::CreaturesCantAttack`]), so that a declaration of attackers in a game with
+    /// none tests one set.
+    restricting_attacks: Rules,
     /// For each, the condition of the static ability that makes it for its own permanent,
     /// if it has one ([`RuleChanges::keep_condition`]).
     conditions: Vec<Option<&'static Condition>>,
@@ -534,6 +493,9 @@ impl RuleChanges {
         }
         if kind.of_players() {
             self.of_players = self.of_players.with(id);
+        }
+        if matches!(kind, RuleKind::CantAttack | RuleKind::CreaturesCantAttack) {
+            self.restricting_attacks = self.restricting_attacks.with(id);
         }
         Ok(id)
     }
@@ -622,6 +584,11 @@ impl RuleChanges {
     #[inline]
     pub(crate) fn of_players(&self) -> Rules {
         self.of_players
+    }
+
+    #[inline]
+    pub(crate) fn restricting_attacks(&self) -> Rules {
+        self.restricting_attacks
     }
 }
 

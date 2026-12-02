@@ -314,6 +314,8 @@ fn replacement(event: Replaced) -> Vec<Recipe> {
             Recipe::Attack(P0),
             Recipe::Attack(P1),
         ],
+        // Damage to a player: a burn spell, or an attack by either side.
+        Replaced::DamageTo(_) => vec![Recipe::DamagePlayer, Recipe::Attack(P0), Recipe::Attack(P1)],
         Replaced::Tokens { .. } => vec![Recipe::CreateTokens(P0), Recipe::CreateTokens(P1)],
         // A planeswalker entering puts its loyalty counters on it by an effect.
         Replaced::Counters { .. } => vec![Recipe::CastPlaneswalker],
@@ -626,6 +628,7 @@ mod tests {
             },
             Replaced::BeginTurn,
             Replaced::Damage,
+            Replaced::DamageTo(Players::You),
             Replaced::Tokens {
                 players: Players::You,
             },

@@ -55,6 +55,17 @@ impl Ctx {
     }
 }
 
+impl Ctx {
+    /// The clause of a static prevention of all damage to players
+    /// ([`crate::Replaced::DamageTo`]): "prevent all damage that would be dealt to you".
+    pub(super) fn prevented_to(&mut self, players: Players) -> String {
+        format!(
+            "prevent all damage that would be dealt to {}",
+            self.player(players)
+        )
+    }
+}
+
 /// The clause of a replacement that multiplies damage ([`crate::Rewrite::Multiply`]): "if a
 /// source would deal damage to a permanent or player, it deals double that damage to that
 /// permanent or player instead".

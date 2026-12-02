@@ -175,6 +175,7 @@ impl Effect {
             | Effect::ExtraTurn(..)
             | Effect::AdditionalStep(_)
             | Effect::AdditionalPhases { .. }
+            | Effect::CumulativeUpkeep
             | Effect::EndTurn => false,
         }
     }

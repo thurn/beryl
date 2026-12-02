@@ -383,7 +383,12 @@ impl Ctx {
         unless_defender_controls: Option<Filter>,
         when: When,
     ) -> String {
-        let creatures = self.objects(attackers);
+        // "Creatures you control can't attack.": a rule about a set names it without "all".
+        let creatures = if let Objects::All { filter, .. } = attackers {
+            self.noun(filter, Kind::Permanent).plural(Kind::Permanent)
+        } else {
+            self.objects(attackers)
+        };
         let unless = unless_defender_controls.map_or(String::new(), |filter| {
             let permanent = self
                 .noun(filter, Kind::Permanent)

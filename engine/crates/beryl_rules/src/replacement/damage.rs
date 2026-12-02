@@ -1,6 +1,6 @@
 //! Damage proposed before it is dealt, and the replacement and prevention effects that
-//! modify it ([CR 616.1]): protection, prevention shields from the Effects store, and static
-//! abilities that multiply damage.
+//! modify it ([CR 616.1]): protection, prevention shields from the Effects store, static
+//! abilities that prevent all damage to players, and static abilities that multiply damage.
 //!
 //! Implements: CR 615.6, CR 615.9, CR 615.12, CR 702.16e, CR 702.16j
 //!
@@ -124,9 +124,9 @@ enum Key<S> {
 /// What an effect that applies does to the damage.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Change {
-    /// Prevents all of it: protection, or a shield for the next time (see [CR 615.8]): "These
-    /// effects prevent the next instance of damage from that source, regardless of how much
-    /// damage that is."
+    /// Prevents all of it: protection, a static ability that prevents all damage to a player,
+    /// or a shield for the next time (see [CR 615.8]): "These effects prevent the next instance
+    /// of damage from that source, regardless of how much damage that is."
     ///
     /// [CR 615.8]: https://yawgatog.com/resources/magic-rules/#R6158
     PreventAll,
@@ -179,7 +179,10 @@ fn replaced<L: Layout>(game: &mut Game<'_, L>, mut p: Damage<L>) -> Result<Damag
         };
         applied.push(Some(c.key))?;
         p.amount = match c.change {
-            Change::PreventAll if matches!(c.key, Key::Protection) => L::Count::default(),
+            // Protection and a static ability are no shields, and nothing of them is used up.
+            Change::PreventAll if matches!(c.key, Key::Protection | Key::Ability(..)) => {
+                L::Count::default()
+            }
             Change::PreventAll | Change::PreventSome => {
                 p.amount - game.state.prevent_with(c.at, p.amount)
             }
@@ -224,6 +227,12 @@ fn candidates<L: Layout>(
                 shown: None,
             })?;
         }
+        if let Recipient::Player(player) = p.to
+            && s.replacing()
+                .is_some_and(|r| r.replaces(ReplacementKind::Damage))
+        {
+            prevented_to_player(s, t, player, &mut add)?;
+        }
         if s.has_prevention_shields() {
             for shield in s.shields_on(subject(p.to)) {
                 if applies(s, t, p, shield) {
@@ -262,6 +271,40 @@ fn candidates<L: Layout>(
         }
     }
     Ok(found)
+}
+
+/// Adds the static abilities that prevent all damage that would be dealt to `player`
+/// ([`Replaced::DamageTo`]): "Prevent all damage that would be dealt to you." Its players are
+/// read for the controller of the permanent with the ability. Out of line: only a game with
+/// such a card or a damage multiplier comes here.
+#[cold]
+#[inline(never)]
+fn prevented_to_player<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    add: &mut impl FnMut(Candidate<L::Slot>) -> Result<(), Full>,
+) -> Result<(), Full> {
+    let prevents = |_, a: &Ability, r: &Replacement| match *r {
+        Replacement {
+            replaces: Replaced::DamageTo(players),
+            rewrite: Rewrite::PreventAll,
+        } if a.kind() == AbilityKind::Replacement => Some(players),
+        _ => None,
+    };
+    for (slot, ability, a, players) in super::replacements(s, t, ReplacementKind::Damage, prevents)
+    {
+        if crate::filter::is_for(&players, player, s.controller(slot)) {
+            crate::coverage::hit(a);
+            add(Candidate {
+                key: Key::Ability(slot, ability),
+                change: Change::PreventAll,
+                at: 0,
+                shown: Some(slot),
+            })?;
+        }
+    }
+    Ok(())
 }
 
 /// Whether a rule change makes damage unpreventable for everyone. It is in force for the
@@ -468,6 +511,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         | Effect::LoseGame(_)
         | Effect::ControlPlayer(_)
         | Effect::RestartGame { .. }
+        | Effect::CumulativeUpkeep
         | Effect::EndTurn
         | Effect::AdditionalStep(_)
         | Effect::AdditionalPhases { .. }

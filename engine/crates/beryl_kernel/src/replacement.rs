@@ -74,6 +74,10 @@ pub fn replaces_draws(ability: &Ability) -> bool {
 /// The kinds of event the static abilities of a card's faces replace ([`Replaces`]), or the
 /// first replacement of its faces the engine cannot apply. A replacement of how its own
 /// permanent enters is found from the entering object's face, so it adds no kind.
+#[allow(
+    clippy::too_many_lines,
+    reason = "every pair of event and rewrite is classified explicitly"
+)]
 pub(crate) fn check(def: &CardDef) -> Result<Replaces, Unreplaced> {
     let mut mask = Replaces::NONE;
     for ability in def.faces.iter().flat_map(|face| face.abilities) {
@@ -124,6 +128,12 @@ pub(crate) fn check(def: &CardDef) -> Result<Replaces, Unreplaced> {
             (Replaced::Damage, Rewrite::Multiply(n)) if n > 1 => {
                 mask = mask | ReplacementKind::Damage;
             }
+            (Replaced::DamageTo(players), Rewrite::PreventAll) => {
+                if !reads(&players) {
+                    return Err(Unreplaced::Players);
+                }
+                mask = mask | ReplacementKind::Damage;
+            }
             (Replaced::Tokens { players }, Rewrite::Multiply(n)) if n > 1 => {
                 if !reads(&players) {
                     return Err(Unreplaced::Players);
@@ -151,6 +161,7 @@ pub(crate) fn check(def: &CardDef) -> Result<Replaces, Unreplaced> {
                 | Replaced::Enters { .. }
                 | Replaced::BeginTurn
                 | Replaced::Damage
+                | Replaced::DamageTo(_)
                 | Replaced::Tokens { .. }
                 | Replaced::Counters { .. },
                 Rewrite::None
@@ -167,6 +178,7 @@ pub(crate) fn check(def: &CardDef) -> Result<Replaces, Unreplaced> {
                 | Rewrite::Choose(_)
                 | Rewrite::Multiply(_)
                 | Rewrite::Plus(_)
+                | Rewrite::PreventAll
                 | Rewrite::EnterAsCopy { .. },
             ) => return Err(Unreplaced::Rewrite),
         }

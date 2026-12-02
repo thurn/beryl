@@ -381,6 +381,12 @@ impl Ctx {
                 super::phases::additional_phases(after, phases)
             }
             Effect::EndTurn | Effect::RestartGame { .. } => self.end_or_restart(effect),
+            // The keyword line says the whole ability; this is its reminder's effect.
+            Effect::CumulativeUpkeep => vec![
+                format!("put an age counter on {}", self.this),
+                "then sacrifice it unless you pay its upkeep cost for each age counter on it"
+                    .to_owned(),
+            ],
             Effect::ExtraTurn(player, ability) => self.extra_turn(player, ability),
             Effect::ControlPlayer(player) => self.control_player(player),
             Effect::Subgame => vec![

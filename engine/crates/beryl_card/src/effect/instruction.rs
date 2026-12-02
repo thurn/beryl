@@ -50,19 +50,17 @@ pub enum Effect {
     /// "[Effect] unless [player] pays [cost]", or "unless [player] [does something else]"
     /// ([CR 118.12a](https://yawgatog.com/resources/magic-rules/#R11812a)): "This means the
     /// same thing as '[A player may do something else]. If [that player doesn't], [do
-    /// something].'" What the player may do is a cost
-    /// ([CR 118.12](https://yawgatog.com/resources/magic-rules/#R11812)): "The action [do
-    /// something] is a cost, paid when the spell or ability resolves." A player who cannot
-    /// pay is not asked ([CR 118.3](https://yawgatog.com/resources/magic-rules/#R1183)).
-    ///
-    /// The engine takes two costs as an effect resolves: mana alone, and the discard of one
-    /// card from the player's hand that a filter accepts
+    /// something].'" What the player may do is a cost paid as it resolves (see CR 118.12), and a
+    /// player who cannot pay is not asked (see CR 118.3). The engine takes mana alone, life
+    /// alone, or the discard of one card from the player's hand that a filter accepts
     /// ([`crate::Malformed::Cost`]).
     Unless {
         effect: &'static Effect,
         player: Players,
         cost: Cost,
     },
+    /// Cumulative upkeep's effect, with its ability's cost ([`crate::Ability::cumulative_upkeep`]).
+    CumulativeUpkeep,
     /// "Each [player] [effect]", where the effect differs by player: within it,
     /// [`Players::ThatPlayer`] is the player it is being done for. The players take their
     /// turns at it in turn order from the active player

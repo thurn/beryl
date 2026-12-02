@@ -6,17 +6,18 @@
 //!
 //! The cost of a spell or an ability is paid as it is cast or activated, by the engine's
 //! casting steps. What is here is the cost an effect names ([`Effect::Unless`]), which a
-//! player pays or declines in the middle of a resolution: mana ([`may_pay`]), or the discard
-//! of a card ([`may_discard`]).
+//! player pays or declines in the middle of a resolution: mana ([`may_pay`]), life
+//! ([`may_pay_life`]), or the discard of a card ([`may_discard`]).
 
 use beryl_card::{Chosen, Cost, CostAction, CostPart, CounterKind, Effect, Measure};
+use beryl_kernel::Number as _;
 
 use crate::actions::discard;
 use crate::bitboard::Bitboard;
 use crate::card::{Flow, ManaCost, Part, Players, Prompt, Purpose, Stop};
 use crate::decision::{OPTIONS, Opt};
 use crate::filter::Evaluate;
-use crate::game::Game;
+use crate::game::{Game, life};
 use crate::ids::Seat;
 use crate::interpret::choices;
 use crate::interpret::{Outcome, Run, no_primitive};
@@ -64,6 +65,40 @@ pub fn may_pay<L: Layout>(
     });
     Ok(true)
 }
+
+/// `player` pays `amount` life or does not, as an effect offers (CR 118.12). They are asked
+/// `prompt` with the amount, and pay on a yes. A player who cannot pay is not asked
+/// ([CR 118.3](https://yawgatog.com/resources/magic-rules/#R1183)): "A player can't pay a cost
+/// without having the necessary resources to pay it fully." Paying life is losing it
+/// (see [CR 119.4](https://yawgatog.com/resources/magic-rules/#R1194)): "If a player pays life, the
+/// payment is subtracted from their life total; in other words, the player loses that much
+/// life." It is not damage. Returns whether they paid.
+#[cold]
+#[inline(never)]
+pub(crate) fn may_pay_life<L: Layout>(
+    game: &mut Game<'_, L>,
+    resolution: &mut Resolution<'_, L>,
+    player: Seat,
+    amount: L::Life,
+    prompt: Prompt,
+) -> Result<bool, Stop> {
+    let none = Bitboard::EMPTY;
+    let count = u16::try_from(amount.to_i64()).map_err(|_| crate::fixed::Full)?;
+    if !life::can_pay_total(game.state, game.table, player, amount)
+        || !choices::yes_no(game, resolution, player, prompt.count(count), none)?
+    {
+        return Ok(false);
+    }
+    life::lose(game, player, amount)?;
+    game.sink.note(Event::ResolutionPayment {
+        player,
+        item: resolution.entry.clone(),
+    });
+    Ok(true)
+}
+
+/// Whether to pay life so that an [`Effect::Unless`] does not happen.
+pub(crate) const UNLESS_LIFE: Prompt = Prompt::new(Purpose::UnlessPaysLife);
 
 /// A player who can pay may remove their own counters (CR 118.12 and see
 /// CR 107.14). The outcome records whether they did, for a reflexive trigger.
@@ -204,8 +239,9 @@ pub(crate) const UNLESS: Prompt = Prompt::new(Purpose::UnlessPays);
 /// With no such player, no one pays. The outcome is the effect's, or nothing when the cost
 /// was paid.
 ///
-/// The cost is mana alone, or the discard of one card that a filter accepts for the player
-/// ("unless you discard a basic land card"); the definition check refuses any other.
+/// The cost is mana alone, life alone ("unless you pay 4 life"), or the discard of one card
+/// that a filter accepts for the player ("unless you discard a basic land card"); the
+/// definition check refuses any other.
 pub(crate) fn unless_instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
     effect: &'static Effect,
@@ -217,6 +253,10 @@ pub(crate) fn unless_instruction<L: Layout>(
         (Some(player), []) => {
             let (game, resolution) = run.resolving();
             may_pay(game, resolution, player, cost.mana, UNLESS)?
+        }
+        (Some(player), [CostPart::Life(n)]) if cost.mana.is_zero() => {
+            let (game, resolution) = run.resolving();
+            may_pay_life(game, resolution, player, L::Life::from(*n), UNLESS_LIFE)?
         }
         (
             Some(player),
@@ -373,6 +413,7 @@ fn discards_of<L: Layout>(
         | Effect::LoseGame(_)
         | Effect::ControlPlayer(_)
         | Effect::RestartGame { .. }
+        | Effect::CumulativeUpkeep
         | Effect::EndTurn
         | Effect::AdditionalStep(_)
         | Effect::AdditionalPhases { .. }

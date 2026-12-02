@@ -10,5 +10,6 @@
 //!
 //! Implements: none. Groups rules modules for keyword abilities.
 
+pub mod cumulative_upkeep;
 pub mod flashback;
 pub mod miracle;

@@ -81,6 +81,9 @@ impl Ctx {
                 "if you would begin your turn while {this} is tapped, you may skip that turn instead. If you do, untap {this}"
             )],
             (Replaced::Damage, Rewrite::Multiply(n)) => vec![super::prevention::multiplied(n)],
+            (Replaced::DamageTo(players), Rewrite::PreventAll) => {
+                vec![self.prevented_to(players)]
+            }
             (
                 Replaced::Tokens { .. } | Replaced::Counters { .. },
                 Rewrite::Multiply(_) | Rewrite::Plus(_),
@@ -94,6 +97,7 @@ impl Ctx {
                 | Replaced::Enters { .. }
                 | Replaced::BeginTurn
                 | Replaced::Damage
+                | Replaced::DamageTo(_)
                 | Replaced::Tokens { .. }
                 | Replaced::Counters { .. },
                 Rewrite::None
@@ -102,7 +106,8 @@ impl Ctx {
                 | Rewrite::Instead
                 | Rewrite::Dredge(_)
                 | Rewrite::Multiply(_)
-                | Rewrite::Plus(_),
+                | Rewrite::Plus(_)
+                | Rewrite::PreventAll,
             ) => self.body(ability.body()),
         };
         if let Some(&condition) = ability.condition() {
@@ -219,7 +224,8 @@ impl Ctx {
             | Replaced::PutInto(..)
             | Replaced::Enters { .. }
             | Replaced::BeginTurn
-            | Replaced::Damage => String::new(),
+            | Replaced::Damage
+            | Replaced::DamageTo(_) => String::new(),
         }
     }
 
@@ -317,6 +323,7 @@ impl Count {
             | Rewrite::Instead
             | Rewrite::Dredge(_)
             | Rewrite::Choose(_)
+            | Rewrite::PreventAll
             | Rewrite::EnterAsCopy { .. } => Count::Plus(0),
         }
     }

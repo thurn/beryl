@@ -126,6 +126,7 @@ impl Effect {
             | Effect::AdditionalStep(_)
             | Effect::Subgame
             | Effect::AdditionalPhases { .. }
+            | Effect::CumulativeUpkeep
             | Effect::EndTurn => Operands::NONE,
             Effect::ChangeMana { change, .. } => match change {
                 crate::ManaChange::Adds {

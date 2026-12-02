@@ -91,6 +91,7 @@ impl Change {
             | Rewrite::Instead
             | Rewrite::Dredge(_)
             | Rewrite::Choose(_)
+            | Rewrite::PreventAll
             | Rewrite::EnterAsCopy { .. } => None,
         }
     }

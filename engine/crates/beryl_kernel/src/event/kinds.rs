@@ -179,7 +179,7 @@ pub enum ReplacementKind {
     /// An object being put into a zone (`beryl_card`'s `Replaced::PutInto`), or entering the
     /// battlefield (`Replaced::Enters`).
     Move,
-    /// Damage (`beryl_card`'s `Replaced::Damage`).
+    /// Damage (`beryl_card`'s `Replaced::Damage` and `Replaced::DamageTo`).
     Damage,
     /// A player beginning a turn (`beryl_card`'s `Replaced::BeginTurn`).
     BeginTurn,

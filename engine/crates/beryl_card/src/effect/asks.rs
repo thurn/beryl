@@ -44,6 +44,7 @@ impl Effect {
             | Effect::MayCast { .. }
             // State-based actions can ask which legendary permanent to keep.
             | Effect::RestartGame { .. }
+            | Effect::CumulativeUpkeep
             | Effect::EndTurn
             | Effect::PutIntoLibrary {
                 position:
@@ -278,6 +279,7 @@ impl Effect {
             | Effect::LoseGame(_)
             | Effect::ControlPlayer(_)
             | Effect::RestartGame { .. }
+            | Effect::CumulativeUpkeep
             | Effect::EndTurn
             | Effect::AdditionalStep(_)
             | Effect::AdditionalPhases { .. }

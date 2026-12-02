@@ -190,6 +190,50 @@ fn attack_cost_of_makers<L: Layout>(
     Ok(total)
 }
 
+/// Whether a static ability of some permanent says the creature in `slot` can't attack, as
+/// "Creatures you control can't attack." says ([`RuleKind::CreaturesCantAttack`], see
+/// [CR 508.1c]): "The active player checks each creature they control to see whether it's
+/// affected by any restrictions". The filter is read for the controller of the permanent with
+/// the ability, through the words of its text. One test while no card of the game says it.
+///
+/// [CR 508.1c]: https://yawgatog.com/resources/magic-rules/#R5081c
+#[inline]
+pub(crate) fn forbidden_by_a_permanent<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+) -> bool {
+    let of_kind = t.rules_of(RuleKind::CreaturesCantAttack);
+    !of_kind.is_empty() && forbidden_by_makers(s, t, slot, of_kind)
+}
+
+/// [`forbidden_by_a_permanent`] in a game whose cards can say it: the permanents whose static
+/// abilities make one of `of_kind` whose condition holds and whose filter accepts the creature.
+#[cold]
+#[inline(never)]
+fn forbidden_by_makers<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    of_kind: Rules,
+) -> bool {
+    let lost = s.any_abilities_lost();
+    s.permanents_with_derived().any(|(maker, d)| {
+        object_rules(s, t, maker).common(of_kind).iter().any(|id| {
+            let Governed::Attack {
+                attackers: beryl_card::Objects::All { filter, .. },
+                ..
+            } = t.rule(id).what
+            else {
+                unreachable!("a rule change of the kind that forbids a set of creatures to attack");
+            };
+            (!lost || maker_of(s, t, maker, id).is_some())
+                && own_condition_holds(s, t, maker, id)
+                && filter.matches(s, t, slot, d.controller, &s.words_of(maker))
+        })
+    })
+}
+
 /// `cost` paid `n` times: what `n` creatures attacking the same player cost. [`Full`] if the
 /// total has more of a symbol than a cost holds.
 pub(crate) fn times(cost: ManaCost, n: u32) -> Result<ManaCost, Full> {

@@ -191,6 +191,7 @@ pub(super) fn entering<L: Layout>(
             | Rewrite::Dredge(_)
             | Rewrite::MaySkipTurnToUntap
             | Rewrite::Multiply(_)
+            | Rewrite::PreventAll
             | Rewrite::Plus(_) => continue,
         }
         crate::coverage::hit(ability);
@@ -335,6 +336,7 @@ fn copy_to_enter<L: Layout>(
                 | Rewrite::Choose(_)
                 | Rewrite::MaySkipTurnToUntap
                 | Rewrite::Multiply(_)
+                | Rewrite::PreventAll
                 | Rewrite::Plus(_) => None,
             })
     else {
@@ -441,6 +443,7 @@ fn life_asked(face: &crate::card::Face) -> Option<(AbilityIx, u8)> {
             | Rewrite::Choose(_)
             | Rewrite::MaySkipTurnToUntap
             | Rewrite::Multiply(_)
+            | Rewrite::PreventAll
             | Rewrite::Plus(_)
             | Rewrite::EnterAsCopy { .. } => None,
         })
@@ -526,6 +529,7 @@ fn chooses(face: &crate::card::Face) -> Option<(AbilityIx, ChosenKind)> {
             | Rewrite::Dredge(_)
             | Rewrite::MaySkipTurnToUntap
             | Rewrite::Multiply(_)
+            | Rewrite::PreventAll
             | Rewrite::Plus(_)
             | Rewrite::EnterAsCopy { .. } => None,
         })

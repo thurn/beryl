@@ -267,6 +267,7 @@ impl Ability {
             Some(
                 Replaced::Draw(players, _)
                 | Replaced::DrawOfAny(players)
+                | Replaced::DamageTo(players)
                 | Replaced::Tokens { players },
             ) => {
                 players.walk(visit);
@@ -698,6 +699,7 @@ impl Effect {
                 | Effect::LoseGame(_)
                 | Effect::ControlPlayer(_)
                 | Effect::RestartGame { .. }
+                | Effect::CumulativeUpkeep
                 | Effect::EndTurn
                 | Effect::AdditionalStep(_)
                 | Effect::AdditionalPhases { .. }
