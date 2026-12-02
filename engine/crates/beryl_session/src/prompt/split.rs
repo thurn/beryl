@@ -103,7 +103,7 @@ impl Split {
         // An order of one pile has the words of its ends where a split has its piles' names.
         let rising = end_words(record).is_some();
         let [to_label, rest_label] = if rising {
-            (record.places).map(|place| pile_word(purpose, place).to_owned())
+            (record.places).map(|place| pile_word(purpose, place).text.to_owned())
         } else {
             prompt.words.piles.clone()
         };

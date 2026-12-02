@@ -5,9 +5,10 @@
 //!
 //! # Arena's words
 //!
-//! The words are MTG Arena's, exactly, case and punctuation too. Each entry cites
-//! the moments of the recordings that show them, as `<recording id> <time>` for
-//! `just video film`: two recordings where two show it. Three things hold throughout:
+//! The words are MTG Arena's, exactly, case and punctuation too. Each string is a [`Worded`],
+//! which carries its [`Source`]: the moments of the recordings that show it, as
+//! `<recording id> <time>` for `just video film` (two recordings where two show it), or that
+//! it is composed. Three things hold throughout:
 //!
 //! - A browser has a heading and a line under it. The title is the one that asks: the line
 //!   where it is a sentence of rules text ("Put two of them into your hand."), the heading
@@ -22,9 +23,9 @@
 //!   otherwise the entry says what Arena says of any card ("Search for a card.") or is
 //!   composed from it.
 //!
-//! An entry marked *composed* is not in the recordings: it is put together from the nearest
-//! one that is, and `data/ui-conventions.json` lists it under "Not seen in Arena"
-//! (`ui_conventions_quotes_the_tables_composed_words` holds the two together).
+//! A composed string is not in the recordings: it is put together from the nearest one that
+//! is, and an entry of `data/ui-conventions.json` whose name begins "Words:" quotes it
+//! (`ui_conventions_quotes_every_composed_word` holds the two together).
 //!
 //! # Holes
 //!
@@ -43,98 +44,168 @@
 //!   plural's letter unless one is picked: the prompt's state, left as written for whoever
 //!   holds it.
 
-use beryl_engine::Zone;
-use beryl_engine::card::{Part, Place, Prompt, Purpose};
+use beryl_engine::card::{Place, Purpose};
 
 mod chooser;
 mod holes;
 mod piles;
 mod priority;
+mod purposes;
 mod ways;
 use chooser::SUBMIT;
 pub(super) use chooser::{GRAVEYARD_AURA_TARGET, GRAVEYARD_TABS, GRAVEYARD_TARGET, SUBMIT_NONE};
 pub(crate) use holes::Holes;
 pub(crate) use piles::{end_words, pile_word};
 pub(crate) use priority::{PassLeads, pass_words};
+pub(crate) use purposes::wording;
 pub(crate) use ways::companion_action;
 pub(super) use ways::{
     KICKER_OPTIONS, TAP_FOR_IMPROVISE, cast_caption, improvise_caption, improvise_mana_label,
 };
 
-/// A purpose's words: templates, each empty where the prompt has no such thing.
+/// Where a prompt's words come from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Source {
+    /// Arena's words, at these moments of its recordings, each `<recording id> <time>`.
+    Seen(&'static [&'static str]),
+    /// Words Arena does not show, put together from the nearest that it does.
+    Composed,
+}
+
+/// A string of a prompt, a template whose holes are filled by [`Holes`], with its source.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Worded {
+    pub text: &'static str,
+    pub source: Source,
+}
+
+/// Arena's words `text`, shown at the moments `at`.
+pub(crate) const fn seen(text: &'static str, at: &'static [&'static str]) -> Worded {
+    Worded {
+        text,
+        source: Source::Seen(at),
+    }
+}
+
+/// The composed words `text`.
+pub(crate) const fn composed(text: &'static str) -> Worded {
+    Worded {
+        text,
+        source: Source::Composed,
+    }
+}
+
+/// No words: the prompt has no such thing.
+const BLANK: Worded = seen("", &[]);
+
+/// A purpose's words, each blank where the prompt has no such thing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Wording {
     /// What the prompt asks.
-    pub title: &'static str,
+    pub title: Worded,
     /// The line under the title that says how to answer, where Arena draws one: "Click an
     /// option below to select it." under "Choose One".
-    pub subtitle: &'static str,
+    pub subtitle: Worded,
     /// What it asks when a hole of its title has nothing to fill it: a card with no name the
     /// viewer knows, a cost of no mana.
-    pub unnamed: &'static str,
+    pub unnamed: Worded,
     /// The button that answers with what is picked.
-    pub confirm: &'static str,
+    pub confirm: Worded,
     /// That button where the prompt takes several and counts them.
-    pub counted: &'static str,
+    pub counted: Worded,
     /// The button that answers with nothing.
-    pub decline: &'static str,
+    pub decline: Worded,
     /// The button that answers yes, and the one that answers no.
-    pub yes: &'static str,
-    pub no: &'static str,
+    pub yes: Worded,
+    pub no: Worded,
     /// The button that answers as the session suggests: the payment it worked out, every
     /// creature that can attack.
-    pub auto: &'static str,
+    pub auto: Worded,
+}
+
+#[cfg(test)]
+impl Wording {
+    /// Every string of the wording, blank or not.
+    pub(crate) const fn all(&self) -> [Worded; 9] {
+        [
+            self.title,
+            self.subtitle,
+            self.unnamed,
+            self.confirm,
+            self.counted,
+            self.decline,
+            self.yes,
+            self.no,
+            self.auto,
+        ]
+    }
 }
 
 const NONE: Wording = Wording {
-    title: "",
-    subtitle: "",
-    unnamed: "",
-    confirm: "",
-    counted: "",
-    decline: "",
-    yes: "",
-    no: "",
-    auto: "",
+    title: BLANK,
+    subtitle: BLANK,
+    unnamed: BLANK,
+    confirm: BLANK,
+    counted: BLANK,
+    decline: BLANK,
+    yes: BLANK,
+    no: BLANK,
+    auto: BLANK,
 };
 
-/// The filter under "Choose One" on an opponent's hand (`3SEgIYXJgdQ 6:33.0, 8:39.0`).
-pub(super) const CHOOSE_FROM_HAND: &str = "Choose {what}.";
+/// The filter under "Choose One" on an opponent's hand.
+pub(super) const CHOOSE_FROM_HAND: Worded = seen(
+    "Choose {what}.",
+    &["3SEgIYXJgdQ 6:33.0", "3SEgIYXJgdQ 8:39.0"],
+);
 
-/// A choice from cards revealed to both players, rather than looked at in private
-/// (`FGsR_FGChOU` 37:08.0: "Choose One" over "Put a permanent card into your hand?").
+/// A choice from cards revealed to both players, rather than looked at in private: "Choose
+/// One" over "Put a permanent card into your hand?".
 pub(super) const CHOOSE_FROM_REVEAL: Wording = Wording {
-    subtitle: "Put {what} into your hand?",
-    ..picks("Choose One")
+    subtitle: seen("Put {what} into your hand?", &["FGsR_FGChOU 37:08.0"]),
+    ..picks(seen("Choose One", &["FGsR_FGChOU 37:08.0"]))
 };
 
-/// The button under a browser that arranges: a scry (`IHPV6yRaFlk 19:58.0`), an order of
-/// triggers (`UrGalw_f35w 56:30.5`), a mulligan's cards (`0VsYGs88NXA 54:21.5`).
-const DONE: &str = "Done";
+/// The button under a browser that arranges: a scry, an order of triggers, a mulligan's cards.
+const DONE: Worded = seen(
+    "Done",
+    &[
+        "IHPV6yRaFlk 19:58.0",
+        "UrGalw_f35w 56:30.5",
+        "0VsYGs88NXA 54:21.5",
+    ],
+);
 
-/// Heading and button of a private look (2VW6ZzmS8U4 8:43.0, 12:35.0).
-pub(crate) const SEEN_CARDS: (&str, &str) = ("Seen Cards", DONE);
+/// Heading and button of a private look.
+pub(crate) const SEEN_CARDS: (Worded, Worded) = (
+    seen("Seen Cards", &["2VW6ZzmS8U4 8:43.0", "2VW6ZzmS8U4 12:35.0"]),
+    DONE,
+);
 
-/// The buttons of a "may": "Exile that card from your graveyard?" (`3sEoP_s4DQE 17:44.0`,
-/// `5UHzpVvUkfI 25:00.5`), "Search your library for an artifact card with mana value 1 or
-/// less?" (`gIhJjyoJ0_M 47:25.0`, `SswBO8aOOgc 42:35.5`).
-const TAKE_ACTION: &str = "Take Action";
+/// The buttons of a "may": "Exile that card from your graveyard?", "Search your library for an
+/// artifact card with mana value 1 or less?" (`gIhJjyoJ0_M 47:25.0`, `SswBO8aOOgc 42:35.5`).
+const TAKE_ACTION: Worded = seen(
+    "Take Action",
+    &["3sEoP_s4DQE 17:44.0", "5UHzpVvUkfI 25:00.5"],
+);
 
-/// The button that takes nothing: beside "Take Action" (as above), under a search
-/// (`SswBO8aOOgc 42:37.0`, `pE4XSNi-nZc 34:00.5`), under a look that may take a card
-/// (`IHPV6yRaFlk 28:19.5`, `qF4GF-vfc8Y 30:13.0`), under a card offered to cast
+/// The button that takes nothing: beside "Take Action", under a search, under a look that may
+/// take a card (`IHPV6yRaFlk 28:19.5`, `qF4GF-vfc8Y 30:13.0`), under a card offered to cast
 /// (`XYkigNjhINU 19:07.5`, `jD7VqaT8VC8 49:52.0`).
-const DECLINE: &str = "Decline";
+const DECLINE: Worded = seen("Decline", &["SswBO8aOOgc 42:37.0", "pE4XSNi-nZc 34:00.5"]);
 
-/// A spell copy's player target (`3SEgIYXJgdQ 44:52.0`, `tovCPHl-gOM 15:37.0`).
-pub(super) const RETARGET_PLAYER: &str = "Target a player.";
+/// A spell copy's player target.
+pub(super) const RETARGET_PLAYER: Worded = seen(
+    "Target a player.",
+    &["3SEgIYXJgdQ 44:52.0", "tovCPHl-gOM 15:37.0"],
+);
 
-/// "Auto Pay", under a cost being paid (`0VsYGs88NXA 20:46.0`, `SswBO8aOOgc 23:48.5`).
-const AUTO_PAY: &str = "Auto Pay";
+/// "Auto Pay", under a cost being paid.
+const AUTO_PAY: Worded = seen("Auto Pay", &["0VsYGs88NXA 20:46.0", "SswBO8aOOgc 23:48.5"]);
 
 /// A prompt that picks, with its title. Where picking nothing is an answer, submitting none
 /// gives it, unless the purpose has a word of its own for that.
-const fn picks(title: &'static str) -> Wording {
+const fn picks(title: Worded) -> Wording {
     Wording {
         title,
         confirm: SUBMIT,
@@ -145,7 +216,7 @@ const fn picks(title: &'static str) -> Wording {
 }
 
 /// A browser that arranges, with its title.
-const fn arranges(title: &'static str) -> Wording {
+const fn arranges(title: Worded) -> Wording {
     Wording {
         title,
         confirm: DONE,
@@ -154,7 +225,7 @@ const fn arranges(title: &'static str) -> Wording {
 }
 
 /// A "may", with its question.
-const fn may(title: &'static str) -> Wording {
+const fn may(title: Worded) -> Wording {
     Wording {
         title,
         yes: TAKE_ACTION,
@@ -164,551 +235,116 @@ const fn may(title: &'static str) -> Wording {
 }
 
 /// What a look at cards asks when it sends some of them to `to`: a question when taking none
-/// is allowed. Arena has the hand's ("Put one of them into your hand.", `3sEoP_s4DQE 56:54.0`,
-/// `qF4GF-vfc8Y 18:56.0`; "Put two of them into your hand.", `SN9QFe2kM4Y 27:05.0`), exile's
-/// ("Exile one of them.", `3sEoP_s4DQE 1:03:15.5`, `jD7VqaT8VC8 37:36.5`) and the library's
-/// ("Put one of them into your library.", `qF4GF-vfc8Y 40:12.5`: Beryl names the end the cards
-/// go to, "on top of your library" or "on the bottom of your library", because a look that
-/// sends one card to each end otherwise asks the same sentence twice), and ends a "may" with a
-/// question mark ("Reveal a noncreature, nonland card?", `IHPV6yRaFlk 28:19.5`,
-/// `iRr-GeSF0lI 31:13.0`; "Exile a nonland card?", `qF4GF-vfc8Y 30:13.0`). The graveyard's and
-/// the battlefield's are composed, and so is each question.
-const fn of_them(to: Place, asks: bool) -> &'static str {
+/// is allowed. Arena has the hand's ("Put one of them into your hand.", "Put two of them into
+/// your hand."), exile's ("Exile one of them.") and the library's ("Put one of them into your
+/// library.", `qF4GF-vfc8Y 40:12.5`: Beryl names the end the cards go to, "on top of your
+/// library" or "on the bottom of your library", because a look that sends one card to each end
+/// otherwise asks the same sentence twice), and ends a "may" with a question mark ("Reveal a
+/// noncreature, nonland card?", `IHPV6yRaFlk 28:19.5`, `iRr-GeSF0lI 31:13.0`; "Exile a nonland
+/// card?", `qF4GF-vfc8Y 30:13.0`). The library's, the graveyard's and the battlefield's are
+/// composed, and so is each question.
+const fn of_them(to: Place, asks: bool) -> Worded {
+    const HAND: &[&str] = &[
+        "3sEoP_s4DQE 56:54.0",
+        "qF4GF-vfc8Y 18:56.0",
+        "SN9QFe2kM4Y 27:05.0",
+    ];
     match (to, asks) {
-        (Place::Hand, false) => "Put {most:words} of them into your hand.",
-        (Place::Hand, true) => "Put {most:words} of them into your hand?",
-        (Place::Exile, false) => "Exile {most:words} of them.",
-        (Place::Exile, true) => "Exile {most:words} of them?",
-        (Place::Top | Place::OnTop, false) => "Put {most:words} of them on top of your library.",
-        (Place::Top | Place::OnTop, true) => "Put {most:words} of them on top of your library?",
-        (Place::Bottom, false) => "Put {most:words} of them on the bottom of your library.",
-        (Place::Bottom, true) => "Put {most:words} of them on the bottom of your library?",
-        (Place::Graveyard, false) => "Put {most:words} of them into your graveyard.",
-        (Place::Graveyard, true) => "Put {most:words} of them into your graveyard?",
-        (Place::Battlefield, false) => "Put {most:words} of them onto the battlefield.",
-        (Place::Battlefield, true) => "Put {most:words} of them onto the battlefield?",
-        // A browser's heading (`5UHzpVvUkfI 25:17.0`, `IHPV6yRaFlk 28:19.5`).
-        (Place::None, _) => "Choose One",
+        (Place::Hand, false) => seen("Put {most:words} of them into your hand.", HAND),
+        (Place::Hand, true) => composed("Put {most:words} of them into your hand?"),
+        (Place::Exile, false) => seen(
+            "Exile {most:words} of them.",
+            &["3sEoP_s4DQE 1:03:15.5", "jD7VqaT8VC8 37:36.5"],
+        ),
+        (Place::Exile, true) => composed("Exile {most:words} of them?"),
+        (Place::Top | Place::OnTop, false) => {
+            composed("Put {most:words} of them on top of your library.")
+        }
+        (Place::Top | Place::OnTop, true) => {
+            composed("Put {most:words} of them on top of your library?")
+        }
+        (Place::Bottom, false) => {
+            composed("Put {most:words} of them on the bottom of your library.")
+        }
+        (Place::Bottom, true) => {
+            composed("Put {most:words} of them on the bottom of your library?")
+        }
+        (Place::Graveyard, false) => composed("Put {most:words} of them into your graveyard."),
+        (Place::Graveyard, true) => composed("Put {most:words} of them into your graveyard?"),
+        (Place::Battlefield, false) => composed("Put {most:words} of them onto the battlefield."),
+        (Place::Battlefield, true) => composed("Put {most:words} of them onto the battlefield?"),
+        // A browser's heading.
+        (Place::None, _) => seen(
+            "Choose One",
+            &["5UHzpVvUkfI 25:17.0", "IHPV6yRaFlk 28:19.5"],
+        ),
     }
 }
 
 /// What a look at cards asks when the decision names the filter its one card passes, as
 /// [`of_them`] does with that card in place of "one of them": Arena's "Put an artifact,
-/// creature, enchantment, or land card onto the battlefield?" (`sybcO8S7x6A 26:33.5`,
-/// `nBj2ikeYCtk 17:02.5`) and "Exile a nonland card?" (`qF4GF-vfc8Y 30:13.0`). The others
-/// are composed on them. None where the look sends its cards nowhere.
-const fn of_what(to: Place, asks: bool) -> Option<&'static str> {
+/// creature, enchantment, or land card onto the battlefield?" and "Exile a nonland card?". The
+/// others are composed on them. None where the look sends its cards nowhere.
+const fn of_what(to: Place, asks: bool) -> Option<Worded> {
     Some(match (to, asks) {
-        (Place::Hand, false) => "Put {what} into your hand.",
-        (Place::Hand, true) => "Put {what} into your hand?",
-        (Place::Exile, false) => "Exile {what}.",
-        (Place::Exile, true) => "Exile {what}?",
-        (Place::Top | Place::OnTop, false) => "Put {what} on top of your library.",
-        (Place::Top | Place::OnTop, true) => "Put {what} on top of your library?",
-        (Place::Bottom, false) => "Put {what} on the bottom of your library.",
-        (Place::Bottom, true) => "Put {what} on the bottom of your library?",
-        (Place::Graveyard, false) => "Put {what} into your graveyard.",
-        (Place::Graveyard, true) => "Put {what} into your graveyard?",
-        (Place::Battlefield, false) => "Put {what} onto the battlefield.",
-        (Place::Battlefield, true) => "Put {what} onto the battlefield?",
+        (Place::Hand, false) => composed("Put {what} into your hand."),
+        (Place::Hand, true) => composed("Put {what} into your hand?"),
+        (Place::Exile, false) => composed("Exile {what}."),
+        (Place::Exile, true) => seen(
+            "Exile {what}?",
+            &["qF4GF-vfc8Y 30:13.0", "3SEgIYXJgdQ 15:20.8"],
+        ),
+        (Place::Top | Place::OnTop, false) => composed("Put {what} on top of your library."),
+        (Place::Top | Place::OnTop, true) => composed("Put {what} on top of your library?"),
+        (Place::Bottom, false) => composed("Put {what} on the bottom of your library."),
+        (Place::Bottom, true) => composed("Put {what} on the bottom of your library?"),
+        (Place::Graveyard, false) => composed("Put {what} into your graveyard."),
+        (Place::Graveyard, true) => composed("Put {what} into your graveyard?"),
+        (Place::Battlefield, false) => composed("Put {what} onto the battlefield."),
+        (Place::Battlefield, true) => seen(
+            "Put {what} onto the battlefield?",
+            &["sybcO8S7x6A 26:33.5", "nBj2ikeYCtk 17:02.5"],
+        ),
         (Place::None, _) => return None,
     })
 }
 
 /// A prompt that picks, titled `named` where the decision names what it takes and `plain`
 /// where it does not.
-const fn picks_named(named: Option<&'static str>, plain: &'static str) -> Wording {
+const fn picks_named(named: Option<Worded>, plain: Worded) -> Wording {
     match named {
         Some(title) => Wording {
             title,
             unnamed: plain,
-            ..picks("")
+            ..picks(BLANK)
         },
         None => picks(plain),
     }
 }
 
-/// A browser's heading for choosing `most` cards: "Choose One" (`5UHzpVvUkfI 25:17.0`,
-/// `3sEoP_s4DQE 27:04.5`), "Choose Two" (`I3Te0m1bBFw 29:36.5`, `SN9QFe2kM4Y 27:05.0`),
-/// "Choose 3" (`9-iWvWANENU 34:25.7`, `XYkigNjhINU 29:38.0`), "Choose 5" (`T83EnnSBzLA 8:58.1`).
-const fn choose_count(most: u16) -> &'static str {
-    match most {
-        0 | 1 => "Choose One",
-        2 => "Choose Two",
-        _ => "Choose {most}",
-    }
-}
+/// The heading that asks for one card of a browser.
+const CHOOSE_ONE: Worded = seen(
+    "Choose One",
+    &["5UHzpVvUkfI 25:17.0", "3sEoP_s4DQE 27:04.5"],
+);
 
-/// The words of the prompt `prompt` belongs to, whose cards lie in `zone`.
-#[allow(clippy::too_many_lines)]
-pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
-    let Prompt {
-        purpose,
-        part,
-        most,
-        places: [to, _],
-        ..
-    } = *prompt;
-    match purpose {
-        // The turn button passes, and says where passing leads: the prompt has no title.
-        // "Pass" on an opponent's turn (`0VsYGs88NXA 23:23.5`, `3sEoP_s4DQE 57:17.0`).
-        Purpose::Priority => Wording {
-            decline: "Pass",
-            ..NONE
-        },
-        // Arena words a target from its card: "Target a creature." (`0VsYGs88NXA 25:33.5`,
-        // `iRr-GeSF0lI 51:09.5`), "Target a player." (`0VsYGs88NXA 30:48.0`), and of a card
-        // that names none, "Choose any target." (`I3Te0m1bBFw 32:12.0`,
-        // `IEXcjBn3BXk 38:17.5`). The title is composed from that last. Up to one target is
-        // declined by submitting none. Arena takes a variable number of targets with the
-        // targets themselves ("Target any number of creatures.", `3sEoP_s4DQE 28:30.0`,
-        // `TbrYIs2juCw 26:58.5`; "Target any number of creatures and/or planeswalkers.",
-        // `rjPyWNcNT_Y 17:37.5`), and so does the prompt: the count the rules announce first
-        // (CR 601.2c) is the number picked, never a question of its own.
-        Purpose::Target => picks_named(
-            if most > 1 {
-                Some("Target {what}.")
-            } else {
-                None
-            },
-            "Choose a target.",
+/// A browser's heading for choosing `most` cards: "Choose One", "Choose Two", "Choose 3",
+/// "Choose 5".
+const fn choose_count(most: u16) -> Worded {
+    match most {
+        0 | 1 => CHOOSE_ONE,
+        2 => seen(
+            "Choose Two",
+            &["I3Te0m1bBFw 29:36.5", "SN9QFe2kM4Y 27:05.0"],
         ),
-        // Decline keeps the target. Submit 0 appears until a new target is selected
-        // (`3SEgIYXJgdQ 44:52.0`, `tovCPHl-gOM 15:37.0`).
-        Purpose::Retarget => Wording {
-            decline: DECLINE,
-            ..picks("Choose a target.")
-        },
-        // Choose One, gIhJjyoJ0_M 25:26.5. Choose 3, iRr-GeSF0lI 1:04:35.5.
-        Purpose::Modes => Wording {
-            title: if prompt.count == 1 {
-                "Choose One"
-            } else {
-                "Choose {count}"
-            },
-            subtitle: mode_subtitle(prompt.count > 1, false),
-            confirm: if prompt.count > 1 { DONE } else { "" },
-            ..NONE
-        },
-        // A browser's heading, over a line from the card: "Choose One" over "Put a card
-        // exiled with Currency Converter into its owner's graveyard." (`5UHzpVvUkfI 25:17.0`,
-        // `3sEoP_s4DQE 27:04.5`), "Choose Two" (`I3Te0m1bBFw 29:36.5`, `SN9QFe2kM4Y 27:05.0`),
-        // "Choose 3" (`XYkigNjhINU 29:38.0`, `krskVfn2v5Q 19:52.5`).
-        Purpose::Choose => picks(choose_count(most)),
-        // "Discard up to two cards?" with "Decline" and "Submit 0" (`GMOLhMTuijg 6:26.0`).
-        Purpose::Discard if prompt.count != 0 => Wording {
-            decline: DECLINE,
-            ..picks(match most {
-                1 => "Discard up to one card?",
-                _ => "Discard up to {most:words} cards?",
-            })
-        },
-        // Exact (`3sEoP_s4DQE 39:01.5`); basic land (`UrGalw_f35w 21:13.5`, UI exception 3).
-        Purpose::Discard => picks(match (part, most) {
-            (Part::Instead, _) => "Discard a basic land card or {most:words} cards.",
-            (_, 0 | 1) => "Discard a card.",
-            _ => "Discard {most:words} cards.",
-        }),
-        // Composed: no cleanup discard is recorded. Arena uses figures for calculated counts
-        // ("Discard 2 cards.", `WCknTZNbraE 24:09.0`; "Discard 3 cards.", `sMpAJ0HKDdg 36:38.5`).
-        Purpose::Cleanup => picks(match most {
-            0 | 1 => "Discard a card.",
-            _ => "Discard {most} cards.",
-        }),
-        // "Return 1 Card", over "Drag 1 card to the bottom of your library."
-        // (`0VsYGs88NXA 54:21.5`, `MnhyzykajXw 32:10.0`). The plural is composed.
-        Purpose::PutOnBottom => Wording {
-            counted: DONE,
-            decline: DONE,
-            ..arranges(match most {
-                0 | 1 => "Return 1 Card",
-                _ => "Return {most} Cards",
-            })
-        },
-        // `krskVfn2v5Q 27:53.0`, the one time the recordings show it.
-        Purpose::LegendRule => picks(
-            "Choose the legendary permanent that you wish to keep. All others will go to their \
-             owner's graveyard.",
+        _ => seen(
+            "Choose {most}",
+            &[
+                "9-iWvWANENU 34:25.7",
+                "XYkigNjhINU 29:38.0",
+                "T83EnnSBzLA 8:58.1",
+            ],
         ),
-        // Not seen in Arena, which orders permanents that enter together itself.
-        Purpose::EnterOrder => picks("Choose which enters first."),
-        // Not seen in Arena. Each pick goes under the cards left, so the first is the bottom
-        // card.
-        Purpose::PileOrder => picks("Choose the bottom card."),
-        // Not seen in Arena, which has no card with dredge. Declining lets the event happen
-        // as it would have, a draw.
-        Purpose::Replace => Wording {
-            decline: DECLINE,
-            ..picks("Choose an effect to apply.")
-        },
-        // A look at a graveyard that may return one card the filter describes to its hand:
-        // "Choose One" over "Return a non-Avatar creature card or a planeswalker card to your
-        // hand?", with Submit 0 and Decline (`6aai5sMxV1o 4:29.6`, `G-0349Izc0U 1:18.0`). The
-        // line for a filter with no words is composed from it.
-        Purpose::Look
-            if matches!(zone, Some(Zone::Graveyard)) && matches!(to, Place::Hand) && most <= 1 =>
-        {
-            Wording {
-                subtitle: "Return {what} to your hand?",
-                unnamed: "Return a card to your hand?",
-                decline: DECLINE,
-                ..picks("Choose One")
-            }
-        }
-        // Taking none is asked first (Part::Whether) and folded into the look, whose Decline
-        // then stands beside Submit (`IHPV6yRaFlk 28:19.5`, `qF4GF-vfc8Y 30:13.0`). A look
-        // that takes one card the filter describes names it, as in "Exile a nonartifact, nonland
-        // card?" (3SEgIYXJgdQ 15:20.80).
-        Purpose::Look => {
-            let asks = matches!(part, Part::Whether);
-            let named = if most <= 1 { of_what(to, asks) } else { None };
-            Wording {
-                decline: DECLINE,
-                ..picks_named(named, of_them(to, asks))
-            }
-        }
-        // "Choose Up To 4" over "Choose up to one card of each type.", with Submit counting
-        // the picks (`krskVfn2v5Q 23:44.5`, `AhTcvQ-lQQQ 12:51.5`). The first also has Decline.
-        Purpose::TakeByType => Wording {
-            subtitle: "Choose up to one card of each type.",
-            decline: DECLINE,
-            ..picks("Choose Up To {most}")
-        },
-        // "Search for a card." (`0VsYGs88NXA 26:43.0`, `TbrYIs2juCw 33:40.5`) is Arena's for
-        // a search that finds any card; it names what a narrower one finds ("Search for an
-        // artifact card with mana value 1 or less.", `SswBO8aOOgc 42:37.0`,
-        // `pE4XSNi-nZc 34:00.5`).
-        Purpose::Search => Wording {
-            decline: DECLINE,
-            ..picks_named(Some("Search for {what}."), "Search for a card.")
-        },
-        // "Untap up to two lands." (`gIhJjyoJ0_M 20:07.0`, `iRr-GeSF0lI 25:17.5`), "Untap up
-        // to six lands." (`yvNZVakbnrQ 21:53.5`). The purpose's one asker untaps lands.
-        Purpose::Untap => picks("Untap up to {most:words} lands."),
-        // Composed, as "Exile one of them." is said of cards looked at: only an opponent's
-        // manifest dread is in the recordings (`pE4XSNi-nZc 28:43.5`).
-        Purpose::ManifestDread => picks("Manifest one of them."),
-        // "Return an Island you control to its owner's hand.", with "Cancel" and a counted
-        // "Submit" (`sybcO8S7x6A 3:46.5–3:47.5`, `NTZ5XGRUVmg 2:20.5–2:21.5`).
-        // The unnamed singular and the plural titles are composed from that wording.
-        Purpose::ReturnToHandCost => {
-            if most <= 1 {
-                picks_named(
-                    Some("Return {what} you control to its owner's hand."),
-                    "Return a permanent you control to its owner's hand.",
-                )
-            } else {
-                picks_named(
-                    Some("Return {what} you control to their owners' hands."),
-                    "Return {most:words} permanents you control to their owners' hands.",
-                )
-            }
-        }
-        // "Sacrifice a nontoken creature." over the battlefield with "Submit 0"
-        // (`IT6nwh6HtYk 14:59.5`). The unnamed singular and the plural titles are composed
-        // from that wording.
-        Purpose::Sacrifice => picks_named(
-            Some("Sacrifice {what}."),
-            if most <= 1 {
-                "Sacrifice a permanent."
-            } else {
-                "Sacrifice {most:words} permanents."
-            },
-        ),
-        // Frog says "Choose 3" over "Exile three cards." (`9-iWvWANENU 34:25.7`); escape says
-        // "Choose 5" over "Exile five other cards." (`T83EnnSBzLA 8:58.1`) and "Choose 3" over
-        // "Exile three other cards." (`XYkigNjhINU 29:38.0`). A hand cost names the card's
-        // color with no heading (`TbrYIs2juCw 32:00.5`, `3sEoP_s4DQE 58:07.5`,
-        // `rjPyWNcNT_Y 17:28.5`).
-        Purpose::ExileCost if matches!(zone, Some(Zone::Graveyard)) => {
-            let title = choose_count(most);
-            if most <= 1 {
-                // Composed: no recording shows a graveyard cost of one card, so this is
-                // Frog's "Choose 3" over "Exile three cards." for a single card.
-                Wording {
-                    subtitle: "Exile {what}.",
-                    unnamed: "Exile a card.",
-                    ..picks(title)
-                }
-            } else {
-                Wording {
-                    subtitle: "Exile {most:words} cards.",
-                    ..picks(title)
-                }
-            }
-        }
-        Purpose::ExileCost => {
-            if most <= 1 {
-                picks_named(Some("Exile {what}."), "Exile a card.")
-            } else {
-                picks("Exile {most:words} cards.")
-            }
-        }
-        // Composed for one other card; Arena shows escape's five and three other cards above.
-        Purpose::ExileOtherCost if matches!(zone, Some(Zone::Graveyard)) => Wording {
-            subtitle: if most <= 1 {
-                "Exile another card."
-            } else {
-                "Exile {most:words} other cards."
-            },
-            ..picks(choose_count(most))
-        },
-        Purpose::ExileOtherCost => picks(if most <= 1 {
-            "Exile another card."
-        } else {
-            "Exile {most:words} other cards."
-        }),
-        // "Assign Damage", over "Drag creatures to pre-assign damage." (`WCknTZNbraE 1:25:28.5`,
-        // `krskVfn2v5Q 20:20.5`).
-        Purpose::CombatDamage => Wording {
-            decline: DONE,
-            counted: DONE,
-            ..arranges("Assign Damage")
-        },
-        // "Order Triggers", over "Drag triggers to choose resolution order"
-        // (`UrGalw_f35w 56:30.5`, `iRr-GeSF0lI 1:01:01.0`, `rjPyWNcNT_Y 17:34.0`).
-        Purpose::TriggerOrder => Wording {
-            subtitle: "Drag triggers to choose resolution order",
-            ..arranges("Order Triggers")
-        },
-        // The library sorting screens (`IHPV6yRaFlk 19:58.0`, `3SEgIYXJgdQ 7:04.5`).
-        Purpose::Scry => arranges("Scry"),
-        // Undercity Sewers (3SEgIYXJgdQ 7:04.7) and Raucous Theater (2VW6ZzmS8U4 12:46).
-        Purpose::Surveil => Wording {
-            subtitle: "Drag cards to put them on the top of your library or into your graveyard.",
-            ..arranges("Surveil")
-        },
-        // "Choose Two" over "Put two of them into your hand.", whose button counts the cards
-        // picked, "Submit 0" to "Submit 2" (`SN9QFe2kM4Y 27:05.0`, `AhTcvQ-lQQQ 11:11.5`, 11:25.0).
-        // A prompt that opens at its second part, the first's picks made, is Arena's "Order
-        // Cards" over "Drag cards to order them on the bottom of your library."
-        // (`SN9QFe2kM4Y 29:52.0`, `yvNZVakbnrQ 22:50.5`).
-        Purpose::Arrange => match part {
-            Part::Second => arranges("Order Cards"),
-            _ => picks(of_them(to, false)),
-        },
-        // Composed from "Drag cards to order them on top of your library."
-        // (`yvNZVakbnrQ 22:50.5`, 32:32.0): only an opponent's is in the recordings
-        // (`pE4XSNi-nZc 27:18.0`).
-        Purpose::PutBack if matches!(to, Place::Bottom) => arranges("Put cards on the bottom."),
-        Purpose::PutBack => arranges(match most {
-            0 | 1 => "Put a card on top.",
-            _ => "Put {most:words} cards on top.",
-        }),
-        // Arena asks a "may" in its card's words ("Draw a card?", `XYkigNjhINU 1:17:11.0`;
-        // "Create a Treasure token?", `jD7VqaT8VC8 1:09:12.5`), which the record does not
-        // carry: the title is the asker's name, composed.
-        Purpose::May => Wording {
-            title: "{source}",
-            unnamed: "Take Action?",
-            ..may("")
-        },
-        // "Shuffle?" with "Decline" and "Take Action" (`AhTcvQ-lQQQ 2:04.0`);
-        // another recording labels the affirmative button "Shuffle" (`XQi0k3X_Zu0 17:12.0`).
-        Purpose::MayShuffle => may("Shuffle?"),
-        // A single optional draw precedes the discard in `UrGalw_f35w 57:17.0`.
-        Purpose::MayDraw => may("Draw a card?"),
-        // "Search your library for a basic land card?" (`MnhyzykajXw 28:13.5`,
-        // `I3Te0m1bBFw 19:13.0`); without what the card finds, composed.
-        Purpose::MaySearch => Wording {
-            title: "Search your library for {what}?",
-            unnamed: "Search your library?",
-            ..may("")
-        },
-        // "Exile that card from your graveyard?" (`3sEoP_s4DQE 17:44.0`,
-        // `5UHzpVvUkfI 25:00.5`); the other places are composed on it.
-        Purpose::Move => may(match to {
-            Place::Exile => "Exile that card{from}?",
-            Place::Hand => "Put that card into your hand{from}?",
-            Place::Graveyard => "Put that card into your graveyard{from}?",
-            Place::Battlefield => "Put that card onto the battlefield{from}?",
-            Place::Top | Place::OnTop => "Put that card on top of your library{from}?",
-            Place::Bottom => "Put that card on the bottom of your library{from}?",
-            Place::None => "Move that card{from}?",
-        }),
-        // Composed: a fateseal is not in the recordings but as an opponent's
-        // (`pE4XSNi-nZc 34:55.0`). Its answers are a scry's piles.
-        Purpose::Fateseal => Wording {
-            title: "Top of Library",
-            yes: "BOTTOM",
-            no: "TOP",
-            ..NONE
-        },
-        // A scry's browser under the asker's name, with its piles: "Subtlety"
-        // (`jD7VqaT8VC8 29:41.5`).
-        Purpose::TopOrBottom => Wording {
-            title: "{source}",
-            unnamed: "Top or Bottom?",
-            yes: "TOP",
-            no: "BOTTOM",
-            ..NONE
-        },
-        // Not seen in Arena: no recording shows a player mutating their own creature. Built as
-        // the top-or-bottom choice is, under the mutating card's name.
-        Purpose::Mutate => Wording {
-            title: "{source}",
-            unnamed: "Over or Under?",
-            yes: "OVER",
-            no: "UNDER",
-            ..NONE
-        },
-        // "Explore", over "Drag the card to put it on top of your library or into your
-        // graveyard.", its piles "Library" and "Graveyard" (`RwKoGGUmw2k 23:00.5`,
-        // `gIhJjyoJ0_M 27:44.0`).
-        Purpose::Explore => Wording {
-            title: "Explore",
-            yes: "Graveyard",
-            no: "Library",
-            ..NONE
-        },
-        // Arena shows "Pay {cost}." with Decline and Auto Pay (`0VsYGs88NXA 56:48.5`,
-        // `3sEoP_s4DQE 25:15.0`). Beryl composes the yes as "Pay {cost}".
-        // Counter payment is composed. `3SEgIYXJgdQ 10:57.0` shows the opponent's ability.
-        Purpose::UnlessPays | Purpose::PayCounters => Wording {
-            title: "Pay {cost}.",
-            unnamed: "Pay {0}.",
-            yes: "Pay {cost}",
-            no: DECLINE,
-            ..NONE
-        },
-        // "Pay 2 life?", over "Select whether to pay 2 life or to enter the battlefield
-        // tapped." (`WCknTZNbraE 27:25.5`, `XYkigNjhINU 1:02:46.0`).
-        Purpose::PayLife => Wording {
-            title: "Pay {count} life?",
-            yes: "Pay {count} Life",
-            no: "Enters Tapped",
-            ..NONE
-        },
-        // "Select a value for X.", its button "Pay" over the value (`0VsYGs88NXA 55:32.0`,
-        // `3sEoP_s4DQE 25:01.0`).
-        Purpose::X => Wording {
-            title: "Select a value for X.",
-            confirm: "Pay",
-            ..NONE
-        },
-        // Composed: the recordings' games begin with the choice made ("You Go First",
-        // `0VsYGs88NXA 16:58.0`).
-        Purpose::PlayOrDraw => Wording {
-            title: "Play or draw?",
-            ..NONE
-        },
-        // Arena asks nothing: "Mulligan" and "Keep 7" stand under who goes first
-        // (`0VsYGs88NXA 16:58.0`, `UrGalw_f35w 16:04.5`). The buttons are the decision's
-        // candidates; the title is composed.
-        Purpose::Mulligan => Wording {
-            title: "Keep or mulligan?",
-            ..NONE
-        },
-        // "Cast that card?", under "Select Card to Cast" (`jD7VqaT8VC8 49:52.0`, 50:00.5;
-        // "Cast that card without paying its mana cost?", `XYkigNjhINU 19:07.5`,
-        // `I3Te0m1bBFw 26:15.0`). Arena casts by a click on the card: "Cast" is composed.
-        Purpose::CastOffer => Wording {
-            title: "Cast that card?",
-            confirm: "Cast",
-            decline: DECLINE,
-            ..NONE
-        },
-        // "Choose One", over "Click an option below to select it." (`0VsYGs88NXA 18:50.0`,
-        // `3sEoP_s4DQE 17:48.0`, `TbrYIs2juCw 55:26.45`).
-        Purpose::Act => Wording {
-            title: "Choose One",
-            subtitle: "Click an option below to select it.",
-            ..NONE
-        },
-        // "Choose Color", under "Choose One" (`UrGalw_f35w 45:18.5`). Arena takes a color at
-        // a click; Creature Type, which no card asks yet, is composed on it. Card Name is
-        // Arena's exact heading ("(Pithing Needle) Choose a card name.", `xc8o0M3H124 8:47.0`).
-        Purpose::Color => picks("Choose Color"),
-        // The wheel has no words or submit button (tovCPHl-gOM 44:03.17, IHPV6yRaFlk 23:04.40).
-        Purpose::ManaColor => NONE,
-        Purpose::CreatureType => picks("Choose Creature Type"),
-        Purpose::CardName => picks("Choose a card name."),
-        Purpose::Wish => picks("Choose a Card"),
-        // Not seen in Arena, which reveals a companion before the game without asking.
-        Purpose::Companion => picks("Choose Companion"),
-        // Not seen in Arena: composed on "Choose Color".
-        Purpose::ReplaceWord => picks("Choose Word to Replace"),
-        Purpose::NewWord => picks("Choose New Word"),
-        // "Distribute damage among any number of target creatures." (`3sEoP_s4DQE 28:32.5`,
-        // `bJQDi6NIrZA 21:42.5`) and "...and/or planeswalkers." (`rjPyWNcNT_Y 17:40.0`),
-        // whose button is "Submit" alone.
-        Purpose::DivideDamage => Wording {
-            title: "Distribute damage among {what}.",
-            unnamed: "Distribute damage.",
-            confirm: "Submit",
-            ..NONE
-        },
-        Purpose::DistributeCounters => Wording {
-            title: "Distribute counters.",
-            confirm: "Submit",
-            ..NONE
-        },
-        // "Pay {cost}." (`SswBO8aOOgc 23:48.5`, `5UHzpVvUkfI 25:59.5`); of no mana, composed.
-        Purpose::Mana => Wording {
-            title: "Pay {cost}.",
-            unnamed: "Pay {0}.",
-            auto: AUTO_PAY,
-            ..NONE
-        },
-        // `UrGalw_f35w 57:11.5` and `RwKoGGUmw2k 23:07.5`: Cancel and Submit.
-        // Submit counts the selected creatures' total power (`RwKoGGUmw2k 23:09.0`).
-        // Auto Pay follows UI Conventions, "Paying with permanents".
-        Purpose::Crew => Wording {
-            title: "Tap any number of other creatures you control with total power {count} or \
-                    more.",
-            auto: AUTO_PAY,
-            ..picks("")
-        },
-        // Composed: no waterbend is in the recordings (UI Conventions, "Paying with
-        // permanents").
-        Purpose::Waterbend => Wording {
-            title: "Tap permanents to Waterbend",
-            auto: AUTO_PAY,
-            ..NONE
-        },
-        // Composed as waterbend's is: the recordings show no convoke or improvise payment
-        // (UI Conventions, "Not seen in Arena").
-        Purpose::Convoke => Wording {
-            title: "Tap creatures to Convoke",
-            auto: AUTO_PAY,
-            ..NONE
-        },
-        Purpose::Improvise => Wording {
-            title: "Tap artifacts to Improvise",
-            auto: AUTO_PAY,
-            ..NONE
-        },
-        // "Delve" over "Each card you exile from your graveyard pays for {1}", with "Submit 0"
-        // (`5UHzpVvUkfI 47:31.0`): the title alone, as the prompt bar shows one line.
-        Purpose::Delve => picks("Delve"),
-        // "Choose attackers." with "No Attacks" and "All Attack" (`0VsYGs88NXA 27:29.0`,
-        // `3sEoP_s4DQE 23:41.5`), then "1 Attacker" (`0VsYGs88NXA 27:29.5`) or "2 Attackers"
-        // (`0VsYGs88NXA 37:14.0`, `IEXcjBn3BXk 38:13.0`). Arena aims an attacker with an
-        // arrow and no words (`SswBO8aOOgc 33:30.5`): the aim's title is composed.
-        Purpose::Attack => Wording {
-            title: match part {
-                Part::Aim => "Choose attack target",
-                _ => "Choose attackers.",
-            },
-            confirm: "{picked} Attacker{s}",
-            counted: "{picked} Attacker{s}",
-            decline: "No Attacks",
-            auto: "All Attack",
-            ..NONE
-        },
-        // "Choose blockers." with "No Blocks" (`0VsYGs88NXA 18:12.0`, `5UHzpVvUkfI 1:01:22.0`),
-        // then "1 Blocker" (`0VsYGs88NXA 18:13.0`) or "2 Blockers" (`0VsYGs88NXA 53:45.0`,
-        // `IEXcjBn3BXk 24:05.0`). The aim's title is composed.
-        Purpose::Block => Wording {
-            title: match part {
-                Part::Aim => "Choose what to block",
-                _ => "Choose blockers.",
-            },
-            confirm: "{picked} Blocker{s}",
-            counted: "{picked} Blocker{s}",
-            decline: "No Blocks",
-            ..NONE
-        },
     }
 }
 
@@ -719,67 +355,96 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
 /// it). The record does not say whether a spell or an ability asks, so the question stops at
 /// the name.
 pub(crate) const OWN_TARGET: Wording = Wording {
-    title: "Do you want to target {name}?",
-    unnamed: "Are You Sure?",
-    confirm: "Yes",
-    decline: "No",
+    title: composed("Do you want to target {name}?"),
+    unnamed: seen("Are You Sure?", SURE),
+    confirm: seen("Yes", SURE),
+    decline: seen("No", SURE),
     ..NONE
 };
+const SURE: &[&str] = &["vPdoSA5H5xU 19:31.0"];
 
 /// What a target prompt among the spells on the stack says: Arena's browser of the stack,
-/// "Target a spell." (`jD7VqaT8VC8 17:54.5`, `SN9QFe2kM4Y 26:54.0`), with nothing picked, and
-/// the spell picked while it waits to be confirmed, which is composed.
+/// "Target a spell.", with nothing picked, and the spell picked while it waits to be confirmed,
+/// which is composed.
 pub(crate) const AIMED: Wording = Wording {
-    title: "Target {name}",
-    unnamed: "Target a spell.",
+    title: composed("Target {name}"),
+    unnamed: seen(
+        "Target a spell.",
+        &["jD7VqaT8VC8 17:54.5", "SN9QFe2kM4Y 26:54.0"],
+    ),
     ..NONE
 };
 
 /// What the button that pays for an X says under its label: the value set, `{n}`. Arena's
-/// reads "Pay" over "X = 0" (`0VsYGs88NXA 55:32.0`).
-pub(crate) const X_VALUE: &str = "X = {n}";
+/// reads "Pay" over "X = 0".
+pub(crate) const X_VALUE: Worded = seen("X = {n}", &["0VsYGs88NXA 55:32.0"]);
 
-/// iRr-GeSF0lI 1:04:37.5: "Target a creature. (1 of 2)".
+/// The title of a target prompt for a mode of a modal spell: what the mode targets, as
+/// "Target a creature." (`0VsYGs88NXA 25:33.5`) or, of a mode that names none, "Choose any
+/// target.", and which of the targets it is where the spell asks more than one.
+const MODAL_TARGET: Worded = seen("Target {what}.", &["0VsYGs88NXA 25:33.5"]);
+const MODAL_ANY_TARGET: Worded = seen(
+    "Choose any target.",
+    &["I3Te0m1bBFw 32:12.0", "IEXcjBn3BXk 38:17.5"],
+);
+const MODAL_PICK: Worded = seen(" ({pick} of {total})", &["iRr-GeSF0lI 1:04:37.5"]);
+
+/// The title of a mode's target prompt: "Target a creature. (1 of 2)".
 pub(crate) fn modal_target_title(subject: Option<&str>, pick: usize, total: u8) -> String {
     let mut title = subject.map_or_else(
-        || "Choose any target.".to_owned(),
-        |s| format!("Target {s}."),
+        || MODAL_ANY_TARGET.text.to_owned(),
+        |s| MODAL_TARGET.text.replace("{what}", s),
     );
     if total > 1 {
-        use std::fmt::Write as _;
-        write!(title, " ({pick} of {total})").expect("writing to a String");
+        title.push_str(
+            &MODAL_PICK
+                .text
+                .replace("{pick}", &pick.to_string())
+                .replace("{total}", &total.to_string()),
+        );
     }
     title
 }
 
-/// `gIhJjyoJ0_M 25:26.5` and `iRr-GeSF0lI 1:04:35.5`.
-pub(crate) const fn mode_subtitle(multiple: bool, repeat: bool) -> &'static str {
+/// The line under the title of a mode chooser: "Choose options." where one mode is chosen,
+/// and how many are left where several are, which may repeat.
+pub(crate) const fn mode_subtitle(multiple: bool, repeat: bool) -> Worded {
     if !multiple {
-        "Choose options."
+        seen("Choose options.", &["gIhJjyoJ0_M 25:26.5"])
     } else if repeat {
-        "You may choose the same option more than once, {most} options remaining"
+        seen(
+            "You may choose the same option more than once, {most} options remaining",
+            &["iRr-GeSF0lI 1:04:35.5"],
+        )
     } else {
         // Composed from the remaining-options line in the repeated chooser.
-        "{most} options remaining"
+        composed("{most} options remaining")
     }
 }
 
-/// The button that takes a prompt back: "Cancel" under what a cast asks (`0VsYGs88NXA 20:46.0`,
-/// `3sEoP_s4DQE 39:01.5`) and under a browser of ways to use a card (`0VsYGs88NXA 18:50.0`),
-/// "Cancel Attacks" (`0VsYGs88NXA 27:29.5`, `3sEoP_s4DQE 26:21.0`) and "Cancel Blocks"
-/// (`0VsYGs88NXA 18:13.0`, `5UHzpVvUkfI 22:53.5`) once a creature is declared.
-pub(crate) const fn cancel_word(purpose: Purpose) -> &'static str {
+/// The button that takes a prompt back: "Cancel" under what a cast asks and under a browser of
+/// ways to use a card (`0VsYGs88NXA 18:50.0`), "Cancel Attacks" and "Cancel Blocks" once a
+/// creature is declared.
+pub(crate) const fn cancel_word(purpose: Purpose) -> Worded {
     match purpose {
-        Purpose::Attack => "Cancel Attacks",
-        Purpose::Block => "Cancel Blocks",
-        _ => "Cancel",
+        Purpose::Attack => seen(
+            "Cancel Attacks",
+            &["0VsYGs88NXA 27:29.5", "3sEoP_s4DQE 26:21.0"],
+        ),
+        Purpose::Block => seen(
+            "Cancel Blocks",
+            &["0VsYGs88NXA 18:13.0", "5UHzpVvUkfI 22:53.5"],
+        ),
+        _ => seen("Cancel", &["0VsYGs88NXA 20:46.0", "3sEoP_s4DQE 39:01.5"]),
     }
+}
+
+/// The level printed on each option of the Class chooser.
+pub(super) const CLASS_LEVEL: Worded = seen("Level {level}", &["TbrYIs2juCw 55:26.45"]);
+
+pub(super) fn class_level(level: u8) -> String {
+    CLASS_LEVEL.text.replace("{level}", &level.to_string())
 }
 
 #[cfg(test)]
 mod tests;
-
-// The level printed on each option of the Class chooser (TbrYIs2juCw 55:26.45).
-pub(super) fn class_level(level: u8) -> String {
-    format!("Level {level}")
-}

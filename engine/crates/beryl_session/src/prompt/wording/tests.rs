@@ -4,8 +4,11 @@ use beryl_engine::Zone;
 use beryl_engine::card::{Part, Place, Prompt, Purpose, Shape};
 
 use super::{
-    AIMED, Holes, OWN_TARGET, PassLeads, Wording, cancel_word, end_words, mode_subtitle,
-    pass_words, pile_word, wording,
+    AIMED, CHOOSE_FROM_HAND, CHOOSE_FROM_REVEAL, CLASS_LEVEL, GRAVEYARD_AURA_TARGET,
+    GRAVEYARD_TABS, GRAVEYARD_TARGET, Holes, KICKER_OPTIONS, MODAL_ANY_TARGET, MODAL_PICK,
+    MODAL_TARGET, OWN_TARGET, PassLeads, RETARGET_PLAYER, SEEN_CARDS, SUBMIT_NONE, Source,
+    TAP_FOR_IMPROVISE, Worded, Wording, X_VALUE, cancel_word, end_words, mode_subtitle, pass_words,
+    pile_word, ways, wording,
 };
 use crate::protocol::Step;
 
@@ -69,9 +72,7 @@ fn entries(purpose: Purpose) -> impl Iterator<Item = Wording> {
 }
 
 fn templates(w: &Wording) -> [&'static str; 9] {
-    [
-        w.title, w.subtitle, w.unnamed, w.confirm, w.counted, w.decline, w.yes, w.no, w.auto,
-    ]
+    w.all().map(|worded| worded.text)
 }
 
 /// The holes of `template`, mana symbols aside.
@@ -107,15 +108,15 @@ fn a_template_has_only_the_holes_the_table_fills() {
 #[test]
 fn every_purpose_and_button_has_words() {
     for &purpose in Purpose::ALL {
-        assert!(!cancel_word(purpose).is_empty(), "{purpose:?}");
+        assert!(!cancel_word(purpose).text.is_empty(), "{purpose:?}");
         for entry in entries(purpose) {
             // The priority uses its turn button. The mana wheel uses symbols alone.
             assert_eq!(
-                entry.title.is_empty(),
+                entry.title.text.is_empty(),
                 matches!(purpose, Purpose::Priority | Purpose::ManaColor),
                 "{purpose:?}"
             );
-            let shown: &[(&str, &str)] = match purpose.shape() {
+            let shown: &[(&str, Worded)] = match purpose.shape() {
                 _ if purpose == Purpose::Priority => &[("decline", entry.decline)],
                 _ if purpose == Purpose::ManaColor => &[],
                 Shape::Order | Shape::Split | Shape::Number | Shape::Catalog | Shape::Divide => {
@@ -134,7 +135,10 @@ fn every_purpose_and_button_has_words() {
                 ],
             };
             for (button, words) in shown {
-                assert!(!words.is_empty(), "{purpose:?} has no words for {button}");
+                assert!(
+                    !words.text.is_empty(),
+                    "{purpose:?} has no words for {button}"
+                );
             }
         }
         // An order's two ends are named, and so are a split's at its second part, the one
@@ -148,7 +152,7 @@ fn every_purpose_and_button_has_words() {
                     && part == Part::Second
                     && library);
             assert_eq!(
-                end_words(&prompt).is_some_and(|ends| ends.iter().all(|end| !end.is_empty())),
+                end_words(&prompt).is_some_and(|ends| ends.iter().all(|end| !end.text.is_empty())),
                 ordered,
                 "{purpose:?} {part:?} {place:?}"
             );
@@ -159,7 +163,7 @@ fn every_purpose_and_button_has_words() {
                 // the hand cards are put back from.
                 let nowhere = place == Place::None && purpose != Purpose::PutBack;
                 assert_eq!(
-                    pile_word(purpose, place).is_empty(),
+                    pile_word(purpose, place).text.is_empty(),
                     nowhere,
                     "{purpose:?} {place:?}"
                 );
@@ -177,19 +181,23 @@ fn a_title_never_comes_out_empty_for_want_of_a_name() {
         for entry in entries(purpose) {
             let named = ["{source}", "{name}", "{cost}", "{what}"]
                 .iter()
-                .any(|hole| entry.title.contains(hole) || entry.subtitle.contains(hole));
-            assert_eq!(named, !entry.unnamed.is_empty(), "{purpose:?}");
+                .any(|hole| entry.title.text.contains(hole) || entry.subtitle.text.contains(hole));
+            assert_eq!(named, !entry.unnamed.text.is_empty(), "{purpose:?}");
             assert_eq!(
                 nameless.title(&entry).is_empty(),
-                entry.title.is_empty(),
+                entry.title.text.is_empty(),
                 "{purpose:?}"
             );
             assert_eq!(
                 nameless.subtitle(&entry).is_empty(),
-                entry.subtitle.is_empty(),
+                entry.subtitle.text.is_empty(),
                 "{purpose:?}"
             );
-            assert_eq!(entry.yes.is_empty(), entry.no.is_empty(), "{purpose:?}");
+            assert_eq!(
+                entry.yes.text.is_empty(),
+                entry.no.text.is_empty(),
+                "{purpose:?}"
+            );
         }
     }
 }
@@ -286,7 +294,7 @@ const STEPS: [Step; 13] = [
 ];
 
 /// Every place a pass leads, on the viewer's turn and on an opponent's.
-fn passes() -> impl Iterator<Item = (&'static str, &'static str)> {
+fn passes() -> impl Iterator<Item = (Worded, Worded)> {
     let leads = [
         PassLeads::Halt,
         PassLeads::Resolve,
@@ -306,35 +314,59 @@ fn passes() -> impl Iterator<Item = (&'static str, &'static str)> {
 #[test]
 fn the_pass_button_has_words_wherever_it_leads() {
     for (label, caption) in passes() {
-        assert!(!label.is_empty());
-        assert_eq!(caption.is_empty(), label == "Resolve", "{label}");
+        assert!(!label.text.is_empty());
+        assert_eq!(
+            caption.text.is_empty(),
+            label.text == "Resolve",
+            "{label:?}"
+        );
     }
 }
 
-/// Every template of the table: the piles', the cancel's and the pass button's words, and
-/// the target prompt's own, among them.
-fn table() -> BTreeSet<&'static str> {
-    let mut words = BTreeSet::new();
+/// Every string of a prompt: each purpose's words in every way the table words it, the piles',
+/// the ends', the cancel's and the pass button's words, and the standalone strings. Blank
+/// strings are left out.
+fn table() -> Vec<Worded> {
+    let mut words = Vec::new();
     words.extend(passes().flat_map(|(label, caption)| [label, caption]));
-    words.extend(templates(&OWN_TARGET));
-    words.extend(templates(&AIMED));
-    words.extend([mode_subtitle(true, false), mode_subtitle(true, true)]);
-    words.insert(super::ways::COMPANION_ACTION);
+    for wording in [OWN_TARGET, AIMED, CHOOSE_FROM_REVEAL, GRAVEYARD_TARGET] {
+        words.extend(wording.all());
+    }
+    words.extend([false, true].map(|repeat| mode_subtitle(true, repeat)));
     words.extend([
-        super::ways::IMPROVISE_TAP_MANA,
-        super::ways::IMPROVISE_SACRIFICE_MANA,
+        mode_subtitle(false, false),
+        CHOOSE_FROM_HAND,
+        SEEN_CARDS.0,
+        SEEN_CARDS.1,
+        RETARGET_PLAYER,
+        X_VALUE,
+        MODAL_TARGET,
+        MODAL_ANY_TARGET,
+        MODAL_PICK,
+        CLASS_LEVEL,
+        SUBMIT_NONE,
+        GRAVEYARD_AURA_TARGET,
+        KICKER_OPTIONS,
+        TAP_FOR_IMPROVISE,
+        ways::IMPROVISE_TAP_MANA,
+        ways::IMPROVISE_SACRIFICE_MANA,
+        ways::COMPANION_ACTION,
     ]);
+    words.extend(GRAVEYARD_TABS);
+    words.extend(ways::IMPROVISE_CAPTION);
+    words.extend(ways::cast_words());
     for &purpose in Purpose::ALL {
-        words.extend(entries(purpose).flat_map(|entry| templates(&entry)));
+        words.extend(entries(purpose).flat_map(|entry| entry.all()));
         words.extend(PLACES.map(|place| pile_word(purpose, place)));
         for part in PARTS {
-            let prompt = Prompt::new(purpose)
-                .part(part)
-                .places(Place::Top, Place::Top);
-            words.extend(end_words(&prompt).into_iter().flatten());
+            for place in PLACES {
+                let prompt = Prompt::new(purpose).part(part).places(place, place);
+                words.extend(end_words(&prompt).into_iter().flatten());
+            }
         }
-        words.insert(cancel_word(purpose));
+        words.push(cancel_word(purpose));
     }
+    words.retain(|worded| !worded.text.is_empty());
     words
 }
 
@@ -343,28 +375,88 @@ fn quoted(text: &str) -> Vec<&str> {
     text.split('"').skip(1).step_by(2).collect()
 }
 
-/// The entries of `data/ui-conventions.json` that list the words Arena does not show quote
-/// the table: a composed entry reworded here is reworded there.
-#[test]
-fn ui_conventions_quotes_the_tables_composed_words() {
+/// The phrases quoted by the entries of `data/ui-conventions.json` that list the words Arena
+/// does not show: those of kind "not-seen" whose name begins "Words:".
+fn listed_as_composed() -> BTreeSet<String> {
     let data: serde_json::Value = serde_json::from_str(
         &beryl_test_files::read_to_string("data/ui-conventions.json")
             .expect("the conventions' data"),
     )
     .expect("the conventions are JSON");
-    let table = table();
-    let mut listed = 0;
+    let mut listed = BTreeSet::new();
     for entry in data["entries"].as_array().expect("entries") {
         let name = entry["name"].as_str().expect("a name");
-        if entry["kind"] != "not-seen" || !name.starts_with("Words:") {
-            continue;
-        }
-        for words in quoted(entry["rule"].as_str().expect("a rule")) {
-            assert!(table.contains(words), "{name}: the table has no {words:?}");
-            listed += 1;
+        if entry["kind"] == "not-seen" && name.starts_with("Words:") {
+            listed.extend(
+                quoted(entry["rule"].as_str().expect("a rule"))
+                    .into_iter()
+                    .map(str::to_owned),
+            );
         }
     }
-    assert!(listed > 0, "no entry lists the composed words");
+    listed
+}
+
+/// A composed string is quoted by a "Words:" entry of `data/ui-conventions.json`, and a
+/// phrase such an entry quotes is a string of the table: a composed string added or reworded
+/// here is listed or reworded there. Those entries may also quote Arena's own words beside the
+/// composed ones, as "Decline" beside "Pay {cost}".
+#[test]
+fn ui_conventions_quotes_every_composed_word() {
+    let listed = listed_as_composed();
+    assert!(!listed.is_empty(), "no entry lists the composed words");
+    let table = table();
+    let unlisted: BTreeSet<&str> = table
+        .iter()
+        .filter(|worded| worded.source == Source::Composed && !listed.contains(worded.text))
+        .map(|worded| worded.text)
+        .collect();
+    assert!(
+        unlisted.is_empty(),
+        "composed words that no \"Words:\" entry of data/ui-conventions.json quotes: {unlisted:?}"
+    );
+    let texts: BTreeSet<&str> = table.iter().map(|worded| worded.text).collect();
+    let unknown: Vec<&String> = listed
+        .iter()
+        .filter(|words| !texts.contains(words.as_str()))
+        .collect();
+    assert!(
+        unknown.is_empty(),
+        "data/ui-conventions.json quotes words no prompt has: {unknown:?}"
+    );
+}
+
+/// Whether `moment` is `<recording id> <time>`: an 11-character video id, and a time as
+/// `just video film` takes it, minutes and seconds with an optional fraction and hours.
+fn is_moment(moment: &str) -> bool {
+    let Some((id, time)) = moment.split_once(' ') else {
+        return false;
+    };
+    let id_ok = id.len() == 11
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    let (whole, fraction) = time.split_once('.').unwrap_or((time, "0"));
+    let parts: Vec<&str> = whole.split(':').collect();
+    let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
+    id_ok
+        && digits(fraction)
+        && (2..=3).contains(&parts.len())
+        && parts.iter().all(|part| digits(part))
+        && parts[1..].iter().all(|part| part.len() == 2)
+}
+
+/// Every string that Arena shows names at least one moment of the recordings that shows it.
+#[test]
+fn every_seen_word_cites_a_recording_and_time() {
+    for worded in table() {
+        if let Source::Seen(at) = worded.source {
+            assert!(!at.is_empty(), "{:?} cites no recording", worded.text);
+            for moment in at {
+                assert!(is_moment(moment), "{:?} cites {moment:?}", worded.text);
+            }
+        }
+    }
 }
 
 /// Cards put back on top of a library in an order of their own ("Order Cards", as Halimar
@@ -372,34 +464,38 @@ fn ui_conventions_quotes_the_tables_composed_words() {
 /// piles keep their names, and the cards a look takes are no order.
 #[test]
 fn cards_ordered_on_the_library_lie_between_bottom_and_top() {
+    let ends = |prompt: &Prompt| end_words(prompt).map(|ends| ends.map(|end| end.text));
     let order = |first, second| {
         Prompt::new(Purpose::Arrange)
             .part(Part::Second)
             .places(first, second)
     };
     assert_eq!(
-        end_words(&order(Place::Top, Place::Top)),
+        ends(&order(Place::Top, Place::Top)),
         Some(["Bottom", "Top"])
     );
     assert_eq!(
-        end_words(&order(Place::Hand, Place::Bottom)),
+        ends(&order(Place::Hand, Place::Bottom)),
         Some(["Bottom", "Top"])
     );
     let scry = Prompt::new(Purpose::Scry).places(Place::Bottom, Place::Top);
-    assert_eq!(end_words(&scry.part(Part::Second)), None);
+    assert_eq!(ends(&scry.part(Part::Second)), None);
     assert_eq!(
-        end_words(&order(Place::Hand, Place::Top).part(Part::First)),
+        ends(&order(Place::Hand, Place::Top).part(Part::First)),
         None
     );
     let triggers = Prompt::new(Purpose::TriggerOrder);
-    assert_eq!(end_words(&triggers), Some(["Last", "First"]));
+    assert_eq!(ends(&triggers), Some(["Last", "First"]));
 }
 
 /// Where the next turn is taken decides the words of the pass that ends this one, not whose
 /// turn this is: an opponent's end step before their own extra turn does not say "My Turn".
 #[test]
 fn the_end_of_a_turn_names_whose_turn_comes_next() {
-    let words = |yours, next_yours| pass_words(PassLeads::NextTurn, yours, next_yours);
+    let words = |yours, next_yours| {
+        let (label, caption) = pass_words(PassLeads::NextTurn, yours, next_yours);
+        (label.text, caption.text)
+    };
     assert_eq!(words(true, false), ("End Turn", "To Opponent's Turn"));
     assert_eq!(words(true, true), ("End Turn", "To My Turn"));
     assert_eq!(words(false, true), ("My Turn", "End Turn"));

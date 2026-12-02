@@ -266,7 +266,7 @@ impl Objects {
                 .iter()
                 .all(|on| matches!(on, Subject::Player { .. }))
         {
-            RETARGET_PLAYER.to_owned()
+            RETARGET_PLAYER.text.to_owned()
         } else if browsed {
             Holes::default().title(&AIMED)
         } else {
@@ -646,8 +646,8 @@ impl Objects {
             .collect();
         view.buttons = if asking.is_some() {
             vec![
-                button(ButtonId::Confirm, OWN_TARGET.confirm, true, false),
-                button(ButtonId::Decline, OWN_TARGET.decline, true, true),
+                button(ButtonId::Confirm, OWN_TARGET.confirm.text, true, false),
+                button(ButtonId::Decline, OWN_TARGET.decline.text, true, true),
             ]
         } else {
             self.buttons()

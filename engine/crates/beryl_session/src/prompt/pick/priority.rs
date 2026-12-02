@@ -170,23 +170,21 @@ impl Priority {
             PassTo::Step { step } => PassLeads::Step(step),
             PassTo::NextTurn => PassLeads::NextTurn,
         };
+        let words = |leads| {
+            let (label, caption) = pass_words(leads, self.yours, self.next_yours);
+            (label.text, caption.text)
+        };
         let (label, caption) = match (&decision.pass_to, decision.halt) {
-            (_, true) => pass_words(PassLeads::Halt, self.yours, self.next_yours),
-            (Some(to), false) => pass_words(leads(to), self.yours, self.next_yours),
+            (_, true) => words(PassLeads::Halt),
+            (Some(to), false) => words(leads(to)),
             (None, false) => (self.word.as_str(), ""),
         };
         let pass = PromptButton {
             caption: caption.to_owned(),
             ..button(ButtonId::Decline, label, self.pass.is_some(), true)
         };
-        let on = (decision.pass_on.as_ref()).map(|to| {
-            button(
-                ButtonId::PassOn,
-                pass_words(leads(to), self.yours, self.next_yours).1,
-                true,
-                false,
-            )
-        });
+        let on = (decision.pass_on.as_ref())
+            .map(|to| button(ButtonId::PassOn, words(leads(to)).1, true, false));
         self.buttons = std::iter::once(pass).chain(on).collect();
     }
 

@@ -41,8 +41,8 @@ pub(super) fn step(
         act: Act::Set {
             fact: Fact::SeenCards {
                 look: SeenCards {
-                    title: title.to_owned(),
-                    done: done.to_owned(),
+                    title: title.text.to_owned(),
+                    done: done.text.to_owned(),
                     cards,
                 },
             },

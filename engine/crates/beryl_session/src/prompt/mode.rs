@@ -237,7 +237,7 @@ impl Mode {
                 level: None,
             }],
             buttons: vec![
-                button(improvise, TAP_FOR_IMPROVISE, true, false),
+                button(improvise, TAP_FOR_IMPROVISE.text, true, false),
                 button(mana_option, mana, true, false),
                 button(ButtonId::Decline, cancel, true, false),
             ],
@@ -283,7 +283,7 @@ impl Mode {
                     .is_some_and(|cost| cost.kind == CastingName::Kicker)
             })
         {
-            KICKER_OPTIONS.clone_into(&mut view.subtitle);
+            KICKER_OPTIONS.text.clone_into(&mut view.subtitle);
         }
         view.body = ShapeBody::Mode {
             about: self.about.clone(),

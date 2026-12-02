@@ -109,7 +109,7 @@ impl Number {
             caption: if self.purpose == Purpose::CombatDamage {
                 value.n.to_string()
             } else {
-                X_VALUE.replace("{n}", &value.n.to_string())
+                X_VALUE.text.replace("{n}", &value.n.to_string())
             },
             enabled: true,
             primary: true,

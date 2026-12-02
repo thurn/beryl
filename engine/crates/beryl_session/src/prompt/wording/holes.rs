@@ -1,6 +1,8 @@
 //! Filling the wording table's templates.
 
-use super::{Wording, Zone};
+use beryl_engine::Zone;
+
+use super::{Worded, Wording};
 
 /// What fills a template's holes (the module comment lists them): the record's numbers and
 /// cost, and the names and places the view gives.
@@ -67,26 +69,26 @@ impl Holes<'_> {
     }
 
     /// A button's label, empty if it has a hole with nothing to fill it.
-    pub(crate) fn label(&self, template: &str) -> String {
-        self.fill(template).unwrap_or_default()
+    pub(crate) fn label(&self, template: Worded) -> String {
+        self.fill(template.text).unwrap_or_default()
     }
 
     /// The title of `wording`: its own, or the unnamed one where a hole of it has nothing to
     /// fill it.
     pub(crate) fn title(&self, wording: &Wording) -> String {
-        self.fill(wording.title)
-            .or_else(|| self.fill(wording.unnamed))
+        self.fill(wording.title.text)
+            .or_else(|| self.fill(wording.unnamed.text))
             .unwrap_or_default()
     }
 
     /// The subtitle of `wording`: its own, or the unnamed fallback where a hole of it has
     /// nothing to fill it.
     pub(crate) fn subtitle(&self, wording: &Wording) -> String {
-        if wording.subtitle.is_empty() {
+        if wording.subtitle.text.is_empty() {
             return String::new();
         }
-        self.fill(wording.subtitle)
-            .or_else(|| self.fill(wording.unnamed))
+        self.fill(wording.subtitle.text)
+            .or_else(|| self.fill(wording.unnamed.text))
             .unwrap_or_default()
     }
 }

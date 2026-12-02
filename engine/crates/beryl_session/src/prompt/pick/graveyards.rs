@@ -66,17 +66,17 @@ impl Graveyards {
             player: self.active,
             zone: ZoneName::Graveyard,
         });
-        GRAVEYARD_TARGET.title.clone_into(&mut view.title);
+        GRAVEYARD_TARGET.title.text.clone_into(&mut view.title);
         view.subtitle.clone_from(&self.subtitle);
         if answers_by_click {
             // With one target, selecting a card closes the chooser immediately.
             view.buttons
-                .push(button(ButtonId::Confirm, SUBMIT_NONE, false, false));
+                .push(button(ButtonId::Confirm, SUBMIT_NONE.text, false, false));
         }
         for (player, label) in SIDES.into_iter().zip(GRAVEYARD_TABS) {
             view.buttons.push(button(
                 ButtonId::ShowGraveyard { player },
-                label,
+                label.text,
                 true,
                 false,
             ));
