@@ -227,7 +227,7 @@ def test_an_upload_files_one_child_under_a_parked_epic(served: Served) -> None:
     [epic] = [i for i in served.ignite.issues if i.get("type") == "epic"]
     assert epic["allocation"] == 0 and epic["labels"] == [f"bug-report-run:{RUN}"]
     assert ticket["parent"] == epic["id"]
-    assert ticket["labels"] == ["bug-report", f"bug-report:{KEY}"]
+    assert ticket["labels"] == ["bug-report", f"bug-report:{KEY}", "needs:arena"]
     assert sorted(served.ignite.attached[ticket["id"]]) == [
         "frames.jsonl.gz",
         "replay.json",
