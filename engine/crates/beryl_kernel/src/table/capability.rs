@@ -237,8 +237,8 @@ pub enum Capability {
     /// permanent, the rows of the table of grants it has (`beryl_rules`' `trigger`), for the
     /// kinds those abilities listen to ([`super::GameTable::listens_granted`]).
     GrantsTriggers,
-    /// A card has a dies or leaves-the-battlefield trigger, which is matched before
-    /// the permanents move (see CR 603.10a).
+    /// A card has a dies, leaves-the-battlefield or leaves-a-graveyard trigger, which is
+    /// matched before the objects move (see CR 603.10a).
     LooksBackOnLeaving,
     /// An ability can create a token copy of its own source, so a departing source
     /// keeps its copiable values while that ability is waiting or on the stack

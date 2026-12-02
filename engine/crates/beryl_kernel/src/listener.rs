@@ -131,6 +131,8 @@ pub fn listens_to(trigger: &Trigger, zones: ZoneSet) -> Result<Option<EventKind>
             (EventKind::Cast, About::Filtered, true)
         }
         TriggerEvent::Discards => (EventKind::Discard, About::Filtered, true),
+        TriggerEvent::PutIntoGraveyard { .. } => (EventKind::PutIntoGraveyard, About::Either, true),
+        TriggerEvent::LeavesGraveyard => (EventKind::LeavesGraveyard, About::Either, true),
         TriggerEvent::Draws(_) => (EventKind::Draw, About::Nothing, true),
         TriggerEvent::State(_) => (EventKind::State, About::Nothing, false),
         TriggerEvent::BecomesTarget | TriggerEvent::BecomesTargetOfSpell => {
@@ -262,7 +264,9 @@ fn delayed(trigger: &Trigger, kind: EventKind) -> Result<Option<EventKind>, Unma
         | EventKind::State
         | EventKind::Mutated
         | EventKind::Chapter
-        | EventKind::ClassLevel => Err(Unmatched::Delayed),
+        | EventKind::ClassLevel
+        | EventKind::PutIntoGraveyard
+        | EventKind::LeavesGraveyard => Err(Unmatched::Delayed),
     }
 }
 
@@ -412,7 +416,9 @@ pub fn granted_kind(ability: &Ability) -> Option<EventKind> {
                 | EventKind::Chapter
                 | EventKind::ClassLevel
                 | EventKind::DesignationTaken
-                | EventKind::CombatDamageBatch,
+                | EventKind::CombatDamageBatch
+                | EventKind::PutIntoGraveyard
+                | EventKind::LeavesGraveyard,
             )
             | None,
         )

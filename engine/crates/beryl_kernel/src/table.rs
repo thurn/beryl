@@ -10,7 +10,7 @@ use beryl_card::{
 
 use beryl_card::definition::Shape;
 
-use crate::event::{Listens, Replaces};
+use crate::event::{EventKind, Listens, Replaces};
 use crate::format::Format;
 use crate::ids::{CardId, CardIx, LargeCardIx, Seat};
 use crate::layout::{Layout, PerLayout, PerSeat};
@@ -398,7 +398,7 @@ impl GameTable {
         let restrictions = mana_memory::number(&defs);
         let mut capabilities = Capability::of_game(&defs, &subtypes);
         capabilities |= listeners::block_declaration_rules(capabilities, listens_anywhere);
-        if listens_anywhere.intersects(Listens::LEAVING) {
+        if listens_anywhere.intersects(Listens::LEAVING | EventKind::LeavesGraveyard) {
             capabilities |= Capability::LooksBackOnLeaving.bit();
         }
         let designated = face_facts::designated_by_face(&defs, capabilities);

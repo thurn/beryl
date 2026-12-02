@@ -443,7 +443,10 @@ impl Ctx {
             {
                 "it"
             }
-            TriggerEvent::Discards | TriggerEvent::Draws(_) => "that card",
+            TriggerEvent::Discards
+            | TriggerEvent::Draws(_)
+            | TriggerEvent::PutIntoGraveyard { .. }
+            | TriggerEvent::LeavesGraveyard => "that card",
             TriggerEvent::Casts
             | TriggerEvent::CastsFrom(_)
             | TriggerEvent::BecomesTargetOfSpell => "that spell",

@@ -3,10 +3,11 @@
 
 use super::Ctx;
 use super::designations::roman;
-use super::filters::Kind;
+use super::filters::{Kind, zone_name};
 use super::words::{ordinal, step_name};
 use crate::continuous::Draws;
 use crate::effect::{Amount, Comparison, Condition, Objects, Players};
+use crate::ids::Zone;
 use crate::trigger::{CombatDamageRecipient, Subject, Trigger, TriggerEvent};
 
 impl Ctx {
@@ -130,6 +131,9 @@ impl Ctx {
                     | Subject::A(_) => "a card".to_owned(),
                 };
                 format!("whenever {} {card}", player_verb("discard"))
+            }
+            TriggerEvent::PutIntoGraveyard { .. } | TriggerEvent::LeavesGraveyard => {
+                self.graveyard_trigger_text(trigger)
             }
             TriggerEvent::Draws(draws) => {
                 let card = drawn_card(draws, trigger.whose);
@@ -264,7 +268,47 @@ impl Ctx {
             | TriggerEvent::Reflexive
             | TriggerEvent::Takes(_)
             | TriggerEvent::CombatDamageBatch
+            | TriggerEvent::PutIntoGraveyard { .. }
+            | TriggerEvent::LeavesGraveyard
             | TriggerEvent::State(_) => String::new(),
+        }
+    }
+
+    /// A card arriving in or leaving a graveyard: "when this card is put into your graveyard
+    /// from your library", "whenever an instant or sorcery card leaves your graveyard".
+    fn graveyard_trigger_text(&mut self, trigger: &Trigger) -> String {
+        let kind = Kind::Card(None);
+        let (word, card) = match trigger.subject {
+            Subject::A(filter) => ("whenever", self.noun(filter, kind).indefinite(kind)),
+            Subject::Another(filter) => (
+                "whenever",
+                format!("another {}", self.noun(filter, kind).singular(kind)),
+            ),
+            Subject::This | Subject::AttachedTo | Subject::AttackingYouOrYourPlaneswalkers => {
+                ("when", self.this.clone())
+            }
+        };
+        let graveyard = format!("{} graveyard", self.zone_owner(trigger.whose));
+        match trigger.event {
+            TriggerEvent::PutIntoGraveyard { from } => {
+                let from = match from {
+                    None => "anywhere".to_owned(),
+                    Some(zone @ (Zone::Battlefield | Zone::Stack | Zone::Merged)) => {
+                        format!("the {}", zone_name(zone))
+                    }
+                    Some(zone @ (Zone::Exile | Zone::Nowhere)) => zone_name(zone).to_owned(),
+                    Some(zone @ (Zone::Library | Zone::Hand | Zone::Graveyard)) => {
+                        let whose = match trigger.whose {
+                            Players::You => "your",
+                            Players::EachPlayer => "a",
+                            _ => "their",
+                        };
+                        format!("{whose} {}", zone_name(zone))
+                    }
+                };
+                format!("{word} {card} is put into {graveyard} from {from}")
+            }
+            _ => format!("{word} {card} leaves {graveyard}"),
         }
     }
 

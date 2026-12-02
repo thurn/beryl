@@ -34,7 +34,7 @@ use crate::zones::piles;
 
 mod shared;
 
-use shared::{assert_none_taken, claim_taken, discarders, disown_unmoved, match_shared};
+use shared::{assert_none_taken, claim_taken, disown_unmoved, match_shared, putters};
 pub(crate) use shared::{move_batch_by, move_batch_to_by, move_one_by};
 
 /// How a permanent enters, as decided by whatever puts it onto the battlefield, before the
@@ -347,8 +347,8 @@ type PreparedMove<L> = (<L as Layout>::Slot, Zone, Zone, Entry<L>);
 /// Runs the zone-change pipeline for `ordered`, in the steps [`move_batch`] describes. With
 /// `SHARED`, in a game whose players share a library and a graveyard, it first makes the
 /// batch's taker the owner of each card it takes out of a shared zone, gives back the cards a
-/// replacement effect kept there, and matches the discard triggers with each discarder, read
-/// before the move ([`shared`]).
+/// replacement effect kept there, and matches the triggers of each card put into a graveyard
+/// with the player who put it there, read before the move ([`shared`]).
 #[allow(
     clippy::too_many_arguments,
     clippy::too_many_lines,
@@ -412,7 +412,13 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
         .iter()
         .filter(|&&(_, from, _, _)| from == Zone::Battlefield)
         .map(|&(slot, _, dest, _)| (slot, dest));
-    trigger::match_look_back(s, t, leaving)?;
+    // The cards of the batch leaving a graveyard, each with where it goes and why, which only a
+    // game with an ability that triggers on one reads.
+    let leaving_graveyards = moves
+        .iter()
+        .filter(|&&(_, from, _, _)| from == Zone::Graveyard)
+        .map(|&(slot, _, dest, _)| (slot, dest, reasons.for_slot(slot)));
+    trigger::match_look_back(s, t, leaving, leaving_graveyards)?;
     if t.can(Capability::Deathtouch) {
         for &(slot, _, _, _) in moves.iter() {
             s.record_deathtouch_source(t, slot)?;
@@ -422,9 +428,9 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
     // owners arrange once the batch has moved ([`piles`]): one AND while no permanent is made
     // of several cards, read before the moves end what the stores hold of them.
     let piles = leaving_piles(s, moves.as_slice());
-    // A discarded card that enters a shared graveyard has no owner after the move, so the
-    // player who discarded it is read now.
-    let discarders = SHARED.then(|| discarders::<L, N>(s, moves.as_slice(), reasons));
+    // A card that enters a shared graveyard has no owner after the move, so the player who
+    // put it there is read now.
+    let putters = SHARED.then(|| putters::<L, N>(s, moves.as_slice()));
     let changed = |slot, object, from, to| zone_change(reasons, place, slot, object, from, to);
     let first = moves.as_slice().as_ptr();
     // The permanents the batch puts onto the battlefield, in the order they move.
@@ -478,21 +484,14 @@ fn move_ordered<L: Layout, const N: usize, const SHARED: bool>(
     if t.can(Capability::Preparation) && !arrived.is_empty() {
         prepare_arrivals(s, t, sink, moves.as_slice())?;
     }
-    match &discarders {
+    match &putters {
         None => {
             for &(slot, from, dest, _) in moves.iter() {
                 trigger::match_event(s, t, &changed(slot, s.object_ref(slot), from, dest))?;
             }
         }
-        Some(discarders) => {
-            match_shared(
-                s,
-                t,
-                moves.as_slice(),
-                discarders.as_slice(),
-                reasons,
-                place,
-            )?;
+        Some(putters) => {
+            match_shared(s, t, moves.as_slice(), putters.as_slice(), reasons, place)?;
         }
     }
     if !arrived.is_empty() && t.can(Capability::Saga) {

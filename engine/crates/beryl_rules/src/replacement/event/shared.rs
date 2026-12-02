@@ -170,52 +170,51 @@ pub(super) fn disown_unmoved<L: Layout>(
     }
 }
 
-/// The player who discards each card of `moves` that leaves a hand to be discarded: its owner,
-/// read before the move, since a card that enters a shared graveyard has none after it.
+/// The player who puts each card of `moves` into a graveyard: its owner, read before the move,
+/// since a card that enters a shared graveyard has none after it. A card taken from the shared
+/// library, as a milled one is, has the batch's taker as its owner by then ([`claim_taken`]),
+/// and a discarded card its discarder.
 #[cold]
 #[inline(never)]
-pub(super) fn discarders<L: Layout, const N: usize>(
+pub(super) fn putters<L: Layout, const N: usize>(
     s: &State<L>,
     moves: &[PreparedMove<L>],
-    reasons: MoveReasons<'_, L::Slot>,
 ) -> L::Queue<(L::Slot, Seat), N> {
-    let mut discarders: L::Queue<(L::Slot, Seat), N> = Default::default();
-    for &(slot, from, ..) in moves {
-        if from == Zone::Hand
-            && matches!(
-                reasons.for_slot(slot),
-                Reason::Discard | Reason::RandomDiscard
-            )
+    let mut putters: L::Queue<(L::Slot, Seat), N> = Default::default();
+    for &(slot, _, dest, _) in moves {
+        if dest == Zone::Graveyard
             && let Some(owner) = s.object(slot).owner()
         {
-            discarders.push_bounded((slot, owner));
+            putters.push_bounded((slot, owner));
         }
     }
-    discarders
+    putters
 }
 
 /// Matches the triggers of the moved batch in a game whose zones are shared, as
 /// [`move_ordered`] does in every other. A "whenever a player discards a card" trigger reads
-/// the discarder as the card's owner ([`trigger::match_event`]), and a discarded card in the
-/// shared graveyard has no owner, so it is given to its discarder while its event is matched
-/// and has no owner again after.
+/// the discarder as the card's owner, and a "put into your graveyard" trigger the graveyard's
+/// owner as the card's ([`trigger::match_event`]). A card in the shared graveyard has no owner,
+/// so it is given to the player who put it there ([`putters`]) while its event is matched and
+/// has no owner again after. The shared-deck format reads "your graveyard" for that player, so
+/// such an ability triggers once.
 #[cold]
 #[inline(never)]
 pub(super) fn match_shared<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     moves: &[PreparedMove<L>],
-    discarders: &[(L::Slot, Seat)],
+    putters: &[(L::Slot, Seat)],
     reasons: MoveReasons<'_, L::Slot>,
     place: Place,
 ) -> Result<(), Full> {
     for &(slot, from, dest, _) in moves {
         let event = zone_change(reasons, place, slot, s.object_ref(slot), from, dest);
-        let discarder = discarders
+        let putter = putters
             .iter()
-            .find(|&&(discarded, _)| discarded == slot)
+            .find(|&&(put, _)| put == slot)
             .map(|&(_, player)| player);
-        match discarder {
+        match putter {
             Some(player) if !s.has_owner(slot) => {
                 s.claim(slot, player);
                 let matched = trigger::match_event(s, t, &event);

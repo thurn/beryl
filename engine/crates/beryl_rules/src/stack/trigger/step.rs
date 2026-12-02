@@ -38,6 +38,8 @@ pub(in crate::stack) fn begins(
         | TriggerEvent::Casts
         | TriggerEvent::CastsFrom(_)
         | TriggerEvent::Discards
+        | TriggerEvent::PutIntoGraveyard { .. }
+        | TriggerEvent::LeavesGraveyard
         | TriggerEvent::Draws(_)
         | TriggerEvent::BecomesTarget
         | TriggerEvent::BecomesTargetOfSpell

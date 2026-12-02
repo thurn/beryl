@@ -279,6 +279,12 @@ fn triggers(trigger: &Trigger, ability: &Ability) -> Vec<(&'static str, Kind, St
         | Event::DealsDamage
         | Event::Mutates
         | Event::TurnedFaceUp => Event::BecomesTarget,
+        // From one zone or from anywhere, and arriving in a graveyard or leaving it.
+        Event::PutIntoGraveyard { from: Some(_) } => Event::PutIntoGraveyard { from: None },
+        Event::PutIntoGraveyard { from: None } => Event::PutIntoGraveyard {
+            from: Some(beryl_card::Zone::Library),
+        },
+        Event::LeavesGraveyard => Event::PutIntoGraveyard { from: None },
         Event::FirstStep(step) => Event::Step(step),
         Event::Takes(beryl_card::PlayerDesignation::Monarch) => {
             Event::Takes(beryl_card::PlayerDesignation::Initiative)

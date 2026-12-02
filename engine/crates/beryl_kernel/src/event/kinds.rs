@@ -92,6 +92,16 @@ pub enum EventKind {
     /// The creatures of one controller dealing combat damage to one player at once
     /// ([`crate::event::Event::CombatDamageBatch`]).
     CombatDamageBatch,
+    /// A card put into a graveyard, from any zone (`beryl_card`'s
+    /// `TriggerEvent::PutIntoGraveyard`): matched after the move.
+    PutIntoGraveyard,
+    /// A card leaving a graveyard for any zone (`beryl_card`'s `TriggerEvent::LeavesGraveyard`):
+    /// matched, as "leaves the battlefield" is, before the cards of the event move (see
+    /// [CR 603.10a]): "Some zone-change triggers look back in time. These are ... abilities
+    /// that trigger when a card leaves a graveyard".
+    ///
+    /// [CR 603.10a]: https://yawgatog.com/resources/magic-rules/#R60310a
+    LeavesGraveyard,
 }
 
 impl EventKind {
@@ -292,7 +302,9 @@ impl std::ops::BitOrAssign for Replaces {
 
 impl<L: Layout> Event<L> {
     /// The kind of event a trigger may listen to this as, or `None` if no trigger listens to
-    /// it.
+    /// it. A card discarded into a graveyard is a discard here and is put into the graveyard
+    /// too ([`EventKind::PutIntoGraveyard`]), which `beryl_rules`' trigger matcher adds. A
+    /// card leaving a graveyard is matched before it moves, not as this event.
     pub fn kind(&self) -> Option<EventKind> {
         Some(match self {
             Event::ZoneChange {
@@ -303,6 +315,10 @@ impl<L: Layout> Event<L> {
                 reason: Reason::Discard | Reason::RandomDiscard,
                 ..
             } => EventKind::Discard,
+            Event::ZoneChange {
+                to: Zone::Graveyard,
+                ..
+            } => EventKind::PutIntoGraveyard,
             Event::Attack { .. } => EventKind::Attack,
             Event::Block { .. } => EventKind::Block,
             Event::Damage { .. } => EventKind::Damage,

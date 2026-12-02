@@ -29,6 +29,8 @@ use crate::table::{Capability, GameTable};
 mod cast_number;
 mod delayed;
 mod draw;
+mod graveyard;
+mod look_back;
 mod other_zones;
 mod state;
 mod step;
@@ -36,6 +38,8 @@ mod subject;
 mod times;
 mod waiting;
 
+pub(crate) use look_back::match_look_back;
+use look_back::{keep_last_known, look_back, look_back_kinds};
 pub(crate) use state::match_states;
 pub(super) use step::begins;
 use subject::MatchSubject;
@@ -151,73 +155,113 @@ pub(crate) fn match_event<L: Layout>(
     let Some(k) = e.kind() else {
         return Ok(());
     };
-    let mask = Listens::event(k);
-    if t.listens_anywhere().intersects(mask) {
-        // Only permanents can have changed what listens while the layer results are stale.
-        let listening = s.listening().map_or(t.listens_any(), |listening| {
-            debug_assert_eq!(
-                listening,
-                layers::listening(s, t, s.layer_results()).0,
-                "the battlefield's listeners, as the layer results found them"
-            );
-            listening
-        });
-        if listening.intersects(mask) {
-            for i in 0..s.battlefield().len() {
-                let slot = s.battlefield()[i];
-                let what = s.definition(slot);
-                if !what.may_listen(t).intersects(mask) {
-                    continue;
-                }
-                let (card, face) = what.record(t);
-                let of = of_permanent(s, slot, card, face, TriggeredAbility::default());
-                for l in t.listeners(card, face, k) {
-                    // see CR 613.1f: a permanent that lost the ability has no trigger to match.
-                    if s.has_ability(slot, l.ability) {
-                        let ability = TriggeredAbility::own(l.ability);
-                        fire(s, t, l.trigger, AbilityRef { ability, ..of }, e)?;
-                    }
-                }
-            }
-        }
-        // The table counts the kinds that copy exceptions' triggered abilities and granted
-        // triggered abilities listen to among those that work away from a face of the
-        // battlefield's definitions. The granted ones are not among what the layer results say
-        // the battlefield listens to, which the layers would pay for in every game.
-        if t.listens_away().intersects(mask) {
-            other_zones::match_away(s, t, k, e)?;
-            if t.can(Capability::GivesTriggers) || t.can(Capability::Merges) {
-                other_zones::match_given(s, t, k, e)?;
-            }
-            if t.listens_granted().intersects(mask) && !s.grant_rows().is_empty() {
-                other_zones::match_granted(s, t, k, e)?;
-            }
-        }
-        // Triggers wait in the order found, which the queue of them keeps: by seat.
-        for player in s.players().in_seat_order() {
-            for index in 0..s.player(player).emblems().len() {
-                let card = s.player(player).emblems()[index];
-                fire_sourceless(s, t, k, e, player, card)?;
-            }
-        }
-        // The abilities of each designation a player holds, which its holder controls (see
-        // CR 726.2): "These triggered abilities have no source and are controlled by the player
-        // who was the monarch at the time the abilities triggered."
-        if t.can(Capability::PlayerMarks) {
-            for designation in PlayerDesignation::ALL {
-                if let Some((holder, card)) = designations::held(s, t, designation) {
-                    fire_sourceless(s, t, k, e, holder, card)?;
-                }
-            }
-        }
+    let heard = t.listens_anywhere();
+    if heard.hears(k) {
+        match_kind(s, t, k, e)?;
+    }
+    // A card discarded into a graveyard is put into it too (see CR 701.9a): "To discard a
+    // card, move it from its owner's hand to that player's graveyard."
+    if k == EventKind::Discard && heard.hears(EventKind::PutIntoGraveyard) {
+        discarded_into_graveyard(s, t, e)?;
     }
     // A delayed ability waits in the state for its event (see CR 603.7), which with none waiting
-    // costs one length test.
-    if !s.delayed().is_empty() {
+    // costs one length test. None waits for a card put into a graveyard
+    // (`beryl_kernel::listener::listens_to` refuses one).
+    if !s.delayed().is_empty() && k != EventKind::PutIntoGraveyard {
         if let Event::StepBegins { step, active, .. } = *e {
             super::delayed_triggers::fire_step(s, t, step, active)?;
         } else {
             delayed::match_delayed(s, t, e)?;
+        }
+    }
+    Ok(())
+}
+
+/// [`match_event`] for a discard, as the card put into a graveyard: out of line, since only a
+/// game with an ability that triggers on a card put into a graveyard looks.
+#[cold]
+#[inline(never)]
+fn discarded_into_graveyard<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    e: &Event<L>,
+) -> Result<(), Full> {
+    if matches!(
+        e,
+        Event::ZoneChange {
+            to: Zone::Graveyard,
+            ..
+        }
+    ) {
+        match_kind(s, t, EventKind::PutIntoGraveyard, e)?;
+    }
+    Ok(())
+}
+
+/// Matches `e` as an event of kind `k`, which some ability of the game listens to, against
+/// the listeners on the battlefield, in other zones, on emblems and on designations.
+pub(super) fn match_kind<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    k: EventKind,
+    e: &Event<L>,
+) -> Result<(), Full> {
+    let mask = Listens::event(k);
+    // Only permanents can have changed what listens while the layer results are stale.
+    let listening = s.listening().map_or(t.listens_any(), |listening| {
+        debug_assert_eq!(
+            listening,
+            layers::listening(s, t, s.layer_results()).0,
+            "the battlefield's listeners, as the layer results found them"
+        );
+        listening
+    });
+    if listening.intersects(mask) {
+        for i in 0..s.battlefield().len() {
+            let slot = s.battlefield()[i];
+            let what = s.definition(slot);
+            if !what.may_listen(t).intersects(mask) {
+                continue;
+            }
+            let (card, face) = what.record(t);
+            let of = of_permanent(s, slot, card, face, TriggeredAbility::default());
+            for l in t.listeners(card, face, k) {
+                // see CR 613.1f: a permanent that lost the ability has no trigger to match.
+                if s.has_ability(slot, l.ability) {
+                    let ability = TriggeredAbility::own(l.ability);
+                    fire(s, t, l.trigger, AbilityRef { ability, ..of }, e)?;
+                }
+            }
+        }
+    }
+    // The table counts the kinds that copy exceptions' triggered abilities and granted
+    // triggered abilities listen to among those that work away from a face of the
+    // battlefield's definitions. The granted ones are not among what the layer results say
+    // the battlefield listens to, which the layers would pay for in every game.
+    if t.listens_away().intersects(mask) {
+        other_zones::match_away(s, t, k, e)?;
+        if t.can(Capability::GivesTriggers) || t.can(Capability::Merges) {
+            other_zones::match_given(s, t, k, e)?;
+        }
+        if t.listens_granted().intersects(mask) && !s.grant_rows().is_empty() {
+            other_zones::match_granted(s, t, k, e)?;
+        }
+    }
+    // Triggers wait in the order found, which the queue of them keeps: by seat.
+    for player in s.players().in_seat_order() {
+        for index in 0..s.player(player).emblems().len() {
+            let card = s.player(player).emblems()[index];
+            fire_sourceless(s, t, k, e, player, card)?;
+        }
+    }
+    // The abilities of each designation a player holds, which its holder controls (see
+    // CR 726.2): "These triggered abilities have no source and are controlled by the player
+    // who was the monarch at the time the abilities triggered."
+    if t.can(Capability::PlayerMarks) {
+        for designation in PlayerDesignation::ALL {
+            if let Some((holder, card)) = designations::held(s, t, designation) {
+                fire_sourceless(s, t, k, e, holder, card)?;
+            }
         }
     }
     Ok(())
@@ -340,9 +384,14 @@ fn fires<L: Layout>(
         // enters-the-battlefield triggered ability ... refers to X, and the spell that became
         // that object as it resolved had a value of X chosen for any of its costs, the value
         // of X for that ability is the same as the value of X for that spell".
-        (event, &Event::ZoneChange { object, .. })
-            if entered(s, event, object) && subject.matches(object, words) =>
-        {
+        (
+            event,
+            &Event::ZoneChange {
+                object,
+                to: Zone::Battlefield,
+                ..
+            },
+        ) if entered(s, event, object) && subject.matches(object, words) => {
             Some(info(Some(object), you, s.x_of(object.slot).into()))
         }
         (TriggerEvent::Attacks, Event::Attack { attackers, .. }) => {
@@ -482,12 +531,44 @@ fn fires<L: Layout>(
                 None
             }
         }
-        (TriggerEvent::Discards, &Event::ZoneChange { object, .. }) => {
+        (
+            TriggerEvent::Discards,
+            &Event::ZoneChange {
+                object,
+                reason: Reason::Discard | Reason::RandomDiscard,
+                ..
+            },
+        ) => {
             let discarder = s.object(object.slot).owner();
             discarder
                 .filter(|&discarder| whose(discarder) && subject.matches(object, words))
                 .map(|discarder| info(Some(object), discarder, L::Count::ZERO))
         }
+        (
+            TriggerEvent::PutIntoGraveyard { from: wanted },
+            &Event::ZoneChange {
+                object,
+                from,
+                to: Zone::Graveyard,
+                ..
+            },
+        ) if wanted.is_none_or(|zone| zone == from) => graveyard::owner(s, object, you, false)
+            .filter(|&owner| {
+                whose(owner) && !s.object(object.slot).is_token() && subject.matches(object, words)
+            })
+            .map(|owner| info(Some(object), owner, L::Count::ZERO)),
+        (
+            TriggerEvent::LeavesGraveyard,
+            &Event::ZoneChange {
+                object,
+                from: Zone::Graveyard,
+                ..
+            },
+        ) => graveyard::owner(s, object, you, true)
+            .filter(|&owner| {
+                whose(owner) && !s.object(object.slot).is_token() && subject.matches(object, words)
+            })
+            .map(|owner| info(Some(object), owner, L::Count::ZERO)),
         (TriggerEvent::Draws(_), &Event::Draw { player, .. }) if whose(player) => {
             Some(info(None, player, L::Count::ZERO))
         }
@@ -566,201 +647,6 @@ fn planeswalker_controller<L: Layout>(s: &State<L>, object: ObjectRef<L>) -> Opt
 fn entered<L: Layout>(s: &State<L>, event: TriggerEvent, object: ObjectRef<L>) -> bool {
     matches!(event, TriggerEvent::Enters)
         || matches!(event, TriggerEvent::EntersUntapped) && !s.object(object.slot).is_tapped()
-}
-
-/// Matches abilities that look back in time and keeps the last-known information of
-/// departing permanents their effects read.
-pub(crate) fn match_look_back<L: Layout>(
-    s: &mut State<L>,
-    t: &GameTable,
-    leaving: impl Iterator<Item = (L::Slot, Zone)> + Clone,
-) -> Result<(), Full> {
-    if !s.delayed().is_empty() {
-        crate::stack::delayed_triggers::fire_on_leaving(s, t, leaving.clone())?;
-    }
-    if t.can_either(
-        Capability::LooksBackOnLeaving,
-        Capability::CopiesPermanentSource,
-    ) {
-        if t.can(Capability::LooksBackOnLeaving) {
-            match_leaving_triggers(s, t, leaving.clone())?;
-        }
-        if t.can(Capability::CopiesPermanentSource) {
-            keep_copy_sources(s, t, leaving)?;
-        }
-    }
-    Ok(())
-}
-
-/// Matches the abilities that look back in time against the permanents of one event that are
-/// about to leave the battlefield, each with the zone it goes to ([CR 603.10a]): "Some zone-change
-/// triggers look back in time. These are leaves-the-battlefield abilities". For those
-/// ([CR 603.10]), "the game “looks back in time” to determine if those abilities trigger, using
-/// the existence of those abilities and the appearance of objects immediately prior to the
-/// event." Every permanent of the event is still on the battlefield, so each permanent's
-/// abilities are matched against each leaving one as it is now, the permanent's own and those of
-/// the others leaving with it: two creatures that die together each see the other die.
-///
-/// Each leaving permanent that some ability triggered on keeps its last-known information
-/// ([`State::record_last_known`]) for the abilities to read once it has left.
-///
-/// A permanent dies as it goes to a graveyard, whatever its types (see [CR 700.4]): "The term dies
-/// means 'is put into a graveyard from the battlefield.'" A filter such as "a creature" is read
-/// against the layer results, so a permanent that is no longer a creature does not die as one.
-///
-/// [CR 603.10a]: https://yawgatog.com/resources/magic-rules/#R60310a
-/// [CR 603.10]: https://yawgatog.com/resources/magic-rules/#R60310
-/// [CR 700.4]: https://yawgatog.com/resources/magic-rules/#R7004
-fn match_leaving_triggers<L: Layout>(
-    s: &mut State<L>,
-    t: &GameTable,
-    leaving: impl Iterator<Item = (L::Slot, Zone)> + Clone,
-) -> Result<(), Full> {
-    let mask = Listens::LEAVING;
-    if t.listens_away().intersects(mask) {
-        other_zones::look_back_away(s, t, leaving.clone())?;
-    }
-    // In a game with mutate, a card under a merged permanent may listen where no permanent's
-    // face does.
-    let merges = t.can(Capability::Merges);
-    if !t.listens_any().intersects(mask)
-        || (!merges && !s.listening().unwrap_or(t.listens_any()).intersects(mask))
-    {
-        return Ok(());
-    }
-    for (left, to) in leaving {
-        let object = s.object_ref(left);
-        let waiting = s.triggers().len();
-        for i in 0..s.battlefield().len() {
-            let slot = s.battlefield()[i];
-            let what = s.definition(slot);
-            let listens = what.may_listen(t);
-            if !listens.intersects(mask) {
-                continue;
-            }
-            let words = s.words_of(slot);
-            let (card, face) = what.record(t);
-            let of = of_permanent(s, slot, card, face, TriggeredAbility::default());
-            for kind in look_back_kinds(to).filter(|&kind| listens.hears(kind)) {
-                for l in t.listeners(card, face, kind) {
-                    // CR 603.10: the game looks back to whether the ability existed just
-                    // before the event, as the permanent is now.
-                    if s.has_ability(slot, l.ability) {
-                        let ability = TriggeredAbility::own(l.ability);
-                        look_back(
-                            s,
-                            t,
-                            &l.trigger.subject,
-                            AbilityRef { ability, ..of },
-                            &words,
-                            object,
-                        )?;
-                    }
-                }
-            }
-        }
-        if merges {
-            other_zones::look_back_merged(s, t, left, to)?;
-        }
-        keep_last_known(s, object, waiting)?;
-    }
-    Ok(())
-}
-
-/// Keeps the departing source of an ability that can make a token copy of it. The row is
-/// taken after matching leaves triggers, while all permanents in the batch are still
-/// present (see [CR 608.2h]): "the effect uses the object's last known information."
-///
-/// [CR 608.2h]: https://yawgatog.com/resources/magic-rules/#R6082h
-#[cold]
-#[inline(never)]
-fn keep_copy_sources<L: Layout>(
-    s: &mut State<L>,
-    t: &GameTable,
-    leaving: impl Iterator<Item = (L::Slot, Zone)>,
-) -> Result<(), Full> {
-    for (slot, _) in leaving {
-        let Some(permanent) = s.permanent_at(slot) else {
-            continue;
-        };
-        let source = Some(permanent.into());
-        let waiting = s
-            .triggers()
-            .iter()
-            .map(|pending| &pending.of)
-            .chain(s.delayed().iter().map(|delayed| &delayed.of))
-            .any(|of| of.source == source && ability(t, of).copies_permanent_source());
-        if waiting
-            || s.stack().iter().any(|entry| {
-                entry.source() == source
-                    && entry
-                        .ability_in(t)
-                        .is_some_and(Ability::copies_permanent_source)
-            })
-        {
-            s.record_last_known(permanent)?;
-        }
-    }
-    Ok(())
-}
-
-/// The kinds of event a permanent leaving the battlefield for `to` is part of, in the order
-/// they are matched: it dies if it goes to a graveyard (see CR 700.4), and it leaves.
-fn look_back_kinds(to: Zone) -> impl Iterator<Item = EventKind> {
-    [
-        (EventKind::Dies, to == Zone::Graveyard),
-        (EventKind::Leaves, true),
-    ]
-    .into_iter()
-    .filter_map(|(kind, happened)| happened.then_some(kind))
-}
-
-/// Records the ability `of`, which looks back in time, if `left`, a permanent about to leave
-/// the battlefield, is its trigger's subject as it is now ([`MatchSubject`]; see CR 603.10a). `words`
-/// are those of its source. The trigger carries the permanent and the player who controls it.
-fn look_back<L: Layout>(
-    s: &mut State<L>,
-    t: &GameTable,
-    subject: &Subject,
-    of: AbilityRef<L, TriggeredAbility>,
-    words: &Words,
-    left: ObjectRef<L>,
-) -> Result<(), Full> {
-    let subject = MatchSubject {
-        state: s,
-        table: t,
-        subject,
-        source: of.source.map(|source| source.slot),
-        controller: of.controller.seat(),
-    };
-    if !subject.matches(left, || *words) {
-        return Ok(());
-    }
-    let info = TriggerInfo::new(Some(left), s.controller(left.slot), L::Count::ZERO);
-    enqueue(
-        s,
-        t,
-        PendingTrigger {
-            of,
-            info,
-            words: None,
-        },
-    )
-}
-
-/// Keeps the last-known information of `left`, a permanent about to leave the battlefield, if
-/// some ability triggered on it: if more than the `waiting` triggers from before it now wait.
-fn keep_last_known<L: Layout>(
-    s: &mut State<L>,
-    left: ObjectRef<L>,
-    waiting: usize,
-) -> Result<(), Full> {
-    if s.triggers().len() > waiting
-        && let Some(permanent) = s.permanent(left)
-    {
-        s.record_last_known(permanent)?;
-    }
-    Ok(())
 }
 
 /// Records a triggered ability, if its intervening "if" holds now ([CR 603.4]): "When the trigger

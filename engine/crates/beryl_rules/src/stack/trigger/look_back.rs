@@ -1,0 +1,249 @@
+//! Triggered abilities that look back in time (see [CR 603.10a]): "Some zone-change triggers look
+//! back in time. These are leaves-the-battlefield abilities, abilities that trigger when a player
+//! sacrifices a permanent, abilities that trigger when a card leaves a graveyard". They are
+//! matched before the objects of the event move.
+//!
+//! Implements: none. Matches triggers under the rules declared by its parent module.
+//!
+//! [CR 603.10a]: https://yawgatog.com/resources/magic-rules/#R60310a
+
+use beryl_kernel::Number as _;
+
+use super::subject::MatchSubject;
+use super::{ability, enqueue, of_permanent, other_zones};
+use crate::card::{Ability, Subject, Words};
+use crate::fixed::Full;
+use crate::layout::Layout;
+use crate::replacement::event::{Event, EventKind, Listens, Reason};
+use crate::state::{
+    AbilityRef, ObjectRef, PendingTrigger, State, TriggerInfo, TriggeredAbility, Zone,
+};
+use crate::table::{Capability, GameTable};
+
+/// Matches abilities that look back in time and keeps the last-known information of
+/// departing permanents their effects read.
+///
+/// `leaving_graveyards` are the cards of the batch that leave a graveyard, each with the zone it
+/// goes to and why, read only in a game with an ability that triggers on one
+/// ([`match_leaving_graveyards`]).
+pub(crate) fn match_look_back<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    leaving: impl Iterator<Item = (L::Slot, Zone)> + Clone,
+    leaving_graveyards: impl Iterator<Item = (L::Slot, Zone, Reason)>,
+) -> Result<(), Full> {
+    if !s.delayed().is_empty() {
+        crate::stack::delayed_triggers::fire_on_leaving(s, t, leaving.clone())?;
+    }
+    if t.can_either(
+        Capability::LooksBackOnLeaving,
+        Capability::CopiesPermanentSource,
+    ) {
+        if t.can(Capability::LooksBackOnLeaving) {
+            match_leaving_triggers(s, t, leaving.clone())?;
+            if t.listens_anywhere().hears(EventKind::LeavesGraveyard) {
+                match_leaving_graveyards(s, t, leaving_graveyards)?;
+            }
+        }
+        if t.can(Capability::CopiesPermanentSource) {
+            keep_copy_sources(s, t, leaving)?;
+        }
+    }
+    Ok(())
+}
+
+/// Matches the abilities that look back in time against the permanents of one event that are
+/// about to leave the battlefield, each with the zone it goes to ([CR 603.10a]): "Some zone-change
+/// triggers look back in time. These are leaves-the-battlefield abilities". For those
+/// ([CR 603.10]), "the game “looks back in time” to determine if those abilities trigger, using
+/// the existence of those abilities and the appearance of objects immediately prior to the
+/// event." Every permanent of the event is still on the battlefield, so each permanent's
+/// abilities are matched against each leaving one as it is now, the permanent's own and those of
+/// the others leaving with it: two creatures that die together each see the other die.
+///
+/// Each leaving permanent that some ability triggered on keeps its last-known information
+/// ([`State::record_last_known`]) for the abilities to read once it has left.
+///
+/// A permanent dies as it goes to a graveyard, whatever its types (see [CR 700.4]): "The term dies
+/// means 'is put into a graveyard from the battlefield.'" A filter such as "a creature" is read
+/// against the layer results, so a permanent that is no longer a creature does not die as one.
+///
+/// [CR 603.10a]: https://yawgatog.com/resources/magic-rules/#R60310a
+/// [CR 603.10]: https://yawgatog.com/resources/magic-rules/#R60310
+/// [CR 700.4]: https://yawgatog.com/resources/magic-rules/#R7004
+fn match_leaving_triggers<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    leaving: impl Iterator<Item = (L::Slot, Zone)> + Clone,
+) -> Result<(), Full> {
+    let mask = Listens::LEAVING;
+    if t.listens_away().intersects(mask) {
+        other_zones::look_back_away(s, t, leaving.clone())?;
+    }
+    // In a game with mutate, a card under a merged permanent may listen where no permanent's
+    // face does.
+    let merges = t.can(Capability::Merges);
+    if !t.listens_any().intersects(mask)
+        || (!merges && !s.listening().unwrap_or(t.listens_any()).intersects(mask))
+    {
+        return Ok(());
+    }
+    for (left, to) in leaving {
+        let object = s.object_ref(left);
+        let waiting = s.triggers().len();
+        for i in 0..s.battlefield().len() {
+            let slot = s.battlefield()[i];
+            let what = s.definition(slot);
+            let listens = what.may_listen(t);
+            if !listens.intersects(mask) {
+                continue;
+            }
+            let words = s.words_of(slot);
+            let (card, face) = what.record(t);
+            let of = of_permanent(s, slot, card, face, TriggeredAbility::default());
+            for kind in look_back_kinds(to).filter(|&kind| listens.hears(kind)) {
+                for l in t.listeners(card, face, kind) {
+                    // CR 603.10: the game looks back to whether the ability existed just
+                    // before the event, as the permanent is now.
+                    if s.has_ability(slot, l.ability) {
+                        let ability = TriggeredAbility::own(l.ability);
+                        look_back(
+                            s,
+                            t,
+                            &l.trigger.subject,
+                            AbilityRef { ability, ..of },
+                            &words,
+                            object,
+                        )?;
+                    }
+                }
+            }
+        }
+        if merges {
+            other_zones::look_back_merged(s, t, left, to)?;
+        }
+        keep_last_known(s, object, waiting)?;
+    }
+    Ok(())
+}
+
+/// Keeps the departing source of an ability that can make a token copy of it. The row is
+/// taken after matching leaves triggers, while all permanents in the batch are still
+/// present (see [CR 608.2h]): "the effect uses the object's last known information."
+///
+/// [CR 608.2h]: https://yawgatog.com/resources/magic-rules/#R6082h
+#[cold]
+#[inline(never)]
+fn keep_copy_sources<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    leaving: impl Iterator<Item = (L::Slot, Zone)>,
+) -> Result<(), Full> {
+    for (slot, _) in leaving {
+        let Some(permanent) = s.permanent_at(slot) else {
+            continue;
+        };
+        let source = Some(permanent.into());
+        let waiting = s
+            .triggers()
+            .iter()
+            .map(|pending| &pending.of)
+            .chain(s.delayed().iter().map(|delayed| &delayed.of))
+            .any(|of| of.source == source && ability(t, of).copies_permanent_source());
+        if waiting
+            || s.stack().iter().any(|entry| {
+                entry.source() == source
+                    && entry
+                        .ability_in(t)
+                        .is_some_and(Ability::copies_permanent_source)
+            })
+        {
+            s.record_last_known(permanent)?;
+        }
+    }
+    Ok(())
+}
+
+/// The kinds of event a permanent leaving the battlefield for `to` is part of, in the order
+/// they are matched: it dies if it goes to a graveyard (see CR 700.4), and it leaves.
+pub(super) fn look_back_kinds(to: Zone) -> impl Iterator<Item = EventKind> {
+    [
+        (EventKind::Dies, to == Zone::Graveyard),
+        (EventKind::Leaves, true),
+    ]
+    .into_iter()
+    .filter_map(|(kind, happened)| happened.then_some(kind))
+}
+
+/// Records the ability `of`, which looks back in time, if `left`, a permanent about to leave
+/// the battlefield, is its trigger's subject as it is now ([`MatchSubject`]; see CR 603.10a). `words`
+/// are those of its source. The trigger carries the permanent and the player who controls it.
+pub(super) fn look_back<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    subject: &Subject,
+    of: AbilityRef<L, TriggeredAbility>,
+    words: &Words,
+    left: ObjectRef<L>,
+) -> Result<(), Full> {
+    let subject = MatchSubject {
+        state: s,
+        table: t,
+        subject,
+        source: of.source.map(|source| source.slot),
+        controller: of.controller.seat(),
+    };
+    if !subject.matches(left, || *words) {
+        return Ok(());
+    }
+    let info = TriggerInfo::new(Some(left), s.controller(left.slot), L::Count::ZERO);
+    enqueue(
+        s,
+        t,
+        PendingTrigger {
+            of,
+            info,
+            words: None,
+        },
+    )
+}
+
+/// Keeps the last-known information of `left`, a permanent about to leave the battlefield, if
+/// some ability triggered on it: if more than the `waiting` triggers from before it now wait.
+pub(super) fn keep_last_known<L: Layout>(
+    s: &mut State<L>,
+    left: ObjectRef<L>,
+    waiting: usize,
+) -> Result<(), Full> {
+    if s.triggers().len() > waiting
+        && let Some(permanent) = s.permanent(left)
+    {
+        s.record_last_known(permanent)?;
+    }
+    Ok(())
+}
+
+/// Matches the abilities that trigger when a card leaves a graveyard against each card of the
+/// batch that does, before any of them moves (see CR 603.10a), so each is matched as it is in
+/// the graveyard: a card that says "whenever a card leaves your graveyard" sees itself leave.
+/// Each event is matched as any other is, on the battlefield, in the other zones, on emblems and
+/// on designations ([`super::match_kind`]). Out of line: only a game with such an ability looks.
+#[cold]
+#[inline(never)]
+fn match_leaving_graveyards<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    leaving: impl Iterator<Item = (L::Slot, Zone, Reason)>,
+) -> Result<(), Full> {
+    for (slot, to, reason) in leaving {
+        let e = Event::ZoneChange {
+            object: s.object_ref(slot),
+            from: Zone::Graveyard,
+            to,
+            reason,
+            library_top: None,
+        };
+        super::match_kind(s, t, EventKind::LeavesGraveyard, &e)?;
+    }
+    Ok(())
+}

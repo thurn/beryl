@@ -7,6 +7,7 @@ mod creature_types;
 mod designations;
 mod draws;
 mod dungeons;
+mod graveyards;
 mod keywords;
 mod land_plays;
 mod library;

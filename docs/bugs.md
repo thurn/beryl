@@ -6,6 +6,18 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A delayed "whenever a creature enters" ability could trigger on a discarded
+  creature card.** The delayed-trigger store is offered every event that has a
+  kind, and the trigger matcher's arms for "enters" and "discards"
+  (`beryl_rules`' `stack/trigger/mod.rs`, `fires`) matched any zone change: the
+  table's listeners are indexed by kind, so a permanent's ability never saw the
+  wrong event, but a delayed one did. A creature card discarded while "until end
+  of turn, whenever a creature enters" waited triggered it. The arms now name the
+  destination (`to: Zone::Battlefield`) and the reason (`Reason::Discard`), as
+  the new graveyard arms do. The guard is the engine test
+  `a_delayed_enters_ability_ignores_a_creature_card_put_into_a_graveyard`; no
+  type ties an arm of `fires` to the kind of the listener it was found under.
+
 - **A spell cast free under a rule paid an escape cost instead.** `Castings`
   (`beryl_card`'s `cost/casting.rs`) keeps the face's options in its low bits
   and the granted escape in a bit defined as `1 << Castings::MOST`. Lowering
