@@ -157,7 +157,10 @@ pub struct CloudSessionFile {
 impl CloudSessionFile {
     /// The address of the cloud route `path`, such as `/tickets/T1`.
     pub fn url(&self, path: &str) -> String {
-        format!("{}{CLOUD_PREFIX}{path}", self.listener.trim_end_matches('/'))
+        format!(
+            "{}{CLOUD_PREFIX}{path}",
+            self.listener.trim_end_matches('/')
+        )
     }
 }
 

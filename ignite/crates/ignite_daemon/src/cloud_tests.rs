@@ -32,8 +32,7 @@ fn the_folder_comes_from_the_environment_or_run() {
 #[test]
 fn an_exchanged_session_is_saved_where_only_its_owner_reads_it() {
     let hub = FakeHttpHub::start(|method, url, body| {
-        if method == "POST" && url == "/cloud/v1/exchange" && body.contains("\"code\":\"igcx_1\"")
-        {
+        if method == "POST" && url == "/cloud/v1/exchange" && body.contains("\"code\":\"igcx_1\"") {
             (200, REPLY.to_owned())
         } else {
             (401, "{}".to_owned())

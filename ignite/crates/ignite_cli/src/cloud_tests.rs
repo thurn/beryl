@@ -170,7 +170,10 @@ fn a_cloud_session_reads_its_ticket_and_a_bug_reports_files_through_the_cloud_li
     let hub = cloud_hub(&dir);
     let listed = run(&hub, &format!("attachment list {bug}"));
     assert_eq!(listed.exit, Exit::Success, "{}", listed.text);
-    assert_eq!(listed.json.unwrap()["attachments"][0]["name"], "report.json");
+    assert_eq!(
+        listed.json.unwrap()["attachments"][0]["name"],
+        "report.json"
+    );
     let fetched = hubs.dir.join("fetched");
     let got = run(
         &hub,
@@ -207,7 +210,13 @@ fn a_code_for_another_ticket_is_saved_and_named() {
         unreachable!("the ticket is not shown")
     });
     assert_eq!(reply.exit, Exit::Usage);
-    assert!(reply.text.contains(&format!("next     ignite start {granted}")), "{}", reply.text);
+    assert!(
+        reply
+            .text
+            .contains(&format!("next     ignite start {granted}")),
+        "{}",
+        reply.text
+    );
     assert!(dir.load().unwrap().is_some());
     // A code trades once.
     let again = start_with(&dir, &granted, &code, &hubs.listener(), |_| unreachable!());

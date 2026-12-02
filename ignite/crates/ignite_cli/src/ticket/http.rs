@@ -130,7 +130,10 @@ impl Hub {
 
     /// The cloud session's hub: its cloud listener, with its work token, writing as its
     /// machine `cloud-<session>`.
-    pub fn cloud(session: &ignite_core::protocol::cloud::CloudSessionFile, retry_for: Duration) -> Hub {
+    pub fn cloud(
+        session: &ignite_core::protocol::cloud::CloudSessionFile,
+        retry_for: Duration,
+    ) -> Hub {
         let mut hub = Hub::new(
             &session.listener,
             "",

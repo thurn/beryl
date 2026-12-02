@@ -56,7 +56,8 @@ impl CloudDir {
     /// Saves `session`, replacing any saved before, in a file only its owner can read, in a
     /// folder only its owner can open.
     pub fn save(&self, session: &CloudSessionFile) -> Result<()> {
-        let io = |path: &Path, error: std::io::Error| Error::Io(format!("{}: {error}", path.display()));
+        let io =
+            |path: &Path, error: std::io::Error| Error::Io(format!("{}: {error}", path.display()));
         create_private_dir(&self.path).map_err(|e| io(&self.path, e))?;
         let file = self.file();
         let partial = self.path.join(format!("{SESSION_FILE}.partial"));
@@ -97,7 +98,10 @@ fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 /// Trades `code` at the cloud listener `listener` for the session's tokens, once.
 pub fn exchange(listener: &str, code: &str) -> Result<CloudSessionFile> {
     let listener = listener.trim_end_matches('/').to_owned();
-    let url = format!("{listener}{}/exchange", ignite_core::protocol::cloud::CLOUD_PREFIX);
+    let url = format!(
+        "{listener}{}/exchange",
+        ignite_core::protocol::cloud::CLOUD_PREFIX
+    );
     let config = ureq::Agent::config_builder()
         .http_status_as_error(false)
         .max_redirects(0)
