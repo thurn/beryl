@@ -313,6 +313,7 @@ pub mod scenarios {
             advance_to(5, TurnStep::Upkeep),
             Resolve,
             ME.answers(DecisionKind::Mode, Pick::Number { n: 4 }),
+            Resolve,
         ]);
 
     /// Every scenario, with the Undercity in its owner's sideboard as it is in a real game: the

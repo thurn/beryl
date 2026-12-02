@@ -23,14 +23,20 @@ fn a_card_counters_its_target_exactly_where_its_text_says_so() {
     let (mut read, mut declared) = (Vec::new(), Vec::new());
     for card in CARDS.cards() {
         let record = STORE.card(card.name).expect("a record for every card");
+        // The back of a double-faced token is the initiative's rules, which another definition has.
+        let printed_faces = if record.layout == "double_faced_token" {
+            &record.faces[..1]
+        } else {
+            &record.faces[..]
+        };
         assert_eq!(
             card.printed_face_ixs().count(),
-            record.faces.len(),
+            printed_faces.len(),
             "{}",
             card.name
         );
         let mut printed_counters = false;
-        for (index, printed) in card.printed_face_ixs().zip(&record.faces) {
+        for (index, printed) in card.printed_face_ixs().zip(printed_faces) {
             let text = printed.oracle_text.as_deref().unwrap_or_default();
             let says = text.to_lowercase().contains("counter target");
             printed_counters |= says;
