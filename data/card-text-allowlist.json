@@ -155,6 +155,14 @@
       "Jace, Wielder of Mysteries: -8 : draw seven cards . [-then-] if your library has no cards in it , you win the game ."
     ]
   },
+  "Kaito, Bane of Nightmares": {
+    "reason": "wording",
+    "note": "Oracle says \"During your turn, as long as Kaito has one or more loyalty counters on him, he's a 3/4 Ninja creature\"; the renderer says \"as long as it's your turn and Kaito has a loyalty counter on it, Kaito is a creature and loses all other card types, is a Ninja in addition to its other types, has base power and toughness 3/4\". Same condition (his controller's turn and at least one loyalty counter) and same changes: the type is replaced by creature, with the Ninja subtype and a base 3/4. The 0 ability renders its two sentences without Oracle's \"Then\"; the draw follows the surveil either way.",
+    "diff": [
+      "Kaito, Bane of Nightmares: [-during your turn ,-] as long as {+it's your turn and+} ~ has [-one or more-] {+a+} loyalty [-counters-] {+counter+} on it , [-it's-] {+~ is+} a {+creature and loses all other card types , is a Ninja in addition to its other types , has base power and toughness+} 3/4 [-Ninja creature-] {+,+} and has hexproof .",
+      "Kaito, Bane of Nightmares: 0 : surveil 2 . [-then-] draw a card for each opponent who lost life this turn ."
+    ]
+  },
   "Life and Limb": {
     "reason": "wording",
     "note": "The renderer lists each modification of the one static ability as its own clause (a creature land, a Saproling, a Forest, green, base power and toughness 1/1), where Oracle gives them as one phrase, \"1/1 green Saproling creatures and Forest lands in addition to their other types\". The set is the same (Forests or Saprolings: \"and\" reads as either) and the six modifications are the same.",

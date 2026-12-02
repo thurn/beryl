@@ -251,7 +251,14 @@ class Cards:
         if len(written) != 1:
             return None
         effect = SELF_REFERENCE.split(written[0][len(oracle) :], maxsplit=1)[0]
-        return " ".join([text, *effect.split()[:EFFECT_WORDS]])
+        words: list[str] = []
+        for word in effect.split()[:EFFECT_WORDS]:
+            words.append(word)
+            # XMage writes a keyword action's reminder text after its sentence ("Surveil 2.
+            # (Look at ...)"), so the words of the next sentence would not match.
+            if word.endswith("."):
+                break
+        return " ".join([text, *words])
 
     def paragraphs(self, card: str) -> list[str]:
         """The paragraphs of the Oracle text of every face of `card`."""
