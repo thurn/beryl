@@ -96,6 +96,56 @@ fn zone(g: &Game, slot: Slot) -> Zone {
 }
 
 #[test]
+fn sequence_reference_counts_mana_from_a_card_in_hand_once() {
+    let mut g = game(Payment::Greedy);
+    g.give(g.me, GUIDE.name, Zone::Hand);
+    assert_eq!(
+        crate::reference::reference_sequences(&g.s, &g.t, g.me, beryl_card::mana("{R}")),
+        Some(true)
+    );
+    assert_eq!(
+        crate::reference::reference_sequences(&g.s, &g.t, g.me, beryl_card::mana("{R}{R}")),
+        Some(false)
+    );
+}
+
+#[test]
+fn hand_mana_can_pay_the_price_of_a_mana_ability() {
+    static SIGNET: CardDef = beryl_card::definition::card(
+        "Test Signet",
+        &[Face {
+            types: Types::ARTIFACT,
+            abilities: &[Ability::mana_of(
+                Cost::of(beryl_card::mana("{1}"), &[CostPart::TAP]),
+                &[
+                    beryl_card::Term::one(ManaColor::White),
+                    beryl_card::Term::one(ManaColor::Blue),
+                ],
+            )],
+            ..Face::EMPTY
+        }],
+    );
+    static CARDS: CardTable = CardTable::new(&[&LAND, &GUIDE, &SIGNET]);
+    let mut g = Game::with(
+        &CARDS,
+        &[(38, LAND.name), (1, GUIDE.name), (1, SIGNET.name)],
+        Profile::EXACT,
+    );
+    g.give(g.me, GUIDE.name, Zone::Hand);
+    g.give(g.me, SIGNET.name, Zone::Battlefield);
+    crate::continuous::layers::refresh(
+        &mut g.s,
+        &g.t,
+        &mut crate::replacement::event::Sink::off(),
+    )
+    .unwrap();
+    assert_eq!(
+        crate::reference::reference_sequences(&g.s, &g.t, g.me, beryl_card::mana("{W}{U}")),
+        Some(true)
+    );
+}
+
+#[test]
 fn a_card_in_hand_pays_for_a_spell_and_is_exiled() {
     for payment in [Payment::Greedy, Payment::KeepMostPayable] {
         let mut g = game(payment);

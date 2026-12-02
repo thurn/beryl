@@ -19,6 +19,16 @@ fixed in the same session. Newest first.
   instruction that reads one would fail the same way in the first room that uses
   it.
 
+- **A debug game stopped when a hand card supplied mana alongside sequential
+  mana abilities.** The sequential payment reference counted only battlefield
+  sources, so it disagreed with the solver when a card in hand supplied mana.
+  Commit `93d37769ae` counted that mana for the final cost; the reference now
+  also lets it pay the price of another mana ability.
+  `sequence_reference_counts_mana_from_a_card_in_hand_once` guards the
+  reference, and the recorded session replay checks it against the solver in a
+  game with sequential mana abilities. `hand_mana_can_pay_the_price_of_a_mana_ability`
+  guards payments that must activate a priced source first.
+
 - **A land with two mana abilities of different amounts stopped a debug build.**
   The mana solver's `read_source` (`beryl_rules`' `mana/sources/production.rs`)
   asserted that every mana ability of a permanent makes the same amount. Ancient

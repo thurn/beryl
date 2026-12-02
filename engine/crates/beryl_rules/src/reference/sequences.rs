@@ -142,25 +142,27 @@ pub(super) fn reference_sequences_with<L: Layout>(
             }
         }
     }
+    // A hand mana ability can pay another mana ability's price (see CR 605.3a):
+    // "A player may activate an activated mana ability ... whenever they are casting a spell
+    // or activating an ability that requires a mana payment".
+    let mut permanents = activations(s, t, player, paying, exclude)?;
     if t.can(Capability::HandMana) {
-        // A card in their hand whose mana ability exiles it makes its mana once, as the payment
-        // may activate it (see CR 605.3a): "A player may activate an activated mana ability
-        // whenever they have priority, whenever they are casting a spell or activating an
-        // ability that requires a mana payment, or whenever a rule or effect asks for a mana
-        // payment". It has no price to order, so it pays as a spare unit does.
         for &slot in s.hand_by_definition(player).as_slice() {
             if exclude.contains(slot) {
                 continue;
             }
-            let Some((_, a)) = s.abilities(t, slot).find(|&(_, a)| is_hand_mana(a)) else {
-                continue;
-            };
-            for _ in 0..a.produces().amount {
-                spare.push(a.produces().colors);
+            if let Some((_, ability)) = s
+                .abilities(t, slot)
+                .find(|&(_, a)| is_hand_mana(a))
+            {
+                let mana = ability.produces();
+                permanents.push(vec![Activation::of(
+                    ManaCost::NONE,
+                    &[(mana.colors, mana.amount, false)],
+                )]);
             }
         }
     }
-    let permanents = activations(s, t, player, paying, exclude)?;
     sequences_pay_with(&pool, &permanents, cost, &spare)
 }
 

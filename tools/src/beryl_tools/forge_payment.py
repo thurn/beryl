@@ -85,7 +85,7 @@ def taps(
 ) -> list[str | JsonObject]:
     """The mana sources Beryl tapped to pay for the cast or activation `action`, at
     `actions[index]`, which the harness taps for mana before Forge's AI pays the rest: those
-    that only tap for one mana, less the activated card itself. A land with no printed
+    that only tap for one mana, excluding a tap that pays the ability's own cost. A land with no printed
     mana ability can still tap for one mana when it gains a basic land type.
 
     A source of restricted mana, as Cavern of Souls, is an object `{"card", "color",
@@ -184,11 +184,14 @@ def payment(
     index: int,
 ) -> list[str]:
     """The names of the permanents Beryl tapped to pay for the cast or activation `action`,
-    at `actions[index]`, less the activated card itself."""
+    at `actions[index]`, excluding a tap that pays the ability's own cost."""
     at = payment_position(
         actions, [cast(list[str], t.get("taps", [])) for t in trace], index
     )
     found = [] if at is None else cast(list[str], trace[at].get("taps", []))[:]
-    if action["action"] == "Activate" and action["card"] in found:
-        found.remove(cast(str, action["card"]))
+    if action["action"] == "Activate" and at is not None:
+        name = cast(str, action["card"])
+        made = cast(list[JsonObject], trace[at].get("mana", []))
+        if found.count(name) > sum(m.get("source") == name for m in made):
+            found.remove(name)
     return found

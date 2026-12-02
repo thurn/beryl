@@ -842,6 +842,14 @@ def test_a_payment_names_the_mana_sources_beryl_tapped() -> None:
         "Coast",
         "Land Type Grant",
     ]
+    # A land can tap for mana to pay its own ability when that ability has no tap cost.
+    trace[2] = {
+        "taps": ["Mine"],
+        "mana": [
+            {"source": "Mine", "color": "Colorless", "amount": 1, "restricted": False}
+        ],
+    }
+    assert forge.taps(activate, actions, trace, 0, cards, set()) == ["Mine"]
 
 
 def test_a_source_of_restricted_mana_is_tapped_for_the_mana_beryl_made() -> None:
