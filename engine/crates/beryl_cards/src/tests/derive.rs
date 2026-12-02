@@ -59,6 +59,12 @@ const UNREACHED: &[(&str, &str)] = &[
          hand-written scenarios play it, choose Human and cast a Human with that mana",
     ),
     (
+        "Crypt Feaster: ability 0 (Triggered)",
+        "its attack trigger needs seven cards in its controller's graveyard and an attack, and \
+         generated scenarios stop before combat; the card's hand-written scenarios attack with \
+         seven cards and with six",
+    ),
+    (
         "Gisela, the Broken Blade: ability 0 (Triggered)",
         "its end step trigger needs a Bruna, the Fading Light its controller owns and controls, \
          which no generated position has; the card's hand-written scenarios meld the pair",
@@ -104,6 +110,12 @@ const UNREACHED: &[(&str, &str)] = &[
         "Skullclamp: ability 1 (Triggered)",
         "generated positions do not attach the Equipment before its creature dies; the card's \
          hand-written scenario equips a creature and checks the two cards drawn when it dies",
+    ),
+    (
+        "Skyknight Squire: ability 1 (Static)",
+        "it turns on at three +1/+1 counters, and a generated scenario adds one counter at most, \
+         since a witness adds permanents beside the card and never counters on it; the card's \
+         hand-written scenario starts it with two and enters a creature",
     ),
     (
         "Smuggler's Copter: ability 0 (Triggered)",
