@@ -23,7 +23,7 @@ const EFFECT: Effect = sequence(&[
     may_choose(
         you(),
         cards_in(Zone::Graveyard, &Players::You, RETURNABLE),
-        Prompt::new(Purpose::ReturnNonAvatarOrPlaneswalker)
+        Prompt::new(Purpose::Look)
             .most(1)
             .places(Place::Hand, Place::None),
     ),

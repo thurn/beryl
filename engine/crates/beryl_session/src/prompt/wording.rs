@@ -290,12 +290,6 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
             confirm: if prompt.count > 1 { DONE } else { "" },
             ..NONE
         },
-        // Choose One with Submit 0 and Decline (6aai5sMxV1o 4:29.6, G-0349Izc0U 1:18.0).
-        Purpose::ReturnNonAvatarOrPlaneswalker => Wording {
-            subtitle: "Return a non-Avatar creature card or a planeswalker card to your hand?",
-            decline: DECLINE,
-            ..picks("Choose One")
-        },
         // A browser's heading, over a line from the card: "Choose One" over "Put a card
         // exiled with Currency Converter into its owner's graveyard." (`5UHzpVvUkfI 25:17.0`,
         // `3sEoP_s4DQE 27:04.5`), "Choose Two" (`I3Te0m1bBFw 29:36.5`, `SN9QFe2kM4Y 27:05.0`),
@@ -347,6 +341,20 @@ pub(crate) const fn wording(prompt: &Prompt, zone: Option<Zone>) -> Wording {
             decline: DECLINE,
             ..picks("Choose an effect to apply.")
         },
+        // A look at a graveyard that may return one card the filter describes to its hand:
+        // "Choose One" over "Return a non-Avatar creature card or a planeswalker card to your
+        // hand?", with Submit 0 and Decline (`6aai5sMxV1o 4:29.6`, `G-0349Izc0U 1:18.0`). The
+        // line for a filter with no words is composed from it.
+        Purpose::Look
+            if matches!(zone, Some(Zone::Graveyard)) && matches!(to, Place::Hand) && most <= 1 =>
+        {
+            Wording {
+                subtitle: "Return {what} to your hand?",
+                unnamed: "Return a card to your hand?",
+                decline: DECLINE,
+                ..picks("Choose One")
+            }
+        }
         // Taking none is asked first (Part::Whether) and folded into the look, whose Decline
         // then stands beside Submit (`IHPV6yRaFlk 28:19.5`, `qF4GF-vfc8Y 30:13.0`). A look
         // that takes one card the filter describes names it, as in "Exile a nonartifact, nonland

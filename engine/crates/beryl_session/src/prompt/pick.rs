@@ -463,10 +463,7 @@ impl Objects {
                 || !self.declines()
                 || self.submits_none()
                 || optional_discard
-                || matches!(
-                    self.purpose,
-                    Purpose::TakeByType | Purpose::ReturnNonAvatarOrPlaneswalker
-                ));
+                || self.purpose == Purpose::TakeByType);
         enough || self.alone()
     }
 

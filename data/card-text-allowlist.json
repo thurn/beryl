@@ -250,9 +250,9 @@
   },
   "Overlord of the Balemurk": {
     "reason": "wording",
-    "note": "The optional choice is made after milling and returns the chosen card from its owner's graveyard to that owner's hand. The renderer separates the ordered instructions and repeats card.",
+    "note": "The optional choice is made after milling and returns the chosen card from its owner's graveyard to that owner's hand. The renderer separates the ordered instructions.",
     "diff": [
-      "Overlord of the Balemurk: whenever ~ enters or attacks , mill four cards [-, then-] {+.+} you may [-return-] {+choose+} a non-Avatar creature card or [-a-] planeswalker card [-from-] {+card in+} your graveyard {+. return it+} to [-your-] {+its owner's+} hand ."
+      "Overlord of the Balemurk: whenever ~ enters or attacks , mill four cards [-, then-] {+.+} you may [-return-] {+choose+} a non-Avatar creature card or a planeswalker card [-from-] {+in+} your graveyard {+. return it+} to [-your-] {+its owner's+} hand ."
     ]
   },
   "Stormchaser's Talent": {

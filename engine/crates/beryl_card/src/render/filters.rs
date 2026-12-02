@@ -72,6 +72,11 @@ pub(super) struct Noun {
     /// "planeswalker". Each subtype among them takes its own article ("a Plains or an
     /// Island").
     kinds: Vec<String>,
+    /// Things it may be, each a noun phrase of its own that ends in the head noun ("non-Avatar
+    /// creature card", "planeswalker card"), in place of `kinds` where an alternative says
+    /// more than a type. Each takes its own article: "a non-Avatar creature card or a
+    /// planeswalker card".
+    alternatives: Vec<Noun>,
     /// Words after the noun: "you control", "in your graveyard", "with mana value 2 or
     /// less".
     suffixes: Vec<Suffix>,
@@ -213,29 +218,35 @@ impl Ctx {
                     self.add(noun, each, kind);
                 }
             }
-            Filter::AnyOf(filters) => {
-                let simple = filters
-                    .iter()
-                    .all(|f| matches!(f, Filter::Types(_) | Filter::SubtypeWord(_)));
-                if simple {
-                    let mut kinds = Vec::new();
-                    for &each in filters {
-                        let mut one = Noun::default();
-                        self.add(&mut one, each, kind);
-                        kinds.extend(one.kinds);
-                    }
-                    noun.kind_or_adjective(kinds);
-                } else {
-                    let each: Vec<String> = filters
-                        .iter()
-                        .map(|&f| {
-                            let one = self.noun(f, kind);
-                            one.singular(kind)
-                        })
-                        .collect();
-                    noun.kinds = vec![list(&each, "or")];
-                }
+            Filter::AnyOf(filters) => self.add_any_of(noun, filters, kind),
+        }
+    }
+
+    /// Adds what "any of [filters]" says: "artifact or creature" where each alternative is a
+    /// type, else each alternative as a noun phrase of its own.
+    fn add_any_of(&mut self, noun: &mut Noun, filters: &[Filter], kind: Kind) {
+        let simple = filters
+            .iter()
+            .all(|f| matches!(f, Filter::Types(_) | Filter::SubtypeWord(_)));
+        if simple {
+            let mut kinds = Vec::new();
+            for &each in filters {
+                let mut one = Noun::default();
+                self.add(&mut one, each, kind);
+                kinds.extend(one.kinds);
             }
+            noun.kind_or_adjective(kinds);
+        } else if Noun::head(kind).is_some() && kind != Kind::Player {
+            noun.alternatives = filters.iter().map(|&f| self.noun(f, kind)).collect();
+        } else {
+            let each: Vec<String> = filters
+                .iter()
+                .map(|&f| {
+                    let one = self.noun(f, kind);
+                    one.singular(kind)
+                })
+                .collect();
+            noun.kinds = vec![list(&each, "or")];
         }
     }
 
@@ -509,7 +520,7 @@ impl Noun {
     /// Sets the kinds, or when they are set, says these as words before them ("artifact
     /// creature").
     fn kind_or_adjective(&mut self, names: Vec<String>) {
-        if self.kinds.is_empty() {
+        if self.kinds.is_empty() && self.alternatives.is_empty() {
             self.kinds = names;
         } else {
             self.adjectives.push(list(&names, "or"));
@@ -539,6 +550,12 @@ impl Noun {
             Noun::head(kind)
         };
         let named = match (kinds.as_slice(), head) {
+            _ if !self.alternatives.is_empty() => {
+                let each: Vec<String> = (self.alternatives.iter())
+                    .map(|one| one.phrase(kind, several))
+                    .collect();
+                list(&each, "or")
+            }
             ([], None) => form(&"permanent".to_owned()),
             ([], Some(head)) => form(&head.to_owned()),
             (_, None) => list(&kinds, "or"),
@@ -568,6 +585,7 @@ impl Noun {
     /// "as long as this artifact is untapped" says it.
     pub(super) fn adjectives_only(&self) -> Option<String> {
         (self.kinds.is_empty()
+            && self.alternatives.is_empty()
             && self.suffixes.is_empty()
             && !self.token
             && !self.adjectives.is_empty())
@@ -601,6 +619,15 @@ impl Noun {
             && !self.token
             && Noun::head(kind).is_none()
             && self.kinds.iter().all(|k| k.starts_with(char::is_uppercase));
+        if !self.alternatives.is_empty() {
+            let each: Vec<String> = (self.alternatives.iter())
+                .map(|one| one.indefinite(kind))
+                .collect();
+            let mut words = self.adjectives.clone();
+            words.push(list(&each, "or"));
+            words.extend(self.suffixes.iter().map(|s| s.text(false).to_owned()));
+            return words.join(" ");
+        }
         if subtypes {
             let each: Vec<String> = self.kinds.iter().map(|k| with_article(k)).collect();
             let mut words = vec![list(&each, "or")];
