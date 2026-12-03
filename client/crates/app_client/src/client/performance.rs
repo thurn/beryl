@@ -30,6 +30,12 @@ impl Client {
         self.dispatch(&Action::new(SettingsMessage::EnhancedAvailable(available)));
     }
 
+    /// Lets the settings sheet show the commit the app was built from, which only the host's
+    /// build knows.
+    pub fn set_build_commit(&mut self, commit: &'static str) {
+        self.dispatch(&Action::new(SettingsMessage::Build(commit)));
+    }
+
     /// Supplies the host's reduced-motion preference for effects that honor it.
     pub fn set_reduced_motion(&mut self, enabled: bool) {
         self.frame.set_reduced_motion(enabled);

@@ -351,6 +351,8 @@ mod milestone_three {
                         input.window,
                     ),
                 ),
+                shortcuts: app_client::Client::shortcuts(),
+                mac: true,
             },
         );
         assert!(!settings.name.is_empty());

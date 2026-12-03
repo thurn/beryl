@@ -10,16 +10,48 @@ use game_hud::hud::log::{GameLog, Message as LogMessage};
 use game_table::profiles::Profile;
 use game_table::table::Window;
 use kit_base::data::profiles::SlotName;
-use kit_scene::{Context, Feature, SizeClass, Slot};
+use kit_scene::{Context, Feature, Shortcut, SizeClass, Slot};
 use kit_ui::element::{Action, Element};
 
 pub struct SettingsSheet;
 
-#[derive(Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct State {
     pub confirm_concede: bool,
     /// Whether the host's renderer cannot draw Enhanced.
     pub enhanced_unavailable: bool,
+    /// The tab whose settings the sheet shows. It is not saved, so the app starts on the first.
+    pub tab: Tab,
+    /// Whether the list of languages is open under the language row.
+    pub languages_open: bool,
+    /// The commit the app was built from, which the host supplies, shown at the sheet's foot.
+    pub build: Option<&'static str>,
+}
+
+/// The sheet's tabs, each holding a group of settings, in the order the row of tabs shows them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Tab {
+    #[default]
+    Gameplay,
+    Graphics,
+    Audio,
+    /// The keys. A phone shows no Input tab.
+    Input,
+}
+
+impl Tab {
+    pub const ALL: [Self; 4] = [Self::Gameplay, Self::Graphics, Self::Audio, Self::Input];
+
+    /// The words on the tab's button.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Gameplay => "Gameplay",
+            Self::Graphics => "Graphics",
+            Self::Audio => "Audio",
+            Self::Input => "Input",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +60,12 @@ pub enum Message {
     Close,
     Change(Setting),
     EnhancedAvailable(bool),
+    /// Shows the tab's settings.
+    Tab(Tab),
+    /// Opens or closes the list of languages.
+    Languages,
+    /// The commit the app was built from.
+    Build(&'static str),
     Concede,
     ShowLog,
     ReportBug,
@@ -53,6 +91,10 @@ pub struct Inputs {
     pub settings: ScreenSettings,
     pub game_over: bool,
     pub layout: Layout,
+    /// Every keyboard shortcut the client's features declare, which the Input tab lists.
+    pub shortcuts: &'static [Shortcut],
+    /// Whether the keys are written as the Mac writes them.
+    pub mac: bool,
 }
 
 /// The settings geometry and size-dependent controls for this window.
@@ -85,7 +127,7 @@ impl Feature for SettingsSheet {
     type State = State;
     type Message = Message;
     type Inputs<'a> = Inputs;
-    type ViewKey = Inputs;
+    type ViewKey = (Inputs, State);
     type Command = Command;
     type Request = Request;
 
@@ -97,11 +139,28 @@ impl Feature for SettingsSheet {
         match *message {
             Message::Open => context.request(Request::Open),
             Message::Close => context.request(Request::Close),
-            Message::Change(setting) => context.request(Request::Change(setting)),
+            Message::Change(setting) => {
+                context.request(Request::Change(setting));
+                // Choosing a language closes the list it was chosen from.
+                if matches!(setting, Setting::Locale(_)) {
+                    return std::mem::take(&mut state.languages_open);
+                }
+            }
             Message::EnhancedAvailable(available) => {
                 let unavailable = !available;
                 return std::mem::replace(&mut state.enhanced_unavailable, unavailable)
                     != unavailable;
+            }
+            Message::Tab(tab) => {
+                state.languages_open = false;
+                return std::mem::replace(&mut state.tab, tab) != tab;
+            }
+            Message::Languages => {
+                state.languages_open = !state.languages_open;
+                return true;
+            }
+            Message::Build(commit) => {
+                return state.build.replace(commit) != Some(commit);
             }
             Message::Concede if state.confirm_concede => {
                 context.request(Request::Close);
@@ -113,13 +172,17 @@ impl Feature for SettingsSheet {
             }
             Message::ShowLog => context.send(GameLog::action(LogMessage::Toggle)),
             Message::ReportBug => context.request(Request::ReportBug),
-            Message::Reset => return std::mem::take(&mut state.confirm_concede),
+            // The open tab stays, so the sheet opens again where the player left it.
+            Message::Reset => {
+                let languages = std::mem::take(&mut state.languages_open);
+                return std::mem::take(&mut state.confirm_concede) || languages;
+            }
         }
         false
     }
 
-    fn view_key(_: &State, inputs: &Inputs) -> Inputs {
-        *inputs
+    fn view_key(state: &State, inputs: &Inputs) -> (Inputs, State) {
+        (*inputs, *state)
     }
 
     fn view(state: &State, inputs: Inputs) -> Element {

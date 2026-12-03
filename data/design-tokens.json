@@ -1919,6 +1919,10 @@
         "value": 0.8,
         "note": "How far through its run the turn banner starts to slide away: `max(0, (var(--through) - 0.8) / 0.2)` in `.turn-banner.stage-notice`."
       },
+      "LABEL_CHARACTER_WIDTH": {
+        "value": 0.55,
+        "note": "About how wide a character of a label is, as a share of its type's size: an estimate on the generous side, which decides only whether a row of labels fits, such as the settings sheet's tabs."
+      },
       "SMALL_SCALE": {
         "value": 0.75,
         "note": "`button-small`: a small button is this share of a button's height and type size."

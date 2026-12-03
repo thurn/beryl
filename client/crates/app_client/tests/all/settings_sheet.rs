@@ -1,11 +1,12 @@
-//! The settings sheet (docs/beryl-3d.md, "The flat layer"): the gear that opens it, the music
-//! slider that saves a level, concede only in a game, and Escape that closes it.
+//! The settings sheet (docs/beryl-3d.md, "The flat layer"): the gear that opens it, its tabs
+//! and the settings each shows, the music slider that saves a level, concede only in a game,
+//! and Escape that closes it.
 
 use app_client::Client;
 use app_client::command::Request;
-use app_screens::screens::settings::Message as SettingsMessage;
+use app_screens::screens::settings::{Message as SettingsMessage, Tab};
 use kit_ui::element::Action;
-use kit_ui::input::Input as DeviceInput;
+use kit_ui::input::{Input as DeviceInput, Insets, Size};
 
 use app_client::Input;
 use app_screens::screens::Screen;
@@ -27,7 +28,27 @@ fn controls(client: &mut Client) -> Vec<String> {
         .collect()
 }
 
+/// Presses the control of `role` named `name`, first scrolling the sheet's rows until it is in
+/// view when it is one of them.
 fn click(client: &mut Client, role: Role, name: &str) {
+    for _ in 0..20 {
+        let frame = client.frame(1);
+        let target = centre(frame, find(frame, role, name));
+        let Some(rows) =
+            (frame.resolved.iter()).position(|element| frame.name(element.name) == "settings rows")
+        else {
+            break;
+        };
+        let (_, top, _, bottom) = edges(frame, rows);
+        if target.y <= bottom && target.y >= top {
+            break;
+        }
+        let mut wheel = pointer(PointerPhase::Wheel, centre(frame, rows));
+        if let Input::Device(DeviceInput::Pointer(pointer)) = &mut wheel {
+            pointer.wheel = Vec2::new(0.0, if target.y > bottom { -80.0 } else { 80.0 });
+        }
+        client.handle(wheel);
+    }
     let frame = client.frame(1);
     let at = centre(frame, find(frame, role, name));
     client.handle(pointer(PointerPhase::Down, at));
@@ -43,17 +64,10 @@ fn in_game() -> Client {
 #[test]
 fn the_gear_opens_the_settings_sheet() {
     let mut client = in_game();
-    assert!(!controls(&mut client).contains(&"Music".to_owned()));
+    assert!(!controls(&mut client).contains(&"Gameplay".to_owned()));
     click(&mut client, Role::Button, "Settings");
     let names = controls(&mut client);
-    for name in [
-        "Music",
-        "Effects",
-        "Mute",
-        "Full control",
-        "Concede",
-        "close",
-    ] {
+    for name in ["Gameplay", "Graphics", "Audio", "Input", "Concede", "close"] {
         assert!(
             names.contains(&name.to_owned()),
             "{name} is missing: {names:?}"
@@ -61,10 +75,139 @@ fn the_gear_opens_the_settings_sheet() {
     }
 }
 
+/// The controls each tab shows in a wide window, in the order of the settings list.
+const WIDE_TABS: [(&str, &[&str]); 3] = [
+    (
+        "Gameplay",
+        &[
+            "Auto Tap",
+            "Auto-order triggers",
+            "Auto-choose replacements",
+            "Full control",
+            "Language",
+            "Send crash reports",
+            "Send gameplay logs",
+        ],
+    ),
+    (
+        "Graphics",
+        &[
+            "Quality Level: Automatic",
+            "Quality Level: Baseline",
+            "Quality Level: Enhanced",
+            "FPS Limit: Display",
+            "Full Screen: Windowed",
+            "Resolution: 100%",
+            "Font Scale: 150%",
+            "Reduce Motion: System",
+            "Colourblind indicators",
+            "FPS monitor",
+        ],
+    ),
+    (
+        "Audio",
+        &["Master", "Music", "Effects", "Mute", "Mute in background"],
+    ),
+];
+
+#[test]
+fn each_tab_shows_its_settings_and_concede_stays_on_every_tab() {
+    let mut client = in_game();
+    click(&mut client, Role::Button, "Settings");
+    let mut seen = Vec::new();
+    for (tab, fields) in WIDE_TABS {
+        click(&mut client, Role::Button, tab);
+        let names = controls(&mut client);
+        for field in fields {
+            assert!(
+                names.contains(&(*field).to_owned()),
+                "{tab}: no {field} in {names:?}"
+            );
+        }
+        // A press on a tab changes the controls: no other tab's settings are shown.
+        for (other, fields) in WIDE_TABS.iter().filter(|(other, _)| *other != tab) {
+            for field in *fields {
+                assert!(
+                    !names.contains(&(*field).to_owned()),
+                    "{tab} shows {other}'s {field}"
+                );
+            }
+        }
+        assert!(names.contains(&"Concede".to_owned()), "{tab}: {names:?}");
+        seen.push(names);
+    }
+    click(&mut client, Role::Button, "Input");
+    let names = controls(&mut client);
+    assert!(names.contains(&"Concede".to_owned()), "{names:?}");
+    // The Input tab only lists the keys: it has no control of its own.
+    for fields in WIDE_TABS.iter().flat_map(|(_, fields)| fields.iter()) {
+        assert!(!names.contains(&(*fields).to_owned()), "{names:?}");
+    }
+    let frame = client.frame(1);
+    find(frame, Role::Text, "Report bug");
+    find(frame, Role::Text, "Press the orange button");
+}
+
+#[test]
+fn a_compact_window_shows_three_tabs_without_the_settings_its_system_decides() {
+    let mut client = in_game();
+    client.handle(Input::Device(DeviceInput::Surface {
+        size: Size {
+            width: 390.0,
+            height: 844.0,
+        },
+        scale: 3.0,
+        safe_area: Insets::default(),
+    }));
+    client.dispatch(&Action::new(SettingsMessage::Open));
+    let names = controls(&mut client);
+    for tab in ["Gameplay", "Graphics", "Audio"] {
+        assert!(names.contains(&tab.to_owned()), "{names:?}");
+    }
+    assert!(!names.contains(&"Input".to_owned()), "{names:?}");
+    click(&mut client, Role::Button, "Graphics");
+    let names = controls(&mut client);
+    assert!(
+        names.contains(&"Quality Level: Baseline".to_owned()),
+        "{names:?}"
+    );
+    assert!(names.contains(&"Font Scale: 100%".to_owned()), "{names:?}");
+    for absent in [
+        "FPS Limit: Display",
+        "Full Screen: Windowed",
+        "Resolution: 100%",
+    ] {
+        assert!(!names.contains(&absent.to_owned()), "{absent}: {names:?}");
+    }
+    click(&mut client, Role::Button, "Audio");
+    let names = controls(&mut client);
+    assert!(names.contains(&"Mute".to_owned()), "{names:?}");
+    assert!(
+        !names.contains(&"Mute in background".to_owned()),
+        "{names:?}"
+    );
+    for name in ["Log", "Report bug", "Concede"] {
+        assert!(names.contains(&name.to_owned()), "{name}: {names:?}");
+    }
+}
+
+#[test]
+fn choosing_a_language_saves_it_and_closes_the_list() {
+    use app_client::settings::Locale;
+    let mut client = in_game();
+    click(&mut client, Role::Button, "Settings");
+    assert!(!controls(&mut client).contains(&"Language: Deutsch".to_owned()));
+    click(&mut client, Role::Button, "Language");
+    click(&mut client, Role::Button, "Language: Deutsch");
+    assert_eq!(saved(&mut client).map(|s| s.locale), Some(Locale::German));
+    assert!(!controls(&mut client).contains(&"Language: Deutsch".to_owned()));
+}
+
 #[test]
 fn dragging_the_music_slider_saves_the_new_level() {
     let mut client = in_game();
     client.dispatch(&Action::new(SettingsMessage::Open));
+    click(&mut client, Role::Button, "Audio");
     let frame = client.frame(1);
     let slider = find(frame, Role::Slider, "Music");
     let (left, _, right, _) = edges(frame, slider);
@@ -109,7 +252,7 @@ fn concede_asks_to_confirm_and_closing_the_sheet_puts_it_back() {
     click(&mut client, Role::Button, "Confirm Concede");
     assert_eq!(concessions(&mut client), 1);
     assert!(
-        !controls(&mut client).contains(&"Music".to_owned()),
+        !controls(&mut client).contains(&"Gameplay".to_owned()),
         "the sheet closed"
     );
 }
@@ -122,7 +265,7 @@ fn concede_is_absent_on_the_start_screen() {
     )));
     client.dispatch(&Action::new(SettingsMessage::Open));
     let names = controls(&mut client);
-    assert!(names.contains(&"Music".to_owned()));
+    assert!(names.contains(&"Gameplay".to_owned()));
     assert!(!names.contains(&"Concede".to_owned()), "{names:?}");
 }
 
@@ -130,13 +273,13 @@ fn concede_is_absent_on_the_start_screen() {
 fn escape_closes_the_sheet() {
     let mut client = in_game();
     click(&mut client, Role::Button, "Settings");
-    assert!(controls(&mut client).contains(&"Music".to_owned()));
+    assert!(controls(&mut client).contains(&"Gameplay".to_owned()));
     client.handle(Input::Device(DeviceInput::Key(Key {
         code: KeyCode::Escape,
         phase: KeyPhase::Down,
         modifiers: Modifiers::default(),
     })));
-    assert!(!controls(&mut client).contains(&"Music".to_owned()));
+    assert!(!controls(&mut client).contains(&"Gameplay".to_owned()));
 }
 
 /// The settings the client last asked to save, if it asked.
@@ -157,9 +300,10 @@ fn the_graphics_row_shows_the_saved_value() {
         Graphics::Enhanced,
     ))));
     client.dispatch(&Action::new(SettingsMessage::Open));
+    client.dispatch(&Action::new(SettingsMessage::Tab(Tab::Graphics)));
     let frame = client.frame(1);
     let selected = |name: &str| {
-        frame.resolved[find(frame, Role::Button, name)]
+        frame.resolved[find(frame, Role::Button, &format!("Quality Level: {name}"))]
             .state
             .has(StateBits::SELECTED)
     };
@@ -173,7 +317,8 @@ fn choosing_baseline_saves_it() {
     use app_client::settings::Graphics;
     let mut client = in_game();
     click(&mut client, Role::Button, "Settings");
-    click(&mut client, Role::Button, "Baseline");
+    click(&mut client, Role::Button, "Graphics");
+    click(&mut client, Role::Button, "Quality Level: Baseline");
     let settings = saved(&mut client).expect("a save");
     assert_eq!(settings.graphics, Graphics::Baseline);
 }
@@ -183,16 +328,17 @@ fn a_renderer_without_enhanced_disables_the_choice() {
     let mut client = in_game();
     client.set_enhanced_available(false);
     click(&mut client, Role::Button, "Settings");
+    click(&mut client, Role::Button, "Graphics");
     let frame = client.frame(1);
     assert!(
-        frame.resolved[find(frame, Role::Button, "Enhanced")]
+        frame.resolved[find(frame, Role::Button, "Quality Level: Enhanced")]
             .state
             .has(StateBits::DISABLED)
     );
     find(frame, Role::Text, "Enhanced unavailable");
-    click(&mut client, Role::Button, "Enhanced");
+    click(&mut client, Role::Button, "Quality Level: Enhanced");
     assert!(saved(&mut client).is_none());
-    click(&mut client, Role::Button, "Baseline");
+    click(&mut client, Role::Button, "Quality Level: Baseline");
     assert_eq!(
         saved(&mut client).unwrap().graphics,
         app_client::settings::Graphics::Baseline,
@@ -211,6 +357,7 @@ fn the_fps_setting_shows_a_passive_readout_and_saves_both_states() {
     };
     assert!(monitor(&mut client).is_none());
     click(&mut client, Role::Button, "Settings");
+    click(&mut client, Role::Button, "Graphics");
     click(&mut client, Role::Toggle, "FPS monitor");
     assert!(saved(&mut client).expect("settings saved").fps_monitor);
 
@@ -234,6 +381,7 @@ fn the_fps_setting_shows_a_passive_readout_and_saves_both_states() {
     assert!(log_right < left);
 
     click(&mut client, Role::Button, "Settings");
+    click(&mut client, Role::Button, "Graphics");
     click(&mut client, Role::Toggle, "FPS monitor");
     assert!(!saved(&mut client).expect("settings saved").fps_monitor);
     assert!(monitor(&mut client).is_none());
@@ -263,6 +411,7 @@ fn the_fps_monitor_names_the_tier_and_follows_a_drop() {
 
     let mut client = in_game();
     click(&mut client, Role::Button, "Settings");
+    click(&mut client, Role::Button, "Graphics");
     click(&mut client, Role::Toggle, "FPS monitor");
     click(&mut client, Role::Button, "close");
     client.set_frame_rates(app_client::FrameRates {

@@ -286,7 +286,7 @@
     "settings.sheet": {
       "region": "safe_area",
       "inset": [24, 0, 24, 0],
-      "max_width": 360,
+      "max_width": 400,
       "align_x": "center",
       "align_y": "center"
     },

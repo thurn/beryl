@@ -83,6 +83,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
         live: None,
     };
     let mut client = Client::new(data, Config::LARGEST);
+    client.set_build_commit(env!("BERYL_COMMIT"));
     client.handle(Input::Stories(story_sources()));
     failures::hand_over(&mut client, settings, unread);
     // A tools build lists the recordings, so its start screen offers the testing screen.

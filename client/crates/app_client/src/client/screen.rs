@@ -350,6 +350,7 @@ impl Client {
         let menu_face = context_menu::sheet_face(self.features.menu(), &hud);
         let feature_inputs = ViewInputs {
             explaining: self.probe.is_some(),
+            mac: self.mac(),
             drag_threshold: self.data().pointer.drag_threshold_points,
             profile,
             screen: self.features.screen,

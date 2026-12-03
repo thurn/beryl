@@ -68,6 +68,7 @@ impl BerylClient {
             crate::options::deck(deck)?;
         }
         let mut client = Client::new(crate::data::embedded()?, Config::LARGEST);
+        client.set_build_commit(env!("BERYL_COMMIT"));
         client.handle(app_client::Input::Stories(app_client::stories::embedded()));
         let surface_host = match fixture {
             Some(name) => {

@@ -10,12 +10,12 @@ use kit_ui::element::Chord;
 
 /// Whether a registered feature declares the binding `binding`.
 fn declares_binding(binding: &'static str) -> bool {
-    (Client::shortcuts().iter()).any(|(_, shortcut)| shortcut.keys == Keys::Binding(binding))
+    (Client::shortcuts().iter()).any(|shortcut| shortcut.keys == Keys::Binding(binding))
 }
 
 /// Whether a registered feature declares the keys of the command `id`.
 fn declares_command(id: &'static str) -> bool {
-    (Client::shortcuts().iter()).any(|(_, shortcut)| shortcut.keys == Keys::Command(id))
+    (Client::shortcuts().iter()).any(|shortcut| shortcut.keys == Keys::Command(id))
 }
 
 #[test]
@@ -42,9 +42,7 @@ fn every_shortcut_of_the_web_interface_is_declared_by_a_feature() {
     }
     // Every table command's own keys (`ui/src/table/keyboard.ts`): the table declares the
     // whole group, and its own keys send that command.
-    assert!(
-        (Client::shortcuts().iter()).any(|(_, shortcut)| shortcut.keys == Keys::Commands("table"))
-    );
+    assert!((Client::shortcuts().iter()).any(|shortcut| shortcut.keys == Keys::Commands("table")));
     let bindings = Bindings::new();
     for (index, command) in COMMANDS.iter().enumerate() {
         if command.scope != Scope::Table {
@@ -71,8 +69,8 @@ fn every_shortcut_of_the_web_interface_is_declared_by_a_feature() {
 fn the_bug_report_and_undo_answer_on_every_screen() {
     let reach = |binding: &'static str| {
         (Client::shortcuts().iter())
-            .find(|(_, shortcut)| shortcut.keys == Keys::Binding(binding))
-            .map(|(_, shortcut)| shortcut.reach)
+            .find(|shortcut| shortcut.keys == Keys::Binding(binding))
+            .map(|shortcut| shortcut.reach)
     };
     assert_eq!(reach("Cmd+B"), Some(Reach::App));
     assert_eq!(reach("Cmd+Z"), Some(Reach::App));
@@ -81,8 +79,8 @@ fn the_bug_report_and_undo_answer_on_every_screen() {
 
 #[test]
 fn a_declared_binding_describes_itself_for_menus_and_tooltips() {
-    let (_, undo) = (Client::shortcuts().into_iter())
-        .find(|(_, shortcut)| shortcut.keys == Keys::Binding("Cmd+Z"))
+    let undo = (Client::shortcuts().iter())
+        .find(|shortcut| shortcut.keys == Keys::Binding("Cmd+Z"))
         .expect("undo is declared");
     assert_eq!(undo.describe(true), "Cmd+Z");
     assert_eq!(undo.describe(false), "Ctrl+Z");

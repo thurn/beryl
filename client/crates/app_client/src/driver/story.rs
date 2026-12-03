@@ -227,6 +227,7 @@ mod playback {
             &settings::State {
                 confirm_concede: input.confirm_concede,
                 enhanced_unavailable: input.enhanced_available == Some(false),
+                ..settings::State::default()
             },
             settings::Inputs {
                 window,
@@ -234,6 +235,8 @@ mod playback {
                 settings,
                 game_over: input.game_over,
                 layout: settings::Layout::new(Profile::for_window(&data.profiles, window)),
+                shortcuts: crate::Client::shortcuts(),
+                mac: true,
             },
         )
     }

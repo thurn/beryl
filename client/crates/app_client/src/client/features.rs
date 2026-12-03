@@ -144,6 +144,7 @@ pub(super) struct ViewInputs<'a> {
     pub start: Option<(bool, &'a TableEntries)>,
     pub link_error: Option<&'a str>,
     pub explaining: bool,
+    pub mac: bool,
 }
 
 struct Registration {
@@ -509,6 +510,8 @@ impl Mounted for SettingsSheet {
             settings: inputs.settings,
             game_over: inputs.game_over,
             layout: settings::Layout::new(inputs.profile),
+            shortcuts: Client::shortcuts(),
+            mac: inputs.mac,
         }))
     }
 
