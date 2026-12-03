@@ -30,17 +30,17 @@ machines have: ignite delegate <name> <verb> [args...] runs it on one and saves
 the files it names here. Try one before releasing.
 
 When the ticket needs something this container lacks:
-  Arena recordings, the iOS Simulator, Windows or macOS behavior, a GPU, stable
-  timing for benchmarks, or the fleet's private data. Finish what you can, then
+  What `offers` under [pool.cloud] in ignite.toml lists is here, even when the
+  setup record shows its step skipped: a delegate or a download supplies it on
+  first use, so run the command before deciding. Instruction counts run here.
+  A container lacks the iOS Simulator, Windows or macOS behavior, a GPU,
+  wall-clock timing and the fleet's private data. Finish what you can, then
 
     ignite release --needs <capability> -m <note>
 
-  where <capability> is one of:
-    arena   the Arena recording indexes
-    bench   stable timing for benchmarks, tournaments and model trials
-    fleet   the hub's private data, fleet commands, or Ignite's own refs
-    gpu     a real GPU
-    oracle  the built reference engines
+  naming bench (stable timing for benchmarks, tournaments, model trials),
+  fleet (the hub's private data, fleet commands, Ignite's refs), gpu, or
+  another [capabilities] entry of ignite.toml that `offers` does not list.
 
   The note says what was missing and what you finished. The ticket then carries
   a needs: label, so the cloud is never offered it again. Do not guess at a

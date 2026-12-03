@@ -168,11 +168,13 @@ fn cloud_worker_says_how_to_run_long_verbs_and_how_to_release_for_a_need() {
         "Land or release before you stop",
         "ignite release --needs <capability>",
         "ignite delegate <name> <verb>",
-        "arena",
         "bench",
         "fleet",
         "gpu",
-        "oracle",
+        // A worker read a skipped setup step as a missing capability and released a ticket
+        // the cloud offers everything for, so the guide says what is offered comes on demand.
+        "lists is here, even when the setup record shows its step skipped",
+        "run the command before deciding",
     ] {
         assert!(flat.contains(phrase), "missing {phrase}: {text}");
     }
