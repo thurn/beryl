@@ -163,14 +163,50 @@ artifacts_url() {
   project=$(sed -n '/^\[hub\]/,/^\[/s/^project *= *"\(.*\)"/\1/p' "$REPO/ignite.toml" | head -n 1)
   [ -n "$url" ] && [ -n "$project" ] && echo "${url%/}/$project/api/artifacts"
 }
-# The prebuilt XMage and Forge (`by oracle-pack`), from the hub's public URL. The archive's name
-# holds a key computed from the checkout, so it is the one built for these pins.
+# The mirror of the hub's artifacts in R2 (`[hub.mirror] url`), which holds each artifact as
+# parts and an index; empty when the setting is missing.
+mirror_url() {
+  sed -n '/^\[hub\.mirror\]/,/^\[/s/^url *= *"\(.*\)"/\1/p' "$REPO/ignite.toml" | head -n 1
+}
+# Downloads the mirrored artifact `$1` to the file `$2`: every part in parallel, joined in the
+# index's order. Returns 1 when the artifact is not mirrored or a part fails.
+fetch_mirrored() {
+  local url name out dir index part pids pid status
+  url=$(mirror_url)
+  [ -n "$url" ] || return 1
+  name=$1
+  out=$2
+  dir=$(mktemp -d) || return 1
+  index="$dir/index"
+  if ! bounded 20 curl -fsS -o "$index" "${url%/}/$name.parts"; then
+    rm -rf "$dir"
+    return 1
+  fi
+  pids=()
+  while read -r part _; do
+    bounded 600 curl -fsS --retry 3 -o "$dir/$part" "${url%/}/$part" &
+    pids+=("$!")
+  done < "$index"
+  status=0
+  for pid in "${pids[@]}"; do
+    wait "$pid" || status=1
+  done
+  if [ "$status" -eq 0 ]; then
+    # The parts are named in order, so the index's order is the file's.
+    while read -r part _; do cat "$dir/$part"; done < "$index" > "$out" || status=1
+  fi
+  rm -rf "$dir"
+  return "$status"
+}
+# The prebuilt XMage and Forge (`by oracle-pack`). The archive's name holds a key computed from
+# the checkout, so it is the one built for these pins. It comes from the R2 mirror when the
+# mirror has it, in parts downloaded in parallel; otherwise from the hub's public address, which
+# is a single stream through Tailscale Funnel.
 # Skipped quietly when the setting, the key or the archive is missing: the oracle families are
 # then incomplete, as they are on a machine without `just oracle-setup`.
 fetch_oracles() {
   local url key cache
   url=$(artifacts_url)
-  [ -n "$url" ] || return 0
   key=$(python3 -I "$REPO/tools/src/beryl_tools/oracle_pack.py" key 2> /dev/null) || return 0
   cache=${BERYL_CACHE:-$HOME/Library/Caches/beryl}/oracles
   mkdir -p "$cache" || return 1
@@ -178,10 +214,14 @@ fetch_oracles() {
   local marker="$cache/.oracles-$key"
   [ -f "$marker" ] && return 0
   local archive="$cache/oracles-$key.tar.zst"
-  if ! bounded 600 curl -fsSL -o "$archive" "$url/oracles-$key.tar.zst"; then
+  if ! fetch_mirrored "oracles-$key.tar.zst" "$archive"; then
     rm -f "$archive"
-    log "no oracles-$key archive on the hub; skipped"
-    return 0
+    [ -n "$url" ] || return 0
+    if ! bounded 600 curl -fsSL -o "$archive" "$url/oracles-$key.tar.zst"; then
+      rm -f "$archive"
+      log "no oracles-$key archive on the mirror or the hub; skipped"
+      return 0
+    fi
   fi
   bounded 120 tar --use-compress-program zstd -xf "$archive" -C "$cache"
   local status=$?

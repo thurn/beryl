@@ -4016,6 +4016,24 @@ setup script, can download them.
   newest 3 artifacts of each kind, deletes the rest, and over the budget deletes
   the oldest kept ones except the newest of each kind. It deletes an upload's
   temporary file once it has not been written for an hour.
+- **Keep rule.** `[hub] artifact_keep` maps a kind to how many of it to keep,
+  such as `{ cloud-target = 2 }`. After an upload of that kind is stored, the
+  oldest artifacts of the kind past the count are deleted with their markers.
+  This keeps `cloud-target` packs, which are over a gigabyte each, from filling
+  the budget.
+- **Mirror.** `[hub.mirror]` gives a public `url` and a `command`
+  (`tools/cloud/r2_put.sh {file} {name}`, resolved against the hub's repository
+  checkout). After an upload is stored, and at every upkeep pass for each
+  artifact with no marker file `artifacts/.mirrored-<name>`, the hub runs the
+  command in the background, one artifact at a time. Exit 0 writes the marker.
+  A failure is logged and retried at the next pass. Replacing an artifact
+  deletes its marker, and deleting an artifact deletes its marker too. The
+  script stores the artifact in the R2 bucket as parts `<name>.part-00`,
+  `<name>.part-01`, ... of 256 MiB, then an index `<name>.parts` with one line
+  per part, `<part object name> <bytes>`, written last. A reader fetches
+  `<url>/<name>.parts`, downloads the parts in parallel and joins them in order;
+  a missing index means the artifact is not mirrored. R2's lifecycle rule
+  deletes the R2 copies.
 - **Commands.** `ignite artifact put <file> [--name <name>]` uploads a file
   (under its own name by default) and `ignite artifact list` lists the
   artifacts.
@@ -4640,7 +4658,8 @@ the launcher starts it. This section says what happens inside the container.
 linked onto `PATH`, then the system packages (OpenSSL and ALSA headers, Mesa's
 software Vulkan driver for the client's pictures, a JDK and Maven for the
 oracles, Valgrind for the count gate), then the prebuilt XMage and Forge fetched
-from the hub's public artifacts (see [Build artifacts](#build-artifacts)),
+from the R2 mirror of the hub's artifacts, or from the hub's public address when
+the mirror lacks them (see [Build artifacts](#build-artifacts)),
 `gungraun-runner` and a warm `engine/target`. The steps run in that order, most
 needed first, because the environment snapshots the filesystem only when setup
 ends within about five minutes, after its own apt step. The script runs as root
