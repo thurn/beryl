@@ -30,7 +30,7 @@ mod sessions;
 
 pub use beryl_engine::{Format, Seat};
 use beryl_engine::{GameTable, State};
-use beryl_messages::Msg;
+use beryl_messages::{MessageId, Msg};
 pub use beryl_protocol::{
     AgentView, GameUpdate, SessionError, SessionIds, StartRequest, WIRE_HASH, wire_hash,
 };
@@ -99,12 +99,20 @@ pub type AcrossViews = Box<dyn Fn(PlayerView) + Send>;
 
 /// Every agent, in the order a human is offered them.
 pub fn agents() -> Vec<AgentView> {
-    beryl_search::AGENTS
-        .iter()
-        .map(|a| AgentView {
-            name: a.name.to_owned(),
-            title: Msg::literal(a.title),
-            description: Msg::literal(a.description),
-        })
-        .collect()
+    beryl_search::AGENTS.iter().map(agent_view).collect()
+}
+
+/// `agent` as a human is offered it. Its title and description are the messages
+/// `agent-<name>-title` and `agent-<name>-description`; an agent with no such message shows the
+/// registry's English text as it is.
+pub fn agent_view(agent: &beryl_search::AgentInfo) -> AgentView {
+    let said = |part: &str, fallback: &str| {
+        MessageId::parse(&format!("agent-{}-{part}", agent.name))
+            .map_or_else(|| Msg::literal(fallback), |id| Msg::Id(id, Vec::new()))
+    };
+    AgentView {
+        name: agent.name.to_owned(),
+        title: said("title", agent.title),
+        description: said("description", agent.description),
+    }
 }

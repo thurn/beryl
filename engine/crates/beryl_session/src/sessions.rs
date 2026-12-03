@@ -41,10 +41,7 @@ pub fn start_game(deck: &str, opponent: &str, seed: u64) -> Result<StartGame, Se
             .map(|choice| choice.key)
             .collect();
         SessionError::Deck {
-            reason: Msg::literal(format!(
-                "no deck is named {deck:?}; the decks are {}",
-                keys.join(", ")
-            )),
+            reason: Msg::error_deck_unknown_deck(format!("{deck:?}"), keys.join(", ")),
         }
     })?;
     let list: Vec<(u8, String)> = named

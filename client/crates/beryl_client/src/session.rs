@@ -17,7 +17,6 @@
 //! search, and as fast as the web app's session, which runs in the same class.
 //! `--search-class` puts it in another class, to compare them.
 
-use beryl_messages::Msg;
 use beryl_protocol::prompt::MsgText;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -306,11 +305,7 @@ impl Live {
     pub fn offering(mut self, names: &[String]) -> Self {
         self.offered = (names.iter())
             .filter_map(|name| beryl_search::agent(name))
-            .map(|agent| AgentView {
-                name: agent.name.to_owned(),
-                title: Msg::literal(agent.title),
-                description: Msg::literal(agent.description),
-            })
+            .map(beryl_session::agent_view)
             .collect();
         self
     }

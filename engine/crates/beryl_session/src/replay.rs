@@ -156,7 +156,7 @@ impl Entry {
     pub(crate) fn random(&self, t: &GameTable) -> Result<Option<Random>, SessionError> {
         let seat = |player: u8| {
             Seat::try_new(player).ok_or_else(|| SessionError::BadReplay {
-                reason: Msg::literal(format!("no seat {player}")),
+                reason: Msg::error_replay_no_seat(i64::from(player)),
             })
         };
         let find_card =
@@ -171,10 +171,7 @@ impl Entry {
                     .chain(t.sideboard(owner))
                     .find(|&c: &LargeCardIx| t.def(c).name == card)
                     .ok_or_else(|| SessionError::BadReplay {
-                        reason: Msg::literal(format!(
-                            "player {}'s deck and sideboard have no {card} to {verb}",
-                            owner.get()
-                        )),
+                        reason: Msg::error_replay_no_card(i64::from(owner.get()), card, verb),
                     })
             };
         Ok(Some(match self {
@@ -204,7 +201,7 @@ impl ReplayFile {
     /// How the recorded game was started.
     pub fn start(&self) -> Result<StartGame, SessionError> {
         let human = Seat::try_new(self.human).ok_or_else(|| SessionError::BadReplay {
-            reason: Msg::literal(format!("no seat {}", self.human)),
+            reason: Msg::error_replay_no_seat(i64::from(self.human)),
         })?;
         Ok(StartGame {
             seed: self.seed,
@@ -275,66 +272,43 @@ impl ReplayFile {
                 name: name.to_owned(),
             },
             TableError::SideboardTooLarge { player, count } => SessionError::Deck {
-                reason: Msg::literal(format!(
-                    "player {} has {count} cards in their sideboard",
-                    player.get()
-                )),
+                reason: Msg::error_deck_sideboard_too_large(i64::from(player.get()), count as i64),
             },
             TableError::SecondDeck { count } => SessionError::Deck {
-                reason: Msg::literal(format!(
-                    "a shared deck was given a second deck of {count} cards"
-                )),
+                reason: Msg::error_deck_second_deck(count as i64),
             },
             TableError::Cost { card, unpayable } => SessionError::Deck {
-                reason: Msg::literal(format!(
-                    "{card} has a cost the engine cannot pay: {unpayable:?}"
-                )),
+                reason: Msg::error_deck_cost(card, format!("{unpayable:?}")),
             },
             TableError::Trigger { card, unmatched } => SessionError::Deck {
-                reason: Msg::literal(format!(
-                    "{card} has a trigger the engine cannot match: {unmatched:?}"
-                )),
+                reason: Msg::error_deck_trigger(card, format!("{unmatched:?}")),
             },
             TableError::Static { card, unapplied } => SessionError::Deck {
-                reason: Msg::literal(format!(
-                    "{card} has a static ability the engine cannot apply: {unapplied:?}"
-                )),
+                reason: Msg::error_deck_static(card, format!("{unapplied:?}")),
             },
             TableError::Unlisted { card, creates } => SessionError::Deck {
-                reason: Msg::literal(format!("{card} creates {creates}, which it does not list")),
+                reason: Msg::error_deck_unlisted(card, creates.to_string()),
             },
             TableError::Zone { card } => SessionError::Deck {
-                reason: Msg::literal(format!(
-                    "{card} has an ability that works in a zone the engine does not look in"
-                )),
+                reason: Msg::error_deck_zone(card),
             },
             TableError::Granted { card } => SessionError::Deck {
-                reason: Msg::literal(format!("{card} grants an ability the engine does not read")),
+                reason: Msg::error_deck_granted(card),
             },
             TableError::Players { card } => SessionError::Deck {
-                reason: Msg::literal(format!(
-                    "{card} has a filter naming players the engine cannot read"
-                )),
+                reason: Msg::error_deck_players(card),
             },
             TableError::Replacement { card, unreplaced } => SessionError::Deck {
-                reason: Msg::literal(format!(
-                    "{card} has a replacement effect the engine cannot apply: {unreplaced:?}"
-                )),
+                reason: Msg::error_deck_replacement(card, format!("{unreplaced:?}")),
             },
             TableError::Rule { card, unchecked } => SessionError::Deck {
-                reason: Msg::literal(format!(
-                    "{card} names a rule change the engine cannot check: {unchecked:?}"
-                )),
+                reason: Msg::error_deck_rule(card, format!("{unchecked:?}")),
             },
             TableError::Subtypes { count } => SessionError::Deck {
-                reason: Msg::literal(format!(
-                    "the decks name {count} subtypes, more than a game can number"
-                )),
+                reason: Msg::error_deck_subtypes(count as i64),
             },
             TableError::ManaChange { card } => SessionError::Deck {
-                reason: Msg::literal(format!(
-                    "{card} has a mana change the engine does not support yet"
-                )),
+                reason: Msg::error_deck_mana_change(card),
             },
         })?;
         let profile = with_stops(
@@ -350,7 +324,7 @@ impl ReplayFile {
     pub fn load(path: &Path, cards: &'static CardTable) -> Result<ReplayFile, SessionError> {
         let text = std::fs::read_to_string(path).map_err(SessionError::io(path))?;
         let file = serde_json::from_str(&text).map_err(|e| SessionError::BadReplay {
-            reason: Msg::literal(e.to_string()),
+            reason: Msg::error_cause(e.to_string()),
         })?;
         migrate::to_current(file, cards)
     }

@@ -23,7 +23,6 @@
 
 use beryl_engine::CardTable;
 use beryl_messages::Msg;
-use beryl_protocol::prompt::MsgText;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -59,10 +58,7 @@ pub fn upgrade(
     let mut version = version_of(&file)?;
     if version > current {
         return Err(SessionError::BadReplay {
-            reason: Msg::literal(format!(
-                "the file is version {version}, from a newer build: this one reads up to \
-                 {current}"
-            )),
+            reason: Msg::error_replay_newer_version(version as i64, current as i64),
         });
     }
     while version < current {
@@ -70,9 +66,7 @@ pub fn upgrade(
         let next = version_of(&file)?;
         if next != version + 1 {
             return Err(SessionError::BadReplay {
-                reason: Msg::literal(format!(
-                    "the upgrade from version {version} left version {next}"
-                )),
+                reason: Msg::error_replay_upgrade_left(version as i64, next as i64),
             });
         }
         version = next;
@@ -89,14 +83,14 @@ fn version_of(file: &Value) -> Result<usize, SessionError> {
             .and_then(|v| usize::try_from(v).ok())
             .filter(|&v| v >= 1)
             .ok_or_else(|| SessionError::BadReplay {
-                reason: Msg::literal(format!("no format version {v}")),
+                reason: Msg::error_replay_no_version(v.to_string()),
             }),
     }
 }
 
 fn bad(e: &serde_json::Error) -> SessionError {
     SessionError::BadReplay {
-        reason: Msg::literal(e.to_string()),
+        reason: Msg::error_cause(e.to_string()),
     }
 }
 
@@ -379,18 +373,12 @@ fn rerecord(
     let old: ReplayFile = serde_json::from_value(file).map_err(|e| bad(&e))?;
     if old.format_version != from {
         return Err(SessionError::BadReplay {
-            reason: Msg::literal(format!(
-                "upgrading version {from}, a file of version {}",
-                old.format_version
-            )),
+            reason: Msg::error_replay_upgrade_mismatch(i64::from(from), i64::from(old.format_version)),
         });
     }
     let (game, _) = Game::from_replay(cards, &old, SessionId(0)).map_err(|e| match e {
         SessionError::BadReplay { reason } => SessionError::BadReplay {
-            reason: Msg::literal(format!(
-                "version {from} does not replay on this build: {}",
-                MsgText(&reason)
-            )),
+            reason: Msg::error_replay_does_not_replay(i64::from(from), reason),
         },
         e => e,
     })?;
@@ -415,7 +403,7 @@ fn rerecord(
 fn set_version(file: &mut Value, version: u8) -> Result<(), SessionError> {
     let Some(fields) = file.as_object_mut() else {
         return Err(SessionError::BadReplay {
-            reason: Msg::literal("the file is not an object"),
+            reason: Msg::error_replay_not_an_object(),
         });
     };
     fields.insert("formatVersion".to_owned(), version.into());
@@ -452,6 +440,7 @@ pub fn breaks() -> Result<Vec<Break>, serde_json::Error> {
 
 #[cfg(test)]
 mod tests {
+    use beryl_protocol::prompt::MsgText;
     use serde_json::json;
 
     use crate::save::Chosen;

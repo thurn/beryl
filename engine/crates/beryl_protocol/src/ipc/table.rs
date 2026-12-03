@@ -79,7 +79,7 @@ pub struct TableConnectionError {
 impl TableConnectionError {
     pub fn from_error(error: impl std::fmt::Display) -> Self {
         Self {
-            reason: Msg::literal(error.to_string()),
+            reason: Msg::error_cause(error.to_string()),
         }
     }
 }

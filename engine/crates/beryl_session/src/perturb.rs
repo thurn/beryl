@@ -123,7 +123,7 @@ pub(crate) fn seed(seed: u64) -> u64 {
 pub(crate) fn new_game(t: &GameTable, seed: u64, profile: Profile) -> Result<State, SessionError> {
     let mut state =
         State::new(t, self::seed(seed), profile).map_err(|misfit| SessionError::Deck {
-            reason: Msg::literal(misfit.to_string()),
+            reason: Msg::error_cause(misfit.to_string()),
         })?;
     if current().slots {
         state.board().reverse_deck_slots();

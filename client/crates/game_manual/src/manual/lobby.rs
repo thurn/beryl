@@ -92,7 +92,7 @@ pub fn hosting(view: &LobbyView) -> bool {
 pub fn deck_error(error: &SessionError) -> Msg {
     match error {
         SessionError::Deck { reason } | SessionError::Io { reason } => reason.clone(),
-        _ => Msg::literal("Could not load the deck."),
+        _ => Msg::error_deck_load(),
     }
 }
 

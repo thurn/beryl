@@ -119,7 +119,7 @@ impl SessionError {
     /// The error for a failed read or write of `path`.
     pub fn io(path: &Path) -> impl FnOnce(std::io::Error) -> SessionError + '_ {
         move |e| SessionError::Io {
-            reason: Msg::literal(format!("{}: {e}", path.display())),
+            reason: Msg::error_io(path.display().to_string(), e.to_string()),
         }
     }
 }
