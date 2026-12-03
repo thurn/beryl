@@ -19,6 +19,7 @@ use kit_ui::layout::Layer;
 use super::HudIn;
 use crate::inspect::Viewed;
 use crate::screens::opening;
+use game_table::words::Words;
 
 mod view;
 use view::game_steps;
@@ -95,7 +96,7 @@ impl Feature for StepRow {
 }
 
 /// The inputs the desktop step row reads.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct Inputs {
     centres: [Vec2; 2],
     /// Where the open stops' panel hangs from, its top right corner, on a profile that keeps the
@@ -109,6 +110,8 @@ pub struct Inputs {
     pub stops: StopsSetting,
     pub viewing: Option<Viewed>,
     pub opening: bool,
+    /// Turns the messages of the tooltips into text.
+    words: Words,
 }
 
 impl Inputs {
@@ -151,22 +154,23 @@ impl Inputs {
             stops: input.stops,
             viewing: input.viewing,
             opening: opening::shown(input),
+            words: input.words.clone(),
         }
     }
 
     /// Whether the stops are open in the panel under the phone's phase button, which lies over
     /// part of the table.
     #[must_use]
-    pub fn in_panel(self) -> bool {
+    pub fn in_panel(&self) -> bool {
         self.panel.is_some() && self.visible()
     }
 
     #[must_use]
-    pub fn visible(self) -> bool {
+    pub fn visible(&self) -> bool {
         self.latest.is_some() && self.enabled && self.viewing.is_none()
     }
 
-    fn from(self) -> RowsFrom {
+    fn from(&self) -> RowsFrom {
         (
             self.stops,
             self.centres,
@@ -179,7 +183,7 @@ impl Inputs {
         )
     }
 
-    fn current(self) -> Option<Lit> {
+    fn current(&self) -> Option<Lit> {
         self.turn.map(lit).or(self.latest)
     }
 }
@@ -303,7 +307,7 @@ impl State {
             }
             let variant = Inputs {
                 turn: Some(turn),
-                ..*input
+                ..input.clone()
             };
             if let Some(steps) = game_steps(&variant) {
                 self.ahead.push((turn, steps));
@@ -329,7 +333,10 @@ impl State {
             .position(|(turn, _)| Some(lit(*turn)) == shows)
         {
             Some(index) => Some(self.ahead.swap_remove(index).1),
-            None => game_steps(&Inputs { turn, ..*input }),
+            None => game_steps(&Inputs {
+                turn,
+                ..input.clone()
+            }),
         };
         if let Some(steps) = steps {
             layer.replace(steps);

@@ -319,6 +319,7 @@ impl Client {
         self.features.banner(banner::Prepare {
             layer: &mut self.layer,
             view: &update.view,
+            words: &self.words,
         });
         self.show.push_update(update);
         // Prepare count labels and notices before playback.

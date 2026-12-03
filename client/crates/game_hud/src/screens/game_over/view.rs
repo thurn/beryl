@@ -16,6 +16,7 @@ use beryl_protocol::protocol::{LossReason, OutcomeView, Side, Stall};
 use glam::Vec2;
 
 use super::{Inputs, Message, State};
+use beryl_messages::Msg;
 
 use kit_base::tokens::{color, ratio, size, space, type_style};
 use kit_frame::frame::Role;
@@ -34,33 +35,33 @@ const REASON: TypeStyle = type_style::GAME_OVER_REASON;
 /// The result's title, as the web's `resultTitle` words it for `outcome`; none is a game that
 /// was stopped.
 #[must_use]
-pub fn result_title(outcome: Option<&OutcomeView>) -> &'static str {
+pub fn result_title(outcome: Option<&OutcomeView>) -> Msg {
     match outcome {
-        None => "Game stopped",
+        None => Msg::hud_game_over_stopped(),
         Some(OutcomeView::Win {
             winner: Side::You, ..
-        }) => "Victory",
-        Some(OutcomeView::Win { .. }) => "Defeat",
-        Some(OutcomeView::Draw) => "Draw",
-        Some(OutcomeView::Stalled { .. }) => "Stalled",
+        }) => Msg::hud_game_over_victory(),
+        Some(OutcomeView::Win { .. }) => Msg::hud_game_over_defeat(),
+        Some(OutcomeView::Draw) => Msg::hud_game_over_draw(),
+        Some(OutcomeView::Stalled { .. }) => Msg::hud_game_over_stalled(),
     }
 }
 
 /// Why the game ended in a word, when it was not by damage: the web's `LOSSES` and `STALLS`.
-fn reason(outcome: &OutcomeView) -> Option<&'static str> {
+fn reason(outcome: &OutcomeView) -> Option<Msg> {
     match outcome {
         OutcomeView::Win { reason, .. } => match reason {
             LossReason::Life => None,
-            LossReason::Library => Some("Library"),
-            LossReason::Effect => Some("Card effect"),
-            LossReason::Concede => Some("Conceded"),
+            LossReason::Library => Some(Msg::hud_game_over_library()),
+            LossReason::Effect => Some(Msg::hud_game_over_card_effect()),
+            LossReason::Concede => Some(Msg::hud_game_over_conceded()),
         },
         OutcomeView::Draw => None,
         OutcomeView::Stalled { reason } => Some(match reason {
-            Stall::DecisionsPerTurn => "too many decisions in one turn",
-            Stall::Turns => "too many turns",
-            Stall::StateBasedIterations => "state-based actions did not settle",
-            Stall::Capacity => "a zone or queue was full",
+            Stall::DecisionsPerTurn => Msg::hud_game_over_stall_decisions(),
+            Stall::Turns => Msg::hud_game_over_stall_turns(),
+            Stall::StateBasedIterations => Msg::hud_game_over_stall_state_based(),
+            Stall::Capacity => Msg::hud_game_over_stall_capacity(),
         }),
     }
 }
@@ -73,14 +74,17 @@ fn reason(outcome: &OutcomeView) -> Option<&'static str> {
 #[must_use]
 pub(super) fn game_over(state: &State, input: &Inputs) -> Element {
     let outcome = input.outcome.as_ref();
+    let words = &input.words.0;
     let title = result_title(outcome);
     if state.aside {
-        let back = button(&format!("Back to {title}")).on_press(Message::Shown(true));
+        let back =
+            button(&words.format(&Msg::hud_game_over_back(title))).on_press(Message::Shown(true));
         return dock(input, vec![back]);
     }
     let buttons = vec![
-        button("View Battlefield").on_press(Message::Shown(false)),
-        primary("New Game").on_press(Message::NewGame),
+        button(&words.format(&Msg::hud_game_over_view_battlefield()))
+            .on_press(Message::Shown(false)),
+        primary(&words.format(&Msg::hud_game_over_new_game())).on_press(Message::NewGame),
     ];
     let mut screen = holder()
         .name("game over screen")
@@ -114,12 +118,13 @@ fn result(input: &Inputs, outcome: Option<&OutcomeView>) -> Element {
         size: layout.reason,
         ..REASON
     };
-    let title = result_title(outcome);
-    let mut heading = text(title)
+    let words = &input.words.0;
+    let title = words.format(&result_title(outcome));
+    let mut heading = text(&title)
         .style(title_style)
         .color(color::GOLD)
         .passes(true);
-    heading.text = Some(title.to_uppercase());
+    heading.text = Some(words.upper(&title));
     let culprit = outcome.and_then(|outcome| match outcome {
         OutcomeView::Win { by: Some(by), .. } if reason(outcome).is_some() => input
             .culprit
@@ -133,7 +138,7 @@ fn result(input: &Inputs, outcome: Option<&OutcomeView>) -> Element {
         .justify_content(Justify::Center)
         .child(heading)
         .children(outcome.and_then(reason).map(|why| {
-            let mut line = text(why)
+            let mut line = text(&words.format(&why))
                 .style(reason_style)
                 .color(color::TEXT)
                 .passes(true);

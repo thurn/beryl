@@ -7,6 +7,7 @@ use std::convert::Infallible;
 use beryl_protocol::PlayerView;
 use beryl_protocol::script::Act;
 use game_table::profiles::Profile;
+use game_table::words::Words;
 use glam::Vec2;
 use kit_base::data::presentation::Revealed;
 use kit_scene::{Context, Feature, StateUpdate};
@@ -57,6 +58,8 @@ pub struct Inputs<'a> {
     pub card: Card,
     pub view: Option<&'a PlayerView>,
     pub revision: usize,
+    /// Turns the messages of the dialog into text.
+    pub words: &'a Words,
 }
 
 /// The pile viewer.
@@ -110,6 +113,7 @@ impl Feature for Viewer {
             input.view,
             state.open,
             &state.revealed,
+            input.words,
         )
         .unwrap_or_else(row)
     }
@@ -122,6 +126,7 @@ impl<'a> Inputs<'a> {
         window: Size,
         view: Option<&'a PlayerView>,
         revision: usize,
+        words: &'a Words,
     ) -> Option<Self> {
         let area = profile.slot(SlotName::Viewer)?.rect;
         Some(Self {
@@ -130,6 +135,7 @@ impl<'a> Inputs<'a> {
             card: profile.card(),
             view,
             revision,
+            words,
         })
     }
 }
@@ -150,6 +156,7 @@ pub enum Playback<'a> {
         layer: &'a mut Layer,
         view: &'a PlayerView,
         profile: Profile<'a>,
+        words: &'a Words,
     },
     Resize {
         layer: &'a mut Layer,
@@ -172,7 +179,8 @@ impl StateUpdate<Viewer> for Playback<'_> {
                 layer,
                 view,
                 profile,
-            } => state.prepare_pill(layer, view, profile),
+                words,
+            } => state.prepare_pill(layer, view, profile, words),
             Self::Resize { layer, profile } => state.prepare_pile(layer, profile),
             Self::Draw {
                 layer,
@@ -201,12 +209,18 @@ impl State {
     /// Lays the Revealed Cards pill out ahead, so that a frame only shows it, once `view`'s
     /// script holds a card up to be read (`Act::Showcase`), adding its face to the pile. It is
     /// laid out once, for the first script that reveals, and never for a game with none.
-    fn prepare_pill(&mut self, layer: &mut Layer, view: &PlayerView, profile: Profile) {
+    fn prepare_pill(
+        &mut self,
+        layer: &mut Layer,
+        view: &PlayerView,
+        profile: Profile,
+        words: &Words,
+    ) {
         let reveals = (view.script.iter())
             .flat_map(|script| script.beats.iter().flatten())
             .any(|step| matches!(step.act, Act::Showcase { .. }));
         if reveals {
-            layer.prepare(floats::REVEALED, PILL, revealed::revealed);
+            layer.prepare(floats::REVEALED, PILL, || revealed::revealed(words));
             self.control.get_or_insert_with(RevealedControl::default);
             self.prepare_pile(layer, profile);
         }
@@ -264,11 +278,12 @@ impl State {
 /// Builds a viewer directly from supplied screen inputs.
 #[must_use]
 pub fn viewer(input: &HudIn<'_>) -> Option<Element> {
-    let layout = Inputs::new(input.profile, input.window.size, input.view, 0)?;
+    let layout = Inputs::new(input.profile, input.window.size, input.view, 0, input.words)?;
     view::dialog(
         (layout.window, layout.centre, layout.card),
         layout.view,
         input.viewing,
         input.revealed,
+        input.words,
     )
 }

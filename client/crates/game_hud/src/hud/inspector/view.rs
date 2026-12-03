@@ -13,6 +13,7 @@
 //! window's shape makes it, as the tray's is (`table::tray`), and a place on it is turned into
 //! logical points of the window.
 
+use beryl_messages::Msg;
 use game_table::words::Words;
 use kit_base::data::profiles::SlotName;
 
@@ -318,7 +319,7 @@ pub(super) fn inspector(input: &CardInputs<'_>) -> Element {
             inspected
                 .refusal
                 .as_ref()
-                .map(|reason| refusal(reason, input.refused_by, inner)),
+                .map(|reason| refusal(reason, input.refused_by, inner, input.words)),
         );
     if let Some((other_name, other_face)) = input.transformed_from {
         // Arena shows the original face beside a transformed permanent under "Transformed From"
@@ -333,7 +334,7 @@ pub(super) fn inspector(input: &CardInputs<'_>) -> Element {
             .radius(RADIUS)
             .passes(true)
             .child(
-                text("Transformed From")
+                text(&input.words.format(&Msg::hud_inspector_transformed_from()))
                     .style(type_style::PILL)
                     .color(color::TEXT)
                     .max_width(inner),
@@ -359,8 +360,8 @@ pub(super) fn inspector(input: &CardInputs<'_>) -> Element {
 }
 
 /// The line under the state that says why a click on the card was refused.
-fn refusal(reason: &RefusalView, by: Option<&str>, inner: f32) -> Element {
-    let words = refusal_words(reason, by);
+fn refusal(reason: &RefusalView, by: Option<&str>, inner: f32, words: &Words) -> Element {
+    let words = words.format(&refusal_words(reason, by));
     let kind = ["Can't play", "Can't attack"][usize::from(reason.is_attack())];
     let mut line = row()
         .name(&format!("{kind}: {words}"))
@@ -380,21 +381,23 @@ fn refusal(reason: &RefusalView, by: Option<&str>, inner: f32) -> Element {
 
 /// Why a card can't be played or a creature can't attack.
 #[must_use]
-pub fn refusal_words(reason: &RefusalView, by: Option<&str>) -> String {
+pub fn refusal_words(reason: &RefusalView, by: Option<&str>) -> Msg {
     use RefusalView as R;
     match (reason, by) {
         (R::Timing { .. }, Some(by)) => {
-            format!("Sorcery speed: {}", by.split(',').next().unwrap_or(by))
+            Msg::hud_inspector_refusal_timing_by(by.split(',').next().unwrap_or(by))
         }
-        (R::Timing { .. }, None) => "Sorcery speed".to_owned(),
-        (R::LandPlayed, _) => "Land played".to_owned(),
-        (R::Mana, _) => "No mana".to_owned(),
-        (R::Cost, _) => "Can't pay".to_owned(),
-        (R::Target, _) => "No target".to_owned(),
-        (R::Tapped, _) => "Tapped".to_owned(),
-        (R::SummoningSickness, _) => "Summoning sickness".to_owned(),
-        (R::CantAttack, _) => "Can't attack".to_owned(),
-        (R::DefenderNeeds { subtype }, _) => format!("Defender needs {subtype}"),
+        (R::Timing { .. }, None) => Msg::hud_inspector_refusal_timing(),
+        (R::LandPlayed, _) => Msg::hud_inspector_refusal_land_played(),
+        (R::Mana, _) => Msg::hud_inspector_refusal_mana(),
+        (R::Cost, _) => Msg::hud_inspector_refusal_cost(),
+        (R::Target, _) => Msg::hud_inspector_refusal_target(),
+        (R::Tapped, _) => Msg::hud_inspector_refusal_tapped(),
+        (R::SummoningSickness, _) => Msg::hud_inspector_refusal_summoning_sickness(),
+        (R::CantAttack, _) => Msg::hud_inspector_refusal_cant_attack(),
+        (R::DefenderNeeds { subtype }, _) => {
+            Msg::hud_inspector_refusal_defender_needs(subtype.as_str())
+        }
     }
 }
 
@@ -404,80 +407,92 @@ pub fn refusal_words(reason: &RefusalView, by: Option<&str>) -> String {
 /// damage and summoning sickness, and on the stack, its X and the costs it was cast with.
 fn state(input: &CardInputs<'_>) -> Vec<String> {
     let object = input.object;
+    let words = input.words;
     let mut lines = Vec::new();
-    lines.extend(object.class_level().map(|level| format!("Level {level}")));
+    lines.extend(
+        object
+            .class_level()
+            .map(|level| words.format(&Msg::hud_inspector_level(i64::from(level)))),
+    );
     lines.extend(object.note.clone());
-    lines.extend(object.chosen.as_ref().map(|c| format!("Chosen: {c}")));
+    lines.extend(
+        (object.chosen.as_ref()).map(|c| words.format(&Msg::hud_inspector_chosen(c.as_str()))),
+    );
     lines.extend(object.type_line.clone());
     if let Some(rules) = &object.text {
         lines.extend(rules.lines().filter(|l| !l.is_empty()).map(str::to_owned));
     }
-    lines.extend((object.really.as_ref()).map(|really| format!("Copy. Card: {really}")));
-    lines.extend(object.phased_out.then(|| "Phased out".to_owned()));
+    lines.extend(
+        (object.really.as_ref())
+            .map(|really| words.format(&Msg::hud_inspector_copy(really.as_str()))),
+    );
+    lines.extend((object.phased_out).then(|| words.format(&Msg::hud_inspector_phased_out())));
     if object.zone == ZoneName::Exile {
         lines.extend(
             object
                 .entered_exile_this_turn
-                .then(|| "Entered Exile this turn.".to_owned()),
+                .then(|| words.format(&Msg::hud_inspector_entered_exile())),
         );
         let eot = object.exile_permission == Some(CastDuration::EndOfTurn);
-        lines.extend(eot.then(|| "May Play Until End of Turn".to_owned()));
+        lines.extend(eot.then(|| words.format(&Msg::hud_inspector_may_play())));
     }
     if object.zone == ZoneName::Battlefield {
         if object.owner != object.controller {
             let owner = match object.owner {
-                beryl_protocol::protocol::Side::You => "You",
-                beryl_protocol::protocol::Side::Opponent => "Opponent",
+                beryl_protocol::protocol::Side::You => Msg::hud_notices_you(),
+                beryl_protocol::protocol::Side::Opponent => Msg::hud_notices_opponent(),
             };
-            lines.push(format!("Owner: {owner}"));
+            lines.push(words.format(&Msg::hud_inspector_owner(owner)));
         }
         if let (Some(pt), Some([power, toughness])) = (&object.pt, input.printed)
             && (pt.power, pt.toughness) != (power, toughness)
         {
-            lines.push(format!(
-                "{power}/{toughness} \u{2192} {}/{}",
-                pt.power, pt.toughness
-            ));
+            lines.push(words.format(&Msg::hud_inspector_stats(
+                i64::from(power),
+                i64::from(toughness),
+                i64::from(pt.power),
+                i64::from(pt.toughness),
+            )));
         }
         for counter in object.counters.iter().filter(|counter| counter.count != 0) {
             lines.push(counter.kind.count_label(counter.count));
         }
         if object.damage > 0 {
-            lines.push(format!("Damage: {}", object.damage));
+            lines.push(words.format(&Msg::hud_inspector_damage(i64::from(object.damage))));
         }
         if object.summoning_sick {
-            lines.push("Summoning sick".to_owned());
+            lines.push(words.format(&Msg::hud_inspector_summoning_sick()));
         }
     }
     if object.zone == ZoneName::Stack
         && let Some((x, paid)) = input.costs
     {
         if x > 0 {
-            lines.push(format!("X = {x}"));
+            lines.push(words.format(&Msg::hud_inspector_x(i64::from(x))));
         }
-        let words = paid
+        let costs = paid
             .iter()
             .filter(|cost| **cost != PaidCost::Escape)
-            .map(|cost| paid_word(*cost))
+            .map(|cost| words.format(&paid_word(*cost)))
             .collect::<Vec<_>>()
             .join(", ");
-        if !words.is_empty() {
-            lines.push(format!("Cast with {words}"));
+        if !costs.is_empty() {
+            lines.push(words.format(&Msg::hud_inspector_cast_with(costs)));
         }
     }
     lines
 }
 
 /// The name of an alternative or additional cost, as its keyword is written.
-fn paid_word(cost: PaidCost) -> &'static str {
+fn paid_word(cost: PaidCost) -> Msg {
     match cost {
-        PaidCost::Kicker => "kicker",
-        PaidCost::Offspring => "offspring",
-        PaidCost::Impending => "impending",
-        PaidCost::Overload => "overload",
-        PaidCost::Evoke => "evoke",
-        PaidCost::Flashback => "flashback",
-        PaidCost::Escape => "escape",
+        PaidCost::Kicker => Msg::hud_inspector_paid_kicker(),
+        PaidCost::Offspring => Msg::hud_inspector_paid_offspring(),
+        PaidCost::Impending => Msg::hud_inspector_paid_impending(),
+        PaidCost::Overload => Msg::hud_inspector_paid_overload(),
+        PaidCost::Evoke => Msg::hud_inspector_paid_evoke(),
+        PaidCost::Flashback => Msg::hud_inspector_paid_flashback(),
+        PaidCost::Escape => Msg::hud_inspector_paid_escape(),
     }
 }
 

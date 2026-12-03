@@ -39,6 +39,9 @@ use kit_ui::element::{
 };
 use kit_ui::widgets::hover_tip;
 
+use beryl_messages::Msg;
+use game_table::words::Words;
+
 /// Both orbs once a game has a view. The opening fades them like the web's
 /// `.table-dimmed[data-opening] [data-life]` rule, before the backdrop is drawn over them.
 #[must_use]
@@ -95,6 +98,7 @@ fn orb(view: &PlayerView, side: Side, input: &HudIn) -> Element {
                 side,
                 width * units,
                 (profile.data().hud.incoming, input.data.hud.incoming),
+                input.words,
             )
         }));
     element.shows = Some(Shown::Layers(orb::artwork(side, active, units)));
@@ -119,8 +123,13 @@ fn inspect_counters(view: &PlayerView, side: Side, input: &HudIn) -> Option<Elem
         .named_counters
         .iter()
         .filter(|counter| counter.count != 0)
-        .map(|counter| format!("{} {}", counter.count, counter.name))
-        .chain(completed_dungeons(player.completed_dungeons))
+        .map(|counter| {
+            let count = counter.count;
+            input
+                .words
+                .format(&Msg::hud_counts_counter(count, counter.name.as_str()))
+        })
+        .chain(completed_dungeons(player.completed_dungeons, input.words))
         .collect::<Vec<_>>();
     (!listed.is_empty()).then(|| {
         let name = match side {
@@ -156,12 +165,8 @@ fn inspect_counters(view: &PlayerView, side: Side, input: &HudIn) -> Option<Elem
 
 /// The count of dungeons a player has completed (CR 309.7), as the inspection of their life
 /// total lists it beside their counters, once they have completed one.
-fn completed_dungeons(count: u8) -> Option<String> {
-    match count {
-        0 => None,
-        1 => Some("1 dungeon completed".to_owned()),
-        _ => Some(format!("{count} dungeons completed")),
-    }
+fn completed_dungeons(count: u8, words: &Words) -> Option<String> {
+    (count > 0).then(|| words.format(&Msg::hud_counts_dungeons(i64::from(count))))
 }
 
 /// The middle of `side`'s core in a window, in logical points: where the life total and the
@@ -204,10 +209,11 @@ fn incoming_text(
     side: Side,
     orb_width: f32,
     (metrics, style): (Incoming, IncomingStyle),
+    words: &Words,
 ) -> Element {
     let lethal = damage > 0 && damage >= life;
-    let words = if damage > 0 {
-        format!("\u{2212}{damage}")
+    let label = if damage > 0 {
+        words.format(&Msg::hud_counts_incoming(i64::from(damage)))
     } else {
         "0".to_owned()
     };
@@ -232,7 +238,7 @@ fn incoming_text(
     if lethal {
         shadows.push(Shadow::new(0.0, 0.0, style.lethal_glow_blur, LETHAL_GLOW));
     }
-    let mut element = text(&words)
+    let mut element = text(&label)
         .name(&format!(
             "{damage} combat damage{}",
             if lethal { ", lethal" } else { "" }

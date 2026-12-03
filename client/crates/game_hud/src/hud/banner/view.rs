@@ -1,13 +1,15 @@
 use super::words;
 use crate::art::spinner;
+use game_table::words::Words;
 use kit_base::tokens::{color, gradient, shadow, size, type_style};
 use kit_frame::frame::Role;
 use kit_ui::element::{Align, Element, Justify, Shown, column, holder, text};
 
 /// The banner with the detail at `detail`: the gold title in capitals over the detail, on a
 /// smoky shade that fades out toward its edges (`.step-banner`'s radial gradient).
-pub(super) fn banner(detail: usize) -> Element {
+pub(super) fn banner(detail: usize, words_of: &Words) -> Element {
     let (title, detail) = words(detail);
+    let (title, detail) = (words_of.format(&title), words_of.format(&detail));
     let mut element = column()
         .name("step banner")
         .width(size::BANNER_WIDTH)
@@ -20,14 +22,14 @@ pub(super) fn banner(detail: usize) -> Element {
         // `.step-banner` has `pointer-events: none`.
         .passes(true)
         .child(
-            text(&title.to_uppercase())
-                .name(title)
+            text(&words_of.upper(&title))
+                .name("Combat")
                 .style(type_style::BANNER_TITLE)
                 .color(color::BANNER_TITLE)
                 .drop_shadow(shadow::BANNER_TITLE.to_vec()),
         )
         .child(
-            text(detail)
+            text(&detail)
                 .style(type_style::BANNER_DETAIL)
                 .color(color::BANNER_DETAIL),
         );

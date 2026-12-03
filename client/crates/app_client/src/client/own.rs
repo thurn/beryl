@@ -120,6 +120,7 @@ impl Client {
             held: self.show.notices(),
             window_width: self.window.size.width,
             size_class: self.show.table().profile().size_class(),
+            words: &self.words,
         });
     }
 
@@ -134,6 +135,7 @@ impl Client {
             style: self.show.table().layout().play.life.text,
             passes: self.features.screen == Screen::Game,
             pools: self.features.screen != Screen::Table,
+            words: &self.words,
         });
     }
 

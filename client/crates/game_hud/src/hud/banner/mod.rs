@@ -16,7 +16,9 @@ use crate::art::spinner;
 use beryl_protocol::protocol::{Combat, Kind, PlayerView, Side, Status, Step};
 use glam::Vec2;
 
+use beryl_messages::Msg;
 use game_table::table::{HudAnchor, Table};
+use game_table::words::Words;
 use kit_base::atlas::Tier;
 use kit_base::geometry::Rect;
 use kit_base::geometry::plane::ScreenPlane;
@@ -30,16 +32,13 @@ use std::convert::Infallible;
 mod view;
 use kit_ui::layout::{FloatLook, Layer};
 
-/// The banner's title, the same for every detail.
-const TITLE: &str = "Combat";
-
 /// Every detail a banner shows, in the order `combat_banner` tells them.
-const DETAILS: [&str; 5] = [
-    "Declare attackers",
-    "Declare blockers",
-    "Attackers declared",
-    "Blockers declared",
-    "Combat damage",
+const DETAILS: [fn() -> Msg; 5] = [
+    Msg::hud_banner_declare_attackers,
+    Msg::hud_banner_declare_blockers,
+    Msg::hud_banner_attackers_declared,
+    Msg::hud_banner_blockers_declared,
+    Msg::hud_banner_combat_damage,
 ];
 
 /// The key the thinking ring is laid out under.
@@ -61,7 +60,7 @@ impl Feature for Banner {
 
     type State = Self;
     type Message = Infallible;
-    type Inputs<'a> = usize;
+    type Inputs<'a> = Inputs<'a>;
     type ViewKey = usize;
     type Command = Infallible;
     type Request = Infallible;
@@ -74,12 +73,12 @@ impl Feature for Banner {
         match *message {}
     }
 
-    fn view_key(_: &Self, detail: &usize) -> usize {
-        *detail
+    fn view_key(_: &Self, input: &Inputs<'_>) -> usize {
+        input.detail
     }
 
-    fn view(_: &Self, detail: usize) -> Element {
-        view::banner(detail)
+    fn view(_: &Self, input: Inputs<'_>) -> Element {
+        view::banner(input.detail, input.words)
     }
 }
 
@@ -89,10 +88,18 @@ impl super::FloatFeature for Banner {
     }
 }
 
+/// What the banner shows: the detail at an index in `DETAILS`.
+pub struct Inputs<'a> {
+    pub detail: usize,
+    /// Turns the messages of the banner into text.
+    pub words: &'a Words,
+}
+
 /// Lays out the banner and thinking ring before their view becomes visible.
 pub struct Prepare<'a> {
     pub layer: &'a mut Layer,
     pub view: &'a PlayerView,
+    pub words: &'a Words,
 }
 
 impl StateUpdate<Banner> for Prepare<'_> {
@@ -101,7 +108,8 @@ impl StateUpdate<Banner> for Prepare<'_> {
     fn apply(self, state: &mut Banner) -> (bool, ()) {
         if let Some(detail) = combat_banner(self.view) {
             self.layer.prepare(floats::STEP_BANNER, detail as u64, || {
-                Banner::view(state, detail)
+                let words = self.words;
+                Banner::view(state, Inputs { detail, words })
             });
         }
         if matches!(self.view.status, Status::Thinking) {
@@ -165,8 +173,11 @@ pub fn combat_banner(view: &PlayerView) -> Option<usize> {
 
 /// The words of the banner `combat_banner` calls `detail`: its title and its detail.
 #[must_use]
-pub fn words(detail: usize) -> (&'static str, &'static str) {
-    (TITLE, DETAILS[detail.min(DETAILS.len() - 1)])
+pub fn words(detail: usize) -> (Msg, Msg) {
+    (
+        Msg::hud_banner_combat(),
+        DETAILS[detail.min(DETAILS.len() - 1)](),
+    )
 }
 
 impl Banner {

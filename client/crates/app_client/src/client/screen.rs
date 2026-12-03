@@ -185,6 +185,7 @@ impl Client {
             self.window.size,
             self.show.latest().map(|update| &update.view),
             self.views,
+            &self.words,
         );
         Furniture {
             players,

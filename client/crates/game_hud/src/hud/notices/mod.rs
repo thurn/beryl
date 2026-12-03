@@ -19,6 +19,7 @@ use std::convert::Infallible;
 use crate::art::orb;
 use game_play::notice::{Announced, NoticeRun, Place};
 use game_table::table::{HudAnchor, Table};
+use game_table::words::Words;
 use kit_base::data::profiles::SizeClass;
 use kit_base::tokens::{ratio, size, space};
 use kit_scene::{Context, Feature, StateUpdate};
@@ -45,6 +46,8 @@ pub struct Inputs<'a> {
     pub notice: &'a Notice,
     pub view: &'a PlayerView,
     pub turn_width: f32,
+    /// Turns the messages a notice shows into text.
+    pub words: &'a Words,
 }
 
 impl Feature for NoticeFloats {
@@ -127,6 +130,7 @@ pub struct Prepare<'a, Coming> {
     /// Width of the regular window in logical points.
     pub window_width: f32,
     pub size_class: SizeClass,
+    pub words: &'a Words,
 }
 
 impl<'a, Coming> StateUpdate<NoticeFloats> for Prepare<'_, Coming>
@@ -137,7 +141,7 @@ where
 
     fn apply(self, state: &mut NoticeFloats) -> (bool, ()) {
         let turn = TurnMetrics::for_window(self.window_width, self.size_class);
-        state.prepare(self.layer, self.coming, self.held, turn);
+        state.prepare(self.layer, self.coming, self.held, (turn, self.words));
         (false, ())
     }
 }
@@ -170,7 +174,7 @@ impl NoticeFloats {
         layer: &mut Layer,
         coming: impl Iterator<Item = (usize, &'a [NoticeRun], &'a PlayerView)>,
         held: &[Announced],
-        turn: TurnMetrics,
+        (turn, words): (TurnMetrics, &Words),
     ) {
         if self.turn != Some(turn) {
             if self.shown[0].is_some_and(is_turn_key) {
@@ -181,13 +185,13 @@ impl NoticeFloats {
             self.turn = Some(turn);
         }
         for active in held.iter().filter_map(|notice| notice.turn) {
-            Self::prepare_turn(layer, active, turn.width);
+            Self::prepare_turn(layer, active, turn.width, words);
         }
         let mut keys: Vec<u64> = held.iter().map(|announced| announced.key).collect();
         for (script, runs, view) in coming {
             for run in runs {
                 if let Notice::Turn { active } = run.notice {
-                    Self::prepare_turn(layer, active, turn.width);
+                    Self::prepare_turn(layer, active, turn.width, words);
                     continue;
                 }
                 let key = game_play::notice::key(script, run.step);
@@ -200,6 +204,7 @@ impl NoticeFloats {
                             notice: &run.notice,
                             view,
                             turn_width: turn.width,
+                            words,
                         },
                     )
                 });
@@ -210,9 +215,11 @@ impl NoticeFloats {
         }
     }
 
-    fn prepare_turn(layer: &mut Layer, side: Side, width: f32) {
+    fn prepare_turn(layer: &mut Layer, side: Side, width: f32, words: &Words) {
         layer.prepare(floats::BANNER, turn_key(side), || {
-            view::turn_banner(side, width).name("banner").passes(true)
+            view::turn_banner(side, width, words)
+                .name("banner")
+                .passes(true)
         });
     }
 

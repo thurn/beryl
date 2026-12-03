@@ -32,7 +32,9 @@
 //! [CR 514.3]: https://yawgatog.com/resources/magic-rules/#R5143
 
 use super::{Inputs, Message};
+use beryl_messages::Msg;
 use beryl_protocol::protocol::{Side, Step, StepSet, TurnView};
+use game_table::words::Words;
 use glam::Vec2;
 
 use kit_base::tokens::ratio;
@@ -133,7 +135,7 @@ fn steps(input: &Inputs) -> Option<Element> {
                     (active, step, number),
                     centre,
                     input.tuning,
-                    (!input.opening).then_some(input.tooltip),
+                    ((!input.opening).then_some(input.tooltip), &input.words),
                 )
             }),
         ),
@@ -159,17 +161,21 @@ fn panel(input: &Inputs, (active, step): (Side, Step), corner: Vec2) -> Element 
     panel.anchor = Some(Anchor::Point(corner, Vec2::new(1.0, 0.0)));
     let mut line: i16 = 2;
     panel = panel.child(
-        text(drawer_step_title(step))
+        text(&input.words.format(&drawer_step_title(step)))
             .style(type_style::MENU_TITLE)
             .color(color::TEXT)
             .grid_column((1, 7))
             .grid_row((1, 2)),
     );
     for (side_of, set, heading) in [
-        (Side::Opponent, input.stops.theirs, "Opponent's turn"),
-        (Side::You, input.stops.yours, "Your turn"),
+        (
+            Side::Opponent,
+            input.stops.theirs,
+            Msg::hud_steps_opponent_turn(),
+        ),
+        (Side::You, input.stops.yours, Msg::hud_steps_your_turn()),
     ] {
-        let title = text(heading)
+        let title = text(&input.words.format(&heading))
             .style(type_style::MENU_HINT)
             .color(color::TEXT_DIM)
             .grid_column((1, 7))
@@ -198,7 +204,7 @@ fn panel(input: &Inputs, (active, step): (Side, Step), corner: Vec2) -> Element 
                 Step::Cleanup
             });
             let tip = hover_tip(
-                drawer_step_title(icon_step).to_owned(),
+                input.words.format(&drawer_step_title(icon_step)),
                 &name,
                 input.tooltip,
                 TipPlacement {
@@ -230,7 +236,7 @@ pub fn table_tracks(
                 (turn.active, turn.step, turn.own_number),
                 face_centre(side, input.profile),
                 input.data.hud.steps,
-                Some(input.data.flat.tooltip),
+                (Some(input.data.flat.tooltip), input.words),
             )
         }))
 }
@@ -253,7 +259,7 @@ fn rows(
     (active, step, number): (Side, Step, u16),
     centre: Vec2,
     tuning: StepTrack,
-    tooltip: Option<Tooltip>,
+    (tooltip, words): (Option<Tooltip>, &Words),
 ) -> Element {
     let whose = match side {
         Side::You => "Your",
@@ -291,17 +297,17 @@ fn rows(
             Mode::Table { press, .. } => track_icon(at, &name, here, press(at, active), tuning),
         };
         let tip = tooltip.map(|metrics| {
-            let words = if here {
-                format!("Turn {number} · {}", step_title(step))
+            let tip_words = if here {
+                words.format(&Msg::hud_steps_current(i64::from(number), step_title(step)))
             } else {
-                name.clone()
+                stop_tip(words, side, at)
             };
             let side = match side {
                 Side::You => TipSide::Above,
                 Side::Opponent => TipSide::Below,
             };
             hover_tip(
-                words,
+                tip_words,
                 &name,
                 metrics,
                 TipPlacement {
@@ -319,38 +325,66 @@ fn rows(
 }
 
 /// The current step's title, as the web's `STEP_NAMES` gives it in the turn tooltip.
-const fn step_title(step: Step) -> &'static str {
+fn step_title(step: Step) -> Msg {
     match step {
-        Step::Untap => "Untap",
-        Step::Upkeep => "Upkeep",
-        Step::Draw => "Draw",
-        Step::PrecombatMain => "Main 1",
-        Step::BeginningOfCombat => "Beginning of combat",
-        Step::DeclareAttackers => "Attackers",
-        Step::DeclareBlockers => "Blockers",
-        Step::FirstStrikeDamage => "First-strike damage",
-        Step::CombatDamage => "Combat damage",
-        Step::EndOfCombat => "End of combat",
-        Step::PostcombatMain => "Main 2",
-        Step::End => "End step",
-        Step::Cleanup => "Cleanup",
+        Step::Untap => Msg::hud_steps_title_untap(),
+        Step::Upkeep => Msg::hud_steps_title_upkeep(),
+        Step::Draw => Msg::hud_steps_title_draw(),
+        Step::PrecombatMain => Msg::hud_steps_title_main_1(),
+        Step::BeginningOfCombat => Msg::hud_steps_title_beginning_of_combat(),
+        Step::DeclareAttackers => Msg::hud_steps_title_attackers(),
+        Step::DeclareBlockers => Msg::hud_steps_title_blockers(),
+        Step::FirstStrikeDamage => Msg::hud_steps_title_first_strike_damage(),
+        Step::CombatDamage => Msg::hud_steps_title_combat_damage(),
+        Step::EndOfCombat => Msg::hud_steps_title_end_of_combat(),
+        Step::PostcombatMain => Msg::hud_steps_title_main_2(),
+        Step::End => Msg::hud_steps_title_end_step(),
+        Step::Cleanup => Msg::hud_steps_title_cleanup(),
     }
 }
 
 /// The drawer uses Arena's short phase and combat labels where the recordings show them.
-const fn drawer_step_title(step: Step) -> &'static str {
+fn drawer_step_title(step: Step) -> Msg {
     match step {
-        Step::PrecombatMain => "First Main",
-        Step::PostcombatMain => "Second Main",
-        Step::BeginningOfCombat => "Beginning of Combat",
-        Step::DeclareAttackers => "Declare Attackers",
-        Step::DeclareBlockers => "Declare Blockers",
-        Step::FirstStrikeDamage => "First-Strike Damage",
-        Step::CombatDamage => "Combat Damage",
-        Step::EndOfCombat => "End of Combat",
-        Step::End => "End Step",
+        Step::PrecombatMain => Msg::hud_steps_drawer_main_1(),
+        Step::PostcombatMain => Msg::hud_steps_drawer_main_2(),
+        Step::BeginningOfCombat => Msg::hud_steps_drawer_beginning_of_combat(),
+        Step::DeclareAttackers => Msg::hud_steps_drawer_attackers(),
+        Step::DeclareBlockers => Msg::hud_steps_drawer_blockers(),
+        Step::FirstStrikeDamage => Msg::hud_steps_drawer_first_strike_damage(),
+        Step::CombatDamage => Msg::hud_steps_drawer_combat_damage(),
+        Step::EndOfCombat => Msg::hud_steps_drawer_end_of_combat(),
+        Step::End => Msg::hud_steps_drawer_end_step(),
         _ => step_title(step),
     }
+}
+
+/// The label of the stop at `at` in the twelve, in the words of the tooltip over its icon.
+fn stop_label(at: usize) -> Msg {
+    const LABELS: [fn() -> Msg; 12] = [
+        Msg::hud_steps_stop_untap,
+        Msg::hud_steps_stop_upkeep,
+        Msg::hud_steps_stop_draw,
+        Msg::hud_steps_stop_main_1,
+        Msg::hud_steps_stop_beginning_of_combat,
+        Msg::hud_steps_stop_attackers,
+        Msg::hud_steps_stop_blockers,
+        Msg::hud_steps_stop_damage,
+        Msg::hud_steps_stop_end_of_combat,
+        Msg::hud_steps_stop_main_2,
+        Msg::hud_steps_stop_end_step,
+        Msg::hud_steps_stop_cleanup,
+    ];
+    LABELS[at]()
+}
+
+/// The tooltip that names the stop at `at` in `side`'s rows.
+fn stop_tip(words: &Words, side: Side, at: usize) -> String {
+    let whose = match side {
+        Side::You => Msg::hud_steps_owner_you(),
+        Side::Opponent => Msg::hud_steps_owner_opponent(),
+    };
+    words.format(&Msg::hud_steps_stop_of(whose, stop_label(at)))
 }
 
 /// The grid lines the icon at `at` spans across: the first three columns for the left rows,

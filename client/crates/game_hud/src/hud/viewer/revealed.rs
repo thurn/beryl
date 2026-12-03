@@ -16,6 +16,9 @@ use kit_ui::element::{Align, Element, Shown, row};
 use kit_ui::input::FaceId;
 use kit_ui::widgets::{button, icons};
 
+use beryl_messages::Msg;
+use game_table::words::Words;
+
 /// What the pile and its viewer are called: Arena's words, as the web's `REVEALED`.
 pub const REVEALED: &str = "Revealed Cards";
 
@@ -34,8 +37,8 @@ pub struct RevealedFace {
 /// The pill and its cross: a small secondary button that opens the pile's viewer, and an icon
 /// that dismisses the pile.
 #[must_use]
-pub fn revealed() -> Element {
-    let mut pill = button(REVEALED)
+pub fn revealed(words: &Words) -> Element {
+    let mut pill = button(&words.format(&Msg::hud_viewer_revealed()))
         .on_press(Message::Open(Viewed::Revealed))
         .height(size::PILL_HEIGHT)
         .min_width(0.0)

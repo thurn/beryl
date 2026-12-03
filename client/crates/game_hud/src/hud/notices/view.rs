@@ -1,8 +1,8 @@
-use std::fmt::Write as _;
-
 use super::Inputs;
+use beryl_messages::Msg;
 use beryl_protocol::protocol::{Side, TablePhase};
 use beryl_protocol::script::Notice;
+use game_table::words::Words;
 use kit_base::tokens::{color, gradient, size, space, type_style};
 use kit_ui::element::{Align, Element, Justify, Position, Shadow, Shown, column, holder, text};
 
@@ -10,39 +10,55 @@ use crate::art::turn;
 
 /// What the notice shows, with names from the table it is shown over.
 pub(super) fn element(input: &Inputs<'_>) -> Element {
+    let words = input.words;
+    let banner = |title: Msg| step_banner(&words.format(&title), None);
     match input.notice {
-        Notice::Turn { active } => turn_banner(*active, input.turn_width),
-        Notice::Scry { top, bottom, .. } => pill(&format!("Scry: {top} top, {bottom} bottom.")),
-        Notice::Surveil { top, graveyard, .. } => {
-            pill(&format!("Surveil: {top} top, {graveyard} graveyard."))
+        Notice::Turn { active } => turn_banner(*active, input.turn_width, words),
+        Notice::Scry { top, bottom, .. } => {
+            pill(&words.format(&Msg::hud_notices_scry(i64::from(*top), i64::from(*bottom))))
         }
-        Notice::TopOrBottom { top, .. } => pill(if *top { "Top" } else { "Bottom" }),
+        Notice::Surveil { top, graveyard, .. } => pill(&words.format(&Msg::hud_notices_surveil(
+            i64::from(*top),
+            i64::from(*graveyard),
+        ))),
+        Notice::TopOrBottom { top, .. } => pill(&words.format(&if *top {
+            Msg::hud_notices_top()
+        } else {
+            Msg::hud_notices_bottom()
+        })),
         Notice::Chosen { value, .. } => chosen_pill(value),
         Notice::Coin { player, won, .. } => {
-            let title = input.coin_source().unwrap_or("Coin flip");
+            let title = input.coin_source().map_or_else(
+                || words.format(&Msg::hud_notices_coin_flip()),
+                str::to_owned,
+            );
             let who = who(*player);
-            let result = if *won { "won" } else { "lost" };
-            step_banner(title, Some(&format!("{who} {result} the flip")))
+            let result = if *won {
+                Msg::hud_notices_coin_won(who)
+            } else {
+                Msg::hud_notices_coin_lost(who)
+            };
+            step_banner(&title, Some(&words.format(&result)))
         }
-        Notice::Roll { sides, outcomes } => roll(*sides, outcomes, input.roll_seats()),
-        Notice::Shuffle => step_banner("Shuffled", None),
-        Notice::Rewind { to } => step_banner(&format!("Rewound to {to}"), None),
-        Notice::Phase { phase } => step_banner(phase_name(*phase), None),
-        Notice::TableTurn { name } => step_banner(&format!("{name}'s turn"), None),
-        Notice::Game { number } => step_banner(&format!("Game {number}"), None),
+        Notice::Roll { sides, outcomes } => roll(*sides, outcomes, input.roll_seats(), words),
+        Notice::Shuffle => banner(Msg::hud_notices_shuffled()),
+        Notice::Rewind { to } => banner(Msg::hud_notices_rewound(i64::from(*to))),
+        Notice::Phase { phase } => banner(phase_name(*phase)),
+        Notice::TableTurn { name } => banner(Msg::hud_notices_table_turn(name.as_str())),
+        Notice::Game { number } => banner(Msg::hud_notices_game(i64::from(*number))),
     }
 }
 
 /// The turn banner's dark band, with circles and glow tinted for the active player.
-pub(super) fn turn_banner(side: Side, width: f32) -> Element {
+pub(super) fn turn_banner(side: Side, width: f32, words: &Words) -> Element {
     let mut edge = turn::tint(side);
     edge[3] = 89;
     let mut glow = edge;
     glow[3] = 140;
-    let words = match side {
-        Side::You => "Your Turn",
-        Side::Opponent => "Opponent's Turn",
-    };
+    let title = words.format(&match side {
+        Side::You => Msg::hud_notices_your_turn(),
+        Side::Opponent => Msg::hud_notices_opponent_turn(Msg::hud_notices_opponent()),
+    });
     let band = holder()
         .name("turn banner band")
         .position(Position::Absolute)
@@ -76,7 +92,7 @@ pub(super) fn turn_banner(side: Side, width: f32) -> Element {
         .child(band)
         .child(circles)
         .child(
-            text(words)
+            text(&title)
                 .style(type_style::TURN_BANNER_TITLE)
                 .color(color::TURN_BANNER_TITLE)
                 .drop_shadow(vec![
@@ -88,65 +104,75 @@ pub(super) fn turn_banner(side: Side, width: f32) -> Element {
 }
 
 /// "You" or "Opponent", as a banner names a player.
-const fn who(side: Side) -> &'static str {
+fn who(side: Side) -> Msg {
     match side {
-        Side::You => "You",
-        Side::Opponent => "Opponent",
+        Side::You => Msg::hud_notices_you(),
+        Side::Opponent => Msg::hud_notices_opponent(),
     }
 }
 
 /// The banner of a roll, as the web words it (`bannerWords` in `ui/src/stage/notices.ts`):
 /// a two-sided roll's outcomes are heads and tails, and the roll that decides who chooses to go
 /// first names each seat's result.
-fn roll(sides: u32, outcomes: &[u32], seats: Option<(usize, Option<&str>)>) -> Element {
+fn roll(
+    sides: u32,
+    outcomes: &[u32],
+    seats: Option<(usize, Option<&str>)>,
+    words: &Words,
+) -> Element {
     let results: Vec<String> = (outcomes.iter())
         .map(|&outcome| match (sides, outcome) {
-            (2, 0) => "Heads".to_owned(),
-            (2, _) => "Tails".to_owned(),
+            (2, 0) => words.format(&Msg::hud_notices_heads()),
+            (2, _) => words.format(&Msg::hud_notices_tails()),
             _ => (u64::from(outcome) + 1).to_string(),
         })
         .collect();
+    let dice = |title: Msg| words.format(&title);
     if let Some((you, peer)) = seats {
-        let peer = peer.unwrap_or("Opponent");
         let mut detail = String::new();
         for (seat, result) in results.iter().enumerate() {
             if seat > 0 {
                 detail.push_str(" · ");
             }
-            let name = if seat == you { "You" } else { peer };
-            let _ = write!(detail, "{name}: {result}");
+            let name = if seat == you {
+                Msg::hud_notices_you()
+            } else {
+                peer.map_or_else(Msg::hud_notices_opponent, Msg::literal)
+            };
+            detail.push_str(&words.format(&Msg::hud_notices_roll_seat(name, result.as_str())));
         }
-        return step_banner("Rolled dice (d6)", Some(&detail));
+        return step_banner(&dice(Msg::hud_notices_rolled_dice(6)), Some(&detail));
     }
     if let [result] = results.as_slice() {
         return if sides == 2 {
             step_banner(result, None)
         } else {
-            step_banner(&format!("Rolled {result} (d{sides})"), None)
+            let title = Msg::hud_notices_rolled(result.as_str(), i64::from(sides));
+            step_banner(&dice(title), None)
         };
     }
     let title = if sides == 2 {
-        "Flipped coins".to_owned()
+        Msg::hud_notices_flipped_coins()
     } else {
-        format!("Rolled dice (d{sides})")
+        Msg::hud_notices_rolled_dice(i64::from(sides))
     };
-    step_banner(&title, Some(&results.join(", ")))
+    step_banner(&dice(title), Some(&results.join(", ")))
 }
 
 /// The name of a manual table's phase, as the web's `PHASES` has it.
-const fn phase_name(phase: TablePhase) -> &'static str {
+fn phase_name(phase: TablePhase) -> Msg {
     match phase {
-        TablePhase::Untap => "Untap",
-        TablePhase::Upkeep => "Upkeep",
-        TablePhase::Draw => "Draw",
-        TablePhase::FirstMain => "First main",
-        TablePhase::BeginningOfCombat => "Beginning of combat",
-        TablePhase::DeclareAttackers => "Declare attackers",
-        TablePhase::DeclareBlockers => "Declare blockers",
-        TablePhase::CombatDamage => "Combat damage",
-        TablePhase::EndOfCombat => "End of combat",
-        TablePhase::SecondMain => "Second main",
-        TablePhase::End => "End step",
+        TablePhase::Untap => Msg::hud_notices_phase_untap(),
+        TablePhase::Upkeep => Msg::hud_notices_phase_upkeep(),
+        TablePhase::Draw => Msg::hud_notices_phase_draw(),
+        TablePhase::FirstMain => Msg::hud_notices_phase_first_main(),
+        TablePhase::BeginningOfCombat => Msg::hud_notices_phase_beginning_of_combat(),
+        TablePhase::DeclareAttackers => Msg::hud_notices_phase_declare_attackers(),
+        TablePhase::DeclareBlockers => Msg::hud_notices_phase_declare_blockers(),
+        TablePhase::CombatDamage => Msg::hud_notices_phase_combat_damage(),
+        TablePhase::EndOfCombat => Msg::hud_notices_phase_end_of_combat(),
+        TablePhase::SecondMain => Msg::hud_notices_phase_second_main(),
+        TablePhase::End => Msg::hud_notices_phase_end(),
     }
 }
 

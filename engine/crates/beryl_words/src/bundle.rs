@@ -29,6 +29,34 @@ pub(crate) const ENGLISH: &[(&str, &str)] = &[
         include_str!("../../../../data/words/en-US/errors.ftl"),
     ),
     (
+        "hud-banner.ftl",
+        include_str!("../../../../data/words/en-US/hud-banner.ftl"),
+    ),
+    (
+        "hud-counts.ftl",
+        include_str!("../../../../data/words/en-US/hud-counts.ftl"),
+    ),
+    (
+        "hud-game-over.ftl",
+        include_str!("../../../../data/words/en-US/hud-game-over.ftl"),
+    ),
+    (
+        "hud-inspector.ftl",
+        include_str!("../../../../data/words/en-US/hud-inspector.ftl"),
+    ),
+    (
+        "hud-notices.ftl",
+        include_str!("../../../../data/words/en-US/hud-notices.ftl"),
+    ),
+    (
+        "hud-steps.ftl",
+        include_str!("../../../../data/words/en-US/hud-steps.ftl"),
+    ),
+    (
+        "hud-viewer.ftl",
+        include_str!("../../../../data/words/en-US/hud-viewer.ftl"),
+    ),
+    (
         "hud-for-opponent.ftl",
         include_str!("../../../../data/words/en-US/hud-for-opponent.ftl"),
     ),

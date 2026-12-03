@@ -47,7 +47,9 @@ pub(crate) fn table_viewer(input: &HudIn, fields: &Fields, state: &PileViewer) -
     } else {
         grid(boxes.pop().map(|(_, boxes)| boxes).unwrap_or_default())
     };
-    let count = count_words(cards.len(), zone == ZoneName::Library);
+    let count = input
+        .words
+        .format(&count_words(cards.len(), zone == ZoneName::Library));
     let actions = if state.confirming && state.can_shuffle(view) {
         vec![
             primary("Shuffle").on_press(TableMessage::ViewerFinish(true)),
@@ -67,7 +69,7 @@ pub(crate) fn table_viewer(input: &HudIn, fields: &Fields, state: &PileViewer) -
             input.window.size,
             glam::Vec2::new(input.window.size.width, input.window.size.height) / 2.0,
         ),
-        (pile_title(side, zone), &count),
+        (&input.words.format(&pile_title(side, zone)), &count),
         cards.len(),
         size::OVERLAY_MAIN + 2.0 * space::L,
         None,

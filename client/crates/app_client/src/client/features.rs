@@ -615,7 +615,8 @@ impl Mounted for BugReport {
 
 impl Mounted for GameOver {
     fn mounted_view<'a>(features: &'a mut Features, inputs: ViewInputs<'_>) -> Option<&'a Element> {
-        let inputs = game_over::Inputs::new(inputs.profile, inputs.view, inputs.faces)?;
+        let inputs =
+            game_over::Inputs::new(inputs.profile, inputs.view, inputs.faces, inputs.hud.words)?;
         Some(features.slot::<Self>().view(inputs))
     }
 

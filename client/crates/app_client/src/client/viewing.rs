@@ -318,6 +318,7 @@ impl Client {
             layer: &mut self.layer,
             view,
             profile: self.show.table().profile(),
+            words: &self.words,
         });
     }
 

@@ -7,6 +7,7 @@ use beryl_protocol::protocol::{AbilityClass, OutcomeView, PlayerView, Status};
 use game_table::faces::FaceList;
 use game_table::profiles::Profile;
 use game_table::table::Window;
+use game_table::words::Words;
 use kit_base::data::Card;
 use kit_base::data::profiles::ResultLayout;
 use kit_base::data::profiles::SlotName;
@@ -49,13 +50,31 @@ pub struct Inputs {
     card: Card,
     outcome: Option<OutcomeView>,
     culprit: Option<FaceId>,
+    /// Turns the messages of the result into text.
+    words: Speech,
+}
+
+/// The formatter, which is the same for every view of one client, so that two views are equal
+/// whatever it is.
+#[derive(Clone, Debug)]
+struct Speech(Words);
+
+impl PartialEq for Speech {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
 }
 
 impl Inputs {
     /// A stopped game has a result screen without an outcome. An ongoing game
     /// has no result screen.
     #[must_use]
-    pub fn new(profile: Profile<'_>, view: Option<&PlayerView>, faces: &FaceList) -> Option<Self> {
+    pub fn new(
+        profile: Profile<'_>,
+        view: Option<&PlayerView>,
+        faces: &FaceList,
+        words: &Words,
+    ) -> Option<Self> {
         let outcome = match &view?.status {
             Status::Over { outcome } => Some(outcome),
             Status::Stopped => None,
@@ -86,6 +105,7 @@ impl Inputs {
             card: profile.card(),
             outcome: outcome.cloned(),
             culprit,
+            words: Speech(words.clone()),
         })
     }
 }

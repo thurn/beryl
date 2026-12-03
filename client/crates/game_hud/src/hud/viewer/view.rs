@@ -9,6 +9,7 @@
 
 use super::Message;
 use crate::inspect::Viewed;
+use beryl_messages::Msg;
 use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
 use beryl_protocol::script::SeenCards;
@@ -19,10 +20,10 @@ use glam::Vec2;
 use kit_base::data::profiles::SlotName;
 use kit_base::geometry::Rect;
 
-use super::revealed::{REVEALED, RevealedFace};
+use super::revealed::RevealedFace;
 use crate::hud::piles::pile_cards;
 use beryl_protocol::protocol::RowName;
-use game_table::table::{pile_name, row_slots, tucked_cards};
+use game_table::table::{row_slots, tucked_cards};
 use kit_base::data::Card;
 use kit_base::tokens::{color, size, space, type_style};
 use kit_frame::frame::{ElementId, Role};
@@ -43,6 +44,7 @@ pub(super) fn dialog(
     view: Option<&PlayerView>,
     viewing: Option<Viewed>,
     revealed: &[RevealedFace],
+    words: &Words,
 ) -> Option<Element> {
     let (title, boxes) = match viewing? {
         Viewed::Pile(side, zone) => {
@@ -53,7 +55,7 @@ pub(super) fn dialog(
                 .iter()
                 .map(|&slot| object_box(view, slot, card))
                 .collect();
-            (pile_title(side, zone).to_owned(), boxes)
+            (pile_title(side, zone), boxes)
         }
         Viewed::Attached(host) => {
             let view = view?;
@@ -67,15 +69,15 @@ pub(super) fn dialog(
                 .chain(tucked_cards(view, host).map(|object| object.slot))
                 .map(|slot| object_box(view, slot, card))
                 .collect();
-            (name.to_owned(), boxes)
+            (Msg::literal(name), boxes)
         }
         // Done closes the viewer and restores the pile (IHPV6yRaFlk 20:25.5).
         Viewed::Revealed => {
             return Some(row_viewer(
                 window,
-                REVEALED,
+                &words.format(&Msg::hud_viewer_revealed()),
                 revealed.iter().map(|face| face_box(face, card)),
-                primary("Done").on_press(Message::Close),
+                primary(&words.format(&Msg::prompt_done())).on_press(Message::Close),
             ));
         }
         Viewed::Row { side, row } => {
@@ -84,7 +86,7 @@ pub(super) fn dialog(
                 .into_iter()
                 .map(|slot| object_box(view, slot, card))
                 .collect();
-            (row_title(side, row).to_owned(), boxes)
+            (row_title(side, row), boxes)
         }
     };
     let count = boxes.len();
@@ -94,7 +96,10 @@ pub(super) fn dialog(
         Grid::fitting_columns(available, size::VIEWER_CARD, size::VIEWER_GAP).min(viewer_columns());
     Some(viewer_dialog(
         (window, centre),
-        (&title, &count_text(count, viewing?)),
+        (
+            &words.format(&title),
+            &words.format(&count_text(count, viewing?)),
+        ),
         count.min(columns),
         size::VIEWER_MIN_WIDTH.min(window.width),
         Some(close),
@@ -105,41 +110,51 @@ pub(super) fn dialog(
 
 /// What the viewer of `side`'s pile of `zone` (or the shared pile when `side` is `None`) is
 /// called. Shared piles use MTG Arena's titles ("Library", "Graveyard", "Exile").
-pub fn pile_title(side: Option<Side>, zone: ZoneName) -> &'static str {
+pub fn pile_title(side: Option<Side>, zone: ZoneName) -> Msg {
+    let owner = Msg::hud_notices_opponent();
     match (side, zone) {
-        (Some(Side::You), ZoneName::Library) => "Library",
-        (Some(Side::Opponent), ZoneName::Library) => "Opponent's Library",
-        _ => pile_name(side, zone),
+        (Some(Side::You) | None, ZoneName::Library) => Msg::hud_library(),
+        (Some(Side::Opponent), ZoneName::Library) => Msg::hud_viewer_opponent_library(owner),
+        (Some(Side::You), ZoneName::Graveyard) => Msg::hud_viewer_your_graveyard(),
+        (Some(Side::You), _) => Msg::hud_viewer_your_exile(),
+        (Some(Side::Opponent), ZoneName::Graveyard) => Msg::hud_viewer_opponent_graveyard(owner),
+        (Some(Side::Opponent), _) => Msg::hud_viewer_opponent_exile(owner),
+        (None, ZoneName::Graveyard) => Msg::hud_graveyard(),
+        (None, _) => Msg::hud_viewer_exile(),
     }
 }
 
 /// What the viewer of `side`'s collapsed battlefield row `row` is called. Arena has no such
 /// viewer, so the titles name the row as plainly as the piles' titles name a pile.
-fn row_title(side: Side, row: RowName) -> &'static str {
+fn row_title(side: Side, row: RowName) -> Msg {
+    let owner = Msg::hud_notices_opponent();
     match (side, row) {
-        (Side::You, RowName::Creatures) => "Creatures",
-        (Side::You, RowName::Lands) => "Lands",
-        (Side::You, RowName::Others) => "Permanents",
-        (Side::Opponent, RowName::Creatures) => "Opponent's Creatures",
-        (Side::Opponent, RowName::Lands) => "Opponent's Lands",
-        (Side::Opponent, RowName::Others) => "Opponent's Permanents",
+        (Side::You, RowName::Creatures) => Msg::hud_viewer_creatures(),
+        (Side::You, RowName::Lands) => Msg::hud_viewer_lands(),
+        (Side::You, RowName::Others) => Msg::hud_viewer_permanents(),
+        (Side::Opponent, RowName::Creatures) => Msg::hud_viewer_opponent_creatures(owner),
+        (Side::Opponent, RowName::Lands) => Msg::hud_viewer_opponent_lands(owner),
+        (Side::Opponent, RowName::Others) => Msg::hud_viewer_opponent_permanents(owner),
     }
 }
 
 /// How many cards the viewer lists, as the web's `viewerCount` says it.
-fn count_text(count: usize, viewed: Viewed) -> String {
+fn count_text(count: usize, viewed: Viewed) -> Msg {
     if matches!(viewed, Viewed::Attached(_)) {
-        return String::new();
+        return Msg::literal("");
     }
     let library = matches!(viewed, Viewed::Pile(_, ZoneName::Library));
     count_words(count, library)
 }
 
 /// `count` cards, "Card" in a library's viewer and "card" elsewhere.
-pub fn count_words(count: usize, library: bool) -> String {
-    let plural = if count == 1 { "" } else { "s" };
-    let card = if library { "Card" } else { "card" };
-    format!("{count} {card}{plural}")
+pub fn count_words(count: usize, library: bool) -> Msg {
+    let count = i64::try_from(count).unwrap_or(i64::MAX);
+    if library {
+        Msg::hud_viewer_library_cards(count)
+    } else {
+        Msg::hud_viewer_cards(count)
+    }
 }
 
 /// A box of the grid, the shape of `card`, named `name`.

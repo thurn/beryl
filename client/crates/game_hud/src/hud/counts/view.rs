@@ -1,7 +1,9 @@
 use std::fmt::Write as _;
 
 use super::Message;
+use beryl_messages::Msg;
 use beryl_protocol::protocol::{ManaPool, Side};
+use game_table::words::Words;
 use kit_base::data::profiles::LifeText;
 use kit_base::tokens::{color, size, type_style};
 use kit_frame::frame::Role;
@@ -89,7 +91,7 @@ fn entries(pool: ManaPool) -> impl Iterator<Item = (u32, char)> {
 /// By how much `side`'s life total changed, with its sign, as "-1". Its name in the tree also
 /// says whose total it is, as "Opponent -1", so that both players' changes, which stand side
 /// by side in the tree, are told apart when both lose the same amount at once.
-pub(super) fn life_change(side: Side, by: i32) -> Element {
+pub(super) fn life_change(side: Side, by: i32, words: &Words) -> Element {
     let mut element = text(&format!("{} {by:+}", whose(side)))
         .style(type_style::TITLE)
         // A float is a top-level element, which gets a panel unless its fill and border are
@@ -98,11 +100,21 @@ pub(super) fn life_change(side: Side, by: i32) -> Element {
         .background([0; 4])
         .border(([0; 4], 0.0))
         .passes(true);
-    element.text = Some(format!("{by:+}"));
+    element.text = Some(change_text(by, words));
     element
 }
 
-/// The word a player's life total and its changes are named by in the tree.
+/// `by` with its sign, as the number that floats up from a life total reads. The text is
+/// formatted when the view is built, never per frame.
+pub(super) fn change_text(by: i32, words: &Words) -> String {
+    let how_much = i64::from(by.unsigned_abs());
+    words.format(&if by < 0 {
+        Msg::hud_counts_loss(how_much)
+    } else {
+        Msg::hud_counts_gain(how_much)
+    })
+}
+
 /// Whose life total the element named `name` by [`life_total`] is: the inverse of its naming,
 /// kept beside it so that a press on a total never depends on its words elsewhere.
 pub fn life_side(name: &str) -> Option<Side> {

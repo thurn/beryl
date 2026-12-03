@@ -6,6 +6,7 @@ use beryl_protocol::script::Subject;
 use glam::Vec2;
 
 use game_table::table::{HALF_LIFE, HudAnchor, Table};
+use game_table::words::Words;
 use kit_base::data::effect::NumberOrigin;
 use kit_base::data::profiles::{Life, LifeChange, LifeText};
 use kit_base::tokens::{color, size, type_style};
@@ -25,7 +26,7 @@ mod counters;
 pub mod players;
 mod view;
 pub use view::life_side;
-use view::{life_change, life_total, pool_text};
+use view::{change_text, life_change, life_total, pool_text};
 
 /// What one player's floats show now, so that a float is shown again only when it changes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -50,6 +51,9 @@ pub struct CountFloats {
     /// Whether each player's unspent mana is shown: not on the manual table, whose own row of
     /// mana and counters stands there (`manual::pools`).
     pools: bool,
+    /// How many characters each prepared life change has once formatted, so that a frame that
+    /// places a change reads its width without formatting it again.
+    change_widths: Vec<(i32, usize)>,
 }
 
 /// Selects a player as the target of the open prompt.
@@ -58,12 +62,20 @@ pub enum Message {
     Target(Side),
 }
 
-/// The data needed to build one life total, life change or mana pool.
+/// What one life total, life change or mana pool shows.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Inputs {
+pub enum Kind {
     Total(Side, i32, bool, bool, LifeText),
     Change(Side, i32),
     Pool(ManaPool),
+}
+
+/// The data needed to build one life total, life change or mana pool.
+#[derive(Clone, Copy)]
+pub struct Inputs<'a> {
+    kind: Kind,
+    /// Turns the messages of a change into text.
+    words: &'a Words,
 }
 
 impl Feature for CountFloats {
@@ -71,8 +83,8 @@ impl Feature for CountFloats {
 
     type State = Self;
     type Message = Message;
-    type Inputs<'a> = Inputs;
-    type ViewKey = Inputs;
+    type Inputs<'a> = Inputs<'a>;
+    type ViewKey = Kind;
     type Command = Click;
     type Request = Infallible;
 
@@ -88,17 +100,17 @@ impl Feature for CountFloats {
         false
     }
 
-    fn view_key(_: &Self, input: &Inputs) -> Inputs {
-        *input
+    fn view_key(_: &Self, input: &Inputs<'_>) -> Kind {
+        input.kind
     }
 
-    fn view(_: &Self, input: Inputs) -> Element {
-        match input {
-            Inputs::Total(side, life, target, passes, style) => {
+    fn view(_: &Self, input: Inputs<'_>) -> Element {
+        match input.kind {
+            Kind::Total(side, life, target, passes, style) => {
                 life_total(side, life, (target, passes, style))
             }
-            Inputs::Change(side, by) => life_change(side, by),
-            Inputs::Pool(pool) => pool_text(pool),
+            Kind::Change(side, by) => life_change(side, by, input.words),
+            Kind::Pool(pool) => pool_text(pool),
         }
     }
 }
@@ -122,6 +134,7 @@ pub struct Prepare<'a, Coming> {
     pub style: LifeText,
     pub passes: bool,
     pub pools: bool,
+    pub words: &'a Words,
 }
 
 impl<'a, Coming> StateUpdate<CountFloats> for Prepare<'_, Coming>
@@ -138,6 +151,7 @@ where
             self.counts,
             self.coming,
             (self.targets, self.style),
+            self.words,
         );
         (false, ())
     }
@@ -157,6 +171,7 @@ pub struct Draw<'a> {
     /// How dark each seat's orb has gone for losing the game
     /// (`avatar_glow::defeat_levels`): its total dims with it.
     pub defeated: [f32; 2],
+    pub words: &'a Words,
 }
 
 impl StateUpdate<CountFloats> for Draw<'_> {
@@ -168,7 +183,7 @@ impl StateUpdate<CountFloats> for Draw<'_> {
             self.counts,
             self.effects,
             self.now,
-            (self.table, self.tier),
+            (self.table, self.tier, self.words),
             (self.visible, self.targets, self.dimmed, self.defeated),
         );
         (false, ())
@@ -176,6 +191,45 @@ impl StateUpdate<CountFloats> for Draw<'_> {
 }
 
 impl CountFloats {
+    /// The element that shows `kind`.
+    fn build(&self, kind: Kind, words: &Words) -> Element {
+        Self::view(self, Inputs { kind, words })
+    }
+
+    /// Anchors the float of `side`'s life change `by`, which `number` samples, beside the orb.
+    fn place_change(
+        &self,
+        layer: &mut Layer,
+        side: Side,
+        (table, by): (&Table, i32),
+        (number, tint, offset): (NumberLook, Option<[u8; 4]>, Vec2),
+    ) {
+        let life_style = table.layout().play.life;
+        let (align, drift) = change_placement(
+            number,
+            (self.change_width(by), side),
+            life_style,
+            table.data().verbs.count.drift,
+        );
+        layer.anchor_float(
+            floats::LIFE_CHANGE[index(side)],
+            HudAnchor::Life(side).at(Vec2::ZERO, align, offset + drift),
+            FloatLook {
+                opacity: number.opacity,
+                tint,
+                ..FloatLook::default()
+            },
+        );
+    }
+
+    /// The characters of the prepared life change `by`, sign included, which `prepare`
+    /// counted in its formatted text. A change that was not prepared counts as narrow.
+    fn change_width(&self, by: i32) -> usize {
+        (self.change_widths.iter())
+            .find_map(|&(known, width)| (known == by).then_some(width))
+            .unwrap_or(0)
+    }
+
     /// Lays out ahead, in `layer`, each life total, change and pool that `counts` and the
     /// scripts to come (`Show::coming_counts`) will show, and forgets those laid out before that
     /// none of them will. The client calls it as each update arrives, so that `write` lays
@@ -189,6 +243,7 @@ impl CountFloats {
         counts: &Counts,
         coming: impl Iterator<Item = (&'a [CountChange], &'a Counts)>,
         (targets, style): ([bool; 2], LifeText),
+        words: &Words,
     ) {
         // What each player's floats will show, as the scripts play out.
         let mut lives: [Vec<i32>; 2] = Default::default();
@@ -211,6 +266,7 @@ impl CountFloats {
             }
         };
         let mut state = counts.clone();
+        self.change_widths.clear();
         note(&state);
         for (changes, rest) in coming {
             for change in changes {
@@ -237,15 +293,25 @@ impl CountFloats {
                     }
                     let passes = self.passes;
                     layer.prepare(id, total_key(life, target, passes, style), || {
-                        Self::view(self, Inputs::Total(side, life, target, passes, style))
+                        Self::view(
+                            self,
+                            Inputs {
+                                kind: Kind::Total(side, life, target, passes, style),
+                                words,
+                            },
+                        )
                     });
                 }
             }
             let id = floats::LIFE_CHANGE[at];
             layer.forget_prepared(id, |key| changes[at].iter().any(|&by| life_key(by) == key));
             for &by in &changes[at] {
+                if !self.change_widths.iter().any(|&(known, _)| known == by) {
+                    let width = change_text(by, words).chars().count();
+                    self.change_widths.push((by, width));
+                }
                 layer.prepare(id, life_key(by), || {
-                    Self::view(self, Inputs::Change(side, by))
+                    self.build(Kind::Change(side, by), words)
                 });
             }
             counters::prepare(layer, side, &rows[at]);
@@ -255,7 +321,15 @@ impl CountFloats {
                 pools[at].iter().any(|&pool| pool_key(pool) == key)
             });
             for &pool in &pools[at] {
-                layer.prepare(id, pool_key(pool), || Self::view(self, Inputs::Pool(pool)));
+                layer.prepare(id, pool_key(pool), || {
+                    Self::view(
+                        self,
+                        Inputs {
+                            kind: Kind::Pool(pool),
+                            words,
+                        },
+                    )
+                });
             }
         }
     }
@@ -272,7 +346,7 @@ impl CountFloats {
         counts: &Counts,
         effects: &[EffectRun],
         now: u64,
-        (table, tier): (&Table, Tier),
+        (table, tier, words): (&Table, Tier, &Words),
         (visible, targets, dimmed, defeated): (bool, [bool; 2], bool, [f32; 2]),
     ) {
         let passes = self.passes;
@@ -312,7 +386,7 @@ impl CountFloats {
                     want.life.map(|(life, t, p)| total_key(life, t, p, style)),
                     || {
                         want.life.map(|(life, target, passes)| {
-                            Self::view(self, Inputs::Total(side, life, target, passes, style))
+                            self.build(Kind::Total(side, life, target, passes, style), words)
                         })
                     },
                 );
@@ -320,14 +394,21 @@ impl CountFloats {
             if want.pool != shown.pool {
                 let id = floats::POOL[at];
                 show(layer, id, want.pool.map(pool_key), || {
-                    want.pool.map(|pool| Self::view(self, Inputs::Pool(pool)))
+                    want.pool.map(|pool| self.build(Kind::Pool(pool), words))
                 });
             }
             if want.change != shown.change {
                 let id = floats::LIFE_CHANGE[at];
                 show(layer, id, want.change.map(life_key), || {
-                    want.change
-                        .map(|by| Self::view(self, Inputs::Change(side, by)))
+                    want.change.map(|by| {
+                        Self::view(
+                            self,
+                            Inputs {
+                                kind: Kind::Change(side, by),
+                                words,
+                            },
+                        )
+                    })
                 });
             }
             let art_offset = orb::face_offset(side) * life_style.orb_scale;
@@ -361,17 +442,8 @@ impl CountFloats {
             self.shown[at] = want;
             if let Some(number) = effect.number {
                 let by = counts.map_or(0, |counts| counts.change);
-                let (align, drift) =
-                    change_placement(number, (by, side), life_style, data.verbs.count.drift);
-                layer.anchor_float(
-                    floats::LIFE_CHANGE[at],
-                    life.at(Vec2::ZERO, align, offset + drift),
-                    FloatLook {
-                        opacity: number.opacity,
-                        tint: effect.tint,
-                        ..FloatLook::default()
-                    },
-                );
+                let placed = (number, effect.tint, offset);
+                self.place_change(layer, side, (table, by), placed);
             }
         }
     }
@@ -384,22 +456,10 @@ const GAIN_CLEARANCE: f32 = 2.0;
 /// between it and the step stops to its left.
 const WIDE_CHANGE: usize = 2;
 
-/// The number of characters in `format!("{by:+}")`, computed without allocating so frame
-/// sampling stays allocation-free.
-const fn signed_width(by: i32) -> usize {
-    let mut n = by.unsigned_abs();
-    let mut digits = 1;
-    while n >= 10 {
-        n /= 10;
-        digits += 1;
-    }
-    1 + digits
-}
-
 /// The sampled number's alignment and offset relative to the life total.
 fn change_placement(
     number: NumberLook,
-    (by, side): (i32, Side),
+    (width, side): (usize, Side),
     style: Life,
     drift: f32,
 ) -> (Vec2, Vec2) {
@@ -418,7 +478,7 @@ fn change_placement(
             // Measure the gain from the top of the orb art and the loss from its bottom.
             let half = orb::ART[3] * style.orb_scale / 2.0;
             let height = type_style::TITLE.size * type_style::TITLE.line_height;
-            let wide_loss = !above && signed_width(by) > WIDE_CHANGE;
+            let wide_loss = !above && width > WIDE_CHANGE;
             let (left, offset) = if above {
                 (
                     size::LIFE_CHANGE_LEFT,

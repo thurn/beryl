@@ -69,6 +69,7 @@ impl Client {
             (table_now, self.tier),
             (visible, counted, covers),
             targets,
+            &self.words,
         );
         Tree::solve_float_anchors(&mut self.layer, &builder);
         let (layout_nodes, text_runs) = self.layer.take_work();
@@ -190,6 +191,7 @@ fn update_hud_features(
     (table_now, tier): (u64, Tier),
     (visible, counted, covers): (bool, bool, bool),
     targets: [bool; 2],
+    words: &game_table::words::Words,
 ) {
     let table = show.table();
     // Each total shows what `prepare` laid out, over the opening too, as the web's does.
@@ -206,6 +208,7 @@ fn update_hud_features(
         targets,
         dimmed: opening,
         defeated,
+        words,
     });
     features.update_piles(piles::Draw {
         layer,
