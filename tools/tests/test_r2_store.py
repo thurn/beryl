@@ -5,6 +5,7 @@ import http.server
 import logging
 import threading
 import urllib.parse
+from typing import Any, cast
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -13,23 +14,22 @@ import pytest
 from beryl_tools.publish import r2
 from beryl_tools.publish.store import MUST_NOT_EXIST, PreconditionFailed
 
-SECRET = "s3cr3t-value-never-logged"
-KEY_ID = "AKIDLOOPBACK"
+SECRET: str = "s3cr3t-value-never-logged"
+KEY_ID: str = "AKIDLOOPBACK"
 
 
 class Server(http.server.ThreadingHTTPServer):
     def __init__(self) -> None:
         super().__init__(("127.0.0.1", 0), Handler)
         self.objects: dict[str, tuple[bytes, str]] = {}
-        self.requests: list[dict] = []
+        self.requests: list[dict[str, Any]] = []
         self.fail_next = 0  # answer this many requests with 503 first
         self.auth_headers: list[str] = []
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
-    server: Server
 
-    def log_message(self, *args) -> None:  # noqa: ANN002
+    def log_message(self, format: str, *args: Any) -> None:
         pass
 
     def _reply(self, status: int, body: bytes = b"", etag: str | None = None) -> None:
@@ -44,7 +44,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def _handle(self) -> None:
         length = int(self.headers.get("Content-Length", 0))
         body = self.rfile.read(length) if length else b""
-        srv = self.server
+        srv = cast(Server, self.server)
         srv.auth_headers.append(self.headers.get("Authorization", ""))
         assert self.headers["x-amz-content-sha256"] == hashlib.sha256(body).hexdigest()
         assert self.headers["Authorization"].startswith(
@@ -89,7 +89,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
             for k, v in urllib.parse.parse_qs(query, keep_blank_values=True).items()
         }
         assert params["list-type"] == "2"
-        keys = sorted(k for k in self.server.objects if k.startswith(params["prefix"]))
+        keys = sorted(
+            k
+            for k in cast(Server, self.server).objects
+            if k.startswith(params["prefix"])
+        )
         start = (
             int(params["continuation-token"]) if "continuation-token" in params else 0
         )
@@ -103,7 +107,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
         xml += "</ListBucketResult>"
         self._reply(200, xml.encode())
 
-    do_GET = do_PUT = do_HEAD = do_DELETE = _handle
+    def do_GET(self) -> None:
+        self._handle()
+
+    def do_PUT(self) -> None:
+        self._handle()
+
+    def do_HEAD(self) -> None:
+        self._handle()
+
+    def do_DELETE(self) -> None:
+        self._handle()
 
 
 @pytest.fixture
@@ -133,7 +147,7 @@ def store(server: Server, delays: list[float]) -> r2.R2Store:
     )  # fmt: skip
 
 
-CC = "public, max-age=300"
+CC: str = "public, max-age=300"
 
 
 def test_put_get_exists_delete(store: r2.R2Store) -> None:

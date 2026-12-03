@@ -8,6 +8,7 @@ the region name `auto`. Cache lifetimes are chosen by the caller and only sent f
 from __future__ import annotations
 
 import datetime
+import email.message
 import hashlib
 import hmac
 import http.client
@@ -20,18 +21,22 @@ import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from pathlib import Path
 
+from ..secrets import Secrets
 from .store import MUST_NOT_EXIST, PreconditionFailed
 
 log: logging.Logger = logging.getLogger(__name__)
 
-ALGORITHM = "AWS4-HMAC-SHA256"
-REGION = "auto"
-SERVICE = "s3"
+ALGORITHM: str = "AWS4-HMAC-SHA256"
+REGION: str = "auto"
+SERVICE: str = "s3"
 # R2 accepts one PUT of up to 5 GiB, so files are never uploaded in parts.
-RETRIES = 3
-BACKOFF_SECONDS = 0.2
-CHUNK = 1 << 20
-EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()
+RETRIES: int = 3
+BACKOFF_SECONDS: float = 0.2
+CHUNK: int = 1 << 20
+EMPTY_SHA256: str = hashlib.sha256(b"").hexdigest()
+# A query as (name, value) pairs. `R2Store.list` shadows the builtin inside the class body, so
+# annotations after it use this alias.
+Query = list[tuple[str, str]]
 
 
 class R2Error(Exception):
@@ -137,20 +142,24 @@ class R2Store:
         sleep: Callable[[float], None] = time.sleep,
         timeout: float = 300.0,
     ) -> None:
-        self._endpoint = endpoint or f"https://{account_id}.r2.cloudflarestorage.com"
-        self._host = urllib.parse.urlsplit(self._endpoint).netloc
-        self._bucket = bucket
-        self._access_key_id = access_key_id
-        self._secret = secret_access_key
-        self._now = now or (lambda: datetime.datetime.now(datetime.timezone.utc))
-        self._sleep = sleep
-        self._timeout = timeout
+        self._endpoint: str = (
+            endpoint or f"https://{account_id}.r2.cloudflarestorage.com"
+        )
+        self._host: str = urllib.parse.urlsplit(self._endpoint).netloc
+        self._bucket: str = bucket
+        self._access_key_id: str = access_key_id
+        self._secret: str = secret_access_key
+        self._now: Callable[[], datetime.datetime] = now or (
+            lambda: datetime.datetime.now(datetime.timezone.utc)
+        )
+        self._sleep: Callable[[float], None] = sleep
+        self._timeout: float = timeout
 
     def __repr__(self) -> str:
         return f"R2Store(bucket={self._bucket!r})"
 
     @classmethod
-    def from_secrets(cls, secrets) -> R2Store:  # noqa: ANN001
+    def from_secrets(cls, secrets: Secrets) -> R2Store:
         """Raises `secrets.NotConfigured` when a key is absent."""
         return cls(
             secrets.get("r2_account_id"),
@@ -267,13 +276,13 @@ class R2Store:
         self,
         method: str,
         key: str | None,
-        query: list[tuple[str, str]] | None = None,
+        query: Query | None = None,
         extra: dict[str, str] | None = None,
         body: bytes | Path | None = None,
         payload_hash: str = EMPTY_SHA256,
         length: int = 0,
         ok: tuple[int, ...] = (),
-    ) -> tuple[int, http.client.HTTPMessage, bytes] | None:
+    ) -> tuple[int, email.message.Message[str, str], bytes] | None:
         """Sends a signed request with retries. Returns None for a status in `ok` that is
         not a success (an absent key), except that HEAD returns its status for the caller.
         """

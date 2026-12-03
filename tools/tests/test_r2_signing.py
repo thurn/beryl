@@ -7,10 +7,13 @@ import pytest
 
 from beryl_tools.publish import r2
 
-VECTORS = sorted((Path(__file__).parent / "fixtures" / "sigv4").glob("*.json"))
+VECTORS: list[Path] = sorted(
+    (Path(__file__).parent / "fixtures" / "sigv4").glob("*.json")
+)
+IDS: list[str] = [p.stem for p in VECTORS]
 
 
-@pytest.mark.parametrize("path", VECTORS, ids=lambda p: p.stem)
+@pytest.mark.parametrize("path", VECTORS, ids=IDS)
 def test_signature_matches_published_vector(path: Path) -> None:
     v = json.loads(path.read_text())
     header = r2.authorization(
