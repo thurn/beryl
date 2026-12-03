@@ -196,10 +196,7 @@ pub mod scenarios {
         Scenario::new("a card discarded under Leyline of the Void is exiled and still discarded")
             .interaction(&[Card::CurrencyConverter])
             .battlefield(P0, &[LEYLINE])
-            .battlefield(
-                P1,
-                &[Card::CurrencyConverter, Card::Island, Card::Island],
-            )
+            .battlefield(P1, &[Card::CurrencyConverter, Card::Island, Card::Island])
             .hand(P1, &[Card::Oust])
             .library(P1, &[Card::Plains, Card::Plains, Card::Plains])
             .at(2, P1, TurnStep::PrecombatMain)
