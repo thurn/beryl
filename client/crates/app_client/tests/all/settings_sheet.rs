@@ -236,7 +236,7 @@ fn dragging_the_master_slider_saves_the_level_and_sends_it_to_the_audio() {
     let (left, _, right, _) = edges(frame, slider);
     let y = centre(frame, slider).y;
     // The master starts at 100, so drag to the middle of the track.
-    let end = Vec2::new((left + right) / 2.0, y);
+    let end = Vec2::new(f32::midpoint(left, right), y);
     client.handle(pointer(PointerPhase::Down, Vec2::new(right - 60.0, y)));
     client.handle(pointer(PointerPhase::Move, end));
     client.handle(pointer(PointerPhase::Up, end));
