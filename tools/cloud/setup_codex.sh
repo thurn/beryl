@@ -14,7 +14,7 @@
 #   alsa/, pkgconfig/ the image's ALSA development files, extracted without root
 #   cache/, uv-cache/, uv-tools/
 #                     `BERYL_CACHE` (including the built oracles) and uv's caches
-#   session/          Ignite's private credentials and claim state for this worker
+#   session/, tmp/    Ignite's private claim state and temporary files for the worker
 #   env.sh            the variables a worker session needs; `. $BERYL_CODEX_HOME/env.sh`
 #
 # Every step returns at once when its result is already in place, so a second run changes
@@ -44,6 +44,7 @@ export IGNITE_CLOUD_DIR=${IGNITE_CLOUD_DIR:-$STATE/session}
 export BERYL_CACHE=${BERYL_CACHE:-$STATE/cache}
 export UV_CACHE_DIR=${UV_CACHE_DIR:-$STATE/uv-cache}
 export UV_TOOL_DIR=${UV_TOOL_DIR:-$STATE/uv-tools}
+export TMPDIR=$STATE/tmp
 BIN=$STATE/bin
 ALSA=$STATE/alsa
 PKGCONFIG=$STATE/pkgconfig
@@ -113,6 +114,7 @@ chmod 700 "$IGNITE_CLOUD_DIR"
 ensure_dir "$BERYL_CACHE" BERYL_CACHE
 ensure_dir "$UV_CACHE_DIR" UV_CACHE_DIR
 ensure_dir "$UV_TOOL_DIR" UV_TOOL_DIR
+ensure_dir "$TMPDIR" BERYL_CODEX_HOME
 ensure_dir "$BIN" BERYL_CODEX_HOME
 ensure_dir "$WORK" BERYL_CODEX_HOME
 [ -w "$REPO/.git" ] || [ -w "$REPO/.git/index" ] \
@@ -140,11 +142,47 @@ fetch() {
   mv "$tmp" "$dest"
 }
 
+# A saved image can already have the pinned compiler and components. Link that immutable
+# toolchain into a private Rustup home so Cargo's cache and Rustup's settings remain writable.
+reuse_image_toolchain() {
+  local channel=$1 snapshot=${BERYL_CODEX_TOOLCHAIN_CACHE:-}
+  [ -n "$snapshot" ] || return 1
+  local installed=$channel-$ARCH-unknown-linux-gnu
+  local source=$snapshot/rustup/toolchains/$installed
+  local destination=$RUSTUP_HOME/toolchains/$installed
+  local proxies=$snapshot/cargo/bin tool version
+  local tools=(cargo rustc rustdoc rustup cargo-fmt rustfmt cargo-clippy clippy-driver)
+  for tool in "${tools[@]}"; do
+    [ -x "$proxies/$tool" ] || return 1
+    [ "$tool" = rustup ] || [ -x "$source/bin/$tool" ] || return 1
+  done
+  version=$("$source/bin/rustc" --version) || return 1
+  [[ "$version" == "rustc $channel "* ]] || return 1
+  if [ "$(readlink "$destination" 2> /dev/null)" != "$source" ]; then
+    [ ! -e "$destination" ] && [ ! -L "$destination" ] || return 1
+    mkdir -p "$RUSTUP_HOME/toolchains" || return 1
+    ln -s "$source" "$destination" || return 1
+  fi
+  if ! "$proxies/rustup" default "$channel" > "$WORK/rustup-reuse.log" 2>&1; then
+    rm -f "$destination"
+    return 1
+  fi
+  mkdir -p "$CARGO_HOME/bin" || return 1
+  for tool in "${tools[@]}"; do
+    [ -x "$CARGO_HOME/bin/$tool" ] || ln -sfn "$proxies/$tool" "$CARGO_HOME/bin/$tool" || return 1
+  done
+  log "reusing image Rust $channel"
+}
+
 install_toolchain() {
   local channel
   channel=$(sed -n 's/^channel *= *"\(.*\)"/\1/p' "$REPO/rust-toolchain.toml" | head -n 1)
   [ -n "$channel" ] || die "no channel in $REPO/rust-toolchain.toml"
   if [ -x "$CARGO_HOME/bin/cargo" ] && [ -f "$STATE/.toolchain-$channel" ]; then
+    return 0
+  fi
+  if reuse_image_toolchain "$channel"; then
+    touch "$STATE/.toolchain-$channel"
     return 0
   fi
   log "Rust $channel"
@@ -226,6 +264,28 @@ install_ignite() {
   [ "$(readlink "$BIN/ignite" 2> /dev/null)" = "$store/ignite" ] || ln -sfn "$store/ignite" "$BIN/ignite"
 }
 
+# A slim image may have runtime libraries but no APT package indexes. Keep the image's sources
+# and trusted keyrings and refresh into a writable directory when its indexes cannot download
+# the package. Both downloads still go through APT's signed metadata and package hash checks.
+download_deb() {
+  local destination=$1 package=$2 log_file=$3
+  local lists=$STATE/apt/lists cache=$STATE/apt/cache
+  local apt=(apt-get -o "Dir::State::lists=$lists" -o "Dir::Cache=$cache")
+  if (cd "$destination" && apt-get download "$package") > "$log_file" 2>&1; then
+    return 0
+  fi
+  mkdir -p "$lists/partial" "$cache/archives/partial"
+  if (cd "$destination" && "${apt[@]}" download "$package") >> "$log_file" 2>&1; then
+    return 0
+  fi
+  log "refreshing signed APT metadata for $package"
+  if ! ("${apt[@]}" update && cd "$destination" && "${apt[@]}" download "$package") \
+    >> "$log_file" 2>&1; then
+    cat "$log_file" >&2
+    return 1
+  fi
+}
+
 # The client's `alsa-sys` finds the ALSA headers through `pkg-config`. Without root, the image's
 # `libasound2-dev` is not installable, so the version of the runtime library the image already
 # has is downloaded from the image's own APT sources (`apt-get download` checks the signed
@@ -246,8 +306,8 @@ install_alsa() {
   [ -n "$version" ] || die "missing package libasound2 (or libasound2t64) in the image"
   log "libasound2-dev $version"
   rm -rf "$WORK/alsa-debs" "$ALSA" && mkdir -p "$WORK/alsa-debs" "$ALSA"
-  (cd "$WORK/alsa-debs" && apt-get download "libasound2-dev=$version") > "$WORK/apt.log" 2>&1 \
-    || { cat "$WORK/apt.log" >&2; die "apt-get download libasound2-dev=$version failed"; }
+  download_deb "$WORK/alsa-debs" "libasound2-dev=$version" "$WORK/apt-alsa.log" \
+    || die "apt-get download libasound2-dev=$version failed"
   deb=$(ls "$WORK"/alsa-debs/libasound2-dev_*.deb 2> /dev/null | head -n 1)
   [ -n "$deb" ] || die "apt-get download left no libasound2-dev package"
   dpkg-deb -x "$deb" "$ALSA" || die "cannot extract $deb into $ALSA"
@@ -309,6 +369,42 @@ install_oracle_tools() {
   fi
 }
 
+# Invoke curl again after an interruption so it starts at the current file size. curl's own
+# request retries can rewind to the original starting offset and discard the latest bytes.
+download_oracle_archive() {
+  local url=$1 archive=$2 deadline=$((SECONDS + 900)) attempts=0 resume=- status=28 http before remaining
+  while (( SECONDS < deadline && attempts < 3 )); do
+    before=0
+    if [ -f "$archive" ]; then before=$(wc -c < "$archive"); fi
+    remaining=$((deadline - SECONDS))
+    if http=$(curl -fsSL --connect-timeout 15 --max-time "$remaining" --continue-at "$resume" \
+      --write-out '%{http_code}' -o "$archive" "$url"); then
+      return 0
+    else
+      status=$?
+    fi
+    case "$status:$http" in
+      18:* | 28:* | 55:* | 56:* | 92:* | 22:408 | 22:429 | 22:5??) ;;
+      33:* | 36:*)
+        # Older listeners still need a complete download when they ignore the resume request.
+        rm -f "$archive"
+        resume=0
+        ;;
+      22:416)
+        if [ -s "$archive" ] && zstd -tq "$archive"; then return 0; fi
+        rm -f "$archive"
+        ;;
+      *) return "$status" ;;
+    esac
+    if [ "$resume" = - ] && [ -f "$archive" ] && [ "$(wc -c < "$archive")" -gt "$before" ]; then
+      attempts=0
+    else
+      attempts=$((attempts + 1))
+    fi
+  done
+  return "$status"
+}
+
 fetch_oracles() {
   local url project key cache archive
   url=$(sed -n '/^\[hub\]/,/^\[/s/^public_url *= *"\(.*\)"/\1/p' "$REPO/ignite.toml")
@@ -322,17 +418,24 @@ fetch_oracles() {
   if ! command -v zstd > /dev/null 2>&1; then
     need apt-get dpkg-deb
     mkdir -p "$WORK/zstd"
-    (cd "$WORK/zstd" && apt-get download zstd && dpkg-deb -x zstd_*.deb .) \
+    download_deb "$WORK/zstd" zstd "$WORK/apt-zstd.log" \
+      && (cd "$WORK/zstd" && dpkg-deb -x zstd_*.deb .) \
       || die "zstd is missing and could not be extracted from APT"
     cp "$WORK/zstd/usr/bin/zstd" "$BIN/zstd"
     rm -rf "$WORK/zstd"
   fi
   archive=$WORK/oracles-$key.tar.zst
-  curl -fsSL --retry 2 --max-time 600 -o "$archive" "${url%/}/$project/api/artifacts/oracles-$key.tar.zst" \
-    || die "cannot download oracles-$key from the Ignite hub"
-  tar --use-compress-program zstd -xf "$archive" -C "$cache" || die "cannot unpack oracles-$key"
-  rm -f "$archive"
+  if [ ! -s "$archive" ] || [ ! -f "$archive.downloaded" ]; then
+    download_oracle_archive "${url%/}/$project/api/artifacts/oracles-$key.tar.zst" "$archive" \
+      || die "cannot download oracles-$key from the Ignite hub"
+    touch "$archive.downloaded"
+  fi
+  if ! tar --use-compress-program zstd -xf "$archive" -C "$cache"; then
+    rm -f "$archive" "$archive.downloaded"
+    die "cannot unpack oracles-$key"
+  fi
   touch "$cache/.oracles-$key"
+  rm -f "$archive" "$archive.downloaded"
 }
 
 # What a worker session sources, so that it finds the same tools and writes only to these
@@ -349,7 +452,16 @@ write_env() {
     echo "export BERYL_CACHE='$BERYL_CACHE'"
     echo "export UV_CACHE_DIR='$UV_CACHE_DIR'"
     echo "export UV_TOOL_DIR='$UV_TOOL_DIR'"
-    if [ -n "${JAVA_HOME:-}" ]; then echo "export JAVA_HOME='$JAVA_HOME'"; fi
+    echo "export TMPDIR='$TMPDIR'"
+    if [ -n "${JAVA_HOME:-}" ]; then
+      echo "export JAVA_HOME='$JAVA_HOME'"
+      cat <<'EOF'
+case " ${JDK_JAVA_OPTIONS:-} " in
+  *" -Djava.io.tmpdir="*) ;;
+  *) export JDK_JAVA_OPTIONS="${JDK_JAVA_OPTIONS:+$JDK_JAVA_OPTIONS }-Djava.io.tmpdir=\"$TMPDIR\"" ;;
+esac
+EOF
+    fi
     echo "export PATH='$BIN':'$CARGO_HOME/bin':'$STATE/maven/bin':\"\$PATH\""
     echo 'export CARGO_PROFILE_DEV_DEBUG=${CARGO_PROFILE_DEV_DEBUG:-line-tables-only}'
     echo 'export CARGO_PROFILE_TEST_DEBUG=${CARGO_PROFILE_TEST_DEBUG:-line-tables-only}'

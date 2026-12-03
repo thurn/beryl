@@ -1385,5 +1385,15 @@
     "label": "Codex Cloud uses the prebuilt XMage and Forge archive and keeps line tables in dev and test builds, so card checks avoid rebuilding both Java engines and writing full Rust debug information.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Codex Cloud resumes interrupted oracle archive downloads, so a worker can keep the hundreds of MiB it received before a connection dropped.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
+  },
+  {
+    "label": "The Codex Cloud bootstrap reuses the compiler and components in a saved image when they match the pinned Rust toolchain. A fresh install took 76 seconds in the measured worker.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

@@ -14,7 +14,9 @@ import stat
 import subprocess
 import sys
 import tarfile
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from threading import Thread
 
 import pytest
 
@@ -93,12 +95,25 @@ exit 1
 """
 
 FAKE_APT_GET = f"""#!/bin/sh
+lists=
+while [ "$1" = -o ]; do
+  case "$2" in Dir::State::lists=*) lists=${{2#*=}} ;; esac
+  shift 2
+done
+if [ "$1" = update ]; then
+  [ -d "$lists/partial" ] && [ -d "$TMPDIR" ] || exit 2
+  touch "$lists/fixture-packages"
+  exit 0
+fi
 [ "$1" = download ] || exit 2
+if [ -n "$FAKE_APT_NO_INDEX" ] && [ ! -f "$lists/fixture-packages" ]; then
+  echo 'E: Unable to locate package libasound2-dev' >&2
+  exit 100
+fi
 case "$2" in
   libasound2-dev={ALSA_VERSION}) ;;
   *) echo "E: no such version $2" >&2; exit 100 ;;
 esac
-cd "$PWD"
 cp "$FAKE_DEB_SOURCE" libasound2-dev_{ALSA_VERSION}_amd64.deb
 """
 
@@ -317,7 +332,7 @@ def test_fresh_setup_then_repeat(fixture: Fixture) -> None:
             "bash",
             "-c",
             f'. {state}/env.sh; printf \'%s\\n\' "$CARGO_HOME" "$RUSTUP_HOME" '
-            '"$IGNITE_HOME" "$IGNITE_CLOUD_DIR" "$BERYL_CACHE" "$UV_CACHE_DIR" "$UV_TOOL_DIR"; '
+            '"$IGNITE_HOME" "$IGNITE_CLOUD_DIR" "$BERYL_CACHE" "$UV_CACHE_DIR" "$UV_TOOL_DIR" "$TMPDIR"; '
             "printf '%s\\n' \"$CARGO_PROFILE_TEST_DEBUG\"; command -v ignite",
         ],
         env=fixture.env(),
@@ -328,6 +343,7 @@ def test_fresh_setup_then_repeat(fixture: Fixture) -> None:
     *folders, debug, ignite = probe
     assert debug == "line-tables-only"
     assert str(state / "session") in folders
+    assert str(state / "tmp") in folders
     assert ignite == str(state / "bin/ignite")
     for folder in folders:
         assert Path(folder).is_dir() and os.access(folder, os.W_OK), folder
@@ -356,6 +372,36 @@ def test_fresh_setup_then_repeat(fixture: Fixture) -> None:
     assert snapshot(state) == before
 
 
+def test_reuses_the_pinned_toolchain_from_a_saved_image(fixture: Fixture) -> None:
+    snapshot_dir = fixture.root / "snapshot"
+    arch = "aarch64" if fixture.arm() else "x86_64"
+    name = f"1.98.1-{arch}-unknown-linux-gnu"
+    toolchain = snapshot_dir / "rustup/toolchains" / name
+    for tool in (
+        "cargo",
+        "rustc",
+        "rustdoc",
+        "cargo-fmt",
+        "rustfmt",
+        "cargo-clippy",
+        "clippy-driver",
+    ):
+        executable(toolchain / "bin" / tool, "#!/bin/sh\necho rustc 1.98.1 fixture\n")
+        executable(snapshot_dir / "cargo/bin" / tool, FAKE_CARGO)
+    executable(
+        snapshot_dir / "cargo/bin/rustup", '#!/bin/sh\n[ "$*" = "default 1.98.1" ]\n'
+    )
+    first = fixture.run(BERYL_CODEX_TOOLCHAIN_CACHE=str(snapshot_dir))
+    assert first.returncode == 0, first.stderr + first.stdout
+    assert "reusing image Rust 1.98.1" in first.stdout
+    assert not (fixture.state / "rustup/args").exists()
+    assert (fixture.state / "rustup/toolchains" / name).readlink() == toolchain
+    assert (
+        fixture.state / "cargo/bin/cargo"
+    ).readlink() == snapshot_dir / "cargo/bin/cargo"
+    assert (fixture.state / "bin/ignite").is_file()
+
+
 def test_rootless_setup_provisions_reference_engines(fixture: Fixture) -> None:
     executable(fixture.shims / "python3", "#!/bin/sh\necho fixture-key\n")
     executable(fixture.shims / "zstd", "#!/bin/sh\nexec gzip -d\n")
@@ -369,18 +415,53 @@ def test_rootless_setup_provisions_reference_engines(fixture: Fixture) -> None:
     with fixture.checksums.open("a") as checksums:
         checksums.write(f"temurin-{arch} {sha(jdk)}\nmaven {sha(maven)}\n")
 
-    hub = fixture.root / "hub"
-    artifacts = hub / "sample/api/artifacts"
-    artifacts.mkdir(parents=True)
-    tarball(
-        artifacts / "oracles-fixture-key.tar.zst", {"forge/oracles.stamp": b"built"}
-    )
-    executable(fixture.repo / "tools/src/beryl_tools/oracle_pack.py", "")
-    with (fixture.repo / "ignite.toml").open("a") as config:
-        config.write(f'\n[hub]\nproject = "sample"\npublic_url = "{hub.as_uri()}"\n')
+    archive = fixture.root / "oracle-pack.tar.zst"
+    tarball(archive, {"forge/oracles.stamp": b"built"})
+    payload = archive.read_bytes()
+    part = len(payload) // 5
+    requests: list[str | None] = []
 
-    first = fixture.run()
+    class ArtifactHandler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            if self.path != "/sample/api/artifacts/oracles-fixture-key.tar.zst":
+                self.send_error(404)
+                return
+            byte_range = self.headers.get("Range")
+            requests.append(byte_range)
+            start = part * (len(requests) - 1)
+            expected = f"bytes={start}-" if start else None
+            if byte_range != expected:
+                self.send_error(400, "wrong resume offset")
+                return
+            if start:
+                self.send_response(206)
+                self.send_header(
+                    "Content-Range", f"bytes {start}-{len(payload) - 1}/{len(payload)}"
+                )
+            else:
+                self.send_response(200)
+            self.send_header("Content-Length", str(len(payload) - start))
+            self.end_headers()
+            # Four connections close early before the fifth reaches the end of the file.
+            end = start + part if len(requests) < 5 else len(payload)
+            self.wfile.write(payload[start:end])
+
+    executable(fixture.repo / "tools/src/beryl_tools/oracle_pack.py", "")
+    with HTTPServer(("127.0.0.1", 0), ArtifactHandler) as hub:
+        with (fixture.repo / "ignite.toml").open("a") as config:
+            config.write(
+                f'\n[hub]\nproject = "sample"\npublic_url = "http://127.0.0.1:{hub.server_port}"\n'
+            )
+        thread = Thread(target=hub.serve_forever)
+        thread.start()
+        try:
+            first = fixture.run(NO_PROXY="127.0.0.1")
+        finally:
+            hub.shutdown()
+            thread.join()
+
     assert first.returncode == 0, first.stderr + first.stdout
+    assert requests == [None, *(f"bytes={part * chunk}-" for chunk in range(1, 5))]
     state = fixture.state
     assert (state / "cache/oracles/forge/oracles.stamp").read_text() == "built"
     assert (state / "cache/oracles/.oracles-fixture-key").is_file()
@@ -388,22 +469,40 @@ def test_rootless_setup_provisions_reference_engines(fixture: Fixture) -> None:
         [
             "bash",
             "-c",
-            '. "$1/env.sh"; "$JAVA_HOME/bin/javac" -version; mvn',
+            '. "$1/env.sh"; . "$1/env.sh"; '
+            '"$JAVA_HOME/bin/javac" -version; mvn; printf \'%s\\n\' "$JDK_JAVA_OPTIONS"',
             "bash",
             str(state),
         ],
-        env=fixture.env(),
+        env=fixture.env(JDK_JAVA_OPTIONS="-XX:+UseSerialGC"),
         capture_output=True,
         text=True,
         check=True,
     )
-    assert probe.stdout.splitlines() == ["javac 21.0.13.1", "Maven"]
+    assert probe.stdout.splitlines() == [
+        "javac 21.0.13.1",
+        "Maven",
+        f'-XX:+UseSerialGC -Djava.io.tmpdir="{state / "tmp"}"',
+    ]
 
-    (artifacts / "oracles-fixture-key.tar.zst").unlink()
     before = snapshot(state)
     second = fixture.run()
     assert second.returncode == 0, second.stderr + second.stdout
     assert snapshot(state) == before
+
+
+def test_package_download_uses_private_indexes_when_system_has_none(
+    fixture: Fixture,
+) -> None:
+    first = fixture.run(FAKE_APT_NO_INDEX="1")
+    assert first.returncode == 0, first.stderr + first.stdout
+    assert "refreshing signed APT metadata for libasound2-dev" in first.stdout
+    assert (fixture.state / "apt/lists/fixture-packages").is_file()
+    assert (fixture.state / "pkgconfig/alsa.pc").is_file()
+
+    second = fixture.run(FAKE_APT_NO_INDEX="1")
+    assert second.returncode == 0, second.stderr + second.stdout
+    assert "refreshing signed APT metadata" not in second.stdout
 
 
 def test_missing_command_is_named(fixture: Fixture) -> None:

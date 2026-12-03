@@ -4751,12 +4751,20 @@ and the image's ALSA development files. Downloads are checked against SHA-256
 values pinned in the script. For ALSA, the script finds the version of
 `libasound2` the image has, downloads the matching `libasound2-dev` with
 `apt-get download` (which verifies the signed APT metadata), extracts it without
-root, and writes a relocated `alsa.pc`. `PKG_CONFIG_PATH` gets that folder in
-front of whatever it held, so lookups of other libraries are unchanged. Setup
-uses JDK 21 and Maven from the image when available and installs pinned
-user-local copies otherwise. It downloads the same pinned XMage and Forge
-archive as the Claude environment. The script is idempotent and reports failed
+root, and writes a relocated `alsa.pc`. If the image has no APT indexes, setup
+refreshes signed indexes in the private state directory. Temporary files also
+stay there so setup and the JVM can work when `/tmp` is read-only.
+`PKG_CONFIG_PATH` gets that folder in front of whatever it held, so lookups of
+other libraries are unchanged. Setup uses JDK 21 and Maven from the image when
+available and installs pinned user-local copies otherwise. It downloads the same
+pinned XMage and Forge archive as the Claude environment and resumes interrupted
+transfers from the partial file. The script is idempotent and reports failed
 steps by name.
+
+The launcher can set `BERYL_CODEX_TOOLCHAIN_CACHE` to a saved image's Rust
+store. Setup reuses it when it has the pinned compiler, Rustfmt and Clippy.
+Rustup settings, Cargo downloads and build output stay in the writable worker
+state.
 
 It writes `$BERYL_CODEX_HOME/env.sh`. The saved `beryl` environment sets
 `BERYL_CODEX_HOME=/workspace/.beryl-codex` during setup. The launcher names that
