@@ -7,6 +7,7 @@
 use std::collections::VecDeque;
 use std::fmt::Write as _;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use beryl_engine::GameTable;
 use beryl_search::{Budget, GameAgent, Search};
@@ -33,8 +34,14 @@ pub struct AgentMove {
     /// Each candidate, as the UI would name it to the agent's seat.
     pub candidates: Vec<String>,
     pub chosen: u16,
-    /// How long it thought, in milliseconds.
+    /// How long it thought, in milliseconds: the wall time with the time the animation
+    /// throttle was on taken out ([`beryl_search::pace`]). While the table animates the search
+    /// keeps running on a third of the cores, so this leaves out some time in which searching
+    /// went on; it is what the decision would take on a still table, not an exact count.
     pub ms: u64,
+    /// Milliseconds from the start of the decision to its answer, including the throttle's
+    /// pauses.
+    pub wall_ms: u64,
     /// None for an answer made without a search: the agent does not search, or the decision
     /// had one sensible answer.
     pub search: Option<SearchView>,
@@ -77,6 +84,21 @@ impl SearchView {
     }
 }
 
+/// A decision's thinking and wall times in milliseconds ([`AgentMove::ms`] and
+/// [`AgentMove::wall_ms`]), for one that started at `started` and answered just now.
+pub(crate) fn times(started: Instant) -> (u64, u64) {
+    let now = Instant::now();
+    times_at(started, now, beryl_search::pace::animating_for(started))
+}
+
+/// A decision's thinking and wall times in milliseconds, for one that ran from `started` to
+/// `now` while the animation throttle was on for `animating` of it.
+fn times_at(started: Instant, now: Instant, animating: Duration) -> (u64, u64) {
+    let ms = |d: Duration| u64::try_from(d.as_millis()).unwrap_or(u64::MAX);
+    let wall = now.saturating_duration_since(started);
+    (ms(wall.saturating_sub(animating)), ms(wall))
+}
+
 /// Adds `m` to `moves`, forgetting the oldest past [`KEPT`].
 pub(crate) fn keep(moves: &AgentMoves, m: AgentMove) {
     let mut moves = moves.lock().unwrap_or_else(PoisonError::into_inner);
@@ -113,8 +135,8 @@ impl AgentMove {
             .get(usize::from(self.chosen))
             .map_or("?", String::as_str);
         let mut out = format!(
-            "Turn {} {step}, {kind} (log {}): {chosen}, in {} ms",
-            self.turn, self.log, self.ms
+            "Turn {} {step}, {kind} (log {}): {chosen}, in {} ms ({} ms wall)",
+            self.turn, self.log, self.ms, self.wall_ms
         );
         let Some(s) = &self.search else {
             out.push_str(", no search\n");
@@ -204,6 +226,7 @@ mod tests {
             candidates: vec!["Pass".to_owned(), "Cast Reprieve".to_owned()],
             chosen: 1,
             ms: 3000,
+            wall_ms: 3400,
             search: Some(SearchView {
                 decision: 5,
                 chain: 5,
@@ -218,5 +241,32 @@ mod tests {
         let text = m.describe();
         assert!(text.starts_with("Turn 7 precombatMain, priority (log 12): Cast Reprieve"));
         assert!(text.contains(" *[1]      60  0.610  Cast Reprieve"));
+    }
+
+    /// A decision made while the stage animated: its thinking time is the wall time less the
+    /// throttle's time on, and the record that becomes `searches.json` carries both.
+    #[test]
+    fn thinking_time_leaves_out_the_throttle() {
+        let started = Instant::now();
+        let at = |ms| started + Duration::from_millis(ms);
+        let changes = [(at(100), true), (at(400), false)];
+        let now = at(1000);
+        let animating = beryl_search::pace::animating_for_at(&changes, started, now);
+        let (ms, wall_ms) = times_at(started, now, animating);
+        assert_eq!((ms, wall_ms), (700, 1000));
+        let m = AgentMove {
+            log: 0,
+            turn: 1,
+            step: Step::PrecombatMain,
+            kind: Kind::Priority,
+            candidates: vec!["Pass".to_owned()],
+            chosen: 0,
+            ms,
+            wall_ms,
+            search: None,
+        };
+        let json = serde_json::to_value([&m]).expect("a move serializes");
+        assert_eq!(json[0]["ms"], 700);
+        assert_eq!(json[0]["wallMs"], 1000);
     }
 }

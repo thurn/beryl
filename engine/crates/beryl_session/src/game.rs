@@ -534,6 +534,7 @@ impl Game {
         }
         .map(SearchView::of);
         let turn = self.board.turn();
+        let (ms, wall_ms) = ai::times(started);
         let m = AgentMove {
             log: self.replay.log.len(),
             turn: turn.number(),
@@ -541,7 +542,8 @@ impl Game {
             kind,
             candidates,
             chosen: c.0,
-            ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+            ms,
+            wall_ms,
             search,
         };
         journal::debug(
@@ -556,6 +558,7 @@ impl Game {
                 "kind": m.kind,
                 "candidates": m.candidates.len(),
                 "ms": m.ms,
+                "wallMs": m.wall_ms,
                 "agent": self.replay.opponent,
                 "rollouts": m.search.as_ref().map(|s| s.rollouts),
             }),

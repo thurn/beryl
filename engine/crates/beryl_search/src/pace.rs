@@ -11,21 +11,78 @@
 //!
 //! A tree's growth depends on nothing but itself, so which thread grows it, and when, never
 //! changes the move.
+//!
+//! The throttle stretches a decision's wall time by an amount that depends on the animation
+//! and the machine, so [`animating_for`] says how long it was on, and a decision's record can
+//! take that time out.
 
-use std::sync::Mutex;
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Mutex, PoisonError};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Whether the app's stage is animating.
 static ANIMATING: AtomicBool = AtomicBool::new(false);
+
+/// Each time the stage started (`true`) or stopped (`false`) animating, oldest first. Only
+/// real changes are kept, so the state before the first one is its opposite.
+static CHANGES: Mutex<VecDeque<(Instant, bool)>> = Mutex::new(VecDeque::new());
+
+/// How long [`CHANGES`] remembers a change: longer than any decision takes.
+const REMEMBERED: Duration = Duration::from_hours(1);
 
 /// How long a waiting thread sleeps before it looks again: a few frames.
 const NAP: Duration = Duration::from_millis(5);
 
 /// Tells long searches that the app's stage started or stopped animating.
 pub fn set_animating(animating: bool) {
-    ANIMATING.store(animating, Ordering::Relaxed);
+    let mut changes = CHANGES.lock().unwrap_or_else(PoisonError::into_inner);
+    if ANIMATING.swap(animating, Ordering::Relaxed) == animating {
+        return;
+    }
+    let now = Instant::now();
+    while changes
+        .front()
+        .is_some_and(|&(at, _)| now.saturating_duration_since(at) > REMEMBERED)
+    {
+        changes.pop_front();
+    }
+    changes.push_back((now, animating));
+}
+
+/// How long the throttle has been on since `since`: the part of a search's wall time in
+/// which all but a third of its threads may have waited.
+pub fn animating_for(since: Instant) -> Duration {
+    let changes = CHANGES.lock().unwrap_or_else(PoisonError::into_inner);
+    let (front, back) = changes.as_slices();
+    let all: Vec<(Instant, bool)> = front.iter().chain(back).copied().collect();
+    animating_for_at(&all, since, Instant::now())
+}
+
+/// How long the stage animated inside `since..now`, given its `changes` (each the time the
+/// stage started, `true`, or stopped, `false`, animating, oldest first, real changes only).
+pub fn animating_for_at(changes: &[(Instant, bool)], since: Instant, now: Instant) -> Duration {
+    // Only real changes are kept, so the state before the first is its opposite.
+    let mut on = changes.first().is_some_and(|&(_, animating)| !animating);
+    let mut from = since;
+    let mut total = Duration::ZERO;
+    for &(at, animating) in changes {
+        if at > now {
+            break;
+        }
+        if at > since {
+            if on {
+                total += at - from;
+            }
+            from = at;
+        }
+        on = animating;
+    }
+    if on && now > from {
+        total += now - from;
+    }
+    total
 }
 
 /// The threads that may run while the stage animates: a third of the cores.
@@ -105,5 +162,38 @@ mod tests {
         });
         set_animating(false);
         assert!(items.iter().all(|&n| n == 500));
+    }
+
+    fn at(t0: Instant, ms: u64) -> Instant {
+        t0 + Duration::from_millis(ms)
+    }
+
+    #[test]
+    fn animating_inside_the_window_counts_in_full() {
+        let t0 = Instant::now();
+        let changes = [(at(t0, 200), true), (at(t0, 500), false)];
+        let on = animating_for_at(&changes, t0, at(t0, 1000));
+        assert_eq!(on, Duration::from_millis(300));
+    }
+
+    #[test]
+    fn animating_from_before_the_window_counts_its_overlap() {
+        let t0 = Instant::now();
+        let changes = [(t0, true), (at(t0, 1200), false)];
+        let on = animating_for_at(&changes, at(t0, 500), at(t0, 1500));
+        assert_eq!(on, Duration::from_millis(700));
+        // Still animating at the end of the window.
+        let on = animating_for_at(&changes[..1], at(t0, 500), at(t0, 900));
+        assert_eq!(on, Duration::from_millis(400));
+    }
+
+    #[test]
+    fn never_animating_counts_nothing() {
+        let t0 = Instant::now();
+        assert_eq!(animating_for_at(&[], t0, at(t0, 1000)), Duration::ZERO);
+        // Animating only before the window, or only after it.
+        let changes = [(t0, true), (at(t0, 100), false), (at(t0, 2000), true)];
+        let on = animating_for_at(&changes, at(t0, 500), at(t0, 1500));
+        assert_eq!(on, Duration::ZERO);
     }
 }
