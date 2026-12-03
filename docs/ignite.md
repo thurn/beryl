@@ -5323,13 +5323,13 @@ owning the recovery. A freeze already in force when the setting goes off is
 lifted at the next upkeep pass, with a comment on its ticket. The reasons above
 no longer hold. A tip round that has listed its checks is not stopped by newer
 landings, and the culprit search runs between fixed commits (see
-[Tip verification](#tip-verification)). The freeze, meanwhile, cost the
-landings it held. In the seven days to 2026-12-03 upkeep froze landings eight
-times, for 47 to 181 minutes each. Those freezes overlapped 114 of the 385 hours
-that finished product tickets spent between their first landing gate and
-landing. Tickets the freeze released then waited up to four hours more, because
-each needed a new worker once the freeze ended. Turn the setting back on if
-stalls get longer without it.
+[Tip verification](#tip-verification)). The freeze, meanwhile, cost the landings
+it held. In the seven days to 2026-12-03 upkeep froze landings eight times, for
+47 to 181 minutes each. Those freezes overlapped 114 of the 385 hours that
+finished product tickets spent between their first landing gate and landing.
+Tickets the freeze released then waited up to four hours more, because each
+needed a new worker once the freeze ended. Turn the setting back on if stalls
+get longer without it.
 
 ### Planning
 
