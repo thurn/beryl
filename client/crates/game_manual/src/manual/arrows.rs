@@ -6,13 +6,14 @@
 //! client as the `point` spans of the table's scripts, which `Lit` draws (`light::arrows`).
 
 use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::{ObjectId, Side, TableAction};
+use beryl_protocol::protocol::table_action::{SeenObject, Target as ArrowTarget};
+use beryl_protocol::protocol::{ObjectId, Side, TableAction, TableObjectRef};
 use beryl_protocol::script::{Arrow, Subject};
 use glam::Vec2;
 use serde_json::Value;
 
 use super::Target;
-use super::commands::{self, COMMANDS, Values, seat_of};
+use super::commands::{self, COMMANDS, Values, seat};
 use game_play::light::Aim;
 
 /// A command waiting for its target: the command, at its index in `COMMANDS`, and the card it
@@ -69,13 +70,13 @@ pub fn actions(
         if command.id != "card.arrow" || !seated(view, side) {
             return Vec::new();
         }
-        let player = serde_json::json!({ "player": seat_of(view, side) });
+        let player = serde_json::json!(ArrowTarget::<TableObjectRef>::Player(seat(view, side)));
         return with_target(command, pick, view, selected, player);
     };
     let target = if command.id == "card.arrow" {
-        serde_json::json!({ "object": object })
+        serde_json::json!(ArrowTarget::Object(object))
     } else {
-        object
+        serde_json::json!(object)
     };
     // A card never acts toward itself, as the web's `draw` leaves out the target.
     let selected: Vec<ObjectId> = (selected.iter().copied())
@@ -99,11 +100,14 @@ fn with_target(
 
 /// The card in `slot` as an action names an object it has seen: its reference and the zone it
 /// lies in.
-fn seen(view: &PlayerView, slot: ObjectId) -> Option<Value> {
+fn seen(view: &PlayerView, slot: ObjectId) -> Option<SeenObject<TableObjectRef>> {
     let table = view.table.as_ref()?;
     let action =
         (table.object_actions.iter()).find(|action| action.subject == Subject::Object { slot })?;
-    Some(serde_json::json!({ "id": action.reference, "in": action.zone }))
+    Some(SeenObject {
+        id: action.reference.clone(),
+        zone: action.zone,
+    })
 }
 
 /// Whether `side` has a seat at `view`'s table: the viewer always does, and the opponent at a

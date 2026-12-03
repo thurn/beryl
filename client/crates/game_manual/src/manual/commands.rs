@@ -7,7 +7,9 @@
 use std::collections::BTreeMap;
 
 use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::table_action::{Destination, Position, Seat, Selection, Zone};
+use beryl_protocol::protocol::table_action::{
+    Card as TableCard, Destination, Position, Seat, Selection, Zone,
+};
 use beryl_protocol::protocol::{
     FaceName, ManualPiles, ObjectId, ObjectView, PlayerState, Side, TableAction, TableObjectAction,
     TableObjectRef, TableView, ZoneName,
@@ -276,7 +278,10 @@ fn token_actions(
     let deck = deck_token(command.id, "token.deck_")
         .and_then(|index| view.table.as_ref()?.deck_tokens.get(index))
         .map(|token| {
-            serde_json::json!({ "token": { "name": token.name, "scryfall_id": token.scryfall_id } })
+            serde_json::json!(TableCard::Token {
+                name: token.name.clone(),
+                scryfall_id: token.scryfall_id.clone(),
+            })
         });
     let Some(card) = values.get("card").cloned().or(deck) else {
         return Vec::new();
@@ -555,7 +560,7 @@ fn counter_actions(
                 .map(|commands| commands.counter_names.clone())?;
             let mut args = args.clone();
             args.insert("objects", serde_json::json!([card.action.reference]));
-            args.insert("in", serde_json::to_value(card.action.zone).ok()?);
+            args.insert("in", serde_json::json!(card.action.zone));
             for (name, counter) in COUNTERS.into_iter().zip(names) {
                 args.insert(name, counter.into());
             }
@@ -576,9 +581,7 @@ fn grouped_actions(
 ) -> Vec<TableAction> {
     let mut groups: Vec<(Value, u8, &str, Vec<Value>)> = Vec::new();
     for card in cards {
-        let Ok(zone) = serde_json::to_value(card.action.zone) else {
-            continue;
-        };
+        let zone = serde_json::json!(card.action.zone);
         let owner = card
             .object
             .map_or(seat, |object| seat_of(view, object.owner));
@@ -594,7 +597,7 @@ fn grouped_actions(
         } else {
             "down"
         };
-        let reference = serde_json::to_value(&card.action.reference).unwrap_or(Value::Null);
+        let reference = serde_json::json!(card.action.reference);
         match groups.last_mut() {
             Some((last_zone, last_owner, last_face, references))
                 if *last_zone == zone

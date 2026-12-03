@@ -10,7 +10,7 @@
 
 use crate::features::ask::Message as AskMessage;
 use beryl_protocol::PlayerView;
-use beryl_protocol::protocol::table_action::Flow;
+use beryl_protocol::protocol::table_action::{Adjustment, Flow};
 use beryl_protocol::protocol::{Answer, Side, TableAction, TableObjectRef, ZoneName};
 use glam::Vec2;
 use serde_json::Value;
@@ -494,24 +494,18 @@ fn base_stats(target: Target, view: &PlayerView) -> (i64, i64) {
 /// a player's counter or a card's counter set to the current value plus `by` becomes `by`
 /// added, so that "+3" in a life prompt is sent as a gain of three, not as a new total that
 /// would overwrite a change the other player made meanwhile.
-fn relative(action: TableAction, by: i64) -> TableAction {
-    let Ok(Value::Object(mut outer)) = serde_json::to_value(&action) else {
+fn relative(mut action: TableAction, by: i64) -> TableAction {
+    let Ok(by) = i32::try_from(by) else {
         return action;
     };
-    let changed = outer.values_mut().any(|inner| {
-        let Value::Object(fields) = inner else {
-            return false;
-        };
-        if fields.remove("set").is_none() {
-            return false;
-        }
-        fields.insert("add".to_owned(), by.into());
-        true
-    });
-    if !changed {
-        return action;
+    if let TableAction::Life { adjustment, .. }
+    | TableAction::PlayerCounter { adjustment, .. }
+    | TableAction::Counter { adjustment, .. } = &mut action
+        && let Adjustment::Set(_) = adjustment
+    {
+        *adjustment = Adjustment::Add(by);
     }
-    serde_json::from_value(Value::Object(outer)).unwrap_or(action)
+    action
 }
 
 /// The common counter names Add counter offers above its field, as the web's

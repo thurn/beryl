@@ -7,6 +7,7 @@
 //! of these is open at a time; opening one closes the others.
 
 use beryl_protocol::ipc::decks::CardSearchHit;
+use beryl_protocol::protocol::table_action::Card;
 use beryl_protocol::protocol::{ObjectId, Side};
 
 use super::Client;
@@ -21,7 +22,7 @@ use game_manual::features::{
 use game_manual::manual::Target;
 use game_manual::manual::ask::{self, Ask, Confirmed};
 use game_manual::manual::bindings::binding_for;
-use game_manual::manual::commands::{self, COMMANDS, Values};
+use game_manual::manual::commands::{self, COMMANDS};
 use game_manual::manual::menus;
 use game_manual::manual::order::LibraryOrder;
 use game_manual::manual::palette::{self, Palette, RESET, RESET_NOTICE};
@@ -306,9 +307,10 @@ impl Client {
         let face_down = shift || open.face_down;
         match open.choices(view).get(at) {
             Some(Choice::Token { token, .. }) => {
-                let card = serde_json::json!({
-                    "token": { "name": token.name, "scryfall_id": token.scryfall_id }
-                });
+                let card = Card::Token {
+                    name: token.name.clone(),
+                    scryfall_id: token.scryfall_id.clone(),
+                };
                 let choice = TokenChoice { card, note: None };
                 self.make_token(open.command, &choice, face_down);
             }
@@ -323,12 +325,9 @@ impl Client {
         let Some(view) = self.show.latest().map(|update| &update.view) else {
             return;
         };
-        let mut values = Values::new();
-        values.insert("card", choice.card.clone());
-        values.insert("text", choice.note.clone().into());
-        values.insert("face_down", face_down.into());
         let command = &COMMANDS[usize::from(command)];
-        let actions = commands::actions_with(command, Target::Table, view, &values);
+        let actions =
+            commands::actions_with(command, Target::Table, view, &choice.values(face_down));
         self.update_tokens(&TokenMessage::Reset);
         self.layer.focus(None);
         self.send_table(actions);

@@ -10,11 +10,12 @@
 use crate::features::tokens::Message as TokensMessage;
 use beryl_protocol::PlayerView;
 use beryl_protocol::ipc::decks::{CardSearchHit, CardSearchRequest, CardTokenLink};
+use beryl_protocol::protocol::TableAction;
+use beryl_protocol::protocol::table_action::Card;
 use glam::Vec2;
 
-use serde_json::Value;
-
 use super::ask::parse;
+use super::commands::Values;
 use super::palette::list_row;
 use kit_base::data::flat::Palette as PaletteMetrics;
 use kit_base::tokens::{color, size, space, type_style};
@@ -244,25 +245,37 @@ pub fn panel(
     panel
 }
 
-/// A token the player chose, as the table makes it: its card, as a token action names one
-/// (`{"token": ...}` for a card of the store, `{"custom": ...}` for one the player described),
-/// and its note, if any (the web's `TokenChoice` in `ui/src/table/cardState.ts`).
+/// A token the player chose, as the table makes it: its card (a token of the store, or a custom
+/// token the player described) and its note, if any (the web's `TokenChoice` in
+/// `ui/src/table/cardState.ts`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct TokenChoice {
-    pub card: Value,
+    pub card: Card,
     pub note: Option<String>,
 }
 
 impl TokenChoice {
     /// The token `action` makes, if it is a token action.
     #[must_use]
-    pub fn of(action: &beryl_protocol::protocol::TableAction) -> Option<Self> {
-        let value = serde_json::to_value(action).ok()?;
-        let token = value.get("token")?;
+    pub fn of(action: &TableAction) -> Option<Self> {
+        let TableAction::Token { card, note, .. } = action else {
+            return None;
+        };
         Some(Self {
-            card: token.get("card")?.clone(),
-            note: token.get("note").and_then(Value::as_str).map(str::to_owned),
+            card: card.clone(),
+            note: note.clone(),
         })
+    }
+
+    /// The values a token command fills its template with to make this token, face down if
+    /// `face_down` (`commands::actions_with`).
+    #[must_use]
+    pub fn values(&self, face_down: bool) -> Values {
+        let mut values = Values::new();
+        values.insert("card", serde_json::json!(self.card));
+        values.insert("text", self.note.clone().into());
+        values.insert("face_down", face_down.into());
+        values
     }
 }
 
@@ -319,25 +332,25 @@ impl CustomToken {
             return None;
         }
         let (power, toughness) = (text(POWER), text(TOUGHNESS));
-        let stat = |entry: &str| {
-            parse(entry, None)
-                .map(|(value, _)| value)
-                .filter(|value| i32::try_from(*value).is_ok())
-        };
+        let stat =
+            |entry: &str| parse(entry, None).and_then(|(value, _)| i32::try_from(value).ok());
         let stats = if power.is_empty() && toughness.is_empty() {
-            Value::Null
+            None
         } else {
-            serde_json::json!([stat(&power)?, stat(&toughness)?])
+            Some((stat(&power)?, stat(&toughness)?))
         };
-        let colors: Vec<&str> = (COLORS.iter().zip(self.colors))
+        let colors = (COLORS.iter().zip(self.colors))
             .filter(|(_, on)| *on)
-            .map(|((code, _), _)| *code)
+            .map(|((code, _), _)| (*code).to_owned())
             .collect();
         let note = text(NOTE);
         Some(TokenChoice {
-            card: serde_json::json!({
-                "custom": { "name": name, "types": text(TYPES), "colors": colors, "stats": stats }
-            }),
+            card: Card::Custom {
+                name,
+                types: text(TYPES),
+                colors,
+                stats,
+            },
             note: (!note.is_empty()).then_some(note),
         })
     }

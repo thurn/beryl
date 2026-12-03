@@ -74,11 +74,7 @@ pub fn act(
         let Some(last) = context.last_token else {
             return Act::Nothing;
         };
-        let mut values = Values::new();
-        values.insert("card", last.card.clone());
-        values.insert("text", last.note.clone().into());
-        values.insert("face_down", shift.into());
-        let actions = commands::actions_with(command, target, view, &values);
+        let actions = commands::actions_with(command, target, view, &last.values(shift));
         return if actions.is_empty() {
             Act::Nothing
         } else {

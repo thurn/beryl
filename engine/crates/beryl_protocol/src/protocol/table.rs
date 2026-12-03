@@ -29,8 +29,10 @@ pub type TableAction = beryl_table::Action<TableObjectRef>;
 /// The parts a [`TableAction`] is built from, so that a client builds an action as a typed
 /// value rather than as JSON that it then parses.
 pub mod table_action {
-    pub use beryl_table::action::{Destination, Flow, Portion, Position, SeenObject, Selection};
-    pub use beryl_table::state::{Phase, Row, Seat, Zone};
+    pub use beryl_table::action::{
+        Adjustment, Destination, Flow, Portion, Position, SeenObject, Selection, Target,
+    };
+    pub use beryl_table::state::{Card, Phase, Row, Seat, Zone};
 }
 
 /// An actionable card or stack marker in this view, with the zone required by commands.
