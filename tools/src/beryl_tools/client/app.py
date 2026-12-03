@@ -449,7 +449,7 @@ def start_screen() -> str:
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
-        env={**os.environ, "BERYL_PROFILE": profile},
+        env={**os.environ, "BERYL_PROFILE": profile, "BERYL_NO_DIALOG": "1"},
     )
     output = process.stdout
     if output is None:

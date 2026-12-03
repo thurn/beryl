@@ -77,11 +77,12 @@ arboard = { version = "3.4.1", default-features = false, optional = true }
 # and wgpu offer none, and without one the prototype's window ran at 60 Hz on a 120 Hz display.
 # The same crates read each mouse event's time stamp, which winit drops, and the pointer's current
 # position during a drag (`NSWindow`'s `mouseLocationOutsideOfEventStream`). These replace
-# hand-written Objective-C message sends.
+# hand-written Objective-C message sends. They also show the alert for an error that stops the app
+# before it has a window (src/dialog.rs), in place of printing it to a stream nobody sees.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { version = "0.6.5", optional = true }
-objc2-app-kit = { version = "0.3.2", default-features = false, optional = true, features = ["std", "NSApplication", "NSEvent", "NSResponder", "NSView", "NSWindow", "objc2-quartz-core"] }
-objc2-foundation = { version = "0.3.2", default-features = false, optional = true, features = ["std", "NSObject", "NSRunLoop"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, optional = true, features = ["std", "NSAlert", "NSApplication", "NSButton", "NSControl", "NSEvent", "NSResponder", "NSRunningApplication", "NSView", "NSWindow", "objc2-quartz-core"] }
+objc2-foundation = { version = "0.3.2", default-features = false, optional = true, features = ["std", "NSObject", "NSRunLoop", "NSString"] }
 objc2-quartz-core = { version = "0.3.2", default-features = false, optional = true, features = ["std", "CABase", "CADisplayLink", "CAFrameRateRange"] }
 
 # Exercises the phone host's Metal surface on Apple silicon without opening a window.

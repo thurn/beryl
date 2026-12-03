@@ -5,12 +5,14 @@
 //! target on a timer, for runs with no window, `images` says where card images download from, and `headless` (behind its feature) draws the
 //! frames of a recording at moments an agent asks for. `drive` (behind its feature) plays a
 //! script of actions on the display's clock. The Swift and Kotlin apps use `native_surface`
-//! through `beryl_client`'s C functions.
+//! through `beryl_client`'s C functions. `dialog` shows an error that stops the app before it has
+//! a window.
 
 mod assets;
 #[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]
 mod clipboard;
 mod data_watch;
+pub mod dialog;
 #[cfg(feature = "drive")]
 mod drive;
 #[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]

@@ -1,0 +1,119 @@
+//! A native error dialog for a failure that happens before the app has a window, such as no GPU
+//! adapter. Without one, a double-clicked app vanished, because its error went to standard
+//! error, which nobody sees when the app was not started from a terminal.
+//!
+//! `error` shows a modal alert with one OK button: `NSAlert` on macOS, and the Windows
+//! implementation in the `windows` module. Elsewhere, and whenever a dialog must not be shown,
+//! it prints the error to standard error instead.
+
+/// The environment variable that stops `error` from showing a dialog, so that a test or an
+/// agent's run never waits on a modal nobody can dismiss. Tests and `just smoke` set it.
+pub const NO_DIALOG: &str = "BERYL_NO_DIALOG";
+
+/// Shows `text` in a native modal alert titled `title` and returns when the player dismisses
+/// it. Prints `title: text` to standard error instead when `NO_DIALOG` is set, when this is
+/// not the main thread (`AppKit` allows windows only there), or on a platform with no dialog.
+pub fn error(title: &str, text: &str) {
+    if std::env::var_os(NO_DIALOG).is_none() && show(title, text) {
+        return;
+    }
+    eprintln!("{title}: {text}");
+}
+
+/// One short sentence for each error that stops the app before it has a window, and
+/// `Beryl could not start.` followed by the error for any other.
+pub fn friendly(error: &str) -> String {
+    // The prefixes of the errors `beryl_render::surface` and `winit_host` return.
+    let sentence = if error.starts_with("no window") {
+        "Beryl could not open a window."
+    } else if error.starts_with("no GPU adapter") {
+        "Beryl found no graphics card it can draw with."
+    } else if error.starts_with("no GPU device") {
+        "Beryl could not start the graphics card."
+    } else if error.starts_with("no surface") {
+        "Beryl could not draw into its window."
+    } else {
+        return format!("Beryl could not start. {error}");
+    };
+    sentence.to_owned()
+}
+
+/// Shows the alert, and gives whether it was shown.
+#[cfg(all(feature = "winit", target_os = "macos"))]
+fn show(title: &str, text: &str) -> bool {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{NSAlert, NSAlertStyle, NSApplication, NSApplicationActivationPolicy};
+    use objc2_foundation::NSString;
+
+    let Some(mtm) = MainThreadMarker::new() else {
+        return false;
+    };
+    // Before a window exists, the process may not yet be a regular app with a Dock icon, and
+    // then the alert opens behind whatever app the player was using.
+    let app = NSApplication::sharedApplication(mtm);
+    app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
+    #[expect(deprecated, reason = "its replacement, `activate`, needs macOS 14")]
+    app.activateIgnoringOtherApps(true);
+    let alert = NSAlert::new(mtm);
+    alert.setAlertStyle(NSAlertStyle::Critical);
+    alert.setMessageText(&NSString::from_str(title));
+    alert.setInformativeText(&NSString::from_str(text));
+    alert.addButtonWithTitle(&NSString::from_str("OK"));
+    alert.runModal();
+    true
+}
+
+#[cfg(windows)]
+fn show(title: &str, text: &str) -> bool {
+    windows::show(title, text)
+}
+
+#[cfg(not(any(all(feature = "winit", target_os = "macos"), windows)))]
+fn show(_title: &str, _text: &str) -> bool {
+    false
+}
+
+/// The Windows dialog. Until it is written, it shows nothing, and `error` prints instead.
+#[cfg(windows)]
+mod windows {
+    /// Shows the alert, and gives whether it was shown.
+    pub(super) fn show(_title: &str, _text: &str) -> bool {
+        false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::friendly;
+
+    #[test]
+    fn each_start_error_has_its_own_sentence() {
+        let cases = [
+            ("no window: os error 12", "Beryl could not open a window."),
+            (
+                "no GPU adapter for the window: none",
+                "Beryl found no graphics card it can draw with.",
+            ),
+            (
+                "no GPU adapter: none",
+                "Beryl found no graphics card it can draw with.",
+            ),
+            (
+                "no GPU device: lost",
+                "Beryl could not start the graphics card.",
+            ),
+            (
+                "no surface for the window: invalid",
+                "Beryl could not draw into its window.",
+            ),
+        ];
+        for (error, sentence) in cases {
+            assert_eq!(friendly(error), sentence, "for {error:?}");
+        }
+    }
+
+    #[test]
+    fn any_other_error_follows_the_general_sentence() {
+        assert_eq!(friendly("disk full"), "Beryl could not start. disk full");
+    }
+}

@@ -48,12 +48,16 @@ fn main() -> ExitCode {
 /// Prints `error` and gives the status to exit with: `beryl_inspect`'s
 /// `recordings::MISSING_STATUS` when the recordings pack a `--fixture` reads is missing, so
 /// that `just client app` and `just client smoke` build the pack and start the app again, and 1
-/// otherwise.
+/// otherwise. A release build also shows the error in a native dialog, because a player who
+/// double-clicked the app never sees standard error.
 fn failed(error: &str) -> ExitCode {
     eprintln!("beryl: {error}");
     #[cfg(feature = "tools")]
     let status = beryl_inspect::recordings::status(error, 1);
     #[cfg(not(feature = "tools"))]
-    let status = 1;
+    let status = {
+        beryl_host::dialog::error("Beryl", &beryl_host::dialog::friendly(error));
+        1
+    };
     ExitCode::from(status)
 }
