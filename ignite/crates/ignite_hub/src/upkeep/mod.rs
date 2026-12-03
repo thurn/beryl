@@ -28,6 +28,8 @@
 //!   (`ignite_store::hub::metrics::delete_expired`);
 //! - deletes transcript digest lines a week after they arrived
 //!   (`ignite_store::hub::transcripts::delete_expired`);
+//! - deletes cached check results nobody looked up for 30 days, a few small batches at a time
+//!   (`ignite_store::hub::results::prune`);
 //! - ends the cloud codes and work tokens of tickets that are neither reserved nor assigned,
 //!   and deletes cloud tokens a week after they expired
 //!   (`ignite_store::hub::cloud_tokens::revoke_unheld` and `delete_expired`);
@@ -314,6 +316,7 @@ impl Upkeep {
         keep(ignite_store::hub::listings::prune(conn).map(|_| ()));
         keep(ignite_store::hub::machine_speeds::refresh(conn, now).map(|_| ()));
         keep(ignite_store::hub::transcripts::delete_expired(conn, now).map(|_| ()));
+        keep(ignite_store::hub::results::prune(conn, now).map(|_| ()));
         // After `fleet::lapse`, so a reservation that lapsed on this pass ends its tokens now.
         keep(ignite_store::hub::cloud_tokens::revoke_unheld(conn, now).map(|_| ()));
         keep(ignite_store::hub::cloud_tokens::delete_expired(conn, now).map(|_| ()));

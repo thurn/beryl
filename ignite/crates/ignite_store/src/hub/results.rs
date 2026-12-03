@@ -11,7 +11,7 @@
 use std::fmt::Display;
 use std::str::FromStr;
 
-use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 
 use ignite_core::protocol::Outcome;
 use ignite_core::protocol::hub::{CachedResult, NewResult, ResultKey};
@@ -43,38 +43,62 @@ fn outcome_text(outcome: Outcome) -> Option<&'static str> {
     }
 }
 
-/// One entry per key, in order, marking each hit as looked up at `now`.
+/// How long after an entry was last marked as looked up a lookup marks it again. [`prune`]
+/// deletes entries nobody looked up for [`KEEP_DAYS`] days, so a mark that is up to a day old
+/// changes when an entry is deleted by at most a day.
+///
+/// Marking every hit made each lookup a write: one `UPDATE` per hit, each moving the entry in
+/// the `results_lookup` index, all inside a transaction that held the hub's write lock. A lookup
+/// carries every check of a tip, tens of thousands of keys, so heartbeats, result stores and
+/// the other writers behind it failed with `database is locked`.
+pub const TOUCH_SECONDS: f64 = 86_400.0;
+
+/// How many entries one transaction of [`prune`] deletes, and how many such transactions one
+/// call runs. A writer waiting on the hub waits for one batch at most, and one call per upkeep
+/// pass deletes far more entries than the cache gains in a minute.
+const PRUNE_BATCH: i64 = 2_000;
+const PRUNE_BATCHES: usize = 10;
+
+/// One entry per key, in order. Each hit not marked as looked up in the last
+/// [`TOUCH_SECONDS`] is marked at `now`.
+///
+/// The reads take no write lock. The marks, when any are due, are written afterwards in one
+/// short transaction of their own, so `conn` must not be inside a transaction already.
 pub fn lookup(
     conn: &Connection,
     keys: &[ResultKey],
     now: Timestamp,
 ) -> Result<Vec<Option<CachedResult>>> {
+    let touch_before = now.plus_seconds(-TOUCH_SECONDS).to_string();
     let mut select = conn.prepare_cached(
-        "SELECT outcome, machine, record, at, output FROM results
+        "SELECT outcome, machine, record, at, output, last_lookup FROM results
          WHERE check_name = ?1 AND hash = ?2 AND platform = ?3",
     )?;
-    let mut touch = conn.prepare_cached(
-        "UPDATE results SET last_lookup = ?4 WHERE check_name = ?1 AND hash = ?2 AND platform = ?3",
-    )?;
     let mut found = Vec::with_capacity(keys.len());
+    let mut due: Vec<&ResultKey> = Vec::new();
     for key in keys {
-        let args = (key.check.as_str(), key.hash.as_str(), platform_text(key));
         let row = select
-            .query_row(params![args.0, args.1, args.2], |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, i64>(2)?,
-                    row.get::<_, String>(3)?,
-                    row.get::<_, Option<String>>(4)?,
-                ))
-            })
+            .query_row(
+                params![key.check.as_str(), key.hash.as_str(), platform_text(key)],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, i64>(2)?,
+                        row.get::<_, String>(3)?,
+                        row.get::<_, Option<String>>(4)?,
+                        row.get::<_, String>(5)?,
+                    ))
+                },
+            )
             .optional()?;
-        let Some((outcome, machine, record, at, output)) = row else {
+        let Some((outcome, machine, record, at, output, last_lookup)) = row else {
             found.push(None);
             continue;
         };
-        touch.execute(params![args.0, args.1, args.2, now.to_string()])?;
+        if last_lookup < touch_before {
+            due.push(key);
+        }
         let outcome = match outcome.as_str() {
             "pass" => Outcome::Pass,
             "fail" => Outcome::Fail,
@@ -88,6 +112,26 @@ pub fn lookup(
             at: parse("time", &at)?,
             output,
         }));
+    }
+    drop(select);
+    if !due.is_empty() {
+        let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+        {
+            let mut touch = tx.prepare_cached(
+                "UPDATE results SET last_lookup = ?4
+                 WHERE check_name = ?1 AND hash = ?2 AND platform = ?3 AND last_lookup < ?4",
+            )?;
+            let now = now.to_string();
+            for key in due {
+                touch.execute(params![
+                    key.check.as_str(),
+                    key.hash.as_str(),
+                    platform_text(key),
+                    now
+                ])?;
+            }
+        }
+        tx.commit()?;
     }
     Ok(found)
 }
@@ -135,16 +179,26 @@ pub fn store(conn: &mut Connection, results: &[NewResult], now: Timestamp) -> Re
     Ok(())
 }
 
-/// Deletes entries nobody has looked up for 30 days, and the verdicts that passed more than 30
-/// days ago ([`super::verdicts::prune`]); returns how many entries it deleted.
+/// Deletes entries nobody has looked up for [`KEEP_DAYS`] days, up to [`PRUNE_BATCHES`]
+/// batches of [`PRUNE_BATCH`] entries, each batch in its own transaction, and the verdicts
+/// that passed more than 30 days ago ([`super::verdicts::prune`]); returns how many entries it
+/// deleted. Upkeep calls it on every pass.
 pub fn prune(conn: &Connection, now: Timestamp) -> Result<u64> {
-    let cutoff = now.plus_seconds(-KEEP_DAYS * 86_400.0);
-    let deleted = conn.execute(
-        "DELETE FROM results WHERE last_lookup < ?1",
-        params![cutoff.to_string()],
-    )?;
+    let cutoff = now.plus_seconds(-KEEP_DAYS * 86_400.0).to_string();
+    let mut deleted = 0;
+    for _ in 0..PRUNE_BATCHES {
+        let batch = conn.execute(
+            "DELETE FROM results WHERE (check_name, hash, platform) IN (
+               SELECT check_name, hash, platform FROM results WHERE last_lookup < ?1 LIMIT ?2)",
+            params![cutoff, PRUNE_BATCH],
+        )?;
+        deleted += batch as u64;
+        if (batch as i64) < PRUNE_BATCH {
+            break;
+        }
+    }
     super::verdicts::prune(conn, now)?;
-    Ok(deleted as u64)
+    Ok(deleted)
 }
 
 #[cfg(test)]
@@ -279,5 +333,67 @@ mod tests {
         let k = key("rust:a", '1', None);
         store(&mut conn, &[new_result(&k, Outcome::Pass)], start()).unwrap();
         assert_eq!(prune(&conn, start().plus_seconds(29.5 * DAY)).unwrap(), 0);
+    }
+
+    fn last_lookup(conn: &Connection, k: &ResultKey) -> String {
+        conn.query_row(
+            "SELECT last_lookup FROM results WHERE check_name = ?1 AND hash = ?2",
+            params![k.check.as_str(), k.hash.as_str()],
+            |row| row.get(0),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_lookup_marks_an_entry_again_only_a_day_after_its_last_mark() {
+        let mut conn = hub::open_in_memory().unwrap();
+        let k = key("rust:a", '1', None);
+        store(&mut conn, &[new_result(&k, Outcome::Pass)], start()).unwrap();
+        let soon = start().plus_seconds(DAY - 1.0);
+        assert!(lookup(&conn, std::slice::from_ref(&k), soon).unwrap()[0].is_some());
+        assert_eq!(last_lookup(&conn, &k), start().to_string());
+        let later = start().plus_seconds(DAY + 1.0);
+        lookup(&conn, std::slice::from_ref(&k), later).unwrap();
+        assert_eq!(last_lookup(&conn, &k), later.to_string());
+    }
+
+    /// A lookup of entries marked within the day is answered while another connection holds the
+    /// write lock, so it never waits behind a writer nor makes one wait.
+    #[test]
+    fn a_lookup_with_no_mark_due_is_answered_while_another_connection_writes() {
+        let dir = ignite_core::test_files::temp_dir()
+            .join(format!("ignite-results-lookup-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("hub.db");
+        for suffix in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+        }
+        let mut writer = hub::open(&path).unwrap();
+        let k = key("rust:a", '1', None);
+        store(&mut writer, &[new_result(&k, Outcome::Pass)], start()).unwrap();
+        let reader = hub::open(&path).unwrap();
+        reader.busy_timeout(std::time::Duration::ZERO).unwrap();
+        let held = writer
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .unwrap();
+        let found = lookup(&reader, std::slice::from_ref(&k), start().plus_seconds(60.0));
+        assert!(found.unwrap()[0].is_some());
+        drop(held);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn pruning_deletes_more_than_one_batch_in_a_call() {
+        let mut conn = hub::open_in_memory().unwrap();
+        let results: Vec<NewResult> = (0..=PRUNE_BATCH)
+            .map(|n| {
+                let mut k = key("rust:a", '1', None);
+                k.hash = InputHash::new(format!("{n:064x}")).unwrap();
+                new_result(&k, Outcome::Pass)
+            })
+            .collect();
+        store(&mut conn, &results, start()).unwrap();
+        let deleted = prune(&conn, start().plus_seconds(31.0 * DAY)).unwrap();
+        assert_eq!(deleted, u64::try_from(PRUNE_BATCH + 1).unwrap());
     }
 }

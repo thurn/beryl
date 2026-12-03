@@ -290,11 +290,9 @@ pub(crate) fn lookup(
     request: &LookupRequest,
     now: Timestamp,
 ) -> Result<Response, Response> {
-    let tx = conn
-        .transaction_with_behavior(TransactionBehavior::Immediate)
-        .map_err(|e| store_failure(&e.into()))?;
-    let found = results::lookup(&tx, &request.keys, now).map_err(|e| store_failure(&e))?;
-    tx.commit().map_err(|e| store_failure(&e.into()))?;
+    // Not in a transaction: the lookup reads without the write lock and takes it only for the
+    // marks that are due (see `results::lookup`).
+    let found = results::lookup(conn, &request.keys, now).map_err(|e| store_failure(&e))?;
     Ok(Response::json(200, &json!(LookupReply { results: found })))
 }
 
