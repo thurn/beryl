@@ -68,7 +68,7 @@
   "cap_lines": 12000,
   "cap_allowances": {
     "app_client": {
-      "lines": 12534,
+      "lines": 12532,
       "reason": "Pointer routing owns the refusal sound for a pick the open prompt marks blocked, and turns a vertical mouse wheel into sideways scrolling over a reveal tray that holds one row. Both need the client's open prompt, layer and scroll routes, which no lower crate holds. The client builds the game screen again when the shown view changes who holds a designation badge, as it does for a revealed companion. The client shows the failure notice in its float layer and, on a phone, lays the screen out again below the notice's band; the notice's panel, text and placement live in app_screens. The client keeps the one keyboard focus (`client/navigation.rs`): it reads the open prompt, the open sheet, the layer's focus and scope, and the built frame, and gives the focus to the layer and the table, which only the client holds together. The pure choice of the nearest target lives in `kit_scene::focus_search`, and the target list in `kit_scene::targets`."
     },
     "game_hud": {
