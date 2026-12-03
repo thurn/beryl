@@ -307,6 +307,17 @@ impl NativeSurface {
         }
     }
 
+    /// What the text field named `name` holds, with its caret and selection, for a test that
+    /// edits it through the host's text calls.
+    #[must_use]
+    pub fn field(&mut self, name: &str) -> kit_ui::widgets::FieldState {
+        match &mut self.state {
+            State::Waiting(waiting) => waiting.0.field(name),
+            State::Running(running) => running.frames.client().field(name),
+            State::Moving => unreachable!("a phone host is never left moving"),
+        }
+    }
+
     /// The next thing the client asks of the platform, or `None`, as always before the first
     /// surface.
     pub fn next_request(&mut self) -> Option<Request> {

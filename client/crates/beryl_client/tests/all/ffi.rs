@@ -10,13 +10,18 @@ use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
 use beryl_client::ffi::{
-    BERYL_INTERFACE_MAJOR, BERYL_INTERFACE_MINOR, BERYL_MODE_MOBILE, BERYL_STATUS_FAILED,
-    BERYL_STATUS_OK, BERYL_SUSPENDED, BERYL_WAKE_NEVER, BerylConfig, beryl_client_close,
-    beryl_client_frame, beryl_client_lifecycle, beryl_client_new, beryl_client_offscreen,
-    beryl_client_status, beryl_interface_version, panic_on_next_call,
+    BERYL_BUTTON_NONE, BERYL_INTERFACE_MAJOR, BERYL_INTERFACE_MINOR, BERYL_KEY_DOWN, BERYL_KEY_UP,
+    BERYL_MODE_COMPUTER, BERYL_MODE_MOBILE, BERYL_PHASE_WHEEL, BERYL_POINTER_MOUSE,
+    BERYL_REQUEST_BEGIN_TEXT_ENTRY, BERYL_STATUS_FAILED, BERYL_STATUS_OK, BERYL_SUSPENDED,
+    BERYL_WAKE_NEVER, BERYL_WHEEL_LINES, BerylClient, BerylConfig, BerylKey, BerylPointer,
+    BerylRequest, KEY_CODES, beryl_client_close, beryl_client_frame, beryl_client_key,
+    beryl_client_lifecycle, beryl_client_new, beryl_client_next_request, beryl_client_offscreen,
+    beryl_client_paste, beryl_client_pointer_wheel, beryl_client_status, beryl_client_text_insert,
+    beryl_client_text_preedit, beryl_interface_version, field, panic_on_next_call,
 };
 use beryl_client::fixture;
 use beryl_client::frame_log::{self, InputLine};
+use kit_ui::input::KeyCode;
 
 #[allow(unsafe_code)]
 unsafe extern "C" {
@@ -280,4 +285,172 @@ fn logged_summary(dir: &std::path::Path) -> bool {
                 && frame_log::read(&entry.path()).is_ok_and(|log| log.summary.is_some())
         })
     })
+}
+
+/// The header's `BERYL_KEY_` value for `code`: its index in `KEY_CODES`.
+fn key_value(code: KeyCode) -> u32 {
+    let index = KEY_CODES.iter().position(|each| *each == code);
+    u32::try_from(index.expect("the header names the key")).expect("few keys")
+}
+
+/// Presses and releases `code` with no modifier.
+///
+/// # Safety
+///
+/// `app` must come from `beryl_client_new` and not be closed.
+#[allow(unsafe_code)]
+unsafe fn press(app: *mut BerylClient, code: u32) {
+    for phase in [BERYL_KEY_DOWN, BERYL_KEY_UP] {
+        let key = BerylKey {
+            code,
+            phase,
+            modifiers: 0,
+        };
+        // SAFETY: the caller's promise.
+        unsafe { beryl_client_key(app, key) };
+    }
+}
+
+/// The kinds of every request the app has made since the last call.
+///
+/// # Safety
+///
+/// `app` must come from `beryl_client_new` and not be closed.
+#[allow(unsafe_code)]
+unsafe fn request_kinds(app: *mut BerylClient) -> Vec<u32> {
+    let mut kinds = Vec::new();
+    let mut out = BerylRequest {
+        kind: 0,
+        haptic: 0,
+        x: 0.0,
+        y: 0.0,
+        width: 0.0,
+        height: 0.0,
+        text: std::ptr::null(),
+    };
+    // SAFETY: the caller's promise, and `out` is a writable request.
+    while unsafe { beryl_client_next_request(app, &raw mut out) } {
+        kinds.push(out.kind);
+    }
+    kinds
+}
+
+/// The start screen's seed field's text, as the app holds it.
+///
+/// # Safety
+///
+/// `app` must come from `beryl_client_new` and not be closed.
+#[allow(unsafe_code)]
+unsafe fn seed(app: *mut BerylClient) -> String {
+    // SAFETY: the caller's promise.
+    unsafe { field(app, "seed") }
+        .expect("the app has not failed")
+        .text
+}
+
+#[test]
+#[allow(unsafe_code)]
+fn a_computer_host_types_composes_and_pastes_into_the_start_screens_seed_field() {
+    let dir = folder("ffi-typing");
+    let path = CString::new(dir.to_string_lossy().as_bytes()).expect("no NUL in the path");
+    let (sender, woke) = channel::<u64>();
+    let config = BerylConfig {
+        fixture: std::ptr::null(),
+        mode: BERYL_MODE_COMPUTER,
+        wake: Some(woken),
+        context: std::ptr::from_ref(&sender).cast_mut().cast(),
+        ..replay_config(&path)
+    };
+    // SAFETY: the config's strings live for the call, and the callback's sender outlives the
+    // app, which is closed below.
+    let app = unsafe { beryl_client_new(&raw const config) };
+    assert!(!app.is_null(), "the app starts with no recording");
+    // Only a hang reaches this limit: the session's first view comes within a second.
+    woke.recv_timeout(Duration::from_secs(120))
+        .expect("the start screen's first view wakes the host");
+    let mut now = 1_000_000_000;
+    // SAFETY: `app` came from `beryl_client_new` and is used on this thread only, and each
+    // string lives for its call.
+    unsafe {
+        assert_eq!(beryl_client_offscreen(app, 1600, 900), BERYL_STATUS_OK);
+        let mut frame = || {
+            now += 16_666_667;
+            beryl_client_frame(app, now);
+        };
+        frame();
+        // Tab moves the keyboard focus through the screen's controls, and the seed field
+        // asks the host to begin text entry as it takes the focus.
+        let mut focused = false;
+        for _ in 0..40 {
+            press(app, key_value(KeyCode::Tab));
+            frame();
+            if request_kinds(app).contains(&BERYL_REQUEST_BEGIN_TEXT_ENTRY) {
+                focused = true;
+                break;
+            }
+        }
+        assert!(focused, "Tab reaches a text field");
+
+        assert_eq!(
+            beryl_client_text_insert(app, c"12".as_ptr()),
+            BERYL_STATUS_OK
+        );
+        frame();
+        assert_eq!(seed(app), "12", "typed text is inserted at the caret");
+
+        assert_eq!(
+            beryl_client_text_preedit(app, c"3".as_ptr()),
+            BERYL_STATUS_OK
+        );
+        frame();
+        assert_eq!(
+            seed(app),
+            "12",
+            "composing text is not yet part of the field's text"
+        );
+        press(app, key_value(KeyCode::Backspace));
+        frame();
+        assert_eq!(
+            seed(app),
+            "12",
+            "while an input method composes, its keys are its own"
+        );
+        assert_eq!(
+            beryl_client_text_preedit(app, c"".as_ptr()),
+            BERYL_STATUS_OK
+        );
+        press(app, key_value(KeyCode::Backspace));
+        frame();
+        assert_eq!(
+            seed(app),
+            "1",
+            "an empty preedit ends composing, so Backspace deletes again"
+        );
+
+        assert_eq!(beryl_client_paste(app, c"45".as_ptr()), BERYL_STATUS_OK);
+        frame();
+        assert_eq!(seed(app), "145", "pasted text is inserted at the caret");
+
+        let wheel = BerylPointer {
+            kind: BERYL_POINTER_MOUSE,
+            phase: BERYL_PHASE_WHEEL,
+            x: 800.0,
+            y: 450.0,
+            button: BERYL_BUTTON_NONE,
+            wheel_y: 1.0,
+            ..BerylPointer::default()
+        };
+        assert_eq!(
+            beryl_client_pointer_wheel(app, wheel, BERYL_WHEEL_LINES),
+            BERYL_STATUS_OK
+        );
+        frame();
+        assert_eq!(
+            seed(app),
+            "145",
+            "a wheel turn leaves the field's text alone"
+        );
+        assert_eq!(beryl_client_status(app), BERYL_STATUS_OK);
+        beryl_client_close(app);
+    }
 }

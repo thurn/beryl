@@ -173,6 +173,19 @@ pub unsafe fn panic_on_next_call(app: *mut BerylClient) {
     }
 }
 
+/// What the text field named `name` holds, or `None` when `app` is NULL or has failed, for the
+/// tests that type into a field through the C functions.
+///
+/// # Safety
+///
+/// `app` must be NULL or come from `beryl_client_new`, not yet closed.
+#[cfg(feature = "tools")]
+#[allow(unsafe_code)]
+pub unsafe fn field(app: *mut BerylClient, name: &str) -> Option<kit_ui::widgets::FieldState> {
+    // SAFETY: the caller's promise, passed on.
+    unsafe { with_client(app, None, |client| Some(client.surface_host.field(name))) }
+}
+
 /// A C string as Rust's, or `None` for NULL.
 ///
 /// # Safety
