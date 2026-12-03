@@ -97,6 +97,7 @@ impl Daemon {
                 hub: cloud,
                 staging,
                 scratch: base.options.home.root.join("bundles"),
+                packs: base.config.hub.mirror.as_ref().map(|m| m.url.clone()),
             }),
             base.open()?,
         )?;

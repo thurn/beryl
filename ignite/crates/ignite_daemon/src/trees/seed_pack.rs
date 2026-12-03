@@ -1,0 +1,546 @@
+//! Seeding a cloud session's checkout from a packed build that a fleet machine made of a green
+//! commit and the hub copied to a public mirror (`[hub.mirror] url`).
+//!
+//! A container starts with no build of the commit it leases, and on 2026-12-01 a container's
+//! first build of the engine's tests took 2,096 s on its 4 cores. A fleet machine on the same
+//! operating system keeps a build of each green commit with the container's Cargo settings and
+//! packs it as `cloud-target-<commit>.tar.zst`: a `zstd` tar of the repository's Cargo target
+//! directories (without `incremental/`) and `cloud-pack.json`, which names the machine's
+//! checkout (`root`), its `CARGO_HOME`, its `rustc -V`, and the modification time of every file
+//! git lists and every directory of the checkout outside the target directories. The mirror
+//! stores the pack in parts: `<name>.parts` lists each part's object name and size, one per
+//! line, and is written after every part, so a missing index means the pack is not there.
+//!
+//! [`Trees::unpack_cloud_pack`] takes the pack of the leased commit or of its nearest
+//! first-parent ancestor (at most [`ANCESTORS`] back), downloads its parts in parallel with
+//! `curl`, and unpacks it beside the checkout. Then, as a seed from another tree does
+//! (`seed.rs`), it makes the build look to Cargo as it looked on the machine that made it:
+//!
+//! - Each file whose content at the leased commit is its content at the pack's commit takes the
+//!   recorded time. Every other file (changed between the two commits, uncommitted, or not in
+//!   the pack's list) is touched now, so the units that read it are rebuilt.
+//! - Each directory takes the recorded time unless an entry directly in it was added or deleted
+//!   since (a rename is both), because several build scripts watch a directory.
+//! - The machine's checkout and `CARGO_HOME` in Cargo's dependency files and build scripts'
+//!   output are rewritten to this checkout and this machine's `CARGO_HOME`.
+//!
+//! Only then are the checkout's target directories swapped for the unpacked ones, by renames, so
+//! a failure or a killed process before the swap leaves the checkout's own build as it was. A
+//! pack built by another `rustc` is never swapped in, since Cargo would rebuild all of it.
+
+use std::collections::HashSet;
+use std::fs;
+use std::io::Read as _;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use ignite_core::ids::{Commit, TreeId};
+use ignite_git::{changed, refs, tracked};
+use serde::Deserialize;
+
+use super::Trees;
+use super::seed::{Seeding, path_pair, rewrite_target, set_modified};
+
+/// How many first-parent ancestors of the leased commit are tried for a pack after the commit
+/// itself: the fleet machine packs a green commit about every 10 minutes, so a pack this many
+/// commits back still leaves little to build.
+pub const ANCESTORS: usize = 30;
+
+/// The file at the pack's root that describes it.
+const MANIFEST: &str = "cloud-pack.json";
+
+/// The pack format this code reads.
+const VERSION: u32 = 1;
+
+/// `cloud-pack.json`.
+#[derive(Deserialize)]
+struct Manifest {
+    version: u32,
+    commit: String,
+    root: String,
+    cargo_home: String,
+    rustc: String,
+    /// Each path relative to the root, with its modification time in nanoseconds since the
+    /// epoch.
+    times: Vec<(String, u64)>,
+}
+
+/// What a pack seed did.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Outcome {
+    /// The checkout's target directories were replaced by the pack of `commit`, `behind`
+    /// first-parent commits before the leased one.
+    Unpacked {
+        commit: Commit,
+        behind: usize,
+        bytes: u64,
+        /// The target directories replaced, relative to the checkout.
+        dirs: Vec<String>,
+        /// How many files git lists that were touched now rather than given the pack's time.
+        touched: usize,
+    },
+    /// Nothing was changed, for the reason given.
+    Skipped(String),
+}
+
+/// One unpack, as [`unpack`] needs it.
+pub struct Pack<'a> {
+    /// The mirror's address, without a trailing `/`.
+    pub url: &'a str,
+    pub checkout: &'a Path,
+    /// The directories of the checkout that may be Cargo target directories; those the pack
+    /// holds are replaced.
+    pub dirs: &'a [String],
+    /// `rustc -V` here.
+    pub rustc: &'a str,
+    /// This machine's `CARGO_HOME`.
+    pub cargo_home: &'a Path,
+    /// The commit the checkout's build was recorded at, if any.
+    pub built: Option<&'a Commit>,
+}
+
+impl Trees {
+    /// Replaces `tree`'s Cargo target directories with the mirror's pack nearest its checked-out
+    /// commit, while every build in the tree waits ([`super::wait_until_seeded`]), and records
+    /// the pack's commit as the tree's build. `Err` says why nothing was unpacked, and the tree
+    /// then builds as it would have.
+    pub fn unpack_cloud_pack(&self, tree: &TreeId, url: &str) -> Result<Outcome, String> {
+        let checkout = self
+            .path(tree)
+            .ok_or_else(|| format!("tree {tree} has no path"))?;
+        let _seeding = Seeding::start(checkout.clone(), tree.clone());
+        let _step = crate::steps::during("unpacking the cloud build pack");
+        let built = self
+            .row(tree)
+            .ok()
+            .and_then(|row| row.built_commit)
+            .and_then(|commit| Commit::new(&commit).ok());
+        let rustc = rustc_version(&checkout)?;
+        let outcome = unpack(&Pack {
+            url: url.trim_end_matches('/'),
+            checkout: &checkout,
+            dirs: &self.inner.config.keep.get(),
+            rustc: &rustc,
+            cargo_home: &cargo_home()?,
+            built: built.as_ref(),
+        })?;
+        if let Outcome::Unpacked { commit, .. } = &outcome {
+            self.inner.builds.forget(tree);
+            self.record_build(tree, commit)
+                .map_err(|error| error.to_string())?;
+        }
+        Ok(outcome)
+    }
+}
+
+/// Finds, checks and unpacks the pack for `pack.checkout`'s commit. See the module
+/// documentation.
+pub fn unpack(pack: &Pack) -> Result<Outcome, String> {
+    let checkout = pack.checkout;
+    let leased = refs::head(checkout).map_err(|e| e.to_string())?;
+    let Some(found) = find(pack.url, checkout, &leased)? else {
+        return Ok(Outcome::Skipped(format!(
+            "the mirror has no pack of {leased} or of its {ANCESTORS} first-parent ancestors"
+        )));
+    };
+    if let Some(built) = pack.built
+        && refs::is_ancestor(checkout, &found.commit, built).unwrap_or(false)
+    {
+        return Ok(Outcome::Skipped(format!(
+            "the checkout's build, at {built}, is as new as the pack of {}",
+            found.commit
+        )));
+    }
+    let staging = staging(checkout);
+    clear(&staging)?;
+    let result = unpack_in(pack, &found, &staging);
+    let _ = fs::remove_dir_all(&staging);
+    result
+}
+
+/// [`unpack`] once a pack is found, using `staging` beside the checkout.
+fn unpack_in(pack: &Pack, found: &Found, staging: &Path) -> Result<Outcome, String> {
+    let checkout = pack.checkout;
+    let file = staging.join("pack.tar.zst");
+    let bytes = download(pack.url, &found.parts, &file)?;
+    let new = staging.join("new");
+    fs::create_dir_all(&new).map_err(|e| format!("{}: {e}", new.display()))?;
+    extract(&file, &new)?;
+    let _ = fs::remove_file(&file);
+    let text = fs::read_to_string(new.join(MANIFEST))
+        .map_err(|e| format!("the pack has no readable {MANIFEST}: {e}"))?;
+    let manifest: Manifest =
+        serde_json::from_str(&text).map_err(|e| format!("the pack's {MANIFEST}: {e}"))?;
+    if manifest.version != VERSION {
+        return Ok(Outcome::Skipped(format!(
+            "the pack is version {}, and this reads version {VERSION}",
+            manifest.version
+        )));
+    }
+    if manifest.commit != found.commit.as_str() {
+        return Err(format!(
+            "the pack named for {} says it was built at {}",
+            found.commit, manifest.commit
+        ));
+    }
+    if manifest.rustc.trim() != pack.rustc.trim() {
+        return Ok(Outcome::Skipped(format!(
+            "the pack was built by {}, and this checkout has {}",
+            manifest.rustc.trim(),
+            pack.rustc.trim()
+        )));
+    }
+    let dirs: Vec<String> = outermost(pack.dirs)
+        .into_iter()
+        .filter(|dir| new.join(dir).is_dir())
+        .collect();
+    if dirs.is_empty() {
+        return Err("the pack holds none of the checkout's target directories".to_owned());
+    }
+    let pairs = [
+        path_pair(Path::new(manifest.root.trim_end_matches('/')), checkout),
+        path_pair(
+            Path::new(manifest.cargo_home.trim_end_matches('/')),
+            pack.cargo_home,
+        ),
+    ];
+    for dir in &dirs {
+        rewrite_target(&new.join(dir), &pairs).map_err(|e| format!("rewriting {dir}: {e}"))?;
+    }
+    // Everything git says is read before the checkout is touched.
+    let times = times(checkout, &found.commit, &manifest)?;
+    let old = staging.join("old");
+    for dir in &dirs {
+        let (from, aside) = (checkout.join(dir), old.join(dir));
+        if from.exists() {
+            fs::create_dir_all(aside.parent().unwrap_or(&old))
+                .and_then(|()| fs::rename(&from, &aside))
+                .map_err(|e| format!("moving {dir} aside: {e}"))?;
+        }
+    }
+    for dir in &dirs {
+        let to = checkout.join(dir);
+        if let Some(parent) = to.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        fs::rename(new.join(dir), &to).map_err(|e| format!("moving the pack's {dir} in: {e}"))?;
+    }
+    let touched = times.iter().filter(|(_, time)| time.is_none()).count();
+    let now = SystemTime::now();
+    for (path, time) in &times {
+        set_modified(&checkout.join(path), time.unwrap_or(now))
+            .map_err(|e| format!("setting the time of {path}: {e}"))?;
+    }
+    Ok(Outcome::Unpacked {
+        commit: found.commit.clone(),
+        behind: found.behind,
+        bytes,
+        dirs,
+        touched,
+    })
+}
+
+/// A pack the mirror holds.
+struct Found {
+    commit: Commit,
+    behind: usize,
+    /// Each part's object name and size, in order.
+    parts: Vec<(String, u64)>,
+}
+
+/// The pack name of `commit`.
+fn name(commit: &Commit) -> String {
+    format!("cloud-target-{commit}.tar.zst")
+}
+
+/// The pack of `leased` or of its nearest first-parent ancestor that the mirror at `url` holds.
+fn find(url: &str, checkout: &Path, leased: &Commit) -> Result<Option<Found>, String> {
+    let commits =
+        refs::first_parents(checkout, leased, ANCESTORS + 1).map_err(|e| e.to_string())?;
+    for (behind, commit) in commits.into_iter().enumerate() {
+        let name = name(&commit);
+        let Some(index) = fetch(&format!("{url}/{name}.parts")) else {
+            continue;
+        };
+        let parts = parse_index(&name, &index)?;
+        return Ok(Some(Found {
+            commit,
+            behind,
+            parts,
+        }));
+    }
+    Ok(None)
+}
+
+/// The text at `url`, or `None` when `curl` cannot fetch it.
+fn fetch(url: &str) -> Option<String> {
+    let out = Command::new("curl")
+        .args(["-fsS", "--retry", "2", url])
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// The parts that the index of the pack `name` lists, each `<object name> <bytes>`.
+fn parse_index(name: &str, index: &str) -> Result<Vec<(String, u64)>, String> {
+    let prefix = format!("{name}.part-");
+    let parts: Vec<(String, u64)> = index
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| {
+            let (part, bytes) = line
+                .trim()
+                .split_once(' ')
+                .ok_or_else(|| format!("the index of {name} has the line {line:?}"))?;
+            let ok = part.strip_prefix(&prefix).is_some_and(|rest| {
+                !rest.is_empty() && rest.chars().all(|c| c.is_ascii_alphanumeric())
+            });
+            if !ok {
+                return Err(format!("the index of {name} names the part {part:?}"));
+            }
+            let bytes = bytes
+                .trim()
+                .parse()
+                .map_err(|_| format!("the index of {name} gives {part} the size {bytes:?}"))?;
+            Ok((part.to_owned(), bytes))
+        })
+        .collect::<Result<_, _>>()?;
+    if parts.is_empty() {
+        return Err(format!("the index of {name} lists no parts"));
+    }
+    Ok(parts)
+}
+
+/// Downloads `parts` from `url` in parallel and joins them, in order, into `file`. Returns its
+/// size.
+fn download(url: &str, parts: &[(String, u64)], file: &Path) -> Result<u64, String> {
+    let dir = file.parent().unwrap_or(Path::new("."));
+    let spawned: Vec<(PathBuf, u64, std::io::Result<Child>)> = parts
+        .iter()
+        .map(|(part, bytes)| {
+            let to = dir.join(part);
+            let child = Command::new("curl")
+                .args(["-fsS", "--retry", "2", "-o"])
+                .arg(&to)
+                .arg(format!("{url}/{part}"))
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped())
+                .spawn();
+            (to, *bytes, child)
+        })
+        .collect();
+    let mut failures = Vec::new();
+    let mut downloaded = Vec::new();
+    for (to, bytes, child) in spawned {
+        let named = to.file_name().map_or_else(String::new, |n| {
+            n.to_string_lossy().into_owned()
+        });
+        match child.and_then(Child::wait_with_output) {
+            Ok(out) if out.status.success() => {
+                let got = fs::metadata(&to).map_or(0, |m| m.len());
+                if got == bytes {
+                    downloaded.push(to);
+                } else {
+                    failures.push(format!("{named} is {got} bytes, not {bytes}"));
+                }
+            }
+            Ok(out) => failures.push(format!(
+                "{named}: curl {}: {}",
+                out.status,
+                String::from_utf8_lossy(&out.stderr).trim()
+            )),
+            Err(error) => failures.push(format!("{named}: curl: {error}")),
+        }
+    }
+    if !failures.is_empty() {
+        return Err(format!("downloading the pack: {}", failures.join("; ")));
+    }
+    let mut out = fs::File::create(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let mut total = 0;
+    for part in downloaded {
+        let mut input = fs::File::open(&part).map_err(|e| format!("{}: {e}", part.display()))?;
+        total += std::io::copy(&mut input, &mut out).map_err(|e| format!("joining parts: {e}"))?;
+        let _ = fs::remove_file(&part);
+    }
+    Ok(total)
+}
+
+/// Unpacks the `zstd` tar `file` into `into`, as `zstd -d | tar -x`.
+fn extract(file: &Path, into: &Path) -> Result<(), String> {
+    let mut zstd = Command::new("zstd")
+        .args(["-d", "-c", "-q"])
+        .arg(file)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("zstd: {e}"))?;
+    let stdout = zstd.stdout.take().ok_or("zstd gave no output")?;
+    let tar = Command::new("tar")
+        .args(["-x", "-f", "-", "-C"])
+        .arg(into)
+        .stdin(stdout)
+        .output()
+        .map_err(|e| format!("tar: {e}"))?;
+    let mut zstd_err = String::new();
+    if let Some(mut stderr) = zstd.stderr.take() {
+        let _ = stderr.read_to_string(&mut zstd_err);
+    }
+    let zstd_status = zstd.wait().map_err(|e| format!("zstd: {e}"))?;
+    if !zstd_status.success() {
+        return Err(format!("zstd {zstd_status}: {}", zstd_err.trim()));
+    }
+    if !tar.status.success() {
+        return Err(format!(
+            "tar {}: {}",
+            tar.status,
+            String::from_utf8_lossy(&tar.stderr).trim()
+        ));
+    }
+    Ok(())
+}
+
+/// The time each path of the checkout gets, relative to the checkout: the pack's recorded time,
+/// or `None` for the present time. See the module documentation for which is which.
+fn times(
+    checkout: &Path,
+    built: &Commit,
+    manifest: &Manifest,
+) -> Result<Vec<(String, Option<SystemTime>)>, String> {
+    let git = |e: ignite_core::traits::Error| e.to_string();
+    let leased = refs::head(checkout).map_err(git)?;
+    let uncommitted = changed::uncommitted(checkout).map_err(git)?;
+    let mut differing: HashSet<String> = changed::between(checkout, built, &leased)
+        .map_err(git)?
+        .into_iter()
+        .collect();
+    differing.extend(uncommitted.iter().cloned());
+    let recorded: std::collections::HashMap<&str, u64> = manifest
+        .times
+        .iter()
+        .map(|(path, nanos)| (normal(path), *nanos))
+        .collect();
+    let at = |nanos: u64| UNIX_EPOCH + Duration::from_nanos(nanos);
+    // An entry added to or deleted from a directory changes that directory's time, and that of
+    // each directory above it up to one that both the pack and the checkout have.
+    let mut moved = HashSet::new();
+    let added_or_deleted = changed::added_or_deleted(checkout, built, &leased).map_err(git)?;
+    for path in added_or_deleted.iter().chain(&uncommitted) {
+        let mut dir = parent(path);
+        loop {
+            moved.insert(dir.to_owned());
+            if dir.is_empty()
+                || (recorded.contains_key(dir) && checkout.join(dir).is_dir())
+            {
+                break;
+            }
+            dir = parent(dir);
+        }
+    }
+    let mut times = Vec::new();
+    let mut files = HashSet::new();
+    for file in tracked::files(checkout).map_err(git)? {
+        match fs::symlink_metadata(checkout.join(&file)) {
+            Ok(meta) if meta.is_file() => {}
+            _ => continue,
+        }
+        let time = match recorded.get(file.as_str()) {
+            Some(nanos) if !differing.contains(&file) => Some(at(*nanos)),
+            _ => None,
+        };
+        files.insert(file.clone());
+        times.push((file, time));
+    }
+    for (path, nanos) in &manifest.times {
+        let path = normal(path);
+        if files.contains(path) {
+            continue;
+        }
+        let full = checkout.join(path);
+        match fs::symlink_metadata(&full) {
+            Ok(meta) if meta.is_dir() => {}
+            _ => continue,
+        }
+        let time = (!moved.contains(path)).then(|| at(*nanos));
+        times.push((path.to_owned(), time));
+    }
+    Ok(times)
+}
+
+/// `path` with no leading `./` or trailing `/`, and the root as the empty path.
+fn normal(path: &str) -> &str {
+    let path = path.trim_end_matches('/');
+    let path = path.strip_prefix("./").unwrap_or(path);
+    if path == "." { "" } else { path }
+}
+
+/// The directory holding `path`, the root being the empty path.
+fn parent(path: &str) -> &str {
+    path.rfind('/').map_or("", |at| &path[..at])
+}
+
+/// The directories of `dirs` that lie inside no other of them.
+fn outermost(dirs: &[String]) -> Vec<String> {
+    dirs.iter()
+        .filter(|dir| {
+            !dirs
+                .iter()
+                .any(|outer| outer != *dir && dir.starts_with(&format!("{outer}/")))
+        })
+        .cloned()
+        .collect()
+}
+
+/// The directory beside the checkout where a pack is downloaded and unpacked: on the same
+/// volume, so the unpacked directories move in by rename, and outside the worktree.
+fn staging(checkout: &Path) -> PathBuf {
+    let name = checkout
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    checkout.with_file_name(format!(".{name}.cloud-pack"))
+}
+
+/// Empties `staging`, which a process killed during an earlier unpack may have left full.
+fn clear(staging: &Path) -> Result<(), String> {
+    match fs::remove_dir_all(staging) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            return Err(format!("{}: {error}", staging.display()));
+        }
+        _ => {}
+    }
+    fs::create_dir_all(staging).map_err(|e| format!("{}: {e}", staging.display()))
+}
+
+/// `rustc -V` in the checkout, whose toolchain file may choose the compiler.
+fn rustc_version(checkout: &Path) -> Result<String, String> {
+    let out = Command::new("rustc")
+        .arg("-V")
+        .current_dir(checkout)
+        .output()
+        .map_err(|e| format!("rustc -V: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "rustc -V: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned())
+}
+
+/// This machine's `CARGO_HOME`: the variable, or `.cargo` in the home directory.
+fn cargo_home() -> Result<PathBuf, String> {
+    if let Some(home) = std::env::var_os("CARGO_HOME").filter(|h| !h.is_empty()) {
+        return Ok(PathBuf::from(home));
+    }
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(|home| PathBuf::from(home).join(".cargo"))
+        .ok_or_else(|| "neither CARGO_HOME nor HOME is set".to_owned())
+}
+
+#[cfg(test)]
+#[path = "seed_pack_tests.rs"]
+mod tests;

@@ -41,6 +41,7 @@ mod reset;
 mod retire;
 pub(crate) mod root;
 mod seed;
+mod seed_pack;
 mod setup;
 mod slots;
 mod status;
@@ -68,6 +69,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 
 pub(crate) use elastic::ticket_tree_number;
+pub use seed_pack::Outcome as PackOutcome;
 pub use seed::{Seeding, wait_for_seed_on_disk, wait_until_seeded, wait_until_seeded_or};
 pub use setup::Unfinished;
 pub(crate) use slots::{

@@ -35,6 +35,30 @@ pub fn between(repo: &Path, from: &Commit, to: &Commit) -> Result<Vec<String>> {
     Ok(paths)
 }
 
+/// The paths added or deleted between `from` and `to`, sorted. A renamed file appears as the
+/// deletion of its old path and the addition of its new one.
+pub fn added_or_deleted(repo: &Path, from: &Commit, to: &Commit) -> Result<Vec<String>> {
+    let out = cmd::run(
+        repo,
+        [
+            "diff",
+            "--name-only",
+            "-z",
+            "--no-renames",
+            "--diff-filter=AD",
+            from.as_str(),
+            to.as_str(),
+        ],
+    )?;
+    let mut paths: Vec<String> = out
+        .split('\0')
+        .filter(|p| !p.is_empty())
+        .map(str::to_owned)
+        .collect();
+    paths.sort();
+    Ok(paths)
+}
+
 /// Paths among `files` whose changes between `from` and `to` touch only test-only code in a
 /// Rust source file (`#[cfg(test)]` items, comments, or whitespace). Added or deleted files
 /// are not reported as test-only.

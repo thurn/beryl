@@ -4689,6 +4689,34 @@ snapshot, which makes the rerun free again. `[capabilities.paths]` makes
 `tools/cloud/**` need `fleet`, because a change there is proved only in a real
 container.
 
+**The build pack.** A container's first build of the engine's tests took
+2,096 s on its 4 cores, so the cloud `ignite start` of a compiling ticket starts
+from a build that a fleet machine on the same operating system made. That
+machine builds each green commit with the container's Cargo settings and packs
+the repository's Cargo target directories, without `incremental/`, as the hub
+artifact `cloud-target-<commit>.tar.zst`. The pack also holds `cloud-pack.json`,
+which names the machine's checkout (`root`), its `CARGO_HOME`, its `rustc -V`,
+and the modification time of every file git lists and every directory of the
+checkout. The hub copies the pack to `[hub.mirror] url` in parts, listed by
+`<name>.parts`. The lease tries the pack of the leased commit and then of each
+first-parent ancestor, up to 30 commits back, and takes the first the mirror
+holds. It downloads the parts in parallel with `curl` and unpacks them with
+`zstd -d | tar -x` in a directory beside the checkout. It then sets times so
+that Cargo sees what it saw on the machine that made the pack. A file whose
+content at the leased commit is its content at the pack's commit takes the
+recorded time, and every other file is touched now. A directory takes the
+recorded time unless an entry directly in it was added or deleted since. Two
+path pairs are rewritten in Cargo's dependency files and build scripts' output,
+as a seed from another tree does: the pack's `root` becomes the checkout, and
+its `CARGO_HOME` becomes this machine's (`$HOME/.cargo` when unset). Only then
+are the checkout's target directories swapped for the unpacked ones by renames.
+The unpack runs before `ignite start` returns, about a minute, because the
+session's daemon ends with the command that started it, and builds in that
+daemon wait for it. It changes nothing, and leaves a normal cold build, when no
+pack is found, when the checkout's recorded build is as new as the pack, when
+the pack's `rustc` differs from the checkout's, and on any failure. Each outcome
+is a line on the command's output that starts with `ignite: checkout`.
+
 **Tokens and routes.** The first command is
 `ignite start <ticket> --cloud-code <code> --cloud-hub <listener>`. It trades
 the one-time code at `POST /cloud/v1/exchange` and saves the two tokens it gets

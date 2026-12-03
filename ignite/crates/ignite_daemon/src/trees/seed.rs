@@ -608,7 +608,7 @@ impl Trees {
 }
 
 /// The two roots as path prefixes, each ending in `/`.
-fn path_pair(from: &Path, to: &Path) -> (Vec<u8>, Vec<u8>) {
+pub(super) fn path_pair(from: &Path, to: &Path) -> (Vec<u8>, Vec<u8>) {
     let prefix = |path: &Path| format!("{}/", path.to_string_lossy()).into_bytes();
     (prefix(from), prefix(to))
 }
@@ -644,7 +644,7 @@ fn remove(path: &Path) -> io::Result<()> {
 /// Sets a file's modification time. Cargo leaves some outputs read-only, and `fs::copy` keeps
 /// that mode, so the file is made writable for the moment Windows needs to open it for writing
 /// attributes. Elsewhere an open for reading is enough.
-fn set_modified(path: &Path, time: SystemTime) -> io::Result<()> {
+pub(super) fn set_modified(path: &Path, time: SystemTime) -> io::Result<()> {
     #[cfg(unix)]
     {
         File::open(path)?.set_modified(time)
@@ -674,7 +674,7 @@ fn set_modified(path: &Path, time: SystemTime) -> io::Result<()> {
 /// Rewrites the donor's paths to the tree's in the Cargo target directory `target`: in each
 /// unit's dependency files and each build script's recorded output. A dependency file that
 /// cannot be rewritten has its unit's fingerprint folder deleted, so the unit is rebuilt.
-fn rewrite_target(target: &Path, pairs: &[(Vec<u8>, Vec<u8>)]) -> io::Result<()> {
+pub(super) fn rewrite_target(target: &Path, pairs: &[(Vec<u8>, Vec<u8>)]) -> io::Result<()> {
     for profile in profile_dirs(target) {
         for unit in read_dir_paths(&profile.join(".fingerprint")) {
             for file in read_dir_paths(&unit) {

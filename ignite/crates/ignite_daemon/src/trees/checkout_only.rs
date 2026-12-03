@@ -1,6 +1,9 @@
 //! A machine whose main checkout is its one tree, as a cloud session's container is: the
 //! checkout is the only ticket tree, and a landing gates in it because there is no landing tree
-//! (see `crate::land::passes`). No worktree is added, nothing is seeded or prebuilt, and the
+//! (see `crate::land::passes`). No worktree is added and nothing is prebuilt. No other tree's
+//! build is copied in, since there is no other tree, but a cloud session's lease for a compiling
+//! ticket replaces the checkout's Cargo target directories with a packed build of a green commit
+//! from the hub's mirror (`seed_pack.rs`, started by `crate::cloud_trees`). After that the
 //! checkout's own build directories are the build every check reuses.
 //!
 //! The checkout is the container's working copy, where the session's own files may sit, so a

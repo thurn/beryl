@@ -1420,5 +1420,10 @@
     "label": "The landing gate runs one check of each close that recently recorded a product catch in the change's areas, not every check the close stamped, and ignores closes that stamped several families. A one-line game_hud change had run 59 such interface checks from 24 closes outside the gate's budget",
     "metric": "bead.lead-minutes",
     "expect": "down"
+  },
+  {
+    "label": "A cloud session's `ignite start` for a compiling ticket unpacks a fleet machine's packed engine and Ignite build of a nearby green commit from the hub's R2 mirror, with the pack's file times and paths fitted to the container's checkout, so the container's first check builds only what changed instead of a 2,096 s cold build",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

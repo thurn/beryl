@@ -6,6 +6,12 @@
 //! which the hub's own machine pushes to the ticket's saved-work ref, and nothing here deletes
 //! the saved-work ref after a landing or a close: the hub's machine does that. Freeing the
 //! checkout leaves its files and processes alone, since the session itself works there.
+//!
+//! A lease for a compiling ticket first replaces the checkout's Cargo target directories with
+//! the mirror's packed build of a green commit near the leased one (`crate::trees::seed_pack`).
+//! It does so before the lease returns, not on a thread of its own as a tree seed does, because
+//! the session's daemon ends with the command that started it: a thread still unpacking when
+//! `ignite start` exited would be killed with it.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -28,6 +34,9 @@ pub struct CloudTreeDesk {
     pub staging: String,
     /// The folder a bundle is written to while it is sent.
     pub scratch: std::path::PathBuf,
+    /// The address of the mirror that holds packed builds (`[hub.mirror] url`); none unpacks
+    /// nothing.
+    pub packs: Option<String>,
 }
 
 impl TreeDesk for CloudTreeDesk {
@@ -40,8 +49,15 @@ impl TreeDesk for CloudTreeDesk {
         files: &[String],
         start: &Request,
     ) -> Result<Lease> {
-        self.inner
-            .lease(ticket, session, tip, compiles, files, start)
+        let lease = self
+            .inner
+            .lease(ticket, session, tip, compiles, files, start)?;
+        if compiles
+            && let (Lease::Leased(leased), Some(url)) = (&lease, &self.packs)
+        {
+            self.unpack(&leased.tree, url);
+        }
+        Ok(lease)
     }
 
     /// Commits whatever the checkout holds as [`ignite_git::save`] does, and sends the commits
@@ -92,6 +108,37 @@ impl TreeDesk for CloudTreeDesk {
 
     fn set_ticket(&self, tree: &TreeId, ticket: &TicketId) -> Result<()> {
         self.inner.set_ticket(tree, ticket)
+    }
+}
+
+impl CloudTreeDesk {
+    /// Unpacks the mirror's build pack into `tree` and says what happened on the session's
+    /// output. A failure leaves the tree to build from what it holds.
+    fn unpack(&self, tree: &TreeId, url: &str) {
+        let started = std::time::Instant::now();
+        match self.trees.unpack_cloud_pack(tree, url) {
+            Ok(trees::PackOutcome::Unpacked {
+                commit,
+                behind,
+                bytes,
+                dirs,
+                touched,
+            }) => eprintln!(
+                "ignite: {tree} starts from the cloud build pack of {commit} ({behind} commits \
+                 behind, {:.0} MB): replaced {}, and {touched} files differ from the pack's, in \
+                 {:.1} s",
+                bytes as f64 / 1e6,
+                dirs.join(", "),
+                started.elapsed().as_secs_f64(),
+            ),
+            Ok(trees::PackOutcome::Skipped(reason)) => {
+                eprintln!("ignite: {tree} did not unpack a cloud build pack: {reason}");
+            }
+            Err(error) => eprintln!(
+                "ignite: {tree} did not unpack a cloud build pack, so it builds from what it \
+                 holds: {error}"
+            ),
+        }
     }
 }
 
