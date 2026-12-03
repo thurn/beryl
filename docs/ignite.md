@@ -4669,12 +4669,12 @@ whose files feed families a container does not run, except a regression ticket,
 which must run the family that regressed. The native app's families, which run
 only on macOS and Windows, take every engine file as input, so until 2026-12-02,
 when dispatch asked the cloud to run every family a ticket's files feed, no
-ticket that named an engine file was offered to it. That list held the families a research spike happened to
-run, and it left out the commit subject, Markdown and generated-file checks, the
-card text check and Pyre, all of which run on Linux.
-`defer_platforms = ["linux"]` on a family does not keep it out of a container's
-landing gate: it only means tip verification does not wait for a Linux fleet
-machine, since none exists.
+ticket that named an engine file was offered to it. That list held the families
+a research spike happened to run, and it left out the commit subject, Markdown
+and generated-file checks, the card text check and Pyre, all of which run on
+Linux. `defer_platforms = ["linux"]` on a family does not keep it out of a
+container's landing gate: it only means tip verification does not wait for a
+Linux fleet machine, since none exists.
 
 **Delegated commands.** Some commands only read files that exist on fleet
 machines, such as an index of recordings. `[pool.cloud.delegates.<name>]` lists
