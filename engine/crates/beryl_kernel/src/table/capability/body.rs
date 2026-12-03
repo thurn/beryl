@@ -4,8 +4,9 @@
 
 use beryl_card::{Behavior, Effect, Keywords, Objects};
 
+use super::face::{counter_capabilities, keyword_grants};
 use super::facts::facts_read_by_rule;
-use super::{Capabilities, Capability, counter_capabilities, keyword_grants};
+use super::{Capabilities, Capability};
 use crate::rule_changes::RuleKind;
 
 /// The capabilities needed by the instructions a spell or ability can carry out.
