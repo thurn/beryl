@@ -24,16 +24,6 @@ impl Motion<'_> {
         still: bool,
     ) {
         let place_changed = self.follower_place_change(slot);
-        if self.show_or_hide(slot, number, own) {
-            self.record_follower_place(slot, own.to, number, place_changed);
-            return;
-        }
-        let before = self
-            .rests
-            .rests
-            .get(slot)
-            .and_then(Option::as_ref)
-            .map(|rest| &rest.pose);
         let after = self.fresh.rests.get(slot).and_then(Option::as_ref);
         let regroup = regroup.filter(|_| {
             after.is_some_and(|rest| {
@@ -46,6 +36,22 @@ impl Motion<'_> {
                 )
             })
         });
+        // A card that goes into or out of a scrolled window without moving changes at the end
+        // of the slide that closes up the cards around it, not at the end of the step: the
+        // slide can end earlier, and until then a card that is leaving the window lies under
+        // the card that slides into its place.
+        let changes_at = self.slide_room(slot, own, regroup.unwrap_or(room)).to;
+        if self.show_or_hide(slot, number, changes_at) {
+            self.record_follower_place(slot, own.to, number, place_changed);
+            return;
+        }
+        let before = self
+            .rests
+            .rests
+            .get(slot)
+            .and_then(Option::as_ref)
+            .map(|rest| &rest.pose);
+        let after = self.fresh.rests.get(slot).and_then(Option::as_ref);
         let after = after.map(|rest| &rest.pose);
         if still && regroup.is_none() {
             if let Some((segment, cause)) =

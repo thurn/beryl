@@ -17,7 +17,7 @@
 use super::super::record::{Cause, SegmentRecord};
 use super::Motion;
 use super::room::only_height;
-use crate::verbs::{self, Interval};
+use crate::verbs;
 use beryl_protocol::protocol::ZoneName;
 use game_table::table::{Place, Placement, Rest};
 use kit_base::pose::{Pose, Segment, StepTime};
@@ -85,13 +85,13 @@ impl Motion<'_> {
         self.hide_on_arrival(slot);
     }
 
-    /// Hides the object in `slot` as the `number`th step, played over `own`, ends, if the step
+    /// Hides the object in `slot` at `at`, when the `number`th step's slides end, if the step
     /// leaves it outside its container's window where it stands in view (`shown_or_hidden`),
     /// or shows it then if the step brings it into view there; says whether it did. Such a card
     /// takes no slide, which would hold its beat open for a move that goes nowhere. On the
     /// phone layout, as each Storm copy went on the stack, the item it pushed out of the
     /// stack's five places stayed drawn under the item that took its place.
-    pub(super) fn show_or_hide(&mut self, slot: usize, number: usize, own: Interval) -> bool {
+    pub(super) fn show_or_hide(&mut self, slot: usize, number: usize, at: u64) -> bool {
         let before = self.rests.rests.get(slot).and_then(Option::as_ref);
         let after = self.fresh.rests.get(slot).and_then(Option::as_ref);
         let Some(after) = after.filter(|&after| shown_or_hidden(before, Some(after))) else {
@@ -106,10 +106,10 @@ impl Motion<'_> {
             opacity,
             ..after.pose
         };
-        let from = self.pose(slot, own.to);
+        let from = self.pose(slot, at);
         self.push(
             slot,
-            verbs::instant(from, to, own.to),
+            verbs::instant(from, to, at),
             Cause::Change(number),
         );
         true
