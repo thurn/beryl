@@ -94,7 +94,7 @@ impl Measure {
     }
 
     fn view(&mut self, view: &PlayerView, log: &mut Logged) -> Value {
-        log.take(view);
+        log.take(view, &self.english);
         let zones: Vec<_> = zone_groups(view)
             .iter()
             .map(|groups| {

@@ -6,6 +6,9 @@
 
 use std::collections::BTreeMap;
 
+use game_table::words::Words;
+
+use beryl_messages::Msg;
 use beryl_protocol::protocol::{
     Counter, GameEvent, LossReason, ObjectId, ObjectView, OutcomeView, PlayerState, PlayerView,
     Side, StackItem, Status, Step, TargetRef, Why, ZoneName,
@@ -50,25 +53,33 @@ pub fn learn_names(names: &mut Names, view: &PlayerView) {
     }
 }
 
-const fn who(side: Side) -> &'static str {
+/// A player as the subject of a line.
+fn who(side: Side) -> Msg {
     match side {
-        Side::You => "You",
-        Side::Opponent => "Opponent",
+        Side::You => Msg::log_who_you(),
+        Side::Opponent => Msg::log_who_opponent(),
     }
 }
 
 /// A player as the object of a sentence.
-const fn whom(side: Side) -> &'static str {
+fn whom(side: Side) -> Msg {
     match side {
-        Side::You => "you",
-        Side::Opponent => "Opponent",
+        Side::You => Msg::log_whom_you(),
+        Side::Opponent => Msg::log_whom_opponent(),
     }
 }
 
-const fn whose(side: Side) -> &'static str {
+fn whose(side: Side) -> Msg {
     match side {
-        Side::You => "your",
-        Side::Opponent => "Opponent's",
+        Side::You => Msg::log_whose_you(),
+        Side::Opponent => Msg::log_whose_opponent(),
+    }
+}
+
+fn their(side: Side) -> Msg {
+    match side {
+        Side::You => Msg::log_their_you(),
+        Side::Opponent => Msg::log_their_opponent(),
     }
 }
 
@@ -76,16 +87,6 @@ fn player(view: &PlayerView, side: Side) -> &PlayerState {
     match side {
         Side::You => &view.players.you,
         Side::Opponent => &view.players.opponent,
-    }
-}
-
-/// "A", "A and B", "A, B and C".
-#[must_use]
-pub fn listed(items: &[String]) -> String {
-    match items {
-        [] => String::new(),
-        [one] => one.clone(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
     }
 }
 
@@ -102,32 +103,15 @@ pub fn counter_name(kind: Counter) -> String {
     }
 }
 
-/// How a player lost, after "lost the game".
-fn loss(reason: LossReason, life: i32) -> String {
+/// How a player lost, as the sentence of that loss.
+fn lost_game(reason: Option<LossReason>, side: Side, life: i32) -> Msg {
+    let who = who(side);
     match reason {
-        LossReason::Life => format!(" at {life} life"),
-        LossReason::Library => " drawing from an empty library".to_owned(),
-        LossReason::Effect => " to a card's effect".to_owned(),
-        LossReason::Concede => " by conceding".to_owned(),
-    }
-}
-
-fn counters(n: u8, kind: Counter) -> String {
-    let count = if n == 1 {
-        "a".to_owned()
-    } else {
-        n.to_string()
-    };
-    let plural = if n == 1 { "" } else { "s" };
-    format!("{count} {} counter{plural}", counter_name(kind))
-}
-
-/// A loyalty ability's cost as its card prints it: "+1", "0", "−3".
-fn loyalty_cost(n: i8) -> String {
-    match n {
-        n if n > 0 => format!("+{n}"),
-        n if n < 0 => format!("\u{2212}{}", -i16::from(n)),
-        _ => "0".to_owned(),
+        None => Msg::log_lost_game(who),
+        Some(LossReason::Life) => Msg::log_lost_game_life(who, i64::from(life)),
+        Some(LossReason::Library) => Msg::log_lost_game_library(who),
+        Some(LossReason::Effect) => Msg::log_lost_game_effect(who),
+        Some(LossReason::Concede) => Msg::log_lost_game_concede(who),
     }
 }
 
@@ -173,10 +157,11 @@ fn loyalty_paid(events: &[GameEvent]) -> Vec<usize> {
 /// What `view`'s events say happened, oldest first, as the web's `logLines`. `names` names the
 /// cards it no longer shows (`learn_names` of the views before, and of this one).
 #[must_use]
-pub fn log_lines(view: &PlayerView, names: &Names) -> Vec<LogLine> {
+pub fn log_lines(view: &PlayerView, names: &Names, words: &Words) -> Vec<LogLine> {
     let mut lines = Lines {
         view,
         names,
+        words,
         out: Vec::new(),
     };
     let paid = loyalty_paid(&view.events);
@@ -192,6 +177,7 @@ pub fn log_lines(view: &PlayerView, names: &Names) -> Vec<LogLine> {
 struct Lines<'a> {
     view: &'a PlayerView,
     names: &'a Names,
+    words: &'a Words,
     out: Vec<LogLine>,
 }
 
@@ -200,8 +186,13 @@ impl Lines<'_> {
         self.view.objects.iter().find(|object| object.slot == slot)
     }
 
+    /// `msg` as text.
+    fn text(&self, msg: &Msg) -> String {
+        self.words.format(msg)
+    }
+
     fn name(&self, slot: ObjectId) -> String {
-        (self.names.get(&slot)).map_or_else(|| "a card".to_owned(), Clone::clone)
+        (self.names.get(&slot)).map_or_else(|| self.text(&Msg::log_a_card()), Clone::clone)
     }
 
     fn named(&self, slot: ObjectId) -> bool {
@@ -219,35 +210,37 @@ impl Lines<'_> {
     }
 
     /// An ability on the stack is named by the face it is printed on.
-    fn ability(&self, place: u16) -> String {
+    fn ability(&self, place: u16) -> Msg {
         match self.view.stack.get(usize::from(place)) {
-            Some(StackItem::Ability { name, .. }) => format!("{name}'s ability"),
-            _ => "an ability".to_owned(),
+            Some(StackItem::Ability { name, .. }) => Msg::log_ability_of(name.as_str()),
+            _ => Msg::log_an_ability(),
         }
     }
 
     fn target(&self, target: &TargetRef) -> String {
         match target {
-            TargetRef::Player { player } => whom(*player).to_owned(),
+            TargetRef::Player { player } => self.text(&whom(*player)),
             TargetRef::Object { slot } => self.name(*slot),
-            TargetRef::Ability { place } => self.ability(*place),
+            TargetRef::Ability { place } => self.text(&self.ability(*place)),
         }
     }
 
-    fn targets(&self, targets: &[TargetRef]) -> String {
+    /// " targeting A and B", or nothing for no targets.
+    fn targets(&self, targets: &[TargetRef]) -> Msg {
         let targets: Vec<String> = targets.iter().map(|t| self.target(t)).collect();
         if targets.is_empty() {
-            String::new()
+            Msg::literal("")
         } else {
-            format!(" targeting {}", listed(&targets))
+            Msg::log_targeting(self.words.list(&targets))
         }
     }
 
-    fn say(&mut self, side: Side, text: String) {
-        self.say_as(side, text, LogKind::Action);
+    fn say(&mut self, side: Side, msg: &Msg) {
+        self.say_as(side, msg, LogKind::Action);
     }
 
-    fn say_as(&mut self, side: Side, text: String, kind: LogKind) {
+    fn say_as(&mut self, side: Side, msg: &Msg, kind: LogKind) {
+        let text = self.text(msg);
         self.out.push(LogLine {
             kind,
             side,
@@ -257,13 +250,25 @@ impl Lines<'_> {
         });
     }
 
+    /// A line that also names a library choice.
+    fn say_choice(&mut self, side: Side, msg: &Msg, choice: &Msg, scry: bool) {
+        let (text, choice) = (self.text(msg), self.text(choice));
+        self.out.push(LogLine {
+            kind: LogKind::Action,
+            side,
+            text,
+            library_choice: Some(choice),
+            scry,
+        });
+    }
+
     fn line(&mut self, event: &GameEvent) {
         let view = self.view;
         match event {
             GameEvent::StepBegins { step, active } => {
                 if *step == Step::Untap {
-                    let text = format!("Turn {}: {} turn", view.turn.own_number, whose(*active));
-                    self.say_as(*active, text, LogKind::Turn);
+                    let msg = Msg::log_turn(i64::from(view.turn.own_number), whose(*active));
+                    self.say_as(*active, &msg, LogKind::Turn);
                 }
             }
             GameEvent::Cast {
@@ -276,8 +281,8 @@ impl Lines<'_> {
                     _ => None,
                 });
                 let aimed = self.targets(spell.unwrap_or_default());
-                let text = format!("{} cast {}{aimed}", who(*controller), self.name(*slot));
-                self.say(*controller, text);
+                let msg = Msg::log_cast(who(*controller), self.name(*slot), aimed);
+                self.say(*controller, &msg);
             }
             GameEvent::ZoneChange {
                 slot,
@@ -290,53 +295,48 @@ impl Lines<'_> {
                 player,
                 top,
                 bottom,
-            } => self.out.push(LogLine {
-                kind: LogKind::Action,
-                side: *player,
-                text: format!("{} put {top} on top and {bottom} on bottom", who(*player)),
-                library_choice: Some(format!("Scry \u{b7} {top} top \u{b7} {bottom} bottom")),
-                scry: true,
-            }),
+            } => {
+                let (top, bottom) = (i64::from(*top), i64::from(*bottom));
+                self.say_choice(
+                    *player,
+                    &Msg::log_scry(who(*player), top, bottom),
+                    &Msg::log_scry_choice(top, bottom),
+                    true,
+                );
+            }
             GameEvent::Surveil {
                 player,
                 top,
                 graveyard,
-            } => self.out.push(LogLine {
-                kind: LogKind::Action,
-                side: *player,
-                text: format!(
-                    "{} put {top} on top and {graveyard} into the graveyard",
-                    who(*player)
-                ),
-                library_choice: Some(format!("Surveil · {top} top · {graveyard} graveyard")),
-                scry: true,
-            }),
+            } => {
+                let (top, graveyard) = (i64::from(*top), i64::from(*graveyard));
+                self.say_choice(
+                    *player,
+                    &Msg::log_surveil(who(*player), top, graveyard),
+                    &Msg::log_surveil_choice(top, graveyard),
+                    true,
+                );
+            }
             GameEvent::Draw { player, cards, .. } => {
                 // The draw step's draw goes without saying.
                 if view.turn.step == Step::Draw && *player == view.turn.active {
                     return;
                 }
-                let drew = if *cards == 1 {
-                    "a card".to_owned()
-                } else {
-                    format!("{cards} cards")
-                };
-                self.say(*player, format!("{} drew {drew}", who(*player)));
+                self.say(*player, &Msg::log_drew(who(*player), i64::from(*cards)));
             }
             GameEvent::Damage {
                 source, to, amount, ..
             } => {
-                let (n, t) = (self.name(*source), self.target(to));
-                self.say(
-                    self.controller(*source),
-                    format!("{n} dealt {amount} damage to {t}"),
-                );
+                let msg = Msg::log_damage(self.name(*source), i64::from(*amount), self.target(to));
+                self.say(self.controller(*source), &msg);
             }
             GameEvent::LifeGain { player, amount } => {
-                self.say(*player, format!("{} gained {amount} life", who(*player)));
+                let msg = Msg::log_life_gain(who(*player), i64::from(*amount));
+                self.say(*player, &msg);
             }
             GameEvent::LifeLoss { player, amount } => {
-                self.say(*player, format!("{} lost {amount} life", who(*player)));
+                let msg = Msg::log_life_loss(who(*player), i64::from(*amount));
+                self.say(*player, &msg);
             }
             GameEvent::CountersAdded {
                 slot,
@@ -344,16 +344,18 @@ impl Lines<'_> {
                 amount,
                 ..
             } => {
-                let text = format!("{} got {}", self.name(*slot), counters(*amount, *counter));
-                self.say(self.controller(*slot), text);
+                let counters = Msg::log_counters(i64::from(*amount), counter_name(*counter));
+                let msg = Msg::log_counters_got(self.name(*slot), counters);
+                self.say(self.controller(*slot), &msg);
             }
             GameEvent::CountersRemoved {
                 slot,
                 counter,
                 amount,
             } => {
-                let text = format!("{} lost {}", self.name(*slot), counters(*amount, *counter));
-                self.say(self.controller(*slot), text);
+                let counters = Msg::log_counters(i64::from(*amount), counter_name(*counter));
+                let msg = Msg::log_counters_lost(self.name(*slot), counters);
+                self.say(self.controller(*slot), &msg);
             }
             _ => self.later_line(event),
         }
@@ -368,39 +370,44 @@ impl Lines<'_> {
             GameEvent::Ability { item, loyalty } => self.activated(item, *loyalty),
             GameEvent::Attack { player, attackers } => {
                 let names: Vec<String> = attackers.iter().map(|&slot| self.name(slot)).collect();
-                let text = format!("{} attacked with {}", who(*player), listed(&names));
-                self.say(*player, text);
+                let msg = Msg::log_attacked(who(*player), self.words.list(&names));
+                self.say(*player, &msg);
             }
             GameEvent::GainControl { slot, player } => {
-                let text = format!("{} gained control of {}", who(*player), self.name(*slot));
-                self.say(*player, text);
+                let msg = Msg::log_gained_control(who(*player), self.name(*slot));
+                self.say(*player, &msg);
             }
             GameEvent::CoinFlip {
                 player,
                 won,
                 source,
             } => {
-                let result = if *won { "won" } else { "lost" };
                 let (p, s) = (who(*player), self.name(*source));
-                self.say(*player, format!("{p} {result} {s}'s coin flip"));
+                let msg = if *won {
+                    Msg::log_coin_won(p, s)
+                } else {
+                    Msg::log_coin_lost(p, s)
+                };
+                self.say(*player, &msg);
             }
             // A word, color, type or card name a player chose, so that a player who missed the
             // announcement can still read what was chosen: a text change's two words come as
             // the word replaced, then its replacement.
             GameEvent::ValueChosen { player, value } => {
-                self.say(*player, format!("{} chose {value}", who(*player)));
+                self.say(*player, &Msg::log_chose(who(*player), value.as_str()));
             }
             GameEvent::Lose { player } => {
-                let how = match &view.status {
+                let reason = match &view.status {
                     Status::Over {
                         outcome: OutcomeView::Win { reason, .. },
-                    } => loss(*reason, player_life(view, *player)),
-                    _ => String::new(),
+                    } => Some(*reason),
+                    _ => None,
                 };
-                self.say(*player, format!("{} lost the game{how}", who(*player)));
+                let life = player_life(view, *player);
+                self.say(*player, &lost_game(reason, *player, life));
             }
             GameEvent::Win { player } => {
-                self.say(*player, format!("{} won the game", who(*player)));
+                self.say(*player, &Msg::log_won_game(who(*player)));
             }
             // The web's switch says nothing of the rest.
             _ => {}
@@ -419,15 +426,12 @@ impl Lines<'_> {
         }
         let made: Vec<String> = (kinds.iter())
             .map(|(n, count)| {
-                if *count == 1 {
-                    format!("a {n}")
-                } else {
-                    format!("{count} {n}s")
-                }
+                let count = i64::try_from(*count).unwrap_or(i64::MAX);
+                self.text(&Msg::log_token(count, n.as_str()))
             })
             .collect();
-        let text = format!("{} created {}", who(controller), listed(&made));
-        self.say(controller, text);
+        let msg = Msg::log_created(who(controller), self.words.list(&made));
+        self.say(controller, &msg);
     }
 
     /// The line of an ability activated, or a triggered one put on the stack.
@@ -444,12 +448,16 @@ impl Lines<'_> {
         };
         let aimed = self.targets(targets);
         if *triggered {
-            self.say(*controller, format!("{name} triggered{aimed}"));
+            self.say(*controller, &Msg::log_triggered(name.as_str(), aimed));
             return;
         }
-        let cost = loyalty.map_or_else(String::new, |n| format!(" {}", loyalty_cost(n)));
-        let text = format!("{} activated {name}{cost}{aimed}", who(*controller));
-        self.say(*controller, text);
+        // A loyalty ability's cost as its card prints it: "+1", "0", "−3".
+        let cost = loyalty.map_or_else(
+            || Msg::literal(""),
+            |n| Msg::log_loyalty_cost(self.words.signed(i64::from(n))),
+        );
+        let msg = Msg::log_activated(who(*controller), name.as_str(), cost, aimed);
+        self.say(*controller, &msg);
     }
 
     fn zone_change(
@@ -465,15 +473,17 @@ impl Lines<'_> {
         match reason {
             // Said by the cast, the draw and the tokens' creation.
             Why::Cast | Why::Draw | Why::Created => return,
-            Why::Play => return self.say(side, format!("{} played {card}", who(side))),
-            Why::Resolve => return self.say(self.controller(slot), format!("{card} resolved")),
-            Why::Counter => {
-                return self.say_as(side, format!("{card} was countered"), LogKind::Counter);
+            Why::Play => return self.say(side, &Msg::log_played(who(side), card)),
+            Why::Resolve => {
+                return self.say(self.controller(slot), &Msg::log_resolved(card));
             }
-            Why::Destroy => return self.say(side, format!("{card} was destroyed")),
-            Why::Sacrifice => return self.say(side, format!("{} sacrificed {card}", who(side))),
+            Why::Counter => {
+                return self.say_as(side, &Msg::log_countered(card), LogKind::Counter);
+            }
+            Why::Destroy => return self.say(side, &Msg::log_destroyed(card)),
+            Why::Sacrifice => return self.say(side, &Msg::log_sacrificed(who(side), card)),
             Why::Discard | Why::RandomDiscard => {
-                return self.say(side, format!("{} discarded {card}", who(side)));
+                return self.say(side, &Msg::log_discarded(who(side), card));
             }
             StateBased | Exile | Return | Effect | Mill | Companion | HiddenPick => {}
         }
@@ -483,28 +493,25 @@ impl Lines<'_> {
         }
         match to {
             ZoneName::Hand => {
-                let text = if from == ZoneName::Battlefield {
-                    format!("{card} returned to {} hand", whose(side))
+                let msg = if from == ZoneName::Battlefield {
+                    Msg::log_returned_to_hand(card, whose(side))
                 } else {
-                    format!("{card} was put into {} hand", whose(side))
+                    Msg::log_put_into_hand(card, whose(side))
                 };
-                self.say(side, text);
+                self.say(side, &msg);
             }
             ZoneName::Battlefield => {
-                self.say(
-                    self.controller(slot),
-                    format!("{card} entered the battlefield"),
-                );
+                self.say(self.controller(slot), &Msg::log_entered(card));
             }
             ZoneName::Graveyard => {
-                let text = if from == ZoneName::Battlefield {
-                    format!("{card} went to the graveyard")
+                let msg = if from == ZoneName::Battlefield {
+                    Msg::log_to_graveyard(card)
                 } else {
-                    format!("{card} was put into {} graveyard", whose(side))
+                    Msg::log_put_into_graveyard(card, whose(side))
                 };
-                self.say(side, text);
+                self.say(side, &msg);
             }
-            ZoneName::Exile => self.say(side, format!("{card} was exiled")),
+            ZoneName::Exile => self.say(side, &Msg::log_exiled(card)),
             ZoneName::Library => self.library_line(slot, from, side, library_top),
             ZoneName::Stack | ZoneName::Nowhere | ZoneName::Merged | ZoneName::Sideboard => {}
         }
@@ -526,24 +533,14 @@ impl Lines<'_> {
             None
         };
         match top.or(inferred) {
-            None => self.say(side, format!("{card} was put into {} library", whose(side))),
-            Some(top) => {
-                let end = if top { "top" } else { "bottom" };
-                let theirs = if side == Side::You { "your" } else { "their" };
-                self.out.push(LogLine {
-                    kind: LogKind::Action,
-                    side,
-                    text: format!("{} put {card} on the {end} of {theirs} library", who(side)),
-                    library_choice: Some(
-                        (if top {
-                            "Top of Library"
-                        } else {
-                            "Bottom of Library"
-                        })
-                        .to_owned(),
-                    ),
-                    scry: false,
-                });
+            None => self.say(side, &Msg::log_put_into_library(card, whose(side))),
+            Some(true) => {
+                let msg = Msg::log_put_top(who(side), card, their(side));
+                self.say_choice(side, &msg, &Msg::log_choice_top(), false);
+            }
+            Some(false) => {
+                let msg = Msg::log_put_bottom(who(side), card, their(side));
+                self.say_choice(side, &msg, &Msg::log_choice_bottom(), false);
             }
         }
     }
@@ -566,7 +563,7 @@ mod tests {
                 value: value.to_owned(),
             })
             .to_vec();
-        let text: Vec<String> = log_lines(&view, &Names::new())
+        let text: Vec<String> = log_lines(&view, &Names::new(), &Words::english())
             .into_iter()
             .map(|line| line.text)
             .collect();

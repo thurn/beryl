@@ -127,10 +127,11 @@ fn lines(name: &str, seat: Side) -> String {
         .and_then(|recording| recording.views())
         .unwrap_or_else(|why| panic!("{why}"));
     let mut logged = Logged::default();
+    let words = game_table::words::Words::english();
     let mut out = String::new();
     for (index, update) in views.iter().enumerate() {
         let before = logged.entries().last().map(|entry| entry.key);
-        logged.take(&update.view);
+        logged.take(&update.view, &words);
         for entry in logged.entries() {
             if before.is_some_and(|key| entry.key <= key) {
                 continue;

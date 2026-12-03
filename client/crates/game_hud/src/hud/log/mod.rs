@@ -5,7 +5,7 @@ mod lines;
 mod view;
 
 pub use history::{LogEntry, Logged};
-pub use lines::{LogKind, LogLine, Names, counter_name, learn_names, listed, log_lines};
+pub use lines::{LogKind, LogLine, Names, counter_name, learn_names, log_lines};
 
 use kit_base::data::profiles::SlotName;
 use std::convert::Infallible;

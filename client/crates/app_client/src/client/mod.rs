@@ -314,7 +314,7 @@ impl Client {
             .latest()
             .is_some_and(|latest| latest.view == update.view);
         if !again {
-            self.features.log_history.take(&update.view);
+            self.features.log_history.take(&update.view, &self.words);
         }
         self.features.banner(banner::Prepare {
             layer: &mut self.layer,

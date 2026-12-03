@@ -1,6 +1,7 @@
 //! The session narration as its views arrive, including the history an undo rewinds.
 
 use beryl_protocol::protocol::{PlayerView, Status};
+use game_table::words::Words;
 
 use super::{LogLine, Names, learn_names, log_lines};
 
@@ -37,7 +38,7 @@ impl Logged {
 
     /// Adds what `view` says happened, as the web's `logged` does for one view: an undone view
     /// first takes back what happened since the decision it asks again.
-    pub fn take(&mut self, view: &PlayerView) {
+    pub fn take(&mut self, view: &PlayerView, words: &Words) {
         let decision = match &view.status {
             Status::Deciding { decision } => Some(decision),
             _ => None,
@@ -48,7 +49,7 @@ impl Logged {
             self.log.retain(|entry| entry.key <= kept);
         }
         learn_names(&mut self.names, view);
-        for line in log_lines(view, &self.names) {
+        for line in log_lines(view, &self.names, words) {
             self.log.push(LogEntry {
                 key: self.keys,
                 line,
