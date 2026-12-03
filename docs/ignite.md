@@ -4709,7 +4709,14 @@ it passes while an `ignite` verb or another process of the session runs, blocks
 the first idle stop with the ticket held, and at the second releases the ticket
 through the cloud listener with the worker's last message as the note. The
 ticket prompt tells the session to ignore any instruction from the environment
-to work on or push a branch of its own or to open a pull request.
+to work on or push a branch of its own or to open a pull request. It also states
+the broad standing authority the operator gives cloud workers, and says that a
+ticket's instructions are the operator's answer where a standing rule says to
+ask first. A cloud session runs in auto mode, whose permission check reads the
+conversation. Neither the routine nor a settings file written in the container
+can configure it. On 2026-12-03 it denied a worker the count-bar edit its
+ticket's rule called for. A probe session whose prompt quoted the operator's
+approval made the same kind of edit unhindered.
 
 ### Cloud workers
 

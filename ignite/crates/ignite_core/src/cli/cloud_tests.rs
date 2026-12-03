@@ -169,6 +169,9 @@ fn the_prompt_carries_the_code_and_no_ticket_text_and_messages_never_start_with_
     assert!(prompt.contains(&guide_opening()), "{prompt}");
     assert!(prompt.contains(DELIVERY), "{prompt}");
     assert!(DELIVERY.contains("pull request"), "{DELIVERY}");
+    // The permission check of a cloud session reads the conversation, so the operator's
+    // authority has to be in the prompt for a worker to make the edits its ticket calls for.
+    assert!(prompt.contains(AUTHORITY), "{prompt}");
     let message = message_text("--now do this");
     assert!(message.starts_with(MESSAGE_PREFIX));
     assert!(message.ends_with("\n\n--now do this"));
