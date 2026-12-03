@@ -140,9 +140,9 @@
         "right": 0.24889,
         "foot": -0.25778,
         "top": 0.48,
-        "step": 0.08889,
-        "reach": 0.37778,
-        "lean": 1.2,
+        "step": 0.0378,
+        "reach": 0.1,
+        "lean": 4,
         "spare": 1.25,
         "least_scale": 0.4
       },

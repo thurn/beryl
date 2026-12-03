@@ -1933,16 +1933,20 @@
     {
       "kind": "settled",
       "name": "Two items on the stack",
-      "rule": "Only the top item draws its target arrows. Each item beneath peeks out from behind the one over it. From four items on, the stack displays its total count at the upper edge. The cascade fits the available room and scrolls when the exposed parts would become too small to press.",
+      "rule": "Only the top item draws its target arrows. Each item beneath peeks out to the left of the one over it, and slightly above it, by a third of a card's width while the stack is short. All the items beneath share a fifth of the window's height of room to the left of the top item (216 points on a window 1080 points tall), so from five items on the step narrows: at nine items each one shows a strip 27 points wide on such a window. From four items on, the stack displays its total count at the upper edge. When the strips would become too narrow to press, the items stand in rows instead.",
       "reports": [
         "by-i88"
       ],
       "arena": {
-        "does": "A cyan arc runs from the top item to its target. Spell Pierce's arc at Mind Twist goes as Force of Will lands on it. The top card sits right of and below the one beneath, which shows about a third of its width beside it. Storm's stack first shows a count at four items. It rises as the copies arrive and falls as they resolve.",
+        "does": "A cyan arc runs from the top item to its target. Spell Pierce's arc at Mind Twist goes as Force of Will lands on it. The top card sits right of the one beneath, which shows about a third of its width beside it. A longer stack fans out to the left within a fixed width: each item beneath is turned a little further counter-clockwise, and its exposed strip narrows as items arrive, about 44 pixels of a 1080-pixel table at five items, 38 at seven, 27 at nine (3SEgIYXJgdQ 44:58.5) and 25 at ten (tovCPHl-gOM 15:54.0), so the items beneath span about 220 pixels. Storm's stack first shows a count at four items. It rises as the copies arrive and falls as they resolve.",
         "evidence": [
           {
             "recording": "3SEgIYXJgdQ",
             "time": "44:53.5"
+          },
+          {
+            "recording": "3SEgIYXJgdQ",
+            "time": "44:58.5"
           },
           {
             "recording": "tovCPHl-gOM",

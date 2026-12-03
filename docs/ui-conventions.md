@@ -706,17 +706,25 @@ restore the old behavior.
   its ability leaves the stack; a batch appears as one group (UrGalw_f35w
   17:38.4, WQiYBv23buw 23:57.0, iRr-GeSF0lI 21:58.3).
 - **Two items on the stack.** Only the top item draws its target arrows. Each
-  item beneath peeks out from behind the one over it. From four items on, the
-  stack displays its total count at the upper edge. The cascade fits the
-  available room and scrolls when the exposed parts would become too small to
-  press (by-i88). A cyan arc runs from the top item to its target. Spell
-  Pierce's arc at Mind Twist goes as Force of Will lands on it. The top card
-  sits right of and below the one beneath, which shows about a third of its
-  width beside it. Storm's stack first shows a count at four items. It rises as
-  the copies arrive and falls as they resolve (3SEgIYXJgdQ 44:53.5, tovCPHl-gOM
-  15:54.0, I3Te0m1bBFw 39:49.4, IEXcjBn3BXk 51:34.5, IEXcjBn3BXk 51:35.3,
-  MnhyzykajXw 36:19.5, 5UHzpVvUkfI 58:15, 3sEoP_s4DQE 46:55.5, EyXrltZ1IBE
-  34:26.5, IHPV6yRaFlk 56:44.3).
+  item beneath peeks out to the left of the one over it, and slightly above it,
+  by a third of a card's width while the stack is short. All the items beneath
+  share a fifth of the window's height of room to the left of the top item (216
+  points on a window 1080 points tall), so from five items on the step narrows:
+  at nine items each one shows a strip 27 points wide on such a window. From
+  four items on, the stack displays its total count at the upper edge. When the
+  strips would become too narrow to press, the items stand in rows instead
+  (by-i88). A cyan arc runs from the top item to its target. Spell Pierce's arc
+  at Mind Twist goes as Force of Will lands on it. The top card sits right of
+  the one beneath, which shows about a third of its width beside it. A longer
+  stack fans out to the left within a fixed width: each item beneath is turned a
+  little further counter-clockwise, and its exposed strip narrows as items
+  arrive, about 44 pixels of a 1080-pixel table at five items, 38 at seven, 27
+  at nine (3SEgIYXJgdQ 44:58.5) and 25 at ten (tovCPHl-gOM 15:54.0), so the
+  items beneath span about 220 pixels. Storm's stack first shows a count at four
+  items. It rises as the copies arrive and falls as they resolve (3SEgIYXJgdQ
+  44:53.5, 3SEgIYXJgdQ 44:58.5, tovCPHl-gOM 15:54.0, I3Te0m1bBFw 39:49.4,
+  IEXcjBn3BXk 51:34.5, IEXcjBn3BXk 51:35.3, MnhyzykajXw 36:19.5, 5UHzpVvUkfI
+  58:15, 3sEoP_s4DQE 46:55.5, EyXrltZ1IBE 34:26.5, IHPV6yRaFlk 56:44.3).
 - **Whose turn it is and who must decide.** In the Enhanced tier the active
   player's life orb glows for the whole turn: a hot rim round the orb and a
   streak along its arms, orange on the viewer's orb and blue on the opponent's.
