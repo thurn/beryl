@@ -64,6 +64,7 @@ COUNTERS: Mapping[str, str] = {
     "Loyalty": "LOYALTY",
     "Lore": "LORE",
     "Time": "TIME",
+    "Age": "AGE",
     "Story": "STORY",
     "Ice": "ICE",
     "Chorus": "CHORUS",
@@ -80,12 +81,8 @@ COUNTERS: Mapping[str, str] = {
 
 # Beryl's Zone variants as Forge's ZoneType names.
 ZONES: Mapping[str, str] = {
-    "Library": "Library",
-    "Hand": "Hand",
-    "Battlefield": "Battlefield",
-    "Graveyard": "Graveyard",
-    "Exile": "Exile",
-    "Stack": "Stack",
+    zone: zone
+    for zone in ("Library", "Hand", "Battlefield", "Graveyard", "Exile", "Stack")
 }
 
 # Beryl's ManaColor variants as the constants of Forge's forge.card.mana.ManaAtom.
