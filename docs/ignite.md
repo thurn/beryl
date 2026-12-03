@@ -3868,14 +3868,13 @@ hub refills them from new reports: cached check results, efficiency rows, check
 listings, check statistics and costs, tip costs, compile units, machine samples
 and transcript lines. On jarvis that cut a snapshot from 15 GB to under 0.5 GB
 before compression. Upkeep removes abandoned staging directories before writing
-backups. A snapshot needs room on
-the backup volume for the raw copy and the archive, with 4 GiB of headroom for
-live writes. The hub keeps the newest 6 snapshots and the newest of each day for
-7 days when space permits. To fit the next snapshot or stay within the 48 GiB
-retention cap, it drops extra hourly copies before daily copies and preserves
-the newest verified snapshot. Every daemon also keeps a ticket mirror, an
-append-only copy of every version of every ticket in `mirror.db` beside its own
-database.
+backups. A snapshot needs room on the backup volume for the raw copy and the
+archive, with 4 GiB of headroom for live writes. The hub keeps the newest 6
+snapshots and the newest of each day for 7 days when space permits. To fit the
+next snapshot or stay within the 48 GiB retention cap, it drops extra hourly
+copies before daily copies and preserves the newest verified snapshot. Every
+daemon also keeps a ticket mirror, an append-only copy of every version of every
+ticket in `mirror.db` beside its own database.
 
 - An empty mirror notes the hub's feed position, then copies every ticket
   through `GET /export`, one page of 200 a round. Afterwards it long-polls the
