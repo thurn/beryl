@@ -30,7 +30,7 @@ DEFAULT_APP_HOST = "https://eu.posthog.com"
 DEFINITION = Path("data/telemetry/posthog-insights.json")
 PAGE = 100
 # The events the client sends, in snake_case (the epic's event table).
-EVENTS = frozenset(
+EVENTS: frozenset[str] = frozenset(
     {
         "app_started",
         "match_started",
