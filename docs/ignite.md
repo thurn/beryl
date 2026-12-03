@@ -2281,14 +2281,14 @@ The parts:
   its checks in the gate, outside the budget, for changes that touch an area of
   its first bad commit. Every check of one close failed on the same first bad
   commit, so one of them catches that defect again. The one is a check of the
-  close that already runs for another reason, else one another close chose,
-  else a cached one, else the cheapest. The close's other checks are scored like
-  any other. It still uses the result cache, and a check with an open regression
-  is handled as known failing. The window starts when the fix ticket closes.
-  Before 2026-12-03 every check of the close ran: a close stamps every check
-  filed on its ticket, and an interface regression is filed for each phone
-  layout it breaks, so a one-line change to `game_hud` ran 59 such checks from
-  24 closes, about 500 billion instructions against a 575 billion budget.
+  close that already runs for another reason, else one another close chose, else
+  a cached one, else the cheapest. The close's other checks are scored like any
+  other. It still uses the result cache, and a check with an open regression is
+  handled as known failing. The window starts when the fix ticket closes. Before
+  2026-12-03 every check of the close ran: a close stamps every check filed on
+  its ticket, and an interface regression is filed for each phone layout it
+  breaks, so a one-line change to `game_hud` ran 59 such checks from 24 closes,
+  about 500 billion instructions against a 575 billion budget.
 - A close whose product outcomes name checks of more than one family counts for
   neither scores nor the gate, as for `[revert]` and upkeep. On 2026-11-22 the
   close of an Ignite fix stamped 85 checks of 12 families as product catches.
