@@ -311,7 +311,7 @@ fn an_upload_is_mirrored_once_and_marked() {
     files.write(name, &mut &b"x"[..], Some(1)).unwrap();
     files.wait_for_mirror();
     let expected = format!("{} {name}", store.join(name).display());
-    assert_eq!(calls(&dir), [expected.clone()]);
+    assert_eq!(calls(&dir), std::slice::from_ref(&expected));
     assert!(store.join(".mirrored-oracles-abc.tar.zst").exists());
     // Upkeep finds the marker and runs nothing.
     files.mirror_pending();
