@@ -19,7 +19,6 @@ use beryl_messages::Msg;
 use super::held::{Clicked, Run, Step, button, labelled};
 use super::wording::{KICKER_OPTIONS, cast_caption, improvise_caption};
 use super::{ButtonId, ButtonKind, Click, PromptButton, PromptView, ShapeBody};
-use crate::prompt::wording::text;
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, CandidateView, CastingCost, CastingName, DecisionView};
 use beryl_protocol::prompt::{ModeSelection, WayDisplay};
@@ -181,8 +180,7 @@ impl Mode {
                     } => (ButtonId::Ability { nth }, label, level),
                     Way::UnusableFace { face, ref label } => (ButtonId::Face { face }, label, None),
                 };
-                let label =
-                    level.map_or_else(|| Msg::literal(label.as_str()), super::wording::class_level);
+                let label = level.map_or_else(|| label.clone(), super::wording::class_level);
                 labelled(id, label, matches!(id, ButtonId::Option { .. }), false)
             })
             .collect();

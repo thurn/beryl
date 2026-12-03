@@ -13,7 +13,7 @@ use beryl_protocol::prompt::ManaSelection;
 
 use super::held::{Clicked, Run, Step, Table, labelled, options};
 use super::{ButtonId, Click, PromptView, ShapeBody};
-use crate::prompt::wording::{counted, text};
+use crate::prompt::wording::counted;
 use crate::protocol::{Candidate, DecisionView, Mana};
 
 /// The state of a prompt of the catalog shape.
