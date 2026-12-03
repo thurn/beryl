@@ -1,5 +1,7 @@
 //! Machine registration and heartbeat replies.
 
+use std::time::{Duration, Instant};
+
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 use serde_json::json;
 
@@ -22,10 +24,24 @@ pub mod cloud;
 /// `POST /next`: reserves the next ticket for the asking machine, or for the cloud when the
 /// cloud's launcher asks on its behalf (`cloud`), or says why there is none.
 pub(super) fn next(conn: &mut Connection, free: &MachineFree, now: Timestamp) -> Answer {
+    let mut phases = Phases::new();
+    let answer = next_timed(conn, free, now, &mut phases);
+    phases.finish();
+    answer
+}
+
+fn next_timed(
+    conn: &mut Connection,
+    free: &MachineFree,
+    now: Timestamp,
+    phases: &mut Phases,
+) -> Answer {
     let tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(sql_failure)?;
+    phases.end("begin");
     fleet::lapse(&tx, now).map_err(|e| store_failure(&e))?;
+    phases.end("lapse");
     let mut free = free.clone();
     if let Some((name, os, families)) =
         fleet::dispatch_capabilities(&tx, free.machine.as_str()).map_err(|e| store_failure(&e))?
@@ -42,9 +58,12 @@ pub(super) fn next(conn: &mut Connection, free: &MachineFree, now: Timestamp) ->
     if free.name.is_none() {
         free.name = Some(free.machine.to_string());
     }
+    phases.end("capabilities");
     if free.cloud {
         let asker = free.name.clone().unwrap_or_default();
-        match cloud::ask(&tx, &free, &asker, now).map_err(|e| store_failure(&e))? {
+        let ask = cloud::ask(&tx, &free, &asker, now).map_err(|e| store_failure(&e))?;
+        phases.end("cloud");
+        match ask {
             Err(refusal) => return Err(failure(403, &refusal)),
             Ok(Ask::Refused(reason)) => {
                 tx.commit().map_err(sql_failure)?;
@@ -63,8 +82,10 @@ pub(super) fn next(conn: &mut Connection, free: &MachineFree, now: Timestamp) ->
         free.offers = routing
             .map_err(|e| store_failure(&e))?
             .offers(free.name.as_deref().unwrap_or_default());
+        phases.end("routing");
     }
     let mut answer = queue::next(&tx, &free, now).map_err(|e| store_failure(&e))?;
+    phases.end("queue");
     if free.room.is_none()
         && let Ok(reservation) = &mut answer
     {
@@ -81,7 +102,45 @@ pub(super) fn next(conn: &mut Connection, free: &MachineFree, now: Timestamp) ->
         Err(wait) => NextReply::Nothing(free.explain.then_some(wait.reason)),
     };
     tx.commit().map_err(sql_failure)?;
+    phases.end("record");
     Ok(Response::json(200, &json!(reply)))
+}
+
+/// A `/next` phase that takes this long or longer is named on standard error.
+const SLOW_PHASE: Duration = Duration::from_secs(1);
+
+/// The phases of one `/next` request and how long each took. Each phase ends at its call to
+/// [`Phases::end`], so the time since the previous call is that phase's. When any phase was
+/// slow, every phase is printed once, so the slow one can be compared with the rest; the
+/// server's slow-request log says only how long the whole request took.
+struct Phases {
+    last: Instant,
+    took: Vec<(&'static str, Duration)>,
+}
+
+impl Phases {
+    fn new() -> Self {
+        Phases {
+            last: Instant::now(),
+            took: Vec::new(),
+        }
+    }
+
+    fn end(&mut self, phase: &'static str) {
+        self.took.push((phase, self.last.elapsed()));
+        self.last = Instant::now();
+    }
+
+    fn finish(self) {
+        if self.took.iter().any(|(_, took)| *took >= SLOW_PHASE) {
+            let phases: Vec<String> = self
+                .took
+                .iter()
+                .map(|(phase, took)| format!("{phase} {:.1} s", took.as_secs_f64()))
+                .collect();
+            eprintln!("ignite hub: slow /next phases: {}", phases.join(", "));
+        }
+    }
 }
 
 /// Refuses only the named reservation. A retry cannot affect a replacement or a claim.
