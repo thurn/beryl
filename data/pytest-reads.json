@@ -312,6 +312,9 @@
     "tools/tests/test_xmage.py": [
       "tools/tests/fixtures/scenario-xmage-paid-onto-stack.json",
       "tools/tests/fixtures/scenarios-xmage.json"
+    ],
+    "tools/tests/test_worker_js.py": [
+      "tools/worker/intake"
     ]
   }
 }
