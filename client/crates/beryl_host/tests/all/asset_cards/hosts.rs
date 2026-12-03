@@ -7,11 +7,11 @@ use std::time::Duration;
 
 use app_client::driver::{Page, Recording};
 use app_client::{Client, Config, Input};
-use beryl_art::Origins;
 use beryl_assets::{Upload, light};
 use beryl_card_records::{CardRecordsRequest, TokenMakers, card_records, fixture_message};
 use beryl_host::{
-    Chosen, Feed, Scans, Ticked, Windowless, WindowlessOptions, match_faces, spawn_glyph_worker,
+    Chosen, Feed, ImageOrigin, Scans, Ticked, Windowless, WindowlessOptions, match_faces,
+    spawn_glyph_worker,
 };
 use beryl_protocol::GameUpdate;
 use beryl_protocol::card_records::CardRecords;
@@ -107,7 +107,19 @@ impl Feed for Screens {
 
 #[test]
 fn the_windowless_frame_loop_draws_start_game_and_result_with_real_assets() {
-    let dir = Scratch::new("host");
+    play_three_screens("host", true);
+}
+
+/// With no host for images and an empty cache, the card is drawn with Beryl's frame in place
+/// of its scan, and the run still reaches every screen with no card left faceless.
+#[test]
+fn the_windowless_frame_loop_draws_cards_without_scans_when_images_come_from_nowhere() {
+    play_three_screens("host-nowhere", false);
+}
+
+/// Plays the start, game and result screens, with Island's scans in the cache if `scanned`.
+fn play_three_screens(name: &str, scanned: bool) {
+    let dir = Scratch::new(name);
     let scans = Scans::in_dir(&dir.0);
     let records = card_records(
         &CardRecordsRequest {
@@ -118,7 +130,7 @@ fn the_windowless_frame_loop_draws_start_game_and_result_with_real_assets() {
     let listed = FaceList::from_records(&records);
     assert!(listed.find("Island").is_some());
     let bytes = scan();
-    for face in match_faces(&listed).faces {
+    for face in match_faces(&listed).faces.into_iter().filter(|_| scanned) {
         let file = scans.art.join(face.scan.trim_start_matches('/'));
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, &bytes).unwrap();
@@ -156,13 +168,7 @@ fn the_windowless_frame_loop_draws_start_game_and_result_with_real_assets() {
         end_after: Some(Duration::from_mins(2)),
         slow_gpu: Duration::ZERO,
     })
-    .with_scans(
-        scans,
-        Origins {
-            cards: "http://127.0.0.1:9",
-            backs: "http://127.0.0.1:9",
-        },
-    )
+    .with_scans(scans, ImageOrigin::Nowhere.origins())
     .run(client, Box::new(feed), |_, _| Chosen::BASELINE)
     .expect("run the desktop frame loop offscreen");
     let progress = progress.lock().unwrap();

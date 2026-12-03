@@ -49,11 +49,8 @@ fn test_faces(cards: u16) -> MatchFaces {
     }
 }
 
-/// Nothing listens here, so a download fails at once.
-const NOWHERE: Origins<'static> = Origins {
-    cards: "http://127.0.0.1:9",
-    backs: "http://127.0.0.1:9",
-};
+/// No host, so a download fails at once.
+const NOWHERE: Origins<'static> = Origins::NOWHERE;
 
 /// Only catches a hang: a face takes milliseconds.
 const HANG: Duration = Duration::from_secs(120);

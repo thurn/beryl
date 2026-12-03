@@ -17,11 +17,8 @@ use game_table::faces::CARD_BACK;
 use kit_ui::element::Action;
 use kit_ui::input::{FaceId, FaceSize};
 
-/// An address where nothing listens, so that a scan the empty cache lacks fails at once.
-const NOWHERE: Origins<'static> = Origins {
-    cards: "http://127.0.0.1:9",
-    backs: "http://127.0.0.1:9",
-};
+/// No host, so that a scan the empty cache lacks fails at once.
+const NOWHERE: Origins<'static> = Origins::NOWHERE;
 
 struct Host {
     client: Client,

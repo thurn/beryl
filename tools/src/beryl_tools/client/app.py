@@ -316,6 +316,10 @@ def app_arguments(parser: argparse.ArgumentParser) -> None:
         help="the startup measurement's verdict, in place of the one it measures",
     )
     parser.add_argument(
+        "--images",
+        help="where card images download from: live, nowhere or a stub server's URL (live)",
+    )
+    parser.add_argument(
         "--window",
         choices=WINDOWS,
         help="none for an agent and fullscreen for a person, unless given",
@@ -353,6 +357,7 @@ def run_app(args: argparse.Namespace) -> int:
         ("--search-class", args.search_class),
         ("--tier", args.tier),
         ("--probe", args.probe),
+        ("--images", args.images),
     ):
         if value is not None:
             command += [option, value]

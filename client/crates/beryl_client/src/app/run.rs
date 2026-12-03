@@ -102,7 +102,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
                 slow_gpu,
             });
             #[cfg(feature = "tools")]
-            let host = host.driven(drive);
+            let host = host.driven(drive).with_images(options.images);
             feed.attach(options, host.inbox())?;
             #[cfg(feature = "tools")]
             let _watch = crate::data::start_watch(reload, host.inbox())?;
@@ -159,6 +159,7 @@ fn winit_host(
         end_after: options.run_for,
         slow_gpu,
         fixed_hz: options.fixed_hz.map(f32::from),
+        images: options.images,
     })
 }
 

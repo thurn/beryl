@@ -12,6 +12,7 @@ pub mod fixture;
 pub mod frame_log;
 pub mod frame_trace;
 mod frame_writer;
+mod images;
 #[cfg(all(feature = "tools", any(unix, windows)))]
 pub mod live;
 pub mod load;

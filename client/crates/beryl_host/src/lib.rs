@@ -2,7 +2,7 @@
 //! (docs/beryl-3d.md, "Hosts"). `frames` is the loop every host runs, apart from any window;
 //! `winit_host` (behind the `winit` feature, which the desktop library leaves out) uses winit
 //! for macOS and Windows, and `windowless` draws into an offscreen
-//! target on a timer, for runs with no window, and `headless` (behind its feature) draws the
+//! target on a timer, for runs with no window, `images` says where card images download from, and `headless` (behind its feature) draws the
 //! frames of a recording at moments an agent asks for. `drive` (behind its feature) plays a
 //! script of actions on the display's clock. The Swift and Kotlin apps use `native_surface`
 //! through `beryl_client`'s C functions.
@@ -19,6 +19,7 @@ mod feed;
 mod frames;
 #[cfg(feature = "headless")]
 mod headless;
+mod images;
 mod inbox;
 #[cfg(all(feature = "winit", target_os = "macos"))]
 mod macos;
@@ -42,6 +43,7 @@ pub use frames::{
 };
 #[cfg(feature = "headless")]
 pub use headless::{Headless, HeadlessPage};
+pub use images::ImageOrigin;
 pub use inbox::Inbox;
 pub use native_surface::{NativeSurface, Wakeup};
 pub use threads::{

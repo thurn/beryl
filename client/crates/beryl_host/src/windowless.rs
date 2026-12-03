@@ -66,6 +66,12 @@ impl Windowless {
         self
     }
 
+    /// Downloads card images the app's cache lacks from `origin`.
+    #[must_use]
+    pub fn with_images(self, origin: crate::ImageOrigin) -> Self {
+        self.with_scans(Scans::app(), origin.origins())
+    }
+
     /// The same host playing `drive` on the display's clock, ending the run after its last
     /// action.
     #[cfg(feature = "drive")]

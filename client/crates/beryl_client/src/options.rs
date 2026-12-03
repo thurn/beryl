@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use app_client::settings::Graphics;
-use beryl_host::Class;
+use beryl_host::{Class, ImageOrigin};
 
 use crate::tier::Verdict;
 
@@ -100,6 +100,9 @@ pub struct Options {
     pub graphics: Option<Graphics>,
     /// The measurement's verdict at startup, in place of the one it measures (`--probe`).
     pub probe: Option<Verdict>,
+    /// Where card images the cache lacks download from (`--images`, or else `BERYL_IMAGES`):
+    /// Scryfall unless a tools build names a stub server or nowhere.
+    pub images: ImageOrigin,
 }
 
 /// The agent across the table in a game `--agent` starts: the searching agent the prototype
@@ -115,12 +118,13 @@ pub const WINDOWLESS_SCALE: u8 = if cfg!(target_os = "macos") { 2 } else { 1 };
 
 /// Whether this build has the options only a debug build has (`--fixture`, `--replay`,
 /// `--pause-at`, `--drive`, `--watch`, `--load`, `--slow-gpu`, `--fixed-hz`, `--agent`, `--opponent`, `--deck`, `--seed`,
-/// `--search-class`, `--offer`, `--tier` and `--probe`).
+/// `--search-class`, `--offer`, `--tier`, `--probe` and `--images`, and the `BERYL_IMAGES`
+/// environment variable).
 pub const TOOLS: bool = cfg!(feature = "tools");
 
 impl Options {
     /// Reads `arguments`, the command line after the program's name. With `tools` false, as in
-    /// a release build, the options of `TOOLS` are not options.
+    /// a release build, the options of `TOOLS` are not options and `BERYL_IMAGES` is ignored.
     ///
     /// # Errors
     ///
@@ -148,7 +152,9 @@ impl Options {
             offer: Vec::new(),
             graphics: None,
             probe: None,
+            images: ImageOrigin::Live,
         };
+        let mut images = None;
         let mut rest = arguments.iter();
         while let Some(option) = rest.next() {
             let mut value = || {
@@ -197,6 +203,7 @@ impl Options {
                         word => return Err(format!("--probe {word}: a verdict is pass or fail")),
                     });
                 }
+                "--images" if tools => images = Some(value()?),
                 "--for" => {
                     let text = value()?;
                     options.run_for = Some(match text.parse::<u64>() {
@@ -216,6 +223,9 @@ impl Options {
                 }
                 _ => return Err(format!("{option} is not an option.\n{}", usage(tools))),
             }
+        }
+        if tools {
+            options.images = crate::images::chosen(images, crate::images::from_environment())?;
         }
         options.validate()?;
         Ok(options)
@@ -300,6 +310,12 @@ pub fn usage(tools: bool) -> String {
         );
         lines.push(
             "  --probe pass|fail                                the startup measurement's verdict",
+        );
+        lines.push(
+            "  --images live|nowhere|<url>                      where card images download from (live)",
+        );
+        lines.push(
+            "                                                   (or BERYL_IMAGES; nowhere draws no scans)",
         );
     }
     lines.join("\n")

@@ -32,11 +32,21 @@ const VERSIONS: [&str; 3] = ["art_crop", "normal", "large"];
 const SIDES: [&str; 2] = ["front", "back"];
 const BACK_VERSIONS: [&str; 3] = ["small", "normal", "large"];
 
-/// Where images download from: [`SCRYFALL`] outside tests.
-#[derive(Debug, Clone, Copy)]
+/// Where images download from: [`SCRYFALL`] in a shipped build. An empty origin is
+/// [`Origins::NOWHERE`]'s: a miss on that host fails at once without opening a connection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Origins<'a> {
     pub cards: &'a str,
     pub backs: &'a str,
+}
+
+impl Origins<'static> {
+    /// No host: every miss answers [`ArtError::Download`] at once, so a caller that draws a
+    /// card without its scan, such as a headless run, never waits on a network.
+    pub const NOWHERE: Self = Self {
+        cards: "",
+        backs: "",
+    };
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -138,13 +148,7 @@ impl ArtCache {
     /// A cache in `dir` that downloads misses from `origins`.
     pub fn new(dir: PathBuf, origins: Origins) -> Self {
         let (jobs, queue) = mpsc::channel();
-        let downloader = Downloader {
-            dir: dir.clone(),
-            cards: origins.cards.to_owned(),
-            backs: origins.backs.to_owned(),
-            agent: agent(),
-            last: None,
-        };
+        let downloader = Downloader::new(dir.clone(), origins);
         thread::Builder::new()
             .name("beryl-art".into())
             .spawn(move || downloader.run(&queue))
@@ -207,13 +211,28 @@ fn agent() -> ureq::Agent {
 
 struct Downloader {
     dir: PathBuf,
-    cards: String,
-    backs: String,
+    /// Each host's origin, or `None` for a host that is nowhere.
+    cards: Option<String>,
+    backs: Option<String>,
     agent: ureq::Agent,
     last: Option<Instant>,
+    /// How many downloads it has started, each of which opens a connection.
+    started: usize,
 }
 
 impl Downloader {
+    fn new(dir: PathBuf, origins: Origins) -> Self {
+        let origin = |text: &str| (!text.is_empty()).then(|| text.to_owned());
+        Self {
+            dir,
+            cards: origin(origins.cards),
+            backs: origin(origins.backs),
+            agent: agent(),
+            last: None,
+            started: 0,
+        }
+    }
+
     fn run(mut self, queue: &mpsc::Receiver<Job>) {
         for job in queue {
             // The requester may have given up; nothing else needs the answer.
@@ -227,24 +246,28 @@ impl Downloader {
         if file.is_file() {
             return Ok(file);
         }
+        let origin = match image.host {
+            Host::Cards => self.cards.clone(),
+            Host::Backs => self.backs.clone(),
+        };
+        let Some(origin) = origin else {
+            return Err(ArtError::Download("this host is nowhere".into()));
+        };
         if let Some(wait) = self
             .last
             .and_then(|t| (t + INTERVAL).checked_duration_since(Instant::now()))
         {
             thread::sleep(wait);
         }
-        let bytes = self.download(image);
+        let bytes = self.download(&origin, image);
         self.last = Some(Instant::now());
         let bytes = bytes.map_err(|e| ArtError::Download(e.to_string()))?;
         write_atomically(&file, &bytes).map_err(ArtError::Io)?;
         Ok(file)
     }
 
-    fn download(&self, image: &Image) -> Result<Vec<u8>, ureq::Error> {
-        let origin = match image.host {
-            Host::Cards => &self.cards,
-            Host::Backs => &self.backs,
-        };
+    fn download(&mut self, origin: &str, image: &Image) -> Result<Vec<u8>, ureq::Error> {
+        self.started += 1;
         self.agent
             .get(format!("{origin}{}", image.remote))
             .header("Accept", "image/jpeg,image/*")
@@ -474,6 +497,29 @@ mod tests {
         let first = requests.recv().unwrap().at;
         let second = requests.recv().unwrap().at;
         assert!(second.duration_since(first) >= INTERVAL);
+    }
+
+    #[test]
+    fn nowhere_fails_at_once_without_a_connection() {
+        let (_dir, dir) = cache_dir();
+        let image = Image::parse(&path(ID)).unwrap();
+        let card_back = Image::parse(&format!("/backs{}", back(ID))).unwrap();
+        let mut downloader = Downloader::new(dir.clone(), Origins::NOWHERE);
+
+        assert!(matches!(
+            downloader.fetch(&image),
+            Err(ArtError::Download(_))
+        ));
+        assert!(matches!(
+            downloader.fetch(&card_back),
+            Err(ArtError::Download(_))
+        ));
+        assert_eq!(downloader.started, 0, "no download was started");
+        assert_eq!(downloader.last, None, "nothing waited on the interval");
+
+        let cache = ArtCache::new(dir.clone(), Origins::NOWHERE);
+        assert!(matches!(cache.get(&path(ID)), Err(ArtError::Download(_))));
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
     }
 
     #[test]

@@ -9,19 +9,13 @@
 use std::path::Path;
 
 use app_client::driver::{DriverError, Page};
-use beryl_art::Origins;
 use beryl_render::{Limits, Renderer, Target};
 use game_probe::driver::Moment;
 use kit_base::data::lighting::Lighting;
 use kit_frame::frame::Frame;
 
 use crate::assets::{Assets, Scans};
-
-/// An address where nothing listens, so that a scan the cache lacks fails to download at once.
-const NOWHERE: Origins<'static> = Origins {
-    cards: "http://127.0.0.1:9",
-    backs: "http://127.0.0.1:9",
-};
+use crate::images::ImageOrigin;
 
 /// A scene that can supply frames and receive the assets they need.
 pub trait HeadlessPage: Sized {
@@ -80,7 +74,7 @@ impl<P: HeadlessPage> Headless<P> {
         let renderer = Renderer::headless(Limits::Default, page.lighting())?;
         let pixels = |points: f32| (points * scale).round().max(1.0) as u32;
         let target = Target::offscreen(&renderer, pixels(width), pixels(height));
-        let assets = Assets::start(scans, NOWHERE, || {});
+        let assets = Assets::start(scans, ImageOrigin::Nowhere.origins(), || {});
         Ok(Self {
             page,
             renderer,

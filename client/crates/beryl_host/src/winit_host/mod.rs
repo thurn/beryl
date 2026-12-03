@@ -19,7 +19,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 use winit::window::{Window, WindowId};
 
-use crate::assets::Assets;
+use crate::assets::{Assets, Scans};
 use crate::clipboard::Clipboard;
 use crate::events::Translator;
 use crate::frames::{Chosen, Feed, FrameLoop, Opened, Opening, Sleep, Ticks};
@@ -64,6 +64,8 @@ pub struct Options {
     /// The rate the display link is asked for from the start, which the host then never steps
     /// (`--fixed-hz`), to measure late frames at one rate. `None` paces by `crate::rate`.
     pub fixed_hz: Option<f32>,
+    /// Where card images the cache lacks download from (`--images`): Scryfall in a shipped build.
+    pub images: crate::ImageOrigin,
 }
 
 /// What other threads and the display link send the event loop.
@@ -260,7 +262,7 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
             .ok_or("the window opened twice")?;
         let (mut renderer, surface) =
             Renderer::for_window(Arc::clone(&window), size.width, size.height, lighting)?;
-        let assets = Assets::live({
+        let assets = Assets::start(&Scans::app(), self.options.images.origins(), {
             let wake = self.wake.clone();
             move || {
                 wake.send(Input::Nudge);
