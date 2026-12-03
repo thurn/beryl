@@ -50,6 +50,13 @@
       "Bloodghast: [-landfall —-] whenever a land you control enters , you may return ~ from your graveyard to the battlefield ."
     ]
   },
+  "Cabal Therapy": {
+    "reason": "wording",
+    "note": "Oracle ends the naming sentence with a period and starts a second sentence at \"Target player reveals\"; the renderer joins them with \", then\". Same order: the name is chosen first, then the hand is revealed and the cards with that name are discarded.",
+    "diff": [
+      "Cabal Therapy: choose a nonland card name [-.-] {+, then+} target player reveals their hand and discards all cards with that name . flashback — sacrifice a creature ."
+    ]
+  },
   "Caves of Chaos Adventurer": {
     "reason": "wording",
     "note": "Oracle says \"you may play that card this turn\"; the renderer says \"until end of turn, you may play that card\" for a permission on the cards just exiled. Both last until the turn ends.",
@@ -233,6 +240,13 @@
     "note": "Metalcraft is an ability word with no rules meaning (CR 207.2c), so the renderer leaves it out.",
     "diff": [
       "Mox Opal: [-metalcraft —-] {T} : add one mana of any color . activate only if you control three or more artifacts ."
+    ]
+  },
+  "Narcomoeba": {
+    "reason": "wording",
+    "note": "Oracle says \"put it onto the battlefield\"; the renderer says \"return ~ from your graveyard to the battlefield\" for the card that is in the graveyard. Both put that card onto the battlefield under its owner's control, which is the same instruction.",
+    "diff": [
+      "Narcomoeba: when ~ is put into your graveyard from your library , you may [-put it onto-] {+return ~ from your graveyard to+} the battlefield ."
     ]
   },
   "Necrotic Ooze": {

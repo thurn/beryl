@@ -988,5 +988,17 @@
     "card": "Mox Diamond",
     "scenario": "generated 4: cast Wetland Sambar paying beside Plains",
     "gap": "Forge's AI taps Mox Diamond for a color other than the {G} that Wetland Sambar needs beside a Plains, so it does not cast the creature."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Dread Return",
+    "scenario": "Dread Return flashed back by sacrificing three creatures is exiled",
+    "gap": "XMage's test command \"Cast <card>\" finds no ability to activate for a card in the graveyard whose flashback cost is sacrificing creatures, so the exporter cannot cast it."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Cabal Therapy",
+    "scenario": "Cabal Therapy flashed back by sacrificing a creature is exiled",
+    "gap": "XMage's test command \"Cast <card>\" finds no ability to activate for a card in the graveyard whose flashback cost is sacrificing creatures, so the exporter cannot cast it."
   }
 ]
