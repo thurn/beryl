@@ -121,7 +121,6 @@ skill hold the rules for a ticket about a check.
   focused native integration test only when none of the generic checks can
   express the property, and explain why in a comment (K20 in
   `docs/engine-architecture.md`).
-- The counts in an allowlist under `data/` may only go down.
 
 ## UI
 
