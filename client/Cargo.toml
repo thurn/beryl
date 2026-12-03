@@ -13,6 +13,7 @@ members = [
     "crates/beryl_record",
     "crates/beryl_render",
     "crates/beryl_telemetry",
+    "crates/beryl_update",
     "crates/kit_base",
     "crates/kit_text",
     "crates/kit_frame",

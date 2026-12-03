@@ -795,6 +795,16 @@ name = "beryl_test_files"
 version = "0.1.0"
 
 [[package]]
+name = "beryl_update"
+version = "0.1.0"
+dependencies = [
+ "beryl_shell",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "bit-set"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

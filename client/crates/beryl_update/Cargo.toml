@@ -1,0 +1,23 @@
+[package]
+name = "beryl_update"
+version = "0.1.0"
+description = "Versions of the app on disk: the update folder's paths, current.json, choosing the seed and deleting old versions"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+# Both the host and the library link this crate, so it depends on no Beryl crate.
+[dependencies]
+# Reads and writes `current.json`, keeping fields a newer build added, in place of hand-written
+# JSON. The versions the workspace already has.
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+# The data folder the rest of the app uses, which `desktop_base` must equal.
+beryl_shell = { path = "../../../engine/crates/beryl_shell" }
+# A temporary update folder for each test. The release already in Cargo.lock.
+tempfile = "3"
