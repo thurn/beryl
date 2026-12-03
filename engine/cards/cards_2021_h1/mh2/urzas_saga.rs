@@ -198,6 +198,7 @@ pub mod scenarios {
             .hand(P0, &[SAGA, Card::PithingNeedle, Card::Island])
             .battlefield(P0, &[Card::Mountain, Card::Mountain])
             .library(P0, &[Prop::Vanilla; 4])
+            .library(P1, &[Prop::Vanilla; 4])
             .actions(&[
                 ME.plays(SAGA),
                 stack(1),
@@ -219,6 +220,7 @@ pub mod scenarios {
             .interaction(&[Card::PithingNeedle, Card::SpringleafDrum])
             .hand(P0, &[SAGA, Card::PithingNeedle, Card::SpringleafDrum])
             .library(P0, &[Prop::Vanilla; 4])
+            .library(P1, &[Prop::Vanilla; 4])
             .actions(&[
                 ME.plays(SAGA),
                 stack(1),
