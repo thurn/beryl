@@ -256,11 +256,8 @@ pub enum Command {
         command: crate::flaky::FlakyCommand,
     },
     /// Run every regression check at a commit for this machine's platform, and print and
-    /// store the verdict.
-    Candidate {
-        /// A commit ID, or a branch of the remote.
-        commit: String,
-    },
+    /// store the verdict; or read stored verdicts, or send a build's size report.
+    Candidate(crate::candidate::CandidateArgs),
     /// Measure the rebuild cost of a named edit.
     Rebuild {
         name: Option<String>,
@@ -768,7 +765,7 @@ impl Command {
             Command::Plan { .. } => "plan",
             Command::Gate { .. } => "gate",
             Command::Flaky { .. } => "flaky",
-            Command::Candidate { .. } => "candidate",
+            Command::Candidate(_) => "candidate",
             Command::Rebuild { .. } => "rebuild",
             Command::Audit { .. } => "audit",
             Command::Manifest { .. } => "manifest",

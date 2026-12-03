@@ -383,7 +383,7 @@ fn serve_pages(
                 }
                 "epics" => pool::epics(conn, &root, &seq, now),
                 "landings" => landings::options(conn, &root, &seq, now),
-                "tips" => tips::options(conn, &root, &seq, now),
+                "tips" => tips::options(conn, &root, &seq, private, now),
                 _ => explore::options(conn, &root, &seq, now),
             };
             match built.map(brand) {

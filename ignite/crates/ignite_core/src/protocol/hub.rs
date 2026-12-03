@@ -379,7 +379,10 @@ pub mod stop;
 // A release candidate run's verdict.
 #[path = "hub_candidate.rs"]
 mod candidate;
-pub use candidate::{CandidateOutcome, CandidateVerdict};
+pub use candidate::{
+    CandidateOutcome, CandidateRecord, CandidateRecords, CandidateSize, CandidateSizeFile,
+    CandidateSizeReport, CandidateVerdict,
+};
 
 #[path = "hub_landing_move.rs"]
 pub mod landing_move;

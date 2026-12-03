@@ -6,6 +6,7 @@ use std::sync::Arc;
 use ignite_core::ids::Commit;
 use ignite_core::protocol::client::{Exit, Reply};
 use ignite_core::protocol::hub::{CandidateOutcome, CandidateVerdict};
+use ignite_core::time::Timestamp;
 use ignite_core::traits::{Error, Result};
 
 use crate::server::Context;
@@ -29,10 +30,11 @@ pub fn run(
     host: &str,
     commit: &Commit,
 ) -> Result<(CandidateVerdict, Sent)> {
+    let started = ctx.clock.now();
     crate::steps::step(format!("fetching {commit}"));
     ctx.git.fetch_commit(commit)?;
     let whole = run_whole(ctx, work, host, commit)?;
-    let verdict = verdict(ctx, commit, whole);
+    let verdict = verdict(ctx, commit, started, whole);
     let sent = match ctx.hub.candidate_verdict(&verdict) {
         Ok(true) => Sent::Stored,
         Ok(false) => Sent::NotStored,
@@ -42,7 +44,12 @@ pub fn run(
 }
 
 /// The verdict of `whole`: a failure decides it, then anything missing, else it is a pass.
-fn verdict(ctx: &Context, commit: &Commit, whole: WholeRun) -> CandidateVerdict {
+fn verdict(
+    ctx: &Context,
+    commit: &Commit,
+    started: Timestamp,
+    whole: WholeRun,
+) -> CandidateVerdict {
     let outcome = if !whole.failing.is_empty() {
         CandidateOutcome::Fail
     } else if !whole.missing.is_empty() {
@@ -58,6 +65,7 @@ fn verdict(ctx: &Context, commit: &Commit, whole: WholeRun) -> CandidateVerdict 
         skipped_flaky: whole.skipped_flaky,
         missing: whole.missing,
         machine: ctx.machine.clone(),
+        started: Some(started),
         at: ctx.clock.now(),
     }
 }

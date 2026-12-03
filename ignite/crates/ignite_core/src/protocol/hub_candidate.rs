@@ -45,6 +45,9 @@ pub struct CandidateVerdict {
     pub missing: Vec<String>,
     /// The machine that ran the candidate.
     pub machine: MachineId,
+    /// When the run started, absent from a daemon built before it was sent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started: Option<Timestamp>,
     /// When the run finished.
     pub at: Timestamp,
 }
@@ -74,6 +77,61 @@ impl CandidateVerdict {
     }
 }
 
+/// One file of a release build, with its size as built and gzip-compressed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CandidateSizeFile {
+    /// The file's path in the build's output folder.
+    pub path: String,
+    /// Its size in bytes as built.
+    pub raw: u64,
+    /// Its size in bytes after gzip compression.
+    pub compressed: u64,
+    /// The download group the file belongs to, such as `base`, when the build says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+}
+
+/// The size report a release build writes: each file it would ship, raw and compressed.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CandidateSizeReport {
+    pub files: Vec<CandidateSizeFile>,
+}
+
+impl CandidateSizeReport {
+    /// The total raw and compressed bytes of every file.
+    #[must_use]
+    pub fn totals(&self) -> (u64, u64) {
+        self.files.iter().fold((0, 0), |(raw, compressed), file| {
+            (raw + file.raw, compressed + file.compressed)
+        })
+    }
+}
+
+/// `POST /candidates/size`: the size report of a release build of a commit for one platform.
+/// The hub keeps it beside that commit and platform's verdict.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CandidateSize {
+    pub commit: Commit,
+    pub platform: Os,
+    pub report: CandidateSizeReport,
+}
+
+/// What the hub holds for a commit on one platform: the newest run's verdict and the newest
+/// size report.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CandidateRecord {
+    pub verdict: CandidateVerdict,
+    #[serde(default)]
+    pub size: Option<CandidateSizeReport>,
+}
+
+/// `GET /candidates?commit=<sha>`: what the hub holds for the commit, one record per platform
+/// that ran it, sorted by platform.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CandidateRecords {
+    pub records: Vec<CandidateRecord>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -88,6 +146,7 @@ mod tests {
             skipped_flaky: vec![CheckName::new("unit:flaky").unwrap()],
             missing: vec!["client".to_owned()],
             machine: MachineId::new("m-1").unwrap(),
+            started: None,
             at: Timestamp::EPOCH,
         };
         let json = serde_json::to_value(&verdict).unwrap();

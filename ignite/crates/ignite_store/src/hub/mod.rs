@@ -3,6 +3,7 @@
 pub mod action_runs;
 pub mod attachments;
 pub mod batch;
+pub mod candidates;
 pub mod capacity;
 pub mod capital_ids;
 pub mod check_state;
@@ -412,6 +413,11 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 69,
         sql: include_str!("history_actors.sql"),
+        code: None,
+    },
+    Migration {
+        version: 70,
+        sql: include_str!("candidates.sql"),
         code: None,
     },
 ];

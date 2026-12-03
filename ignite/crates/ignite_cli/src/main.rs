@@ -3,6 +3,7 @@
 
 mod args;
 mod artifact;
+mod candidate;
 mod client;
 mod cloud;
 mod cloud_version;
@@ -120,6 +121,11 @@ fn answer(cli: &Cli, raw: &[String]) -> Reply {
         Command::Gate { command } => replay::run(command, &current_dir()),
         // Answered here from the hub, like the ticket verbs.
         Command::Flaky { command } => flaky::run(command),
+        // Answered here from the hub; `ignite candidate <commit>` goes to the daemon.
+        Command::Candidate(candidate::CandidateArgs {
+            command: Some(command),
+            ..
+        }) => candidate::run(command),
         Command::Artifact { command } => artifact::run(command),
         // Answered here: it talks to the hub's cloud listener with the session's token.
         Command::Delegate { name, args } => delegate::run(name, args),

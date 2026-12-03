@@ -403,6 +403,27 @@ crate::tables! {
         at: String,
     }
 
+    /// A release candidate run's verdict for one commit on one platform.
+    Candidate = "candidates" {
+        commit_sha: String,
+        /// `macos`, `windows` or `linux`.
+        platform: String,
+        /// `pass`, `fail` or `incomplete`.
+        outcome: String,
+        /// JSON array of the failing checks.
+        failing: String,
+        /// JSON array of the checks skipped as switched off for flakiness.
+        skipped: String,
+        /// JSON array of the families and checks left without a result.
+        missing: String,
+        machine: String,
+        /// NULL from a daemon built before it sent the start.
+        started: Option<String>,
+        finished: String,
+        /// JSON `CandidateSizeReport`, NULL until a release build posts one.
+        size_report: Option<String>,
+    }
+
     /// A check's outcome at one ticket close, keyed by the close's history position.
     CheckFixOutcome = "check_fix_outcomes" {
         close_seq: i64,

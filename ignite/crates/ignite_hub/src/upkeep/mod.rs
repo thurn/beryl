@@ -32,6 +32,8 @@
 //!   (`ignite_store::hub::metrics::delete_expired`);
 //! - deletes transcript digest lines a week after they arrived
 //!   (`ignite_store::hub::transcripts::delete_expired`);
+//! - deletes release candidate verdicts 90 days after their run finished
+//!   (`ignite_store::hub::candidates::delete_expired`);
 //! - deletes cached check results nobody looked up for 30 days, a few small batches at a time
 //!   (`ignite_store::hub::results::prune`);
 //! - ends the cloud codes and work tokens of tickets that are neither reserved nor assigned,
@@ -502,6 +504,10 @@ fn delete_expired(conn: &Connection, now: Timestamp, steps: &mut Steps, report: 
     steps.keep(
         "transcripts::delete_expired",
         ignite_store::hub::transcripts::delete_expired(conn, now).map(|_| ()),
+    );
+    steps.keep(
+        "candidates::delete_expired",
+        ignite_store::hub::candidates::delete_expired(conn, now).map(|_| ()),
     );
     steps.keep(
         "results::prune",
