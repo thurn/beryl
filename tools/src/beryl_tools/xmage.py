@@ -420,6 +420,16 @@ class Exporter:
             )
             if flips and who == "playerA" and start not in ("Untap", "Upkeep"):
                 self.emit(f"setFlipCoinResult({who}, true);")
+            # The same holds for cumulative upkeep: XMage runs player A's turn 1 upkeep and
+            # asks whether to pay, a choice the exporter cannot script at that step, where
+            # Beryl's setup has already passed the upkeep.
+            if who == "playerA" and start not in ("Untap", "Upkeep"):
+                for perm in cast(list[Json], setup["battlefield"]):
+                    card = cast(str, perm["card"])
+                    if re.search(
+                        r"^Cumulative upkeep", self.cards.oracle.get(card, ""), re.M
+                    ):
+                        raise Unsupported(f"{card}'s cumulative upkeep in turn 1")
         self.emit("setStrictChooseMode(true);")
 
     def permanent(self, who: str, permanent: Json, start: str, index: int) -> None:
