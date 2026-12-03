@@ -565,6 +565,36 @@
   },
   {
     "oracle": "xmage",
+    "card": "Ugin, Eye of the Storms",
+    "scenario": "Ugin's free casts keep sorcery timing",
+    "gap": "XMage fails with a missing target definition after the scripted picks of an any-number library search: Beryl ends the choice once every candidate is picked, and the exporter scripts no skip for the further card XMage asks for."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Ugin, Eye of the Storms",
+    "scenario": "Ugin's free cast of a spell with X in its cost has X as 0",
+    "gap": "XMage fails with a missing target definition after the scripted picks of an any-number library search: Beryl ends the choice once every candidate is picked, and the exporter scripts no skip for the further card XMage asks for."
+  },
+  {
+    "oracle": "forge",
+    "card": "Ugin, Eye of the Storms",
+    "scenario": "Ugin's free casts keep sorcery timing",
+    "gap": "Forge offers no castable spell for a card its search exiled, so the harness cannot cast it without paying its mana cost."
+  },
+  {
+    "oracle": "forge",
+    "card": "Ugin, Eye of the Storms",
+    "scenario": "Ugin's free cast of a spell with X in its cost has X as 0",
+    "gap": "Forge offers no castable spell for a card its search exiled, so the harness cannot cast it without paying its mana cost."
+  },
+  {
+    "oracle": "forge",
+    "card": "Ugin, Eye of the Storms",
+    "scenario": "Ugin's free cast may still pay a kicker",
+    "gap": "Forge offers no castable spell for a card its search exiled, so the harness cannot cast it without paying its mana cost."
+  },
+  {
+    "oracle": "xmage",
     "card": "Ugin's Labyrinth",
     "scenario": "Ugin's Labyrinth exiles a colorless seven and adds two",
     "gap": "XMage asks the imprint as a choose-up-to-one target of cards in hand with no yes-or-no question first, while Beryl asks whether to exile and then which card; the exporter answers the yes-or-no and XMage rejects it."
@@ -574,12 +604,6 @@
     "card": "Ugin's Labyrinth",
     "scenario": "Ugin's Labyrinth declined imprint adds one",
     "gap": "XMage asks the imprint as a choose-up-to-one target of cards in hand with no yes-or-no question first, while Beryl asks whether to exile and then which card; the exporter answers the yes-or-no and XMage rejects it."
-  },
-  {
-    "oracle": "xmage",
-    "card": "Ugin's Labyrinth",
-    "scenario": "generated 3: cast Wetland Sambar paying beside Island",
-    "gap": "the exporter finds a mana ability by the text of its cost and effect, and finds none for a mana ability whose text has a second sentence, \"If a card is exiled with this land, add {C}{C} instead\"."
   },
   {
     "oracle": "forge",
@@ -1024,5 +1048,17 @@
     "card": "The Tabernacle at Pendrell Vale",
     "scenario": "a regeneration shield saves the creature from the destruction",
     "gap": "XMage asks whether to pay the granted upkeep trigger's cost as a choice that its test commands cannot script at the upkeep step, which the exporter does not answer."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Ancient Tomb",
+    "scenario": "Ancient Tomb tapped at 2 life makes its controller lose",
+    "gap": "XMage ends the game when Ancient Tomb's damage takes the player to 0 life, so the scripted action after the cast is left unplayed and the harness fails with \"must have 0 actions\"."
+  },
+  {
+    "oracle": "forge",
+    "card": "Ancient Tomb",
+    "scenario": "Ancient Tomb tapped at 2 life makes its controller lose",
+    "gap": "Forge does not play the cast that pays with Ancient Tomb at 2 life, so the harness reports that the spell was not played: the payment would take the player to 0 life."
   }
 ]

@@ -61,7 +61,8 @@ pub mod scenarios {
         // The damage is dealt after the mana is added, and state-based actions then see 0 life.
         Scenario::new("Ancient Tomb tapped at 2 life makes its controller lose")
             .life(P0, 2)
+            .hand(P0, &[Prop::Equipment])
             .battlefield(P0, &[TOMB])
-            .actions(&[ME.activates(TOMB, 0), wins(THEM)]),
+            .actions(&[ME.casts(Prop::Equipment), wins(THEM)]),
     ];
 }
