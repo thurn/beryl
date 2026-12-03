@@ -871,8 +871,8 @@ How the executable is installed and kept current:
   and restarts into it at once. On jarvis a hub that reports another build than
   the daemon (a failed restart, a rollback, a release it did not take on) is
   moved again, at most every five minutes, and kickstarted the second time,
-  rather than followed. Daemons retry refused connections and 502, 503 and 504 answers from
-  the hub for 15 seconds, so a hub restart is invisible to them.
+  rather than followed. Daemons retry refused connections and 502, 503 and 504
+  answers from the hub for 15 seconds, so a hub restart is invisible to them.
 - Each record names the Ignite commit that produced it.
 - `ignite status` has a `release` section: the release ref's tip, the build this
   daemon runs and what it is doing about the difference (waiting for its next

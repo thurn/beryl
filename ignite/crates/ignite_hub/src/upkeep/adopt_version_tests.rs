@@ -3,9 +3,9 @@
 use ignite_core::ids::Commit;
 use ignite_store::hub;
 
+use super::Upkeep;
 use super::adopt_version::{self, FILE};
 use super::tests::start;
-use super::Upkeep;
 use crate::routes::dispatch::{HUB_VERSION, set_hub_version};
 
 fn stored(conn: &rusqlite::Connection) -> String {
