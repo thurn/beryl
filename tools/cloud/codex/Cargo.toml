@@ -1,0 +1,25 @@
+[package]
+name = "ignite-codex-cloud"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+# Use Codex's native gRPC protocol and ChatGPT sign-in instead of maintaining copies of either.
+codex-cloud-client = { git = "https://github.com/openai/codex", rev = "1920a2494b8717bb64337a9b49a3fac4af586109" }
+codex-http-client = { git = "https://github.com/openai/codex", rev = "1920a2494b8717bb64337a9b49a3fac4af586109" }
+codex-login = { git = "https://github.com/openai/codex", rev = "1920a2494b8717bb64337a9b49a3fac4af586109" }
+codex-utils-home-dir = { git = "https://github.com/openai/codex", rev = "1920a2494b8717bb64337a9b49a3fac4af586109" }
+# The native client is async. The adapter keeps its runtime outside Ignite's daemon.
+tokio = { version = "1", features = ["rt", "macros"] }
+# Ignite's adapter protocol is JSON on standard input and output.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[patch.crates-io]
+# These are the WebSocket proxy patches the pinned Codex workspace applies. Cargo does not
+# inherit workspace patches from a dependency.
+tokio-tungstenite = { git = "https://github.com/openai-oss-forks/tokio-tungstenite", rev = "7a920470d62138955446b64220c7609e46ad770e" }
+tungstenite = { git = "https://github.com/openai-oss-forks/tungstenite-rs", rev = "e19950ef7828cb311e6d51a6bedcebf0192e055c" }

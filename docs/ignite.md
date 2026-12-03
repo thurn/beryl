@@ -4464,19 +4464,23 @@ lapses, and the change log says so.
 
 `ignite fleet cloud launch <ticket> --provider codex` starts a native Codex
 Cloud thread instead of a Claude session. It needs a `[pool.cloud.codex]` table
-naming the saved Cloud environment, the adapter program (a signed-in native
-Codex client that speaks Ignite's JSON protocol on standard input and output)
-and the client version the adapter is built on. Without that table, or with a
-client version this Ignite cannot drive, the hub answers 503. The reservation
-keeps its provider. The hub gives it only to a launcher that offers Codex, mints
-its code only for a Codex launch that names the thread it prewarmed, and
-registers only that thread. The launcher prewarms the thread before it asks for
-the code, so a failed prewarm mints none. It submits the ticket prompt once,
-under a message ID saved in `cloud-launches.json`. When a submission fails with
-its outcome unknown, the launcher reads the thread's status by that ID before it
-retries, so an admitted prompt is never sent twice. A Codex session is named by
-its thread's UUID everywhere, as its machine `cloud-<uuid>` and in its link.
-Ordinary dispatch never starts a Codex session.
+naming the saved Cloud environment, the adapter program, and its client version.
+On the launcher, sign in to Codex with the ChatGPT account that can run the
+environment and run `tools/cloud/codex/install`. The adapter accepts an exact
+environment name or saved ID. `ignite-codex-cloud environments` lists the
+environments visible to that account. The launcher uses `[pool.models.codex]` to
+resolve the ticket's inherited tier and verifies the model reported by Codex
+before minting a launch code. Without a configured, compatible driver the hub
+answers 503. The reservation keeps its provider. The hub gives it only to a
+launcher that offers Codex, mints its code only for a Codex launch that names
+the thread it prewarmed, and registers only that thread. The launcher prewarms
+the thread before it asks for the code, so a failed prewarm mints none. It
+submits the ticket prompt once, under a message ID saved in
+`cloud-launches.json`. When a submission fails with its outcome unknown, the
+launcher reads the thread's status by that ID before it retries, so an admitted
+prompt is never sent twice. A Codex session is named by its thread's UUID
+everywhere, as its machine `cloud-<uuid>` and in its link. Ordinary dispatch
+never starts a Codex session.
 
 Cloud sessions talk to the hub only through its third listener,
 `IGNITE_HUB_CLOUD_LISTEN`, which serves the routes in

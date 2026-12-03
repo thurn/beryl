@@ -1,0 +1,13 @@
+#!/bin/sh
+# Install under the signed-in launcher user's account. Cargo reuses its build on upgrades.
+set -eu
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+install_dir=${XDG_BIN_HOME:-$HOME/.local/bin}
+cd "$here"
+env -u RUSTUP_TOOLCHAIN cargo build --locked --target-dir "$here/target"
+mkdir -p "$install_dir"
+staged=$(mktemp "$install_dir/.ignite-codex-cloud.XXXXXX")
+trap 'rm -f "$staged"' 0
+install -m 0755 "$here/target/debug/ignite-codex-cloud" "$staged"
+mv -f "$staged" "$install_dir/ignite-codex-cloud"
+printf '%s\n' "$install_dir/ignite-codex-cloud"
