@@ -257,6 +257,7 @@ impl Feed for AppFeed {
 
     fn before(&mut self, client: &mut Client, clock: u64) {
         self.clock = clock;
+        self.telemetry.tell(client);
         if let Some(Source::Fixture(fixture)) = &mut self.source {
             if let Some(cards) = fixture.cards() {
                 client.handle(Input::Cards(Box::new(cards)));

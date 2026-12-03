@@ -47,10 +47,13 @@ impl Screen {
 pub enum Sheet {
     Settings,
     BugReport,
+    /// The question, asked once before the first match, whether crash reports and gameplay
+    /// logs may be sent.
+    Analytics,
 }
 
 impl Sheet {
-    pub const ALL: [Self; 2] = [Self::Settings, Self::BugReport];
+    pub const ALL: [Self; 3] = [Self::Settings, Self::BugReport, Self::Analytics];
 
     /// The sheet's name, as `data/client/screens.json` writes it.
     #[must_use]
@@ -58,6 +61,7 @@ impl Sheet {
         match self {
             Self::Settings => "settings",
             Self::BugReport => "bug-report",
+            Self::Analytics => "analytics",
         }
     }
 }

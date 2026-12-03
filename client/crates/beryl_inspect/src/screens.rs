@@ -1,7 +1,7 @@
 //! Names kept for the screen tools and their reference data.
 
 /// Legacy recording names and their feature stories.
-pub(crate) const ALIASES: [(&str, &str); 14] = [
+pub(crate) const ALIASES: [(&str, &str); 15] = [
     ("screen/start", "story/app_screens/start"),
     ("screen/start-tables", "story/app_screens/start-tables"),
     ("screen/lobby", "story/game_manual/lobby"),
@@ -19,4 +19,5 @@ pub(crate) const ALIASES: [(&str, &str); 14] = [
     ("screen/testing", "story/app_screens/testing"),
     ("screen/settings", "story/app_screens/settings"),
     ("screen/bug-report", "story/app_screens/bug-report"),
+    ("screen/analytics", "story/app_screens/analytics"),
 ];

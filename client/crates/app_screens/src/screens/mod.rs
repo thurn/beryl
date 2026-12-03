@@ -2,6 +2,7 @@
 //! that open over them (docs/beryl-3d.md, "The flat layer"). `screen` is one match that calls
 //! one function per file, so each screen is built in its own file.
 
+pub mod analytics;
 pub mod bug_report;
 pub mod gallery;
 pub mod settings;

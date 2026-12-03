@@ -174,6 +174,9 @@ impl Recording {
                     }
                     (None, Some(Sheet::Settings)) => Action::new(SettingsMessage::Open),
                     (None, Some(Sheet::BugReport)) => Action::new(bug_report::Message::Open),
+                    (None, Some(Sheet::Analytics)) => {
+                        Action::new(app_screens::screens::analytics::Message::Open)
+                    }
                     (None, None) => panic!("{OPEN} names no screen or sheet: {name:?}"),
                 }
             })
