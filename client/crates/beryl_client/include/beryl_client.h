@@ -303,11 +303,13 @@ uint32_t beryl_client_status(BerylClient *app);
 uint32_t beryl_client_surface(BerylClient *app, void *native_surface, uint32_t width,
                               uint32_t height, float scale, BerylInsets safe_area);
 
-/* A desktop host's window, kept until beryl_client_surface_lost: for
- * BERYL_WINDOW_APPKIT_VIEW, handle is the CAMetalLayer the host made for its
- * layer-backed view; for BERYL_WINDOW_WIN32, handle is the HWND and handle2 its
- * HINSTANCE. Otherwise as beryl_client_surface. This library cannot draw in a
- * desktop window yet and returns BERYL_STATUS_FAILED. */
+/* A desktop host's window to draw in: for BERYL_WINDOW_APPKIT_VIEW, handle is the
+ * CAMetalLayer the host made for its layer-backed view; for BERYL_WINDOW_WIN32,
+ * handle is the HWND and handle2 its HINSTANCE. Both are kept until
+ * beryl_client_surface_lost or beryl_client_close. Call it again with the surface
+ * attached for a new size, scale or insets, and after beryl_client_surface_lost to
+ * attach the window again. Otherwise as beryl_client_surface. BERYL_STATUS_FAILED
+ * when kind names nothing, a handle it needs is NULL, or the window cannot be used. */
 uint32_t beryl_client_surface_window(BerylClient *app, uint32_t kind, void *handle,
                                      void *handle2, uint32_t width, uint32_t height,
                                      float scale, BerylInsets insets);

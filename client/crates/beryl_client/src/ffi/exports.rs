@@ -13,9 +13,10 @@ use kit_ui::input::{Lifecycle, TextChange};
 use super::{
     BERYL_INTERFACE_MAJOR, BERYL_INTERFACE_MINOR, BERYL_LOW_MEMORY, BERYL_RESUMED,
     BERYL_STATUS_FAILED, BERYL_STATUS_OK, BERYL_SUSPENDED, BERYL_WAKE_AT, BERYL_WAKE_NEVER,
-    BERYL_WAKE_NOW, BERYL_WHEEL_LINES, BERYL_WHEEL_PIXELS, BerylClient, BerylInsets, BerylKey,
-    BerylPointer, BerylRequest, BerylWake, key_from_c, optional, pointer_from_c, report,
-    request_to_c, shielded, surface_from_c, with_client,
+    BERYL_WAKE_NOW, BERYL_WHEEL_LINES, BERYL_WHEEL_PIXELS, BERYL_WINDOW_APPKIT_VIEW,
+    BERYL_WINDOW_WIN32, BerylClient, BerylInsets, BerylKey, BerylPointer, BerylRequest, BerylWake,
+    key_from_c, optional, pointer_from_c, report, request_to_c, shielded, surface_from_c,
+    with_client,
 };
 
 /// What `beryl_client_frame` returns for a failed client: no frame is wanted.
@@ -172,28 +173,44 @@ pub unsafe extern "C" fn beryl_client_surface(
     }
 }
 
-/// A desktop host's window to draw in: for `BERYL_WINDOW_APPKIT_VIEW` the `CAMetalLayer` of a
-/// layer-backed view, for `BERYL_WINDOW_WIN32` an `HWND` and its `HINSTANCE`. The library
-/// cannot draw in a desktop window yet, so this returns `BERYL_STATUS_FAILED` and changes
-/// nothing.
+/// A desktop host's window to draw in, `width` by `height` physical pixels at `scale` pixels
+/// per point: for `BERYL_WINDOW_APPKIT_VIEW` `handle` is the `CAMetalLayer` the host made for
+/// its layer-backed view, and for `BERYL_WINDOW_WIN32` `handle` is the `HWND` and `handle2` its
+/// `HINSTANCE`. The first call makes the renderer. A later call with the surface still attached
+/// takes a new size, scale or insets, and one after `beryl_client_surface_lost` attaches the
+/// window again. `BERYL_STATUS_FAILED` when `kind` names nothing, a handle is NULL, or the
+/// window cannot be attached.
 ///
 /// # Safety
 ///
-/// `app` must come from `beryl_client_new`.
+/// `app` must come from `beryl_client_new`. The handles must name a live layer or window of
+/// `kind` that the host keeps until it calls `beryl_client_surface_lost` or
+/// `beryl_client_close`.
 #[allow(unsafe_code, clippy::too_many_arguments)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn beryl_client_surface_window(
     app: *mut BerylClient,
-    _kind: u32,
-    _handle: *mut c_void,
-    _handle2: *mut c_void,
-    _width: u32,
-    _height: u32,
-    _scale: f32,
-    _insets: BerylInsets,
+    kind: u32,
+    handle: *mut c_void,
+    handle2: *mut c_void,
+    width: u32,
+    height: u32,
+    scale: f32,
+    insets: BerylInsets,
 ) -> u32 {
     // SAFETY: `app` is the host's pointer from `beryl_client_new`, used on one thread.
-    unsafe { with_client(app, BERYL_STATUS_FAILED, |_| BERYL_STATUS_FAILED) }
+    unsafe {
+        with_client(app, BERYL_STATUS_FAILED, |app| {
+            let native = match (kind, NonNull::new(handle), NonNull::new(handle2)) {
+                (BERYL_WINDOW_APPKIT_VIEW, Some(layer), _) => Native::MetalLayer(layer),
+                (BERYL_WINDOW_WIN32, Some(hwnd), Some(hinstance)) => {
+                    Native::Win32 { hwnd, hinstance }
+                }
+                _ => return BERYL_STATUS_FAILED,
+            };
+            app.surface(native, width, height, scale, insets)
+        })
+    }
 }
 
 /// The host lost its surface, or may no longer draw in it.

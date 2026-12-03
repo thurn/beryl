@@ -46,13 +46,22 @@ pub enum DrawFailure {
     Validation,
 }
 
-/// A phone's native drawing surface, as its host passes it: a raw pointer the host owns.
+/// A native drawing surface, as a host that loads the library passes it: raw pointers the host
+/// owns.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Native {
-    /// A `CAMetalLayer`, on iOS.
+    /// A `CAMetalLayer`, on iOS, or on macOS the layer a desktop host made for its
+    /// layer-backed view. A macOS host never passes the view itself: wgpu would make its own
+    /// layer of an Objective-C class registered under a fixed name, and the second library
+    /// loaded into the process would panic registering that name again.
     MetalLayer(NonNull<c_void>),
     /// An `ANativeWindow`, on Android.
     AndroidWindow(NonNull<c_void>),
+    /// A desktop window on Windows: its `HWND` and the `HINSTANCE` of the module that made it.
+    Win32 {
+        hwnd: NonNull<c_void>,
+        hinstance: NonNull<c_void>,
+    },
 }
 
 impl Surface {
@@ -106,7 +115,7 @@ impl Renderer {
         Self::on_surface(instance, surface, width, height, lighting)
     }
 
-    /// A renderer on the GPU adapter that can present to a phone's `native` surface, and that
+    /// A renderer on the GPU adapter that can present to a host's `native` surface, and that
     /// surface, `width` by `height` physical pixels. The device uses the same adapter-based
     /// limits as a desktop window. `lighting` is as for [`Renderer::new`].
     ///
@@ -134,8 +143,8 @@ impl Renderer {
         Self::on_surface(instance, surface, width, height, lighting)
     }
 
-    /// A new surface on this renderer's GPU, for the native surface a phone host supplies after
-    /// it lost the last one (the app went to the background and came back).
+    /// A new surface on this renderer's GPU, for the native surface a host supplies after it
+    /// lost the last one (a phone's app went to the background and came back).
     ///
     /// # Safety
     ///
@@ -314,14 +323,17 @@ fn configure(
     Ok(Surface { surface, config })
 }
 
-/// The one backend a phone's renderer uses: Metal on iOS; on Android Vulkan where the device
+/// The backends a native surface's renderer may use. A phone's renderer uses one: Metal on
+/// Apple platforms; on Android Vulkan where the device
 /// has a Vulkan adapter, and OpenGL ES 3.0 where it has none. Chosen before any surface exists,
 /// because an instance with both makes a surface for each, and Android's Vulkan loader connects
 /// the window to the EGL API when it makes its surface, after which EGL's
-/// `eglCreateWindowSurface` fails with `EGL_BAD_ALLOC`.
+/// `eglCreateWindowSurface` fails with `EGL_BAD_ALLOC`. A Windows window takes the backends
+/// wgpu chooses for a desktop window, as `Renderer::for_window` does.
 fn native_backend(native: Native) -> wgpu::Backends {
     match native {
         Native::MetalLayer(_) => wgpu::Backends::METAL,
+        Native::Win32 { .. } => wgpu::InstanceDescriptor::new_without_display_handle().backends,
         Native::AndroidWindow(_) => {
             let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
             descriptor.backends = wgpu::Backends::VULKAN;
@@ -335,7 +347,7 @@ fn native_backend(native: Native) -> wgpu::Backends {
     }
 }
 
-/// A wgpu surface on a phone's native surface.
+/// A wgpu surface on a host's native surface.
 ///
 /// # Safety
 ///
@@ -347,6 +359,7 @@ unsafe fn create_native(
 ) -> Result<wgpu::Surface<'static>, String> {
     use wgpu::rwh::{
         AndroidDisplayHandle, AndroidNdkWindowHandle, RawDisplayHandle, RawWindowHandle,
+        Win32WindowHandle, WindowsDisplayHandle,
     };
     let target = match native {
         // wgpu draws into the layer itself: the iOS host's view is backed by it.
@@ -360,6 +373,19 @@ unsafe fn create_native(
             raw_display_handle: Some(RawDisplayHandle::Android(AndroidDisplayHandle::new())),
             raw_window_handle: RawWindowHandle::AndroidNdk(AndroidNdkWindowHandle::new(window)),
         },
+        Native::Win32 { hwnd, hinstance } => {
+            // A non-null pointer's address is never zero.
+            let address = |pointer: NonNull<c_void>| {
+                std::num::NonZeroIsize::new(pointer.as_ptr().addr().cast_signed())
+                    .ok_or("a window handle is zero")
+            };
+            let mut handle = Win32WindowHandle::new(address(hwnd)?);
+            handle.hinstance = Some(address(hinstance)?);
+            wgpu::SurfaceTargetUnsafe::RawHandle {
+                raw_display_handle: Some(RawDisplayHandle::Windows(WindowsDisplayHandle::new())),
+                raw_window_handle: RawWindowHandle::Win32(handle),
+            }
+        }
     };
     // SAFETY: wgpu's `create_surface_unsafe` needs the layer or window to stay valid until the
     // surface is dropped, which the caller promises.

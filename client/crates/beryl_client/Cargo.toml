@@ -113,3 +113,14 @@ beryl_test_files = { path = "../../../engine/crates/beryl_test_files" }
 beryl_client = { path = ".", features = ["tools"] }
 # Give live table tests separate, temporary host and guest profiles.
 tempfile = "3"
+
+# A `CAMetalLayer` with no window, which `tests/all/surface_window.rs` attaches through
+# `beryl_client_surface_window` as a macOS host would. The release beryl_host already links.
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dev-dependencies]
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["CALayer", "CAMetalLayer"] }
+
+# A hidden window that `tests/all/surface_window.rs` attaches through
+# `beryl_client_surface_window` as a Windows host would, in place of hand-written Win32
+# declarations. The release already in Cargo.lock.
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }

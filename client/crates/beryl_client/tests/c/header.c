@@ -138,7 +138,11 @@ int beryl_client_header_test(const char *data_dir, const char *short_dir) {
     }
     if (beryl_client_surface_window(app, BERYL_WINDOW_APPKIT_VIEW, NULL, NULL, 800, 600,
                                     1.0f, insets) != BERYL_STATUS_FAILED) {
-        return 9; /* this library cannot draw in a desktop window yet */
+        return 9; /* a NULL layer is no window */
+    }
+    if (beryl_client_surface_window(app, 99, &insets, &insets, 800, 600, 1.0f, insets) !=
+        BERYL_STATUS_FAILED) {
+        return 16; /* the kind names nothing */
     }
     if (beryl_client_offscreen(app, 800, 600) != BERYL_STATUS_OK) {
         return 10;
