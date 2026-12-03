@@ -1,0 +1,17 @@
+{
+  "access_key_id": "AKIDEXAMPLE",
+  "secret_access_key": "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY",
+  "amz_date": "20150830T123600Z",
+  "region": "us-east-1",
+  "service": "service",
+  "source": "AWS Signature Version 4 test suite, get-vanilla",
+  "method": "GET",
+  "path": "/",
+  "query": [],
+  "headers": {
+    "Host": "example.amazonaws.com",
+    "X-Amz-Date": "20150830T123600Z"
+  },
+  "payload_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "expected_signature": "5fa00fa31553b73ebf1942676e86291e8372ff2a2260956d9b8aae1d763fbf31"
+}

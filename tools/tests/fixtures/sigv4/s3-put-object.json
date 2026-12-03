@@ -1,0 +1,20 @@
+{
+  "access_key_id": "AKIAIOSFODNN7EXAMPLE",
+  "secret_access_key": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+  "amz_date": "20130524T000000Z",
+  "region": "us-east-1",
+  "service": "s3",
+  "source": "Amazon S3 docs, PUT Object example",
+  "method": "PUT",
+  "path": "/test$file.text",
+  "query": [],
+  "headers": {
+    "Host": "examplebucket.s3.amazonaws.com",
+    "Date": "Fri, 24 May 2013 00:00:00 GMT",
+    "x-amz-date": "20130524T000000Z",
+    "x-amz-storage-class": "REDUCED_REDUNDANCY",
+    "x-amz-content-sha256": "44ce7dd67c959e0d3524ffac1771dfbba87d2b6b4b4e99e42034a8b803f8b072"
+  },
+  "payload_hash": "44ce7dd67c959e0d3524ffac1771dfbba87d2b6b4b4e99e42034a8b803f8b072",
+  "expected_signature": "98ad721746da40c64f1a55b78f14c238d841ea1380cd77a1b5971af0ece108bd"
+}

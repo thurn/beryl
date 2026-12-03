@@ -1,0 +1,19 @@
+{
+  "access_key_id": "AKIAIOSFODNN7EXAMPLE",
+  "secret_access_key": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+  "amz_date": "20130524T000000Z",
+  "region": "us-east-1",
+  "service": "s3",
+  "source": "Amazon S3 docs, GET Object example",
+  "method": "GET",
+  "path": "/test.txt",
+  "query": [],
+  "headers": {
+    "Host": "examplebucket.s3.amazonaws.com",
+    "Range": "bytes=0-9",
+    "x-amz-content-sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "x-amz-date": "20130524T000000Z"
+  },
+  "payload_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "expected_signature": "f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41"
+}

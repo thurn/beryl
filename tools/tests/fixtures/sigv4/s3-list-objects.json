@@ -1,0 +1,27 @@
+{
+  "access_key_id": "AKIAIOSFODNN7EXAMPLE",
+  "secret_access_key": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+  "amz_date": "20130524T000000Z",
+  "region": "us-east-1",
+  "service": "s3",
+  "source": "Amazon S3 docs, GET Bucket (List Objects) example",
+  "method": "GET",
+  "path": "/",
+  "query": [
+    [
+      "max-keys",
+      "2"
+    ],
+    [
+      "prefix",
+      "J"
+    ]
+  ],
+  "headers": {
+    "Host": "examplebucket.s3.amazonaws.com",
+    "x-amz-content-sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "x-amz-date": "20130524T000000Z"
+  },
+  "payload_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "expected_signature": "34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7"
+}
