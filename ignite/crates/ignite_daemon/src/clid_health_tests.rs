@@ -777,7 +777,13 @@ fn an_app_whose_program_is_missing_is_left_out_and_its_hold_never_reported() {
     assert_eq!(setup.apps.keys().collect::<Vec<_>>(), ["fake"]);
 
     // A confirmed hold an earlier daemon left for an app that is not in CLI mode now.
-    let mut row = hold_row("fake", HoldReason::NoFirstLine, "exited 127", None, rig.now());
+    let mut row = hold_row(
+        "fake",
+        HoldReason::NoFirstLine,
+        "exited 127",
+        None,
+        rig.now(),
+    );
     row.probed_at = Some(rig.now().plus_seconds(1.0).to_string());
     rig.health.record_hold(&row).unwrap();
     rig.health.tick(&rig.ctx, &[]);
