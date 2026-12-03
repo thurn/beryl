@@ -3862,8 +3862,13 @@ listener shows no edit controls and refuses every write.
   loaded, the editor stays open and says so, and a second Save replaces the
   other change.
 
-The hub backs up its database hourly and exports tickets daily. Upkeep removes
-abandoned staging directories before writing backups. A snapshot needs room on
+The hub backs up its database hourly and exports tickets daily. A snapshot
+copies the whole schema but leaves the caches and measurements empty, since the
+hub refills them from new reports: cached check results, efficiency rows, check
+listings, check statistics and costs, tip costs, compile units, machine samples
+and transcript lines. On jarvis that cut a snapshot from 15 GB to under 0.5 GB
+before compression. Upkeep removes abandoned staging directories before writing
+backups. A snapshot needs room on
 the backup volume for the raw copy and the archive, with 4 GiB of headroom for
 live writes. The hub keeps the newest 6 snapshots and the newest of each day for
 7 days when space permits. To fit the next snapshot or stay within the 48 GiB
