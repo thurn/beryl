@@ -433,6 +433,11 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("landing_freeze_retries_keys.sql"),
         code: None,
     },
+    Migration {
+        version: 73,
+        sql: include_str!("fix_outcome_harness.sql"),
+        code: None,
+    },
 ];
 
 /// The size, in bytes, the hub's write-ahead log is cut back to after a checkpoint. Without a
@@ -473,14 +478,15 @@ mod tests {
     #[test]
     fn every_migration_is_additive_unless_it_says_otherwise() {
         migrate::assert_additive_unless_breaking(MIGRATIONS);
-        // Only the rewrite of ticket IDs into capitals is breaking, so a rollback to a release
-        // after it still opens.
+        // Only the rewrite of ticket IDs into capitals and the rebuild of the fix outcomes table
+        // (a CHECK constraint cannot be widened in place) are breaking, so a rollback to a
+        // release after them still opens.
         let breaking: Vec<u32> = MIGRATIONS
             .iter()
             .filter(|m| m.breaking())
             .map(|m| m.version)
             .collect();
-        assert_eq!(breaking, [12]);
+        assert_eq!(breaking, [12, 73]);
     }
 
     /// `select` names the live columns. The retired owner column stays in the schema.

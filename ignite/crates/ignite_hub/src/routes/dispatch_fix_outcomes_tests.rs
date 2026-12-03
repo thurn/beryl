@@ -125,6 +125,30 @@ fn closing_regressions_records_every_check_and_each_close_once() {
 }
 
 #[test]
+fn a_fix_touching_harness_files_and_no_product_files_is_a_harness_fix() {
+    let mut conn = open();
+    register(&mut conn);
+    let config = ["**/tests/**".to_owned()];
+    let a = report("harness");
+    let (ticket, _) = regressions::file(&mut conn, UPKEEP, &a, at(1.0)).unwrap();
+    assert_eq!(
+        post(&mut conn, "/claims", &claim(&ticket, "a"), at(2.0)).0,
+        200
+    );
+    let mut body = landed(&ticket, "a", "fixed");
+    body["work"]["files"] = json!(["tools/oracles/Harness.java", "tests/regression.rs"]);
+    body["harness_files"] = json!(["tools/oracles/Harness.java"]);
+    assert_eq!(
+        post_with_test_paths(&mut conn, "/landed", &body, at(3.0), &config).0,
+        200
+    );
+    let fixes = history(&mut conn, ("check", a.check.as_str()), at(4.0));
+    assert_eq!(fixes[0].outcome, FixOutcome::Harness);
+    let now = at(4.0).plus_seconds(fix_outcomes::HISTORY_DAYS * 86_400.0);
+    assert!(history(&mut conn, ("outcome", "product"), now).is_empty());
+}
+
+#[test]
 fn closing_a_flaky_ticket_by_batch_records_each_grouped_check_once() {
     let mut conn = open();
     for check in ["unit:a", "unit:b"] {
@@ -264,6 +288,20 @@ fn a_test_only_close_follows_up_each_registered_check_and_leaves_protected_check
     for name in &names[..2] {
         checks::register(&conn, &format!("unit:{name}")).unwrap();
     }
+    // One test-only close is not enough, so each check already had an acknowledged one.
+    for (seq, name) in names.iter().enumerate() {
+        conn.execute(
+            "INSERT INTO check_fix_outcomes
+                (close_seq, check_name, ticket, at, outcome, source, first_bad, fixing_commit)
+             VALUES (?1, ?2, 'EARLY', ?3, 'test-only', 'regression', 'e4r1y', 'f1x0')",
+            rusqlite::params![
+                -(seq as i64) - 1,
+                format!("unit:{name}"),
+                at(0.5).to_string()
+            ],
+        )
+        .unwrap();
+    }
     let mut regression_ticket = None;
     for name in names {
         let mut report = report(name);
@@ -312,6 +350,11 @@ fn a_test_only_close_follows_up_each_registered_check_and_leaves_protected_check
             .contains("ordinary failed with a brittle assertion")
     );
     assert!(ordinary.body.contains("Fixing commit 3a9e4c1"));
+    assert!(
+        ordinary
+            .body
+            .contains("previous test-only close was regression EARLY")
+    );
     assert!(
         ordinary
             .body

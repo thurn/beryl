@@ -122,24 +122,37 @@ pub struct FlakyEvidence {
 pub enum FixOutcome {
     Product,
     TestOnly,
+    /// Only shared test-harness code (`repository.harness_paths`) changed, possibly with test
+    /// files. It is neither a product catch nor evidence that the check is invalid.
+    Harness,
     None,
 }
 
 impl FixOutcome {
     /// An empty file list means no change. A single product path whose diff was not test-only
-    /// makes the fix a product fix.
-    pub fn classify(files: &[String], test_paths: &[String], test_only_files: &[String]) -> Self {
+    /// makes the fix a product fix. Otherwise a fix that touched any file in `harness_files`
+    /// (the landed files matching `repository.harness_paths`, chosen by the daemon) is a
+    /// harness fix, and one that touched only test files is a test-only fix.
+    pub fn classify(
+        files: &[String],
+        test_paths: &[String],
+        harness_files: &[String],
+        test_only_files: &[String],
+    ) -> Self {
         if files.is_empty() {
             Self::None
-        } else if files.iter().all(|file| {
+        } else if !files.iter().all(|file| {
             test_paths
                 .iter()
                 .any(|pattern| crate::inputs::path_matches(pattern, file))
+                || harness_files.iter().any(|path| path == file)
                 || test_only_files.iter().any(|path| path == file)
         }) {
-            Self::TestOnly
-        } else {
             Self::Product
+        } else if files.iter().any(|file| harness_files.contains(file)) {
+            Self::Harness
+        } else {
+            Self::TestOnly
         }
     }
 
@@ -147,6 +160,7 @@ impl FixOutcome {
         match self {
             Self::Product => "product",
             Self::TestOnly => "test-only",
+            Self::Harness => "harness",
             Self::None => "none",
         }
     }

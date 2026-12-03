@@ -167,10 +167,24 @@ pub(super) fn regressions(
             acknowledge(conn, None)?;
             continue;
         }
+        // One test-only close is weak evidence: a deliberate product change can need one test
+        // updated. A check that keeps needing edits is the bad one, so the remedy waits for a
+        // second close of the same check within `PATTERN_DAYS`.
+        let Some(earlier) = earlier_close(conn, &close, now)? else {
+            acknowledge(conn, None)?;
+            continue;
+        };
         let output = failure_output(conn, &close)?;
         let failure = format!(
-            "Regression {} first failed at {}. Fixing commit {} changed only test files.\n\n{output}",
-            close.ticket, close.first_bad, close.fix
+            "Regression {} first failed at {}. Fixing commit {} changed only test files.\n\n\
+             The check's previous test-only close was regression {}, first failed at {}, fixed \
+             by commit {}.\n\n{output}",
+            close.ticket,
+            close.first_bad,
+            close.fix,
+            earlier.ticket,
+            earlier.first_bad,
+            earlier.fix
         );
         let remedy = Remedy {
             check: &close.check,
@@ -187,6 +201,42 @@ pub(super) fn regressions(
     // so the next pass reads them again. Outcomes recorded since `seen` change the mark.
     meta::set_mark(conn, REGRESSIONS_MARK, &seen)?;
     Ok(outcome)
+}
+
+/// Days within which a second test-only close of one check counts as a pattern.
+const PATTERN_DAYS: f64 = 30.0;
+
+/// The check's newest earlier test-only regression close within [`PATTERN_DAYS`] of `now`. A
+/// harness close is a different outcome and is never counted.
+fn earlier_close(
+    conn: &Connection,
+    close: &RegressionClose,
+    now: Timestamp,
+) -> Result<Option<RegressionClose>> {
+    let since = now.plus_seconds(-PATTERN_DAYS * 86_400.0).to_string();
+    let found = conn.query_row(
+        "SELECT close_seq, check_name, ticket, first_bad, fixing_commit, failure_output
+         FROM check_fix_outcomes
+         WHERE check_name = ?1 AND source = 'regression' AND outcome = 'test-only'
+           AND close_seq < ?2 AND at >= ?3
+         ORDER BY close_seq DESC LIMIT 1",
+        params![close.check, close.seq, since],
+        |row| {
+            Ok(RegressionClose {
+                seq: row.get(0)?,
+                check: row.get(1)?,
+                ticket: row.get(2)?,
+                first_bad: row.get(3)?,
+                fix: row.get(4)?,
+                output: row.get(5)?,
+            })
+        },
+    );
+    match found {
+        Ok(close) => Ok(Some(close)),
+        Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
+        Err(error) => Err(error.into()),
+    }
 }
 
 fn failure_output(conn: &Connection, close: &RegressionClose) -> Result<String> {

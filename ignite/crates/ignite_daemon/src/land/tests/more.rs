@@ -34,6 +34,7 @@ fn write_pushing(world: &World, commit: &Commit, at: Option<Timestamp>) -> Landi
             pressure: None,
             defer_successor: false,
             test_only_files: Vec::new(),
+            harness_files: Vec::new(),
             switch_on: Vec::new(),
             retire: Vec::new(),
         },

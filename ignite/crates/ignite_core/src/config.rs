@@ -280,6 +280,11 @@ pub struct Repository {
     /// Paths that count as test files when classifying a landed check fix.
     #[serde(default)]
     pub test_paths: Vec<String>,
+    /// Paths of shared test-harness code (runners, exporters, replay tools). A check fix that
+    /// touches them and no product path is recorded as a harness fix, which is not evidence
+    /// that the check is invalid.
+    #[serde(default)]
+    pub harness_paths: Vec<String>,
 }
 
 /// The prefix of a released ticket's saved work when `repository.saved` is unset.

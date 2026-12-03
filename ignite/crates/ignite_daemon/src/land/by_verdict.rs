@@ -709,14 +709,22 @@ pub(super) fn landed_message(
     retire: Vec<CheckName>,
 ) -> Landed {
     let test_paths = &ctx.config.repository.test_paths;
+    let matches = |patterns: &[String], file: &str| {
+        patterns
+            .iter()
+            .any(|pattern| ignite_core::inputs::path_matches(pattern, file))
+    };
+    let harness_paths = &ctx.config.repository.harness_paths;
+    let harness_files: Vec<String> = work
+        .files
+        .iter()
+        .filter(|file| matches(harness_paths, file))
+        .cloned()
+        .collect();
     let candidates: Vec<String> = work
         .files
         .iter()
-        .filter(|file| {
-            !test_paths
-                .iter()
-                .any(|pattern| ignite_core::inputs::path_matches(pattern, file))
-        })
+        .filter(|file| !matches(test_paths, file) && !matches(harness_paths, file))
         .cloned()
         .collect();
     let test_only_files = if candidates.is_empty() {
@@ -739,6 +747,7 @@ pub(super) fn landed_message(
         pressure: None,
         defer_successor: false,
         test_only_files,
+        harness_files,
         switch_on,
         retire,
     }

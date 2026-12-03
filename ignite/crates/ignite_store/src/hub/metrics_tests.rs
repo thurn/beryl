@@ -82,7 +82,9 @@ fn the_ingestion_migration_preserves_rows_and_never_reuses_a_cursor() {
     let header = r#"{"export":1,"host":"host","schema":42}"#;
     insert(&conn, old, at);
     insert(&conn, header, at);
-    migrate::apply(&mut conn, migrations).unwrap();
+    // Only the ingestion migration is applied: a later breaking migration would make the
+    // older release below refuse the database.
+    migrate::apply(&mut conn, &migrations[..=before]).unwrap();
 
     let page = crate::hub::efficiency::metrics(&mut conn, 0, 10).unwrap();
     assert_eq!(page.rows.len(), 2);

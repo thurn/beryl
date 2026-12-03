@@ -161,6 +161,7 @@ fn decode(row: &rows::CheckFixOutcome) -> Result<CheckFix> {
     let outcome = match row.outcome.as_str() {
         "product" => FixOutcome::Product,
         "test-only" => FixOutcome::TestOnly,
+        "harness" => FixOutcome::Harness,
         "none" => FixOutcome::None,
         other => {
             return Err(StoreError::Invalid(format!(

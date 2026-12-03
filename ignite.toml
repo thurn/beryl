@@ -30,14 +30,13 @@ saved = "refs/ignite/tickets/"
 
 # Paths that count as test files when Ignite classifies a landed check fix.
 # Card, rules, search, client and shipped data files count as product code;
-# test suites, benchmarks, scenario runners and tooling do not.
+# test suites and their expected outputs do not. A fix that changes only these files is
+# `test-only`, and upkeep files a delete-or-redesign ticket on a check's second one in 30 days.
 test_paths = [
   "**/tests/**",                  # Integration tests and their fixtures and expected outputs.
   "**/*_tests.rs",                # Rust unit tests in sibling modules.
   "**/tests.rs",                  # Rust unit tests in a standalone tests module.
-  "tools/**",                     # Python CLI, oracle replay harness, build scripts and tests.
-  "engine/crates/beryl_bench/**", # Benchmark harness, count-gate binaries and corpus hash pins.
-  "engine/crates/beryl_scenario/**", # Scenario test runner and trace replay harness.
+  "tools/tests/**",               # Tests of the Python CLI.
   "data/client/fixtures.json",    # Game setups for native recordings and script checks.
   "data/client/budgets.json",     # Limits for native frame checks.
   "data/client/gates.json",       # Limits for shader and interface audit checks.
@@ -47,6 +46,17 @@ test_paths = [
   "data/efficiency-changes.json", # Efficiency change log, not product code.
   "docs/**",                      # Documentation changes are not product fixes.
   "ignite/checks/**",             # Check family declarations and commands.
+]
+
+# Shared test-harness code, which a check runs through but which is not the check. A fix that
+# changes only harness and test paths is recorded as `harness`: it is not a product catch for
+# check scoring, and it is not evidence that the check is invalid (a harness bug that a check
+# found was a correct catch).
+harness_paths = [
+  "tools/src/**",                    # Python CLI, oracle replay and exporters, build scripts.
+  "tools/oracles/**",                # Forge and XMage oracle harnesses.
+  "engine/crates/beryl_bench/**",    # Benchmark harness, count-gate binaries and corpus hash pins.
+  "engine/crates/beryl_scenario/**", # Scenario test runner and trace replay harness.
 ]
 
 # Express landings (docs/ignite.md, "Express landings"). On 2026-11-18 every fix to Ignite's own

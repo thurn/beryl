@@ -3619,19 +3619,25 @@ output (last 40 lines; whole output on jarvis at ...)
 
 When a regression or flaky-check ticket closes, the hub records an outcome for
 each check on it. A fix is `product` if any landed path is outside
-`repository.test_paths` in `ignite.toml`, `test-only` if every landed path
-matches a test pattern, and `none` if no files landed. Each new close of a
-reopened ticket gets its own record. `ignite why <check>` lists the check's
-recorded outcomes from the last 30 days.
+`repository.test_paths` and `repository.harness_paths` in `ignite.toml`,
+`harness` if it touched a harness path and no product path (shared test-harness
+code such as the oracle harnesses and scenario runner; a harness fix is not a
+product catch, and is no evidence against the check), `test-only` if every
+landed path matches a test pattern, and `none` if no files landed. Each new
+close of a reopened ticket gets its own record. `ignite why <check>` lists the
+check's recorded outcomes from the last 30 days.
 
-A test-only repair must delete the invalid test or redesign it to prevent the
-same failure. The worker records the remedy on the regression ticket. When the
-repair lands, upkeep switches off the registered check on every machine and
-files a delete-or-redesign ticket with the failure output and the fixing commit.
-Protected checks stay on and get the same ticket. When the culprit and the test
-update landed from the same ticket, upkeep treats the update as part of that
-work and files no remedy. Card and rules definitions and oracle scenario sources
-and data are product paths.
+One test-only close is weak evidence, because a deliberate product change can
+need one test updated. Upkeep acknowledges the first test-only close of a check
+without a ticket. When the same check has a second test-only close within 30
+days, a test-only repair is required: it must delete the invalid test or
+redesign it to prevent the same failure. The worker records the remedy on the
+regression ticket. Upkeep switches off the registered check on every machine and
+files a delete-or-redesign ticket naming both regressions, the failure output
+and both fixing commits. Protected checks stay on and get the same ticket. When
+the culprit and the test update landed from the same ticket, upkeep treats the
+update as part of that work and files no remedy. Card and rules definitions and
+oracle scenario sources and data are product paths.
 
 ## Flaky checks
 

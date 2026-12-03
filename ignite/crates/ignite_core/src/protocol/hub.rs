@@ -349,6 +349,10 @@ pub struct Landed {
     /// `#[cfg(test)]` items), even though the path itself does not match `test_paths`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub test_only_files: Vec<String>,
+    /// Paths in `work.files` that match `repository.harness_paths`: shared test-harness code,
+    /// whose fix is neither a product fix nor a test-only fix.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub harness_files: Vec<String>,
     /// The landing ticket's own regression checks that the hub had switched off and that the
     /// landing's gate ran and passed. The hub switches each back on as the ticket closes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
