@@ -343,7 +343,10 @@ mod tests {
     #[test]
     fn a_kind_is_the_category_and_a_justiciar_subject_up_to_its_first_separator() {
         let kind = |subject: &str, category: &str| Signature::of_subject(subject, category).kind();
-        assert_eq!(kind("loop:ignite-sender@m-cf83bfb6", "justiciar"), "justiciar:loop");
+        assert_eq!(
+            kind("loop:ignite-sender@m-cf83bfb6", "justiciar"),
+            "justiciar:loop"
+        );
         assert_eq!(kind("master-lag", "justiciar"), "justiciar:master-lag");
         assert_eq!(kind("stall@m-1", "justiciar"), "justiciar:stall");
         assert_eq!(kind("rust:a", "flaky"), "flaky");

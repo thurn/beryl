@@ -60,7 +60,12 @@ fn round(
     );
     let id = filed.ticket;
     clock.advance(60.0);
-    as_session(conn, session, vec![Operation::Claim { id: id.clone() }], clock.now());
+    as_session(
+        conn,
+        session,
+        vec![Operation::Claim { id: id.clone() }],
+        clock.now(),
+    );
     clock.advance(600.0);
     if let Some(other) = repair {
         let edit = Operation::Update {

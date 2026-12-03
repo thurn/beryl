@@ -213,20 +213,23 @@ fn counted_closes(conn: &Connection, now: Timestamp) -> Result<BTreeMap<String, 
                AND h.at >= ?1 AND h.change ->> '$.status[1]' = 'closed'",
         )?;
         select
-            .query_map(params![cutoff, format!("$.{FILERS_KEY}"), CATEGORY], |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, String>(2)?,
-                    row.get::<_, String>(3)?,
-                    row.get::<_, Option<String>>(4)?,
-                    row.get::<_, i64>(5)?,
-                    row.get::<_, String>(6)?,
-                    row.get::<_, String>(7)?,
-                    row.get::<_, String>(8)?,
-                    row.get::<_, Option<i64>>(9)?,
-                ))
-            })?
+            .query_map(
+                params![cutoff, format!("$.{FILERS_KEY}"), CATEGORY],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, String>(3)?,
+                        row.get::<_, Option<String>>(4)?,
+                        row.get::<_, i64>(5)?,
+                        row.get::<_, String>(6)?,
+                        row.get::<_, String>(7)?,
+                        row.get::<_, String>(8)?,
+                        row.get::<_, Option<i64>>(9)?,
+                    ))
+                },
+            )?
             .collect::<rusqlite::Result<Vec<_>>>()?
     };
     let mut changed_meanwhile = conn.prepare(
