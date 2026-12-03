@@ -13,11 +13,13 @@ fixed in the same session. Newest first.
   dungeon card for its card and no source object, so the game stopped with "an
   ability with a source". The instruction now reads the source only when it
   attacks or links the permanent, the two uses that need one. The guard is the
-  Undercity's scenario
-  `Forge, Trap!, Archives and the Throne of the Dead Three`, which plays the
-  room; nothing in the types says which instructions need a source, so another
-  instruction that reads one would fail the same way in the first room that uses
-  it.
+  type of `Resolution::source`, which now returns an `Option`, so every
+  instruction has to say what it does without a source. Those that need one call
+  `Resolution::needed_source`, which does nothing in a release build and stops a
+  debug build at the instruction's line, so a room or emblem that uses such an
+  instruction fails its scenarios instead of stopping a game. The Undercity's
+  scenario `Forge, Trap!, Archives and the Throne of the Dead Three` plays the
+  room.
 
 - **A debug game stopped when a hand card supplied mana alongside sequential
   mana abilities.** The sequential payment reference counted only battlefield

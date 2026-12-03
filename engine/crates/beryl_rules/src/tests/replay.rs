@@ -155,7 +155,7 @@ impl CustomBody for ManaWithChoice {
 
     fn resolve<L: Layout>(game: &mut Game<'_, L>, resolution: &mut Resolution<'_, L>) -> Flow {
         let player = resolution.controller();
-        let source = resolution.source();
+        let source = resolution.source().unwrap();
         if choices::yes_no(
             game,
             resolution,

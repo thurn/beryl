@@ -441,7 +441,7 @@ impl CustomBody for ExileAnOpposingCreature {
             })
             .and_then(|slot| s.permanent_at(slot));
         if let Some(target) = target {
-            one_shot::exile_until_leaves(game, target, resolution.source())?;
+            one_shot::exile_until_leaves(game, target, resolution.source().unwrap())?;
         }
         Ok(())
     }
@@ -731,8 +731,8 @@ fn a_dies_trigger_looks_back_and_its_intervening_if_skips_tokens() {
     with_game(&t, &mut s, &mut x, sphinx, |game, resolution| {
         damage::deal(
             game,
-            resolution.source(),
-            Recipient::Permanent(resolution.source()),
+            resolution.source().unwrap(),
+            Recipient::Permanent(resolution.source().unwrap()),
             3,
             false,
         )
@@ -780,7 +780,13 @@ fn an_ability_of_a_token_that_ceased_to_exist_finds_the_cards_exiled_with_it() {
     let land = find(&s, &t, p, "Test Land");
     let land_ref = s.object_ref(land);
     with_game(&t, &mut s, &mut x, token, |game, resolution| {
-        linked::exile_linked(game, resolution.controller(), land_ref, resolution.source()).unwrap();
+        linked::exile_linked(
+            game,
+            resolution.controller(),
+            land_ref,
+            resolution.source().unwrap(),
+        )
+        .unwrap();
     });
     assert_eq!(s.memos(land).exiled_with(), Some(token));
     let token_ref = s.object_ref(token);
@@ -815,7 +821,13 @@ fn a_permanent_put_onto_the_battlefield_with_an_object_is_not_linked_to_a_new_ob
     let bear = put(&t, &mut s, &mut x, p, "Test Bear");
     with_game(&t, &mut s, &mut x, source, |game, resolution| {
         let link = LinkKind::PutOntoBattlefieldWith;
-        linked::link(game, Bitboard::single(bear), resolution.source(), link).unwrap();
+        linked::link(
+            game,
+            Bitboard::single(bear),
+            resolution.source().unwrap(),
+            link,
+        )
+        .unwrap();
     });
     let old = s.object_ref(source);
     assert_eq!(
@@ -858,7 +870,13 @@ fn an_ability_finds_the_cards_exiled_with_its_source_and_not_those_of_a_new_obje
     };
     let found = |s: &State| s.linked(LinkKind::ExiledWith, ability.of.source.expect("the bear"));
     with_game(&t, &mut s, &mut x, bear, |game, resolution| {
-        linked::exile_linked(game, resolution.controller(), land_ref, resolution.source()).unwrap();
+        linked::exile_linked(
+            game,
+            resolution.controller(),
+            land_ref,
+            resolution.source().unwrap(),
+        )
+        .unwrap();
     });
     assert_eq!(found(&s), Bitboard::single(land));
 
@@ -897,7 +915,7 @@ fn an_ability_finds_the_cards_exiled_with_its_source_and_not_those_of_a_new_obje
             game,
             resolution.controller(),
             coast_ref,
-            resolution.source(),
+            resolution.source().unwrap(),
         )
         .unwrap();
     });
@@ -927,8 +945,8 @@ fn lethal_damage_zero_toughness_and_zero_loyalty_are_state_based() {
     with_game(&t, &mut s, &mut x, hurt, |game, resolution| {
         damage::deal(
             game,
-            resolution.source(),
-            Recipient::Permanent(resolution.source()),
+            resolution.source().unwrap(),
+            Recipient::Permanent(resolution.source().unwrap()),
             2,
             false,
         )
@@ -942,7 +960,7 @@ fn lethal_damage_zero_toughness_and_zero_loyalty_are_state_based() {
         .unwrap();
         damage::deal(
             game,
-            resolution.source(),
+            resolution.source().unwrap(),
             Recipient::Permanent(walker_ref),
             3,
             false,
@@ -953,7 +971,7 @@ fn lethal_damage_zero_toughness_and_zero_loyalty_are_state_based() {
     with_game(&t, &mut s, &mut x, healthy, |game, resolution| {
         damage::deal(
             game,
-            resolution.source(),
+            resolution.source().unwrap(),
             Recipient::Permanent(healthy_ref),
             1,
             false,
@@ -1114,7 +1132,7 @@ fn a_player_orders_their_own_triggers_only_when_they_differ() {
         "equivalent triggers are ordered silently: {same:?}"
     );
     let (p, distinct) = order_decisions(|game, resolution| {
-        let source = resolution.source();
+        let source = resolution.source().unwrap();
         counters::add(
             game,
             game.state().permanent(source).unwrap(),
@@ -1137,7 +1155,7 @@ fn a_player_orders_their_own_triggers_only_when_they_differ() {
             .find(|&slot| s.controller(slot) == land)
             .and_then(|slot| s.permanent_at(slot))
             .expect("a Watcher");
-        one_shot::exile_until_leaves(game, theirs, resolution.source()).unwrap();
+        one_shot::exile_until_leaves(game, theirs, resolution.source().unwrap()).unwrap();
     });
     assert_eq!(named, vec![(p, 2)]);
 }
@@ -1224,7 +1242,13 @@ fn an_emblem_triggers_from_the_command_zone() {
     assert_eq!(s.player(p).emblems().len(), 1);
     // The emblem stays when its creator leaves.
     with_game(&t, &mut s, &mut x, land, |game, resolution| {
-        destroy(game, game.state().permanent(resolution.source()).unwrap()).unwrap();
+        destroy(
+            game,
+            game.state()
+                .permanent(resolution.source().unwrap())
+                .unwrap(),
+        )
+        .unwrap();
     });
     let spell = s.object_ref(find(&s, &t, p, "Test Land"));
     event::settle(
@@ -1320,7 +1344,13 @@ fn exile_instead_of_the_graveyard_replaces_the_move() {
         )
         .unwrap();
         destroy(game, game.state().permanent(a_ref).unwrap()).unwrap();
-        destroy(game, game.state().permanent(resolution.source()).unwrap()).unwrap();
+        destroy(
+            game,
+            game.state()
+                .permanent(resolution.source().unwrap())
+                .unwrap(),
+        )
+        .unwrap();
     });
     assert_eq!(s.object(a).zone(), Zone::Exile);
     assert_eq!(s.object(b).zone(), Zone::Graveyard);
@@ -1653,7 +1683,7 @@ fn a_permanent_that_exiled_a_card_until_it_leaves_is_not_interchangeable_with_it
         s.permanent_at(slot).expect("a permanent just put")
     });
     with_game(&t, &mut s, &mut x, first, |game, resolution| {
-        one_shot::exile_until_leaves(game, theirs, resolution.source()).unwrap();
+        one_shot::exile_until_leaves(game, theirs, resolution.source().unwrap()).unwrap();
     });
     assert_eq!(s.exiled_until(first).count(), 1);
     assert!(s.exiled_until(second).is_empty());
@@ -1661,7 +1691,7 @@ fn a_permanent_that_exiled_a_card_until_it_leaves_is_not_interchangeable_with_it
     assert!(!crate::engine::interchangeable(&s, first, second));
     // Each exiled a card, and not the same one.
     with_game(&t, &mut s, &mut x, second, |game, resolution| {
-        one_shot::exile_until_leaves(game, another, resolution.source()).unwrap();
+        one_shot::exile_until_leaves(game, another, resolution.source().unwrap()).unwrap();
     });
     assert!(!crate::engine::interchangeable(&s, first, second));
 }
@@ -1680,7 +1710,13 @@ fn a_permanent_with_a_card_exiled_with_it_is_not_interchangeable_with_its_twin()
         s.object_ref(slot)
     });
     with_game(&t, &mut s, &mut x, first, |game, resolution| {
-        linked::exile_linked(game, resolution.controller(), land, resolution.source()).unwrap();
+        linked::exile_linked(
+            game,
+            resolution.controller(),
+            land,
+            resolution.source().unwrap(),
+        )
+        .unwrap();
     });
     assert_eq!(
         s.linked(LinkKind::ExiledWith, s.object_ref(first)).count(),
@@ -1689,7 +1725,13 @@ fn a_permanent_with_a_card_exiled_with_it_is_not_interchangeable_with_its_twin()
     assert_eq!(s.signature(first), s.signature(second));
     assert!(!crate::engine::interchangeable(&s, first, second));
     with_game(&t, &mut s, &mut x, second, |game, resolution| {
-        linked::exile_linked(game, resolution.controller(), another, resolution.source()).unwrap();
+        linked::exile_linked(
+            game,
+            resolution.controller(),
+            another,
+            resolution.source().unwrap(),
+        )
+        .unwrap();
     });
     assert!(!crate::engine::interchangeable(&s, first, second));
 }

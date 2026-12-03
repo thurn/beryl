@@ -92,16 +92,17 @@ pub(crate) fn link<L: Layout>(
 /// [`Effect::ExileLinked`](beryl_card::Effect::ExileLinked): "Exile [cards]", linked to the
 /// object the ability is on (CR 607.2a). The outcome is the cards that are in exile.
 ///
-/// # Panics
-///
-/// For an emblem's ability, which has no source.
+/// An ability with no source, such as an emblem's, does nothing here
+/// ([`Resolution::needed_source`](crate::resolution::Resolution::needed_source)).
 pub(crate) fn exile_instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
     cards: Objects,
 ) -> Result<Outcome<L>, Full> {
+    let Some(source) = run.resolution().needed_source() else {
+        return Ok(Outcome::NOTHING);
+    };
     let cards = run.elsewhere_than(cards, Zone::Exile);
     run.remember(cards)?;
-    let source = run.resolution().source();
     let taker = run.taker();
     exile_and_link(run.game(), taker, cards, source)?;
     Ok(run.now_in(cards, Zone::Exile))

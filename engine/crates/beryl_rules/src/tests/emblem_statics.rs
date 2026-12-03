@@ -243,7 +243,13 @@ fn an_emblem_outlives_the_permanent_that_made_it() {
     let land = arrives(&t, &mut s, &mut x, p, "Test Ninja Land");
     let ninja = arrives(&t, &mut s, &mut x, p, "Test Ninja");
     with_game(&t, &mut s, &mut x, land, |game, resolution| {
-        destroy(game, game.state().permanent(resolution.source()).unwrap()).unwrap();
+        destroy(
+            game,
+            game.state()
+                .permanent(resolution.source().unwrap())
+                .unwrap(),
+        )
+        .unwrap();
     });
     layers::refresh(&mut s, &t, &mut Sink::off()).unwrap();
     assert_ne!(s.object(land).zone(), Zone::Battlefield);

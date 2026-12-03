@@ -39,14 +39,15 @@ pub fn flip<L: Layout>(
 /// when the player won theirs
 /// ([`Condition::WonFlip`](beryl_card::Condition::WonFlip)).
 ///
-/// # Panics
-///
-/// For an emblem's ability, which has no source.
+/// An ability with no source, such as an emblem's, does nothing here
+/// ([`Resolution::needed_source`](crate::resolution::Resolution::needed_source)).
 pub(crate) fn instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
     players: Players,
 ) -> Result<Outcome<L>, Full> {
-    let source = run.resolution().source();
+    let Some(source) = run.resolution().needed_source() else {
+        return Ok(Outcome::NOTHING);
+    };
     let mut won = 0;
     for player in run.in_turn_order(players) {
         won += u32::from(flip(run.game(), player, source)?);

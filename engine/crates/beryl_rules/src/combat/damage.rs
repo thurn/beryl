@@ -186,9 +186,8 @@ fn lifelink<L: Layout>(game: &Game<'_, L>, source: ObjectRef<L>) -> Option<Seat>
 /// For "any target" ([`Recipients::Both`] of one target) only one of the two is there. The
 /// outcome is the permanents dealt damage, and how much was dealt in all.
 ///
-/// # Panics
-///
-/// For an emblem's ability, which has no source.
+/// An ability with no source, such as an emblem's, does nothing here
+/// ([`Resolution::needed_source`](crate::resolution::Resolution::needed_source)).
 pub(crate) fn instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
     to: Recipients,
@@ -199,7 +198,9 @@ pub(crate) fn instruction<L: Layout>(
     }
     let (players, permanents) = parts(to);
     let amount = run.scene().amount(amount)?;
-    let source = run.resolution().source();
+    let Some(source) = run.resolution().needed_source() else {
+        return Ok(Outcome::NOTHING);
+    };
     let (mut damaged, mut dealt) = (Bitboard::EMPTY, 0_u32);
     if let Some(players) = players {
         for player in run.in_turn_order(players) {
@@ -246,7 +247,9 @@ fn divided<L: Layout>(
     spec: beryl_card::SpecIx,
     mut remaining: u8,
 ) -> Result<Outcome<L>, Full> {
-    let source = run.resolution().source();
+    let Some(source) = run.resolution().needed_source() else {
+        return Ok(Outcome::NOTHING);
+    };
     let allocated = {
         let resolution = run.resolution();
         let scene = run.scene();

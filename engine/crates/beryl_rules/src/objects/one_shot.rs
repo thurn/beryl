@@ -48,16 +48,17 @@ pub fn exile_until_leaves<L: Layout>(
 /// [objects] until this leaves the battlefield" (CR 610.3), each in the order they entered
 /// the battlefield. The outcome is the permanents that left it.
 ///
-/// # Panics
-///
-/// For an emblem's ability, which has no source.
+/// An ability with no source, such as an emblem's, does nothing here
+/// ([`Resolution::needed_source`](crate::resolution::Resolution::needed_source)).
 pub(crate) fn exile_until_this_leaves_instruction<L: Layout>(
     run: &mut Run<'_, '_, L>,
     objects: Objects,
 ) -> Result<Outcome<L>, Full> {
+    let Some(source) = run.resolution().needed_source() else {
+        return Ok(Outcome::NOTHING);
+    };
     let permanents = run.permanents(objects);
     run.remember(permanents.slots())?;
-    let source = run.resolution().source();
     let mut left = permanents;
     while let Some(object) = run.state().next_permanent(&mut left) {
         exile_until_leaves(run.game(), object, source)?;

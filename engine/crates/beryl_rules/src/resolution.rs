@@ -111,13 +111,25 @@ impl<'a, L: Layout> Resolution<'a, L> {
         asked
     }
 
-    /// The spell's card or the ability's source.
-    ///
-    /// # Panics
-    ///
-    /// For an emblem's ability, which has no source.
-    pub fn source(&self) -> ObjectRef<L> {
-        self.entry.object().expect("an ability with a source")
+    /// The spell's card or the ability's source. An emblem's ability, a designation's and a
+    /// dungeon room's (see CR 309.4c) have none.
+    pub fn source(&self) -> Option<ObjectRef<L>> {
+        self.entry.object()
+    }
+
+    /// The source of an instruction that means nothing without one, such as "this deals
+    /// damage" or "exile until this leaves the battlefield". With none, as for the ability of
+    /// an emblem or a dungeon room, the instruction does nothing: a debug build stops here
+    /// instead, naming the instruction's line, so that a card whose ability has no source and
+    /// uses such an instruction fails its scenarios rather than silently doing nothing.
+    #[track_caller]
+    pub(crate) fn needed_source(&self) -> Option<ObjectRef<L>> {
+        let source = self.source();
+        debug_assert!(
+            source.is_some(),
+            "an instruction that needs a source, in an ability that has none"
+        );
+        source
     }
 
     /// The text changes the color words and subtypes of its text are read through

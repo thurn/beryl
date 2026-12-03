@@ -195,10 +195,12 @@ pub(crate) fn put_onto_instruction<L: Layout>(
         },
         None => None,
     };
-    // Only an instruction that attacks or links reads its ability's source. A room of a dungeon
-    // has none (see CR 309.4c), so a room that puts a card onto the battlefield, as the
-    // Undercity's last room does, must not ask for one.
-    let source = (onto.attacking.is_some() || onto.linked).then(|| run.resolution().source());
+    // Only an instruction that attacks or links uses its ability's source. A room of a dungeon
+    // has none (see CR 309.4c), and a room that puts a card onto the battlefield, as the
+    // Undercity's last room does, neither attacks nor links.
+    let source = (onto.attacking.is_some() || onto.linked)
+        .then(|| run.resolution().needed_source())
+        .flatten();
     let attacking = onto.attacking.and_then(|how| {
         // Under its owner's control, which for the card an ability puts onto the battlefield
         // from its owner's hand is the player who activated it.

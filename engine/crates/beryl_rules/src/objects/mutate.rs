@@ -36,7 +36,9 @@ pub(crate) fn instruction<L: Layout>(
         return Ok(Outcome::default());
     };
     let (game, resolution) = run.resolving();
-    let spell = resolution.source();
+    let Some(spell) = resolution.needed_source() else {
+        return Ok(Outcome::default());
+    };
     let (face, controller) = (resolution.entry.face(), resolution.controller());
     let over = Prompt::new(Purpose::Mutate).places(prompt::Place::Battlefield, prompt::Place::None);
     let about = Bitboard::single(spell.slot) | Bitboard::single(onto.slot());
