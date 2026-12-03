@@ -56,7 +56,7 @@ impl Mirror {
     /// failing command is retried at the next upkeep and not in a loop.
     pub(super) fn start(&self, dir: &Path) {
         {
-            let mut busy = self.busy.0.lock().unwrap_or_else(|e| e.into_inner());
+            let mut busy = self.busy.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             if *busy {
                 return;
             }
@@ -66,25 +66,25 @@ impl Mirror {
         let dir = dir.to_owned();
         thread::spawn(move || {
             let mut tried = BTreeSet::new();
-            while let Some(name) = mirror.next(&dir, &tried) {
+            while let Some(name) = Mirror::next(&dir, &tried) {
                 mirror.run(&dir, &name);
                 tried.insert(name);
             }
-            *mirror.busy.0.lock().unwrap_or_else(|e| e.into_inner()) = false;
+            *mirror.busy.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = false;
             mirror.busy.1.notify_all();
         });
     }
 
     /// Blocks until no background thread is running.
     pub fn wait(&self) {
-        let mut busy = self.busy.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut busy = self.busy.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         while *busy {
-            busy = self.busy.1.wait(busy).unwrap_or_else(|e| e.into_inner());
+            busy = self.busy.1.wait(busy).unwrap_or_else(std::sync::PoisonError::into_inner);
         }
     }
 
     /// The newest artifact in `dir` with no marker that is not in `tried`.
-    fn next(&self, dir: &Path, tried: &BTreeSet<String>) -> Option<String> {
+    fn next(dir: &Path, tried: &BTreeSet<String>) -> Option<String> {
         let mut pending: Vec<(SystemTime, String)> = fs::read_dir(dir)
             .ok()?
             .filter_map(Result::ok)
