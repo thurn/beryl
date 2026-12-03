@@ -416,17 +416,7 @@ impl Condition {
                 }
                 _ => false,
             },
-            Condition::AskingAbout(card) => match &view.status {
-                Status::Deciding { decision } => {
-                    decision.resolving.is_none()
-                        && decision
-                            .prompt
-                            .about
-                            .iter()
-                            .any(|slot| name(*slot) == Some(card.as_str()))
-                }
-                _ => false,
-            },
+            Condition::AskingAbout(card) => asking_about(view, card),
             Condition::PlayablePair => playable_pair(view),
             Condition::ExiledBeneath => exiled_by_permanent(view, |o| o.exiled_by),
             Condition::ExiledWith => exiled_by_permanent(view, |o| o.exiled_with),
@@ -511,4 +501,17 @@ impl Condition {
             _ => unreachable!("not a spec's condition"),
         }
     }
+}
+
+/// Whether the open decision asks about a card named `card` while nothing resolves.
+fn asking_about(view: &PlayerView, card: &str) -> bool {
+    let Status::Deciding { decision } = &view.status else {
+        return false;
+    };
+    decision.resolving.is_none()
+        && decision.prompt.about.iter().any(|slot| {
+            view.objects
+                .iter()
+                .any(|o| o.slot == *slot && o.name.as_deref() == Some(card))
+        })
 }
