@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "serial": 42,
+  "sha": "5cfc8c2573a1d0e4b6f2c9e8a7d6b5c4f3e2d1c0",
+  "built_at": "2026-12-02T10:00:00Z",
+  "platform": "macos-arm64",
+  "interface": [1, 3],
+  "save_format": 16,
+  "files": [
+    {
+      "path": "libberyl_game.dylib",
+      "sha256": "9f2b6c1d8e4a7f3b0c5d2e9a6b1f4c8d7e3a0b5c2d9f6e1a4b8c7d3e0f5a2b6c",
+      "size": 31457280,
+      "group": "base"
+    },
+    {
+      "path": "cards/ja.table",
+      "sha256": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7f809",
+      "size": 52428800,
+      "group": "cards-ja"
+    }
+  ],
+  "bad": ["e39677b58c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f"]
+}

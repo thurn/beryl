@@ -8,3 +8,5 @@ data/card-store.tsv linguist-generated=true
 data/efficiency-changes.json merge=efficiency-changes
 # Both sides' count changes are added up by tools/src/beryl_tools/client/levels_merge.py.
 data/client/levels.json merge=client-levels
+# The manifest fixture is signed byte for byte, so Git must never change its line endings.
+client/crates/beryl_update/tests/fixtures/** -text

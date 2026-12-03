@@ -1,0 +1,560 @@
+//! The signed manifest that describes one version for one platform, and the checks the updater
+//! makes before it trusts one.
+//!
+//! A manifest is fetched with a detached minisign signature beside it. The signature uses the
+//! legacy algorithm `Ed`, plain Ed25519 over the manifest's bytes:
+//!
+//! ```text
+//! untrusted comment: <anything>
+//! base64("Ed" | key id (8 bytes) | signature over the manifest (64 bytes))
+//! trusted comment: <text>
+//! base64(signature over the 64 signature bytes followed by <text>)
+//! ```
+
+use std::fmt;
+
+use ed25519_dalek::Signature;
+use serde::{Deserialize, Serialize};
+
+use crate::key::{ALGORITHM, Keys, decode_base64};
+
+/// The manifest format this build reads. A manifest with any other format is refused.
+pub const MANIFEST_FORMAT: u32 = 1;
+
+/// One version for one platform: what to download and whether it fits this install.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Manifest {
+    /// The manifest's format, [`MANIFEST_FORMAT`].
+    pub format: u32,
+    /// The release number, which only rises; a rollback is a higher serial naming an older commit.
+    pub serial: u64,
+    /// The commit the version was built from, which names its folder in `update/versions/`.
+    pub sha: String,
+    /// When the version was built, in RFC 3339.
+    pub built_at: String,
+    /// The platform the files are for: `macos-arm64` or `windows-x64`.
+    pub platform: String,
+    /// The library's C interface version, `[major, minor]`.
+    pub interface: [u32; 2],
+    /// The replay format number the version reads and writes.
+    pub save_format: u32,
+    /// The files the version is made of.
+    pub files: Vec<File>,
+    /// Commits no install should run. A running version listed here makes this one urgent.
+    #[serde(default)]
+    pub bad: Vec<String>,
+}
+
+/// One file of a version.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct File {
+    /// Where the file goes in the version's folder, relative, with `/` between components.
+    pub path: String,
+    /// The SHA-256 of the file's contents in lowercase hex, which also names it on the server.
+    pub sha256: String,
+    /// The file's length in bytes.
+    pub size: u64,
+    /// `base` for a file every install needs; another group (`cards-ja`, `font-ja`, ...) is
+    /// downloaded only when a setting needs it.
+    pub group: String,
+}
+
+/// Why a manifest or its signature was refused.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    /// The manifest is not JSON of a [`Manifest`].
+    Malformed(String),
+    /// The manifest's format is not [`MANIFEST_FORMAT`].
+    Format(u32),
+    /// No key is compiled in, so nothing verifies.
+    NoKey,
+    /// The signature file is not four lines of minisign's layout.
+    SignatureLayout,
+    /// The signature's algorithm tag is not `Ed`.
+    Algorithm([u8; 2]),
+    /// The signature names a key other than the compiled one.
+    KeyId,
+    /// The signature does not verify over the manifest's bytes.
+    Signature,
+    /// The signature over the trusted comment does not verify.
+    TrustedComment,
+    /// The serial is not higher than the running version's.
+    Serial { manifest: u64, current: u64 },
+    /// A file's path could write outside the version's folder or is not portable.
+    Path(String),
+    /// The manifest is for another platform.
+    Platform(String),
+    /// The library's interface major differs from the host's.
+    Interface { manifest: u32, host: u32 },
+}
+
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Refusal::Malformed(error) => write!(f, "the manifest is malformed: {error}"),
+            Refusal::Format(format) => {
+                write!(f, "manifest format {format} is not {MANIFEST_FORMAT}")
+            }
+            Refusal::NoKey => write!(f, "no public key is compiled in"),
+            Refusal::SignatureLayout => write!(f, "the signature is not a minisign signature"),
+            Refusal::Algorithm(tag) => {
+                write!(
+                    f,
+                    "signature algorithm {:?} is not Ed",
+                    String::from_utf8_lossy(tag)
+                )
+            }
+            Refusal::KeyId => write!(f, "the signature is by another key"),
+            Refusal::Signature => write!(f, "the signature does not match the manifest"),
+            Refusal::TrustedComment => write!(f, "the trusted comment's signature does not match"),
+            Refusal::Serial { manifest, current } => {
+                write!(
+                    f,
+                    "serial {manifest} is not higher than the current {current}"
+                )
+            }
+            Refusal::Path(path) => write!(f, "file path {path:?} is not a safe relative path"),
+            Refusal::Platform(platform) => write!(f, "the manifest is for {platform}"),
+            Refusal::Interface { manifest, host } => {
+                write!(f, "interface major {manifest} is not the host's {host}")
+            }
+        }
+    }
+}
+
+/// The manifest in `bytes`.
+///
+/// # Errors
+///
+/// When `bytes` is not a manifest, or its format is not [`MANIFEST_FORMAT`]. The format is read
+/// first, so a newer manifest whose other fields changed is reported as a newer format.
+pub fn parse(bytes: &[u8]) -> Result<Manifest, Refusal> {
+    #[derive(Deserialize)]
+    struct Format {
+        format: u32,
+    }
+    let malformed = |error: serde_json::Error| Refusal::Malformed(error.to_string());
+    let Format { format } = serde_json::from_slice(bytes).map_err(malformed)?;
+    if format != MANIFEST_FORMAT {
+        return Err(Refusal::Format(format));
+    }
+    serde_json::from_slice(bytes).map_err(malformed)
+}
+
+/// Checks that `signature`, the text of a minisign signature file, signs exactly
+/// `manifest_bytes` with the release key in `keys`, and that its trusted comment is signed too.
+///
+/// # Errors
+///
+/// When `keys` has no key, the signature file is malformed or uses another algorithm or key, or
+/// either signature does not verify.
+pub fn verify(manifest_bytes: &[u8], signature: &[u8], keys: &Keys) -> Result<(), Refusal> {
+    let key = keys.release.as_ref().ok_or(Refusal::NoKey)?;
+    let text = std::str::from_utf8(signature).map_err(|_| Refusal::SignatureLayout)?;
+    let mut lines = text.lines().map(|line| line.trim_end_matches('\r'));
+    let (Some(untrusted), Some(signature_line), Some(trusted), Some(global_line)) =
+        (lines.next(), lines.next(), lines.next(), lines.next())
+    else {
+        return Err(Refusal::SignatureLayout);
+    };
+    let comment = trusted.strip_prefix("trusted comment: ");
+    let (true, Some(comment)) = (untrusted.starts_with("untrusted comment:"), comment) else {
+        return Err(Refusal::SignatureLayout);
+    };
+    if lines.any(|line| !line.is_empty()) {
+        return Err(Refusal::SignatureLayout);
+    }
+    let blob = decode_base64(signature_line).ok_or(Refusal::SignatureLayout)?;
+    let Ok::<[u8; 74], _>(blob) = blob.try_into() else {
+        return Err(Refusal::SignatureLayout);
+    };
+    let global = decode_base64(global_line).ok_or(Refusal::SignatureLayout)?;
+    let Ok::<[u8; 64], _>(global) = global.try_into() else {
+        return Err(Refusal::SignatureLayout);
+    };
+    let tag = [blob[0], blob[1]];
+    if tag != ALGORITHM {
+        return Err(Refusal::Algorithm(tag));
+    }
+    if blob[2..10] != key.id {
+        return Err(Refusal::KeyId);
+    }
+    let signed: [u8; 64] = blob[10..].try_into().expect("64 bytes");
+    key.key
+        .verify_strict(manifest_bytes, &Signature::from_bytes(&signed))
+        .map_err(|_| Refusal::Signature)?;
+    let mut covered = signed.to_vec();
+    covered.extend_from_slice(comment.as_bytes());
+    key.key
+        .verify_strict(&covered, &Signature::from_bytes(&global))
+        .map_err(|_| Refusal::TrustedComment)
+}
+
+/// Checks that `manifest` is newer than the running version, whose serial is `current`: the
+/// serial in `current.json`, or the seed manifest's when there is no `current.json`. Refusing an
+/// equal or lower serial stops a server from replaying an old, validly signed manifest.
+///
+/// # Errors
+///
+/// When the manifest's serial is not higher than `current`.
+pub fn check_serial(manifest: &Manifest, current: u64) -> Result<(), Refusal> {
+    if manifest.serial > current {
+        Ok(())
+    } else {
+        Err(Refusal::Serial {
+            manifest: manifest.serial,
+            current,
+        })
+    }
+}
+
+/// Checks that every file path stays inside the version's folder on every platform.
+///
+/// A path is refused when it is empty, starts with `/`, contains a backslash (a separator on
+/// Windows) or a colon (a drive prefix such as `C:`, or a Windows alternate data stream), a NUL,
+/// or an empty, `.` or `..` component.
+///
+/// # Errors
+///
+/// For the first path that is refused.
+pub fn check_paths(manifest: &Manifest) -> Result<(), Refusal> {
+    for file in &manifest.files {
+        let path = file.path.as_str();
+        let bad_char = path.contains(['\\', ':', '\0']);
+        let bad_component = path
+            .split('/')
+            .any(|component| matches!(component, "" | "." | ".."));
+        if bad_char || bad_component {
+            return Err(Refusal::Path(file.path.clone()));
+        }
+    }
+    Ok(())
+}
+
+/// Checks that `manifest` is for `platform`, such as `macos-arm64`.
+///
+/// # Errors
+///
+/// When the manifest names another platform.
+pub fn check_platform(manifest: &Manifest, platform: &str) -> Result<(), Refusal> {
+    if manifest.platform == platform {
+        Ok(())
+    } else {
+        Err(Refusal::Platform(manifest.platform.clone()))
+    }
+}
+
+/// Checks that the host, whose interface major is `host_major`, can load the manifest's library.
+/// The host refuses a library whose major differs from its own in either direction; a higher
+/// minor only adds functions and is fine.
+///
+/// # Errors
+///
+/// When the majors differ.
+pub fn check_interface(manifest: &Manifest, host_major: u32) -> Result<(), Refusal> {
+    if manifest.interface[0] == host_major {
+        Ok(())
+    } else {
+        Err(Refusal::Interface {
+            manifest: manifest.interface[0],
+            host: host_major,
+        })
+    }
+}
+
+/// Whether `manifest` lists the commit `sha` as one no install should run.
+pub fn bad_listed(manifest: &Manifest, sha: &str) -> bool {
+    manifest.bad.iter().any(|bad| bad == sha)
+}
+
+#[cfg(test)]
+mod tests {
+    use ed25519_dalek::{Signer, SigningKey};
+
+    use super::*;
+    use crate::key::{PublicKey, encode_base64};
+
+    /// The trusted comment the fixture's signature carries, in minisign's layout.
+    const COMMENT: &str = "timestamp:1764669600\tfile:manifest.json";
+
+    /// The fixture folder, relative to the checkout's root.
+    const FIXTURES: &str = "client/crates/beryl_update/tests/fixtures";
+
+    fn fixture(name: &str) -> Vec<u8> {
+        beryl_test_files::read(format!("{FIXTURES}/{name}")).unwrap()
+    }
+
+    /// A test secret key: the key id and the Ed25519 seed from a file laid out like a minisign
+    /// public key file, whose base64 line is `Ed`, the key id (8 bytes) and the seed (32 bytes).
+    /// Minisign's own secret key files are encrypted and checksummed with `BLAKE2b`, which a key
+    /// that only tests use does not need.
+    struct Secret {
+        id: [u8; 8],
+        key: SigningKey,
+    }
+
+    impl Secret {
+        fn parse(text: &str) -> Secret {
+            let line = text.lines().nth(1).unwrap();
+            let bytes = decode_base64(line).unwrap();
+            assert_eq!(bytes.len(), 42);
+            assert_eq!(bytes[..2], ALGORITHM);
+            Secret {
+                id: bytes[2..10].try_into().unwrap(),
+                key: SigningKey::from_bytes(bytes[10..].try_into().unwrap()),
+            }
+        }
+
+        fn random(seed: u8) -> Secret {
+            Secret {
+                id: [seed; 8],
+                key: SigningKey::from_bytes(&[seed; 32]),
+            }
+        }
+
+        fn public(&self) -> String {
+            let mut bytes = ALGORITHM.to_vec();
+            bytes.extend(self.id);
+            bytes.extend(self.key.verifying_key().to_bytes());
+            format!(
+                "untrusted comment: beryl test public key, which no build trusts\n{}\n",
+                encode_base64(&bytes)
+            )
+        }
+
+        fn keys(&self) -> Keys {
+            Keys {
+                release: Some(PublicKey::parse(&self.public()).unwrap()),
+            }
+        }
+
+        /// A minisign signature file of `message` with the legacy algorithm `Ed`.
+        fn sign(&self, message: &[u8]) -> Vec<u8> {
+            let signature = self.key.sign(message).to_bytes();
+            let mut blob = ALGORITHM.to_vec();
+            blob.extend(self.id);
+            blob.extend(signature);
+            let mut covered = signature.to_vec();
+            covered.extend_from_slice(COMMENT.as_bytes());
+            let global = self.key.sign(&covered).to_bytes();
+            format!(
+                "untrusted comment: signature from beryl test key\n{}\ntrusted comment: {COMMENT}\n{}\n",
+                encode_base64(&blob),
+                encode_base64(&global)
+            )
+            .into_bytes()
+        }
+    }
+
+    fn test_secret() -> Secret {
+        Secret::parse(&String::from_utf8(fixture("test-secret.key")).unwrap())
+    }
+
+    fn sample() -> Manifest {
+        parse(&fixture("manifest.json")).unwrap()
+    }
+
+    /// Writes `public.key` and `manifest.json.sig` from `test-secret.key` and `manifest.json`.
+    /// Run it with `--ignored` after changing either; `the_fixture_verifies` then checks them.
+    #[test]
+    #[ignore = "writes the fixture"]
+    fn write_fixture() {
+        let secret = test_secret();
+        let fixtures = beryl_test_files::root().unwrap().join(FIXTURES);
+        std::fs::write(fixtures.join("public.key"), secret.public()).unwrap();
+        let signature = secret.sign(&fixture("manifest.json"));
+        std::fs::write(fixtures.join("manifest.json.sig"), signature).unwrap();
+    }
+
+    #[test]
+    fn the_fixture_verifies() {
+        let public = String::from_utf8(fixture("public.key")).unwrap();
+        let keys = Keys {
+            release: Some(PublicKey::parse(&public).unwrap()),
+        };
+        let manifest = fixture("manifest.json");
+        let signature = fixture("manifest.json.sig");
+        assert_eq!(verify(&manifest, &signature, &keys), Ok(()));
+        assert_eq!(
+            public,
+            test_secret().public(),
+            "public.key is the secret key's"
+        );
+        assert_eq!(
+            test_secret().sign(&manifest),
+            signature,
+            "Ed25519 is deterministic, so signing again gives the committed signature"
+        );
+        let parsed = parse(&manifest).unwrap();
+        assert_eq!(parsed.serial, 42);
+        assert_eq!(parsed.files[0].path, "libberyl_game.dylib");
+        assert_eq!(parsed.files[1].group, "cards-ja");
+    }
+
+    #[test]
+    fn a_changed_manifest_or_signature_is_refused() {
+        let secret = test_secret();
+        let keys = secret.keys();
+        let manifest = fixture("manifest.json");
+        let signature = secret.sign(&manifest);
+        let mut changed = manifest.clone();
+        changed[20] ^= 1;
+        assert_eq!(verify(&changed, &signature, &keys), Err(Refusal::Signature));
+
+        // A flipped bit inside the signature's 64 bytes, then inside the trusted comment.
+        let text = String::from_utf8(signature.clone()).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        let mut blob = decode_base64(lines[1]).unwrap();
+        blob[40] ^= 1;
+        let flipped = text.replace(lines[1], &encode_base64(&blob));
+        assert_eq!(
+            verify(&manifest, flipped.as_bytes(), &keys),
+            Err(Refusal::Signature)
+        );
+        let flipped = text.replace("file:manifest.json", "file:manifest.jsoN");
+        assert_eq!(
+            verify(&manifest, flipped.as_bytes(), &keys),
+            Err(Refusal::TrustedComment)
+        );
+    }
+
+    #[test]
+    fn a_signature_by_another_key_is_refused() {
+        let manifest = fixture("manifest.json");
+        let other = Secret::random(9);
+        let keys = test_secret().keys();
+        assert_eq!(
+            verify(&manifest, &other.sign(&manifest), &keys),
+            Err(Refusal::KeyId)
+        );
+        // Another key that claims the trusted key's id.
+        let impostor = Secret {
+            id: test_secret().id,
+            key: other.key,
+        };
+        assert_eq!(
+            verify(&manifest, &impostor.sign(&manifest), &keys),
+            Err(Refusal::Signature)
+        );
+    }
+
+    #[test]
+    fn an_unsigned_truncated_or_prehashed_signature_is_refused() {
+        let secret = test_secret();
+        let keys = secret.keys();
+        let manifest = fixture("manifest.json");
+        assert_eq!(verify(&manifest, b"", &keys), Err(Refusal::SignatureLayout));
+        let signature = secret.sign(&manifest);
+        for length in [1, 40, 60, 120, signature.len() - 10] {
+            assert_eq!(
+                verify(&manifest, &signature[..length], &keys),
+                Err(Refusal::SignatureLayout),
+                "truncated to {length} bytes"
+            );
+        }
+        // Minisign's default `ED` signs a hash of the message, which this reader refuses.
+        let text = String::from_utf8(signature).unwrap();
+        let line = text.lines().nth(1).unwrap();
+        let mut blob = decode_base64(line).unwrap();
+        blob[1] = b'D';
+        let prehashed = text.replace(line, &encode_base64(&blob));
+        assert_eq!(
+            verify(&manifest, prehashed.as_bytes(), &keys),
+            Err(Refusal::Algorithm(*b"ED"))
+        );
+    }
+
+    #[test]
+    fn nothing_verifies_without_a_key() {
+        let secret = test_secret();
+        let manifest = fixture("manifest.json");
+        let keys = Keys { release: None };
+        assert_eq!(
+            verify(&manifest, &secret.sign(&manifest), &keys),
+            Err(Refusal::NoKey)
+        );
+    }
+
+    #[test]
+    fn an_unknown_format_is_refused() {
+        let mut value: serde_json::Value =
+            serde_json::from_slice(&fixture("manifest.json")).unwrap();
+        value["format"] = 2.into();
+        value["files"] = "renamed".into();
+        assert_eq!(parse(value.to_string().as_bytes()), Err(Refusal::Format(2)));
+        assert!(matches!(
+            parse(b"{\"format\": 1}"),
+            Err(Refusal::Malformed(_))
+        ));
+    }
+
+    #[test]
+    fn a_serial_not_higher_than_the_current_is_refused() {
+        let manifest = sample();
+        assert_eq!(check_serial(&manifest, 41), Ok(()));
+        for current in [42, 43] {
+            assert_eq!(
+                check_serial(&manifest, current),
+                Err(Refusal::Serial {
+                    manifest: 42,
+                    current
+                })
+            );
+        }
+    }
+
+    #[test]
+    fn each_unsafe_path_is_refused() {
+        let mut manifest = sample();
+        assert_eq!(check_paths(&manifest), Ok(()));
+        for path in [
+            "",
+            "/etc/passwd",
+            "../outside",
+            "cards/../../outside",
+            "cards/..",
+            "C:/Windows/beryl.dll",
+            "C:beryl.dll",
+            "cards\\ja.table",
+            "cards//ja.table",
+            "./beryl.dll",
+            "cards/",
+        ] {
+            manifest.files[1].path = path.into();
+            assert_eq!(
+                check_paths(&manifest),
+                Err(Refusal::Path(path.into())),
+                "{path:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn another_platform_or_interface_major_is_refused() {
+        let manifest = sample();
+        assert_eq!(check_platform(&manifest, "macos-arm64"), Ok(()));
+        assert_eq!(
+            check_platform(&manifest, "windows-x64"),
+            Err(Refusal::Platform("macos-arm64".into()))
+        );
+        assert_eq!(check_interface(&manifest, 1), Ok(()));
+        assert_eq!(
+            check_interface(&manifest, 0),
+            Err(Refusal::Interface {
+                manifest: 1,
+                host: 0
+            })
+        );
+        assert!(check_interface(&manifest, 2).is_err());
+    }
+
+    #[test]
+    fn a_listed_commit_is_bad() {
+        let manifest = sample();
+        assert!(bad_listed(
+            &manifest,
+            "e39677b58c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f"
+        ));
+        assert!(!bad_listed(&manifest, &manifest.sha));
+    }
+}

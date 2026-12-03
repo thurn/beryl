@@ -811,6 +811,8 @@ name = "beryl_update"
 version = "0.1.0"
 dependencies = [
  "beryl_shell",
+ "beryl_test_files",
+ "ed25519-dalek",
  "serde",
  "serde_json",
  "tempfile",
