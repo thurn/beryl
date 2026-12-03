@@ -24,6 +24,7 @@
 mod affect;
 pub(crate) mod compile;
 mod counts;
+mod ended;
 mod history;
 mod hold;
 pub(crate) use compile::nanoseconds;
@@ -51,7 +52,7 @@ pub use kit_fx::effects::Reach;
 pub(crate) use scene::LightTarget;
 pub use scene::Scene;
 pub use tray::PlacedLetGo;
-pub use turn::TurnChange;
+pub use turn::{DesignationChange, TurnChange};
 
 use std::cell::Cell;
 use std::collections::VecDeque;

@@ -17,8 +17,8 @@ use super::{
 };
 use crate::protocol::ObjectId;
 use crate::protocol::{
-    CardType, Counter, GameEvent, ObjectView, PlayerView, Side, StackItem, Step as TurnStep,
-    TargetRef, Why, ZoneName, own_number,
+    CardType, Counter, GameEvent, ObjectView, PlayerView, Players, Side, StackItem,
+    Step as TurnStep, TargetRef, Why, ZoneName, own_number,
 };
 
 /// What one seat's screen last showed: the session keeps one per seat it sends views to, and
@@ -200,6 +200,8 @@ pub(super) struct Builder<'a> {
     pub(super) moves: &'a [(usize, Move)],
     /// The turn number of each step-beginning event ([`Heard::step_turns`]).
     step_turns: &'a [(usize, u16)],
+    /// The players as the view the script comes with leaves them.
+    pub(super) players: &'a Players,
     /// The copies of spells put on the stack ([`Heard::copies`]).
     pub(super) copies: &'a [(usize, Copied)],
     /// Card faces revealed before a shuffle in the same step ([`Heard::revealed`]).
@@ -269,6 +271,7 @@ impl<'a> Builder<'a> {
             copies: &heard.copies,
             revealed: &heard.revealed,
             step_turns: &heard.step_turns,
+            players: &view.players,
             beats: Vec::new(),
             ends: Vec::new(),
             open: false,
@@ -447,10 +450,13 @@ impl<'a> Builder<'a> {
                     self.drain(*player, to, cause);
                 }
             }
-            // An ability's departure says it finished ([`Move::Departure`]), how the game ended
-            // is chrome, and the players' views name who holds a designation.
+            &GameEvent::DesignationTaken {
+                player,
+                designation,
+            } => self.take_designation(player, designation, cause),
+            // An ability's departure says it finished ([`Move::Departure`]), and how the game
+            // ended is chrome.
             GameEvent::LookedAt { .. }
-            | GameEvent::DesignationTaken { .. }
             | GameEvent::AbilityFinished
             | GameEvent::TokensCreated { .. }
             | GameEvent::Lose { .. }

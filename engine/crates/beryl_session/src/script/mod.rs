@@ -9,6 +9,7 @@ mod follow;
 mod hear;
 mod mana;
 mod moves;
+mod players;
 mod seen;
 mod settle;
 mod spans;

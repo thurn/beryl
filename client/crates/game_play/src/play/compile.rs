@@ -11,13 +11,14 @@
 
 use std::sync::Arc;
 
-use beryl_protocol::protocol::{LossReason, PlayerView, StackItem};
+use beryl_protocol::protocol::{LossReason, PlayerView};
 use beryl_protocol::script::{
     Act, Edge, Script, SeenCards, Step, StepTiming, Stream, Subject, Table as Played, Tally, Verb,
-    mover_of, replay,
+    mover_of,
 };
 
 use super::affect::carried_colors;
+use super::ended::{ended, numbered};
 use super::record::{MoveKey, Plant, Planted, SegmentRecord, StepRecord};
 use super::relay::settle;
 use super::step::{Motion, add, numbers_of, restore_hidden};
@@ -26,7 +27,7 @@ use crate::hud::counts::{Count, CountChange};
 use crate::light::{MarkSpan, Span, SpanChange, StreakRun};
 use crate::named_curve;
 use crate::notice::NoticeRun;
-use crate::play::TurnChange;
+use crate::play::{DesignationChange, TurnChange};
 use crate::sound::{SoundRun, Sounds};
 use crate::verbs::{self, Interval};
 use game_table::table::{FIRST_STACK_COUNT, Objects, PileCount, Table, Turn, ZoneChange};
@@ -82,6 +83,8 @@ pub(crate) struct Compiled {
     pub counts: Vec<CountChange>,
     /// The steps of the turn its `set` steps begin, ordered by when each begins on its clock.
     pub turn_changes: Vec<TurnChange>,
+    /// The designations its `set` steps give players, ordered by when each begins on its clock.
+    pub designation_changes: Vec<DesignationChange>,
     /// The sounds its steps ask for, ordered by when each begins on its clock.
     pub sounds: Vec<SoundRun>,
     /// When cards show the record the script leads to, where a step says, ordered by time.
@@ -345,6 +348,11 @@ impl<'a> Compiling<'a> {
             take(&mut written.turn_changes, &mut out.turn_changes, |change| {
                 change.at
             });
+            take(
+                &mut written.designation_changes,
+                &mut out.designation_changes,
+                |c| c.at,
+            );
             take(&mut written.turns, &mut out.turns, Turn::order);
             take(
                 &mut written.pile_counts,
@@ -605,20 +613,6 @@ fn take<T, K: Ord>(written: &mut Vec<T>, list: &mut Vec<T>, key: impl Fn(&T) -> 
     settle(list, key);
 }
 
-/// The table `script`, which came with `after`, ends with when it is not played step by step:
-/// `played`, the table the script before it ended with, once its steps have played over it,
-/// or with a reset, `after`'s table with the abilities the reset numbers
-/// (`beryl_protocol::script::replay`). With no table before it, or a step that table cannot
-/// take, it is `after`'s table, numbered as best it can be.
-pub(super) fn ended(played: Option<&Played>, after: &PlayerView, script: &Script) -> Played {
-    let start = match (&script.reset, played) {
-        (Some(_), _) => Played::of(after),
-        (None, Some(played)) => played.clone(),
-        (None, None) => return numbered(Played::of(after)),
-    };
-    replay(start, script).unwrap_or_else(|_| numbered(Played::of(after)))
-}
-
 /// Begins each effect on its named target or on the step's subject. Its clock starts at
 /// the step edge plus `into` times the step's length plus `delay`, as `Effects::begin` does
 /// on the web. Its duration comes from the shared timing, or defaults to the step's length.
@@ -777,20 +771,4 @@ pub(crate) fn nanoseconds(milliseconds: f64) -> u64 {
     )]
     let nanoseconds = (milliseconds.max(0.0) * 1e6).round() as u64;
     nanoseconds
-}
-
-/// `played` with a number for each ability on its stack that has none, from its place, as the
-/// session's script builder numbers an ability nothing named. A table made from a view alone
-/// knows no ability's number, since the numbers come from the scripts before it. It is the
-/// table the show falls back on when it has not followed the scripts (the first view, or a
-/// script the table could not take), so that a later step naming an ability by its number
-/// fails cleanly and is placed whole; unnumbered, the ability could not be compared with a
-/// step's subject at all.
-pub(super) fn numbered(mut played: Played) -> Played {
-    for (at, entry) in played.stack.iter_mut().enumerate() {
-        if matches!(entry.item, StackItem::Ability { .. }) && entry.id.is_none() {
-            entry.id = Some(u32::MAX - u32::try_from(at).unwrap_or(0));
-        }
-    }
-    played
 }

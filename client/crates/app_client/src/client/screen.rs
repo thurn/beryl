@@ -331,6 +331,7 @@ impl Client {
             view,
             played,
             turn: self.features.steps().turn,
+            badges: self.features.shown_badges,
             prompt: None,
             browser_hidden: self.features.prompts.browser_hidden(),
             stops: beryl_protocol::StopsSetting {
@@ -380,6 +381,7 @@ impl Client {
             view: self.show.latest().map(|update| &update.view),
             played: self.show.shown().map(|update| &update.view),
             turn: self.features.steps().turn,
+            badges: self.features.shown_badges,
             // When the opponent won, the first spin holds back the result and any new decision.
             prompt: self
                 .features

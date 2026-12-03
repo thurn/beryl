@@ -250,6 +250,7 @@ fn shift(compiled: &mut Compiled, end: u64) {
         effects,
         counts,
         turn_changes,
+        designation_changes,
         sounds,
         turns,
         pile_counts,
@@ -314,6 +315,10 @@ fn shift(compiled: &mut Compiled, end: u64) {
         change.at += start(change.step);
     }
     settle(turn_changes, |change| change.at);
+    for change in designation_changes.iter_mut() {
+        change.at += start(change.step);
+    }
+    settle(designation_changes, |change| change.at);
     for run in sounds.iter_mut() {
         run.at += start(run.step);
     }

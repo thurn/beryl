@@ -73,6 +73,9 @@ pub struct ScreenIn<'a> {
     /// The turn and step the table shows now, as the scripts played so far set them
     /// (`Show::turn_at`), which the step row lights; `None` until the table has shown a view.
     pub turn: Option<Turn>,
+    /// The badged designations each player holds as the table shows them now
+    /// (`game_hud::hud::badges::held`).
+    pub badges: [u8; 2],
     /// The open prompt, if any.
     pub prompt: Option<&'a PromptView>,
     /// The player has put the current prompt's card browser aside.
@@ -115,6 +118,7 @@ impl<'a> ScreenIn<'a> {
             view: self.view,
             played: self.played,
             turn: self.turn,
+            badges: self.badges,
             prompt: self.prompt,
             browser_hidden: self.browser_hidden,
             stops: StopsSetting {

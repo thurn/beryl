@@ -1,12 +1,13 @@
 //! What a verb writes for one step (`StepOut`), and what the verbs of a script have written so
 //! far (`Written`).
 
+use beryl_protocol::protocol::{PlayerDesignation, Side};
 use beryl_protocol::script::{Act, Fact, Subject, Turn as TurnStep, Verb};
 
 use crate::hud::counts::{Count, CountChange};
 use crate::light::{SpanChange, StreakRun};
 use crate::notice::NoticeRun;
-use crate::play::TurnChange;
+use crate::play::{DesignationChange, TurnChange};
 use crate::verbs::{self, Interval};
 use game_table::table::{PileCount, Place, RecordAt, Turn, ZoneChange};
 use kit_base::pose::{Pose, Segment};
@@ -24,6 +25,7 @@ pub(crate) struct Written {
     pub notices: Vec<NoticeRun>,
     pub counts: Vec<CountChange>,
     pub turn_changes: Vec<TurnChange>,
+    pub designation_changes: Vec<DesignationChange>,
     pub turns: Vec<Turn>,
     pub pile_counts: Vec<PileCount>,
     pub zones: Vec<ZoneChange>,
@@ -126,6 +128,17 @@ impl StepOut<'_> {
     pub fn step_begins(&mut self, turn: TurnStep) {
         self.written.turn_changes.push(TurnChange {
             turn,
+            at: self.own.from,
+            step: self.number,
+        });
+    }
+
+    /// `player` holds `designations` from the start of this step on, which their badges then
+    /// show.
+    pub fn designations(&mut self, player: Side, designations: &[PlayerDesignation]) {
+        self.written.designation_changes.push(DesignationChange {
+            player,
+            designations: designations.to_vec(),
             at: self.own.from,
             step: self.number,
         });

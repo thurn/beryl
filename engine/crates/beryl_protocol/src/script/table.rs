@@ -411,7 +411,8 @@ impl Table {
                 };
             }
             Fact::Object { object } => self.place(object, None, None, note)?,
-            Fact::SeenCards { .. } => {}
+            // The table holds no designations: the view's players list them.
+            Fact::SeenCards { .. } | Fact::Designations { .. } => {}
             Fact::Library { player, order } => {
                 let library = &mut self.piles_mut(*player).library;
                 library.iter().chain(order).for_each(|&slot| note(slot));

@@ -249,7 +249,10 @@ fn pair(act: &Act, found: &Found<'_>) -> [Option<Cue>; 2] {
             Fact::Object { object } => at(Edge::Start, attacks(object, table).then_some("attack")),
             // A library is shuffled.
             Fact::Library { .. } | Fact::ShuffledLibrary { .. } => at(Edge::Start, Some("fan")),
-            Fact::Forget { .. } | Fact::Item { .. } | Fact::SeenCards { .. } => [None, None],
+            Fact::Forget { .. }
+            | Fact::Item { .. }
+            | Fact::SeenCards { .. }
+            | Fact::Designations { .. } => [None, None],
         },
         Act::Announce { notice } => at(
             Edge::Start,

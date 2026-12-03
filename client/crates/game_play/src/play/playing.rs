@@ -2,6 +2,7 @@
 
 use std::rc::Rc;
 
+use beryl_protocol::protocol::{PlayerDesignation, Side};
 use beryl_protocol::script::{self, StepTiming, Table as Played, Turn};
 use beryl_protocol::{GameUpdate, PlayerView};
 
@@ -132,6 +133,17 @@ impl Playing {
             .map_or(before, |change| Some(change.turn))
     }
 
+    /// The designations `player` holds at `now`, in real time, as the last of this script's
+    /// `set` steps for them that has begun by then says, if one has (`DesignationChange`).
+    fn designations_at(&self, now: u64, player: Side) -> Option<&[PlayerDesignation]> {
+        let now = self.presentation_time(now);
+        (self.compiled.designation_changes.iter())
+            .take_while(|change| self.real(change.at) <= now)
+            .filter(|change| change.player == player)
+            .last()
+            .map(|change| change.designations.as_slice())
+    }
+
     /// The time on the script's own clock at `now`.
     pub(super) fn clock(&self, now: u64) -> u64 {
         self.presentation_time(now)
@@ -202,6 +214,20 @@ impl Show {
         self.playing
             .as_ref()
             .map_or(self.turn, |playing| playing.turn_at(now, self.turn))
+    }
+
+    /// The designations `player` holds as the table shows them at `now`, in nanoseconds since
+    /// the client started: those of the view it last showed at rest, changed by each `set` step
+    /// of the playing script that has given `player` designations by `now`; `None` until the
+    /// table has shown a view. A designation's badge thus moves as the ability that moves the
+    /// designation resolves, not when the script that holds it ends.
+    #[must_use]
+    pub fn designations_at(&self, now: u64, player: Side) -> Option<&[PlayerDesignation]> {
+        let playing = self.playing.as_ref();
+        (playing.and_then(|playing| playing.designations_at(now, player))).or_else(|| {
+            self.shown()
+                .map(|shown| shown.view.players.at(player).designations.as_slice())
+        })
     }
 
     /// Every turn and step the table may show from now on, in order, with repeats: each the

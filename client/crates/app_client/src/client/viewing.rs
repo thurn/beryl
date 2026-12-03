@@ -343,6 +343,13 @@ impl Client {
         if self.features.opening.land(table_now) {
             self.show_screen();
         }
+        // A designation's badge moves as the script step that moves the designation begins.
+        let badges = game_hud::hud::badges::held(|side| self.show.designations_at(table_now, side));
+        let badges_changed = self.features.shown_badges != badges;
+        self.features.shown_badges = badges;
+        if badges_changed {
+            self.show_screen();
+        }
         let views_shown = self.show.views_shown();
         if views_shown != self.features.opening.views_shown {
             self.features.opening.views_shown = views_shown;
@@ -351,9 +358,6 @@ impl Client {
                 .map(|side| played.is_some_and(|view| view.players.at(side).companion.is_some()));
             let companions_changed = self.features.shown_companions != companions;
             self.features.shown_companions = companions;
-            let badges = game_hud::hud::badges::held(played);
-            let badges_changed = self.features.shown_badges != badges;
-            self.features.shown_badges = badges;
             if let Some(side) = self.features.companion_inspected
                 && played.is_none_or(|view| view.players.at(side).companion.is_none())
             {
@@ -361,7 +365,6 @@ impl Client {
             }
             let was_opening = self.features.opening.shown || self.show.table().hand_away();
             if companions_changed
-                || badges_changed
                 || was_opening
                 || played.is_some_and(game_hud::screens::opening::in_opening)
             {

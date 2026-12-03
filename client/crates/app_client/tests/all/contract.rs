@@ -253,6 +253,7 @@ mod milestone_three {
             view: None,
             played: None,
             turn: None,
+            badges: [0; 2],
             prompt,
             browser_hidden: false,
             full_control: settings.full_control,

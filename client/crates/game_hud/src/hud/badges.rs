@@ -9,7 +9,7 @@
 //! layer keeps it as the same element while its holder changes and slides it from the slot
 //! of the old holder's badge to the new holder's (`flat.json`'s `badge`).
 
-use beryl_protocol::protocol::{PlayerDesignation, PlayerView, Side};
+use beryl_protocol::protocol::{PlayerDesignation, Side};
 use glam::Vec2;
 use kit_base::pose::Curve;
 use kit_base::tokens::{color, size, space, type_style};
@@ -27,50 +27,42 @@ use super::HudIn;
 /// instead (`avatar_glow::protection`). The initiative's place has not been studied in Arena.
 const SHOWN: [PlayerDesignation; 1] = [PlayerDesignation::Monarch];
 
-/// The player who holds `designation` in `view`, if one does.
-fn holder_of(view: &PlayerView, designation: PlayerDesignation) -> Option<Side> {
+/// The player who holds `designation` in `badges` (`HudIn::badges`), if one does.
+fn holder_of(badges: [u8; 2], designation: PlayerDesignation) -> Option<Side> {
     [Side::You, Side::Opponent]
         .into_iter()
-        .find(|&side| view.players.at(side).designations.contains(&designation))
+        .find(|&side| badges[side as usize] & (1 << designation as u8) != 0)
 }
 
-/// The view whose designations the table shows: the one at rest after the last script to
-/// end, so that the badge moves only once the ability that moves the designation has resolved
-/// on screen. Before any script has ended there is none, and no badge: the latest view would
-/// show who holds the designation after every script still to play.
-fn displayed<'a>(input: &HudIn<'a>) -> Option<&'a PlayerView> {
-    input.played
-}
-
-/// Which badged designations each player holds in the displayed view, one bit for each, so
-/// that the client knows when to build the screen again.
+/// Which badged designations each player holds, one bit for each, from the designations
+/// `held_by` gives each player as the table shows them: the client hands these to the HUD
+/// (`HudIn::badges`), and builds the screen again when they change. A badge moves as the
+/// script step that moves its designation begins, which is while the ability that moves it
+/// resolves, as Arena moves the monarch's (`gIhJjyoJ0_M` 38:23.95). Before the table has shown
+/// a view no player holds any, and there is no badge.
 #[must_use]
-pub fn held(input: Option<&PlayerView>) -> [u8; 2] {
+pub fn held<'a>(held_by: impl Fn(Side) -> Option<&'a [PlayerDesignation]>) -> [u8; 2] {
     [Side::You, Side::Opponent].map(|side| {
-        input.map_or(0, |view| {
-            (view.players.at(side).designations.iter())
-                .filter(|designation| SHOWN.contains(designation))
-                .fold(0, |bits, &designation| bits | (1 << designation as u8))
-        })
+        (held_by(side).unwrap_or_default().iter())
+            .filter(|designation| SHOWN.contains(designation))
+            .fold(0, |bits, &designation| bits | (1 << designation as u8))
     })
 }
 
 /// The cards the badges' tips show at full size.
 pub fn faces(input: &HudIn<'_>) -> impl Iterator<Item = FaceId> {
-    let faces = input.faces;
-    displayed(input)
-        .into_iter()
-        .flat_map(|view| SHOWN.into_iter().filter(|&d| holder_of(view, d).is_some()))
+    let (faces, badges) = (input.faces, input.badges);
+    (SHOWN.into_iter())
+        .filter(move |&designation| holder_of(badges, designation).is_some())
         .filter_map(move |designation| faces?.find(designation.title()))
 }
 
-/// The badges of the designations held in the displayed view.
+/// The badges of the designations held as the table shows them.
 #[must_use]
 pub fn furniture(input: &HudIn<'_>) -> Option<Element> {
-    let view = displayed(input)?;
     let badges: Vec<Element> = SHOWN
         .into_iter()
-        .filter_map(|designation| badge(input, designation, holder_of(view, designation)?))
+        .filter_map(|designation| badge(input, designation, holder_of(input.badges, designation)?))
         .flatten()
         .collect();
     if badges.is_empty() {

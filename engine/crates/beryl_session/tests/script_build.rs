@@ -3,6 +3,7 @@
 //! its screen, the script between two of them read as text.
 
 mod affected;
+mod designations;
 
 use crate::common;
 use crate::common::fixtures::{

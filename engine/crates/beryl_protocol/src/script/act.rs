@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 use super::{Arrow, Mark, Span, Subject, Verb};
 use crate::protocol::ObjectId;
 use crate::protocol::{
-    CardHandling, Counter, LossReason, Mana, ManaPool, NamedCounter, ObjectView, Side, StackItem,
-    Step as TurnStep, TablePhase, Why, ZoneName, ZoneRef,
+    CardHandling, Counter, LossReason, Mana, ManaPool, NamedCounter, ObjectView, PlayerDesignation,
+    Side, StackItem, Step as TurnStep, TablePhase, Why, ZoneName, ZoneRef,
 };
 
 /// A verb with what it is applied to. An `object` is always the object's whole record once
@@ -315,6 +315,14 @@ pub enum Fact {
     },
     /// A spell or ability on the stack as it now is, its targets changed.
     Item { subject: Subject, item: StackItem },
+    /// The designations `player` now holds, in the order their view lists them, as an ability
+    /// that makes a player the monarch or gives them the initiative resolves. Only one player
+    /// holds each of those at a time, so a script sets both players' lists each time one is
+    /// taken.
+    Designations {
+        player: Side,
+        designations: Vec<PlayerDesignation>,
+    },
 }
 
 /// A viewer-only browser that holds playback until acknowledged.

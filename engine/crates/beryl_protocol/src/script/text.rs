@@ -416,6 +416,15 @@ impl Display for Fact {
                 write!(f, "{} shuffled library {}", wire(player), cards.len())
             }
             Fact::Item { subject, item } => write!(f, "{subject}{}", Announced(item)),
+            Fact::Designations {
+                player,
+                designations,
+            } => {
+                write!(f, "{} designations", wire(player))?;
+                designations
+                    .iter()
+                    .try_for_each(|designation| write!(f, " {}", wire(designation)))
+            }
         }
     }
 }

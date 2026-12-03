@@ -637,18 +637,18 @@ restore the old behavior.
   in as it fades in. When the monarch changes hands, the badge glides to the
   other half in 0.27 s. Hovering the badge, or resting a finger on it, shows the
   card "The Monarch". The monarch's triggered abilities go on the stack as the
-  card "The Monarch", each with only its own sentence. The badge changes when
-  the view that holds the change comes to rest, so a monarch taken in combat
-  moves the badge after the rest of that combat has played. A creature Palace
-  Jailer exiles goes to its owner's exile like any other exiled card, not under
-  the Jailer. A shield-shaped plate with a crown on a cushion stands at the left
-  edge of the table, above the holder's avatar, while they are the monarch. A
-  burst plays at the avatar when they take it. When the monarch changes hands,
-  the plate glides straight along the edge to the other half in about a quarter
-  of a second. Hovering it opens the card "The Monarch" with both of its
-  sentences. Each of the monarch's triggers goes on the stack as that card with
-  its one sentence (5UHzpVvUkfI 36:19.0, 5UHzpVvUkfI 36:21.0, gIhJjyoJ0_M
-  38:23.0, gIhJjyoJ0_M 38:23.95, gIhJjyoJ0_M 38:28.5, RwKoGGUmw2k 1:00:11.0).
+  card "The Monarch", each with only its own sentence. The badge moves as the
+  ability that makes a new monarch resolves, before anything after it happens. A
+  creature Palace Jailer exiles goes to its owner's exile like any other exiled
+  card, not under the Jailer. A shield-shaped plate with a crown on a cushion
+  stands at the left edge of the table, above the holder's avatar, while they
+  are the monarch. A burst plays at the avatar when they take it. When the
+  monarch changes hands, the plate glides straight along the edge to the other
+  half in about a quarter of a second. Hovering it opens the card "The Monarch"
+  with both of its sentences. Each of the monarch's triggers goes on the stack
+  as that card with its one sentence (5UHzpVvUkfI 36:19.0, 5UHzpVvUkfI 36:21.0,
+  gIhJjyoJ0_M 38:23.0, gIhJjyoJ0_M 38:23.95, gIhJjyoJ0_M 38:28.5, RwKoGGUmw2k
+  1:00:11.0).
 - **The opponent's turn.** Arena's "Opponent's Turn" label shows in the action
   button's place (exception 9 adds the thinking indicator beneath the opponent's
   orb while the AI is deciding) (by-58n, by-7ih, by-oyx).

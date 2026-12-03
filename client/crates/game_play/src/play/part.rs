@@ -33,7 +33,8 @@ use beryl_protocol::protocol::PlayerView;
 use beryl_protocol::script::{StepTiming, Table as Played};
 use self_cell::self_cell;
 
-use super::compile::{Compiled, Compiling, STEPS_PER_ADVANCE, ended, numbered};
+use super::compile::{Compiled, Compiling, STEPS_PER_ADVANCE};
+use super::ended::{ended, numbered};
 use super::playing::{Waiting, timings_of};
 use super::step::numbers_of;
 use super::{Show, rate_for};
