@@ -158,6 +158,12 @@ pub struct Family {
     /// digests. Declaring them lets Ignite cache the listing and use it to scope the gate.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub digest_inputs: Vec<InputPattern>,
+    /// A check whose own inputs (the `inputs` of its list line) the change adds, edits or
+    /// deletes runs in the landing gate, whatever its record and the budget. Its record was
+    /// earned on other inputs: a random scenario lists the card files it draws, and one that
+    /// draws a card the change adds plays a position no run has seen.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub own_inputs_run_in_gate: bool,
     /// Blocks every landing its inputs touch.
     #[serde(default)]
     pub always: bool,

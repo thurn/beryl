@@ -385,6 +385,7 @@ fn split_by<'a>(
                 }
                 candidates.push(GateCheck {
                     edited: false,
+                    inputs_changed: false,
                     cached: false,
                     needs: Vec::new(),
                     ..(*scored).clone()
@@ -489,6 +490,7 @@ mod tests {
             check: CheckName::new(name).unwrap(),
             always: false,
             edited: false,
+            inputs_changed: false,
             cached: false,
             history: Some(History {
                 areas: BTreeMap::from([("kernel".to_owned(), AreaRecord { runs: 20, failures })]),

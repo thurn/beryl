@@ -24,6 +24,7 @@ fn scored(text: &str) -> GateCheck {
         check: name(text),
         always: false,
         edited: false,
+        inputs_changed: false,
         cached: false,
         history: Some(History {
             areas: BTreeMap::from([(

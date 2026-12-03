@@ -1435,5 +1435,10 @@
     "label": "A recent product catch in a change's area no longer keeps its check family in the landing gate's scope when the change touches none of that family's inputs. A landing that changed only tools/cloud/setup.sh and the efficiency log had built the client and the engine's tests and run 1,992 Rust tests, a 16-minute gate",
     "metric": "bead.lead-minutes",
     "expect": "down"
+  },
+  {
+    "label": "The landing gate runs each random oracle scenario whose drawn card files the change adds or edits (own_inputs_run_in_gate), outside the budget. A card landing changed a few seeds' scenarios, which kept their clean records, scored below the threshold and first failed at the tip: on 2026-12-02 that held master back about 1 h 40 min. A card edit now runs about six oracle checks, roughly 7.5 billion instructions",
+    "metric": "bead.lead-minutes",
+    "expect": "down"
   }
 ]

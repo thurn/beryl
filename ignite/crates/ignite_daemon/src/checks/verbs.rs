@@ -724,9 +724,12 @@ fn record_lines(
     let gate_plan = view.plan(&ctx.config.gate);
     let threshold = ctx.config.gate.threshold;
     let runs = if let Some(p) = gate_plan.run.iter().chain(&gate_plan.cached).next() {
-        match p.score {
-            None => "in every landing its inputs touch (the always set)".to_owned(),
-            Some(score) => format!("in the gate: score {score:.4}, threshold {threshold}"),
+        match (p.score, &p.why) {
+            (None, _) => "in every landing its inputs touch (the always set)".to_owned(),
+            (Some(score), ignite_core::gate::Why::Scored) => {
+                format!("in the gate: score {score:.4}, threshold {threshold}")
+            }
+            (Some(_), _) => format!("in the gate: {}", view.reason(p)),
         }
     } else if let Some(left) = gate_plan.past_budget.first() {
         format!("at the tip: score {:.4} is past the budget", left.score)

@@ -175,6 +175,7 @@ pub(super) fn scored_record(
         check: check.clone(),
         always: declared.always,
         edited: false,
+        inputs_changed: false,
         cached: false,
         history: record.and_then(history),
         family_rate: reply.map_or(0.0, |r| r.family_rate),
@@ -248,6 +249,8 @@ impl GateView {
                 let check_state = record.map_or(CheckState::On, |s| s.state);
                 scored.always = declared.always_for(changed);
                 scored.edited = edited(check, changed);
+                scored.inputs_changed = declared.own_inputs_run_in_gate
+                    && own_inputs_changed(&keyed.listed.inputs, changed);
                 scored.cached = hit.is_some() && check_state == CheckState::On;
                 view.checks.push(scored);
                 if let Some(record) = record {
@@ -284,11 +287,12 @@ impl GateView {
     }
 
     /// Why a scored check is worth its cost: its worst record over the change's areas.
-    fn reason(&self, planned: &Planned) -> String {
+    pub(super) fn reason(&self, planned: &Planned) -> String {
         match planned.why {
             Why::Always => "in the always set".to_owned(),
             Why::Edited => "edited by this change".to_owned(),
             Why::DeletedInput => "an input was deleted by this change".to_owned(),
+            Why::InputsChanged => "an input of its own was changed by this change".to_owned(),
             Why::Fixes => "fixes its regression".to_owned(),
             Why::RecentProductCatch => {
                 "product bug in this area, fixed in the last 14 days".to_owned()
@@ -458,6 +462,17 @@ pub(super) fn edited(check: &CheckName, changed: &[String]) -> bool {
     })
 }
 
+/// One of a check's own inputs, the path patterns its list line names, is a path the change
+/// adds, edits or deletes. `changed` holds the deleted paths too, so a check that loses an
+/// input runs as well.
+pub(super) fn own_inputs_changed(own: &[String], changed: &[String]) -> bool {
+    own.iter().any(|pattern| {
+        changed
+            .iter()
+            .any(|path| inputs::path_matches(pattern, path))
+    })
+}
+
 fn cost(stats: &CheckStats) -> Option<Cost> {
     stats.median_cost.map(|median| {
         if stats.unit == "cpu_s" {
@@ -530,7 +545,8 @@ pub(crate) fn plan_lines(view: &GateView, plan: &GatePlan, gate: &Gate) -> Vec<(
     }
     lines.push(budget_line(&view.budget(gate)));
     let deleted = gated.iter().filter(|p| p.why == Why::DeletedInput).count();
-    let selected = if recent.is_empty() && deleted == 0 {
+    let own = gated.iter().filter(|p| p.why == Why::InputsChanged).count();
+    let selected = if recent.is_empty() && deleted == 0 && own == 0 {
         format!("above {}", gate.threshold)
     } else {
         "selected".to_owned()
@@ -548,6 +564,12 @@ pub(crate) fn plan_lines(view: &GateView, plan: &GatePlan, gate: &Gate) -> Vec<(
         lines.push((
             "deleted".to_owned(),
             format!("{} forced by a deleted input", thousands(deleted)),
+        ));
+    }
+    if own > 0 {
+        lines.push((
+            "own".to_owned(),
+            format!("{} forced by a changed input of their own", thousands(own)),
         ));
     }
     lines.extend(deferred_lines(view, plan));
@@ -732,5 +754,17 @@ mod tests {
         assert!(edited(&check, &["tools/tests/test_a.py".to_owned()]));
         assert!(!edited(&check, &["tools/tests/test_a".to_owned()]));
         assert!(!edited(&check, &["tools/x.py".to_owned()]));
+    }
+
+    #[test]
+    fn own_inputs_change_when_the_change_touches_a_path_they_name() {
+        let own = [
+            "engine/cards/a/set/one.rs".to_owned(),
+            "data/x/**".to_owned(),
+        ];
+        let touched = |path: &str| own_inputs_changed(&own, &[path.to_owned()]);
+        assert!(touched("engine/cards/a/set/one.rs"));
+        assert!(touched("data/x/y.json"));
+        assert!(!touched("engine/cards/a/set/two.rs"));
     }
 }

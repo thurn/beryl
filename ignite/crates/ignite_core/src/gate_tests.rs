@@ -24,6 +24,7 @@ fn check(check: &str, failures: u32, runs: u32, family_rate: f64, cost: f64) -> 
         check: name(check),
         always: false,
         edited: false,
+        inputs_changed: false,
         cached: false,
         history: Some(History {
             areas: BTreeMap::from([(AREA.to_owned(), AreaRecord { runs, failures })]),
@@ -584,4 +585,42 @@ fn one_check_of_each_recent_close_runs_and_the_rest_are_scored() {
         left_names(&plan.tip),
         ["ui:phone-a", "ui:phone-c", "ui:phone-d"]
     );
+}
+
+/// A random scenario with a clean record scores below the threshold. When the change touches
+/// an input of its own, such as a card file it draws, its family runs it in the gate anyway,
+/// outside the budget; the same check with its own inputs untouched is left to the tip.
+#[test]
+fn a_clean_check_whose_own_inputs_changed_runs_and_an_unchanged_one_does_not() {
+    let clean = |changed: bool| GateCheck {
+        inputs_changed: changed,
+        ..check("oracle:Generated/Generated+27/xmage", 0, 85, 0.001, 1.2)
+    };
+    let threshold = gate(0.000_285, 0.0);
+
+    let changed = plan_for(&[clean(true)], &none(), &threshold);
+    assert_eq!(names(&changed.run), ["oracle:Generated/Generated+27/xmage"]);
+    assert_eq!(changed.run[0].why, Why::InputsChanged);
+    assert!(changed.tip.is_empty(), "{changed:?}");
+
+    let unchanged = plan_for(&[clean(false)], &none(), &threshold);
+    assert!(unchanged.run.is_empty(), "{unchanged:?}");
+    assert_eq!(
+        left_names(&unchanged.tip),
+        ["oracle:Generated/Generated+27/xmage"]
+    );
+}
+
+/// A check with an open regression ticket stays known to fail when its own inputs change: the
+/// tip already fails it, and its regression ticket answers for it.
+#[test]
+fn a_changed_own_input_does_not_force_a_check_with_an_open_regression() {
+    let broken = GateCheck {
+        inputs_changed: true,
+        regression: Some(TicketId::new("reg.1").unwrap()),
+        ..check("oracle:Generated/Generated+27/xmage", 0, 85, 0.001, 1.2)
+    };
+    let plan = plan_for(&[broken], &none(), &gate(0.000_285, 10.0));
+    assert!(plan.run.is_empty(), "{plan:?}");
+    assert_eq!(plan.known_failing.len(), 1);
 }

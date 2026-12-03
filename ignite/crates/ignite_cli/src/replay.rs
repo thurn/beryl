@@ -307,6 +307,7 @@ pub fn gate_checks(replies: &[CheckStatsReply], left_out: &BTreeSet<String>) -> 
                 check: stats.check.clone(),
                 always: false,
                 edited: false,
+                inputs_changed: false,
                 cached: false,
                 history,
                 family_rate: reply.family_rate,

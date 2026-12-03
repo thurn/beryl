@@ -6,7 +6,11 @@
 //! - The always set (checks in a family marked `always = true`) is looked up or run on every
 //!   landing, outside the threshold and the budget.
 //! - A check whose own file the change edits, or whose input was deleted, runs outside the
-//!   budget. So does one check of each close that recently recorded a product bug caught in one
+//!   budget. So does a check of a family that sets `own_inputs_run_in_gate` when the change
+//!   adds, edits or deletes one of the inputs its list line names for itself
+//!   ([`GateCheck::inputs_changed`]). Its record says nothing about such a change: a random
+//!   scenario that draws a card the change adds plays a new position, and its clean record was
+//!   earned on other positions. So does one check of each close that recently recorded a product bug caught in one
 //!   of the change's areas: every check of a close failed on the same first bad commit, so one
 //!   of them catches that defect again. The one is a member that already runs for another
 //!   reason when there is one, else a cached member, else the cheapest. The close's other checks
@@ -51,6 +55,8 @@ use crate::ids::{CheckName, TicketId};
 use crate::score::{AreaRecord, Cost, per_cost, probability_over_areas};
 
 /// What the hub knows of one check the change affects.
+// Each flag is a separate fact about the check or the change; no two of them form a state.
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug, PartialEq)]
 pub struct GateCheck {
     pub check: CheckName,
@@ -58,6 +64,9 @@ pub struct GateCheck {
     pub always: bool,
     /// The change edits the check's own file.
     pub edited: bool,
+    /// The check's family sets `own_inputs_run_in_gate`, and the change adds, edits or deletes
+    /// one of the inputs the check's list line names for itself.
+    pub inputs_changed: bool,
     /// The result cache holds this check's outcome for the tree's input hash.
     pub cached: bool,
     /// The check's runs, or `None` for a check that has never run.
@@ -120,6 +129,8 @@ pub enum Why {
     Edited,
     /// The change deletes an input it reads.
     DeletedInput,
+    /// The change touches one of its own inputs, and its family runs such a check in the gate.
+    InputsChanged,
     /// The ticket being landed is this check's regression ticket.
     Fixes,
     /// The check recently caught a product bug in an area this change touches.
@@ -236,6 +247,8 @@ pub fn plan(input: &GateInput<'_>, budget: &Budget) -> GatePlan {
             always.push(check);
         } else if check.edited {
             must_run.push((check, Why::Edited));
+        } else if check.inputs_changed && check.regression.is_none() {
+            must_run.push((check, Why::InputsChanged));
         } else if let Some(ticket) = &check.regression {
             if input.landing == Some(ticket) {
                 must_run.push((check, Why::Fixes));

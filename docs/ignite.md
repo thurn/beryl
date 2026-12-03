@@ -1868,6 +1868,9 @@ The fields:
   `inputs` and the inputs of the products in `needs`. With them declared, the
   family's listing is kept under a hash that covers them, and a landing that
   touches none of them leaves the family out of scope.
+- `own_inputs_run_in_gate = true` runs a check in the landing gate, outside the
+  budget, when the change touches one of the inputs its list line names for
+  itself. See [Where regression checks run](#where-regression-checks-run).
 - `always = true` marks a family that blocks every landing its inputs touch. See
   [Where regression checks run](#where-regression-checks-run).
 - `always_when` narrows `always` to changes that touch one of its path patterns.
@@ -2282,6 +2285,15 @@ The parts:
   the listed checks.
 - A check whose own file the change edits always runs, outside the budget. The
   agent's new regression test is never skipped.
+- In a family that sets `own_inputs_run_in_gate`, a check runs outside the
+  budget when the change adds, edits or deletes one of the inputs its list line
+  names for itself, unless a regression ticket for it is open. Its record was
+  earned on other inputs. Beryl's random oracle scenarios list the card files
+  their setups draw, so a landing that adds a card runs the few scenarios that
+  now draw it, about three seeds per card. Before, those scenarios kept their
+  clean records, scored below the threshold and were first played at the tip:
+  on 2026-12-02 two tips failed five of them after card landings, which held
+  `master` back about 1 h 40 min.
 - A close that recorded a product outcome in the previous 14 days puts one of
   its checks in the gate, outside the budget, for changes that touch an area of
   its first bad commit and the inputs of the check's family. Every check of one

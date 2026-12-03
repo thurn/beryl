@@ -17,6 +17,7 @@ fn check(name: &str, areas: &[&str], runs: u32, failures: u32, cost: f64) -> Gat
         check: CheckName::new(name).unwrap(),
         always: false,
         edited: false,
+        inputs_changed: false,
         cached: false,
         history: Some(History {
             areas: areas

@@ -17,6 +17,7 @@ fn scored(text: &str, failures: u32) -> GateCheck {
         check: name(text),
         always: false,
         edited: false,
+        inputs_changed: false,
         cached: false,
         history: Some(History {
             areas: BTreeMap::from([("src".to_owned(), AreaRecord { runs: 20, failures })]),
