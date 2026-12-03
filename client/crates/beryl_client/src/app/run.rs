@@ -210,6 +210,7 @@ pub(super) fn source(options: &Options, inbox: Inbox) -> Result<Source, String> 
     let resume_table = options.table.clone();
     // A resumed replay or table, like a game an agent plays, keeps no replay or ledger.
     let data = journal::folders_for(options, saved::data_dirs);
+    journal::report_write_failures(inbox.clone());
     let played_by = options.agent.as_ref().map(|agent| {
         (
             agent.clone(),

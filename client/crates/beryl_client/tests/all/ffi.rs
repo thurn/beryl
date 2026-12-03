@@ -234,6 +234,8 @@ unsafe extern "C" fn woken(context: *mut c_void, generation: u64) {
 #[test]
 #[allow(unsafe_code)]
 fn with_no_recording_the_app_plays_a_live_game_whose_views_wake_the_host() {
+    // A live app sets the process's write failure hook.
+    let _hook = super::write_failures::hook_lock();
     let dir = folder("ffi-live");
     let path = CString::new(dir.to_string_lossy().as_bytes()).expect("no NUL in the path");
     let (sender, woke) = channel::<u64>();

@@ -1,6 +1,12 @@
 //! Starts the journal for a game the player plays: the panic hook that writes every panic to
-//! it, and the file it is written to in the player's logs folder.
+//! it, the file it is written to in the player's logs folder, and the notice the player sees
+//! when saving their data fails.
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use app_client::{Failure, Input};
+use beryl_host::Inbox;
+use beryl_session::journal;
 use beryl_shell::Dirs;
 
 use crate::options::Options;
@@ -19,4 +25,17 @@ pub fn folders_for(options: &Options, find: impl FnOnce() -> Option<Dirs>) -> Op
         return None;
     }
     find()
+}
+
+/// Makes every failed write of the player's data (`journal::write_failed`) show the notice that
+/// saving failed, by sending `Input::Failure(Failure::SaveFailed)` to `inbox`. Only the first
+/// failure sends it, so the player sees one notice however many writes fail; the journal still
+/// gets every one. A test that fails a write calls this to see the notice the app would show.
+pub fn report_write_failures(inbox: Inbox) {
+    let reported = AtomicBool::new(false);
+    journal::on_write_failed(Box::new(move |_kind| {
+        if !reported.swap(true, Ordering::Relaxed) {
+            inbox.send(Input::Failure(Failure::SaveFailed));
+        }
+    }));
 }

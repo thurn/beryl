@@ -55,6 +55,7 @@ pub(crate) fn surface_live_feed(
         beryl_shell::Profile::current(),
     );
     journal::open_player_dirs(&dirs);
+    journal::report_write_failures(inbox.clone());
     let mut bugs = Bugs::new(dirs.bugs.clone());
     bugs.attach(inbox.clone());
     let telemetry = telemetry::Hooks::for_surface(dirs.data.clone(), stand_in.is_some());

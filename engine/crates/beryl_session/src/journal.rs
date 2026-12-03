@@ -11,12 +11,25 @@
 //!
 //! [`install_panic_hook`] journals every panic with its thread and backtrace before the default
 //! hook runs, so a game thread that dies says why.
+//!
+//! Every write of the player's data that fails calls [`write_failed`] with what it was writing,
+//! never panics, and carries on. That journals an `error` record from source `write`, and calls
+//! the hook the app sets with [`on_write_failed`], which tells the player that saving failed.
+//! The kinds are:
+//!
+//! - `replay`: the file of the game in progress, which resumes it;
+//! - `ledger`: the record of finished games;
+//! - `deck`: a deck in the player's deck library;
+//! - `table`: a saved manual table;
+//! - `bug`: a bug report;
+//! - `settings`: the player's settings.
 
 use std::collections::VecDeque;
+use std::fmt::Display;
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -76,6 +89,12 @@ static JOURNAL: LazyLock<Journal> = LazyLock::new(|| Journal {
     ring: Mutex::new(VecDeque::with_capacity(CAPACITY)),
     sink: Mutex::new(None),
 });
+
+/// What a failed write of the player's data calls, with its kind.
+type WriteFailedHook = Box<dyn Fn(&'static str) + Send + Sync>;
+
+/// The hook [`on_write_failed`] set, if any.
+static WRITE_FAILED: RwLock<Option<WriteFailedHook>> = RwLock::new(None);
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -187,6 +206,26 @@ pub fn error(source: &str, message: impl Into<String>, data: Value) {
     record(Level::Error, source, message, data);
 }
 
+/// Reports that writing the player's data of `kind` failed with `error`: journals it, and calls
+/// the hook [`on_write_failed`] set with `kind`. The module comment lists the kinds.
+pub fn write_failed(kind: &'static str, error: &dyn Display) {
+    self::error(
+        "write",
+        format!("could not save the {kind}: {error}"),
+        serde_json::json!({ "kind": kind, "error": error.to_string() }),
+    );
+    let hook = WRITE_FAILED.read().unwrap_or_else(PoisonError::into_inner);
+    if let Some(hook) = hook.as_ref() {
+        hook(kind);
+    }
+}
+
+/// Makes `hook` what [`write_failed`] calls from now on, in place of any hook set before. The
+/// app sets one when it starts; a test may set its own.
+pub fn on_write_failed(hook: WriteFailedHook) {
+    *WRITE_FAILED.write().unwrap_or_else(PoisonError::into_inner) = Some(hook);
+}
+
 /// The latest `n` records, oldest first.
 pub fn recent(n: usize) -> Vec<Record> {
     let ring = lock(&JOURNAL.ring);
@@ -284,5 +323,25 @@ mod tests {
             })
         );
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_failed_write_is_journaled_and_calls_the_hook_with_its_kind() {
+        let (send, receive) = std::sync::mpsc::channel();
+        // Other tests may fail writes meanwhile, after this one has ended: the hook ignores a
+        // closed channel, and the test looks for its own kind among the calls.
+        on_write_failed(Box::new(move |kind| {
+            let _ = send.send(kind);
+        }));
+        let error = std::io::Error::other("no space left on device");
+        write_failed("ledger", &error);
+        assert!(receive.try_iter().any(|kind| kind == "ledger"));
+        let record = recent(CAPACITY)
+            .into_iter()
+            .rfind(|r| r.source == "write" && r.data["kind"] == "ledger")
+            .expect("the failure is journaled");
+        assert_eq!(record.level, Level::Error);
+        assert_eq!(record.data["kind"], "ledger");
+        assert_eq!(record.data["error"], "no space left on device");
     }
 }
