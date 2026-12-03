@@ -19,8 +19,12 @@ A check's `digest` is the input of its own that Ignite adds to its input hash: a
 Java method and Forge JSON the exporters prepared for it (or their reasons for refusing it), the oracles' pins and the
 Java harnesses. Here it also covers the engine and the entries of `data/oracle-divergences.json`
 and `data/oracle-exporter-gaps.json` that name the scenario for that engine, since they turn a
-failure into a pass. Editing an exporter, a card or the rules therefore reruns only the
-scenarios whose exported input changes.
+failure into a pass. Ignite also hashes the inputs of the `scenario-dump` product, so an edit to
+a card or the rules gives every check a new hash.
+
+A random scenario's line also names, as its `inputs`, the card files its setup draws. The
+family sets `own_inputs_run_in_gate`, so a landing that adds or edits one of those files runs
+the scenario in its gate instead of leaving it to the tip.
 
 The entries of those two files keep their meaning. A divergence that the oracle shows is a pass
 whose message quotes the reason; stale divergence and exporter-gap entries are reported in
@@ -52,7 +56,7 @@ from pathlib import Path
 from typing import Any, cast
 from urllib.parse import quote_plus, unquote_plus
 
-from .. import oracle_exports, oracles, paths, system
+from .. import card_files, oracle_exports, oracles, paths, system
 
 RESULTS_ENV = "IGNITE_RESULTS"
 FAMILIES = ("oracle", "oracle-generated")
@@ -150,30 +154,65 @@ def digest(
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def card_paths(repo: Path) -> dict[str, str]:
+    """Each implemented card's file, as a path from `repo`, by the card's name."""
+    found = card_files.implemented(repo / "engine" / "cards", repo / "data" / "card-store.tsv")
+    return {name: path.relative_to(repo).as_posix() for name, path in found.items()}
+
+
+def drawn(setup: object, files: Mapping[str, str]) -> list[str]:
+    """The files of the implemented cards a generated scenario's setup names, sorted. The
+    setup names a card by a string, in a zone's list or as a permanent's `card`."""
+    found: set[str] = set()
+    pending = [setup]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, str):
+            if item in files:
+                found.add(files[item])
+        elif isinstance(item, Mapping):
+            pending.extend(cast(Mapping[str, object], item).values())
+        elif isinstance(item, list):
+            pending.extend(cast(list[object], item))
+    return sorted(found)
+
+
 def lines(
     family: str,
     entries: Sequence[Mapping[str, object]],
     exports: Mapping[str, str],
     repo: Path,
-) -> list[dict[str, str]]:
-    """The list lines of `entries`, each played in both engines."""
+    files: Mapping[str, str] | None = None,
+) -> list[dict[str, object]]:
+    """The list lines of `entries`, each played in both engines. A random scenario's line also
+    names, as its own `inputs`, the files of the cards its setup draws (from `files`, card
+    paths by name, read from `repo` when None): `own_inputs_run_in_gate` in
+    `ignite/checks/oracle.toml` then runs it in the gate of a landing that adds or edits one of
+    them, since a card a landing adds changes only the few seeds whose draws it wins."""
     side_hash = side(repo)
     listed = allowlisted(repo)
-    out: list[dict[str, str]] = []
+    out: list[dict[str, object]] = []
     for entry in entries:
         label = oracle_exports.label(entry)
+        inputs: list[str] = []
+        # Only the regression family has a gate; an exploration family's checks run once.
+        if family == "oracle" and entry["card"] == GENERATED:
+            if files is None:
+                files = card_paths(repo)
+            inputs = drawn(entry.get("setup"), files)
         for engine in ENGINES:
-            out.append(
-                {
-                    "check": check_name(family, entry, engine),
-                    "digest": digest(
-                        side_hash,
-                        exports[label],
-                        engine,
-                        listed.get((engine, label), []),
-                    ),
-                }
-            )
+            line: dict[str, object] = {
+                "check": check_name(family, entry, engine),
+                "digest": digest(
+                    side_hash,
+                    exports[label],
+                    engine,
+                    listed.get((engine, label), []),
+                ),
+            }
+            if inputs:
+                line["inputs"] = inputs
+            out.append(line)
     return out
 
 
@@ -211,7 +250,7 @@ def exported(entries: list[dict[str, object]]) -> dict[str, str]:
 # --- list and next ---
 
 
-def list_checks(family: str, repo: Path) -> list[dict[str, str]]:
+def list_checks(family: str, repo: Path) -> list[dict[str, object]]:
     if family != "oracle":
         return []  # An exploration family's checks come from `next`.
     oracles.require_built()
@@ -241,7 +280,7 @@ def take_seeds(state: Path, count: int) -> int:
 
 def next_checks(
     family: str, repo: Path, state: Path, count: int = BATCH
-) -> list[dict[str, str]]:
+) -> list[dict[str, object]]:
     if family != "oracle-generated":
         raise ValueError(
             f"{family} is a regression family: its checks come from `list`"

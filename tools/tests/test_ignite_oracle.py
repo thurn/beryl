@@ -189,3 +189,40 @@ def test_a_stale_exporter_gap_is_reported_without_failing() -> None:
     line = adapter.verdict(scenario("x", status="pass"), stale_gap=True)
     assert line["outcome"] == "pass"
     assert "oracle-exporter-gaps.json" in line["message"]
+
+
+def test_a_random_scenario_lists_the_card_files_it_draws(tmp_path: Path) -> None:
+    root = repo_with_lists(tmp_path, [])
+    generated: dict[str, object] = {
+        "card": adapter.GENERATED,
+        "name": "Generated 27",
+        "setup": {
+            "step": "PrecombatMain",
+            "players": [
+                {
+                    "hand": ["Ugin's Labyrinth"],
+                    "battlefield": [{"card": "Island", "tapped": False}],
+                    "library": ["Island", "Island"],
+                },
+                {"hand": ["A card with no file"], "graveyard": []},
+            ],
+        },
+    }
+    files = {
+        "Ugin's Labyrinth": "engine/cards/c/mh3/ugins_labyrinth.rs",
+        "Island": "engine/cards/c/lea/island.rs",
+        "Trinket Mage": "engine/cards/c/fd/trinket_mage.rs",
+    }
+    entries = [ENTRIES[0], generated]
+    exports = {f"{e['card']} / {e['name']}": "x" for e in entries}
+    found = {
+        str(line["check"]): line.get("inputs")
+        for line in adapter.lines("oracle", entries, exports, root, files)
+    }
+    for engine in adapter.ENGINES:
+        assert found[f"oracle:Generated/Generated+27/{engine}"] == [
+            "engine/cards/c/lea/island.rs",
+            "engine/cards/c/mh3/ugins_labyrinth.rs",
+        ]
+        # A card's own scenario names no inputs of its own.
+        assert found[f"oracle:Trinket+Mage/finds+an+artifact/{engine}"] is None
