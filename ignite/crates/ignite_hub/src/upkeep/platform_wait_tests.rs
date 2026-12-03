@@ -297,3 +297,102 @@ fn a_slowly_progressing_platform_wait_escalates_past_the_age_bound() {
     }
     assert!(closed.contains(id), "{closed:?}");
 }
+
+/// A tip can wait on tens of thousands of checks. The ticket keeps every family listing and at
+/// most `STORED_CHECKS` other names, but still counts them all.
+#[test]
+fn a_stored_wait_keeps_its_listings_and_a_bounded_number_of_checks() {
+    use super::platform_wait::{PlatformWait, STORED_CHECKS};
+    use ignite_core::config::Os;
+    use ignite_core::ids::{CheckName, Commit, MachineId};
+    use ignite_core::protocol::hub::TipWaiting;
+
+    let mut checks: Vec<CheckName> = (0..STORED_CHECKS + 50)
+        .map(|n| CheckName::new(format!("ui:shot-{n:05}")).unwrap())
+        .collect();
+    checks.push(CheckName::new("zz:listing").unwrap());
+    let report = TipWaiting {
+        commit: Commit::new("abcd").unwrap(),
+        machine: MachineId::new("m-1").unwrap(),
+        platform: Os::Windows,
+        checks,
+        waited_s: 0.0,
+        unrunnable: Vec::new(),
+    };
+    let stored = PlatformWait::from(&report).stored();
+    let value = serde_json::to_value(&stored).unwrap();
+    let names = value["checks"].as_array().unwrap();
+    assert_eq!(names.len(), STORED_CHECKS + 1);
+    assert!(names.iter().any(|name| name == "zz:listing"));
+    assert_eq!(stored.remaining(), STORED_CHECKS + 51);
+    // Reading it back keeps the count.
+    let read: PlatformWait = serde_json::from_value(value).unwrap();
+    assert_eq!(read.remaining(), STORED_CHECKS + 51);
+}
+
+/// A stored wait that names only some of its checks counts a result for any other check of the
+/// platform as the machine's progress, so its ticket can still clear.
+#[test]
+fn a_partial_stored_wait_counts_any_platform_result_as_progress() {
+    use super::platform_wait::{PlatformWait, STORED_CHECKS};
+    use ignite_core::config::Os;
+    use ignite_core::ids::{CheckName, Commit, InputHash, MachineId, RecordId};
+    use ignite_core::protocol::Outcome;
+    use ignite_core::protocol::hub::{MachineRegister, NewResult, ResultCost, ResultKey, TipWaiting};
+
+    let clock = start();
+    let conn = hub::open_in_memory().unwrap();
+    let windows = MachineId::new("m-w").unwrap();
+    hub::fleet::register(
+        &conn,
+        &MachineRegister {
+            machine: windows.clone(),
+            name: "cygnus".to_owned(),
+            os: Os::Windows,
+            cores: 4,
+            memory_mb: 4096,
+            families: vec!["ui".to_owned()],
+            version: "v".to_owned(),
+        },
+        clock.now(),
+    )
+    .unwrap();
+    let report = |count: usize| TipWaiting {
+        commit: Commit::new("abcd").unwrap(),
+        machine: MachineId::new("m-m").unwrap(),
+        platform: Os::Windows,
+        checks: (0..count)
+            .map(|n| CheckName::new(format!("ui:shot-{n:05}")).unwrap())
+            .collect(),
+        waited_s: 0.0,
+        unrunnable: Vec::new(),
+    };
+    // The last check sorts after every stored name.
+    let mut conn = conn;
+    hub::results::store(
+        &mut conn,
+        &[NewResult {
+            key: ResultKey {
+                check: CheckName::new(format!("ui:shot-{:05}", STORED_CHECKS + 9)).unwrap(),
+                hash: InputHash::new("1".repeat(64)).unwrap(),
+                platform: Some(Os::Windows),
+            },
+            outcome: Outcome::Pass,
+            machine: windows,
+            record: RecordId(1),
+            output: None,
+            cost: ResultCost::default(),
+            areas: Vec::new(),
+        }],
+        clock.now(),
+    )
+    .unwrap();
+    let machines = hub::fleet::machines(&conn).unwrap();
+    let partial = PlatformWait::from(&report(STORED_CHECKS + 10)).stored();
+    let found = partial.working_machine(&conn, machines.iter(), clock.now());
+    assert!(found.unwrap().is_some());
+    // A complete wait still asks for one of its own checks.
+    let whole = PlatformWait::from(&report(STORED_CHECKS)).stored();
+    let found = whole.working_machine(&conn, machines.iter(), clock.now());
+    assert!(found.unwrap().is_none());
+}

@@ -20,11 +20,24 @@ use super::stuck::{TIP_SLOW_WAIT_SECONDS, TIP_WAIT_SECONDS};
 /// do not change this scope.
 pub(super) const WAIT_SCOPE_KEY: &str = "ignite_platform_wait";
 
+/// The most check names a wait stored on a ticket keeps, besides every family listing it
+/// waits for. A tip can wait on tens of thousands of checks: one ticket held 52,000 names (4.9
+/// MB), and every report rewrote them, so each report also wrote the old and new copies into
+/// the ticket's history. Such tickets grew past 10 MB, and every write to them held the hub's
+/// write lock for as long as writing megabytes takes. The filing itself still uses the full
+/// list the report carries.
+pub(super) const STORED_CHECKS: usize = 100;
+
 #[derive(Serialize, Deserialize)]
 pub(super) struct PlatformWait {
     pub commit: Commit,
     pub platform: Os,
     checks: Vec<CheckName>,
+    /// How many awaited checks remain. A stored wait keeps only some of their names in
+    /// `checks` ([`STORED_CHECKS`]). Waits stored before this count existed read it as 0 and
+    /// kept every name.
+    #[serde(default)]
+    remaining: usize,
     /// True when the ticket was filed because total wait time exceeded the slow-progress bound
     /// even while a machine was still storing results.
     #[serde(default)]
@@ -39,6 +52,7 @@ impl From<&TipWaiting> for PlatformWait {
         Self {
             commit: report.commit.clone(),
             platform: report.platform,
+            remaining: checks.len(),
             checks,
             slow: false,
         }
@@ -52,7 +66,31 @@ impl PlatformWait {
     }
 
     pub fn remaining(&self) -> usize {
-        self.checks.len()
+        self.remaining.max(self.checks.len())
+    }
+
+    /// The wait as a ticket stores it: every family listing it waits for, and the first
+    /// [`STORED_CHECKS`] of its other checks.
+    pub fn stored(&self) -> Self {
+        let (mut checks, others): (Vec<CheckName>, Vec<CheckName>) = self
+            .checks
+            .iter()
+            .cloned()
+            .partition(|check| check.as_str().ends_with(":listing"));
+        checks.extend(others.into_iter().take(STORED_CHECKS));
+        checks.sort();
+        Self {
+            commit: self.commit.clone(),
+            platform: self.platform,
+            checks,
+            remaining: self.remaining(),
+            slow: self.slow,
+        }
+    }
+
+    /// Whether `checks` names only some of the awaited checks.
+    fn partial(&self) -> bool {
+        self.remaining() > self.checks.len()
     }
 
     /// Plain-English count of the awaited checks still missing for this wait.
@@ -129,7 +167,17 @@ impl PlatformWait {
         let mut listing = conn.prepare_cached(
             "SELECT EXISTS(SELECT 1 FROM listings WHERE family = ?1 AND machine = ?2 AND at >= ?3)",
         )?;
+        let mut any_result = conn.prepare_cached(
+            "SELECT EXISTS(SELECT 1 FROM results WHERE platform = ?1 AND machine = ?2 AND at >= ?3)",
+        )?;
         for machine in machines.filter(|machine| machine.os == platform) {
+            // A stored wait names only some of its checks, so a result for any check of the
+            // platform counts as progress on its work.
+            if self.partial()
+                && any_result.query_row(params![platform, machine.id, cutoff], |row| row.get(0))?
+            {
+                return Ok(Some(machine));
+            }
             for check in &self.checks {
                 let progresses = match check.as_str().split_once(':') {
                     Some((family, "listing")) => {

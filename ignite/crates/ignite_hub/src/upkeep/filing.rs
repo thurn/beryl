@@ -187,7 +187,7 @@ impl Filing {
             .fields
             .metadata
             .get_or_insert_with(BTreeMap::new)
-            .insert(WAIT_SCOPE_KEY.to_owned(), serde_json::json!(scope));
+            .insert(WAIT_SCOPE_KEY.to_owned(), serde_json::json!(scope.stored()));
         filing
     }
 }
