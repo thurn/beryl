@@ -14,7 +14,10 @@
 //! - A report with new evidence, when the newest ticket with the signature was closed within
 //!   [`REOPEN_SECONDS`], reopens that ticket with the report as a comment, whoever closed it.
 //!   A ticket that upkeep closed because its fault cleared ([`super::clearing`]) goes back to
-//!   the status it had; any other waits for a person's release unless the report is released. A report after a longer time gets a new ticket that names the old one.
+//!   the status it had; any other waits for a person's release unless the report is released.
+//!   A report after a longer time gets a new ticket that names the old one.
+//! - A report that would create or reopen a ticket of a kind that keeps closing with no result
+//!   is recorded on that kind's loop ticket instead ([`super::filing_loops`]).
 //!
 //! Each ticket also records what [`super::clearing`] needs to tell when its fault has cleared:
 //! the parts of its signature ([`FAULT_KEY`]), who filed its sightings ([`FILERS_KEY`]), when the
@@ -52,6 +55,7 @@ use ignite_store::hub::batch::{self, BatchOutcome};
 use ignite_store::hub::{feed, flaky_triage, fleet, tickets};
 use ignite_store::{Result, StoreError};
 
+use super::filing_loops;
 use super::platform_wait::{PlatformWait, WAIT_SCOPE_KEY};
 use super::signature::Signature;
 
@@ -369,6 +373,13 @@ fn file_with(
                     Change::Created,
                 ),
             },
+        };
+        // A kind of ticket that keeps closing with no result gets no new ticket while its loop
+        // ticket holds it back: the report is recorded on that ticket instead.
+        let (ops, change) = match change {
+            Change::Created | Change::Reopened => filing_loops::suppression(conn, filing, now)?
+                .map_or((ops, change), |held| (held, Change::Updated)),
+            _ => (ops, change),
         };
         let request = BatchRequest {
             preconditions: vec![Precondition::Seq { seq }],

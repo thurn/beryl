@@ -20,6 +20,8 @@
 //! - freezes landings across the fleet when `master` falls six hours behind, files a
 //!   postmortem ticket for the stall, and ends the freeze once `master` catches up
 //!   ([`freeze`]);
+//! - files one ticket for each kind of automatic ticket that workers closed three times in a
+//!   row with no result, and holds back new tickets of that kind ([`filing_loops`]);
 //! - files the copy of each meta-ticket whose schedule says one is due ([`schedules`]);
 //! - opens the tickets the hub filed pending once their automated source has a positive
 //!   allocation, its own or the General pool's ([`source_release`]);
@@ -64,6 +66,7 @@ mod clearing_kinds;
 pub(crate) mod culprit_affinity;
 pub mod explore;
 pub mod filing;
+pub mod filing_loops;
 pub mod filing_limit;
 mod flaky;
 pub mod freeze;
@@ -309,6 +312,7 @@ impl Upkeep {
             }
             files.mirror_pending();
         }
+        keep(filing_loops::file(conn, now).map(|filed| note(&mut report, filed)));
         // After every step that files, so that it counts the tickets filed on this pass.
         keep(filing_limit::file(conn, now).map(|filed| note(&mut report, filed)));
         // After every step that files, so a ticket filed on this pass opens on the same pass.

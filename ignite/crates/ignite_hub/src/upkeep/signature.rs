@@ -54,6 +54,12 @@ impl Signature {
         }
     }
 
+    /// The kind of automatic ticket this fault files, which [`super::filing_loops`] counts
+    /// closes by: see [`kind`].
+    pub fn kind(&self) -> String {
+        kind(&self.category, &self.subject)
+    }
+
     /// The key stored on the ticket: a SHA-256 over the four parts.
     pub fn key(&self) -> String {
         let parts = [
@@ -69,6 +75,19 @@ impl Signature {
             hasher.update(part.as_bytes());
         }
         super::hex(&hasher.finalize())
+    }
+}
+
+/// The kind of an automatic ticket with this fault category and subject: the category, except
+/// that a `justiciar` fault adds its subject up to the first `:` or `@`. Justiciar reports name
+/// one machine or session in their subject (`loop:ignite-sender@m-cf83bfb6`), and every such
+/// report is one kind of alert (`justiciar:loop`), whichever machine it names.
+pub fn kind(category: &str, subject: &str) -> String {
+    if category == "justiciar" {
+        let end = subject.find([':', '@']).unwrap_or(subject.len());
+        format!("justiciar:{}", &subject[..end])
+    } else {
+        category.to_owned()
     }
 }
 
@@ -320,6 +339,15 @@ fn addresses(line: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_kind_is_the_category_and_a_justiciar_subject_up_to_its_first_separator() {
+        let kind = |subject: &str, category: &str| Signature::of_subject(subject, category).kind();
+        assert_eq!(kind("loop:ignite-sender@m-cf83bfb6", "justiciar"), "justiciar:loop");
+        assert_eq!(kind("master-lag", "justiciar"), "justiciar:master-lag");
+        assert_eq!(kind("stall@m-1", "justiciar"), "justiciar:stall");
+        assert_eq!(kind("rust:a", "flaky"), "flaky");
+    }
 
     #[test]
     fn a_panic_keeps_its_assertion_values_and_drops_threads_lines_and_hosts() {

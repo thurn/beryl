@@ -408,6 +408,11 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("machine_replacements.sql"),
         code: Some(machine_replacement::backfill),
     },
+    Migration {
+        version: 69,
+        sql: include_str!("history_actors.sql"),
+        code: None,
+    },
 ];
 
 /// Opens (creating if needed) and migrates the hub's database. Its waits for the write lock
