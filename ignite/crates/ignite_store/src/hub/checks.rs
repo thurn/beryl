@@ -425,6 +425,25 @@ pub fn pending_flakes(conn: &Connection) -> Result<Vec<FlakyEvidence>> {
     )
 }
 
+/// A short text that changes whenever [`pending_flakes`] or the machine-fault scan could give a
+/// different answer: it holds the number and newest report time of the flaky records without a
+/// ticket, the number of checks and the names of those switched off. It reads only indexes,
+/// never the saved outputs, so a caller can skip the scans while it is unchanged.
+///
+/// `flaky` has no rowid, so the newest report time and the count stand in for a highest row.
+pub fn pending_flakes_mark(conn: &Connection) -> Result<String> {
+    let (count, newest, checks, off): (i64, String, i64, String) = conn.query_row(
+        "SELECT (SELECT count(*) FROM flaky WHERE filed IS NULL),
+                (SELECT coalesce(max(at), '') FROM flaky WHERE filed IS NULL),
+                (SELECT count(*) FROM checks),
+                (SELECT coalesce(group_concat(name, ','), '')
+                 FROM (SELECT name FROM checks WHERE state = 'off' ORDER BY name))",
+        [],
+        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+    )?;
+    Ok(format!("{count}|{newest}|{checks}|{off}"))
+}
+
 /// Every saved flake from one command, in time order.
 pub fn command_flakes(conn: &Connection, command: &str) -> Result<Vec<FlakyEvidence>> {
     flaky_evidence(conn, "command = ?1", [command])

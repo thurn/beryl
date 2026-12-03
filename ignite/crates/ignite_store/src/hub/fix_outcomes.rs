@@ -118,6 +118,19 @@ pub fn products(conn: &Connection) -> Result<Vec<CheckFix>> {
     )
 }
 
+/// A short text that changes whenever a close outcome is recorded or acknowledged: the highest
+/// `close_seq` and the number of outcomes still waiting for a remedy decision. Both come from
+/// indexes, so a caller can skip reading the outcomes while the text is unchanged.
+pub fn pending_remedy_mark(conn: &Connection) -> Result<String> {
+    let (newest, waiting): (Option<i64>, i64) = conn.query_row(
+        "SELECT (SELECT max(close_seq) FROM check_fix_outcomes),
+                (SELECT count(*) FROM check_fix_outcomes WHERE remedy_ticket = '')",
+        [],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    Ok(format!("{}|{waiting}", newest.unwrap_or(0)))
+}
+
 const SELECT: &str =
     "SELECT close_seq, check_name, ticket, at, outcome, source, first_bad, fixing_commit,
             failure_output, remedy_ticket

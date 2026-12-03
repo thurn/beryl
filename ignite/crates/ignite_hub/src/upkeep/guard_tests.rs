@@ -23,7 +23,7 @@ use super::{Upkeep, machines};
 use crate::auth::Writer;
 use crate::routes::{Request, checks as check_routes};
 
-fn flaky(check: &str, commit: &str, command: &str) -> FlakyReport {
+pub(super) fn flaky(check: &str, commit: &str, command: &str) -> FlakyReport {
     FlakyReport {
         check: CheckName::new(check).unwrap(),
         hash: InputHash::new("1".repeat(64)).unwrap(),

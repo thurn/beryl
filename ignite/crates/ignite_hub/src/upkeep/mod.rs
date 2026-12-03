@@ -121,6 +121,8 @@ mod platform_wait_tests;
 #[cfg(test)]
 mod regression_stalls_replay;
 #[cfg(test)]
+mod remedy_marks_tests;
+#[cfg(test)]
 mod resource_stalls_tests;
 #[cfg(test)]
 mod reverted_tests;

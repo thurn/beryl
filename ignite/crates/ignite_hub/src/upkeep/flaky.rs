@@ -16,13 +16,17 @@ use ignite_core::time::Timestamp;
 use ignite_store::Result;
 use ignite_store::hub::check_state;
 use ignite_store::hub::checks::{self, MACHINE_FAULT_CHECKS};
-use ignite_store::hub::flaky_triage;
+use ignite_store::hub::{flaky_triage, meta};
 
 use super::filing::{self, Filed, Filing, UPKEEP};
 use super::invalid_checks::{self, Remedy, RemedyOutcome};
 use super::regressions::OUTPUT_LINES;
 use super::signature::Signature;
 use super::{machines, tail};
+
+/// The `meta` key under which [`handle`] keeps [`checks::pending_flakes_mark`] as of the last
+/// pass that handled every pending flake.
+pub(super) const MARK: &str = "upkeep.flaky_seen";
 
 pub(super) fn recover_imported(conn: &mut Connection, now: Timestamp) -> Result<Vec<String>> {
     check_state::recover_imported_flakes(conn, UPKEEP.actor, UPKEEP.machine, now)
@@ -34,6 +38,11 @@ pub(super) fn handle(
     rules: &Rules,
     now: Timestamp,
 ) -> Result<RemedyOutcome> {
+    // Most passes find no new flake. Two index reads say so, so the scans are skipped.
+    let seen = checks::pending_flakes_mark(conn)?;
+    if meta::mark(conn, MARK)?.as_deref() == Some(seen.as_str()) {
+        return Ok(RemedyOutcome::default());
+    }
     let mut outcome = RemedyOutcome {
         filed: machine_faults(conn, now)?,
         ..RemedyOutcome::default()
@@ -61,6 +70,9 @@ pub(super) fn handle(
         }
     }
     ordinary_batch(conn, rules, &mut outcome, now)?;
+    // Saved only after everything pending was handled. This pass's own filings change the mark,
+    // so the next pass reads once more and then saves the settled one.
+    meta::set_mark(conn, MARK, &seen)?;
     Ok(outcome)
 }
 
@@ -70,10 +82,11 @@ fn ordinary_batch(
     outcome: &mut RemedyOutcome,
     now: Timestamp,
 ) -> Result<()> {
-    // Select, summarize, acknowledge and quarantine under one write lock. Approval and other
-    // report writers then see either the entire new scope or the previous one.
-    let mut tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let pending = checks::pending_flakes(&tx)?;
+    // The scan reads before the write lock is taken, so the lock is held only for the writes.
+    // A flake reported after the read stays unacknowledged and is handled on the next pass.
+    // Summarize, acknowledge and quarantine under one write lock. Approval and other report
+    // writers then see either the entire new scope or the previous one.
+    let pending = checks::pending_flakes(conn)?;
     let always: BTreeSet<_> = pending
         .iter()
         .filter(|e| e.always)
@@ -86,6 +99,7 @@ fn ordinary_batch(
     let Some(first) = pending.first() else {
         return Ok(());
     };
+    let mut tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let names: BTreeSet<_> = pending.iter().map(|e| e.check.as_str()).collect();
     let filed = filing::file_pending_batch(
         &mut tx,

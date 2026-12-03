@@ -8,7 +8,7 @@ use ignite_core::protocol::hub::CheckState;
 use ignite_core::protocol::tickets::{TicketFields, TicketType};
 use ignite_core::time::Timestamp;
 use ignite_store::Result;
-use ignite_store::hub::{check_state, checks, tickets};
+use ignite_store::hub::{check_state, checks, fix_outcomes, meta, tickets};
 
 use super::filing::{self, Filed, Filing};
 use super::signature::Signature;
@@ -109,6 +109,10 @@ pub(super) fn quarantine(conn: &Connection, check: &str) -> Result<bool> {
     Ok(true)
 }
 
+/// The `meta` key under which [`regressions`] keeps [`fix_outcomes::pending_remedy_mark`] as of
+/// the last pass that decided every waiting outcome.
+pub(super) const REGRESSIONS_MARK: &str = "upkeep.regressions_seen";
+
 #[derive(Debug)]
 struct RegressionClose {
     seq: i64,
@@ -126,6 +130,11 @@ pub(super) fn regressions(
     rules: &Rules,
     now: Timestamp,
 ) -> Result<RemedyOutcome> {
+    // Most passes find no new close. One index read says so, so the scan is skipped.
+    let seen = fix_outcomes::pending_remedy_mark(conn)?;
+    if meta::mark(conn, REGRESSIONS_MARK)?.as_deref() == Some(seen.as_str()) {
+        return Ok(RemedyOutcome::default());
+    }
     let pending = {
         let mut query = conn.prepare(
             "SELECT close_seq, check_name, ticket, first_bad, fixing_commit, failure_output
@@ -174,6 +183,9 @@ pub(super) fn regressions(
             acknowledge(tx, Some(ticket))
         })?;
     }
+    // Saved only after every waiting outcome was decided: an error above leaves the old mark,
+    // so the next pass reads them again. Outcomes recorded since `seen` change the mark.
+    meta::set_mark(conn, REGRESSIONS_MARK, &seen)?;
     Ok(outcome)
 }
 

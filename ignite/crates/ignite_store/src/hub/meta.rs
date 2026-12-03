@@ -31,3 +31,13 @@ pub(super) fn put(conn: &Connection, key: &str, value: &impl Serialize) -> Resul
     )?;
     Ok(())
 }
+
+/// The text an upkeep step saved under `key` the last time it finished, if it ever did.
+pub fn mark(conn: &Connection, key: &str) -> Result<Option<String>> {
+    get(conn, key)
+}
+
+/// Saves `value` under `key` for [`mark`].
+pub fn set_mark(conn: &Connection, key: &str, value: &str) -> Result<()> {
+    put(conn, key, &value)
+}
