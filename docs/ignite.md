@@ -3118,12 +3118,16 @@ How a daemon verifies a tip:
   it with the round's minutes.
 
 - A tip that has waited an hour for checks that only another platform's machines
-  can run files one P1 ticket naming each machine on that platform when none of
-  them has stored a matching result or listing within the hour. If a machine is
-  still storing results, the hub waits up to two hours total before filing the
-  ticket for slow progress. Each ticket states how many awaited checks remain
-  and how fast the machine has been storing results over the last hour. `master`
-  waits for those checks.
+  can run files one P1 ticket only when no machine of that platform is
+  registered, or none runs a family the tip needs. Those tickets are filed
+  released, because they hold `master` back. A tip that waits on a machine that
+  is slow or quiet files nothing: the hub used to file a ticket per machine and
+  tip ("progressing too slowly", "has waited an hour on machine M"), and on
+  2026-12-03 that produced a loop of them for cygnus. It now writes one line per
+  machine per tip to the hub log. The master-lag ticket, the landings freeze and
+  the silent-machine ticket (see [The justiciar](#the-justiciar)) cover the
+  outcome. `master` still waits for those checks, and the hub still releases
+  repairs that the tip waits on.
 
 - A cached failure stands for every later tip that leaves the check's inputs
   unchanged, so `master` cannot move past a broken check. It moves again at the
@@ -3715,11 +3719,70 @@ the acceptance does not hold, the session first files the missing work under the
 epic, and when that work closes, another verify ticket is filed. An epic with an
 empty acceptance closes with its last child.
 
-A ticket that the hub files by itself is matched against open ones by a
+A ticket that the hub files by itself is matched against earlier ones by a
 signature of the check, the kind of failure and its message. Host names, thread
 numbers and source line numbers are left out of the signature, and the values in
 a failed assertion are kept, so two different faults of one check stay two
-tickets. A repeat adds a comment.
+tickets. The filing rule is:
+
+- A report whose evidence an open ticket with its signature already holds adds a
+  comment.
+- A report whose evidence any ticket with its signature already holds, open or
+  closed by a person or a worker, changes nothing. On 2026-12-03 the hub filed
+  "Machine cygnus has not reported for an hour" 36 times, because each worker
+  found nothing to fix, closed the ticket, and the next pass filed it again with
+  identical evidence.
+- A report with new evidence within a week of the newest such ticket's close
+  reopens it, whoever closed it. After a week it gets a new ticket that names
+  the old one.
+- A ticket that upkeep closed because its fault cleared holds no sightings. A
+  filer such as stuck epics reports a constant evidence string, so the same
+  evidence after a clear means the fault came back, and the ticket reopens.
+- `master_lag` alerts again on purpose after its grace window or a failed tip.
+  Its evidence names the close it follows, so it reopens the closed ticket
+  instead of being silenced.
+
+Filing loops. Upkeep also watches for a kind of automatic ticket that keeps
+closing with no result. A kind is a ticket's fault category, plus the first part
+of the subject (up to `:` or `@`) for a justiciar fault. A close has no result
+when a worker claimed the ticket, nothing landed between the claim and the
+close, and the closing session changed no other ticket. A close with no claim
+before it (upkeep saw the fault clear, or a person closed it unclaimed) is not
+counted. When the last three counted closes of one kind in 30 days all had no
+result, upkeep files one P1 ticket of category `filing-loop` about the kind, and
+only closes after the newest such ticket count towards another. While that
+ticket is open, and for 7 days after it closes with nothing landed, a report of
+that kind files no ticket and reopens none. The hub records it on the loop
+ticket's metadata without a comment, and open tickets of the kind still take
+their comments. A held-back report at P0 raises the loop ticket to P0 (reopening
+it if it closed) and adds one comment naming the report, so an emergency is
+never silent.
+
+Replaced machines. When a daemon registers under a hostname that the hub
+already has, with a new machine ID (cygnus after its reinstall on 2026-12-03),
+the hub marks every other record with that name as replaced by the new ID.
+`ignite fleet` and the machine list show only records nothing replaced. Open
+tickets that were worked on the old ID move to the new one, and each moved
+ticket is recorded in the feed. The silent-machine and unreachable verdicts
+count a fault about a replaced ID as cleared, so the silent-machine ticket for
+an ID that will never report again closes by itself.
+
+Removed filers. Upkeep no longer files tickets for these, because each
+reported operating state that a worker cannot change, and each could repeat
+without end:
+
+- "Machine M has not reported for an hour". The silent-machine ticket (one
+  `needs:person` ticket per machine that stopped reporting, closed when it
+  reports or is set off) covers a machine that is down.
+- "Tip verification is progressing too slowly on machine M" and "... has waited
+  an hour on machine M". See [Tip verification](#tip-verification).
+- A ticket held in progress too long. Upkeep releases the stale claim (see
+  [The justiciar](#the-justiciar)), and a long claim by an active session is one
+  dashboard attention card.
+
+Tickets already filed under a removed kind still close by themselves under the
+rules below. Whatever a removed filer still has to show goes on the dashboard's
+attention cards or in the hub log, never in a ticket.
 
 Upkeep also closes these tickets once the fault they report has cleared, so they
 do not pile up for a person to check by hand, and a released one does not send a
@@ -3732,16 +3795,18 @@ cleared:
 - A ticket held in progress too long (filed before upkeep began to release such
   claims itself): the claim is no longer stale, because it was released or its
   session is active.
-- A machine that has not reported: it has reported since, and no tip has waited
-  an hour for verification since.
+- A machine that has not reported (a ticket filed before upkeep stopped filing
+  them): it has reported since, and no tip has waited an hour for verification
+  since. A machine that a re-registration replaced counts as having reported.
 - A machine that has stopped reporting (the P0 ticket for a person): it has
   reported since, or it was set off.
 - `master` has not moved: no landing has waited two hours for it.
 - Checks left incomplete (a failed build, a hung command, an invalid manifest
   entry, a command that cannot run or did not report): each check the ticket
   holds back has a result stored after the last sighting.
-- Slow tip rounds: the last three rounds came after the ticket and none was
-  slow.
+- A tip waiting slowly on another platform's machine (a ticket filed before
+  upkeep stopped filing them): the last three rounds came after the ticket and
+  none was slow.
 - A daemon loop or idle job: the reporting machine records a successful round
   after the latest failure report.
 - A startup crash loop or failed release selftest: the reporting machine records
