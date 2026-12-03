@@ -107,7 +107,10 @@ impl<'a> Checks<'a> {
         match difference {
             None => Ok(()),
             Some(difference) => Err(SessionError::BadReplay {
-                reason: Msg::error_replay_board_differs(i64::from(board.turn), difference.to_string()),
+                reason: Msg::error_replay_board_differs(
+                    i64::from(board.turn),
+                    difference.to_string(),
+                ),
             }),
         }
     }
@@ -147,7 +150,11 @@ impl<'a> Checks<'a> {
         }
         if let Some(lingering) = &from.lingering {
             return Err(SessionError::BadReplay {
-                reason: Msg::error_replay_no_rebuild(reason, i64::from(from.turn), lingering.to_string()),
+                reason: Msg::error_replay_no_rebuild(
+                    reason,
+                    i64::from(from.turn),
+                    lingering.to_string(),
+                ),
             });
         }
         journal::warn(
@@ -674,7 +681,11 @@ impl Game {
     pub(super) fn parted(&self, what: &str) -> SessionError {
         let turn = self.board.turn();
         SessionError::BadReplay {
-            reason: Msg::error_replay_parted(i64::from(turn.number()), format!("{:?}", turn.step()), what),
+            reason: Msg::error_replay_parted(
+                i64::from(turn.number()),
+                format!("{:?}", turn.step()),
+                what,
+            ),
         }
     }
 }

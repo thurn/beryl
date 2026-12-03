@@ -373,7 +373,10 @@ fn rerecord(
     let old: ReplayFile = serde_json::from_value(file).map_err(|e| bad(&e))?;
     if old.format_version != from {
         return Err(SessionError::BadReplay {
-            reason: Msg::error_replay_upgrade_mismatch(i64::from(from), i64::from(old.format_version)),
+            reason: Msg::error_replay_upgrade_mismatch(
+                i64::from(from),
+                i64::from(old.format_version),
+            ),
         });
     }
     let (game, _) = Game::from_replay(cards, &old, SessionId(0)).map_err(|e| match e {
