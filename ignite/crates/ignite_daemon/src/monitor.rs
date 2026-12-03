@@ -20,6 +20,8 @@
 //!   daemon's own build. An update replaces the daemon's executable but not its login service:
 //!   on 2026-11-18 the daemon's commands still ran on the slower cores hours after a release
 //!   changed the service to put them on the faster ones, because nobody had run `ignite install`.
+//!   On the hub's machine the hub's login service is rewritten the same way
+//!   ([`Service::refresh_hub`]);
 //!
 //! - while the daemon stays down after that, on a machine that runs an app in CLI mode, starts
 //!   and then resumes a headless justiciar turn, a repair session with no person watching
@@ -245,6 +247,9 @@ pub trait Machine {
     /// Rewrites and reloads the daemon's login service if an older build wrote it, and says
     /// whether it did ([`Service::refresh_daemon`]).
     fn refresh_daemon(&self) -> std::io::Result<bool>;
+    /// Rewrites and reloads the hub's login service if an older build wrote it, and says whether
+    /// it did ([`Service::refresh_hub`]).
+    fn refresh_hub(&self) -> std::io::Result<bool>;
     /// The first app this machine runs in CLI mode, with what a turn of it needs, or `None` on a
     /// machine with none ([`justiciar::first_cli_app`]).
     fn justiciar_app(&self) -> Option<justiciar::JusticiarApp>;
@@ -285,6 +290,29 @@ fn load(home: &Home) -> MonitorState {
 fn save(home: &Home, state: &MonitorState) {
     if let Ok(bytes) = serde_json::to_vec_pretty(state) {
         let _ = fs::write(state_file(home), bytes);
+    }
+}
+
+/// Rewrites the daemon's login service, and on the hub's machine the hub's, when an older build
+/// wrote them, and records what it did in `done`.
+fn refresh_services(machine: &dyn Machine, done: &mut Vec<String>) {
+    match machine.refresh_daemon() {
+        Ok(true) => done.push(
+            "an older build wrote the daemon's login service; rewrote and reloaded it".to_owned(),
+        ),
+        Ok(false) => {}
+        Err(error) => done.push(format!(
+            "cannot rewrite the daemon's login service: {error}"
+        )),
+    }
+    if machine.hub_here() {
+        match machine.refresh_hub() {
+            Ok(true) => done.push(
+                "an older build wrote the hub's login service; rewrote and reloaded it".to_owned(),
+            ),
+            Ok(false) => {}
+            Err(error) => done.push(format!("cannot rewrite the hub's login service: {error}")),
+        }
     }
 }
 
@@ -363,16 +391,7 @@ pub fn run_once(home: &Home, machine: &dyn Machine, now: Timestamp) -> Vec<Strin
         && current.is_some()
         && current == store.last_good()
     {
-        match machine.refresh_daemon() {
-            Ok(true) => done.push(
-                "an older build wrote the daemon's login service; rewrote and reloaded it"
-                    .to_owned(),
-            ),
-            Ok(false) => {}
-            Err(error) => done.push(format!(
-                "cannot rewrite the daemon's login service: {error}"
-            )),
-        }
+        refresh_services(machine, &mut done);
     }
     done.extend(justiciar::run(
         home,

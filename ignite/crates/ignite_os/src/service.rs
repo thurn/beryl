@@ -66,6 +66,15 @@ pub trait Service {
         Ok(false)
     }
 
+    /// Rewrites the hub's login service as this build would write it, keeping the program,
+    /// environment and log file it records, and reloads it, which restarts the hub. Returns
+    /// whether it changed anything: `false` where no hub service is registered, on a platform
+    /// whose service carries no such setting, or for a service this cannot read. See
+    /// [`Service::refresh_daemon`] for why an update needs this.
+    fn refresh_hub(&self) -> io::Result<bool> {
+        Ok(false)
+    }
+
     /// Registers the hub: `executable args` starts at login with `environment` (the
     /// [`HUB_VARIABLES`] that are set) and again whenever it exits, replacing an earlier
     /// registration. A platform without one answers [`io::ErrorKind::Unsupported`].

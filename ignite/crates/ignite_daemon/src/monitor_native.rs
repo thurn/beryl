@@ -105,6 +105,10 @@ impl Machine for NativeMachine {
         Native.refresh_daemon()
     }
 
+    fn refresh_hub(&self) -> std::io::Result<bool> {
+        Native.refresh_hub()
+    }
+
     fn justiciar_app(&self) -> Option<justiciar::JusticiarApp> {
         let (checkout, config) = self.config()?;
         justiciar::first_cli_app(&config, &checkout)

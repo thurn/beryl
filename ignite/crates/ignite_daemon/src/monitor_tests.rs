@@ -116,6 +116,10 @@ impl Machine for FakeMachine {
         }
         Ok(stale)
     }
+    fn refresh_hub(&self) -> std::io::Result<bool> {
+        self.log.borrow_mut().push("refresh hub".to_owned());
+        Ok(false)
+    }
     fn justiciar_app(&self) -> Option<justiciar::JusticiarApp> {
         self.cli_app.clone()
     }
@@ -486,6 +490,21 @@ fn a_service_an_older_build_wrote_is_rewritten_once_while_the_daemon_answers() {
     );
     assert!(run_once(&home, &machine, at(120.0)).is_empty());
     assert_eq!(machine.log(), ["refresh daemon"]);
+}
+
+/// On the hub's machine the hub's service is rewritten too: it ran `Standard` while the daemon's
+/// builds ran `Interactive`, so the hub answered slowly whenever builds loaded the machine.
+#[test]
+fn on_the_hubs_machine_the_hubs_service_is_rewritten_too() {
+    let home = home_running(GOOD, GOOD);
+    let mut machine = FakeMachine::new(true, true);
+    machine.hub = Some(true);
+    run_once(&home, &machine, at(0.0));
+    assert!(
+        machine.log().contains(&"refresh hub".to_owned()),
+        "{:?}",
+        machine.log()
+    );
 }
 
 #[test]

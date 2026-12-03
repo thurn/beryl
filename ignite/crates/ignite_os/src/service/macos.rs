@@ -209,7 +209,7 @@ impl Service for Native {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
             read => read?,
         };
-        let Some(current) = refreshed(&text) else {
+        let Some(current) = agent::refreshed_daemon(&text) else {
             return Ok(false);
         };
         // An agent from a build before the launcher runs the daemon directly; the launcher it
@@ -222,6 +222,20 @@ impl Service for Native {
         }
         fs::write(&path, current)?;
         reload(&SystemLaunchctl, &domain(), LABEL, &path)?;
+        Ok(true)
+    }
+
+    fn refresh_hub(&self) -> io::Result<bool> {
+        let path = plist_path(HUB_LABEL)?;
+        let text = match fs::read_to_string(&path) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+            read => read?,
+        };
+        let Some(current) = agent::refreshed_hub(&text) else {
+            return Ok(false);
+        };
+        fs::write(&path, current)?;
+        reload(&SystemLaunchctl, &domain(), HUB_LABEL, &path)?;
         Ok(true)
     }
 
@@ -356,7 +370,7 @@ fn launchctl(args: &[&str]) -> io::Result<std::process::Output> {
 /// The agent's property list: run `program` with `environment` at load and login, and then as
 /// `launch` says.
 ///
-/// The daemon's agent is `ProcessType` `Interactive`; the monitor's and the hub's are
+/// The daemon's and the hub's agents are `ProcessType` `Interactive`; the monitor's is
 /// `Standard`. Every supervisor and build the daemon starts inherits its agent's process type.
 /// With `Background`, macOS gives them low CPU and I/O priority and keeps them mostly on the
 /// slower cores: a cold `cargo build -p ignite_daemon -j 6` took 205 s and 213 s of wall time
@@ -367,7 +381,10 @@ fn launchctl(args: &[&str]) -> io::Result<std::process::Output> {
 /// 10.8 CPU-s under a `Standard` agent and 262M in 12.0 CPU-s under an `Interactive` one. A
 /// process cannot lift this itself (`setpriority(PRIO_DARWIN_ROLE, ...)` fails with ENOTSUP).
 /// The monitor stays `Standard` and still runs on time when the machine is busy, which is when
-/// the daemon is most likely to stop answering; it and the hub use little CPU.
+/// the daemon is most likely to stop answering. The hub was `Standard` too, and with the
+/// daemon's builds running `Interactive` beside it, its reads slowed under load: on 2026-12-03,
+/// at load 35 on 18 cores, `GET /fleet` took 0.6 s when the machine was quieter and up to 8.6 s
+/// while builds ran, with no wait for the database's write lock.
 fn plist(
     label: &str,
     launch: Launch,
@@ -395,7 +412,7 @@ fn plist(
         );
     }
     let log = escape(&log.to_string_lossy());
-    let process_type = if label == LABEL {
+    let process_type = if label == LABEL || label == HUB_LABEL {
         "Interactive"
     } else {
         "Standard"
@@ -425,21 +442,6 @@ fn plist(
 </plist>
 "#
     )
-}
-
-/// The daemon agent's property list as this build writes it, running the program that `text`
-/// records through the launcher ([`launcher::wrapped`]) with the environment and log file it
-/// records, or `None` when `text` already says that or cannot be read ([`agent::read`]).
-fn refreshed(text: &str) -> Option<String> {
-    let recorded = agent::read(text)?;
-    let current = plist(
-        LABEL,
-        Launch::KeepAlive,
-        &launcher::wrapped(&recorded.program),
-        &recorded.environment,
-        Path::new(&recorded.log),
-    );
-    (current != text).then_some(current)
 }
 
 fn escape(text: &str) -> String {
@@ -744,56 +746,5 @@ mod tests {
             .unwrap();
         fs::remove_file(&path).unwrap();
         assert!(lint.status.success());
-    }
-
-    /// A daemon agent written by a build whose agents were `Standard`, before the daemon's became
-    /// `Interactive`.
-    fn standard_daemon_agent(program: &[String], environment: &[(String, String)]) -> String {
-        plist(
-            LABEL,
-            Launch::KeepAlive,
-            program,
-            environment,
-            Path::new("/Users/x/Library/Logs/ignite.daemon.log"),
-        )
-        .replace("<string>Interactive</string>", "<string>Standard</string>")
-    }
-
-    #[test]
-    fn an_agent_from_an_older_build_is_rewritten_keeping_its_program_and_environment() {
-        let program = ["/opt/ignite/bin/current".to_owned(), "a<&b>".to_owned()];
-        // Out of alphabetical order, as the install writes them, which must survive.
-        let environment = [
-            ("PATH".to_owned(), "/opt/homebrew/bin:/usr/bin".to_owned()),
-            ("IGNITE_HOME".to_owned(), "/opt/ignite".to_owned()),
-        ];
-        let old = standard_daemon_agent(&program, &environment);
-        let current = refreshed(&old).expect("the old agent is rewritten");
-        let through_launcher = [
-            "/opt/ignite/bin/launcher".to_owned(),
-            "launch".to_owned(),
-            program[0].clone(),
-            program[1].clone(),
-        ];
-        assert_eq!(
-            current,
-            plist(
-                LABEL,
-                Launch::KeepAlive,
-                &through_launcher,
-                &environment,
-                Path::new("/Users/x/Library/Logs/ignite.daemon.log"),
-            )
-        );
-        assert!(current.contains("<string>Interactive</string>"));
-        // Written once, it is current: the monitor does not reload the daemon on every run.
-        assert_eq!(refreshed(&current), None);
-    }
-
-    #[test]
-    fn an_agent_in_another_layout_is_left_alone() {
-        let old = standard_daemon_agent(&["/opt/ignite/bin/current".to_owned()], &[]);
-        assert_eq!(refreshed(&old.replace('\n', " ")), None);
-        assert_eq!(refreshed(""), None);
     }
 }
