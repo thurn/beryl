@@ -99,3 +99,31 @@ fn writers_that_waited_for_the_lock_write_in_the_order_they_started_waiting() {
     assert_eq!(order, ["earlier", "later"]);
     assert_eq!(waiting(), 0, "both left the queue when they committed");
 }
+
+/// A writer that had to wait reports the wait once, so the hub's slow-request log can tell it
+/// from the writer that held the lock, which reports none.
+#[test]
+fn a_writer_that_waited_reports_its_wait_once() {
+    let path = database("waited");
+    let holder = crate::hub::open(&path).unwrap();
+    holder
+        .execute_batch("CREATE TABLE writes (writer TEXT NOT NULL);")
+        .unwrap();
+    assert_eq!(super::take_waited(), Duration::ZERO);
+    holder.execute_batch("BEGIN IMMEDIATE;").unwrap();
+    let waiter = {
+        let path = path.clone();
+        std::thread::spawn(move || {
+            let conn = crate::hub::open(&path).unwrap();
+            conn.execute("INSERT INTO writes (writer) VALUES ('waiter')", [])
+                .unwrap();
+            (super::take_waited(), super::take_waited())
+        })
+    };
+    until_waiting(1);
+    holder.execute_batch("COMMIT;").unwrap();
+    let (first, second) = waiter.join().unwrap();
+    assert!(first > Duration::ZERO);
+    assert_eq!(second, Duration::ZERO);
+    assert_eq!(super::take_waited(), Duration::ZERO, "the holder never waited");
+}

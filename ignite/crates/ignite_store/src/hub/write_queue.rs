@@ -116,6 +116,20 @@ thread_local! {
     /// This thread's place in the queue and when it started waiting. A connection is used by one
     /// thread at a time, so the thread stands for the connection.
     static MINE: Cell<Option<(u64, Instant)>> = const { Cell::new(None) };
+
+    /// How long this thread has waited for the write lock since [`take_waited`] last ran.
+    static WAITED: Cell<Duration> = const { Cell::new(Duration::ZERO) };
+}
+
+/// How long this thread's connections waited for the write lock since the last call, which
+/// starts the count again. The hub's slow-request log uses it to tell a request that held the
+/// lock for long from one that waited behind another.
+pub fn take_waited() -> Duration {
+    WAITED.replace(Duration::ZERO)
+}
+
+fn add_waited(since: Instant) {
+    WAITED.set(WAITED.get() + since.elapsed());
 }
 
 /// SQLite calls this each time a statement finds the database locked; `count` is how many times
@@ -138,6 +152,7 @@ fn busy(count: i32) -> bool {
         if now.saturating_duration_since(start) >= WAIT {
             queue.leave(ticket);
             MINE.set(None);
+            add_waited(start);
             TURN.notify_all();
             return false;
         }
@@ -158,7 +173,8 @@ fn busy(count: i32) -> bool {
 /// Called when this thread's connection commits or rolls back: if it waited, it took the lock
 /// and is done with it, so the next waiter is first.
 fn finished() {
-    if let Some((ticket, _)) = MINE.take() {
+    if let Some((ticket, start)) = MINE.take() {
+        add_waited(start);
         QUEUE
             .lock()
             .unwrap_or_else(PoisonError::into_inner)

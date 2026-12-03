@@ -409,8 +409,12 @@ fn answer(shared: &Shared, mut http: tiny_http::Request) {
     }
     let method = http.method().to_string();
     let started = Instant::now();
+    ignite_store::hub::write_queue::take_waited();
     let response = respond(shared, &mut http, now);
-    log_slow(&format!("{method} {path} ({})", response.status), started);
+    // A `/feed` request waits for changes on purpose, up to the time it asks for.
+    if !path.ends_with("/feed") {
+        log_slow(&format!("{method} {path} ({})", response.status), started);
+    }
     let new_records = path.ends_with("/api/records") || path.ends_with("/api/metrics/import");
     let evaluate = new_records && response.status == 200;
     let mut reply = tiny_http::Response::from_data(response.body).with_status_code(response.status);
@@ -486,6 +490,7 @@ fn evaluate_rules(shared: &Shared, now: Timestamp) {
             return;
         };
         let started = Instant::now();
+        ignite_store::hub::write_queue::take_waited();
         if let Err(error) = rules::filing::evaluate_if_due(&mut conn, &shared.rules, now) {
             eprintln!("ignite hub: evaluating the improvement rules failed: {error}");
         }
@@ -502,8 +507,15 @@ const SLOW_REQUEST: Duration = Duration::from_secs(2);
 /// Names `what` on standard error when it took [`SLOW_REQUEST`] or more since `started`.
 fn log_slow(what: &str, started: Instant) {
     let took = started.elapsed();
+    // Given apart, so the request that held the lock shows a short wait and those behind it long
+    // ones.
+    let waited = ignite_store::hub::write_queue::take_waited();
     if took >= SLOW_REQUEST {
-        eprintln!("ignite hub: slow: {what} took {:.1} s", took.as_secs_f64());
+        eprintln!(
+            "ignite hub: slow: {what} took {:.1} s, {:.1} s of it waiting for the write lock",
+            took.as_secs_f64(),
+            waited.as_secs_f64()
+        );
     }
 }
 
