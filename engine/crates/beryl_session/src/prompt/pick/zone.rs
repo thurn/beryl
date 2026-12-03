@@ -121,7 +121,7 @@ impl Objects {
         };
         Some(Objects {
             purpose,
-            title: text(&prompt.title).to_owned(),
+            title: prompt.title.clone(),
             eligible: takes.iter().copied().map(card).collect(),
             tray,
             tabs,
@@ -144,9 +144,9 @@ impl Objects {
             friendly: None,
             warned: Vec::new(),
             aimed: Vec::new(),
-            confirm: text(&prompt.words.confirm).to_owned(),
-            several: text(&prompt.words.counted).to_owned(),
-            decline: text(&prompt.words.decline).to_owned(),
+            confirm: prompt.words.confirm.clone(),
+            several: prompt.words.counted.clone(),
+            decline: prompt.words.decline.clone(),
             cancel: (decision.cancellable && (purpose == Purpose::Discard || exile_cost))
                 .then(|| text(&prompt.words.cancel).to_owned()),
             may_target: false,

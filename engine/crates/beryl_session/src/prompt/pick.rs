@@ -20,8 +20,8 @@ use beryl_messages::Msg;
 use self::damage::Damage;
 use self::priority::Priority;
 use self::tabs::Tabs;
-use super::held::{Clicked, Run, Step, Table, Want, button, offered};
-use super::wording::{AIMED, Holes, OWN_TARGET, RETARGET_PLAYER, Wording, text};
+use super::held::{Clicked, Run, Step, Table, Want, button, labelled, offered};
+use super::wording::{AIMED, Holes, OWN_TARGET, RETARGET_PLAYER, Wording, counted, text};
 use super::{ButtonId, Click, Lies, Marked, PartName, PromptButton, PromptView, ShapeBody};
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, DecisionView, ObjectView, Side, TargetRef, ZoneName};
@@ -118,7 +118,7 @@ impl Pick {
 pub(crate) struct Objects {
     purpose: Purpose,
     /// What the prompt asks as it opened.
-    title: String,
+    title: Msg,
     /// What a click can pick: what the decision offers, in its order, then the cards that
     /// stand for one of those ([`Table::stand_ins`]).
     eligible: Vec<Subject>,
@@ -148,10 +148,11 @@ pub(crate) struct Objects {
     /// The pick waits for the prompt's button, which confirms it: what the prompt says of
     /// each while it is the one picked. Empty where a click on one answers.
     aimed: Vec<(Subject, String)>,
-    /// The buttons' words, `{picked}` and `{of}` still to fill.
-    confirm: String,
-    several: String,
-    decline: String,
+    /// The buttons' words, with the number picked and the number it takes still to add
+    /// ([`counted`]).
+    confirm: Msg,
+    several: Msg,
+    decline: Msg,
     /// The caption for taking back this cast, when the session can still do so.
     cancel: Option<String>,
     /// Triggered "you may ... target ..." ability: Decline picks a legal target to put the
@@ -268,11 +269,11 @@ impl Objects {
                 .iter()
                 .all(|on| matches!(on, Subject::Player { .. }))
         {
-            RETARGET_PLAYER.text.to_owned()
+            Msg::literal(RETARGET_PLAYER.text)
         } else if browsed {
-            Holes::default().title(&AIMED)
+            Msg::literal(Holes::default().title(&AIMED))
         } else {
-            text(&prompt.title).to_owned()
+            prompt.title.clone()
         };
         let tray = target_tray(&eligible, objects);
         let tabs = (tray.len() == eligible.len())
@@ -304,13 +305,13 @@ impl Objects {
             friendly: Some(friendly),
             warned,
             aimed,
-            confirm: text(&prompt.words.confirm).to_owned(),
-            several: text(&prompt.words.counted).to_owned(),
+            confirm: prompt.words.confirm.clone(),
+            several: prompt.words.counted.clone(),
             cancel,
             decline: if may_target {
-                "Decline".to_owned()
+                Msg::prompt_decline()
             } else {
-                text(&prompt.words.decline).to_owned()
+                prompt.words.decline.clone()
             },
             may_target,
         }
@@ -355,7 +356,7 @@ impl Objects {
         };
         Objects {
             purpose,
-            title: text(&prompt.title).to_owned(),
+            title: prompt.title.clone(),
             eligible,
             tray,
             tabs: None,
@@ -373,9 +374,9 @@ impl Objects {
             friendly: None,
             warned: Vec::new(),
             aimed: Vec::new(),
-            confirm: text(&prompt.words.confirm).to_owned(),
-            several: text(&prompt.words.counted).to_owned(),
-            decline: text(&prompt.words.decline).to_owned(),
+            confirm: prompt.words.confirm.clone(),
+            several: prompt.words.counted.clone(),
+            decline: prompt.words.decline.clone(),
             cancel: (matches!(
                 purpose,
                 Purpose::ReturnToHandCost | Purpose::ExileCost | Purpose::ExileOtherCost
@@ -433,19 +434,23 @@ impl Objects {
     }
 
     /// What the button that answers with what is picked says with `picked` of them picked.
-    fn confirm_label(&self, picked: usize) -> String {
+    fn confirm_label(&self, picked: usize) -> Msg {
         // A browser of one zone at a time may have words of its own, with no count.
         if let Some(words) = self.tabs.as_ref().and_then(Tabs::confirm) {
-            return words.to_owned();
+            return Msg::literal(words);
         }
         let words = if self.most > 1 && !self.several.is_empty() {
             &self.several
         } else {
             &self.confirm
         };
-        words
-            .replace("{picked}", &picked.to_string())
-            .replace("{of}", &self.most.to_string())
+        counted(words, picked, self.most)
+    }
+
+    /// What the button that answers with nothing says: where it is a submit, with none picked,
+    /// which its message carries.
+    fn decline_label(&self) -> Msg {
+        self.decline.clone()
     }
 
     /// Whether the button that answers with what is picked is the one that answers with
@@ -456,7 +461,7 @@ impl Objects {
         !self.may_target
             && self.declines()
             && !self.answers_by_click()
-            && self.confirm_label(0) == self.decline
+            && counted(&self.confirm, 0, 0) == counted(&self.decline, 0, 0)
     }
 
     /// Whether what is picked answers the prompt.
@@ -605,10 +610,9 @@ impl Objects {
         // A pick that waits for its button is asked about in its title, and that button
         // answers.
         let confirming = self.says(&self.warned).filter(|_| !self.aimed.is_empty());
-        let title = (asking.or(confirming))
+        view.title = (asking.or(confirming))
             .or_else(|| self.says(&self.aimed))
-            .unwrap_or(&self.title);
-        view.title = Msg::literal(title);
+            .map_or_else(|| self.title.clone(), Msg::literal);
         // Past the most, a click picks nothing more; with one to pick, it picks another.
         let open = self.most == 1 || self.picked.len() < usize::from(self.most);
         let tray = (self.tabs.as_ref()).map_or(self.tray.as_slice(), Tabs::cards);
@@ -686,11 +690,16 @@ impl Objects {
             let primary = enabled
                 && (self.purpose != Purpose::TakeByType
                     || self.picked.len() == usize::from(self.most));
-            buttons.push(button(ButtonId::Confirm, &label, enabled, primary));
+            buttons.push(labelled(ButtonId::Confirm, label, enabled, primary));
         }
         if self.declines() && !self.submits_none() {
             let primary = confirms && !ready;
-            buttons.push(button(ButtonId::Decline, &self.decline, true, primary));
+            buttons.push(labelled(
+                ButtonId::Decline,
+                self.decline_label(),
+                true,
+                primary,
+            ));
         }
         buttons
     }

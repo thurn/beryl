@@ -6,10 +6,7 @@ use beryl_engine::{Choice, Decision, GameTable, Layout, Observation, Opt, Seat, 
 use beryl_messages::Msg;
 use beryl_protocol::prompt::{ModeOption, ModeSelection};
 
-use super::wording::{
-    CHOOSE_FROM_HAND, CHOOSE_FROM_REVEAL, Holes, cancel_word, end_words, modal_target_title,
-    mode_subtitle, pile_word, wording,
-};
+use super::wording::{Holes, cancel_word, end_words, modal_target_title, mode_subtitle, pile_word};
 use super::{Lies, PromptView, ShapeBody, Words};
 use crate::protocol::ObjectId;
 use crate::protocol::{Side, ZoneName, division_targets, mana_text, name, shown, side, slots};
@@ -63,7 +60,7 @@ pub(crate) fn prompt_view<L: Layout>(
     let zone = shown.as_ref().map(beryl_engine::state::Object::zone);
     let mut words = worded(&d.prompt, zone, &holes);
     if takes_none {
-        words.title = Msg::literal(holes.title(&wording(&worded_as, zone)));
+        words.title = holes.said(&worded_as, zone).title;
     }
     let mut view = PromptView {
         about: slots(crate::protocol::slots_by_id(d.about)),
@@ -138,7 +135,7 @@ fn show_modes<L: Layout>(
         }
     }
     let indices = (0u8..).zip(modal.modes).map(|(index, _)| index);
-    view.subtitle = Msg::literal(holes.label(mode_subtitle(modal.choose > 1, modal.repeat)));
+    view.subtitle = mode_subtitle(modal.choose > 1, modal.repeat, holes.most);
     view.body = ShapeBody::Mode {
         about: view.about.clone(),
         selection: Some(ModeSelection {
@@ -174,7 +171,7 @@ fn word_revealed_pick<L: Layout>(
         && prompt.places[0] == Place::Hand
         && view.from.is_some_and(|from| from.zone == ZoneName::Library)
         && prompt.count != 0
-        && holes.what.is_some()
+        && let Some(what) = holes.what
     {
         let state = obs.shown();
         let public = state
@@ -182,8 +179,8 @@ fn word_revealed_pick<L: Layout>(
             .take(usize::from(prompt.count))
             .all(|slot| Seat::BOTH.into_iter().all(|seat| state.knows(seat, slot)));
         if public {
-            view.title = Msg::literal(holes.title(&CHOOSE_FROM_REVEAL));
-            view.subtitle = Msg::literal(holes.label(CHOOSE_FROM_REVEAL.subtitle));
+            view.title = Msg::prompt_look_reveal_title();
+            view.subtitle = Msg::prompt_look_reveal_subtitle(what);
         }
     }
 }
@@ -198,7 +195,9 @@ fn word_hand_pick(view: &mut PromptView, holes: &Holes<'_>) {
                 zone: ZoneName::Hand,
             })
     {
-        view.subtitle = Msg::literal(holes.label(CHOOSE_FROM_HAND));
+        view.subtitle = holes
+            .what
+            .map_or_else(Msg::default, Msg::prompt_choose_from_hand);
     }
 }
 
@@ -224,20 +223,20 @@ pub(crate) fn act_prompt(slot: ObjectId, name: Option<&str>) -> PromptView {
 
 /// `prompt` in the table's words, about no object, before the session holds any state of it.
 fn worded(prompt: &Prompt, zone: Option<Zone>, holes: &Holes) -> PromptView {
-    let words = wording(prompt, zone);
+    let said = holes.said(prompt, zone);
     PromptView {
         revision: 0,
         purpose: prompt.purpose,
         part: prompt.part.into(),
-        title: Msg::literal(holes.title(&words)),
-        subtitle: Msg::literal(holes.subtitle(&words)),
+        title: said.title,
+        subtitle: said.subtitle,
         words: Words {
-            confirm: Msg::literal(holes.label(words.confirm)),
-            counted: Msg::literal(holes.label(words.counted)),
-            decline: Msg::literal(holes.label(words.decline)),
-            yes: Msg::literal(holes.label(words.yes)),
-            no: Msg::literal(holes.label(words.no)),
-            auto: Msg::literal(holes.label(words.auto)),
+            confirm: said.confirm,
+            counted: said.counted,
+            decline: said.decline,
+            yes: said.yes,
+            no: said.no,
+            auto: said.auto,
             cancel: Msg::literal(cancel_word(prompt.purpose).text.to_owned()),
             piles: end_words(prompt)
                 .unwrap_or_else(|| prompt.places.map(|place| pile_word(prompt.purpose, place)))

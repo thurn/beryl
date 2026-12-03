@@ -46,7 +46,10 @@ fn either_graveyard_can_supply_a_target() {
     let decision = play.decision();
     assert!(decision.prompt.is(Purpose::Target));
     assert_eq!(shown(&decision.prompt), Side::Opponent);
-    assert_eq!(decision.prompt.subtitle, "Target a creature card.");
+    assert_eq!(
+        crate::common::english(&decision.prompt.subtitle),
+        "Target a creature card."
+    );
     let ShapeBody::Pick { tray, blocked, .. } = &decision.prompt.body else {
         panic!("expected a pick from the graveyard");
     };
@@ -133,12 +136,12 @@ fn a_graveyard_return_is_worded_from_its_filter() {
     let snapcaster = play.named(SNAPCASTER_MAGE, ZoneName::Graveyard, Side::You)[0];
     let prompt = &play.decision().prompt;
     assert_eq!(shown(prompt), Side::You);
-    assert_eq!(prompt.title, "Choose One");
+    assert_eq!(crate::common::english(&prompt.title), "Choose One");
     assert_eq!(
-        prompt.subtitle,
+        crate::common::english(&prompt.subtitle),
         "Return a non-Avatar creature card or a planeswalker card to your hand?"
     );
-    assert_eq!(prompt.words.decline, "Decline");
+    assert_eq!(crate::common::english(&prompt.words.decline), "Decline");
     // The one card it can take opens picked, as any look's lone card does.
     assert!(
         (play.prompt()).contains(&format!("picked 1 of 0..1: #{snapcaster}\n")),
@@ -197,9 +200,9 @@ fn a_search_of_library_and_graveyard_shows_one_zone_at_a_time() {
         zone: ZoneName::Graveyard,
     };
     let prompt = &play.decision().prompt;
-    assert_eq!(prompt.title, "Choose Cards");
+    assert_eq!(crate::common::english(&prompt.title), "Choose Cards");
     assert_eq!(
-        prompt.subtitle,
+        crate::common::english(&prompt.subtitle),
         "Click a zone name on the left to view that zone. Choose a card by clicking it."
     );
     assert_eq!(
@@ -241,7 +244,7 @@ fn a_search_of_library_and_graveyard_shows_one_zone_at_a_time() {
         let button = (prompt.buttons.iter())
             .find(|button| button.id == ButtonId::Confirm)
             .expect("a Done button");
-        assert_eq!(button.label, "Done");
+        assert_eq!(crate::common::english(&button.label), "Done");
         button.enabled
     };
     assert!(!done(&play), "four picked of five");

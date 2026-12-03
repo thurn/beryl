@@ -2,6 +2,7 @@
 //! purpose and words.
 
 use crate::common::english;
+use beryl_messages::Msg;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
@@ -296,8 +297,11 @@ fn thundertrap_trainer_looks_at_the_top_four_for_a_card_to_take() {
         .into_iter()
         .find(|d| d.prompt.is(Purpose::Look))
         .unwrap();
-    assert_eq!(look.prompt.words.confirm, "Submit {picked}");
-    assert_eq!(look.prompt.words.decline, "Decline");
+    assert_eq!(look.prompt.words.confirm, Msg::prompt_submit());
+    assert_eq!(
+        crate::common::english(&look.prompt.words.decline),
+        "Decline"
+    );
 }
 
 #[test]
@@ -320,8 +324,11 @@ fn elite_spellbinder_looks_at_the_opponents_hand_for_a_card_to_exile() {
         .into_iter()
         .find(|d| d.prompt.is(Purpose::Look))
         .unwrap();
-    assert_eq!(look.prompt.words.confirm, "Submit {picked}");
-    assert_eq!(look.prompt.words.decline, "Decline");
+    assert_eq!(look.prompt.words.confirm, Msg::prompt_submit());
+    assert_eq!(
+        crate::common::english(&look.prompt.words.decline),
+        "Decline"
+    );
 }
 
 #[test]
@@ -356,8 +363,11 @@ fn a_maps_explore_asks_whether_the_revealed_card_goes_to_the_graveyard() {
         .into_iter()
         .find(|d| d.prompt.is(Purpose::Explore))
         .unwrap();
-    assert_eq!(explore.prompt.words.yes, "Graveyard");
-    assert_eq!(explore.prompt.words.no, "Library");
+    assert_eq!(
+        crate::common::english(&explore.prompt.words.yes),
+        "Graveyard"
+    );
+    assert_eq!(crate::common::english(&explore.prompt.words.no), "Library");
 }
 
 #[test]
@@ -404,9 +414,12 @@ fn ponder_asks_whether_to_shuffle() {
         .into_iter()
         .find(|decision| decision.prompt.is(Purpose::MayShuffle))
         .expect("Ponder offers to shuffle");
-    assert_eq!(decision.prompt.title, "Shuffle?");
-    assert_eq!(decision.prompt.words.yes, "Take Action");
-    assert_eq!(decision.prompt.words.no, "Decline");
+    assert_eq!(crate::common::english(&decision.prompt.title), "Shuffle?");
+    assert_eq!(
+        crate::common::english(&decision.prompt.words.yes),
+        "Take Action"
+    );
+    assert_eq!(crate::common::english(&decision.prompt.words.no), "Decline");
 }
 
 #[test]
@@ -453,8 +466,8 @@ fn mana_tithe_asks_its_target_to_pay_one() {
         .into_iter()
         .find(|d| d.prompt.is(Purpose::UnlessPays))
         .unwrap();
-    assert_eq!(pays.prompt.words.yes, "Pay {1}");
-    assert_eq!(pays.prompt.words.no, "Decline");
+    assert_eq!(crate::common::english(&pays.prompt.words.yes), "Pay {1}");
+    assert_eq!(crate::common::english(&pays.prompt.words.no), "Decline");
 }
 
 #[test]
@@ -473,7 +486,10 @@ fn abhorrent_oculus_asks_for_graveyard_cards_then_a_card_to_manifest() {
         .into_iter()
         .find(|d| d.prompt.is(Purpose::ExileCost))
         .unwrap();
-    assert_eq!(exile.prompt.subtitle, "Exile six cards.");
+    assert_eq!(
+        crate::common::english(&exile.prompt.subtitle),
+        "Exile six cards."
+    );
     assert_eq!(
         asked.last().map(String::as_str),
         Some(

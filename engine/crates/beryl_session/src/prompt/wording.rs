@@ -27,7 +27,12 @@
 //! is, and an entry of `data/ui-conventions.json` whose name begins "Words:" quotes it
 //! (`ui_conventions_quotes_every_composed_word` holds the two together).
 //!
-//! # Holes
+//! # Messages and holes
+//!
+//! The words of the purposes whose strings are messages (the picks, looks, discards, "may"
+//! questions and the shared fragments) are in `data/words/en-US/prompts-picks.ftl`, built into
+//! messages by [`Holes::said`]; the citation of each is the comment above its message. The
+//! templates below are the purposes not moved yet.
 //!
 //! A template's holes are a closed set, filled from the record and the view:
 //!
@@ -44,7 +49,7 @@
 //!   plural's letter unless one is picked: the prompt's state, left as written for whoever
 //!   holds it.
 
-use beryl_engine::card::{Place, Purpose};
+use beryl_engine::card::Purpose;
 use beryl_messages::Msg;
 
 mod chooser;
@@ -52,6 +57,7 @@ mod holes;
 mod piles;
 mod priority;
 mod purposes;
+mod said;
 mod ways;
 use chooser::SUBMIT;
 #[cfg(test)]
@@ -63,6 +69,9 @@ pub(crate) use holes::Holes;
 pub(crate) use piles::{end_words, pile_word};
 pub(crate) use priority::{PassLeads, pass_words};
 pub(crate) use purposes::wording;
+#[cfg(test)]
+pub(crate) use said::Said;
+pub(crate) use said::{counted, mode_subtitle};
 pub(crate) use ways::companion_action;
 pub(super) use ways::{
     KICKER_OPTIONS, TAP_FOR_IMPROVISE, cast_caption, improvise_caption, improvise_mana_label,
@@ -72,6 +81,10 @@ pub(super) use ways::{
 /// session fills in a title's holes and a button's count on that text. A message with an id
 /// gives its id, as no wording the session edits has one.
 pub(crate) fn text(msg: &Msg) -> &str {
+    debug_assert!(
+        matches!(msg, Msg::Literal(_)),
+        "{msg:?} has an id: the purposes that hold it keep the message, not its text"
+    );
     match msg {
         Msg::Literal(text) => text,
         Msg::Id(id, _) => id.as_str(),
@@ -168,19 +181,6 @@ const NONE: Wording = Wording {
     auto: BLANK,
 };
 
-/// The filter under "Choose One" on an opponent's hand.
-pub(super) const CHOOSE_FROM_HAND: Worded = seen(
-    "Choose {what}.",
-    &["3SEgIYXJgdQ 6:33.0", "3SEgIYXJgdQ 8:39.0"],
-);
-
-/// A choice from cards revealed to both players, rather than looked at in private: "Choose
-/// One" over "Put a permanent card into your hand?".
-pub(super) const CHOOSE_FROM_REVEAL: Wording = Wording {
-    subtitle: seen("Put {what} into your hand?", &["FGsR_FGChOU 37:08.0"]),
-    ..picks(seen("Choose One", &["FGsR_FGChOU 37:08.0"]))
-};
-
 /// The button under a browser that arranges: a scry, an order of triggers, a mulligan's cards.
 const DONE: Worded = seen(
     "Done",
@@ -195,13 +195,6 @@ const DONE: Worded = seen(
 pub(crate) const SEEN_CARDS: (Worded, Worded) = (
     seen("Seen Cards", &["2VW6ZzmS8U4 8:43.0", "2VW6ZzmS8U4 12:35.0"]),
     DONE,
-);
-
-/// The buttons of a "may": "Exile that card from your graveyard?", "Search your library for an
-/// artifact card with mana value 1 or less?" (`gIhJjyoJ0_M 47:25.0`, `SswBO8aOOgc 42:35.5`).
-const TAKE_ACTION: Worded = seen(
-    "Take Action",
-    &["3sEoP_s4DQE 17:44.0", "5UHzpVvUkfI 25:00.5"],
 );
 
 /// The button that takes nothing: beside "Take Action", under a search, under a look that may
@@ -236,130 +229,6 @@ const fn arranges(title: Worded) -> Wording {
         title,
         confirm: DONE,
         ..NONE
-    }
-}
-
-/// A "may", with its question.
-const fn may(title: Worded) -> Wording {
-    Wording {
-        title,
-        yes: TAKE_ACTION,
-        no: DECLINE,
-        ..NONE
-    }
-}
-
-/// What a look at cards asks when it sends some of them to `to`: a question when taking none
-/// is allowed. Arena has the hand's ("Put one of them into your hand.", "Put two of them into
-/// your hand."), exile's ("Exile one of them.") and the library's ("Put one of them into your
-/// library.", `qF4GF-vfc8Y 40:12.5`: Beryl names the end the cards go to, "on top of your
-/// library" or "on the bottom of your library", because a look that sends one card to each end
-/// otherwise asks the same sentence twice), and ends a "may" with a question mark ("Reveal a
-/// noncreature, nonland card?", `IHPV6yRaFlk 28:19.5`, `iRr-GeSF0lI 31:13.0`; "Exile a nonland
-/// card?", `qF4GF-vfc8Y 30:13.0`). The library's, the graveyard's and the battlefield's are
-/// composed, and so is each question.
-const fn of_them(to: Place, asks: bool) -> Worded {
-    const HAND: &[&str] = &[
-        "3sEoP_s4DQE 56:54.0",
-        "qF4GF-vfc8Y 18:56.0",
-        "SN9QFe2kM4Y 27:05.0",
-    ];
-    match (to, asks) {
-        (Place::Hand, false) => seen("Put {most:words} of them into your hand.", HAND),
-        (Place::Hand, true) => composed("Put {most:words} of them into your hand?"),
-        (Place::Exile, false) => seen(
-            "Exile {most:words} of them.",
-            &["3sEoP_s4DQE 1:03:15.5", "jD7VqaT8VC8 37:36.5"],
-        ),
-        (Place::Exile, true) => composed("Exile {most:words} of them?"),
-        (Place::Top | Place::OnTop, false) => {
-            composed("Put {most:words} of them on top of your library.")
-        }
-        (Place::Top | Place::OnTop, true) => {
-            composed("Put {most:words} of them on top of your library?")
-        }
-        (Place::Bottom, false) => {
-            composed("Put {most:words} of them on the bottom of your library.")
-        }
-        (Place::Bottom, true) => {
-            composed("Put {most:words} of them on the bottom of your library?")
-        }
-        (Place::Graveyard, false) => composed("Put {most:words} of them into your graveyard."),
-        (Place::Graveyard, true) => composed("Put {most:words} of them into your graveyard?"),
-        (Place::Battlefield, false) => composed("Put {most:words} of them onto the battlefield."),
-        (Place::Battlefield, true) => composed("Put {most:words} of them onto the battlefield?"),
-        // A browser's heading.
-        (Place::None, _) => seen(
-            "Choose One",
-            &["5UHzpVvUkfI 25:17.0", "IHPV6yRaFlk 28:19.5"],
-        ),
-    }
-}
-
-/// What a look at cards asks when the decision names the filter its one card passes, as
-/// [`of_them`] does with that card in place of "one of them": Arena's "Put an artifact,
-/// creature, enchantment, or land card onto the battlefield?" and "Exile a nonland card?". The
-/// others are composed on them. None where the look sends its cards nowhere.
-const fn of_what(to: Place, asks: bool) -> Option<Worded> {
-    Some(match (to, asks) {
-        (Place::Hand, false) => composed("Put {what} into your hand."),
-        (Place::Hand, true) => composed("Put {what} into your hand?"),
-        (Place::Exile, false) => composed("Exile {what}."),
-        (Place::Exile, true) => seen(
-            "Exile {what}?",
-            &["qF4GF-vfc8Y 30:13.0", "3SEgIYXJgdQ 15:20.8"],
-        ),
-        (Place::Top | Place::OnTop, false) => composed("Put {what} on top of your library."),
-        (Place::Top | Place::OnTop, true) => composed("Put {what} on top of your library?"),
-        (Place::Bottom, false) => composed("Put {what} on the bottom of your library."),
-        (Place::Bottom, true) => composed("Put {what} on the bottom of your library?"),
-        (Place::Graveyard, false) => composed("Put {what} into your graveyard."),
-        (Place::Graveyard, true) => composed("Put {what} into your graveyard?"),
-        (Place::Battlefield, false) => composed("Put {what} onto the battlefield."),
-        (Place::Battlefield, true) => seen(
-            "Put {what} onto the battlefield?",
-            &["sybcO8S7x6A 26:33.5", "nBj2ikeYCtk 17:02.5"],
-        ),
-        (Place::None, _) => return None,
-    })
-}
-
-/// A prompt that picks, titled `named` where the decision names what it takes and `plain`
-/// where it does not.
-const fn picks_named(named: Option<Worded>, plain: Worded) -> Wording {
-    match named {
-        Some(title) => Wording {
-            title,
-            unnamed: plain,
-            ..picks(BLANK)
-        },
-        None => picks(plain),
-    }
-}
-
-/// The heading that asks for one card of a browser.
-const CHOOSE_ONE: Worded = seen(
-    "Choose One",
-    &["5UHzpVvUkfI 25:17.0", "3sEoP_s4DQE 27:04.5"],
-);
-
-/// A browser's heading for choosing `most` cards: "Choose One", "Choose Two", "Choose 3",
-/// "Choose 5".
-const fn choose_count(most: u16) -> Worded {
-    match most {
-        0 | 1 => CHOOSE_ONE,
-        2 => seen(
-            "Choose Two",
-            &["I3Te0m1bBFw 29:36.5", "SN9QFe2kM4Y 27:05.0"],
-        ),
-        _ => seen(
-            "Choose {most}",
-            &[
-                "9-iWvWANENU 34:25.7",
-                "XYkigNjhINU 29:38.0",
-                "T83EnnSBzLA 8:58.1",
-            ],
-        ),
     }
 }
 
@@ -419,22 +288,6 @@ pub(crate) fn modal_target_title(subject: Option<&str>, pick: usize, total: u8) 
         );
     }
     title
-}
-
-/// The line under the title of a mode chooser: "Choose options." where one mode is chosen,
-/// and how many are left where several are, which may repeat.
-pub(crate) const fn mode_subtitle(multiple: bool, repeat: bool) -> Worded {
-    if !multiple {
-        seen("Choose options.", &["gIhJjyoJ0_M 25:26.5"])
-    } else if repeat {
-        seen(
-            "You may choose the same option more than once, {most} options remaining",
-            &["iRr-GeSF0lI 1:04:35.5"],
-        )
-    } else {
-        // Composed from the remaining-options line in the repeated chooser.
-        composed("{most} options remaining")
-    }
 }
 
 /// The button that takes a prompt back: "Cancel" under what a cast asks and under a browser of

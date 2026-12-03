@@ -110,7 +110,7 @@ fn returning_a_permanent_cost_uses_an_on_table_picker_for_either_seat() {
             panic!("expected the permanent as the only candidate");
         };
         assert_eq!(
-            decision.prompt.title,
+            crate::common::english(&decision.prompt.title),
             "Return an Island you control to its owner's hand."
         );
         assert!(decision.prompt.buttons.iter().any(|button| {
@@ -889,7 +889,7 @@ fn mana_is_paid_one_source_at_a_time_by_picking_them() {
     let title = "pay mana: Pay {1}{U}.";
     // The Island pays {U} and the first Plains {1} by default.
     assert_eq!(
-        held.view().to_string(),
+        crate::common::english_view(held.view()),
         format!(
             "{title}\n\
              pay {{1}}{{U}}, {{1}}{{U}} left\n\
@@ -912,13 +912,13 @@ fn mana_is_paid_one_source_at_a_time_by_picking_them() {
          auto[Auto Pay]*\n",
         plains[1],
     );
-    assert_eq!(held.view().to_string(), one);
+    assert_eq!(crate::common::english_view(held.view()), one);
     let clicked = held.click(&state, &table, Some(&d), on(plains[0]));
     assert!(
         matches!(clicked, Clicked::Same),
         "a Plains cannot pay {{U}}"
     );
-    assert_eq!(held.view().to_string(), one);
+    assert_eq!(crate::common::english_view(held.view()), one);
     let Clicked::Answers(mut run) = held.click(&state, &table, Some(&d), on(island)) else {
         panic!("the pick that pays the cost answers");
     };

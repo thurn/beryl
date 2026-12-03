@@ -652,9 +652,14 @@ pub(crate) fn alike<L: Layout>(s: &State<L>, options: &[Opt<L>], on: Subject) ->
 
 /// A button with no caption.
 pub(crate) fn button(id: ButtonId, label: &str, enabled: bool, primary: bool) -> PromptButton {
+    labelled(id, Msg::literal(label), enabled, primary)
+}
+
+/// A button with no caption, labelled with a message.
+pub(crate) fn labelled(id: ButtonId, label: Msg, enabled: bool, primary: bool) -> PromptButton {
     PromptButton {
         id,
-        label: Msg::literal(label),
+        label,
         caption: Msg::default(),
         enabled,
         primary,

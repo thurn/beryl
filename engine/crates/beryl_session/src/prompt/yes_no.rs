@@ -9,10 +9,10 @@
 
 use beryl_engine::card::Purpose;
 use beryl_engine::{Choice, Layout};
+use beryl_messages::Msg;
 
 use super::ahead;
-use super::held::{Clicked, Run, Step, Table, button};
-use super::wording::text;
+use super::held::{Clicked, Run, Step, Table, labelled};
 use super::{ButtonId, Click, Marked, ObjectId, PlaceName, PromptButton, PromptView, ShapeBody};
 use crate::protocol::{Candidate, DecisionView};
 use crate::script::{Mark, Subject};
@@ -51,15 +51,15 @@ impl YesNo {
             Purpose::PayLife if !worth_paying(table, yes, no) => Some(no),
             _ => Some(yes),
         };
-        let answer = |index: u16, words: &str| {
+        let answer = |index: u16, words: &Msg| {
             let label = if words.is_empty() {
-                text(&decision.candidates[usize::from(index)].label)
+                &decision.candidates[usize::from(index)].label
             } else {
                 words
             };
-            button(
+            labelled(
                 ButtonId::Option { index },
-                label,
+                label.clone(),
                 true,
                 primary == Some(index),
             )
@@ -68,10 +68,7 @@ impl YesNo {
             purpose,
             about: prompt.about.clone(),
             places,
-            buttons: vec![
-                answer(yes, text(&prompt.words.yes)),
-                answer(no, text(&prompt.words.no)),
-            ],
+            buttons: vec![answer(yes, &prompt.words.yes), answer(no, &prompt.words.no)],
             taps: (decision.candidates[usize::from(yes)].payments.first())
                 .map(|payment| payment.taps.clone())
                 .unwrap_or_default(),

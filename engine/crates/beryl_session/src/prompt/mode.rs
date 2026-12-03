@@ -16,7 +16,7 @@
 use beryl_engine::card::Purpose;
 use beryl_messages::Msg;
 
-use super::held::{Clicked, Run, Step, button};
+use super::held::{Clicked, Run, Step, button, labelled};
 use super::wording::{KICKER_OPTIONS, cast_caption, improvise_caption};
 use super::{ButtonId, ButtonKind, Click, PromptButton, PromptView, ShapeBody};
 use crate::prompt::wording::text;
@@ -116,9 +116,9 @@ impl Mode {
                     _ => &candidate.label,
                 };
                 let index = u16::try_from(i).expect("at most 64 candidates");
-                let mut button = button(
+                let mut button = labelled(
                     ButtonId::Option { index },
-                    text(label),
+                    label.clone(),
                     true,
                     purpose != Purpose::Modes && first == Some(i),
                 );
@@ -137,9 +137,9 @@ impl Mode {
         if purpose == Purpose::Modes {
             // The final pick answers immediately, so Done is only shown disabled.
             if !words.confirm.is_empty() {
-                buttons.push(button(
+                buttons.push(labelled(
                     ButtonId::Confirm,
-                    text(&words.confirm),
+                    words.confirm.clone(),
                     false,
                     false,
                 ));

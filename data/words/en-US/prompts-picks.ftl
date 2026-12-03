@@ -1,0 +1,311 @@
+### Prompt wording for the picks, looks, discards, "may" questions and the shared fragments.
+###
+### The rules at the top of prompts.ftl hold here. Each message is one purpose, with an attribute
+### for each string it shows: `.title`, `.subtitle`, and where the purpose needs one, `.unnamed`,
+### the title or subtitle used when no card filter or name is known to fill `$what` or `$name`.
+
+# Composed: a number as rules text writes it, "one" to "ten", and digits above. Nested by the
+# messages that name how many cards a prompt takes.
+prompt-number-word =
+    { $most ->
+        [0] zero
+        [1] one
+        [2] two
+        [3] three
+        [4] four
+        [5] five
+        [6] six
+        [7] seven
+        [8] eight
+        [9] nine
+        [10] ten
+       *[other] { $most }
+    }
+
+# Composed: where the card a question is about lies, said of a card not on the battlefield.
+# The words begin with a space, which the quoted text keeps. A card on the battlefield has no
+# such words, and the caller passes an empty text.
+prompt-from-graveyard = { " from your graveyard" }
+# Composed: as `prompt-from-graveyard`.
+prompt-from-hand = { " from your hand" }
+# Composed: as `prompt-from-graveyard`.
+prompt-from-library = { " from your library" }
+# Composed: as `prompt-from-graveyard`.
+prompt-from-exile = { " from your exile" }
+# Composed: as `prompt-from-graveyard`.
+prompt-from-stack = { " from your stack" }
+
+# Arena: 0VsYGs88NXA 18:50.0, 3sEoP_s4DQE 17:48.0 ("Done", under a browser that arranges).
+prompt-done = Done
+
+# Arena: SswBO8aOOgc 42:37.0, pE4XSNi-nZc 34:00.5 ("Decline").
+prompt-decline = Decline
+
+# Arena: 3sEoP_s4DQE 17:44.0, 5UHzpVvUkfI 25:00.5 ("Take Action", the button of a "may").
+prompt-take-action = Take Action
+
+# Arena: 3SEgIYXJgdQ 44:52.0, tovCPHl-gOM 15:37.0 ("Choose One"... "Decline" keeps the
+# target); the title is composed from "Target a creature." (0VsYGs88NXA 25:33.5, 30:48.0) and
+# "Choose any target." (I3Te0m1bBFw 32:12.0). The title that names what is targeted is Arena's
+# for a variable number of targets (3sEoP_s4DQE 28:30.0, TbrYIs2juCw 26:58.5,
+# rjPyWNcNT_Y 17:37.5); `.unnamed` is composed.
+prompt-target =
+    .title = Target { $what }.
+    .unnamed = Choose a target.
+
+# Composed: as the target prompt's `.unnamed`.
+prompt-retarget =
+    .title = Choose a target.
+
+# Arena: gIhJjyoJ0_M 25:26.5 ("Choose One", over "Choose options."); iRr-GeSF0lI 1:04:35.5
+# ("Choose 3"). The line under a chooser that takes several is composed from the repeated
+# chooser's "You may choose the same option more than once, N options remaining".
+prompt-modes =
+    .title =
+        { $count ->
+            [1] Choose One
+           *[other] Choose { $count }
+        }
+    .single = Choose options.
+    .remaining = { $most } options remaining
+    .repeat = You may choose the same option more than once, { $most } options remaining
+
+# Composed: the recordings show no dungeon.
+prompt-room =
+    .title = Choose a room
+
+# Arena: 5UHzpVvUkfI 25:17.0, 3sEoP_s4DQE 27:04.5 ("Choose One"); I3Te0m1bBFw 29:36.5,
+# SN9QFe2kM4Y 27:05.0 ("Choose Two"); 9-iWvWANENU 34:25.7, XYkigNjhINU 29:38.0,
+# T83EnnSBzLA 8:58.1 ("Choose 3", "Choose 5").
+prompt-choose =
+    .title =
+        { $most ->
+            [1] Choose One
+            [2] Choose Two
+           *[other] Choose { $most }
+        }
+
+# Arena: GMOLhMTuijg 6:26.0 ("Discard up to one card?", with "Decline").
+prompt-discard-up-to =
+    .title =
+        { $most ->
+            [1] Discard up to one card?
+           *[other] Discard up to { prompt-number-word } cards?
+        }
+
+# Arena: 3sEoP_s4DQE 39:01.5 ("Discard a card.", "Discard two cards."). Composed:
+# `.instead`, which folds Arena's two screens into one (UrGalw_f35w 21:13.5).
+prompt-discard =
+    .title =
+        { $most ->
+            [1] Discard a card.
+           *[other] Discard { prompt-number-word } cards.
+        }
+    .instead = Discard a basic land card or { prompt-number-word } cards.
+
+# Composed: no cleanup discard is recorded. Arena uses figures for calculated counts
+# (WCknTZNbraE 24:09.0 "Discard 2 cards.", sMpAJ0HKDdg 36:38.5 "Discard 3 cards."). One card is
+# Arena's "Discard a card." (3sEoP_s4DQE 39:01.5).
+prompt-cleanup =
+    .title =
+        { $most ->
+            [1] Discard a card.
+           *[other] Discard { $most } cards.
+        }
+
+# Arena: 0VsYGs88NXA 54:21.5, MnhyzykajXw 32:10.0 ("Return 1 Card", over "Drag 1 card to the
+# bottom of your library."). Composed: "Return 3 Cards".
+prompt-put-on-bottom =
+    .title =
+        { $most ->
+            [1] Return 1 Card
+           *[other] Return { $most } Cards
+        }
+
+# Arena: krskVfn2v5Q 27:53.0, the one time the recordings show it.
+prompt-legend-rule =
+    .title = Choose the legendary permanent that you wish to keep. All others will go to their owner's graveyard.
+
+# Composed: Arena orders permanents that enter together itself.
+prompt-enter-order =
+    .title = Choose which enters first.
+
+# Composed: each pick goes under the cards left, so the first is the bottom card.
+prompt-pile-order =
+    .title = Choose the bottom card.
+
+# Composed: Arena has no card with dredge.
+prompt-replace =
+    .title = Choose an effect to apply.
+
+# Arena: 6aai5sMxV1o 4:29.6, G-0349Izc0U 1:18.0 ("Choose One" over "Return a non-Avatar
+# creature card or a planeswalker card to your hand?"). `.unnamed` is composed.
+prompt-look-graveyard =
+    .title = Choose One
+    .subtitle = Return { $what } to your hand?
+    .unnamed = Return a card to your hand?
+
+# Arena: FGsR_FGChOU 37:08.0 ("Choose One" over "Put a permanent card into your hand?").
+prompt-look-reveal =
+    .title = Choose One
+    .subtitle = Put { $what } into your hand?
+
+# Arena: 3SEgIYXJgdQ 6:33.0, 8:39.0 ("Choose a nonland card.", under "Choose One" on an
+# opponent's hand).
+prompt-choose-from-hand = Choose { $what }.
+
+# Arena: 5UHzpVvUkfI 25:17.0, IHPV6yRaFlk 28:19.5 ("Choose One"), a look that sends its cards
+# nowhere.
+prompt-look-none =
+    .title = Choose One
+
+# Arena: 3sEoP_s4DQE 56:54.0, qF4GF-vfc8Y 18:56.0, SN9QFe2kM4Y 27:05.0 ("Put two of them into
+# your hand."). Composed: the question form `.whether`, and the forms that name what the
+# decision's filter describes, `.named` and `.named-whether`.
+prompt-look-hand =
+    .title = Put { prompt-number-word } of them into your hand.
+    .whether = Put { prompt-number-word } of them into your hand?
+    .named = Put { $what } into your hand.
+    .named-whether = Put { $what } into your hand?
+
+# Arena: 3sEoP_s4DQE 1:03:15.5, jD7VqaT8VC8 37:36.5 ("Exile one of them."); qF4GF-vfc8Y 30:13.0,
+# 3SEgIYXJgdQ 15:20.8 ("Exile a nonland card?", `.named-whether`). Composed: the others.
+prompt-look-exile =
+    .title = Exile { prompt-number-word } of them.
+    .whether = Exile { prompt-number-word } of them?
+    .named = Exile { $what }.
+    .named-whether = Exile { $what }?
+
+# Composed: Arena's "Put one of them into your library." (qF4GF-vfc8Y 40:12.5) names no end,
+# and a look that sends one card to each end would ask the same sentence twice.
+prompt-look-top =
+    .title = Put { prompt-number-word } of them on top of your library.
+    .whether = Put { prompt-number-word } of them on top of your library?
+    .named = Put { $what } on top of your library.
+    .named-whether = Put { $what } on top of your library?
+
+# Composed: as `prompt-look-top`.
+prompt-look-bottom =
+    .title = Put { prompt-number-word } of them on the bottom of your library.
+    .whether = Put { prompt-number-word } of them on the bottom of your library?
+    .named = Put { $what } on the bottom of your library.
+    .named-whether = Put { $what } on the bottom of your library?
+
+# Composed: Arena has no look that sends cards to the graveyard.
+prompt-look-graveyard-to =
+    .title = Put { prompt-number-word } of them into your graveyard.
+    .whether = Put { prompt-number-word } of them into your graveyard?
+    .named = Put { $what } into your graveyard.
+    .named-whether = Put { $what } into your graveyard?
+
+# Arena: sybcO8S7x6A 26:33.5, nBj2ikeYCtk 17:02.5 ("Put an artifact, creature, enchantment, or
+# land card onto the battlefield?", `.named-whether`). Composed: the others.
+prompt-look-battlefield =
+    .title = Put { prompt-number-word } of them onto the battlefield.
+    .whether = Put { prompt-number-word } of them onto the battlefield?
+    .named = Put { $what } onto the battlefield.
+    .named-whether = Put { $what } onto the battlefield?
+
+# Arena: krskVfn2v5Q 23:44.5, AhTcvQ-lQQQ 12:51.5 ("Choose Up To 4" over "Choose up to one card
+# of each type.", with "Decline").
+prompt-take-by-type =
+    .title = Choose Up To { $most }
+    .subtitle = Choose up to one card of each type.
+
+# Arena: SswBO8aOOgc 42:37.0, pE4XSNi-nZc 34:00.5 ("Search for an artifact card with mana value
+# 1 or less."); 0VsYGs88NXA 26:43.0, TbrYIs2juCw 33:40.5 ("Search for a card.", `.unnamed`).
+prompt-search =
+    .title = Search for { $what }.
+    .unnamed = Search for a card.
+
+# Arena: gIhJjyoJ0_M 20:07.0, iRr-GeSF0lI 25:17.5, yvNZVakbnrQ 21:53.5 ("Untap up to two
+# lands."). The one asker untaps lands.
+prompt-untap =
+    .title = Untap up to { prompt-number-word } lands.
+
+# Composed: as "Exile one of them." is said of cards looked at. Only an opponent's manifest
+# dread is in the recordings (pE4XSNi-nZc 28:43.5).
+prompt-manifest-dread =
+    .title = Manifest one of them.
+
+# Arena: sybcO8S7x6A 3:46.5, NTZ5XGRUVmg 2:20.5 ("Return an Island you control to its owner's
+# hand."). Composed: the plural title and both unnamed titles.
+prompt-return-to-hand-cost =
+    .title =
+        { $most ->
+            [1] Return { $what } you control to its owner's hand.
+           *[other] Return { $what } you control to their owners' hands.
+        }
+    .unnamed =
+        { $most ->
+            [1] Return a permanent you control to its owner's hand.
+           *[other] Return { prompt-number-word } permanents you control to their owners' hands.
+        }
+
+# Arena: IT6nwh6HtYk 14:59.5 ("Sacrifice a nontoken creature."). Composed: the unnamed titles.
+prompt-sacrifice =
+    .title = Sacrifice { $what }.
+    .unnamed =
+        { $most ->
+            [1] Sacrifice a permanent.
+           *[other] Sacrifice { prompt-number-word } permanents.
+        }
+
+# Arena: TbrYIs2juCw 32:00.5, 3sEoP_s4DQE 58:07.5, rjPyWNcNT_Y 17:28.5 ("Exile a blue card.");
+# 9-iWvWANENU 34:25.7 ("Exile three cards."). Composed: "Exile a card." and the single card of a
+# graveyard.
+prompt-exile-cost =
+    .title = Exile { $what }.
+    .unnamed = Exile a card.
+    .many = Exile { prompt-number-word } cards.
+
+# Arena: T83EnnSBzLA 8:58.1, XYkigNjhINU 29:38.0 ("Exile five other cards.", "Exile three other
+# cards."). Composed: one other card.
+prompt-exile-other-cost =
+    .title =
+        { $most ->
+            [1] Exile another card.
+           *[other] Exile { prompt-number-word } other cards.
+        }
+
+# Arena: SN9QFe2kM4Y 29:52.0, yvNZVakbnrQ 22:50.5 ("Order Cards" over "Drag cards to order them
+# on the bottom of your library."); XQi0k3X_Zu0 5:48.0, AhTcvQ-lQQQ 1:12.5 (`.top`).
+prompt-arrange =
+    .title = Order Cards
+    .bottom = Drag cards to order them on the bottom of your library.
+    .top = Drag cards to order them on top of your library.
+
+# Composed: Arena asks a "may" in its card's words, which the record does not carry, so the
+# title is the asker's name (`$source`); with none known, `.unnamed`.
+prompt-may =
+    .title = { $source }
+    .unnamed = Take Action?
+
+# Arena: AhTcvQ-lQQQ 2:04.0 ("Shuffle?").
+prompt-may-shuffle =
+    .title = Shuffle?
+
+# Arena: UrGalw_f35w 57:17.0, XYkigNjhINU 1:17:11.0 ("Draw a card?").
+prompt-may-draw =
+    .title = Draw a card?
+
+# Arena: MnhyzykajXw 28:13.5, I3Te0m1bBFw 19:13.0 ("Search your library for a basic land
+# card?"). Composed: `.unnamed`.
+prompt-may-search =
+    .title = Search your library for { $what }?
+    .unnamed = Search your library?
+
+# Composed: no recording shows a card revealed for miracle.
+prompt-miracle =
+    .title = Reveal for miracle?
+
+# Arena: 3sEoP_s4DQE 17:44.0, 5UHzpVvUkfI 25:00.5 ("Exile that card from your graveyard?").
+# Composed: the other places. `$from` is `prompt-from-*` or empty.
+prompt-move =
+    .exile = Exile that card{ $from }?
+    .hand = Put that card into your hand{ $from }?
+    .graveyard = Put that card into your graveyard{ $from }?
+    .battlefield = Put that card onto the battlefield{ $from }?
+    .top = Put that card on top of your library{ $from }?
+    .bottom = Put that card on the bottom of your library{ $from }?
+    .none = Move that card{ $from }?

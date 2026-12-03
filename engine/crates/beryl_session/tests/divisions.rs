@@ -237,7 +237,7 @@ fn an_amount_is_divided_among_recipients() {
     let [a, b, c] = about[..] else {
         panic!("three recipients");
     };
-    let state_of = |held: &Held| held.view().to_string();
+    let state_of = |held: &Held| crate::common::english_view(held.view());
     // Each recipient is the opponent's, and marked as the target it is.
     let aimed = cards(&[a, b, c]);
     assert_eq!(
@@ -465,7 +465,7 @@ fn a_color_is_chosen_from_its_catalog() {
     let view = asked(&table, &state, &d);
     let mut held = Held::opening(&view, &state, &table, Some(&d)).expect("a held prompt");
     assert_eq!(
-        held.view().to_string(),
+        crate::common::english_view(held.view()),
         "catalog color: Choose Color\n\
          catalog White | Blue | Black | Red | Green\n\
          confirm(Submit 0)\n"
@@ -494,7 +494,7 @@ fn a_color_is_chosen_from_its_catalog() {
         Clicked::Changed
     ));
     assert_eq!(
-        held.view().to_string(),
+        crate::common::english_view(held.view()),
         "catalog color: Choose Color\n\
          catalog White | Blue | Black | Red* | Green\n\
          confirm[Submit 1]*\n"
@@ -505,7 +505,7 @@ fn a_color_is_chosen_from_its_catalog() {
         Clicked::Changed
     ));
     assert_eq!(
-        held.view().to_string(),
+        crate::common::english_view(held.view()),
         "catalog color: Choose Color\n\
          catalog White | Blue* | Black | Red | Green\n\
          confirm[Submit 1]*\n"

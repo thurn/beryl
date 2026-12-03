@@ -51,7 +51,10 @@ fn imprint_starts_empty_and_its_source_offers_only_the_picked_cards_colors() {
     cast_to_prompt(&mut play);
 
     let prompt = &play.decision().prompt;
-    assert_eq!(prompt.title, "Exile a nonartifact, nonland card?");
+    assert_eq!(
+        crate::common::english(&prompt.title),
+        "Exile a nonartifact, nonland card?"
+    );
     assert_eq!(
         prompt
             .buttons

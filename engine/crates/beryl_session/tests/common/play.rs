@@ -133,7 +133,7 @@ impl Play {
 
     /// The open prompt's state as text.
     pub fn prompt(&self) -> String {
-        self.decision().prompt.to_string()
+        crate::common::english_view(&self.decision().prompt)
     }
 
     /// Clicks, on the prompt's state as the last reply left it. Returns the state after as
@@ -148,7 +148,7 @@ impl Play {
         };
         match self.game.click(request).unwrap() {
             ClickReply::Open { prompt } => {
-                let text = prompt.to_string();
+                let text = crate::common::english_view(&prompt);
                 if let Status::Deciding { decision } = &mut self.view.status {
                     decision.prompt = prompt;
                 }

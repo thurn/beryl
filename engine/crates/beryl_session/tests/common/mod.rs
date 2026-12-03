@@ -18,6 +18,25 @@ pub mod fixtures;
 
 static ENGLISH: LazyLock<Words> = LazyLock::new(Words::english);
 
+/// A prompt's state as text with its wording in English, as the client words it: the title,
+/// the buttons and the piles' names.
+pub fn english_view(view: &beryl_session::prompt::PromptView) -> String {
+    use beryl_session::prompt::ShapeBody;
+    let mut view = view.clone();
+    let literal = |msg: &Msg| Msg::literal(english(msg));
+    view.title = literal(&view.title);
+    for button in &mut view.buttons {
+        button.label = literal(&button.label);
+        button.caption = literal(&button.caption);
+    }
+    if let ShapeBody::Split { piles } = &mut view.body {
+        for pile in piles {
+            pile.label = literal(&pile.label);
+        }
+    }
+    view.to_string()
+}
+
 /// `message` in English, as the client words it.
 pub fn english(message: &Msg) -> String {
     ENGLISH.format(message)

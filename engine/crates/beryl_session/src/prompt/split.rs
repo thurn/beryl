@@ -28,7 +28,7 @@ use beryl_engine::card::{Part, Purpose};
 use beryl_messages::Msg;
 
 use super::held::{Clicked, Run, Step, Table, Want, offered};
-use super::wording::text;
+use super::wording::{counted, text};
 use super::wording::{end_words, pile_word};
 use super::{
     ButtonId, ButtonKind, Click, Marked, PartName, Pile, PlaceName, PromptButton, PromptView,
@@ -53,7 +53,7 @@ pub(crate) struct Split {
     /// The second pile is the one pile of an order on the library, and is listed the bottom
     /// card first, as the screen shows it from left to right.
     rising: bool,
-    confirm: String,
+    confirm: Msg,
 }
 
 /// The order a pile's cards are picked in.
@@ -143,7 +143,7 @@ impl Split {
             ],
             ends,
             rising,
-            confirm: text(&prompt.words.confirm).to_owned(),
+            confirm: prompt.words.confirm.clone(),
         })
     }
 
@@ -249,10 +249,10 @@ impl Split {
             })
             .collect();
         let ready = self.ready();
-        let picked = self.piles[0].cards.len().to_string();
+        let picked = self.piles[0].cards.len();
         view.buttons = vec![PromptButton {
             id: ButtonId::Confirm,
-            label: Msg::literal(self.confirm.replace("{picked}", &picked)),
+            label: counted(&self.confirm, picked, 0),
             caption: Msg::default(),
             enabled: ready,
             primary: ready,

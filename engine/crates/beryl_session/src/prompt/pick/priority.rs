@@ -5,7 +5,7 @@ use beryl_engine::{Layout, Scratch, SlotId as _, observe};
 use beryl_messages::Msg;
 
 use super::button;
-use crate::prompt::held::{Clicked, Run, Step, Table};
+use crate::prompt::held::{Clicked, Run, Step, Table, labelled};
 use crate::prompt::mode::{Chosen, Mode, Offered, Way};
 use crate::prompt::open::act_prompt;
 use crate::prompt::wording::{PassLeads, pass_words, text};
@@ -31,7 +31,7 @@ pub(crate) struct Priority {
     /// Whether the turn after this one is the viewer's.
     next_yours: bool,
     /// The pass button's word where the view does not say where passing leads.
-    word: String,
+    word: Msg,
     buttons: Vec<PromptButton>,
     /// The priority's prompt as it opened, which the choice among a card's ways lies over.
     base: PromptView,
@@ -152,7 +152,7 @@ impl Priority {
                 .map_or(table.view.turn.active != Side::You, |next| {
                     next == Side::You
                 }),
-            word: text(&decision.prompt.words.decline).to_owned(),
+            word: decision.prompt.words.decline.clone(),
             buttons: Vec::new(),
             base: (*decision.prompt).clone(),
             offered: decision.candidates.iter().map(Offered::from).collect(),
@@ -173,16 +173,16 @@ impl Priority {
         };
         let words = |leads| {
             let (label, caption) = pass_words(leads, self.yours, self.next_yours);
-            (label.text, caption.text)
+            (Msg::literal(label.text), caption.text)
         };
         let (label, caption) = match (&decision.pass_to, decision.halt) {
             (_, true) => words(PassLeads::Halt),
             (Some(to), false) => words(leads(to)),
-            (None, false) => (self.word.as_str(), ""),
+            (None, false) => (self.word.clone(), ""),
         };
         let pass = PromptButton {
             caption: Msg::literal(caption),
-            ..button(ButtonId::Decline, label, self.pass.is_some(), true)
+            ..labelled(ButtonId::Decline, label, self.pass.is_some(), true)
         };
         let on = (decision.pass_on.as_ref())
             .map(|to| button(ButtonId::PassOn, words(leads(to)).1, true, false));

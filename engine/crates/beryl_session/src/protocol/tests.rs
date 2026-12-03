@@ -263,9 +263,9 @@ fn modal_spell_choices_and_stack_text_from_both_seats() {
                 panic!("the caster sees a decision");
             };
             assert_eq!(decision.prompt.purpose, Purpose::Modes);
-            assert_eq!(decision.prompt.title, "Choose 3");
+            assert_eq!(english(&decision.prompt.title), "Choose 3");
             assert_eq!(
-                decision.prompt.subtitle,
+                english(&decision.prompt.subtitle),
                 format!(
                     "You may choose the same option more than once, {remaining} options remaining"
                 )
@@ -273,7 +273,9 @@ fn modal_spell_choices_and_stack_text_from_both_seats() {
             assert_eq!(decision.candidates[1].label, "Draw a card.");
             let prompt = crate::prompt::Held::opening(&acting, &state, &table, Some(&d)).unwrap();
             assert!(prompt.view().buttons.iter().any(|button| {
-                button.id == ButtonId::Confirm && button.label == "Done" && !button.enabled
+                button.id == ButtonId::Confirm
+                    && english(&button.label) == "Done"
+                    && !button.enabled
             }));
             assert_eq!(
                 prompt.view().body,
@@ -717,4 +719,9 @@ fn transformed_flag_marks_only_visible_transformed_battlefield_permanents() {
     for viewer in [Seat::P0, Seat::P1] {
         assert!(!obj(&state, viewer, tdfc_bf).transformed);
     }
+}
+
+/// `message` in English.
+fn english(message: &beryl_messages::Msg) -> String {
+    beryl_words::Words::english().format(message)
 }

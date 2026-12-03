@@ -3,29 +3,16 @@ use std::collections::BTreeSet;
 use beryl_engine::Zone;
 use beryl_engine::card::{Part, Place, Prompt, Purpose, Shape};
 
+use beryl_messages::Msg;
+use beryl_words::Words;
+
 use super::{
-    AIMED, CHOOSE_FROM_HAND, CHOOSE_FROM_REVEAL, CLASS_LEVEL, GRAVEYARD_AURA_TARGET,
-    GRAVEYARD_TARGET, Holes, KICKER_OPTIONS, MODAL_ANY_TARGET, MODAL_PICK, MODAL_TARGET,
-    OWN_TARGET, PassLeads, RETARGET_PLAYER, SEEN_CARDS, SUBMIT_NONE, Source, TAP_FOR_IMPROVISE,
-    Worded, Wording, X_VALUE, ZONES_BROWSER, cancel_word, end_words, mode_subtitle, pass_words,
-    pile_word, ways, wording, zone_tabs,
+    AIMED, CLASS_LEVEL, GRAVEYARD_AURA_TARGET, GRAVEYARD_TARGET, Holes, KICKER_OPTIONS,
+    MODAL_ANY_TARGET, MODAL_PICK, MODAL_TARGET, OWN_TARGET, PassLeads, RETARGET_PLAYER, SEEN_CARDS,
+    SUBMIT_NONE, Said, Source, TAP_FOR_IMPROVISE, Worded, Wording, X_VALUE, ZONES_BROWSER,
+    cancel_word, end_words, pass_words, pile_word, ways, wording, zone_tabs,
 };
 use crate::protocol::Step;
-
-/// The holes a template may have.
-const HOLES: [&str; 11] = [
-    "count",
-    "most",
-    "most:words",
-    "cost",
-    "source",
-    "name",
-    "what",
-    "from",
-    "picked",
-    "of",
-    "s",
-];
 
 const PARTS: [Part; 8] = [
     Part::Pick,
@@ -54,8 +41,32 @@ const ZONES: [Option<Zone>; 4] = [
     Some(Zone::Graveyard),
 ];
 
-/// Every way the table words `purpose`.
+/// Every way the table words `purpose`, for the purposes whose words are not messages yet.
 fn entries(purpose: Purpose) -> impl Iterator<Item = Wording> {
+    PARTS.into_iter().flat_map(move |part| {
+        PLACES.into_iter().flat_map(move |place| {
+            (0..=3).map(move |most| {
+                let prompt = Prompt::new(purpose)
+                    .part(part)
+                    .places(place, Place::None)
+                    .most(most);
+                wording(&prompt)
+            })
+        })
+    })
+}
+
+/// Every way the words of `purpose` are messages, with every hole filled and with none.
+fn said_entries(purpose: Purpose) -> impl Iterator<Item = (Said, Said)> {
+    let full = Holes {
+        count: 2,
+        most: 2,
+        cost: Some("{2}{U}"),
+        source: Some("Subtlety"),
+        name: Some("Nadu"),
+        what: Some("an artifact card"),
+        from: Some(Zone::Graveyard),
+    };
     PARTS.into_iter().flat_map(move |part| {
         PLACES.into_iter().flat_map(move |place| {
             ZONES.into_iter().flat_map(move |zone| {
@@ -64,43 +75,14 @@ fn entries(purpose: Purpose) -> impl Iterator<Item = Wording> {
                         .part(part)
                         .places(place, Place::None)
                         .most(most);
-                    wording(&prompt, zone)
+                    (
+                        Holes { most, ..full }.said(&prompt, zone),
+                        Holes::default().said(&prompt, zone),
+                    )
                 })
             })
         })
     })
-}
-
-fn templates(w: &Wording) -> [&'static str; 9] {
-    w.all().map(|worded| worded.text)
-}
-
-/// The holes of `template`, mana symbols aside.
-fn holes(template: &str) -> Vec<&str> {
-    let mut found = Vec::new();
-    let mut rest = template;
-    while let Some(open) = rest.find('{') {
-        let close = rest[open..].find('}').expect("a hole closes") + open;
-        let hole = &rest[open + 1..close];
-        if hole != "0" {
-            found.push(hole);
-        }
-        rest = &rest[close + 1..];
-    }
-    found
-}
-
-#[test]
-fn a_template_has_only_the_holes_the_table_fills() {
-    for &purpose in Purpose::ALL {
-        for entry in entries(purpose) {
-            for template in templates(&entry) {
-                for hole in holes(template) {
-                    assert!(HOLES.contains(&hole), "{purpose:?}: {template:?}");
-                }
-            }
-        }
-    }
 }
 
 /// The table has words for every purpose and for each button its shape shows, in every way
@@ -109,36 +91,33 @@ fn a_template_has_only_the_holes_the_table_fills() {
 fn every_purpose_and_button_has_words() {
     for &purpose in Purpose::ALL {
         assert!(!cancel_word(purpose).text.is_empty(), "{purpose:?}");
-        for entry in entries(purpose) {
+        for (entry, _) in said_entries(purpose) {
             // The priority uses its turn button. The mana wheel uses symbols alone.
             assert_eq!(
-                entry.title.text.is_empty(),
+                entry.title.is_empty(),
                 matches!(purpose, Purpose::Priority | Purpose::ManaColor),
                 "{purpose:?}"
             );
-            let shown: &[(&str, Worded)] = match purpose.shape() {
-                _ if purpose == Purpose::Priority => &[("decline", entry.decline)],
+            let shown: &[(&str, &Msg)] = match purpose.shape() {
+                _ if purpose == Purpose::Priority => &[("decline", &entry.decline)],
                 _ if purpose == Purpose::ManaColor => &[],
                 Shape::Order | Shape::Split | Shape::Number | Shape::Catalog | Shape::Divide => {
-                    &[("confirm", entry.confirm)]
+                    &[("confirm", &entry.confirm)]
                 }
-                Shape::YesNo => &[("yes", entry.yes), ("no", entry.no)],
+                Shape::YesNo => &[("yes", &entry.yes), ("no", &entry.no)],
                 // A mode's buttons are the decision's candidates, worded with them.
                 Shape::Mode => &[],
-                Shape::Pay => &[("auto", entry.auto)],
+                Shape::Pay => &[("auto", &entry.auto)],
                 // A pick may offer its end, whatever it is for: the button that takes
                 // nothing has words too.
                 Shape::Pick | Shape::Declare => &[
-                    ("confirm", entry.confirm),
-                    ("counted", entry.counted),
-                    ("decline", entry.decline),
+                    ("confirm", &entry.confirm),
+                    ("counted", &entry.counted),
+                    ("decline", &entry.decline),
                 ],
             };
             for (button, words) in shown {
-                assert!(
-                    !words.text.is_empty(),
-                    "{purpose:?} has no words for {button}"
-                );
+                assert!(!words.is_empty(), "{purpose:?} has no words for {button}");
             }
         }
         // An order's two ends are named, and so are a split's at its second part, the one
@@ -172,36 +151,29 @@ fn every_purpose_and_button_has_words() {
     }
 }
 
-/// A title with a hole that may have nothing to fill it has another for then, and a yes
-/// always comes with a no.
+/// A title never comes out empty for want of a name: with every hole empty it is the unnamed
+/// one, and a yes always comes with a no.
 #[test]
 fn a_title_never_comes_out_empty_for_want_of_a_name() {
-    let nameless = Holes::default();
     for &purpose in Purpose::ALL {
-        for entry in entries(purpose) {
-            let named = ["{source}", "{name}", "{cost}", "{what}"]
-                .iter()
-                .any(|hole| entry.title.text.contains(hole) || entry.subtitle.text.contains(hole));
-            assert_eq!(named, !entry.unnamed.text.is_empty(), "{purpose:?}");
+        for (named, nameless) in said_entries(purpose) {
             assert_eq!(
-                nameless.title(&entry).is_empty(),
-                entry.title.text.is_empty(),
+                named.title.is_empty(),
+                nameless.title.is_empty(),
                 "{purpose:?}"
             );
             assert_eq!(
-                nameless.subtitle(&entry).is_empty(),
-                entry.subtitle.text.is_empty(),
+                named.subtitle.is_empty(),
+                nameless.subtitle.is_empty(),
                 "{purpose:?}"
             );
-            assert_eq!(
-                entry.yes.text.is_empty(),
-                entry.no.text.is_empty(),
-                "{purpose:?}"
-            );
+            assert_eq!(named.yes.is_empty(), named.no.is_empty(), "{purpose:?}");
         }
     }
 }
 
+/// The legacy templates' holes are filled from the record and the view, and the state's holes
+/// stay for whoever holds the state.
 #[test]
 fn holes_are_filled_from_the_record_and_the_view() {
     let holes = Holes {
@@ -213,66 +185,56 @@ fn holes_are_filled_from_the_record_and_the_view() {
     };
     let fill = |template| holes.fill(template);
     assert_eq!(
-        fill("Discard {most:words} cards.").as_deref(),
-        Some("Discard two cards.")
-    );
-    assert_eq!(
-        fill("Discard {most} cards.").as_deref(),
-        Some("Discard 2 cards.")
-    );
-    assert_eq!(fill("Pay {cost}.").as_deref(), Some("Pay {2}{U}."));
-    assert_eq!(
-        fill("Exile that card{from}?").as_deref(),
-        Some("Exile that card from your graveyard?")
-    );
-    // The state's holes stay for whoever holds the state.
-    assert_eq!(
         fill("{picked} Attacker{s}").as_deref(),
         Some("{picked} Attacker{s}")
     );
     // A card with no name here leaves its title to the unnamed one, and so does no cost.
     assert_eq!(fill("{source}"), None);
-    let pay_life = wording(&Prompt::new(Purpose::PayLife).count(3), None);
+    let pay_life = wording(&Prompt::new(Purpose::PayLife).count(3));
     assert_eq!(holes.title(&pay_life), "Pay 3 life?");
-    let unless = wording(&Prompt::new(Purpose::UnlessPays), None);
+    let unless = wording(&Prompt::new(Purpose::UnlessPays));
     assert_eq!(holes.title(&unless), "Pay {2}{U}.");
     assert_eq!(Holes::default().title(&unless), "Pay {0}.");
 }
 
+/// `message` in English.
+fn english(message: &Msg) -> String {
+    Words::english().format(message)
+}
+
 #[test]
 fn exile_cost_words_follow_whether_the_cost_excludes_its_source() {
+    let said = |prompt: &Prompt, zone, holes: Holes| holes.said(prompt, zone);
     let holes = Holes {
         most: 3,
         ..Holes::default()
     };
     let plain = Prompt::new(Purpose::ExileCost).most(3);
     let other = Prompt::new(Purpose::ExileOtherCost).most(3);
-    let plain_gy = wording(&plain, Some(Zone::Graveyard));
-    let other_gy = wording(&other, Some(Zone::Graveyard));
-    assert_eq!(holes.title(&plain_gy), "Choose 3");
-    assert_eq!(holes.subtitle(&plain_gy), "Exile three cards.");
-    assert_eq!(holes.title(&other_gy), "Choose 3");
-    assert_eq!(holes.subtitle(&other_gy), "Exile three other cards.");
+    let plain_gy = said(&plain, Some(Zone::Graveyard), holes);
+    let other_gy = said(&other, Some(Zone::Graveyard), holes);
+    assert_eq!(english(&plain_gy.title), "Choose 3");
+    assert_eq!(english(&plain_gy.subtitle), "Exile three cards.");
+    assert_eq!(english(&other_gy.title), "Choose 3");
+    assert_eq!(english(&other_gy.subtitle), "Exile three other cards.");
     let hand_holes = Holes {
         most: 1,
         what: Some("a blue card"),
         ..Holes::default()
     };
-    let hand = wording(&Prompt::new(Purpose::ExileCost).most(1), Some(Zone::Hand));
-    assert_eq!(hand_holes.title(&hand), "Exile a blue card.");
-    assert_eq!(hand_holes.subtitle(&hand), "");
-    let gy_one = wording(
-        &Prompt::new(Purpose::ExileCost).most(1),
-        Some(Zone::Graveyard),
-    );
-    assert_eq!(hand_holes.title(&gy_one), "Choose One");
-    assert_eq!(hand_holes.subtitle(&gy_one), "Exile a blue card.");
+    let one = Prompt::new(Purpose::ExileCost).most(1);
+    let hand = said(&one, Some(Zone::Hand), hand_holes);
+    assert_eq!(english(&hand.title), "Exile a blue card.");
+    assert_eq!(english(&hand.subtitle), "");
+    let gy_one = said(&one, Some(Zone::Graveyard), hand_holes);
+    assert_eq!(english(&gy_one.title), "Choose One");
+    assert_eq!(english(&gy_one.subtitle), "Exile a blue card.");
+    let nameless = Holes {
+        most: 1,
+        ..Holes::default()
+    };
     assert_eq!(
-        Holes {
-            most: 1,
-            ..Holes::default()
-        }
-        .subtitle(&gy_one),
+        english(&said(&one, Some(Zone::Graveyard), nameless).subtitle),
         "Exile a card."
     );
 }
@@ -329,13 +291,10 @@ fn the_pass_button_has_words_wherever_it_leads() {
 fn table() -> Vec<Worded> {
     let mut words = Vec::new();
     words.extend(passes().flat_map(|(label, caption)| [label, caption]));
-    for wording in [OWN_TARGET, AIMED, CHOOSE_FROM_REVEAL, GRAVEYARD_TARGET] {
+    for wording in [OWN_TARGET, AIMED, GRAVEYARD_TARGET] {
         words.extend(wording.all());
     }
-    words.extend([false, true].map(|repeat| mode_subtitle(true, repeat)));
     words.extend([
-        mode_subtitle(false, false),
-        CHOOSE_FROM_HAND,
         SEEN_CARDS.0,
         SEEN_CARDS.1,
         RETARGET_PLAYER,
@@ -417,9 +376,28 @@ fn ui_conventions_quotes_every_composed_word() {
         "composed words that no \"Words:\" entry of data/ui-conventions.json quotes: {unlisted:?}"
     );
     let texts: BTreeSet<&str> = table.iter().map(|worded| worded.text).collect();
+    // The words that have moved to messages are in the English file, where a hole is a
+    // variable or the number's words.
+    let english = beryl_test_files::read_to_string("data/words/en-US/prompts-picks.ftl")
+        .expect("the English prompt words");
+    let in_file = |phrase: &str| {
+        let message = [
+            ("{most:words}", "{ prompt-number-word }"),
+            ("{most}", "{ $most }"),
+            ("{what}", "{ $what }"),
+            ("{from}", "{ $from }"),
+            ("{source}", "{ $source }"),
+            ("{count}", "{ $count }"),
+        ]
+        .iter()
+        .fold(phrase.to_owned(), |text, (hole, variable)| {
+            text.replace(hole, variable)
+        });
+        english.contains(&message)
+    };
     let unknown: Vec<&String> = listed
         .iter()
-        .filter(|words| !texts.contains(words.as_str()))
+        .filter(|words| !texts.contains(words.as_str()) && !in_file(words))
         .collect();
     assert!(
         unknown.is_empty(),
@@ -501,4 +479,49 @@ fn the_end_of_a_turn_names_whose_turn_comes_next() {
     assert_eq!(words(true, true), ("End Turn", "To My Turn"));
     assert_eq!(words(false, true), ("My Turn", "End Turn"));
     assert_eq!(words(false, false), ("Pass", "To Opponent's Turn"));
+}
+
+/// Every message of the English prompt file cites the recording and time Arena shows its words
+/// at, or says it is composed, in the comment directly above it, and a cited moment is one a
+/// recording can show.
+#[test]
+fn every_message_cites_a_recording_or_says_it_is_composed() {
+    let file = beryl_test_files::read_to_string("data/words/en-US/prompts-picks.ftl")
+        .expect("the English prompt words");
+    let mut comment: Vec<&str> = Vec::new();
+    let mut messages = 0;
+    for line in file.lines() {
+        if line.starts_with("###") {
+            continue;
+        }
+        if line.starts_with('#') {
+            comment.push(line);
+        } else if line.starts_with(|c: char| c.is_ascii_alphabetic()) {
+            messages += 1;
+            let id = line.split('=').next().unwrap_or(line).trim();
+            let text = comment.join(" ");
+            assert!(
+                text.contains("Arena:") || text.contains("Composed:"),
+                "{id} has no citation above it"
+            );
+            // Each moment such a comment names is `<recording id> <time>`.
+            for (at, _) in text.match_indices("Arena:") {
+                let first = text[at + 6..].trim_start();
+                let (id, rest) = first.split_at(11.min(first.len()));
+                let time: String = rest
+                    .trim_start()
+                    .chars()
+                    .take_while(|c| c.is_ascii_digit() || matches!(c, ':' | '.'))
+                    .collect();
+                assert!(
+                    is_moment(&format!("{id} {time}")),
+                    "{id} {time} is no moment"
+                );
+            }
+        }
+        if !line.starts_with('#') {
+            comment.clear();
+        }
+    }
+    assert!(messages > 40, "{messages} messages");
 }

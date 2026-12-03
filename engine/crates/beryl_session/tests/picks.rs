@@ -303,7 +303,10 @@ fn optional_discard_can_submit_zero_or_decline() {
     let view = asked(&table, &state, &decision);
     let held = Held::opening(&view, &state, &table, Some(&decision)).unwrap();
     let prompt = held.view();
-    assert_eq!(prompt.title, "Discard up to two cards?");
+    assert_eq!(
+        crate::common::english(&prompt.title),
+        "Discard up to two cards?"
+    );
     let ShapeBody::Pick {
         tray, least, most, ..
     } = &prompt.body
@@ -321,7 +324,7 @@ fn optional_discard_can_submit_zero_or_decline() {
             .iter()
             .find(|button| button.id == id)
             .unwrap();
-        assert_eq!(button.label, label);
+        assert_eq!(crate::common::english(&button.label), label);
         assert!(button.enabled);
         assert!(matches!(
             held.clone().click(
@@ -339,7 +342,10 @@ fn optional_discard_can_submit_zero_or_decline() {
         held.click(&state, &table, Some(&decision), Click::On { on }),
         Clicked::Changed
     ));
-    assert_eq!(held.view().buttons[0].label, "Submit 1");
+    assert_eq!(
+        crate::common::english(&held.view().buttons[0].label),
+        "Submit 1"
+    );
 }
 
 /// The chooser keeps a now-illegal card in the tray, removes its eligible mark and rejects
@@ -397,8 +403,11 @@ fn taking_by_type_flags_the_cards_blocked_by_picks() {
         assert_eq!(tray.len(), 4);
         blocked.clone()
     };
-    assert_eq!(held.view().title, "Choose Up To 2");
-    assert_eq!(held.view().subtitle, "Choose up to one card of each type.");
+    assert_eq!(crate::common::english(&held.view().title), "Choose Up To 2");
+    assert_eq!(
+        crate::common::english(&held.view().subtitle),
+        "Choose up to one card of each type."
+    );
     for (id, label) in [
         (ButtonId::Confirm, "Submit 0"),
         (ButtonId::Decline, "Decline"),
@@ -407,7 +416,7 @@ fn taking_by_type_flags_the_cards_blocked_by_picks() {
             held.view()
                 .buttons
                 .iter()
-                .any(|b| b.id == id && b.label == label && b.enabled)
+                .any(|b| b.id == id && crate::common::english(&b.label) == label && b.enabled)
         );
     }
     assert!(blocked(&held).is_empty());
@@ -571,13 +580,16 @@ fn triggered_may_target_opens_target_choice_with_decline() {
     let decision = play.decision();
     assert_eq!(decision.kind, Kind::Target);
     assert_eq!(decision.prompt.purpose, Purpose::Target);
-    assert_eq!(decision.prompt.title, "Choose a target.");
+    assert_eq!(
+        crate::common::english(&decision.prompt.title),
+        "Choose a target."
+    );
     assert!(
         decision
             .prompt
             .buttons
             .iter()
-            .any(|b| b.id == ButtonId::Decline && b.label == "Decline"),
+            .any(|b| b.id == ButtonId::Decline && crate::common::english(&b.label) == "Decline"),
         "expected Decline button on target prompt: {:?}",
         decision.prompt.buttons
     );

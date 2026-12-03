@@ -455,7 +455,7 @@ fn a_plain_may_is_two_buttons() {
     let view = asked(&table, &state, &d);
     let mut held = Held::opening(&view, &state, &table, Some(&d)).expect("a held prompt");
     assert_eq!(
-        held.view().to_string(),
+        crate::common::english_view(held.view()),
         "yesNo may: Take Action?\n\
          0[Take Action]* 1[Decline]\n"
     );
