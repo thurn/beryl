@@ -516,7 +516,8 @@ impl Health {
                 self.probe_and_apply(ctx, name, app);
             }
         }
-        self.report_holds(ctx);
+        let names: Vec<&str> = apps.iter().map(|&(name, _)| name).collect();
+        self.report_holds(ctx, &names);
     }
 
     /// Sends the justiciar report of every hold not yet reported that a later probe confirmed,
@@ -532,14 +533,21 @@ impl Health {
     /// empty conversation ID instead of the quota error, so the daemon filed a justiciar ticket
     /// about a provider fault when the cause was the quota that `ignite pool list` already
     /// showed. The hold stays unreported, so it is reported if it outlasts the usage hold.
-    fn report_holds(&self, ctx: &Context) {
+    ///
+    /// Only the holds of `apps`, the apps in CLI mode now, are reported. A hold an earlier
+    /// daemon recorded for an app whose program has since gone from the PATH stays in the
+    /// database, but no probe will confirm or end it, so it is not a fault to report.
+    fn report_holds(&self, ctx: &Context, apps: &[&str]) {
         let rows = self
             .pool
             .with_database(|conn| cli_slots::holds(conn))
             .unwrap_or_default();
         let usage_holds = crate::dispatchd::usage_holds(&self.pool, ctx.clock.now());
         for row in rows.iter().filter(|row| {
-            row.reported == 0 && probe_confirmed(row) && !usage_holds.contains_key(&row.app)
+            row.reported == 0
+                && apps.contains(&row.app.as_str())
+                && probe_confirmed(row)
+                && !usage_holds.contains_key(&row.app)
         }) {
             let hold = hold_of(row, Timestamp::EPOCH);
             let report = JusticiarReport {

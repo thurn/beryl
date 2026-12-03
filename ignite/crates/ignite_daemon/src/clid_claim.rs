@@ -58,6 +58,26 @@ impl super::CliSetup {
             .collect();
         Self { checkout, apps }
     }
+
+    /// Drops each app whose program `installed` cannot find, and returns their names.
+    ///
+    /// A machine that never had a provider's program installed ran a probe turn for it at each
+    /// start. The probe exited 127 before its first line, which put the app on a CLI hold and
+    /// filed a justiciar ticket that held `master` back, for a program nobody had meant to run
+    /// there. An app left out here is never probed, held or offered to the hub; `ignite doctor`
+    /// warns about its missing program, and the daemon's next start picks it up once installed.
+    pub fn retain_installed(&mut self, installed: impl Fn(&str) -> bool) -> Vec<String> {
+        let missing: Vec<String> = self
+            .apps
+            .iter()
+            .filter(|(_, setup)| !installed(&setup.program.program))
+            .map(|(name, _)| name.clone())
+            .collect();
+        for name in &missing {
+            self.apps.remove(name);
+        }
+        missing
+    }
 }
 
 impl super::CliAppSetup {

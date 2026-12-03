@@ -767,3 +767,23 @@ fn agy_probe_and_plan_limit_record_separate_gemini_and_claude_usage() {
     assert_eq!(limit.percent_used, Some(100.0));
     assert_eq!(limit.resets_at.as_deref(), Some("2026-11-20T16:00:00Z"));
 }
+
+#[test]
+fn an_app_whose_program_is_missing_is_left_out_and_its_hold_never_reported() {
+    let rig = rig("missing-program");
+    let mut setup = crate::clid::CliSetup::from_config(rig.dir.clone(), &rig.ctx.config);
+    let missing = setup.retain_installed(|program| program == "fake-cli");
+    assert_eq!(missing, ["agy-claude", "agy-gemini", "codex"]);
+    assert_eq!(setup.apps.keys().collect::<Vec<_>>(), ["fake"]);
+
+    // A confirmed hold an earlier daemon left for an app that is not in CLI mode now.
+    let mut row = hold_row("fake", HoldReason::NoFirstLine, "exited 127", None, rig.now());
+    row.probed_at = Some(rig.now().plus_seconds(1.0).to_string());
+    rig.health.record_hold(&row).unwrap();
+    rig.health.tick(&rig.ctx, &[]);
+    assert!(rig.hub.justiciar_reports().is_empty());
+    assert!(rig.launcher.scripted.runs().is_empty());
+    // The same hold is reported once its app is in CLI mode again.
+    rig.tick();
+    assert_eq!(rig.hub.justiciar_reports().len(), 1);
+}

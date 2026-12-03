@@ -4104,6 +4104,11 @@ tiers with the same `[pool.cli]` and `[pool.models]` tables.
 - The daemon includes each provider whose probe passed when it asks the hub for
   work. The hub names the provider in its reservation. The daemon gives back a
   reservation if that provider went on a CLI hold or has no configured program.
+- At start, the daemon leaves out each provider whose program is not on its
+  `PATH`, and logs one line for each. Such a provider is never probed, held or
+  offered, so a machine where a provider was never installed files no justiciar
+  ticket for it. `ignite doctor` warns about the missing program, and the
+  daemon picks the provider up at its next start once the program is installed.
   The daemon reads available memory when it computes worker room and checks for
   memory pressure again after getting a reservation.
 - Each new worker gets a session ID, `cli-<app>-<8 hex>`, which every turn
@@ -4184,7 +4189,8 @@ What follows a turn's end:
 4. The plan limit was reached: the ticket is released, and a 100% sample of that
    window starts the usage hold.
 5. The failure is not the session's: not logged in, a refused model, a program
-   that is missing or fails before its first line, or an API error. The slot is
+   that disappeared since the daemon started or fails before its first line, or
+   an API error. The slot is
    parked with its ticket held and the app goes on a CLI hold. During a hold no
    turn starts for that app on this machine, and the daemon runs the probe turn
    every 5 minutes; the first success resumes every parked slot. A hold posts

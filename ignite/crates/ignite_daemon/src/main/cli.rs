@@ -16,6 +16,7 @@ use crate::cloud_launch::{
     self, CloudLauncher, CodexCloud, LauncherParts, ProgramCli, ProgramCodex,
 };
 use crate::dispatchd::HeadlessDispatch;
+use crate::doctor::{Host as _, NativeHost};
 use crate::pool::Pool;
 use crate::server::Context;
 
@@ -65,7 +66,11 @@ pub fn cli_mode(
     desks: &Desks,
 ) -> Result<Option<Arc<CliMode>>> {
     let checkout = base.options.repo.clone();
-    let setup = CliSetup::from_config(checkout.clone(), &base.config);
+    let mut setup = CliSetup::from_config(checkout.clone(), &base.config);
+    let missing = setup.retain_installed(|program| NativeHost.tool_path(program).is_some());
+    for app in &missing {
+        eprintln!("ignite: {app} is not in CLI mode here: its program is not on the PATH");
+    }
     if setup.apps.is_empty() {
         return Ok(None);
     }

@@ -525,8 +525,7 @@ fn model_findings(config: &Config) -> impl Iterator<Item = Finding> + '_ {
 }
 
 /// A warning for each app in CLI mode on this machine whose program is not on the `PATH` the
-/// daemon runs with: every turn of the app would fail to start, and the app would go on a CLI
-/// hold.
+/// daemon runs with. The daemon leaves such an app out at start, so it takes no tickets here.
 fn cli_findings(config: &Config, host: &dyn Host) -> Vec<Finding> {
     config
         .pool
@@ -538,11 +537,12 @@ fn cli_findings(config: &Config, host: &dyn Host) -> Vec<Finding> {
                 "cli",
                 format!(
                     "{app} is in CLI mode on this machine, but its program `{}` is not on \
-                     the daemon's PATH, so no turn can start.",
+                     the daemon's PATH, so the daemon leaves it out and it takes no tickets.",
                     program.program
                 ),
                 format!(
-                    "install `{}` or put its folder on the PATH of the daemon's service",
+                    "install `{}` or put its folder on the PATH of the daemon's service, then \
+                     restart the daemon",
                     program.program
                 ),
             )
