@@ -33,7 +33,8 @@ pub fn folders_for(options: &Options, find: impl FnOnce() -> Option<Dirs>) -> Op
 /// gets every one. A test that fails a write calls this to see the notice the app would show.
 pub fn report_write_failures(inbox: Inbox) {
     let reported = AtomicBool::new(false);
-    journal::on_write_failed(Box::new(move |_kind| {
+    journal::on_write_failed(Box::new(move |kind| {
+        super::telemetry::write_failed(kind);
         if !reported.swap(true, Ordering::Relaxed) {
             inbox.send(Input::Failure(Failure::SaveFailed));
         }

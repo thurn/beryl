@@ -104,6 +104,15 @@ thread_local! {
     static FACES_BUILT: Cell<u64> = const { Cell::new(0) };
 }
 
+/// How many card image downloads have failed since [`take_failed_images`] was last called.
+static FAILED_IMAGES: AtomicU64 = AtomicU64::new(0);
+
+/// How many card image downloads failed since the last call, and starts the count again. The
+/// app reads it at game over, so that a bad network is one report and not one per card.
+pub fn take_failed_images() -> u64 {
+    FAILED_IMAGES.swap(0, Ordering::Relaxed)
+}
+
 /// How many faces this thread has read from a cache, decoded or compressed. Only the workers
 /// do that work, so on any other thread, such as the one that draws frames, this stays zero.
 #[must_use]
@@ -541,7 +550,11 @@ fn scan(shared: &Shared, job: &Job, answer: &Download) -> Option<PathBuf> {
             return None;
         }
         match answer.recv_timeout(LATE_POLL) {
-            Ok(result) => return result.ok(),
+            Ok(Ok(path)) => return Some(path),
+            Ok(Err(_)) => {
+                FAILED_IMAGES.fetch_add(1, Ordering::Relaxed);
+                return None;
+            }
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => return None,
         }

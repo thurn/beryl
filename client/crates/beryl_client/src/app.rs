@@ -198,6 +198,8 @@ impl AppFeed {
                     );
                 }
                 timing::game_over();
+                self.telemetry
+                    .game_over(outcome, beryl_assets::take_failed_images());
                 println!("{GAME_OVER}");
             }
         }

@@ -6,7 +6,9 @@ use std::path::PathBuf;
 
 use app_client::command::Request;
 use app_client::settings::Settings;
-use beryl_client::app::telemetry::{Hooks, marker};
+use app_client::{Failure, Input};
+use beryl_client::app::telemetry::{Hooks, Kind, marker, write_failed};
+use beryl_session::protocol::{OutcomeView, Stall};
 use beryl_telemetry::{Urls, identity};
 use serde_json::json;
 
@@ -110,4 +112,115 @@ fn with_both_switches_off_no_marker_is_written() {
     assert!(!marker(&data.0).exists());
     hooks.exiting();
     assert!(!data.0.join("telemetry").exists());
+}
+
+/// Every event named `error` that the run's spool holds after a flush, as the properties the
+/// event carries.
+fn error_events(hooks: &Hooks) -> Vec<serde_json::Map<String, serde_json::Value>> {
+    fn collect(value: &serde_json::Value, found: &mut Vec<serde_json::Value>) {
+        match value {
+            serde_json::Value::Object(map) => {
+                if map.get("event").is_some_and(|name| name == "error") {
+                    found.push(value.clone());
+                }
+                map.values().for_each(|inner| collect(inner, found));
+            }
+            serde_json::Value::Array(items) => items.iter().for_each(|inner| collect(inner, found)),
+            _ => {}
+        }
+    }
+    hooks.flush();
+    let folder = hooks.telemetry().unwrap().spool_folder();
+    let mut found = Vec::new();
+    for entry in folder.entries() {
+        let item = folder.read(&entry).unwrap();
+        collect(&serde_json::from_slice(&item.body).unwrap(), &mut found);
+    }
+    found
+        .iter()
+        .map(|event| event["properties"].as_object().unwrap().clone())
+        .collect()
+}
+
+#[test]
+fn two_failed_writes_in_one_run_send_one_save_failed_event() {
+    let _guard = super::write_failures::hook_lock();
+    let data = data_dir("save-failed");
+    let settings = logs_on();
+    let mut hooks = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+    write_failed("ledger");
+    write_failed("replay");
+    hooks.input(&Input::Failure(Failure::SettingsReset));
+    let events = error_events(&hooks);
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0]["kind"], "save_failed");
+    assert_eq!(events[0]["code"], "2");
+    assert_eq!(hooks.errors_seen().get(Kind::SaveFailed), 2);
+}
+
+#[test]
+fn an_unrestored_save_sends_resume_failed_and_save_moved_aside_once() {
+    let data = data_dir("resume");
+    let settings = logs_on();
+    let mut hooks = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+    hooks.input(&Input::Failure(Failure::SaveNotRestored));
+    hooks.input(&Input::Failure(Failure::SaveNotRestored));
+    let mut kinds: Vec<String> = error_events(&hooks)
+        .iter()
+        .map(|event| event["kind"].as_str().unwrap().to_owned())
+        .collect();
+    kinds.sort();
+    assert_eq!(kinds, ["resume_failed", "save_moved_aside"]);
+}
+
+#[test]
+fn fifty_failed_images_send_one_image_failed_and_a_stall_sends_one_stall() {
+    let data = data_dir("images");
+    let settings = logs_on();
+    let mut hooks = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+    hooks.game_over(
+        &OutcomeView::Stalled {
+            reason: Stall::Turns,
+        },
+        50,
+    );
+    let events = error_events(&hooks);
+    let mut kinds: Vec<&str> = events
+        .iter()
+        .map(|event| event["kind"].as_str().unwrap())
+        .collect();
+    kinds.sort_unstable();
+    assert_eq!(kinds, ["image_failed", "stall"]);
+    assert_eq!(hooks.errors_seen().get(Kind::ImageFailed), 50);
+    assert_eq!(hooks.errors_seen().get(Kind::Stall), 1);
+}
+
+#[test]
+fn error_events_carry_only_a_kind_and_a_code_beside_the_common_properties() {
+    let _guard = super::write_failures::hook_lock();
+    let data = data_dir("keys");
+    let settings = logs_on();
+    let mut hooks = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+    write_failed("deck");
+    hooks.input(&Input::Failure(Failure::SaveNotRestored));
+    hooks.game_over(
+        &OutcomeView::Stalled {
+            reason: Stall::Capacity,
+        },
+        3,
+    );
+    let events = error_events(&hooks);
+    assert_eq!(events.len(), 5);
+    let home = std::env::temp_dir().to_string_lossy().into_owned();
+    for event in &events {
+        assert!(
+            event["code"]
+                .as_str()
+                .unwrap()
+                .chars()
+                .all(|c| c.is_ascii_digit())
+        );
+        assert!(!serde_json::Value::Object(event.clone()).to_string().contains(&home));
+        assert!(!event.contains_key("path") && !event.contains_key("message"));
+    }
 }

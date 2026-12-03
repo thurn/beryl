@@ -40,6 +40,7 @@ pub use frame::{card_back, frame, frame_around, frames_drawn_on_this_thread, pla
 pub use placeholder::{Level, Placeholders, placeholders_drawn_on_this_thread, solid_layer};
 pub use prepare::{
     Config, FULL_LAYERS, Full, Preparer, Source, default_workers, faces_built_on_this_thread,
+    take_failed_images,
 };
 
 /// A finished asset: the pixels for the renderer to upload and what the client core learns of

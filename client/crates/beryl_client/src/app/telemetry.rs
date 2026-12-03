@@ -17,18 +17,27 @@
 //! other way. The marker is kept only while gameplay logs are on, so that a run with both
 //! switches off writes nothing.
 //!
+//! It sends `error` events too, each kind at most once per run and never with a path or message
+//! text: `save_failed` for a failed write of the player's data (the code says what was being
+//! written, see [`write_code`]), `resume_failed` and `save_moved_aside` when a saved game could
+//! not be restored, `image_failed` when card images failed to download (the assets count them
+//! and the feed reads the count at game over, so a bad network sends one event, not one per
+//! card), and `stall` for a game that ends stalled. [`Hooks::errors_seen`] counts every
+//! occurrence for `game_finished`.
+//!
 //! A run nobody plays (`--agent`, `--replay`, `--table`, `--fixture`, a phone's stand-in game
 //! or a replayed recording) starts none, so it writes and sends nothing.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Instant;
 
 use app_client::command::Request;
 use app_client::settings::Settings;
-use app_client::{Client, Input};
+use app_client::{Client, Failure, Input};
 use beryl_host::rate::Step;
 use beryl_host::{Opened, Ticked};
+use beryl_session::protocol::{OutcomeView, Stall};
 use beryl_telemetry::constants::EXIT_FLUSH;
 use beryl_telemetry::crash::JOURNAL_RECORDS;
 use beryl_telemetry::facts::Facts;
@@ -61,6 +70,117 @@ pub fn marker(data: &Path) -> PathBuf {
     data.join("telemetry").join("running")
 }
 
+/// The kinds of `error` event.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// A write of the player's data failed.
+    SaveFailed,
+    /// A saved game could not be restored.
+    ResumeFailed,
+    /// A saved game that could not be restored was moved aside.
+    SaveMovedAside,
+    /// Card images failed to download.
+    ImageFailed,
+    /// A game ended stalled.
+    Stall,
+}
+
+impl Kind {
+    /// Every kind.
+    pub const ALL: [Self; 5] = [
+        Self::SaveFailed,
+        Self::ResumeFailed,
+        Self::SaveMovedAside,
+        Self::ImageFailed,
+        Self::Stall,
+    ];
+
+    /// The `kind` the event carries.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::SaveFailed => "save_failed",
+            Self::ResumeFailed => "resume_failed",
+            Self::SaveMovedAside => "save_moved_aside",
+            Self::ImageFailed => "image_failed",
+            Self::Stall => "stall",
+        }
+    }
+
+    fn index(self) -> usize {
+        Self::ALL.iter().position(|&kind| kind == self).unwrap_or(0)
+    }
+}
+
+/// How many times each kind of error happened in the run, which `game_finished` reports.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ErrorCounts([u32; 5]);
+
+impl ErrorCounts {
+    /// How many times `kind` happened.
+    #[must_use]
+    pub fn get(&self, kind: Kind) -> u32 {
+        self.0[kind.index()]
+    }
+}
+
+/// The code a failed write of `kind` (the kinds of `journal::write_failed`) sends: replay 1,
+/// ledger 2, deck 3, table 4, bug 5, settings 6, and 0 for any other.
+#[must_use]
+pub fn write_code(kind: &str) -> u8 {
+    match kind {
+        "replay" => 1,
+        "ledger" => 2,
+        "deck" => 3,
+        "table" => 4,
+        "bug" => 5,
+        "settings" => 6,
+        _ => 0,
+    }
+}
+
+/// The codes of failed writes that the feed has not yet seen. A write fails on whatever thread
+/// writes, so the journal's hook leaves the code here and the feed sends the event.
+#[derive(Clone, Default)]
+struct Writes(Arc<Mutex<Vec<u8>>>);
+
+/// The writes of the run that [`Hooks::start`] began, which [`write_failed`] adds to.
+static WRITES: Mutex<Option<Writes>> = Mutex::new(None);
+
+/// Tells the run's telemetry that a write of `kind` failed. The app's write failure hook calls
+/// it; it does nothing when the run has no telemetry.
+pub fn write_failed(kind: &str) {
+    let writes = WRITES.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(writes) = writes.as_ref() {
+        writes
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(write_code(kind));
+    }
+}
+
+/// What the run has seen of errors: the count and whether the event was sent, for each kind.
+#[derive(Default)]
+struct Errors {
+    counts: ErrorCounts,
+    sent: [bool; 5],
+}
+
+/// The code a stall's `error` event carries.
+fn stall_code(reason: Stall) -> u8 {
+    match reason {
+        Stall::DecisionsPerTurn => 1,
+        Stall::Turns => 2,
+        Stall::StateBasedIterations => 3,
+        Stall::Capacity => 4,
+    }
+}
+
+/// Reports a stall to Sentry as a message with the replay attached. The crash reporter has no
+/// message path yet, so this does nothing until it has one.
+fn report_stall(_reason: Stall) {}
+
 /// The run's telemetry and crash reporter, or neither, the consent last applied to it, whether
 /// the client has been told that it has a destination, and what the start events need to know.
 #[expect(
@@ -83,6 +203,8 @@ pub struct Hooks {
     low_memory: bool,
     /// The display's refresh rate, once the host has opened.
     display_hz: f32,
+    errors: Errors,
+    writes: Writes,
 }
 
 impl Hooks {
@@ -99,6 +221,8 @@ impl Hooks {
             tier: None,
             low_memory: false,
             display_hz: 0.0,
+            errors: Errors::default(),
+            writes: Writes::default(),
         }
     }
 
@@ -130,7 +254,10 @@ impl Hooks {
                 facts.set_locale(settings.locale.word());
             }
         });
+        let writes = Writes::default();
+        *WRITES.lock().unwrap_or_else(PoisonError::into_inner) = Some(writes.clone());
         let hooks = Self {
+            writes,
             telemetry: Some(telemetry),
             _reporter: reporter,
             consent,
@@ -222,6 +349,11 @@ impl Hooks {
     /// display's size, low memory, and a phone's suspension, after which the system may end the
     /// app without a word, so that the run counts as ended cleanly until it resumes.
     pub fn input(&mut self, input: &Input) {
+        self.send_write_failures();
+        if matches!(input, Input::Failure(Failure::SaveNotRestored)) {
+            self.note(Kind::ResumeFailed, 1, 1);
+            self.note(Kind::SaveMovedAside, 1, 1);
+        }
         let Some(telemetry) = &self.telemetry else {
             return;
         };
@@ -285,6 +417,7 @@ impl Hooks {
     /// A frame was drawn in `tier`: sends `app_started` after the first frame shown, and
     /// `tier_changed` when the tier or the rate changed since the frame before.
     pub fn frame(&mut self, tier: Tier, ticked: &Ticked) {
+        self.send_write_failures();
         let Some(telemetry) = &self.telemetry else {
             return;
         };
@@ -315,6 +448,55 @@ impl Hooks {
                 format!("{}hz", hz.round()),
             );
             telemetry.record(&changed(&from, &to, "rate_rule"));
+        }
+    }
+
+    /// How many times each kind of error happened in this run.
+    #[must_use]
+    pub fn errors_seen(&self) -> ErrorCounts {
+        self.errors.counts
+    }
+
+    /// The game ended with `outcome`, and the asset workers have counted `images_failed`
+    /// failed downloads since the last game: sends `image_failed` for a bad network and
+    /// `stall` for a stalled game.
+    pub fn game_over(&mut self, outcome: &OutcomeView, images_failed: u64) {
+        self.send_write_failures();
+        if images_failed > 0 {
+            self.note(
+                Kind::ImageFailed,
+                1,
+                u32::try_from(images_failed).unwrap_or(u32::MAX),
+            );
+        }
+        if let OutcomeView::Stalled { reason } = outcome {
+            self.note(Kind::Stall, stall_code(*reason), 1);
+            report_stall(*reason);
+        }
+    }
+
+    /// Sends the events for writes that failed since the last call.
+    fn send_write_failures(&mut self) {
+        let codes =
+            std::mem::take(&mut *self.writes.0.lock().unwrap_or_else(PoisonError::into_inner));
+        for code in codes {
+            self.note(Kind::SaveFailed, code, 1);
+        }
+    }
+
+    /// Counts `times` occurrences of `kind` and sends its event if this run has not yet.
+    fn note(&mut self, kind: Kind, code: u8, times: u32) {
+        let index = kind.index();
+        let count = &mut self.errors.counts.0[index];
+        *count = count.saturating_add(times);
+        if std::mem::replace(&mut self.errors.sent[index], true) {
+            return;
+        }
+        if let Some(telemetry) = &self.telemetry {
+            telemetry.record(&Event::Error {
+                kind: kind.name().to_owned(),
+                code: code.to_string(),
+            });
         }
     }
 
