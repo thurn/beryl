@@ -358,9 +358,9 @@ impl Client {
                 .map(|side| played.is_some_and(|view| view.players.at(side).companion.is_some()));
             let companions_changed = self.features.shown_companions != companions;
             self.features.shown_companions = companions;
-            let plates = game_hud::hud::badges::plates_held(played);
-            let plates_changed = self.features.shown_plates != plates;
-            self.features.shown_plates = plates;
+            let emblems = game_hud::hud::badges::emblems_held(played);
+            let emblems_changed = self.features.shown_emblems != emblems;
+            self.features.shown_emblems = emblems;
             if let Some(side) = self.features.companion_inspected
                 && played.is_none_or(|view| view.players.at(side).companion.is_none())
             {
@@ -368,7 +368,7 @@ impl Client {
             }
             let was_opening = self.features.opening.shown || self.show.table().hand_away();
             if companions_changed
-                || plates_changed
+                || emblems_changed
                 || was_opening
                 || played.is_some_and(game_hud::screens::opening::in_opening)
             {

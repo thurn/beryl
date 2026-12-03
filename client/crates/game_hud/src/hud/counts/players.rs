@@ -120,7 +120,6 @@ fn inspect_counters(view: &PlayerView, side: Side, input: &HudIn) -> Option<Elem
         .iter()
         .filter(|counter| counter.count != 0)
         .map(|counter| format!("{} {}", counter.count, counter.name))
-        .chain(completed_dungeons(player.completed_dungeons))
         .collect::<Vec<_>>();
     (!listed.is_empty()).then(|| {
         let name = match side {
@@ -152,16 +151,6 @@ fn inspect_counters(view: &PlayerView, side: Side, input: &HudIn) -> Option<Elem
         ));
         target
     })
-}
-
-/// The count of dungeons a player has completed (CR 309.7), as the inspection of their life
-/// total lists it beside their counters, once they have completed one.
-fn completed_dungeons(count: u8) -> Option<String> {
-    match count {
-        0 => None,
-        1 => Some("1 dungeon completed".to_owned()),
-        _ => Some(format!("{count} dungeons completed")),
-    }
 }
 
 /// The middle of `side`'s core in a window, in logical points: where the life total and the

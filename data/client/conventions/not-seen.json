@@ -243,16 +243,6 @@
       "recording": "leyline-of-the-void/a-leyline-of-the-void-in-the-opponents-opening-hand-begins-on-their-side",
       "at": "end",
       "shows": "card \"Leyline of the Void\" #278 battlefield.theirs.others"
-    },
-    "A dungeon": {
-      "recording": "caves-of-chaos-adventurer/forge-leads-to-arena-which-goads-a-creature",
-      "at": "end",
-      "shows": "region \"Your Undercity\""
-    },
-    "The initiative": {
-      "recording": "caves-of-chaos-adventurer/forge-leads-to-arena-which-goads-a-creature",
-      "at": "end",
-      "shows": "region \"The Initiative\""
     }
   }
 }

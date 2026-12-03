@@ -17,18 +17,11 @@
 //! nothing beside the avatar or along the edge, so this is the designation badge reused, as
 //! "Not seen in Arena" in `data/ui-conventions.json` lists. Emblems are read from the view at
 //! rest after the last script to end (`HudIn::played`).
-//!
-//! The initiative (CR 725) gets a badge of the monarch's kind with a banner on it. A dungeon in
-//! its owner's command zone (CR 309.2b) gets a plate after their emblems, showing the dungeon's
-//! card and, beside it, the number of the room their venture marker is on in the gold plate a
-//! Saga's current chapter wears. Its tip shows the room's name over the card at full size. No
-//! recording shows either, so both are built from these pieces ("The initiative" and "A
-//! dungeon" under "Not seen in Arena"). The plate fades out when a completed dungeon leaves.
 
-use beryl_protocol::protocol::{DungeonView, PlayerDesignation, PlayerView, Side};
+use beryl_protocol::protocol::{PlayerDesignation, PlayerView, Side};
 use glam::Vec2;
 use kit_base::pose::Curve;
-use kit_base::tokens::{badge as badge_tokens, color, size, space, type_style};
+use kit_base::tokens::{color, size, space, type_style};
 use kit_frame::frame::Role;
 use kit_ui::element::{
     Align, Anchor, Element, Justify, LayerDepth, Position, Presence, Shown, Timing, TipPlacement,
@@ -40,9 +33,8 @@ use kit_ui::widgets::{hover_tip, tip_label};
 use super::HudIn;
 
 /// The designations that have a badge. Protection from everything is drawn on the life orb
-/// instead (`avatar_glow::protection`). The initiative's badge stands where the monarch's does,
-/// after it when one player holds both.
-const SHOWN: [PlayerDesignation; 2] = [PlayerDesignation::Monarch, PlayerDesignation::Initiative];
+/// instead (`avatar_glow::protection`). The initiative's place has not been studied in Arena.
+const SHOWN: [PlayerDesignation; 1] = [PlayerDesignation::Monarch];
 
 /// The player who holds `designation` in `badges` (`HudIn::badges`), if one does.
 fn holder_of(badges: [u8; 2], designation: PlayerDesignation) -> Option<Side> {
@@ -66,29 +58,12 @@ pub fn held<'a>(held_by: impl Fn(Side) -> Option<&'a [PlayerDesignation]>) -> [u
     })
 }
 
-/// What each player's plates after their designation badges show in one view: how many
-/// emblems they have, and the room their venture marker is on with the number of rooms in its
-/// dungeon.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Plates {
-    emblems: usize,
-    dungeon: Option<(u8, usize)>,
-}
-
-/// Each player's [`Plates`] in `played`, the view at rest after the last script to end, so that
-/// the client builds the screen again when an emblem is added or a venture marker moves.
+/// How many emblems each player has in `played`, the view at rest after the last script to
+/// end, so that the client builds the screen again when one is added.
 #[must_use]
-pub fn plates_held(played: Option<&PlayerView>) -> [Plates; 2] {
-    [Side::You, Side::Opponent].map(|side| {
-        played.map_or(Plates::default(), |view| {
-            let state = view.players.at(side);
-            Plates {
-                emblems: state.emblems.len(),
-                dungeon: (state.dungeon.as_ref())
-                    .map(|dungeon| (dungeon.room, dungeon.rooms.len())),
-            }
-        })
-    })
+pub fn emblems_held(played: Option<&PlayerView>) -> [usize; 2] {
+    [Side::You, Side::Opponent]
+        .map(|side| played.map_or(0, |view| view.players.at(side).emblems.len()))
 }
 
 /// Each name among `side`'s emblems in `view`, in the order they first got one, with how many
@@ -104,8 +79,7 @@ fn emblems(view: &PlayerView, side: Side) -> Vec<(&str, usize)> {
     named
 }
 
-/// The cards the badges' tips show at full size: the designations', the emblems' and the
-/// dungeons'.
+/// The cards the badges' tips show at full size: the designations' and the emblems'.
 pub fn faces(input: &HudIn<'_>) -> impl Iterator<Item = FaceId> {
     let (faces, badges) = (input.faces, input.badges);
     let designations = (SHOWN.into_iter())
@@ -115,15 +89,11 @@ pub fn faces(input: &HudIn<'_>) -> impl Iterator<Item = FaceId> {
         .flat_map(|view| [Side::You, Side::Opponent].map(|side| &view.players.at(side).emblems))
         .flatten()
         .filter_map(move |name| faces?.find(name));
-    let dungeons = (input.played.into_iter())
-        .flat_map(|view| [Side::You, Side::Opponent].map(|side| &view.players.at(side).dungeon))
-        .flatten()
-        .filter_map(move |dungeon| faces?.find(&dungeon.name));
-    designations.chain(emblems).chain(dungeons)
+    designations.chain(emblems)
 }
 
 /// The badges of the designations held as the table shows them, and of each player's emblems
-/// and dungeon after them.
+/// after them.
 #[must_use]
 pub fn furniture(input: &HudIn<'_>) -> Option<Element> {
     let mut badges: Vec<Element> = Vec::new();
@@ -144,12 +114,6 @@ pub fn furniture(input: &HudIn<'_>) -> Option<Element> {
             badges.extend(badge(input, Shows::Emblem(name, count), side, along)?);
             along += 1;
         }
-        let dungeon = input
-            .played
-            .and_then(|view| view.players.at(side).dungeon.as_ref());
-        if let Some(dungeon) = dungeon {
-            badges.extend(badge(input, Shows::Dungeon(dungeon), side, along)?);
-        }
     }
     if badges.is_empty() {
         return None;
@@ -167,13 +131,11 @@ pub fn furniture(input: &HudIn<'_>) -> Option<Element> {
     Some(stage)
 }
 
-/// What a badge shows: a designation, the emblems of one name and how many there are, or a
-/// dungeon and the room its owner's venture marker is on.
+/// What a badge shows: a designation, or the emblems of one name and how many there are.
 #[derive(Clone, Copy)]
 enum Shows<'a> {
     Designation(PlayerDesignation),
     Emblem(&'a str, usize),
-    Dungeon(&'a DungeonView),
 }
 
 /// The badge of what `shows`, which `side` holds, `along` badges along from the designation
@@ -188,14 +150,9 @@ fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Optio
         area.x -= step;
     }
     let tuning = input.data.flat.badge;
-    let title = match shows {
-        Shows::Designation(designation) => designation.title(),
-        Shows::Emblem(title, _) => title,
-        Shows::Dungeon(dungeon) => &dungeon.name,
-    };
     let (title, name) = match shows {
-        Shows::Designation(_) => (title, title.to_owned()),
-        Shows::Emblem(..) | Shows::Dungeon(_) => (
+        Shows::Designation(designation) => (designation.title(), designation.title().to_owned()),
+        Shows::Emblem(title, _) => (
             title,
             match side {
                 Side::You => format!("Your {title}"),
@@ -222,19 +179,9 @@ fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Optio
         .position(Position::Absolute)
         .inset([Some(area.y), None, None, Some(area.x)])
         .passes(false);
-    let mark = area.height * tuning.crown;
     plate = match shows {
-        Shows::Designation(PlayerDesignation::Initiative) => {
-            plate.child(crate::art::initiative::banner(mark))
-        }
-        Shows::Designation(_) => plate.child(crate::art::crown::crown(mark)),
+        Shows::Designation(_) => plate.child(crate::art::crown::crown(area.height * tuning.crown)),
         Shows::Emblem(_, count) => plate.children(emblem(input, face, area.height, count)),
-        Shows::Dungeon(dungeon) => {
-            plate.style.leave = plate.style.enter;
-            plate
-                .child(picture(input, face, area.height))
-                .child(room_mark(dungeon.room, mark))
-        }
     };
     plate.layer_depth = LayerDepth::AboveCards;
     slides(
@@ -253,11 +200,7 @@ fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Optio
             },
         },
     );
-    let room = match shows {
-        Shows::Dungeon(dungeon) => dungeon.rooms.get(usize::from(dungeon.room)),
-        _ => None,
-    };
-    let mut preview = inspection(input, title, room.map(String::as_str), face).passes(true);
+    let mut preview = inspection(input, title, face).passes(true);
     preview.name = tip.name;
     preview.anchor = tip.anchor;
     Some([plate, preview])
@@ -267,23 +210,9 @@ fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Optio
 /// the word "Emblem" while the card has no face, and "x2" after it for two of the same name, as
 /// a pile of lands counts its cards.
 fn emblem(input: &HudIn<'_>, face: Option<FaceId>, height: f32, count: usize) -> Vec<Element> {
-    let count = (count > 1).then(|| {
-        text(&format!("x{count}"))
-            .style(type_style::TIP)
-            .color(color::TEXT)
-            .passes(true)
-    });
-    std::iter::once(picture(input, face, height))
-        .chain(count)
-        .collect()
-}
-
-/// The card `face` on a plate `height` points tall, as tall as the plate less its border, or
-/// the word "Emblem" while the card has no face.
-fn picture(input: &HudIn<'_>, face: Option<FaceId>, height: f32) -> Element {
     let card = input.profile.card();
     let tall = height - 2.0 * (size::MENU_BORDER + space::S);
-    face.map_or_else(
+    let picture = face.map_or_else(
         || {
             text("Emblem")
                 .style(type_style::TIP)
@@ -298,52 +227,14 @@ fn picture(input: &HudIn<'_>, face: Option<FaceId>, height: f32) -> Element {
             element.shows = Some(Shown::Face(face, FaceSize::Board));
             element
         },
-    )
-}
-
-/// The mark of the room at place `room` of a dungeon, `height` points tall: its number from
-/// the top as a Roman numeral on the gold plate a Saga's current chapter wears
-/// (`game_table::table::badges::saga`).
-fn room_mark(room: u8, height: f32) -> Element {
-    let mut mark = Element::new(Role::Region)
-        .name("venture marker")
-        .height(height)
-        .radius(height / 2.0)
-        .background(color::GOLD)
-        .border((badge_tokens::PLAQUE_BORDER, size::MENU_BORDER))
-        .align_items(Align::Center)
-        .justify_content(Justify::Center)
-        .passes(true)
-        .child(
-            text(&roman(room.saturating_add(1)))
-                .style(type_style::TIP)
-                .color(badge_tokens::PLAQUE_INK)
-                .passes(true),
-        );
-    mark.style.padding = [0.0, space::S, 0.0, space::S];
-    mark
-}
-
-/// `number` in Roman numerals, as a Saga numbers its chapters.
-fn roman(mut number: u8) -> String {
-    let mut out = String::new();
-    for (value, letters) in [
-        (100, "C"),
-        (90, "XC"),
-        (50, "L"),
-        (40, "XL"),
-        (10, "X"),
-        (9, "IX"),
-        (5, "V"),
-        (4, "IV"),
-        (1, "I"),
-    ] {
-        while number >= value {
-            number -= value;
-            out.push_str(letters);
-        }
-    }
-    out
+    );
+    let count = (count > 1).then(|| {
+        text(&format!("x{count}"))
+            .style(type_style::TIP)
+            .color(color::TEXT)
+            .passes(true)
+    });
+    std::iter::once(picture).chain(count).collect()
 }
 
 /// Gives `element` and everything in it the same slide, since the layer slides each node that
@@ -355,9 +246,8 @@ fn slides(element: &mut Element, timing: Timing) {
     }
 }
 
-/// The designation's card, as Arena opens "The Monarch" over its badge, under its title, with
-/// the name of the `room` a dungeon's venture marker is on between them, on its gold plate.
-fn inspection(input: &HudIn<'_>, title: &str, room: Option<&str>, face: Option<FaceId>) -> Element {
+/// The designation's card, as Arena opens "The Monarch" over its badge, under its title.
+fn inspection(input: &HudIn<'_>, title: &str, face: Option<FaceId>) -> Element {
     let available = input.profile.window().size.width - 2.0 * space::M;
     let width = available.min(size::VIEWER_MIN_WIDTH / 2.0);
     let card = input.profile.card();
@@ -378,19 +268,6 @@ fn inspection(input: &HudIn<'_>, title: &str, room: Option<&str>, face: Option<F
         column()
             .gap(space::S)
             .child(text(title).style(type_style::TIP).color(color::TEXT))
-            .children(room.map(|room| {
-                Element::new(Role::Region)
-                    .padding(space::S)
-                    .radius(size::TIP_RADIUS)
-                    .background(color::GOLD)
-                    .passes(true)
-                    .child(
-                        text(room)
-                            .style(type_style::TIP)
-                            .color(badge_tokens::PLAQUE_INK)
-                            .passes(true),
-                    )
-            }))
             .children(face),
     )
 }

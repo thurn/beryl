@@ -977,18 +977,6 @@ recordings do not show them.
   does. The viewer closes when dismissed or when the prompt it was opened under
   ends. Cards fly to the pile and fan back out with the motions a row already
   has. Arena's recordings show no row this crowded.
-- **A dungeon.** A dungeon in a player's command zone gets a plate in the place
-  of their designation badges, after their emblems. The plate shows the
-  dungeon's card and, beside it, the number of the room their venture marker is
-  on, from the top, as a Roman numeral on the gold plate a Saga's current
-  chapter wears. The plate's tip shows that room's name on the same gold over
-  the card at full size. A venture into a room that leads to more than one asks
-  "Choose a room", each option a room's name and text. A room's ability goes on
-  the stack as the dungeon's card wearing a plate with the room's name and text.
-  A completed dungeon's plate fades out as the dungeon leaves, and the
-  inspection of its owner's life total then lists how many dungeons they have
-  completed. No recording shows a dungeon, a venture or Caves of Chaos
-  Adventurer.
 - **A free mulligan.** In a shared-deck game, when a player's opening hand
   qualifies before a regular mulligan, the mode mulligan prompt shows "Free
   Mulligan" in place of "Mulligan" above the primary "Keep 7" button. Taking it
@@ -1242,11 +1230,6 @@ recordings do not show them.
   it. On a phone it takes a band of its own above the screen, so it covers no
   control. It is built from the panel of the word that refuses a click at
   sorcery speed.
-- **The initiative.** The player who has the initiative gets a badge of the
-  monarch's kind, with a gold banner on it, in the place of their designation
-  badges, after the monarch's when they hold both. It glides to the other
-  player's half when the initiative changes hands, and its tip shows the card
-  "The Initiative" at full size. No recording shows the initiative.
 - **The opponent's draws and discards.** A card the opponent draws flies face
   down from their library to their hand, as long as any card flies and never
   spinning round on the way. One they discard flies to their graveyard and turns
