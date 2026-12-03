@@ -126,11 +126,6 @@ const UNREACHED: &[(&str, &str)] = &[
          which no generated position has; the card's hand-written scenarios meld the pair",
     ),
     (
-        "Glacial Chasm: ability 3 (Replacement)",
-        "it prevents damage dealt to its controller, and generated positions deal no damage to a \
-         player; the card's hand-written scenarios deal damage with Lightning Bolt and Hill Giant",
-    ),
-    (
         "Hardened Scales: ability 0 (Replacement)",
         "it replaces +1/+1 counters put on a creature, and no prop or generated position puts \
          any; the rules library's scenarios for the card put them with The Wandering Emperor and \
