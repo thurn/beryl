@@ -147,7 +147,7 @@ const STARTUP_RUNS: i64 = 200;
 
 /// What starting one of a family's commands costs, estimated by [`score::startup`] from its
 /// newest commands that stored a result, in each unit they were measured in.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Startup {
     /// Billions of instructions, from the commands whose machine counted them.
     pub billions: Option<f64>,
@@ -165,12 +165,21 @@ impl Startup {
     }
 }
 
+/// `family`'s start-up as upkeep last measured it ([`super::startups`]), or measured now for a
+/// family it has not measured yet.
+pub fn startup(conn: &Connection, family: &str) -> Result<Startup> {
+    match super::startups::stored(conn, family)? {
+        Some(startup) => Ok(startup),
+        None => measure_startup(conn, family),
+    }
+}
+
 /// Estimates `family`'s start-up from its newest commands. A command's size is the number of
 /// results in the cache that name its record, which undercounts a command whose results a later
 /// run replaced; the estimate's bound by the cheap commands' cost keeps that from inflating it.
 /// The results are found by the family prefix of their check names, which the primary key
 /// orders, so only the family's own results are read.
-pub fn startup(conn: &Connection, family: &str) -> Result<Startup> {
+pub fn measure_startup(conn: &Connection, family: &str) -> Result<Startup> {
     let mut select = conn.prepare_cached(
         "SELECT r.instructions, r.cpu_s, r.wall_s, n.checks FROM records r
          JOIN (SELECT record, count(*) AS checks FROM results

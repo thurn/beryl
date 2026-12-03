@@ -44,6 +44,8 @@
 //! - once an hour, measures each machine's speed from the last week's check records, which
 //!   dispatch uses to send work that holds `master` back to the fastest machine
 //!   (`ignite_store::hub::machine_speeds`);
+//! - once an hour, measures each family's start-up, which requests read instead of measuring
+//!   it themselves (`ignite_store::hub::startups`);
 //! - takes an hourly snapshot of the database without its caches and measurements, and a daily
 //!   export ([`backup`]).
 //!
@@ -492,6 +494,10 @@ fn delete_expired(conn: &Connection, now: Timestamp, steps: &mut Steps, report: 
     steps.keep(
         "machine_speeds::refresh",
         ignite_store::hub::machine_speeds::refresh(conn, now).map(|_| ()),
+    );
+    steps.keep(
+        "startups::refresh",
+        ignite_store::hub::startups::refresh(conn, now).map(|_| ()),
     );
     steps.keep(
         "transcripts::delete_expired",
