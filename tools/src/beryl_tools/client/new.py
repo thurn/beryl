@@ -384,7 +384,7 @@ def add_verb(files: Files, _: argparse.Namespace) -> None:
         )
     files.insert(
         script / "text.rs",
-        "            Act::Dwell { subject } =>",
+        "            Act::Dwell { subject, .. } =>",
         f'            Act::{variant} {{ subject }} => write!(f, "{{verb}} {{subject}}"),\n',
     )
     files.insert(
