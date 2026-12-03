@@ -520,6 +520,7 @@ dependencies = [
  "kit_frame",
  "kit_probe",
  "kit_ui",
+ "libc",
  "log",
  "ndk-sys",
  "objc2-quartz-core 0.3.2",

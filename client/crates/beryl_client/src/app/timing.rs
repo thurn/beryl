@@ -66,3 +66,27 @@ pub(super) fn legacy_frame(log: &mut FrameLog, client: &Client, ticked: &Ticked,
     };
     log.frame(ticked, &verbs, searching);
 }
+
+/// Journals the time from process start to the first presented frame, once, in the shape of the
+/// telemetry event's `first_frame_ms` field.
+pub(super) fn first_frame() {
+    if let Some(ms) = crate::field::first_frame_ms() {
+        beryl_session::journal::info(
+            "field",
+            "first_frame",
+            serde_json::json!({ "first_frame_ms": ms }),
+        );
+    }
+}
+
+/// Journals the peak resident memory at the end of a game, in the shape of the telemetry event's
+/// `peak_memory_bytes` field. Nothing is written where the system does not report it.
+pub(super) fn game_over() {
+    if let Some(bytes) = crate::field::peak_memory_bytes() {
+        beryl_session::journal::info(
+            "field",
+            "game_over",
+            serde_json::json!({ "peak_memory_bytes": bytes }),
+        );
+    }
+}

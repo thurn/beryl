@@ -8,6 +8,7 @@ pub mod bugs;
 pub mod cards;
 mod data;
 pub mod ffi;
+pub mod field;
 pub mod fixture;
 pub mod frame_log;
 pub mod frame_trace;

@@ -196,6 +196,7 @@ impl AppFeed {
                         u32::from(update.view.turn.number),
                     );
                 }
+                timing::game_over();
                 println!("{GAME_OVER}");
             }
         }
@@ -336,6 +337,7 @@ impl Feed for AppFeed {
         }
         if !self.shown_first && ticked.shown.is_some() {
             self.shown_first = true;
+            timing::first_frame();
             // One short line, once, which `just client smoke` waits for.
             println!("{FIRST_SHOWN} at {:.1} ms", ticked.tick as f64 / 1e6);
         }
