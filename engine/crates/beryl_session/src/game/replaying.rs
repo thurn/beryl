@@ -222,11 +222,8 @@ impl Game {
         match game.replay_log(file, &mut checks, false) {
             Ok(()) => {}
             Err(SessionError::BadReplay { reason }) => {
-                let (rebuilt, stop_at_checkpoint) = checks.rebuild(
-                    file,
-                    game.board.elapsed_turns(),
-                    reason,
-                )?;
+                let (rebuilt, stop_at_checkpoint) =
+                    checks.rebuild(file, game.board.elapsed_turns(), reason)?;
                 game = Game::begin(cards, &rebuilt, session, budget)?;
                 game.replay_log(&rebuilt, &mut Checks::new(&rebuilt), stop_at_checkpoint)?;
             }
