@@ -283,6 +283,22 @@ impl Live {
         }
     }
 
+    /// The same sessions, which upload each finished game's replay through `replays` when the
+    /// game is over and its replay is saved (`Sessions::with_finished`). The telemetry reads
+    /// and gzips the file on the game's thread and spools it only while gameplay logs are on.
+    #[must_use]
+    pub fn uploading(self, replays: Option<beryl_telemetry::Replays>) -> Self {
+        let Some(replays) = replays else {
+            return self;
+        };
+        Self {
+            sessions: self.sessions.with_finished(move |path| {
+                replays.upload(path);
+            }),
+            ..self
+        }
+    }
+
     /// The same sessions, whose start screen offers the agents `names` before the session's
     /// own, so that its games are played against the first of them in place of the champion.
     /// A name no agent has is left out.

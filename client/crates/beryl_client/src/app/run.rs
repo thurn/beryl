@@ -205,10 +205,15 @@ fn finish_run(log: Option<Logged>, hosted: Result<(), String>) -> Result<Finishe
 /// The session thread, or with `--fixture` the recording. With `--agent`, the session starts a
 /// fresh game that the agent plays for the viewer, and keeps no replay or ledger, so that
 /// neither app has an unfinished game of it to resume. With `--replay`, it resumes that file's
-/// game and likewise keeps none.
+/// game and likewise keeps none. Each finished game's replay is uploaded through `replays`, the
+/// run's telemetry, which a run nobody plays has none of.
 // Only the recording can fail to start, and only a build with `tools` has one.
 #[cfg_attr(not(feature = "tools"), expect(clippy::unnecessary_wraps))]
-pub(super) fn source(options: &Options, inbox: Inbox) -> Result<Source, String> {
+pub(super) fn source(
+    options: &Options,
+    inbox: Inbox,
+    replays: Option<beryl_telemetry::Replays>,
+) -> Result<Source, String> {
     #[cfg(feature = "tools")]
     if let Some(name) = &options.fixture {
         return Fixture::new(name, Side::You).map(|fixture| Source::Fixture(Box::new(fixture)));
@@ -234,7 +239,7 @@ pub(super) fn source(options: &Options, inbox: Inbox) -> Result<Source, String> 
         {
             let inbox = inbox.clone();
             move || {
-                let mut live = Live::new(data, inbox).offering(&offer);
+                let mut live = Live::new(data, inbox).offering(&offer).uploading(replays);
                 if let Some(path) = resume {
                     live = live.resuming(path);
                 }

@@ -9,4 +9,5 @@ mod events;
 mod harness;
 mod identity;
 mod kinds;
+mod replays;
 mod retry;

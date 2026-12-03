@@ -24,6 +24,7 @@ pub mod identity;
 pub mod journal;
 pub mod minidump;
 pub mod receipt;
+pub mod replay;
 pub mod spool;
 pub mod state;
 pub mod uploader;
@@ -46,6 +47,7 @@ pub use crate::facts::Facts;
 pub use crate::identity::InstallId;
 pub use crate::journal::{Journal, Level};
 pub use crate::receipt::{Receipt, receipts};
+pub use crate::replay::Replays;
 pub use crate::spool::{Caps, Entry, Headers, Item, Kind, Spool};
 pub use crate::state::State;
 pub use crate::uploader::{Outcome, Sender, Senders};
@@ -267,13 +269,7 @@ impl Telemetry {
     /// Queues an item to be written to the spool and sent, and says whether it was queued: not
     /// when consent forbids its kind or its kind has no destination.
     pub fn spool(&self, kind: Kind, headers: Headers, body: Vec<u8>) -> bool {
-        let inner = &*self.inner;
-        if !inner.consent.get().may_write(kind) || !destination_on(&inner.urls, kind) {
-            return false;
-        }
-        lock(&inner.pending).items.push((kind, headers, body));
-        inner.wake();
-        true
+        self.inner.spool(kind, headers, body)
     }
 
     /// Applies a new consent at once: forgets queued events and items it forbids, deletes the
@@ -377,6 +373,21 @@ impl Inner {
             signal: Mutex::new(Signal::default()),
             wake: Condvar::new(),
         })
+    }
+
+    /// Whether consent allows writing `kind` and it has a destination.
+    fn may_spool(&self, kind: Kind) -> bool {
+        self.consent.get().may_write(kind) && destination_on(&self.urls, kind)
+    }
+
+    /// [`Telemetry::spool`].
+    fn spool(&self, kind: Kind, headers: Headers, body: Vec<u8>) -> bool {
+        if !self.may_spool(kind) {
+            return false;
+        }
+        lock(&self.pending).items.push((kind, headers, body));
+        self.wake();
+        true
     }
 
     /// Makes or reads the install id while either switch is on, and deletes it when both are

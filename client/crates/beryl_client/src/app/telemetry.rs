@@ -349,6 +349,12 @@ impl Hooks {
         self.telemetry.as_ref()
     }
 
+    /// The handle that uploads finished games' replays, when the run has telemetry.
+    #[must_use]
+    pub fn replays(&self) -> Option<beryl_telemetry::Replays> {
+        self.telemetry.as_ref().map(Telemetry::replays)
+    }
+
     /// Whether the run before this one ended cleanly, as `app_started` reports it.
     #[must_use]
     pub fn last_run_clean(&self) -> bool {

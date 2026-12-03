@@ -149,7 +149,7 @@ impl AppFeed {
         {
             self.live = run::start_live(inbox.clone());
         }
-        self.source = Some(run::source(options, inbox)?);
+        self.source = Some(run::source(options, inbox, self.telemetry.replays())?);
         Ok(())
     }
 

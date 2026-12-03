@@ -97,6 +97,7 @@ pub(crate) fn surface_live_feed(
     journal::open_player_dirs(&dirs);
     journal::report_write_failures(inbox.clone());
     let telemetry = telemetry::Hooks::for_surface(dirs.data.clone(), stand_in.is_some());
+    let replays = telemetry.replays();
     let resolved = stand_in.map(|stand_in| {
         let deck = stand_in
             .deck
@@ -146,7 +147,7 @@ pub(crate) fn surface_live_feed(
         {
             let inbox = inbox.clone();
             move || {
-                let live = Live::new(Some(dirs), inbox);
+                let live = Live::new(Some(dirs), inbox).uploading(replays);
                 match resolved {
                     Some((agent, deck, opponent, seed)) => live
                         .with_stand_in(&agent, Some(&deck), Some(&opponent), Some(seed))

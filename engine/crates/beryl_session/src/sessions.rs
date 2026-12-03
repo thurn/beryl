@@ -90,6 +90,9 @@ type OnStopped = dyn Fn(SessionId) + Send + Sync;
 /// What [`Sessions::with_moves`] registers.
 type OnMoves = dyn Fn(SessionId, &AgentMove) + Send + Sync;
 
+/// What [`Sessions::with_finished`] registers.
+type OnFinished = dyn Fn(&Path) + Send + Sync;
+
 /// The game in progress, if any, and every view it emits, sent to one callback.
 pub struct Sessions {
     /// The cards every game in these sessions is played with.
@@ -108,6 +111,8 @@ pub struct Sessions {
     stopped: Option<Arc<OnStopped>>,
     /// Called with each of the agent's decisions as a game records it ([`Sessions::with_moves`]).
     on_moves: Option<Arc<OnMoves>>,
+    /// Called with a game's replay file once the game is over ([`Sessions::with_finished`]).
+    finished: Option<Arc<OnFinished>>,
     /// The latest view emitted, of whichever game emitted last.
     latest: Arc<Mutex<Option<GameUpdate>>>,
     budget: Budget,
@@ -173,6 +178,7 @@ impl Sessions {
             current: Arc::default(),
             stopped: None,
             on_moves: None,
+            finished: None,
             latest: Arc::default(),
             budget: Budget::DEFAULT,
             inline: false,
@@ -259,6 +265,18 @@ impl Sessions {
     #[must_use]
     pub fn with_ledger(mut self, path: PathBuf) -> Self {
         self.ledger = Some(Arc::new(Ledger::new(path)));
+        self
+    }
+
+    /// Calls `finished` with the path of a game's replay file once, on the game's thread, when
+    /// the game is over and its final replay has been written there. Only a game that saves
+    /// its replay among these sessions' replays and that the human plays themselves is
+    /// reported: not a prepared or review game, a game a stand-in plays, or a replay resumed
+    /// from elsewhere (`Sessions::resume_replay`). A game that was already over when the app
+    /// found it is not resumed, so it is not reported again.
+    #[must_use]
+    pub fn with_finished(mut self, finished: impl Fn(&Path) + Send + Sync + 'static) -> Self {
+        self.finished = Some(Arc::new(finished));
         self
     }
 
@@ -498,12 +516,20 @@ impl Sessions {
         // Weak, so that dropping these sessions still drops the game and stops its thread.
         let forget = Arc::downgrade(&self.current);
         let stopped = self.stopped.clone();
+        let finished = match (&self.finished, &replay) {
+            (Some(finished), Some(_)) if seeded && stand_in.is_none() => {
+                let finished = Arc::clone(finished);
+                Some(Box::new(move |path: &Path| finished(path)) as crate::session::Finished)
+            }
+            _ => None,
+        };
         let game = GameSession::start(
             game,
             first,
             replay,
             latest_replay.clone(),
             ledger,
+            finished,
             Box::new(move |session| {
                 if let Some(current) = Weak::upgrade(&forget) {
                     current

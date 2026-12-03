@@ -135,7 +135,9 @@ fn a_resumed_game_keeps_its_callers_search_budget() {
 fn a_scripted_human_plays_a_whole_game_and_its_replay_reproduces_it() {
     let dir = std::env::temp_dir().join(format!("beryl-session-{}", std::process::id()));
     let (sent, views) = channel();
-    let sessions = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap());
+    let (finished, reported) = finished_files();
+    let sessions = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap())
+        .with_finished(finished);
     let session = sessions
         .start_game(
             &StartGame {
@@ -220,10 +222,17 @@ fn a_scripted_human_plays_a_whole_game_and_its_replay_reproduces_it() {
 
     let replays: Vec<_> = std::fs::read_dir(&dir).unwrap().collect();
     assert_eq!(replays.len(), 1, "one replay file per game");
-    let file = ReplayFile::load(&replays[0].as_ref().unwrap().path(), &CARDS).unwrap();
+    let path = replays[0].as_ref().unwrap().path();
+    let file = ReplayFile::load(&path, &CARDS).unwrap();
     assert!(file.log.len() > decisions as usize);
     let (_, replayed) = Game::from_replay(&CARDS, &file, session).unwrap();
     assert_eq!(replayed, last);
+    sessions.close();
+    assert_eq!(
+        *reported.lock().unwrap(),
+        [path],
+        "the end is reported once"
+    );
     std::fs::remove_dir_all(&dir).unwrap();
     // The end says why the loser lost.
     if let Status::Over {
@@ -292,7 +301,9 @@ fn the_latest_view_of_the_game_in_progress_is_kept_for_a_reloaded_ui() {
 fn a_concession_ends_the_game_in_defeat_and_its_replay_reproduces_it() {
     let dir = std::env::temp_dir().join(format!("beryl-concede-{}", std::process::id()));
     let (sent, views) = channel();
-    let sessions = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap());
+    let (finished, reported) = finished_files();
+    let sessions = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap())
+        .with_finished(finished);
     let session = sessions
         .start_game(&start(4, StopsSetting::SMART), None)
         .unwrap();
@@ -327,10 +338,28 @@ fn a_concession_ends_the_game_in_defeat_and_its_replay_reproduces_it() {
     assert_eq!(sessions.choose(id, index), Err(SessionError::NotDeciding));
 
     let replays: Vec<_> = std::fs::read_dir(&dir).unwrap().collect();
-    let file = ReplayFile::load(&replays[0].as_ref().unwrap().path(), &CARDS).unwrap();
+    let path = replays[0].as_ref().unwrap().path();
+    let file = ReplayFile::load(&path, &CARDS).unwrap();
     let (_, replayed) = Game::from_replay(&CARDS, &file, session).unwrap();
     assert_eq!(replayed.status, over.status);
+    // The game's end was reported once, with the file that holds it.
+    sessions.close();
+    assert_eq!(*reported.lock().unwrap(), [path]);
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A callback for `Sessions::with_finished` and the paths it was called with.
+#[allow(clippy::type_complexity)]
+fn finished_files() -> (
+    impl Fn(&std::path::Path) + Send + Sync + 'static,
+    std::sync::Arc<std::sync::Mutex<Vec<std::path::PathBuf>>>,
+) {
+    let reported = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let into = std::sync::Arc::clone(&reported);
+    (
+        move |path: &std::path::Path| into.lock().unwrap().push(path.to_owned()),
+        reported,
+    )
 }
 
 #[test]
@@ -559,9 +588,15 @@ fn only_an_unfinished_game_that_still_replays_is_resumed() {
     drop(sessions);
     let over = only_replay(&dir);
     let (sent, views) = channel();
-    let sessions = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap());
+    let (finished, reported) = finished_files();
+    let sessions = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap())
+        .with_finished(finished);
     assert_eq!(sessions.resume_latest(), None, "the newest game is over");
     assert_eq!(sessions.current(), None);
+    assert!(
+        reported.lock().unwrap().is_empty(),
+        "an ended game is not reported again"
+    );
 
     // Nor is a newer file that no longer replays: the player starts a new game.
     let mut unknown = ReplayFile::load(&over, &CARDS).unwrap();

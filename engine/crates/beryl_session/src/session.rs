@@ -7,6 +7,7 @@
 //! on to the human's next decision before it returns, through the same code the thread runs.
 
 use std::any::Any;
+use std::cell::Cell;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -103,6 +104,10 @@ enum Command {
 /// A game that ends any other way (it is over, replaced, conceded or detached) never calls it.
 pub(crate) type Stopped = Box<dyn FnOnce(SessionId) + Send>;
 
+/// What a game thread calls once with the path of the game's replay file, after the game is
+/// over and its final replay has been written there ([`crate::Sessions::with_finished`]).
+pub(crate) type Finished = Box<dyn FnOnce(&Path) + Send>;
+
 /// The message a panic was raised with, for the journal.
 fn panic_message(payload: &(dyn Any + Send)) -> String {
     payload
@@ -120,6 +125,8 @@ impl GameSession {
     /// ([`Game::next_view`]), beginning with `first`, the view where the game already stands,
     /// if given (a resumed game's); the replay file at `replay`, if any, is rewritten before
     /// each view at which the human decides or the game ends, and so is `latest`, if given.
+    /// `finished`, if given, is called with that file's path once the game is over and the
+    /// file holds its end.
     /// The game plays on a thread of its own, or with `inline` on the calling thread, which
     /// this call plays to the human's first decision.
     #[allow(clippy::too_many_arguments)]
@@ -129,6 +136,7 @@ impl GameSession {
         replay: Option<PathBuf>,
         latest: Option<LatestReplay>,
         ledger: Option<Arc<Ledger>>,
+        finished: Option<Finished>,
         stopped: Stopped,
         inline: bool,
         emit: impl FnMut(PlayerView) + Send + 'static,
@@ -143,6 +151,7 @@ impl GameSession {
             detached: Arc::clone(&detached),
             latest,
             ledger,
+            finished: Cell::new(finished),
         };
         let session = game.session();
         let mut thread = None;
@@ -339,6 +348,8 @@ struct Shared {
     detached: Arc<AtomicBool>,
     latest: Option<LatestReplay>,
     ledger: Option<Arc<Ledger>>,
+    /// Taken at the first view of the game's end, so that it is called once.
+    finished: Cell<Option<Finished>>,
 }
 
 impl Drop for GameSession {
@@ -502,9 +513,17 @@ fn publish_view(
     let decides = open.is_some() || matches!(view.status, Status::Over { .. });
     if let Some(path) = replay
         && decides
-        && let Err(e) = game.replay().save(path)
     {
-        journal::error("session", format!("replay not saved: {e}"), json!(null));
+        match game.replay().save(path) {
+            Ok(()) => {
+                if matches!(view.status, Status::Over { .. })
+                    && let Some(finished) = shared.finished.take()
+                {
+                    finished(path);
+                }
+            }
+            Err(e) => journal::error("session", format!("replay not saved: {e}"), json!(null)),
+        }
     }
     if let Some(latest) = &shared.latest
         && decides
