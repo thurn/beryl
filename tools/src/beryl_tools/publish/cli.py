@@ -16,6 +16,7 @@ from .rollback import rollback as rollback_to
 from .state import ChannelState
 from .store import Store
 
+
 def check_secrets(args: argparse.Namespace) -> int:
     """Prints which keys are present and which are missing, never a value. Exits 0 even when
     nothing is configured, so a scheduled run files no failure."""
