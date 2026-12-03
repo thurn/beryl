@@ -160,12 +160,26 @@ fn draw_orb_effects(
             latest: show.latest().map(|update| &update.view),
             now,
             shown: orbs && !features.opening.shown,
+            defeated: defeated(show, features, now),
         },
         builder,
     );
     features
         .banner_state()
         .draw_thinking(table, &plane, now, builder);
+}
+
+/// How dark each seat's orb has gone for losing the game.
+fn defeated(show: &Show, features: &features::Features, now: u64) -> [f32; 2] {
+    features.avatar_glows().defeat_levels(
+        (
+            show.shown().map(|update| &update.view),
+            show.latest().map(|update| &update.view),
+        ),
+        show.lit(),
+        now,
+        &show.table().data().hud.avatar_glow,
+    )
 }
 
 /// Updates the HUD features (totals, piles, notices, rows and banner) for the current frame.
@@ -180,6 +194,7 @@ fn update_hud_features(
     let table = show.table();
     // Each total shows what `prepare` laid out, over the opening too, as the web's does.
     let opening = features.opening.shown;
+    let defeated = defeated(show, features, table_now);
     features.totals(counts::Draw {
         layer,
         counts: show.counts(),
@@ -190,6 +205,7 @@ fn update_hud_features(
         visible: counted,
         targets,
         dimmed: opening,
+        defeated,
     });
     features.update_piles(piles::Draw {
         layer,

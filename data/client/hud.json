@@ -32,7 +32,11 @@
     "fade_in_ms": 180,
     "fade_out_ms": 250,
     "burst_size": 2.6,
-    "burst_opacity": 0.55
+    "burst_opacity": 0.55,
+    "defeat_delay_ms": 250,
+    "defeat_dim_ms": 500,
+    "defeat_tint": [8, 6, 10, 215],
+    "defeat_total_opacity": 0.4
   },
   "opening": {
     "waiting_gap": 40,

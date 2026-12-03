@@ -121,6 +121,8 @@ impl Tint {
         match self {
             Self::Rgba(rgba) => rgba,
             Self::Source(TintSource::SubjectColors) => palette.resolve(colors),
+            Self::Source(TintSource::Red) => palette.red,
+            Self::Source(TintSource::Blue) => palette.blue,
         }
     }
 }
@@ -130,6 +132,10 @@ impl Tint {
 #[serde(rename_all = "snake_case")]
 pub enum TintSource {
     SubjectColors,
+    /// The palette's red or blue, for an effect on a subject that has no colors of its own,
+    /// such as a player.
+    Red,
+    Blue,
 }
 
 impl Effects {

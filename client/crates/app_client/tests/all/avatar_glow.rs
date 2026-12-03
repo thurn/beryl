@@ -137,3 +137,58 @@ fn the_baseline_tier_draws_a_burst_for_the_decision_and_no_procedural_glow() {
         "gone at once when no one decides"
     );
 }
+
+/// The panels of `frame` drawn in `tint`.
+fn panels(frame: &Frame, tint: [u8; 4]) -> usize {
+    (frame.draws.iter())
+        .filter(|draw| draw.material == Material::Panel as u8 && draw.tint == tint)
+        .count()
+}
+
+/// The loser's orb is dark once the table shows the ended game, in both tiers, and wears no turn
+/// glow; a draw darkens neither orb. Generic interface checks see no difference between a
+/// darkened orb and another, since the darkening is a draw over the orb and not an element.
+#[test]
+fn the_losers_orb_goes_dark_and_a_draw_darkens_neither() {
+    use beryl_protocol::protocol::{LossReason, OutcomeView};
+    for tier in [Tier::Baseline, Tier::Enhanced] {
+        let mut client = super::flat_layer::client();
+        client.handle(Input::Device(DeviceInput::Tier(tier)));
+        let tint = client.data().hud.avatar_glow.defeat_tint;
+        let over = |outcome| Some(Status::Over { outcome });
+        client.handle(table(
+            Side::Opponent,
+            Step::PrecombatMain,
+            over(OutcomeView::Win {
+                winner: Side::You,
+                reason: LossReason::Effect,
+                by: None,
+            }),
+        ));
+        client.frame(100 * MS);
+        let frame = client.frame(500 * MS);
+        assert_eq!(
+            panels(frame, tint),
+            1,
+            "the opponent's orb is dark in {tier:?}"
+        );
+        assert!(
+            vfx(frame, Vfx::TurnFrame).is_empty(),
+            "the loser, though active, wears no turn glow"
+        );
+
+        let mut drawn = super::flat_layer::client();
+        drawn.handle(Input::Device(DeviceInput::Tier(tier)));
+        drawn.handle(table(
+            Side::You,
+            Step::PrecombatMain,
+            over(OutcomeView::Draw),
+        ));
+        drawn.frame(100 * MS);
+        assert_eq!(
+            panels(drawn.frame(500 * MS), tint),
+            0,
+            "a draw darkens no orb"
+        );
+    }
+}

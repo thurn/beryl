@@ -558,6 +558,32 @@
     },
     {
       "kind": "settled",
+      "name": "A player losing the game",
+      "rule": "When a game ends with a loser, from both seats, the table is left in view for the game-ending dwell before the result covers it. The defeat burst plays over the loser's orb at the dwell's start (blue-white after a draw from an empty library), and from 0.25 s into the dwell the loser's orb and life total go dark over 0.5 s and stay dark, as the ended game stays on the table when its result is put aside. The darkened orb wears no turn or decision glow. The spell or ability that ended the game stays on the stack through the dwell and leaves only as the result appears. Baseline draws the burst from flat layers and darkens the orb the same way. Beryl's dwell lasts 1.6 s where Arena's lasts about 3 s.",
+      "arena": {
+        "does": "Red beams converge on the loser's avatar, which bursts with a red flash and throws debris over about half a second; the avatar and its life total are dark from then on. The spell or triggered ability that ended the game stays on the stack until the result display begins about 3 s after the burst.",
+        "evidence": [
+          {
+            "recording": "XQi0k3X_Zu0",
+            "time": "15:08.75"
+          },
+          {
+            "recording": "XQi0k3X_Zu0",
+            "time": "15:12.25"
+          },
+          {
+            "recording": "UrGalw_f35w",
+            "time": "38:04.0"
+          },
+          {
+            "recording": "UrGalw_f35w",
+            "time": "38:06.5"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "A player's counters",
       "rule": "A player's counters stand to the right of their life total. Energy has a lightning symbol and a count. Each other kind uses the same badge with an abbreviated name. The phone puts the counters beside the life total in its resource area. Inspecting the life orb names the counters.",
       "arena": {
@@ -3886,7 +3912,7 @@
     },
     {
       "name": "dwell",
-      "shows": "Nothing moves while something is read: the opponent's spell or ability, before it resolves unanswered, and the table as the game ends, before the result covers it.",
+      "shows": "Nothing moves while something is read: the opponent's spell or ability, before it resolves unanswered, and the table as the game ends, before the result covers it, with the spell or ability that ended the game still on the stack and the loser's orb going dark.",
       "arena": {
         "does": "The opponent's spell sits on the stack for 0.7 to 1.9 s before it resolves. After the play that ends a game the table stays in view about 3 s, the loser's avatar bursting for the first half of it, before the result covers it.",
         "evidence": [

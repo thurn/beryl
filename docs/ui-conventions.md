@@ -219,6 +219,21 @@ restore the old behavior.
   from the creatures, from both seats. Its stats appear as the last counter
   comes off, and it slides into the creatures' row (6aai5sMxV1o 5:10.5,
   EyXrltZ1IBE 3:10.0, G-0349Izc0U 5:16.1).
+- **A player losing the game.** When a game ends with a loser, from both seats,
+  the table is left in view for the game-ending dwell before the result covers
+  it. The defeat burst plays over the loser's orb at the dwell's start
+  (blue-white after a draw from an empty library), and from 0.25 s into the
+  dwell the loser's orb and life total go dark over 0.5 s and stay dark, as the
+  ended game stays on the table when its result is put aside. The darkened orb
+  wears no turn or decision glow. The spell or ability that ended the game stays
+  on the stack through the dwell and leaves only as the result appears. Baseline
+  draws the burst from flat layers and darkens the orb the same way. Beryl's
+  dwell lasts 1.6 s where Arena's lasts about 3 s. Red beams converge on the
+  loser's avatar, which bursts with a red flash and throws debris over about
+  half a second; the avatar and its life total are dark from then on. The spell
+  or triggered ability that ended the game stays on the stack until the result
+  display begins about 3 s after the burst (XQi0k3X_Zu0 15:08.75, XQi0k3X_Zu0
+  15:12.25, UrGalw_f35w 38:04.0, UrGalw_f35w 38:06.5).
 - **A player's counters.** A player's counters stand to the right of their life
   total. Energy has a lightning symbol and a count. Each other kind uses the
   same badge with an abbreviated name. The phone puts the counters beside the
@@ -1545,12 +1560,13 @@ plays that timing. `just client check` checks the motion in a recording, and
   I3Te0m1bBFw 29:46.5). Beryl: 200 ms, ease-out.
 - **dwell.** Nothing moves while something is read: the opponent's spell or
   ability, before it resolves unanswered, and the table as the game ends, before
-  the result covers it. The opponent's spell sits on the stack for 0.7 to 1.9 s
-  before it resolves. After the play that ends a game the table stays in view
-  about 3 s, the loser's avatar bursting for the first half of it, before the
-  result covers it (pE4XSNi-nZc 22:00.4, pE4XSNi-nZc 23:22.5, IEXcjBn3BXk
-  38:37.0). Beryl: 800 ms, in place. Effects: defeat as it begins (game's end),
-  defeat-library as it begins (game's end).
+  the result covers it, with the spell or ability that ended the game still on
+  the stack and the loser's orb going dark. The opponent's spell sits on the
+  stack for 0.7 to 1.9 s before it resolves. After the play that ends a game the
+  table stays in view about 3 s, the loser's avatar bursting for the first half
+  of it, before the result covers it (pE4XSNi-nZc 22:00.4, pE4XSNi-nZc 23:22.5,
+  IEXcjBn3BXk 38:37.0). Beryl: 800 ms, in place. Effects: defeat as it begins
+  (game's end), defeat-library as it begins (game's end).
 - **announce.** A notice passes over the table: the turn banner, the pill that
   says what a scry did, the pill beside a library that names the end of it the
   opponent chose for a card, a coin tossed. Play goes on under the banner and

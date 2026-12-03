@@ -454,6 +454,41 @@ fn the_games_last_play_is_left_to_be_seen() {
     assert_eq!(last(second).as_deref(), Some("dwell opponent"));
 }
 
+/// The spells of the play that ends a game stay on the stack through the game-ending dwell
+/// and leave after it, as the result covers the table. No scenario plays a game out, so the
+/// view in which Counterspell resolves is told that it won the first player the game.
+#[test]
+fn the_spell_that_ends_a_game_leaves_the_stack_after_the_dwell() {
+    use beryl_session::protocol::{LossReason, OutcomeView, Side};
+    let over = |n: usize, seat: u8, view: &mut beryl_session::protocol::PlayerView| {
+        if n == 2 {
+            view.status = beryl_session::protocol::Status::Over {
+                outcome: OutcomeView::Win {
+                    winner: if seat == 0 { Side::You } else { Side::Opponent },
+                    reason: LossReason::Effect,
+                    by: None,
+                },
+            };
+        }
+    };
+    let [first, second] = views(COUNTERSPELL, over).swap_remove(2);
+    for (view, loser) in [(first, "opponent"), (second, "you")] {
+        let script = view.script.expect("a view's script").to_string();
+        let lines: Vec<&str> = script.lines().collect();
+        let dwell = (lines.iter())
+            .position(|line| *line == format!("dwell {loser}"))
+            .unwrap_or_else(|| panic!("a dwell on the loser in:\n{script}"));
+        // After it, the spells leave, and the arrows on them end first.
+        let after = &lines[dwell + 1..];
+        let leaves =
+            |line: &&str| line.contains("stack>") || line.trim_start_matches("& ").starts_with('-');
+        assert!(
+            after.iter().any(|line| line.contains("stack>")) && after.iter().all(leaves),
+            "only the spells leave the stack after the dwell:\n{script}"
+        );
+    }
+}
+
 /// The table the first player's screen shows before a counterspell is cast at a spell on the
 /// stack, and their script of the cast and its resolution: an arrow that begins as the
 /// counterspell goes on the stack, the mana, the arrow's end in a beat of its own, and both

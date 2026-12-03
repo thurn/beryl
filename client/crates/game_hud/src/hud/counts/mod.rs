@@ -154,6 +154,9 @@ pub struct Draw<'a> {
     pub visible: bool,
     pub targets: [bool; 2],
     pub dimmed: bool,
+    /// How dark each seat's orb has gone for losing the game
+    /// (`avatar_glow::defeat_levels`): its total dims with it.
+    pub defeated: [f32; 2],
 }
 
 impl StateUpdate<CountFloats> for Draw<'_> {
@@ -166,7 +169,7 @@ impl StateUpdate<CountFloats> for Draw<'_> {
             self.effects,
             self.now,
             (self.table, self.tier),
-            (self.visible, self.targets, self.dimmed),
+            (self.visible, self.targets, self.dimmed, self.defeated),
         );
         (false, ())
     }
@@ -270,7 +273,7 @@ impl CountFloats {
         effects: &[EffectRun],
         now: u64,
         (table, tier): (&Table, Tier),
-        (visible, targets, dimmed): (bool, [bool; 2], bool),
+        (visible, targets, dimmed, defeated): (bool, [bool; 2], bool, [f32; 2]),
     ) {
         let passes = self.passes;
         let data = table.data();
@@ -330,7 +333,9 @@ impl CountFloats {
             let art_offset = orb::face_offset(side) * life_style.orb_scale;
             let offset = Vec2::new(0.0, art_offset);
             let life = HudAnchor::Life(side);
-            let opacity = backdrop::total_opacity(table, side, art_offset, dimmed);
+            let kept = data.hud.avatar_glow.defeat_total_opacity;
+            let opacity = backdrop::total_opacity(table, side, art_offset, dimmed)
+                * (1.0 - defeated[at] * (1.0 - kept));
             layer.anchor_float(
                 floats::LIFE[at],
                 life.at(Vec2::ZERO, Vec2::splat(0.5), offset),

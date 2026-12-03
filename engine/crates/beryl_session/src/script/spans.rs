@@ -408,6 +408,12 @@ impl Builder<'_> {
                 OutcomeView::Win { reason, .. } => (Side::You, Some(*reason)),
                 _ => (Side::You, None),
             };
+            // Arena keeps the spell or ability that ended the game on the stack while the
+            // loser's avatar bursts, and it leaves only as the result covers the table
+            // (`XQi0k3X_Zu0` 15:09.0 to 15:12.5, Thassa's Oracle's trigger). So the last
+            // beats, when all they do is take things off the stack, play after the dwell.
+            let leaving = self.stack_leaving();
+            let (beats, ends) = (self.beats.split_off(leaving), self.ends.split_off(leaving));
             self.open = false;
             self.emit(
                 Act::Dwell {
@@ -417,7 +423,33 @@ impl Builder<'_> {
                 None,
             );
             self.open = false;
+            self.beats.extend(beats);
+            self.ends.extend(ends);
         }
+    }
+
+    /// Where the script's last run of beats begins in which every step takes a spell or
+    /// an ability off the stack: the number of beats, where the last beat does anything else.
+    fn stack_leaving(&self) -> usize {
+        let leaves = |step: &Step| {
+            matches!(
+                step.act,
+                Act::Vanish {
+                    from: ZoneName::Stack,
+                    ..
+                } | Act::Fly {
+                    from: ZoneName::Stack,
+                    ..
+                }
+            )
+        };
+        let run = self
+            .beats
+            .iter()
+            .rev()
+            .take_while(|beat| !beat.is_empty() && beat.iter().all(leaves))
+            .count();
+        self.beats.len() - run
     }
 
     /// The script's beats: each beat of steps after the beat of the spans that end before it.

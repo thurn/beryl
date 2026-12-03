@@ -85,6 +85,19 @@ pub struct AvatarGlow {
     /// The Baseline burst's opacity.
     #[serde(deserialize_with = "fraction")]
     pub burst_opacity: f32,
+    /// The orb of the player who lost the game goes dark as their defeat burst plays, and
+    /// stays dark (Arena's avatar and life total go dark under the burst, `XQi0k3X_Zu0`
+    /// 15:09.5 to 15:10.0): it begins to darken this long into the game-ending dwell,
+    #[serde(deserialize_with = "nonnegative")]
+    pub defeat_delay_ms: f32,
+    /// takes this long to go dark,
+    #[serde(deserialize_with = "positive")]
+    pub defeat_dim_ms: f32,
+    /// is covered then by a disc of this color over its core and bezel,
+    pub defeat_tint: [u8; 4],
+    /// and keeps this share of its life total's opacity.
+    #[serde(deserialize_with = "fraction")]
+    pub defeat_total_opacity: f32,
 }
 
 impl ThinkingStyle {

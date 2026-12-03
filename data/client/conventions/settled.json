@@ -1,5 +1,11 @@
 {
   "entries": {
+    "A player losing the game": {
+      "recording": "thassas-oracle/wins-when-devotion-reaches-the-library-size",
+      "at": "step:4.1.0",
+      "still": false,
+      "shows": "ability \"Thassa's Oracle\" stack"
+    },
     "A Vehicle": {
       "recording": "smugglers-copter/crews-and-loots-when-it-attacks",
       "at": "end",

@@ -36,6 +36,7 @@ use std::convert::Infallible;
 
 use crate::art::orb;
 
+mod defeat;
 mod protection;
 
 /// The glows wanted on one seat's orb in a frame.
@@ -85,6 +86,7 @@ pub struct AvatarGlows {
     combat: [Cell<Fade>; 2],
     decision: [Cell<Fade>; 2],
     protection: protection::Shields,
+    defeat: defeat::Darkened,
 }
 
 /// The glows are drawn straight into the frame, not laid out: the feature holds their fades and
@@ -131,18 +133,37 @@ pub struct Draws<'a> {
     /// Whether the orbs are on screen and undimmed: false at a manual table, during the
     /// opening, and wherever the HUD is hidden.
     pub shown: bool,
+    /// How dark each seat's orb has gone for losing the game
+    /// ([`AvatarGlows::defeat_levels`]). A darkened orb wears no glow.
+    pub defeated: [f32; 2],
 }
 
 impl AvatarGlows {
+    /// How dark each seat's orb has gone for losing the game, from 0 to 1 (index 0 the
+    /// viewer's, 1 the opponent's), from the view the table shows at rest, the newest view the
+    /// client holds, and the spans the table shows (`defeat`).
+    #[must_use]
+    pub fn defeat_levels(
+        &self,
+        views: (Option<&PlayerView>, Option<&PlayerView>),
+        lit: &game_play::light::Lit,
+        now: u64,
+        tuning: &Tuning,
+    ) -> [f32; 2] {
+        self.defeat.levels(views, lit, now, tuning)
+    }
+
     /// Writes each orb's glows for this frame.
     pub fn write(&self, input: &Draws<'_>, builder: &mut FrameBuilder<'_>) {
         let tuning = input.table.data().hud.avatar_glow;
         let times = (tuning.fade_in_ms * 1e6, tuning.fade_out_ms * 1e6);
         let units = input.table.layout().play.life.orb_scale;
         for (index, side) in [Side::You, Side::Opponent].into_iter().enumerate() {
-            let wanted = (input.view.filter(|_| input.shown))
-                .map(|view| Wanted::of(side, view, input.latest))
-                .unwrap_or_default();
+            let wanted = (input
+                .view
+                .filter(|_| input.shown && input.defeated[index] <= 0.0))
+            .map(|view| Wanted::of(side, view, input.latest))
+            .unwrap_or_default();
             let mut levels = [0.0; 3];
             for ((cells, want), level) in [
                 (&self.turn, wanted.turn),
@@ -169,6 +190,7 @@ impl AvatarGlows {
             seat.write(&tuning, input, builder);
         }
         self.protection.write(input, builder);
+        defeat::write(input, builder);
     }
 }
 

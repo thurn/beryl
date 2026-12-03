@@ -22,6 +22,7 @@
     "settle": "verbs-piles",
     "dissolve": "verbs-opening-theirs",
     "dim": "verbs-zones",
+    "defeat": "thassas-oracle/wins-when-devotion-reaches-the-library-size",
     "blanch": "verbs-piles",
     "cover": "delver-of-secrets/transforming-keeps-the-counter-and-aura",
     "impact": "verbs-combat",
