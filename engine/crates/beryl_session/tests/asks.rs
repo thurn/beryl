@@ -522,7 +522,7 @@ fn a_subgame_mulligan_prompt_counts_the_subgame_hand() {
         .filter(|decision| decision.prompt.is(Purpose::Mulligan))
         .flat_map(|decision| decision.candidates)
         .filter(|candidate| candidate.option == Candidate::Keep)
-        .map(|candidate| candidate.label)
+        .map(|candidate| english(&candidate.label))
         .collect();
     assert_eq!(keep_labels, ["Keep 3", "Keep 7"]);
 }

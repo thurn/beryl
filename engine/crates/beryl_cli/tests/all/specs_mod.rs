@@ -124,7 +124,7 @@ fn counter_review_starts_before_the_target_spell_is_cast() {
         let (id, index) = steps[1 - actor].expect("the observer can play the cast");
         assert_eq!(id, decision.id);
         assert_eq!(
-            decision.candidates[usize::from(index.0)].label,
+            beryl_words::Words::english().format(&decision.candidates[usize::from(index.0)].label),
             format!("Cast {card}")
         );
         sessions.choose(id, index).unwrap();

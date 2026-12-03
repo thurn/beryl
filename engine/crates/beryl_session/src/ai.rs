@@ -118,6 +118,14 @@ pub fn latest(moves: &AgentMoves) -> Vec<AgentMove> {
         .collect()
 }
 
+/// The English words the agent's reports name its candidates in: the reports are the AI's own
+/// view, which no player reads in another language.
+pub(crate) fn english() -> &'static beryl_words::Words {
+    static ENGLISH: std::sync::LazyLock<beryl_words::Words> =
+        std::sync::LazyLock::new(beryl_words::Words::english);
+    &ENGLISH
+}
+
 impl AgentMove {
     /// The decision in a few lines, as `just review` prints one: the candidates, the choice,
     /// and each candidate's root visits and mean, the chosen one marked.

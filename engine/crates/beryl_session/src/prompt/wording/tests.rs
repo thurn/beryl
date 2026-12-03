@@ -8,7 +8,7 @@ use beryl_words::Words;
 
 use super::{
     AIMED, CLASS_LEVEL, GRAVEYARD_AURA_TARGET, GRAVEYARD_TARGET, Holes, KICKER_OPTIONS,
-    MODAL_ANY_TARGET, MODAL_PICK, MODAL_TARGET, OWN_TARGET, PassLeads, RETARGET_PLAYER, SEEN_CARDS,
+    MODAL_ANY_TARGET, MODAL_PICK, MODAL_TARGET, OWN_TARGET, PassLeads, RETARGET_PLAYER,
     SUBMIT_NONE, Said, Source, TAP_FOR_IMPROVISE, Worded, Wording, X_VALUE, ZONES_BROWSER,
     cancel_word, end_words, pass_words, pile_word, ways, wording, zone_tabs,
 };
@@ -295,8 +295,6 @@ fn table() -> Vec<Worded> {
         words.extend(wording.all());
     }
     words.extend([
-        SEEN_CARDS.0,
-        SEEN_CARDS.1,
         RETARGET_PLAYER,
         X_VALUE,
         MODAL_TARGET,
@@ -309,7 +307,6 @@ fn table() -> Vec<Worded> {
         TAP_FOR_IMPROVISE,
         ways::IMPROVISE_TAP_MANA,
         ways::IMPROVISE_SACRIFICE_MANA,
-        ways::COMPANION_ACTION,
     ]);
     words.extend(zone_tabs());
     words.extend(ZONES_BROWSER.all());
@@ -378,8 +375,12 @@ fn ui_conventions_quotes_every_composed_word() {
     let texts: BTreeSet<&str> = table.iter().map(|worded| worded.text).collect();
     // The words that have moved to messages are in the English file, where a hole is a
     // variable or the number's words.
-    let english = beryl_test_files::read_to_string("data/words/en-US/prompts-picks.ftl")
-        .expect("the English prompt words");
+    let english = ["prompts-picks.ftl", "prompts-candidates.ftl"]
+        .map(|file| {
+            beryl_test_files::read_to_string(format!("data/words/en-US/{file}"))
+                .expect("the English prompt words")
+        })
+        .concat();
     let in_file = |phrase: &str| {
         let message = [
             ("{most:words}", "{ prompt-number-word }"),
@@ -388,6 +389,8 @@ fn ui_conventions_quotes_every_composed_word() {
             ("{from}", "{ $from }"),
             ("{source}", "{ $source }"),
             ("{count}", "{ $count }"),
+            // A candidate's name calls the card it names `$card`.
+            ("{name}", "{ $card }"),
         ]
         .iter()
         .fold(phrase.to_owned(), |text, (hole, variable)| {

@@ -21,12 +21,20 @@ pub(crate) const ENGLISH: &[(&str, &str)] = &[
         include_str!("../../../../data/words/en-US/errors.ftl"),
     ),
     (
+        "hud-progress.ftl",
+        include_str!("../../../../data/words/en-US/hud-progress.ftl"),
+    ),
+    (
         "hud.ftl",
         include_str!("../../../../data/words/en-US/hud.ftl"),
     ),
     (
         "log.ftl",
         include_str!("../../../../data/words/en-US/log.ftl"),
+    ),
+    (
+        "prompts-candidates.ftl",
+        include_str!("../../../../data/words/en-US/prompts-candidates.ftl"),
     ),
     (
         "prompts-picks.ftl",
@@ -98,7 +106,10 @@ pub(crate) fn read_folder(folder: &Path) -> Result<Vec<(String, String)>, WordsE
 
 /// Registers the locale's functions:
 ///
-/// - `LIST(a, b, ...)` joins its arguments as the locale writes a list ("a, b and c").
+/// - `LIST(a, b, ...)` joins its arguments as the locale writes a list ("a, b and c"), and
+///   `LIST(a, b, ..., type: "or")` as a list of alternatives ("a, b or c"). An argument whose
+///   text is empty is left out, so a message can take a fixed number of items and the caller
+///   leave the ones it does not need empty.
 /// - `POSSESSIVE(name)` or `POSSESSIVE(name, "’")` is the name as an owner ("Opponent's").
 /// - `NUMBER(n)` writes a whole number with the locale's digits and separators. It returns
 ///   text, so a plural selector takes the variable itself, `{ $count -> ... }`.
@@ -107,9 +118,18 @@ fn functions(bundle: &mut Bundle, ops: &Arc<LocaleOps>) {
     let possessive = Arc::clone(ops);
     let number = Arc::clone(ops);
     let added = [
-        bundle.add_function("LIST", move |positional, _| {
-            let items: Vec<String> = positional.iter().map(text).collect();
-            FluentValue::from(list.list(&items))
+        bundle.add_function("LIST", move |positional, named| {
+            let items: Vec<String> = positional
+                .iter()
+                .map(text)
+                .filter(|item| !item.is_empty())
+                .collect();
+            let or = named.get("type").is_some_and(|kind| text(kind) == "or");
+            FluentValue::from(if or {
+                list.list_or(&items)
+            } else {
+                list.list(&items)
+            })
         }),
         bundle.add_function("POSSESSIVE", move |positional, _| {
             let name = positional.first().map(text).unwrap_or_default();

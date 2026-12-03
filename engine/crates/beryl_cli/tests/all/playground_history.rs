@@ -49,6 +49,7 @@ fn exercise(
     .unwrap();
     let mut started = opposite;
     let mut prompts = Vec::new();
+    let words = beryl_words::Words::english();
     for _ in 0..100 {
         let v = rx
             .recv_timeout(HANG_LIMIT)
@@ -65,7 +66,7 @@ fn exercise(
             decision
                 .candidates
                 .iter()
-                .map(|c| &c.label)
+                .map(|c| words.format(&c.label))
                 .collect::<Vec<_>>()
         ));
         let index = if decision.kind == Kind::Priority {

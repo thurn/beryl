@@ -497,7 +497,10 @@ impl Game {
                 let (c, candidates) = on_board!(&mut self.board, b => {
                     let obs = observe(&b.state, &self.table, &mut b.scratch, d.decider);
                     let d = d.relayout();
-                    let labels = crate::protocol::candidate_labels(&self.table, obs, &d);
+                    let labels = crate::protocol::candidate_labels(&self.table, obs, &d)
+                        .iter()
+                        .map(|label| crate::ai::english().format(label))
+                        .collect();
                     (self.agent.choose(obs, &d, self.agent_next), labels)
                 });
                 self.note_agent_move(kind, candidates, c, started);

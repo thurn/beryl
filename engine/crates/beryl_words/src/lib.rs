@@ -232,6 +232,11 @@ impl Words {
         self.inner.ops.list(items)
     }
 
+    /// Items joined as the locale writes a list of alternatives: `a, b or c` in English.
+    pub fn list_or(&self, items: &[String]) -> String {
+        self.inner.ops.list_or(items)
+    }
+
     /// A name as an owner: in English the name, `apostrophe` (`'` or `’`, as the caller's text
     /// writes it) and `s`, as in `Opponent's`. Other languages put the owner in the message
     /// around the name, so they return the name unchanged.

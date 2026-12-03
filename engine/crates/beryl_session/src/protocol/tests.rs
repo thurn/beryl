@@ -1,6 +1,6 @@
 //! The protocol's unit tests.
 
-use super::{candidates::cost_text, mana_text};
+use super::{costs::cost_text, mana_text};
 use beryl_engine::card::{Cost, CostPart, ManaCost};
 use beryl_engine::state::CounterKind;
 use beryl_messages::Msg;
@@ -15,12 +15,13 @@ fn costs_read_as_printed() {
         ..ManaCost::NONE
     };
     // Jace, the Mind Sculptor's -1, Map's cost, Staff of the Storyteller's, kicker {X}.
+    let english = |cost: &Cost| crate::ai::english().format(&cost_text(cost));
     let loyalty = Cost::loyalty(-1);
-    assert_eq!(cost_text(&loyalty), "\u{2212}1");
+    assert_eq!(english(&loyalty), "\u{2212}1");
     let map = Cost::of(mana(1, [0; 6], 0), &[CostPart::TAP, CostPart::SACRIFICE]);
-    assert_eq!(cost_text(&map), "{1}, {T}, Sacrifice this");
+    assert_eq!(english(&map), "{1}, {T}, Sacrifice this");
     let staff = Cost::of(mana(0, [1, 0, 0, 0, 0, 0], 0), STAFF);
-    assert_eq!(cost_text(&staff), "{W}, {T}, Remove a story counter");
+    assert_eq!(english(&staff), "{W}, {T}, Remove a story counter");
     assert_eq!(mana_text(mana(0, [0; 6], 1)), "{X}");
     assert_eq!(mana_text(mana(2, [0, 2, 0, 0, 0, 0], 0)), "{2}{U}{U}");
     let hybrid = beryl_engine::card::mana("{2}{W/B}{W/B}{U}");

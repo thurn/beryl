@@ -78,14 +78,6 @@ pub(in crate::prompt) fn improvise_caption() -> WayCaption {
     }
 }
 
-/// Composed for the companion action. Arena begins the action from a card beside the hand
-/// (`_IBqPx0gcag 5:05`).
-pub(super) const COMPANION_ACTION: Worded = composed("Put {name} into your hand");
-
-pub(crate) fn companion_action(name: &str) -> String {
-    COMPANION_ACTION.text.replace("{name}", name)
-}
-
 /// Every casting option's name, for the wording test.
 #[cfg(test)]
 pub(super) fn cast_words() -> impl Iterator<Item = Worded> {

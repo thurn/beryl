@@ -1,6 +1,5 @@
 //! Pause one seat's presentation at a private look in a resolving effect.
 
-use crate::prompt::wording::SEEN_CARDS;
 use crate::protocol::{GameEvent, PlayerView, Status};
 use crate::script::{Act, Fact, SeenCards, Step, Subject};
 use beryl_messages::Msg;
@@ -37,13 +36,12 @@ pub(super) fn step(
             return None;
         }
     }
-    let (title, done) = SEEN_CARDS;
     Some(Step {
         act: Act::Set {
             fact: Fact::SeenCards {
                 look: SeenCards {
-                    title: Msg::literal(title.text),
-                    done: Msg::literal(done.text),
+                    title: Msg::hud_seen_cards(),
+                    done: Msg::prompt_done(),
                     cards,
                 },
             },

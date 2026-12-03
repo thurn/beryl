@@ -4,6 +4,7 @@
 
 mod build;
 mod candidates;
+mod costs;
 mod decide;
 mod event;
 mod handling;

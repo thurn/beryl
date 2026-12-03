@@ -16,7 +16,7 @@ use beryl_messages::Msg;
 use super::ObjectId;
 use super::{
     Candidate, CandidateView, CastingName, DecisionId, DecisionView, Kind, PassTo, RefusalView,
-    Refused, StackItem, StopsSetting, candidate, catalog_label, name, side, stack_item,
+    Refused, StackItem, StopsSetting, candidate, card_label, catalog_label, name, side, stack_item,
 };
 use crate::prompt::{halt_prompt, prompt_view};
 
@@ -31,7 +31,7 @@ pub(super) fn decision_view<L: Layout>(
     let mut candidates: Vec<_> = match &d.candidates {
         Candidates::Objects(_) => (d.object_candidates())
             .map(|slot| CandidateView {
-                label: Msg::literal(name(t, obs, slot).unwrap_or("a hidden card").to_owned()),
+                label: card_label(name(t, obs, slot)),
                 option: Candidate::Object {
                     slot: ObjectId(slot.num()),
                 },
@@ -210,7 +210,7 @@ pub(super) fn halt_view<L: Layout>(
         id,
         kind: Kind::Priority,
         candidates: vec![CandidateView {
-            label: Msg::literal("Pass"),
+            label: Msg::prompt_pass(),
             option: Candidate::Pass,
             payments: Vec::new(),
             blocks: Vec::new(),

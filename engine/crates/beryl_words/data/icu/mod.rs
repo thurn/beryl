@@ -5,6 +5,7 @@ include!("collation_diacritics_v1.rs.data");
 include!("decimal_symbols_v1.rs.data");
 include!("collation_jamo_v1.rs.data");
 include!("collation_metadata_v1.rs.data");
+include!("list_or_v1.rs.data");
 include!("list_and_v1.rs.data");
 include!("collation_tailoring_v1.rs.data");
 include!("decimal_digits_v1.rs.data");
@@ -58,6 +59,7 @@ macro_rules! impl_data_provider {
         impl_decimal_symbols_v1!($provider);
         impl_collation_jamo_v1!($provider);
         impl_collation_metadata_v1!($provider);
+        impl_list_or_v1!($provider);
         impl_list_and_v1!($provider);
         impl_collation_tailoring_v1!($provider);
         impl_decimal_digits_v1!($provider);

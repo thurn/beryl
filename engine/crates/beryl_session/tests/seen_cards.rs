@@ -47,8 +47,8 @@ fn a_bauble_look_shows_only_its_viewer_either_library() {
         let frames = crate::common::views(&scenario, |_, _, _| {});
         let shown: Vec<_> = frames.iter().flat_map(|[you, _]| looks(you)).collect();
         assert_eq!(shown.len(), 1, "{}", scenario.name);
-        assert_eq!(shown[0].title, "Seen Cards");
-        assert_eq!(shown[0].done, "Done");
+        assert_eq!(crate::common::english(&shown[0].title), "Seen Cards");
+        assert_eq!(crate::common::english(&shown[0].done), "Done");
         assert_eq!(shown[0].cards.len(), 1);
         assert_eq!(shown[0].cards[0].name, name);
         for [_, them] in &frames {

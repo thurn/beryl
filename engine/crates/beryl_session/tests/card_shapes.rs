@@ -446,7 +446,7 @@ fn outside_the_game(decision: &DecisionView, sideboard: &[&str]) -> Option<Momen
             assert!(
                 sideboard
                     .iter()
-                    .any(|name| action.label == format!("Put {name} into your hand")),
+                    .any(|name| english(&action.label) == format!("Put {name} into your hand")),
                 "the companion action names no sideboard card: {:?}",
                 action.label
             );

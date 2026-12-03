@@ -21,7 +21,7 @@ use crate::protocol::{Candidate, DecisionView, Mana};
 pub(crate) struct Catalog {
     purpose: Purpose,
     /// Each entry's name and its candidate.
-    entries: Vec<(String, u16)>,
+    entries: Vec<(Msg, u16)>,
     /// The entry chosen, by its place among `entries`.
     chosen: Option<u16>,
     mana: Option<ManaSelection>,
@@ -41,7 +41,7 @@ impl Catalog {
         } else {
             None
         };
-        let entries: Vec<(String, u16)> = (decision.candidates.iter().enumerate())
+        let entries: Vec<(Msg, u16)> = (decision.candidates.iter().enumerate())
             .filter_map(|(i, candidate)| {
                 let is_entry = matches!(candidate.option, Candidate::Number { .. })
                     || (mana.is_some() && matches!(candidate.option, Candidate::Mana { .. }))
@@ -50,7 +50,7 @@ impl Catalog {
                 if !is_entry {
                     return None;
                 }
-                Some((text(&candidate.label).to_owned(), u16::try_from(i).ok()?))
+                Some((candidate.label.clone(), u16::try_from(i).ok()?))
             })
             .collect();
         (!entries.is_empty()).then(|| Catalog {
@@ -103,7 +103,7 @@ impl Catalog {
         }
         view.body = ShapeBody::Catalog {
             entries: (self.entries.iter())
-                .map(|(name, _)| Msg::literal(name.as_str()))
+                .map(|(name, _)| name.clone())
                 .collect(),
             chosen: self.chosen,
             mana: self.mana.clone(),

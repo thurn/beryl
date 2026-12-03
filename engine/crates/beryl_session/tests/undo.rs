@@ -110,7 +110,8 @@ fn undo_groups_a_casts_automatic_payment_even_after_resume() {
     let before = loop {
         let d = deciding(&view).expect("the human can cast Staff before the game ends");
         if let Some((cast, _)) = d.candidates.iter().enumerate().find(|(_, c)| {
-            c.label == format!("Cast {STAFF_OF_THE_STORYTELLER}") && c.payments.len() > 1
+            crate::common::english(&c.label) == format!("Cast {STAFF_OF_THE_STORYTELLER}")
+                && c.payments.len() > 1
         }) {
             let before = view;
             view = answer(&mut game, &before, cast);
@@ -119,7 +120,7 @@ fn undo_groups_a_casts_automatic_payment_even_after_resume() {
         let cast_crypt = d
             .candidates
             .iter()
-            .position(|c| c.label == format!("Cast {MANA_CRYPT}"));
+            .position(|c| crate::common::english(&c.label) == format!("Cast {MANA_CRYPT}"));
         view = answer(&mut game, &view, cast_crypt.unwrap_or_else(|| policy(d, 1)));
     };
     // The smart stops pay with the plan that leaves the least floating without asking.

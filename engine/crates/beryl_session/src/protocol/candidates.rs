@@ -1,23 +1,22 @@
 //! Building each candidate answer of a decision, with its label.
 
 use beryl_engine::card::{
-    AbilityKind, CastingIx, CastingOption, Castings, ChosenKind, Colors, Cost, CostAction,
-    CostPart, FaceAbility, FaceIx, ManaColor, ManaCost, Measure, ObjectAbility, Types,
+    AbilityKind, CastingIx, Castings, ChosenKind, CostAction, FaceAbility, FaceIx, ManaColor,
+    ManaCost, ObjectAbility, Types,
 };
 use beryl_engine::chosen::ChosenValue;
-use beryl_engine::filter::Filter;
 use beryl_engine::layout::Queue;
 use beryl_engine::state::{CastStep, FaceUpPayment, Pending, StackEntry};
 use beryl_engine::two_player::TwoPlayerSeat as _;
 use beryl_engine::{
-    Candidates, Decision, GameTable, Layout, Observation, Opt, Seat, SlotId, Zone, ZoneKey,
+    Candidates, Decision, GameTable, Layout, Observation, Opt, SlotId, Zone, ZoneKey,
 };
-use beryl_messages::Msg;
+use beryl_messages::{Arg, Msg};
 
-use crate::prompt::wording::text;
 use crate::script::Subject;
 
 use super::ObjectId;
+use super::costs::{casting_options, cost_text};
 use super::{
     Candidate, CandidateView, CastingCost, CastingName, Mana, Side, ability_order, face_name, name,
     side,
@@ -60,18 +59,28 @@ pub(crate) fn candidate_labels<L: Layout>(
     t: &GameTable,
     obs: Observation<'_, L>,
     d: &Decision<L>,
-) -> Vec<String> {
+) -> Vec<Msg> {
     match &d.candidates {
         Candidates::Objects(_) => (d.object_candidates())
-            .map(|slot| name(t, obs, slot).unwrap_or("a hidden card").to_owned())
+            .map(|slot| card_label(name(t, obs, slot)))
             .collect(),
         Candidates::Options(opts) => (opts.iter())
             .map(|&o| {
-                catalog_label(t, obs, d, o)
-                    .unwrap_or_else(|| text(&candidate(t, obs, o).label).to_owned())
+                catalog_label(t, obs, d, o).map_or_else(|| candidate(t, obs, o).label, Msg::Literal)
             })
             .collect(),
     }
+}
+
+/// A card's name as an argument of a candidate's message: the name, which is data, or "a hidden
+/// card" where the viewer cannot see it.
+pub(crate) fn card_arg(name: Option<&str>) -> Arg {
+    name.map_or_else(|| Msg::prompt_candidate_hidden_card().into(), Arg::from)
+}
+
+/// A card's name as a candidate's whole label: the name itself, or "a hidden card".
+pub(crate) fn card_label(name: Option<&str>) -> Msg {
+    name.map_or_else(Msg::prompt_candidate_hidden_card, Msg::literal)
 }
 
 /// What candidate `o` of `d` is called where `d` asks for a value of a catalog: the value's
@@ -113,102 +122,98 @@ pub(super) fn candidate<L: Layout>(
     o: Opt<L>,
 ) -> CandidateView {
     let id = |slot: L::Slot| ObjectId::of(slot);
-    let named = |slot: L::Slot| name(t, obs, slot).unwrap_or("a hidden card");
-    let player = |p: Seat| match side(obs, p) {
-        Side::You => "you",
-        Side::Opponent => "your opponent",
-    };
+    let named = |slot: L::Slot| card_arg(name(t, obs, slot));
     let mana = |color: ManaColor| (Mana::from(color), MANA_SYMBOLS[color.index()]);
     let (label, option) = match o {
-        Opt::Pass => ("Pass".to_owned(), Candidate::Pass),
+        Opt::Pass => (Msg::prompt_pass(), Candidate::Pass),
         Opt::PlayLand(slot) => (
-            format!(
-                "Play {}",
-                land_face_name(t, obs, slot).unwrap_or("a hidden card")
-            ),
+            Msg::prompt_candidate_play_card(card_arg(land_face_name(t, obs, slot))),
             Candidate::PlayLand { slot: id(slot) },
         ),
-        // Composed: the recordings' games begin with the choice made.
-        Opt::Play => ("Play".to_owned(), Candidate::Play),
-        Opt::Draw => ("Draw".to_owned(), Candidate::Draw),
-        // Arena's "Keep 7" and "Mulligan" (`0VsYGs88NXA 16:58.0`, `UrGalw_f35w 16:04.5`): the
-        // number is the cards the hand keeps
-        // ([CR 103.5](https://yawgatog.com/resources/magic-rules/#R1035)): a player who keeps
-        // "puts a number of those cards equal to the number of times that player has taken a
-        // mulligan on the bottom of their library".
-        Opt::Keep => {
-            let you = obs.viewer();
-            let hand = obs.zone(ZoneKey::Of(you, Zone::Hand)).count();
-            let kept = hand.saturating_sub(obs.player(you).mulligans().into());
-            (format!("Keep {kept}"), Candidate::Keep)
-        }
-        Opt::Mulligan => ("Mulligan".to_owned(), Candidate::Mulligan),
-        Opt::FreeMulligan => ("Free Mulligan".to_owned(), Candidate::FreeMulligan),
+        Opt::Play => (Msg::prompt_candidate_play(), Candidate::Play),
+        Opt::Draw => (Msg::prompt_candidate_draw(), Candidate::Draw),
+        Opt::Keep => (keep(obs), Candidate::Keep),
+        Opt::Mulligan => (Msg::prompt_candidate_mulligan(), Candidate::Mulligan),
+        Opt::FreeMulligan => (
+            Msg::prompt_candidate_free_mulligan(),
+            Candidate::FreeMulligan,
+        ),
         Opt::Trigger(index) => trigger(t, obs, index),
-        Opt::Yes => ("Yes".to_owned(), Candidate::Yes),
-        Opt::No => ("No".to_owned(), Candidate::No),
-        Opt::Done => ("Done".to_owned(), Candidate::Done),
+        Opt::Yes => (Msg::prompt_candidate_yes(), Candidate::Yes),
+        Opt::No => (Msg::prompt_candidate_no(), Candidate::No),
+        Opt::Done => (Msg::prompt_done(), Candidate::Done),
         Opt::Attack { slot, band } => (
             attack_label(slot, band, named),
             Candidate::Attack { slot: id(slot) },
         ),
         Opt::AttackAll(slot) => (
-            format!("Attack with every {}", named(slot)),
+            Msg::prompt_candidate_attack_with_every(named(slot)),
             Candidate::AttackAll { slot: id(slot) },
         ),
         Opt::Defender(None) => (
-            format!("Attack {}", player(obs.turn().active().opponent())),
+            match side(obs, obs.turn().active().opponent()) {
+                Side::You => Msg::prompt_candidate_attack_you(),
+                Side::Opponent => Msg::prompt_candidate_attack_opponent(),
+            },
             Candidate::Defender { planeswalker: None },
         ),
         Opt::Defender(Some(slot)) => (
-            format!("Attack {}", named(slot)),
+            Msg::prompt_candidate_attack(named(slot)),
             Candidate::Defender {
                 planeswalker: Some(id(slot)),
             },
         ),
         Opt::Block(slot) => (
-            format!("Block with {}", named(slot)),
+            Msg::prompt_candidate_block_with(named(slot)),
             Candidate::Block { slot: id(slot) },
         ),
         Opt::Lethal(slot) => (
-            format!("Assign lethal damage to {}", named(slot)),
+            Msg::prompt_candidate_lethal(named(slot)),
             Candidate::Lethal { slot: id(slot) },
         ),
         Opt::Cast { slot, face, costs } => cast_candidate(t, obs, slot, face, costs),
         Opt::Activate { slot, ability } => (
             match activated_cost(t, obs, slot, ability) {
-                Some(cost) => format!("{}: {cost}", named(slot)),
-                None => format!("Activate {}", named(slot)),
+                Some(cost) => Msg::prompt_candidate_activate_cost(named(slot), cost),
+                None => Msg::prompt_candidate_activate(named(slot)),
             },
             activate(slot, ability),
         ),
         Opt::Mana { slot, color } => mana_candidate(t, obs, slot, color, named(slot)),
         Opt::Pool(color) => {
             let (color, symbol) = mana(color);
-            (format!("Spend {symbol}"), Candidate::Pool { color })
+            (
+                Msg::prompt_candidate_spend(symbol),
+                Candidate::Pool { color },
+            )
         }
-        Opt::Number(n) => (n.to_string(), Candidate::Number { n }),
+        Opt::Number(n) => (
+            Msg::prompt_candidate_number(Arg::Number(n.into())),
+            Candidate::Number { n },
+        ),
         Opt::Plan(index) => payment_plan(obs, index.into()),
         Opt::Player(p) => (
             match side(obs, p) {
-                Side::You => "You",
-                Side::Opponent => "Your opponent",
-            }
-            .to_owned(),
+                Side::You => Msg::prompt_candidate_you(),
+                Side::Opponent => Msg::prompt_candidate_your_opponent(),
+            },
             Candidate::Player {
                 player: side(obs, p),
             },
         ),
-        Opt::Object(slot) => (named(slot).to_owned(), Candidate::Object { slot: id(slot) }),
+        Opt::Object(slot) => (
+            card_label(name(t, obs, slot)),
+            Candidate::Object { slot: id(slot) },
+        ),
         Opt::Ability(place) => ability_candidate(t, obs, place.into()),
         Opt::TurnFaceUp(slot) => (
-            format!("Turn {} face up", named(slot)),
+            Msg::prompt_candidate_turn_face_up(named(slot)),
             Candidate::TurnFaceUp { slot: id(slot) },
         ),
         Opt::Companion => companion(t, obs),
     };
     CandidateView {
-        label: Msg::literal(label),
+        label,
         option,
         payments: Vec::new(),
         blocks: Vec::new(),
@@ -218,26 +223,40 @@ pub(super) fn candidate<L: Layout>(
     }
 }
 
+/// Keeping the hand, named by how many cards it keeps
+/// ([CR 103.5](https://yawgatog.com/resources/magic-rules/#R1035)): a player who keeps "puts a
+/// number of those cards equal to the number of times that player has taken a mulligan on the
+/// bottom of their library".
+fn keep<L: Layout>(obs: Observation<'_, L>) -> Msg {
+    let you = obs.viewer();
+    let hand = obs.zone(ZoneKey::Of(you, Zone::Hand)).count();
+    let kept = hand.saturating_sub(obs.player(you).mulligans().into());
+    Msg::prompt_candidate_keep(Arg::Number(kept.into()))
+}
+
 /// The special action that puts the active player's revealed companion into their hand.
-fn companion<L: Layout>(t: &GameTable, obs: Observation<'_, L>) -> (String, Candidate) {
+fn companion<L: Layout>(t: &GameTable, obs: Observation<'_, L>) -> (Msg, Candidate) {
     let card = obs
         .shown()
         .companion(t, obs.turn().active())
         .map(|(_, card)| card);
-    let named = card.map_or("companion", |card| t.def(card).name);
-    (crate::prompt::companion_action(named), Candidate::Companion)
+    let named = card.map_or_else(
+        || Msg::prompt_candidate_companion_unnamed().into(),
+        |card| Arg::from(t.def(card).name),
+    );
+    (Msg::prompt_candidate_companion(named), Candidate::Companion)
 }
 
-fn attack_label<S: SlotId>(slot: S, band: Option<S>, name: impl Fn(S) -> &'static str) -> String {
+fn attack_label<S: SlotId>(slot: S, band: Option<S>, name: impl Fn(S) -> Arg) -> Msg {
     match band {
-        None => format!("Attack with {}", name(slot)),
-        Some(first) if first == slot => format!("Start a band with {}", name(slot)),
-        Some(first) => format!("Attack with {} in {}’s band", name(slot), name(first)),
+        None => Msg::prompt_candidate_attack_with(name(slot)),
+        Some(first) if first == slot => Msg::prompt_candidate_start_band(name(slot)),
+        Some(first) => Msg::prompt_candidate_attack_in_band(name(slot), name(first)),
     }
 }
 
 /// The player turning a manifested card with morph face up can choose which cost to pay.
-fn payment_plan<L: Layout>(obs: Observation<'_, L>, index: u16) -> (String, Candidate) {
+fn payment_plan<L: Layout>(obs: Observation<'_, L>, index: u16) -> (Msg, Candidate) {
     let label = if matches!(
         obs.shown().pending(),
         Pending::TurningFaceUp {
@@ -246,13 +265,12 @@ fn payment_plan<L: Layout>(obs: Observation<'_, L>, index: u16) -> (String, Cand
         }
     ) {
         if index == 0 {
-            "Pay mana cost"
+            Msg::prompt_candidate_pay_mana_cost()
         } else {
-            "Pay morph cost"
+            Msg::prompt_candidate_pay_morph_cost()
         }
-        .to_owned()
     } else {
-        format!("Payment {}", index + 1)
+        Msg::prompt_candidate_payment(Arg::Number(i64::from(index) + 1))
     };
     (label, Candidate::Plan { index })
 }
@@ -263,14 +281,11 @@ fn ability_candidate<L: Layout>(
     t: &GameTable,
     obs: Observation<'_, L>,
     place: u16,
-) -> (String, Candidate) {
+) -> (Msg, Candidate) {
     let source = (obs.stack().get(usize::from(place))).and_then(StackEntry::source);
     let label = match source {
-        Some(source) => {
-            let name = name(t, obs, source.slot).unwrap_or("a hidden card");
-            format!("{name}'s ability")
-        }
-        None => "Ability".to_owned(),
+        Some(source) => Msg::prompt_candidate_ability_of(card_arg(name(t, obs, source.slot))),
+        None => Msg::prompt_candidate_ability(),
     };
     (label, Candidate::Ability { place })
 }
@@ -280,8 +295,8 @@ fn mana_candidate<L: Layout>(
     obs: Observation<'_, L>,
     slot: L::Slot,
     color: ManaColor,
-    name: &str,
-) -> (String, Candidate) {
+    name: Arg,
+) -> (Msg, Candidate) {
     let ability = obs.card(slot).and_then(|card| {
         t.def(card)
             .face(obs.object(slot).face())
@@ -290,15 +305,15 @@ fn mana_candidate<L: Layout>(
             .filter(|a| a.kind() == AbilityKind::Mana && a.produces().includes(color))
             .find(|a| a.cost().does(CostAction::Tap) || a.cost().does(CostAction::Sacrifice))
     });
-    let verb = if ability.is_some_and(|a| a.cost().does(CostAction::Sacrifice)) {
-        "Sacrifice"
-    } else {
-        "Tap"
-    };
     let symbol =
         MANA_SYMBOLS[color.index()].repeat(ability.map_or(1, |a| a.produces().amount).into());
+    let label = if ability.is_some_and(|a| a.cost().does(CostAction::Sacrifice)) {
+        Msg::prompt_candidate_sacrifice_for(name, symbol)
+    } else {
+        Msg::prompt_candidate_tap_for(name, symbol)
+    };
     (
-        format!("{verb} {name} for {symbol}"),
+        label,
         Candidate::Mana {
             slot: ObjectId::of(slot),
             color: color.into(),
@@ -391,7 +406,7 @@ pub(crate) struct OwnActivated {
     /// The Class level the ability grants, when it is a level bar.
     pub level: Option<u8>,
     /// What an activation of it is called.
-    pub label: String,
+    pub label: Msg,
 }
 
 /// Each activated ability of the face the object in `slot` has up that is not a mana
@@ -425,7 +440,7 @@ pub(crate) fn own_activated<L: Layout>(
                     beryl_card::Designation::LevelUp(level) => Some(level),
                     _ => None,
                 },
-                label: text(&candidate(t, obs, activate).label).to_owned(),
+                label: candidate(t, obs, activate).label,
             }
         })
         .collect()
@@ -437,7 +452,7 @@ pub(crate) struct HandFace {
     /// Its face index, as [`Candidate::Cast`] names it.
     pub face: u8,
     /// What casting or playing it is called.
-    pub label: String,
+    pub label: Msg,
 }
 
 /// The card in `slot`'s front face as a way to cast or play it from hand, when the object is
@@ -455,9 +470,9 @@ pub(crate) fn hand_face<L: Layout>(
     let face = FaceIx::FRONT;
     let name = def.face_name(face);
     let label = if def.face(face).types.intersects(Types::LAND) {
-        format!("Play {name}")
+        Msg::prompt_candidate_play_card(name)
     } else {
-        format!("Cast {name}")
+        Msg::prompt_candidate_cast(name)
     };
     Some(HandFace {
         face: face.get(),
@@ -489,8 +504,8 @@ fn cast_candidate<L: Layout>(
     slot: L::Slot,
     face: FaceIx,
     costs: Castings,
-) -> (String, Candidate) {
-    let spell = face_name(
+) -> (Msg, Candidate) {
+    let spell = card_arg(face_name(
         t,
         obs,
         slot,
@@ -499,15 +514,14 @@ fn cast_candidate<L: Layout>(
         } else {
             face
         },
-    )
-    .unwrap_or("a hidden card");
+    ));
     let mut casting_costs = Vec::new();
     let options = if face == FaceIx::DOWN {
         casting_costs.push(CastingCost {
             kind: CastingName::Morph,
             mana: mana_text(ManaCost::generic(3)),
         });
-        " face down".to_owned()
+        Some(Msg::prompt_candidate_face_down())
     } else if let Some(card) = obs.card(slot) {
         let face = t.def(card).face(face);
         let options = costs.paid(face);
@@ -536,22 +550,26 @@ fn cast_candidate<L: Layout>(
         });
         if flashback {
             options.for_each(drop);
-            " with flashback".to_owned()
+            Some(Msg::prompt_candidate_with_flashback())
         } else if costs.is_free() {
-            let words = format!("{} without paying its mana cost", casting_options(options));
+            let others = casting_options(options).unwrap_or_default();
             casting_costs.push(CastingCost {
                 kind: CastingName::WithoutPaying,
                 mana: String::new(),
             });
-            words
+            Some(Msg::prompt_candidate_without_paying(others))
         } else {
             casting_options(options)
         }
     } else {
-        String::new()
+        None
+    };
+    let label = match options {
+        Some(options) => Msg::prompt_candidate_cast_with(spell, options),
+        None => Msg::prompt_candidate_cast(spell),
     };
     (
-        format!("Cast {spell}{options}"),
+        label,
         Candidate::Cast {
             slot: ObjectId::of(slot),
             face: face.get(),
@@ -561,143 +579,16 @@ fn cast_candidate<L: Layout>(
     )
 }
 
-/// How a cast of face `face` of the card in `slot` paying the options in `costs` reads after
-/// "Cast <name>", so that the casts of one card tell apart
-/// ([CR 601.2b](https://yawgatog.com/resources/magic-rules/#R6012b): "If the spell has
-/// alternative or additional costs that will be paid as it's being cast ... the player
-/// announces their intentions to pay any or all of those costs").
-fn casting_options(options: impl Iterator<Item = CastingOption>) -> String {
-    options
-        .map(|option| match option {
-            CastingOption::Kicker { cost, .. } => format!(" with kicker {}", mana_text(cost)),
-            CastingOption::Offspring(cost) => format!(" with offspring {}", mana_text(cost)),
-            CastingOption::Dash(cost) => format!(" with dash {}", mana_text(cost)),
-            CastingOption::Warp(cost) => format!(" with warp {}", mana_text(cost)),
-            CastingOption::Miracle(cost) => format!(" with miracle {}", mana_text(cost)),
-            CastingOption::Impending { cost, counters } => {
-                format!(" with impending {counters}, {}", mana_text(cost))
-            }
-            CastingOption::Overload { cost, .. } => format!(" with overload {}", mana_text(cost)),
-            CastingOption::Evoke { cost, parts } => {
-                let mut words = Vec::new();
-                if cost != ManaCost::NONE {
-                    words.push(mana_text(cost));
-                }
-                words.extend(parts.iter().filter_map(exile_text));
-                format!(" with evoke, {}", words.join(", "))
-            }
-            CastingOption::Alternative { cost, parts } => {
-                let mut words = Vec::new();
-                if cost != ManaCost::NONE {
-                    words.push(mana_text(cost));
-                }
-                words.extend(parts.iter().filter_map(|part| match part {
-                    CostPart::Life(n) => Some(format!("{n} life")),
-                    CostPart::PayCounters(kind, n) => {
-                        Some(beryl_card::render::counter_payment(*kind, *n))
-                    }
-                    part => exile_text(part),
-                }));
-                format!(" for {}", words.join(", "))
-            }
-            // CR 702.138a: escape lets a player cast a card from their graveyard for its
-            // escape cost, whether printed or granted.
-            CastingOption::Escape { .. } => " with escape".to_owned(),
-            // CR 702.34a: a printed flashback cost reads as granted flashback does.
-            CastingOption::Flashback { .. } => " with flashback".to_owned(),
-            CastingOption::Mutate { cost, .. } => format!(" with mutate {}", mana_text(cost)),
-            CastingOption::Morph(_) => " face down".to_owned(),
-            CastingOption::Fuse => String::new(),
-            CastingOption::Prototype { .. } => " prototyped".to_owned(),
-        })
-        .collect()
-}
-
-/// A part of a cost that exiles a card, in a label: "exile a blue card".
-fn exile_text(part: &CostPart) -> Option<String> {
-    let CostPart::Chosen(CostAction::Exile, chosen) = part else {
-        return None;
-    };
-    Some(match chosen.filter {
-        // The label shows the card's text as printed, as its rendered rules text does.
-        Filter::ColorWords(colors) => format!(
-            "exile a {} card",
-            color_words(colors.read(&beryl_card::Words::NONE))
-        ),
-        _ => "exile a card".to_owned(),
-    })
-}
-
-/// A set of colors as card text names them: "blue", "white or blue".
-fn color_words(colors: Colors) -> String {
-    [
-        (Colors::WHITE, "white"),
-        (Colors::BLUE, "blue"),
-        (Colors::BLACK, "black"),
-        (Colors::RED, "red"),
-        (Colors::GREEN, "green"),
-    ]
-    .into_iter()
-    .filter(|&(c, _)| colors.contains(c))
-    .map(|(_, word)| word)
-    .collect::<Vec<_>>()
-    .join(" or ")
-}
-
 /// The cost of activating ability `ability` of the object in `slot`, as its text reads
-/// ([CR 602.1](https://yawgatog.com/resources/magic-rules/#R6021): "Activated abilities
-/// have a cost and an effect. They are written as '[Cost]: [Effect.] [Activation
-/// instructions (if any).]'"), if the viewer knows the card. A loyalty ability's cost is its
-/// loyalty symbol ([CR 606.4](https://yawgatog.com/resources/magic-rules/#R6064)).
+/// ([`cost_text`]), if the viewer knows the card.
 fn activated_cost<L: Layout>(
     t: &GameTable,
     obs: Observation<'_, L>,
     slot: L::Slot,
     ability: ObjectAbility,
-) -> Option<String> {
+) -> Option<Msg> {
     let (card, face, ability) = face_ability(t, obs, slot, ability)?;
     Some(cost_text(t.def(card).face(face).ability(ability).cost()))
-}
-
-/// An activation cost as Oracle text writes it: "{W}, {T}, Remove a story counter".
-pub(super) fn cost_text(cost: &Cost) -> String {
-    if let Some(loyalty) = cost.loyalty_change() {
-        // A minus sign, as printed, rather than a hyphen.
-        return match loyalty {
-            0 => "0".to_owned(),
-            l if l > 0 => format!("+{l}"),
-            l => format!("\u{2212}{}", l.unsigned_abs()),
-        };
-    }
-    let measure = cost.measure();
-    if let Some(Measure::TotalPower(crew)) = measure {
-        return format!("Crew {crew}");
-    }
-    let mut parts = Vec::new();
-    if matches!(measure, Some(Measure::ForGeneric(_))) {
-        parts.push(format!("Waterbend {}", mana_text(cost.mana)));
-    } else if cost.mana != ManaCost::NONE {
-        parts.push(mana_text(cost.mana));
-    }
-    for part in cost.parts() {
-        match *part {
-            CostPart::PayCounters(kind, n) => {
-                parts.push(beryl_card::render::counter_payment(kind, n));
-            }
-            CostPart::This(CostAction::Tap) => parts.push("{T}".to_owned()),
-            CostPart::This(CostAction::Sacrifice) => parts.push("Sacrifice this".to_owned()),
-            CostPart::This(CostAction::Discard) => parts.push("Discard this card".to_owned()),
-            CostPart::This(CostAction::RemoveCounter(kind)) => {
-                parts.push(format!("Remove a {} counter", kind.name()));
-            }
-            _ => {}
-        }
-    }
-    if parts.is_empty() {
-        "Activate".to_owned()
-    } else {
-        parts.join(", ")
-    }
 }
 
 /// A mana cost in braces, X first, as Oracle text writes it: "{X}{2}{W}{W}", the card
@@ -727,13 +618,10 @@ pub(super) fn trigger<L: Layout>(
     t: &GameTable,
     obs: Observation<'_, L>,
     index: L::Index,
-) -> (String, Candidate) {
+) -> (Msg, Candidate) {
     let trigger = obs.triggers()[Into::<usize>::into(index)];
     (
-        format!(
-            "Put {}'s trigger on the stack",
-            t.def(trigger.of.card).face_name(trigger.of.face)
-        ),
+        Msg::prompt_candidate_trigger(t.def(trigger.of.card).face_name(trigger.of.face)),
         Candidate::Trigger {
             index: index.into(),
             source: trigger.of.source.map(|r| ObjectId::of(r.slot)),

@@ -6,7 +6,7 @@ use beryl_engine::static_ability::{GraveyardScope, state_condition};
 use beryl_engine::{
     GameTable, Layout, Observation, PlayerSet, Seat, UnsignedNumber as _, Zone, ZoneKey,
 };
-use beryl_messages::Msg;
+use beryl_messages::{Arg, Msg};
 
 use super::{ConditionProgress, rules_text};
 
@@ -32,8 +32,8 @@ pub(super) fn of<L: Layout>(
             Amount::CardTypesAmong(objects) => graveyard_types(t, obs, controller, objects),
             Amount::Counters(Objects::This, kind) => Some(Counted {
                 count: obs.shown().counters_of(slot, *kind).to_u32(),
-                subject: format!("{} counters", kind.name()),
-                description: String::new(),
+                subject: Msg::hud_progress_counters(kind.name()),
+                description: Msg::default(),
                 items: Vec::new(),
             }),
             Amount::Count(Objects::All {
@@ -52,8 +52,9 @@ pub(super) fn of<L: Layout>(
                     .count();
                 Some(Counted {
                     count: u32::try_from(count).expect("the battlefield fits in u32"),
-                    subject: beryl_card::render::render_card_filter(*filter, &words),
-                    description: String::new(),
+                    // The card renderer's words for the filter: card text, which is data.
+                    subject: Msg::literal(beryl_card::render::render_card_filter(*filter, &words)),
+                    description: Msg::default(),
                     items: Vec::new(),
                 })
             }
@@ -65,8 +66,8 @@ pub(super) fn of<L: Layout>(
                 let count = obs.zone(ZoneKey::Of(controller, *zone)).count();
                 Some(Counted {
                     count,
-                    subject: format!("Cards in {}", zone_name(obs, controller, *zone)),
-                    description: String::new(),
+                    subject: Msg::hud_progress_cards_in(zone_name(obs, controller, *zone)),
+                    description: Msg::default(),
                     items: Vec::new(),
                 })
             }
@@ -75,10 +76,11 @@ pub(super) fn of<L: Layout>(
         if let Some(counted) = counted {
             let printed = label.is_some();
             let fact = ConditionProgress {
-                label: Msg::literal(label.unwrap_or(counted.subject)),
+                label: label.map_or(counted.subject, Msg::Literal),
                 count: counted.count,
                 of,
-                description: Msg::literal(counted.description),
+                description: counted.description,
+                // Card type names, as a type line prints them: card text, which is data.
                 items: counted.items.into_iter().map(Msg::Literal).collect(),
             };
             // One paragraph can supply both a continuous effect and a rule change.
@@ -122,9 +124,29 @@ fn threshold(ability: &Ability) -> Option<(&Amount, u8)> {
 
 struct Counted {
     count: u32,
-    subject: String,
-    description: String,
+    subject: Msg,
+    description: Msg,
     items: Vec<String>,
+}
+
+/// The graveyards whose card types a condition counts.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Graveyards {
+    All,
+    Shared,
+    Yours,
+    Theirs,
+}
+
+impl Graveyards {
+    fn words(self) -> Msg {
+        match self {
+            Graveyards::All => Msg::hud_progress_all_graveyards(),
+            Graveyards::Shared => Msg::hud_progress_shared_graveyard(),
+            Graveyards::Yours => Msg::hud_progress_your_graveyard(),
+            Graveyards::Theirs => Msg::hud_progress_their_graveyard(),
+        }
+    }
 }
 
 fn graveyard_types<L: Layout>(
@@ -135,13 +157,15 @@ fn graveyard_types<L: Layout>(
 ) -> Option<Counted> {
     let scope = GraveyardScope::of(objects)?;
     let (owners, place) = match scope {
-        GraveyardScope::All => (obs.zone_owners(Zone::Graveyard), "all graveyards"),
+        GraveyardScope::All => (obs.zone_owners(Zone::Graveyard), Graveyards::All),
         GraveyardScope::Controller => (
             PlayerSet::only(controller),
             if obs.shares_zones() {
-                "the shared graveyard"
+                Graveyards::Shared
+            } else if obs.viewer() == controller {
+                Graveyards::Yours
             } else {
-                zone_name(obs, controller, Zone::Graveyard)
+                Graveyards::Theirs
             },
         ),
     };
@@ -154,38 +178,34 @@ fn graveyard_types<L: Layout>(
             format!("{first}{}", rest.to_ascii_lowercase())
         })
         .collect();
+    let count = types.0.count_ones();
     let description = if types == beryl_engine::card::Types::NONE {
         match place {
-            "your graveyard" => "Your graveyard is empty.".to_owned(),
-            "their graveyard" => "Their graveyard is empty.".to_owned(),
-            _ => "No card types in the graveyards.".to_owned(),
+            Graveyards::Yours => Msg::hud_progress_your_graveyard_empty(),
+            Graveyards::Theirs => Msg::hud_progress_their_graveyard_empty(),
+            Graveyards::All | Graveyards::Shared => Msg::hud_progress_no_card_types(),
         }
-    } else if place == "your graveyard" {
-        let noun = if types.0.is_power_of_two() {
-            "type"
-        } else {
-            "types"
-        };
-        format!("You have the following card {noun} in your graveyard:")
+    } else if place == Graveyards::Yours {
+        Msg::hud_progress_your_card_types(count.into())
     } else {
-        format!("Card types in {place}:")
+        Msg::hud_progress_card_types_in(place.words())
     };
     Some(Counted {
-        count: types.0.count_ones(),
-        subject: "Card types".to_owned(),
+        count,
+        subject: Msg::hud_progress_card_types(),
         description,
         items,
     })
 }
 
-fn zone_name<L: Layout>(obs: Observation<'_, L>, controller: Seat, zone: Zone) -> &'static str {
-    match (zone, obs.viewer() == controller) {
-        (Zone::Graveyard, true) => "your graveyard",
-        (Zone::Graveyard, false) => "their graveyard",
-        (Zone::Hand, true) => "your hand",
-        (Zone::Hand, false) => "their hand",
-        (Zone::Library, true) => "your library",
-        (Zone::Library, false) => "their library",
+fn zone_name<L: Layout>(obs: Observation<'_, L>, controller: Seat, zone: Zone) -> Arg {
+    Arg::from(match (zone, obs.viewer() == controller) {
+        (Zone::Graveyard, true) => Msg::hud_progress_your_graveyard(),
+        (Zone::Graveyard, false) => Msg::hud_progress_their_graveyard(),
+        (Zone::Hand, true) => Msg::hud_progress_your_hand(),
+        (Zone::Hand, false) => Msg::hud_progress_their_hand(),
+        (Zone::Library, true) => Msg::hud_progress_your_library(),
+        (Zone::Library, false) => Msg::hud_progress_their_library(),
         _ => unreachable!("only hands, libraries and graveyards are counted here"),
-    }
+    })
 }

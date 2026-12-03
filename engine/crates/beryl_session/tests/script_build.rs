@@ -643,7 +643,7 @@ fn an_opening_hand_appears_and_a_mulligans_goes_back_first() {
         let Some(Status::Deciding { decision }) = last.map(|v| v.status) else {
             panic!("no keep or mulligan");
         };
-        let at = decision.candidates.iter().position(|c| c.label == answer);
+        let at = (decision.candidates.iter()).position(|c| common::english(&c.label) == answer);
         let at = u16::try_from(at.expect("a mulligan to take")).unwrap();
         let at = CandidateIndex(at);
         game.choose(game.answer(decision.id, at).unwrap());

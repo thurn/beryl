@@ -12,7 +12,7 @@
 //!   --markers CollationRootV1 CollationTailoringV1 CollationDiacriticsV1 CollationJamoV1 \
 //!     CollationMetadataV1 CollationReorderingV1 CollationSpecialPrimariesV1 \
 //!     NormalizerNfdDataV1 NormalizerNfdTablesV1 CaseMapV1 DecimalSymbolsV1 DecimalDigitsV1 \
-//!     ListAndV1
+//!     ListAndV1 ListOrV1
 //! ```
 //!
 //! Run it again, with the new version in `Cargo.toml` and here, when the ICU4X crates are
@@ -62,6 +62,8 @@ pub(crate) struct LocaleOps {
     case: CaseMapper,
     decimal: DecimalFormatter,
     list: ListFormatter,
+    /// Lists of alternatives, joined with "or".
+    or: ListFormatter,
 }
 
 impl LocaleOps {
@@ -69,7 +71,7 @@ impl LocaleOps {
     /// to the root locale.
     pub(crate) fn new(locale: &Locale) -> Self {
         let english = locale.id.language.as_str() == "en";
-        // CLDR's `en` list has a serial comma ("a, b, and c"); `en-GB` has the client's.
+        // CLDR's `en` lists have a serial comma ("a, b, and c"); `en-GB`'s have the client's.
         let list_locale = if english {
             locale!("en-GB")
         } else {
@@ -92,6 +94,12 @@ impl LocaleOps {
             )
             .expect("data/icu has decimal data for every locale"),
             list: ListFormatter::try_new_and_unstable(
+                &Baked,
+                ListFormatterPreferences::from(&list_locale),
+                ListFormatterOptions::default(),
+            )
+            .expect("data/icu has list data for every locale"),
+            or: ListFormatter::try_new_or_unstable(
                 &Baked,
                 ListFormatterPreferences::from(&list_locale),
                 ListFormatterOptions::default(),
@@ -134,6 +142,10 @@ impl LocaleOps {
 
     pub(crate) fn list(&self, items: &[String]) -> String {
         self.list.format_to_string(items.iter().map(String::as_str))
+    }
+
+    pub(crate) fn list_or(&self, items: &[String]) -> String {
+        self.or.format_to_string(items.iter().map(String::as_str))
     }
 
     pub(crate) fn possessive(&self, name: &str, apostrophe: char) -> String {

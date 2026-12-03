@@ -67,7 +67,7 @@ fn a_modal_double_faced_land_is_played_by_its_land_face() {
             matches!(c.option, Candidate::PlayLand { .. })
                 && name.as_deref() == Some(names::SINK_INTO_STUPOR)
         })
-        .map(|(c, _)| c.label)
+        .map(|(c, _)| english(&c.label))
         .collect();
     assert!(!plays.is_empty(), "a scenario plays Sink into Stupor");
     assert!(

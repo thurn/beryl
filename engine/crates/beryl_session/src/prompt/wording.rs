@@ -72,7 +72,6 @@ pub(crate) use purposes::wording;
 #[cfg(test)]
 pub(crate) use said::Said;
 pub(crate) use said::{counted, mode_subtitle};
-pub(crate) use ways::companion_action;
 pub(super) use ways::{
     KICKER_OPTIONS, TAP_FOR_IMPROVISE, cast_caption, improvise_caption, improvise_mana_label,
 };
@@ -192,11 +191,6 @@ const DONE: Worded = seen(
 );
 
 /// Heading and button of a private look.
-pub(crate) const SEEN_CARDS: (Worded, Worded) = (
-    seen("Seen Cards", &["2VW6ZzmS8U4 8:43.0", "2VW6ZzmS8U4 12:35.0"]),
-    DONE,
-);
-
 /// The button that takes nothing: beside "Take Action", under a search, under a look that may
 /// take a card (`IHPV6yRaFlk 28:19.5`, `qF4GF-vfc8Y 30:13.0`), under a card offered to cast
 /// (`XYkigNjhINU 19:07.5`, `jD7VqaT8VC8 49:52.0`).

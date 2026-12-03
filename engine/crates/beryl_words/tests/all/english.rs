@@ -67,6 +67,19 @@ fn a_nested_message_is_formatted_first() {
 }
 
 #[test]
+fn a_list_of_alternatives_leaves_out_empty_items() {
+    let words = Words::english();
+    let colors = |first: Msg, second: Msg| Msg::prompt_candidate_colors(first, second, "", "", "");
+    let blue = colors(Msg::prompt_candidate_blue(), Msg::literal(""));
+    assert_eq!(
+        words.format(&Msg::prompt_candidate_exile_colored(blue)),
+        "exile a blue card"
+    );
+    let two = colors(Msg::prompt_candidate_white(), Msg::prompt_candidate_blue());
+    assert_eq!(words.format(&two), "white or blue");
+}
+
+#[test]
 fn english_operations_match_the_client() {
     let words = Words::english();
     let items = |names: &[&str]| names.iter().map(|&n| n.to_owned()).collect::<Vec<_>>();
@@ -75,6 +88,8 @@ fn english_operations_match_the_client() {
     assert_eq!(words.list(&items(&["a"])), "a");
     assert_eq!(words.list(&items(&["a", "b"])), "a and b");
     assert_eq!(words.list(&items(&["a", "b", "c"])), "a, b and c");
+    assert_eq!(words.list_or(&items(&["a", "b"])), "a or b");
+    assert_eq!(words.list_or(&items(&["a", "b", "c"])), "a, b or c");
     assert_eq!(words.signed(3), "+3");
     assert_eq!(words.signed(0), "0");
     assert_eq!(words.signed(-3), "\u{2212}3");

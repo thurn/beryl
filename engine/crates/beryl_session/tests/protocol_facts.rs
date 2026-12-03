@@ -372,7 +372,7 @@ fn a_zone_count_counts_the_cards_in_the_controllers_zone() {
             panic!("one progress entry");
         };
         let place = if viewer == Seat::P0 { "your" } else { "their" };
-        assert_eq!(fact.label, format!("Cards in {place} graveyard"));
+        assert_eq!(english(&fact.label), format!("Cards in {place} graveyard"));
         assert_eq!((fact.count, fact.of), (5, 7));
     }
 }

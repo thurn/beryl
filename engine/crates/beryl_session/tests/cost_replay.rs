@@ -107,7 +107,7 @@ fn old_cost_order_replays_complete_and_partial_casts() {
     let mana = decision(&v)
         .candidates
         .iter()
-        .position(|c| c.label == "Tap Plains for {W}")
+        .position(|c| english(&c.label) == "Tap Plains for {W}")
         .unwrap();
     v = answer(&mut g, &v, mana);
     let cast = decision(&v)
@@ -259,7 +259,7 @@ fn old_waterbend_saves_restore_an_automatic_mana_rock() {
     let plains = decision(&view)
         .candidates
         .iter()
-        .position(|c| c.label == "Tap Plains for {W}")
+        .position(|c| english(&c.label) == "Tap Plains for {W}")
         .unwrap();
     view = answer(&mut game, &view, plains);
     let activate = decision(&view)
@@ -279,7 +279,7 @@ fn old_waterbend_saves_restore_an_automatic_mana_rock() {
         .position(|c| matches!(c.option, Candidate::Mana { .. }))
         .unwrap();
     assert_eq!(
-        decision(&view).candidates[rock].label,
+        english(&decision(&view).candidates[rock].label),
         "Tap Mana Crypt for {C}{C}"
     );
     let after = answer(&mut game, &view, rock);

@@ -40,14 +40,14 @@ pub(crate) struct Mode {
 /// The projection of a candidate needed when the player asks how to use a card.
 #[derive(Clone, Debug)]
 pub(super) struct Offered {
-    label: String,
+    label: Msg,
     casting: Option<Vec<CastingCost>>,
 }
 
 impl From<&CandidateView> for Offered {
     fn from(candidate: &CandidateView) -> Self {
         Self {
-            label: text(&candidate.label).to_owned(),
+            label: candidate.label.clone(),
             casting: match &candidate.option {
                 Candidate::Cast { casting_costs, .. } => Some(casting_costs.clone()),
                 _ => None,
@@ -70,13 +70,13 @@ pub(crate) enum Way {
     /// it is called.
     Unusable {
         nth: u8,
-        label: String,
+        label: Msg,
         level: Option<u8>,
     },
     /// A spell or land face of the card that the priority does not offer now, such as a
     /// creature with cycling selected on the opponent's turn or without enough mana to cast
     /// it (`9-iWvWANENU 42:50.37–42:50.90`).
-    UnusableFace { face: u8, label: String },
+    UnusableFace { face: u8, label: Msg },
 }
 
 /// What a click on a mode prompt did.
@@ -176,13 +176,11 @@ impl Mode {
                     } => (ButtonId::Ability { nth }, label, level),
                     Way::UnusableFace { face, ref label } => (ButtonId::Face { face }, label, None),
                 };
-                let level_label = level.map(super::wording::class_level);
-                button(
-                    id,
-                    level_label.as_deref().unwrap_or(label),
-                    matches!(id, ButtonId::Option { .. }),
-                    false,
-                )
+                let label = level.map_or_else(
+                    || label.clone(),
+                    |level| Msg::literal(super::wording::class_level(level)),
+                );
+                labelled(id, label, matches!(id, ButtonId::Option { .. }), false)
             })
             .collect();
         let casts_only = ways.iter().all(|way| {
