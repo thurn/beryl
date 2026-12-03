@@ -10,6 +10,7 @@ mod audio;
 mod bugs;
 mod drive;
 mod ffi;
+mod ffi_computer;
 mod fixture;
 mod frame_log;
 mod freeze_install;

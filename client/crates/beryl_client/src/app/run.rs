@@ -17,12 +17,10 @@ use beryl_session::protocol::Side;
 
 #[cfg(all(feature = "tools", any(unix, windows)))]
 use super::LIVE_SOCKET;
+use super::installed::Installed;
 use super::{
-    AppFeed, Finish, Finished, Logged, SIZE, Source, WINDOWLESS_HZ, failures, game, journal, saved,
-    telemetry,
+    AppFeed, Finish, Finished, Logged, SIZE, Source, WINDOWLESS_HZ, game, journal, saved, telemetry,
 };
-use crate::audio::Audio;
-use crate::bugs::Bugs;
 #[cfg(feature = "tools")]
 use crate::fixture::Fixture;
 use crate::options::{Options, Window};
@@ -39,7 +37,8 @@ use crate::session::{self, Live};
 /// written.
 pub fn run(options: &Options) -> Result<Finished, String> {
     let pause_at = pause_at(options)?;
-    let (settings, saver, unread) = saved::player_settings(options);
+    let mut installed = Installed::for_run(options);
+    let settings = installed.settings.clone();
     let window = saved::window_of(options, settings.as_ref());
     let run = game::run_of(options, window, pause_at);
     // Started before the host, from the main thread, and stopped when the run ends.
@@ -58,9 +57,14 @@ pub fn run(options: &Options) -> Result<Finished, String> {
     #[cfg(feature = "tools")]
     let (data, reload) = crate::data::initial(data, options.watch);
     let (setup, tier) = crate::tier::setup(settings.as_ref(), options.probe, Arc::clone(&data));
-    let audio = Audio::start_with(window == Window::None, settings.as_ref());
+    let audio = installed.audio(window == Window::None);
     let log = Rc::new(RefCell::new(None));
-    let saver_present = saver.is_some();
+    let saver_present = installed.saver.is_some();
+    let mut client = Client::new(data, Config::LARGEST);
+    client.set_build_commit(env!("BERYL_COMMIT"));
+    client.handle(Input::Stories(story_sources()));
+    installed.hand_over(&mut client);
+    let Installed { saver, bugs, .. } = installed;
     let mut feed = AppFeed {
         source: None,
         log: Rc::clone(&log),
@@ -77,17 +81,13 @@ pub fn run(options: &Options) -> Result<Finished, String> {
         shown_first: false,
         audio: Some(audio),
         saver,
-        bugs: Bugs::for_installed_app(),
+        bugs,
         telemetry,
         clock: 0,
         tier,
         #[cfg(all(feature = "tools", any(unix, windows)))]
         live: None,
     };
-    let mut client = Client::new(data, Config::LARGEST);
-    client.set_build_commit(env!("BERYL_COMMIT"));
-    client.handle(Input::Stories(story_sources()));
-    failures::hand_over(&mut client, settings, unread);
     // A tools build lists the recordings, so its start screen offers the testing screen.
     #[cfg(feature = "tools")]
     match beryl_inspect::recordings::listed() {

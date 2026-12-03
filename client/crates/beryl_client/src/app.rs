@@ -28,6 +28,7 @@ use crate::settings::Saver;
 mod failures;
 mod feeds;
 mod game;
+mod installed;
 pub mod journal;
 mod run;
 mod saved;
@@ -35,8 +36,10 @@ pub use saved::window_of;
 pub mod telemetry;
 mod timing;
 
-pub(crate) use feeds::{surface_fixture_feed, surface_live_feed};
+pub(crate) use feeds::{Computer, Place, surface_fixture_feed, surface_live_feed};
 pub(crate) use game::StandIn;
+pub use installed::record_commit;
+pub(crate) use installed::{Installed, platform};
 pub use run::run;
 
 /// The window the app opens, and the windowless host stands in for, in logical points: the

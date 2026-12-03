@@ -188,6 +188,20 @@ pub unsafe fn field(app: *mut BerylClient, name: &str) -> Option<kit_ui::widgets
     unsafe { with_client(app, None, |client| Some(client.surface_host.field(name))) }
 }
 
+/// Sends `input` to the client of `app`, which takes it at the next frame, for a test of an
+/// input that no C function carries yet, such as a desktop window entering full screen. Does
+/// nothing when `app` is NULL or has failed.
+///
+/// # Safety
+///
+/// `app` must be NULL or come from `beryl_client_new`, not yet closed.
+#[cfg(feature = "tools")]
+#[allow(unsafe_code)]
+pub unsafe fn send_input(app: *mut BerylClient, input: app_client::Input) {
+    // SAFETY: the caller's promise, passed on.
+    unsafe { with_client(app, (), |client| client.surface_host.send(input)) }
+}
+
 /// A C string as Rust's, or `None` for NULL.
 ///
 /// # Safety

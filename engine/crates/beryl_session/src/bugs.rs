@@ -547,11 +547,13 @@ pub fn set_build_commit(commit: &str) {
 
 /// The commit this runs from, and whether its checkout had uncommitted changes. Under
 /// `cargo run` (`just dev`, the CLI), git says, of the checkout that built it; else the
-/// commit the build recorded, whose changes are unknown.
+/// commit the build recorded, which ends in `-dirty` when its tree had uncommitted changes,
+/// as a replay's commit does.
 pub(crate) fn commit() -> (String, bool) {
     let built = || {
         let commit = BUILD_COMMIT.get().map_or("unknown", String::as_str);
-        (commit.to_owned(), false)
+        let clean = commit.strip_suffix("-dirty");
+        (clean.unwrap_or(commit).to_owned(), clean.is_some())
     };
     let Some(dir) = std::env::var_os("CARGO_MANIFEST_DIR") else {
         return built();

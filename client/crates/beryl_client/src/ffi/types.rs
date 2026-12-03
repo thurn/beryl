@@ -54,7 +54,9 @@ pub struct BerylConfig {
     /// plays a live game.
     pub fixture: *const c_char,
     /// The app's writable folder, a UTF-8 C string: recordings are read there, and frame logs,
-    /// replays and the ledger of games written there.
+    /// replays and the ledger of games written there. With `BERYL_MODE_COMPUTER` it may be NULL,
+    /// for the installed app's folders (`beryl_shell::Dirs::for_installed_app`), and the frame
+    /// log is then written in the cache's frames folder, as the static binary's is.
     pub data_dir: *const c_char,
     /// In a debug build, the name of an agent (`beryl_search::AGENTS`) that answers the
     /// person's decisions in a fresh live game, for unattended runs. NULL for a person.
@@ -77,6 +79,9 @@ pub struct BerylConfig {
     pub wake: Option<unsafe extern "C" fn(context: *mut c_void, generation: u64)>,
     pub context: *mut c_void,
     /// `BERYL_MODE_MOBILE` or `BERYL_MODE_COMPUTER`. A value no constant names fails the start.
+    /// `BERYL_MODE_COMPUTER` runs the whole desktop app, as `app::run` does for the static
+    /// binary: it loads and saves the player's settings, measures the GPU before the first frame
+    /// (the tier probe), plays audio at the saved levels and records its build's commit.
     pub mode: u32,
     /// The folder holding this version's files (the card store, audio and optional packs), a
     /// UTF-8 C string, or NULL for files built into the library.

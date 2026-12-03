@@ -252,7 +252,8 @@ pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_create(
     });
     start_client(Start {
         fixture,
-        data_dir: PathBuf::from(data_dir),
+        data_dir: Some(PathBuf::from(data_dir)),
+        computer: false,
         stand_in,
         display_hz,
         wake,

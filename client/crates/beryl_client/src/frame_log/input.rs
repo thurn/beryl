@@ -105,6 +105,11 @@ pub enum InputLine {
     Lifecycle {
         event: String,
     },
+    /// The platform the host runs on: whether `Cmd` in a shortcut is the Command key (a Mac)
+    /// or Control.
+    Platform {
+        mac: bool,
+    },
 }
 
 impl InputLine {
@@ -177,6 +182,7 @@ impl InputLine {
             Input::Device(DeviceInput::Lifecycle(lifecycle)) => Self::Lifecycle {
                 event: format!("{lifecycle:?}"),
             },
+            Input::Device(DeviceInput::Platform { mac }) => Self::Platform { mac: *mac },
             _ => return None,
         })
     }

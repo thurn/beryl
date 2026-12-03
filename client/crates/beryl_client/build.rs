@@ -4,7 +4,8 @@
 //!
 //! It also sets `BERYL_COMMIT`, the commit the binary is built from, which a bug report records:
 //! a bundled app runs from no checkout, so it cannot ask git when it runs. A release build gives
-//! the commit in the environment variable of the same name; otherwise it is `HEAD`'s. The
+//! the commit in the environment variable of the same name; otherwise it is `HEAD`'s, with
+//! `-dirty` after it when tracked files had changes. The
 //! variable is set for this package only, so a new commit rebuilds `beryl_client` but not the
 //! scene or inspect crates it depends on.
 
@@ -45,8 +46,14 @@ fn git(args: &[&str]) -> Option<String> {
 
 /// Sets `BERYL_COMMIT` to the environment's `BERYL_COMMIT` when that is set and not empty (the
 /// release build sets it to the commit it releases), and fails the build when it is not 40
-/// hexadecimal digits. Otherwise it is `HEAD`'s hash, and the build reruns once `HEAD` moves: a
-/// commit, a checkout or a fast-forward of the branch it is on.
+/// hexadecimal digits. The swap check gives two such values to build two libraries with
+/// different commits from one tree. Otherwise it is `HEAD`'s hash, followed by `-dirty` when a
+/// tracked file differs from `HEAD`, so that a report from a build of uncommitted changes does
+/// not claim to be of the commit. The build reruns once `HEAD` moves (a commit, a checkout or a
+/// fast-forward of the branch it is on) and when this package's source changes, which rebuilds
+/// the package anyway. A change elsewhere that leaves this package's source alone is not
+/// noticed until one of those happens: watching the whole tree would rebuild this package on
+/// every edit to any file.
 fn commit() {
     println!("cargo:rerun-if-env-changed=BERYL_COMMIT");
     if let Some(given) = std::env::var("BERYL_COMMIT")
@@ -60,8 +67,13 @@ fn commit() {
         println!("cargo:rustc-env=BERYL_COMMIT={given}");
         return;
     }
-    let head = git(&["rev-parse", "HEAD"]).unwrap_or_else(|| "unknown".to_owned());
-    println!("cargo:rustc-env=BERYL_COMMIT={head}");
+    println!("cargo:rerun-if-changed=src");
+    let commit = match git(&["rev-parse", "HEAD"]) {
+        Some(head) if dirty() => format!("{head}-dirty"),
+        Some(head) => head,
+        None => "unknown".to_owned(),
+    };
+    println!("cargo:rustc-env=BERYL_COMMIT={commit}");
     let mut watched = vec![
         "HEAD".to_owned(),
         "logs/HEAD".to_owned(),
@@ -78,6 +90,12 @@ fn commit() {
             println!("cargo:rerun-if-changed={path}");
         }
     }
+}
+
+/// Whether a tracked file differs from `HEAD`. Untracked files are left out: a build tree holds
+/// many that are not the program's source.
+fn dirty() -> bool {
+    git(&["status", "--porcelain", "--untracked-files=no"]).is_some_and(|out| !out.is_empty())
 }
 
 /// Lists the files to embed in the standalone app, including every newly added definition.

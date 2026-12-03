@@ -8,7 +8,7 @@ use beryl_client::options::{Options, TOOLS, usage};
 
 fn main() -> ExitCode {
     app::telemetry::process_started();
-    beryl_session::bugs::set_build_commit(env!("BERYL_COMMIT"));
+    app::record_commit();
     // Before the crash reporter, whose hook telemetry installs when it starts and which calls
     // this one after it (`app::telemetry`).
     beryl_session::journal::install_panic_hook();

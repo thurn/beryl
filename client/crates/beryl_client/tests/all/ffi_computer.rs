@@ -1,0 +1,292 @@
+//! The library started through the C functions with `BERYL_MODE_COMPUTER` and no data folder
+//! runs the whole desktop app, as `app::run` does for the static binary: it uses the installed
+//! app's folders for the profile `BERYL_PROFILE` names, applies the settings saved there and
+//! writes the ones the client asks to save, measures the GPU before the first frame for the
+//! saved graphics setting, tells the client its platform, and records its build's commit in
+//! the bug reports it writes.
+//!
+//! The installed app's folders are found from the environment (`HOME`, or `APPDATA` and
+//! `LOCALAPPDATA` on Windows), and the commit is recorded once per process, so the app runs in
+//! a child process of this test binary with an environment of its own.
+
+use std::ffi::c_void;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::mpsc::{Sender, channel};
+use std::time::Duration;
+
+use app_client::Input;
+use app_client::settings::{Graphics, Settings, WindowMode};
+use beryl_client::ffi::{
+    BERYL_COMMAND, BERYL_CONTROL, BERYL_KEY_DOWN, BERYL_KEY_UP, BERYL_MODE_COMPUTER,
+    BERYL_STATUS_OK, BerylClient, BerylConfig, BerylKey, BerylRequest, KEY_CODES,
+    beryl_client_close, beryl_client_frame, beryl_client_key, beryl_client_new,
+    beryl_client_next_request, beryl_client_offscreen, beryl_client_status,
+    beryl_client_text_insert, send_input,
+};
+use beryl_client::frame_log::{self, InputLine};
+use beryl_client::settings::{self, Unknown};
+use kit_ui::input::{Input as DeviceInput, KeyCode};
+
+/// The profile the child's app runs as.
+const PROFILE: &str = "ffi-computer";
+
+#[test]
+fn a_computer_host_runs_the_whole_computer_app_through_the_c_functions() {
+    let home = tempfile::tempdir().expect("a temporary home folder");
+    // The harness names a test by its module path without the crate's name.
+    let module = module_path!().split_once("::").map_or("", |(_, path)| path);
+    let name = format!("{module}::computer_app_in_a_child_process");
+    let output = Command::new(std::env::current_exe().expect("the test binary"))
+        .args([name.as_str(), "--exact", "--ignored", "--nocapture"])
+        .env("HOME", home.path())
+        .env("APPDATA", home.path().join("roaming"))
+        .env("LOCALAPPDATA", home.path().join("local"))
+        .env("BERYL_PROFILE", PROFILE)
+        .env("BERYL_CACHE", home.path().join("cache"))
+        .env_remove("BERYL_BUGS")
+        // Under cargo a bug report asks git for the commit; an installed app has no checkout,
+        // so the child runs as one and its report must hold the build's commit.
+        .env_remove("CARGO_MANIFEST_DIR")
+        .output()
+        .expect("the child runs");
+    assert!(
+        output.status.success(),
+        "the child failed.\nstdout:\n{}\nstderr:\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    // A filter that matched no test would succeed too.
+    assert!(
+        String::from_utf8_lossy(&output.stdout).contains("1 passed"),
+        "the child ran its test: {}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+}
+
+/// Run only by the test above, in an environment whose home folder is temporary.
+#[test]
+#[ignore = "run in a child process with a temporary home folder"]
+#[allow(unsafe_code)]
+fn computer_app_in_a_child_process() {
+    assert!(
+        std::env::var_os("BERYL_PROFILE").is_some_and(|profile| profile == PROFILE),
+        "run only by its parent test"
+    );
+    let dirs = beryl_shell::Dirs::for_installed_app(beryl_shell::Profile::current())
+        .expect("the environment names a home folder");
+    std::fs::create_dir_all(&dirs.data).expect("the data folder is made");
+    let saved = Settings {
+        graphics: Graphics::Baseline,
+        window_mode: WindowMode::Windowed,
+        ..Settings::default()
+    };
+    settings::save(&dirs.data, saved, &Unknown::new()).expect("the settings save");
+    let settings_file = dirs.data.join(settings::FILE);
+    let written = std::fs::read_to_string(&settings_file).expect("the settings read");
+
+    let (sender, woke) = channel::<u64>();
+    let config = computer_config(&sender);
+    // SAFETY: the config is whole, and the callback's sender outlives the app, which is closed
+    // below.
+    let app = unsafe { beryl_client_new(&raw const config) };
+    assert!(!app.is_null(), "the app starts with no data folder");
+    // Only a hang reaches this limit: the session's first view comes within a second.
+    woke.recv_timeout(Duration::from_secs(120))
+        .expect("the start screen's first view wakes the host");
+    let mut clock = Clock { app, now: 0 };
+    // SAFETY: `app` came from `beryl_client_new` and is used on this thread only.
+    unsafe {
+        assert_eq!(beryl_client_offscreen(app, 1600, 900), BERYL_STATUS_OK);
+    }
+    clock.frames(2);
+
+    // A desktop window entering full screen makes the client save the Full Screen setting.
+    // SAFETY: as above.
+    unsafe { send_input(app, Input::Device(DeviceInput::Fullscreen(true))) };
+    clock.until("the changed setting is written", || {
+        std::fs::read_to_string(&settings_file).is_ok_and(|now| now != written)
+    });
+    let changed = settings::load(&dirs.data)
+        .settings
+        .expect("the changed settings read");
+    assert_eq!(changed.window_mode, WindowMode::Fullscreen);
+    assert_eq!(changed.graphics, Graphics::Baseline, "the rest is kept");
+
+    // Cmd+B opens the bug report, Return takes the whole window, and Cmd+Return saves the
+    // description typed. `Cmd` is the Command key only on a Mac, so the save is pressed with
+    // the platform's key, which the client knows only from the platform input.
+    let command = if cfg!(target_os = "macos") {
+        BERYL_COMMAND
+    } else {
+        BERYL_CONTROL
+    };
+    clock.press(KeyCode::B, command);
+    clock.frames(4);
+    clock.press(KeyCode::Enter, 0);
+    clock.frames(4);
+    // SAFETY: as above, and the text lives for the call.
+    unsafe {
+        assert_eq!(
+            beryl_client_text_insert(app, c"Computer mode report".as_ptr()),
+            BERYL_STATUS_OK
+        );
+    }
+    clock.frames(1);
+    clock.press(KeyCode::Enter, command);
+    clock.until("the bug report is saved", || {
+        saved_report(&dirs.bugs).is_some()
+    });
+    let report = saved_report(&dirs.bugs).expect("the report was found");
+    // SAFETY: as above; the app is not used after it is closed.
+    unsafe {
+        assert_eq!(beryl_client_status(app), BERYL_STATUS_OK);
+        beryl_client_close(app);
+    }
+
+    let commit = env!("BERYL_COMMIT");
+    let commit = commit.strip_suffix("-dirty").unwrap_or(commit);
+    assert!(
+        report.lines().any(|line| line
+            .strip_prefix("commit: ")
+            .is_some_and(|line| line.starts_with(commit))),
+        "the report records the build's commit {commit}:\n{report}"
+    );
+
+    let frames = PathBuf::from(std::env::var_os("BERYL_CACHE").expect("the cache is set"))
+        .join("b3d")
+        .join("frames");
+    let log = only_log(&frames);
+    let tier = log.tier.expect("the log records how the tier was chosen");
+    assert_eq!(
+        tier.setting, "baseline",
+        "the saved graphics setting chose the tier"
+    );
+    assert_eq!(tier.tier, "baseline");
+    assert!(
+        log.inputs.contains(&InputLine::Platform {
+            mac: cfg!(target_os = "macos")
+        }),
+        "the platform input was sent: {:?}",
+        log.inputs
+    );
+}
+
+/// A config that starts a live game as a computer's host, with no data folder, whose wake
+/// callback sends on `sender`.
+fn computer_config(sender: &Sender<u64>) -> BerylConfig {
+    BerylConfig {
+        size: u32::try_from(size_of::<BerylConfig>()).expect("the config is small"),
+        fixture: std::ptr::null(),
+        data_dir: std::ptr::null(),
+        stand_in: std::ptr::null(),
+        stand_in_deck: std::ptr::null(),
+        stand_in_opponent: std::ptr::null(),
+        stand_in_seed: 0,
+        display_hz: 60.0,
+        wake: Some(woken),
+        context: std::ptr::from_ref(sender).cast_mut().cast(),
+        mode: BERYL_MODE_COMPUTER,
+        version_dir: std::ptr::null(),
+        handoff: std::ptr::null(),
+        handoff_len: 0,
+        wake_generation: 0,
+    }
+}
+
+/// The app's clock, which the test moves on a frame at a time.
+struct Clock {
+    app: *mut BerylClient,
+    now: u64,
+}
+
+impl Clock {
+    /// Asks the app for `count` frames, a 60 Hz tick apart.
+    #[allow(unsafe_code)]
+    fn frames(&mut self, count: usize) {
+        for _ in 0..count {
+            self.now += 16_666_667;
+            // SAFETY: the app is open and used on this thread only.
+            unsafe { beryl_client_frame(self.app, self.now) };
+            // A host takes every request after each frame: the app carries out its own ones,
+            // such as saving the settings, as they are taken.
+            let mut request = BerylRequest {
+                kind: 0,
+                haptic: 0,
+                x: 0.0,
+                y: 0.0,
+                width: 0.0,
+                height: 0.0,
+                text: std::ptr::null(),
+            };
+            // SAFETY: as above, and `request` is writable.
+            while unsafe { beryl_client_next_request(self.app, &raw mut request) } {}
+        }
+    }
+
+    /// Asks for frames until `done`, waiting a little between them, for what another thread
+    /// writes. Only a hang reaches the limit.
+    fn until(&mut self, what: &str, mut done: impl FnMut() -> bool) {
+        for _ in 0..1200 {
+            if done() {
+                return;
+            }
+            self.frames(1);
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        panic!("timed out waiting until {what}");
+    }
+
+    /// Presses and releases `code` with the modifier bits `modifiers`, then draws a frame.
+    #[allow(unsafe_code)]
+    fn press(&mut self, code: KeyCode, modifiers: u32) {
+        let index = KEY_CODES.iter().position(|each| *each == code);
+        let code = u32::try_from(index.expect("the header names the key")).expect("few keys");
+        for phase in [BERYL_KEY_DOWN, BERYL_KEY_UP] {
+            let key = BerylKey {
+                code,
+                phase,
+                modifiers,
+            };
+            // SAFETY: the app is open and used on this thread only.
+            unsafe { beryl_client_key(self.app, key) };
+            self.frames(1);
+        }
+    }
+}
+
+/// The text of the report saved in `bugs`, once there is one.
+fn saved_report(bugs: &Path) -> Option<String> {
+    std::fs::read_dir(bugs)
+        .ok()?
+        .flatten()
+        .find_map(|entry| std::fs::read_to_string(entry.path().join("report.md")).ok())
+}
+
+/// The one frame log in `dir`.
+fn only_log(dir: &Path) -> frame_log::Log {
+    let logs: Vec<PathBuf> = std::fs::read_dir(dir)
+        .expect("the frames folder reads")
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "jsonl")
+        })
+        .collect();
+    let [log] = logs.as_slice() else {
+        panic!(
+            "expected one frame log in {}, found {logs:?}",
+            dir.display()
+        );
+    };
+    frame_log::read(log).expect("the frame log reads")
+}
+
+/// The wake callback: it sends on the channel its context points to.
+#[allow(unsafe_code)]
+unsafe extern "C" fn woken(context: *mut c_void, generation: u64) {
+    // SAFETY: the context is the test's sender, alive until the app is closed.
+    let sender = unsafe { &*context.cast::<Sender<u64>>() };
+    let _ = sender.send(generation);
+}

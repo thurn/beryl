@@ -13,14 +13,21 @@ use super::{
     BERYL_MODE_COMPUTER, BERYL_MODE_MOBILE, BerylClient, BerylConfig, log_errors_in, optional,
     report, shielded,
 };
-use crate::app::{StandIn, surface_fixture_feed, surface_live_feed};
+use crate::app::{
+    Computer, Installed, Place, StandIn, platform, surface_fixture_feed, surface_live_feed,
+};
 use crate::fixture::Fixture;
 
 /// What a host passes `beryl_client_new`, as Rust's.
 pub(super) struct Start {
     /// The recording to replay, or `None` for a live game.
     pub(super) fixture: Option<String>,
-    pub(super) data_dir: PathBuf,
+    /// The data folder, which a phone's host always names. A desktop's host may leave it out,
+    /// and the installed app's folders are used.
+    pub(super) data_dir: Option<PathBuf>,
+    /// Whether the host is a desktop's (`BERYL_MODE_COMPUTER`), which runs the whole desktop
+    /// app: its saved settings, the tier probe, audio at the saved levels and its folders.
+    pub(super) computer: bool,
     /// The agent that answers the person's decisions, in a debug build.
     pub(super) stand_in: Option<StandIn>,
     pub(super) display_hz: f32,
@@ -58,37 +65,92 @@ impl BerylClient {
         let Start {
             fixture,
             data_dir,
+            computer,
             stand_in,
             display_hz,
             wake,
             handoff,
         } = start;
-        log_errors_in(&data_dir);
+        let dirs = computer
+            .then(|| computer_dirs(data_dir.as_deref()))
+            .transpose()?;
+        let log_dir = data_dir.clone().unwrap_or_else(crate::places::frames_dir);
+        let data_dir = data_dir.unwrap_or_default();
+        match &dirs {
+            Some(dirs) => {
+                // The error log goes in the log folder, which may not exist yet.
+                let _ = std::fs::create_dir_all(&dirs.logs);
+                log_errors_in(&dirs.logs);
+            }
+            None => log_errors_in(&data_dir),
+        }
         // An agent stands in for the person only in a debug build.
         #[cfg(not(debug_assertions))]
         let stand_in: Option<StandIn> = stand_in.and(None);
         if let Some(deck) = stand_in.as_ref().and_then(|s| s.deck.as_deref()) {
             crate::options::deck(deck)?;
         }
-        let mut client = Client::new(crate::data::embedded()?, Config::LARGEST);
+        let data = crate::data::embedded()?;
+        let mut client = Client::new(Arc::clone(&data), Config::LARGEST);
         client.set_build_commit(env!("BERYL_COMMIT"));
         client.handle(app_client::Input::Stories(app_client::stories::embedded()));
         let handoff = handoff.unwrap_or(serde_json::Value::Null);
         client.apply_handoff(&handoff);
         let resume = crate::audio::handoff::read(&handoff);
+        // A desktop's live game is the player's, so it has their saved settings, as `app::run`
+        // gives the static binary's; a replayed recording, there as here, has the defaults.
+        let installed = match (&dirs, &fixture) {
+            (Some(dirs), None) => {
+                let mut installed = Installed::in_dirs(dirs);
+                installed.hand_over(&mut client);
+                Some(installed)
+            }
+            (Some(_), Some(_)) => {
+                crate::app::record_commit();
+                None
+            }
+            (None, _) => None,
+        };
+        let (setup, tier) = crate::tier::setup(
+            installed
+                .as_ref()
+                .and_then(|installed| installed.settings.as_ref()),
+            None,
+            data,
+        );
         let mut surface_host = match fixture {
             Some(name) => {
                 let replay = Fixture::read(&data_dir, &name)?;
                 NativeSurface::new(client, display_hz, wake, |inbox| {
+                    if computer {
+                        inbox.send(platform());
+                    }
                     surface_fixture_feed(&name, replay, data_dir, display_hz, inbox)
                 })
             }
             None => NativeSurface::new(client, display_hz, wake, |inbox| {
-                surface_live_feed(data_dir, stand_in, display_hz, resume, inbox)
+                let place = match (dirs, installed) {
+                    (Some(dirs), Some(installed)) => {
+                        inbox.send(platform());
+                        Place::Computer(Box::new(Computer {
+                            dirs,
+                            log_dir,
+                            installed,
+                            tier,
+                        }))
+                    }
+                    _ => Place::Mobile(data_dir),
+                };
+                surface_live_feed(place, stand_in, display_hz, resume, inbox)
             }),
         };
-        if let Some(tier) = handed_off_tier(&handoff) {
-            surface_host.resume_tier(tier);
+        match handed_off_tier(&handoff) {
+            // The previous version of the library measured the GPU already.
+            Some(tier) => surface_host.resume_tier(tier),
+            // A desktop measures the GPU before the first frame, as `app::run` does; a phone
+            // starts Automatic in Baseline.
+            None if computer => surface_host = surface_host.with_setup(setup),
+            None => {}
         }
         Ok(Self {
             surface_host,
@@ -101,6 +163,17 @@ impl BerylClient {
             #[cfg(target_os = "android")]
             window: None,
         })
+    }
+}
+
+/// The desktop app's folders: those under `data_dir` when the host named one, and otherwise
+/// the installed app's, for the profile `BERYL_PROFILE` names either way.
+fn computer_dirs(data_dir: Option<&std::path::Path>) -> Result<beryl_shell::Dirs, String> {
+    let profile = beryl_shell::Profile::current();
+    match data_dir {
+        Some(dir) => Ok(beryl_shell::Dirs::new(dir, dir.join("logs"), profile)),
+        None => beryl_shell::Dirs::for_installed_app(profile)
+            .ok_or_else(|| "the environment names no home folder for the app's data".to_owned()),
     }
 }
 
@@ -173,7 +246,8 @@ unsafe fn read_config(config: *const BerylConfig) -> Option<BerylConfig> {
 /// after writing why to the error log, when the config is NULL, its mode names nothing, the
 /// recording cannot be read, or starting panics.
 ///
-/// The state in `config->handoff` is taken over before the first frame. The client does not use
+/// With `BERYL_MODE_COMPUTER`, the app is the whole desktop app (`BerylClient::new`). The state
+/// in `config->handoff` is taken over before the first frame. The client does not use
 /// `version_dir` yet: its card store and audio are built into the library.
 ///
 /// # Safety
@@ -200,7 +274,7 @@ pub unsafe extern "C" fn beryl_client_new(config: *const BerylConfig) -> *mut Be
         let (fixture, data_dir, stand_in, stand_in_deck, stand_in_opponent) = unsafe {
             (
                 optional(config.fixture),
-                optional(config.data_dir).unwrap_or_default(),
+                optional(config.data_dir),
                 optional(config.stand_in),
                 optional(config.stand_in_deck),
                 optional(config.stand_in_opponent),
@@ -224,7 +298,8 @@ pub unsafe extern "C" fn beryl_client_new(config: *const BerylConfig) -> *mut Be
         let handoff = unsafe { read_handoff(config.handoff, config.handoff_len) };
         start_client(Start {
             fixture,
-            data_dir: PathBuf::from(data_dir),
+            data_dir: data_dir.map(PathBuf::from),
+            computer: config.mode == BERYL_MODE_COMPUTER,
             stand_in,
             display_hz: config.display_hz,
             wake,

@@ -55,7 +55,8 @@ typedef struct {
      * plays a live game. */
     const char *fixture;
     /* The app's writable folder, where frame logs, replays and the ledger of
-     * games are written. UTF-8. */
+     * games are written. UTF-8. With BERYL_MODE_COMPUTER it may be NULL, for
+     * the installed app's folders, and the frame log goes in the cache. */
     const char *data_dir;
     /* Debug builds only: the name of an agent that answers the person's
      * decisions in a fresh live game, for unattended runs. NULL for a person. */
@@ -75,7 +76,10 @@ typedef struct {
      * stay valid until beryl_client_close returns. */
     void (*wake)(void *context, uint64_t generation);
     void *context;
-    /* BERYL_MODE_MOBILE or BERYL_MODE_COMPUTER. Any other value fails the start. */
+    /* BERYL_MODE_MOBILE or BERYL_MODE_COMPUTER. Any other value fails the start.
+     * BERYL_MODE_COMPUTER runs the whole desktop app: it loads and saves the
+     * player's settings, measures the GPU before the first frame and plays
+     * audio at the saved levels. */
     uint32_t mode;
     /* The folder holding this version's files (the card store, audio and optional
      * packs), UTF-8, or NULL for the files built into the library. */

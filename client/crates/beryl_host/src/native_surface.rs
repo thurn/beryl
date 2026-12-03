@@ -19,7 +19,7 @@ use kit_frame::frame::{Frame, Wake};
 use kit_ui::input::{Insets, Key, Lifecycle, Pointer, Size, TextChange, Tier};
 
 use crate::assets::Assets;
-use crate::frames::{Chosen, Draw, Feed, FrameLoop, Opened, Shown, Ticks};
+use crate::frames::{Chosen, Draw, Feed, FrameLoop, Opened, Opening, Shown, Ticks};
 use crate::inbox::Inbox;
 
 /// What the platform does when an input arrives from another thread: it asks for a frame
@@ -48,7 +48,14 @@ pub struct NativeSurface {
     /// The tier Automatic graphics start in: Baseline, since phones skip the startup probe, or
     /// the tier the previous version of the library drew in (`resume_tier`).
     automatic: Tier,
+    /// What runs on the renderer before the first frame and chooses the tier, in place of
+    /// `automatic`: the desktop app's startup probe (`with_setup`).
+    setup: Option<Setup>,
 }
+
+/// The host's setup before the first frame, as `WinitHost::run` takes it: it may draw with the
+/// renderer, and chooses the tier the client starts in.
+type Setup = Box<dyn FnOnce(&mut Renderer, Opening) -> Chosen>;
 
 enum State {
     /// No surface has been passed yet, so there is no renderer.
@@ -92,7 +99,26 @@ impl NativeSurface {
             started: None,
             ticked: None,
             automatic: Tier::Baseline,
+            setup: None,
         }
+    }
+
+    /// Runs `setup` on the renderer before the first frame, to choose the tier the client starts
+    /// in, as the desktop's winit host does: the desktop app run through the C functions measures
+    /// the GPU at startup (the tier probe), where a phone starts Automatic in Baseline.
+    #[must_use]
+    pub fn with_setup(
+        mut self,
+        setup: impl FnOnce(&mut Renderer, Opening) -> Chosen + 'static,
+    ) -> Self {
+        self.setup = Some(Box::new(setup));
+        self
+    }
+
+    /// Sends `input` to the client as another thread would: it arrives at the next frame. For an
+    /// input that no C function carries yet, such as a test's.
+    pub fn send(&self, input: Input) {
+        self.inbox.send(input);
     }
 
     /// Starts Automatic graphics in `tier`, the tier the previous version of the library chose,
@@ -158,7 +184,13 @@ impl NativeSurface {
                 // SAFETY: the caller's promise, passed on.
                 match unsafe { Renderer::for_native(native, width, height, lighting) } {
                     Ok((renderer, surface)) => {
-                        self.open(*waiting, renderer, Output::Surface(Some(surface)), size);
+                        let opening = self.opening(width, height, scale);
+                        self.open(
+                            *waiting,
+                            renderer,
+                            Output::Surface(Some(surface)),
+                            (size, opening),
+                        );
                         Ok(())
                     }
                     Err(error) => {
@@ -215,7 +247,8 @@ impl NativeSurface {
                     }
                 };
                 let target = Target::offscreen(&renderer, width, height);
-                self.open(*waiting, renderer, Output::Target(target), size);
+                let opening = self.opening(width, height, 1.0);
+                self.open(*waiting, renderer, Output::Target(target), (size, opening));
             }
             State::Running(mut running) => {
                 let screen = &mut running.screen;
@@ -228,26 +261,42 @@ impl NativeSurface {
         Ok(())
     }
 
+    /// The opening of a first surface or target of `width` by `height` pixels at `scale`, for
+    /// the setup.
+    fn opening(&self, width: u32, height: u32, scale: f32) -> Opening {
+        Opening {
+            width,
+            height,
+            scale,
+            display_hz: self.display_hz,
+        }
+    }
+
     /// Starts the frame loop on the first surface or target.
     fn open(
         &mut self,
         (client, mut feed): (Client, Box<dyn Feed>),
-        renderer: Renderer,
+        mut renderer: Renderer,
         output: Output,
-        size: Input,
+        (size, opening): (Input, Opening),
     ) {
+        // The setup runs before the feed hears of the opening, as the winit host's does, so
+        // that the feed's frame log can record how the tier was chosen. Without one (a phone),
+        // there is no startup probe, so Automatic starts in Baseline, or in the tier the
+        // previous version of the library drew in.
+        let chosen = match self.setup.take() {
+            Some(setup) => setup(&mut renderer, opening),
+            None => Chosen::new(
+                client.graphics_setting(),
+                renderer.enhanced_available(),
+                self.automatic,
+            ),
+        };
         feed.opened(&Opened {
             display_hz: self.display_hz,
             adapter: renderer.adapter().to_owned(),
         });
         crate::threads::interactive_thread();
-        // Phones skip the startup probe, so Automatic starts in Baseline, or in the tier the
-        // previous version of the library drew in.
-        let chosen = Chosen::new(
-            client.graphics_setting(),
-            renderer.enhanced_available(),
-            self.automatic,
-        );
         let mut frames = FrameLoop::new(client, Platform::default())
             .with_feed(feed)
             .with_assets(Assets::live({
