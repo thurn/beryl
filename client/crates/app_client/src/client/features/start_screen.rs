@@ -1,0 +1,64 @@
+//! Mounts the start screen and carries out the commands and requests of its new-game form.
+
+use app_screens::screens::Screen;
+use app_screens::screens::analytics::Message as AnalyticsMessage;
+use app_screens::screens::start::{self, StartScreen};
+use kit_ui::element::Element;
+
+use super::{Client, Features, Mounted, SessionCommand, ViewInputs};
+
+impl Features {
+    /// The start screen's new-game form as the player has set it.
+    pub fn start_form(&self) -> start::Form {
+        self.state_of::<StartScreen>().form()
+    }
+}
+
+impl Mounted for StartScreen {
+    fn mounted_view<'a>(features: &'a mut Features, inputs: ViewInputs<'_>) -> Option<&'a Element> {
+        let (has_recordings, entries) = inputs.start?;
+        let in_progress = start::in_progress(inputs.view);
+        Some(features.slot::<Self>().view(start::Inputs {
+            tooltip: inputs.hud.data.flat.tooltip,
+            window: inputs.window,
+            column: inputs.profile.screen_column(),
+            in_progress,
+            session: inputs.session.filter(|_| in_progress),
+            has_recordings,
+            fields: inputs.fields,
+            entries,
+        }))
+    }
+
+    fn command(client: &mut Client, command: Self::Command) {
+        let command = match command {
+            start::Command::Concede(session) => SessionCommand::Concede(session),
+            start::Command::Start(request) => {
+                client.update_analytics(AnalyticsMessage::MatchChosen(true));
+                SessionCommand::Start(request)
+            }
+        };
+        client.commands.push_back(command);
+    }
+
+    fn request(client: &mut Client, request: Self::Request) -> bool {
+        match request {
+            start::Request::Open(screen) => {
+                client.features.screen = screen;
+                client.change_sheet(None)
+            }
+            start::Request::AwaitGame => {
+                client.features.screen = Screen::Start;
+                true
+            }
+            start::Request::EnterGame => {
+                client.features.screen = Screen::Game;
+                client.change_sheet(None)
+            }
+            start::Request::ResumeGame => {
+                client.features.screen = Screen::Game;
+                true
+            }
+        }
+    }
+}

@@ -28,15 +28,9 @@ impl Client {
         let form = self.features.start_form();
         let mut handoff = Map::new();
         handoff.insert("screen".to_owned(), json!(self.features.screen.name()));
-        handoff.insert(
-            "start".to_owned(),
-            json!({
-                "deck": form.deck,
-                "effort": form.effort,
-                "fair": form.fair,
-                "seed": form.seed,
-            }),
-        );
+        let form =
+            json!({"deck": form.deck, "effort": form.effort, "fair": form.fair, "seed": form.seed});
+        handoff.insert("start".to_owned(), form);
         if let Some(name) = self.focused_name() {
             handoff.insert("focus".to_owned(), json!(name));
         }
@@ -50,7 +44,7 @@ impl Client {
         let Some(handoff) = handoff.as_object() else {
             return;
         };
-        if let Some(form) = handoff.get("start").and_then(Value::as_object) {
+        if let Some(form) = handoff.get("start").filter(|form| form.is_object()) {
             self.restore_form(form);
         }
         let screen = (handoff.get("screen").and_then(Value::as_str))
@@ -68,7 +62,7 @@ impl Client {
 
     /// Sets the new-game form from a handoff's `start` object, keeping the current value of
     /// each control it does not give.
-    fn restore_form(&mut self, given: &Map<String, Value>) {
+    fn restore_form(&mut self, given: &Value) {
         let mut form = self.features.start_form();
         if let Some(deck) = given.get("deck").and_then(Value::as_str) {
             deck.clone_into(&mut form.deck);
@@ -80,12 +74,14 @@ impl Client {
             form.fair = fair;
         }
         if let Some(seed) = given.get("seed").and_then(Value::as_str) {
-            let mut field = self.layer.field(start::SEED);
-            seed.clone_into(&mut field.text);
-            field.caret = u32::try_from(seed.len()).unwrap_or(u32::MAX);
+            seed.clone_into(&mut form.seed);
+        }
+        let mut field = self.layer.field(start::SEED);
+        if field.text != form.seed {
+            field.text.clone_from(&form.seed);
+            field.caret = u32::try_from(form.seed.len()).unwrap_or(u32::MAX);
             field.selection = None;
             self.layer.set_field(start::SEED, field);
-            seed.clone_into(&mut form.seed);
         }
         self.update_start(&start::Message::Restore(form));
     }

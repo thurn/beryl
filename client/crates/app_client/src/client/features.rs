@@ -5,7 +5,7 @@ use std::fmt::Debug;
 
 use crate::command::Request;
 use app_screens::performance::FpsMonitor;
-use app_screens::screens::analytics::{AnalyticsSheet, Message as AnalyticsMessage};
+use app_screens::screens::analytics::AnalyticsSheet;
 use app_screens::screens::bug_report::{self, BugReport};
 use app_screens::screens::gallery::{self, GalleryScreen};
 use app_screens::screens::settings::{self, SettingsSheet};
@@ -50,6 +50,7 @@ pub use inspect::{FeatureInfo, composed_features, registered_features};
 mod manual;
 mod playground;
 mod settings_sheet;
+mod start_screen;
 mod table_input;
 use manual::{
     AskPrompt, CommandList, ContextMenu, LobbyScreen, OrderTray, ProposalPanel, TableLog,
@@ -278,11 +279,6 @@ impl Features {
 
     fn state_of<F: SlotOwner>(&self) -> &F::State {
         F::slot(&self.slots).state()
-    }
-
-    /// The start screen's new-game form as the player has set it.
-    pub fn start_form(&self) -> start::Form {
-        self.state_of::<StartScreen>().form()
     }
 
     pub fn steps(&self) -> &steps::State {
@@ -536,55 +532,6 @@ impl Mounted for GameLog {
         match request {
             log::Request::DismissSheet => {
                 client.features.sheet.is_some() && client.change_sheet(None)
-            }
-        }
-    }
-}
-
-impl Mounted for StartScreen {
-    fn mounted_view<'a>(features: &'a mut Features, inputs: ViewInputs<'_>) -> Option<&'a Element> {
-        let (has_recordings, entries) = inputs.start?;
-        let in_progress = start::in_progress(inputs.view);
-        Some(features.slot::<Self>().view(start::Inputs {
-            tooltip: inputs.hud.data.flat.tooltip,
-            window: inputs.window,
-            column: inputs.profile.screen_column(),
-            in_progress,
-            session: inputs.session.filter(|_| in_progress),
-            has_recordings,
-            fields: inputs.fields,
-            entries,
-        }))
-    }
-
-    fn command(client: &mut Client, command: Self::Command) {
-        let command = match command {
-            start::Command::Concede(session) => SessionCommand::Concede(session),
-            start::Command::Start(request) => {
-                client.update_analytics(AnalyticsMessage::MatchChosen(true));
-                SessionCommand::Start(request)
-            }
-        };
-        client.commands.push_back(command);
-    }
-
-    fn request(client: &mut Client, request: Self::Request) -> bool {
-        match request {
-            start::Request::Open(screen) => {
-                client.features.screen = screen;
-                client.change_sheet(None)
-            }
-            start::Request::AwaitGame => {
-                client.features.screen = Screen::Start;
-                true
-            }
-            start::Request::EnterGame => {
-                client.features.screen = Screen::Game;
-                client.change_sheet(None)
-            }
-            start::Request::ResumeGame => {
-                client.features.screen = Screen::Game;
-                true
             }
         }
     }
