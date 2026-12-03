@@ -13,7 +13,7 @@ import pytest
 
 from beryl_tools import cli as public_cli
 from beryl_tools import mobile_sdk, paths
-from beryl_tools.client import app, cli, phone
+from beryl_tools.client import app, cli, packaging, phone
 
 
 def test_release_replaces_the_macos_app_with_a_signed_bundle(
@@ -48,11 +48,11 @@ def test_release_replaces_the_macos_app_with_a_signed_bundle(
         (contents / "signed").touch()
         return subprocess.CompletedProcess(command, 0)
 
-    monkeypatch.setattr(app, "RELEASE_BINARY", binary)
+    monkeypatch.setattr(packaging, "RELEASE_BINARY", binary)
     monkeypatch.setattr(app, "build_release", lambda: 0)
     monkeypatch.setattr(app.paths, "WORKSPACE", tmp_path)
     monkeypatch.setattr(app.paths, "build_lock", lambda: tmp_path / "build.lock")
-    monkeypatch.setattr(app.audio, "OUTPUT", audio_root)
+    monkeypatch.setattr(packaging.audio, "OUTPUT", audio_root)
     monkeypatch.setattr(
         app, "sys", SimpleNamespace(platform="darwin", stderr=sys.stderr)
     )
@@ -85,11 +85,11 @@ def test_windows_release_carries_audio_next_to_its_executable(
     audio = tmp_path / "assets"
     audio.mkdir()
     (audio / "sound.wav").write_bytes(b"audio")
-    monkeypatch.setattr(app, "RELEASE_BINARY", binary)
-    monkeypatch.setattr(app.audio, "OUTPUT", audio)
+    monkeypatch.setattr(packaging, "RELEASE_BINARY", binary)
+    monkeypatch.setattr(packaging.audio, "OUTPUT", audio)
 
     portable = tmp_path / "the client"
-    app.package_windows(portable)
+    packaging.package_windows(portable)
     assert (portable / binary.name).read_bytes() == binary.read_bytes()
     assert (portable / "audio" / "sound.wav").read_bytes() == b"audio"
 

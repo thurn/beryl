@@ -200,7 +200,8 @@ def release_socket_paths(binary: Path) -> list[int]:
 
 def run_release_socket(_args: argparse.Namespace) -> int:
     """Builds the release app and fails when its binary names a live socket."""
-    from .app import RELEASE_BINARY, build_release  # app imports this module.
+    from .app import build_release  # app imports this module.
+    from .packaging import RELEASE_BINARY
 
     if build_release() != 0:
         return deps.CANNOT_RUN
