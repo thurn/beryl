@@ -1,4 +1,4 @@
-"""`by publish`: the subcommands. `nightly` and `rollback` are not implemented yet."""
+"""`by publish`: the subcommands. `nightly` is not implemented yet."""
 
 from __future__ import annotations
 
@@ -11,10 +11,10 @@ from pathlib import Path
 from typing import Callable
 
 from .. import secrets
-from . import minisign, promote, sentry
+from . import minisign, promote, retention as retention_module, sentry
+from .rollback import rollback as rollback_to
 from .state import ChannelState
 from .store import Store
-
 
 def check_secrets(args: argparse.Namespace) -> int:
     """Prints which keys are present and which are missing, never a value. Exits 0 even when
@@ -234,6 +234,37 @@ def status(args: argparse.Namespace) -> int:
     return _with_store(run)
 
 
+def rollback(args: argparse.Namespace) -> int:
+    """Publishes an older commit to every channel that names a newer one. A refusal exits 2
+    having written nothing."""
+
+    def run(have: secrets.Secrets, store: Store) -> int:
+        written = rollback_to(
+            store, ChannelState(store), _signer(have), args.sha, promote.system_clock()
+        )
+        if not written:
+            print(f"no channel names a commit newer than {args.sha}")
+        for m in written:
+            print(f"{m.platform}: published {m.sha[:12]} as serial {m.serial}")
+        return 0
+
+    return _with_store(run)
+
+
+def retention(args: argparse.Namespace) -> int:
+    """Deletes objects no recent version needs, or with `--dry-run` prints them."""
+
+    def run(have: secrets.Secrets, store: Store) -> int:
+        try:
+            retention_module.run(store, ChannelState(store).read(), args.dry_run)
+        except retention_module.RetentionError as e:
+            print(f"publish retention: stopped, nothing deleted: {e}", file=sys.stderr)
+            return 1
+        return 0
+
+    return _with_store(run)
+
+
 def not_implemented(args: argparse.Namespace) -> int:
     print(f"publish {args.verb}: not implemented")
     return 1
@@ -245,6 +276,8 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "unhold": unhold,
     "public": public,
     "status": status,
+    "rollback": rollback,
+    "retention": retention,
 }
 
 
@@ -271,6 +304,11 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
         ("hold", "set the hold flag", [("reason", {})]),
         ("unhold", "clear the hold flag", []),
         ("rollback", "publish an older commit again", [("sha", {})]),
+        (
+            "retention",
+            "delete files no recent version needs",
+            [("--dry-run", {"action": "store_true"})],
+        ),
         (
             "public",
             "switch the public channel on or off",

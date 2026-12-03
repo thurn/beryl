@@ -14,13 +14,21 @@ taken and skips.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
-from . import manifest, minisign
+from . import manifest
 from .state import ChannelState
 from .store import Store
+
+# Promotion's tests and the command line reach these through this module.
+from .versions import (
+    Refused,
+    Signer,
+    publish_body,
+    stored_body,
+    version_key as versions_key,
+)
 
 CANARY: str = "canary"
 PUBLIC: str = "public"
@@ -33,10 +41,6 @@ Clock = Callable[[], datetime]
 # Whether Sentry has an issue for a commit (None: could not ask), with the reason to print.
 CrashCheck = Callable[[str], tuple[bool | None, str]]
 Print = Callable[[str], None]
-
-
-class Refused(Exception):
-    """A promotion that must not happen; the message says why."""
 
 
 def system_clock() -> datetime:
@@ -53,10 +57,6 @@ def format_time(when: datetime) -> str:
 
 def _hours(delta: timedelta) -> str:
     return f"{delta.total_seconds() / 3600:.1f} h"
-
-
-def versions_key(platform: str, sha: str) -> str:
-    return f"versions/{platform}/{sha}.json"
 
 
 def latest_key(platform: str) -> str:
@@ -92,44 +92,6 @@ def pending(state: dict[str, Any], platform: str) -> list[dict[str, Any]]:
     return sorted(entries, key=lambda e: e["serial"])
 
 
-@dataclass(frozen=True)
-class Signer:
-    """Signs manifests with the key at the secrets file's `manifest_key_path`."""
-
-    secret: minisign.SecretKey
-
-    def sign(self, data: bytes, name: str, now: datetime) -> bytes:
-        comment = f"timestamp:{int(now.timestamp())}\tfile:{name}"
-        return minisign.sign(self.secret, data, comment)
-
-    def verify(self, data: bytes, signature: bytes) -> None:
-        """Raises `minisign.FormatError` unless this key signed `data`."""
-        minisign.verify(self.secret.public(), data, signature)
-
-
-def stored_body(store: Store, signer: Signer, platform: str, sha: str) -> bytes:
-    """The manifest `sha` was published with: `versions/<platform>/<sha>.json`, or the canary
-    channel's manifest when it names `sha` and no stored copy exists. Either must carry this key's
-    signature beside it, so the tool never signs a bucket object it did not sign before.
-    """
-    for key in (versions_key(platform, sha), manifest.channel_key(CANARY, platform)):
-        found = store.get(key)
-        if found is None:
-            continue
-        body = found[0]
-        if manifest.parse(body).sha != sha:
-            continue
-        signature = store.get(key + ".sig")
-        if signature is None:
-            raise Refused(f"{key} has no signature beside it")
-        try:
-            signer.verify(body, signature[0])
-        except minisign.FormatError as e:
-            raise Refused(f"{key} does not verify: {e}") from None
-        return body
-    raise Refused(f"no stored manifest for {sha[:12]} on {platform}")
-
-
 def write_latest(
     store: Store, platform: str, sha: str, serial: int, out: Print
 ) -> None:
@@ -159,31 +121,21 @@ def publish_public(
     """Publishes the canary `entry` (whose stored manifest is `body`) to public and returns the
     public serial. `check` sees the state inside the compare-and-swap that reserves the serial and
     claims the canary serial, and raises `Refused` to stop with nothing written."""
-    reserved: dict[str, Any] = {}
 
     def change(s: dict[str, Any]) -> None:
         check(s)
-        serials = s["serials"].setdefault(PUBLIC, {})
-        serials[platform] = serials.get(platform, 0) + 1
         s["promoted"][platform] = max(promoted_serial(s, platform), entry["serial"])
-        reserved.update(serial=serials[platform], bad=list(s["bad"]))
 
-    state.update(change)
-    old = manifest.parse(body)
-    new = manifest.build(
-        serial=reserved["serial"],
-        sha=old.sha,
-        built_at=old.built_at,
-        platform=platform,
-        interface=old.interface,
-        save_format=old.save_format,
-        files=list(old.files),
-        bad=reserved["bad"],
-    )
-    data = manifest.to_bytes(new)
-    signature = signer.sign(data, f"{platform}.json", now)
-    manifest.publish_to_channel(
-        store, state, PUBLIC, platform, data, signature, published_at=format_time(now)
+    new = publish_body(
+        store,
+        state,
+        signer,
+        PUBLIC,
+        platform,
+        body,
+        now,
+        change,
+        published_at=format_time(now),
     )
     write_latest(store, platform, new.sha, new.serial, out)
     out(f"{platform}: published {new.sha[:12]} to public as serial {new.serial}")
