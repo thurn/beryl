@@ -3758,18 +3758,17 @@ their comments. A held-back report at P0 raises the loop ticket to P0 (reopening
 it if it closed) and adds one comment naming the report, so an emergency is
 never silent.
 
-Replaced machines. When a daemon registers under a hostname that the hub
-already has, with a new machine ID (cygnus after its reinstall on 2026-12-03),
-the hub marks every other record with that name as replaced by the new ID.
+Replaced machines. When a daemon registers under a hostname that the hub already
+has, with a new machine ID (cygnus after its reinstall on 2026-12-03), the hub
+marks every other record with that name as replaced by the new ID.
 `ignite fleet` and the machine list show only records nothing replaced. Open
 tickets that were worked on the old ID move to the new one, and each moved
 ticket is recorded in the feed. The silent-machine and unreachable verdicts
 count a fault about a replaced ID as cleared, so the silent-machine ticket for
 an ID that will never report again closes by itself.
 
-Removed filers. Upkeep no longer files tickets for these, because each
-reported operating state that a worker cannot change, and each could repeat
-without end:
+Removed filers. Upkeep no longer files tickets for these, because each reported
+operating state that a worker cannot change, and each could repeat without end:
 
 - "Machine M has not reported for an hour". The silent-machine ticket (one
   `needs:person` ticket per machine that stopped reporting, closed when it
