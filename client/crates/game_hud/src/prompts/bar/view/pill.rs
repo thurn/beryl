@@ -209,27 +209,19 @@ fn over_slot(scene: &PlacementScene, slots: &PromptSlots, preferred: Rect, neede
         return preferred;
     };
     let gap = slots.metrics.asked_gap;
-    // The words the tray writes under an ordered pile stay readable: the pill stands beside
-    // them, between the phase icon and the words, or else between the words and the end of
-    // the band. On the landscape phone the words begin where the band does, so only the
-    // right side has room.
-    let (band_left, band_right) = slots.middle_room();
+    // The pill stands beside the words the tray writes under an ordered pile: left of them,
+    // or else right of them where they begin at the band's left end, as on the landscape phone.
+    let (left, right) = slots.middle_room();
     let beside = slots.keep_clear.and_then(|words| {
-        [
-            (band_left, words.x - gap),
-            (words.x + words.width + gap, band_right),
-        ]
-        .into_iter()
-        .find(|(left, right)| right - left >= slots.metrics.button_min_width)
+        [(left, words.x - gap), (words.x + words.width + gap, right)]
+            .into_iter()
+            .find(|(from, to)| to - from >= slots.metrics.button_min_width)
     });
-    let preferred = match beside {
-        Some((left, right)) => Rect {
-            x: left,
-            width: right - left,
-            ..preferred
-        },
-        None => preferred,
-    };
+    let preferred = beside.map_or(preferred, |(from, to)| Rect {
+        x: from,
+        width: to - from,
+        ..preferred
+    });
     let above = Rect {
         y: orb.y - gap - preferred.height,
         ..preferred
