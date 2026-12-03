@@ -5,8 +5,11 @@ use std::io;
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
+use windows_sys::Win32::Foundation::SYSTEMTIME;
 use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
-use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+use windows_sys::Win32::System::SystemInformation::{
+    GetLocalTime, GetSystemTime, GlobalMemoryStatusEx, MEMORYSTATUSEX,
+};
 
 use super::DiskSpace;
 
@@ -107,5 +110,30 @@ mod tests {
         assert!(space.available > 0 && space.total >= space.available);
         assert!(total_memory_bytes().unwrap() > 1 << 30);
         assert!(booted_at_millis().unwrap() > 1_600_000_000_000);
+    }
+}
+
+/// The local time's offset from UTC now, in minutes east of UTC: the local clock's reading
+/// minus the UTC clock's, rounded to the minute.
+pub fn local_offset_minutes() -> i32 {
+    let mut local = SYSTEMTIME::default();
+    let mut utc = SYSTEMTIME::default();
+    // SAFETY: each call only writes the `SYSTEMTIME` it is given, which lives on this frame.
+    unsafe {
+        GetSystemTime(&raw mut utc);
+        GetLocalTime(&raw mut local);
+    }
+    let seconds = |time: &SYSTEMTIME| -> Option<f64> {
+        let text = format!(
+            "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
+            time.wYear, time.wMonth, time.wDay, time.wHour, time.wMinute, time.wSecond
+        );
+        ignite_core::time::Timestamp::parse(&text)
+            .ok()
+            .map(|at| at.millis() as f64 / 1000.0)
+    };
+    match (seconds(&local), seconds(&utc)) {
+        (Some(local), Some(utc)) => ((local - utc) / 60.0).round() as i32,
+        _ => 0,
     }
 }

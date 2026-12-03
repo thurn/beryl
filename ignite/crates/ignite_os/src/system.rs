@@ -1,5 +1,5 @@
-//! Disk space for the volume that holds a path, when the machine last started, and system facts
-//! that Windows reports through system calls.
+//! Disk space for the volume that holds a path, when the machine last started, the local time's
+//! offset from UTC, and system facts that Windows reports through system calls.
 
 use std::io;
 use std::path::Path;
@@ -11,6 +11,8 @@ use ignite_core::traits::Clock;
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(unix)]
+mod unix;
 #[cfg(windows)]
 mod windows;
 
@@ -27,8 +29,12 @@ pub use linux::total_memory_bytes;
 pub use macos::{ApfsVolume, NativeVolumeSystem, VolumeSystem, mount_points};
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub use native::{booted_at_millis, disk_space};
+#[cfg(unix)]
+pub use unix::local_offset_minutes;
 #[cfg(windows)]
-pub use windows::{booted_at_millis, disk_space, mount_points, total_memory_bytes};
+pub use windows::{
+    booted_at_millis, disk_space, local_offset_minutes, mount_points, total_memory_bytes,
+};
 
 /// A monotonic clock for in-process elapsed time. Its readings exclude host sleep and
 /// hibernation and have no correspondence to calendar dates.

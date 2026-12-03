@@ -11,8 +11,9 @@
 //! `ignite_core::actions::STEP_PREFIX` starts a step, which is reported to the hub at once. The
 //! runner also reports once a minute while the command runs, so the hub can tell a long step
 //! from a machine that stopped. When the command ends, the runner reports the outcome and the
-//! end of the log. One run goes at a time: the hub never hands out a second one while a run is
-//! in progress, and the runner refuses one if it does.
+//! end of the log. One run goes at a time: the hub refuses a second run of an action while
+//! one is in progress, but may hand out runs of two different actions together, and the runner
+//! refuses the second of those with a failed report.
 
 use std::collections::VecDeque;
 use std::fs;

@@ -23,6 +23,8 @@
 //! - files one ticket for each kind of automatic ticket that workers closed three times in a
 //!   row with no result, and holds back new tickets of that kind ([`filing_loops`]);
 //! - files the copy of each meta-ticket whose schedule says one is due ([`schedules`]);
+//! - requests a run of each dashboard action whose schedule says one is due
+//!   ([`action_schedule`]);
 //! - opens the tickets the hub filed pending once their automated source has a positive
 //!   allocation, its own or the General pool's ([`source_release`]);
 //! - closes tickets whose fault has stayed clear for an hour, unless a person touched them or
@@ -63,6 +65,7 @@
 //! Automatic tickets match earlier faults by signature ([`signature`], [`filing`]).
 //! Exploration findings also share a limited set of tickets waiting for approval.
 
+pub mod action_schedule;
 pub mod attachments;
 pub mod backup;
 pub mod clearing;
@@ -95,6 +98,8 @@ pub mod source_release;
 pub mod stuck;
 mod unproven_holds;
 
+#[cfg(test)]
+mod action_schedule_tests;
 #[cfg(test)]
 mod attachments_tests;
 #[cfg(test)]
@@ -135,6 +140,7 @@ use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
 
+use ignite_core::actions::Actions;
 use ignite_core::config::Rules;
 use ignite_core::time::Timestamp;
 use ignite_core::traits::Clock;
@@ -178,6 +184,8 @@ pub struct UpkeepReport {
     pub attachments_removed: Vec<String>,
     /// Build artifacts and abandoned uploads deleted ([`crate::artifacts::ArtifactFiles::tidy`]).
     pub artifacts_deleted: Vec<String>,
+    /// Runs of scheduled dashboard actions requested ([`action_schedule`]).
+    pub actions_requested: Vec<i64>,
     pub snapshot: Option<PathBuf>,
     pub export: Option<PathBuf>,
 }
@@ -195,6 +203,10 @@ pub struct Upkeep {
     last_tidy: Option<Timestamp>,
     /// The build artifacts to keep to the newest of each kind; `None` tidies none.
     artifacts: Option<crate::artifacts::ArtifactFiles>,
+    /// The dashboard actions, whose scheduled runs upkeep requests.
+    actions: Actions,
+    /// The hub's local time minus UTC now, in minutes, against which an action's `at` is read.
+    local_offset: fn() -> i32,
 }
 
 impl Upkeep {
@@ -215,6 +227,8 @@ impl Upkeep {
             attachments: None,
             last_tidy: None,
             artifacts: None,
+            actions: Actions::default(),
+            local_offset: ignite_os::system::local_offset_minutes,
         })
     }
 
@@ -222,6 +236,21 @@ impl Upkeep {
     #[must_use]
     pub fn with_rules(mut self, rules: Rules) -> Self {
         self.rules = rules;
+        self
+    }
+
+    /// The same upkeep, also requesting the scheduled runs of `actions`.
+    #[must_use]
+    pub fn with_actions(mut self, actions: Actions) -> Self {
+        self.actions = actions;
+        self
+    }
+
+    /// The same upkeep, reading the hub's local time offset from `offset` instead of the
+    /// operating system, for tests.
+    #[must_use]
+    pub fn with_local_offset(mut self, offset: fn() -> i32) -> Self {
+        self.local_offset = offset;
         self
     }
 
@@ -243,6 +272,33 @@ impl Upkeep {
     /// returned after all have run.
     pub fn pass(&mut self, conn: &mut Connection, now: Timestamp) -> Result<UpkeepReport> {
         self.pass_with_backup_space(conn, now, &disk_space)
+    }
+
+    /// Files the meta-ticket copies and requests the dashboard action runs that their schedules
+    /// say are due.
+    fn file_scheduled(
+        &self,
+        conn: &mut Connection,
+        now: Timestamp,
+        steps: &mut Steps,
+        report: &mut UpkeepReport,
+    ) {
+        steps.keep(
+            "schedules::file_due",
+            schedules::file_due(conn, now).map(|copies| report.tickets_filed.extend(copies)),
+        );
+        if self
+            .actions
+            .run
+            .iter()
+            .any(|a| a.every_minutes.is_some() || a.at.is_some())
+        {
+            steps.keep(
+                "action_schedule::request_due",
+                action_schedule::request_due(conn, &self.actions, now, (self.local_offset)())
+                    .map(|runs| report.actions_requested = runs),
+            );
+        }
     }
 
     fn pass_with_backup_space(
@@ -288,10 +344,7 @@ impl Upkeep {
             "resource_stalls::file",
             resource_stalls::file(conn, now).map(|filed| note(&mut report, filed)),
         );
-        steps.keep(
-            "schedules::file_due",
-            schedules::file_due(conn, now).map(|copies| report.tickets_filed.extend(copies)),
-        );
+        self.file_scheduled(conn, now, &mut steps, &mut report);
         if let Some(files) = self.attachments.clone()
             && self
                 .last_tidy

@@ -1,6 +1,7 @@
 //! Ignite's pure logic. Nothing in this crate does I/O beyond reading the system clock in
 //! [`time::SystemClock`]: every other crate brings the files, processes and network.
 
+pub mod action_schedule;
 pub mod actions;
 pub mod admission;
 pub mod budget;

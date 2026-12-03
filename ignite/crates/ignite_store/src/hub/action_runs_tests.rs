@@ -82,15 +82,25 @@ fn a_run_is_delivered_once_and_records_each_step() {
 }
 
 #[test]
-fn a_machine_runs_one_action_at_a_time() {
+fn an_action_runs_once_at_a_time_beside_other_actions() {
     let conn = crate::hub::open_in_memory().unwrap();
     let first = request(&conn, "ipad", "m1", "derek", at(0.0))
         .unwrap()
         .unwrap();
-    let refused = request(&conn, "desktop", "m1", "derek", at(1.0))
+    // A second request for the same action, from a press or the schedule, is refused.
+    let refused = request(&conn, "ipad", "m1", "ignite-schedule", at(1.0))
         .unwrap()
         .unwrap_err();
     assert_eq!(refused.id, first.id);
+    // Another action on the same machine runs at the same time.
+    let beside = request(&conn, "desktop", "m1", "derek", at(1.0))
+        .unwrap()
+        .unwrap();
+    let orders = take_orders(&conn, "m1", at(2.0)).unwrap();
+    assert_eq!(
+        orders.iter().map(|order| order.run).collect::<Vec<_>>(),
+        vec![first.id, beside.id]
+    );
     assert!(
         request(&conn, "other", "m2", "derek", at(1.0))
             .unwrap()
@@ -139,7 +149,7 @@ fn a_run_nobody_takes_or_reports_on_fails_by_itself() {
         Some("m1 stopped reporting on the run")
     );
     assert!(run.steps[0].ended_at.is_some());
-    // The failed run no longer holds the machine.
+    // The failed run no longer holds the action.
     assert!(
         request(
             &conn,

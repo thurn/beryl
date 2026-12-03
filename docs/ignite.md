@@ -3990,16 +3990,35 @@ installing it on a phone paired with that machine. `[actions]` in `ignite.toml`
 lists them: each `[[actions.run]]` has an `id`, a `label`, the `machine` that
 runs it, the `command` (a program and its arguments, read by no shell), the
 `steps` the command goes through, and `limit_minutes`, after which the command
-is ended (60 when unset).
+is ended and the run counts as failed (60 when unset).
+
+An action may also run on a schedule, as if someone pressed its button:
+
+- `every_minutes = N` requests a run N minutes after the last request, and at
+  once for an action that has never run.
+- `at = "02:00"` requests a run once a day, on the hub's first upkeep pass after
+  that time of the hub's local day, unless something requested a run since that
+  time today. A button press after the time stands in for that day's run. Days
+  the hub was down are caught up with one run, not one per day. `at` and
+  `every_minutes` exclude each other.
+- `ref` names the branch whose newest commit the command's tree is at:
+  `"staging"` (the default) or `"master"`.
+- `class = "batch"` takes the command's cores from the daemon's scheduler, as
+  for `ignite run --class batch`, so the command does not compete with granted
+  work. The default, `"default"`, starts it at once.
+
+The hub's upkeep requests scheduled runs with the requester `ignite-schedule`.
+It never requests a run while that action's last run is still open.
 
 - Only the private listener shows the buttons and accepts a press, which the
   dashboard sends as `POST /by/api/actions/runs` with the same Tailscale login
   and `X-Ignite-Dashboard` header as a ticket edit. Any Tailscale user who can
   edit tickets can press them. A process on the hub's machine can also send
   those headers to the hub's local port, as it can for ticket edits.
-- A machine runs one action at a time. A press while the machine has a run in
-  progress is refused with that run, and the buttons for that machine are
-  disabled.
+- An action runs once at a time. A press or a scheduled request while the action
+  has a run in progress is refused with that run. The hub accepts runs of
+  different actions on one machine together; the menu still disables a machine's
+  buttons while it runs one.
 - The named machine's next heartbeat reply carries the run. The daemon looks the
   action up in its own `ignite.toml`, so the hub can only ask for a command the
   machine already lists. It fetches the integration branch and checks out its

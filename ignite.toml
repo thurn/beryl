@@ -209,6 +209,10 @@ command = ["tools/cloud/r2_put.sh", "{file}", "{name}"]
 # iPhone and iPad are paired, installs it and opens it. The commands print `ignite-step:` lines
 # where Installing and Launching start; the dashboard estimates progress from the step lengths
 # of the last run that succeeded. Both the hub and jarvis's daemon read this when they start.
+# An action may also run on a schedule: `every_minutes = N`, or `at = "HH:MM"` once a day in the
+# hub's local time (not both). `ref = "master"` checks out `master` instead of `staging`,
+# `class = "batch"` takes the command's cores from the daemon's scheduler, and `limit_minutes`
+# (60 when unset) ends a run and counts it as failed.
 [actions]
 heading = "Install"
 

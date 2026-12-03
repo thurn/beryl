@@ -11,6 +11,10 @@
 //! step, and at the end the outcome and the end of the log, as an [`ActionProgress`]. The hub
 //! keeps every run's step times, so the dashboard can estimate how far along a running one is
 //! from the last run of the same action that succeeded.
+//!
+//! An action may also run on a schedule, every so many minutes or once a day at a local time
+//! (`every_minutes`, `at`). The hub's upkeep requests those runs as a button press would, with
+//! the requester `ignite-schedule` (see [`crate::action_schedule`]).
 
 use serde::{Deserialize, Serialize};
 
@@ -80,6 +84,54 @@ pub struct Action {
     /// How long the command may run before the daemon ends it.
     #[serde(default = "default_limit_minutes")]
     pub limit_minutes: f64,
+    /// Run the action every this many minutes, counted from the last request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub every_minutes: Option<u32>,
+    /// Run the action once a day at this local time of the hub, as `HH:MM`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<String>,
+    /// The branch whose newest commit the command's tree is at.
+    #[serde(rename = "ref", default)]
+    pub reference: ActionRef,
+    /// Where the command's cores come from.
+    #[serde(default)]
+    pub class: ActionClass,
+}
+
+/// `ref` of an action: the branch the command's tree is checked out at.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ActionRef {
+    /// The integration branch, which has every landed change.
+    #[default]
+    Staging,
+    /// The branch of commits that passed tip verification.
+    Master,
+}
+
+/// `class` of an action.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ActionClass {
+    /// The command starts at once, outside the daemon's core scheduler.
+    #[default]
+    Default,
+    /// The command's cores come from the daemon's scheduler, as for `ignite run --class batch`,
+    /// so it does not compete with granted work.
+    Batch,
+}
+
+/// The minutes after midnight that an `at` of `HH:MM` names, or `None` when it is not a time
+/// of day in that form.
+pub fn minute_of_day(at: &str) -> Option<u32> {
+    let (hour, minute) = at.split_once(':')?;
+    let part = |text: &str, max: u32| -> Option<u32> {
+        if text.len() != 2 || !text.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        text.parse().ok().filter(|value| *value <= max)
+    };
+    Some(part(hour, 23)? * 60 + part(minute, 59)?)
 }
 
 fn default_limit_minutes() -> f64 {
@@ -119,6 +171,17 @@ impl Actions {
             }
             if !(action.limit_minutes.is_finite() && action.limit_minutes > 0.0) {
                 return fail(key("limit_minutes"), "must be above zero");
+            }
+            if action.every_minutes == Some(0) {
+                return fail(key("every_minutes"), "must be above zero");
+            }
+            if let Some(at) = &action.at {
+                if action.every_minutes.is_some() {
+                    return fail(key("at"), "must not be set with every_minutes");
+                }
+                if minute_of_day(at).is_none() {
+                    return fail(key("at"), "must be a time of day as HH:MM");
+                }
             }
         }
         Ok(())
@@ -261,6 +324,10 @@ mod tests {
             command: vec!["make".to_owned()],
             steps: Vec::new(),
             limit_minutes: 60.0,
+            every_minutes: None,
+            at: None,
+            reference: ActionRef::Staging,
+            class: ActionClass::Default,
         }
     }
 
@@ -298,5 +365,52 @@ mod tests {
             actions.validate(&["m1"]).unwrap_err().0,
             "actions.run[1].command"
         );
+    }
+
+    #[test]
+    fn schedule_fields_are_checked() {
+        let mut actions = Actions {
+            heading: "Install".to_owned(),
+            run: vec![action("nightly")],
+        };
+        actions.run[0].at = Some("02:00".to_owned());
+        assert_eq!(actions.validate(&["m1"]), Ok(()));
+        actions.run[0].every_minutes = Some(30);
+        assert_eq!(
+            actions.validate(&["m1"]).unwrap_err().0,
+            "actions.run[0].at"
+        );
+        actions.run[0].at = None;
+        assert_eq!(actions.validate(&["m1"]), Ok(()));
+        actions.run[0].every_minutes = Some(0);
+        assert_eq!(
+            actions.validate(&["m1"]).unwrap_err().0,
+            "actions.run[0].every_minutes"
+        );
+        actions.run[0].every_minutes = None;
+        for bad in ["24:00", "2:00", "02:60", "0200"] {
+            actions.run[0].at = Some(bad.to_owned());
+            assert_eq!(
+                actions.validate(&["m1"]).unwrap_err().0,
+                "actions.run[0].at",
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
+    fn ref_and_class_read_from_toml() {
+        let read = |text: &str| -> Actions { toml::from_str(text).unwrap() };
+        let plain =
+            read("[[run]]\nid = \"a\"\nlabel = \"A\"\nmachine = \"m1\"\ncommand = [\"x\"]\n");
+        assert_eq!(plain.run[0].reference, ActionRef::Staging);
+        assert_eq!(plain.run[0].class, ActionClass::Default);
+        let set = read(
+            "[[run]]\nid = \"a\"\nlabel = \"A\"\nmachine = \"m1\"\ncommand = [\"x\"]\n\
+             ref = \"master\"\nclass = \"batch\"\nat = \"02:00\"\n",
+        );
+        assert_eq!(set.run[0].reference, ActionRef::Master);
+        assert_eq!(set.run[0].class, ActionClass::Batch);
+        assert_eq!(set.run[0].at.as_deref(), Some("02:00"));
     }
 }

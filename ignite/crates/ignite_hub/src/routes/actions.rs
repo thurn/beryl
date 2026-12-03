@@ -4,7 +4,7 @@
 //!   the step lengths of its last run that succeeded, for the settings menu.
 //! - `POST /actions/runs` with `{"action": "<id>"}`: a person presses a button. The dashboard
 //!   writes it as the Tailscale user (see `crate::auth`). It answers 409 with the run in
-//!   progress when the action's machine is busy.
+//!   progress when the action is already running, whether a press or its schedule started it.
 //! - `POST /actions/progress`: the machine running a run reports on it, with its token.
 //! - `GET /actions/runs/<id>/log`: the end of a finished run's output, as plain text.
 //!
@@ -93,7 +93,7 @@ fn press(conn: &Connection, request: &Request, actions: &Actions, now: Timestamp
         Ok(Err(busy)) => Response::json(
             409,
             &json!({
-                "error": format!("{} is already running {}", busy.machine, busy.action),
+                "error": format!("{} is already running on {}", busy.action, busy.machine),
                 "run": busy,
             }),
         ),

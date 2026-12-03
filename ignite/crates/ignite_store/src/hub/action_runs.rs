@@ -1,8 +1,9 @@
-//! The `action_runs` table: each press of a dashboard action button and what became of it (see
-//! `ignite_core::actions`).
+//! The `action_runs` table: each request to run a dashboard action, from a button press or the
+//! action's schedule, and what became of it (see `ignite_core::actions`).
 //!
-//! A machine runs one action at a time, so a request for a machine that has a run in progress
-//! is refused with that run. A run whose machine never takes it, or stops reporting on it, is
+//! An action runs once at a time, so a request for an action that has a run in progress is
+//! refused with that run. Runs of different actions, on one machine or on several, may be in
+//! progress together. A run whose machine never takes it, or stops reporting on it, is
 //! counted as failed when anything next reads the table, so a machine that restarted or went
 //! offline in the middle of a run does not block the next one for good.
 
@@ -22,8 +23,8 @@ const KEPT: i64 = 200;
 const COLUMNS: &str = "id, action, machine, requested_by, requested_at, state, commit_sha, \
                        steps, finished_at, message";
 
-/// Records a request to run `action` on `machine`, asked by `by`. When the machine already has
-/// a run that has not finished, nothing is recorded and that run is returned as the error.
+/// Records a request to run `action` on `machine`, asked by `by`. When the action already has a
+/// run that has not finished, nothing is recorded and that run is returned as the error.
 pub fn request(
     conn: &Connection,
     action: &str,
@@ -36,10 +37,10 @@ pub fn request(
     let busy = tx
         .query_row(
             &format!(
-                "SELECT {COLUMNS} FROM action_runs WHERE machine = ?1 \
+                "SELECT {COLUMNS} FROM action_runs WHERE action = ?1 \
                  AND state IN ('queued', 'running') ORDER BY id LIMIT 1"
             ),
-            [machine],
+            [action],
             read,
         )
         .optional()?;
