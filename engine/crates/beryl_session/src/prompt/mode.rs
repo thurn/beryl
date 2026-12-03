@@ -133,6 +133,26 @@ impl Mode {
             ShapeBody::Mode { selection, .. } => selection.clone(),
             _ => None,
         };
+        // An offered cast that pays a named way, such as a miracle trigger's cast for the
+        // miracle cost, shows the way's caption over the card as the chooser at priority
+        // does: "Cast With" over "Miracle {W}".
+        let displays = if purpose == Purpose::CastOffer {
+            (decision.candidates.iter().zip(&buttons))
+                .filter_map(|(candidate, button)| {
+                    let Candidate::Cast { casting_costs, .. } = &candidate.option else {
+                        return None;
+                    };
+                    let captions: Vec<_> = casting_costs.iter().filter_map(cast_caption).collect();
+                    (!captions.is_empty()).then_some(WayDisplay {
+                        button: button.id,
+                        captions,
+                        level: None,
+                    })
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         if purpose == Purpose::Modes {
             // The final pick answers immediately, so Done is only shown disabled.
             if !words.confirm.is_empty() {
@@ -157,7 +177,7 @@ impl Mode {
             about: decision.prompt.about.clone(),
             buttons,
             selection,
-            displays: Vec::new(),
+            displays,
         }
     }
 

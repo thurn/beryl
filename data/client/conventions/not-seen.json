@@ -253,6 +253,11 @@
       "recording": "caves-of-chaos-adventurer/forge-leads-to-arena-which-goads-a-creature",
       "at": "end",
       "shows": "region \"The Initiative\""
+    },
+    "Miracle": {
+      "recording": "terminus/cast-for-its-miracle-cost-as-the-first-draw-ask-1",
+      "at": "end",
+      "shows": "text \"Miracle {W}\""
     }
   }
 }

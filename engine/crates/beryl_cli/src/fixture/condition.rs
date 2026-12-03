@@ -90,6 +90,9 @@ pub(crate) enum Condition {
     /// The open decision is asked by the casting of a spell of this name: its X, a target or
     /// its payment.
     Casting(String),
+    /// The open decision asks about a card of this name while nothing resolves: a question
+    /// asked as the card is drawn or discarded, such as miracle's or madness's.
+    AskingAbout(String),
     /// The human may play or cast a card from their hand of which they hold another just like
     /// it, which the engine offers as one candidate for both (architecture §7.2).
     PlayablePair,
@@ -184,6 +187,7 @@ impl Condition {
     /// targeted on the stack", "ability targeting beside its source", "opponent's spell on
     /// the stack", "castable <card name>", "playable <card name>", "ways to play <card name>",
     /// "abilities of <card name>", "namesake candidates", "resolving <card name>", "stack <card name>", "casting <card name>",
+    /// "asking about <card name>",
     /// "playable pair in hand", "exiled beneath a permanent", "exiled with a permanent",
     /// "attached across the table", "castable from exile", "castable from the graveyard",
     /// "known card in the opponent's hand", "token twins", "changed token", "token beside its
@@ -296,6 +300,8 @@ impl Condition {
             Condition::OnStack(name.to_owned())
         } else if let Some(name) = text.strip_prefix("casting ") {
             Condition::Casting(name.to_owned())
+        } else if let Some(name) = text.strip_prefix("asking about ") {
+            Condition::AskingAbout(name.to_owned())
         } else if let Some(n) = text.strip_suffix(" nonland permanents a side") {
             Condition::Crowded(n.parse().map_err(|_| format!("bad count {n:?}"))?)
         } else {
@@ -407,6 +413,17 @@ impl Condition {
                                     .iter()
                                     .any(|o| o.slot == slot && o.zone == ZoneName::Stack)
                         })
+                }
+                _ => false,
+            },
+            Condition::AskingAbout(card) => match &view.status {
+                Status::Deciding { decision } => {
+                    decision.resolving.is_none()
+                        && decision
+                            .prompt
+                            .about
+                            .iter()
+                            .any(|slot| name(*slot) == Some(card.as_str()))
                 }
                 _ => false,
             },

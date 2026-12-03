@@ -87,6 +87,9 @@ prompt-way-evoke = Evoke
 prompt-way-dash = Dash
 # Arena: EyXrltZ1IBE 4:56.0 (the caption).
 prompt-way-warp = Warp
+# Composed: no recording shows a card cast for its miracle cost; the keyword, as the other
+# captions name theirs.
+prompt-way-miracle = Miracle
 # Arena: sybcO8S7x6A 3:44.67, EyXrltZ1IBE 15:38.5.
 prompt-way-alternative = Alternate Cost
 

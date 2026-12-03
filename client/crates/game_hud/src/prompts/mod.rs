@@ -185,16 +185,29 @@ pub(super) fn on_table(prompt: &PromptView) -> bool {
 }
 
 /// The buttons of `prompt` that are the ways to use a card (a mode of purpose `act`): each
-/// offered way and each unavailable ability or face. These stand over the table (`Mode`), not
-/// in the prompt bar.
+/// offered way and each unavailable ability or face; or the captioned cast of a cast offer.
+/// These stand over the table (`Mode`), not in the prompt bar.
 pub fn ways(prompt: &PromptView) -> impl Iterator<Item = &PromptButton> {
-    let choosing = matches!(prompt.body, ShapeBody::Mode { .. }) && prompt.is(Purpose::Act);
+    // The ways to use a card; and an offered cast whose way has a caption ("Cast With" over
+    // "Miracle {W}"), drawn as the same chooser with that one card while its decline stays in
+    // the bar.
+    let (act, captioned) = match &prompt.body {
+        ShapeBody::Mode { displays, .. } => (
+            prompt.is(Purpose::Act),
+            if prompt.is(Purpose::CastOffer) {
+                &displays[..]
+            } else {
+                &[]
+            },
+        ),
+        _ => (false, &[][..]),
+    };
     prompt.buttons.iter().filter(move |button| {
-        choosing
-            && matches!(
-                button.id,
-                ButtonId::Option { .. } | ButtonId::Ability { .. } | ButtonId::Face { .. }
-            )
+        let way = matches!(
+            button.id,
+            ButtonId::Option { .. } | ButtonId::Ability { .. } | ButtonId::Face { .. }
+        );
+        way && (act || captioned.iter().any(|display| display.button == button.id))
     })
 }
 

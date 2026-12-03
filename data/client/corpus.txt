@@ -34,6 +34,7 @@ adaptive-shimmerer/generated-1-cast-from-hand
 adeline-resplendent-cathar/a-token-created-attacking-deals-combat-damage
 adeline-resplendent-cathar/adelines-human-arrives-attacking
 adeline-resplendent-cathar/adelines-human-attacks-a-planeswalker
+adeline-resplendent-cathar/adelines-human-attacks-a-planeswalker-ask-2
 adeline-resplendent-cathar/adelines-human-attacks-a-planeswalker-ask-3
 adventurous-eater-have-a-bite/a-prepared-permanent-gets-a-new-copy-when-it-phases-in
 adventurous-eater-have-a-bite/a-prepared-permanent-retains-its-spell-after-it-stops-being-a-creature
@@ -90,6 +91,8 @@ agathas-soul-cauldron/you-may-spend-mana-of-any-color-to-activate-abilities-of-c
 agathas-soul-cauldron/you-may-spend-mana-of-any-color-to-activate-abilities-of-creatures-you-control-next-turn
 agathas-soul-cauldron/you-may-spend-mana-of-any-color-to-activate-abilities-of-creatures-you-control-pass
 ancient-tomb/an-automatic-payment-taps-it-for-a-spell-and-it-deals-2-damage
+ancient-tomb/tapped-at-2-life-makes-its-controller-lose
+ancient-tomb/under-blood-moon-is-a-mountain-that-deals-no-damage
 angels-feather/generated-1-cast-from-hand
 angels-feather/generated-10-cast-a-matching-spell-on-the-battlefield
 angels-feather/generated-11-cast-from-hand-with-filter-partners
@@ -400,8 +403,15 @@ chains-of-mephistopheles/dredge-before-chains
 chains-of-mephistopheles/the-draw-steps-first-draw-is-not-replaced-the-next-one-is
 chains-of-mephistopheles/timetwisters-draws-with-empty-hands-mill-seven-each
 chains-of-mephistopheles/two-chains-discard-then-mill
+chalice-of-the-void/a-one-mana-spell-that-costs-three-under-trinisphere-is-countered
+chalice-of-the-void/a-spell-paid-with-cavern-of-souls-mana-is-not-countered
+chalice-of-the-void/cast-for-x0-it-counters-chrome-mox
+chalice-of-the-void/cast-for-x0-it-counters-chrome-mox-0
 chalice-of-the-void/cast-for-x1-it-counters-a-one-mana-spell-of-each-player
 chalice-of-the-void/cast-for-x1-it-counters-a-one-mana-spell-of-each-player-0
+chalice-of-the-void/leaving-the-battlefield-after-it-triggered-it-still-counters-the-spell
+chalice-of-the-void/sacrificed-to-cast-a-spell-it-does-not-counter-that-spell
+chalice-of-the-void/with-one-counter-it-counters-brainstorm
 charge/gives-your-creatures-11-for-the-turn
 charge/gives-your-creatures-11-for-the-turn-0
 chart-a-course/discards-a-card-when-you-did-not-attack-in-a-shared-game
@@ -473,6 +483,7 @@ circle-of-protection-red/prevents-damage-only-to-its-controller
 circle-of-protection-red/shields-against-the-permanent-a-spell-becomes
 circle-of-protection-red/stops-main
 circle-of-protection-red/stops-their-end
+city-of-traitors/a-land-put-onto-the-battlefield-by-show-and-tell-does-not-sacrifice-it
 city-of-traitors/playing-a-second-land-sacrifices-it
 city-of-traitors/playing-the-land-itself-does-not-sacrifice-it
 clever-impersonator/copies-transformed-jace
@@ -685,7 +696,8 @@ demonic-tutor/must-find-a-card-from-a-non-empty-library
 demonic-tutor/must-find-a-card-from-a-non-empty-library-0
 devourer-of-destiny/can-stay-hidden-in-the-opening-hand
 devourer-of-destiny/revealed-by-the-second-player-looks-at-turn-2
-devourer-of-destiny/revealed-by-the-second-player-looks-at-turn-2-ask-2
+devourer-of-destiny/revealed-by-the-second-player-looks-at-turn-2-ask-0
+devourer-of-destiny/revealed-by-the-second-player-looks-at-turn-2-ask-1
 devourer-of-destiny/revealed-by-the-second-player-looks-at-turn-2-no-4
 devourer-of-destiny/revealed-on-the-draw-looks-at-its-owners-first-upkeep
 devourer-of-destiny/revealed-on-the-draw-looks-at-its-owners-first-upkeep-yes-5
@@ -755,6 +767,8 @@ drudge-skeletons/stops-main
 drudge-skeletons/stops-their-end
 eldrazi-temple/cannot-pay-for-another-spell
 eldrazi-temple/pays-for-a-colorless-eldrazi-spell
+eldrazi-temple/s-two-mana-does-not-pay-for-force-of-will
+eldrazi-temple/s-two-mana-pays-for-sowing-mycospawn-and-its-kicker
 elite-spellbinder/a-player-who-may-choose-a-card-chooses-none
 elite-spellbinder/a-player-who-may-choose-a-card-chooses-none-yes-1
 elite-spellbinder/looking-at-an-empty-hand-finds-no-card
@@ -774,6 +788,8 @@ emrakul-the-aeons-torn/emrakul-cant-be-countered-and-its-cast-gives-an-extra-tur
 emrakul-the-aeons-torn/emrakul-milled-shuffles-the-graveyard-into-the-library
 emrakul-the-aeons-torn/emrakul-sacrificed-from-the-battlefield-shuffles-its-owners-graveyard-away
 enchanted-evening/generated-1-cast-from-hand
+endless-one/cast-for-x2-it-enters-as-a-22
+endless-one/cast-for-x2-it-enters-as-a-22-0
 entomb/finds-a-card-to-escape-with-underworld-breach
 entomb/finds-a-card-to-escape-with-underworld-breach-0
 entomb/puts-a-chosen-card-into-the-graveyard
@@ -920,6 +936,8 @@ gemrazer/under-a-creature-the-creatures-values-gemrazers-abilities-0
 gemstone-caverns/and-leyline-of-the-void-both-begin-on-the-battlefield
 gemstone-caverns/and-leyline-of-the-void-both-begin-on-the-battlefield-ask-2
 gemstone-caverns/begins-on-the-battlefield-for-the-second-player
+gemstone-caverns/begins-on-the-battlefield-for-the-second-player-ask-0
+gemstone-caverns/begins-on-the-battlefield-on-the-draw-and-exiles-a-card-ask-0
 gemstone-caverns/begins-on-the-battlefield-on-the-draw-and-exiles-a-card-ask-2
 gemstone-caverns/begins-on-the-battlefield-on-the-draw-and-exiles-a-card-ask-3
 gemstone-caverns/can-stay-in-the-opening-hand-on-the-draw
@@ -950,6 +968,8 @@ glacial-chasm/with-another-land-entering-sacrifices-the-land-chosen-0
 glacial-chasm/with-no-other-land-entering-sacrifices-itself
 glaring-fleshraker/a-colorless-spell-makes-a-spawn-that-pays-for-the-next-spell
 glaring-fleshraker/another-colorless-creature-entering-deals-1-damage-to-each-opponent
+glaring-fleshraker/casting-the-one-ring-makes-a-spawn-whose-entering-deals-1-damage
+glaring-fleshraker/the-spawn-is-made-though-the-colorless-spell-is-countered
 glasspool-mimic/a-mimic-that-copies-nothing-dies
 glasspool-mimic/a-text-change-on-the-copy-keeps-its-added-subtypes
 glasspool-mimic/the-mimic-enters-as-a-shapeshifter-rogue-copy
@@ -1103,6 +1123,7 @@ immolating-glare/loses-a-target-that-regenerates-in-response
 immolating-glare/targets-declared-and-entering-attackers
 immolating-glare/targets-declared-and-entering-attackers-3
 island/a-hand-with-fewer-than-two-nonland-cards-takes-a-free-mulligan
+island/a-hand-with-fewer-than-two-nonland-cards-takes-a-free-mulligan-ask-0
 island/drawing-takes-the-top-card-of-the-shared-library
 island/is-played-with-three-others-and-tapped-for-mana-in-a-shared-game
 island/is-played-with-three-others-and-tapped-for-mana-in-a-shared-game-0
@@ -1309,7 +1330,7 @@ leyline-of-the-void/a-leyline-of-the-void-in-the-opening-hand-begins-on-the-batt
 leyline-of-the-void/a-leyline-of-the-void-in-the-opening-hand-begins-on-the-battlefield-on-the-play
 leyline-of-the-void/a-leyline-of-the-void-in-the-opening-hand-begins-on-the-battlefield-on-the-play-ask-1
 leyline-of-the-void/a-leyline-of-the-void-in-the-opponents-opening-hand-begins-on-their-side
-leyline-of-the-void/a-leyline-of-the-void-in-the-opponents-opening-hand-begins-on-their-side-ask-2
+leyline-of-the-void/a-leyline-of-the-void-in-the-opponents-opening-hand-begins-on-their-side-ask-1
 leyline-of-the-void/exiles-an-opponents-card-but-not-its-controllers
 life-from-the-loam/dredge-a-draw-after-the-same-ability-milled-it
 life-from-the-loam/dredge-each-draw-of-an-ability-on-its-own
@@ -1533,7 +1554,9 @@ mister-immortal/returns-tapped-from-exile
 mister-immortal/returns-tapped-from-the-graveyard
 mister-immortal/returns-tapped-from-the-graveyard-bounced-0
 mogg-flunkies/and-another-blocker-can-block-different-attackers
+mogg-flunkies/and-another-blocker-can-block-different-attackers-ask-3
 mogg-flunkies/attacks-a-player-while-another-attacks-a-planeswalker
+mogg-flunkies/attacks-a-player-while-another-attacks-a-planeswalker-ask-2
 mogg-flunkies/cant-attack-alone
 mogg-flunkies/cant-block-alone
 mogg-flunkies/keeps-attacking-after-its-companion-leaves
@@ -1761,6 +1784,7 @@ painters-servant/two-painters-servants-add-both-their-colors-3
 painters-servant/with-blue-chosen-subtletys-evoke-cost-exiles-any-card
 painters-servant/with-red-chosen-a-colorless-artifact-is-a-red-source
 palace-guard/blocks-two-attackers-and-its-controller-chooses-which-one-dies
+palace-guard/blocks-two-attackers-and-its-controller-chooses-which-one-dies-ask-4
 palace-guard/can-block-a-single-attacker
 palace-jailer/an-opponents-creature-that-damages-the-jailers-controller-returns-the-exiled-creature
 palace-jailer/an-opponents-creature-that-damages-the-jailers-controller-returns-the-exiled-creature-5
@@ -1807,6 +1831,7 @@ phone-attack
 phone-main
 phone-respond
 phyrexian-altar/blood-artist-triggers-after-a-creature-pays-for-a-spell
+phyrexian-altar/blood-artist-triggers-after-a-creature-pays-for-a-spell-ask-2
 phyrexian-altar/the-altar-sacrifices-a-creature-token-for-mana
 piles-crowded
 pithing-needle/can-name-a-card-with-only-a-triggered-ability
@@ -1908,6 +1933,7 @@ psychic-frog/discards-to-grow-0
 psychic-frog/discards-to-grow-next-turn
 psychic-frog/discards-to-grow-pass
 psychic-frog/draws-after-damaging-a-planeswalker
+psychic-frog/draws-after-damaging-a-planeswalker-ask-2
 psychic-frog/draws-after-dealing-combat-damage
 psychic-frog/draws-after-dealing-combat-damage-pass
 psychic-frog/exiles-a-card-type-and-tarmogoyf-shrinks
@@ -2011,6 +2037,7 @@ scute-swarm/two-scute-swarms-count-lands-separately-as-their-triggers-resolve
 seachrome-coast/with-three-other-lands-enters-tapped
 seachrome-coast/with-two-other-lands-enters-untapped
 shahrazad/a-nested-subgame-concession-affects-only-its-own-parent-game
+shahrazad/a-nested-subgame-concession-affects-only-its-own-parent-game-0
 shahrazad/a-player-with-fewer-than-seven-library-cards-loses-the-subgame
 shahrazad/a-player-with-fewer-than-seven-library-cards-loses-the-subgame-0
 shahrazad/both-players-lose-half-their-life-when-the-subgame-is-a-draw
@@ -2084,6 +2111,8 @@ silent-arbiter/no-more-than-one-creature-can-attack-each-combat
 silent-arbiter/no-more-than-one-creature-can-block-each-combat
 silent-arbiter/one-of-two-required-attackers-attacks-under-silent-arbiter
 simian-spirit-guide/exiling-it-from-hand-pays-the-red-for-a-spell
+simian-spirit-guide/pithing-needle-naming-it-does-not-stop-its-mana-ability
+simian-spirit-guide/returned-to-hand-as-a-cost-it-cannot-pay-for-the-same-activation
 sink-into-stupor/generated-1-play-from-hand
 sink-into-stupor/generated-1-play-from-hand-ways-0
 sink-into-stupor/generated-11-cast-in-response-to-oust-from-hand
@@ -2100,8 +2129,10 @@ sink-into-stupor/generated-8-cast-in-response-to-wetland-sambar-from-hand
 sink-into-stupor/generated-9-cast-in-response-to-oust-from-hand
 sink-into-stupor/soporific-springs-enters-tapped-when-its-controller-cannot-pay
 sink-into-stupor/soporific-springs-enters-untapped-after-its-controller-pays-life
+sink-into-stupor/soporific-springs-enters-untapped-after-its-controller-pays-life-no-1
 sink-into-stupor/soporific-springs-no-life-paid-it-enters-tapped
 sink-into-stupor/soporific-springs-no-life-paid-it-enters-tapped-0
+sink-into-stupor/soporific-springs-no-life-paid-it-enters-tapped-yes-1
 skullclamp/does-not-trigger-when-its-creature-is-exiled
 skullclamp/does-not-trigger-when-its-creature-is-exiled-0
 skullclamp/does-not-trigger-when-its-creature-is-exiled-bounced-0
@@ -2475,7 +2506,9 @@ tendrils-of-agony/with-storm-2
 tendrils-of-agony/with-storm-2-2
 tendrils-of-agony/with-storm-2-ask-4
 terminus/cast-for-its-miracle-cost-as-the-first-draw
+terminus/cast-for-its-miracle-cost-as-the-first-draw-ask-0
 terminus/cast-for-its-miracle-cost-as-the-first-draw-ask-1
+terminus/cast-for-its-miracle-cost-as-the-first-draw-no-0
 terminus/puts-every-creature-on-the-bottom-of-its-owners-library
 terminus/puts-every-creature-on-the-bottom-of-its-owners-library-0
 terminus/puts-every-creature-on-the-bottom-of-its-owners-library-ask-2
@@ -2644,6 +2677,7 @@ trinket-mage/finds-portable-hole
 trinket-mage/searches-with-a-known-library-top
 troll-of-khazad-dm/palace-guard-alone-cannot-block-troll-of-khazad-dm
 troll-of-khazad-dm/palace-guard-and-two-creatures-block-troll-of-khazad-dm
+troll-of-khazad-dm/palace-guard-and-two-creatures-block-troll-of-khazad-dm-ask-3
 troll-of-khazad-dm/swampcycling-troll-on-the-opponents-turn
 troll-of-khazad-dm/swampcycling-troll-on-your-turn-costs-one-mana
 troll-of-khazad-dm/swampcycling-troll-on-your-turn-costs-one-mana-0
@@ -2659,6 +2693,8 @@ ugin-eye-of-the-storms/ability-3
 ugin-eye-of-the-storms/ability-4
 ugin-eye-of-the-storms/bounced
 ugin-eye-of-the-storms/casting-a-colorless-spell-exiles-a-colored-permanent-a-colored-spell-does-not
+ugin-eye-of-the-storms/ugin-countered-by-force-of-will-still-exiles-the-triggers-target
+ugin-eye-of-the-storms/ugin-countered-by-force-of-will-still-exiles-the-triggers-target-pass
 ugin-eye-of-the-storms/ugins-0-adds-three-colorless-mana
 ugin-eye-of-the-storms/ugins-0-adds-three-colorless-mana-bounced-0
 ugin-eye-of-the-storms/ugins-0-adds-three-colorless-mana-next-turn
@@ -2674,6 +2710,11 @@ ugin-eye-of-the-storms/ugins-cast-trigger-exiles-a-colored-permanent-before-ugin
 ugin-eye-of-the-storms/ugins-cast-trigger-exiles-a-colored-permanent-before-ugin-resolves-0
 ugin-eye-of-the-storms/ugins-cast-trigger-exiles-a-colored-permanent-before-ugin-resolves-next-turn
 ugin-eye-of-the-storms/ugins-cast-trigger-exiles-a-colored-permanent-before-ugin-resolves-pass
+ugin-eye-of-the-storms/ugins-free-cast-may-still-pay-a-kicker
+ugin-eye-of-the-storms/ugins-free-cast-of-a-spell-with-x-in-its-cost-has-x-as-0
+ugin-eye-of-the-storms/ugins-free-casts-keep-sorcery-timing
+ugin-eye-of-the-storms/ugins-free-casts-keep-sorcery-timing-next-turn
+ugin-eye-of-the-storms/ugins-free-casts-keep-sorcery-timing-pass
 ugins-labyrinth/ability-2
 ugins-labyrinth/declined-imprint-adds-one-yes-1
 ugins-labyrinth/declined-imprint-adds-one-yes-1-pass
@@ -2683,9 +2724,13 @@ ugins-labyrinth/returns-the-exiled-card-to-its-owners-hand
 ugins-labyrinth/returns-the-exiled-card-to-its-owners-hand-pass
 ugins-labyrinth/stops-main
 ugins-labyrinth/stops-their-end
+ugins-labyrinth/under-blood-moon-is-a-mountain-and-the-card-stays-exiled
+ugins-labyrinth/under-blood-moon-is-a-mountain-and-the-card-stays-exiled-pass
+undercity-room
 undercity-sewers/surveil-keeps-the-top-card-on-the-library
 undercity-sewers/surveil-puts-the-top-card-into-the-graveyard
 undercity-sewers/surveil-puts-the-top-card-into-the-graveyard-0
+undercity-theirs
 undercity/lost-well-scries-two-cards
 undercity/lost-well-stash-and-catacombs-ask-4
 undercity/venturing-for-the-first-time-enters-secret-entrance-and-finds-a-basic-land

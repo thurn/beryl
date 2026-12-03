@@ -112,6 +112,7 @@ fn question_of(recorded: &[String]) -> Vec<&str> {
                 "prompt ",
                 "resolving ",
                 "casting ",
+                "asking about ",
                 "mana choices remaining ",
             ]
             .iter()
@@ -234,6 +235,7 @@ fn select(
         let mine = [
             format!("resolving {}", def.name),
             format!("casting {}", def.name),
+            format!("asking about {}", def.name),
         ];
         r.iter().flatten().any(|c| mine.contains(c)) || r.iter().any(|seat| before_the_game(seat))
     };

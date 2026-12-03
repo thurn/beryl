@@ -46,7 +46,18 @@ pub fn snapshot(view: &PlayerView, def: &'static CardDef) -> Vec<String> {
                 }
             }
             Some(StackItem::Ability { name, .. }) => out.push(format!("resolving {name}")),
-            None => {}
+            None => {
+                // A question asked as the card is drawn or discarded is the card's though
+                // nothing resolves: miracle's reveal, madness's cast.
+                if decision
+                    .prompt
+                    .about
+                    .iter()
+                    .any(|slot| name_of(*slot).as_deref() == Some(def.name))
+                {
+                    out.push(format!("asking about {}", def.name));
+                }
+            }
         }
         let offered: Vec<u8> = decision
             .candidates
