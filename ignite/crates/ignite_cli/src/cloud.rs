@@ -128,18 +128,29 @@ pub fn start_with(
     listener: &str,
     claim: impl FnOnce(&str) -> Reply,
 ) -> Reply {
-    let session = match exchange(listener, code) {
-        Ok(session) => session,
+    let (session, verb) = match exchange(listener, code) {
+        Ok(session) => {
+            // Saved even when the code was for another ticket: it is spent, and the hub
+            // accepts the tokens for the ticket they were minted for only.
+            if let Err(error) = dir.save(&session) {
+                return failed(&error);
+            }
+            (session, "saved its tokens in")
+        }
+        // The code trades once, and an earlier start that failed after trading it, such as
+        // one whose tree could not be leased, has already saved the tokens. A retry for the
+        // same ticket uses those, so the session can recover without a new code.
+        Err(error @ ignite_core::traits::Error::Invalid(_)) => match dir.load() {
+            Ok(Some(saved)) if saved.tokens.ticket.as_str().eq_ignore_ascii_case(ticket.trim()) => {
+                (saved, "uses the tokens an earlier start saved in")
+            }
+            _ => return failed(&error),
+        },
         Err(error) => return failed(&error),
     };
-    // Saved even when the code was for another ticket: it is spent, and the hub accepts the
-    // tokens for the ticket they were minted for only.
-    if let Err(error) = dir.save(&session) {
-        return failed(&error);
-    }
     let granted = session.tokens.ticket.as_str();
     let saved = format!(
-        "cloud    session {} saved its tokens in {}",
+        "cloud    session {} {verb} {}",
         session.tokens.session,
         dir.file().display()
     );

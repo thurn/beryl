@@ -215,7 +215,7 @@ fn a_cloud_session_uses_the_ticket_verbs_and_a_bug_reports_files_through_the_clo
 }
 
 #[test]
-fn a_code_for_another_ticket_is_saved_and_named() {
+fn a_code_for_another_ticket_is_saved_and_named_and_a_retry_reuses_the_tokens() {
     let hubs = Hubs::start("other");
     let granted = hubs.create("Granted", None);
     let dir = CloudDir {
@@ -234,10 +234,20 @@ fn a_code_for_another_ticket_is_saved_and_named() {
         reply.text
     );
     assert!(dir.load().unwrap().is_some());
-    // A code trades once.
-    let again = start_with(&dir, &granted, &code, &hubs.listener(), |_| unreachable!());
-    assert_eq!(again.exit, Exit::Usage);
-    assert!(again.text.contains("refused the code"), "{}", again.text);
+    // A code trades once, so a retry for the granted ticket claims it with the saved tokens.
+    let again = start_with(&dir, &granted, &code, &hubs.listener(), |id| {
+        Reply::text(Exit::Success, format!("claimed  {id}"))
+    });
+    assert_eq!(again.exit, Exit::Success, "{}", again.text);
+    assert!(
+        again.text.contains("uses the tokens an earlier start saved"),
+        "{}",
+        again.text
+    );
+    // The saved tokens are for the granted ticket only.
+    let other = start_with(&dir, "T999", &code, &hubs.listener(), |_| unreachable!());
+    assert_eq!(other.exit, Exit::Usage);
+    assert!(other.text.contains("refused the code"), "{}", other.text);
 }
 
 fn read(path: &Path) -> String {

@@ -43,6 +43,19 @@ pub fn fetch_release(repo: &Path, remote: &str, release: &str) -> Result<()> {
     git(repo, &["fetch", "--quiet", "--no-tags", remote, &refspec]).map(|_| ())
 }
 
+/// Fetches the whole history when `repo` is a shallow clone, as a cloud container's checkout
+/// is. Leasing a tree for a ticket with saved work runs `git log` from the staging tip back to
+/// the saved commits, and [`compare`] asks for the last commit that changed Ignite's source;
+/// both fail or answer wrongly when the commits they walk were never fetched. A full clone
+/// is left alone.
+pub fn unshallow(repo: &Path, remote: &str) -> Result<bool> {
+    if git(repo, &["rev-parse", "--is-shallow-repository"])?.trim() != "true" {
+        return Ok(false);
+    }
+    git(repo, &["fetch", "--quiet", "--no-tags", "--unshallow", remote])?;
+    Ok(true)
+}
+
 /// Compares `own`, the commit the running executable was built from, with the remote's
 /// `release` branch as the checkout `repo` last fetched it.
 pub fn compare(repo: &Path, remote: &str, release: &str, own: Option<&Commit>) -> Result<Version> {

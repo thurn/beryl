@@ -1,6 +1,7 @@
 //! The first step of a cloud session's `ignite start`: running the release branch's `ignite`
 //! when this one is older (see `ignite_daemon::cloud_version`). It runs before the one-time
-//! code is traded, so the newer executable can still trade it.
+//! code is traded, so the newer executable can still trade it. It first fetches the whole
+//! history when the container's clone is shallow.
 
 use std::path::Path;
 
@@ -18,6 +19,14 @@ pub fn run_newest(cwd: &Path) -> Option<Reply> {
     let version = ExecutableStore::version_of(&own);
     let release = config.repository.release_branch();
     let remote = &config.repository.remote;
+    match cloud_version::unshallow(&repo, remote) {
+        Ok(true) => eprintln!("step     fetched the whole history: the clone was shallow"),
+        Ok(false) => {}
+        Err(error) => eprintln!(
+            "note     the shallow clone was not deepened, so leasing a tree with saved work \
+             may fail: {error}"
+        ),
+    }
     if let Err(error) = cloud_version::fetch_release(&repo, remote, release) {
         eprintln!(
             "note     {release} was not fetched, so this compares with an older copy: {error}"

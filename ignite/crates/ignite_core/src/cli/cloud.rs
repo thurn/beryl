@@ -294,8 +294,9 @@ pub fn codex_ticket_prompt(
 fn worker_prompt(launch: &CloudLaunch, prefix: &str, setup: &str, opening: &str) -> String {
     format!(
         "{MESSAGE_PREFIX}\n\nYou are the Ignite worker for ticket {ticket}. {setup}Run \
-         `{prefix}ignite start {ticket} --cloud-code {code} --cloud-hub {listener}` and \
-         follow what it prints. {DELIVERY}\n\n{opening}",
+         `{prefix}ignite start {ticket} --cloud-code {code} --cloud-hub {listener}` in the \
+         background, since it can build for minutes, without piping it through head or tail, \
+         and follow what it prints. {DELIVERY}\n\n{opening}",
         ticket = launch.ticket,
         code = launch.code,
         listener = launch.listener,

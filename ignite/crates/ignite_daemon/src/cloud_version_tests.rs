@@ -112,3 +112,30 @@ fn a_release_ref_outside_the_branches_is_fetched_before_it_is_compared() {
     assert!(fetch_release(&clone, "nowhere", release).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A shallow clone, as a cloud container checks out, gets the commits it lacks, so a range from
+/// the remote's tip back to an older commit resolves; a full clone is left alone.
+#[test]
+fn a_shallow_clone_is_deepened_and_a_full_one_left_alone() {
+    let dir = ignite_core::test_files::temp_dir()
+        .join(format!("ignite-cloud-shallow-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let origin = dir.join("origin");
+    std::fs::create_dir_all(&origin).unwrap();
+    git(&origin, &["init", "-q", "-b", "master"]);
+    let old = commit(&origin, "a.rs");
+    commit(&origin, "b.rs");
+    let url = format!("file://{}", origin.display());
+    git(&dir, &["clone", "-q", "--depth", "1", &url, "clone"]);
+    let clone = dir.join("clone");
+    assert!(Command::new("git")
+        .current_dir(&clone)
+        .args(["cat-file", "-e", old.as_str()])
+        .status()
+        .map(|status| !status.success())
+        .unwrap());
+    assert!(unshallow(&clone, "origin").unwrap());
+    git(&clone, &["log", "--format=%an", &format!("{old}..HEAD")]);
+    assert!(!unshallow(&clone, "origin").unwrap());
+    let _ = std::fs::remove_dir_all(&dir);
+}
