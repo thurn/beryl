@@ -49,3 +49,6 @@ beryl_cards = { path = "../beryl_cards", features = ["scenarios"] }
 beryl_workspace_hack = { path = "../beryl_workspace_hack" }
 # Verifies that manual and engine sessions share one ID sequence.
 beryl_session = { path = "../beryl_session" }
+# Formats the table log's messages in English, so that tests compare lines with the text a
+# player reads.
+beryl_words = { path = "../beryl_words" }

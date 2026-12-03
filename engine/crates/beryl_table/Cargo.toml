@@ -24,3 +24,5 @@ serde_json = "1.0.154"
 # Every shared dependency with the whole workspace's features, so that a build of this
 # package's tests alone builds what the whole workspace's does (beryl_workspace_hack).
 beryl_workspace_hack = { path = "../beryl_workspace_hack" }
+# Formats the log's messages in English, so that tests compare lines with the text a player reads.
+beryl_words = { path = "../beryl_words" }

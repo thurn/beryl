@@ -98,20 +98,18 @@ fn verify_result(flow: Flow, pile: PileName, line: &str) {
     assert_eq!(actual.log.len(), manual.log.len() + 1);
     let result = actual.log.last().unwrap();
     let line = format!("{line}.");
-    assert_eq!(result.text, line);
+    assert_eq!(beryl_words::Words::english().format(&result.text), line);
     assert!(result.undoable);
-    assert_eq!(
-        observer
-            .view
-            .table
-            .as_ref()
-            .unwrap()
-            .log
-            .last()
-            .unwrap()
-            .text,
-        line
-    );
+    let last_seen = &observer
+        .view
+        .table
+        .as_ref()
+        .unwrap()
+        .log
+        .last()
+        .unwrap()
+        .text;
+    assert_eq!(beryl_words::Words::english().format(last_seen), line);
     assert_lift(&observer, Span::End);
     let expected_library = if flow == Flow::Surveil {
         vec![original[0]]

@@ -8,6 +8,12 @@ use beryl_table::redact::{entry_seen_by, seen_by};
 use beryl_table::save::{self, SaveError};
 use beryl_table::state::{Card, Object, ObjectId, Phase, Zone};
 use beryl_table::{Action, Chance, Change, Entry, Log, Refusal, Seat, Table};
+use beryl_words::Words;
+
+/// `message` in English, as the client words it.
+fn english(message: &beryl_messages::Msg) -> String {
+    Words::english().format(message)
+}
 
 #[path = "history/animation.rs"]
 mod animation;
@@ -59,11 +65,11 @@ impl Game {
     fn line(&mut self, by: Seat, action: &Action, viewer: Seat) -> String {
         let before = self.table.clone();
         let entry = self.act(by, action);
-        line(
+        english(&line(
             &entry_seen_by(&entry, &before, viewer),
             &seen_by(&self.table, viewer),
             viewer,
-        )
+        ))
     }
 
     fn assert_reopens(&self) {
@@ -539,7 +545,7 @@ fn log_lines_use_the_documented_wording_and_hide_unknown_cards() {
     let entry = game.act(HOST, &face_down);
     let projected = entry_seen_by(&entry, &before, GUEST);
     let guest = seen_by(&game.table, GUEST);
-    assert!(!line(&projected, &guest, GUEST).contains(secret));
+    assert!(!english(&line(&projected, &guest, GUEST)).contains(secret));
     let before = game.table.clone();
     let rewind = game.act(HOST, &Action::Rewind { to: 0 });
     assert!(
@@ -551,13 +557,11 @@ fn log_lines_use_the_documented_wording_and_hide_unknown_cards() {
 
 #[test]
 fn connection_lines_cover_each_lifecycle_event() {
-    assert_eq!(connection_line(ConnectionEvent::Joined), "Joined the game.");
-    assert_eq!(connection_line(ConnectionEvent::Left), "Left the game.");
-    assert_eq!(connection_line(ConnectionEvent::Lost), "Lost connection.");
-    assert_eq!(
-        connection_line(ConnectionEvent::Restored),
-        "Restored connection."
-    );
+    let line = |event| english(&connection_line(event));
+    assert_eq!(line(ConnectionEvent::Joined), "Joined the game.");
+    assert_eq!(line(ConnectionEvent::Left), "Left the game.");
+    assert_eq!(line(ConnectionEvent::Lost), "Lost connection.");
+    assert_eq!(line(ConnectionEvent::Restored), "Restored connection.");
 }
 
 #[test]
@@ -691,7 +695,7 @@ fn generated_actions_undo_without_losing_knowledge_and_reopen_from_json() {
         let entry = entry.clone();
         save::append(&mut game.file, &entry).unwrap();
         let projected = entry_seen_by(&entry, &before, GUEST);
-        assert!(!line(&projected, &seen_by(&game.table, GUEST), GUEST).is_empty());
+        assert!(!english(&line(&projected, &seen_by(&game.table, GUEST), GUEST)).is_empty());
         if covered.insert(kind) || index % 4 == 0 {
             let undo = game.act(by, &UNDO);
             assert_eq!(undo.undoes, Some(entry.n));

@@ -135,7 +135,7 @@ impl Log {
                 } else {
                     &line.text
                 };
-                let text = Msg::literal(text.as_str());
+                let text = line::RecordedLine::shown(text);
                 Some(HistoryLine {
                     n: entry.n,
                     by: entry.by,

@@ -1,5 +1,6 @@
 use std::cell::RefCell;
 
+use beryl_messages::{Arg, Msg};
 use serde::{Deserialize, Serialize};
 
 use crate::action::{
@@ -17,12 +18,13 @@ pub enum ConnectionEvent {
     Restored,
 }
 
-pub fn connection_line(event: ConnectionEvent) -> &'static str {
+/// The whole line, with its period, for a player joining, leaving or losing the connection.
+pub fn connection_line(event: ConnectionEvent) -> Msg {
     match event {
-        ConnectionEvent::Joined => "Joined the game.",
-        ConnectionEvent::Left => "Left the game.",
-        ConnectionEvent::Lost => "Lost connection.",
-        ConnectionEvent::Restored => "Restored connection.",
+        ConnectionEvent::Joined => Msg::table_log_joined(),
+        ConnectionEvent::Left => Msg::table_log_left(),
+        ConnectionEvent::Lost => Msg::table_log_lost(),
+        ConnectionEvent::Restored => Msg::table_log_restored(),
     }
 }
 
@@ -111,9 +113,9 @@ impl Summary {
     }
 }
 
-/// Formats a projected entry against a table projected for the same seat.
-/// The caller supplies the actor's name and the log's strike status.
-pub fn line(entry: &Entry, table: &Table, for_seat: Seat) -> String {
+/// Words a projected entry against a table projected for the same seat, as a whole line with its
+/// period. The caller supplies the actor's name and the log's strike status.
+pub fn line(entry: &Entry, table: &Table, for_seat: Seat) -> Msg {
     let cards = Cards {
         before: table,
         after: table,
@@ -122,49 +124,51 @@ pub fn line(entry: &Entry, table: &Table, for_seat: Seat) -> String {
         anonymous: false,
     };
     let text = if let Some(action) = &entry.undone_action {
-        let description = describe(action, &entry.summary, &cards);
-        format!("Undid: {description}")
+        Msg::table_log_undid(describe(action, &entry.summary, &cards))
     } else {
         describe(&entry.action, &entry.summary, &cards)
     };
-    finish(text, entry.seen)
+    Msg::table_log_line(sentence(text, entry.seen))
 }
 
-fn finish(mut text: String, seen: bool) -> String {
+/// The sentence of a line before its period: the description, marked when the acting player
+/// looked at cards.
+fn sentence(text: Msg, seen: bool) -> Msg {
     if seen {
-        text.push_str(" (seen)");
+        Msg::table_log_seen(text)
+    } else {
+        text
     }
-    text.push('.');
-    text
 }
 
-/// Captured wording, with an alternate for when a card named here is hidden
-/// in a later view.
+/// Captured wording, with an alternate for when a card named here is hidden in a later view.
+/// Both hold the sentence without its period, so that an undo can wrap it: [`Self::shown`]
+/// adds the period.
 #[derive(Clone, Debug)]
 pub(super) struct RecordedLine {
-    pub(super) text: String,
-    pub(super) anonymous: String,
+    pub(super) text: Msg,
+    pub(super) anonymous: Msg,
     pub(super) names: Vec<String>,
 }
 
 impl RecordedLine {
     pub(super) fn undo(&self, seen: bool) -> Self {
-        let undo_line = |text: &str| {
-            let description = text
-                .strip_suffix('.')
-                .expect("recorded line ends with a period");
-            finish(format!("Undid: {description}"), seen)
-        };
+        let undo_line = |text: &Msg| sentence(Msg::table_log_undid(text.clone()), seen);
         Self {
             text: undo_line(&self.text),
             anonymous: undo_line(&self.anonymous),
             names: self.names.clone(),
         }
     }
+
+    /// The whole line of a recorded sentence, `text` or `anonymous`.
+    pub(super) fn shown(text: &Msg) -> Msg {
+        Msg::table_log_line(text.clone())
+    }
 }
 
-/// Capture wording against the tables on either side of the action. An
-/// action can remove a public object or replace its id before it is logged.
+/// Capture wording against the tables on either side of the action. An action can remove a
+/// public object or replace its id before it is logged.
 pub(super) fn recorded_line(
     entry: &Entry,
     before: &Table,
@@ -179,7 +183,7 @@ pub(super) fn recorded_line(
         recorded_names: Some(&names),
         anonymous: false,
     };
-    let text = finish(describe(&entry.action, &entry.summary, &cards), entry.seen);
+    let text = sentence(describe(&entry.action, &entry.summary, &cards), entry.seen);
     let names = names.into_inner();
     let anonymous = if names.is_empty() {
         text.clone()
@@ -191,7 +195,7 @@ pub(super) fn recorded_line(
             recorded_names: None,
             anonymous: true,
         };
-        finish(describe(&entry.action, &entry.summary, &cards), entry.seen)
+        sentence(describe(&entry.action, &entry.summary, &cards), entry.seen)
     };
     RecordedLine {
         text,
@@ -200,7 +204,7 @@ pub(super) fn recorded_line(
     }
 }
 
-fn describe(action: &Action, summary: &Summary, names: &Cards<'_>) -> String {
+fn describe(action: &Action, summary: &Summary, names: &Cards<'_>) -> Msg {
     let viewer = names.viewer;
     let cards = |selection: &Selection| names.selected(selection);
     let pile = |zone| zone_name(zone, viewer);
@@ -213,74 +217,58 @@ fn describe(action: &Action, summary: &Summary, names: &Cards<'_>) -> String {
             face,
             ..
         } => movement(selection, *to, *position, *face, summary, names),
-        Action::PaidCast { spell, .. } => format!("Cast {}", names.object(spell.id)),
-        Action::AutoTap { .. } => "Requested a mana payment".into(),
+        Action::PaidCast { spell, .. } => Msg::table_log_cast(names.object(spell.id)),
+        Action::AutoTap { .. } => Msg::table_log_mana_payment(),
         Action::Reorder { selection, .. } => {
-            format!("Reordered {} in {}", cards(selection), pile(selection.zone))
+            Msg::table_log_reordered(cards(selection), pile(selection.zone))
         }
-        Action::Pin { selection, .. } => format!("Changed the row for {}", cards(selection)),
-        Action::Give { selection, to } => {
-            format!("Gave control of {} to {}", cards(selection), player(*to))
-        }
-        Action::Tap { tapped: false, .. } if summary.untapped_all => {
-            "Untapped all permanents".into()
-        }
-        Action::Tap { selection, tapped } => {
-            let verb = if *tapped { "Tapped" } else { "Untapped" };
-            format!("{verb} {}", cards(selection))
-        }
-        Action::Face { selection, face } => {
-            let direction = if *face == Face::Down { "down" } else { "up" };
-            format!("Turned {} face {direction}", cards(selection))
-        }
+        Action::Pin { selection, .. } => Msg::table_log_changed_row(cards(selection)),
+        Action::Give { selection, to } => Msg::table_log_gave(cards(selection), player(*to)),
+        Action::Tap { tapped: false, .. } if summary.untapped_all => Msg::table_log_untapped_all(),
+        Action::Tap {
+            selection,
+            tapped: true,
+        } => Msg::table_log_tapped(cards(selection)),
+        Action::Tap { selection, .. } => Msg::table_log_untapped(cards(selection)),
+        Action::Face {
+            selection,
+            face: Face::Down,
+        } => Msg::table_log_turned_down(cards(selection)),
+        Action::Face { selection, .. } => Msg::table_log_turned_up(cards(selection)),
         Action::Flag {
             selection,
-            doesnt_untap,
-        } => {
-            let verb = if *doesnt_untap {
-                "to skip untap"
-            } else {
-                "to untap"
-            };
-            format!("Set {} {verb}", cards(selection))
-        }
-        Action::Peek { .. } => "Peeked at face-down cards".into(),
+            doesnt_untap: true,
+        } => Msg::table_log_skip_untap(cards(selection)),
+        Action::Flag { selection, .. } => Msg::table_log_untap_again(cards(selection)),
+        Action::Peek { .. } => Msg::table_log_peeked(),
         Action::Counter {
             selection,
             name,
             adjustment,
         } => {
             let name = names.counter_label(selection, name);
-            format!(
-                "{} on {}",
-                counter_change(name, *adjustment),
-                cards(selection)
-            )
+            Msg::table_log_counters_on(counter_change(name, *adjustment), cards(selection))
         }
         Action::Stats {
             selection,
             stats: Some((power, toughness)),
-        } => {
-            format!("Set {} to {power}/{toughness}", cards(selection))
-        }
+        } => Msg::table_log_set_stats(cards(selection), i64::from(*power), i64::from(*toughness)),
         Action::Stats {
             selection,
             stats: None,
-        } => format!("Cleared power and toughness for {}", cards(selection)),
+        } => Msg::table_log_cleared_stats(cards(selection)),
         Action::Damage { selection, damage } => {
-            format!("Set damage on {} to {damage}", cards(selection))
+            Msg::table_log_set_damage(cards(selection), i64::from(*damage))
         }
-        Action::Note { selection, .. } => format!("Annotated {}", cards(selection)),
+        Action::Note { selection, .. } => Msg::table_log_annotated(cards(selection)),
         Action::Attach { selection, host } => {
-            format!("Attached {} to {}", cards(selection), names.object(host.id))
+            Msg::table_log_attached(cards(selection), names.object(host.id))
         }
-        Action::Unattach { selection } => format!("Detached {}", cards(selection)),
-        Action::Clone { selection } => format!("Created a token copy of {}", cards(selection)),
-        Action::Token { count, .. } => {
-            format!("Created {}", amount(usize::from(*count), "token", "tokens"))
-        }
-        Action::Marker { .. } => "Put an ability on the stack".into(),
-        Action::Remove { selection } => format!("Removed {}", cards(selection)),
+        Action::Unattach { selection } => Msg::table_log_detached(cards(selection)),
+        Action::Clone { selection } => Msg::table_log_token_copy(cards(selection)),
+        Action::Token { count, .. } => Msg::table_log_tokens(i64::from(*count)),
+        Action::Marker { .. } => Msg::table_log_ability(),
+        Action::Remove { selection } => Msg::table_log_removed(cards(selection)),
         Action::Draw { .. }
         | Action::StackUntil { .. }
         | Action::Mulligan { .. }
@@ -291,29 +279,26 @@ fn describe(action: &Action, summary: &Summary, names: &Cards<'_>) -> String {
         | Action::AlwaysRevealTop { .. }
         | Action::AlwaysLookAtTop { .. }
         | Action::SortHand { .. } => library(action, summary, viewer),
-        Action::ChooseFirst { chooser } if *chooser == viewer => "You choose play or draw".into(),
-        Action::ChooseFirst { chooser } => {
-            format!("{} chooses play or draw", player_name(*chooser, viewer))
-        }
+        Action::ChooseFirst { chooser } if *chooser == viewer => Msg::table_log_you_choose(),
+        Action::ChooseFirst { chooser } => Msg::table_log_chooses(player(*chooser)),
         _ => game(action, summary, names),
     }
 }
 
-fn library(action: &Action, summary: &Summary, viewer: Seat) -> String {
+fn library(action: &Action, summary: &Summary, viewer: Seat) -> Msg {
     let pile = |zone| zone_name(zone, viewer);
     let player = |seat| player_name(seat, viewer);
+    let top_card = |seat| pile(Zone::Library(seat));
     match action {
-        Action::Draw { .. } if summary.count == 0 => "Drew from an empty library".into(),
-        Action::Draw { .. } => format!("Drew {}", card_count(summary.count)),
-        Action::StackUntil { .. } => format!("Put {} on the stack", card_count(summary.count)),
-        Action::Mulligan { .. } => {
-            format!("Mulliganed and drew {}", card_count(summary.count))
-        }
+        Action::Draw { .. } if summary.count == 0 => Msg::table_log_drew_nothing(),
+        Action::Draw { .. } => Msg::table_log_drew(card_count(summary.count)),
+        Action::StackUntil { .. } => Msg::table_log_stacked(card_count(summary.count)),
+        Action::Mulligan { .. } => Msg::table_log_mulliganed(card_count(summary.count)),
         Action::Shuffle { seat, portion } => {
-            format!("Shuffled {}", part(Zone::Library(*seat), *portion, viewer))
+            Msg::table_log_shuffled(part(Zone::Library(*seat), *portion, viewer))
         }
         Action::Look { seat, portion } => {
-            format!("Looked at {}", part(Zone::Library(*seat), *portion, viewer))
+            Msg::table_log_looked(part(Zone::Library(*seat), *portion, viewer))
         }
         Action::Reveal {
             zone,
@@ -322,123 +307,109 @@ fn library(action: &Action, summary: &Summary, viewer: Seat) -> String {
             to,
         } => {
             let revealed = match (objects, random) {
-                (_, Some(count)) => format!(
-                    "{} at random from {}",
-                    card_count(usize::from(*count)),
-                    pile(*zone)
-                ),
-                (Some(_), None) => format!("cards from {}", pile(*zone)),
+                (_, Some(count)) => {
+                    Msg::table_log_at_random(card_count(usize::from(*count)), pile(*zone))
+                }
+                (Some(_), None) => Msg::table_log_cards_from(pile(*zone)),
                 (None, None) => pile(*zone),
             };
-            let recipients: Vec<_> = to.iter().map(|&seat| player(seat)).collect();
-            format!("Revealed {revealed} to {}", recipients.join(" and "))
+            let mut recipients = to.iter().map(|&seat| Arg::from(player(seat)));
+            let first = recipients
+                .next()
+                .unwrap_or_else(|| Arg::Text(String::new()));
+            let recipients = recipients.fold(first, |first, second| {
+                Msg::table_log_players(first, second).into()
+            });
+            Msg::table_log_revealed(revealed, recipients)
         }
-        Action::Lend { zone, to } => format!("Lent {} to {}", pile(*zone), player(*to)),
-        Action::AlwaysRevealTop { seat, on } => {
-            let verb = if *on {
-                "Kept revealed"
-            } else {
-                "Stopped revealing"
-            };
-            format!("{verb} the top card of {}", pile(Zone::Library(*seat)))
+        Action::Lend { zone, to } => Msg::table_log_lent(pile(*zone), player(*to)),
+        Action::AlwaysRevealTop { seat, on: true } => Msg::table_log_kept_revealed(top_card(*seat)),
+        Action::AlwaysRevealTop { seat, .. } => Msg::table_log_stopped_revealing(top_card(*seat)),
+        Action::AlwaysLookAtTop { seat, on: true } => {
+            Msg::table_log_started_looking(top_card(*seat))
         }
-        Action::AlwaysLookAtTop { seat, on } => {
-            let verb = if *on {
-                "Started looking at"
-            } else {
-                "Stopped looking at"
-            };
-            format!("{verb} the top card of {}", pile(Zone::Library(*seat)))
-        }
-        Action::SortHand { seat, .. } => format!("Sorted {}", pile(Zone::Hand(*seat))),
+        Action::AlwaysLookAtTop { seat, .. } => Msg::table_log_stopped_looking(top_card(*seat)),
+        Action::SortHand { seat, .. } => Msg::table_log_sorted(pile(Zone::Hand(*seat))),
         _ => unreachable!("expected a library action"),
     }
 }
 
-fn game(action: &Action, summary: &Summary, names: &Cards<'_>) -> String {
+fn game(action: &Action, summary: &Summary, names: &Cards<'_>) -> Msg {
     let viewer = names.viewer;
     let player = |seat| player_name(seat, viewer);
     match action {
-        Action::Life { seat, .. } => summary.life.map_or_else(
-            || "Set life".into(),
-            |life| format!("Set life for {} to {life}", player(*seat)),
-        ),
+        Action::Life { seat, .. } => summary.life.map_or_else(Msg::table_log_set_life, |life| {
+            Msg::table_log_set_life_for(player(*seat), i64::from(life))
+        }),
         Action::PlayerCounter {
             seat,
             name,
             adjustment,
-        } => {
-            format!(
-                "{} for {}",
-                counter_change(name, *adjustment),
-                player(*seat)
-            )
-        }
-        Action::Phase { phase } => format!("Moved to {}", phase_name(*phase)),
+        } => Msg::table_log_counters_for(counter_change(name, *adjustment), player(*seat)),
+        Action::Phase { phase } => Msg::table_log_moved_to(phase_name(*phase)),
         Action::NextTurn {} => {
             let seat = summary.turn_seat.unwrap_or(names.after.active);
             if seat == viewer {
-                "Started your turn".into()
+                Msg::table_log_your_turn()
             } else {
-                format!("Started the turn for {}", player(seat))
+                Msg::table_log_turn_for(player(seat))
             }
         }
         Action::Roll { sides, .. } => roll(*sides, &summary.dice),
         Action::Arrow { selection, to } => {
             let target = match to {
-                Target::Player(seat) => player(*seat),
-                Target::Object(seen) => names.object(seen.id).to_owned(),
+                Target::Player(seat) => player(*seat).into(),
+                Target::Object(seen) => names.object(seen.id),
             };
-            format!(
-                "Drew an arrow from {} to {target}",
-                names.selected(selection)
-            )
+            Msg::table_log_arrow(names.selected(selection), target)
         }
-        Action::ClearArrows { .. } => "Cleared arrows".into(),
-        Action::LoadDeck { .. } => {
-            format!("Loaded a deck ({} in sideboard)", summary.sideboard_size)
-        }
-        Action::Sideboard { .. } => "Sideboarded".into(),
-        Action::Ready { ready: true, .. } => "Ready".into(),
-        Action::Ready { ready: false, .. } => "Cleared readiness".into(),
-        Action::GameSettings { .. } => "Changed game settings".into(),
+        Action::ClearArrows { .. } => Msg::table_log_cleared_arrows(),
+        Action::LoadDeck { .. } => Msg::table_log_loaded_deck(i64::from(summary.sideboard_size)),
+        Action::Sideboard { .. } => Msg::table_log_sideboarded(),
+        Action::Ready { ready: true, .. } => Msg::table_log_ready(),
+        Action::Ready { ready: false, .. } => Msg::table_log_cleared_ready(),
+        Action::GameSettings { .. } => Msg::table_log_settings(),
         Action::Start {
             first,
             opening: true,
         } => {
             if *first == viewer {
-                "Dealt opening hands. You play first".into()
+                Msg::table_log_dealt_you_first()
             } else {
-                format!("Dealt opening hands. {} plays first", player(*first))
+                Msg::table_log_dealt(player(*first))
             }
         }
-        Action::Start { .. } => "Started the game".into(),
-        Action::Keep {} => "Kept the opening hand".into(),
+        Action::Start { .. } => Msg::table_log_started(),
+        Action::Keep {} => Msg::table_log_kept(),
         Action::NextGame {
             winner: Some(winner),
-        } => format!("Ended the game. {} won", player(*winner)),
-        Action::NextGame { winner: None } => "Ended the game. No result".into(),
-        Action::Concede {} => "Conceded".into(),
-        Action::SetAssist { on: true, .. } => "Enabled an assist".into(),
-        Action::SetAssist { on: false, .. } => "Disabled an assist".into(),
-        Action::CloseLook {} => "Closed the pile viewer".into(),
-        Action::Flow { .. } => "Opened a library flow".into(),
+        } => Msg::table_log_ended(player(*winner)),
+        Action::NextGame { winner: None } => Msg::table_log_ended_no_result(),
+        Action::Concede {} => Msg::table_conceded(),
+        Action::SetAssist { on: true, .. } => Msg::table_log_assist_on(),
+        Action::SetAssist { on: false, .. } => Msg::table_log_assist_off(),
+        Action::CloseLook {} => Msg::table_log_closed_viewer(),
+        Action::Flow { .. } => Msg::table_log_flow(),
         Action::FlowResult {
             flow,
             on_top,
             elsewhere,
             ..
-        } => crate::assist::text::flow_summary(*flow, on_top.len(), elsewhere.len()),
-        Action::Undo { .. } => "Undid an action".into(),
-        Action::Rewind { to } => format!("Rewound to entry {to}"),
-        Action::Batch { actions } if paired_rolls(actions) => summary
-            .dice
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|dice| roll(6, dice))
-            .collect::<Vec<_>>()
-            .join(". "),
+        } => Msg::literal(crate::assist::text::flow_summary(
+            *flow,
+            on_top.len(),
+            elsewhere.len(),
+        )),
+        Action::Undo { .. } => Msg::table_undid(),
+        Action::Rewind { to } => Msg::table_rewound(i64::from(*to)),
+        Action::Batch { actions } if paired_rolls(actions) => sentences(
+            summary
+                .dice
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|dice| roll(6, dice)),
+        ),
         Action::Batch { actions } => match actions.as_slice() {
             [action @ (Action::Start { opening: true, .. } | Action::Mulligan { .. })] => {
                 describe(action, summary, names)
@@ -452,12 +423,17 @@ fn game(action: &Action, summary: &Summary, names: &Cards<'_>) -> String {
     }
 }
 
-fn batch_line(count: usize) -> String {
-    format!("Applied a batch of {}", amount(count, "action", "actions"))
+/// Sentences of one line, each after the one before it.
+fn sentences(sentences: impl Iterator<Item = Msg>) -> Msg {
+    sentences.reduce(Msg::table_log_then).unwrap_or_default()
 }
 
-fn opening_keep(actions: &[Action]) -> Option<String> {
-    let mut text = "Kept the opening hand".to_owned();
+fn batch_line(count: usize) -> Msg {
+    Msg::table_log_batch(number(count))
+}
+
+fn opening_keep(actions: &[Action]) -> Option<Msg> {
+    let mut parts = vec![Msg::table_log_kept()];
     for action in actions {
         match action {
             Action::Move {
@@ -467,17 +443,17 @@ fn opening_keep(actions: &[Action]) -> Option<String> {
                 ..
             } if selection.zone == Zone::Hand(*seat) => {
                 // The count is public. The cards stay private.
-                text.push_str(". Put ");
-                text.push_str(&amount(selection.objects.len(), "card", "cards"));
-                text.push_str(" on the bottom");
+                parts.push(Msg::table_log_put_bottom(card_count(
+                    selection.objects.len(),
+                )));
             }
             Action::Phase {
                 phase: Phase::Untap,
-            } => text.push_str(". Moved to untap"),
+            } => parts.push(Msg::table_log_moved_to(phase_name(Phase::Untap))),
             _ => return None,
         }
     }
-    Some(text)
+    Some(sentences(parts.into_iter()))
 }
 
 fn paired_rolls(actions: &[Action]) -> bool {
@@ -498,11 +474,11 @@ fn movement(
     face: Option<Face>,
     summary: &Summary,
     names: &Cards<'_>,
-) -> String {
+) -> Msg {
     let viewer = names.viewer;
     let from = zone_name(selection.zone, viewer);
-    let subject = if face == Some(Face::Down) {
-        format!("{} face down", card_count(selection.objects.len()))
+    let subject: Arg = if face == Some(Face::Down) {
+        Msg::table_log_face_down_cards(card_count(selection.objects.len())).into()
     } else if let Destination::Zone(Zone::Hand(owner)) = destination
         && selection.zone != Zone::Hand(owner)
         && owner != viewer
@@ -510,26 +486,25 @@ fn movement(
     {
         // The hand entry replaces the visible id. Keep the flight and its
         // history anonymous for seats that cannot see the new identity.
-        "a card".into()
+        Msg::table_log_a_card().into()
     } else if let [id] = selection.objects.as_slice()
         && matches!(destination, Destination::Computed(_))
     {
-        names.object(*id).to_owned()
+        names.object(*id)
     } else {
         names.selected(selection)
     };
     match destination {
         Destination::Computed(ComputedDestination::Play) if summary.cast => {
-            format!("Cast {subject}")
+            Msg::table_log_cast(subject)
         }
-        Destination::Computed(ComputedDestination::Play) => format!("Played {subject} from {from}"),
+        Destination::Computed(ComputedDestination::Play) => Msg::table_log_played(subject, from),
         Destination::Computed(ComputedDestination::Resolve) => {
-            format!("Resolved {subject} from {from}")
+            Msg::table_log_resolved(subject, from)
         }
-        Destination::Zone(zone) => format!(
-            "Put {subject} from {from} {}",
-            move_destination(zone, position, viewer)
-        ),
+        Destination::Zone(zone) => {
+            Msg::table_log_put(subject, from, move_destination(zone, position, viewer))
+        }
     }
 }
 
@@ -542,14 +517,15 @@ struct Cards<'a> {
 }
 
 impl Cards<'_> {
-    fn selected(&self, selection: &Selection) -> String {
+    fn selected(&self, selection: &Selection) -> Arg {
         match selection.objects.as_slice() {
-            [id] if selection.zone.is_public() => self.object(*id).to_owned(),
-            [_] => "a card".into(),
-            objects => card_count(objects.len()),
+            [id] if selection.zone.is_public() => self.object(*id),
+            [_] => Msg::table_log_a_card().into(),
+            objects => card_count(objects.len()).into(),
         }
     }
 
+    /// The counter's label, or nothing when it is private or names a card that is hidden.
     fn counter_label<'label>(&self, selection: &Selection, label: &'label str) -> &'label str {
         if crate::redact::private_counter_name(
             selection,
@@ -588,7 +564,8 @@ impl Cards<'_> {
         }
     }
 
-    fn object(&self, id: ObjectId) -> &str {
+    /// The object's name if the viewer knows it, otherwise what kind of object it is.
+    fn object(&self, id: ObjectId) -> Arg {
         if !self.anonymous
             && let Some(object) = self
                 .after
@@ -599,121 +576,136 @@ impl Cards<'_> {
             && let Some(name) = object.card.name()
         {
             self.record_name(name);
-            return name;
+            return Arg::Text(name.to_owned());
         }
         if self.after.markers.contains_key(&id) || self.before.markers.contains_key(&id) {
-            "an ability"
+            Msg::table_log_an_ability().into()
         } else {
-            "a card"
+            Msg::table_log_a_card().into()
         }
     }
 }
 
-fn amount(count: usize, singular: &str, plural: &str) -> String {
-    let noun = if count == 1 { singular } else { plural };
-    format!("{count} {noun}")
+fn number(count: usize) -> i64 {
+    i64::try_from(count).unwrap_or(i64::MAX)
 }
 
-fn card_count(count: usize) -> String {
-    amount(count, "card", "cards")
+fn card_count(count: usize) -> Msg {
+    Msg::table_log_cards(number(count))
 }
 
-fn player_name(seat: Seat, viewer: Seat) -> String {
+fn player_name(seat: Seat, viewer: Seat) -> Msg {
     if seat == viewer {
-        "you".into()
+        Msg::table_log_you()
     } else {
-        format!("Seat {}", u16::from(seat.0) + 1)
+        seat_name(seat)
     }
 }
 
-fn zone_name(zone: Zone, viewer: Seat) -> String {
-    let (seat, label) = match zone {
-        Zone::Hand(seat) => (seat, "hand"),
-        Zone::Library(seat) => (seat, "library"),
-        Zone::Graveyard(seat) => (seat, "graveyard"),
-        Zone::Exile(seat) => (seat, "exile"),
-        Zone::Sideboard(seat) => (seat, "sideboard"),
-        Zone::Stack => return "the stack".into(),
-        Zone::Battlefield => return "the battlefield".into(),
-    };
-    if seat == viewer {
-        format!("your {label}")
-    } else {
-        format!("{}'s {label}", player_name(seat, viewer))
+fn seat_name(seat: Seat) -> Msg {
+    Msg::table_log_seat(i64::from(seat.0) + 1)
+}
+
+fn zone_name(zone: Zone, viewer: Seat) -> Msg {
+    match zone {
+        Zone::Hand(seat) if seat == viewer => Msg::table_log_your_hand(),
+        Zone::Library(seat) if seat == viewer => Msg::table_log_your_library(),
+        Zone::Graveyard(seat) if seat == viewer => Msg::table_log_your_graveyard(),
+        Zone::Exile(seat) if seat == viewer => Msg::table_log_your_exile(),
+        Zone::Sideboard(seat) if seat == viewer => Msg::table_log_your_sideboard(),
+        Zone::Hand(seat) => Msg::table_log_hand_of(seat_name(seat)),
+        Zone::Library(seat) => Msg::table_log_library_of(seat_name(seat)),
+        Zone::Graveyard(seat) => Msg::table_log_graveyard_of(seat_name(seat)),
+        Zone::Exile(seat) => Msg::table_log_exile_of(seat_name(seat)),
+        Zone::Sideboard(seat) => Msg::table_log_sideboard_of(seat_name(seat)),
+        Zone::Stack => Msg::table_log_the_stack(),
+        Zone::Battlefield => Msg::table_log_the_battlefield(),
     }
 }
 
-fn move_destination(zone: Zone, position: Position, viewer: Seat) -> String {
+fn move_destination(zone: Zone, position: Position, viewer: Seat) -> Msg {
     let pile = zone_name(zone, viewer);
     match (zone, position) {
-        (Zone::Library(_), Position::Top | Position::Nth(0)) => format!("on top of {pile}"),
-        (Zone::Library(_), Position::Bottom) => format!("on the bottom of {pile}"),
-        (Zone::Library(_), Position::Nth(n)) => format!("{n} cards from the top of {pile}"),
-        _ => format!("into {pile}"),
+        (Zone::Library(_), Position::Top | Position::Nth(0)) => Msg::table_log_on_top(pile),
+        (Zone::Library(_), Position::Bottom) => Msg::table_log_on_bottom(pile),
+        (Zone::Library(_), Position::Nth(n)) => Msg::table_log_from_top(number(n), pile),
+        _ => Msg::table_log_into(pile),
     }
 }
 
-fn part(zone: Zone, portion: Portion, viewer: Seat) -> String {
+fn part(zone: Zone, portion: Portion, viewer: Seat) -> Msg {
     let pile = zone_name(zone, viewer);
     match portion {
         Portion::All => pile,
-        Portion::Top(count) => format!("the top {} of {pile}", card_count(usize::from(count))),
-        Portion::Bottom(count) => {
-            format!("the bottom {} of {pile}", card_count(usize::from(count)))
-        }
+        Portion::Top(count) => Msg::table_log_top_of(card_count(usize::from(count)), pile),
+        Portion::Bottom(count) => Msg::table_log_bottom_of(card_count(usize::from(count)), pile),
     }
 }
 
-fn phase_name(phase: Phase) -> &'static str {
+fn phase_name(phase: Phase) -> Msg {
     match phase {
-        Phase::Untap => "untap",
-        Phase::Upkeep => "upkeep",
-        Phase::Draw => "draw",
-        Phase::FirstMain => "first main",
-        Phase::BeginningOfCombat => "beginning of combat",
-        Phase::DeclareAttackers => "declare attackers",
-        Phase::DeclareBlockers => "declare blockers",
-        Phase::CombatDamage => "combat damage",
-        Phase::EndOfCombat => "end of combat",
-        Phase::SecondMain => "second main",
-        Phase::End => "end step",
+        Phase::Untap => Msg::table_log_phase_untap(),
+        Phase::Upkeep => Msg::table_log_phase_upkeep(),
+        Phase::Draw => Msg::table_log_phase_draw(),
+        Phase::FirstMain => Msg::table_log_phase_first_main(),
+        Phase::BeginningOfCombat => Msg::table_log_phase_beginning_of_combat(),
+        Phase::DeclareAttackers => Msg::table_log_phase_declare_attackers(),
+        Phase::DeclareBlockers => Msg::table_log_phase_declare_blockers(),
+        Phase::CombatDamage => Msg::table_log_phase_combat_damage(),
+        Phase::EndOfCombat => Msg::table_log_phase_end_of_combat(),
+        Phase::SecondMain => Msg::table_log_phase_second_main(),
+        Phase::End => Msg::table_log_phase_end(),
     }
 }
 
-fn counter_change(name: &str, adjustment: Adjustment) -> String {
-    let name = if name.is_empty() { "a" } else { name };
+/// A change to a card's or a player's counters. A label that is empty (unknown or private) is
+/// `table-log-unnamed-counter`.
+fn counter_change(name: &str, adjustment: Adjustment) -> Msg {
+    let name = if name.is_empty() {
+        Msg::table_log_unnamed_counter().into()
+    } else {
+        Arg::from(name)
+    };
     match adjustment {
-        Adjustment::Add(count) if count > 0 => format!("Added {count} {name} counters"),
-        Adjustment::Add(count) => format!("Removed {} {name} counters", count.unsigned_abs()),
-        Adjustment::Set(count) => format!("Set {name} counters to {count}"),
+        Adjustment::Add(count) if count > 0 => {
+            Msg::table_log_added_counters(i64::from(count), name)
+        }
+        Adjustment::Add(count) => {
+            Msg::table_log_removed_counters(i64::from(count.unsigned_abs()), name)
+        }
+        Adjustment::Set(count) => Msg::table_log_set_counters(name, i64::from(count)),
     }
 }
 
-fn roll(sides: u32, outcomes: &[u32]) -> String {
+fn roll(sides: u32, outcomes: &[u32]) -> Msg {
     if outcomes.is_empty() {
         return if sides == 2 {
-            "Flipped a coin"
+            Msg::table_log_flipped_coin()
         } else {
-            "Rolled dice"
-        }
-        .into();
-    }
-    if sides == 2 {
-        let results: Vec<_> = outcomes
-            .iter()
-            .map(|&outcome| if outcome == 0 { "heads" } else { "tails" })
-            .collect();
-        let coins = if results.len() == 1 {
-            "a coin"
-        } else {
-            "coins"
+            Msg::table_log_rolled_dice()
         };
-        return format!("Flipped {coins}: {}", results.join(", "));
     }
-    let results: Vec<_> = outcomes
+    let count = number(outcomes.len());
+    if sides == 2 {
+        let results = outcomes.iter().map(|&outcome| {
+            Arg::from(if outcome == 0 {
+                Msg::table_log_heads()
+            } else {
+                Msg::table_log_tails()
+            })
+        });
+        return Msg::table_log_flipped(count, results_list(results));
+    }
+    let results = outcomes
         .iter()
-        .map(|outcome| (outcome + 1).to_string())
-        .collect();
-    let dice = if results.len() == 1 { "a die" } else { "dice" };
-    format!("Rolled {dice}: {}", results.join(", "))
+        .map(|&outcome| Arg::Number(i64::from(outcome) + 1));
+    Msg::table_log_rolled(count, results_list(results))
+}
+
+/// The results of a roll or flip, in order, as `table-log-results` nested from the right.
+fn results_list(results: impl DoubleEndedIterator<Item = Arg>) -> Arg {
+    results
+        .rev()
+        .reduce(|rest, first| Msg::table_log_results(first, rest).into())
+        .unwrap_or_else(|| Arg::Text(String::new()))
 }

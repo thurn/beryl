@@ -185,7 +185,10 @@ fn both_seats_get_ordered_piles_and_relative_table_state() {
             manual.log[0].by,
             if seat == HOST { "You" } else { "Seat 1" }
         );
-        assert_eq!(manual.log[0].text, "Put an ability on the stack.");
+        assert_eq!(
+            beryl_words::Words::english().format(&manual.log[0].text),
+            "Put an ability on the stack."
+        );
         if seat == GUEST {
             assert_eq!(
                 manual.acting,

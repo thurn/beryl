@@ -271,7 +271,12 @@ fn public_labels_survive_a_hidden_card_with_the_same_name() {
                 action,
                 Action::Counter { .. } | Action::PlayerCounter { .. }
             ) {
-                assert!(line(&projected, &seen_by(&table, seat), seat).contains("charge counter"));
+                let text = line(&projected, &seen_by(&table, seat), seat);
+                assert!(
+                    beryl_words::Words::english()
+                        .format(&text)
+                        .contains("charge counter")
+                );
             }
         }
     }

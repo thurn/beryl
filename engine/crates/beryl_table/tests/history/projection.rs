@@ -8,6 +8,11 @@ fn row(game: &Game, viewer: Seat, n: u32) -> HistoryLine {
         .unwrap()
 }
 
+/// The text of a row of the viewer's history, in English.
+fn row_text(game: &Game, viewer: Seat, n: u32) -> String {
+    english(&row(game, viewer, n).text)
+}
+
 fn assert_undo(game: &Game, by: Seat, entry: Option<u32>, expected: Result<u32, Refusal>) {
     let query = game.log.undo_target(&game.table, by, entry);
     let (mut table, mut log, mut chance) = save::open_with_chance(&game.file[..]).unwrap();
@@ -34,7 +39,7 @@ fn a_draw_stays_available_to_its_actor_after_a_tap() {
     assert_eq!(game.log.last_draw(&game.table, HOST), None);
     assert!(game.table.objects[&ObjectId(1)].tapped);
     for viewer in [HOST, GUEST] {
-        assert_eq!(row(&game, viewer, undo).text, "Undid: Drew 1 card (seen).");
+        assert_eq!(row_text(&game, viewer, undo), "Undid: Drew 1 card (seen).");
         assert_undo(&game, viewer, Some(drawn), Err(Refusal::INVALID));
     }
     game.assert_reopens();
@@ -159,19 +164,19 @@ fn recorded_wording_survives_an_id_change_and_save_replay() {
             .all(|id| *id != ObjectId(5))
     );
     assert_eq!(
-        row(&game, HOST, moved).text,
+        row_text(&game, HOST, moved),
         "Put Private card name from the battlefield into your hand."
     );
     assert_eq!(
-        row(&game, GUEST, moved).text,
+        row_text(&game, GUEST, moved),
         "Put a card from the battlefield into Seat 1's hand."
     );
     assert_eq!(
-        row(&game, HOST, labeled).text,
+        row_text(&game, HOST, labeled),
         "Added 1 Private card name counters on Private card name."
     );
     assert_eq!(
-        row(&game, GUEST, labeled).text,
+        row_text(&game, GUEST, labeled),
         "Added 1 a counters on a card."
     );
 
@@ -182,20 +187,18 @@ fn recorded_wording_survives_an_id_change_and_save_replay() {
     );
     assert_eq!(game.table.objects[&hand_id].known_to, [HOST, GUEST]);
     assert_eq!(
-        row(&game, GUEST, labeled).text,
+        row_text(&game, GUEST, labeled),
         "Added 1 a counters on a card."
     );
     game.act(HOST, &UNDO);
     let undo = game.act(HOST, &UNDO).n;
     for viewer in [HOST, GUEST] {
-        let beryl_messages::Msg::Literal(text) = row(&game, viewer, moved).text else {
-            panic!("the table words its log itself");
-        };
-        assert_eq!(row(&game, viewer, undo).text, format!("Undid: {text}"));
+        let text = row_text(&game, viewer, moved);
+        assert_eq!(row_text(&game, viewer, undo), format!("Undid: {text}"));
     }
     assert_eq!(row(&game, GUEST, undo).by, HOST);
     assert_eq!(
-        row(&game, GUEST, labeled).text,
+        row_text(&game, GUEST, labeled),
         "Added 1 a counters on a card."
     );
     game.assert_reopens();
@@ -209,18 +212,20 @@ fn moving_to_a_private_hand_preserves_the_earlier_public_line() {
         .act(HOST, &move_card(1, BATTLEFIELD, HAND, Position::Top))
         .n;
     assert!(!game.table.objects.contains_key(&ObjectId(1)));
-    assert_eq!(row(&game, GUEST, tapped).text, "Tapped Underground Sea.");
+    assert_eq!(row_text(&game, GUEST, tapped), "Tapped Underground Sea.");
     let published = |viewer| {
-        game.log
+        let text = game
+            .log
             .visible_history(&game.table, viewer)
             .find(|row| row.n == tapped)
             .unwrap()
-            .text
+            .text;
+        english(&text)
     };
     assert_eq!(published(HOST), "Tapped Underground Sea.");
     assert_eq!(published(GUEST), "Tapped a card.");
     assert_eq!(
-        row(&game, GUEST, moved).text,
+        row_text(&game, GUEST, moved),
         "Put a card from the battlefield into Seat 1's hand."
     );
     game.assert_reopens();

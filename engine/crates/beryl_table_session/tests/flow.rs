@@ -1,4 +1,3 @@
-use beryl_protocol::prompt::MsgText;
 use std::fs::File;
 use std::io::BufReader;
 use std::path::Path;
@@ -289,7 +288,7 @@ fn linked_seats_keep_independently_and_bottom_two_cards() {
     assert_eq!(manual.orders.opponent.hand.len(), 7);
     let last = manual.log.last().unwrap();
     assert!(last.undoable);
-    let text = MsgText(&last.text).to_string();
+    let text = beryl_words::Words::english().format(&last.text);
     assert!(text.contains("Put 2 cards on the bottom"));
     assert!(text.contains("untap"));
 
@@ -311,7 +310,7 @@ fn linked_seats_keep_independently_and_bottom_two_cards() {
             .unwrap()
             .undoable
     );
-    let undid = MsgText(&manual.log.last().unwrap().text).to_string();
+    let undid = beryl_words::Words::english().format(&manual.log.last().unwrap().text);
     assert!(undid.starts_with("Undid: Kept the opening hand"));
 }
 
