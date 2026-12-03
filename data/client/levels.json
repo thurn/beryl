@@ -68,7 +68,7 @@
   "cap_lines": 12000,
   "cap_allowances": {
     "app_client": {
-      "lines": 12080,
+      "lines": 12067,
       "reason": "Pointer routing owns the refusal sound for a pick the open prompt marks blocked, and turns a vertical mouse wheel into sideways scrolling over a reveal tray that holds one row. Both need the client's open prompt, layer and scroll routes, which no lower crate holds. The client builds the game screen again when the shown view changes who holds a designation badge, as it does for a revealed companion. The emblem dialog's open side and each player's emblem count are client state beside the companion's, cleared and refreshed by the same view and session changes."
     },
     "game_hud": {
@@ -87,7 +87,7 @@
   "protocol_literals": {},
   "profile_words": {},
   "web_citations": {
-    "app_client": 25,
+    "app_client": 22,
     "app_screens": 10,
     "beryl_client": 1,
     "beryl_assets": 8,

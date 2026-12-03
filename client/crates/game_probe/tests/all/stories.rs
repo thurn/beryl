@@ -123,3 +123,47 @@ fn invalid_card_ids_report_the_responsible_line() {
         "line 3: card id #9 is already used"
     );
 }
+
+#[test]
+fn a_settings_story_round_trips_every_setting() {
+    let source = "story feature 1280x800 desktop\nfeature settings\nscreen start\nconfirm-concede false\ngame-over false\nmaster 40\nmusic 19\neffects 80\nmuted false\nmute-in-background false\nfull-control true\nauto-tap false\nauto-order false\nauto-replacement false\ncollect-crash-reports true\ncollect-gameplay-logs true\ncolourblind true\nfps-monitor true\ngraphics baseline\nlocale german\nfps-limit 60\nwindow-mode windowed\nrender-scale 85\nwindow-size 1500x1000\nfont-scale 150\nreduce-motion off\n";
+    let story = Story::parse(source).unwrap();
+    let Body::Settings(settings) = &story.body else {
+        panic!("expected settings");
+    };
+    assert_eq!(settings.master, Some(40));
+    assert_eq!(settings.mute_in_background, Some(false));
+    for value in [
+        settings.auto_tap,
+        settings.auto_order,
+        settings.auto_replacement,
+    ] {
+        assert_eq!(value, Some(false));
+    }
+    for value in [
+        settings.collect_crash_reports,
+        settings.collect_gameplay_logs,
+        settings.colourblind,
+    ] {
+        assert_eq!(value, Some(true));
+    }
+    for (key, value) in [
+        ("graphics", "baseline"),
+        ("locale", "german"),
+        ("fps-limit", "60"),
+        ("window-mode", "windowed"),
+        ("render-scale", "85"),
+        ("window-size", "1500x1000"),
+        ("font-scale", "150"),
+        ("reduce-motion", "off"),
+    ] {
+        assert_eq!(settings.choice(key), Some(value), "{key}");
+    }
+    let written = settings.write(story.header, None);
+    assert_eq!(written, source);
+    assert_eq!(Story::parse(&written).unwrap(), story);
+    for line in ["locale klingon", "window-size 0x720", "fps-limit 45"] {
+        let bad = format!("story feature 1280x800 desktop\nfeature settings\n{line}\n");
+        assert!(Story::parse(&bad).is_err(), "{line}");
+    }
+}

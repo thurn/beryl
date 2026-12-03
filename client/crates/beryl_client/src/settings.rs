@@ -7,7 +7,10 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Sender};
 
-use app_client::settings::{Graphics, Settings};
+use app_client::settings::{
+    FontScale, FpsLimit, Graphics, Locale, ReduceMotion, RenderScale, Settings, WindowMode,
+    WindowSize,
+};
 use beryl_session::protocol::StopsSetting;
 use game_manual::manual::bindings::Bindings;
 use serde::{Deserialize, Serialize};
@@ -16,48 +19,68 @@ use serde::{Deserialize, Serialize};
 pub const FILE: &str = "settings.json";
 
 /// The file's contents: `Settings`, field for field. A field the file lacks takes the web
-/// interface's default, so that a file from an older build still reads.
+/// interface's default, so that a file from an older build still reads. A setting with one of
+/// a few values is written by its name (`Named`), such as `"graphics": "automatic"`.
+#[allow(clippy::struct_excessive_bools)] // Each is one independent switch the player sets.
 #[derive(Serialize, Deserialize)]
 #[serde(default)]
 struct Saved {
+    master: u8,
     music: u8,
     effects: u8,
     muted: bool,
+    mute_in_background: bool,
     full_control: bool,
+    /// The stops and the three automatic choices, in the wire's camel case.
     stops: StopsSetting,
     /// The table commands whose keys the player changed, by command id (`Bindings`).
     bindings: BTreeMap<String, Option<String>>,
-    graphics: SavedGraphics,
+    #[serde(with = "named")]
+    locale: Locale,
+    collect_crash_reports: bool,
+    collect_gameplay_logs: bool,
+    analytics_answered: bool,
+    /// The sheet's Quality Level.
+    #[serde(with = "named")]
+    graphics: Graphics,
+    #[serde(with = "named")]
+    fps_limit: FpsLimit,
+    #[serde(with = "named")]
+    window_mode: WindowMode,
+    #[serde(with = "named")]
+    render_scale: RenderScale,
+    /// Such as `"1280x720"`.
+    #[serde(with = "named")]
+    window_size: WindowSize,
+    #[serde(with = "named")]
+    font_scale: FontScale,
+    #[serde(with = "named")]
+    reduce_motion: ReduceMotion,
+    colourblind: bool,
     fps_monitor: bool,
+    effort: Option<u8>,
+    calibrated_effort: Option<u8>,
+    calibrated_brand: Option<String>,
+    calibrated_cores: Option<u32>,
 }
 
-/// `Graphics` as the file writes it: `automatic`, `baseline` or `enhanced`.
-#[derive(Clone, Copy, Default, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum SavedGraphics {
-    #[default]
-    Automatic,
-    Baseline,
-    Enhanced,
-}
+/// Writes and reads a `Named` value as its name.
+mod named {
+    use app_client::settings::Named;
+    use serde::{Deserialize, Deserializer, Serializer, de::Error};
 
-impl From<Graphics> for SavedGraphics {
-    fn from(graphics: Graphics) -> Self {
-        match graphics {
-            Graphics::Automatic => Self::Automatic,
-            Graphics::Baseline => Self::Baseline,
-            Graphics::Enhanced => Self::Enhanced,
-        }
+    pub fn serialize<T: Named + Copy, S: Serializer>(
+        value: &T,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&value.name())
     }
-}
 
-impl From<SavedGraphics> for Graphics {
-    fn from(saved: SavedGraphics) -> Self {
-        match saved {
-            SavedGraphics::Automatic => Self::Automatic,
-            SavedGraphics::Baseline => Self::Baseline,
-            SavedGraphics::Enhanced => Self::Enhanced,
-        }
+    pub fn deserialize<'de, T: Named, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<T, D::Error> {
+        let name = String::deserialize(deserializer)?;
+        T::from_name(&name).ok_or_else(|| D::Error::custom(format!("unknown value {name:?}")))
     }
 }
 
@@ -70,14 +93,31 @@ impl Default for Saved {
 impl From<Settings> for Saved {
     fn from(settings: Settings) -> Self {
         Self {
+            master: settings.master,
             music: settings.music,
             effects: settings.effects,
             muted: settings.muted,
+            mute_in_background: settings.mute_in_background,
             full_control: settings.full_control,
             stops: settings.stops,
             bindings: settings.bindings.overrides().clone(),
-            graphics: settings.graphics.into(),
+            locale: settings.locale,
+            collect_crash_reports: settings.collect_crash_reports,
+            collect_gameplay_logs: settings.collect_gameplay_logs,
+            analytics_answered: settings.analytics_answered,
+            graphics: settings.graphics,
+            fps_limit: settings.fps_limit,
+            window_mode: settings.window_mode,
+            render_scale: settings.render_scale,
+            window_size: settings.window_size,
+            font_scale: settings.font_scale,
+            reduce_motion: settings.reduce_motion,
+            colourblind: settings.colourblind,
             fps_monitor: settings.fps_monitor,
+            effort: settings.effort,
+            calibrated_effort: settings.calibrated_effort,
+            calibrated_brand: settings.calibrated_brand,
+            calibrated_cores: settings.calibrated_cores,
         }
     }
 }
@@ -85,14 +125,31 @@ impl From<Settings> for Saved {
 impl From<Saved> for Settings {
     fn from(saved: Saved) -> Self {
         Self {
+            master: saved.master.min(100),
             music: saved.music.min(100),
             effects: saved.effects.min(100),
             muted: saved.muted,
+            mute_in_background: saved.mute_in_background,
             full_control: saved.full_control,
             stops: saved.stops,
             bindings: Bindings::from_overrides(saved.bindings),
-            graphics: saved.graphics.into(),
+            locale: saved.locale,
+            collect_crash_reports: saved.collect_crash_reports,
+            collect_gameplay_logs: saved.collect_gameplay_logs,
+            analytics_answered: saved.analytics_answered,
+            graphics: saved.graphics,
+            fps_limit: saved.fps_limit,
+            window_mode: saved.window_mode,
+            render_scale: saved.render_scale,
+            window_size: saved.window_size,
+            font_scale: saved.font_scale,
+            reduce_motion: saved.reduce_motion,
+            colourblind: saved.colourblind,
             fps_monitor: saved.fps_monitor,
+            effort: saved.effort,
+            calibrated_effort: saved.calibrated_effort,
+            calibrated_brand: saved.calibrated_brand,
+            calibrated_cores: saved.calibrated_cores,
         }
     }
 }

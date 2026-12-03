@@ -6,7 +6,10 @@ use serde::{Deserialize, Serialize};
 
 use super::Step;
 
-/// Where the viewer gets priority (architecture §15, decision D13).
+/// Where the viewer gets priority (architecture §15, decision D13), and which of their
+/// choices the session makes for them. A field the wire or a saved file lacks takes its value
+/// from [`StopsSetting::SMART`], so each of the three automatic choices reads as on.
+#[allow(clippy::struct_excessive_bools)] // Each is one independent switch the player sets.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct StopsSetting {
@@ -21,6 +24,19 @@ pub struct StopsSetting {
     /// The steps of the opponent's turns where the viewer stops with the stack empty: by
     /// default combat once creatures attack, and the end step.
     pub theirs: StepSet,
+    /// Whether mana costs are paid from the viewer's permanents without asking which to tap.
+    pub auto_tap: bool,
+    /// Whether the viewer's triggered abilities that go on the stack at the same time are put
+    /// there in an order chosen for them (rule 603.3b: "If a player has multiple triggered
+    /// abilities that have triggered since the last time a player received priority, each
+    /// player, in APNAP order, puts triggered abilities they control on the stack in any
+    /// order they choose.").
+    pub auto_order: bool,
+    /// Whether, when several replacement effects apply to an event that affects the viewer or
+    /// their permanents, the one applied first is chosen for them (rule 616.1: "the affected
+    /// object's controller (or its owner if it has no controller) or the affected player
+    /// chooses one to apply").
+    pub auto_replacement: bool,
 }
 
 impl StopsSetting {
@@ -38,6 +54,9 @@ impl StopsSetting {
             TurnStep::DeclareBlockers,
             TurnStep::End,
         ]),
+        auto_tap: true,
+        auto_order: true,
+        auto_replacement: true,
     };
     /// Full control.
     pub const EXACT: StopsSetting = StopsSetting {

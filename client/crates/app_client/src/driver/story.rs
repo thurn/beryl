@@ -75,7 +75,7 @@ mod playback {
     use crate::driver::Page;
     #[cfg(feature = "stories")]
     use crate::driver::{Checked, Duration, Moment};
-    use crate::settings::{Graphics, Settings};
+    use crate::settings::{Named, Settings};
 
     impl Page {
         /// A portable capture of the current instant, including the client inputs that led to it.
@@ -180,17 +180,45 @@ mod playback {
     /// Draws an authored settings story using the registered settings feature's view function.
     #[must_use]
     pub fn settings_element(input: &SettingsStory, window: Window, data: &Data) -> Element {
+        fn chosen<T: Named>(input: &SettingsStory, key: &str, default: T) -> T {
+            input.choice(key).and_then(T::from_name).unwrap_or(default)
+        }
         let mut settings = Settings::default().screen();
-        settings.music = input.music.unwrap_or(settings.music);
-        settings.effects = input.effects.unwrap_or(settings.effects);
-        settings.muted = input.muted.unwrap_or(settings.muted);
-        settings.full_control = input.full_control.unwrap_or(settings.full_control);
-        settings.fps_monitor = input.fps_monitor.unwrap_or(settings.fps_monitor);
-        settings.graphics = match input.graphics.as_deref() {
-            Some("baseline") => Graphics::Baseline,
-            Some("enhanced") => Graphics::Enhanced,
-            _ => Graphics::Automatic,
-        };
+        for (value, given) in [
+            (&mut settings.master, input.master),
+            (&mut settings.music, input.music),
+            (&mut settings.effects, input.effects),
+        ] {
+            *value = given.unwrap_or(*value);
+        }
+        for (value, given) in [
+            (&mut settings.muted, input.muted),
+            (&mut settings.mute_in_background, input.mute_in_background),
+            (&mut settings.full_control, input.full_control),
+            (&mut settings.auto_tap, input.auto_tap),
+            (&mut settings.auto_order, input.auto_order),
+            (&mut settings.auto_replacement, input.auto_replacement),
+            (
+                &mut settings.collect_crash_reports,
+                input.collect_crash_reports,
+            ),
+            (
+                &mut settings.collect_gameplay_logs,
+                input.collect_gameplay_logs,
+            ),
+            (&mut settings.colourblind, input.colourblind),
+            (&mut settings.fps_monitor, input.fps_monitor),
+        ] {
+            *value = given.unwrap_or(*value);
+        }
+        settings.graphics = chosen(input, "graphics", settings.graphics);
+        settings.locale = chosen(input, "locale", settings.locale);
+        settings.fps_limit = chosen(input, "fps-limit", settings.fps_limit);
+        settings.window_mode = chosen(input, "window-mode", settings.window_mode);
+        settings.render_scale = chosen(input, "render-scale", settings.render_scale);
+        settings.window_size = chosen(input, "window-size", settings.window_size);
+        settings.font_scale = chosen(input, "font-scale", settings.font_scale);
+        settings.reduce_motion = chosen(input, "reduce-motion", settings.reduce_motion);
         let screen = Screen::ALL
             .into_iter()
             .find(|screen| Some(screen.name()) == input.screen.as_deref())

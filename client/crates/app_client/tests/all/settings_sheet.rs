@@ -277,3 +277,34 @@ fn the_fps_monitor_names_the_tier_and_follows_a_drop() {
     client.handle(Input::Device(DeviceInput::Tier(Tier::Baseline)));
     assert_eq!(shown(&mut client), ["Baseline"]);
 }
+
+#[test]
+fn each_automatic_choice_is_sent_to_the_session_with_the_stops() {
+    use app_client::command::SessionCommand;
+    use app_client::settings::Setting;
+    use beryl_protocol::StopsSetting;
+
+    type Read = fn(&StopsSetting) -> bool;
+    type Switch = (fn(bool) -> Setting, Read);
+    let switches: [Switch; 3] = [
+        (Setting::AutoTap, |stops| stops.auto_tap),
+        (Setting::AutoOrder, |stops| stops.auto_order),
+        (Setting::AutoReplacement, |stops| stops.auto_replacement),
+    ];
+    for (setting, read) in switches {
+        let mut client = in_game();
+        while client.next_command().is_some() {}
+        for on in [false, true] {
+            client.dispatch(&Action::new(SettingsMessage::Change(setting(on))));
+            let sent: Vec<_> = std::iter::from_fn(|| client.next_command())
+                .filter_map(|command| match command {
+                    SessionCommand::SetStops(_, stops) => Some(stops),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(sent.len(), 1, "{:?}", setting(on));
+            assert_eq!(read(&sent[0]), on, "{:?}", setting(on));
+            assert_eq!(saved(&mut client).map(|s| read(&s.stops)), Some(on));
+        }
+    }
+}

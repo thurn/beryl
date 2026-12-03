@@ -279,10 +279,19 @@ impl Client {
 
     #[cfg(feature = "stories")]
     pub(crate) fn settings_story(&self) -> game_probe::story::SettingsStory {
-        use crate::settings::Graphics;
+        use crate::settings::Named;
 
         let settings = self.settings.screen();
         let sheet = self.features.settings_state();
+        let choices = [
+            ("locale", settings.locale.name()),
+            ("fps-limit", settings.fps_limit.name()),
+            ("window-mode", settings.window_mode.name()),
+            ("render-scale", settings.render_scale.name()),
+            ("window-size", settings.window_size.name()),
+            ("font-scale", settings.font_scale.name()),
+            ("reduce-motion", settings.reduce_motion.name()),
+        ];
         game_probe::story::SettingsStory {
             scale: Some(self.window.scale),
             screen: Some(self.features.screen.name().to_owned()),
@@ -291,20 +300,25 @@ impl Client {
                 .show
                 .latest()
                 .is_some_and(|update| matches!(update.view.status, Status::Over { .. })),
+            master: Some(settings.master),
             music: Some(settings.music),
             effects: Some(settings.effects),
             muted: Some(settings.muted),
+            mute_in_background: Some(settings.mute_in_background),
             full_control: Some(settings.full_control),
+            auto_tap: Some(settings.auto_tap),
+            auto_order: Some(settings.auto_order),
+            auto_replacement: Some(settings.auto_replacement),
+            collect_crash_reports: Some(settings.collect_crash_reports),
+            collect_gameplay_logs: Some(settings.collect_gameplay_logs),
+            colourblind: Some(settings.colourblind),
             fps_monitor: Some(settings.fps_monitor),
             enhanced_available: Some(!sheet.enhanced_unavailable),
-            graphics: Some(
-                match settings.graphics {
-                    Graphics::Automatic => "automatic",
-                    Graphics::Baseline => "baseline",
-                    Graphics::Enhanced => "enhanced",
-                }
-                .to_owned(),
-            ),
+            graphics: Some(settings.graphics.name()),
+            choices: choices
+                .into_iter()
+                .map(|(key, value)| (key.to_owned(), value))
+                .collect(),
         }
     }
 

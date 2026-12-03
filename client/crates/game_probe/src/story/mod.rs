@@ -32,6 +32,44 @@ pub struct SettingsStory {
     pub graphics: Option<String>,
     pub enhanced_available: Option<bool>,
     pub fps_monitor: Option<bool>,
+    pub master: Option<u8>,
+    pub mute_in_background: Option<bool>,
+    pub auto_tap: Option<bool>,
+    pub auto_order: Option<bool>,
+    pub auto_replacement: Option<bool>,
+    pub collect_crash_reports: Option<bool>,
+    pub collect_gameplay_logs: Option<bool>,
+    pub colourblind: Option<bool>,
+    /// The settings that take one of a few values, by key, each written as the settings
+    /// file writes it, such as `fps-limit 60` or `window-size 1600x900`.
+    pub choices: Vec<(String, String)>,
+}
+
+/// The settings story keys whose value is one of a few words, with those words. A key with no
+/// words, `window-size`, takes `<width>x<height>`.
+pub const SETTINGS_CHOICES: &[(&str, &[&str])] = &[
+    ("graphics", &["automatic", "baseline", "enhanced"]),
+    (
+        "locale",
+        &[
+            "english", "japanese", "french", "italian", "german", "spanish",
+        ],
+    ),
+    ("fps-limit", &["display", "60", "30"]),
+    ("window-mode", &["fullscreen", "windowed"]),
+    ("render-scale", &["100", "85", "70", "50"]),
+    ("window-size", &[]),
+    ("font-scale", &["100", "115", "130", "150"]),
+    ("reduce-motion", &["system", "on", "off"]),
+];
+
+/// Whether `value` is `<width>x<height>`, each a whole number above zero.
+fn is_size(value: &str) -> bool {
+    value.split_once('x').is_some_and(|(width, height)| {
+        [width, height]
+            .into_iter()
+            .all(|n| n.parse::<u32>().is_ok_and(|n| n > 0))
+    })
 }
 
 /// A moment played from its own stream of protocol messages, without the recordings pack.
@@ -309,6 +347,18 @@ impl Capture {
 }
 
 impl SettingsStory {
+    /// The value the story gives the one-of-a-few-words setting `key`, such as `fps-limit`.
+    #[must_use]
+    pub fn choice(&self, key: &str) -> Option<&str> {
+        if key == "graphics" {
+            return self.graphics.as_deref();
+        }
+        self.choices
+            .iter()
+            .find(|(name, _)| name == key)
+            .map(|(_, value)| value.as_str())
+    }
+
     /// Writes editable state and view inputs for a settings sheet.
     #[must_use]
     pub fn write(&self, header: Header, profile: Option<&str>) -> String {
@@ -325,14 +375,25 @@ impl SettingsStory {
             "confirm-concede {}\ngame-over {}",
             self.confirm_concede, self.game_over
         );
-        for (key, level) in [("music", self.music), ("effects", self.effects)] {
+        for (key, level) in [
+            ("master", self.master),
+            ("music", self.music),
+            ("effects", self.effects),
+        ] {
             if let Some(level) = level {
                 let _ = writeln!(text, "{key} {level}");
             }
         }
         for (key, value) in [
             ("muted", self.muted),
+            ("mute-in-background", self.mute_in_background),
             ("full-control", self.full_control),
+            ("auto-tap", self.auto_tap),
+            ("auto-order", self.auto_order),
+            ("auto-replacement", self.auto_replacement),
+            ("collect-crash-reports", self.collect_crash_reports),
+            ("collect-gameplay-logs", self.collect_gameplay_logs),
+            ("colourblind", self.colourblind),
             ("fps-monitor", self.fps_monitor),
             ("enhanced-available", self.enhanced_available),
         ] {
@@ -342,6 +403,9 @@ impl SettingsStory {
         }
         if let Some(graphics) = &self.graphics {
             let _ = writeln!(text, "graphics {graphics}");
+        }
+        for (key, value) in &self.choices {
+            let _ = writeln!(text, "{key} {value}");
         }
         text
     }
@@ -401,11 +465,32 @@ impl SettingsStory {
             "full-control" => self.full_control = Some(boolean()?),
             "fps-monitor" => self.fps_monitor = Some(boolean()?),
             "enhanced-available" => self.enhanced_available = Some(boolean()?),
-            "graphics" if matches!(value, "automatic" | "baseline" | "enhanced") => {
-                self.graphics = Some(value.to_owned());
+            "master" => self.master = Some(level()?),
+            "mute-in-background" => self.mute_in_background = Some(boolean()?),
+            "auto-tap" => self.auto_tap = Some(boolean()?),
+            "auto-order" => self.auto_order = Some(boolean()?),
+            "auto-replacement" => self.auto_replacement = Some(boolean()?),
+            "collect-crash-reports" => self.collect_crash_reports = Some(boolean()?),
+            "collect-gameplay-logs" => self.collect_gameplay_logs = Some(boolean()?),
+            "colourblind" => self.colourblind = Some(boolean()?),
+            _ => {
+                let Some(&(_, words)) = SETTINGS_CHOICES.iter().find(|(name, _)| *name == key)
+                else {
+                    return Err(format!("unknown settings input {key:?}"));
+                };
+                if words.is_empty() && !is_size(value) {
+                    return Err(format!("{key} takes <width>x<height>"));
+                }
+                if !words.is_empty() && !words.contains(&value) {
+                    return Err(format!("{key} takes one of {}", words.join(", ")));
+                }
+                if key == "graphics" {
+                    self.graphics = Some(value.to_owned());
+                } else {
+                    self.choices.retain(|(name, _)| name != key);
+                    self.choices.push((key.to_owned(), value.to_owned()));
+                }
             }
-            "graphics" => return Err("graphics takes automatic, baseline or enhanced".to_owned()),
-            _ => return Err(format!("unknown settings input {key:?}")),
         }
         Ok(())
     }

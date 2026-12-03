@@ -23,10 +23,35 @@ impl Client {
                     muted: self.settings.muted,
                 });
             }
-            Setting::FullControl(_) => self.send_stops(),
-            // The host sees the saved settings and changes the tier (`beryl_host`'s frame loop).
-            Setting::Graphics(_) => {}
+            // The session makes the three automatic choices, so it is sent them with the
+            // stops.
+            Setting::FullControl(_)
+            | Setting::AutoTap(_)
+            | Setting::AutoOrder(_)
+            | Setting::AutoReplacement(_) => self.send_stops(),
             Setting::FpsMonitor(_) => self.apply_frame_monitor_setting(),
+            // Each of these is read from the saved settings that `Request::SaveSettings`
+            // carries. The host's frame loop changes the tier now. Not read yet: the host's
+            // audio output will apply the master level and mute in the background; its window
+            // and frame loop the frame limit, window mode, render scale and window size; and
+            // it will send crash reports and game logs only while those are on. The client
+            // will choose its text's language by the locale, scale its text by the font scale,
+            // shorten its animations by reduce motion (with the system's own preference passed
+            // in by the host for `ReduceMotion::System`), and mark colours on the table with a
+            // shape as well when colourblind is on.
+            Setting::Graphics(_)
+            | Setting::Master(_)
+            | Setting::MuteInBackground(_)
+            | Setting::FpsLimit(_)
+            | Setting::WindowMode(_)
+            | Setting::RenderScale(_)
+            | Setting::WindowSize(_)
+            | Setting::CollectCrashReports(_)
+            | Setting::CollectGameplayLogs(_)
+            | Setting::Locale(_)
+            | Setting::FontScale(_)
+            | Setting::ReduceMotion(_)
+            | Setting::Colourblind(_) => {}
         }
     }
 
