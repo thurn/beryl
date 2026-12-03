@@ -11,7 +11,7 @@ pub fn title(prompt: &PromptView, words: &Words, acting_for: bool) -> String {
     let asks = match (acting_for, title.is_empty()) {
         (false, _) => title,
         (true, true) => words.format(&Msg::hud_for_opponent()),
-        (true, false) => words.format(&for_opponent(&prompt.title)),
+        (true, false) => words.format(&Msg::hud_for_opponent_asks(prompt.title.clone())),
     };
     match &prompt.body {
         ShapeBody::Pay { cost, left } if super::super::pay::shows_remaining(prompt, cost, left) => {
@@ -20,10 +20,4 @@ pub fn title(prompt: &PromptView, words: &Words, acting_for: bool) -> String {
         ShapeBody::Divide { left, .. } => format!("{asks} ({left})"),
         _ => asks,
     }
-}
-
-/// What a decision made for the controlled opponent says: "For opponent: " before `asks`.
-#[must_use]
-pub(super) fn for_opponent(asks: &Msg) -> Msg {
-    Msg::hud_for_opponent_asks(asks.clone())
 }

@@ -63,7 +63,9 @@ fn instruction(prompt: &PromptView, input: &HudIn<'_>) -> Element {
     } else if acting_for {
         input
             .words
-            .format(&super::title::for_opponent(&prompt.subtitle))
+            .format(&beryl_messages::Msg::hud_for_opponent_asks(
+                prompt.subtitle.clone(),
+            ))
     } else {
         subtitle
     };
