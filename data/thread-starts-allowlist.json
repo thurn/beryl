@@ -1,24 +1,8 @@
 {
   "files": {
-    "client/crates/beryl_assets/src/glyphs.rs": {
-      "count": 1,
-      "reason": "the glyph worker"
-    },
-    "client/crates/beryl_assets/src/prepare.rs": {
-      "count": 2,
-      "reason": "the asset workers and their coordinator"
-    },
-    "client/crates/beryl_client/src/audio/mod.rs": {
-      "count": 3,
-      "reason": "the audio thread and the music and effect decoders"
-    },
     "client/crates/beryl_client/src/bugs.rs": {
       "count": 2,
       "reason": "detached threads that open a bug report's page and run its commands"
-    },
-    "client/crates/beryl_client/src/frame_log.rs": {
-      "count": 1,
-      "reason": "the frame log's writer"
     },
     "client/crates/beryl_client/src/live.rs": {
       "count": 3,
@@ -32,10 +16,6 @@
       "count": 1,
       "reason": "the session thread"
     },
-    "client/crates/beryl_client/src/settings.rs": {
-      "count": 1,
-      "reason": "the settings writer"
-    },
     "client/crates/beryl_host/src/data_watch.rs": {
       "count": 1,
       "reason": "the late-scan watcher of the data directory"
@@ -43,14 +23,6 @@
     "client/crates/beryl_host/src/winit_host/request.rs": {
       "count": 1,
       "reason": "desktop only: a detached thread that runs the system's open command for a link"
-    },
-    "client/crates/beryl_render/src/gpu_timing.rs": {
-      "count": 1,
-      "reason": "the GPU timer"
-    },
-    "engine/crates/beryl_art/src/lib.rs": {
-      "count": 1,
-      "reason": "the art download thread"
     },
     "engine/crates/beryl_link/src/connection.rs": {
       "count": 2,

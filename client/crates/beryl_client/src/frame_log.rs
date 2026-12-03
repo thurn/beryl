@@ -31,16 +31,15 @@ use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Sender, channel};
-use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use crate::frame_trace::{Reason, Trace, Window};
 pub use crate::frame_writer::Attachment;
 use crate::frame_writer::{self, Message};
 use app_client::Input;
-use beryl_host::Ticked;
 use beryl_host::rate::Step;
 use beryl_host::timing::{FrameTiming, PacingChange, Timing};
+use beryl_host::{Handle, Ticked};
 use game_play::sound::NAMES;
 use kit_frame::frame::SoundId;
 use kit_ui::input::{Lifecycle, PointerPhase};
@@ -287,7 +286,8 @@ pub struct FrameLog {
     /// Where lines go to be written.
     lines: Sender<Message>,
     trace: Option<Trace>,
-    writer: JoinHandle<io::Result<()>>,
+    /// `None` once `finish` or the drop has joined it.
+    writer: Option<Handle<io::Result<()>>>,
     path: PathBuf,
     /// When the log was made, as the host opened.
     created: Instant,
@@ -322,19 +322,19 @@ impl FrameLog {
     ///
     /// # Errors
     ///
-    /// When the log's thread cannot start. A file that cannot be created or written is reported
-    /// by `finish`.
+    /// None at present: `spawn_named` starts the log's thread and panics when the system cannot
+    /// start one. A file that cannot be created or written is reported by `finish`.
     pub fn create(dir: &Path, run: &Run) -> io::Result<Self> {
         let path = dir.join(format!("{}-{}.jsonl", run.started_ms, run.pid));
         let (lines, received) = channel();
         let (dir, file_path, first) = (dir.to_owned(), path.clone(), Line::Run(run.clone()));
-        let writer = std::thread::Builder::new()
-            .name("frame log".to_owned())
-            .spawn(move || frame_writer::run(&dir, &file_path, &first, received))?;
+        let writer = beryl_host::spawn_named("frame log", move || {
+            frame_writer::run(&dir, &file_path, &first, received)
+        });
         Ok(Self {
             lines,
             trace: None,
-            writer,
+            writer: Some(writer),
             path,
             created: Instant::now(),
             pause_at: run.pause_at_ms.map(|ms| (ms * 1e6) as u64),
@@ -691,11 +691,28 @@ impl FrameLog {
     pub fn finish(mut self) -> io::Result<Summary> {
         self.exit();
         let summary = self.exited.take().unwrap_or_default();
-        drop(self.lines);
-        self.writer
-            .join()
-            .map_err(|_| io::Error::other("the frame log's writer panicked"))??;
+        self.close()?;
         Ok(summary)
+    }
+
+    /// Closes the writer's queue and waits for the writer to end.
+    fn close(&mut self) -> io::Result<()> {
+        let Some(writer) = self.writer.take() else {
+            return Ok(());
+        };
+        // Replacing the sender drops the writer's only one, which ends its loop.
+        self.lines = channel().0;
+        writer
+            .join()
+            .map_err(|_| io::Error::other("the frame log's writer panicked"))?
+    }
+}
+
+impl Drop for FrameLog {
+    /// Waits for the writer to write the lines already sent and end, as `finish` does, for a
+    /// log the host drops without finishing.
+    fn drop(&mut self) {
+        let _ = self.close();
     }
 }
 

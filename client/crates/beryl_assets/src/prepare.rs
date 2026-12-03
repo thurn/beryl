@@ -20,16 +20,21 @@
 //!
 //! The thread that calls the `Preparer` only lists faces and sends jobs down a channel; it takes
 //! no lock that a worker takes. Workers share the job queue's lock among themselves.
+//!
+//! Dropping the `Preparer` stops and joins every thread it started, so that none calls the
+//! host's `wake` after the drop returns.
 
 use std::cell::Cell;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
-use std::thread::{self, JoinHandle};
+use std::thread;
+use std::time::Duration;
 
 use beryl_art::{ArtCache, ArtError, Fetch};
+use beryl_threads::{Handle, spawn_named};
 use kit_base::atlas::{AssetReady, FaceId, FaceSize};
 
 use crate::cache::{self, CacheKey};
@@ -44,6 +49,10 @@ const CARD_BACK: FaceId = FaceId(0);
 
 /// How many full-size faces are kept: the layers of the full-size texture array.
 pub const FULL_LAYERS: usize = 16;
+
+/// How often the late-scan thread, while it waits for a download, looks again at whether the
+/// face is still wanted, which bounds how long dropping the `Preparer` waits for it.
+const LATE_POLL: Duration = Duration::from_millis(20);
 
 /// What the workers need from their host.
 pub struct Config {
@@ -171,7 +180,9 @@ struct Slots {
 /// The asset workers and the full-size layers they fill.
 pub struct Preparer {
     jobs: Option<Sender<Work>>,
-    workers: Vec<JoinHandle<()>>,
+    workers: Vec<Handle<()>>,
+    /// The late-scan thread, joined after the workers.
+    watcher: Option<Handle<()>>,
     shared: Arc<Shared>,
     game: Option<Arc<Match>>,
     slots: Slots,
@@ -200,28 +211,23 @@ impl Preparer {
             .map(|i| {
                 let shared = Arc::clone(&shared);
                 let late = late.clone();
-                thread::Builder::new()
-                    .name(format!("beryl-assets-{i}"))
-                    .spawn(move || {
-                        start();
-                        work(&shared, &late);
-                    })
-                    .expect("failed to start an asset worker")
+                spawn_named(format!("beryl-assets-{i}"), move || {
+                    start();
+                    work(&shared, &late);
+                })
             })
             .collect();
-        // Not joined: it may be waiting on a download when the preparer drops. It ends once the
-        // workers have, after dropping what it still holds as no longer wanted.
-        let watcher = Arc::clone(&shared);
-        thread::Builder::new()
-            .name("beryl-assets-late".to_owned())
-            .spawn(move || {
-                start();
-                watch(&watcher, &waiting);
-            })
-            .expect("failed to start the late scan thread");
+        // It ends once the workers have, which closes `late`, and it stops waiting on a
+        // download once the drop has marked every face no longer wanted.
+        let shared_late = Arc::clone(&shared);
+        let watcher = spawn_named("beryl-assets-late", move || {
+            start();
+            watch(&shared_late, &waiting);
+        });
         Self {
             jobs: Some(jobs),
             workers,
+            watcher: Some(watcher),
             shared,
             game: None,
             slots: Slots::default(),
@@ -406,13 +412,17 @@ impl Preparer {
 
 impl Drop for Preparer {
     /// Closes the queue and waits for each worker to finish the faces queued. Faces still
-    /// waiting for their scans are dropped.
+    /// waiting for their scans are dropped, and the late-scan thread is joined once it sees
+    /// that.
     fn drop(&mut self) {
         self.jobs = None;
         for worker in self.workers.drain(..) {
             let _ = worker.join();
         }
         self.shared.current.store(0, Ordering::SeqCst);
+        if let Some(watcher) = self.watcher.take() {
+            let _ = watcher.join();
+        }
     }
 }
 
@@ -496,13 +506,11 @@ fn deliver(shared: &Shared, job: &Job, layer: Layer, source: Source) {
 
 /// Waits for each drawn face's scan, in the order the download queue fetches them, and sends
 /// the face again made from its scan. A face no longer wanted (its match or its full-size layer
-/// replaced) is dropped without waiting.
+/// replaced, or the `Preparer` dropped) is dropped without waiting, or as soon as that is seen
+/// while waiting.
 fn watch(shared: &Shared, waiting: &Receiver<Late>) {
     for Late { job, answer } in waiting {
-        if !shared.wanted(&job) {
-            continue;
-        }
-        let Ok(Ok(path)) = answer.recv() else {
+        let Some(path) = scan(shared, &job, &answer) else {
             continue;
         };
         if !shared.wanted(&job) {
@@ -521,6 +529,21 @@ fn watch(shared: &Shared, waiting: &Receiver<Late>) {
         let file = cache_file(shared, &job, face);
         if let Some(layer) = compress(&pixels, &job, face, Some(&file)) {
             deliver(shared, &job, layer, Source::Encoded);
+        }
+    }
+}
+
+/// The downloaded scan's file, or `None` when the download failed or the face stopped being
+/// wanted before it finished.
+fn scan(shared: &Shared, job: &Job, answer: &Download) -> Option<PathBuf> {
+    loop {
+        if !shared.wanted(job) {
+            return None;
+        }
+        match answer.recv_timeout(LATE_POLL) {
+            Ok(result) => return result.ok(),
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return None,
         }
     }
 }

@@ -25,6 +25,7 @@ mod bloom;
 mod edges;
 mod enhanced;
 mod faces;
+mod gpu_timer;
 mod light;
 mod render;
 mod shader_cost;

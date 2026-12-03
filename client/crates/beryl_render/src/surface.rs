@@ -85,7 +85,7 @@ pub fn window_limits(adapter: &wgpu::Limits) -> wgpu::Limits {
 }
 
 impl Renderer {
-    pub fn gpu_timer(&self, epoch: Instant, worker_setup: fn()) -> Option<crate::GpuTimer> {
+    pub fn gpu_timer(&self, epoch: Instant, worker_setup: fn()) -> crate::GpuTimer {
         crate::GpuTimer::new(
             self.device.clone(),
             self.queue.get_timestamp_period(),

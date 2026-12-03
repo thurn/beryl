@@ -15,6 +15,9 @@ kit_base.workspace = true
 kit_text.workspace = true
 # The scan cache and Scryfall's download queue, shared with the Tauri app.
 beryl_art = { path = "../../../engine/crates/beryl_art" }
+# Starts the workers through the registry of the threads the client starts, in place of
+# `std::thread::Builder`, so that a host closing the client can see that they have ended.
+beryl_threads = { path = "../../../engine/crates/beryl_threads" }
 # Compresses faces to ASTC, ETC2 and BC7 with their mipmaps, in place of hand-written texture
 # encoders. Default features off: they add encoders that link prebuilt ISPC kernels, which do not
 # exist for iOS or Android (docs/beryl-3d.md, "Card faces").

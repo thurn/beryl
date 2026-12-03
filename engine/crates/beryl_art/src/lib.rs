@@ -8,14 +8,22 @@
 //! [`INTERVAL`] apart, as Scryfall's API guidelines ask (<https://scryfall.com/docs/api>), and
 //! writes it to the cache atomically. A failure is an [`ArtError`]; the next request for that
 //! image tries again.
+//!
+//! Dropping the cache stops its download thread and waits for it. A download under way is
+//! abandoned between two chunks of its body, and each read of the network waits at most
+//! [`READ_TIMEOUT`], so the drop returns within about that long.
 
 use std::fmt;
 use std::fs;
-use std::io;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
+
+use beryl_threads::{Handle, spawn_named};
 
 /// Scryfall's hosts for card images and for card backs.
 pub const SCRYFALL: Origins<'static> = Origins {
@@ -28,6 +36,14 @@ const BACKS: &str = "/backs";
 pub const INTERVAL: Duration = Duration::from_millis(100);
 /// Scryfall's images are a few hundred kilobytes; anything far larger is not one.
 const MAX_BYTES: u64 = 8 << 20;
+/// The longest one read of the network may wait for data, which bounds how long dropping the
+/// cache waits for a download under way. A transfer that stalls for longer fails, and the next
+/// request for the image tries again.
+pub const READ_TIMEOUT: Duration = Duration::from_secs(1);
+/// The longest the download thread waits for a connection to open.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+/// How much of a body is read between two looks at the stop flag.
+const CHUNK: usize = 16 << 10;
 const VERSIONS: [&str; 3] = ["art_crop", "normal", "large"];
 const SIDES: [&str; 2] = ["front", "back"];
 const BACK_VERSIONS: [&str; 3] = ["small", "normal", "large"];
@@ -141,19 +157,27 @@ struct Job {
 /// The cache and its download queue, whose thread ends when the cache drops.
 pub struct ArtCache {
     dir: PathBuf,
-    jobs: mpsc::Sender<Job>,
+    /// `None` only while the cache drops.
+    jobs: Option<mpsc::Sender<Job>>,
+    /// Raised when the cache drops, so that the thread abandons a download under way and the
+    /// jobs still queued.
+    stop: Arc<AtomicBool>,
+    thread: Option<Handle<()>>,
 }
 
 impl ArtCache {
     /// A cache in `dir` that downloads misses from `origins`.
     pub fn new(dir: PathBuf, origins: Origins) -> Self {
         let (jobs, queue) = mpsc::channel();
-        let downloader = Downloader::new(dir.clone(), origins);
-        thread::Builder::new()
-            .name("beryl-art".into())
-            .spawn(move || downloader.run(&queue))
-            .expect("failed to start the art download thread");
-        Self { dir, jobs }
+        let stop = Arc::new(AtomicBool::new(false));
+        let downloader = Downloader::new(dir.clone(), origins, Arc::clone(&stop));
+        let thread = spawn_named("beryl-art", move || downloader.run(&queue));
+        Self {
+            dir,
+            jobs: Some(jobs),
+            stop,
+            thread: Some(thread),
+        }
     }
 
     /// The cached file for the image at `path` if it is there now, or else a receiver that
@@ -166,6 +190,8 @@ impl ArtCache {
         }
         let (reply, answer) = mpsc::sync_channel(1);
         self.jobs
+            .as_ref()
+            .ok_or_else(stopped)?
             .send(Job { image, reply })
             .map_err(|_| stopped())?;
         Ok(Fetch::Queued(answer))
@@ -178,6 +204,18 @@ impl ArtCache {
             Fetch::Queued(answer) => answer.recv().map_err(|_| stopped())??,
         };
         fs::read(file).map_err(ArtError::Io)
+    }
+}
+
+impl Drop for ArtCache {
+    /// Stops the download thread and waits for it. A request still queued is answered by its
+    /// receiver closing, which [`ArtCache::get`] reports as the queue having stopped.
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        self.jobs = None;
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
     }
 }
 
@@ -204,6 +242,8 @@ fn agent() -> ureq::Agent {
     ureq::Agent::config_builder()
         .user_agent(format!("ProjectBeryl/{}", env!("CARGO_PKG_VERSION")))
         .timeout_global(Some(Duration::from_secs(30)))
+        .timeout_connect(Some(CONNECT_TIMEOUT))
+        .timeout_per_read(Some(READ_TIMEOUT))
         .tls_config(ureq::tls::TlsConfig::builder().provider(TLS).build())
         .build()
         .into()
@@ -218,10 +258,12 @@ struct Downloader {
     last: Option<Instant>,
     /// How many downloads it has started, each of which opens a connection.
     started: usize,
+    /// Raised when the cache drops.
+    stop: Arc<AtomicBool>,
 }
 
 impl Downloader {
-    fn new(dir: PathBuf, origins: Origins) -> Self {
+    fn new(dir: PathBuf, origins: Origins, stop: Arc<AtomicBool>) -> Self {
         let origin = |text: &str| (!text.is_empty()).then(|| text.to_owned());
         Self {
             dir,
@@ -230,11 +272,21 @@ impl Downloader {
             agent: agent(),
             last: None,
             started: 0,
+            stop,
         }
     }
 
+    fn stopped(&self) -> bool {
+        self.stop.load(Ordering::SeqCst)
+    }
+
+    /// Fetches each job in turn until the queue closes or the cache drops. Returning drops the
+    /// jobs still queued, whose requesters then see the queue stopped.
     fn run(mut self, queue: &mpsc::Receiver<Job>) {
         for job in queue {
+            if self.stopped() {
+                return;
+            }
             // The requester may have given up; nothing else needs the answer.
             let _ = job.reply.send(self.fetch(&job.image));
         }
@@ -266,16 +318,29 @@ impl Downloader {
         Ok(file)
     }
 
+    /// The image's bytes, read a chunk at a time so that a drop of the cache abandons the
+    /// download between two chunks.
     fn download(&mut self, origin: &str, image: &Image) -> Result<Vec<u8>, ureq::Error> {
         self.started += 1;
-        self.agent
+        let mut response = self
+            .agent
             .get(format!("{origin}{}", image.remote))
             .header("Accept", "image/jpeg,image/*")
-            .call()?
-            .body_mut()
-            .with_config()
-            .limit(MAX_BYTES)
-            .read_to_vec()
+            .call()?;
+        let mut reader = response.body_mut().with_config().limit(MAX_BYTES).reader();
+        let mut bytes = Vec::new();
+        let mut chunk = vec![0; CHUNK];
+        loop {
+            if self.stopped() {
+                return Err(ureq::Error::Io(io::Error::other("the cache was dropped")));
+            }
+            match reader.read(&mut chunk) {
+                Ok(0) => return Ok(bytes),
+                Ok(n) => bytes.extend_from_slice(&chunk[..n]),
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                Err(error) => return Err(ureq::Error::Io(error)),
+            }
+        }
     }
 }
 
@@ -366,6 +431,36 @@ mod tests {
             }
         });
         (origin, rx)
+    }
+
+    /// A local HTTP server that answers one request with the start of a body longer than it
+    /// sends, says so on the returned channel, and then holds the connection open until the
+    /// returned sender drops.
+    fn holding() -> (String, mpsc::Receiver<()>, mpsc::Sender<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let (started, start) = mpsc::channel();
+        let (release, wait) = mpsc::channel::<()>();
+        thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            loop {
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                if line.trim().is_empty() {
+                    break;
+                }
+            }
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: 100000\r\n\r\npartial"
+            )
+            .unwrap();
+            stream.flush().unwrap();
+            started.send(()).unwrap();
+            let _ = wait.recv();
+        });
+        (origin, start, release)
     }
 
     /// A fresh directory, removed when the guard drops.
@@ -500,11 +595,39 @@ mod tests {
     }
 
     #[test]
+    fn dropping_the_cache_abandons_a_download_and_ends_its_thread() {
+        let (_dir, dir) = cache_dir();
+        let (origin, started, release) = holding();
+        let cache = ArtCache::new(dir.clone(), both(&origin));
+        let Ok(Fetch::Queued(answer)) = cache.request(&path(ID)) else {
+            panic!("a miss is queued");
+        };
+        started.recv().unwrap();
+
+        let dropping = Instant::now();
+        drop(cache);
+        let waited = dropping.elapsed();
+
+        // Without the read timeout the drop would wait for the agent's 30-second limit; the
+        // bound is far above `READ_TIMEOUT` so that a slow machine does not fail it.
+        assert!(
+            waited < Duration::from_secs(10),
+            "the drop waited {waited:?}"
+        );
+        assert!(
+            !matches!(answer.recv(), Ok(Ok(_))),
+            "nothing was downloaded"
+        );
+        assert!(!dir.join(&path(ID)[1..]).exists());
+        drop(release);
+    }
+
+    #[test]
     fn nowhere_fails_at_once_without_a_connection() {
         let (_dir, dir) = cache_dir();
         let image = Image::parse(&path(ID)).unwrap();
         let card_back = Image::parse(&format!("/backs{}", back(ID))).unwrap();
-        let mut downloader = Downloader::new(dir.clone(), Origins::NOWHERE);
+        let mut downloader = Downloader::new(dir.clone(), Origins::NOWHERE, Arc::default());
 
         assert!(matches!(
             downloader.fetch(&image),

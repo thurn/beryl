@@ -331,6 +331,11 @@ fn with_no_recording_the_app_plays_a_live_game_whose_views_wake_the_host() {
     });
     // SAFETY: the app came from `beryl_client_new` and is not used again.
     unsafe { beryl_client_close(app) };
+    let left = left_running();
+    assert!(
+        left.is_empty(),
+        "threads the app started were still running after close: {left:?}"
+    );
     assert_eq!(
         woken.ok(),
         Some(7),
@@ -340,6 +345,32 @@ fn with_no_recording_the_app_plays_a_live_game_whose_views_wake_the_host() {
         summarized,
         "suspending a live game wrote no summary before the app closed"
     );
+}
+
+/// The threads still running whose owners join them when the client closes: the asset
+/// workers and the late-scan thread, the glyph worker, the art download thread, the GPU timer,
+/// the audio thread and its decoders, the settings writer and the frame log's writer. The
+/// session's and games' threads are left out until their owners join them too.
+///
+/// The registry is the process's. The tests run under nextest, which gives each test a process
+/// of its own, so the threads listed are this test's.
+fn left_running() -> Vec<String> {
+    const JOINED: [&str; 10] = [
+        "beryl-assets-",
+        "beryl-assets-late",
+        "beryl-glyphs",
+        "beryl-art",
+        "scene GPU timing",
+        "audio",
+        "sound decoder",
+        "music decoder",
+        "settings writer",
+        "frame log",
+    ];
+    beryl_host::registry::running()
+        .into_iter()
+        .filter(|name| JOINED.iter().any(|joined| name.starts_with(joined)))
+        .collect()
 }
 
 /// Whether a frame log in `dir` holds a summary line yet.

@@ -345,6 +345,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 name = "beryl_art"
 version = "0.1.0"
 dependencies = [
+ "beryl_threads",
  "ureq",
 ]
 
@@ -354,6 +355,7 @@ version = "0.1.0"
 dependencies = [
  "beryl_art",
  "beryl_test_files",
+ "beryl_threads",
  "ctt",
  "image",
  "kit_base",
@@ -715,6 +717,7 @@ version = "0.1.0"
 dependencies = [
  "beryl_assets",
  "beryl_test_files",
+ "beryl_threads",
  "bytemuck",
  "glam",
  "image",

@@ -8,6 +8,11 @@ publish = false
 
 # Downloads use the system's TLS, except on Android, which has none a Rust crate can link:
 # rustls there.
+# Starts the download thread through the registry of the threads the client starts, in place of
+# `std::thread::Builder`, so that a host closing the client can see that it has ended.
+[dependencies]
+beryl_threads = { path = "../beryl_threads" }
+
 [target.'cfg(not(target_os = "android"))'.dependencies]
 ureq = { version = "3", default-features = false, features = ["native-tls"] }
 

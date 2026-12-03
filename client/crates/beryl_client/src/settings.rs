@@ -1,12 +1,15 @@
 //! The player's settings on disk (docs/beryl-3d.md, "Sound" and "Choosing a tier"): `settings.json` in the app's
 //! data folder. The app reads it at startup and hands it to the client as `Input::Settings`,
 //! and writes it again for each `Request::SaveSettings`, on a thread of its own so that the
-//! frame thread does no file I/O.
+//! frame thread does no file I/O. Dropping the `Saver` waits until that thread has written the
+//! last settings it was given.
 
 use std::collections::BTreeMap;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Sender};
+
+use beryl_host::Handle;
 
 use app_client::settings::{
     FontScale, FpsLimit, Graphics, Locale, Overrides, ReduceMotion, RenderScale, Settings,
@@ -337,9 +340,13 @@ fn write_synced(dir: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 /// Writes settings on a thread of its own. A burst of changes, such as a slider dragged, is
-/// written once, as its last settings.
+/// written once, as its last settings. Dropping it closes the thread's queue and waits for the
+/// thread to write the last settings it was sent, so that a new version of the library loaded
+/// right after a change reads it.
 pub struct Saver {
-    sender: Sender<Settings>,
+    /// `None` only while the saver drops.
+    sender: Option<Sender<Settings>>,
+    thread: Option<Handle<()>>,
 }
 
 impl Saver {
@@ -348,28 +355,39 @@ impl Saver {
     #[must_use]
     pub fn start(dir: PathBuf, unknown: Unknown) -> Self {
         let (sender, receiver) = mpsc::channel::<Settings>();
-        let started = std::thread::Builder::new()
-            .name("settings writer".to_owned())
-            .spawn(move || {
-                while let Ok(mut settings) = receiver.recv() {
-                    // Only the latest of the settings already waiting is worth writing.
-                    while let Ok(later) = receiver.try_recv() {
-                        settings = later;
-                    }
-                    if let Err(error) = save(&dir, settings, &unknown) {
-                        eprintln!("beryl: the settings could not be saved: {error}");
-                    }
+        let thread = beryl_host::spawn_named("settings writer", move || {
+            while let Ok(mut settings) = receiver.recv() {
+                // Only the latest of the settings already waiting is worth writing.
+                while let Ok(later) = receiver.try_recv() {
+                    settings = later;
                 }
-            });
-        if let Err(error) = started {
-            eprintln!("beryl: the settings will not be saved: {error}");
+                if let Err(error) = save(&dir, settings, &unknown) {
+                    eprintln!("beryl: the settings could not be saved: {error}");
+                }
+            }
+        });
+        Self {
+            sender: Some(sender),
+            thread: Some(thread),
         }
-        Self { sender }
     }
 
     /// Asks the thread to write `settings`.
     pub fn save(&self, settings: Settings) {
-        // The thread ends only with the app, or never started, which was logged then.
-        let _ = self.sender.send(settings);
+        if let Some(sender) = &self.sender {
+            // The thread ends only when the saver drops, or after a panic, which it logged.
+            let _ = sender.send(settings);
+        }
+    }
+}
+
+impl Drop for Saver {
+    fn drop(&mut self) {
+        self.sender = None;
+        if let Some(thread) = self.thread.take()
+            && thread.join().is_err()
+        {
+            eprintln!("beryl: the settings writer panicked");
+        }
     }
 }

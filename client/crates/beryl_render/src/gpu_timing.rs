@@ -1,11 +1,15 @@
 //! Observes scene submission completions and samples the main render pass's GPU timestamps.
 //! The render thread uses fixed queues and query buffers. Only the worker waits or maps.
+//! Dropping the `GpuTimer` stops the worker and joins it, so its clone of the device is
+//! released before the drop returns.
 
 use std::cell::Cell;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
 use std::time::{Duration, Instant};
+
+use beryl_threads::{Handle, spawn_named};
 
 const MAX_TRACKED: usize = 16;
 const QUERY_SLOTS: usize = 4;
@@ -26,8 +30,10 @@ pub struct GpuTimer {
     queries: [Option<Arc<Query>>; QUERY_SLOTS],
     sequence: Cell<u64>,
     pending: Arc<AtomicU32>,
-    submitted: SyncSender<Submitted>,
+    /// `None` only while the timer drops: closing it ends the worker.
+    submitted: Option<SyncSender<Submitted>>,
     finished: Receiver<GpuCompletion>,
+    worker: Option<Handle<()>>,
 }
 
 pub(crate) struct Work {
@@ -54,7 +60,7 @@ impl GpuTimer {
         period: f32,
         epoch: Instant,
         worker_setup: fn(),
-    ) -> Option<Self> {
+    ) -> Self {
         let queries = std::array::from_fn(|_| {
             device
                 .features()
@@ -65,27 +71,25 @@ impl GpuTimer {
         let count = Arc::clone(&pending);
         let (submitted, work) = sync_channel(MAX_TRACKED);
         let (done, finished) = sync_channel(2 * MAX_TRACKED);
-        std::thread::Builder::new()
-            .name("scene GPU timing".to_owned())
-            .spawn(move || {
-                worker_setup();
-                for item in work {
-                    let sample = observe(&device, f64::from(period), epoch, &item);
-                    count.fetch_sub(1, Ordering::Relaxed);
-                    if let Some(sample) = sample {
-                        let _ = done.try_send(sample);
-                    }
+        let worker = spawn_named("scene GPU timing", move || {
+            worker_setup();
+            for item in work {
+                let sample = observe(&device, f64::from(period), epoch, &item);
+                count.fetch_sub(1, Ordering::Relaxed);
+                if let Some(sample) = sample {
+                    let _ = done.try_send(sample);
                 }
-            })
-            .ok()?;
-        Some(Self {
+            }
+        });
+        Self {
             epoch,
             queries,
             sequence: Cell::new(0),
             pending,
-            submitted,
+            submitted: Some(submitted),
             finished,
-        })
+            worker: Some(worker),
+        }
     }
 
     pub fn drain(&self, mut receive: impl FnMut(GpuCompletion)) {
@@ -123,19 +127,31 @@ impl GpuTimer {
         let pending = self.pending.fetch_add(1, Ordering::Relaxed);
         // The host is the sole producer and checks capacity in begin. If the worker exits,
         // leave its abandoned query slot unavailable so it cannot be reused while on the GPU.
-        if self
-            .submitted
-            .try_send(Submitted {
-                work,
-                index,
-                submit_ns,
-            })
-            .is_ok()
-        {
+        let sent = self.submitted.as_ref().is_some_and(|submitted| {
+            submitted
+                .try_send(Submitted {
+                    work,
+                    index,
+                    submit_ns,
+                })
+                .is_ok()
+        });
+        if sent {
             Some(pending)
         } else {
             self.pending.fetch_sub(1, Ordering::Relaxed);
             None
+        }
+    }
+}
+
+impl Drop for GpuTimer {
+    /// Closes the worker's queue and waits for it to observe the submissions already queued, so
+    /// that its clone of the device is released before the renderer's.
+    fn drop(&mut self) {
+        self.submitted = None;
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
         }
     }
 }

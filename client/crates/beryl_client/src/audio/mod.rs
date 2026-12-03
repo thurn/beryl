@@ -6,7 +6,8 @@
 //! over `cpal`, whose own callback thread mixes the samples) and every playing sound. At
 //! startup a worker decodes every sound effect into memory, so that playing one never reads a
 //! file; a music track is decoded on a worker when it is asked for, since the music decoded
-//! whole would take about half a gigabyte.
+//! whole would take about half a gigabyte. Stopping the audio thread waits for the decoding
+//! workers it started, so no thread of this module outlives `Audio`.
 
 pub mod files;
 pub mod handoff;
@@ -15,10 +16,10 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use app_screens::screens::Music;
+use beryl_host::{Handle, spawn_named};
 use kit_frame::frame::Sound;
 use rodio::mixer::Mixer;
 use rodio::source::Done;
@@ -52,7 +53,7 @@ pub enum Output {
 /// The audio thread, which plays what it is sent. Dropping it stops the thread.
 pub struct Audio {
     sender: Sender<Message>,
-    thread: Option<JoinHandle<usize>>,
+    thread: Option<Handle<usize>>,
     /// Where the track playing is, which the audio thread updates as it plays.
     position: Arc<Mutex<Option<Position>>>,
 }
@@ -141,20 +142,11 @@ impl Audio {
         let thread = {
             let sender = sender.clone();
             let position = Arc::clone(&position);
-            std::thread::Builder::new()
-                .name("audio".to_owned())
-                .spawn(move || run(output, &sender, &receiver, position))
-        };
-        let thread = match thread {
-            Ok(thread) => Some(thread),
-            Err(error) => {
-                println!("beryl: the audio thread could not start, so the app is silent: {error}");
-                None
-            }
+            spawn_named("audio", move || run(output, &sender, &receiver, position))
         };
         Self {
             sender,
-            thread,
+            thread: Some(thread),
             position,
         }
     }
@@ -292,6 +284,8 @@ struct Thread {
     position: Arc<Mutex<Option<Position>>>,
     random: u64,
     dropped: usize,
+    /// The decoding workers that may still run, joined when the thread stops.
+    decoders: Vec<Handle<()>>,
 }
 
 /// The audio thread's body: handles messages until told to stop, and returns how many requests
@@ -322,18 +316,13 @@ fn run(
             }
         },
     };
-    {
+    let effects = {
         let manifest = manifest.clone();
         let sender = sender.clone();
-        let decoding = std::thread::Builder::new()
-            .name("sound decoder".to_owned())
-            .spawn(move || {
-                let _ = sender.send(Message::Effects(files::decode_effects(&manifest)));
-            });
-        if let Err(error) = decoding {
-            println!("beryl: the sound effects could not be decoded: {error}");
-        }
-    }
+        spawn_named("sound decoder", move || {
+            let _ = sender.send(Message::Effects(files::decode_effects(&manifest)));
+        })
+    };
     let mut thread = Thread {
         copies: (0..manifest.sounds.len())
             .map(|_| Arc::new(AtomicUsize::new(0)))
@@ -353,6 +342,7 @@ fn run(
         position,
         random: seed(),
         dropped: 0,
+        decoders: vec![effects],
     };
     loop {
         let message = match receiver.recv_timeout(POLL) {
@@ -393,6 +383,11 @@ fn run(
             },
             Message::Stop => break,
         }
+    }
+    // A worker sends to this thread's queue, which nobody reads from now on, and ends once it
+    // has decoded what it was given.
+    for decoder in thread.decoders.drain(..) {
+        let _ = decoder.join();
     }
     thread.dropped
 }
@@ -525,24 +520,21 @@ impl Thread {
     }
 
     /// Decodes variant `n` of `music` on a worker, which sends it back for `use_for`.
-    fn decode(&self, music: Music, n: usize, use_for: Use) {
+    fn decode(&mut self, music: Music, n: usize, use_for: Use) {
         let manifest = self.manifest.clone();
         let sender = self.sender.clone();
         let ticket = self.ticket;
-        let decoding = std::thread::Builder::new()
-            .name("music decoder".to_owned())
-            .spawn(move || {
-                let clip = files::decode_music(&manifest, music, n);
-                let _ = sender.send(Message::Track {
-                    ticket,
-                    use_for,
-                    variant: n,
-                    clip,
-                });
+        // A finished worker's handle needs no join: the registry drops its entry by itself.
+        self.decoders.retain(|decoder| !decoder.is_finished());
+        self.decoders.push(spawn_named("music decoder", move || {
+            let clip = files::decode_music(&manifest, music, n);
+            let _ = sender.send(Message::Track {
+                ticket,
+                use_for,
+                variant: n,
+                clip,
             });
-        if let Err(error) = decoding {
-            println!("beryl: a track could not be decoded: {error}");
-        }
+        }));
     }
 
     /// Moves the track playing to the ones fading out.

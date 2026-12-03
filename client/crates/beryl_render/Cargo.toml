@@ -10,6 +10,9 @@ publish = false
 workspace = true
 
 [dependencies]
+# Starts the GPU timer through the registry of the threads the client starts, in place of
+# `std::thread::Builder`, so that a host closing the client can see that it has ended.
+beryl_threads = { path = "../../../engine/crates/beryl_threads" }
 kit_base.workspace = true
 kit_frame.workspace = true
 # The card faces it uploads: their formats and layers, as the asset workers prepare them.

@@ -9,8 +9,8 @@
 use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
-use std::thread::{self, JoinHandle};
 
+use beryl_threads::{Handle, spawn_named};
 use kit_base::atlas::artwork::{Artwork, CoverageLayer};
 use kit_base::atlas::shadows::{self, ShadowChain};
 use kit_base::atlas::{AssetReady, GlyphCell, GlyphKey, IconCell};
@@ -84,7 +84,7 @@ pub struct IconSet {
 #[derive(Debug)]
 pub struct GlyphWorker {
     requests: Option<Sender<Message>>,
-    thread: Option<JoinHandle<()>>,
+    thread: Option<Handle<()>>,
 }
 
 impl GlyphWorker {
@@ -100,13 +100,10 @@ impl GlyphWorker {
         icons: IconSet,
     ) -> Self {
         let (requests, inbox) = mpsc::channel();
-        let thread = thread::Builder::new()
-            .name("beryl-glyphs".into())
-            .spawn(move || {
-                start();
-                run(&inbox, &out, &wake, icons);
-            })
-            .expect("the glyph worker's thread starts");
+        let thread = spawn_named("beryl-glyphs", move || {
+            start();
+            run(&inbox, &out, &wake, icons);
+        });
         Self {
             requests: Some(requests),
             thread: Some(thread),

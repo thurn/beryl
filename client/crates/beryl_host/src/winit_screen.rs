@@ -23,12 +23,14 @@ pub(super) struct DrawTiming {
 }
 
 pub(super) struct Screen {
+    /// First, because fields drop in order: the timer's worker holds a clone of the device and
+    /// is joined before the renderer and the surface release theirs.
+    gpu: Option<GpuTimer>,
     pub renderer: Renderer,
     pub surface: Surface,
     window: Arc<Window>,
     slow_gpu: Duration,
     epoch: Option<Instant>,
-    gpu: Option<GpuTimer>,
     tick: Option<DisplayTick>,
     timing: DrawTiming,
 }
@@ -41,15 +43,14 @@ impl Screen {
         slow_gpu: Duration,
         epoch: Option<Instant>,
     ) -> Self {
-        let gpu =
-            epoch.and_then(|epoch| renderer.gpu_timer(epoch, crate::threads::interactive_thread));
+        let gpu = epoch.map(|epoch| renderer.gpu_timer(epoch, crate::threads::interactive_thread));
         Self {
+            gpu,
             renderer,
             surface,
             window,
             slow_gpu,
             epoch,
-            gpu,
             tick: None,
             timing: DrawTiming::default(),
         }

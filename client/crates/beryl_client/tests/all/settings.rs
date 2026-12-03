@@ -7,7 +7,7 @@ use app_client::settings::{
     FontScale, FpsLimit, Graphics, Locale, Overrides, ReduceMotion, RenderScale, Setting, Settings,
     WindowMode, WindowSize,
 };
-use beryl_client::settings::{self, Loaded, Unknown};
+use beryl_client::settings::{self, Loaded, Saver, Unknown};
 use game_manual::manual::commands;
 use serde_json::{Value, json};
 
@@ -260,5 +260,19 @@ fn a_newer_file_keeps_the_fields_this_build_does_not_know_when_rewritten() {
     let again = settings::load(&dir);
     assert_eq!(again.settings, Some(read));
     assert_eq!(again.unknown, loaded.unknown);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_saver_writes_the_last_change_before_its_drop_returns() {
+    let dir = folder("saver-drop");
+    let saver = Saver::start(dir.clone(), Unknown::new());
+    let mut changed = Settings::default();
+    for music in [10, 20, 30] {
+        changed.apply(Setting::Music(music));
+        saver.save(changed.clone());
+    }
+    drop(saver);
+    assert_eq!(settings::load(&dir).settings, Some(changed));
     let _ = std::fs::remove_dir_all(&dir);
 }
