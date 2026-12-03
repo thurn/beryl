@@ -128,7 +128,10 @@ pub(crate) fn options(
     now: Timestamp,
     editable: Option<&str>,
 ) -> Result<PageOptions, ReadError> {
-    let mut machines = conn.prepare("SELECT id, name, cli_apps FROM machines ORDER BY name, id")?;
+    // A record that a later registration under its name replaced is not a machine any more.
+    let mut machines = conn.prepare(
+        "SELECT id, name, cli_apps FROM machines WHERE replaced_by IS NULL ORDER BY name, id",
+    )?;
     let machines = machines
         .query_map([], |row| {
             Ok((

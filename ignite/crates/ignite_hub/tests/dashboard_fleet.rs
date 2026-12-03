@@ -713,3 +713,20 @@ mod machine_settings_tests;
 
 #[path = "dashboard_fleet/cloud.rs"]
 mod cloud;
+
+/// A machine reinstalled under its name registers with a new ID. Its old record, which never
+/// reports again, raises no attention card and is not listed on the pool page.
+#[test]
+fn a_replaced_machine_record_is_not_shown() {
+    let conn = seeded();
+    conn.execute(
+        "INSERT INTO machines (id, name, os, cores, memory_mb, families, version, last_seen,
+                               replaced_by)
+         VALUES ('m-old', 'cygnus', 'windows', 16, 32768, '[]', 'abc1234',
+                 '2026-11-15T12:00:00.000Z', 'm-c')",
+        [],
+    )
+    .unwrap();
+    assert!(!page(&conn, "/").contains("cygnus has not reported"));
+    assert_eq!(page(&conn, "/pool").matches(">cygnus<").count(), 1);
+}

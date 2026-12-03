@@ -186,7 +186,8 @@ pub(super) fn machine_state(
     ))
 }
 
-/// Machines in a restricted state, or with a fault such as a missing heartbeat.
+/// Machines in a restricted state, or with a fault such as a missing heartbeat. A record that a
+/// later registration under its name replaced never reports again, so it is left out.
 fn machine_items(
     conn: &Connection,
     settings: &FleetSettings,
@@ -195,7 +196,7 @@ fn machine_items(
     let mut found = Vec::new();
     let mut machines = conn.prepare(
         "SELECT name, last_seen
-         FROM machines ORDER BY name",
+         FROM machines WHERE replaced_by IS NULL ORDER BY name",
     )?;
     let machines = machines
         .query_map([], |row| {
@@ -250,7 +251,8 @@ fn regression_items(
 ) -> Result<Vec<(Tone, String)>, ReadError> {
     if !fleet::paused_everywhere(conn, now)? {
         let mut candidates = conn.prepare(
-            "SELECT name, last_seen FROM machines WHERE json_array_length(cli_apps) > 0",
+            "SELECT name, last_seen FROM machines
+             WHERE json_array_length(cli_apps) > 0 AND replaced_by IS NULL",
         )?;
         let candidates = candidates
             .query_map([], |row| {

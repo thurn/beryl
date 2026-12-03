@@ -36,8 +36,11 @@ fn versions(conn: &Connection) -> rusqlite::Result<FleetVersions> {
             |row| row.get(0),
         )
         .optional()?;
-    let mut statement =
-        conn.prepare("SELECT id, name, version, last_seen FROM machines ORDER BY name, id")?;
+    // A record that a later registration under its name replaced never runs a release again.
+    let mut statement = conn.prepare(
+        "SELECT id, name, version, last_seen FROM machines WHERE replaced_by IS NULL
+         ORDER BY name, id",
+    )?;
     let rows = statement.query_map([], |row| {
         Ok((
             row.get::<_, String>(0)?,
@@ -145,5 +148,18 @@ mod tests {
             Timestamp::EPOCH.plus_seconds(20.0)
         );
         assert_eq!(get(&mut conn, "POST").status, 405);
+    }
+
+    /// A machine reinstalled under its name registers with a new ID; only the new record is
+    /// listed, so a deploy wait does not name the old one as silent.
+    #[test]
+    fn leaves_out_a_replaced_record() {
+        let mut conn = hub::open_in_memory().unwrap();
+        register(&mut conn, "m-old", "cygnus", 10.0);
+        register(&mut conn, "m-new", "cygnus", 20.0);
+        let reply = get(&mut conn, "GET");
+        let versions: FleetVersions = serde_json::from_slice(&reply.body).unwrap();
+        let ids: Vec<_> = versions.machines.iter().map(|m| m.machine.as_str()).collect();
+        assert_eq!(ids, ["m-new"]);
     }
 }
