@@ -249,28 +249,34 @@ fn dispatch_ready(
         Some(Err(reason)) => Pick::Wait(reason),
         // Only master blockers enter admission during a backlog. If none can be offered,
         // explain the pressure on the next ordinary ticket the machine could otherwise take.
-        None => Pick::Wait(if waiting_for_queue.is_empty() {
-            None
-        } else {
-            let order = dispatch_groups(snapshot, &mut waiting_for_queue);
-            dispatch::eligible_tickets(free, &waiting_for_queue, &order, improvements)
-                .filter(|ticket| candidate_for(ticket).is_some())
-                .find_map(|ticket| capacity.budget.blocked(ticket, name))
-        }
-        .unwrap_or_else(|| {
-            if let Some((room, loads, pending)) = &room {
-                dispatch::why_nothing_with_room(free, &ready, &epic_order, improvements, |ticket| {
-                    mix::choose(loads, room, *pending, ticket).err()
-                })
+        None => Pick::Wait(
+            if waiting_for_queue.is_empty() {
+                None
             } else {
-                dispatch::next_for(free, &ready, &epic_order, improvements, &last_files)
-                    .and_then(|handoff| {
-                        usage::unavailable_reason(settings, &holds, free, &ready, &handoff)
-                    })
-                    .unwrap_or_else(|| dispatch::why_nothing(free, &ready, &epic_order))
+                let order = dispatch_groups(snapshot, &mut waiting_for_queue);
+                dispatch::eligible_tickets(free, &waiting_for_queue, &order, improvements)
+                    .filter(|ticket| candidate_for(ticket).is_some())
+                    .find_map(|ticket| capacity.budget.blocked(ticket, name))
             }
-            .into()
-        })),
+            .unwrap_or_else(|| {
+                if let Some((room, loads, pending)) = &room {
+                    dispatch::why_nothing_with_room(
+                        free,
+                        &ready,
+                        &epic_order,
+                        improvements,
+                        |ticket| mix::choose(loads, room, *pending, ticket).err(),
+                    )
+                } else {
+                    dispatch::next_for(free, &ready, &epic_order, improvements, &last_files)
+                        .and_then(|handoff| {
+                            usage::unavailable_reason(settings, &holds, free, &ready, &handoff)
+                        })
+                        .unwrap_or_else(|| dispatch::why_nothing(free, &ready, &epic_order))
+                }
+                .into()
+            }),
+        ),
     };
     Ok(Choice {
         pick,

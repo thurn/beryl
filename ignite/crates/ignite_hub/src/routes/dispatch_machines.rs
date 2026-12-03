@@ -194,12 +194,7 @@ enum Written {
 
 /// The write half of `/next`, inside the caller's `IMMEDIATE` transaction. `last` says this is
 /// the last choice the request makes, so a ticket taken in between is answered as nothing.
-fn write(
-    conn: &Connection,
-    plan: Plan,
-    last: bool,
-    now: Timestamp,
-) -> Result<Written, Response> {
+fn write(conn: &Connection, plan: Plan, last: bool, now: Timestamp) -> Result<Written, Response> {
     let (free, choice) = match plan {
         Plan::CloudRefused {
             machine,
@@ -208,7 +203,9 @@ fn write(
         } => {
             machine_asks::record(conn, &machine, Err(&reason), now)
                 .map_err(|e| store_failure(&e))?;
-            return Ok(Written::Reply(NextReply::Nothing(explain.then_some(reason))));
+            return Ok(Written::Reply(NextReply::Nothing(
+                explain.then_some(reason),
+            )));
         }
         Plan::CloudManual(reservation) => {
             let waiting =
