@@ -66,7 +66,8 @@ fn a_supervised_command_leaves_a_result_file_with_its_exit_output_and_usage() {
     );
     assert!(output.contains("oops"), "{output}");
     assert!(result.usage.cpu_s > 0.0);
-    #[cfg(unix)]
+    // Linux has no instruction counter that any process may read, so only macOS reports one.
+    #[cfg(target_os = "macos")]
     assert!(result.usage.instructions.unwrap_or(0) > 0);
 
     // The same result is on disk, beside the output.

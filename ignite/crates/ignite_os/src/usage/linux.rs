@@ -320,9 +320,11 @@ mod tests {
 
     #[test]
     fn sampling_counts_a_running_process_and_a_gone_one_is_an_error() {
-        let mut child = Command::new("sleep").arg("30").spawn().unwrap();
-        let usage = Native.sample(child.id()).unwrap();
+        // The test's own process: a child sampled just after its spawn may not have exec'd yet
+        // and can have no resident pages.
+        let usage = Native.sample(std::process::id()).unwrap();
         assert!(usage.peak_bytes > 0);
+        let mut child = Command::new("sleep").arg("30").spawn().unwrap();
         child.kill().unwrap();
         child.wait().unwrap();
         assert!(Native.sample(child.id()).is_err());
