@@ -1293,9 +1293,9 @@ Rules for trees:
   or the work is stopped. It waits only while another build is running, since
   space comes back only when a build ends or cleans its tree. A build alone on
   its machine starts at once. On 2026-12-03 a cloud container's `ignite check`
-  waited for hours with 27 GB free against the 30 GB that half the default
-  60 GB ceiling asks for: its one tree's outputs were under the ceiling, so
-  nothing was cleaned, and nothing else was building.
+  waited for hours with 27 GB free against the 30 GB that half the default 60 GB
+  ceiling asks for: its one tree's outputs were under the ceiling, so nothing
+  was cleaned, and nothing else was building.
 - The tree maintenance loop retires ticket trees after they have been free for
   24 hours, keeping the two most recently used free trees as warm donors. It
   removes the worktree, its build directories and its local database row. A
