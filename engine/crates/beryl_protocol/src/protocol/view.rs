@@ -553,6 +553,8 @@ pub struct ObjectView {
     pub face: FaceName,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub named_counters: Vec<NamedCounter>,
+    /// The permanent stays tapped the next time it would untap: on the manual table, as its
+    /// player marked it; in a game, a tapped permanent with a stun counter (CR 122.1d).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub doesnt_untap: bool,
     /// In the viewer's own hand: the viewer picked it in a hidden pick of the resolution that

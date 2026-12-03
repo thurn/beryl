@@ -1,7 +1,7 @@
 //! What a permanent's badges say: the plaque's power and toughness or loyalty, inked against
 //! the printed numbers, and the count of each kind of counter, as pieces of shaped text.
 
-use beryl_protocol::protocol::{Counter, ObjectView};
+use beryl_protocol::protocol::{Counter, CounterView, ObjectView};
 
 use crate::faces::ListedFace;
 use kit_base::tokens::{badge, color};
@@ -154,21 +154,33 @@ pub fn plaque(object: &ObjectView, face: Option<&ListedFace>) -> Option<(Label, 
     Some((label, fill))
 }
 
-/// The count of each kind of counter on `object` but loyalty, which its plaque shows, and the
+/// The count of each kind of counter on `object` but the loyalty its plaque shows, and the
 /// color its number is drawn in: the bright stat colors for +1/+1 and -1/-1 counters, and the
 /// disc's pale ink for every other kind. The manual table's named counters have a row of their
 /// own.
+///
+/// A planeswalker that is also a creature, as Kaito, Bane of Nightmares is on his controller's
+/// turn, has power and toughness on its plaque, so its loyalty comes first among the discs: MTG
+/// Arena keeps his loyalty shield at the card's upper right edge, below the name bar, while
+/// his 3/4 stands at the lower right (`0VsYGs88NXA` 31:16).
 pub fn counters(object: &ObjectView) -> impl Iterator<Item = (i32, [u8; 4])> + '_ {
-    object
+    let loyalty_on_disc = object.pt.is_some();
+    let shown =
+        move |counter: &&CounterView| counter.count != 0 && counter.kind == Counter::Loyalty;
+    let loyalty = object
         .counters
         .iter()
-        .filter(|counter| counter.kind != Counter::Loyalty && counter.count != 0)
-        .map(|counter| {
-            let mark = match counter.kind {
-                Counter::PlusOne => color::STAT_UP,
-                Counter::MinusOne => color::STAT_DOWN,
-                _ => badge::COUNTER_DISC_INK,
-            };
-            (counter.count, mark)
-        })
+        .filter(move |counter| loyalty_on_disc && shown(counter));
+    let others = object
+        .counters
+        .iter()
+        .filter(|counter| counter.kind != Counter::Loyalty && counter.count != 0);
+    loyalty.chain(others).map(|counter| {
+        let mark = match counter.kind {
+            Counter::PlusOne => color::STAT_UP,
+            Counter::MinusOne => color::STAT_DOWN,
+            _ => badge::COUNTER_DISC_INK,
+        };
+        (counter.count, mark)
+    })
 }

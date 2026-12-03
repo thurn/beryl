@@ -3,13 +3,13 @@
 use beryl_card_names::names::{
     ABHORRENT_OCULUS, BEZA_THE_BOUNDING_SPRING, CONTROL_MAGIC, COUNTERSPELL, CURRENCY_CONVERTER,
     DAMN, ELITE_SPELLBINDER, FIEND_HUNTER, FRACTURED_IDENTITY, GET_LOST, ISLAND,
-    JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, LEONIN_SCIMITAR, LIGHTNING_GREAVES,
-    LURRUS_OF_THE_DREAM_DEN, MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN, NO_MORE_LIES,
-    OUST, OVERLORD_OF_THE_MISTMOORS, PLAINS, PORTABLE_HOLE, REPRIEVE, SEACHROME_COAST, SKULLCLAMP,
-    SNAPCASTER_MAGE, SPARAS_HEADQUARTERS, STAFF_OF_THE_STORYTELLER, STOCK_UP, STRIP_MINE, SUBTLETY,
-    SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA, TEFERI_TIME_RAVELER, THE_WANDERING_EMPEROR,
-    THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER, TIME_SPIRAL, TRINKET_MAGE,
-    TUNDRA, WINDS_OF_ABANDON,
+    JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, KAITO_BANE_OF_NIGHTMARES, LEONIN_SCIMITAR,
+    LIGHTNING_GREAVES, LURRUS_OF_THE_DREAM_DEN, MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN,
+    NO_MORE_LIES, OUST, OVERLORD_OF_THE_MISTMOORS, PLAINS, PORTABLE_HOLE, REPRIEVE,
+    SEACHROME_COAST, SKULLCLAMP, SNAPCASTER_MAGE, SPARAS_HEADQUARTERS, STAFF_OF_THE_STORYTELLER,
+    STOCK_UP, STRIP_MINE, SUBTLETY, SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA,
+    TEFERI_TIME_RAVELER, THE_WANDERING_EMPEROR, THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY,
+    THUNDERTRAP_TRAINER, TIME_SPIRAL, TRINKET_MAGE, TUNDRA, WINDS_OF_ABANDON,
 };
 use beryl_engine::state::CounterKind;
 use beryl_engine::{DecisionKind, TurnStep};
@@ -585,6 +585,42 @@ pub(super) const TABLE: &[Scenario] = &[
             Action::activate(P1, JACE_TELEPATH_UNBOUND, 2),
             Action::cast(P1, PORTABLE_HOLE),
             choose(P1, DecisionKind::Target, SNAPCASTER_MAGE),
+        ]),
+    // Kaito, Bane of Nightmares +1 in the human's turn gives them his emblem. On his
+    // controller's turn he is a 4/5 Ninja creature with five loyalty counters, in the
+    // creatures' row; on the opponent's turn he is a planeswalker again.
+    Scenario::new("kaito-emblem")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .permanents(
+            P0,
+            &[
+                Permanent::new(KAITO_BANE_OF_NIGHTMARES).counters(CounterKind::Loyalty, 4),
+                ISLAND_,
+                PLAINS_,
+            ],
+        )
+        .library(P0, LANDS)
+        .battlefield(P1, &[ISLAND, PLAINS])
+        .library(P1, LANDS)
+        .actions(&[Action::activate(P0, KAITO_BANE_OF_NIGHTMARES, 2)]),
+    // Kaito, Bane of Nightmares −2 taps the opponent's Snapcaster Mage and puts two stun
+    // counters on it, so that it stays tapped through the opponent's next untap step.
+    Scenario::new("stunned")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .permanents(
+            P0,
+            &[
+                Permanent::new(KAITO_BANE_OF_NIGHTMARES).counters(CounterKind::Loyalty, 4),
+                ISLAND_,
+                PLAINS_,
+            ],
+        )
+        .library(P0, LANDS)
+        .battlefield(P1, &[SNAPCASTER_MAGE, ISLAND, PLAINS])
+        .library(P1, LANDS)
+        .actions(&[
+            Action::activate(P0, KAITO_BANE_OF_NIGHTMARES, 4),
+            choose(P0, DecisionKind::Target, SNAPCASTER_MAGE),
         ]),
     // Each player has an emblem: the human's Teferi, Hero of Dominaria −8 in their turn, then
     // the opponent's Jace, Telepath Unbound −9 in theirs, both left on the battlefield.

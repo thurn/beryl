@@ -219,6 +219,17 @@ restore the old behavior.
   from the creatures, from both seats. Its stats appear as the last counter
   comes off, and it slides into the creatures' row (6aai5sMxV1o 5:10.5,
   EyXrltZ1IBE 3:10.0, G-0349Izc0U 5:16.1).
+- **A planeswalker that becomes a creature.** While a planeswalker is also a
+  creature, as Kaito, Bane of Nightmares is on his controller's turn, it stands
+  in the creatures' row with its power and toughness on its plaque and its
+  loyalty in the first disc down its right edge, below the name bar. When it
+  stops being a creature it slides to the other permanents' row as the turn
+  changes, and back again on its controller's next turn. Kaito, Bane of
+  Nightmares as a 3/4 Ninja sits among the creatures with "3/4" at the lower
+  right and his black loyalty shield at the upper right edge below the name bar,
+  for the player and for the opponent. On the opponent's turn he moves to the
+  planeswalker spot at the table's right, showing only his loyalty, as the turn
+  banner plays (0VsYGs88NXA 31:16.0, 9-iWvWANENU 13:52.0, 0VsYGs88NXA 57:07.0).
 - **A player losing the game.** When a game ends with a loser, from both seats,
   the table is left in view for the game-ending dwell before the result covers
   it. The defeat burst plays over the loser's orb at the dwell's start
@@ -581,6 +592,15 @@ restore the old behavior.
   s; the spell then goes to its graveyard. The row closes up after the permanent
   is gone (RwKoGGUmw2k 27:36.4, bJQDi6NIrZA 51:46, TbrYIs2juCw 30:37,
   5UHzpVvUkfI 58:17.0, 3sEoP_s4DQE 24:49.6).
+- **Stun counters.** A stun counter is a grey disc down the permanent's right
+  edge, named "Stun Counter" in the inspector. A tapped permanent with a stun
+  counter also wears the lock in its top corner, the manual table's mark for a
+  permanent that does not untap, until the counters are gone. The stunned
+  permanent is tapped and carries a round counter badge with its count at the
+  upper right; blue chains are wrapped across it while it stays tapped. Hovering
+  it names "Stun Counter: If a permanent with a stun counter would become
+  untapped, remove one from it instead." (5UHzpVvUkfI 27:56.0, 5UHzpVvUkfI
+  28:08.0, 0VsYGs88NXA 31:14.0).
 - **Summoning sickness on the battlefield.** From the moment a summoning-sick
   creature lands on the battlefield, a slate-blue effect orbits over its art.
   Enhanced draws two tapered strokes of mist. Baseline draws a softly shaded
@@ -983,6 +1003,16 @@ recordings do not show them.
   row, as a permanent changing sides does (Coveted Jewel, 0VsYGs88NXA 27:39.5).
   When the Aura leaves, the creature slides back the same way, after the spell
   that removed the Aura has gone.
+- **An emblem.** Each emblem name a player has gets a plate in the place of
+  their designation badges, after the monarch's when they hold it, running
+  toward the middle of the table. The plate shows the emblem's card and "x2"
+  when the player has two of that name. The plate's tip shows the card at full
+  size, which prints the emblem's text. The abilities that make an emblem
+  resolve on Arena's table and leave nothing beside the avatar or along the
+  edge. Kaito's, Gideon's and Chandra's emblem abilities resolve from the stack
+  and nothing appears on the table; Gideon's emblem shows only in the creatures'
+  raised power and toughness (0VsYGs88NXA 57:06.5, UrGalw_f35w 29:49.5,
+  SN9QFe2kM4Y 1:06:00.5).
 - **An independent non-targeted choice mark.** The open sacrifice prompt in
   SswBO8aOOgc 46:22–46:37 shows eligibility outlines, but does not distinguish
   an independent looping choice mark from ordinary selection feedback. Beryl

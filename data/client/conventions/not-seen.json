@@ -1,5 +1,10 @@
 {
   "entries": {
+    "An emblem": {
+      "recording": "kaito-emblem",
+      "at": "end",
+      "shows": "region \"Your Kaito, Bane of Nightmares Emblem\""
+    },
     "Taking back one mode": {
       "open": "The recordings only show taking back the entire cast with Cancel."
     },

@@ -8,8 +8,17 @@
 //! (`gIhJjyoJ0_M` 38:23.95 to 38:24.22). Beryl draws one badge for each designation, so the
 //! layer keeps it as the same element while its holder changes and slides it from the slot
 //! of the old holder's badge to the new holder's (`flat.json`'s `badge`).
+//!
+//! An emblem (CR 114) gets a plate of the same kind after its owner's designation badges, one
+//! for each emblem name, showing the emblem's card, with a count when the player has more than
+//! one of that name. Its tip shows the card at full size, which prints the emblem's text. The
+//! recordings never show an emblem anywhere on Arena's table: the abilities that make one
+//! (`0VsYGs88NXA` 57:06.5, `UrGalw_f35w` 29:49.5, `SN9QFe2kM4Y` 1:06:00.5) resolve and leave
+//! nothing beside the avatar or along the edge, so this is the designation badge reused, as
+//! "Not seen in Arena" in `data/ui-conventions.json` lists. Emblems are read from the view at
+//! rest after the last script to end (`HudIn::played`).
 
-use beryl_protocol::protocol::{PlayerDesignation, Side};
+use beryl_protocol::protocol::{PlayerDesignation, PlayerView, Side};
 use glam::Vec2;
 use kit_base::pose::Curve;
 use kit_base::tokens::{color, size, space, type_style};
@@ -49,22 +58,59 @@ pub fn held<'a>(held_by: impl Fn(Side) -> Option<&'a [PlayerDesignation]>) -> [u
     })
 }
 
-/// The cards the badges' tips show at full size.
-pub fn faces(input: &HudIn<'_>) -> impl Iterator<Item = FaceId> {
-    let (faces, badges) = (input.faces, input.badges);
-    (SHOWN.into_iter())
-        .filter(move |&designation| holder_of(badges, designation).is_some())
-        .filter_map(move |designation| faces?.find(designation.title()))
+/// How many emblems each player has in `played`, the view at rest after the last script to
+/// end, so that the client builds the screen again when one is added.
+#[must_use]
+pub fn emblems_held(played: Option<&PlayerView>) -> [usize; 2] {
+    [Side::You, Side::Opponent]
+        .map(|side| played.map_or(0, |view| view.players.at(side).emblems.len()))
 }
 
-/// The badges of the designations held as the table shows them.
+/// Each name among `side`'s emblems in `view`, in the order they first got one, with how many
+/// of that name they have.
+fn emblems(view: &PlayerView, side: Side) -> Vec<(&str, usize)> {
+    let mut named: Vec<(&str, usize)> = Vec::new();
+    for name in &view.players.at(side).emblems {
+        match named.iter_mut().find(|(other, _)| other == name) {
+            Some((_, count)) => *count += 1,
+            None => named.push((name, 1)),
+        }
+    }
+    named
+}
+
+/// The cards the badges' tips show at full size: the designations' and the emblems'.
+pub fn faces(input: &HudIn<'_>) -> impl Iterator<Item = FaceId> {
+    let (faces, badges) = (input.faces, input.badges);
+    let designations = (SHOWN.into_iter())
+        .filter(move |&designation| holder_of(badges, designation).is_some())
+        .filter_map(move |designation| faces?.find(designation.title()));
+    let emblems = (input.played.into_iter())
+        .flat_map(|view| [Side::You, Side::Opponent].map(|side| &view.players.at(side).emblems))
+        .flatten()
+        .filter_map(move |name| faces?.find(name));
+    designations.chain(emblems)
+}
+
+/// The badges of the designations held as the table shows them, and of each player's emblems
+/// after them.
 #[must_use]
 pub fn furniture(input: &HudIn<'_>) -> Option<Element> {
-    let badges: Vec<Element> = SHOWN
-        .into_iter()
-        .filter_map(|designation| badge(input, designation, holder_of(input.badges, designation)?))
-        .flatten()
-        .collect();
+    let mut badges: Vec<Element> = Vec::new();
+    for side in [Side::You, Side::Opponent] {
+        let held = SHOWN
+            .into_iter()
+            .filter(|&designation| holder_of(input.badges, designation) == Some(side));
+        let mut along = 0;
+        for designation in held {
+            badges.extend(badge(input, Shows::Designation(designation), side, along)?);
+            along += 1;
+        }
+        for (name, count) in input.played.map(|view| emblems(view, side)).unwrap_or_default() {
+            badges.extend(badge(input, Shows::Emblem(name, count), side, along)?);
+            along += 1;
+        }
+    }
     if badges.is_empty() {
         return None;
     }
@@ -81,13 +127,38 @@ pub fn furniture(input: &HudIn<'_>) -> Option<Element> {
     Some(stage)
 }
 
-/// The badge of `designation`, which `side` holds, and the tip that shows its card.
-fn badge(input: &HudIn<'_>, designation: PlayerDesignation, side: Side) -> Option<[Element; 2]> {
-    let area = input.profile.designation(side)?;
+/// What a badge shows: a designation, or the emblems of one name and how many there are.
+#[derive(Clone, Copy)]
+enum Shows<'a> {
+    Designation(PlayerDesignation),
+    Emblem(&'a str, usize),
+}
+
+/// The badge of what `shows`, which `side` holds, `along` badges along from the designation
+/// slot toward the middle of the table, and the tip that shows its card.
+fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Option<[Element; 2]> {
+    let mut area = input.profile.designation(side)?;
+    // From a slot at the window's left the badges run right, and from one at its right, left.
+    let step = (area.width + space::S) * along as f32;
+    if area.x + area.width / 2.0 < input.window.size.width / 2.0 {
+        area.x += step;
+    } else {
+        area.x -= step;
+    }
     let tuning = input.data.flat.badge;
-    let title = designation.title();
+    let (title, name) = match shows {
+        Shows::Designation(designation) => (designation.title(), designation.title().to_owned()),
+        Shows::Emblem(title, _) => (
+            title,
+            match side {
+                Side::You => format!("Your {title}"),
+                Side::Opponent => format!("Opponent's {title}"),
+            },
+        ),
+    };
+    let face = input.faces.and_then(|faces| faces.find(title));
     let mut plate = Element::new(Role::Region)
-        .name(title)
+        .name(&name)
         .width(area.width)
         .height(area.height)
         .radius(size::TIP_RADIUS)
@@ -95,6 +166,7 @@ fn badge(input: &HudIn<'_>, designation: PlayerDesignation, side: Side) -> Optio
         .border((color::METAL, size::MENU_BORDER))
         .align_items(Align::Center)
         .justify_content(Justify::Center)
+        .gap(space::S)
         .enter(Presence {
             opacity: Some(0.0),
             scale: Some(tuning.appear_scale),
@@ -102,8 +174,11 @@ fn badge(input: &HudIn<'_>, designation: PlayerDesignation, side: Side) -> Optio
         })
         .position(Position::Absolute)
         .inset([Some(area.y), None, None, Some(area.x)])
-        .passes(false)
-        .child(crate::art::crown::crown(area.height * tuning.crown));
+        .passes(false);
+    plate = match shows {
+        Shows::Designation(_) => plate.child(crate::art::crown::crown(area.height * tuning.crown)),
+        Shows::Emblem(_, count) => plate.children(emblem(input, face, area.height, count)),
+    };
     plate.layer_depth = LayerDepth::AboveCards;
     slides(
         &mut plate,
@@ -111,7 +186,7 @@ fn badge(input: &HudIn<'_>, designation: PlayerDesignation, side: Side) -> Optio
     );
     let tip = hover_tip(
         String::new(),
-        title,
+        &name,
         input.data.flat.tooltip,
         TipPlacement {
             target: Role::Region,
@@ -121,11 +196,36 @@ fn badge(input: &HudIn<'_>, designation: PlayerDesignation, side: Side) -> Optio
             },
         },
     );
-    let face = input.faces.and_then(|faces| faces.find(title));
     let mut preview = inspection(input, title, face).passes(true);
     preview.name = tip.name;
     preview.anchor = tip.anchor;
     Some([plate, preview])
+}
+
+/// What an emblem's plate holds: the emblem's card, as tall as the plate less its border, or
+/// the word "Emblem" while the card has no face, and "x2" after it for two of the same name, as
+/// a pile of lands counts its cards.
+fn emblem(input: &HudIn<'_>, face: Option<FaceId>, height: f32, count: usize) -> Vec<Element> {
+    let card = input.profile.card();
+    let tall = height - 2.0 * (size::MENU_BORDER + space::S);
+    let picture = face.map_or_else(
+        || text("Emblem").style(type_style::TIP).color(color::TEXT).passes(true),
+        |face| {
+            let mut element = Element::new(Role::Region)
+                .width(tall * card.width / card.height)
+                .height(tall)
+                .passes(true);
+            element.shows = Some(Shown::Face(face, FaceSize::Board));
+            element
+        },
+    );
+    let count = (count > 1).then(|| {
+        text(&format!("x{count}"))
+            .style(type_style::TIP)
+            .color(color::TEXT)
+            .passes(true)
+    });
+    std::iter::once(picture).chain(count).collect()
 }
 
 /// Gives `element` and everything in it the same slide, since the layer slides each node that

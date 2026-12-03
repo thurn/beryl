@@ -438,6 +438,18 @@ fn is_transformed<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Sl
             .is_some_and(|card| t.def(card).shape == Shape::Transforming)
 }
 
+/// Whether a permanent has a stun counter, so that the next time it would untap, a counter
+/// comes off instead ([CR 122.1d]: "If a permanent with a stun counter on it would become
+/// untapped, instead remove a stun counter from it."). The table marks a tapped one as staying
+/// tapped, as MTG Arena chains it.
+///
+/// [CR 122.1d]: https://yawgatog.com/resources/magic-rules/#R1221d
+fn stunned<L: Layout>(obs: Observation<'_, L>, slot: L::Slot) -> bool {
+    obs.counters(slot)
+        .iter()
+        .any(|(kind, _)| kind == CounterKind::Stun)
+}
+
 fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot) -> ObjectView {
     let o = obs.object(slot);
     let on_battlefield = o.zone() == Zone::Battlefield;
@@ -528,7 +540,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         pinned: None,
         face: super::FaceName::Front,
         named_counters: Vec::new(),
-        doesnt_untap: false,
+        doesnt_untap: on_battlefield && o.is_tapped() && stunned(obs, slot),
         hidden_pick: owner == Side::You && obs.hidden_picks().contains(slot),
         castable_from_graveyard: false,
         castable_from_exile: false,

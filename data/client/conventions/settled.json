@@ -1,5 +1,15 @@
 {
   "entries": {
+    "A planeswalker that becomes a creature": {
+      "recording": "kaito-emblem-their-turn",
+      "at": "end",
+      "shows": "card \"Kaito, Bane of Nightmares\" battlefield.yours.creatures"
+    },
+    "Stun counters": {
+      "recording": "stunned-their-untap",
+      "at": "end",
+      "shows": "card \"Snapcaster Mage\" battlefield.theirs"
+    },
     "A player losing the game": {
       "recording": "thassas-oracle/wins-when-devotion-reaches-the-library-size",
       "at": "step:4.1.0",

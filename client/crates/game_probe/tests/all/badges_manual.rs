@@ -1,11 +1,15 @@
 //! The manual table's badges on a permanent (docs/ui-conventions.md, "Manual counters and
 //! untap flags"): a named counter wears its shortened name before its count, in a row above the
-//! plaque, and a permanent that doesn't untap wears a lock in its top left corner.
+//! plaque, and a permanent that doesn't untap wears a lock in its top left corner. A
+//! planeswalker that is also a creature shows its loyalty in a disc beside its power and
+//! toughness ("A planeswalker that becomes a creature").
 
 use crate::badges::{badged, glyphs_of, table_records};
 use crate::common::{MS, empty_frame, frame, show};
 use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{CardType, NamedCounter, ObjectId, Side, ZoneName};
+use beryl_protocol::protocol::{
+    CardType, Counter, CounterView, NamedCounter, ObjectId, PowerToughness, Side, ZoneName,
+};
 use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use game_table::table::badges::{name_style, style};
 use glam::Vec2;
@@ -109,5 +113,46 @@ fn a_permanent_that_doesnt_untap_wears_a_lock_in_its_top_left_corner() {
     assert!(
         table_records(&drawn, Material::Icon).is_empty(),
         "a permanent that untaps wears no lock"
+    );
+}
+
+/// Kaito, Bane of Nightmares with two loyalty counters on the viewer's battlefield, a 3/4
+/// creature as on his controller's turn when `creature`, at rest.
+fn kaito(creature: bool) -> GameUpdate {
+    let mut builder = ViewBuilder::new();
+    let kaito = builder.card(ZoneName::Battlefield, Side::You, "Kaito, Bane of Nightmares");
+    kaito.types = if creature {
+        vec![CardType::Creature]
+    } else {
+        vec![CardType::Planeswalker]
+    };
+    kaito.pt = creature.then_some(PowerToughness {
+        power: 3,
+        toughness: 4,
+    });
+    kaito.counters = vec![CounterView {
+        kind: Counter::Loyalty,
+        count: 2,
+    }];
+    let mut update = builder.update();
+    update.view.script = Some(ScriptBuilder::reset().build());
+    update
+}
+
+#[test]
+fn a_planeswalker_that_is_a_creature_shows_its_loyalty_beside_its_power_and_toughness() {
+    let mut walker = badged(show(), &kaito(false));
+    let drawn = frame(&mut walker, &mut empty_frame(), 100 * MS);
+    assert_eq!(
+        table_records(&drawn, Material::Glyph).len(),
+        1,
+        "a planeswalker's plaque shows its loyalty alone"
+    );
+    let mut creature = badged(show(), &kaito(true));
+    let drawn = frame(&mut creature, &mut empty_frame(), 100 * MS);
+    assert_eq!(
+        table_records(&drawn, Material::Glyph).len(),
+        4,
+        "the plaque says 3/4 and a disc says 2"
     );
 }

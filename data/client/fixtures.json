@@ -1404,6 +1404,26 @@
       "where": ["emblems a side"]
     },
     {
+      "name": "kaito-emblem",
+      "board": "kaito-emblem",
+      "until": "first attacker decision for seat 0"
+    },
+    {
+      "name": "kaito-emblem-their-turn",
+      "board": "kaito-emblem",
+      "until": "first priority decision for seat 0 from turn 4"
+    },
+    {
+      "name": "stunned",
+      "board": "stunned",
+      "until": "first attacker decision for seat 0"
+    },
+    {
+      "name": "stunned-their-untap",
+      "board": "stunned",
+      "until": "first priority decision for seat 0 from turn 4"
+    },
+    {
       "name": "target-graveyard",
       "board": "target-graveyard",
       "until": "first target decision for seat 0"
