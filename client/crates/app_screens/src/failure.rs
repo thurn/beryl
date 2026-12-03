@@ -94,9 +94,11 @@ pub fn notice(failure: Failure) -> Element {
         .on_press(Press::Dismiss)
         .child(text(failure.text()).style(type_style::TIMING_REFUSAL));
     if failure == Failure::GameStopped {
+        // The button is as tall as a touch target, not a full action button, so the notice ends
+        // above the opponent's phase stops in the narrowest desktop windows.
         let mut resume = button(RESUME)
             .on_press(Press::Resume)
-            .height(size::BUTTON_HEIGHT)
+            .height(size::ICON_BUTTON)
             .min_width(0.0);
         resume.style.padding = [0.0, size::BUTTON_PADDING, 0.0, size::BUTTON_PADDING];
         notice = notice.child(resume);
