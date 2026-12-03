@@ -4,10 +4,10 @@ use beryl_card_names::names::{
     ABHORRENT_OCULUS, ADELINE_RESPLENDENT_CATHAR, BEZA_THE_BOUNDING_SPRING, COUNTERSPELL,
     CURRENCY_CONVERTER, ELITE_SPELLBINDER, GEIST_OF_THE_MOORS, GRIZZLY_BEARS, ISLAND,
     JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, JACE_WIELDER_OF_MYSTERIES,
-    KAITO_BANE_OF_NIGHTMARES, MALCOLM_ALLURING_SCOUNDREL, ORNITHOPTER, OVERLORD_OF_THE_MISTMOORS,
-    PLAINS, SEACHROME_COAST, SNAPCASTER_MAGE, STAFF_OF_THE_STORYTELLER, STOCK_UP, SUBTLETY, SWAMP,
-    SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA, THE_WANDERING_EMPEROR, TRINKET_MAGE, TUNDRA,
-    WETLAND_SAMBAR,
+    KAITO_BANE_OF_NIGHTMARES, MALCOLM_ALLURING_SCOUNDREL, MUTAVAULT, ORNITHOPTER,
+    OVERLORD_OF_THE_MISTMOORS, PLAINS, SEACHROME_COAST, SNAPCASTER_MAGE, STAFF_OF_THE_STORYTELLER,
+    STOCK_UP, SUBTLETY, SWAMP, SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA,
+    THE_WANDERING_EMPEROR, TRINKET_MAGE, TUNDRA, WETLAND_SAMBAR,
 };
 use beryl_engine::{DecisionKind, TurnStep};
 use beryl_scenario::{Action, P0, P1, Permanent, Pick, Scenario};
@@ -68,6 +68,22 @@ pub(super) const COMBAT: &[Scenario] = &[
             choose(P0, DecisionKind::Attacker, WETLAND_SAMBAR),
             choose(P0, DecisionKind::AttackTarget, JACE_THE_MIND_SCULPTOR),
         ]),
+    // Eight lands, two of them Mutavaults, enough that same-named lands pile (exception 5 in
+    // `docs/ui-conventions.md`). The human makes one Mutavault a 2/2 creature until end of
+    // turn, paying with an Island, so it stands in the creatures' row apart from its twin. On
+    // the opponent's turn it is a land again and piles with the other Mutavault.
+    Scenario::new("animated-land")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .battlefield(
+            P0,
+            &[
+                MUTAVAULT, MUTAVAULT, ISLAND, ISLAND, ISLAND, PLAINS, PLAINS, PLAINS,
+            ],
+        )
+        .library(P0, LANDS)
+        .battlefield(P1, &[ISLAND, PLAINS, MUTAVAULT])
+        .library(P1, LANDS)
+        .actions(&[Action::activate(P0, MUTAVAULT, 1)]),
     // The opponent attacks with Beza, the Bounding Spring into a human at 3 life with nothing
     // to block it, and the game ends on its damage. The opponent has a graveyard and an exile
     // pile, which the way back to the result must stay clear of.

@@ -128,6 +128,8 @@ animate-dead/the-creature-card-exiled-in-response-to-the-enters-ability
 animate-dead/the-creature-flickered-animate-dead-falls-off
 animate-dead/under-containment-priest
 animate-dead/with-nothing-to-enchant-stays-in-exile
+animated-land
+animated-land-their-turn
 arcane-proxy/a-blinked-prototyped-proxy-returns-a-43-and-does-not-trigger
 arcane-proxy/a-blinked-prototyped-proxy-returns-a-43-and-does-not-trigger-0
 arcane-proxy/a-copy-cast-without-paying-its-mana-cost-has-x-0

@@ -129,11 +129,17 @@ impl Recorder for Cli {
             .iter()
             .filter(|spec| self.selection.card(spec))
             .collect();
-        // A specific spec can also come from a card implemented directly by the store.
+        // A card complete from the store has no file, so `specs::cards` leaves it out. A prefix
+        // that names one by its whole slug (`dryad-arbor`, as `just client spec` lists it) or
+        // one of its moments (`dryad-arbor/<moment>`) records that card's spec.
         if let Selection::Prefix(prefix) = &self.selection
-            && let Some((slug, _)) = prefix.split_once('/')
             && cards.is_empty()
-            && let Some(spec) = specs::spec(&CATALOG, slug)
+            && let Some(spec) = specs::spec(
+                &CATALOG,
+                prefix
+                    .split_once('/')
+                    .map_or(prefix.as_str(), |(slug, _)| slug),
+            )
         {
             cards.push(spec);
         }

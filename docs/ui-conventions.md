@@ -185,6 +185,20 @@ restore the old behavior.
   Cards at the top left while the ability resolves (0VsYGs88NXA 27:58.0,
   0VsYGs88NXA 28:01.0, SswBO8aOOgc 33:09.3).
 - **A finished ability.** It is removed at once, with no fade (by-c8b).
+- **A land that is a creature.** A land that becomes a creature, such as an
+  activated Mutavault, slides from the lands row into the creatures' row when
+  the effect starts, with its power and toughness in its lower-right corner and
+  no other mark. It taps for mana from there. When the effect ends, as the turn
+  ends, it slides back to the lands row and piles with its twins again under
+  exception 5. A land that is always a creature, such as Dryad Arbor, stands in
+  the creatures' row from the moment it is played and shows summoning sickness
+  as any creature does; the recordings show no such land, so its place is
+  composed. The land leaves its land row as its ability resolves and stands in
+  the creature row beside the other creatures, showing its power and toughness
+  at the lower right; it attacks from there. As the turn ends it is back in the
+  land row, before the next turn's banner. The opponent's lands do the same at
+  the top of the table (0VsYGs88NXA 41:22.0, GMOLhMTuijg 16:01.0, GMOLhMTuijg
+  16:06.0).
 - **A library while its owner scries.** In the Enhanced tier, while a scry or
   surveil prompt holds a library's cards up, a glow lies over that library's
   pile: an eye-shaped symbol breathing over the top card, pale blue ghost-line

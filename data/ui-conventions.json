@@ -512,6 +512,28 @@
     },
     {
       "kind": "settled",
+      "name": "A land that is a creature",
+      "rule": "A land that becomes a creature, such as an activated Mutavault, slides from the lands row into the creatures' row when the effect starts, with its power and toughness in its lower-right corner and no other mark. It taps for mana from there. When the effect ends, as the turn ends, it slides back to the lands row and piles with its twins again under exception 5. A land that is always a creature, such as Dryad Arbor, stands in the creatures' row from the moment it is played and shows summoning sickness as any creature does; the recordings show no such land, so its place is composed.",
+      "arena": {
+        "does": "The land leaves its land row as its ability resolves and stands in the creature row beside the other creatures, showing its power and toughness at the lower right; it attacks from there. As the turn ends it is back in the land row, before the next turn's banner. The opponent's lands do the same at the top of the table.",
+        "evidence": [
+          {
+            "recording": "0VsYGs88NXA",
+            "time": "41:22.0"
+          },
+          {
+            "recording": "GMOLhMTuijg",
+            "time": "16:01.0"
+          },
+          {
+            "recording": "GMOLhMTuijg",
+            "time": "16:06.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "A library while its owner scries",
       "rule": "In the Enhanced tier, while a scry or surveil prompt holds a library's cards up, a glow lies over that library's pile: an eye-shaped symbol breathing over the top card, pale blue ghost-line wisps rising from it, and a polar wave that leaves the card's outline every half second or so. When the prompt closes, a flash, a shock ring with spokes and thrown motes burst from the pile for 0.65 s. The Baseline tier draws one pale halo while the prompt is up and no burst. Surveil and explore have no symbol or flash of their own yet: every prompt that holds cards from a library in boxes shows the scry glow.",
       "arena": {

@@ -1434,6 +1434,16 @@
       "until": "first priority decision for seat 0 from turn 4"
     },
     {
+      "name": "animated-land",
+      "board": "animated-land",
+      "until": "first attacker decision for seat 0"
+    },
+    {
+      "name": "animated-land-their-turn",
+      "board": "animated-land",
+      "until": "first priority decision for seat 0 from turn 4"
+    },
+    {
       "name": "target-graveyard",
       "board": "target-graveyard",
       "until": "first target decision for seat 0"

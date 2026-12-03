@@ -11,6 +11,11 @@
       "still": false,
       "shows": "arrow \"attack\""
     },
+    "A land that is a creature": {
+      "recording": "animated-land",
+      "at": "end",
+      "shows": "card \"Mutavault\" battlefield.yours.creatures"
+    },
     "A planeswalker that becomes a creature": {
       "recording": "kaito-emblem-their-turn",
       "at": "end",
