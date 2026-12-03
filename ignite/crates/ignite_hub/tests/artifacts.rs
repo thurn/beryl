@@ -353,7 +353,8 @@ fn artifact_keep_deletes_the_oldest_of_a_kind_with_its_marker() {
     let files = ArtifactFiles::new(store.clone(), 1_000)
         .with_mirror(&mirror_script(&dir), &dir)
         .with_keep(BTreeMap::from([("cloud-target".to_owned(), 2)]));
-    let start = SystemTime::UNIX_EPOCH + Duration::from_hours(500_000);
+    // Before now, so that each new upload is the newest.
+    let start = SystemTime::UNIX_EPOCH + Duration::from_hours(400_000);
     for (minutes, key) in [(1, "a"), (2, "b"), (3, "c")] {
         let name = format!("cloud-target-{key}.tar.zst");
         files.write(&name, &mut &b"x"[..], Some(1)).unwrap();
