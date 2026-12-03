@@ -37,6 +37,10 @@ pub(crate) const ENGLISH: &[(&str, &str)] = &[
         include_str!("../../../../data/words/en-US/hud-counts.ftl"),
     ),
     (
+        "hud-for-opponent.ftl",
+        include_str!("../../../../data/words/en-US/hud-for-opponent.ftl"),
+    ),
+    (
         "hud-game-over.ftl",
         include_str!("../../../../data/words/en-US/hud-game-over.ftl"),
     ),
@@ -49,20 +53,16 @@ pub(crate) const ENGLISH: &[(&str, &str)] = &[
         include_str!("../../../../data/words/en-US/hud-notices.ftl"),
     ),
     (
+        "hud-progress.ftl",
+        include_str!("../../../../data/words/en-US/hud-progress.ftl"),
+    ),
+    (
         "hud-steps.ftl",
         include_str!("../../../../data/words/en-US/hud-steps.ftl"),
     ),
     (
         "hud-viewer.ftl",
         include_str!("../../../../data/words/en-US/hud-viewer.ftl"),
-    ),
-    (
-        "hud-for-opponent.ftl",
-        include_str!("../../../../data/words/en-US/hud-for-opponent.ftl"),
-    ),
-    (
-        "hud-progress.ftl",
-        include_str!("../../../../data/words/en-US/hud-progress.ftl"),
     ),
     (
         "hud.ftl",
