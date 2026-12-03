@@ -175,6 +175,8 @@ struct Reply {
     #[serde(default)]
     thread: Option<String>,
     #[serde(default)]
+    model: Option<String>,
+    #[serde(default)]
     admitted: Option<bool>,
     #[serde(default)]
     turn: Option<CodexTurn>,
@@ -297,10 +299,20 @@ impl ProgramCodex {
 }
 
 impl CodexCloud for ProgramCodex {
-    fn prewarm(&self, environment: &str) -> Result<CloudSessionId> {
+    fn prewarm(&self, environment: &str, model: &str) -> Result<CloudSessionId> {
         let reply = self
-            .call("prewarm", json!({ "environment": environment }), &[])
+            .call(
+                "prewarm",
+                json!({ "environment": environment, "model": model }),
+                &[],
+            )
             .map_err(|e| Error::Invalid(e.text()))?;
+        if reply.model.as_deref() != Some(model) {
+            let actual = reply.model.as_deref().unwrap_or("no model");
+            return Err(Error::Invalid(format!(
+                "Codex prewarmed {actual} instead of the requested {model}"
+            )));
+        }
         let thread = reply.thread.unwrap_or_default();
         CloudSessionId::new(&thread)
             .ok()

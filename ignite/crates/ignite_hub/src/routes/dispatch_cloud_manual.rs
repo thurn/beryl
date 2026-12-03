@@ -77,7 +77,7 @@ fn launch(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
         ));
     }
     if let Some(refusal) =
-        refusal(&tx, &ticket, &routing, cloud, now).map_err(|e| store_failure(&e))?
+        refusal(&tx, &ticket, &routing, cloud, body.provider, now).map_err(|e| store_failure(&e))?
     {
         return Err(failure(409, &refusal));
     }
@@ -129,6 +129,7 @@ fn refusal(
     ticket: &TicketId,
     routing: &Routing,
     cloud: &CloudPool,
+    provider: CloudProvider,
     now: Timestamp,
 ) -> Result<Option<String>> {
     let Some(row) = tickets::load(conn, ticket.as_str())? else {
@@ -156,6 +157,11 @@ fn refusal(
         && !ready.pins.admits_machine(CLOUD_MACHINE)
     {
         return Ok(Some(format!("{ticket} is pinned to machine {pin}")));
+    }
+    if let Some(pin) = &ready.pins.provider
+        && !ready.pins.admits_provider(provider.as_str())
+    {
+        return Ok(Some(format!("{ticket} is pinned to provider {pin}")));
     }
     if let Some(os) = ready.needs_os
         && os != Os::Linux

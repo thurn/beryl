@@ -657,7 +657,18 @@ fn codes(conn: &Connection) -> i64 {
 #[test]
 fn a_codex_launch_is_given_minted_and_registered_only_for_codex_and_its_thread() {
     let mut conn = hub_with_cloud();
-    let engine = ticket(&mut conn, "engine work", &[], "engine/src/rules.rs");
+    let engine = ticket(
+        &mut conn,
+        "engine work",
+        &["provider:codex"],
+        "engine/src/rules.rs",
+    );
+    let (status, reply) = manual_launch(&mut conn, "local_w", &engine, start());
+    assert_eq!(status, 409);
+    assert_eq!(
+        reply["error"],
+        format!("{engine} is pinned to provider codex")
+    );
     let launch = |conn: &mut Connection, now| {
         let body = json!({"ticket": engine, "provider": "codex"});
         private_call(conn, "/fleet/cloud/launch", &body, now)

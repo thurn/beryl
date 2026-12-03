@@ -22,6 +22,7 @@ use super::*;
 
 const THREAD: &str = "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
 const ENVIRONMENT: &str = "asenvcfg_saved";
+const MODEL: &str = "codex-selected-model";
 
 /// How the fake client answers one submission.
 #[derive(Clone, Copy, Debug)]
@@ -38,7 +39,7 @@ enum Submit {
 #[derive(Default)]
 struct FakeCodex {
     prewarm_fails: Mutex<bool>,
-    prewarms: Mutex<Vec<String>>,
+    prewarms: Mutex<Vec<(String, String)>>,
     submits: Mutex<VecDeque<Submit>>,
     /// Every submission tried, as (thread, message ID, text).
     tried: Mutex<Vec<(String, String, String)>>,
@@ -49,8 +50,8 @@ struct FakeCodex {
 }
 
 impl CodexCloud for FakeCodex {
-    fn prewarm(&self, environment: &str) -> Result<CloudSessionId> {
-        lock(&self.prewarms).push(environment.to_owned());
+    fn prewarm(&self, environment: &str, model: &str) -> Result<CloudSessionId> {
+        lock(&self.prewarms).push((environment.to_owned(), model.to_owned()));
         if *lock(&self.prewarm_fails) {
             return Err(Error::Io("the prewarm timed out".to_owned()));
         }
@@ -118,7 +119,8 @@ struct Rig {
 fn config() -> Config {
     let codex = format!(
         "[pool.cloud.codex]\nenvironment = \"{ENVIRONMENT}\"\nprogram = \"adapter\"\n\
-         client = \"{CODEX_CLIENT_VERSION}\"\n"
+         client = \"{CODEX_CLIENT_VERSION}\"\n\
+         [pool.models.codex]\nlight = \"codex-light-model\"\nselected = \"{MODEL}\"\n"
     );
     Config::parse("ignite.toml", &format!("{CONFIG}{codex}")).unwrap()
 }
@@ -165,6 +167,17 @@ impl Rig {
     }
 
     fn reserve(&self) {
+        let detail = serde_json::from_value(json!({
+            "id": TICKET, "parent": "T", "next_child": 1, "title": "Card work",
+            "body": "", "type": "task", "status": "open", "priority": 2,
+            "assignee": null, "labels": [], "defer_until": null, "close_reason": null,
+            "created_at": "2027-01-01T00:00:00.000Z", "created_by": "test",
+            "updated_at": "2027-01-01T00:00:00.000Z", "closed_at": null, "version": 1,
+            "session": null, "edges": [], "children": [], "ready": true, "blocked_by": [],
+            "model_labels": {"tier": "selected"},
+        }))
+        .unwrap();
+        lock(&self.hub.tickets).insert(TicketId::new(TICKET).unwrap(), detail);
         lock(&self.hub.next).push(NextReply::Reserved(Reservation {
             ticket: TicketId::new(TICKET).unwrap(),
             machine: MachineId::new("cloud").unwrap(),
@@ -222,7 +235,10 @@ fn a_codex_launch_prewarms_in_the_saved_environment_registers_and_submits_once()
         .map(|p| p.name)
         .collect();
     assert_eq!(offered, ["claude", "codex"]);
-    assert_eq!(*lock(&rig.codex.prewarms), [ENVIRONMENT]);
+    assert_eq!(
+        *lock(&rig.codex.prewarms),
+        [(ENVIRONMENT.to_owned(), MODEL.to_owned())]
+    );
     let launch = lock(&rig.hub.launches)[0].clone();
     assert_eq!(launch.provider, CloudProvider::Codex);
     assert_eq!(launch.session, Some(thread()));
@@ -505,7 +521,7 @@ fn reply(fields: &serde_json::Value) -> serde_json::Value {
 fn the_adapter_gets_the_prompt_on_stdin_and_its_errors_are_scrubbed() {
     let prompt = format!("Run `ignite start T.1 --cloud-code {CODE} --cloud-hub https://h:1`");
     let replies = [
-        reply(&json!({"thread": THREAD})),
+        reply(&json!({"thread": THREAD, "model": MODEL})),
         reply(&json!({})),
         reply(&json!({"admitted": true, "turn": {"state": "failed", "reason": "no executor"}})),
         reply(
@@ -515,7 +531,7 @@ fn the_adapter_gets_the_prompt_on_stdin_and_its_errors_are_scrubbed() {
         json!({"protocol": CODEX_PROTOCOL, "client": "0.172.0"}),
     ];
     let (codex, dir) = adapter("calls", &replies);
-    assert_eq!(codex.prewarm(ENVIRONMENT).unwrap(), thread());
+    assert_eq!(codex.prewarm(ENVIRONMENT, MODEL).unwrap(), thread());
     codex.submit(&thread(), "message-1", &prompt).unwrap();
     let status = codex.status(&thread(), Some("message-1")).unwrap();
     assert_eq!(status.admitted, Some(true));
@@ -548,6 +564,7 @@ fn the_adapter_gets_the_prompt_on_stdin_and_its_errors_are_scrubbed() {
     );
     let prewarm: serde_json::Value = serde_json::from_str(&read("stdin", 1)).unwrap();
     assert_eq!(prewarm["environment"], ENVIRONMENT);
+    assert_eq!(prewarm["model"], MODEL);
     assert_eq!(prewarm["client"], CODEX_CLIENT_VERSION);
     let submit: serde_json::Value = serde_json::from_str(&read("stdin", 2)).unwrap();
     assert_eq!(submit["protocol"], CODEX_PROTOCOL);

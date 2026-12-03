@@ -44,7 +44,7 @@ use super::{CloudLauncher, Followed};
 pub trait CodexCloud: Send + Sync {
     /// Prewarms a thread in the saved environment `environment` and returns its UUID. The
     /// native client never retries this, so a failure means no thread to use.
-    fn prewarm(&self, environment: &str) -> Result<CloudSessionId>;
+    fn prewarm(&self, environment: &str, model: &str) -> Result<CloudSessionId>;
     /// Submits `text` to `thread` as one user message under the logical message ID `message`.
     /// `Ok` means the service admitted it; it does not mean the turn finished.
     fn submit(
@@ -130,7 +130,27 @@ impl CloudLauncher {
             Ok(found) => found,
             Err(reason) => return self.give_back(ticket, None, &reason),
         };
-        let thread = match codex.prewarm(&driver.environment) {
+        let provider = CloudProvider::Codex.as_str();
+        let detail = match self.hub.ticket(ticket) {
+            Ok(detail) => detail,
+            Err(error) => {
+                return self.give_back(ticket, None, &format!("reading model tier: {error}"));
+            }
+        };
+        let tier = detail.model_labels.tier;
+        let model = match tier.as_deref() {
+            Some(tier) => self.config.pool.model_id(provider, tier),
+            None => crate::clid::health::default_model(&self.config, provider),
+        };
+        let Some(model) = model else {
+            let tier = tier.as_deref().unwrap_or("default");
+            return self.give_back(
+                ticket,
+                None,
+                &format!("Codex has no model configured for {tier}"),
+            );
+        };
+        let thread = match codex.prewarm(&driver.environment, &model) {
             Ok(thread) if thread.is_codex_thread() => thread,
             Ok(other) => {
                 let reason = format!("the prewarm named {other}, which is not a Codex thread");
