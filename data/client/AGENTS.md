@@ -11,11 +11,7 @@ profiles.
 - `frame-calibration.json` records each registered verifier's reference revision
   and runtime for the native and Callgrind frame gates. See
   [Frame calibrations](../../docs/beryl-3d.md#frame-calibrations).
-- `levels.json` records the client-core levels, dependency order, source caps
-  and the allowances for toolkit protocol references and legacy source
-  citations. Look for a seam before adding a `cap_allowances` entry. Record the
-  current line count and the seams considered. `just client levels --update`
-  lowers obsolete allowances.
+- `levels.json` records the client-core levels and dependency order.
 - `fixtures.json` defines the games, scripted boards and manual tables played by
   the native recorder and the shared script checks. The optional
   `client_end_presses` map tells the headless client to press a named control

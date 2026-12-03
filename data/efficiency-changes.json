@@ -1425,5 +1425,10 @@
     "label": "A cloud session's `ignite start` for a compiling ticket unpacks a fleet machine's packed engine and Ignite build of a nearby green commit from the hub's R2 mirror, with the pack's file times and paths fitted to the container's checkout, so the container's first check builds only what changed instead of a 2,096 s cold build",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Remove the client crate line caps and the exact counts in data/client/levels.json (cap allowances, web citations, profile words, protocol literals), with their merge driver and landing recheck. Nearly every change to game_hud, game_play, game_table or app_client had to edit a count there, and parallel changes conflicted on those lines during landing",
+    "metric": "bead.lead-minutes",
+    "expect": "down"
   }
 ]

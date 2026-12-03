@@ -104,55 +104,9 @@ def test_client_level_rules_have_their_own_listed_inputs() -> None:
         "client/Cargo.toml",
         manifests,
     ]
-    assert listed["client-source:crate-size"] == [
-        levels,
-        manifests,
-        "client/crates/*/src/**/*.rs",
-    ]
     assert listed["client-source:toolkit-vocabulary"] == [levels, "client/crates/**"]
-    assert listed["client-source:web-citations"] == [levels, "client/crates/**/*.rs"]
-    assert listed["client-source:profile-words"] == [levels, "client/crates/**/*.rs"]
-
-
-@pytest.mark.parametrize("repair", ["crate-size", "toolkit-vocabulary"])
-def test_client_source_reports_each_repair_independently(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, repair: str
-) -> None:
-    kit = tmp_path / "client/crates/kit_base"
-    source = kit / "src/lib.rs"
-    source.parent.mkdir(parents=True)
-    (kit / "Cargo.toml").write_text("")
-    baseline = tmp_path / "data/client/levels.json"
-    baseline.parent.mkdir(parents=True)
-    baseline.write_text(
-        json.dumps(
-            {
-                "crates": {"kit_base": {"level": "toolkit", "order": 0}},
-                "cap_lines": 1,
-                "cap_allowances": {},
-            }
-        )
-    )
-    monkeypatch.setattr(adapter.paths, "REPO", tmp_path)
-    names = ["toolkit-vocabulary", "crate-size"]
-    checks = [f"client-source:{name}" for name in names]
-    source.write_text("// battlefield\n// second line\n")
-    vocabulary, size = adapter.source_run(checks)
-    assert vocabulary.outcome == size.outcome == "fail"
-    assert "toolkit source names battlefield" in vocabulary.message
-    assert "over the 1-line cap" in size.message
-
-    source.write_text(
-        "// battlefield\n"
-        if repair == "crate-size"
-        else "// first line\n// second line\n"
-    )
-    assert [
-        (result.check, result.outcome) for result in adapter.source_run(checks)
-    ] == [
-        (check, "pass" if name == repair else "fail")
-        for name, check in zip(names, checks, strict=True)
-    ]
+    assert "client-source:crate-size" not in listed
+    assert listed["client-source:profile-words"] == ["client/crates/**/*.rs"]
 
 
 def test_frame_budgets_are_advisory_and_client_expectations_are_test_paths() -> None:

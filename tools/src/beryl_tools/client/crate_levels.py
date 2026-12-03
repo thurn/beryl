@@ -1,4 +1,4 @@
-"""Check client crate dependencies, source caps and toolkit vocabulary."""
+"""Check client crate dependencies and toolkit vocabulary."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import re
 import tomllib
 from enum import Enum, auto
 from pathlib import Path
-from typing import NotRequired, TypedDict, cast
+from typing import TypedDict, cast
 
 LEVELS_FILE = "data/client/levels.json"
 PROTOCOL = "beryl_protocol"
@@ -30,18 +30,8 @@ class CrateLevel(TypedDict):
     order: int
 
 
-class CapAllowance(TypedDict):
-    lines: int
-    reason: str
-
-
 class Levels(TypedDict):
     crates: dict[str, CrateLevel]
-    cap_lines: int
-    cap_allowances: dict[str, CapAllowance]
-    protocol_literals: dict[str, int]
-    profile_words: NotRequired[dict[str, int]]
-    web_citations: NotRequired[dict[str, int]]
 
 
 IDENTIFIER_PART: re.Pattern[str] = re.compile(
@@ -93,36 +83,6 @@ def dependency_names(
     return names
 
 
-def check_cap(config: Levels, name: str, lines: int, update: bool) -> str | None:
-    cap = config["cap_lines"]
-    allowances = config["cap_allowances"]
-    allowance = allowances.get(name)
-    if allowance is None:
-        if lines > cap:
-            return (
-                f"{name} has {lines:,} source lines, over the {cap:,}-line cap. "
-                f"Look for a natural seam first. If there is none, add a cap allowance with a "
-                f"reason in {LEVELS_FILE}."
-            )
-        return None
-    reason = allowance.get("reason", "")
-    if not isinstance(reason, str) or not reason.strip():
-        return f"{LEVELS_FILE}: cap_allowances.{name} needs a non-empty reason"
-    limit = allowance.get("lines")
-    if type(limit) is not int or limit < 0:
-        return f"{LEVELS_FILE}: cap_allowances.{name} needs a non-negative line count"
-    if lines > cap and lines > limit:
-        return f"{name} has {lines:,} source lines, above its {limit:,}-line allowance"
-    if lines <= cap or lines < limit:
-        if not update:
-            return f"{name} has {lines:,} source lines; run `just client levels --update` to adjust its cap allowance"
-        if lines <= cap:
-            del allowances[name]
-        else:
-            allowance["lines"] = lines
-    return None
-
-
 def toolkit_words(root: Path, path: Path, source: str) -> list[str]:
     """Report names the toolkit source or story obtains from game concepts."""
     found: list[str] = []
@@ -140,7 +100,6 @@ def toolkit_words(root: Path, path: Path, source: str) -> list[str]:
 
 class CrateRule(Enum):
     DEPENDENCIES = auto()
-    SIZE = auto()
     VOCABULARY = auto()
 
 
@@ -156,21 +115,16 @@ def crate_levels(
     root: Path,
     config: Levels,
     *,
-    update: bool = False,
     rule: CrateRule | None = None,
 ) -> list[str]:
-    """Check one rule or report all three in the CLI's per-crate order."""
+    """Check one rule or report both in the CLI's per-crate order."""
     dependencies = rule in (None, CrateRule.DEPENDENCIES)
-    sizes = rule in (None, CrateRule.SIZE)
     vocabulary = rule in (None, CrateRule.VOCABULARY)
     base = crates(root)
     order = config["crates"]
     found: list[str] = []
     if dependencies and "protocol" in config:
         found.append(f"{LEVELS_FILE}: remove the toolkit protocol allowance")
-    if sizes:
-        for name in sorted(config["cap_allowances"].keys() - order.keys()):
-            found.append(f"{LEVELS_FILE}: cap_allowances.{name} names an unknown crate")
 
     inherited = {}
     if dependencies:
@@ -192,25 +146,12 @@ def crate_levels(
         toolkit = name in order and order[name]["level"] == "toolkit"
         if dependencies:
             found.extend(manifest_findings(root, config, manifest, inherited, toolkit))
-        if name not in order:
+        if not (vocabulary and toolkit):
             continue
-        scan_toolkit = vocabulary and toolkit
-        if not (sizes or scan_toolkit):
-            continue
-        src = manifest.parent / "src"
-        sources = manifest.parent if scan_toolkit else src
-        lines = 0
-        for path in sorted(sources.rglob("*.rs")):
-            source = path.read_text()
-            if sizes and path.is_relative_to(src):
-                lines += len(source.splitlines())
-            if scan_toolkit:
-                found.extend(toolkit_words(root, path, source))
-        if scan_toolkit:
-            for path in sorted((manifest.parent / "stories").rglob("*.story")):
-                found.extend(toolkit_words(root, path, path.read_text()))
-        if sizes and (problem := check_cap(config, name, lines, update)):
-            found.append(f"{src.relative_to(root).as_posix()}: {problem}")
+        for path in sorted(manifest.parent.rglob("*.rs")):
+            found.extend(toolkit_words(root, path, path.read_text()))
+        for path in sorted((manifest.parent / "stories").rglob("*.story")):
+            found.extend(toolkit_words(root, path, path.read_text()))
     return found
 
 

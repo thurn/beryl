@@ -260,7 +260,6 @@ def test_a_test_module_may_hold_numbers(tmp_path: Path) -> None:
 
 
 def test_protocol_literals_checks_sources_and_tests(tmp_path: Path) -> None:
-    write(tmp_path, purity.LEVELS_FILE, '{"protocol_literals": {}}')
     path = f"{CRATES}/app_client/tests/story.rs"
     write(
         tmp_path,
@@ -284,7 +283,6 @@ def test_protocol_literals_checks_sources_and_tests(tmp_path: Path) -> None:
 
 
 def test_a_prompt_struct_update_is_a_protocol_literal(tmp_path: Path) -> None:
-    write(tmp_path, purity.LEVELS_FILE, '{"protocol_literals": {}}')
     path = f"{CRATES}/app_client/tests/prompt.rs"
     write(
         tmp_path,
@@ -297,21 +295,7 @@ def test_a_prompt_struct_update_is_a_protocol_literal(tmp_path: Path) -> None:
     assert found.startswith(f"{path}:2: PromptView literal")
 
 
-def test_protocol_literal_allowances_hold_exact_counts(tmp_path: Path) -> None:
-    path = f"{CRATES}/beryl_inspect/src/stress.rs"
-    write(tmp_path, purity.LEVELS_FILE, json.dumps({"protocol_literals": {path: 1}}))
-    literal = "let step = Step { act, cause: None };\n"
-    write(tmp_path, path, literal)
-    assert purity.protocol_literals(tmp_path) == []
-    write(tmp_path, path, literal * 2)
-    (extra,) = purity.protocol_literals(tmp_path)
-    assert extra.startswith(f"{path}:2: Step literal raises the count to 2, above 1")
-    write(tmp_path, path, "")
-    (stale,) = purity.protocol_literals(tmp_path)
-    assert "dropped to 0 from 1" in stale
-
-
-def test_profile_words_count_identifier_parts_outside_profiles(tmp_path: Path) -> None:
+def test_profile_words_finds_identifier_parts_outside_profiles(tmp_path: Path) -> None:
     base = "client/crates"
     write(
         tmp_path,
@@ -325,11 +309,13 @@ def test_profile_words_count_identifier_parts_outside_profiles(tmp_path: Path) -
         """,
     )
     write(tmp_path, f"{base}/game_table/src/profiles/mod.rs", "let phone = 1;")
-    write(tmp_path, purity.LEVELS_FILE, '{"profile_words":{"game_table":4}}')
-    assert purity.profile_word_counts(tmp_path) == {"game_table": 4}
-    assert purity.profile_words(tmp_path) == []
-    write(tmp_path, f"{base}/game_table/src/feature.rs", "fn showPhone() {}")
-    assert "measured 5, above 4" in purity.profile_words(tmp_path)[0]
+    layout = f"{base}/game_table/src/layout.rs"
+    assert [line.split(" names")[0] for line in purity.profile_words(tmp_path)] == [
+        f"{layout}:2: phone_dock",
+        f"{layout}:2: DesktopMenu",
+        f"{layout}:2: PHONE",
+        f"{layout}:5: r#phone",
+    ]
 
 
 def test_wire_words_finds_a_wire_field_compared_with_words(tmp_path: Path) -> None:

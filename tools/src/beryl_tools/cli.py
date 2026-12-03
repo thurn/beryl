@@ -157,7 +157,7 @@ def entry() -> int:
     """The `by` command: `main`, after the setup every command first makes sure of. Tests call
     `main`, so that this setup's git commands never meet a test's stand-in for subprocess.
     """
-    # So that a rebase merges data/efficiency-changes.json and data/client/levels.json.
+    # So that a rebase merges data/efficiency-changes.json.
     merge_drivers.install(paths.REPO)
     return main()
 

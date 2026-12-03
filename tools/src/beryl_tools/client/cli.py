@@ -527,18 +527,9 @@ OWN_COMMANDS: tuple[Command, ...] = (
     ),
     Command(
         "levels",
-        "reports upward imports and toolkit protocol counts during the client core split",
-        (
-            ("just client levels", "list each upward import with its file and line"),
-            (
-                "just client levels --update",
-                "lower counts after removing imports or protocol names",
-            ),
-        ),
-        lambda args: purity.levels_step(*(["--update"] if args.update else [])),
-        lambda p: p.add_argument(
-            "--update", action="store_true", help="lower the recorded counts"
-        ),
+        "reports upward imports and Magic words in toolkit crates",
+        (("just client levels", "list each violation with its file and line"),),
+        lambda args: purity.levels_step(),
     ),
     Command(
         "cargo",

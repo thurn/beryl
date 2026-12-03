@@ -129,21 +129,6 @@ Rules, each held by the `levels` check from `data/client/levels.json`:
   crate hands the toolkit plain values: an opaque key for each object, a label
   for the tree printout, a size.
 - **A game crate does not depend on an app crate.**
-- **The `web_citations` allowance may only go down.** It counts remaining
-  citations to the web client per crate.
-- **At 12,000 source lines, look for a natural seam in a client-core crate.**
-  Keeping a crate small makes it cheaper to rebuild after an edit and lets its
-  `AGENTS.md` describe the whole crate in at most 60 lines. Crate boundaries
-  prevent import cycles between crates. A natural seam separates a group of
-  modules with a narrow interface to the rest of the crate. Divide the crate
-  only where such a seam exists. Otherwise, when the crate exceeds the default
-  `cap_lines`, keep it together and record its current `lines` under its name in
-  `cap_allowances` in `data/client/levels.json`. The entry's `reason` names the
-  seams considered and explains why each was rejected. The cap applies only to
-  the Beryl 3D client core. Crates under `rust/crates/` are outside its scope.
-  The line count approximates rebuild cost. Ignite's reported rebuild counts
-  compare edits to one feature, one toolkit crate and one data file with the
-  rebuild count for `beryl_scene` before the division.
 - **The toolkit is tested with no Magic in it.** Its tests and stories build
   rows of plain rectangles and trees of plain elements, so a change to the
   protocol cannot break them.
@@ -264,7 +249,7 @@ module in `game_table` for what data cannot say.
   profile's **size class**, compact or regular, when its content differs by
   size. It never asks which profile is in use.
 - **Profile names belong in their definitions and data.** The `profile-words`
-  check prevents new uses outside those files and tracks remaining identifiers.
+  check fails on any use outside those files.
 - **Adding a profile** is adding a data file, a module and a row of the test
   matrix. `just client new profile` clones the landscape profile as an explicit
   preview that tools select by name.

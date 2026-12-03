@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import bisect
-import json
 import re
 import sys
 import tomllib
@@ -461,142 +460,48 @@ def protocol_literal_lines(source: str) -> list[tuple[int, str]]:
 
 
 def protocol_literals(root: Path) -> list[str]:
-    """Hold The client's direct protocol literals to the legacy stories' counts."""
-    config = read_levels(root)
-    limits = config["protocol_literals"]
-    measured: dict[str, list[tuple[int, str]]] = {}
-    for path in sorted(crates(root).rglob("*.rs")):
-        if locations := protocol_literal_lines(path.read_text()):
-            measured[path.relative_to(root).as_posix()] = locations
-
+    """Build protocol values with `beryl_protocol`'s builders, never as struct literals."""
     found: list[str] = []
-    for path in sorted(measured.keys() | limits.keys()):
-        locations, limit = measured.get(path, []), limits.get(path, 0)
-        if len(locations) > limit:
-            found.extend(
-                f"{path}:{line}: {name} literal raises the count to {len(locations)}, "
-                f"above {limit}. Use a builder from beryl_protocol."
-                for line, name in locations[limit:]
-            )
-        elif len(locations) < limit:
-            found.append(
-                f"{LEVELS_FILE}: protocol_literals count for {path} dropped to "
-                f"{len(locations)} from {limit}. Lower or remove the allowance."
-            )
+    for path in sorted(crates(root).rglob("*.rs")):
+        relative = path.relative_to(root).as_posix()
+        found.extend(
+            f"{relative}:{line}: {name} literal. Use a builder from beryl_protocol."
+            for line, name in protocol_literal_lines(path.read_text())
+        )
     return found
-
-
-def profile_word_counts(root: Path) -> dict[str, int]:
-    """Count layout names in Rust identifiers outside profile modules, by crate."""
-    counts: dict[str, int] = {}
-    for crate in sorted(crates(root).iterdir()):
-        count = 0
-        for path in crate.rglob("*.rs"):
-            if "profiles" in path.relative_to(crate).parts[:-1]:
-                continue
-            for token in rust_tokens(path.read_text()):
-                if RUST_IDENTIFIER.fullmatch(token.text) and any(
-                    part.lower() in {"phone", "desktop"}
-                    for part in IDENTIFIER_PART.findall(token.text.removeprefix("r#"))
-                ):
-                    count += 1
-        if count:
-            counts[crate.name] = count
-    return counts
 
 
 def profile_words(root: Path) -> list[str]:
     """Keep knowledge of particular layout names inside profile modules."""
-    config = read_levels(root)
-    return compare_levels(
-        "profile_words",
-        profile_word_counts(root),
-        config.get("profile_words", {}),
-        False,
-    )
-
-
-def web_citation_counts(root: Path) -> dict[str, int]:
-    """Count web source references in comments and strings."""
-    counts: dict[str, int] = {}
-    for crate in sorted(crates(root).iterdir()):
-        count = 0
-        for path in crate.rglob("*.rs"):
-            source = path.read_text()
-            if "ui/src" in source:
-                count += sum(
-                    len(re.findall(r"(?<![\w.-])ui/src(?![\w.-])", token.text))
-                    for token in rust_tokens(source, comments=True)
-                )
-        if count:
-            counts[crate.name] = count
-    return counts
-
-
-def compare_levels(
-    section: str,
-    measured: dict[str, int],
-    limits: dict[str, int],
-    update: bool,
-) -> list[str]:
     found: list[str] = []
-    for key in sorted(measured.keys() | limits.keys()):
-        count, limit = measured.get(key, 0), limits.get(key, 0)
-        if count > limit:
-            found.append(
-                f"{LEVELS_FILE}: {section}.{key} measured {count}, above {limit}"
-            )
-        elif count < limit:
-            if update:
-                limits[key] = count
-            else:
-                found.append(
-                    f"{LEVELS_FILE}: {section}.{key} measured {count}, below {limit}; "
-                    "run `just client levels --update`"
-                )
+    for crate in sorted(crates(root).iterdir()):
+        for path in sorted(crate.rglob("*.rs")):
+            if "profiles" in path.relative_to(crate).parts[:-1]:
+                continue
+            source = path.read_text()
+            starts = line_starts(source)
+            for token in rust_tokens(source):
+                if RUST_IDENTIFIER.fullmatch(token.text) and any(
+                    part.lower() in {"phone", "desktop"}
+                    for part in IDENTIFIER_PART.findall(token.text.removeprefix("r#"))
+                ):
+                    line = bisect.bisect_right(starts, token.offset)
+                    found.append(
+                        f"{path.relative_to(root).as_posix()}:{line}: {token.text} names a "
+                        "layout profile outside its profile module; ask for a slot or "
+                        "the size class instead"
+                    )
     return found
 
 
-def check_web_citations(root: Path, limits: dict[str, int], update: bool) -> list[str]:
-    return compare_levels("web_citations", web_citation_counts(root), limits, update)
+def levels(root: Path) -> list[str]:
+    """Hold the client core to its dependency order and toolkit vocabulary."""
+    return crate_levels(root, read_levels(root))
 
 
-def web_citations(root: Path) -> list[str]:
-    return check_web_citations(root, read_levels(root).get("web_citations", {}), False)
-
-
-def levels(root: Path, *, update: bool = False, verbose: bool = False) -> list[str]:
-    """Hold The client's client core to its dependency order and source budgets."""
-    path = root / LEVELS_FILE
-    config = read_levels(root)
-    before = json.dumps(config, indent=2) + "\n"
-    found = crate_levels(root, config, update=update)
-    if verbose:
-        for name, allowance in sorted(config["cap_allowances"].items()):
-            print(
-                f"Cap allowance for {name}: {allowance.get('lines')} lines. {allowance.get('reason', '')}"
-            )
-    if "profile_words" in config:
-        found.extend(
-            compare_levels(
-                "profile_words",
-                profile_word_counts(root),
-                config["profile_words"],
-                update,
-            )
-        )
-    found.extend(check_web_citations(root, config.get("web_citations", {}), update))
-    after = json.dumps(config, indent=2) + "\n"
-    if update and after != before:
-        path.write_text(after)
-        if verbose:
-            print(f"Updated {LEVELS_FILE}")
-    return found
-
-
-def levels_step(*args: str) -> int:
-    """Print the dependency order violations and source counts, optionally lowering the recorded counts."""
-    return report("levels", levels(paths.REPO, update="--update" in args, verbose=True))
+def levels_step() -> int:
+    """Print the dependency order and toolkit vocabulary violations."""
+    return report("levels", levels(paths.REPO))
 
 
 def guides(root: Path) -> list[str]:
@@ -621,9 +526,7 @@ SOURCE_RULES: dict[str, Callable[[Path], list[str]]] = {
     "scene-purity": scene_purity,
     "client-state": client_state,
     "crate-dependencies": partial(check_crates, rule=CrateRule.DEPENDENCIES),
-    "crate-size": partial(check_crates, rule=CrateRule.SIZE),
     "toolkit-vocabulary": partial(check_crates, rule=CrateRule.VOCABULARY),
-    "web-citations": web_citations,
     "lints-match": lints_match,
     "data-names": data_names,
     "scene-literals": scene_literals,
@@ -642,10 +545,8 @@ SOURCE_INPUTS: dict[str, list[str]] = {
         "tools/src/beryl_tools/client/client_state.py",
     ],
     "crate-dependencies": [LEVELS_FILE, "client/Cargo.toml", CRATE_MANIFESTS],
-    "crate-size": [LEVELS_FILE, CRATE_MANIFESTS, "client/crates/*/src/**/*.rs"],
     # Hash the directory so adding the first toolkit story is covered too.
     "toolkit-vocabulary": [LEVELS_FILE, "client/crates/**"],
-    "web-citations": [LEVELS_FILE, CRATE_RUST],
     "lints-match": ["client/Cargo.toml", "engine/Cargo.toml"],
     "data-names": [
         "data/ui-conventions.json",
@@ -654,9 +555,9 @@ SOURCE_INPUTS: dict[str, list[str]] = {
         "tools/src/beryl_tools/client/tuning_names.py",
     ],
     "scene-literals": ["client/crates/*/src/**/*.rs"],
-    "protocol-literals": [LEVELS_FILE, CRATE_RUST],
+    "protocol-literals": [CRATE_RUST],
     "wire-words": ["client/crates/game_*/src/**/*.rs"],
-    "profile-words": [LEVELS_FILE, CRATE_RUST],
+    "profile-words": [CRATE_RUST],
     "guides": [
         LEVELS_FILE,
         "client/AGENTS.md",
