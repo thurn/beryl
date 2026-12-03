@@ -2291,8 +2291,8 @@ The parts:
   earned on other inputs. Beryl's random oracle scenarios list the card files
   their setups draw, so a landing that adds a card runs the few scenarios that
   now draw it, about three seeds per card. Before, those scenarios kept their
-  clean records, scored below the threshold and were first played at the tip:
-  on 2026-12-02 two tips failed five of them after card landings, which held
+  clean records, scored below the threshold and were first played at the tip: on
+  2026-12-02 two tips failed five of them after card landings, which held
   `master` back about 1 h 40 min.
 - A close that recorded a product outcome in the previous 14 days puts one of
   its checks in the gate, outside the budget, for changes that touch an area of
