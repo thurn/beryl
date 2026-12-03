@@ -156,6 +156,7 @@ dependencies = [
 name = "app_client"
 version = "0.1.0"
 dependencies = [
+ "app_client",
  "app_screens",
  "beryl_card_records",
  "beryl_messages",

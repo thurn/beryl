@@ -42,6 +42,11 @@ beryl_protocol = { workspace = true, features = ["testing"] }
 beryl_test_files = { path = "../../../engine/crates/beryl_test_files" }
 # The incremental compilation test prepares an already recorded view.
 game_play = { workspace = true, features = ["driver"] }
+# The prompt browser test reads an authored table story, which only `stories` builds. Without
+# this, `cargo test -p app_client` failed to compile, because only beryl_inspect turned the
+# feature on and a package build does not include it. Turning on game_probe's feature alone
+# breaks the lib, whose `Body` match gates the table arm on this crate's `stories`.
+app_client = { path = ".", features = ["stories"] }
 # Supplies face records for tests without linking the engine or cards.
 beryl_card_records = { path = "../../../engine/crates/beryl_card_records" }
 
