@@ -80,7 +80,7 @@ fn with_no_output_the_thread_drops_what_it_is_sent() {
         id: SoundId(0),
         theirs: false,
     };
-    audio.levels(50, 50, false);
+    audio.levels(100, 50, 50, false);
     audio.play(sound);
     audio.play(Sound {
         theirs: true,

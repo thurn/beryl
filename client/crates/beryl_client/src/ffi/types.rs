@@ -496,6 +496,7 @@ mod tests {
             Request::SaveSettings(Settings::default()),
             Request::Music(None),
             Request::Audio {
+                master: 100,
                 music: 50,
                 effects: 50,
                 muted: false,

@@ -16,8 +16,9 @@ impl Client {
         self.requests
             .push_back(Request::SaveSettings(self.settings.clone()));
         match setting {
-            Setting::Music(_) | Setting::Effects(_) | Setting::Muted(_) => {
+            Setting::Master(_) | Setting::Music(_) | Setting::Effects(_) | Setting::Muted(_) => {
                 self.requests.push_back(Request::Audio {
+                    master: self.settings.master,
                     music: self.settings.music,
                     effects: self.settings.effects,
                     muted: self.settings.muted,
@@ -32,7 +33,7 @@ impl Client {
             Setting::FpsMonitor(_) => self.apply_frame_monitor_setting(),
             // Each of these is read from the saved settings that `Request::SaveSettings`
             // carries. The host's frame loop changes the tier now. Not read yet: the host's
-            // audio output will apply the master level and mute in the background; its window
+            // audio output will apply mute in the background; its window
             // and frame loop the frame limit, window mode, render scale and window size; and
             // it will send crash reports and game logs only while those are on. The client
             // will choose its text's language by the locale, scale its text by the font scale,
@@ -40,7 +41,6 @@ impl Client {
             // in by the host for `ReduceMotion::System`), and mark colours on the table with a
             // shape as well when colourblind is on.
             Setting::Graphics(_)
-            | Setting::Master(_)
             | Setting::MuteInBackground(_)
             | Setting::FpsLimit(_)
             | Setting::WindowMode(_)

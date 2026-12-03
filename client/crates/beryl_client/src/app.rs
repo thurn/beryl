@@ -356,12 +356,13 @@ impl Feed for AppFeed {
                 }
             }
             Request::Audio {
+                master,
                 music,
                 effects,
                 muted,
             } => {
                 if let Some(audio) = &self.audio {
-                    audio.levels(*music, *effects, *muted);
+                    audio.levels(*master, *music, *effects, *muted);
                 }
             }
             Request::Quit => self.quit = true,

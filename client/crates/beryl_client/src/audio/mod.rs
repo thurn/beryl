@@ -95,7 +95,8 @@ enum Use {
     Next,
 }
 
-/// The music's and the effects' levels as linear factors, 0 when muted.
+/// The music's and the effects' levels as linear factors, 0 when muted. Each includes the
+/// master level.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Levels {
     music: f32,
@@ -103,11 +104,12 @@ struct Levels {
 }
 
 impl Levels {
-    fn of(music: u8, effects: u8, muted: bool) -> Self {
+    fn of(master: u8, music: u8, effects: u8, muted: bool) -> Self {
         let on = if muted { 0.0 } else { 1.0 };
+        let master = f32::from(master.min(100)) / 100.0 * on;
         Self {
-            music: f32::from(music.min(100)) / 100.0 * on,
-            effects: f32::from(effects.min(100)) / 100.0 * on,
+            music: f32::from(music.min(100)) / 100.0 * master,
+            effects: f32::from(effects.min(100)) / 100.0 * master,
         }
     }
 }
@@ -122,7 +124,12 @@ impl Audio {
             Output::Device
         });
         let settings = settings.cloned().unwrap_or_default();
-        audio.levels(settings.music, settings.effects, settings.muted);
+        audio.levels(
+            settings.master,
+            settings.music,
+            settings.effects,
+            settings.muted,
+        );
         audio
     }
 
@@ -179,9 +186,10 @@ impl Audio {
         self.send(Message::Music(music));
     }
 
-    /// Sets the levels, from 0 to 100, or silence when `muted`.
-    pub fn levels(&self, music: u8, effects: u8, muted: bool) {
-        self.send(Message::Levels(Levels::of(music, effects, muted)));
+    /// Sets the levels, from 0 to 100, or silence when `muted`. The master level scales the
+    /// music and the effects.
+    pub fn levels(&self, master: u8, music: u8, effects: u8, muted: bool) {
+        self.send(Message::Levels(Levels::of(master, music, effects, muted)));
     }
 
     /// Stops the thread once it has handled every message sent before, and says how many
@@ -334,7 +342,7 @@ fn run(
         device,
         sender: sender.clone(),
         effects: None,
-        levels: Levels::of(35, 70, false),
+        levels: Levels::of(100, 35, 70, false),
         wanted: None,
         ticket: 0,
         rotation: [None; files::MUSIC.len()],
@@ -654,4 +662,24 @@ fn resume_offset(at: Duration, seconds: f64) -> Duration {
         return Duration::ZERO;
     }
     Duration::from_secs_f64(at.as_secs_f64() % seconds)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Levels;
+
+    #[test]
+    fn master_zero_silences_both_and_fifty_halves_both() {
+        let full = Levels::of(100, 40, 80, false);
+        assert_eq!((full.music, full.effects), (0.4, 0.8));
+        let half = Levels::of(50, 40, 80, false);
+        assert_eq!(
+            (half.music, half.effects),
+            (full.music / 2.0, full.effects / 2.0)
+        );
+        let none = Levels::of(0, 40, 80, false);
+        assert_eq!((none.music, none.effects), (0.0, 0.0));
+        let muted = Levels::of(100, 40, 80, true);
+        assert_eq!((muted.music, muted.effects), (0.0, 0.0));
+    }
 }
