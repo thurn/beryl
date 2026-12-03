@@ -76,6 +76,11 @@ pub(super) fn effect_neighbours(
                 Effect::ForEachPlayer { players, effect }
             });
         }
+        Effect::ForEachObject { objects, effect } => {
+            child(effect, format!("{at}, inside"), &|effect| {
+                Effect::ForEachObject { objects, effect }
+            });
+        }
         Effect::Repeat { player, body, stop } => {
             child(body, format!("{at}, inside"), &|body| Effect::Repeat {
                 player,

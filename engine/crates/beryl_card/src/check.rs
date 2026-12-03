@@ -149,6 +149,7 @@ const fn check_abilities(face: &Face, abilities: &[Ability]) -> Checked {
             face,
             ability: &abilities[i],
             for_a_player: abilities[i].replaces_draws(),
+            for_an_object: false,
             moved: Moved::NONE,
         };
         if let Err(malformed) = scope.ability() {
@@ -178,6 +179,8 @@ struct Scope<'a> {
     ability: &'a Ability,
     /// Within an [`Effect::ForEachPlayer`].
     for_a_player: bool,
+    /// Within an [`Effect::ForEachObject`].
+    for_an_object: bool,
     /// What the instructions before this one may have moved.
     moved: Moved,
 }
@@ -203,6 +206,7 @@ impl Scope<'_> {
         let condition = match self.ability.condition() {
             Some(condition) => Scope {
                 for_a_player: false,
+                for_an_object: false,
                 ..self
             }
             .condition(condition),
@@ -333,6 +337,7 @@ impl Scope<'_> {
             | Objects::Target(_)
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::Each
             | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
@@ -416,6 +421,18 @@ impl Scope<'_> {
                     Err(malformed) => Err(malformed),
                 }
             }
+            // Read a second time after what the turn at it of one object moved, as the next
+            // object's is.
+            Branches::ForEachObject(effect) => {
+                let each = Scope {
+                    for_an_object: true,
+                    ..self
+                };
+                match each.effect(effect) {
+                    Ok(moved) => Scope { moved, ..each }.effect(effect),
+                    Err(malformed) => Err(malformed),
+                }
+            }
             // Each pass after the first, and the condition read after a pass, see what the
             // pass before moved.
             Branches::Repeat { body, condition } => {
@@ -478,6 +495,8 @@ impl Scope<'_> {
             | Objects::ExiledWithThis
             | Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked => Ok(()),
+            Objects::Each if self.for_an_object => Ok(()),
+            Objects::Each => Err(Malformed::Each),
             Objects::TriggeredOn | Objects::TriggeredOnIn(_) => match self.ability.trigger() {
                 Some(_) => Ok(()),
                 None => Err(Malformed::TriggeredOn),

@@ -35,6 +35,7 @@ impl Ctx {
                 cost,
             } => self.unless_clauses(effect, player, cost),
             Effect::ForEachPlayer { players, effect } => self.for_each_player(players, effect),
+            Effect::ForEachObject { objects, effect } => self.for_each_object(objects, effect),
             Effect::Repeat { player, body, stop } => self.repeat(player, body, stop),
             Effect::Choose {
                 player,
@@ -254,7 +255,7 @@ impl Ctx {
                 })]
             }
             // What a player gets, loses or counts out.
-            Effect::Draw { player, count } => vec![self.cards(player, ("draw", "draws"), count)],
+            Effect::Draw { player, count } => vec![self.draw(player, count)],
             Effect::Discard { player, count } => self.discard(player, count),
             Effect::DiscardCards(cards) => vec![self.discard_named(cards, None)],
             Effect::DiscardUpTo { player, count } => self.discard_up_to(player, count),
@@ -512,6 +513,7 @@ impl Ctx {
         count: crate::Amount,
         prompt: crate::prompt::Prompt,
     ) -> Vec<String> {
+        self.those_yours = own_cards(among);
         let clause = if prompt.purpose == crate::Purpose::Search {
             self.clause(player, ("search", "searches"), |c| {
                 let cards = c.count_of(count, "card", "cards");
@@ -520,7 +522,15 @@ impl Ctx {
         } else {
             self.clause(player, ("choose", "chooses"), |c| {
                 let cards = c.count_of(count, "card", "cards");
-                format!("{cards} from among {}", c.objects(among))
+                let among_said = c.objects(among);
+                // "Choose two cards in your hand drawn this turn": the set is a kind of card
+                // in a hand, said without "from among the cards".
+                match among_said.strip_prefix("the cards ") {
+                    Some(rest) if matches!(among, Objects::DrawnThisTurn(_)) => {
+                        format!("{cards} {rest}")
+                    }
+                    _ => format!("{cards} from among {among_said}"),
+                }
             })
         };
         self.plural = !matches!(count, crate::Amount::Fixed(1));
@@ -567,4 +577,23 @@ pub(super) fn duration_suffix(duration: Duration) -> &'static str {
 /// targets.
 pub(super) fn says_nothing(body: Behavior) -> bool {
     matches!(body, Behavior::Data(Effect::Sequence([])))
+}
+
+/// Whether `objects` are cards in the ability controller's own hand, library or graveyard.
+fn own_cards(objects: Objects) -> bool {
+    if let Objects::Matching(objects, _) | Objects::ExceptThose(objects) = objects {
+        return own_cards(*objects);
+    }
+    matches!(
+        objects,
+        Objects::InZoneOf {
+            zone: crate::Zone::Hand | crate::Zone::Library | crate::Zone::Graveyard,
+            players: Players::You,
+            ..
+        } | Objects::DrawnThisTurn(Players::You)
+            | Objects::CardsIn {
+                players: Players::You,
+                ..
+            }
+    )
 }

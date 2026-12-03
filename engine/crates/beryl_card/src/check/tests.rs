@@ -4,9 +4,9 @@ use crate::cost::CastingKind;
 use crate::effect::build::{
     add_mana, carried_object, counter_and_exile, counter_to_top_of_library, deal_damage_to,
     deal_damage_to_any_target, delay, delay_with, destroy, discard, draw, exile, explore, fateseal,
-    for_each_player, get_emblem, if_then, may_cast_free, put_back, reflexive, reflexive_always,
-    return_to_battlefield, search, sequence, shuffle_into, target, target_player, that_player,
-    those, unless, unless_pays, untap_up_to, you,
+    for_each_object, for_each_player, get_emblem, if_then, may_cast_free, put_back, reflexive,
+    reflexive_always, return_to_battlefield, search, sequence, shuffle_into, target, target_player,
+    that_player, those, unless, unless_pays, untap_up_to, you,
 };
 use crate::effect::{Found, LibraryOrder, LibraryRest, Taken};
 use crate::ids::TurnStep;
@@ -123,6 +123,18 @@ fn that_player_outside_a_for_each_player_is_refused() {
         &draw(that_player(), 1),
     ))];
     assert_eq!(checked(OUTSIDE), Err(Malformed::ThatPlayer));
+    assert_eq!(checked(INSIDE), Ok(()));
+}
+
+/// "The card" names the one object a "for each of those cards" is being done for, and
+/// nothing outside one.
+#[test]
+fn each_outside_a_for_each_object_is_refused() {
+    const OUTSIDE: &[Ability] = &[Ability::spell().effect(&exile(Objects::Each))];
+    const INSIDE: &[Ability] = &[Ability::spell()
+        .target(&A_CREATURE)
+        .effect(&for_each_object(target(), &exile(Objects::Each)))];
+    assert_eq!(checked(OUTSIDE), Err(Malformed::Each));
     assert_eq!(checked(INSIDE), Ok(()));
 }
 

@@ -1,8 +1,8 @@
 //! Neighbouring values of instructions that may be done, or done again.
 
-use beryl_card::{Condition, Effect, Players, Stop};
+use beryl_card::{Condition, Effect, Objects, Players, Stop};
 
-use super::{Kind, chooser, leak};
+use super::{Kind, chooser, leak, objects, players};
 
 /// An [`Effect::May`]'s neighbours: the effect done without the choice, and another player to
 /// choose.
@@ -43,6 +43,36 @@ pub(super) fn repeat(
             Kind::EffectPlayers,
             name,
             Effect::Repeat { player, body, stop },
+        );
+    }
+}
+
+/// An [`Effect::ForEachPlayer`]'s neighbours: the effect done for other players.
+pub(super) fn for_each_player(
+    who: Players,
+    effect: &'static Effect,
+    add: &mut impl FnMut(Kind, String, Effect),
+) {
+    for (name, players) in players(who) {
+        add(
+            Kind::EffectPlayers,
+            name,
+            Effect::ForEachPlayer { players, effect },
+        );
+    }
+}
+
+/// An [`Effect::ForEachObject`]'s neighbours: the effect done for other objects.
+pub(super) fn for_each_object(
+    which: Objects,
+    effect: &'static Effect,
+    add: &mut impl FnMut(Kind, String, Effect),
+) {
+    for (name, objects) in objects(which) {
+        add(
+            Kind::EffectObjects,
+            name,
+            Effect::ForEachObject { objects, effect },
         );
     }
 }

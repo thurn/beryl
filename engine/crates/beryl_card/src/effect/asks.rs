@@ -74,7 +74,9 @@ impl Effect {
                         None => false,
                     }
             }
-            Effect::ForEachPlayer { effect, .. } => effect.asks(),
+            Effect::ForEachPlayer { effect, .. } | Effect::ForEachObject { effect, .. } => {
+                effect.asks()
+            }
             // "You may repeat this process" asks before each further pass.
             Effect::Repeat { body, stop, .. } => {
                 matches!(stop, super::Stop::PlayerChooses) || body.asks()
@@ -200,6 +202,7 @@ impl Effect {
             | Effect::Unless { .. }
             | Effect::MayPayCounters { .. }
             | Effect::ForEachPlayer { .. }
+            | Effect::ForEachObject { .. }
             | Effect::Repeat { .. }
             | Effect::ChooseAtRandom(_)
             | Effect::LookAt { .. }

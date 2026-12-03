@@ -10,7 +10,7 @@ use beryl_engine::card::{
 };
 use beryl_engine::state::CounterKind;
 use beryl_engine::{TurnStep, Zone};
-use beryl_scenario::{Action, P0, P1, Permanent, PlayerSetup, Scenario};
+use beryl_scenario::{P0, P1, Permanent, PlayerSetup, Scenario};
 
 use super::PREFIX;
 use super::play::Stimulus;
@@ -591,11 +591,13 @@ fn colorless_symbols(def: &CardDef, place: Place) -> usize {
 
 /// What a scenario does before its opening: for a card on the battlefield with an ability
 /// that triggers in its controller's beginning phase, play that phase from the turn before,
-/// resolving what triggers.
+/// resolving what triggers. Passing priority, rather than advancing straight to the step, lets
+/// each question such an ability asks ("you may draw two additional cards") be asked and its
+/// answers explored.
 pub(super) fn preamble(def: &'static CardDef, place: Place) -> Vec<Stimulus> {
     if early(def, place) {
         [TurnStep::Upkeep, TurnStep::PrecombatMain]
-            .map(|step| Stimulus::Act(Action::AdvanceTo { turn: TURN, step }))
+            .map(|step| Stimulus::PassUntil(TURN, step))
             .to_vec()
     } else {
         Vec::new()

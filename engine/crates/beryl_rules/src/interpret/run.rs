@@ -224,6 +224,37 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
         Ok(())
     }
 
+    /// Carries out `effect` once for each of `objects`, each of them [`Objects::Each`] in it:
+    /// "For each of those cards, pay 4 life or put the card on top of your library." The
+    /// objects are read once, as the instruction begins, and each turn at the effect begins
+    /// from what the instruction before this one did, so [`Objects::Those`] in it is still
+    /// that instruction's objects. The outcome is every turn's together. The instructions are
+    /// followed in the order written for one object before the next object's turn
+    /// (see [CR 608.2c](https://yawgatog.com/resources/magic-rules/#R6082c)): "The
+    /// controller of the spell or ability follows its instructions in the order written."
+    /// Nothing in the rules orders the objects, so they take their turns in the order the
+    /// engine holds them.
+    #[inline(never)]
+    pub(super) fn for_each_object(&mut self, objects: Objects, effect: &'static Effect) -> Flow {
+        let (before, outer) = (self.registers.outcome, self.registers.each);
+        let mut left = self.scene().objects(objects);
+        let mut together = Outcome::NOTHING;
+        let mut controlled = self.registers.controlled.clone();
+        while let Some(object) = left.min(|slot| slot) {
+            left.remove(object);
+            self.registers.each = Some(object);
+            self.registers.outcome = before;
+            self.carry_out(effect)?;
+            together = together.with(self.registers.outcome)?;
+            let its = &self.registers.controlled;
+            controlled = Table::from_fn(|player| controlled[player] | its[player]);
+        }
+        self.registers.each = outer;
+        self.registers.outcome = together;
+        self.registers.controlled = controlled;
+        Ok(())
+    }
+
     /// The players `players` names, in the order they act (CR 101.4).
     pub(crate) fn in_turn_order(
         &self,

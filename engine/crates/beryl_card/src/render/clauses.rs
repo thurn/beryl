@@ -7,9 +7,9 @@ use super::filters::Kind;
 use super::joins::{joined_by_and, joined_by_then};
 use crate::cost::Cost;
 use crate::effect::{Amount, Condition, Effect, ExileMatch, LibraryPosition, Objects, Players};
-use crate::ids::Zone;
+use crate::ids::{TurnStep, Zone};
 use crate::target::TargetKind;
-use crate::trigger::{Subject, Trigger};
+use crate::trigger::{Subject, Trigger, TriggerEvent};
 
 impl Ctx {
     /// A clause about `player`: "draw a card" for you, "you may draw a card" after a "may",
@@ -85,6 +85,57 @@ impl Ctx {
         let mut clauses = self.effect(effect);
         prefix(&mut clauses, &format!("for each {each}, "));
         clauses
+    }
+
+    /// "For each of those cards, [effect]", where the effect names the card it is being done
+    /// for as "the card" ([`Objects::Each`]). An effect unless you pay a cost is said as the
+    /// choice it is, the cost first and then the effect, which CR 118.12a says means the same.
+    pub(super) fn for_each_object(&mut self, objects: Objects, effect: &Effect) -> Vec<String> {
+        let (each, yours) = if objects == Objects::Those {
+            ("those cards".to_owned(), self.those_yours)
+        } else {
+            (self.objects(objects), false)
+        };
+        let saved = self.each.replace(yours);
+        let mut clauses = if let Effect::Unless {
+            effect,
+            player: Players::You,
+            cost,
+        } = *effect
+        {
+            let pay = self.unless(Players::You, cost);
+            let pay = pay.strip_prefix("you ").unwrap_or(&pay).to_owned();
+            let mut clauses = self.effect(effect);
+            prefix(&mut clauses, &format!("{pay} or "));
+            clauses
+        } else {
+            self.effect(effect)
+        };
+        self.each = saved;
+        prefix(&mut clauses, &format!("for each of {each}, "));
+        clauses
+    }
+
+    /// "Draw two cards", or "draw two additional cards" in an ability that triggers at the
+    /// beginning of a draw step, beside the draw the turn-based action makes.
+    pub(super) fn draw(&mut self, player: Players, count: Amount) -> String {
+        let additional = self
+            .trigger
+            .is_some_and(|trigger| matches!(trigger.event, TriggerEvent::Step(TurnStep::Draw)));
+        if !additional {
+            return self.cards(player, ("draw", "draws"), count);
+        }
+        self.discarded = None;
+        self.those_named = None;
+        let clause = self.clause(player, ("draw", "draws"), |c| {
+            if matches!(count, Amount::Fixed(1)) {
+                "an additional card".to_owned()
+            } else {
+                c.count_of(count, "additional card", "additional cards")
+            }
+        });
+        self.plural = !matches!(count, Amount::Fixed(1));
+        clause
     }
 
     /// A conditional instruction, followed by its alternative when it has one.
@@ -521,6 +572,7 @@ impl Ctx {
             | Objects::Target(_)
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::Each
             | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
@@ -684,6 +736,7 @@ pub(super) fn subject_of(effect: &Effect) -> Option<Players> {
         | Effect::AdditionalPhases { .. }
         | Effect::RestartGame { .. } => None,
         Effect::ForEachPlayer { .. }
+        | Effect::ForEachObject { .. }
         | Effect::ChooseAtRandom(_)
         | Effect::Counter(_)
         | Effect::CopySpell { .. }

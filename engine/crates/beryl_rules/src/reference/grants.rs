@@ -137,6 +137,7 @@ fn reference_grants<L: Layout>(
                 }
                 Objects::Target(_)
                 | Objects::Those
+                | Objects::Each
                 | Objects::LastOfThose
                 | Objects::TriggeredOn
                 | Objects::TriggeredOnIn(_)

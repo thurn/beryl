@@ -541,6 +541,7 @@ pub(crate) fn may_instruction<L: Layout>(
         | Effect::May { .. }
         | Effect::Unless { .. }
         | Effect::ForEachPlayer { .. }
+        | Effect::ForEachObject { .. }
         | Effect::Repeat { .. }
         | Effect::Choose { .. }
         | Effect::ChooseCards { .. }
@@ -700,6 +701,7 @@ pub(crate) fn choose_instruction<L: Layout>(
         | Objects::Target(_)
         | Objects::AttachedTo
         | Objects::Those
+        | Objects::Each
         | Objects::LastOfThose
         | Objects::TriggeredOn
         | Objects::TriggeredOnIn(_)

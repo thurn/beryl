@@ -122,11 +122,11 @@ impl DecisionVisitor for CheckPrompt<'_> {
         let mut scratch = Scratch::new();
         let visible = view(state, table, &mut scratch);
         let hand_count = visible.zone(ZoneKey::Of(d.player, Zone::Hand)).count();
-        // A card drawn after a yes/no can itself be discarded. The discard choice must wait
-        // until that card is in the hand, so the questions cannot be folded into one.
-        let drew_before_discard = d.prompt.purpose == Purpose::Discard
-            && previous_hand
-                .is_some_and(|(player, count)| player == d.player && hand_count > count);
+        // A card drawn after a yes/no can itself be chosen: discarded, or one of Sylvan
+        // Library's "two cards in your hand drawn this turn". The choice must wait until that
+        // card is in the hand, so the questions cannot be folded into one.
+        let drew_before_choice =
+            previous_hand.is_some_and(|(player, count)| player == d.player && hand_count > count);
         // UI Conventions, exception 3 ("No question before a choice"): a standalone yes/no
         // ("may") must not be followed directly by a choice that the same ability makes
         // (`Search` is excluded here because declining to search skips the shuffle).
@@ -139,7 +139,7 @@ impl DecisionVisitor for CheckPrompt<'_> {
             && !announces_trigger
             && d.prompt.purpose != Purpose::Mulligan
             && d.prompt.purpose != Purpose::Search
-            && !drew_before_discard
+            && !drew_before_choice
             && !matches!(d.kind, DecisionKind::Priority | DecisionKind::YesNo)
         {
             panic!("yes/no question followed directly by a choice: {at}");

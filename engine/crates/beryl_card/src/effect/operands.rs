@@ -167,6 +167,7 @@ impl Effect {
                 Operands::of_players(player).filter(chosen_for(cost))
             }
             Effect::ChooseAtRandom(objects)
+            | Effect::ForEachObject { objects, .. }
             | Effect::Counter(objects)
             | Effect::CounterInto {
                 spells: objects, ..
@@ -422,6 +423,7 @@ impl Effect {
             Branches::May(effect)
             | Branches::Unless(effect, _)
             | Branches::ForEachPlayer(effect)
+            | Branches::ForEachObject(effect)
             | Branches::WhenFound(effect) => effect.names_paid(),
             Branches::Single => {
                 if let Effect::Reflexive {

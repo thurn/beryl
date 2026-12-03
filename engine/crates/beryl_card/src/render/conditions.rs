@@ -112,6 +112,7 @@ impl Ctx {
             Objects::This
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::Each
             | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
@@ -157,6 +158,7 @@ impl Ctx {
             objects @ (Objects::Target(_)
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::Each
             | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
@@ -520,6 +522,7 @@ fn whole_zone(objects: Objects) -> Option<(Players, Zone)> {
         | Objects::Target(_)
         | Objects::AttachedTo
         | Objects::Those
+        | Objects::Each
         | Objects::LastOfThose
         | Objects::TriggeredOn
         | Objects::TriggeredOnIn(_)

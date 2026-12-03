@@ -422,6 +422,14 @@ fn walk(effect: &Effect, shape: &Shape, out: &mut Vec<Instruction>) {
             };
             walk(effect, &inner, out);
         }
+        // "For each of those cards", then what is done for each.
+        Effect::ForEachObject { objects, effect } => {
+            out.push(Instruction {
+                objects: Some(objects_name(&objects)),
+                ..instruction("ForEachObject", shape)
+            });
+            walk(effect, shape, out);
+        }
         Effect::Unless {
             effect,
             player,

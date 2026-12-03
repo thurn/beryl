@@ -15,6 +15,7 @@ pub(crate) enum Branches<'a> {
     May(&'static Effect),
     Unless(&'static Effect, &'a Cost),
     ForEachPlayer(&'static Effect),
+    ForEachObject(&'static Effect),
     /// An [`Effect::Repeat`]'s body, with the condition that keeps it going if it has one.
     Repeat {
         body: &'static Effect,
@@ -46,6 +47,7 @@ impl Effect {
             Effect::May { effect, .. } => Branches::May(effect),
             Effect::Unless { effect, cost, .. } => Branches::Unless(effect, cost),
             Effect::ForEachPlayer { effect, .. } => Branches::ForEachPlayer(effect),
+            Effect::ForEachObject { effect, .. } => Branches::ForEachObject(effect),
             Effect::Repeat { body, stop, .. } => Branches::Repeat {
                 body,
                 condition: match stop {
@@ -179,6 +181,7 @@ impl Effect {
             Branches::May(effect)
             | Branches::Unless(effect, _)
             | Branches::ForEachPlayer(effect)
+            | Branches::ForEachObject(effect)
             | Branches::Repeat { body: effect, .. }
             | Branches::WhenFound(effect) => effect.starts_subgame(),
             Branches::Single => matches!(self, Effect::Subgame),
@@ -195,6 +198,7 @@ impl Effect {
             | Effect::May { .. }
             | Effect::Unless { .. }
             | Effect::ForEachPlayer { .. }
+            | Effect::ForEachObject { .. }
             | Effect::Repeat { .. }
             | Effect::Choose { .. }
             | Effect::ChooseCards { .. }
@@ -310,6 +314,7 @@ impl Effect {
             Branches::May(effect)
             | Branches::Unless(effect, _)
             | Branches::ForEachPlayer(effect)
+            | Branches::ForEachObject(effect)
             | Branches::Repeat { body: effect, .. }
             | Branches::WhenFound(effect) => effect.any(test),
             Branches::Single => false,
@@ -353,6 +358,7 @@ impl Effect {
             Branches::May(effect)
             | Branches::Unless(effect, _)
             | Branches::ForEachPlayer(effect)
+            | Branches::ForEachObject(effect)
             | Branches::Repeat { body: effect, .. }
             | Branches::WhenFound(effect) => effect.starts(),
             Branches::Single => self.started_rule(),
@@ -370,6 +376,7 @@ impl Effect {
             | Effect::May { .. }
             | Effect::Unless { .. }
             | Effect::ForEachPlayer { .. }
+            | Effect::ForEachObject { .. }
             | Effect::Repeat { .. }
             | Effect::Choose { .. }
             | Effect::ChooseCards { .. }
@@ -517,6 +524,7 @@ impl Effect {
             Branches::May(effect)
             | Branches::Unless(effect, _)
             | Branches::ForEachPlayer(effect)
+            | Branches::ForEachObject(effect)
             | Branches::Repeat { body: effect, .. }
             | Branches::WhenFound(effect) => effect.find_mana_change(visit),
             Branches::Single => None,

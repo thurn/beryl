@@ -465,6 +465,7 @@ impl Objects {
             | Objects::Target(_)
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::Each
             | Objects::LastOfThose
             | Objects::Paid(_)
             | Objects::TriggeredOn
@@ -629,6 +630,7 @@ impl Effect {
                 | Effect::May { .. }
                 | Effect::Unless { .. }
                 | Effect::ForEachPlayer { .. }
+                | Effect::ForEachObject { .. }
                 | Effect::Repeat { .. }
                 | Effect::Choose { .. }
                 | Effect::ChooseCards { .. }
@@ -771,6 +773,7 @@ impl Effect {
             Branches::May(effect)
             | Branches::Unless(effect, _)
             | Branches::ForEachPlayer(effect)
+            | Branches::ForEachObject(effect)
             | Branches::WhenFound(effect) => {
                 effect.walk(visit);
             }

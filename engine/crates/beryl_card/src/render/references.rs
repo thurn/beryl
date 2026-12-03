@@ -131,6 +131,8 @@ impl Ctx {
             }
             .to_owned(),
             Objects::LastOfThose => "that card".to_owned(),
+            // "For each of those cards, pay 4 life or put the card on top of your library."
+            Objects::Each => "the card".to_owned(),
             Objects::TriggeredOn => self.triggered_on(),
             Objects::TriggeredOnIn(zone) => {
                 format!("{} from {}", self.triggered_on(), owners_zone(zone))
@@ -272,6 +274,7 @@ impl Ctx {
             | Objects::Target(_)
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::Each
             | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
@@ -327,6 +330,7 @@ impl Ctx {
             | Objects::Target(_)
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::Each
             | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
@@ -365,6 +369,7 @@ impl Ctx {
             },
             other @ (Objects::This
             | Objects::AttachedTo
+            | Objects::Each
             | Objects::LastOfThose
             | Objects::ExiledWithThis
             | Objects::LibraryTop { .. }
@@ -401,6 +406,7 @@ impl Ctx {
             // "Each other creature is": one at a time.
             Objects::PutOntoBattlefieldWithThis
             | Objects::Convoked
+            | Objects::Each
             | Objects::This
             | Objects::AttachedTo
             | Objects::LastOfThose
@@ -710,6 +716,7 @@ impl Ctx {
             | Objects::Target(_)
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::Each
             | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
@@ -780,21 +787,5 @@ fn paid(action: CostAction) -> &'static str {
         CostAction::Exile => "the exiled card",
         CostAction::Reveal => "the revealed card",
         CostAction::RemoveCounter(_) => "it",
-    }
-}
-
-impl Ctx {
-    /// Whether `objects` is a target that must be a card in its chooser's own graveyard.
-    pub(super) fn own_graveyard_target(&self, objects: Objects) -> bool {
-        let Objects::Target(spec) = objects else {
-            return false;
-        };
-        let yours = |filter: &Filter| matches!(filter, Filter::Whose(Players::You));
-        self.targets.get(spec.index()).is_some_and(|t| {
-            t.kind == crate::TargetKind::GraveyardCard
-                && t.filter
-                    .conjunction()
-                    .map_or_else(|| yours(&t.filter), |parts| parts.iter().any(yours))
-        })
     }
 }

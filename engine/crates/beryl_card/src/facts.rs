@@ -113,6 +113,7 @@ impl Effect {
             | Effect::May { .. }
             | Effect::Unless { .. }
             | Effect::ForEachPlayer { .. }
+            | Effect::ForEachObject { .. }
             | Effect::Repeat { .. }
             | Effect::Choose { .. }
             | Effect::ChooseCards { .. }

@@ -122,6 +122,9 @@ pub(crate) struct Registers<L: Layout> {
     pub(crate) outcome: Outcome<L>,
     /// The player an [`beryl_card::Effect::ForEachPlayer`] is being done for.
     pub(crate) that_player: Option<Seat>,
+    /// The object an [`beryl_card::Effect::ForEachObject`] is being done for
+    /// ([`Objects::Each`]).
+    pub(crate) each: Option<L::Slot>,
     /// The objects the last instruction to move any set out to move, by the player who
     /// controlled each as it did ([`Amount::ThoseOf`], [`Players::ControllerOf`] of
     /// [`Objects::Those`], CR 608.2h). Under an [`beryl_card::Effect::ForEachPlayer`], what
@@ -139,6 +142,7 @@ impl<L: Layout> Default for Registers<L> {
             known: L::TargetRow::empty(),
             outcome: Outcome::default(),
             that_player: None,
+            each: None,
             controlled: Table::filled(Bitboard::EMPTY),
             chosen: None,
         }
@@ -255,6 +259,7 @@ impl<L: Layout> Scene<'_, L> {
             Objects::This
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::Each
             | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
@@ -310,6 +315,7 @@ impl<L: Layout> Scene<'_, L> {
     /// The objects `objects` names that are where they were: one that has changed zones is
     /// a new object (see [CR 400.7](https://yawgatog.com/resources/magic-rules/#R4007)), which
     /// only [`Objects::Those`] follows.
+    #[allow(clippy::too_many_lines)] // One exhaustive match, a line or few per reference.
     pub(crate) fn objects(&self, objects: Objects) -> Bitboard<L::Slot> {
         let s = self.s;
         match objects {
@@ -329,6 +335,10 @@ impl<L: Layout> Scene<'_, L> {
                 .and_then(|source| s.object(source.slot).attached_to())
                 .map_or(Bitboard::EMPTY, Bitboard::single),
             Objects::Those => self.registers.outcome.objects,
+            Objects::Each => self
+                .registers
+                .each
+                .map_or(Bitboard::EMPTY, Bitboard::single),
             Objects::LastOfThose => self.registers.outcome.last.into_iter().collect(),
             Objects::ExceptThose(objects) => {
                 self.objects(*objects) & !self.registers.outcome.objects

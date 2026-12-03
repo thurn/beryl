@@ -39,6 +39,10 @@ pub enum Objects {
     /// card. Put that card into your hand". Nothing after any other instruction, and nothing
     /// when no revealed card matched.
     LastOfThose,
+    /// "That card", "it": the one object an [`crate::Effect::ForEachObject`] is being done for,
+    /// as [`Players::ThatPlayer`] is the player of an [`crate::Effect::ForEachPlayer`]. Nothing
+    /// outside one.
+    Each,
     /// What the ability's trigger event was about: "that card", "that spell", "that creature"
     /// ([CR 603.2](https://yawgatog.com/resources/magic-rules/#R6032)): "Whenever a game
     /// event or game state matches a triggered ability's trigger event, that ability
@@ -174,6 +178,7 @@ impl Objects {
             | Objects::Target(_)
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::Each
             | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
@@ -308,6 +313,7 @@ impl Objects {
             | Objects::Convoked => false,
             Objects::Target(_)
             | Objects::Those
+            | Objects::Each
             | Objects::LastOfThose
             | Objects::Paid(_)
             | Objects::TriggeredOn

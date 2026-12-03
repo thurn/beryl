@@ -49,6 +49,7 @@ impl Effect {
             Effect::May { effect, .. }
             | Effect::Unless { effect, .. }
             | Effect::ForEachPlayer { effect, .. }
+            | Effect::ForEachObject { effect, .. }
             | Effect::Repeat { body: effect, .. } => effect.takes(target, how),
             Effect::Attach { .. }
             | Effect::Mutate(_)

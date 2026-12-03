@@ -421,6 +421,7 @@ fn prevention_filter(effect: &'static Effect) -> Option<&'static Filter> {
         Effect::May { effect, .. }
         | Effect::Unless { effect, .. }
         | Effect::ForEachPlayer { effect, .. }
+        | Effect::ForEachObject { effect, .. }
         | Effect::Repeat { body: effect, .. } => prevention_filter(effect),
         Effect::Choose { .. }
         | Effect::ChooseCards { .. }

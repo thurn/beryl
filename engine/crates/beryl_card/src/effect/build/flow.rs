@@ -84,6 +84,11 @@ pub const fn for_each_player(players: Players, effect: &'static Effect) -> Effec
     Effect::ForEachPlayer { players, effect }
 }
 
+/// [`Effect::ForEachObject`]: `effect` for each of `objects`, which is [`Objects::Each`] in it.
+pub const fn for_each_object(objects: Objects, effect: &'static Effect) -> Effect {
+    Effect::ForEachObject { objects, effect }
+}
+
 /// [`Effect::Choose`]: "[player] chooses one of [among]", for what `prompt` says.
 pub const fn choose(player: Players, among: Objects, prompt: Prompt) -> Effect {
     Effect::Choose {
@@ -128,6 +133,19 @@ pub const fn choose_cards(player: Players, among: Objects, count: u8) -> Effect 
         among,
         count: Amount::Fixed(count),
         prompt: Prompt::new(crate::Purpose::Search),
+    }
+}
+
+/// [`Effect::ChooseCards`] that is no search: "[player] chooses [count] cards from among
+/// [among]", exactly that many or all there are, as Sylvan Library has you "choose two cards in
+/// your hand drawn this turn" and Gifts Ungiven has "an opponent [choose] two of those cards".
+/// The cards chosen are [`Objects::Those`] to the next instruction.
+pub const fn choose_cards_among(player: Players, among: Objects, count: u8) -> Effect {
+    Effect::ChooseCards {
+        player,
+        among,
+        count: Amount::Fixed(count),
+        prompt: Prompt::new(crate::Purpose::Choose),
     }
 }
 

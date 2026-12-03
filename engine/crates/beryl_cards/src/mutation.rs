@@ -94,6 +94,14 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
         "miracle's triggered ability offers the cast only for the miracle cost, an alternative cost that replaces the mana cost, and \"without paying its mana cost\" changes only a mana cost that is being paid (`with_options` in `beryl_rules/src/casting/costs.rs`), so the miracle cost is paid either way",
     ),
     (
+        "Sylvan Library",
+        "ability 0, step 1, then, step 0",
+        "Players::EachPlayer",
+        "a choice offered to several players is made by the first of them in turn order from \
+         the active player, and the ability triggers only in its controller's draw step, when \
+         that player is active, so the controller chooses either way",
+    ),
+    (
         "Thought Monitor",
         "ability 0, rule",
         "rule players Players::EachPlayer",

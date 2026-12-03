@@ -36,6 +36,7 @@ const fn rule_changes(effect: &Effect) -> usize {
         Branches::May(effect)
         | Branches::Unless(effect, _)
         | Branches::ForEachPlayer(effect)
+        | Branches::ForEachObject(effect)
         | Branches::Repeat { body: effect, .. }
         | Branches::WhenFound(effect) => rule_changes(effect),
         Branches::Single => {

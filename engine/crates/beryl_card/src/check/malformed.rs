@@ -29,6 +29,8 @@ pub enum Malformed {
     /// condition) of a replacement of draws or an event that names a player: no player the
     /// instruction can refer to.
     ThatPlayer,
+    /// [`Objects::Each`] outside an [`Effect::ForEachObject`]: no object it can refer to.
+    Each,
     /// [`Players::DefendingPlayer`] outside a triggered ability on its creature's attack
     /// ("Whenever this creature attacks", "Whenever equipped creature attacks"): the only
     /// abilities that record which player the creature attacks.
@@ -159,6 +161,9 @@ impl Malformed {
             }
             Malformed::ThatPlayer => {
                 "`Players::ThatPlayer` names no player here: use it only inside `for_each_player(...)`, in the effect of a replacement of draws or in a cast, discard or combat damage to a player trigger, and otherwise name the player (`you()`, `Players::Target(n)`, `Players::ControllerOf(...)`)"
+            }
+            Malformed::Each => {
+                "`Objects::Each` names no object here: use it only inside `for_each_object(...)`, and otherwise name the objects (`those()`, `Objects::Target(n)`)"
             }
             Malformed::DefendingPlayer => {
                 "`Players::DefendingPlayer` names no player here: use it only in a triggered ability on this creature's or the equipped or enchanted creature's attack (`Trigger::ATTACKS`), which records the player that creature attacks"

@@ -67,6 +67,12 @@ pub enum Effect {
         players: Players,
         effect: &'static Effect,
     },
+    /// "For each of those cards, [effect]": `effect` once for each of `objects`, read as it
+    /// begins, in the order the engine holds them. Within it, [`Objects::Each`] is that object.
+    ForEachObject {
+        objects: Objects,
+        effect: &'static Effect,
+    },
     /// "[Body]. [Player] may repeat this process any number of times", or "If [condition],
     /// repeat this process": `body` once, then again while [`Stop`] allows.
     Repeat {
@@ -389,10 +395,9 @@ pub enum Effect {
     FlipCoin(Players),
     /// "Players play a Magic subgame, using their libraries as their decks." The players
     /// who did not win are available to the next instruction as [`Players::SubgameNonwinners`].
-    /// Under [CR 730.1a], "The main game is temporarily discontinued while the subgame is in
-    /// progress. It resumes when the subgame ends."
-    ///
-    /// [CR 730.1a]: https://yawgatog.com/resources/magic-rules/#R7301a
+    /// Under [CR 730.1a](https://yawgatog.com/resources/magic-rules/#R7301a), "The main game is
+    /// temporarily discontinued while the subgame is in progress. It resumes when the subgame
+    /// ends."
     Subgame,
     /// "This deals [amount] damage to [recipients]", to each of them
     /// ([CR 120.1](https://yawgatog.com/resources/magic-rules/#R1201)): "Objects can deal damage to
@@ -686,9 +691,10 @@ pub enum Effect {
     /// written with [`crate::Trigger::until`] and named by its place, as for [`Effect::Delay`].
     GrantTrigger { ability: AbilityIx },
     /// "When [condition], [effect]", said in the middle of an effect: a reflexive triggered
-    /// ability ([CR 603.12]): "A resolving spell or ability may allow or instruct a player to
-    /// take an action and create a triggered ability that triggers “when [a player] [does or
-    /// doesn’t]” take that action or “when [something happens] this way.”" It triggers as this
+    /// ability ([CR 603.12](https://yawgatog.com/resources/magic-rules/#R60312)): "A resolving
+    /// spell or ability may allow or instruct a player to take an action and create a triggered
+    /// ability that triggers “when [a player] [does or doesn’t]” take that action or “when
+    /// [something happens] this way.”" It triggers as this
     /// instruction is reached, when `condition` holds then (with none, always): "a creature
     /// card was exiled this way" is [`Condition::Is`] of [`Objects::Those`], which reads what
     /// the instruction before did. It then waits with the other triggers and goes on the stack
@@ -699,8 +705,6 @@ pub enum Effect {
     /// [`crate::Trigger::REFLEXIVE`] and named here by its place among them. Its controller is
     /// the player who controls what is resolving, and its source is that spell or that
     /// ability's source (CR 603.7d and CR 603.7e, which CR 603.12 applies to it).
-    ///
-    /// [CR 603.12]: https://yawgatog.com/resources/magic-rules/#R60312
     Reflexive {
         condition: Option<Condition>,
         ability: AbilityIx,
@@ -751,19 +755,15 @@ pub enum Effect {
         after: TurnPhase,
         phases: &'static [TurnPhase],
     },
-    /// "End the turn" ([CR 725.1]): stop resolving, exile the stack and go to cleanup.
+    /// "End the turn" ([CR 725.1](https://yawgatog.com/resources/magic-rules/#R7251)): stop
+    /// resolving, exile the stack and go to cleanup.
     /// The skipped steps trigger nothing. An ability still waiting for the next end step
     /// waits for the next one that actually begins. Triggers from the turn-ending process
     /// go on the stack in cleanup, where priority is followed by another cleanup step.
-    ///
-    /// [CR 725.1]: https://yawgatog.com/resources/magic-rules/#R7251
     EndTurn,
     /// Restarts the game and keeps the linked cards that pass the filter in exile.
     /// After mulligans the ability's controller puts those cards onto the battlefield
-    /// under their control (see [CR 728.4] and [CR 728.5]).
-    ///
-    /// [CR 728.4]: https://yawgatog.com/resources/magic-rules/#R7284
-    /// [CR 728.5]: https://yawgatog.com/resources/magic-rules/#R7285
+    /// under their control (see CR 728.4 and CR 728.5).
     RestartGame { filter: Filter },
     /// The controller may reveal a card they own from outside the game that matches
     /// `filter` and put it into their hand (see CR 400.11b).

@@ -105,6 +105,12 @@ struct Ctx {
     group: Option<Players>,
     /// Whether the instruction before acted on several objects, so "those" is "them".
     plural: bool,
+    /// Whether the cards the instruction before chose ([`crate::Effect::ChooseCards`]) are in
+    /// the ability controller's own hand, library or graveyard.
+    those_yours: bool,
+    /// Within an [`crate::Effect::ForEachObject`], whether the objects it goes through are the
+    /// ability controller's own cards, so that the library of one is "your library".
+    each: Option<bool>,
     /// Whether the object is "it" in the text being written: in the condition of its own
     /// trigger, "when this creature dies, if it isn't a token".
     this_is_it: bool,
@@ -210,6 +216,8 @@ impl Ctx {
             continued: false,
             group: None,
             plural: false,
+            those_yours: false,
+            each: None,
             this_is_it: false,
             discarded: None,
             those_named: None,
@@ -234,6 +242,8 @@ impl Ctx {
         self.continued = false;
         self.group = None;
         self.plural = false;
+        self.those_yours = false;
+        self.each = None;
         self.this_is_it = false;
         self.discarded = None;
         self.those_named = None;

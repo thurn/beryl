@@ -256,6 +256,7 @@ impl Scope<'_> {
             | Effect::May { .. }
             | Effect::Unless { .. }
             | Effect::ForEachPlayer { .. }
+            | Effect::ForEachObject { .. }
             | Effect::Repeat { .. }
             | Effect::Choose { .. }
             | Effect::ChooseCards { .. }

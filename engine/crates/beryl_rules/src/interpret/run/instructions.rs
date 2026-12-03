@@ -79,6 +79,10 @@ impl<L: Layout> Run<'_, '_, L> {
                 self.for_each_player(players, effect)?;
                 self.registers.outcome
             }
+            Effect::ForEachObject { objects, effect } => {
+                self.for_each_object(objects, effect)?;
+                self.registers.outcome
+            }
             Effect::Repeat { player, body, stop } => {
                 repeat::instruction(self, player, body, stop)?;
                 self.registers.outcome

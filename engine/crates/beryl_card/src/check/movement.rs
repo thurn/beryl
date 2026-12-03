@@ -37,6 +37,7 @@ pub(super) const fn moved_by(effect: &Effect) -> Option<&Objects> {
         | Effect::May { .. }
         | Effect::Unless { .. }
         | Effect::ForEachPlayer { .. }
+        | Effect::ForEachObject { .. }
         | Effect::Repeat { .. }
         | Effect::Choose { .. }
         | Effect::ChooseCards { .. }
@@ -146,6 +147,7 @@ impl Moved {
             Objects::Carried | Objects::CarriedYouControl => Moved::CARRIED,
             Objects::Target(_)
             | Objects::Those
+            | Objects::Each
             | Objects::LastOfThose
             | Objects::ExiledWithThis
             | Objects::LibraryTop { .. }
@@ -171,6 +173,7 @@ impl Moved {
             Objects::Target(_)
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::Each
             | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)
@@ -223,6 +226,7 @@ impl super::Scope<'_> {
             Objects::This
             | Objects::AttachedTo
             | Objects::Those
+            | Objects::Each
             | Objects::LastOfThose
             | Objects::TriggeredOn
             | Objects::TriggeredOnIn(_)

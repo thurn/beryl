@@ -323,6 +323,7 @@ fn discards_of<L: Layout>(
         | Effect::May { .. }
         | Effect::Unless { .. }
         | Effect::ForEachPlayer { .. }
+        | Effect::ForEachObject { .. }
         | Effect::Repeat { .. }
         | Effect::Choose { .. }
         | Effect::ChooseCards { .. }

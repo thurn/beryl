@@ -389,7 +389,9 @@ impl Ctx {
         let plural = self.is_plural(objects);
         // "Put target instant or sorcery card from your graveyard on top of your library": a
         // card in a graveyard is in its owner's (CR 404.1), so its owner is "you".
-        let library = if self.own_graveyard_target(objects) {
+        // "For each of those cards [in your hand], ... put the card on top of your library."
+        let each_yours = objects == Objects::Each && self.each == Some(true);
+        let library = if self.own_graveyard_target(objects) || each_yours {
             "your library".to_owned()
         } else {
             owners(plural, "library")
@@ -665,5 +667,21 @@ fn dig_rest_place(rest: LibraryRest, library: &str) -> String {
         LibraryRest::Top => format!("on top of {library} library in any order"),
         LibraryRest::Graveyard => format!("into {library} graveyard"),
         LibraryRest::Exile => "into exile".to_owned(),
+    }
+}
+
+impl Ctx {
+    /// Whether `objects` is a target that must be a card in its chooser's own graveyard.
+    pub(super) fn own_graveyard_target(&self, objects: Objects) -> bool {
+        let Objects::Target(spec) = objects else {
+            return false;
+        };
+        let yours = |filter: &Filter| matches!(filter, Filter::Whose(Players::You));
+        self.targets.get(spec.index()).is_some_and(|t| {
+            t.kind == crate::TargetKind::GraveyardCard
+                && t.filter
+                    .conjunction()
+                    .map_or_else(|| yours(&t.filter), |parts| parts.iter().any(yours))
+        })
     }
 }
