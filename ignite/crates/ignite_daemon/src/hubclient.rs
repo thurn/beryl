@@ -67,6 +67,12 @@ pub const RESTART_WINDOW: Duration = Duration::from_secs(15);
 /// The longest pause between two tries.
 const MAX_RETRY_PAUSE: Duration = Duration::from_secs(2);
 
+/// The largest `GET /export` reply the ticket mirror reads. A page holds about 4 MiB of
+/// tickets plus the whole of its last one, and one ticket can be over 10 MiB: a fault ticket
+/// whose metadata names thousands of checks keeps that metadata twice in each history entry.
+/// The mirror must copy every ticket, so this is a bound on memory, not on ticket size.
+const MAX_EXPORT_BYTES: u64 = 256 * 1024 * 1024;
+
 /// The hub at `base` (`<url>/<project>/api`), writing as `actor` with the machine's token.
 #[derive(Clone, Debug)]
 pub struct HubClient {
@@ -787,7 +793,7 @@ impl Hub for HubClient {
             query.push(("after", after.to_string()));
         }
         let url = format!("{}/export", self.base);
-        let answer = self.with_retries("/export", None, || {
+        let answer = self.with_retries("/export", Some(MAX_EXPORT_BYTES), || {
             let mut request = self.authorized(self.agent.get(&url));
             for (key, value) in &query {
                 request = request.query(*key, value);

@@ -675,6 +675,19 @@ fn an_export_names_its_tickets_and_reads_json_lines() {
 }
 
 #[test]
+fn an_export_reads_a_ticket_over_ten_mebibytes() {
+    // A fault ticket's history once made one ticket 10.3 MB, over ureq's default 10 MiB limit,
+    // and the ticket mirror's first copy failed on it every round.
+    let title = "x".repeat(11 * 1024 * 1024);
+    let body = format!(
+        r#"{{"id":"T.1","parent":null,"next_child":1,"title":"{title}","type":"task","status":"open","priority":2,"assignee":null,"defer_until":null,"close_reason":null,"created_at":"2026-01-01T00:00:00.000Z","created_by":"x","updated_at":"2026-01-01T00:00:00.000Z","closed_at":null,"version":3}}"#
+    ) + "\n";
+    let hub = FakeHttpHub::start(move |_, _, _| (200, body.clone()));
+    let tickets = hub.client().export(None, &[]).unwrap();
+    assert_eq!(tickets[0].ticket.title.len(), title.len());
+}
+
+#[test]
 fn a_refused_token_is_read_again_from_the_identity_file_and_sent_once_more() {
     // `ignite install` saved a new token while the client held the old one: the hub refuses the
     // old one, and the client sends the request again with the token in the file.
