@@ -69,6 +69,7 @@ fn parse_with_effects(
                 "light.json" => include_str!("../../../../../data/client/light.json"),
                 "own.json" => include_str!("../../../../../data/client/own.json"),
                 "pointer.json" => include_str!("../../../../../data/client/pointer.json"),
+                "input.json" => include_str!("../../../../../data/client/input.json"),
                 "effects/palette.json" => {
                     include_str!("../../../../../data/client/effects/palette.json")
                 }

@@ -7,6 +7,7 @@ use serde::{Deserialize, Deserializer};
 use super::effect::{EffectPalette, Effects, SHIPPED};
 use super::flat::Flat;
 use super::hud::Hud;
+use super::input::Input;
 use super::light::{Light, Own};
 use super::lighting::Lighting;
 use super::playback::{CatchUp, FrameRate, Slide, TierProbe};
@@ -64,6 +65,7 @@ tuning_files! {
     FLAT: Flat = "flat.json";
     HUD: Hud = "hud.json";
     POINTER: PointerTuning = "pointer.json";
+    INPUT: Input = "input.json";
     LIGHT: Light = "light.json";
     OWN: Own = "own.json";
     CATCH_UP: CatchUp = "catch-up.json";
@@ -88,6 +90,8 @@ pub struct Data {
     pub hud: super::hud::Hud,
     pub audit: Audit,
     pub pointer: PointerTuning,
+    /// The actions keys and controller buttons give, and their defaults.
+    pub input: Input,
     pub light: Light,
     pub own: Own,
     pub catch_up: CatchUp,
@@ -132,6 +136,7 @@ impl Data {
             hud: HUD.decode(&mut load, read)?,
             audit: AUDIT.decode(&mut load, read)?,
             pointer: POINTER.decode(&mut load, |_, text| PointerTuning::parse(text))?,
+            input: INPUT.decode(&mut load, |_, text| Input::parse(text))?,
             light,
             own: OWN.decode(&mut load, |_, text| Own::parse(text))?,
             catch_up: CATCH_UP.decode(&mut load, |_, text| CatchUp::parse(text))?,

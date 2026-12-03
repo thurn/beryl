@@ -1,0 +1,27 @@
+{
+  "actions": [
+    { "id": "move_up", "label": "Move up", "context": "global", "key": "ArrowUp", "button": "dpad_up" },
+    { "id": "move_down", "label": "Move down", "context": "global", "key": "ArrowDown", "button": "dpad_down" },
+    { "id": "move_left", "label": "Move left", "context": "global", "key": "ArrowLeft", "button": "dpad_left" },
+    { "id": "move_right", "label": "Move right", "context": "global", "key": "ArrowRight", "button": "dpad_right" },
+    { "id": "confirm", "label": "Confirm", "context": "global", "key": "Return", "button": "south" },
+    { "id": "cancel", "label": "Cancel", "context": "global", "key": "Escape", "button": "east" },
+    { "id": "inspect", "label": "Inspect", "context": "global", "key": "I", "button": "west" },
+    { "id": "primary", "label": "Primary", "context": "global", "key": "Space", "button": "north" },
+    { "id": "next_group", "label": "Next group", "context": "global", "key": "Tab", "button": "right_shoulder" },
+    { "id": "previous_group", "label": "Previous group", "context": "global", "key": "Shift+Tab", "button": "left_shoulder" },
+    { "id": "group_1", "label": "Go to hand", "context": "global", "key": "1", "button": null },
+    { "id": "group_2", "label": "Go to your battlefield", "context": "global", "key": "2", "button": null },
+    { "id": "group_3", "label": "Go to stack", "context": "global", "key": "3", "button": null },
+    { "id": "group_4", "label": "Go to opponent's battlefield", "context": "global", "key": "4", "button": null },
+    { "id": "group_5", "label": "Go to players", "context": "global", "key": "5", "button": null },
+    { "id": "scroll_up", "label": "Scroll up", "context": "global", "key": "PageUp", "button": null },
+    { "id": "scroll_down", "label": "Scroll down", "context": "global", "key": "PageDown", "button": null }
+  ],
+  "pad": {
+    "dead_zone": 0.35,
+    "hysteresis": 0.1,
+    "repeat_delay_ms": 400,
+    "repeat_interval_ms": 110
+  }
+}

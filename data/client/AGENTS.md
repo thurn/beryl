@@ -46,6 +46,11 @@ profiles.
 - `verbs.json`, `catch-up.json` and `slide.json` tune verb motion, queued
   scripts and table regrouping. `pointer.json` and `audit.json` tune input and
   interface checks.
+- `input.json` lists the actions a key or controller button gives (moving focus,
+  Confirm, Cancel and the rest), each with an id, a label, a context and a
+  default key and button, and the numbers that turn the controller's stick into
+  repeating directions. The player's changes are stored by action id in the
+  settings (`kit_scene::rebinds`), so never rename an id.
 - `card.json` supplies card dimensions and stacking, and `badges.json` supplies
   badge sizes. `light.json` and `own.json` supply lines, marks and control
   symbols drawn into the light atlas. `lighting.json` supplies renderer

@@ -18,3 +18,5 @@ mod tree;
 mod scroll;
 
 mod targets;
+
+mod rebinds;

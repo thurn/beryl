@@ -1,7 +1,7 @@
 //! The settings file: what is written reads back the same.
 
 use app_client::settings::{
-    FontScale, FpsLimit, Graphics, Locale, ReduceMotion, RenderScale, Setting, Settings,
+    FontScale, FpsLimit, Graphics, Locale, Overrides, ReduceMotion, RenderScale, Setting, Settings,
     WindowMode, WindowSize,
 };
 use beryl_client::settings;
@@ -53,6 +53,20 @@ fn settings_written_read_back_equal() {
     let (_, untap) = commands::command("table.untap_all").unwrap();
     let own = untap.key.unwrap().mac;
     changed.bindings.bind(draw, own, true);
+    // An action's key and button, one taken from another action, and an action of a later
+    // version that this one does not know.
+    changed
+        .input
+        .keyboard
+        .insert("inspect".to_owned(), Some("F2".to_owned()));
+    changed
+        .input
+        .keyboard
+        .insert("a_later_action".to_owned(), None);
+    changed
+        .input
+        .controller
+        .insert("cancel".to_owned(), Some("start".to_owned()));
     settings::save(&dir, changed.clone()).unwrap();
     assert_eq!(settings::load(&dir), Ok(Some(changed)));
     let _ = std::fs::remove_dir_all(&dir);
@@ -89,6 +103,7 @@ fn legacy_settings_take_every_later_default() {
     assert_eq!(loaded.font_scale, FontScale::Normal);
     assert_eq!(loaded.reduce_motion, ReduceMotion::System);
     assert!(!loaded.colourblind);
+    assert_eq!(loaded.input, Overrides::default());
     assert_eq!(loaded.effort, None);
     assert_eq!(
         (

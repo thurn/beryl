@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Sender};
 
 use app_client::settings::{
-    FontScale, FpsLimit, Graphics, Locale, ReduceMotion, RenderScale, Settings, WindowMode,
-    WindowSize,
+    FontScale, FpsLimit, Graphics, Locale, Overrides, ReduceMotion, RenderScale, Settings,
+    WindowMode, WindowSize,
 };
 use beryl_session::protocol::StopsSetting;
 use game_manual::manual::bindings::Bindings;
@@ -40,6 +40,8 @@ struct Saved {
     stops: StopsSetting,
     /// The table commands whose keys the player changed, by command id (`Bindings`).
     bindings: BTreeMap<String, Option<String>>,
+    /// The keys and controller buttons the player bound to actions (`Settings::input`).
+    input: SavedInput,
     #[serde(with = "named")]
     locale: Locale,
     collect_crash_reports: bool,
@@ -67,6 +69,16 @@ struct Saved {
     calibrated_effort: Option<u8>,
     calibrated_brand: Option<String>,
     calibrated_cores: Option<u32>,
+}
+
+/// `Overrides`, by device: each action id's binding, or `null` for an action that lost its key
+/// or button to another. A file from before actions could be rebound has none, and every action
+/// keeps its defaults.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct SavedInput {
+    keyboard: BTreeMap<String, Option<String>>,
+    controller: BTreeMap<String, Option<String>>,
 }
 
 /// Writes and reads a `Named` value as its name.
@@ -106,6 +118,10 @@ impl From<Settings> for Saved {
             full_control: settings.full_control,
             stops: settings.stops,
             bindings: settings.bindings.overrides().clone(),
+            input: SavedInput {
+                keyboard: settings.input.keyboard,
+                controller: settings.input.controller,
+            },
             locale: settings.locale,
             collect_crash_reports: settings.collect_crash_reports,
             collect_gameplay_logs: settings.collect_gameplay_logs,
@@ -138,6 +154,10 @@ impl From<Saved> for Settings {
             full_control: saved.full_control,
             stops: saved.stops,
             bindings: Bindings::from_overrides(saved.bindings),
+            input: Overrides {
+                keyboard: saved.input.keyboard,
+                controller: saved.input.controller,
+            },
             locale: saved.locale,
             collect_crash_reports: saved.collect_crash_reports,
             collect_gameplay_logs: saved.collect_gameplay_logs,

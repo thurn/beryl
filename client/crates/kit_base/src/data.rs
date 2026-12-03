@@ -5,6 +5,7 @@ mod card;
 pub mod effect;
 pub mod flat;
 pub mod hud;
+pub mod input;
 pub mod light;
 pub mod lighting;
 pub mod playback;

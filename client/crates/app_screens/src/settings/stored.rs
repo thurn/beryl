@@ -1,8 +1,9 @@
 //! The player's settings as the host saves them: everything on the settings sheet, the stops,
-//! the table's key bindings and a few values the app keeps without showing them.
+//! the table's key bindings, the keys and buttons bound to actions, and a few values the app keeps without showing them.
 
 use beryl_protocol::StopsSetting;
 use game_manual::manual::bindings::Bindings;
+use kit_scene::rebinds::Overrides;
 
 use super::{
     FontScale, FpsLimit, Graphics, Locale, ReduceMotion, RenderScale, ScreenSettings, Setting,
@@ -33,6 +34,9 @@ pub struct Settings {
     pub stops: StopsSetting,
     /// The keys the player bound to the manual table's commands.
     pub bindings: Bindings,
+    /// The keys and controller buttons the player bound to the actions of
+    /// `data/client/input.json`, by action id and device.
+    pub input: Overrides,
     /// The language of the app's text.
     pub locale: Locale,
     /// Whether a crash report is sent when the app crashes.
@@ -88,6 +92,7 @@ impl Default for Settings {
             full_control: false,
             stops: StopsSetting::SMART,
             bindings: Bindings::new(),
+            input: Overrides::default(),
             locale: Locale::default(),
             collect_crash_reports: false,
             collect_gameplay_logs: false,
