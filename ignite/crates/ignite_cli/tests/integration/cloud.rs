@@ -263,6 +263,7 @@ impl Container {
             .env_remove("IGNITE_SESSION")
             .env_remove("CLAUDE_CODE_HOST_SESSION_ID")
             .env_remove("CODEX_THREAD_ID")
+            .env_remove("CLAUDE_CODE_SESSION_ID")
             .output()
             .unwrap();
         (

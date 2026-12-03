@@ -1059,8 +1059,10 @@ How a broken build or a crash is survived:
 
 How a command knows who is asking:
 
-- The client reads the session's ID from the environment the desktop app gives
-  its sessions, or from `IGNITE_SESSION` when that is set.
+- The client reads the session's ID from `IGNITE_SESSION` when that is set, else
+  from the environment the desktop apps give their sessions, else from
+  `CLAUDE_CODE_SESSION_ID`, which names a Claude Code session started in a
+  terminal, as on Linux, where the desktop app does not run.
 - The tree is the build tree that holds the working directory.
 
 A removed tree, a finished ticket or an expired lease ends every process that

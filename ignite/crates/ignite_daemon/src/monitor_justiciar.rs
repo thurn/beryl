@@ -50,6 +50,7 @@ pub const LOG_LINES: usize = 50;
 /// `ignite` commands speak for another session.
 pub const REMOVED_VARIABLES: &[&str] = &[
     "CLAUDE_CODE_HOST_SESSION_ID",
+    "CLAUDE_CODE_SESSION_ID",
     "CODEX_THREAD_ID",
     "CLAUDECODE",
 ];

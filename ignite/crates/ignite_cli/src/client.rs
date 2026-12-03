@@ -21,11 +21,16 @@ pub const NOT_BUILT: &[(&str, &str)] = &[];
 pub const DEFAULT_WAIT_S: u32 = 540;
 
 /// The explicit override and the IDs that the desktop apps and CLIs use to address their sessions.
+/// `CLAUDE_CODE_SESSION_ID` comes last: Claude Code sets it in every session, including a desktop
+/// app session, whose `CLAUDE_CODE_HOST_SESSION_ID` is the ID the app shows, and a pool worker,
+/// whose `IGNITE_SESSION` names it. Alone, it names a Claude Code session started in a terminal,
+/// which is how agents work on Linux, where the desktop app does not run.
 pub const SESSION_VARIABLES: &[&str] = &[
     "IGNITE_SESSION",
     "CLAUDE_CODE_HOST_SESSION_ID",
     "CODEX_THREAD_ID",
     "ANTIGRAVITY_CONVERSATION_ID",
+    "CLAUDE_CODE_SESSION_ID",
 ];
 
 /// Verbs sent without the asking session, which names its session in its arguments instead.
@@ -179,6 +184,18 @@ mod tests {
             _ => None,
         };
         assert_eq!(session_from_env(agy).unwrap().as_str(), agy_id);
+        let terminal = "59391641-5fb0-449d-ae18-bef84f0198bf";
+        let claude_cli = |name: &str| match name {
+            "CLAUDE_CODE_SESSION_ID" => Some(terminal.to_owned()),
+            _ => None,
+        };
+        assert_eq!(session_from_env(claude_cli).unwrap().as_str(), terminal);
+        let desktop = |name: &str| match name {
+            "CLAUDE_CODE_HOST_SESSION_ID" => Some("local_abc".to_owned()),
+            "CLAUDE_CODE_SESSION_ID" => Some(terminal.to_owned()),
+            _ => None,
+        };
+        assert_eq!(session_from_env(desktop).unwrap().as_str(), "local_abc");
         let both = |name: &str| Some(format!("{name}-value"));
         assert_eq!(
             session_from_env(both).unwrap().as_str(),
