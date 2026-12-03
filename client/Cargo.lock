@@ -779,6 +779,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "beryl_telemetry"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "ureq",
+]
+
+[[package]]
 name = "beryl_test_files"
 version = "0.1.0"
 

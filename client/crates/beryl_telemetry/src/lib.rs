@@ -1,0 +1,496 @@
+//! The one path by which the client sends data off the machine, other than card image
+//! downloads: crash reports to Sentry, analytics events to `PostHog`, and replays and bug reports to
+//! the intake Worker.
+//!
+//! Everything goes through the spool ([`spool`]), a folder of items waiting to be sent, and one
+//! uploader thread named `telemetry` that sends them. Nothing is written or sent that the
+//! player's [`Consent`] forbids, except a bug report, which the player sends on purpose. A failing
+//! network never shows the player anything: every drop and every give-up is journaled, and an
+//! item that could not be sent waits for the next attempt or the next start.
+//!
+//! [`Telemetry`]'s methods return at once, so no frame waits on the disk or the network, except
+//! [`Telemetry::flush`], which waits as long as it is told to.
+
+pub mod clock;
+pub mod consent;
+pub mod constants;
+pub mod journal;
+pub mod receipt;
+pub mod spool;
+pub mod state;
+pub mod uploader;
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+
+pub use crate::clock::{Clock, FakeClock, SystemClock};
+pub use crate::consent::Consent;
+use crate::consent::LiveConsent;
+pub use crate::constants::Urls;
+use crate::constants::{BATCH_EVENTS, BATCH_INTERVAL, FIRST_DELAY, MAX_DELAY};
+pub use crate::journal::{Journal, Level};
+pub use crate::receipt::{Receipt, receipts};
+pub use crate::spool::{Caps, Entry, Headers, Item, Kind, Spool};
+pub use crate::state::State;
+pub use crate::uploader::{Outcome, Sender, Senders};
+
+/// What [`Telemetry::start_with`] may replace: the clock, the senders, the spool's caps and
+/// the journal.
+pub struct Options {
+    pub clock: Arc<dyn Clock>,
+    pub senders: Senders,
+    pub caps: Caps,
+    pub journal: Journal,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            clock: Arc::new(SystemClock::default()),
+            senders: Senders::standard(),
+            caps: Caps::default(),
+            journal: journal::stderr(),
+        }
+    }
+}
+
+/// What the uploader has done, for tests and diagnostics.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Status {
+    /// How many sends it has attempted.
+    pub attempts: u64,
+    /// For each kind, indexed by [`Kind::index`], the wait chosen after its last failed send,
+    /// or `None` after a success.
+    pub waits: [Option<Duration>; 5],
+}
+
+/// The handle the app holds. Dropping it stops the uploader after its current send.
+pub struct Telemetry {
+    inner: Arc<Inner>,
+}
+
+struct Inner {
+    data: PathBuf,
+    spool: Spool,
+    consent: LiveConsent,
+    urls: Urls,
+    clock: Arc<dyn Clock>,
+    senders: Senders,
+    journal: Journal,
+    pending: Mutex<Pending>,
+    signal: Mutex<Signal>,
+    wake: Condvar,
+}
+
+/// What the app has handed over that is not on disk yet.
+#[derive(Default)]
+struct Pending {
+    batch: Vec<Value>,
+    /// When the batch's first event arrived.
+    batch_started: Option<Duration>,
+    items: Vec<(Kind, Headers, Vec<u8>)>,
+}
+
+/// What passes between the app's thread and the uploader.
+#[derive(Default)]
+struct Signal {
+    woken: bool,
+    stop: bool,
+    /// Counts flushes asked for.
+    requested: u64,
+    /// The last flush count the uploader has finished a pass for.
+    completed: u64,
+    status: Status,
+}
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Telemetry {
+    /// Starts the uploader over the spool in the data folder `data`, sending to `urls`.
+    #[must_use]
+    pub fn start(data: PathBuf, consent: Consent, urls: Urls) -> Self {
+        Self::start_with(data, consent, urls, Options::default())
+    }
+
+    /// [`Telemetry::start`], with a clock, senders or caps of the caller's own.
+    #[must_use]
+    pub fn start_with(data: PathBuf, consent: Consent, urls: Urls, options: Options) -> Self {
+        let inner = Arc::new(Inner {
+            spool: Spool::new(&data, options.caps).with_journal(Arc::clone(&options.journal)),
+            data,
+            consent: LiveConsent::new(consent),
+            urls,
+            clock: options.clock,
+            senders: options.senders,
+            journal: options.journal,
+            pending: Mutex::new(Pending::default()),
+            signal: Mutex::new(Signal::default()),
+            wake: Condvar::new(),
+        });
+        let thread = Arc::clone(&inner);
+        let started = std::thread::Builder::new()
+            .name("telemetry".to_owned())
+            .spawn(move || thread.run());
+        if let Err(error) = started {
+            (inner.journal)(
+                Level::Error,
+                "the uploader did not start, so nothing is sent this run",
+                json!({ "error": error.to_string() }),
+            );
+        }
+        Self { inner }
+    }
+
+    /// The data folder the spool is in.
+    #[must_use]
+    pub fn data(&self) -> &Path {
+        &self.inner.data
+    }
+
+    /// The spool, for listing what waits to be sent.
+    #[must_use]
+    pub fn spool_folder(&self) -> &Spool {
+        &self.inner.spool
+    }
+
+    /// Where items are sent.
+    #[must_use]
+    pub fn urls(&self) -> &Urls {
+        &self.inner.urls
+    }
+
+    /// The consent in force.
+    #[must_use]
+    pub fn consent(&self) -> Consent {
+        self.inner.consent.get()
+    }
+
+    /// What the uploader has done so far.
+    #[must_use]
+    pub fn status(&self) -> Status {
+        lock(&self.inner.signal).status.clone()
+    }
+
+    /// Queues one `PostHog` event, a JSON object with `event`, `distinct_id` and `properties`.
+    /// Events are written as one item every 30 seconds, at 50 events, or at a flush. Nothing
+    /// happens while gameplay logs are off or analytics has no destination.
+    pub fn record_analytics(&self, event: Value) {
+        let inner = &*self.inner;
+        if !inner.consent.get().may_write(Kind::Analytics)
+            || !destination_on(&inner.urls, Kind::Analytics)
+        {
+            return;
+        }
+        let wake = {
+            let mut pending = lock(&inner.pending);
+            if pending.batch.is_empty() {
+                pending.batch_started = Some(inner.clock.now());
+            }
+            pending.batch.push(event);
+            pending.batch.len() == 1 || pending.batch.len() >= BATCH_EVENTS
+        };
+        if wake {
+            inner.wake();
+        }
+    }
+
+    /// Queues an item to be written to the spool and sent, and says whether it was queued: not
+    /// when consent forbids its kind or its kind has no destination.
+    pub fn spool(&self, kind: Kind, headers: Headers, body: Vec<u8>) -> bool {
+        let inner = &*self.inner;
+        if !inner.consent.get().may_write(kind) || !destination_on(&inner.urls, kind) {
+            return false;
+        }
+        lock(&inner.pending).items.push((kind, headers, body));
+        inner.wake();
+        true
+    }
+
+    /// Applies a new consent at once: forgets queued events and items it forbids, deletes the
+    /// spool's items it forbids (a crash report held for an answer is deleted by a "No"), and
+    /// lets the uploader send what it now allows. Bug reports and receipts are never deleted.
+    pub fn set_consent(&self, consent: Consent) {
+        let inner = &*self.inner;
+        inner.consent.set(consent);
+        {
+            let mut pending = lock(&inner.pending);
+            if !consent.may_write(Kind::Analytics) {
+                pending.batch.clear();
+                pending.batch_started = None;
+            }
+            pending
+                .items
+                .retain(|(kind, _, _)| consent.may_write(*kind));
+        }
+        let removed = inner.spool.remove_where(|kind| !consent.may_write(kind));
+        if removed > 0 {
+            (inner.journal)(
+                Level::Info,
+                "deleted spooled items the new consent forbids",
+                json!({ "items": removed }),
+            );
+        }
+        inner.wake();
+    }
+
+    /// Writes everything queued to the spool, then gives the uploader at most `wait` to send
+    /// what it can. The app calls it at exit with [`constants::EXIT_FLUSH`]; what is left is sent
+    /// at the next start.
+    pub fn flush(&self, wait: Duration) {
+        let deadline = Instant::now() + wait;
+        let inner = &*self.inner;
+        inner.write_pending(true);
+        let mut signal = lock(&inner.signal);
+        signal.requested += 1;
+        signal.woken = true;
+        let asked = signal.requested;
+        inner.wake.notify_all();
+        while signal.completed < asked {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                break;
+            }
+            signal = inner
+                .wake
+                .wait_timeout(signal, left)
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
+        }
+    }
+}
+
+impl Drop for Telemetry {
+    fn drop(&mut self) {
+        lock(&self.inner.signal).stop = true;
+        self.inner.wake.notify_all();
+    }
+}
+
+/// Whether `kind` has somewhere to go. Minidumps go to Sentry with the envelopes.
+fn destination_on(urls: &Urls, kind: Kind) -> bool {
+    match kind {
+        Kind::Analytics => urls.analytics_on(),
+        Kind::Envelope | Kind::Minidump => urls.sentry().is_some(),
+        Kind::Replay | Kind::Bundle => urls.worker_on(),
+    }
+}
+
+/// The uploader's own record of each kind's failures.
+#[derive(Default)]
+struct Backoff {
+    /// The last wait chosen by doubling.
+    delay: [Option<Duration>; 5],
+    /// When the next attempt may be made.
+    due: [Option<Duration>; 5],
+}
+
+impl Inner {
+    fn wake(&self) {
+        lock(&self.signal).woken = true;
+        self.wake.notify_all();
+    }
+
+    fn stopping(&self) -> bool {
+        lock(&self.signal).stop
+    }
+
+    /// The uploader thread: write what is queued, send what may be sent, then sleep until the
+    /// next item or batch is due or something wakes it.
+    fn run(&self) {
+        let mut backoff = Backoff::default();
+        loop {
+            let pass = {
+                let mut signal = lock(&self.signal);
+                if signal.stop {
+                    return;
+                }
+                signal.woken = false;
+                signal.requested
+            };
+            self.write_pending(false);
+            self.send_all(&mut backoff);
+            let deadline = self.next_deadline(&backoff);
+            let mut signal = lock(&self.signal);
+            signal.completed = pass;
+            self.wake.notify_all();
+            while !signal.woken && !signal.stop {
+                signal = match deadline {
+                    Some(at) if self.clock.now() >= at => break,
+                    Some(at) => {
+                        let wait = self.clock.real_wait(at);
+                        self.wake
+                            .wait_timeout(signal, wait)
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .0
+                    }
+                    None => self
+                        .wake
+                        .wait(signal)
+                        .unwrap_or_else(PoisonError::into_inner),
+                };
+            }
+        }
+    }
+
+    /// The earliest of the batch's deadline and the kinds' next attempts.
+    fn next_deadline(&self, backoff: &Backoff) -> Option<Duration> {
+        let batch = lock(&self.pending)
+            .batch_started
+            .map(|t| t + BATCH_INTERVAL);
+        backoff.due.iter().flatten().copied().chain(batch).min()
+    }
+
+    /// Writes queued items to the spool, and the analytics batch when it is full, old enough, or
+    /// `force` says so.
+    fn write_pending(&self, force: bool) {
+        let now = self.clock.now();
+        let (items, batch) = {
+            let mut pending = lock(&self.pending);
+            let items = std::mem::take(&mut pending.items);
+            let due = pending
+                .batch_started
+                .is_some_and(|t| now >= t + BATCH_INTERVAL);
+            let batch = if force || due || pending.batch.len() >= BATCH_EVENTS {
+                pending.batch_started = None;
+                std::mem::take(&mut pending.batch)
+            } else {
+                Vec::new()
+            };
+            (items, batch)
+        };
+        let consent = self.consent.get();
+        for (kind, headers, body) in items {
+            if consent.may_write(kind) {
+                self.write(kind, &headers, &body);
+            }
+        }
+        if !batch.is_empty() && consent.may_write(Kind::Analytics) {
+            let body = Value::Array(batch).to_string();
+            self.write(Kind::Analytics, &Headers::new(), body.as_bytes());
+        }
+    }
+
+    fn write(&self, kind: Kind, headers: &Headers, body: &[u8]) {
+        if let Err(error) = self.spool.write(kind, self.clock.unix_ms(), headers, body) {
+            (self.journal)(
+                Level::Warn,
+                "an item could not be written to the spool, so it was dropped",
+                json!({ "kind": kind.name(), "error": error.to_string() }),
+            );
+        }
+    }
+
+    /// One pass over the spool: sends every item that consent and its kind's wait allow, oldest
+    /// first within a kind and crash reports first.
+    fn send_all(&self, backoff: &mut Backoff) {
+        // A wait that has run out is over, whether or not its kind still has items.
+        let now = self.clock.now();
+        for due in &mut backoff.due {
+            if due.is_some_and(|due| now >= due) {
+                *due = None;
+            }
+        }
+        let mut blocked = [false; 5];
+        for entry in self.spool.entries() {
+            let kind = entry.kind;
+            let k = kind.index();
+            let consent = self.consent.get();
+            let now = self.clock.now();
+            if blocked[k] {
+                continue;
+            }
+            if !consent.may_send(kind) {
+                if !consent.may_write(kind) {
+                    self.spool.remove(&entry.path);
+                }
+                continue;
+            }
+            if backoff.due[k].is_some_and(|due| now < due) {
+                blocked[k] = true;
+                continue;
+            }
+            if self.stopping() {
+                return;
+            }
+            let Some(item) = self.spool.read(&entry) else {
+                continue;
+            };
+            lock(&self.signal).status.attempts += 1;
+            let outcome = self.senders.get(kind).send(&item, &self.urls);
+            match outcome {
+                Outcome::Sent | Outcome::Accepted { .. } => {
+                    if let Outcome::Accepted { id } = outcome {
+                        self.keep_receipt(&item, id);
+                    }
+                    self.spool.remove(&item.path);
+                    backoff.delay[k] = None;
+                    backoff.due[k] = None;
+                    lock(&self.signal).status.waits[k] = None;
+                }
+                Outcome::Retry { after } => {
+                    let delay = backoff.delay[k].map_or(FIRST_DELAY, |d| (d * 2).min(MAX_DELAY));
+                    backoff.delay[k] = Some(delay);
+                    let wait = after.map_or(delay, |a| a.min(MAX_DELAY));
+                    backoff.due[k] = Some(now + wait);
+                    lock(&self.signal).status.waits[k] = Some(wait);
+                    blocked[k] = true;
+                    (self.journal)(
+                        Level::Debug,
+                        "a send failed and will be tried again",
+                        json!({ "kind": kind.name(), "wait_s": wait.as_secs() }),
+                    );
+                }
+                Outcome::Rejected { status } => {
+                    self.spool.remove(&item.path);
+                    (self.journal)(
+                        Level::Warn,
+                        "the destination refused an item, so it was dropped",
+                        json!({ "kind": kind.name(), "status": status }),
+                    );
+                }
+                Outcome::Invalid(why) => {
+                    self.spool.remove(&item.path);
+                    (self.journal)(
+                        Level::Warn,
+                        "an item could not be sent as it is, so it was dropped",
+                        json!({ "kind": kind.name(), "why": why }),
+                    );
+                }
+                Outcome::Hold => blocked[k] = true,
+            }
+        }
+    }
+
+    fn keep_receipt(&self, item: &Item, id: String) {
+        let report = item.headers.get("report").cloned();
+        let name = report.clone().filter(|r| {
+            !r.is_empty()
+                && r.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        });
+        let name = name.unwrap_or_else(|| {
+            item.path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("bundle")
+                .to_owned()
+        });
+        let receipt = Receipt {
+            accepted_unix_ms: self.clock.unix_ms(),
+            id,
+            report,
+        };
+        if let Err(error) = receipt::save(&self.data, &name, &receipt) {
+            (self.journal)(
+                Level::Warn,
+                "a bug report was sent but its receipt could not be kept",
+                json!({ "error": error.to_string() }),
+            );
+        }
+    }
+}
