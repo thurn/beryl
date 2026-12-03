@@ -323,6 +323,24 @@ pub struct HubConfig {
     /// The address of the hub's public read-only listener, which serves build artifacts.
     #[serde(default)]
     pub public_url: Option<String>,
+    /// Where the hub copies each build artifact to; none copies nothing.
+    #[serde(default)]
+    pub mirror: Option<MirrorConfig>,
+    /// How many artifacts of a kind to keep, by kind, such as `{ cloud-target = 2 }`. A kind not
+    /// named keeps [`crate::protocol::artifacts::KEEP_PER_KIND`].
+    #[serde(default)]
+    pub artifact_keep: BTreeMap<String, u32>,
+}
+
+/// `[hub.mirror]`: the copy of each build artifact that readers outside the hub download.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MirrorConfig {
+    /// The public address of the copies. The hub does not read it: it is where `setup.sh`
+    /// downloads from.
+    pub url: String,
+    /// The command that copies one artifact, resolved against the hub's repository checkout.
+    /// `{file}` in an argument is replaced by the artifact's path and `{name}` by its name.
+    pub command: Vec<String>,
 }
 
 impl HubConfig {

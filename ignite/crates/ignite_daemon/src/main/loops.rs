@@ -652,10 +652,17 @@ pub fn serve_hub_at(
             &database,
             config.hub.attachment_budget_bytes(),
         ))
-        .with_artifacts(ignite_hub::artifacts::ArtifactFiles::beside(
-            &database,
-            ignite_core::protocol::artifacts::budget_bytes(config.hub.artifact_budget_gb),
-        ));
+        .with_artifacts({
+            let files = ignite_hub::artifacts::ArtifactFiles::beside(
+                &database,
+                ignite_core::protocol::artifacts::budget_bytes(config.hub.artifact_budget_gb),
+            )
+            .with_keep(config.hub.artifact_keep.clone());
+            match &config.hub.mirror {
+                Some(mirror) => files.with_mirror(mirror, repo),
+                None => files,
+            }
+        });
     crash::spawn_loop("ignite-hub-upkeep", move || upkeep.run(conn, &SystemClock));
     Ok(())
 }

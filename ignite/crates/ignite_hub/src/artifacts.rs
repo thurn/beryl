@@ -6,6 +6,10 @@
 //! temporary file in the same directory and renamed into place, and a download is streamed from
 //! the file. A reader never sees half a file. Upkeep ([`ArtifactFiles::tidy`]) keeps the newest
 //! [`KEEP_PER_KIND`] artifacts of each kind and deletes temporary files an upload left behind.
+//! With `[hub.mirror]` set, each stored artifact is also copied out by [`mirror`], and
+//! `[hub] artifact_keep` caps how many of a kind a store keeps.
+
+pub mod mirror;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -14,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::UNIX_EPOCH;
 
+use ignite_core::config::MirrorConfig;
 use ignite_core::protocol::artifacts::{Artifact, KEEP_PER_KIND, artifact_kind};
 use ignite_core::protocol::attachments::size_text;
 use ignite_core::time::Timestamp;
@@ -33,6 +38,9 @@ const ABANDONED_SECONDS: f64 = 3_600.0;
 pub struct ArtifactFiles {
     dir: PathBuf,
     budget: u64,
+    mirror: Option<mirror::Mirror>,
+    /// How many artifacts of a kind to keep, by kind (`[hub] artifact_keep`).
+    keep: BTreeMap<String, u32>,
 }
 
 /// Why an upload was not stored.
@@ -56,7 +64,69 @@ impl From<io::Error> for Refused {
 
 impl ArtifactFiles {
     pub fn new(dir: PathBuf, budget: u64) -> ArtifactFiles {
-        ArtifactFiles { dir, budget }
+        ArtifactFiles {
+            dir,
+            budget,
+            mirror: None,
+            keep: BTreeMap::new(),
+        }
+    }
+
+    /// Copies each stored artifact out with `config`'s command, run in `root`.
+    #[must_use]
+    pub fn with_mirror(mut self, config: &MirrorConfig, root: &Path) -> ArtifactFiles {
+        self.mirror = Some(mirror::Mirror::new(config, root));
+        self
+    }
+
+    /// Keeps only the newest `keep[kind]` artifacts of each kind it names, after each upload.
+    #[must_use]
+    pub fn with_keep(mut self, keep: BTreeMap<String, u32>) -> ArtifactFiles {
+        self.keep = keep;
+        self
+    }
+
+    /// Starts mirroring every artifact that has no marker, in the background, unless a run is
+    /// in progress. Upkeep calls this on every pass, which retries a failed artifact.
+    pub fn mirror_pending(&self) {
+        if let Some(mirror) = &self.mirror {
+            mirror.start(&self.dir);
+        }
+    }
+
+    /// Blocks until the background mirror run, if any, has finished.
+    pub fn wait_for_mirror(&self) {
+        if let Some(mirror) = &self.mirror {
+            mirror.wait();
+        }
+    }
+
+    /// Deletes the file `name` and its mirror marker; a missing file is not an error.
+    fn remove(&self, name: &str) -> io::Result<()> {
+        for file in [name.to_owned(), mirror::marker(name)] {
+            match fs::remove_file(self.dir.join(file)) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Deletes the oldest artifacts of `kind` past what `[hub] artifact_keep` allows.
+    fn keep_newest(&self, kind: &str) -> io::Result<()> {
+        let Some(keep) = self.keep.get(kind) else {
+            return Ok(());
+        };
+        let mut artifacts: Vec<Artifact> = self
+            .list()?
+            .into_iter()
+            .filter(|artifact| artifact_kind(&artifact.name) == Some(kind))
+            .collect();
+        artifacts.sort_by(|a, b| (b.modified, &b.name).cmp(&(a.modified, &a.name)));
+        for artifact in artifacts.into_iter().skip(*keep as usize) {
+            self.remove(&artifact.name)?;
+        }
+        Ok(())
     }
 
     /// The artifacts of the hub whose database is `database`: `artifacts/` in the same directory.
@@ -118,7 +188,14 @@ impl ArtifactFiles {
         })();
         if stored.is_err() {
             let _ = fs::remove_file(&temporary);
+            return stored;
         }
+        // A replaced artifact is a new file, so it is mirrored again.
+        let _ = fs::remove_file(self.dir.join(mirror::marker(name)));
+        if let Some(kind) = artifact_kind(name) {
+            self.keep_newest(kind)?;
+        }
+        self.mirror_pending();
         stored
     }
 
@@ -217,9 +294,14 @@ impl ArtifactFiles {
             deleted.push(artifact.name);
         }
         for name in &deleted {
-            match fs::remove_file(self.dir.join(name)) {
-                Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-                _ => {}
+            self.remove(name)?;
+        }
+        // A marker whose artifact is gone.
+        for file in self.entries()? {
+            if let Some(name) = file.name.strip_prefix(mirror::MARKER)
+                && !self.dir.join(name).exists()
+            {
+                let _ = fs::remove_file(self.dir.join(&file.name));
             }
         }
         Ok(deleted)

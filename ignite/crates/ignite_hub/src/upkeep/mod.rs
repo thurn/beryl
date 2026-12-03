@@ -300,6 +300,7 @@ impl Upkeep {
                     "tidying the build artifacts: {error}"
                 )))),
             }
+            files.mirror_pending();
         }
         // After every step that files, so that it counts the tickets filed on this pass.
         keep(filing_limit::file(conn, now).map(|filed| note(&mut report, filed)));

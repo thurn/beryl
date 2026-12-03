@@ -2,12 +2,13 @@
 //! byte for byte from the public one, which refuses uploads; what an upload refuses; and
 //! upkeep, which keeps the newest artifacts of each kind.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::time::{Duration, SystemTime};
 
-use ignite_core::config::Config;
+use ignite_core::config::{Config, MirrorConfig};
 use ignite_core::time::Timestamp;
 use ignite_hub::artifacts::{ArtifactFiles, Refused};
 use ignite_hub::server::HubServer;
@@ -268,5 +269,122 @@ fn upkeep_keeps_the_newest_three_of_each_kind() {
     let mut deleted = tight.tidy(now).unwrap();
     deleted.sort();
     assert_eq!(deleted, ["oracles-c.tar.zst", "oracles-d.tar.zst"]);
+    let _ = fs::remove_dir_all(dir);
+}
+
+/// A mirror command that appends its arguments, one line per run, to `calls` and exits with
+/// the status in the file `status` (0 when that file does not exist).
+fn mirror_script(dir: &std::path::Path) -> MirrorConfig {
+    use std::os::unix::fs::PermissionsExt;
+    let script = dir.join("mirror.sh");
+    fs::write(
+        &script,
+        "#!/bin/sh\necho \"$1 $2\" >> \"$(dirname \"$0\")/calls\"\n\
+         [ -f \"$(dirname \"$0\")/status\" ] && exit \"$(cat \"$(dirname \"$0\")/status\")\"\nexit 0\n",
+    )
+    .unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    MirrorConfig {
+        url: "https://mirror.example".to_owned(),
+        command: vec![
+            script.to_string_lossy().into_owned(),
+            "{file}".to_owned(),
+            "{name}".to_owned(),
+        ],
+    }
+}
+
+fn calls(dir: &std::path::Path) -> Vec<String> {
+    fs::read_to_string(dir.join("calls"))
+        .unwrap_or_default()
+        .lines()
+        .map(str::to_owned)
+        .collect()
+}
+
+#[test]
+fn an_upload_is_mirrored_once_and_marked() {
+    let dir = temp("mirror");
+    let store = dir.join("artifacts");
+    let files = ArtifactFiles::new(store.clone(), 1_000).with_mirror(&mirror_script(&dir), &dir);
+    let name = "oracles-abc.tar.zst";
+    files.write(name, &mut &b"x"[..], Some(1)).unwrap();
+    files.wait_for_mirror();
+    let expected = format!("{} {name}", store.join(name).display());
+    assert_eq!(calls(&dir), [expected.clone()]);
+    assert!(store.join(".mirrored-oracles-abc.tar.zst").exists());
+    // Upkeep finds the marker and runs nothing.
+    files.mirror_pending();
+    files.wait_for_mirror();
+    assert_eq!(calls(&dir).len(), 1);
+    // Replacing the artifact deletes the marker and mirrors the new file.
+    files.write(name, &mut &b"yy"[..], Some(2)).unwrap();
+    files.wait_for_mirror();
+    assert_eq!(calls(&dir), [expected.clone(), expected]);
+    assert!(store.join(".mirrored-oracles-abc.tar.zst").exists());
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_failing_mirror_command_leaves_no_marker_and_runs_again_at_upkeep() {
+    let dir = temp("mirror-fails");
+    let store = dir.join("artifacts");
+    fs::write(dir.join("status"), "1").unwrap();
+    let files = ArtifactFiles::new(store.clone(), 1_000).with_mirror(&mirror_script(&dir), &dir);
+    files
+        .write("oracles-abc.tar.zst", &mut &b"x"[..], Some(1))
+        .unwrap();
+    files.wait_for_mirror();
+    assert_eq!(calls(&dir).len(), 1);
+    assert!(!store.join(".mirrored-oracles-abc.tar.zst").exists());
+    // The next upkeep tries again, and once the command succeeds the marker stays.
+    fs::remove_file(dir.join("status")).unwrap();
+    files.mirror_pending();
+    files.wait_for_mirror();
+    assert_eq!(calls(&dir).len(), 2);
+    assert!(store.join(".mirrored-oracles-abc.tar.zst").exists());
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn artifact_keep_deletes_the_oldest_of_a_kind_with_its_marker() {
+    let dir = temp("keep");
+    let store = dir.join("artifacts");
+    let files = ArtifactFiles::new(store.clone(), 1_000)
+        .with_mirror(&mirror_script(&dir), &dir)
+        .with_keep(BTreeMap::from([("cloud-target".to_owned(), 2)]));
+    let start = SystemTime::UNIX_EPOCH + Duration::from_hours(500_000);
+    for (minutes, key) in [(1, "a"), (2, "b"), (3, "c")] {
+        let name = format!("cloud-target-{key}.tar.zst");
+        files.write(&name, &mut &b"x"[..], Some(1)).unwrap();
+        files.wait_for_mirror();
+        fs::File::options()
+            .append(true)
+            .open(store.join(&name))
+            .unwrap()
+            .set_modified(start + Duration::from_mins(minutes))
+            .unwrap();
+    }
+    // Another kind is not limited by it.
+    files
+        .write("oracles-z.tar.zst", &mut &b"x"[..], Some(1))
+        .unwrap();
+    files.wait_for_mirror();
+    let mut names: Vec<String> = fs::read_dir(&store)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(
+        names,
+        [
+            ".mirrored-cloud-target-b.tar.zst",
+            ".mirrored-cloud-target-c.tar.zst",
+            ".mirrored-oracles-z.tar.zst",
+            "cloud-target-b.tar.zst",
+            "cloud-target-c.tar.zst",
+            "oracles-z.tar.zst",
+        ]
+    );
     let _ = fs::remove_dir_all(dir);
 }
