@@ -5473,12 +5473,18 @@ How the machines divide verification:
   policy controls which machines can take tickets and verify tips. See
   [Fleet settings](#fleet-settings).
 
-On Linux, which the cloud's containers use, `ignite_os` has Linux halves for
-`clones`, `hostcpu`, `occupants`, `proc`, `service`, `system` and `usage`, and
-the Unix code in `files`, `ipc`, `jobserver` and `terminate` is shared with
-macOS. Check manifests list `linux` as a platform beside `macos` and `windows`,
-and `defer_platforms = ["linux"]` leaves a family to tip verification on the
-machines that can run it.
+On Linux, which cygnus and the cloud's containers use, `ignite_os` has Linux
+halves for `clones`, `hostcpu`, `occupants`, `proc`, `service`, `system` and
+`usage`, and the Unix code in `files`, `ipc`, `jobserver` and `terminate` is
+shared with macOS. The login services are systemd user units in
+`~/.config/systemd/user`: `ignite-daemon.service`, `ignite-hub.service`, and
+`ignite-monitor.service`, which `ignite-monitor.timer` starts every two minutes.
+`ignite install` also runs `loginctl enable-linger`, so the user's manager and
+the daemon start at boot without a login. Where no systemd user manager answers,
+as in a container, install registers nothing and the monitor is unsupported.
+Notifications go through `notify-send`. Check manifests list `linux` as a
+platform beside `macos` and `windows`, and `defer_platforms = ["linux"]` leaves
+a family to tip verification on the machines that can run it.
 
 On Windows the daemon uses a named pipe for the client (a client that
 disconnects ends its `ignite run`), job objects to end a tree's processes, and
@@ -5508,9 +5514,9 @@ browser families `ui-test`, `ui-smoke`, `shots`, `motion`, `ui-counts`, and
 `b3d-web-drift` stay excluded in case one returns.
 
 Install the packages and tools that README.md lists for Ubuntu with the account
-that runs the daemon, then run `just oracle-setup` for XMage and Forge. Ignite
-registers no login service on Linux, so run `ignite daemon` from a systemd user
-unit. Keep `oracle` in cygnus's resource declaration.
+that runs the daemon, then run `just oracle-setup` for XMage and Forge.
+`ignite install` writes the daemon's and the monitor's systemd user units. Keep
+`oracle` in cygnus's resource declaration.
 
 Add any new family that runs on Linux to cygnus's `families` and declare the
 resources it needs. The `test_ignite_inputs.py` pytest checks enrollment against

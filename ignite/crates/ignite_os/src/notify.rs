@@ -1,4 +1,5 @@
-//! Desktop notifications: `osascript` on macOS, a toast through PowerShell on Windows.
+//! Desktop notifications: `osascript` on macOS, a toast through PowerShell on Windows, and
+//! `notify-send` on Linux, where a desktop session has one.
 //!
 //! The helper process runs on its own and nobody waits for it. On 2026-11-25 a Windows machine's
 //! trees drive stopped answering and PowerShell hung while it started; `ignite monitor` waited
@@ -6,7 +7,7 @@
 //! the monitor while one is still running, so the machine got no restart or repair for hours.
 
 use std::process::Child;
-#[cfg(any(target_os = "macos", windows))]
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
 use std::process::{Command, Stdio};
 
 /// Posts a desktop notification, and prints it to standard error where the system has no way to
@@ -65,7 +66,20 @@ fn show(title: &str, text: &str) -> Option<Child> {
         .ok()
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+/// `notify-send` comes with every desktop that has a notification server. A machine without one,
+/// such as a cloud container, cannot start it and prints the notification instead.
+#[cfg(target_os = "linux")]
+fn show(title: &str, text: &str) -> Option<Child> {
+    Command::new("notify-send")
+        .args(["--app-name=Ignite", "--", title, text])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 fn show(_title: &str, _text: &str) -> Option<Child> {
     None
 }
