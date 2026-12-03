@@ -13,6 +13,8 @@
 //!   A release from pending approval does not count.
 //! - Otherwise the fault must stay clear for [`HOLD_SECONDS`], or [`RETURNED_HOLD_SECONDS`]
 //!   if it has come back since an automatic close.
+//! - A ticket filed to wait before a worker may claim it (`defer_until`) whose fault clears
+//!   keeps waiting until the hold above ends, so no worker starts on a fault seen to be gone.
 //! - A fault that returns within [`filing::REOPEN_SECONDS`] reopens the ticket.
 //!
 //! Tickets filed before tickets recorded their fault get it here when their signature is one
@@ -24,7 +26,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
-use ignite_core::protocol::tickets::{BatchRequest, Operation, Precondition, Status, Ticket};
+use ignite_core::protocol::tickets::{
+    BatchRequest, Operation, Precondition, Status, Ticket, TicketFields,
+};
 use ignite_core::time::Timestamp;
 use ignite_store::Result;
 use ignite_store::hub::batch::{self, BatchOutcome};
@@ -169,11 +173,6 @@ fn act(conn: &mut Connection, ticket: &Ticket, verdict: Verdict, now: Timestamp)
         }
         Status::Open | Status::PendingApproval => {
             if !confirmed {
-                let Some(since) = since else {
-                    let set = BTreeMap::from([(CLEARED_SINCE_KEY, json!(now.to_string()))]);
-                    apply(conn, ticket, vec![meta(&id, set, &[])], now)?;
-                    return Ok(false);
-                };
                 let returned = ticket
                     .metadata
                     .get(RETURNS_KEY)
@@ -183,6 +182,32 @@ fn act(conn: &mut Connection, ticket: &Ticket, verdict: Verdict, now: Timestamp)
                     RETURNED_HOLD_SECONDS
                 } else {
                     HOLD_SECONDS
+                };
+                let Some(since) = since else {
+                    let set = BTreeMap::from([(CLEARED_SINCE_KEY, json!(now.to_string()))]);
+                    let mut ops = vec![meta(&id, set, &[])];
+                    // A ticket filed to wait before any worker claims it (a cause of incomplete
+                    // checks that may go away by itself) keeps waiting until it closes, so no
+                    // worker starts on a fault already seen to have cleared.
+                    let closes = now.plus_seconds(hold);
+                    if ticket
+                        .defer_until
+                        .is_some_and(|until| until > now && until < closes)
+                    {
+                        ops.push(Operation::Update {
+                            id: id.clone(),
+                            set: Some(TicketFields {
+                                defer_until: Some(Some(closes)),
+                                ..TicketFields::default()
+                            }),
+                            add_labels: Vec::new(),
+                            remove_labels: Vec::new(),
+                            set_meta: BTreeMap::new(),
+                            unset_meta: Vec::new(),
+                        });
+                    }
+                    apply(conn, ticket, ops, now)?;
+                    return Ok(false);
                 };
                 if now.seconds_since(since) < hold {
                     return Ok(false);

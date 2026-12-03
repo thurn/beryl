@@ -16,6 +16,17 @@
 //! (`IncompleteReport::holds_tip`). Such a cause keeps `master` from moving, so its ticket is filed
 //! released; a later sighting that holds the tip releases a ticket still waiting for a person.
 //!
+//! A cause the daemon gives no reason for (`IncompleteReason::Unreported`, titled "Checks stay
+//! incomplete") is often gone by the next tip: a machine that ended a command early once, or a
+//! commit that a later landing fixed. Workers claimed such tickets minutes after they were
+//! filed, before any later tip could show the cause gone, and closed three in a row with nothing
+//! to change: a `counts` run that left 32 checks unreported on one machine and passed on the next
+//! tip, and a `client-interface` family that could not be listed at one commit because of a
+//! stale corpus file that the next landing corrected. So its new ticket waits
+//! [`SETTLE_SECONDS`] (`defer_until`) before a worker may claim it, and [`crate::upkeep::clearing`] closes
+//! it meanwhile if the checks report again. The other reasons name a cause that does not go away
+//! by itself, so their tickets can be claimed at once.
+//!
 //! As a second guard, one run (one family's command, on one machine, at one commit) files at
 //! most [`ROUND_LIMIT`] tickets. Each cause past that is a comment on one more ticket, which says
 //! how many causes were left out and lists them.
@@ -45,6 +56,11 @@ pub const ROUND_LIMIT: usize = 5;
 /// How many of a cause's checks its ticket names.
 const LISTED: usize = ignite_core::protocol::hub::INCOMPLETE_LISTED;
 
+/// How long a new ticket for checks left unreported waits before a worker may claim it: the
+/// hour after which a waiting tip counts as stuck, which gives a later tip time to verify the
+/// same checks.
+pub const SETTLE_SECONDS: f64 = super::TIP_WAIT_SECONDS;
+
 /// The label on every ticket for incomplete checks.
 const LABEL: &str = "incomplete";
 
@@ -72,6 +88,8 @@ pub fn incomplete(
     let family = report.check.family();
     let checks = checks_of(report);
     let cause = cause(report, &checks);
+    let settle = (reason(report) == IncompleteReason::Unreported)
+        .then(|| now.plus_seconds(SETTLE_SECONDS));
     let labels = [LABEL.to_owned(), format!("check:{family}")];
     let evidence = format!("{}@{}", report.commit, report.machine);
     // The checks this cause holds back: once each has a result again, the cause has cleared
@@ -93,6 +111,7 @@ pub fn incomplete(
         ),
         metadata: Some(metadata.clone()),
         needs_os: Some(report.platform),
+        defer_until: settle.map(Some),
         ..TicketFields::default()
     };
     let round_labels = [LABEL, labels[1].as_str()];

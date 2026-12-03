@@ -23,7 +23,7 @@ use ignite_core::tipround::{OVERHEAD_SHARE, TipRound};
 use ignite_store::Result;
 use ignite_store::hub::{fleet, fleet_settings, machine_replacement, rows, tickets, tip_rounds};
 
-use super::filing::{CHECKS_KEY, FAULT_KEY, SIGHTED_KEY, strings};
+use super::filing::{BLOCKED_TIPS_KEY, CHECKS_KEY, FAULT_KEY, SIGHTED_KEY, strings};
 use super::platform_wait::{PlatformWait, WAIT_SCOPE_KEY};
 use super::stuck::{self, StuckNow, TIP_WAIT_SECONDS};
 use super::{justiciar, parse_time, regression_stalls, resource_stalls};
@@ -313,7 +313,8 @@ fn unreachable(
     })
 }
 
-/// Every check the fault held back has a result stored after the last sighting.
+/// Every check the fault held back has a result, or for a family that could not be listed a
+/// listing, stored after the last sighting, or a tip the fault held back has since verified.
 fn checks_reported(
     conn: &Connection,
     ticket: &Ticket,
@@ -324,14 +325,50 @@ fn checks_reported(
     if checks.is_empty() {
         return Ok(Verdict::Unwatched);
     }
+    // A verified tip had a result for every check it waited on. So when the fault held a tip
+    // back, that tip or any tip seen after the last sighting verifying shows the checks report
+    // again. Without this, a cause that a later commit fixed stayed open until each named check
+    // stored a new result, which a check served from the result cache never does. A fault that
+    // held no tip names checks a tip does not wait on, so a verified tip says nothing about it.
+    let blocked = strings(&ticket.metadata, BLOCKED_TIPS_KEY);
+    let verified: Option<String> = if blocked.is_empty() {
+        None
+    } else {
+        conn.query_row(
+            "SELECT commit_sha FROM tips WHERE state = 'verified' AND
+             (seen > ?1 OR commit_sha IN (SELECT value FROM json_each(?2)))
+             ORDER BY seen DESC LIMIT 1",
+            params![sighted.to_string(), Value::from(blocked).to_string()],
+            |row| row.get(0),
+        )
+        .optional()?
+    };
+    if let Some(tip) = verified {
+        return Ok(Verdict::Cleared(format!(
+            "tip {tip}, which the fault no longer held back, verified."
+        )));
+    }
     // A fault filed without a platform (an overflow ticket, or a portable check) is cleared by a
     // result on any platform.
     let mut newest = conn.prepare_cached(
         "SELECT max(at) FROM results WHERE check_name = ?1 AND (?2 = '' OR platform = ?2)",
     )?;
+    // `<family>:listing` stands for a family that could not be listed, and no check result ever
+    // has that name: the family listing again is what shows it cleared. The hub stores each new
+    // listing a machine makes. Before this, every ticket for a family that could not be listed
+    // stayed open until a worker closed it by hand, after finding that a later commit had
+    // already fixed the listing.
+    let mut listed = conn.prepare_cached(
+        "SELECT max(l.at) FROM listings l LEFT JOIN machines m ON m.id = l.machine
+         WHERE l.family = ?1 AND (?2 = '' OR m.os = ?2)",
+    )?;
     for check in &checks {
-        let at: Option<String> =
-            newest.query_row(params![check, fault.platform], |row| row.get(0))?;
+        let at: Option<String> = match check.split_once(':') {
+            Some((family, "listing")) => {
+                listed.query_row(params![family, fault.platform], |row| row.get(0))?
+            }
+            _ => newest.query_row(params![check, fault.platform], |row| row.get(0))?,
+        };
         let reported = match at {
             Some(at) => parse_time(&at)? > sighted,
             None => false,

@@ -5,15 +5,18 @@ use std::collections::BTreeSet;
 
 use rusqlite::Connection;
 
+use ignite_core::fakes::FakeClock;
 use ignite_core::ids::{CheckName, Commit, MachineId};
-use ignite_core::protocol::hub::{IncompleteReason, IncompleteReport};
+use ignite_core::protocol::hub::{IncompleteReason, IncompleteReport, TipState, TipVerified};
 use ignite_core::protocol::tickets::Status;
 use ignite_core::traits::Clock;
-use ignite_store::hub;
+use ignite_store::hub::{self, listings, tips};
 
+use super::super::super::Upkeep;
+use super::super::super::clearing::HOLD_SECONDS;
 use super::super::super::filing::{Change, UPKEEP};
 use super::super::super::tests::{all_tickets, comment_count, start, ticket};
-use super::{ROUND_LIMIT, incomplete};
+use super::{ROUND_LIMIT, SETTLE_SECONDS, incomplete};
 
 fn report(check: &str, reason: IncompleteReason, output: &str) -> IncompleteReport {
     IncompleteReport {
@@ -268,4 +271,117 @@ fn a_failed_build_is_filed_open_only_when_the_tip_waits_on_it() {
         (waits.ticket.as_str(), Change::Commented)
     );
     assert_eq!(ticket(&conn, &waits.ticket).status, Status::Open);
+}
+
+/// Runs upkeep passes ten minutes apart for `seconds` and returns the tickets they closed.
+fn passes(conn: &mut Connection, clock: &FakeClock, seconds: f64) -> Vec<String> {
+    let mut upkeep = Upkeep::new(None).unwrap();
+    let mut closed = Vec::new();
+    let mut waited = 0.0;
+    while waited < seconds {
+        clock.advance(600.0);
+        waited += 600.0;
+        closed.extend(upkeep.pass(conn, clock.now()).unwrap().tickets_closed);
+    }
+    closed
+}
+
+/// The `client-interface` family could not be listed at one tip because of a stale corpus file,
+/// which the next landing corrected. A worker claimed the ticket before any later tip listed the
+/// family, and found nothing to do.
+fn unlisted_family() -> IncompleteReport {
+    let mut unlisted = report(
+        "client-interface:listing",
+        IncompleteReason::Unreported,
+        "the family client-interface could not be listed; see /tmp/runs/0179/output.log",
+    );
+    unlisted.holds_tip = true;
+    unlisted.commit = Commit::new("3125fbda").unwrap();
+    unlisted
+}
+
+#[test]
+fn a_cause_with_no_reason_waits_before_a_worker_may_claim_it_and_others_do_not() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let filed = incomplete(&mut conn, UPKEEP, &unlisted_family(), clock.now()).unwrap();
+    let waiting = ticket(&conn, &filed.ticket);
+    assert_eq!(waiting.status, Status::Open);
+    assert_eq!(
+        waiting.defer_until,
+        Some(clock.now().plus_seconds(SETTLE_SECONDS))
+    );
+
+    let mut build = report("b3d:build", IncompleteReason::BuildFailed, "link failed");
+    build.product = Some("b3d".to_owned());
+    build.holds_tip = true;
+    let build_ticket = incomplete(&mut conn, UPKEEP, &build, clock.now()).unwrap();
+    assert_eq!(ticket(&conn, &build_ticket.ticket).defer_until, None);
+}
+
+#[test]
+fn a_family_that_lists_again_closes_its_ticket_with_no_worker_sent() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let filed = incomplete(&mut conn, UPKEEP, &unlisted_family(), clock.now()).unwrap();
+    assert!(passes(&mut conn, &clock, 1_200.0).is_empty());
+
+    // A machine lists the family at a later commit.
+    let at = clock.now().to_string();
+    listings::put(&conn, "client-interface", "h2", "[]", "m-cf83bfb6", &at).unwrap();
+    assert!(passes(&mut conn, &clock, 600.0).is_empty());
+    // The settling wait would have ended during the hour the clear must last; it now lasts
+    // until the ticket closes.
+    let waiting = ticket(&conn, &filed.ticket);
+    assert!(
+        waiting
+            .defer_until
+            .is_some_and(|until| until >= clock.now().plus_seconds(HOLD_SECONDS)),
+        "{:?}",
+        waiting.defer_until
+    );
+    assert_eq!(
+        passes(&mut conn, &clock, HOLD_SECONDS + 600.0),
+        vec![filed.ticket.clone()]
+    );
+    let reason = ticket(&conn, &filed.ticket).close_reason.unwrap();
+    assert!(reason.contains("client-interface:listing"), "{reason}");
+}
+
+#[test]
+fn a_later_tip_verifying_clears_the_checks_a_cause_held_back() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let mut counts = report(
+        "counts:rollouts",
+        IncompleteReason::Unreported,
+        "bench: verifier m-cf83bfb6, calibration at 16ee17a154f2",
+    );
+    counts.attempts = 3;
+    counts.holds_tip = true;
+    let filed = incomplete(&mut conn, UPKEEP, &counts, clock.now()).unwrap();
+    assert!(passes(&mut conn, &clock, 2.0 * HOLD_SECONDS).is_empty());
+
+    clock.advance(60.0);
+    tips::seen(&conn, "1963793e7", clock.now()).unwrap();
+    tips::verified(
+        &conn,
+        &TipVerified {
+            commit: Commit::new("1963793e7").unwrap(),
+            machine: MachineId::new("m-2c8c786b").unwrap(),
+            state: TipState::Verified,
+            regression_passes: None,
+            regression_absences: None,
+            failed_descendant: None,
+            failure: None,
+        },
+        clock.now(),
+    )
+    .unwrap();
+    assert_eq!(
+        passes(&mut conn, &clock, HOLD_SECONDS + 600.0),
+        vec![filed.ticket.clone()]
+    );
+    let reason = ticket(&conn, &filed.ticket).close_reason.unwrap();
+    assert!(reason.contains("tip 1963793e7"), "{reason}");
 }

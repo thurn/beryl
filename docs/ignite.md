@@ -1931,7 +1931,11 @@ Some runs produce no verdict, and Ignite never guesses one:
   A build that failed or was refused is one ticket per product, "Build fails:
   <product>", with the build's output. An invalid manifest entry is one ticket
   per family and message. A command that ended without reporting some of its
-  checks is one ticket per family. A ticket's signature is its cause, so a later
+  checks is one ticket per family. Such a cause is often gone at the next tip,
+  so its ticket waits an hour (`defer_until`) before a worker may claim it. The
+  hub closes any of these tickets once its checks report again: each check has a
+  new result, a family that could not be listed has a new listing, or a tip the
+  cause held back, or a later tip, verifies. A ticket's signature is its cause, so a later
   sighting comments on the open ticket. One run of a family on one machine at
   one commit files at most five tickets; further causes are comments on a single
   "Too many causes" ticket. Only tip verification files these tickets: the
