@@ -15,7 +15,8 @@
 //!   on whatever cores are free. A failure among them is reported as a regression, which files
 //!   its ticket; `master` has already moved and stays. A newer `staging` tip ends them at the
 //!   next family or batch, even with batches under way, since the tip loop starts no round
-//!   until this one ends.
+//!   until this one ends. The exception is a family the platform has owed for a day, which
+//!   runs first and to the end ([`RunPhase::Owed`]).
 //! - The saved split exempts only exact result keys. Required native checks and missing
 //!   listings still hold `master`. Unrun native checks past the budget leave a coverage gap
 //!   so their platform can catch up after promotion.
@@ -234,8 +235,27 @@ impl TipVerifier {
             "ignite: master is at {tip}; running the {} checks past the tip budget",
             split.after.len()
         );
-        let (superseded, runs, elsewhere) =
-            self.run_families(ctx, tip, &split.after, RunPhase::AfterMaster)?;
+        // Families owed for a day run first, and to the end, so that a stream of landings
+        // cannot keep them unverified.
+        let now = ctx.clock.now();
+        let (owed, rest): (Vec<&TipCheck>, Vec<&TipCheck>) = split
+            .after
+            .iter()
+            .partition(|check| scope.overdue(check, now));
+        let (mut runs, mut elsewhere) = (Vec::new(), Elsewhere::new());
+        if !owed.is_empty() {
+            let (_, owed_runs, owed_elsewhere) =
+                self.run_families(ctx, tip, &owed, RunPhase::Owed)?;
+            runs.extend(owed_runs);
+            elsewhere.extend(owed_elsewhere);
+        }
+        let (superseded, rest_runs, rest_elsewhere) = if rest.is_empty() {
+            (None, Vec::new(), Elsewhere::new())
+        } else {
+            self.run_families(ctx, tip, &rest, RunPhase::AfterMaster)?
+        };
+        runs.extend(rest_runs);
+        elsewhere.extend(rest_elsewhere);
         // Until now every check past the budget counted as unrun (see `split_by`).
         let left = unrun(split.after.iter(), &runs, &elsewhere);
         note_elsewhere(tally, &elsewhere);

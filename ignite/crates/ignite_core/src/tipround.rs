@@ -177,6 +177,62 @@ pub struct DeferredPlatform {
     /// deferred (for example, while the platform was off, checks-only or waited).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub families: BTreeSet<String>,
+    /// When each of `families` was first left unverified on this gap. A family with no entry
+    /// (a record written before this field, or a family a returning platform still owes) counts
+    /// as owed for longer than [`OWED_LIMIT_S`].
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub owed_since: BTreeMap<String, Timestamp>,
+}
+
+/// How long a family may stay owed on a platform before its checks past the tip budget run to
+/// the end even when a newer `staging` tip arrives. Without this, families too expensive to fit
+/// the budget were cut short by every new tip: on 2026-12-03 six macOS families (the native
+/// builds, the interface replays, the counts and the daemon's platform tests) had been owed for
+/// two days and about 477 landings.
+pub const OWED_LIMIT_S: f64 = 24.0 * 60.0 * 60.0;
+
+impl DeferredPlatform {
+    /// The families owed for at least [`OWED_LIMIT_S`] at `now`.
+    pub fn overdue(&self, now: Timestamp) -> BTreeSet<&str> {
+        self.families
+            .iter()
+            .filter(|family| {
+                self.owed_since
+                    .get(*family)
+                    .is_none_or(|since| now.seconds_since(*since) >= OWED_LIMIT_S)
+            })
+            .map(String::as_str)
+            .collect()
+    }
+
+    /// `families`, each with how long it has been owed, oldest first: `counts (2 days)`.
+    fn owed_list(&self, now: Timestamp) -> String {
+        let mut owed: Vec<(Option<Timestamp>, &str)> = self
+            .families
+            .iter()
+            .map(|family| (self.owed_since.get(family).copied(), family.as_str()))
+            .collect();
+        owed.sort();
+        owed.iter()
+            .map(|(since, family)| match since {
+                Some(since) => format!("{family} ({})", age(now.seconds_since(*since))),
+                None => format!("{family} (over a day)"),
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+}
+
+/// A duration in whole minutes, hours or days.
+fn age(seconds: f64) -> String {
+    let (count, unit) = if seconds >= 2.0 * 86_400.0 {
+        (seconds / 86_400.0, "days")
+    } else if seconds >= 2.0 * 3_600.0 {
+        (seconds / 3_600.0, "hours")
+    } else {
+        (seconds.max(0.0) / 60.0, "minutes")
+    };
+    format!("{} {unit}", count.floor())
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -193,22 +249,40 @@ pub struct TipCoverage {
     pub platforms: BTreeMap<Os, PlatformVerification>,
     /// Machines on platforms where every registered machine is off.
     pub off_machines: BTreeMap<Os, Vec<String>>,
+    /// Machines on platforms where no registered machine can verify tips: each is off, has sent
+    /// no heartbeat for half an hour, or has a stuck trees drive. Includes `off_machines`.
+    pub unavailable_machines: BTreeMap<Os, Vec<String>>,
 }
 
 impl TipCoverage {
-    pub fn warnings(&self) -> impl Iterator<Item = String> + '_ {
+    /// One line per platform with a gap, naming what keeps it open: the machines that cannot
+    /// run, or the families still owed and for how long.
+    pub fn warnings(&self, now: Timestamp) -> impl Iterator<Item = String> + '_ {
         self.platforms
             .iter()
-            .filter_map(|(platform, verification)| {
+            .filter_map(move |(platform, verification)| {
                 let gap = verification.deferred.as_ref()?;
                 let since = &gap.since;
-                Some(match self.off_machines.get(platform) {
-                    Some(machines) => {
-                        let names = machines.join(", ");
-                        let verb = if machines.len() == 1 { "is" } else { "are" };
-                        format!("{platform} checks have not run since {since}: {names} {verb} off")
-                    }
-                    None => format!("{platform} checks have been unverified since {since}"),
+                let names = |machines: &Vec<String>| {
+                    let verb = if machines.len() == 1 { "is" } else { "are" };
+                    (machines.join(", "), verb)
+                };
+                Some(if let Some(machines) = self.off_machines.get(platform) {
+                    let (names, verb) = names(machines);
+                    format!("{platform} checks have not run since {since}: {names} {verb} off")
+                } else if let Some(machines) = self.unavailable_machines.get(platform) {
+                    let (names, _) = names(machines);
+                    format!(
+                        "{platform} checks have not run since {since}: no {platform} machine \
+                         can verify tips ({names}: off, silent for 30 minutes or stuck)"
+                    )
+                } else if gap.families.is_empty() {
+                    format!("{platform} checks have been unverified since {since}")
+                } else {
+                    format!(
+                        "{platform} checks have been unverified since {since}: owed by {}",
+                        gap.owed_list(now)
+                    )
                 })
             })
     }

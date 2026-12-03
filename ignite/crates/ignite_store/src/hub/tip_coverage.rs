@@ -18,15 +18,17 @@ use crate::{Result, StoreError};
 
 const KEY: &str = "tip_coverage";
 
-fn platforms(conn: &Connection) -> Result<BTreeMap<Os, PlatformVerification>> {
+/// Each platform's stored coverage, without the fleet's machines.
+pub fn platforms(conn: &Connection) -> Result<BTreeMap<Os, PlatformVerification>> {
     Ok(meta::get(conn, KEY)?.unwrap_or_default())
 }
 
-pub fn get(conn: &Connection) -> Result<TipCoverage> {
+pub fn get(conn: &Connection, now: Timestamp) -> Result<TipCoverage> {
     let settings = fleet_settings::settings(conn)?;
     Ok(TipCoverage {
         platforms: platforms(conn)?,
         off_machines: fleet_settings::off_machines(conn, &settings)?,
+        unavailable_machines: fleet_settings::unavailable_machines(conn, &settings, now)?,
     })
 }
 

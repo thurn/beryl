@@ -607,7 +607,14 @@ fn an_active_peer_finishes_its_budget_before_master_and_catches_up_afterward() {
         mac_verifier.round_at(&mac, &tip, Seq(0)).unwrap(),
         TipOutcome::Verified
     );
-    assert!(mac.hub.tip_coverage().unwrap().warnings().next().is_none());
+    assert!(
+        mac.hub
+            .tip_coverage()
+            .unwrap()
+            .warnings(ignite_core::time::Timestamp::EPOCH)
+            .next()
+            .is_none()
+    );
     assert_eq!(
         ran_with_master(&world),
         [
@@ -620,4 +627,95 @@ fn an_active_peer_finishes_its_budget_before_master_and_catches_up_afterward() {
         ]
     );
     server.stop();
+}
+
+/// A family the platform has owed for a day runs past the budget to the end, even when a newer
+/// tip arrives. Families too expensive for the budget were otherwise cut short by every
+/// landing: on 2026-12-03 six macOS families had been owed for two days and about 477
+/// landings. A family owed for less than a day is still left to the newer tip.
+#[test]
+fn a_family_owed_for_a_day_runs_past_a_newer_tip() {
+    use ignite_core::tipround::{DeferredPlatform, PlatformVerification, TipCoverage};
+    use ignite_core::traits::Clock;
+
+    for overdue in [true, false] {
+        let world = World::new();
+        let master = world.master();
+        let mut ctx = world.ctx("m-2");
+        ctx.config.tip.seconds = 150.0 / DEFAULT_TIP_RATE;
+        let native = |family, text, hash| {
+            let mut check = named_check(family, text, hash);
+            check.key.platform = Some(Os::Windows);
+            check
+        };
+        let (within, owed) = (native("unit", "a", 'a'), native("owed", "b", 'b'));
+        *world.work.scoring.lock().unwrap() = Some(Scoring {
+            areas: vec!["src".to_owned()],
+            checks: vec![
+                scored(within.check.as_str(), 9),
+                scored(owed.check.as_str(), 0),
+            ],
+        });
+        world.work.add_landing("tk.33", &["bbbb000"], &["src/b"]);
+        let tip = commit("bbbb000");
+        world.land(&tip);
+        world
+            .work
+            .set_checks(&tip, vec![within.clone(), owed.clone()]);
+        world.hub.set_tip_coverage(TipCoverage {
+            platforms: [(
+                Os::Windows,
+                PlatformVerification {
+                    through: master.clone(),
+                    deferred: Some(DeferredPlatform {
+                        since: master.clone(),
+                        last_good: master.clone(),
+                        families: ["owed".to_owned()].into(),
+                        owed_since: [("owed".to_owned(), world.clock.now())].into(),
+                    }),
+                },
+            )]
+            .into(),
+            ..TipCoverage::default()
+        });
+        let hours = if overdue { 25.0 } else { 23.0 };
+        world.clock.advance(hours * 3600.0);
+        let git = world.git.clone();
+        let moved = tip.clone();
+        world.work.before_batches.lock().unwrap().insert(
+            "owed".to_owned(),
+            Arc::new(move || {
+                if git.tip("master").unwrap() == moved {
+                    git.set_tip("staging", commit("cccc000"));
+                }
+            }),
+        );
+
+        world
+            .verifier()
+            .with_host("windows")
+            .verify(&ctx, &tip)
+            .unwrap();
+
+        assert_eq!(world.master(), tip);
+        let mut expected = vec![(vec![within.check.to_string()], master.clone())];
+        if overdue {
+            expected.push((vec![owed.check.to_string()], tip.clone()));
+        }
+        assert_eq!(ran_with_master(&world), expected, "overdue: {overdue}");
+        let warnings: Vec<String> = world
+            .hub
+            .tip_coverage()
+            .unwrap()
+            .warnings(world.clock.now())
+            .collect();
+        if overdue {
+            assert_eq!(warnings, Vec::<String>::new());
+        } else {
+            assert_eq!(
+                warnings,
+                ["windows checks have been unverified since aaaa000: owed by owed (23 hours)"]
+            );
+        }
+    }
 }

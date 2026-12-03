@@ -3076,7 +3076,13 @@ How a daemon verifies a tip:
   newer tip ends this part of the round before its next family or batch, even
   with batches under way, and the checks not yet run are in the newer tip's set
   instead. An outstanding native check also leaves a coverage gap so its
-  platform can finish it when another verifier moves `master`.
+  platform can finish it when another verifier moves `master`. The gap records
+  when each family became owed. Once a family has been owed for a day
+  (`OWED_LIMIT_S`), its checks past the budget run first and to the end, and no
+  newer tip ends them. Without this, a family too expensive for the budget was
+  cut short by every landing: on 2026-12-03 six macOS families had been owed for
+  two days. `ignite status` names each owed family and how long it has been
+  owed.
 
 - When a required check fails before `master` moves, the round starts no other
   family and stops the batches of the families under way, since the tip can no

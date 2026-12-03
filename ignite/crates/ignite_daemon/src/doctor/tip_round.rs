@@ -15,6 +15,7 @@ pub type GreenAt = Arc<dyn Fn() -> Result<(Commit, usize)> + Send + Sync>;
 /// its time went. With `repository.green` set, a second line says where `green` is.
 pub struct TipRoundSection {
     pub hub: Arc<dyn ignite_core::traits::Hub>,
+    pub clock: Arc<dyn ignite_core::traits::Clock>,
     /// `None` when `repository.green` is unset.
     pub green: Option<GreenAt>,
 }
@@ -33,7 +34,7 @@ impl StatusSection for TipRoundSection {
             Err(error) => format!("the hub did not answer: {error}"),
         }];
         match self.hub.tip_coverage() {
-            Ok(coverage) => lines.extend(coverage.warnings()),
+            Ok(coverage) => lines.extend(coverage.warnings(self.clock.now())),
             Err(error) => lines.push(format!("platform coverage: {error}")),
         }
         if let Some(green) = &self.green {
@@ -63,6 +64,9 @@ mod tests {
     fn section(green: Option<GreenAt>) -> Vec<String> {
         TipRoundSection {
             hub: Arc::new(FakeHub::default()),
+            clock: Arc::new(ignite_core::fakes::FakeClock::new(
+                ignite_core::time::Timestamp::EPOCH,
+            )),
             green,
         }
         .lines()
@@ -83,17 +87,95 @@ mod tests {
                         since: Commit::new("bbb1234").unwrap(),
                         last_good: Commit::new("aaa1234").unwrap(),
                         families: std::collections::BTreeSet::new(),
+                        owed_since: std::collections::BTreeMap::new(),
                     }),
                 },
             )]
             .into(),
             off_machines: [(Os::Windows, vec!["cygnus".to_owned()])].into(),
+            unavailable_machines: [(Os::Windows, vec!["cygnus".to_owned()])].into(),
         });
         assert_eq!(
-            TipRoundSection { hub, green: None }.lines(),
+            TipRoundSection {
+                hub,
+                clock: Arc::new(ignite_core::fakes::FakeClock::new(
+                    ignite_core::time::Timestamp::EPOCH,
+                )),
+                green: None,
+            }
+            .lines(),
             [
                 "none recorded",
                 "windows checks have not run since bbb1234: cygnus is off",
+            ]
+        );
+    }
+
+    fn gap(families: &[(&str, Option<i64>)]) -> ignite_core::tipround::TipCoverage {
+        use ignite_core::config::Os;
+        use ignite_core::time::Timestamp;
+        use ignite_core::tipround::{DeferredPlatform, PlatformVerification, TipCoverage};
+        TipCoverage {
+            platforms: [(
+                Os::Macos,
+                PlatformVerification {
+                    through: Commit::new("ccc1234").unwrap(),
+                    deferred: Some(DeferredPlatform {
+                        since: Commit::new("bbb1234").unwrap(),
+                        last_good: Commit::new("aaa1234").unwrap(),
+                        families: families
+                            .iter()
+                            .map(|(name, _)| (*name).to_owned())
+                            .collect(),
+                        owed_since: families
+                            .iter()
+                            .filter_map(|(name, at)| {
+                                at.map(|at| ((*name).to_owned(), Timestamp::from_millis(at)))
+                            })
+                            .collect(),
+                    }),
+                },
+            )]
+            .into(),
+            ..TipCoverage::default()
+        }
+    }
+
+    /// `ignite status` once named only the gap's first commit, so nobody could tell which
+    /// families kept a platform unverified for days.
+    #[test]
+    fn status_names_each_owed_family_and_how_long_it_has_been_owed() {
+        use ignite_core::time::Timestamp;
+        let day = 86_400_000;
+        let coverage = gap(&[
+            ("counts", Some(0)),
+            ("native-ios", Some(2 * day)),
+            ("native-app", None),
+        ]);
+        assert_eq!(
+            coverage
+                .warnings(Timestamp::from_millis(3 * day))
+                .collect::<Vec<_>>(),
+            [
+                "macos checks have been unverified since bbb1234: owed by native-app (over a day), \
+              counts (3 days), native-ios (24 hours)"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_platform_with_no_machine_that_can_verify_names_its_machines() {
+        use ignite_core::config::Os;
+        use ignite_core::time::Timestamp;
+        let mut coverage = gap(&[]);
+        coverage
+            .unavailable_machines
+            .insert(Os::Macos, vec!["jarvis".to_owned()]);
+        assert_eq!(
+            coverage.warnings(Timestamp::EPOCH).collect::<Vec<_>>(),
+            [
+                "macos checks have not run since bbb1234: no macos machine can verify tips \
+              (jarvis: off, silent for 30 minutes or stuck)"
             ]
         );
     }

@@ -152,7 +152,7 @@ fn route(conn: &mut Connection, request: &Request, now: Timestamp) -> Result<Res
             Ok(Response::json(200, &json!(updated)))
         }
         "/tips/coverage" => {
-            let coverage = tip_coverage::get(conn).map_err(|e| store_failure(&e))?;
+            let coverage = tip_coverage::get(conn, now).map_err(|e| store_failure(&e))?;
             Ok(Response::json(200, &json!(coverage)))
         }
         "/tips/coverage/update" => {

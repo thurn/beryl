@@ -203,7 +203,7 @@ fn an_off_platform_defers_its_checks_then_verifies_the_tip_already_on_master() {
             .hub
             .tip_coverage()
             .unwrap()
-            .warnings()
+            .warnings(ignite_core::time::Timestamp::EPOCH)
             .next()
             .is_none()
     );
@@ -227,6 +227,7 @@ fn a_returning_platform_blames_from_before_the_first_deferral() {
                     since: missed.clone(),
                     last_good: commit("aaaa000"),
                     families: std::collections::BTreeSet::new(),
+                    owed_since: std::collections::BTreeMap::new(),
                 }),
             },
         )]
@@ -285,6 +286,7 @@ fn a_platform_catching_up_from_master_reverts_during_a_stall() {
                     since: tip.clone(),
                     last_good: master.clone(),
                     families: std::collections::BTreeSet::new(),
+                    owed_since: std::collections::BTreeMap::new(),
                 }),
             },
         )]
@@ -342,6 +344,7 @@ fn a_check_that_passed_at_master_reverts_despite_an_older_gap() {
                         since: commit("9999111"),
                         last_good: old.clone(),
                         families: std::collections::BTreeSet::new(),
+                        owed_since: std::collections::BTreeMap::new(),
                     }),
                 },
             )]
@@ -644,6 +647,7 @@ fn passing_families_narrow_a_platform_gap_to_only_unverified_families() {
                     since: commit("9999111"),
                     last_good: old.clone(),
                     families: std::collections::BTreeSet::new(),
+                    owed_since: std::collections::BTreeMap::new(),
                 }),
             },
         )]

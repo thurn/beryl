@@ -114,10 +114,10 @@ pub fn passing(conn: &Connection, ticket: &Ticket) -> Result<Option<Passing>> {
             .iter()
             .all(|check| check.off || matching_pass(check, passes).is_some())
     } else {
-        let coverage = tip_coverage::get(conn)?;
+        let coverage = tip_coverage::platforms(conn)?;
         checks.iter().all(|check| {
             check.off
-                || !coverage.platforms.iter().any(|(os, status)| {
+                || !coverage.iter().any(|(os, status)| {
                     status.deferred.is_some()
                         && check
                             .platform

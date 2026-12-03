@@ -91,6 +91,11 @@ pub(super) enum RunPhase {
     /// (see `sweep`). It yields between batches when the shared candidate changes or
     /// `master` advances to the tip.
     Sweep,
+    /// After `master` moves, the checks of families a platform has owed for a day (see
+    /// [`ignite_core::tipround::OWED_LIMIT_S`]). Like [`RunPhase::AfterMaster`], except that a
+    /// newer `staging` tip does not end it: otherwise the families too expensive for the tip
+    /// budget are cut short by every landing and never verified.
+    Owed,
     /// A release candidate run (see `crate::candidate`): every check of the commit that has no
     /// stored result, with nothing to promote. No newer tip ends it and no failure stops it, so
     /// every family runs to the end.
@@ -101,7 +106,10 @@ impl RunPhase {
     /// Whether the phase runs nothing that `master` waits for, so a failure stops no other
     /// family and nothing draws on the tip reserve.
     fn after_master(self) -> bool {
-        matches!(self, Self::AfterMaster | Self::Sweep | Self::Candidate)
+        matches!(
+            self,
+            Self::AfterMaster | Self::Owed | Self::Sweep | Self::Candidate
+        )
     }
 }
 
@@ -205,7 +213,7 @@ impl Round<'_> {
         {
             return true;
         }
-        let ended = if self.phase == RunPhase::Candidate {
+        let ended = if matches!(self.phase, RunPhase::Candidate | RunPhase::Owed) {
             None
         } else if self.phase == RunPhase::Sweep {
             // `master` reaches the tip only by moving from where the round found it.

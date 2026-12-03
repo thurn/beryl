@@ -387,8 +387,8 @@ fn warning_items(
     now: Timestamp,
 ) -> Result<Vec<(Tone, String)>, ReadError> {
     let settings = fleet_settings::settings(conn)?;
-    let mut found: Vec<_> = tip_coverage::get(conn)?
-        .warnings()
+    let mut found: Vec<_> = tip_coverage::get(conn, now)?
+        .warnings(now)
         .map(|line| (Tone::Amber, esc(&line)))
         .collect();
     found.extend(machine_items(conn, &settings, now)?);

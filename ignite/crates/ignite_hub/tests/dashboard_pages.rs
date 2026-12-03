@@ -752,6 +752,7 @@ fn attention_names_the_first_tip_with_deferred_platform_checks() {
             since: Commit::new("bbb1234").unwrap(),
             last_good: Commit::new("aaa1234").unwrap(),
             families: std::collections::BTreeSet::new(),
+            owed_since: std::collections::BTreeMap::new(),
         }),
     };
     let defer = TipCoverageUpdate {

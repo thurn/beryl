@@ -731,6 +731,7 @@ fn status_sections(base: &Base, parts: &loops::Parts) -> Vec<Box<dyn StatusSecti
         Box::new(LoopsSection(parts.health.clone())),
         Box::new(doctor::TipRoundSection {
             hub: parts.ctx.hub.clone(),
+            clock: parts.ctx.clock.clone(),
             green: green_at(base, parts),
         }),
         Box::new(crate::deploy::ReleaseSection {

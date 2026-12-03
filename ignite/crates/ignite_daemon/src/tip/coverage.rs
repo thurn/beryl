@@ -6,6 +6,7 @@ use ignite_core::config::Os;
 use ignite_core::ids::{CheckName, Commit};
 use ignite_core::protocol::Outcome;
 use ignite_core::protocol::hub::{CachedResult, ResultKey};
+use ignite_core::time::Timestamp;
 use ignite_core::tipround::{
     DeferredPlatform, PlatformVerification, TipBudgetPlan, TipCoverage, TipCoverageUpdate,
 };
@@ -69,6 +70,15 @@ impl<'a> Scope<'a> {
 
     pub fn catch_up_only(&self) -> bool {
         self.only.is_some()
+    }
+
+    /// Whether `check` is this machine's and its family has been owed on this platform's gap
+    /// for at least [`ignite_core::tipround::OWED_LIMIT_S`] at `now`. Such a check runs to
+    /// the end past the tip budget even when a newer tip arrives (see `run_after`).
+    pub fn overdue(&self, check: &TipCheck, now: Timestamp) -> bool {
+        self.catching_up.is_some_and(|(os, gap)| {
+            check.key.platform == Some(os) && gap.overdue(now).contains(check.family.as_str())
+        })
     }
 
     pub fn required(
@@ -305,19 +315,12 @@ impl<'a> Scope<'a> {
                 } => {
                     let deferred = match expected.as_ref().and_then(|prior| prior.deferred.as_ref())
                     {
-                        Some(prior) => DeferredPlatform {
-                            since: prior.since.clone(),
-                            last_good: prior.last_good.clone(),
-                            families: if prior.families.is_empty() || families.is_empty() {
-                                BTreeSet::new()
-                            } else {
-                                prior.families.union(families).cloned().collect()
-                            },
-                        },
+                        Some(prior) => widened(prior, families, ctx.clock.now()),
                         None => DeferredPlatform {
                             since: tip.clone(),
                             last_good: (*last_good).clone(),
                             families: families.clone(),
+                            owed_since: owed_now(families.iter(), ctx.clock.now()),
                         },
                     };
                     if expected.as_ref().is_some_and(|prior| {
@@ -346,6 +349,12 @@ impl<'a> Scope<'a> {
                             Some(DeferredPlatform {
                                 since: gap.since.clone(),
                                 last_good: gap.last_good.clone(),
+                                owed_since: gap
+                                    .owed_since
+                                    .iter()
+                                    .filter(|(family, _)| next_families.contains(*family))
+                                    .map(|(family, since)| (family.clone(), *since))
+                                    .collect(),
                                 families: next_families,
                             }),
                             true,
@@ -368,6 +377,41 @@ impl<'a> Scope<'a> {
             expected = ctx.hub.tip_coverage()?.platforms.remove(&platform);
         }
     }
+}
+
+/// `prior` with `families` added. A family already owed keeps its time, and one newly owed
+/// starts at `now`. An empty set on either side means the whole platform is owed.
+fn widened(
+    prior: &DeferredPlatform,
+    families: &BTreeSet<String>,
+    now: Timestamp,
+) -> DeferredPlatform {
+    let families: BTreeSet<String> = if prior.families.is_empty() || families.is_empty() {
+        BTreeSet::new()
+    } else {
+        prior.families.union(families).cloned().collect()
+    };
+    let mut owed_since = owed_now(families.difference(&prior.families), now);
+    owed_since.extend(
+        prior
+            .owed_since
+            .iter()
+            .filter(|(family, _)| families.contains(*family))
+            .map(|(family, since)| (family.clone(), *since)),
+    );
+    DeferredPlatform {
+        since: prior.since.clone(),
+        last_good: prior.last_good.clone(),
+        families,
+        owed_since,
+    }
+}
+
+fn owed_now<'a>(
+    families: impl Iterator<Item = &'a String>,
+    now: Timestamp,
+) -> BTreeMap<String, Timestamp> {
+    families.map(|family| (family.clone(), now)).collect()
 }
 
 enum CoverageChange<'a> {

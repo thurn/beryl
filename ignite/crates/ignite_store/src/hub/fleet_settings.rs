@@ -125,21 +125,36 @@ pub fn unavailable_platforms(
     settings: &FleetSettings,
     now: Timestamp,
 ) -> Result<BTreeSet<Os>> {
+    Ok(unavailable_machines(conn, settings, now)?
+        .into_keys()
+        .collect())
+}
+
+/// The machines of each platform in [`unavailable_platforms`], sorted by name.
+pub fn unavailable_machines(
+    conn: &Connection,
+    settings: &FleetSettings,
+    now: Timestamp,
+) -> Result<BTreeMap<Os, Vec<String>>> {
     let stuck = storage_stuck_map(conn)?;
     let mut available = BTreeSet::new();
-    let mut registered = BTreeSet::new();
+    let mut registered: BTreeMap<Os, Vec<String>> = BTreeMap::new();
     for machine in fleet::machines(conn)? {
         let os = match machine.os.as_str() {
             "macos" => Os::Macos,
             "windows" => Os::Windows,
             _ => continue,
         };
-        registered.insert(os);
         if machine_online_and_active(&machine, settings, &stuck, now) {
             available.insert(os);
         }
+        registered.entry(os).or_default().push(machine.name);
     }
-    Ok(registered.difference(&available).copied().collect())
+    registered.retain(|os, machines| {
+        machines.sort();
+        !available.contains(os)
+    });
+    Ok(registered)
 }
 
 /// Platforms that can run checks but have no online active verifier.
