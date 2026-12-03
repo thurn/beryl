@@ -1144,6 +1144,15 @@ recordings do not show them.
   the card joins their hand. The companion line gives way to the player's
   ordinary title (\_IBqPx0gcag 5:05.0, \_IBqPx0gcag 5:07.0, WCknTZNbraE
   22:32.5).
+- **The failure notice.** When something fails that the player should know
+  about, one line in a small dark panel with a red rim appears at the middle of
+  the screen's top edge, on every screen: "The game stopped." with a Resume
+  button, "A saved game could not be restored.", "Could not save. Check disk
+  space." or "Settings were reset." It is not a prompt and blocks nothing else
+  on the screen. It stays until the player taps it or another failure replaces
+  it. On a phone it takes a band of its own above the screen, so it covers no
+  control. It is built from the panel of the word that refuses a click at
+  sorcery speed.
 - **The opponent's draws and discards.** A card the opponent draws flies face
   down from their library to their hand, as long as any card flies and never
   spinning round on the way. One they discard flies to their graveyard and turns

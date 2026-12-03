@@ -15,6 +15,8 @@ use kit_base::data::Data;
 pub enum Input {
     /// Validated tuning data from the host.
     Data(Arc<Data>),
+    /// Something failed that the player is told about with the failure notice.
+    Failure(super::Failure),
     /// The host could not validate an edit. The last valid tuning remains active.
     DataError(String),
     /// A view from the session, boxed because it is far larger than every other input.

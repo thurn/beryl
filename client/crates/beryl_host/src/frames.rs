@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use app_client::Client;
 use app_client::Input;
-use app_client::command::Request;
+use app_client::command::{Reply, Request};
 use app_client::settings::Graphics;
 use beryl_render::{Readback, Renderer};
 use kit_frame::frame::{Frame, Wake};
@@ -364,6 +364,9 @@ impl<T: Ticks> FrameLoop<T> {
         match stamped {
             Some(stamped) => self.feed.stamped_input(&input, stamped),
             None => self.feed.input(&input),
+        }
+        if let Input::Reply(Reply::Done(Err(error))) = &input {
+            self.feed.failed(error);
         }
         self.client.handle(input);
         self.cpu.session_input_ns += started.map_or(0, elapsed);

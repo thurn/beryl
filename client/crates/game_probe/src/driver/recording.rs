@@ -13,6 +13,10 @@ pub const OPEN: &str = "beryl-client-open";
 /// payload is an array of the names.
 pub const RECORDINGS: &str = "beryl-client-recordings";
 
+/// The event that a story holds to give the client a failure (`Input::Failure`) once its
+/// screen is shown. Its payload is the failure's name (`Failure::name`).
+pub const FAILURE: &str = "beryl-client-failure";
+
 /// Whether the session follows `update` with its next view unasked, because the game plays on
 /// without the viewer, as the fixture transport's `playsOn` says.
 #[must_use]

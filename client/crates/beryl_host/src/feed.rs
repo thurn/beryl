@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use app_client::Client;
 use app_client::Input;
-use app_client::command::Request;
+use app_client::command::{Request, SessionError};
 use beryl_render::Picture;
 use kit_frame::frame::Wake;
 
@@ -26,6 +26,11 @@ pub trait Feed {
     fn stamped_input(&mut self, input: &Input, _stamped: Instant) {
         self.input(input);
     }
+
+    /// Sees the error of each `Reply::Done` the session refused or could not carry out, before
+    /// the client is given the reply. The client raises no notice for it, so this is where an
+    /// app writes it down.
+    fn failed(&mut self, _error: &SessionError) {}
 
     /// Called on a tick before the frame is made, with the client's clock.
     fn before(&mut self, _client: &mut Client, _clock: u64) {}

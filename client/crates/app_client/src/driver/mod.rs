@@ -637,6 +637,9 @@ impl Page {
             }
             self.give(Input::Agents(agents));
         }
+        for failure in self.recording.failures() {
+            self.give(Input::Failure(failure));
+        }
         self.render();
     }
 

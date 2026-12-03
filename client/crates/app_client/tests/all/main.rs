@@ -36,6 +36,7 @@ mod drawn;
 mod driver;
 mod elements;
 mod faces;
+mod failure_notice;
 mod flat_layer;
 mod flat_text;
 mod game_compact;

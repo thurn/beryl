@@ -7,7 +7,7 @@ pub use element::Element;
 pub use kit_probe::driver::{
     Action, Duration, KeyChord, Moment, Name, Offset, ParseError, key_code, point,
 };
-pub use recording::{OPEN, RECORDINGS, plays_on};
+pub use recording::{FAILURE, OPEN, RECORDINGS, plays_on};
 
 /// How long after the table comes to rest a recorded reply is given.
 pub const REPLY_DELAY: Duration = Duration::from_millis(400);

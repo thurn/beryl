@@ -31,6 +31,7 @@ use crate::places::{checkout, frames_dir, now_ms};
 use crate::session::{self, Commands, Live};
 use crate::settings::Saver;
 
+mod failures;
 mod game;
 pub mod journal;
 mod saved;
@@ -246,6 +247,10 @@ impl Feed for AppFeed {
 
     fn input(&mut self, input: &Input) {
         self.seen_input(input, None);
+    }
+
+    fn failed(&mut self, error: &beryl_protocol::SessionError) {
+        failures::refused(error);
     }
 
     fn stamped_input(&mut self, input: &Input, stamped: std::time::Instant) {
@@ -581,7 +586,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
         .map(crate::options::drive_script)
         .transpose()?;
     let slow_gpu = options.slow_gpu.unwrap_or_default();
-    let (settings, saver) = saved::player_settings(options);
+    let (settings, saver, unread) = saved::player_settings(options);
     let telemetry = telemetry::Hooks::for_run(options, settings.as_ref());
     let data = crate::data::embedded()?;
     #[cfg(feature = "tools")]
@@ -614,9 +619,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
     };
     let mut client = Client::new(data, Config::LARGEST);
     client.handle(Input::Stories(story_sources()));
-    if let Some(settings) = settings {
-        client.handle(Input::Settings(settings));
-    }
+    failures::hand_over(&mut client, settings, unread);
     // A tools build lists the recordings, so its start screen offers the testing screen.
     #[cfg(feature = "tools")]
     match beryl_inspect::recordings::listed() {

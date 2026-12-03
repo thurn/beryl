@@ -16,7 +16,7 @@ use crate::client;
 use app_screens::screens::bug_report;
 use app_screens::screens::settings::Message as SettingsMessage;
 use app_screens::screens::testing::playground::Card;
-use client::{Reply, SessionCommand};
+use client::{Failure, Reply, SessionCommand};
 use kit_ui::element::Action;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use game_hud::navigation::{Screen, Sheet};
-use game_probe::driver::{OPEN, RECORDINGS};
+use game_probe::driver::{FAILURE, OPEN, RECORDINGS};
 
 /// One recording's messages for one seat: the session's views, as `game-update` events, and
 /// its responses to commands. Other events are ignored.
@@ -125,6 +125,27 @@ impl Recording {
             .filter_map(|message| match message {
                 FixtureMessage::Event { event, payload } if event == ipc::TABLE_LOBBY => {
                     LobbyUpdate::deserialize(payload).ok()
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The failures its `FAILURE` events name, in order.
+    ///
+    /// # Panics
+    ///
+    /// When a `FAILURE` event names no failure.
+    #[must_use]
+    pub fn failures(&self) -> Vec<Failure> {
+        (self.0.iter())
+            .filter_map(|message| match message {
+                FixtureMessage::Event { event, payload } if event == FAILURE => {
+                    let name = payload.as_str().unwrap_or_default();
+                    Some(
+                        Failure::named(name)
+                            .unwrap_or_else(|| panic!("{FAILURE} names no failure: {name:?}")),
+                    )
                 }
                 _ => None,
             })

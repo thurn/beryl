@@ -1,44 +1,55 @@
 //! The settings the player saved, the writer that saves their changes, and the data folders.
 
+use app_client::Failure;
+
 use crate::options::Options;
 use crate::settings::{self, Saver};
+use app_client::settings::Settings;
 
 /// The player's saved settings and the writer of their changes, in a live game the viewer
 /// plays, with `--tier` in place of the saved graphics setting. It goes in the settings the
 /// client holds, so that the settings the client asks to save never carry the other value back
-/// to the frame loop.
+/// to the frame loop. The failure is `SettingsReset` when the saved settings could not be read.
 pub(super) fn player_settings(
     options: &Options,
-) -> (Option<app_client::settings::Settings>, Option<Saver>) {
-    let (mut settings, saver) = saved_settings(options);
+) -> (Option<Settings>, Option<Saver>, Option<Failure>) {
+    let (mut settings, saver, failure) = saved_settings(options);
     if let Some(graphics) = options.graphics {
         settings.get_or_insert_default().graphics = graphics;
     }
-    (settings, saver)
+    (settings, saver, failure)
 }
 
 /// The player's saved settings and the writer of their changes, in a live game the viewer
 /// plays. A replayed recording, a resumed replay file and a game `--agent` plays start from
 /// the defaults and save nothing, so that a test's or an agent's run never changes the
-/// player's settings.
-fn saved_settings(options: &Options) -> (Option<app_client::settings::Settings>, Option<Saver>) {
+/// player's settings. Settings that cannot be read are journaled, the defaults apply, and the
+/// failure is `SettingsReset`, which the client shows once it exists.
+fn saved_settings(options: &Options) -> (Option<Settings>, Option<Saver>, Option<Failure>) {
     #[cfg(feature = "tools")]
     if options.fixture.is_some() {
-        return (None, None);
+        return (None, None, None);
     }
     if options.agent.is_some() || options.replay.is_some() {
-        return (None, None);
+        return (None, None, None);
     }
     let Some(dir) =
         beryl_shell::Dirs::for_installed_app(beryl_shell::Profile::current()).map(|dirs| dirs.data)
     else {
-        return (None, None);
+        return (None, None, None);
     };
-    let settings = settings::load(&dir).unwrap_or_else(|error| {
-        eprintln!("beryl: the saved settings could not be read, so the defaults apply: {error}");
-        None
-    });
-    (settings, Some(Saver::start(dir)))
+    let (settings, failure) = match settings::load(&dir) {
+        Ok(settings) => (settings, None),
+        Err(error) => {
+            beryl_session::journal::warn(
+                "settings",
+                "the saved settings could not be read, so the defaults apply",
+                serde_json::json!({ "error": error }),
+            );
+            (None, Some(Failure::SettingsReset))
+        }
+    };
+    (settings, Some(Saver::start(dir)), failure)
 }
 
 /// The web app's folders for the profile `BERYL_PROFILE` names, so that the two apps share

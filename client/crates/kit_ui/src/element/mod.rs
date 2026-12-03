@@ -393,6 +393,8 @@ pub mod floats {
     pub const REFUSAL: FloatId = FloatId(38);
     /// A failed reload of the developer tuning files.
     pub const DATA_ERROR: FloatId = FloatId(39);
+    /// The failure notice at the top of the screen (`Client::show_failure`).
+    pub const FAILURE: FloatId = FloatId(47);
     /// One row of named counters for each player.
     pub const PLAYER_COUNTERS: [FloatId; 2] = [FloatId(44), FloatId(45)];
     /// The number of spells and abilities in a deep stack.

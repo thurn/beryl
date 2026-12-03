@@ -255,3 +255,30 @@ fn an_enabled_fps_monitor_draws_a_still_screen_until_switched_off() {
     assert!(frames.tick(63 * INTERVAL, &mut draw).is_some());
     assert_eq!(frames.next_wake(63 * INTERVAL), Wake::Never);
 }
+
+/// A feed that keeps the errors the frame loop hands to `Feed::failed`.
+struct Failed(std::rc::Rc<std::cell::RefCell<Vec<app_client::command::SessionError>>>);
+
+impl beryl_host::Feed for Failed {
+    fn failed(&mut self, error: &app_client::command::SessionError) {
+        self.0.borrow_mut().push(error.clone());
+    }
+}
+
+/// A command the session refused reaches the feed, which journals it, and the client shows no
+/// failure notice for it.
+#[test]
+fn a_refused_command_reaches_the_feed_and_shows_no_notice() {
+    use app_client::command::{Reply, SessionError};
+    let seen = std::rc::Rc::default();
+    let mut frames = FrameLoop::new(client(), TestTicks::default())
+        .with_feed(Box::new(Failed(std::rc::Rc::clone(&seen))));
+    frames.handle(Input::Reply(Reply::Done(Ok(()))));
+    frames.handle(Input::Reply(Reply::Done(Err(SessionError::NotDeciding))));
+    assert_eq!(*seen.borrow(), vec![SessionError::NotDeciding]);
+    let frame = frames.client().frame(INTERVAL);
+    assert!(
+        !(frame.resolved.iter()).any(|element| frame.name(element.name) == "failure notice"),
+        "a refusal raises no notice"
+    );
+}

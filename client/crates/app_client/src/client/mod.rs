@@ -9,8 +9,10 @@ mod data;
 mod editing;
 mod event;
 mod explain;
+mod failure;
 pub(crate) use crate::command::{Reply, Request, SessionCommand};
 pub use event::Input;
+pub use failure::Failure;
 mod card_input;
 mod features;
 pub use features::{FeatureInfo, composed_features, registered_features};
@@ -175,6 +177,7 @@ impl Client {
         match input {
             Input::Data(data) => self.set_data(data),
             Input::DataError(_) => self.show_data_error(),
+            Input::Failure(failure) => self.show_failure(failure),
             Input::Update(update) => self.take_game_update(update),
             Input::Reply(Reply::CardSearch(text, hits)) => self.take_token_hits(text, hits),
             Input::Reply(Reply::TableAct(reply)) => self.take_table_reply(reply),
@@ -227,6 +230,7 @@ impl Client {
                 let list = FaceList::from_records(&records);
                 self.show.faces_mut().replace(list);
             }
+            // A refusal raises no notice: the host journals it (`Feed::failed`).
             Input::Reply(_) | Input::Nudge => {}
         }
         self.follow_entry();
@@ -517,6 +521,7 @@ impl Client {
         }
         self.layer.resize(window);
         self.place_data_error();
+        self.place_failure();
         self.refresh_frame_rates();
         self.show_gear();
         self.prepare_resized();

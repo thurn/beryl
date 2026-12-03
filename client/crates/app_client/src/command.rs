@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+pub use beryl_protocol::SessionError;
 use beryl_protocol::ipc::decks::{CardSearchHit, DeckImportReply, DeckImportRequest, SavedDeck};
 use beryl_protocol::ipc::{
     ChooseRequest, LobbyChange, LobbyUpdate, SavedTable, TableActReply, TableLink, TableRefused,
@@ -10,7 +11,7 @@ use beryl_protocol::ipc::{
 };
 use beryl_protocol::prompt::{ClickReply, ClickRequest};
 use beryl_protocol::protocol::{Answer, Side, TableAction};
-use beryl_protocol::{DecisionId, SessionError, SessionId, StartRequest, StopsSetting};
+use beryl_protocol::{DecisionId, SessionId, StartRequest, StopsSetting};
 
 use crate::settings::Settings;
 use app_screens::screens::testing::playground::Card;

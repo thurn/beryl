@@ -1,0 +1,11 @@
+story feature 393x852 phone
+safe 59 0 34 0
+// The saved settings could not be read on a phone: the notice over the start screen.
+feature start
+replay
+placeholder-faces
+
+message {"kind":"response","command":"list_agents","value":[{"description":"Guesses at the cards it cannot see, thinking seconds a move","name":"pimc72-hidden-30m-anchor","title":"Deep Searcher"}]}
+message {"kind":"event","event":"beryl-client-open","payload":"start"}
+message {"kind":"event","event":"beryl-client-failure","payload":"settings-reset"}
+view {"session":1,"view":{"battlefield":[],"events":[],"players":{"opponent":{"emblems":[],"graveyard":[],"landsPlayed":0,"library":[],"life":20,"mana":{"black":0,"blue":0,"colorless":0,"green":0,"red":0,"white":0},"mulligan":"kept","mulligans":0},"you":{"emblems":[],"graveyard":[],"landsPlayed":0,"library":[],"life":20,"mana":{"black":0,"blue":0,"colorless":0,"green":0,"red":0,"white":0},"mulligan":"kept","mulligans":0}},"script":{"beats":[],"reset":{"abilities":[]},"timing":[]},"stack":[],"status":{"kind":"free"},"stops":{"fullControl":false,"theirs":[],"yours":[]},"turn":{"active":"you","flipWinner":null,"number":0,"ownNumber":0,"priority":null,"starting":null,"step":"untap"},"undone":false}}

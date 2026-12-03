@@ -58,6 +58,7 @@ impl Client {
         if self.fps_monitor_enabled() && window.size_class == Some(SizeClass::Compact) {
             window.safe_area.top += size::FPS_MONITOR_BAND;
         }
+        window.safe_area.top += self.failure_band();
         window
     }
 

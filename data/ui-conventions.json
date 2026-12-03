@@ -2549,6 +2549,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "The failure notice",
+      "rule": "When something fails that the player should know about, one line in a small dark panel with a red rim appears at the middle of the screen's top edge, on every screen: \"The game stopped.\" with a Resume button, \"A saved game could not be restored.\", \"Could not save. Check disk space.\" or \"Settings were reset.\" It is not a prompt and blocks nothing else on the screen. It stays until the player taps it or another failure replaces it. On a phone it takes a band of its own above the screen, so it covers no control. It is built from the panel of the word that refuses a click at sorcery speed."
+    },
+    {
+      "kind": "not-seen",
       "name": "The opponent's draws and discards",
       "rule": "A card the opponent draws flies face down from their library to their hand, as long as any card flies and never spinning round on the way. One they discard flies to their graveyard and turns face up on the way, as their spells do. Only the player's own are seen."
     },
