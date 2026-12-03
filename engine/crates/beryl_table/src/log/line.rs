@@ -395,11 +395,7 @@ fn game(action: &Action, summary: &Summary, names: &Cards<'_>) -> Msg {
             on_top,
             elsewhere,
             ..
-        } => Msg::literal(crate::assist::text::flow_summary(
-            *flow,
-            on_top.len(),
-            elsewhere.len(),
-        )),
+        } => crate::assist::text::flow_summary(*flow, on_top.len(), elsewhere.len()),
         Action::Undo { .. } => Msg::table_undid(),
         Action::Rewind { to } => Msg::table_rewound(i64::from(*to)),
         Action::Batch { actions } if paired_rolls(actions) => sentences(

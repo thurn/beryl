@@ -15,10 +15,10 @@ fn each_seat_can_preview_apply_and_undo_combat() {
     assert!(game.table_view(HOST).proposals.is_empty());
     game.accept(HOST, Action::NextTurn {});
     assert!(game.table_view(HOST).proposals.is_empty());
-    assert_eq!(game.proposal(GUEST).title, "Turn upkeep");
+    assert_eq!(english(&game.proposal(GUEST).title), "Turn upkeep");
     game.accept(HOST, Action::NextTurn {});
     assert!(game.table_view(GUEST).proposals.is_empty());
-    assert_eq!(game.proposal(HOST).title, "Turn upkeep");
+    assert_eq!(english(&game.proposal(HOST).title), "Turn upkeep");
 
     game.accept(
         HOST,
@@ -27,14 +27,14 @@ fn each_seat_can_preview_apply_and_undo_combat() {
         },
     );
     game.arrow(HOST, "Grizzly Bears", Target::Player(GUEST));
-    assert_eq!(game.proposal(HOST).title, "Combat");
+    assert_eq!(english(&game.proposal(HOST).title), "Combat");
     assert!(game.table_view(GUEST).proposals.is_empty());
     game.accept(GUEST, switch(Assist::Combat, true));
     let before_block = game.proposal(GUEST).clone();
     let advance = before_block
         .lines
         .iter()
-        .find(|line| line.text == "Go to end of combat")
+        .find(|line| english(&line.text) == "Go to end of combat")
         .unwrap();
     game.answer(
         GUEST,
@@ -79,13 +79,13 @@ fn each_seat_can_preview_apply_and_undo_combat() {
         proposed
             .lines
             .iter()
-            .any(|line| line.text == "Runeclaw Bear dies" && line.whose == Side::You)
+            .any(|line| english(&line.text) == "Runeclaw Bear dies" && line.whose == Side::You)
     );
     assert!(
         proposed
             .lines
             .iter()
-            .any(|line| line.text == "Grizzly Bears dies" && line.whose == Side::Opponent)
+            .any(|line| english(&line.text) == "Grizzly Bears dies" && line.whose == Side::Opponent)
     );
     assert_eq!(
         game.guest.answer(Answer::ApplyProposal {
@@ -98,7 +98,7 @@ fn each_seat_can_preview_apply_and_undo_combat() {
 
     game.accept(GUEST, switch(Assist::Combat, false));
     assert!(game.table_view(GUEST).proposals.is_empty());
-    assert_eq!(game.proposal(HOST).title, "Combat");
+    assert_eq!(english(&game.proposal(HOST).title), "Combat");
     game.accept(
         HOST,
         Action::ClearArrows {
@@ -233,11 +233,16 @@ fn only_the_eligible_seat_can_click_a_concession_nudge() {
     let labels = &game.table_view(GUEST).labels;
     assert_eq!(labels.len(), 1);
     assert_eq!(labels[0].on, TargetRef::Player { player: Side::You });
-    assert_eq!(labels[0].text, "Concede");
+    assert_eq!(english(&labels[0].text), "Concede");
     let answer = Answer::ApplyLabel { id: labels[0].id };
     assert_eq!(game.host.answer(answer.clone()), Err(Refusal::Stale));
     assert!(replay(&game.path).0.game_match.in_game);
     game.answer(GUEST, answer, true);
     assert!(!replay(&game.path).0.game_match.in_game);
     assert!(game.table_view(GUEST).labels.is_empty());
+}
+
+/// What a player reads for a message.
+fn english(message: &beryl_messages::Msg) -> String {
+    beryl_words::Words::english().format(message)
 }

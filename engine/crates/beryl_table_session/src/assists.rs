@@ -151,11 +151,10 @@ impl Assists {
                 id: pending.id,
                 revision: pending.revision,
                 title: match pending.proposal.assist {
-                    Assist::TurnUpkeep => "Turn upkeep",
-                    Assist::Combat => "Combat",
+                    Assist::TurnUpkeep => Msg::table_assist_title_upkeep(),
+                    Assist::Combat => Msg::table_assist_title_combat(),
                     _ => unreachable!("only upkeep and combat offer proposals"),
-                }
-                .into(),
+                },
                 lines: pending
                     .proposal
                     .lines
@@ -163,7 +162,7 @@ impl Assists {
                     .zip(&pending.line_ids)
                     .map(|(line, &id)| ProposalLine {
                         id,
-                        text: Msg::literal(line.text.clone()),
+                        text: line.text.clone(),
                         whose: viewer.side(line.whose),
                         on: line.on,
                     })
@@ -191,7 +190,7 @@ impl Assists {
                 Some(LabelView {
                     id: *id,
                     on,
-                    text: Msg::literal(label.text.clone()),
+                    text: label.text.clone(),
                 })
             })
             .collect();

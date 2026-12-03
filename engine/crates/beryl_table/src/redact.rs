@@ -2,6 +2,8 @@
 
 use std::collections::BTreeSet;
 
+use beryl_messages::Msg;
+
 use crate::action::Selection;
 use crate::change::{ObjectEdit, TableEdit};
 use crate::state::{AbilityMarker, Card, LineVisibility, Object, ObjectId, Proposal};
@@ -49,8 +51,13 @@ fn redact_proposal(proposal: &mut Proposal, table: &Table, seat: Seat, names: &H
         match line.visibility {
             LineVisibility::Public => {}
             LineVisibility::KnownObject(id) if knows(table, id, seat) => {}
-            LineVisibility::KnownObject(_) => line.text.clear(),
-            LineVisibility::Unstructured => names.redact_text(&mut line.text),
+            LineVisibility::KnownObject(_) => line.text = Msg::default(),
+            LineVisibility::Unstructured => {
+                // Only a proposal recorded before ids existed is unstructured, and it is a literal.
+                if let Msg::Literal(text) = &mut line.text {
+                    names.redact_text(text);
+                }
+            }
         }
         for action in &mut line.actions {
             redact_action(action, table, table, seat, names, &BTreeSet::new());

@@ -9,6 +9,7 @@ use beryl_link::guest::{self, Event, Guest};
 use beryl_link::host::Sender;
 use beryl_link::wire::Hello;
 use beryl_link::{Link, LinkError, PING_INTERVAL};
+use beryl_messages::Msg;
 use beryl_protocol::ipc::{
     LobbyUpdate, SavedTable, TABLE_LINK, TABLE_LOBBY, TableAnswerRequest, TableLobbyRequest,
     TableRequest,
@@ -40,7 +41,7 @@ pub(super) type EmitEvent = Arc<dyn Fn(TableEvent) + Send + Sync>;
 #[derive(Debug, PartialEq)]
 pub enum TableEvent {
     Link(LinkState),
-    Error(String),
+    Error(Msg),
     Lobby(LobbyUpdate),
 }
 
@@ -332,7 +333,7 @@ impl TableSessions {
         let first = match events.recv() {
             Ok(event @ (Event::Joined { .. } | Event::Resumed { .. })) => event,
             Ok(Event::Mismatch(reason)) => {
-                (self.emit_event)(TableEvent::Error(reason.clone()));
+                (self.emit_event)(TableEvent::Error(Msg::literal(reason.clone())));
                 return Err(LinkError::Refused(reason));
             }
             Ok(Event::Failed(error)) if error != LinkError::Closed => return Err(error),

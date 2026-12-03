@@ -724,7 +724,7 @@ mod tests {
                         return view;
                     }
                 }
-                Input::TableError(reason) => panic!("{reason}"),
+                Input::TableError(reason) => panic!("{}", MsgText(&reason)),
                 _ => {}
             }
         }

@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use beryl_card_store::Face;
+use beryl_messages::Msg;
 
 use crate::action::{Adjustment, Destination, Flow as FlowKind, Position, Selection};
 use crate::state::{ObjectId, Zone};
@@ -344,19 +345,18 @@ fn validate_flow(
     Ok(())
 }
 
-/// Formats the public summary for a validated library flow.
+/// Names the public summary for a validated library flow.
 #[must_use]
-pub fn flow_line(flow: Flow, choice: &FlowChoice) -> String {
+pub fn flow_line(flow: Flow, choice: &FlowChoice) -> Msg {
     flow_summary(flow.kind(), choice.on_top.len(), choice.elsewhere.len())
 }
 
-pub(crate) fn flow_summary(flow: FlowKind, top: usize, elsewhere: usize) -> String {
-    let count = top + elsewhere;
+pub(crate) fn flow_summary(flow: FlowKind, top: usize, elsewhere: usize) -> Msg {
+    let number = |count: usize| i64::try_from(count).unwrap_or(i64::MAX);
+    let count = number(top + elsewhere);
     match flow {
-        FlowKind::Scry => format!("Scried {count}: {top} on top, {elsewhere} on the bottom"),
-        FlowKind::Surveil => {
-            format!("Surveilled {count}: {top} on top, {elsewhere} in the graveyard")
-        }
-        FlowKind::LookAtTop => format!("Looked at {count}: {top} on top"),
+        FlowKind::Scry => Msg::table_assist_scried(count, number(top), number(elsewhere)),
+        FlowKind::Surveil => Msg::table_assist_surveilled(count, number(top), number(elsewhere)),
+        FlowKind::LookAtTop => Msg::table_assist_looked(count, number(top)),
     }
 }

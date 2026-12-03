@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use beryl_messages::Msg;
 use beryl_table::action::{Adjustment, Destination, Portion, Position, Selection};
 use beryl_table::change::{Edit, TableEdit};
 use beryl_table::log::line;
@@ -187,7 +188,7 @@ fn proposal_text_and_actions_obey_the_same_visibility_as_the_table() {
         ]
         .into_iter()
         .map(|visibility| Line {
-            text: format!("Remember {}", name.to_uppercase()),
+            text: Msg::literal(format!("Remember {}", name.to_uppercase())),
             visibility,
             whose: HOST,
             on: true,
@@ -252,7 +253,7 @@ fn public_labels_survive_a_hidden_card_with_the_same_name() {
     table.proposals.push(Proposal {
         assist: Assist::TurnUpkeep,
         lines: vec![Line {
-            text: "Add a charge counter".into(),
+            text: Msg::literal("Add a charge counter"),
             visibility: LineVisibility::Public,
             whose: HOST,
             on: true,

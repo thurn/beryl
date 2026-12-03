@@ -185,7 +185,7 @@ pub struct LogLine {
 pub struct ProposalView {
     pub id: u32,
     pub revision: u32,
-    pub title: String,
+    pub title: Msg,
     pub lines: Vec<ProposalLine>,
 }
 

@@ -17,6 +17,10 @@ pub(crate) type Bundle = FluentBundle<FluentResource>;
 /// `beryl_messages` generates its ids from.
 pub(crate) const ENGLISH: &[(&str, &str)] = &[
     (
+        "errors-table.ftl",
+        include_str!("../../../../data/words/en-US/errors-table.ftl"),
+    ),
+    (
         "errors.ftl",
         include_str!("../../../../data/words/en-US/errors.ftl"),
     ),
@@ -59,6 +63,10 @@ pub(crate) const ENGLISH: &[(&str, &str)] = &[
     (
         "screens.ftl",
         include_str!("../../../../data/words/en-US/screens.ftl"),
+    ),
+    (
+        "table-assists.ftl",
+        include_str!("../../../../data/words/en-US/table-assists.ftl"),
     ),
     (
         "table-labels.ftl",

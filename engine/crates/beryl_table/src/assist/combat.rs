@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use beryl_card_store::facts;
+use beryl_messages::{Arg, Msg};
 
 use crate::action::{Adjustment, Destination, Position, Selection};
 use crate::assist::{Assist, Line, Proposal, enabled};
@@ -275,7 +276,7 @@ impl<'a> Combat<'a> {
             let lost = damage.min(counter(card, "loyalty"));
             if lost > 0 {
                 lines.push(line(
-                    format!("{} loses {lost} loyalty", name(card)),
+                    Msg::table_assist_loses_loyalty(name(card), i64::from(lost)),
                     card.controller,
                     LineVisibility::KnownObject(card.id),
                     Action::Counter {
@@ -295,13 +296,13 @@ impl<'a> Combat<'a> {
             }
         }
         for (&seat, &loss) in &self.losses {
-            lines.push(life_line(seat, "loses", loss, -loss));
+            lines.push(life_line(seat, Msg::table_assist_seat_loses, loss, -loss));
         }
         for (&seat, &gain) in &self.gains {
-            lines.push(life_line(seat, "gains", gain, gain));
+            lines.push(life_line(seat, Msg::table_assist_seat_gains, gain, gain));
         }
         lines.push(line(
-            "Go to end of combat".into(),
+            Msg::table_assist_end_of_combat(),
             self.table.active,
             LineVisibility::Public,
             Action::Phase {
@@ -316,7 +317,7 @@ impl<'a> Combat<'a> {
         let selection = select(card.id);
         let (text, action) = if creature.dead {
             (
-                format!("{} dies", name(card)),
+                Msg::table_assist_dies(name(card)),
                 Action::Move {
                     selection,
                     to: Destination::Zone(Zone::Graveyard(card.owner)),
@@ -331,7 +332,7 @@ impl<'a> Combat<'a> {
                 return None;
             }
             (
-                format!("{} takes {damage}", name(card)),
+                Msg::table_assist_takes(name(card), i64::from(damage)),
                 Action::Damage {
                     selection,
                     damage: creature.marked,
@@ -370,8 +371,11 @@ fn valid_target(table: &Table, target: ArrowTarget) -> bool {
     }
 }
 
-fn name(card: &Object) -> &str {
-    card.card.name().unwrap_or("A card")
+/// The card's name, which is data, or the message that stands for a card with none.
+fn name(card: &Object) -> Arg {
+    card.card
+        .name()
+        .map_or_else(|| Msg::table_assist_a_card().into(), Arg::from)
 }
 
 fn add<Key: Ord>(totals: &mut BTreeMap<Key, i32>, key: Key, amount: i32) {
@@ -386,7 +390,7 @@ fn select(id: ObjectId) -> Selection {
     }
 }
 
-fn line(text: String, whose: Seat, visibility: LineVisibility, action: Action) -> Line {
+fn line(text: Msg, whose: Seat, visibility: LineVisibility, action: Action) -> Line {
     Line {
         text,
         visibility,
@@ -396,9 +400,12 @@ fn line(text: String, whose: Seat, visibility: LineVisibility, action: Action) -
     }
 }
 
-fn life_line(seat: Seat, verb: &str, amount: i32, change: i32) -> Line {
+fn life_line(seat: Seat, text: fn(Arg, Arg) -> Msg, amount: i32, change: i32) -> Line {
     line(
-        format!("Seat {} {verb} {amount}", u16::from(seat.0) + 1),
+        text(
+            i64::from(u16::from(seat.0) + 1).into(),
+            i64::from(amount).into(),
+        ),
         seat,
         LineVisibility::Public,
         Action::Life {

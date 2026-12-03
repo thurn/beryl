@@ -1,6 +1,7 @@
 //! Adapts lobby events and replies from the session to feature messages.
 
 use app_screens::screens::{COULD_NOT_OPEN, Screen};
+use beryl_messages::Msg;
 use beryl_protocol::SessionError;
 use beryl_protocol::ipc::decks::{DeckImportReply, SavedDeck};
 use beryl_protocol::ipc::{LobbyUpdate, TableRefused};
@@ -40,7 +41,8 @@ impl Client {
         self.show_screen();
     }
 
-    pub(super) fn table_error(&mut self, reason: String) {
+    pub(super) fn table_error(&mut self, reason: &Msg) {
+        let reason = self.words.format(reason);
         let message = if self.features.screen == Screen::Start || self.opening_table() {
             Message::Entry(EntryMessage::EntryError(reason))
         } else {

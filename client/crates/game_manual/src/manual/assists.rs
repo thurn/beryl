@@ -220,15 +220,12 @@ fn proposal(proposal: &ProposalView, target: Option<f32>, words: &Words) -> Elem
         .align_self(Align::Start)
         .enabled(proposal.lines.iter().any(|line| line.on))
         .on_press(ProposalsMessage::Apply { id, revision });
+    let title = words.format(&proposal.title);
     column()
-        .name(&proposal.title)
+        .name(&title)
         .gap(space::S)
         .align_items(Align::Start)
-        .child(
-            text(&proposal.title)
-                .style(type_style::BODY)
-                .color(color::TEXT),
-        )
+        .child(text(&title).style(type_style::BODY).color(color::TEXT))
         .children(lines)
         .child(apply)
 }

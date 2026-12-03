@@ -12,6 +12,7 @@ use std::sync::{Mutex, PoisonError};
 use beryl_link::{Invite, LinkError, TcpHost, TcpLink};
 #[cfg(feature = "iroh")]
 use beryl_link_iroh::RelayChoice;
+use beryl_messages::Msg;
 use beryl_protocol::ipc::{
     LobbyChange, LobbyUpdate, Platform, SavedTable, TableActReply, TableConnectionError,
     TableHostReply, TableHostRequest, TableJoinRequest, TableLink, TableLobbyRequest, TableRefused,
@@ -26,9 +27,6 @@ use crate::{HostSettings, TableEvent, TableSessions};
 use incoming::{Incoming, MemoryInvite};
 
 pub use incoming::MemoryInvites;
-
-const NO_INTERNET: &str = "This build has no internet play.";
-const NO_HOSTING: &str = "Hosting is not available on this device.";
 
 // Hosted saves use hexadecimal IDs. Each profile has one resumable guest seat.
 const JOINED_TABLE_ID: &str = "joined";
@@ -205,7 +203,7 @@ impl TableConnections {
                     (incoming, links, ConnectionInvite::from(invite))
                 }
                 #[cfg(not(feature = "iroh"))]
-                return Err(error(NO_INTERNET));
+                return Err(refuse(Msg::error_table_no_internet()));
             }
         };
         let invite_text = invite.text();
@@ -261,7 +259,7 @@ impl TableConnections {
         wire: &str,
     ) -> Result<SessionId, TableConnectionError> {
         let invite = ConnectionInvite::parse(request.invite.trim())
-            .map_err(|_| error("Invalid invite code."))?;
+            .map_err(|_| refuse(Msg::error_table_invalid_invite()))?;
         let secret = invite.secret()?;
         let name = request.name.clone();
         let save = |host: &str| {
@@ -305,7 +303,7 @@ impl TableConnections {
                 #[cfg(not(feature = "iroh"))]
                 {
                     let _ = invite;
-                    return Err(error(NO_INTERNET));
+                    return Err(refuse(Msg::error_table_no_internet()));
                 }
             }
         }
@@ -321,7 +319,7 @@ impl TableConnections {
         if request.id == JOINED_TABLE_ID {
             let joined = self
                 .joined()?
-                .ok_or_else(|| error("The joined table was not found."))?;
+                .ok_or_else(|| refuse(Msg::error_table_joined_not_found()))?;
             let invite = joined.request.invite.clone();
             self.connect_guest(joined.request, beryl_protocol::WIRE_HASH)?;
             *listener = None;
@@ -345,7 +343,7 @@ impl TableConnections {
                 #[cfg(not(feature = "iroh"))]
                 {
                     let _ = invite;
-                    return Err(error(NO_INTERNET));
+                    return Err(refuse(Msg::error_table_no_internet()));
                 }
             }
         }
@@ -415,12 +413,12 @@ impl TableConnections {
     fn memory(&self) -> Result<&MemoryInvites, TableConnectionError> {
         self.memory
             .as_ref()
-            .ok_or_else(|| error("This build cannot open in-process tables."))
+            .ok_or_else(|| refuse(Msg::error_table_no_memory()))
     }
 
     fn check_internet(&self) -> Result<(), TableConnectionError> {
         if self.memory.is_some() || !cfg!(feature = "iroh") {
-            return Err(error(NO_INTERNET));
+            return Err(refuse(Msg::error_table_no_internet()));
         }
         Ok(())
     }
@@ -428,7 +426,7 @@ impl TableConnections {
 
 fn check_hosting(platform: Platform) -> Result<(), TableConnectionError> {
     if matches!(platform, Platform::Ios | Platform::Android) {
-        return Err(error(NO_HOSTING));
+        return Err(refuse(Msg::error_table_no_hosting()));
     }
     Ok(())
 }
@@ -443,7 +441,7 @@ fn validate_relay(text: &str) -> Result<(), TableConnectionError> {
     if valid {
         Ok(())
     } else {
-        Err(error("The Beryl relay URL is invalid."))
+        Err(refuse(Msg::error_table_invalid_relay()))
     }
 }
 
@@ -459,8 +457,14 @@ fn write_profile_json(path: &Path, value: &impl Serialize) -> io::Result<()> {
     Ok(())
 }
 
+/// A failure of the machine or the link, whose own description is data.
 fn error(error: impl std::fmt::Display) -> TableConnectionError {
     TableConnectionError::from_error(error)
+}
+
+/// A refusal this crate words itself.
+fn refuse(reason: Msg) -> TableConnectionError {
+    TableConnectionError { reason }
 }
 
 enum ConnectionInvite {
@@ -496,7 +500,7 @@ impl ConnectionInvite {
             #[cfg(feature = "iroh")]
             Self::Link(invite @ Invite::Remote(_)) => remote::secret(invite).map_err(error),
             #[cfg(not(feature = "iroh"))]
-            Self::Link(Invite::Remote(_)) => Err(error(NO_INTERNET)),
+            Self::Link(Invite::Remote(_)) => Err(refuse(Msg::error_table_no_internet())),
         }
     }
 }
@@ -526,14 +530,14 @@ mod tests {
                     },
                 },
             );
-            assert_eq!(result.unwrap_err().reason, NO_HOSTING);
+            assert_eq!(result.unwrap_err().reason, Msg::error_table_no_hosting());
             let result = tables.resume(
                 platform,
                 &TableResumeRequest {
                     id: "missing".into(),
                 },
             );
-            assert_eq!(result.unwrap_err().reason, NO_HOSTING);
+            assert_eq!(result.unwrap_err().reason, Msg::error_table_no_hosting());
             assert!(tables.current().is_none());
         }
     }

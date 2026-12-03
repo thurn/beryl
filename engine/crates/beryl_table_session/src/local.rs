@@ -19,7 +19,7 @@ pub(super) struct Local {
     pub(super) seed: u64,
     pub(super) deck_name: Option<String>,
     pub(super) mode: LocalMode,
-    pub(super) ai_error: Option<String>,
+    pub(super) ai_error: Option<Msg>,
 }
 
 pub(super) enum LocalMode {
@@ -89,16 +89,16 @@ impl Local {
         table: &PublishedTable,
         session: SessionId,
         is_ai: bool,
-        error: Option<String>,
+        error: Option<Msg>,
     ) -> GameUpdate {
         let mut view = table.publication(LOCAL).expect("local seat").view().clone();
         if is_ai {
             view.table.as_mut().expect("manual view").ai = Some(AiTableView {
                 session,
                 revision: table.table().revision(),
-                error: error.map(Msg::Literal).or_else(|| {
+                error: error.or_else(|| {
                     (table.table().phase == beryl_table::state::Phase::CombatDamage)
-                        .then(|| Msg::literal("Resolve combat damage manually."))
+                        .then(Msg::error_table_resolve_damage)
                 }),
             });
         }
@@ -116,7 +116,7 @@ impl Local {
             None => play.opening(),
         };
         if let Err(error) = result {
-            self.ai_error = Some(error.reason.to_owned());
+            self.ai_error = Some(error.reason);
             // The state is already on the feed. Publish the reason without
             // replaying the last committed action's animation.
             let mut update = self.update();

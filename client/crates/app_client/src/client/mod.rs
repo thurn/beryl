@@ -194,7 +194,7 @@ impl Client {
             Input::Reply(reply @ (Reply::TableOpen(_) | Reply::TableSaved(_))) => {
                 self.take_entry_reply(reply);
             }
-            Input::TableError(reason) => self.table_error(reason),
+            Input::TableError(reason) => self.table_error(&reason),
             Input::Reply(Reply::DeckList(saved)) => self.take_saved_decks(saved),
             Input::Reply(Reply::DeckImport(imported)) => self.take_imported_deck(imported),
             Input::Reply(Reply::PlaygroundFound(text, card)) => {

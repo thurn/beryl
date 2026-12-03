@@ -181,7 +181,7 @@ fn a_proposal_line_turns_off_and_apply_sends_the_proposal() {
     view.table.as_mut().unwrap().proposals = vec![ProposalView {
         id: 7,
         revision: 3,
-        title: "Turn upkeep".to_owned(),
+        title: Msg::literal("Turn upkeep"),
         lines: vec![ProposalLine {
             id: 1,
             text: Msg::literal("Draw a card"),
@@ -218,7 +218,7 @@ fn a_compact_layout_folds_the_proposal_panel_to_a_button_that_opens_it() {
     view.table.as_mut().unwrap().proposals = vec![ProposalView {
         id: 7,
         revision: 3,
-        title: "Turn upkeep".to_owned(),
+        title: Msg::literal("Turn upkeep"),
         lines: vec![ProposalLine {
             id: 1,
             text: Msg::literal("Draw a card"),

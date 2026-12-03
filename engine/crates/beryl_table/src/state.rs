@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use beryl_messages::Msg;
 use serde::{Deserialize, Serialize};
 
 use crate::Action;
@@ -294,7 +295,7 @@ pub struct Proposal {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Line {
-    pub text: String,
+    pub text: Msg,
     /// Older proposals without this field are projected as unstructured text.
     #[serde(default)]
     pub visibility: LineVisibility,

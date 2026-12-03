@@ -9,6 +9,7 @@ use std::thread;
 
 use beryl_link::LinkError;
 use beryl_link::guest::{Event, Guest};
+use beryl_messages::Msg;
 use beryl_protocol::ipc::{LobbyUpdate, TableRequest};
 use beryl_protocol::protocol::LinkState;
 use beryl_protocol::{GameUpdate, SessionId};
@@ -78,7 +79,7 @@ impl GuestSession {
                             (shared.emit_event)(TableEvent::Lobby(update));
                         }
                         Err(cause) => {
-                            error = Some(format!("Could not read the host's lobby view: {cause}"));
+                            error = Some(Msg::error_table_lobby_unreadable(cause.to_string()));
                             break;
                         }
                     },
@@ -88,11 +89,11 @@ impl GuestSession {
                     }
                     Event::Left => break,
                     Event::Mismatch(reason) => {
-                        error = Some(reason);
+                        error = Some(Msg::literal(reason));
                         break;
                     }
                     Event::Failed(reason) => {
-                        error = Some(reason.to_string());
+                        error = Some(Msg::literal(reason.to_string()));
                         break;
                     }
                 }
@@ -177,14 +178,14 @@ impl Shared {
         Ok(receive)
     }
 
-    fn update(&self, state: &mut State, payload: Value) -> Result<(), String> {
+    fn update(&self, state: &mut State, payload: Value) -> Result<(), Msg> {
         let mut update: GameUpdate = serde_json::from_value(payload)
-            .map_err(|error| format!("Could not read the host's table update: {error}"))?;
+            .map_err(|error| Msg::error_table_update_unreadable(error.to_string()))?;
         let link = update
             .view
             .table
             .as_ref()
-            .ok_or_else(|| "The host did not send a manual table.".to_owned())?
+            .ok_or_else(Msg::error_table_no_manual_table)?
             .link;
         // The host owns the view, but session numbers order updates within
         // this app, including updates from local tables and engine games.

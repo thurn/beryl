@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 #[allow(dead_code, reason = "each test uses part of the generator")]
 #[path = "../../beryl_table/src/testing.rs"]
 mod testing;
+use beryl_messages::Msg;
 use beryl_protocol::protocol::{Why, ZoneName};
 use beryl_protocol::script::{Act, Mark, Notice, Script, Span, Verb};
 use beryl_table::action::{Destination, Position};
@@ -198,7 +199,7 @@ fn proposal_marks_deduplicate_and_end_before_apply_or_on_withdrawal() {
         ]
         .into_iter()
         .map(|(on, action)| Line {
-            text: "Combat".into(),
+            text: Msg::literal("Combat"),
             visibility: LineVisibility::Public,
             whose: HOST,
             on,

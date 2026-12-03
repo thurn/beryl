@@ -326,7 +326,7 @@ fn stack_blocks_turn_handoff_and_combat_confirmation() {
     assert_eq!(game.update().view.turn, before.view.turn);
     assert_eq!(
         game.view().table.unwrap().ai.unwrap().error,
-        Some(Msg::literal("Clear the stack first."))
+        Some(Msg::error_table_clear_stack())
     );
     game.phase(Phase::DeclareAttackers);
     assert_eq!(

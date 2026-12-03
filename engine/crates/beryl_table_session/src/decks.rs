@@ -27,13 +27,16 @@ fn imported(deck: Deck) -> DeckImportReply {
 fn error(error: DeckError) -> SessionError {
     match error {
         DeckError::Io(error) => SessionError::Io {
-            reason: Msg::literal(error.to_string()),
+            reason: Msg::error_table_cause(error.to_string()),
         },
         DeckError::Json(error) => SessionError::Io {
-            reason: Msg::literal(error.to_string()),
+            reason: Msg::error_table_cause(error.to_string()),
         },
-        error @ (DeckError::InvalidCod | DeckError::EmptyName) => SessionError::Deck {
-            reason: Msg::literal(error.to_string()),
+        DeckError::InvalidCod => SessionError::Deck {
+            reason: Msg::error_table_deck_invalid_cod(),
+        },
+        DeckError::EmptyName => SessionError::Deck {
+            reason: Msg::error_table_deck_needs_name(),
         },
     }
 }
@@ -45,7 +48,7 @@ pub fn import(decks: &Decks, request: DeckImportRequest) -> Result<DeckImportRep
         (None, Some(cod)) => deck::parse_cod(&cod).map_err(error)?,
         _ => {
             return Err(SessionError::Deck {
-                reason: Msg::literal("Provide either deck text or a Cockatrice deck."),
+                reason: Msg::error_table_deck_source(),
             });
         }
     };
@@ -92,14 +95,14 @@ pub fn read_file(path: &Path) -> Result<DeckOpenReply, SessionError> {
             text: file_text(path)?,
         }),
         _ => Err(SessionError::Deck {
-            reason: Msg::literal("Choose a .txt, .dec or .cod deck file."),
+            reason: Msg::error_table_deck_extension(),
         }),
     }
 }
 
 fn file_text(path: &Path) -> Result<String, SessionError> {
     std::fs::read_to_string(path).map_err(|error| SessionError::Io {
-        reason: Msg::literal(format!("{}: {error}", path.display())),
+        reason: Msg::error_table_deck_file(path.display().to_string(), error.to_string()),
     })
 }
 

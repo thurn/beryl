@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use beryl_card_store::facts;
+use beryl_messages::Msg;
 
 use crate::action::{Destination, Position, Selection};
 use crate::assist::{Assist, enabled};
@@ -17,16 +18,16 @@ pub enum ObjectOrSeat {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Label {
     pub on: ObjectOrSeat,
-    pub text: String,
+    pub text: Msg,
     pub action: Action,
     pub show_to: Vec<Seat>,
 }
 
 impl Label {
-    fn graveyard(card: &Object, text: &str, show_to: &[Seat]) -> Self {
+    fn graveyard(card: &Object, text: Msg, show_to: &[Seat]) -> Self {
         Self {
             on: ObjectOrSeat::Object(card.id),
-            text: text.into(),
+            text,
             action: Action::Move {
                 selection: Selection {
                     objects: vec![card.id],
@@ -110,10 +111,18 @@ pub fn labels(table: &Table) -> Vec<Label> {
                 toughness <= 0 || (!indestructible && card.damage >= toughness)
             })
         {
-            labels.push(Label::graveyard(card, "Move to graveyard", &seats));
+            labels.push(Label::graveyard(
+                card,
+                Msg::table_assist_label_graveyard(),
+                &seats,
+            ));
         }
         if facts::is_planeswalker_type_line(types) && counter(card, "loyalty") <= 0 {
-            labels.push(Label::graveyard(card, "No loyalty", &seats));
+            labels.push(Label::graveyard(
+                card,
+                Msg::table_assist_label_no_loyalty(),
+                &seats,
+            ));
         }
         if facts::is_legendary_type_line(types) && facts::is_permanent_type_line(types) {
             legends
@@ -124,7 +133,11 @@ pub fn labels(table: &Table) -> Vec<Label> {
     }
     for cards in legends.values().filter(|cards| cards.len() > 1) {
         for card in cards {
-            labels.push(Label::graveyard(card, "Legend rule", &seats));
+            labels.push(Label::graveyard(
+                card,
+                Msg::table_assist_label_legend_rule(),
+                &seats,
+            ));
         }
     }
     if table.game_match.in_game {
@@ -132,7 +145,7 @@ pub fn labels(table: &Table) -> Vec<Label> {
             if table.players[usize::from(seat.0)].life <= 0 {
                 labels.push(Label {
                     on: ObjectOrSeat::Seat(seat),
-                    text: "Concede".into(),
+                    text: Msg::table_assist_label_concede(),
                     action: Action::Concede {},
                     show_to: vec![seat],
                 });

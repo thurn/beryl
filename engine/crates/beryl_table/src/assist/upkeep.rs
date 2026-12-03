@@ -1,3 +1,5 @@
+use beryl_messages::Msg;
+
 use crate::action::Selection;
 use crate::assist::{Assist, Line, Proposal, enabled};
 use crate::helpers::untap_targets;
@@ -24,7 +26,7 @@ pub fn proposal(table: &Table, seat: Seat) -> Option<Proposal> {
         return None;
     }
 
-    let line = |text: String, visibility, action| Line {
+    let line = |text: Msg, visibility, action| Line {
         text,
         visibility,
         whose: seat,
@@ -38,11 +40,11 @@ pub fn proposal(table: &Table, seat: Seat) -> Option<Proposal> {
                 if card.face != Face::Down && card.known_to.contains(&seat) =>
             {
                 (
-                    format!("Untap {name}"),
+                    Msg::table_assist_untap(name.as_str()),
                     LineVisibility::KnownObject(card.id),
                 )
             }
-            _ => ("Untap a card".into(), LineVisibility::Public),
+            _ => (Msg::table_assist_untap_a_card(), LineVisibility::Public),
         };
         lines.push(line(
             text,
@@ -58,13 +60,13 @@ pub fn proposal(table: &Table, seat: Seat) -> Option<Proposal> {
     }
     if table.turn != 1 {
         lines.push(line(
-            "Draw a card".into(),
+            Msg::table_assist_draw(),
             LineVisibility::Public,
             Action::Draw { seat, count: 1 },
         ));
     }
     lines.push(line(
-        "Go to first main".into(),
+        Msg::table_assist_first_main(),
         LineVisibility::Public,
         Action::Phase {
             phase: Phase::FirstMain,

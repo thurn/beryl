@@ -97,14 +97,14 @@ fn the_worked_example_kills_both_blockers_before_they_strike() {
     assert_eq!(
         results
             .iter()
-            .map(|line| (line.text.as_str(), line.whose, line.on))
+            .map(|line| (english(&line.text), line.whose, line.on))
             .collect::<Vec<_>>(),
         [
-            ("Grizzly Bears dies", GUEST, true),
-            ("Llanowar Elves dies", GUEST, true)
+            ("Grizzly Bears dies".to_owned(), GUEST, true),
+            ("Llanowar Elves dies".to_owned(), GUEST, true)
         ]
     );
-    assert_eq!(phase.text, "Go to end of combat");
+    assert_eq!(english(&phase.text), "Go to end of combat");
     assert_eq!(phase.whose, HOST);
     assert_eq!(combat.card(first).zone, Zone::Battlefield);
     combat.accept();
@@ -144,7 +144,7 @@ fn blocked_lifelink_attacker_deals_its_full_power_to_its_blocker() {
             .offer()
             .lines
             .iter()
-            .any(|line| line.text == "Seat 1 gains 4")
+            .any(|line| english(&line.text) == "Seat 1 gains 4")
     );
     combat.accept();
 
@@ -170,7 +170,7 @@ fn indestructible_survives_lethal_damage_and_deathtouch_with_damage_marked() {
     combat.arrow(GUEST, blocker, Target::Object(attacker));
 
     let offered = combat.offer();
-    assert_eq!(offered.lines[0].text, "Darksteel Myr takes 2");
+    assert_eq!(english(&offered.lines[0].text), "Darksteel Myr takes 2");
     assert_eq!(offered.lines[0].whose, GUEST);
     combat.accept();
 
@@ -194,7 +194,7 @@ fn trample_uses_shown_stats_and_existing_damage_before_hitting_a_planeswalker() 
     let loyalty = offered
         .lines
         .iter()
-        .find(|line| line.text == "Ajani Goldmane loses 3 loyalty")
+        .find(|line| english(&line.text) == "Ajani Goldmane loses 3 loyalty")
         .unwrap();
     assert_eq!(loyalty.whose, GUEST);
     combat.accept();
@@ -233,7 +233,7 @@ fn either_seat_can_enable_the_proposal_and_unchecked_lines_are_skipped() {
     assert_eq!(proposal(&combat.table), None);
     combat.switch(HOST, true);
     let mut offered = combat.offer();
-    assert_eq!(offered.lines[0].text, "Seat 2 loses 2");
+    assert_eq!(english(&offered.lines[0].text), "Seat 2 loses 2");
     assert_eq!(offered.lines[0].whose, GUEST);
     offered.lines[0].on = false;
     combat.act(HOST, &apply_proposal(&offered));
@@ -305,4 +305,9 @@ fn indestructible_does_not_keep_a_zero_toughness_creature_alive() {
     combat.accept();
 
     assert_eq!(combat.card(blocker).zone, Zone::Graveyard(GUEST));
+}
+
+/// What a player reads for a message.
+fn english(message: &beryl_messages::Msg) -> String {
+    beryl_words::Words::english().format(message)
 }

@@ -216,7 +216,10 @@ fn flow_results_apply_in_the_chosen_order_and_reveal_only_graveyard_cards() {
             on_top,
             elsewhere,
         };
-        assert_eq!(flow_line(flow, &choice), expected_log);
+        assert_eq!(
+            beryl_words::Words::english().format(&flow_line(flow, &choice)),
+            expected_log
+        );
         let result = flow_result(flow, &[a, b, c, d], &choice).unwrap();
         apply(&mut table, HOST, &result, &mut chance).unwrap();
         assert_eq!(table.zones[0].library, expected_library);

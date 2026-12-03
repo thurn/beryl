@@ -6,6 +6,7 @@ mod policy;
 
 use std::collections::BTreeSet;
 
+use beryl_messages::Msg;
 use beryl_protocol::protocol::{Answer, TablePrompt};
 use beryl_table::assist::combat;
 use beryl_table::change::{ObjectEdit, TableEdit};
@@ -27,7 +28,7 @@ pub(super) struct Play<'a, F> {
 #[derive(Debug)]
 pub(super) struct Stopped {
     pub refusal: Refusal,
-    pub reason: &'static str,
+    pub reason: Msg,
 }
 
 type Result<T> = std::result::Result<T, Stopped>;
@@ -55,13 +56,13 @@ impl<'a, F: FnMut(&PublishedTable)> Play<'a, F> {
 
     pub(super) fn advance(&mut self, pass: bool, with_action: bool) -> Result<()> {
         if self.prompt(HUMAN).is_some() {
-            return Err(invalid("Finish the current choice first."));
+            return Err(invalid(Msg::error_table_finish_choice()));
         }
         if self.prompt(AI).is_some() {
             return self.opening();
         }
         if !self.table.table().game_match.in_game || self.table.table().turn == 0 {
-            return Err(invalid("Start a game first."));
+            return Err(invalid(Msg::error_table_start_game()));
         }
         if self.finish_if_lethal()? {
             return Ok(());
@@ -88,7 +89,7 @@ impl<'a, F: FnMut(&PublishedTable)> Play<'a, F> {
         }
         if pass || phase == Phase::End {
             self.clear_stack()?;
-            self.commit(HUMAN, &Action::NextTurn {}, "Could not pass the turn.")?;
+            self.commit(HUMAN, &Action::NextTurn {}, Msg::error_table_pass_turn())?;
             return self.opponent_turn();
         }
 
@@ -100,7 +101,7 @@ impl<'a, F: FnMut(&PublishedTable)> Play<'a, F> {
                 count: 1,
             });
         }
-        self.commit_batch(HUMAN, actions, "Could not advance the phase.")
+        self.commit_batch(HUMAN, actions, Msg::error_table_advance_phase())
     }
 
     fn turn_due(&self) -> bool {
@@ -120,11 +121,15 @@ impl<'a, F: FnMut(&PublishedTable)> Play<'a, F> {
                     self.commit_batch(
                         AI,
                         vec![untap, phase(Phase::Upkeep)],
-                        "Could not untap the AI's cards.",
+                        Msg::error_table_ai_untap(),
                     )?;
                 }
                 Phase::Upkeep => {
-                    self.commit(AI, &phase(Phase::Draw), "Could not advance to draw.")?;
+                    self.commit(
+                        AI,
+                        &phase(Phase::Draw),
+                        Msg::error_table_ai_advance_to_draw(),
+                    )?;
                 }
                 Phase::Draw => {
                     let mut actions = Vec::new();
@@ -132,7 +137,7 @@ impl<'a, F: FnMut(&PublishedTable)> Play<'a, F> {
                         actions.push(Action::Draw { seat: AI, count: 1 });
                     }
                     actions.push(phase(Phase::FirstMain));
-                    self.commit_batch(AI, actions, "Could not draw for the AI.")?;
+                    self.commit_batch(AI, actions, Msg::error_table_ai_draw())?;
                 }
                 current @ (Phase::FirstMain | Phase::SecondMain) => {
                     self.main()?;
@@ -142,18 +147,18 @@ impl<'a, F: FnMut(&PublishedTable)> Play<'a, F> {
                     self.commit(
                         AI,
                         &phase(next_phase(current)),
-                        "Could not leave the AI's main phase.",
+                        Msg::error_table_ai_leave_main(),
                     )?;
                 }
                 Phase::BeginningOfCombat => self.commit(
                     AI,
                     &phase(Phase::DeclareAttackers),
-                    "Could not start the AI's attack.",
+                    Msg::error_table_ai_start_attack(),
                 )?,
                 Phase::DeclareAttackers => {
                     let mut actions = self.position().attackers();
                     actions.push(phase(Phase::DeclareBlockers));
-                    self.commit_batch(AI, actions, "Could not declare the AI's attackers.")?;
+                    self.commit_batch(AI, actions, Msg::error_table_ai_declare_attackers())?;
                     if combat::has_declarations(self.table.table()) || !self.confirm_damage()? {
                         break;
                     }
@@ -162,11 +167,11 @@ impl<'a, F: FnMut(&PublishedTable)> Play<'a, F> {
                 Phase::EndOfCombat => self.commit(
                     AI,
                     &phase(Phase::SecondMain),
-                    "Could not finish the AI's combat.",
+                    Msg::error_table_ai_finish_combat(),
                 )?,
                 Phase::End => {
                     self.clear_stack()?;
-                    self.commit(AI, &Action::NextTurn {}, "Could not pass the AI's turn.")?;
+                    self.commit(AI, &Action::NextTurn {}, Msg::error_table_ai_pass_turn())?;
                 }
             }
         }
@@ -185,9 +190,9 @@ impl<'a, F: FnMut(&PublishedTable)> Play<'a, F> {
         while let Some(action) = self.position().main(land_played) {
             if matches!(action, Action::Move { .. }) {
                 land_played = true;
-                self.commit_batch(AI, vec![action], "The AI's land play was refused.")?;
+                self.commit_batch(AI, vec![action], Msg::error_table_ai_land_refused())?;
             } else {
-                self.commit(AI, &action, "The AI's spell was refused.")?;
+                self.commit(AI, &action, Msg::error_table_ai_spell_refused())?;
             }
             if !self.turn_due() || self.finish_if_lethal()? {
                 break;
@@ -201,7 +206,7 @@ impl<'a, F: FnMut(&PublishedTable)> Play<'a, F> {
         if !self.damage_already_confirmed() {
             actions.extend(self.position().blockers());
         }
-        self.commit_batch(AI, actions, "The AI's blockers were refused.")
+        self.commit_batch(AI, actions, Msg::error_table_ai_blockers_refused())
     }
 
     /// Returns false when the game ended or the player must resolve unknown
@@ -213,17 +218,17 @@ impl<'a, F: FnMut(&PublishedTable)> Play<'a, F> {
             self.commit(
                 HUMAN,
                 &phase(Phase::EndOfCombat),
-                "Could not finish combat.",
+                Msg::error_table_finish_combat(),
             )?;
         } else if let Some(damage) = combat::damage_actions(self.table.table()) {
             let mut actions = vec![phase(Phase::CombatDamage)];
             actions.extend(damage);
-            self.commit_batch(actor, actions, "Combat damage was refused.")?;
+            self.commit_batch(actor, actions, Msg::error_table_damage_refused())?;
         } else {
             self.commit(
                 HUMAN,
                 &phase(Phase::CombatDamage),
-                "Could not advance to damage.",
+                Msg::error_table_advance_to_damage(),
             )?;
             return Ok(false);
         }
@@ -243,7 +248,7 @@ impl<'a, F: FnMut(&PublishedTable)> Play<'a, F> {
         if self.table.table().stack.is_empty() {
             Ok(())
         } else {
-            Err(invalid("Clear the stack first."))
+            Err(invalid(Msg::error_table_clear_stack()))
         }
     }
 
@@ -296,7 +301,7 @@ impl<'a, F: FnMut(&PublishedTable)> Play<'a, F> {
         self.commit_batch(
             AI,
             vec![Action::NextGame { winner }],
-            "Could not record the game result.",
+            Msg::error_table_record_result(),
         )
     }
 
@@ -316,7 +321,7 @@ impl<'a, F: FnMut(&PublishedTable)> Play<'a, F> {
             .answer(seat, answer, |_| Ok(()))
             .map_err(|refusal| Stopped {
                 refusal,
-                reason: "The opening choice was refused.",
+                reason: Msg::error_table_opening_refused(),
             })?;
         if committed {
             (self.publish)(self.table);
@@ -324,16 +329,11 @@ impl<'a, F: FnMut(&PublishedTable)> Play<'a, F> {
         Ok(())
     }
 
-    fn commit_batch(
-        &mut self,
-        actor: Seat,
-        actions: Vec<Action>,
-        reason: &'static str,
-    ) -> Result<()> {
+    fn commit_batch(&mut self, actor: Seat, actions: Vec<Action>, reason: Msg) -> Result<()> {
         self.commit(actor, &Action::Batch { actions }, reason)
     }
 
-    fn commit(&mut self, actor: Seat, action: &Action, reason: &'static str) -> Result<()> {
+    fn commit(&mut self, actor: Seat, action: &Action, reason: Msg) -> Result<()> {
         let draws = draw_count(action);
         let library = self.table.table().zones[1].library.len();
         self.table
@@ -377,7 +377,7 @@ fn next_phase(current: Phase) -> Phase {
     }
 }
 
-fn invalid(reason: &'static str) -> Stopped {
+fn invalid(reason: Msg) -> Stopped {
     Stopped {
         refusal: Refusal::INVALID,
         reason,
