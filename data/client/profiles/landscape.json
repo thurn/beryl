@@ -246,7 +246,7 @@
     "companion.opponent": { "inset": [2, 0, 0, 145], "max_width": 94, "max_height": 40 },
     "companion.you": { "region": "your_strip", "inset": [0, 0, 0, 145], "max_width": 106, "max_height": 40, "align_y": "center" },
     "designation.opponent": { "region": "player_opponent", "inset": [0, 67, 0, 0], "max_width": 56, "max_height": 40, "align_x": "end", "align_y": "center" },
-    "designation.you": { "region": "player_you", "inset": [0, 67, 0, 0], "max_width": 56, "max_height": 40, "align_x": "end", "align_y": "center" },
+    "designation.you": { "region": "player_you", "inset": [0, 150, 0, 0], "max_width": 56, "max_height": 40, "align_x": "end", "align_y": "center" },
     "prompt.wheel": {"region": "play_area", "inset": [0, 24, 0, 0], "max_width": 208, "max_height": 220, "align_x": "end", "align_y": "center"},
     "player.you": {
       "region": "your_strip"
