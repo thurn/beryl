@@ -23,12 +23,14 @@
 //! the hub's older version.
 //!
 //! On the hub's machine the hub is a login service of its own (`ignite hub`), started from
-//! `bin/current`. Before the daemon there restarts into a release, it kickstarts the hub's
-//! service, so the hub comes back on the new build within a second and reports it to every
-//! other daemon. If the hub still reports another version than a daemon that runs
-//! `bin/current` (its restart failed, or the hub service was installed after the release), the
-//! daemon kickstarts it again, at most every [`HUB_KICK_GAP_S`] seconds, and does not follow it
-//! back to the older version.
+//! `bin/current`. Before the daemon there restarts into a release, or takes one on, it moves the
+//! hub onto the release, which the hub then reports to every other daemon (see
+//! `selfupdate_hub.rs`). A release that changes the hub's code kickstarts the hub's service, so
+//! the hub comes back on the new build within a second. One that changes none of it leaves the
+//! hub running and asks it to report the release from its next upkeep pass. If the hub still
+//! reports another version than a daemon that runs `bin/current` (its restart failed, or the hub
+//! service was installed after the release), the daemon moves it again, at most every
+//! [`HUB_KICK_GAP_S`] seconds, and does not follow it back to the older version.
 //!
 //! A built release restarts the daemon only when it changes the code the daemon runs (see
 //! [`crate::update::scope`]). A release that changes only the client, tests or Markdown is still
@@ -136,6 +138,10 @@ pub trait HubService: Send + Sync {
     fn installed(&self) -> bool;
     /// Kills the hub and starts it again from `bin/current`.
     fn kickstart(&self) -> std::io::Result<()>;
+    /// Asks the running hub to report `version` from its next upkeep pass, without a restart,
+    /// by writing it to the hub directory's `adopted-version`
+    /// (`ignite_hub::upkeep::adopt_version`).
+    fn adopt(&self, version: &Commit) -> std::io::Result<()>;
 }
 
 /// A release build running on its own thread.
@@ -198,8 +204,8 @@ pub struct SelfUpdate {
     pub host: String,
     /// The hub's login service, on the hub's machine; restarted before the daemon.
     pub hub_service: Arc<dyn HubService>,
-    /// When the hub was last kickstarted for lagging behind this daemon.
-    pub hub_kicked: Mutex<Option<Timestamp>>,
+    /// When the hub was last kickstarted, or asked to take on a release, and the release.
+    pub hub_kicked: Mutex<Option<(Timestamp, Commit)>>,
     /// The server, set once it exists, which stops taking requests and lets the verbs on the
     /// daemon's threads finish before a restart.
     pub drain: OnceLock<Arc<dyn Drain>>,
@@ -543,7 +549,7 @@ impl SelfUpdate {
         if let Some(hub) = reported.as_ref().filter(|hub| *hub != own)
             && self.hub_lags_behind(own)
         {
-            self.catch_the_hub_up(hub);
+            self.catch_the_hub_up(hub, own);
             return;
         }
         let hub = reported
@@ -734,46 +740,6 @@ impl SelfUpdate {
         }
     }
 
-    /// Whether this is the hub's machine and the daemon runs `bin/current`, which the hub's
-    /// service starts too: a hub on another version is then the one behind.
-    fn hub_lags_behind(&self, own: &Commit) -> bool {
-        self.hub_service.installed() && self.store.current_commit().as_ref() == Some(own)
-    }
-
-    /// Kickstarts the hub that reports `hub`, behind this daemon, unless that was done less than
-    /// [`HUB_KICK_GAP_S`] ago.
-    fn catch_the_hub_up(&self, hub: &Commit) {
-        let now = self.clock.now();
-        let mut kicked = self
-            .hub_kicked
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        if kicked.is_some_and(|at| (now.millis() - at.millis()) as f64 / 1000.0 < HUB_KICK_GAP_S) {
-            return;
-        }
-        *kicked = Some(now);
-        eprintln!("ignite: the hub runs {hub}, behind this daemon; restarting the hub");
-        if let Err(error) = self.hub_service.kickstart() {
-            eprintln!("ignite: cannot restart the hub: {error}");
-        }
-    }
-
-    /// On the hub's machine, kickstarts the hub's service before the daemon restarts into
-    /// `executable`, unless the hub already `reported` that version. `bin/current` already
-    /// points at it, so the hub comes back on the new build and tells every other daemon. A hub
-    /// that fails to restart does not hold the daemon back; the restarted daemon tries again
-    /// (see [`SelfUpdate::catch_the_hub_up`]).
-    fn restart_hub_first(&self, reported: Option<&Commit>, executable: &std::path::Path) {
-        let target = ExecutableStore::version_of(executable);
-        if target.is_none() || reported == target.as_ref() || !self.hub_service.installed() {
-            return;
-        }
-        eprintln!("ignite: restarting the hub before the daemon");
-        if let Err(error) = self.hub_service.kickstart() {
-            eprintln!("ignite: cannot restart the hub: {error}");
-        }
-    }
-
     /// The stored executable of the hub's version, built now if it is not stored, or `None`
     /// while this daemon already runs `master`'s tip and the hub has yet to catch up.
     fn hub_executable(&self, own: &Commit, hub: &Commit) -> Result<Option<PathBuf>> {
@@ -788,6 +754,8 @@ impl SelfUpdate {
 mod checkout;
 #[path = "selfupdate_deploy.rs"]
 mod deploy;
+#[path = "selfupdate_hub.rs"]
+mod hub;
 #[path = "selfupdate_prebuild.rs"]
 mod prebuild;
 

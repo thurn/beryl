@@ -148,12 +148,14 @@ fn daemon(master: &str) -> (SelfUpdate, Arc<FakeGit>, FakeRestart) {
 }
 
 /// The hub's login service on the hub's machine. Each kickstart records how many restarts of
-/// the daemon had happened before it, so a test can tell that the hub went first.
+/// the daemon had happened before it, so a test can tell that the hub went first, and each
+/// request to take on a release without a restart records the release.
 #[derive(Default)]
 struct FakeHubService {
     installed: bool,
     restart: FakeRestart,
     kicks: Mutex<Vec<usize>>,
+    adopted: Mutex<Vec<Commit>>,
 }
 
 impl HubService for FakeHubService {
@@ -168,11 +170,20 @@ impl HubService for FakeHubService {
             .push(self.restart.started().len());
         Ok(())
     }
+
+    fn adopt(&self, version: &Commit) -> io::Result<()> {
+        self.adopted.lock().unwrap().push(version.clone());
+        Ok(())
+    }
 }
 
 impl FakeHubService {
     fn kicks(&self) -> Vec<usize> {
         self.kicks.lock().unwrap().clone()
+    }
+
+    fn adopted(&self) -> Vec<Commit> {
+        self.adopted.lock().unwrap().clone()
     }
 }
 
@@ -191,7 +202,7 @@ fn hub_machine_daemon(
     let service = Arc::new(FakeHubService {
         installed: true,
         restart: restart.clone(),
-        kicks: Mutex::default(),
+        ..FakeHubService::default()
     });
     let clock = Arc::new(FakeClock::new(ignite_core::time::Timestamp::from_millis(0)));
     update.hub_service = service.clone();
@@ -248,6 +259,47 @@ fn on_the_hub_machine_the_hub_restarts_before_the_daemon() {
     assert_eq!(restart.started(), [update.store.path(&commit(NEW))]);
     // One kickstart of the hub, before any restart of the daemon.
     assert_eq!(service.kicks(), [0]);
+    assert!(service.adopted().is_empty());
+}
+
+#[test]
+fn a_release_that_changes_none_of_the_hubs_code_leaves_the_hub_running() {
+    // `NEW` changes only the daemon's own code, so the daemon restarts and the hub does not.
+    let (update, _git, restart, service, _clock) = hub_machine_daemon(NEW);
+    update.after_master_moved().unwrap();
+    settle(&update);
+
+    update.after_heartbeat(Some(OLD), IDLE);
+    assert_eq!(restart.started(), [update.store.path(&commit(NEW))]);
+    assert!(service.kicks().is_empty());
+    assert_eq!(service.adopted(), [commit(NEW)]);
+}
+
+#[test]
+fn a_hub_asked_to_take_on_a_release_is_restarted_if_it_never_does() {
+    // This daemon runs `bin/current`, `OLD`; the hub reports `NEW`, and `OLD` changes none of
+    // the hub's code.
+    let (update, git, _restart, service, clock) = hub_machine_daemon(NEW);
+    git.set_changed(
+        &commit(NEW),
+        &commit(OLD),
+        &["ignite/crates/ignite_daemon/src/x.rs"],
+    );
+    let built = tempdir().join("built-old");
+    std::fs::write(&built, OLD).unwrap();
+    update.store.store(&commit(OLD), &built).unwrap();
+    update.store.point_current_at(&commit(OLD)).unwrap();
+
+    // Asked once, and given time for an upkeep pass to take it on.
+    update.after_heartbeat(Some(NEW), IDLE);
+    update.after_heartbeat(Some(NEW), IDLE);
+    assert_eq!(service.adopted(), [commit(OLD)]);
+    assert!(service.kicks().is_empty());
+    // A hub still behind after that is restarted.
+    clock.advance(HUB_KICK_GAP_S + 1.0);
+    update.after_heartbeat(Some(NEW), IDLE);
+    assert_eq!(service.kicks().len(), 1);
+    assert_eq!(service.adopted().len(), 1);
 }
 
 #[test]
@@ -264,8 +316,14 @@ fn a_hub_already_on_the_release_is_not_restarted_again() {
 #[test]
 fn a_hub_behind_the_daemon_on_its_machine_is_restarted_not_followed() {
     // This daemon runs `bin/current`, `OLD`; the hub still reports `NEW`, an older or other
-    // build (its restart failed, or its service was installed after the release).
-    let (update, _git, restart, service, clock) = hub_machine_daemon(NEW);
+    // build (its restart failed, or its service was installed after the release), whose hub
+    // code differs.
+    let (update, git, restart, service, clock) = hub_machine_daemon(NEW);
+    git.set_changed(
+        &commit(NEW),
+        &commit(OLD),
+        &["ignite/crates/ignite_hub/src/x.rs"],
+    );
     let built = tempdir().join("built-old");
     std::fs::write(&built, OLD).unwrap();
     update.store.store(&commit(OLD), &built).unwrap();

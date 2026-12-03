@@ -287,7 +287,9 @@ fn self_update(
         clock: base.clock.clone(),
         machine: base.machine.clone(),
         host: options.hostname.clone(),
-        hub_service: Arc::new(NativeHubService),
+        hub_service: Arc::new(NativeHubService {
+            dir: options.home.root.join("hub"),
+        }),
         hub_kicked: Mutex::default(),
         drain: std::sync::OnceLock::new(),
         adopted: Mutex::default(),
@@ -300,8 +302,11 @@ fn self_update(
     }
 }
 
-/// This machine's hub login service, through `ignite_os::service`.
-struct NativeHubService;
+/// This machine's hub login service, through `ignite_os::service`, whose hub keeps its database
+/// in `dir` (see [`run_hub`]).
+struct NativeHubService {
+    dir: std::path::PathBuf,
+}
 
 impl selfupdate::HubService for NativeHubService {
     fn installed(&self) -> bool {
@@ -312,6 +317,10 @@ impl selfupdate::HubService for NativeHubService {
     fn kickstart(&self) -> std::io::Result<()> {
         use ignite_os::service::Service;
         ignite_os::Native.kickstart_hub()
+    }
+
+    fn adopt(&self, version: &Commit) -> std::io::Result<()> {
+        ignite_hub::upkeep::adopt_version::ask(&self.dir, version)
     }
 }
 

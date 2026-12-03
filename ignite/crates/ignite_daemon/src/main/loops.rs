@@ -602,6 +602,9 @@ pub fn serve_hub_at(
     let database = dir.join("hub.db");
     let store = |e: ignite_store::StoreError| Error::Io(e.to_string());
     let conn = ignite_store::hub::open(&database).map_err(store)?;
+    // A version the daemon asked an earlier hub process to take on is older than, or the same
+    // as, this executable's, so it must not replace it at the first upkeep pass.
+    ignite_hub::upkeep::adopt_version::forget(dir)?;
     ignite_hub::routes::dispatch::set_hub_version(&conn, version).map_err(store)?;
     let mut check_families = DispatchManifest {
         repo: repo.to_owned(),
@@ -647,6 +650,7 @@ pub fn serve_hub_at(
     });
     let upkeep = ignite_hub::upkeep::Upkeep::new(Some(dir.join("backups")))
         .map_err(store)?
+        .with_hub_dir(dir.to_owned())
         .with_rules(config.rules.clone())
         .with_actions(config.actions.clone())
         .with_attachments(ignite_hub::attachments::AttachmentFiles::beside(

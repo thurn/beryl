@@ -183,3 +183,82 @@ fn the_manifest_directory_is_whatever_the_configuration_names() {
     assert!(ignite_change(apart, "ignite/checks/a.toml"));
     assert!(affects_daemon(apart, "ignite/checks/a.toml"));
 }
+
+#[test]
+fn the_hub_runs_the_shared_crates_its_starters_and_every_manifest() {
+    for path in [
+        "ignite/crates/ignite_hub/src/routes/dispatch.rs",
+        "ignite/crates/ignite_core/src/config.rs",
+        "ignite/crates/ignite_store/src/hub/meta.rs",
+        "ignite/crates/ignite_daemon/src/main.rs",
+        "ignite/crates/ignite_daemon/src/main/loops.rs",
+        "ignite/crates/ignite_daemon/Cargo.toml",
+        "ignite/crates/ignite_cli/Cargo.toml",
+        "ignite/Cargo.lock",
+    ] {
+        assert!(affects_hub(AT, path), "{path}");
+    }
+    for path in [
+        "ignite/crates/ignite_daemon/src/main/selfupdate.rs",
+        "ignite/crates/ignite_daemon/src/land/express.rs",
+        "ignite/crates/ignite_cli/src/main.rs",
+        "ignite/crates/ignite_hub/src/routes/dispatch_tests.rs",
+        "ignite/crates/ignite_core/src/guide/justiciar.txt",
+        "ignite/checks/rest.toml",
+        "ignite/AGENTS.md",
+    ] {
+        assert!(!affects_hub(AT, path), "{path}");
+    }
+}
+
+#[test]
+fn hub_changes_are_empty_for_a_daemon_only_release() {
+    let git = FakeGit::default();
+    let commit = |hex| Commit::new(hex).unwrap();
+    let (from, daemon_only, hub, lock, starter) = (
+        commit("a1b2c3d"),
+        commit("b1b2c3d"),
+        commit("c1b2c3d"),
+        commit("d1b2c3d"),
+        commit("e1b2c3d"),
+    );
+    git.set_changed(
+        &from,
+        &daemon_only,
+        &[
+            "ignite/crates/ignite_daemon/src/land/lease.rs",
+            "ignite/crates/ignite_cli/src/reattach.rs",
+        ],
+    );
+    git.set_changed(
+        &from,
+        &hub,
+        &[
+            "ignite/crates/ignite_hub/src/upkeep/mod.rs",
+            "ignite/crates/ignite_daemon/src/land/lease.rs",
+        ],
+    );
+    git.set_changed(&from, &lock, &["ignite/Cargo.lock"]);
+    git.set_changed(
+        &from,
+        &starter,
+        &["ignite/crates/ignite_daemon/src/main/loops.rs"],
+    );
+    assert!(
+        hub_changes(&git, AT, &from, &daemon_only)
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        hub_changes(&git, AT, &from, &hub).unwrap(),
+        ["ignite/crates/ignite_hub/src/upkeep/mod.rs"]
+    );
+    assert_eq!(
+        hub_changes(&git, AT, &from, &lock).unwrap(),
+        ["ignite/Cargo.lock"]
+    );
+    assert_eq!(
+        hub_changes(&git, AT, &from, &starter).unwrap(),
+        ["ignite/crates/ignite_daemon/src/main/loops.rs"]
+    );
+}

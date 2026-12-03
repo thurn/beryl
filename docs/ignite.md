@@ -858,13 +858,20 @@ How the executable is installed and kept current:
   release changed the landing code (see "How a restart is survived");
   `ignite status` names the commit each running verb runs under, such as
   `L-6 land under 87631b5 …`.
-- The hub updates first. Before the daemon on jarvis restarts into a release, it
-  kickstarts the hub's service, which comes back on the new `bin/current` and
-  reports its version in every heartbeat reply. A daemon whose version differs
-  from the hub's builds or finds the hub's version and restarts into it at once.
-  On jarvis a hub that reports another build than the daemon (a failed restart,
-  a rollback) is kickstarted again, at most every five minutes, rather than
-  followed. Daemons retry refused connections and 502, 503 and 504 answers from
+- The hub updates first. Before the daemon on jarvis restarts into a release, or
+  takes it on without a restart, it moves the hub onto it, and the hub reports
+  that version in every heartbeat reply. A release that changes the hub's code
+  kickstarts the hub's service, which comes back on the new `bin/current`. Any
+  other release leaves the hub running: the daemon writes the release's commit
+  to `adopted-version` in the hub's directory, and the hub's next upkeep pass,
+  within about a minute, reports it. The hub's code is everything under
+  `ignite/` that the daemon also counts, except the daemon's and the client's
+  source, but including `main.rs` and `main/loops.rs`, which start the hub. A
+  daemon whose version differs from the hub's builds or finds the hub's version
+  and restarts into it at once. On jarvis a hub that reports another build than
+  the daemon (a failed restart, a rollback, a release it did not take on) is
+  moved again, at most every five minutes, and kickstarted the second time,
+  rather than followed. Daemons retry refused connections and 502, 503 and 504 answers from
   the hub for 15 seconds, so a hub restart is invisible to them.
 - Each record names the Ignite commit that produced it.
 - `ignite status` has a `release` section: the release ref's tip, the build this

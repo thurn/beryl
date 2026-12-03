@@ -21,6 +21,10 @@
 //! Everything else counts, including `ignite_hub`: the daemon links it, serves the hub itself on
 //! a machine whose hub has no login service of its own, and reads ticket bodies with its
 //! functions. So does `Cargo.toml` or `Cargo.lock` and any file a crate embeds.
+//!
+//! The hub's own login service (`ignite hub`) runs less of the code: [`affects_hub`] leaves out
+//! the daemon's and the client's source, except the two files that start the hub. A release
+//! that changes none of the hub's files does not restart it.
 
 use ignite_core::ids::Commit;
 use ignite_core::traits::{Git, Result};
@@ -101,16 +105,16 @@ pub fn ignite_change(at: Source<'_>, path: &str) -> bool {
     inside(at.source, path).is_some() && inside(at.checks, path).is_none()
 }
 
-/// Whether `path`, relative to the repository, is part of the code the daemon runs.
-pub fn affects_daemon(at: Source<'_>, path: &str) -> bool {
+/// `path` relative to Ignite's source directory, when it is part of Ignite's source and compiled
+/// into code that a long-running process (the daemon or the hub) may read: not test code, not
+/// Markdown and not on [`CLIENT_ONLY`].
+fn compiled<'p>(at: Source<'_>, path: &'p str) -> Option<&'p str> {
     if !ignite_change(at, path) {
-        return false;
+        return None;
     }
-    let Some(inside) = inside(at.source, path) else {
-        return false;
-    };
-    if inside.starts_with(CLIENT_CRATE) || client_only(inside) {
-        return false;
+    let inside = inside(at.source, path)?;
+    if client_only(inside) {
+        return None;
     }
     let mut parts: Vec<&str> = inside.split('/').collect();
     let name = parts.pop().unwrap_or_default();
@@ -119,7 +123,55 @@ pub fn affects_daemon(at: Source<'_>, path: &str) -> bool {
     let markdown = std::path::Path::new(name)
         .extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("md"));
-    !(test_file || in_tests || markdown)
+    (!(test_file || in_tests || markdown)).then_some(inside)
+}
+
+/// Whether `path`, relative to the repository, is part of the code the daemon runs.
+pub fn affects_daemon(at: Source<'_>, path: &str) -> bool {
+    compiled(at, path).is_some_and(|inside| !inside.starts_with(CLIENT_CRATE))
+}
+
+/// Source directories, relative to Ignite's source directory, whose code the hub's own process
+/// (`ignite hub`) does not run: the daemon's and the client's. Their `Cargo.toml` files are
+/// outside these directories, so a change to a dependency still counts.
+const NOT_HUB_SOURCE: &[&str] = &["crates/ignite_daemon/src/", "crates/ignite_cli/src/"];
+
+/// The files of [`NOT_HUB_SOURCE`] that the hub's process does run: `run_hub`, which starts it,
+/// and `serve_hub_at`, which opens its database and starts its listeners and upkeep.
+const HUB_STARTERS: &[&str] = &[
+    "crates/ignite_daemon/src/main.rs",
+    "crates/ignite_daemon/src/main/loops.rs",
+];
+
+/// Whether `path`, relative to the repository, is part of the code the hub's process runs:
+/// code the daemon would also count, outside the daemon's and the client's source except for
+/// [`HUB_STARTERS`], plus every `Cargo.toml` and `Cargo.lock`. A release that changes no such file
+/// does not restart the hub's login service: the hub takes on its version instead (see
+/// `main/selfupdate_hub.rs`).
+pub fn affects_hub(at: Source<'_>, path: &str) -> bool {
+    compiled(at, path).is_some_and(|inside| {
+        HUB_STARTERS.contains(&inside)
+            || !NOT_HUB_SOURCE
+                .iter()
+                .any(|source| inside.starts_with(source))
+    })
+}
+
+/// The files changed between `from` and `to` that are part of the code the hub's process runs,
+/// sorted. Empty when a hub started from `from` would run the same code as one started from `to`.
+pub fn hub_changes(
+    git: &dyn Git,
+    at: Source<'_>,
+    from: &Commit,
+    to: &Commit,
+) -> Result<Vec<String>> {
+    let mut changed: Vec<String> = git
+        .changed(from, to)?
+        .into_iter()
+        .filter(|path| affects_hub(at, path))
+        .collect();
+    changed.sort();
+    Ok(changed)
 }
 
 /// The files changed between `from` and `to` that are part of the code the daemon runs, sorted.

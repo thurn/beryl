@@ -2,6 +2,8 @@
 //!
 //! Each pass of [`Upkeep::pass`]:
 //!
+//! - records the version the daemon on the hub's machine asked the hub to report, for a release
+//!   that changes none of the hub's code ([`adopt_version`]);
 //! - lapses expired reservations;
 //! - returns a machine to `active` when its `checks-only` or `off` state ends
 //!   ([`machine_states`]);
@@ -66,6 +68,7 @@
 //! Exploration findings also share a limited set of tickets waiting for approval.
 
 pub mod action_schedule;
+pub mod adopt_version;
 pub mod attachments;
 pub mod backup;
 pub mod clearing;
@@ -100,6 +103,8 @@ mod unproven_holds;
 
 #[cfg(test)]
 mod action_schedule_tests;
+#[cfg(test)]
+mod adopt_version_tests;
 #[cfg(test)]
 mod attachments_tests;
 #[cfg(test)]
@@ -188,6 +193,8 @@ pub struct UpkeepReport {
     pub artifacts_deleted: Vec<String>,
     /// Runs of scheduled dashboard actions requested ([`action_schedule`]).
     pub actions_requested: Vec<i64>,
+    /// The version the hub took on from [`adopt_version::FILE`] on this pass.
+    pub adopted_version: Option<String>,
     pub snapshot: Option<PathBuf>,
     pub export: Option<PathBuf>,
 }
@@ -209,6 +216,8 @@ pub struct Upkeep {
     actions: Actions,
     /// The hub's local time minus UTC now, in minutes, against which an action's `at` is read.
     local_offset: fn() -> i32,
+    /// The hub's directory, where [`adopt_version::FILE`] is read; `None` reads none.
+    hub_dir: Option<PathBuf>,
 }
 
 impl Upkeep {
@@ -231,6 +240,7 @@ impl Upkeep {
             artifacts: None,
             actions: Actions::default(),
             local_offset: ignite_os::system::local_offset_minutes,
+            hub_dir: None,
         })
     }
 
@@ -253,6 +263,14 @@ impl Upkeep {
     #[must_use]
     pub fn with_local_offset(mut self, offset: fn() -> i32) -> Self {
         self.local_offset = offset;
+        self
+    }
+
+    /// The same upkeep, also taking on the version in `dir`'s [`adopt_version::FILE`] on every
+    /// pass.
+    #[must_use]
+    pub fn with_hub_dir(mut self, dir: PathBuf) -> Self {
+        self.hub_dir = Some(dir);
         self
     }
 
@@ -311,6 +329,13 @@ impl Upkeep {
     ) -> Result<UpkeepReport> {
         let mut report = UpkeepReport::default();
         let mut steps = Steps::new();
+        // First, so that daemons follow a new release as soon as the pass starts.
+        if let Some(dir) = &self.hub_dir {
+            steps.keep(
+                "adopt_version::adopt",
+                adopt_version::adopt(conn, dir).map(|adopted| report.adopted_version = adopted),
+            );
+        }
         lapse_and_release(conn, now, &mut steps, &mut report);
         self.check_remedies(conn, now, &mut steps, &mut report);
         steps.keep(
