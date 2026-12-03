@@ -117,9 +117,10 @@ pub(super) fn write(conn: &Connection, file: &Path) -> Result<()> {
 fn copy_rows(conn: &Connection, schema: &[(String, String, String)]) -> Result<()> {
     conn.execute_batch("BEGIN")?;
     let copied = (|| -> Result<()> {
-        for (_, table, _) in schema.iter().filter(|(kind, name, _)| {
-            kind == "table" && !LEFT_OUT.contains(&name.as_str())
-        }) {
+        for (_, table, _) in schema
+            .iter()
+            .filter(|(kind, name, _)| kind == "table" && !LEFT_OUT.contains(&name.as_str()))
+        {
             let table = quoted(table);
             conn.execute(
                 &format!("INSERT INTO snapshot.{table} SELECT * FROM main.{table}"),

@@ -10,8 +10,10 @@ use super::{LEFT_OUT, kept_bytes, write};
 use crate::upkeep::tests::{apply, create, start};
 
 fn fresh(name: &str) -> PathBuf {
-    let dir = ignite_core::test_files::temp_dir()
-        .join(format!("ignite-snapshot-copy-{name}-{}", std::process::id()));
+    let dir = ignite_core::test_files::temp_dir().join(format!(
+        "ignite-snapshot-copy-{name}-{}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
