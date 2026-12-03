@@ -49,6 +49,7 @@ use game_hud::hud::{
 pub use inspect::{FeatureInfo, composed_features, registered_features};
 mod manual;
 mod playground;
+mod settings_sheet;
 mod table_input;
 use manual::{
     AskPrompt, CommandList, ContextMenu, LobbyScreen, OrderTray, ProposalPanel, TableLog,
@@ -500,42 +501,6 @@ fn update<F: Mounted>(client: &mut Client, message: &F::Message) -> bool {
         }
     }
     changed
-}
-
-impl Mounted for SettingsSheet {
-    fn mounted_view<'a>(features: &'a mut Features, inputs: ViewInputs<'_>) -> Option<&'a Element> {
-        Some(features.slot::<Self>().view(settings::Inputs {
-            screen: inputs.screen,
-            window: inputs.window,
-            settings: inputs.settings,
-            game_over: inputs.game_over,
-            layout: settings::Layout::new(inputs.profile),
-            shortcuts: Client::shortcuts(),
-            mac: inputs.mac,
-        }))
-    }
-
-    fn command(client: &mut Client, command: Self::Command) {
-        match command {
-            settings::Command::Concede => {
-                if let Some(session) = client.session {
-                    client.commands.push_back(SessionCommand::Concede(session));
-                }
-            }
-        }
-    }
-
-    fn request(client: &mut Client, request: Self::Request) -> bool {
-        match request {
-            settings::Request::Open => client.change_sheet(Some(Sheet::Settings)),
-            settings::Request::Close => client.change_sheet(None),
-            settings::Request::ReportBug => client.change_sheet(Some(Sheet::BugReport)),
-            settings::Request::Change(setting) => {
-                client.set(setting);
-                true
-            }
-        }
-    }
 }
 
 impl Mounted for GameLog {
