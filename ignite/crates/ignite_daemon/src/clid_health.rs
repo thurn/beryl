@@ -258,14 +258,7 @@ pub struct Health {
     notify: Notify,
     /// The apps a probe has passed for since the daemon started. Only these are offered.
     probed: Mutex<BTreeSet<String>>,
-    /// Whether a CLI program is installed on this machine; see [`Health::with_installed`].
-    installed: Installed,
-    /// The apps already logged as not installed, so the log says so once per daemon.
-    absent: Mutex<BTreeSet<String>>,
 }
-
-/// Answers whether the program a `[pool.cli.<app>]` table names is installed on this machine.
-pub type Installed = Box<dyn Fn(&str) -> bool + Send + Sync>;
 
 impl Health {
     pub fn new(pool: Arc<Pool>, home: PathBuf, host: String) -> Health {
@@ -275,53 +268,7 @@ impl Health {
             host,
             notify: Box::new(ignite_os::notify::post),
             probed: Mutex::new(BTreeSet::new()),
-            installed: Box::new(|_| true),
-            absent: Mutex::new(BTreeSet::new()),
         }
-    }
-
-    /// Asks `installed` whether each app's program is on this machine before probing it.
-    ///
-    /// `ignite.toml` configures every provider for every machine, but a machine need not have
-    /// every CLI. When a new Linux machine joined without `agy` or `codex`, each probe exited
-    /// with 127, put the app on a CLI hold and filed a justiciar ticket about a fault, though
-    /// nothing was broken. With this set, an app whose program is missing is never probed,
-    /// held or offered on this machine, and any hold it already has is cleared. Without it,
-    /// every program counts as installed, which tests with fake programs rely on.
-    #[must_use]
-    pub fn with_installed(mut self, installed: Installed) -> Health {
-        self.installed = installed;
-        self
-    }
-
-    /// Whether `name`'s program is installed. A missing one clears the app's hold, since
-    /// there is nothing to probe, and is logged once. The app stays out of [`Health::probed`],
-    /// so it is never offered.
-    fn installed(&self, ctx: &Context, name: &str) -> bool {
-        let Some(program) = ctx.config.cli_program(name) else {
-            return true;
-        };
-        if (self.installed)(&program.program) {
-            return true;
-        }
-        if self
-            .absent
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .insert(name.to_owned())
-        {
-            eprintln!(
-                "ignite: {name} is not offered on this machine: no program named {} is installed",
-                program.program
-            );
-        }
-        if let Err(error) = self
-            .pool
-            .with_database(|conn| cli_slots::end_hold(conn, name))
-        {
-            eprintln!("ignite: the {name} CLI hold was not cleared: {error}");
-        }
-        false
     }
 
     /// Posts notifications through `notify` instead of the system's.
@@ -554,9 +501,6 @@ impl Health {
             .with_database(|conn| cli_slots::holds(conn))
             .unwrap_or_default();
         for &(name, app) in apps {
-            if !self.installed(ctx, name) {
-                continue;
-            }
             let row = rows.iter().find(|row| row.app == name);
             let due = match row {
                 None => !self.probed().contains(name),

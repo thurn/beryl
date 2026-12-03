@@ -36,32 +36,6 @@ pub fn raise_normal_priority() -> io::Result<()> {
 #[cfg(windows)]
 pub const ENDED_EXIT_CODE: u32 = 0xC000_013A;
 
-/// Whether `program` names a file this process could start: itself when it holds a path
-/// separator, otherwise a file of that name in a directory of `PATH` (on Windows, also with each
-/// extension of `PATHEXT`, as `claude.exe` or `codex.cmd`).
-pub fn program_installed(program: &str) -> bool {
-    let named = std::path::Path::new(program);
-    if named.components().count() > 1 {
-        return named.is_file();
-    }
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    #[cfg(windows)]
-    let extensions: Vec<String> = std::env::var("PATHEXT")
-        .unwrap_or_else(|_| ".EXE;.CMD;.BAT".to_owned())
-        .split(';')
-        .filter(|ext| !ext.is_empty())
-        .map(str::to_owned)
-        .collect();
-    #[cfg(not(windows))]
-    let extensions: Vec<String> = Vec::new();
-    std::env::split_paths(&path).any(|dir| {
-        dir.join(program).is_file()
-            || extensions
-                .iter()
-                .any(|ext| dir.join(format!("{program}{ext}")).is_file())
-    })
-}
-
 /// A started command and the group that holds its descendants.
 #[derive(Debug)]
 pub struct Group {

@@ -426,24 +426,6 @@ fn no_slot_is_offered_before_the_first_probe_passes() {
 }
 
 #[test]
-fn an_app_whose_program_is_missing_is_never_probed_held_reported_or_offered() {
-    let rig = rig("missing-program");
-    let health = rig
-        .health_clone()
-        .with_installed(Box::new(|program| program != "fake-cli"));
-    // A hold from before the daemon knew the program was missing is cleared, unreported.
-    rig.hold_now();
-    for _ in 0..3 {
-        health.tick(&rig.ctx, &[("fake", &rig.app)]);
-        rig.advance(PROBE_EVERY_S);
-    }
-    assert!(rig.launcher.scripted.runs().is_empty());
-    assert!(health.hold("fake").is_none());
-    assert!(!health.offers("fake"));
-    assert!(rig.hub.justiciar_reports().is_empty());
-}
-
-#[test]
 fn a_codex_plan_limit_blocks_only_codex_until_a_probe_passes() {
     let rig = rig("plan-limit");
     let health = Arc::new(rig.health_clone());

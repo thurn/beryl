@@ -93,10 +93,11 @@ pub fn cli_mode(
         ),
         home.clone(),
     ));
-    let health = Arc::new(
-        Health::new(pool.clone(), home, base.options.hostname.clone())
-            .with_installed(Box::new(ignite_os::proc::program_installed)),
-    );
+    let health = Arc::new(Health::new(
+        pool.clone(),
+        home,
+        base.options.hostname.clone(),
+    ));
     let daemon = Arc::new(
         CliDaemon::new(setup, pool, desks.host.clone(), base.clock.clone(), turns)
             .with_effects(Arc::new(HealthEffects {
