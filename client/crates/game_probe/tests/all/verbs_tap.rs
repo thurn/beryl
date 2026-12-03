@@ -250,7 +250,15 @@ fn a_permanent_reads_as_tapped_from_the_middle_of_its_turn() {
 fn every_glyph() -> Vec<GlyphCell> {
     (0..2_000)
         .map(|glyph| GlyphCell {
-            key: glyph_key(style(&crate::test_data::data().badges), SCALE, glyph),
+            key: {
+                let style = style(&crate::test_data::data().badges);
+                glyph_key(
+                    style.font.face(style.weight, style.italic),
+                    style,
+                    SCALE,
+                    glyph,
+                )
+            },
             rect: [glyph, 0, 16, 20],
             bearing: [0, -20],
         })

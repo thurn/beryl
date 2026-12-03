@@ -88,14 +88,19 @@ pub fn write_block(
         let tint = faded(layer.color, look.opacity);
         let offset = Vec2::new(layer.x, layer.y);
         for glyph in &block.glyphs {
-            let sharp = key(block.run(glyph.run).style, look.scale, glyph.glyph);
+            let sharp = key(
+                glyph.font,
+                block.run(glyph.run).style,
+                look.scale,
+                glyph.glyph,
+            );
             let wanted = blurred(sharp, layer.sigma, look.scale);
             missing += write_glyph(builder, look, wanted, origin + offset, glyph, tint);
         }
     }
     for glyph in &block.glyphs {
         let run = block.run(glyph.run);
-        let key = key(run.style, look.scale, glyph.glyph);
+        let key = key(glyph.font, run.style, look.scale, glyph.glyph);
         let tint = run
             .color
             .map_or(look.tint, |color| faded(color, look.opacity));

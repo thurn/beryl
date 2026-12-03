@@ -158,7 +158,7 @@ fn familiar_text_still_gets_ink_after_eight_atlas_pages() {
         let block = text.block(words, style, &[], None);
         expected.extend(block.glyphs.iter().filter_map(|glyph| {
             // Spaces have no visible coverage to check.
-            let key = glyph_key(block.run(glyph.run).style, 2.0, glyph.glyph);
+            let key = glyph_key(glyph.font, block.run(glyph.run).style, 2.0, glyph.glyph);
             let font = FontRef::from_index(ALL[usize::from(key.font)].data, 0).unwrap();
             (key.glyph != font.charmap().map(' ')).then_some(key)
         }));

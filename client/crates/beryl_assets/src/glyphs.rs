@@ -44,7 +44,8 @@ const PREWARM_LAST_PAGE: u16 = 4;
 pub fn prepare_latin(scale: f32) -> Vec<GlyphKey> {
     let mut keys = Vec::new();
     for style in type_style::ALL {
-        let file = &ALL[usize::from(style.font.face(style.weight, style.italic))];
+        let face = style.font.face(style.weight, style.italic);
+        let file = &ALL[usize::from(face)];
         let Some(font) = FontRef::from_index(file.data, 0) else {
             continue;
         };
@@ -52,7 +53,7 @@ pub fn prepare_latin(scale: f32) -> Vec<GlyphKey> {
         for character in ' '..='~' {
             let glyph = charmap.map(character);
             if glyph != 0 {
-                keys.push(glyph_key(style, scale, glyph));
+                keys.push(glyph_key(face, style, scale, glyph));
             }
         }
     }

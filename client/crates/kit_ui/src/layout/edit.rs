@@ -12,7 +12,7 @@ use parley::{Affinity, BoundingBox, Cursor, PlainEditor, Selection};
 use super::{Layer, Node};
 use crate::input::{Key, KeyCode, KeyPhase, Rect};
 use kit_frame::frame::ElementId;
-use kit_text::text::{self, Run};
+use kit_text::text::Run;
 
 use crate::widgets::{FieldState, Fields};
 
@@ -414,7 +414,7 @@ impl Layer {
                 style: node.element.style.text,
                 color: None,
             };
-            Some(text::plain_block(layout, base, width))
+            Some(self.text.plain_block(layout, base, width))
         };
         if let Some(block) = &node.block {
             let shadows = &node.element.style.drop_shadow;

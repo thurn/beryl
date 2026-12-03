@@ -31,7 +31,12 @@ pub(super) fn badged(mut show: Show, update: &GameUpdate) -> Show {
     .into_iter()
     .flat_map(|style| {
         (0..2_000).map(move |glyph| GlyphCell {
-            key: glyph_key(style, SCALE, glyph),
+            key: glyph_key(
+                style.font.face(style.weight, style.italic),
+                style,
+                SCALE,
+                glyph,
+            ),
             rect: [glyph, 0, 16, 20],
             bearing: [0, -20],
         })

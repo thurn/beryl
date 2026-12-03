@@ -52,16 +52,26 @@ fn the_serif_face_uses_the_installed_times_new_roman() {
     );
     assert_eq!(std::ptr::eq(regular.data, bold.data), !times);
     assert_eq!(Font::Serif.face(600, false), Font::Serif.face(700, false));
-    assert_eq!(Font::Serif.face(500, false), Font::Serif as u8);
+    assert_eq!(Font::Serif.face(500, false), Font::Serif.face(400, false));
 }
 
 #[test]
 fn a_serif_weight_draws_from_the_file_its_glyph_keys_name() {
-    // The rasterizer draws a glyph from the file `Font::face` names, so parley must shape each
-    // weight with that same file: 600 with the bold, as CSS matches it when only 400 and 700
-    // exist. Times New Roman's files are not variable, so text shaped from one file is as wide
-    // at any weight it serves, and the two files' widths differ.
+    // Parley picks the file for each weight, and each placed glyph names the file it picked,
+    // which the glyph's key passes on to the rasterizer: 600 is the bold, as CSS matches it when
+    // only 400 and 700 exist, and as `Font::face` picks it for glyphs prepared ahead of time.
+    // Times New Roman's files are not variable, so text shaped from one file is as wide at any
+    // weight it serves, and the two files' widths differ.
     let mut text = Text::new();
+    for weight in [400, 500, 600, 700] {
+        let block = text.block("New Game", serif(weight), &[], None);
+        let expected = Font::Serif.face(weight, false);
+        assert!(
+            block.glyphs.iter().all(|glyph| glyph.font == expected),
+            "weight {weight}: {:?}, expected file {expected}",
+            block.glyphs
+        );
+    }
     let mut width = |weight| text.measure("New Game", serif(weight), &[], None).0;
     let (regular, semibold, bold) = (width(400), width(600), width(700));
     if Font::Serif.family() == "Times New Roman" {
@@ -104,6 +114,12 @@ fn a_serif_italic_draws_from_its_own_file_when_available() {
         }
         let mut text = Text::new();
         let words = "Serif \u{b7} titles and actions";
+        let block = text.block(words, italic(weight), &[], None);
+        assert!(
+            block.glyphs.iter().all(|glyph| glyph.font == slanted),
+            "italic {weight}: {:?}, expected file {slanted}",
+            block.glyphs
+        );
         let (upright, slanted) = (
             text.measure(words, serif(weight), &[], None).0,
             text.measure(words, italic(weight), &[], None).0,

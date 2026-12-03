@@ -1,5 +1,6 @@
 //! Integration tests for text shaping.
 
+mod fallback;
 mod serif;
 mod shaping;
 mod truncate;

@@ -2,15 +2,18 @@
 //! shapes each text once, breaks it into lines at the width the layout gives it, and keeps the
 //! result as plain numbers, so `Client::frame` reads glyph positions and never calls parley.
 //!
-//! Only the bundled fonts are registered (`fonts`), and parley is built without its `system`
-//! feature, so no system font is ever found or used: a character no bundled font has is drawn
-//! as the font's missing-character glyph.
+//! Only the bundled fonts are registered (`fonts`, `faces`), and parley is built without its
+//! `system` feature, so no system font is ever found or used. Each run is shaped with its
+//! font's fallback chain (`Font::chain`), and a character no font of the chain has is drawn as
+//! the font's missing-character glyph.
 
 pub use kit_base::typography::{TypeStyle, fonts};
+mod faces;
 pub mod glyphs;
 mod symbols;
 mod truncate;
 
+pub use faces::Faces;
 pub use symbols::{IconResolver, InlineIcon};
 pub use truncate::Truncate;
 
@@ -18,10 +21,9 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use parley::fontique::{Blob, Collection, CollectionOptions, SourceCache};
 use parley::{
-    FontContext, FontFamily, FontFamilyName, FontStyle, FontWeight, InlineBox, Layout,
-    LayoutContext, LineHeight, PlainEditor, PositionedLayoutItem, StyleProperty, VerticalAlign,
+    FontContext, FontStyle, FontWeight, InlineBox, Layout, LayoutContext, LineHeight, PlainEditor,
+    PositionedLayoutItem, StyleProperty, VerticalAlign,
 };
 
 use fonts::Font;
@@ -152,10 +154,13 @@ pub struct Run {
     pub color: Option<[u8; 4]>,
 }
 
-/// A glyph of a laid-out text: which glyph of its run's font, the run it belongs to, and where
+/// A glyph of a laid-out text: which glyph of which font file, the run it belongs to, and where
 /// its pen position on the baseline lies.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlacedGlyph {
+    /// The index of the file parley drew the glyph from (`Faces::file`): one of its run's
+    /// font's chain, which is not the run's own font when that font lacks the character.
+    pub font: u8,
     pub glyph: u16,
     /// Its run, which [`Block::run`] gives the look of.
     pub run: u16,
@@ -193,8 +198,7 @@ struct Shaped {
 pub struct Text {
     fonts: FontContext,
     layouts: LayoutContext<u16>,
-    /// Each bundled font's family name, as parley knows it, in the order of [`Font`].
-    families: Vec<String>,
+    faces: Faces,
     icons: Option<IconResolver>,
     shaped: BTreeMap<TextKey, Shaped>,
     /// Texts shaped since the counter was last taken.
@@ -217,27 +221,18 @@ impl Text {
     /// A shaper with an optional resolver for named inline icons.
     #[must_use]
     pub fn with_icons(icons: Option<IconResolver>) -> Self {
-        let mut collection = Collection::new(CollectionOptions {
-            shared: false,
-            system_fonts: false,
-        });
-        let families = fonts::register_all(|file| {
-            let registered = collection.register_fonts(Blob::new(file_data(file.data)), None);
-            let (family, _) = registered
-                .first()
-                .unwrap_or_else(|| panic!("{} holds a font", file.file));
-            collection
-                .family_name(*family)
-                .expect("a registered family has a name")
-                .to_owned()
-        });
+        Self::with_fonts(icons, &[])
+    }
+
+    /// A shaper with an optional icon resolver whose chains end with each of `scripts`, a
+    /// script font's file (`Faces::bundled`).
+    #[must_use]
+    pub fn with_fonts(icons: Option<IconResolver>, scripts: &[&'static [u8]]) -> Self {
+        let (fonts, faces) = Faces::bundled(scripts);
         Self {
-            fonts: FontContext {
-                collection,
-                source_cache: SourceCache::default(),
-            },
+            fonts,
             layouts: LayoutContext::new(),
-            families,
+            faces,
             icons,
             shaped: BTreeMap::new(),
             runs: 0,
@@ -316,7 +311,7 @@ impl Text {
                 .layout
                 .set_alignment(alignment, AlignmentOptions::default());
             shaped.layout.break_all_lines(max_width);
-            let block = block_of(shaped, max_width, centered);
+            let block = block_of(shaped, &self.faces, max_width, centered);
             shaped.breaks.push(block);
             shaped.breaks.len() - 1
         });
@@ -341,10 +336,10 @@ impl Text {
     pub fn editor(&self, style: TypeStyle) -> PlainEditor<u16> {
         let mut editor = PlainEditor::new(style.size);
         editor.set_quantize(false);
-        let family = FontFamilyName::Named(self.families[style.font as usize].clone().into());
+        let family = self.faces.owned_family(style.font);
         let styles = editor.edit_styles();
         styles.insert(StyleProperty::Brush(0));
-        styles.insert(StyleProperty::FontFamily(FontFamily::Single(family)));
+        styles.insert(StyleProperty::FontFamily(family));
         styles.insert(StyleProperty::FontWeight(FontWeight::new(f32::from(
             style.weight,
         ))));
@@ -354,6 +349,14 @@ impl Text {
         )));
         styles.insert(StyleProperty::LetterSpacing(style.letter_spacing));
         editor
+    }
+
+    /// The lines and glyphs of `layout`, laid out by an editor from [`Text::editor`] and already
+    /// broken at `max_width`, every glyph in the look `base`: a text field's text, with no spans
+    /// or inline icons.
+    #[must_use]
+    pub fn plain_block(&self, layout: &Layout<u16>, base: Run, max_width: Option<f32>) -> Block {
+        plain_block(layout, &self.faces, base, max_width)
     }
 
     /// The font and layout contexts an editor from `editor` lays its text out with.
@@ -474,8 +477,9 @@ impl Text {
         let left = (em - layout.width()) / 2.0;
         let top = (em - layout.height()) / 2.0;
         let mut glyphs = Vec::with_capacity(1);
-        for_each_glyph(&layout, |_, glyph, x, y| {
+        for_each_glyph(&layout, &self.faces, |_, font, glyph, x, y| {
             glyphs.push(PlacedGlyph {
+                font,
                 glyph,
                 run,
                 x: left + x,
@@ -516,8 +520,7 @@ impl Text {
         let mut builder = self
             .layouts
             .ranged_builder(&mut self.fonts, text, 1.0, false);
-        let family =
-            |font: Font| FontFamily::Single(FontFamilyName::named(&self.families[font as usize]));
+        let family = |font: Font| self.faces.family(font);
         builder.push_default(StyleProperty::Brush(0));
         builder.push_default(StyleProperty::FontFamily(family(style.font)));
         builder.push_default(StyleProperty::FontSize(style.size));
@@ -552,16 +555,21 @@ impl Text {
     }
 }
 
-/// Calls `each` with the brush, glyph and pen position of every glyph of `layout`, which has
-/// been broken into lines.
-fn for_each_glyph(layout: &Layout<u16>, mut each: impl FnMut(u16, u16, f32, f32)) {
+/// Calls `each` with the brush, font file, glyph and pen position of every glyph of `layout`,
+/// which has been broken into lines and shaped with `faces`.
+fn for_each_glyph(
+    layout: &Layout<u16>,
+    faces: &Faces,
+    mut each: impl FnMut(u16, u8, u16, f32, f32),
+) {
     for line in layout.lines() {
         for item in line.items() {
             if let PositionedLayoutItem::GlyphRun(run) = item {
                 let brush = run.style().brush;
+                let font = faces.file(run.run().font());
                 for glyph in run.positioned_glyphs() {
                     let id = u16::try_from(glyph.id).expect("an OpenType glyph id fits 16 bits");
-                    each(brush, id, glyph.x, glyph.y);
+                    each(brush, font, id, glyph.x, glyph.y);
                 }
             }
         }
@@ -569,8 +577,9 @@ fn for_each_glyph(layout: &Layout<u16>, mut each: impl FnMut(u16, u16, f32, f32)
 }
 
 /// The lines and glyphs of `layout`, already broken at `max_width`, every glyph in the look
-/// `base`: a text field's text as its editor laid it out, with no spans or inline icons.
-pub fn plain_block(layout: &Layout<u16>, base: Run, max_width: Option<f32>) -> Block {
+/// `base`: a text field's text as its editor laid it out with `faces` (`Text::plain_block`),
+/// with no spans or inline icons.
+fn plain_block(layout: &Layout<u16>, faces: &Faces, base: Run, max_width: Option<f32>) -> Block {
     let mut block = Block {
         max_width,
         centered: false,
@@ -586,8 +595,14 @@ pub fn plain_block(layout: &Layout<u16>, base: Run, max_width: Option<f32>) -> B
     for line in layout.lines() {
         add_line(&mut block, &line);
     }
-    for_each_glyph(layout, |run, glyph, x, y| {
-        block.glyphs.push(PlacedGlyph { glyph, run, x, y });
+    for_each_glyph(layout, faces, |run, font, glyph, x, y| {
+        block.glyphs.push(PlacedGlyph {
+            font,
+            glyph,
+            run,
+            x,
+            y,
+        });
     });
     block
 }
@@ -613,7 +628,7 @@ fn add_line(block: &mut Block, line: &parley::Line<'_, u16>) {
 }
 
 /// The lines, glyphs and symbols of a shaped text already broken at `max_width`.
-fn block_of(shaped: &Shaped, max_width: Option<f32>, centered: bool) -> Block {
+fn block_of(shaped: &Shaped, faces: &Faces, max_width: Option<f32>, centered: bool) -> Block {
     let layout = &shaped.layout;
     let mut block = Block {
         max_width,
@@ -657,8 +672,14 @@ fn block_of(shaped: &Shaped, max_width: Option<f32>, centered: bool) -> Block {
                 }));
         }
     }
-    for_each_glyph(layout, |run, glyph, x, y| {
-        block.glyphs.push(PlacedGlyph { glyph, run, x, y });
+    for_each_glyph(layout, faces, |run, font, glyph, x, y| {
+        block.glyphs.push(PlacedGlyph {
+            font,
+            glyph,
+            run,
+            x,
+            y,
+        });
     });
     block
 }
@@ -672,11 +693,6 @@ fn font_style(style: TypeStyle) -> FontStyle {
     } else {
         FontStyle::Normal
     }
-}
-
-/// A bundled font's bytes as the shared buffer fontique reads.
-fn file_data(data: &'static [u8]) -> std::sync::Arc<dyn AsRef<[u8]> + Send + Sync> {
-    std::sync::Arc::new(data)
 }
 
 /// A styled run of an element's text.

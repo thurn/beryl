@@ -13,11 +13,11 @@
 use std::ops::Range;
 
 use kit_base::atlas::FaceSize;
-use kit_text::text::fonts::{ALL, Font, register_all};
-use parley::fontique::{Blob, Collection, CollectionOptions, SourceCache};
+use kit_text::text::Faces;
+use kit_text::text::fonts::Font;
 use parley::{
-    Alignment, AlignmentOptions, FontContext, FontFamily, FontFamilyName, FontWeight, Layout,
-    LayoutContext, LineHeight, PositionedLayoutItem, StyleProperty,
+    Alignment, AlignmentOptions, FontContext, FontWeight, Layout, LayoutContext, LineHeight,
+    PositionedLayoutItem, StyleProperty,
 };
 
 use crate::encode::dimensions;
@@ -212,11 +212,12 @@ pub(crate) struct Ink {
     pub(crate) ringed: bool,
 }
 
-/// One glyph set in a line: which glyph of which font, its pen position on the baseline, and
-/// how it is drawn.
+/// One glyph set in a line: which glyph of which font file, its pen position on the baseline,
+/// and how it is drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SetGlyph {
-    pub(crate) font: Font,
+    /// The index in `fonts::ALL` of the file parley took the glyph from (`Faces::file`).
+    pub(crate) font: u8,
     pub(crate) glyph: u16,
     pub(crate) size: f32,
     pub(crate) x: f32,
@@ -312,36 +313,17 @@ pub(crate) const DISC_SCALE: f32 = 1.25 / SYMBOL_SCALE;
 pub(crate) struct Typesetter {
     fonts: FontContext,
     layouts: LayoutContext<Ink>,
-    /// Each bundled font's family name, as parley knows it, in the order of [`Font`].
-    families: Vec<String>,
+    faces: Faces,
 }
 
 impl Typesetter {
     /// A font context holding only the bundled fonts, with system fonts switched off.
     pub(crate) fn new() -> Self {
-        let mut collection = Collection::new(CollectionOptions {
-            shared: false,
-            system_fonts: false,
-        });
-        let families = register_all(|file| {
-            let data: std::sync::Arc<dyn AsRef<[u8]> + Send + Sync> =
-                std::sync::Arc::new(file.data);
-            let registered = collection.register_fonts(Blob::new(data), None);
-            let (family, _) = registered
-                .first()
-                .unwrap_or_else(|| panic!("{} holds a font", file.file));
-            collection
-                .family_name(*family)
-                .expect("a registered family has a name")
-                .to_owned()
-        });
+        let (fonts, faces) = Faces::bundled(&[]);
         Self {
-            fonts: FontContext {
-                collection,
-                source_cache: SourceCache::default(),
-            },
+            fonts,
             layouts: LayoutContext::new(),
-            families,
+            faces,
         }
     }
 
@@ -372,11 +354,11 @@ impl Typesetter {
         spacing: f32,
     ) -> SetText {
         let (text, symbols) = with_symbols(text);
-        let families = self.families.clone();
+        let faces = &self.faces;
         let mut builder = self
             .layouts
             .ranged_builder(&mut self.fonts, &text, 1.0, false);
-        builder.push_default(StyleProperty::FontFamily(family(style.font, &families)));
+        builder.push_default(StyleProperty::FontFamily(faces.family(style.font)));
         builder.push_default(StyleProperty::FontSize(style.size));
         builder.push_default(StyleProperty::FontWeight(FontWeight::new(style.weight)));
         builder.push_default(StyleProperty::LetterSpacing(spacing));
@@ -392,7 +374,7 @@ impl Typesetter {
         let symbol_size = style.size * SYMBOL_SCALE;
         for (range, disc) in &symbols {
             builder.push(
-                StyleProperty::FontFamily(family(Font::Symbols, &families)),
+                StyleProperty::FontFamily(faces.family(Font::Symbols)),
                 range.clone(),
             );
             builder.push(StyleProperty::FontSize(symbol_size), range.clone());
@@ -414,7 +396,7 @@ impl Typesetter {
         let mut layout: Layout<Ink> = builder.build(&text);
         layout.set_alignment(alignment, AlignmentOptions::default());
         layout.break_all_lines(max_width);
-        set_text(&layout, symbol_size * (DISC_SCALE - 1.0) / 2.0)
+        set_text(&layout, faces, symbol_size * (DISC_SCALE - 1.0) / 2.0)
     }
 
     /// `text` set on one line in `style`, shrunk to be no wider than `room`, as `fit.ts` shrinks
@@ -475,22 +457,9 @@ impl Typesetter {
     }
 }
 
-/// The family parley knows `font` by, from the families in the order of [`Font`].
-fn family(font: Font, families: &[String]) -> FontFamily<'_> {
-    FontFamily::Single(FontFamilyName::named(&families[font as usize]))
-}
-
-/// Which bundled font `data` is, by the address of its bytes: parley hands back the blob each
-/// font was registered with.
-fn font_of(data: &[u8]) -> Font {
-    ALL.iter()
-        .find(|file| std::ptr::eq(file.data.as_ptr(), data.as_ptr()))
-        .map_or(Font::CrimsonPro, |file| file.font)
-}
-
-/// The glyphs of a laid-out text. A mana symbol's glyph moves right by `symbol_shift`, half the
+/// The glyphs of a laid-out text, shaped with `faces`. A mana symbol's glyph moves right by `symbol_shift`, half the
 /// letter spacing that made room for its disc, so that it sits in the disc's middle.
-fn set_text(layout: &Layout<Ink>, symbol_shift: f32) -> SetText {
+fn set_text(layout: &Layout<Ink>, faces: &Faces, symbol_shift: f32) -> SetText {
     let mut set = SetText {
         height: layout.height(),
         ..SetText::default()
@@ -502,7 +471,7 @@ fn set_text(layout: &Layout<Ink>, symbol_shift: f32) -> SetText {
             let PositionedLayoutItem::GlyphRun(run) = item else {
                 continue;
             };
-            let font = font_of(run.run().font().data.as_ref());
+            let font = faces.file(run.run().font());
             let size = run.run().font_size();
             let ink = run.style().brush;
             let shift = if ink.disc.is_some() {

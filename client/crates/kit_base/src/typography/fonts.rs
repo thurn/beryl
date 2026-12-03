@@ -71,19 +71,63 @@ impl Font {
     /// and any other regular. An italic is drawn from an italic file where the serif face has
     /// one ([`SERIF_HAS_ITALIC`]); every other font, and Crimson Pro standing in for Times New
     /// Roman, draws its italics upright.
+    ///
+    /// Where that file's bytes are an earlier file's (the serif faces standing in with Crimson
+    /// Pro), it is the earlier file's index, as text shaping names it: [`register_all`]
+    /// registers such bytes once, under the earlier file.
+    ///
+    /// Shaped text does not need this: parley picks the file by weight and slant itself, and
+    /// each placed glyph names the file it chose. A caller that has no shaped text, such as
+    /// one that prepares glyphs ahead of time from a character map, does.
     #[must_use]
     pub fn face(self, weight: u16, italic: bool) -> u8 {
         if self != Self::Serif {
             return self as u8;
         }
         let bold = weight > 500;
-        match (italic && SERIF_HAS_ITALIC, bold) {
+        let file = match (italic && SERIF_HAS_ITALIC, bold) {
             (false, false) => self as u8,
             (false, true) => SERIF_BOLD,
             (true, false) => SERIF_ITALIC,
             (true, true) => SERIF_ITALIC + 1,
+        };
+        first_with_bytes(file)
+    }
+
+    /// The fonts a run in this font is shaped with, in order: the font itself, then the symbols
+    /// font. Parley takes each character from the first of them that has it, so a character
+    /// the font lacks is drawn from a later one rather than as its missing-character box. A
+    /// script font registered at run time follows these (`kit_text`'s `Faces`).
+    #[must_use]
+    pub const fn chain(self) -> &'static [Font] {
+        match self {
+            Self::Cinzel => &[Self::Cinzel, Self::Symbols],
+            Self::CrimsonPro => &[Self::CrimsonPro, Self::Symbols],
+            Self::OpenSans => &[Self::OpenSans, Self::Symbols],
+            Self::Symbols => &[Self::Symbols],
+            Self::Serif => &[Self::Serif, Self::Symbols],
         }
     }
+}
+
+/// Every [`Font`], in its order.
+pub const FONTS: [Font; 5] = [
+    Font::Cinzel,
+    Font::CrimsonPro,
+    Font::OpenSans,
+    Font::Symbols,
+    Font::Serif,
+];
+
+/// The index of the first file of [`ALL`] whose bytes are those of file `file`.
+fn first_with_bytes(file: u8) -> u8 {
+    let data = ALL[usize::from(file)].data.as_ptr();
+    let first = ALL
+        .iter()
+        .position(|other| std::ptr::eq(other.data.as_ptr(), data));
+    first
+        .and_then(|index| u8::try_from(index).ok())
+        .unwrap_or(file)
 }
 
 /// Crimson Pro's bytes, which the serif faces share where the build found no Times New Roman.

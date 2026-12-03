@@ -81,7 +81,7 @@ impl Glyphs {
         let layers = DropLayers::new(shadows);
         for glyph in &block.glyphs {
             let style = block.run(glyph.run).style;
-            let sharp = key(style, scale, glyph.glyph);
+            let sharp = key(glyph.font, style, scale, glyph.glyph);
             let blurs = layers
                 .iter()
                 .map(|layer| blurred(sharp, layer.sigma, scale));
@@ -108,12 +108,13 @@ impl Glyphs {
     }
 }
 
-/// The key of glyph `glyph` of the file that draws `style`'s font at its weight and slant, at `style`'s
-/// size in physical pixels.
+/// The key of glyph `glyph` of font file `font`, drawn at `style`'s weight and at its size in
+/// physical pixels. A laid-out glyph names its file (`PlacedGlyph::font`): the file parley chose
+/// for the style's weight and slant, or a later font of the style's chain.
 #[must_use]
-pub fn key(style: TypeStyle, scale: f32, glyph: u16) -> GlyphKey {
+pub fn key(font: u8, style: TypeStyle, scale: f32, glyph: u16) -> GlyphKey {
     GlyphKey {
-        font: style.font.face(style.weight, style.italic),
+        font,
         weight: style.weight,
         glyph,
         blur: 0,

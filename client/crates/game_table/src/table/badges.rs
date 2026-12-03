@@ -649,7 +649,10 @@ impl Badges {
         let scale = self.scale;
         let raise = self.raise(&on.pose);
         for glyph in glyphs {
-            let Some(placed) = self.glyphs.get(glyph_key(style, scale, glyph.glyph)) else {
+            let Some(placed) = self
+                .glyphs
+                .get(glyph_key(glyph.font, style, scale, glyph.glyph))
+            else {
                 continue;
             };
             let [_, _, w, h] = placed.rect;
