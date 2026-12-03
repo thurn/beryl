@@ -4726,7 +4726,10 @@ a research spike happened to run, and it left out the commit subject, Markdown
 and generated-file checks, the card text check and Pyre, all of which run on
 Linux. `defer_platforms = ["linux"]` on a family does not keep it out of a
 container's landing gate: it only means tip verification does not wait for the
-Linux fleet machine, cygnus.
+Linux fleet machine, cygnus. The client families that need the client built are
+skipped in the cloud for that reason together with the container's size: their
+Linux results are deferred, and building the client took a container 20 minutes
+and 14 GB of its disk, beside the engine's 17 GB.
 
 **Delegated commands.** Some commands only read files that exist on fleet
 machines, such as an index of recordings. `[pool.cloud.delegates.<name>]` lists
