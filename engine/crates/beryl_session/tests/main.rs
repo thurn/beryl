@@ -75,6 +75,7 @@ mod sessions;
 mod shared_deck;
 mod smart_stops;
 mod splits;
+mod stalls;
 mod stop_places;
 mod stopped_games;
 mod streaming;

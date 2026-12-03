@@ -95,6 +95,7 @@ fn setup(scenario: &Scenario) -> (Game, PlayerView) {
         from: Some(Box::new(Checkpoint::of(&table, &state))),
         log: vec![],
         commit: None,
+        stalls: Vec::new(),
     };
     Game::from_replay(&CARDS, &file, SESSION).unwrap()
 }

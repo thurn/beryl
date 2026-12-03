@@ -50,6 +50,7 @@ impl Game {
             let step = self
                 .board
                 .next_in_step(&self.table, self.seen, &mut self.chance);
+            self.check_stalls(step.as_ref());
             self.log_chance();
             self.note_printings();
             // Once a cast is complete, or another player decides, it can no longer be taken back.

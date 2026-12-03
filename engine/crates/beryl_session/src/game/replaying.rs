@@ -276,6 +276,8 @@ impl Game {
         budget: Budget,
     ) -> Result<Game, SessionError> {
         let mut game = Game::with_budget(cards, &file.start()?, session, budget)?;
+        // The stalls the record reported are not reported again as the replay passes them.
+        game.replay.stalls.clone_from(&file.stalls);
         let Some(from) = &file.from else {
             return Ok(game);
         };

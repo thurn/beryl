@@ -65,6 +65,24 @@ pub struct ReplayFile {
     /// The commit of the build that last wrote the file, if it said (older files do not).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commit: Option<String>,
+    /// Each budget the game passed that would have ended it as a stalled game under the
+    /// budgets search plays with ([`crate::Game::stalls`]), in the order the session found
+    /// them. A file without the field, as every file before the session reported stalls was,
+    /// reported none, so the field needs no format version.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stalls: Vec<StallReport>,
+}
+
+/// A budget a player's game passed: one of the budgets of [`beryl_engine::Limits::DEFAULT`]
+/// that a player's game lifts, which the game played on past, or the one it keeps, which ended
+/// it ([`crate::Game::stalls`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StallReport {
+    /// Which budget it passed.
+    pub reason: crate::protocol::Stall,
+    /// The game's turn number when the session found it.
+    pub turn: u16,
 }
 
 /// The format this build writes. Raising it adds a migration ([`crate::migrate`]).
@@ -220,6 +238,7 @@ impl ReplayFile {
             from: None,
             log: Vec::new(),
             commit: None,
+            stalls: Vec::new(),
         }
     }
 

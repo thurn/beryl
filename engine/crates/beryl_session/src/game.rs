@@ -35,6 +35,7 @@ mod passing;
 mod playing;
 mod prompts;
 mod replaying;
+mod stalls;
 mod undo;
 mod views;
 
@@ -370,6 +371,7 @@ impl Game {
             from: None,
             log: Vec::new(),
             commit: None,
+            stalls: Vec::new(),
         };
         let mut game = Game::assemble(table, &state, replay, human, session, opponent);
         game.stand_in = Some(stand_in);
