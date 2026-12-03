@@ -138,7 +138,11 @@ fn make_pack(donor: &Path, dir: &Path, mirror: &Path, packed: &Commit, rustc: &s
     fs::create_dir_all(&fingerprint).unwrap();
     let kept = format!("{}/src/kept.rs", donor.display());
     let registry = format!("{}/registry/src/serde-1.0/lib.rs", donor_home.display());
-    fs::write(fingerprint.join("dep-lib-kept"), dep_info(&[&kept, &registry])).unwrap();
+    fs::write(
+        fingerprint.join("dep-lib-kept"),
+        dep_info(&[&kept, &registry]),
+    )
+    .unwrap();
     write(&donor.join("engine/target/debug/libkept.rlib"), "lib");
     write(&donor.join("ignite/target/debug/ignite"), "binary");
     let mut paths: Vec<String> = git(donor, &["ls-files"])
@@ -170,7 +174,10 @@ fn make_pack(donor: &Path, dir: &Path, mirror: &Path, packed: &Commit, rustc: &s
     let name = name(packed);
     let half = out.stdout.len() / 2;
     let mut index = String::new();
-    for (n, part) in [&out.stdout[..half], &out.stdout[half..]].iter().enumerate() {
+    for (n, part) in [&out.stdout[..half], &out.stdout[half..]]
+        .iter()
+        .enumerate()
+    {
         let part_name = format!("{name}.part-0{n}");
         fs::write(mirror.join(&part_name), part).unwrap();
         writeln!(index, "{part_name} {}", part.len()).unwrap();
@@ -194,8 +201,11 @@ fn the_unpacked_dependency_files_name_this_checkout_and_cargo_home() {
     };
     assert_eq!((commit, behind), (f.packed.clone(), 1));
     assert_eq!(dirs, DIRS.map(str::to_owned).to_vec());
-    let data =
-        fs::read(f.clone.join("engine/target/debug/.fingerprint/kept-0123/dep-lib-kept")).unwrap();
+    let data = fs::read(
+        f.clone
+            .join("engine/target/debug/.fingerprint/kept-0123/dep-lib-kept"),
+    )
+    .unwrap();
     let kept = format!("{}/src/kept.rs", f.clone.display());
     let registry = format!("{}/registry/src/serde-1.0/lib.rs", f.cargo_home.display());
     assert_eq!(data, dep_info(&[&kept, &registry]));

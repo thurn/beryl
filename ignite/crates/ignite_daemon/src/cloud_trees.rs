@@ -52,9 +52,7 @@ impl TreeDesk for CloudTreeDesk {
         let lease = self
             .inner
             .lease(ticket, session, tip, compiles, files, start)?;
-        if compiles
-            && let (Lease::Leased(leased), Some(url)) = (&lease, &self.packs)
-        {
+        if compiles && let (Lease::Leased(leased), Some(url)) = (&lease, &self.packs) {
             self.unpack(&leased.tree, url);
         }
         Ok(lease)

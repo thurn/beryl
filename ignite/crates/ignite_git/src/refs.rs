@@ -158,10 +158,13 @@ pub(crate) fn config_get(repo: &Path, key: &str) -> Result<Option<String>> {
 /// clone gives only the ones it holds.
 pub fn first_parents(repo: &Path, commit: &Commit, count: usize) -> Result<Vec<Commit>> {
     let count = format!("--max-count={count}");
-    cmd::run(repo, ["rev-list", "--first-parent", &count, commit.as_str()])?
-        .lines()
-        .map(cmd::commit)
-        .collect()
+    cmd::run(
+        repo,
+        ["rev-list", "--first-parent", &count, commit.as_str()],
+    )?
+    .lines()
+    .map(cmd::commit)
+    .collect()
 }
 
 /// The commits after `from` up to and including `to`, oldest first.

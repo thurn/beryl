@@ -4689,11 +4689,11 @@ snapshot, which makes the rerun free again. `[capabilities.paths]` makes
 `tools/cloud/**` need `fleet`, because a change there is proved only in a real
 container.
 
-**The build pack.** A container's first build of the engine's tests took
-2,096 s on its 4 cores, so the cloud `ignite start` of a compiling ticket starts
-from a build that a fleet machine on the same operating system made. That
-machine builds each green commit with the container's Cargo settings and packs
-the repository's Cargo target directories, without `incremental/`, as the hub
+**The build pack.** A container's first build of the engine's tests took 2,096 s
+on its 4 cores, so the cloud `ignite start` of a compiling ticket starts from a
+build that a fleet machine on the same operating system made. That machine
+builds each green commit with the container's Cargo settings and packs the
+repository's Cargo target directories, without `incremental/`, as the hub
 artifact `cloud-target-<commit>.tar.zst`. The pack also holds `cloud-pack.json`,
 which names the machine's checkout (`root`), its `CARGO_HOME`, its `rustc -V`,
 and the modification time of every file git lists and every directory of the

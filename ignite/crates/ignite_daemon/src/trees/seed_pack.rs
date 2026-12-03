@@ -336,9 +336,9 @@ fn download(url: &str, parts: &[(String, u64)], file: &Path) -> Result<u64, Stri
     let mut failures = Vec::new();
     let mut downloaded = Vec::new();
     for (to, bytes, child) in spawned {
-        let named = to.file_name().map_or_else(String::new, |n| {
-            n.to_string_lossy().into_owned()
-        });
+        let named = to
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         match child.and_then(Child::wait_with_output) {
             Ok(out) if out.status.success() => {
                 let got = fs::metadata(&to).map_or(0, |m| m.len());
@@ -432,9 +432,7 @@ fn times(
         let mut dir = parent(path);
         loop {
             moved.insert(dir.to_owned());
-            if dir.is_empty()
-                || (recorded.contains_key(dir) && checkout.join(dir).is_dir())
-            {
+            if dir.is_empty() || (recorded.contains_key(dir) && checkout.join(dir).is_dir()) {
                 break;
             }
             dir = parent(dir);
