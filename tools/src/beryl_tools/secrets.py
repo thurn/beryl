@@ -42,6 +42,7 @@ KNOWN_KEYS: tuple[str, ...] = (
     "sentry_project",
     "sentry_token",
     "posthog_host",
+    "posthog_app_host",
     "posthog_project",
     "posthog_key",
     "public_host",

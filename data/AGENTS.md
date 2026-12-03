@@ -12,6 +12,12 @@ This adds to the root `AGENTS.md`, whose rules all apply here.
   test that reads a file the record lacks fails with the entry to add;
   `uv run --project tools python -m beryl_tools.ignite.python reads` runs every
   test and adds what they read.
+- `telemetry/posthog-insights.json` is the definition of the `Beryl health`
+  dashboard in PostHog, read by `by dashboards` (`just dashboards sync` creates
+  and updates it, `check` validates it offline). `properties` lists every event
+  property name the insights use, so the telemetry events can be checked against
+  it. Each insight has a `name`, a `description` and a `query`, stored verbatim
+  as PostHog's `query` field; `sync` finds them by exact name.
 - `card-store.tsv` is the card store, built by `just cards` from Scryfall's bulk
   data. It has a record for every card in the pool, every token those cards
   make, and the dungeon cards, which no format holds but venturing brings in,

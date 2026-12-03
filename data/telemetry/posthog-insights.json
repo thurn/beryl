@@ -1,0 +1,293 @@
+{
+  "properties": [
+    "adapter",
+    "build",
+    "cores",
+    "display",
+    "frame_time_ms",
+    "kind",
+    "os",
+    "processor",
+    "think_ms",
+    "wall_ms"
+  ],
+  "dashboard": {
+    "name": "Beryl health",
+    "description": "Hardware mix, tiers, frame times, AI times, the first-game funnel, errors and update failures. Managed by `by dashboards sync`; edits made in PostHog are overwritten."
+  },
+  "insights": [
+    {
+      "name": "Installs by operating system, graphics adapter and display",
+      "description": "Unique persons on app_started, broken down by os, adapter and display.",
+      "query": {
+        "kind": "InsightVizNode",
+        "source": {
+          "kind": "TrendsQuery",
+          "series": [
+            {
+              "kind": "EventsNode",
+              "event": "app_started",
+              "math": "dau"
+            }
+          ],
+          "dateRange": {
+            "date_from": "-30d"
+          },
+          "interval": "week",
+          "trendsFilter": {
+            "display": "ActionsBar"
+          },
+          "breakdownFilter": {
+            "breakdowns": [
+              {
+                "property": "os",
+                "type": "event"
+              },
+              {
+                "property": "adapter",
+                "type": "event"
+              },
+              {
+                "property": "display",
+                "type": "event"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "Tier chosen and tier changes by adapter",
+      "description": "Count of tier_chosen and tier_changed events, by graphics adapter.",
+      "query": {
+        "kind": "InsightVizNode",
+        "source": {
+          "kind": "TrendsQuery",
+          "series": [
+            {
+              "kind": "EventsNode",
+              "event": "tier_chosen",
+              "math": "total"
+            },
+            {
+              "kind": "EventsNode",
+              "event": "tier_changed",
+              "math": "total"
+            }
+          ],
+          "dateRange": {
+            "date_from": "-30d"
+          },
+          "interval": "week",
+          "trendsFilter": {
+            "display": "ActionsBar"
+          },
+          "breakdownFilter": {
+            "breakdowns": [
+              {
+                "property": "adapter",
+                "type": "event"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "Frame time percentiles by adapter and build",
+      "description": "p50, p95 and p99 of frame_time_ms on game_finished, by graphics adapter and build.",
+      "query": {
+        "kind": "InsightVizNode",
+        "source": {
+          "kind": "TrendsQuery",
+          "series": [
+            {
+              "kind": "EventsNode",
+              "event": "game_finished",
+              "math": "median",
+              "math_property": "frame_time_ms",
+              "custom_name": "p50"
+            },
+            {
+              "kind": "EventsNode",
+              "event": "game_finished",
+              "math": "p95",
+              "math_property": "frame_time_ms",
+              "custom_name": "p95"
+            },
+            {
+              "kind": "EventsNode",
+              "event": "game_finished",
+              "math": "p99",
+              "math_property": "frame_time_ms",
+              "custom_name": "p99"
+            }
+          ],
+          "dateRange": {
+            "date_from": "-30d"
+          },
+          "interval": "week",
+          "trendsFilter": {
+            "display": "ActionsLineGraph"
+          },
+          "breakdownFilter": {
+            "breakdowns": [
+              {
+                "property": "adapter",
+                "type": "event"
+              },
+              {
+                "property": "build",
+                "type": "event"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "AI decision time by processor and core count",
+      "description": "Mean thinking time and wall time per game on game_finished, by processor and core count.",
+      "query": {
+        "kind": "InsightVizNode",
+        "source": {
+          "kind": "TrendsQuery",
+          "series": [
+            {
+              "kind": "EventsNode",
+              "event": "game_finished",
+              "math": "avg",
+              "math_property": "think_ms",
+              "custom_name": "thinking time"
+            },
+            {
+              "kind": "EventsNode",
+              "event": "game_finished",
+              "math": "avg",
+              "math_property": "wall_ms",
+              "custom_name": "wall time"
+            }
+          ],
+          "dateRange": {
+            "date_from": "-30d"
+          },
+          "interval": "week",
+          "trendsFilter": {
+            "display": "ActionsLineGraph"
+          },
+          "breakdownFilter": {
+            "breakdowns": [
+              {
+                "property": "processor",
+                "type": "event"
+              },
+              {
+                "property": "cores",
+                "type": "event"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "First game funnel",
+      "description": "Unique persons from app_started to match_started to game_finished.",
+      "query": {
+        "kind": "InsightVizNode",
+        "source": {
+          "kind": "FunnelsQuery",
+          "series": [
+            {
+              "kind": "EventsNode",
+              "event": "app_started"
+            },
+            {
+              "kind": "EventsNode",
+              "event": "match_started"
+            },
+            {
+              "kind": "EventsNode",
+              "event": "game_finished"
+            }
+          ],
+          "dateRange": {
+            "date_from": "-30d"
+          },
+          "funnelsFilter": {
+            "funnelVizType": "steps",
+            "funnelOrderType": "ordered"
+          }
+        }
+      }
+    },
+    {
+      "name": "Errors by kind and build",
+      "description": "Count of error events, by kind and build.",
+      "query": {
+        "kind": "InsightVizNode",
+        "source": {
+          "kind": "TrendsQuery",
+          "series": [
+            {
+              "kind": "EventsNode",
+              "event": "error",
+              "math": "total"
+            }
+          ],
+          "dateRange": {
+            "date_from": "-30d"
+          },
+          "interval": "week",
+          "trendsFilter": {
+            "display": "ActionsBar"
+          },
+          "breakdownFilter": {
+            "breakdowns": [
+              {
+                "property": "kind",
+                "type": "event"
+              },
+              {
+                "property": "build",
+                "type": "event"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "Update failures by build",
+      "description": "Count of update_failed events, by build.",
+      "query": {
+        "kind": "InsightVizNode",
+        "source": {
+          "kind": "TrendsQuery",
+          "series": [
+            {
+              "kind": "EventsNode",
+              "event": "update_failed",
+              "math": "total"
+            }
+          ],
+          "dateRange": {
+            "date_from": "-30d"
+          },
+          "interval": "week",
+          "trendsFilter": {
+            "display": "ActionsBar"
+          },
+          "breakdownFilter": {
+            "breakdowns": [
+              {
+                "property": "build",
+                "type": "event"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

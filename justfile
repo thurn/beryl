@@ -112,6 +112,11 @@ worker *args:
 publish *args:
     {{ by }} publish "$@"
 
+# Create or update the PostHog dashboard and insights: sync [--dry-run], check
+[group('app')]
+dashboards *args:
+    {{ by }} dashboards "$@"
+
 # Package the native release app for macOS or Windows
 [group('app')]
 bundle *args:
