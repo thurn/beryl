@@ -30,7 +30,7 @@ impl Client {
             }
             self.show_screen();
             self.wake = kit_frame::frame::Wake::Now;
-        } else if let Some(&press) = action.downcast_ref::<super::failure::Press>() {
+        } else if let Some(&press) = action.downcast_ref::<app_screens::failure::Press>() {
             self.press_failure(press);
         } else if action.downcast_ref::<DismissMenu>().is_some() {
             self.dismiss_menu();

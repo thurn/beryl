@@ -138,14 +138,14 @@ impl Recording {
     /// When a `FAILURE` event names no failure.
     #[must_use]
     pub fn failures(&self) -> Vec<Failure> {
+        let named = |payload: &Value| {
+            let name = payload.as_str().unwrap_or_default();
+            Failure::named(name).unwrap_or_else(|| panic!("{FAILURE} names no failure: {name:?}"))
+        };
         (self.0.iter())
             .filter_map(|message| match message {
                 FixtureMessage::Event { event, payload } if event == FAILURE => {
-                    let name = payload.as_str().unwrap_or_default();
-                    Some(
-                        Failure::named(name)
-                            .unwrap_or_else(|| panic!("{FAILURE} names no failure: {name:?}")),
-                    )
+                    Some(named(payload))
                 }
                 _ => None,
             })
