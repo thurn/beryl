@@ -5,7 +5,7 @@ use kit_base::data::profiles::SlotName;
 use kit_base::geometry::Rect;
 use kit_base::pose::Curve;
 use kit_base::tokens::{ratio, size, type_style};
-use kit_ui::element::{Element, Shown, Timing};
+use kit_ui::element::{Align, Element, Justify, Shown, Timing, column, row};
 use kit_ui::input::FaceSize;
 use kit_ui::widgets::{
     button,
@@ -77,6 +77,38 @@ pub(super) fn view(
             ),
         };
         let picks = (prompt.count.unwrap_or(1) > 1).then_some(selection.picked.as_slice());
+        // Choices without a face, such as a dungeon's rooms, are only words. A card-shaped
+        // tile on a short phone window shrinks to the 40-point press target, too narrow for a
+        // room's line, so the phone lists them as the text chooser does, each as wide as its
+        // column and as tall as its words.
+        let actions: Vec<Element> = actions.collect();
+        if let Some(slots) = slots
+            .filter(|_| picks.is_none() && choices.iter().all(|(choice, _)| choice.face.is_none()))
+        {
+            let lines = panel.text_choices(choices.iter().map(|(choice, action)| {
+                let mut line = slots.sized(button(choice.label).enabled(choice.enabled));
+                if let Some(action) = action {
+                    line = line.on_press(*action);
+                }
+                (line, choice.label, choice.enabled)
+            }));
+            return panel.view(
+                asks,
+                &words.format(&prompt.subtitle),
+                column()
+                    .gap(panel.gap)
+                    .align_items(Align::Stretch)
+                    .min_height(0.0)
+                    .shrink(1.0)
+                    .child(lines)
+                    .children((!actions.is_empty()).then(|| {
+                        row()
+                            .gap(panel.gap)
+                            .justify_content(Justify::Center)
+                            .children(actions)
+                    })),
+            );
+        }
         panel.face_choices(&choices, picks, grid, actions)
     } else {
         let slots = slots.expect("the original text chooser uses a compact profile");
