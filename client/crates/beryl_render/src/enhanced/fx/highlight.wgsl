@@ -50,7 +50,12 @@ fn shade_highlight_shimmer(
     let p = frame.xy;
     let half = frame.zw;
     let d = highlight_sd_box(p, half, HIGHLIGHT_CORNER_R);
-    let edge = vfx_quad_edge(uv, 0.80);
+    // The soft halo still had about 2.5% of its strength at the quad's sides, enough to show a
+    // faint straight edge on a grey table in the brighter Selected style. The fade is 1 inside
+    // 80% of the quad, so squaring it changes only the halo's outermost fringe and ends it inside
+    // the quad.
+    let quad_fade = vfx_quad_edge(uv, 0.80);
+    let edge = quad_fade * quad_fade;
 
     // Palette: saturated Arena Cold cyan-mint (128, 236, 213) blended with mark cyan and subtle
     // seafoam (117, 193, 97) outer crest for Eligible; other styles inherit their mark tint.
