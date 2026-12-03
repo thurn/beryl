@@ -1156,5 +1156,47 @@
     "card": "Ancient Tomb",
     "scenario": "Ancient Tomb tapped at 2 life makes its controller lose",
     "gap": "Forge does not play the cast that pays with Ancient Tomb at 2 life, so the harness reports that the spell was not played: the payment would take the player to 0 life."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Doomsday",
+    "scenario": "Doomsday then Brainstorm draws the top three cards in the order chosen",
+    "gap": "The exporter's order for cards put on top of the library in any order comes out reversed against Beryl's picks: XMage ends with the first pick lowest where Beryl puts it on top."
+  },
+  {
+    "oracle": "forge",
+    "card": "Doomsday",
+    "scenario": "Doomsday then Brainstorm draws the top three cards in the order chosen",
+    "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Doomsday",
+    "scenario": "Doomsday with the opponent's Leyline of the Void keeps the chosen cards",
+    "gap": "The exporter's order for cards put on top of the library in any order comes out reversed against Beryl's picks: XMage ends with the first pick lowest where Beryl puts it on top."
+  },
+  {
+    "oracle": "forge",
+    "card": "Doomsday",
+    "scenario": "Doomsday with the opponent's Leyline of the Void keeps the chosen cards",
+    "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Leyline of the Void",
+    "scenario": "Leyline of the Void and Rest in Peace both exile, and nothing is asked",
+    "gap": "XMage asks the creature's owner to order the two replacement effects although both exile it; Beryl asks only when the replacements lead to different zones, so the exporter has no answer to send."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Leyline of the Void",
+    "scenario": "a card discarded under Leyline of the Void is exiled and still discarded",
+    "gap": "XMage reports a decision for the Leyline's controller ('Missing CHOICE def') while the loot resolves, which Beryl never asks, and the exporter has no answer for it."
+  },
+  {
+    "oracle": "forge",
+    "card": "Leyline of the Void",
+    "scenario": "a token still dies under Leyline of the Void and ceases to exist",
+    "gap": "The replay does not offer the Eldrazi Spawn Token seeded in the starting position as a target for Get Lost."
   }
 ]

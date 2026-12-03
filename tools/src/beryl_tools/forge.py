@@ -77,6 +77,7 @@ COUNTERS: Mapping[str, str] = {
     "Rad": "RAD",
     "Flying": "Flying",
     "Stun": "STUN",
+    "Luck": "LUCK",
 }
 
 # Beryl's Zone variants as Forge's ZoneType names.
