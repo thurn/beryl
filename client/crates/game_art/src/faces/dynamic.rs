@@ -55,8 +55,13 @@ impl FaceList {
             && let Some(object) = view.objects.iter().find(|o| o.slot == *slot)
             && let Some(base) = self.find_printed_object(object)
         {
-            for option in &selection.options {
-                added |= self.add_text_face(base, object.type_line.as_deref(), Some(&option.label));
+            // A mode's label is its printed text, which the session sends as a literal.
+            for label in selection
+                .options
+                .iter()
+                .filter_map(|o| o.label.as_literal())
+            {
+                added |= self.add_text_face(base, object.type_line.as_deref(), Some(label));
             }
         }
         if let Status::Deciding { decision } = &view.status {

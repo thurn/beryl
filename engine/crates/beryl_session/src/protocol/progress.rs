@@ -6,6 +6,7 @@ use beryl_engine::static_ability::{GraveyardScope, state_condition};
 use beryl_engine::{
     GameTable, Layout, Observation, PlayerSet, Seat, UnsignedNumber as _, Zone, ZoneKey,
 };
+use beryl_messages::Msg;
 
 use super::{ConditionProgress, rules_text};
 
@@ -74,11 +75,11 @@ pub(super) fn of<L: Layout>(
         if let Some(counted) = counted {
             let printed = label.is_some();
             let fact = ConditionProgress {
-                label: label.unwrap_or(counted.subject),
+                label: Msg::literal(label.unwrap_or(counted.subject)),
                 count: counted.count,
                 of,
-                description: counted.description,
-                items: counted.items,
+                description: Msg::literal(counted.description),
+                items: counted.items.into_iter().map(Msg::Literal).collect(),
             };
             // One paragraph can supply both a continuous effect and a rule change.
             let same_count = progress.iter_mut().find(|(source, named, entry)| {

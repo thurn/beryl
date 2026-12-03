@@ -29,6 +29,7 @@ use game_hud::hud::placement_scene::PlacementScene;
 use game_hud::inspect::revealed::RevealedFace;
 use game_table::faces::FaceList;
 use game_table::table::Window;
+use game_table::words::Words;
 use kit_ui::element::{Action, Element};
 use kit_ui::widgets::Fields;
 
@@ -83,6 +84,8 @@ pub struct ScreenIn<'a> {
     pub sheet: Option<Sheet>,
     /// What each text field holds, by its name.
     pub fields: &'a Fields,
+    /// Turns the messages in the view into text.
+    pub words: &'a Words,
     /// The card the pointer is over that the inspector shows, if any (`inspect::inspector`).
     /// The faces of the match.
     pub faces: Option<&'a FaceList>,
@@ -125,6 +128,7 @@ impl<'a> ScreenIn<'a> {
             spinning: self.spinning,
             placement_scene: self.placement_scene,
             fields: self.fields,
+            words: self.words,
         }
     }
 }

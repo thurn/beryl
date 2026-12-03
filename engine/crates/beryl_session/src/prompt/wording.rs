@@ -45,6 +45,7 @@
 //!   holds it.
 
 use beryl_engine::card::{Place, Purpose};
+use beryl_messages::Msg;
 
 mod chooser;
 mod holes;
@@ -66,6 +67,16 @@ pub(crate) use ways::companion_action;
 pub(super) use ways::{
     KICKER_OPTIONS, TAP_FOR_IMPROVISE, cast_caption, improvise_caption, improvise_mana_label,
 };
+
+/// The text of wording the session composes itself, which a view carries as a literal: the
+/// session fills in a title's holes and a button's count on that text. A message with an id
+/// gives its id, as no wording the session edits has one.
+pub(crate) fn text(msg: &Msg) -> &str {
+    match msg {
+        Msg::Literal(text) => text,
+        Msg::Id(id, _) => id.as_str(),
+    }
+}
 
 /// Where a prompt's words come from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

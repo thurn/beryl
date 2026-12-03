@@ -14,6 +14,7 @@ use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
 use beryl_protocol::script::SeenCards;
 use game_table::faces::FaceList;
 use game_table::profiles::Profile;
+use game_table::words::Words;
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
 use kit_base::geometry::Rect;
@@ -170,7 +171,12 @@ fn face_box(face: &RevealedFace, card: Card) -> Element {
 
 /// The private browser uses the revealed-card viewer's grid over the dimmed table.
 #[must_use]
-pub fn seen_cards(profile: Profile<'_>, faces: &FaceList, look: &SeenCards) -> Option<Element> {
+pub fn seen_cards(
+    profile: Profile<'_>,
+    faces: &FaceList,
+    look: &SeenCards,
+    words: &Words,
+) -> Option<Element> {
     let window = profile.window();
     let slot = profile.slot(SlotName::Viewer)?.rect;
     let area = profile.fitted_stage().map_or_else(
@@ -212,10 +218,10 @@ pub fn seen_cards(profile: Profile<'_>, faces: &FaceList, look: &SeenCards) -> O
         ));
         element
     };
-    let title = text(&look.title)
+    let title = text(&words.format(&look.title))
         .style(type_style::TITLE)
         .text_align(TextAlign::Center);
-    let done = primary(&look.done)
+    let done = primary(&words.format(&look.done))
         .min_height(profile.data().checks.target_points)
         .on_press(Message::AcknowledgeSeenCards);
     let mut overlay = column()

@@ -6,6 +6,8 @@
 mod text;
 mod view;
 
+pub use text::MsgText;
+
 pub use crate::protocol::ObjectId;
 /// What a prompt's pick is for, which [`PromptView::purpose`] names, and its [`Shape`].
 pub use beryl_card::{Purpose, Shape};

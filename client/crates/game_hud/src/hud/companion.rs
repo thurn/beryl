@@ -173,7 +173,7 @@ fn take(input: &HudIn<'_>, side: Side, companion: &CompanionView) -> Option<Elem
         .enumerate()
         .find(|(_, c)| c.option == Candidate::Companion)?;
     Some(
-        button(&candidate.label)
+        button(&input.words.format(&candidate.label))
             .min_height(size::ICON_BUTTON)
             .on_press(Message::Take {
                 decision: decision.id,

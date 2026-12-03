@@ -2,6 +2,7 @@
 //! itself against each, and where it can no longer go on, the game is rebuilt from the latest
 //! turn's beginning before it, unless something off the board would be lost.
 
+use crate::common::english;
 use beryl_cards::CARDS;
 use beryl_cards::decks::{VINTAGE_WU_CONTROL, WU_CONTROL};
 use beryl_engine::Decklist;
@@ -185,6 +186,7 @@ fn a_lingering_effect_refuses_a_rebuild() {
     let Err(SessionError::BadReplay { reason }) = Game::from_replay(&CARDS, &file, SESSION) else {
         panic!("the broken record replayed");
     };
+    let reason = english(&reason);
     assert!(reason.contains("No Such Card"), "{reason}");
     assert!(
         reason.contains(&format!("no rebuild from turn {}'s beginning", board.turn)),

@@ -29,6 +29,7 @@ mod sessions;
 
 pub use beryl_engine::{Format, Seat};
 use beryl_engine::{GameTable, State};
+use beryl_messages::Msg;
 pub use beryl_protocol::{
     AgentView, GameUpdate, SessionError, SessionIds, StartRequest, WIRE_HASH, wire_hash,
 };
@@ -101,8 +102,8 @@ pub fn agents() -> Vec<AgentView> {
         .iter()
         .map(|a| AgentView {
             name: a.name.to_owned(),
-            title: a.title.to_owned(),
-            description: a.description.to_owned(),
+            title: Msg::literal(a.title),
+            description: Msg::literal(a.description),
         })
         .collect()
 }

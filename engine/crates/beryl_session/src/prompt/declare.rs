@@ -23,6 +23,7 @@ use beryl_engine::{Choice, Decision, Layout, Opt, SlotId as _, State};
 use super::ahead;
 use super::held::{Clicked, Run, Step, Table, Want, alike, button, named, options};
 use super::{ButtonId, Click, Marked, ObjectId, Pair, PartName, PromptView, ShapeBody};
+use crate::prompt::wording::text;
 use crate::protocol::{Candidate, DecisionView, Side};
 use crate::script::{Arrow, Mark, Subject};
 
@@ -79,10 +80,10 @@ impl Declare {
             pairs: Vec::new(),
             aiming: Vec::new(),
             aims: None,
-            confirm: prompt.words.confirm.clone(),
-            decline: prompt.words.decline.clone(),
-            auto: prompt.words.auto.clone(),
-            cancel: prompt.words.cancel.clone(),
+            confirm: text(&prompt.words.confirm).to_owned(),
+            decline: text(&prompt.words.decline).to_owned(),
+            auto: text(&prompt.words.auto).to_owned(),
+            cancel: text(&prompt.words.cancel).to_owned(),
         };
         if prompt.part == PartName::Aim {
             declare.aiming.clone_from(&prompt.about);

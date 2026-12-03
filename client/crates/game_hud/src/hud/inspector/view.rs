@@ -13,6 +13,7 @@
 //! window's shape makes it, as the tray's is (`table::tray`), and a place on it is turned into
 //! logical points of the window.
 
+use game_table::words::Words;
 use kit_base::data::profiles::SlotName;
 
 use beryl_protocol::protocol::{
@@ -139,6 +140,7 @@ pub struct CardInputs<'a> {
     refused_by: Option<&'a str>,
     /// The original front face shown beside a transformed permanent, headed "Transformed From".
     transformed_from: Option<(&'a str, FaceId)>,
+    words: &'a Words,
 }
 
 /// Inputs that affect the inspector's card panel.
@@ -163,6 +165,7 @@ impl<'a> CardInputs<'a> {
         profile: Profile,
         view: &'a PlayerView,
         faces: &FaceList,
+        words: &'a Words,
     ) -> Option<Self> {
         let object = view
             .objects
@@ -214,6 +217,7 @@ impl<'a> CardInputs<'a> {
             printed: faces.find(name).and_then(|face| faces.get(face)?.printed),
             refused_by,
             transformed_from,
+            words,
         })
     }
 
@@ -266,18 +270,23 @@ pub(super) fn inspector(input: &CardInputs<'_>) -> Element {
         column()
             .gap(space::S)
             .child(
-                text(&fact.heading())
+                text(&fact.heading(&input.words.format(&fact.label)))
                     .style(type_style::BODY)
                     .max_width(inner),
             )
             .children((!fact.description.is_empty()).then(|| {
-                text(&fact.description)
+                text(&input.words.format(&fact.description))
                     .style(type_style::BODY)
                     .color(color::TEXT_DIM)
                     .max_width(inner)
             }))
             .children((!fact.items.is_empty()).then(|| {
-                text(&fact.items.join(", "))
+                let items: Vec<String> = fact
+                    .items
+                    .iter()
+                    .map(|item| input.words.format(item))
+                    .collect();
+                text(&items.join(", "))
                     .style(type_style::BODY)
                     .color(color::TEXT_DIM)
                     .max_width(inner)

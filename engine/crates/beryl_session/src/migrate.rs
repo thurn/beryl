@@ -22,6 +22,8 @@
 //!   that entry instead of to its end.
 
 use beryl_engine::CardTable;
+use beryl_messages::Msg;
+use beryl_protocol::prompt::MsgText;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -57,10 +59,10 @@ pub fn upgrade(
     let mut version = version_of(&file)?;
     if version > current {
         return Err(SessionError::BadReplay {
-            reason: format!(
+            reason: Msg::literal(format!(
                 "the file is version {version}, from a newer build: this one reads up to \
                  {current}"
-            ),
+            )),
         });
     }
     while version < current {
@@ -68,7 +70,9 @@ pub fn upgrade(
         let next = version_of(&file)?;
         if next != version + 1 {
             return Err(SessionError::BadReplay {
-                reason: format!("the upgrade from version {version} left version {next}"),
+                reason: Msg::literal(format!(
+                    "the upgrade from version {version} left version {next}"
+                )),
             });
         }
         version = next;
@@ -85,14 +89,14 @@ fn version_of(file: &Value) -> Result<usize, SessionError> {
             .and_then(|v| usize::try_from(v).ok())
             .filter(|&v| v >= 1)
             .ok_or_else(|| SessionError::BadReplay {
-                reason: format!("no format version {v}"),
+                reason: Msg::literal(format!("no format version {v}")),
             }),
     }
 }
 
 fn bad(e: &serde_json::Error) -> SessionError {
     SessionError::BadReplay {
-        reason: e.to_string(),
+        reason: Msg::literal(e.to_string()),
     }
 }
 
@@ -375,15 +379,18 @@ fn rerecord(
     let old: ReplayFile = serde_json::from_value(file).map_err(|e| bad(&e))?;
     if old.format_version != from {
         return Err(SessionError::BadReplay {
-            reason: format!(
+            reason: Msg::literal(format!(
                 "upgrading version {from}, a file of version {}",
                 old.format_version
-            ),
+            )),
         });
     }
     let (game, _) = Game::from_replay(cards, &old, SessionId(0)).map_err(|e| match e {
         SessionError::BadReplay { reason } => SessionError::BadReplay {
-            reason: format!("version {from} does not replay on this build: {reason}"),
+            reason: Msg::literal(format!(
+                "version {from} does not replay on this build: {}",
+                MsgText(&reason)
+            )),
         },
         e => e,
     })?;
@@ -408,7 +415,7 @@ fn rerecord(
 fn set_version(file: &mut Value, version: u8) -> Result<(), SessionError> {
     let Some(fields) = file.as_object_mut() else {
         return Err(SessionError::BadReplay {
-            reason: "the file is not an object".to_owned(),
+            reason: Msg::literal("the file is not an object"),
         });
     };
     fields.insert("formatVersion".to_owned(), version.into());
@@ -498,6 +505,7 @@ mod tests {
         let Err(SessionError::BadReplay { reason }) = upgrade(newer, &CARDS, &chain) else {
             panic!("a newer file upgraded");
         };
+        let reason = MsgText(&reason).to_string();
         assert!(reason.contains("newer build"), "{reason}");
         let chain: [Step; 1] = [FORGETS_THE_VERSION];
         assert!(upgrade(json!({}), &CARDS, &chain).is_err());

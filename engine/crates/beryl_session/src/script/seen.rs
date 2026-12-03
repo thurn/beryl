@@ -3,6 +3,7 @@
 use crate::prompt::wording::SEEN_CARDS;
 use crate::protocol::{GameEvent, PlayerView, Status};
 use crate::script::{Act, Fact, SeenCards, Step, Subject};
+use beryl_messages::Msg;
 use beryl_protocol::prompt::ShapeBody;
 
 pub(super) fn step(
@@ -41,8 +42,8 @@ pub(super) fn step(
         act: Act::Set {
             fact: Fact::SeenCards {
                 look: SeenCards {
-                    title: title.text.to_owned(),
-                    done: done.text.to_owned(),
+                    title: Msg::literal(title.text),
+                    done: Msg::literal(done.text),
                     cards,
                 },
             },

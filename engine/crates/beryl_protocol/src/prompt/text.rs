@@ -38,8 +38,14 @@
 //! answer offered as a button has its candidate's index for an id. A card is
 //! `#` and its slot, an ability `a` and its number, a player `you` or `opponent`, as in a
 //! script's text.
+//!
+//! Wording prints as a view carries it: a literal as its text, and a message by id with its
+//! arguments, as `prompt-discard-cards(count=2)`, since the formatter that words it lives in
+//! the client.
 
 use std::fmt::{self, Display, Formatter, Write as _};
+
+use beryl_messages::{Arg, Msg};
 
 use super::{ButtonId, Marked, ObjectId, Pile, PromptButton, PromptView, ShapeBody, shape_name};
 use crate::protocol::Side;
@@ -54,6 +60,36 @@ where
 {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         self.0.clone().try_for_each(|item| write!(f, " {item}"))
+    }
+}
+
+/// A message as this text writes it: a literal as its text, and a message as its id with its
+/// arguments in parentheses, `prompt-discard-cards(count=2)`. Error messages and tests that
+/// have no formatter print wording with it too.
+pub struct MsgText<'a>(pub &'a Msg);
+
+impl Display for MsgText<'_> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        match self.0 {
+            Msg::Literal(text) => f.write_str(text),
+            Msg::Id(id, args) => {
+                f.write_str(id.as_str())?;
+                if args.is_empty() {
+                    return Ok(());
+                }
+                f.write_char('(')?;
+                for (i, (name, arg)) in args.iter().enumerate() {
+                    let comma = if i == 0 { "" } else { ", " };
+                    write!(f, "{comma}{}=", name.as_str())?;
+                    match arg {
+                        Arg::Number(number) => write!(f, "{number}")?,
+                        Arg::Text(text) => write!(f, "{text:?}")?,
+                        Arg::Msg(msg) => write!(f, "{}", MsgText(msg))?,
+                    }
+                }
+                f.write_char(')')
+            }
+        }
     }
 }
 
@@ -90,7 +126,12 @@ impl Display for PromptView {
             ..
         } = self;
         let purpose = purpose.name();
-        writeln!(f, "{} {purpose}: {title}", shape_name(self.shape()))?;
+        writeln!(
+            f,
+            "{} {purpose}: {}",
+            shape_name(self.shape()),
+            MsgText(title)
+        )?;
         write!(f, "{body}")?;
         for &mark in Mark::ALL {
             let mut on: Vec<Subject> = marks
@@ -132,9 +173,9 @@ impl Display for PromptButton {
             ButtonId::Face { face } => write!(f, "face{face}")?,
         }
         f.write_char(open)?;
-        f.write_str(&self.label)?;
+        write!(f, "{}", MsgText(&self.label))?;
         if !self.caption.is_empty() {
-            write!(f, " | {}", self.caption)?;
+            write!(f, " | {}", MsgText(&self.caption))?;
         }
         f.write_char(close)?;
         if self.primary {
@@ -192,7 +233,7 @@ impl Display for ShapeBody {
             } => {
                 write!(f, "number {value} of{}", Each(values.iter()))?;
                 if let Some(detail) = detail {
-                    write!(f, " ({detail})")?;
+                    write!(f, " ({})", MsgText(detail))?;
                 }
                 f.write_str("\n")
             }
@@ -206,7 +247,8 @@ impl Display for ShapeBody {
                     } else {
                         ""
                     };
-                    write!(f, "{} {entry}{star}", if i == 0 { "" } else { " |" })?;
+                    let bar = if i == 0 { "" } else { " |" };
+                    write!(f, "{bar} {}{star}", MsgText(entry))?;
                 }
                 f.write_str("\n")
             }
@@ -221,7 +263,9 @@ impl Display for ShapeBody {
                 }
                 f.write_str("\n")
             }
-            ShapeBody::Pay { cost, left } => writeln!(f, "pay {cost}, {left} left"),
+            ShapeBody::Pay { cost, left } => {
+                writeln!(f, "pay {}, {} left", MsgText(cost), MsgText(left))
+            }
             ShapeBody::Declare {
                 arrow,
                 pairs,
@@ -248,7 +292,7 @@ impl Display for ShapeBody {
 impl Display for Pile {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         let place = self.place.map_or_else(|| "none".to_owned(), wire);
-        write!(f, "pile {place} \"{}\"", self.label)?;
+        write!(f, "pile {place} \"{}\"", MsgText(&self.label))?;
         if let Some(n) = self.exactly {
             write!(f, " exactly {n}")?;
         }

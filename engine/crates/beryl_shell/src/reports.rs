@@ -1,6 +1,7 @@
 //! Saved bug reports: finding one by its ID and zipping it to share. The report folder is the
 //! durable record even if filing fails.
 
+use beryl_messages::Msg;
 use std::path::{Path, PathBuf};
 
 use beryl_session::{SessionError, bugs};
@@ -46,7 +47,7 @@ pub fn share_archive(root: &Path, id: &str, share: &Path) -> Result<PathBuf, Ses
 
 fn io_error(error: impl std::fmt::Display) -> SessionError {
     SessionError::Io {
-        reason: error.to_string(),
+        reason: Msg::literal(error.to_string()),
     }
 }
 

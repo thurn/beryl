@@ -1,5 +1,6 @@
 //! What a step does: one variant per [`Verb`], carrying all that it changes on the table.
 
+use beryl_messages::Msg;
 use serde::{Deserialize, Serialize};
 
 use super::{Arrow, Mark, Span, Subject, Verb};
@@ -319,8 +320,8 @@ pub enum Fact {
 /// A viewer-only browser that holds playback until acknowledged.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SeenCards {
-    pub title: String,
-    pub done: String,
+    pub title: Msg,
+    pub done: Msg,
     pub cards: Vec<crate::protocol::SeenCard>,
 }
 

@@ -1,3 +1,4 @@
+use beryl_messages::Msg;
 use std::io::Cursor;
 
 use beryl_protocol::ipc::{LobbyChange, LobbyUpdate, TableLobbyRequest};
@@ -324,8 +325,8 @@ fn stack_blocks_turn_handoff_and_combat_confirmation() {
     assert_eq!(game.table.answer(game.advance(true)), Err(Refusal::INVALID));
     assert_eq!(game.update().view.turn, before.view.turn);
     assert_eq!(
-        game.view().table.unwrap().ai.unwrap().error.as_deref(),
-        Some("Clear the stack first.")
+        game.view().table.unwrap().ai.unwrap().error,
+        Some(Msg::literal("Clear the stack first."))
     );
     game.phase(Phase::DeclareAttackers);
     assert_eq!(

@@ -10,6 +10,7 @@ use beryl_engine::card::{AbilityKind, CardDef, FaceIx, TargetKind, Types, Words}
 use beryl_engine::filter::Evaluate;
 use beryl_scenario::{Action, Permanent, Scenario};
 use beryl_search::{Agent, AgentDecision};
+use beryl_session::prompt::MsgText;
 use beryl_session::{GameUpdate, Prepared, Sessions, StopsSetting};
 use serde_json::{Value, json};
 
@@ -257,7 +258,7 @@ fn interaction_signature(catalog: &'static Catalog, variant: &Variant) -> Option
                     for candidate in &decision.candidates {
                         seen.insert(format!(
                             "{seat}:offered:{}:{}",
-                            candidate.label,
+                            MsgText(&candidate.label),
                             candidate.targets.len()
                         ));
                     }

@@ -4,6 +4,7 @@ use beryl_protocol::DecisionId;
 use beryl_protocol::prompt::{PromptView, Purpose};
 use beryl_protocol::protocol::{ObjectId, PlayerView, RefusalView, Refused, Side, ZoneName};
 use game_table::table::Place;
+use game_table::words::Words;
 use game_table::{faces::FaceList, profiles::Profile};
 use kit_frame::frame::{Anchor, ElementId, Frame, Role, StateBits};
 use kit_scene::{Context, Feature, StateUpdate};
@@ -125,6 +126,7 @@ pub struct Draw<'a> {
     pub hovered: Option<ObjectId>,
     pub protected_player: Option<Side>,
     pub until: Option<u64>,
+    pub words: &'a Words,
 }
 
 impl StateUpdate<Inspector> for Draw<'_> {
@@ -145,7 +147,7 @@ impl StateUpdate<Inspector> for Draw<'_> {
             state.shown().zip(self.view).and_then(|(inspected, view)| {
                 Some((
                     inspected,
-                    CardInputs::new(inspected, self.profile, view, self.faces)?,
+                    CardInputs::new(inspected, self.profile, view, self.faces, self.words)?,
                 ))
             })
         {

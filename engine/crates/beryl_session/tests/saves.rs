@@ -3,6 +3,7 @@
 //! game part, replay goes on only where the rules leave nothing to choose. A version 1 save
 //! upgrades by replaying.
 
+use crate::common::english;
 use beryl_cards::CARDS;
 use beryl_cards::decks::{VINTAGE_WU_CONTROL, WU_CONTROL};
 use beryl_session::migrate;
@@ -280,6 +281,7 @@ fn a_version_1_save_that_no_longer_replays_does_not_upgrade() {
     let Err(SessionError::BadReplay { reason }) = migrate::to_current(old, &CARDS) else {
         panic!("a version 1 save that does not replay upgraded");
     };
+    let reason = english(&reason);
     assert!(reason.contains("version 1 does not replay"), "{reason}");
 }
 
@@ -453,6 +455,7 @@ fn an_answer_no_candidate_does_stops_the_replay_naming_the_step() {
     let Err(SessionError::BadReplay { reason }) = replayed(&file) else {
         panic!("the replay goes on past an answer no candidate does");
     };
+    let reason = english(&reason);
     assert!(reason.starts_with("turn "), "{reason}");
     assert!(reason.contains("No Such Card"), "{reason}");
 }

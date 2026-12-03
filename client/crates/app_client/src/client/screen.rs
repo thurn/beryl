@@ -345,6 +345,7 @@ impl Client {
             spinning: self.opening_spinning(),
             placement_scene,
             fields: self.layer.fields(),
+            words: &self.words,
         };
         let menu_face = context_menu::sheet_face(self.features.menu(), &hud);
         let feature_inputs = ViewInputs {
@@ -395,6 +396,7 @@ impl Client {
             carried: self.carried_item(),
             spinning: self.opening_spinning(),
             placement_scene: None,
+            words: &self.words,
         }
     }
 

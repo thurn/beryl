@@ -13,6 +13,7 @@
 
 use crate::features::log::Message as LogMessage;
 use beryl_protocol::protocol::{LogLine, TableAction};
+use game_table::words::Words;
 use glam::Vec2;
 
 use super::commands;
@@ -55,6 +56,7 @@ pub fn log(
     blocked: &[u32],
     placement: Placement,
     metrics: ManualLog,
+    words: &Words,
 ) -> Option<Element> {
     if lines.is_empty() {
         return None;
@@ -70,7 +72,7 @@ pub fn log(
             .children(
                 lines
                     .iter()
-                    .map(|each| line(each, blocked.contains(&each.n))),
+                    .map(|each| line(each, blocked.contains(&each.n), words)),
             );
         list.role = Role::List;
         list
@@ -115,8 +117,8 @@ pub fn log(
 
 /// One line of the log: its number, who, what, and its controls, highlighted as the web's
 /// `[data-blocks-undo]` line is (`ui/src/screens/styles/table.css`) if it `blocks` an undo.
-fn line(line: &LogLine, blocks: bool) -> Element {
-    let words = format!("{} {} {}", line.n, line.by, line.text);
+fn line(line: &LogLine, blocks: bool, words: &Words) -> Element {
+    let words = format!("{} {} {}", line.n, line.by, words.format(&line.text));
     let ink = if blocks {
         color::TEXT
     } else if line.struck {

@@ -11,7 +11,8 @@ CLIENT_SOURCE = "client/crates/app_client/src/client/mod.rs"
 
 # The client owns frame and session coordination, host input, saved preferences and
 # the feature registry itself. Review new shared state here. A screen, overlay or HUD
-# piece keeps its transient state in its own registered Feature::State.
+# piece keeps its transient state in its own registered Feature::State. `words` is the one
+# formatter every view that draws a message is passed.
 CORE_FIELDS = """
 frame: Frame
 probe: Option<game_probe::explain::Probe>
@@ -32,6 +33,7 @@ requests: VecDeque<Request>
 commands: VecDeque<SessionCommand>
 tier: Tier
 low_memory: bool
+words: game_table::words::Words
 """
 
 

@@ -15,11 +15,13 @@ mod taps;
 
 use beryl_engine::card::{ManaCost, Part, Purpose};
 use beryl_engine::{Decision, GameTable, Layout, SignedNumber, SlotId as _, State};
+use beryl_messages::Msg;
 
 use self::taps::Due;
 use super::held::{Clicked, Run, Step, Table, Want, button};
 use super::mode::Mode;
 use super::open::act_prompt;
+use super::wording::text;
 use super::{ButtonId, Click, Marked, PartName, PromptView, ShapeBody};
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, DecisionView, mana_text};
@@ -114,10 +116,10 @@ impl Pay {
             picked_power: 0,
             now,
             cost: mana.unwrap_or_else(|| table.record.count.to_string()),
-            confirm: prompt.words.confirm.clone(),
-            auto: prompt.words.auto.clone(),
+            confirm: text(&prompt.words.confirm).to_owned(),
+            auto: text(&prompt.words.auto).to_owned(),
             cancel: (purpose == Purpose::Crew && decision.cancellable)
-                .then(|| prompt.words.cancel.clone()),
+                .then(|| text(&prompt.words.cancel).to_owned()),
             base: (**prompt).clone(),
             choosing: None,
         })
@@ -195,7 +197,7 @@ impl Pay {
                             })
                     {
                         let mut prompt = act_prompt(slot, None);
-                        let mode = Mode::improvise(slot, &mana, &prompt.words.cancel);
+                        let mode = Mode::improvise(slot, &mana, text(&prompt.words.cancel));
                         mode.show(&mut prompt);
                         self.choosing = Some((slot, prompt));
                         return Clicked::Changed;
@@ -294,8 +296,8 @@ impl Pay {
             .map(|label| button(ButtonId::Cancel, label, true, false));
         view.buttons = [auto].into_iter().chain(cancel).chain(confirm).collect();
         view.body = ShapeBody::Pay {
-            cost: self.cost.clone(),
-            left: self.now.left.clone(),
+            cost: Msg::literal(self.cost.clone()),
+            left: Msg::literal(self.now.left.clone()),
         };
     }
 }

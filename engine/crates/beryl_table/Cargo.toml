@@ -10,6 +10,8 @@ publish = false
 workspace = true
 
 [dependencies]
+# The message value that a seat's history lines carry instead of finished wording.
+beryl_messages = { path = "../beryl_messages", features = ["serde"] }
 # Supplies printed card facts from the shared store for host-side actions.
 beryl_card_store = { path = "../beryl_card_store" }
 # Derives the action and state wire format in place of handwritten serializers.

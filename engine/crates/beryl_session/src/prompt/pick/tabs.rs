@@ -6,6 +6,7 @@ use beryl_card::Subtype;
 use beryl_card::render::render_card_filter;
 use beryl_engine::Layout;
 use beryl_engine::state::Pending;
+use beryl_messages::Msg;
 
 use super::super::held::{Clicked, Table, button};
 use super::super::wording::{
@@ -145,8 +146,8 @@ impl Tabs {
         view.from = Some(self.piles[self.active].0);
         match &self.kind {
             Kind::Graveyards { subtitle } => {
-                GRAVEYARD_TARGET.title.text.clone_into(&mut view.title);
-                view.subtitle.clone_from(subtitle);
+                view.title = Msg::literal(GRAVEYARD_TARGET.title.text);
+                view.subtitle = Msg::literal(subtitle.as_str());
                 if answers_by_click {
                     // With one target, selecting a card closes the chooser immediately.
                     view.buttons
@@ -154,8 +155,8 @@ impl Tabs {
                 }
             }
             Kind::Zones => {
-                ZONES_BROWSER.title.text.clone_into(&mut view.title);
-                ZONES_BROWSER.subtitle.text.clone_into(&mut view.subtitle);
+                view.title = Msg::literal(ZONES_BROWSER.title.text);
+                view.subtitle = Msg::literal(ZONES_BROWSER.subtitle.text);
             }
         }
         for &(lies, _) in &self.piles {

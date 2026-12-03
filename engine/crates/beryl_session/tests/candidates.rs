@@ -1,6 +1,7 @@
 //! What each candidate tells the UI beyond its answer (`CandidateView`): its label and the
 //! paragraph of the card that contains the activated or triggered ability.
 
+use crate::common::english;
 use crate::play;
 
 use beryl_cards::names::{ADELINE_RESPLENDENT_CATHAR, ISLAND, OVERLORD_OF_THE_MISTMOORS};
@@ -90,7 +91,7 @@ fn a_loyalty_ability_says_which_of_the_cards_abilities_it_is() {
         .filter(|(c, name)| {
             matches!(c.option, Candidate::Activate { .. }) && name.as_deref() == Some(JACE)
         })
-        .map(|(c, _)| (c.nth, c.label))
+        .map(|(c, _)| (c.nth, english(&c.label)))
         .collect();
     abilities.sort();
     abilities.dedup();

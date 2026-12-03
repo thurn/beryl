@@ -2,6 +2,7 @@
 //! form. The expected texts are written by hand from what the screen shows.
 
 use beryl_engine::card::{Purpose, Shape};
+use beryl_messages::Msg;
 use beryl_session::prompt::{
     ButtonId, Click, ClickReply, ClickRequest, Marked, ObjectId, Pair, PartName, Pile, PlaceName,
     PromptButton, PromptView, ShapeBody, Share, Words,
@@ -28,8 +29,8 @@ fn marked(mark: Mark, on: &[Subject]) -> impl Iterator<Item = Marked> + '_ {
 fn button(id: ButtonId, label: &str) -> PromptButton {
     PromptButton {
         id,
-        label: label.to_owned(),
-        caption: String::new(),
+        label: Msg::literal(label),
+        caption: Msg::default(),
         enabled: true,
         primary: false,
     }
@@ -69,8 +70,8 @@ fn prompt(
         revision: 0,
         purpose,
         part: PartName::Pick,
-        title: title.to_owned(),
-        subtitle: String::new(),
+        title: Msg::literal(title),
+        subtitle: Msg::default(),
         words: Words::default(),
         count: None,
         about: Vec::new(),
@@ -147,14 +148,14 @@ fn scry() -> Worked {
                 piles: vec![
                     Pile {
                         place: Some(PlaceName::Bottom),
-                        label: "Bottom".to_owned(),
+                        label: Msg::literal("Bottom"),
                         cards: Vec::new(),
                         exactly: None,
                         closed: false,
                     },
                     Pile {
                         place: Some(PlaceName::Top),
-                        label: "Top".to_owned(),
+                        label: Msg::literal("Top"),
                         cards: ids(&[9, 8]),
                         exactly: None,
                         closed: false,
@@ -182,14 +183,14 @@ fn arrange() -> Worked {
                 piles: vec![
                     Pile {
                         place: Some(PlaceName::Hand),
-                        label: "Hand".to_owned(),
+                        label: Msg::literal("Hand"),
                         cards: ids(&[5]),
                         exactly: Some(2),
                         closed: false,
                     },
                     Pile {
                         place: Some(PlaceName::Bottom),
-                        label: "Bottom".to_owned(),
+                        label: Msg::literal("Bottom"),
                         cards: ids(&[7, 6, 4, 3]),
                         exactly: None,
                         closed: false,
@@ -234,7 +235,7 @@ fn x() -> Worked {
             ShapeBody::Number {
                 values: vec![0, 1, 2, 3],
                 value: 2,
-                detail: Some("{2}{U}".to_owned()),
+                detail: Some(Msg::literal("{2}{U}")),
             },
         ),
         "number x: Choose X\n\
@@ -272,7 +273,7 @@ fn color() -> Worked {
             vec![primary(ButtonId::Confirm, "Done")],
             ShapeBody::Catalog {
                 entries: ["White", "Blue", "Black", "Red", "Green"]
-                    .map(str::to_owned)
+                    .map(Msg::literal)
                     .into(),
                 mana: None,
                 chosen: Some(1),
@@ -336,8 +337,8 @@ fn crew() -> Worked {
                 .collect(),
             vec![disabled(ButtonId::Confirm, "Crew")],
             ShapeBody::Pay {
-                cost: "3".to_owned(),
-                left: "1".to_owned(),
+                cost: Msg::literal("3"),
+                left: Msg::literal("1"),
             },
         ),
         "pay crew: Crew 3\n\

@@ -1,5 +1,7 @@
 //! Replaying a record's log into a game, as [`Game::from_replay`] and [`Game::replay_exactly`] do.
 
+use beryl_messages::Msg;
+use beryl_protocol::prompt::MsgText;
 use std::collections::VecDeque;
 
 use beryl_engine::card::Purpose;
@@ -105,10 +107,10 @@ impl<'a> Checks<'a> {
         match difference {
             None => Ok(()),
             Some(difference) => Err(SessionError::BadReplay {
-                reason: format!(
+                reason: Msg::literal(format!(
                     "turn {}: the board as it began is not the record's: {difference}",
                     board.turn
-                ),
+                )),
             }),
         }
     }
@@ -129,12 +131,14 @@ impl<'a> Checks<'a> {
             .rev()
             .find(|c| c.elapsed_turns() <= turn)
         else {
-            return Err(SessionError::BadReplay { reason });
+            return Err(SessionError::BadReplay {
+                reason: Msg::literal(reason),
+            });
         };
         if from.outer.is_some() || from.elapsed.is_some() {
             let end = file.log.iter().position(|entry| {
                 matches!(entry, Entry::Checkpoint(checkpoint) if std::ptr::eq(checkpoint.as_ref(), *from))
-            }).ok_or_else(|| SessionError::BadReplay { reason: reason.clone() })?;
+            }).ok_or_else(|| SessionError::BadReplay { reason: Msg::literal(reason.clone()) })?;
             let mut prefix = file.clone();
             prefix.log.truncate(end + 1);
             journal::warn(
@@ -146,10 +150,10 @@ impl<'a> Checks<'a> {
         }
         if let Some(lingering) = &from.lingering {
             return Err(SessionError::BadReplay {
-                reason: format!(
+                reason: Msg::literal(format!(
                     "{reason}; no rebuild from turn {}'s beginning, which would lose {lingering}",
                     from.turn
-                ),
+                )),
             });
         }
         journal::warn(
@@ -222,8 +226,11 @@ impl Game {
         match game.replay_log(file, &mut checks, false) {
             Ok(()) => {}
             Err(SessionError::BadReplay { reason }) => {
-                let (rebuilt, stop_at_checkpoint) =
-                    checks.rebuild(file, game.board.elapsed_turns(), reason)?;
+                let (rebuilt, stop_at_checkpoint) = checks.rebuild(
+                    file,
+                    game.board.elapsed_turns(),
+                    MsgText(&reason).to_string(),
+                )?;
                 game = Game::begin(cards, &rebuilt, session, budget)?;
                 game.replay_log(&rebuilt, &mut Checks::new(&rebuilt), stop_at_checkpoint)?;
             }
@@ -251,7 +258,9 @@ impl Game {
             .or(checks.ahead.front().map(|c| &c.turn))
         {
             return Err(SessionError::BadReplay {
-                reason: format!("the record's board as turn {turn} began was never reached"),
+                reason: Msg::literal(format!(
+                    "the record's board as turn {turn} began was never reached"
+                )),
             });
         }
         let view = game.view();
@@ -273,7 +282,7 @@ impl Game {
         let mut state = perturb::new_game(&game.table, file.seed, game.board.profile())?;
         from.arrange(&game.table, &mut state, perturb::seed(file.seed))
             .map_err(|reason| SessionError::BadReplay {
-                reason: format!("the checkpoint of turn {}: {reason}", from.turn),
+                reason: Msg::literal(format!("the checkpoint of turn {}: {reason}", from.turn)),
             })?;
         game.seen = state.step_position();
         game.board = Boards::new(&state);
@@ -296,7 +305,7 @@ impl Game {
             // A game rebuilt from a turn's beginning is past the coin flip.
             if let Some(chooser) = file.chooser.filter(|_| file.from.is_none()) {
                 let chooser = Seat::try_new(chooser).ok_or_else(|| SessionError::BadReplay {
-                    reason: format!("no seat {chooser} won the coin flip"),
+                    reason: Msg::literal(format!("no seat {chooser} won the coin flip")),
                 })?;
                 self.set_flip_winner(chooser);
             }
@@ -480,7 +489,7 @@ impl Game {
             ),
         };
         Err(SessionError::BadReplay {
-            reason: format!("turn {turn} {step:?}: {what}"),
+            reason: Msg::literal(format!("turn {turn} {step:?}: {what}")),
         })
     }
 
@@ -671,7 +680,7 @@ impl Game {
     pub(super) fn parted(&self, what: &str) -> SessionError {
         let turn = self.board.turn();
         SessionError::BadReplay {
-            reason: format!("turn {} {:?}: {what}", turn.number(), turn.step()),
+            reason: Msg::literal(format!("turn {} {:?}: {what}", turn.number(), turn.step())),
         }
     }
 }

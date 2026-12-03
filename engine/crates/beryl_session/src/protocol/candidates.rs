@@ -12,7 +12,9 @@ use beryl_engine::two_player::TwoPlayerSeat as _;
 use beryl_engine::{
     Candidates, Decision, GameTable, Layout, Observation, Opt, Seat, SlotId, Zone, ZoneKey,
 };
+use beryl_messages::Msg;
 
+use crate::prompt::wording::text;
 use crate::script::Subject;
 
 use super::ObjectId;
@@ -64,7 +66,10 @@ pub(crate) fn candidate_labels<L: Layout>(
             .map(|slot| name(t, obs, slot).unwrap_or("a hidden card").to_owned())
             .collect(),
         Candidates::Options(opts) => (opts.iter())
-            .map(|&o| catalog_label(t, obs, d, o).unwrap_or_else(|| candidate(t, obs, o).label))
+            .map(|&o| {
+                catalog_label(t, obs, d, o)
+                    .unwrap_or_else(|| text(&candidate(t, obs, o).label).to_owned())
+            })
             .collect(),
     }
 }
@@ -203,7 +208,7 @@ pub(super) fn candidate<L: Layout>(
         Opt::Companion => companion(t, obs),
     };
     CandidateView {
-        label,
+        label: Msg::literal(label),
         option,
         payments: Vec::new(),
         blocks: Vec::new(),
@@ -420,7 +425,7 @@ pub(crate) fn own_activated<L: Layout>(
                     beryl_card::Designation::LevelUp(level) => Some(level),
                     _ => None,
                 },
-                label: candidate(t, obs, activate).label,
+                label: text(&candidate(t, obs, activate).label).to_owned(),
             }
         })
         .collect()

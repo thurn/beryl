@@ -14,6 +14,7 @@ mod summary;
 use super::Message;
 use beryl_protocol::ipc::decks::SavedDeck;
 use beryl_protocol::ipc::{LobbyChange, LobbyView};
+use game_table::words::Words;
 use kit_scene::Shortcut;
 
 use crate::manual::commands::{COMMANDS, Scope};
@@ -40,6 +41,7 @@ pub struct Inputs<'a> {
     pub column: Option<ScreenColumn>,
     pub fields: &'a Fields,
     pub view: Option<&'a LobbyView>,
+    pub words: &'a Words,
 }
 
 pub type ViewKey = (
@@ -65,6 +67,7 @@ pub(super) fn render(lobby: &Lobby, input: Inputs<'_>) -> Element {
         lobby,
         fields: input.fields,
         view: input.view,
+        words: input.words,
     })
 }
 
@@ -75,6 +78,7 @@ struct LobbyIn<'a> {
     lobby: &'a Lobby,
     view: Option<&'a LobbyView>,
     pub fields: &'a Fields,
+    words: &'a Words,
 }
 
 /// `.lobby-deck h2` and the section headings: semibold 20-point serif.
@@ -413,7 +417,11 @@ fn picker(lobby: &Lobby, panel: DeckPanel, input: &LobbyIn, fit: Fit) -> Element
         }
     };
     if let Some(error) = &lobby.deck_error {
-        picker = picker.child(text(error).style(BODY).color(color::EMBER));
+        picker = picker.child(
+            text(&input.words.format(error))
+                .style(BODY)
+                .color(color::EMBER),
+        );
     }
     picker.child(
         fit.action(

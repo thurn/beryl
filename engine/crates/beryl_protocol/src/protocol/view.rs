@@ -1,6 +1,7 @@
 //! The view types: what the UI draws of the game, relative to the viewer.
 
 use beryl_kernel::SlotId;
+use beryl_messages::Msg;
 use serde::{Deserialize, Serialize};
 
 use crate::card_records::PrintingIx;
@@ -401,18 +402,19 @@ pub struct ManaPool {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConditionProgress {
-    pub label: String,
+    pub label: Msg,
     pub count: u32,
     pub of: u8,
-    pub description: String,
+    pub description: Msg,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub items: Vec<String>,
+    pub items: Vec<Msg>,
 }
 
 impl ConditionProgress {
+    /// The line the inspector shows, given the formatted `label`: "Rooms 2/7".
     #[must_use]
-    pub fn heading(&self) -> String {
-        format!("{} {}/{}", self.label, self.count, self.of)
+    pub fn heading(&self, label: &str) -> String {
+        format!("{label} {}/{}", self.count, self.of)
     }
 }
 

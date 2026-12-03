@@ -186,6 +186,7 @@ impl Mounted for LobbyScreen {
             column: inputs.profile.screen_column(),
             fields: inputs.fields,
             view,
+            words: inputs.hud.words,
         }))
     }
 
@@ -384,6 +385,7 @@ impl Mounted for TableLog {
             lines,
             placement,
             metrics: inputs.hud.data.flat.manual.log,
+            words: inputs.hud.words,
         }))
     }
 
@@ -410,6 +412,7 @@ impl Mounted for ProposalPanel {
             *slot.state(),
             inputs.profile,
             inputs.hud.placement_scene,
+            inputs.hud.words,
         );
         Some(slot.view(proposals::Inputs {
             metrics: inputs.hud.data.flat.manual,
@@ -417,6 +420,7 @@ impl Mounted for ProposalPanel {
             window: inputs.window,
             profile: inputs.profile,
             bounds,
+            words: inputs.hud.words,
         }))
     }
 

@@ -18,6 +18,7 @@ fn card() -> glam::Vec2 {
 
 mod common;
 
+use beryl_messages::Msg;
 use game_hud::hud::anchors::anchor_target;
 use kit_ui::input::Input as DeviceInput;
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -79,8 +80,8 @@ static GLOBAL: Counting = Counting;
 fn deciding() -> Input {
     let button = |id, label: &str| PromptButton {
         id,
-        label: label.to_owned(),
-        caption: String::new(),
+        label: Msg::literal(label),
+        caption: Msg::default(),
         enabled: true,
         primary: false,
     };

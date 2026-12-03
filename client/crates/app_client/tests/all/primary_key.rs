@@ -16,6 +16,7 @@ use beryl_protocol::prompt::{Click, ClickReply, ClickRequest, PromptView, ShapeB
 use beryl_protocol::protocol::Status;
 use game_hud::prompts::catalog;
 use game_probe::story::{Body, Story};
+use game_table::words::Words;
 use kit_frame::frame::{Role, StateBits};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{Key, KeyCode, KeyPhase, Modifiers, PointerPhase, TextChange};
@@ -87,7 +88,7 @@ fn prompt_states() -> Vec<(String, GameUpdate, Option<Picked>)> {
                 (Click::Entry { index }, ShapeBody::Catalog { entries, .. }) if !searchable => {
                     Some(Picked {
                         before,
-                        entry: entries[usize::from(*index)].clone(),
+                        entry: Words::english().format(&entries[usize::from(*index)]),
                         reply: prompt.clone(),
                     })
                 }
@@ -144,7 +145,7 @@ fn space_presses_the_orange_button_of_every_prompt_story_as_a_click_does() {
         let button = primary.filter(|button| button.enabled).and_then(|button| {
             (frame.resolved.iter())
                 .rposition(|element| {
-                    element.role == Role::Button && frame.name(element.name) == button.label
+                    element.role == Role::Button && button.label == frame.name(element.name)
                 })
                 .map(|index| centre(frame, index))
         });
@@ -241,7 +242,7 @@ fn space_presses_the_orange_button_after_a_press_on_a_catalog_entry() {
         let frame = client.frame(20_000 * MS + MS);
         let button = (frame.resolved.iter())
             .rposition(|element| {
-                element.role == Role::Button && frame.name(element.name) == primary.label
+                element.role == Role::Button && primary.label == frame.name(element.name)
             })
             .unwrap_or_else(|| panic!("{name}: the orange button {:?} is shown", primary.label));
         let at = centre(frame, button);

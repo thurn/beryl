@@ -6,6 +6,7 @@ use crate::common::{MS, empty_frame, frame, show, window};
 use crate::reference;
 use app_client::Input;
 use app_client::{Client, Config};
+use beryl_messages::Msg;
 use beryl_protocol::GameUpdate;
 use beryl_protocol::protocol::{ObjectId, Side, Why, ZoneName};
 use beryl_protocol::script::Act;
@@ -561,22 +562,22 @@ fn order_cards_view() -> (ViewBuilder, beryl_protocol::PlayerView, ObjectId) {
         "Order Cards",
         vec![PromptButton {
             id: ButtonId::Confirm,
-            label: "Done".to_owned(),
-            caption: String::new(),
+            label: Msg::literal("Done"),
+            caption: Msg::default(),
             enabled: true,
             primary: true,
         }],
         ShapeBody::Split {
             piles: vec![
                 Pile {
-                    label: "Top".to_owned(),
+                    label: Msg::literal("Top"),
                     place: Some(PlaceName::Top),
                     cards: Vec::new(),
                     exactly: None,
                     closed: true,
                 },
                 Pile {
-                    label: "Top".to_owned(),
+                    label: Msg::literal("Top"),
                     place: Some(PlaceName::Top),
                     cards: cards.to_vec(),
                     exactly: None,
@@ -586,8 +587,8 @@ fn order_cards_view() -> (ViewBuilder, beryl_protocol::PlayerView, ObjectId) {
         },
     );
     prompt.part = PartName::Second;
-    "Done".clone_into(&mut prompt.words.confirm);
-    prompt.words.piles = ["Top".to_owned(), "Top".to_owned()];
+    prompt.words.confirm = Msg::literal("Done");
+    prompt.words.piles = [Msg::literal("Top"), Msg::literal("Top")];
     prompt.count = Some(3);
     prompt.from = Some(Lies {
         player: Side::You,

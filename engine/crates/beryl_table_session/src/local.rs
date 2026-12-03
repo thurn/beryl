@@ -3,6 +3,7 @@
 use std::io;
 use std::path::Path;
 
+use beryl_messages::Msg;
 use beryl_protocol::ipc::{LobbyChange, LobbyUpdate, TableRequest};
 use beryl_protocol::protocol::{AiTableView, Answer, TableAction, TablePrompt};
 use beryl_protocol::{GameUpdate, SessionId};
@@ -95,9 +96,9 @@ impl Local {
             view.table.as_mut().expect("manual view").ai = Some(AiTableView {
                 session,
                 revision: table.table().revision(),
-                error: error.or_else(|| {
+                error: error.map(Msg::Literal).or_else(|| {
                     (table.table().phase == beryl_table::state::Phase::CombatDamage)
-                        .then(|| "Resolve combat damage manually.".to_owned())
+                        .then(|| Msg::literal("Resolve combat damage manually."))
                 }),
             });
         }

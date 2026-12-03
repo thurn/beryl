@@ -77,6 +77,8 @@ beryl_table = { path = "../../../engine/crates/beryl_table" }
 # The lobby request the session thread hands the manual table. It replaces nothing: app_client
 # and beryl_session already depend on it.
 beryl_protocol = { path = "../../../engine/crates/beryl_protocol" }
+# The messages the agents' titles and the table errors carry.
+beryl_messages = { path = "../../../engine/crates/beryl_messages", features = ["serde"] }
 # The spool and uploader of crash reports, analytics, replays and bug reports, and the
 # player's consent. It is the workspace's own crate and replaces nothing.
 beryl_telemetry = { path = "../beryl_telemetry" }

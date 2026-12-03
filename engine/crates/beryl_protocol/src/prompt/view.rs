@@ -1,6 +1,7 @@
 //! The wire types: a prompt as its seat is sent it, and the click command.
 
 use beryl_card::{Part, Place, Purpose, Shape};
+use beryl_messages::Msg;
 use serde::{Deserialize, Serialize};
 
 use crate::protocol::{CastingCost, DecisionId, Mana, ObjectId, Side, ZoneName};
@@ -25,12 +26,12 @@ pub struct PromptView {
     /// Which part of the shape the open decision's pick answers: a prompt is a run of picks.
     pub part: PartName,
     /// What the prompt asks, in words, from the wording table.
-    pub title: String,
+    pub title: Msg,
     /// The line under the title that says how to answer, from the wording table: Arena's
     /// "Click an option below to select it." under "Choose One". Empty where the prompt has
     /// none, and then left off the wire.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub subtitle: String,
+    #[serde(default, skip_serializing_if = "Msg::is_empty")]
+    pub subtitle: Msg,
     /// The words of the buttons a UI that holds the prompt's state itself puts on it.
     pub words: Words,
     /// How much the prompt is about as a whole: the cards looked at on top of a library, a
@@ -157,22 +158,22 @@ pub struct Lies {
 #[serde(rename_all = "camelCase")]
 pub struct Words {
     /// The button that answers with what is picked.
-    pub confirm: String,
+    pub confirm: Msg,
     /// That button where the prompt takes several and counts them.
-    pub counted: String,
+    pub counted: Msg,
     /// The button that answers with nothing.
-    pub decline: String,
+    pub decline: Msg,
     /// The button that answers yes, and the one that answers no.
-    pub yes: String,
-    pub no: String,
+    pub yes: Msg,
+    pub no: Msg,
     /// The button that answers as the session suggests: its payment, every attacker.
-    pub auto: String,
+    pub auto: Msg,
     /// The button that takes the prompt back, where it can be.
-    pub cancel: String,
+    pub cancel: Msg,
     /// What each of `places` is called over its pile; or of an order, what its row's two ends
     /// are called, the left and then the right: the last trigger to resolve and the first, or
     /// the bottom and the top of a split's one pile left to order on the library.
-    pub piles: [String; 2],
+    pub piles: [Msg; 2],
 }
 
 /// The permanents that paying for one card taps, by the payment a click on it makes.
@@ -196,10 +197,10 @@ pub struct Marked {
 #[serde(rename_all = "camelCase")]
 pub struct PromptButton {
     pub id: ButtonId,
-    pub label: String,
+    pub label: Msg,
     /// What it says under its label, where it says more: where a pass of priority leads.
     /// Empty otherwise.
-    pub caption: String,
+    pub caption: Msg,
     /// Whether a click does anything now.
     pub enabled: bool,
     /// The one the prompt puts forward: at most one button of a prompt.
@@ -258,8 +259,8 @@ pub struct WayDisplay {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WayCaption {
-    pub heading: String,
-    pub name: String,
+    pub heading: Msg,
+    pub name: Msg,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub casting: Option<CastingCost>,
 }
@@ -309,7 +310,7 @@ pub enum ShapeBody {
         values: Vec<u8>,
         value: u8,
         /// What the value means, where it means more than itself: the total cost an X makes.
-        detail: Option<String>,
+        detail: Option<Msg>,
     },
     /// One of a few answers, each a button.
     Mode {
@@ -324,7 +325,7 @@ pub enum ShapeBody {
     },
     /// One entry of a list.
     Catalog {
-        entries: Vec<String>,
+        entries: Vec<Msg>,
         /// The entry chosen, by index.
         chosen: Option<u16>,
         /// The catalog is a one-press mana choice when this is present.
@@ -344,8 +345,8 @@ pub enum ShapeBody {
     Pay {
         /// The whole cost, and what of it is still to pay, each as the screen writes it: a
         /// mana cost as Oracle text does, a crew cost as its power.
-        cost: String,
-        left: String,
+        cost: Msg,
+        left: Msg,
     },
     /// Objects each aimed at something: the marks say which can be declared (`eligible`) and
     /// which are (`selected`), and, while some await their aim, what they can be aimed at
@@ -417,7 +418,7 @@ pub struct ModeSelection {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModeOption {
-    pub label: String,
+    pub label: Msg,
     /// The candidate's index, or none while the mode is unavailable.
     pub candidate: Option<u16>,
 }
@@ -429,7 +430,7 @@ pub struct Pile {
     /// Where its cards go; none where they stay where they lie, as the cards a put-back
     /// leaves in the hand do.
     pub place: Option<PlaceName>,
-    pub label: String,
+    pub label: Msg,
     /// The cards in it: where the place keeps an order, as they will lie, the top first; but
     /// the one pile of an order on the library (a split whose first pile is closed and empty
     /// and whose [`Words::piles`] name the ends of a row) the bottom first, as its row shows

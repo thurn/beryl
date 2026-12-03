@@ -1,6 +1,7 @@
 use super::State;
 use crate::manual::log;
 use beryl_protocol::protocol::LogLine;
+use game_table::words::Words;
 use kit_base::data::flat::ManualLog;
 use kit_ui::element::Element;
 pub use log::Placement;
@@ -10,6 +11,7 @@ pub struct Inputs<'a> {
     pub lines: &'a [LogLine],
     pub placement: Placement,
     pub metrics: ManualLog,
+    pub words: &'a Words,
 }
 
 pub type ViewKey = (Vec<LogLine>, Placement, ManualLog);
@@ -24,6 +26,7 @@ pub(super) fn render(state: &State, inputs: Inputs<'_>) -> Element {
         &state.blocked,
         inputs.placement,
         inputs.metrics,
+        inputs.words,
     )
     .expect("the log has lines")
 }

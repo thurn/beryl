@@ -58,6 +58,7 @@ mod scrolling;
 mod stops;
 mod story;
 mod viewing;
+mod words;
 
 /// The platform a host runs on, as far as the client cares: where `Cmd` in a shortcut means
 /// the Command key, and where it means Control.
@@ -121,6 +122,7 @@ pub struct Client {
     /// Whether the host has said memory is low (`Lifecycle::LowMemory`), which fixes the tier at
     /// Baseline.
     low_memory: bool,
+    words: game_table::words::Words,
 }
 
 impl Client {
@@ -151,6 +153,7 @@ impl Client {
             commands: VecDeque::new(),
             tier: Tier::Baseline,
             low_memory: false,
+            words: game_table::words::Words::english(),
         }
     }
 

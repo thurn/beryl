@@ -17,6 +17,7 @@ use beryl_protocol::ipc::{
     TableHostReply, TableHostRequest, TableJoinRequest, TableLink, TableLobbyRequest, TableRefused,
     TableResumeRequest, TableSettings, TableSoloRequest,
 };
+use beryl_protocol::prompt::MsgText;
 use beryl_protocol::protocol::{Answer, TableAction};
 use beryl_protocol::{GameUpdate, SessionId, SessionIds};
 use serde::{Deserialize, Serialize};
@@ -373,7 +374,7 @@ impl TableConnections {
             ),
             Ok(None) => {}
             Err(error) if tables.is_empty() => return Err(error),
-            Err(error) => eprintln!("Cannot read joined table: {}", error.reason),
+            Err(error) => eprintln!("Cannot read joined table: {}", MsgText(&error.reason)),
         }
         Ok(tables)
     }

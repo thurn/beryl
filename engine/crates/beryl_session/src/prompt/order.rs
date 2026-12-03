@@ -14,8 +14,10 @@
 use beryl_engine::card::{Part, Purpose};
 use beryl_engine::layout::Queue as _;
 use beryl_engine::{Candidates, Choice, Decision, GameTable, Layout, Opt, State};
+use beryl_messages::Msg;
 
 use super::held::{Clicked, Run, Step, Table, Want};
+use super::wording::text;
 use super::{ButtonId, Click, PromptButton, PromptView, ShapeBody};
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, DecisionView};
@@ -47,7 +49,7 @@ impl Order {
         Some(Order {
             items: resolving_order(table.s, table.t, table.d?),
             named,
-            confirm: decision.prompt.words.confirm.clone(),
+            confirm: text(&decision.prompt.words.confirm).to_owned(),
         })
     }
 
@@ -101,8 +103,8 @@ impl Order {
         view.marks = Vec::new();
         view.buttons = vec![PromptButton {
             id: ButtonId::Confirm,
-            label: self.confirm.clone(),
-            caption: String::new(),
+            label: Msg::literal(self.confirm.clone()),
+            caption: Msg::default(),
             enabled: true,
             primary: true,
         }];

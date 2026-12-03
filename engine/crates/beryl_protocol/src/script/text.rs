@@ -20,6 +20,8 @@ use std::fmt::{self, Display, Formatter};
 
 use serde::Serialize;
 
+use crate::prompt::MsgText;
+
 use super::{Act, Fact, Notice, Script, Span, Step, Stream, Subject, Tally};
 use crate::protocol::{
     CardHandling, Combat, Counter, Facing, ManaPool, ObjectView, StackItem, TargetRef, ZoneName,
@@ -403,7 +405,9 @@ impl Display for Fact {
                 ..
             } => write!(f, "turn {number} {} {}", wire(active), wire(step)),
             Fact::Object { object } => write!(f, "{} {}", Named(object), Status(object)),
-            Fact::SeenCards { look } => write!(f, "{} ({})", look.title, look.cards.len()),
+            Fact::SeenCards { look } => {
+                write!(f, "{} ({})", MsgText(&look.title), look.cards.len())
+            }
             Fact::Library { player, order } => {
                 write!(f, "{} library {}", wire(player), order.len())
             }

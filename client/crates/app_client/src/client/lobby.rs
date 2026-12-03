@@ -21,9 +21,11 @@ impl Client {
 
     pub(super) fn take_entry_reply(&mut self, reply: Reply) {
         let message = match reply {
-            Reply::TableSaved(saved) => EntryMessage::SavedTables(saved),
+            Reply::TableSaved(saved) => {
+                EntryMessage::SavedTables(saved.map_err(|reason| self.words.format(&reason)))
+            }
             Reply::TableOpen(Ok(())) => EntryMessage::TableOpened,
-            Reply::TableOpen(Err(reason)) => return self.table_failed(reason),
+            Reply::TableOpen(Err(reason)) => return self.table_failed(self.words.format(&reason)),
             _ => return,
         };
         self.update_lobby(&Message::Entry(message));

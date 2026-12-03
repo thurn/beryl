@@ -15,6 +15,8 @@ workspace = true
 # The renderer (`beryl_card::render`) writes an ability's rules text where its card prints none.
 beryl_card = { path = "../beryl_card" }
 beryl_card_store = { path = "../beryl_card_store" }
+# The message value that views and errors carry instead of finished wording.
+beryl_messages = { path = "../beryl_messages", features = ["serde"] }
 # The card records the UI draws, which this crate serves with the engine's token makers.
 beryl_card_records = { path = "../beryl_card_records" }
 # The default deck, which a game starts with when its request names none.
@@ -37,6 +39,8 @@ uuid = { version = "1", features = ["v4"] }
 zip = { version = "8.6", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
+# Words the messages that views carry in English, as the client does, for tests that read them.
+beryl_words = { path = "../beryl_words" }
 # Exercises manual table actions through the shared table schema.
 beryl_table = { path = "../beryl_table" }
 # Opens repository files and records each read, so Ignite reruns the tests when one changes.

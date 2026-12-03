@@ -149,6 +149,7 @@ version = "0.1.0"
 dependencies = [
  "app_screens",
  "beryl_card_records",
+ "beryl_messages",
  "beryl_protocol",
  "beryl_test_files",
  "game_hud",
@@ -474,6 +475,7 @@ dependencies = [
  "beryl_client",
  "beryl_host",
  "beryl_inspect",
+ "beryl_messages",
  "beryl_protocol",
  "beryl_render",
  "beryl_search",
@@ -734,6 +736,7 @@ dependencies = [
  "beryl_card_records",
  "beryl_card_store",
  "beryl_engine",
+ "beryl_messages",
  "beryl_protocol",
  "beryl_search",
  "flate2",
@@ -750,6 +753,7 @@ name = "beryl_shell"
 version = "0.1.0"
 dependencies = [
  "beryl_engine",
+ "beryl_messages",
  "beryl_session",
  "libc",
  "serde_json",
@@ -761,6 +765,7 @@ name = "beryl_table"
 version = "0.1.0"
 dependencies = [
  "beryl_card_store",
+ "beryl_messages",
  "serde",
  "serde_json",
 ]
@@ -774,6 +779,7 @@ dependencies = [
  "beryl_card_store",
  "beryl_link",
  "beryl_link_iroh",
+ "beryl_messages",
  "beryl_protocol",
  "beryl_rules",
  "beryl_table",
@@ -2352,6 +2358,7 @@ dependencies = [
 name = "game_art"
 version = "0.1.0"
 dependencies = [
+ "beryl_messages",
  "beryl_protocol",
  "glam",
  "kit_base",
@@ -2363,6 +2370,7 @@ dependencies = [
 name = "game_hud"
 version = "0.1.0"
 dependencies = [
+ "beryl_messages",
  "beryl_protocol",
  "game_art",
  "game_play",
@@ -2382,6 +2390,7 @@ dependencies = [
 name = "game_manual"
 version = "0.1.0"
 dependencies = [
+ "beryl_messages",
  "beryl_protocol",
  "game_hud",
  "game_play",
@@ -2423,6 +2432,7 @@ name = "game_probe"
 version = "0.1.0"
 dependencies = [
  "beryl_card_records",
+ "beryl_messages",
  "beryl_protocol",
  "beryl_test_files",
  "game_hud",

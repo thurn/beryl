@@ -3,6 +3,7 @@
 //! session sends its state as `LobbyUpdate`s; this module holds what the client keeps of it and
 //! works out the changes the lobby screen's controls send.
 
+use beryl_messages::Msg;
 use beryl_protocol::SessionError;
 use beryl_protocol::ipc::decks::SavedDeck;
 use beryl_protocol::ipc::{Assist, LobbyChange, LobbySeat, LobbySettings, LobbyView};
@@ -52,7 +53,7 @@ pub struct Lobby {
     /// A pasted decklist has gone to the session to be read, and its answer has not come back.
     pub importing: bool,
     /// Why the picker could not list the saved decks or read a decklist.
-    pub deck_error: Option<String>,
+    pub deck_error: Option<Msg>,
     pub sideboard: bool,
 }
 
@@ -88,10 +89,10 @@ pub fn hosting(view: &LobbyView) -> bool {
 /// What the deck picker says when the session could not list or read a deck: the reason the
 /// deck library gave, as the web's picker shows it.
 #[must_use]
-pub fn deck_error(error: &SessionError) -> String {
+pub fn deck_error(error: &SessionError) -> Msg {
     match error {
         SessionError::Deck { reason } | SessionError::Io { reason } => reason.clone(),
-        _ => "Could not load the deck.".to_owned(),
+        _ => Msg::literal("Could not load the deck."),
     }
 }
 

@@ -2,6 +2,7 @@
 
 use beryl_table::state::Seat;
 // The assists and settings a lobby names, for clients that do not depend on beryl_table.
+use beryl_messages::Msg;
 pub use beryl_table::state::{Assist, LobbySettings};
 use serde::{Deserialize, Serialize};
 
@@ -72,13 +73,13 @@ pub struct TableSettings {
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct TableConnectionError {
-    pub reason: String,
+    pub reason: Msg,
 }
 
 impl TableConnectionError {
     pub fn from_error(error: impl std::fmt::Display) -> Self {
         Self {
-            reason: error.to_string(),
+            reason: Msg::literal(error.to_string()),
         }
     }
 }

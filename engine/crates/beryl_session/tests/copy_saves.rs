@@ -10,6 +10,7 @@
 //! once named both "Grizzly Bears", so with other slot numbers the recorded attack went to the
 //! other creature.
 
+use crate::common::english;
 use beryl_cards::CARDS;
 use beryl_engine::card::Purpose;
 use beryl_session::perturb::{self, Perturbation};
@@ -72,10 +73,10 @@ fn played(seed: u64, answers: usize) -> (Game, PlayerView, Shown) {
         let Status::Deciding { decision } = &view.status else {
             break;
         };
-        let labels: Vec<&str> = decision
+        let labels: Vec<String> = decision
             .candidates
             .iter()
-            .map(|c| c.label.as_str())
+            .map(|c| english(&c.label))
             .collect();
         let wanted = |prefix: &str| labels.iter().position(|l| l.starts_with(prefix));
         if cast_this_turn.0 != view.turn.number {

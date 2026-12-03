@@ -3,6 +3,7 @@
 //! fixtures and the corpus show these as pictures, so a regression here would otherwise
 //! surface late.
 
+use crate::common::english;
 use beryl_cards::{names, props::Prop};
 use beryl_engine::Seat;
 use beryl_scenario::Permanent;
@@ -336,7 +337,7 @@ fn counters_on_the_permanent_count_toward_its_condition() {
             panic!("one progress entry");
         };
         assert_eq!((fact.count, fact.of), (2, 3));
-        assert!(fact.label.contains("+1/+1"), "{}", fact.label);
+        assert!(english(&fact.label).contains("+1/+1"), "{:?}", fact.label);
     }
 }
 

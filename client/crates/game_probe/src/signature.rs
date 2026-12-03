@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 
 use self::table::{CardGroup, zone_groups};
 use self::words::Words;
+use game_table::words::Words as Formatter;
 
 /// The ordered layout, motion and text shapes of one seat's recording.
 #[derive(Debug, PartialEq, Eq, Hash)]
@@ -39,6 +40,9 @@ impl Signature {
 /// The measurement cache is reused between recordings, but each recording starts a new log.
 pub struct Measure {
     words: Words,
+    /// Words the view's messages in English, whatever the player's language: a signature
+    /// compares recordings, which hold English.
+    english: Formatter,
 }
 
 impl Measure {
@@ -48,6 +52,7 @@ impl Measure {
     pub fn new(data: &Data, windows: &[Window]) -> Self {
         Self {
             words: Words::new(&data.profiles, windows, name_style(&data.badges)),
+            english: Formatter::english(),
         }
     }
 
@@ -131,12 +136,19 @@ impl Measure {
                         .map(|name| self.words.inspector(&format!("Copy. Card: {name}"))),
                 ];
                 for fact in &object.condition_progress {
-                    lines.push(Some(self.words.inspector(&fact.heading())));
+                    let label = self.english.format(&fact.label);
+                    lines.push(Some(self.words.inspector(&fact.heading(&label))));
                     if !fact.description.is_empty() {
-                        lines.push(Some(self.words.inspector(&fact.description)));
+                        let description = self.english.format(&fact.description);
+                        lines.push(Some(self.words.inspector(&description)));
                     }
                     if !fact.items.is_empty() {
-                        lines.push(Some(self.words.inspector(&fact.items.join(", "))));
+                        let items: Vec<String> = fact
+                            .items
+                            .iter()
+                            .map(|item| self.english.format(item))
+                            .collect();
+                        lines.push(Some(self.words.inspector(&items.join(", "))));
                     }
                 }
                 Some(lines)
@@ -156,7 +168,7 @@ impl Measure {
                     line.struck,
                     line.undoable,
                     self.words.manual_log(&line.by),
-                    self.words.manual_log(&line.text)
+                    self.words.manual_log(&self.english.format(&line.text))
                 ])
             })
             .collect();
@@ -227,8 +239,8 @@ impl Measure {
                     id["kind"],
                     button.enabled,
                     button.primary,
-                    self.words.prompt(&button.label),
-                    self.words.prompt(&button.caption)
+                    self.words.prompt(&self.english.format(&button.label)),
+                    self.words.prompt(&self.english.format(&button.caption))
                 ])
             })
             .collect();
@@ -255,7 +267,8 @@ impl Measure {
             buttons,
             prompt.body.shape().map(shape_name),
             body,
-            self.words.prompt(&prompt_title(prompt, acting_for)),
+            self.words
+                .prompt(&prompt_title(prompt, &self.english, acting_for)),
         ])
     }
 
@@ -286,14 +299,14 @@ impl Measure {
                         pile.cards.len(),
                         pile.exactly,
                         pile.closed,
-                        self.words.prompt(&pile.label)
+                        self.words.prompt(&self.english.format(&pile.label))
                     ]))
                     .collect::<Vec<_>>()
             ),
             ShapeBody::YesNo { about, places } => json!([about.len(), places]),
             ShapeBody::Number { values, detail, .. } => json!([
                 values.len(),
-                detail.as_deref().map(|words| self.words.prompt(words))
+                (detail.as_ref()).map(|words| self.words.prompt(&self.english.format(words)))
             ]),
             ShapeBody::Mode {
                 about,
@@ -320,8 +333,9 @@ impl Measure {
                                     .iter()
                                     .map(|caption| {
                                         json!([
-                                            self.words.prompt(&caption.heading),
-                                            self.words.prompt(&caption.name),
+                                            self.words
+                                                .prompt(&self.english.format(&caption.heading)),
+                                            self.words.prompt(&self.english.format(&caption.name)),
                                             caption
                                                 .casting
                                                 .as_ref()
@@ -348,8 +362,8 @@ impl Measure {
             } => json!([total, left, shares.len()]),
             ShapeBody::Pay { cost, left } => json!([
                 cost == left,
-                self.words.prompt(cost),
-                self.words.prompt(left)
+                self.words.prompt(&self.english.format(cost)),
+                self.words.prompt(&self.english.format(left))
             ]),
             ShapeBody::Declare {
                 arrow,

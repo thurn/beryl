@@ -234,9 +234,12 @@ mod milestone_three {
 
     static FIELDS: Fields = Fields::new();
 
+    static WORDS: Words = Words;
+
     static ENTRIES: screens::TableEntries = screens::TableEntries::new();
 
     use super::super::flat_layer::{client, deciding, decision, find, prompt};
+    use game_table::words::Words;
 
     fn input<'a>(prompt: Option<&'a PromptView>, settings: &'a Settings) -> ScreenIn<'a> {
         ScreenIn {
@@ -262,6 +265,7 @@ mod milestone_three {
             revealed: &[],
             carried: None,
             placement_scene: None,
+            words: &WORDS,
         }
     }
 
@@ -309,6 +313,7 @@ mod milestone_three {
                         column: input.profile.screen_column(),
                         fields: &FIELDS,
                         view: None,
+                        words: &WORDS,
                     },
                 ),
                 Screen::Table => game_manual::features::table::TableScreen::view(
@@ -379,7 +384,7 @@ mod milestone_three {
                 displays: Vec::new(),
             },
             ShapeBody::Catalog {
-                entries: vec!["Plains".to_owned()],
+                entries: vec![beryl_messages::Msg::literal("Plains")],
                 mana: None,
                 chosen: None,
             },
@@ -389,8 +394,8 @@ mod milestone_three {
                 shares: Vec::new(),
             },
             ShapeBody::Pay {
-                cost: "{1}".to_owned(),
-                left: "{1}".to_owned(),
+                cost: beryl_messages::Msg::literal("{1}"),
+                left: beryl_messages::Msg::literal("{1}"),
             },
             ShapeBody::Declare {
                 arrow: Arrow::Attack,
@@ -408,7 +413,7 @@ mod milestone_three {
             let mut client = client();
             let mut shaped = prompt("Choose");
             shaped.body = body;
-            let title = prompts::prompt_title(&shaped, false).into_owned();
+            let title = prompts::prompt_title(&shaped, &Words::english(), false);
             client.handle(deciding(shaped));
             let frame = client.frame(0);
             find(frame, Role::Text, &title);

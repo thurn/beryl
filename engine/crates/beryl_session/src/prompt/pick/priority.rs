@@ -2,12 +2,13 @@
 
 use beryl_engine::card::Purpose;
 use beryl_engine::{Layout, Scratch, SlotId as _, observe};
+use beryl_messages::Msg;
 
 use super::button;
 use crate::prompt::held::{Clicked, Run, Step, Table};
 use crate::prompt::mode::{Chosen, Mode, Offered, Way};
 use crate::prompt::open::act_prompt;
-use crate::prompt::wording::{PassLeads, pass_words};
+use crate::prompt::wording::{PassLeads, pass_words, text};
 use crate::prompt::{ButtonId, Click, Marked, PromptButton, PromptView, ShapeBody, TapPreview};
 use crate::protocol::ObjectId;
 use crate::protocol::{
@@ -151,7 +152,7 @@ impl Priority {
                 .map_or(table.view.turn.active != Side::You, |next| {
                     next == Side::You
                 }),
-            word: decision.prompt.words.decline.clone(),
+            word: text(&decision.prompt.words.decline).to_owned(),
             buttons: Vec::new(),
             base: (*decision.prompt).clone(),
             offered: decision.candidates.iter().map(Offered::from).collect(),
@@ -180,7 +181,7 @@ impl Priority {
             (None, false) => (self.word.as_str(), ""),
         };
         let pass = PromptButton {
-            caption: caption.to_owned(),
+            caption: Msg::literal(caption),
             ..button(ButtonId::Decline, label, self.pass.is_some(), true)
         };
         let on = (decision.pass_on.as_ref())
@@ -220,7 +221,8 @@ impl Priority {
                 // Several ways to use it: the choice among them opens over the priority.
                 Some(card) => {
                     let prompt = act_prompt(slot, card.name.as_deref());
-                    let mode = Mode::act(&self.offered, slot, &card.ways, &prompt.words.cancel);
+                    let mode =
+                        Mode::act(&self.offered, slot, &card.ways, text(&prompt.words.cancel));
                     let trade = (card.slot != card.offered).then_some((card.slot, card.offered));
                     self.acting = Some(Acting {
                         prompt,

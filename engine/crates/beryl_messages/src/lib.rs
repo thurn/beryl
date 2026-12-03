@@ -23,6 +23,55 @@ pub enum Msg {
     Literal(String),
 }
 
+impl Msg {
+    /// Text that is already final, such as a card's name or wording not yet given an id.
+    pub fn literal(text: impl Into<String>) -> Msg {
+        Msg::Literal(text.into())
+    }
+
+    /// The text of a literal: data such as a card's rules text, which a reader that draws the
+    /// card takes as it is. A message with an id has none.
+    pub fn as_literal(&self) -> Option<&str> {
+        match self {
+            Msg::Literal(text) => Some(text),
+            Msg::Id(..) => None,
+        }
+    }
+
+    /// Whether this is the empty literal, which stands for no text: a view leaves an empty
+    /// subtitle or caption off the wire.
+    pub fn is_empty(&self) -> bool {
+        matches!(self, Msg::Literal(text) if text.is_empty())
+    }
+}
+
+impl Default for Msg {
+    /// No text: the empty literal.
+    fn default() -> Self {
+        Msg::Literal(String::new())
+    }
+}
+
+/// A literal equals its text, so a test can compare wording that has no id yet with a string.
+/// A message with an id equals no string.
+impl PartialEq<str> for Msg {
+    fn eq(&self, text: &str) -> bool {
+        matches!(self, Msg::Literal(literal) if literal == text)
+    }
+}
+
+impl PartialEq<&str> for Msg {
+    fn eq(&self, text: &&str) -> bool {
+        self == *text
+    }
+}
+
+impl PartialEq<String> for Msg {
+    fn eq(&self, text: &String) -> bool {
+        self == text.as_str()
+    }
+}
+
 /// The value of one variable in a message.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Arg {

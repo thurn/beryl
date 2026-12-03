@@ -154,7 +154,8 @@ impl Client {
         let float = (self.features.prompts.current()).and_then(|prompt| {
             let view = self.show.latest().map(|update| &update.view);
             let faces = Some(self.show.faces().list());
-            order::carried_item(prompt, carry.on, view, faces, self.show.table().profile())
+            let profile = self.show.table().profile();
+            order::carried_item(prompt, carry.on, view, faces, profile, &self.words)
         });
         self.layer.float(floats::CARRIED_ITEM, float);
         self.show_screen();

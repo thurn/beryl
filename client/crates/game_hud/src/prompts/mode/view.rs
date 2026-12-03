@@ -14,6 +14,7 @@ use crate::hud::placement_scene::{Group, rect};
 use crate::hud::players::face_centre;
 use crate::prompts::{feature::Details, modal_selection, shade, ways};
 use game_table::faces::FaceList;
+use game_table::words::Words;
 use kit_base::tokens::{ratio, space, type_style};
 use kit_ui::element::{Align, Anchor, Element, Justify, Shown as Showing, Timing, row};
 use kit_ui::input::{FaceId, FaceSize};
@@ -42,7 +43,7 @@ pub(in crate::prompts) fn modal_faces(
     selection
         .options
         .iter()
-        .map(|option| input.faces?.mode_face(source?, &option.label))
+        .map(|option| input.faces?.mode_face(source?, option.label.as_literal()?))
         .collect()
 }
 
@@ -123,7 +124,7 @@ fn ways_row(prompt: &PromptView, input: &HudIn) -> Option<Element> {
     let drawn = ways
         .into_iter()
         .zip(way_faces(prompt, input).map(|face| shown_face(face, input.faces)))
-        .map(|(way, face)| draw_way(way, face, displays, tile));
+        .map(|(way, face)| draw_way(way, face, displays, tile, input.words));
     let choices = row().gap(gap).align_items(Align::Start).children(drawn);
     let vertical = if banded { Align::Start } else { Align::Center };
     let mut element = row()
@@ -158,31 +159,34 @@ fn draw_way(
     face: Option<Showing>,
     displays: &[WayDisplay],
     tile: Tile,
+    words: &Words,
 ) -> Element {
     let captions = displays
         .iter()
         .find(|display| display.button == way.id)
         .map(|display| {
             display.captions.iter().map(|caption| {
+                let name = words.format(&caption.name);
                 let detail = caption
                     .casting
                     .as_ref()
                     .filter(|cost| !cost.mana.is_empty())
-                    .map_or_else(
-                        || caption.name.clone(),
-                        |cost| format!("{} {}", caption.name, cost.mana),
-                    );
-                (caption.heading.as_str(), detail)
+                    .map_or_else(|| name.clone(), |cost| format!("{name} {}", cost.mana));
+                (words.format(&caption.heading), detail)
             })
-        });
+        })
+        .map(Iterator::collect::<Vec<_>>);
+    let label = words.format(&way.label);
     card_button(
         Choice {
-            label: &way.label,
+            label: &label,
             face,
             enabled: way.enabled,
         },
         tile,
-        captions,
+        (captions.as_ref()).map(|captions| {
+            (captions.iter()).map(|(heading, detail)| (heading.as_str(), detail.clone()))
+        }),
     )
     .on_press(Mode::message(Click::Button { button: way.id }))
 }

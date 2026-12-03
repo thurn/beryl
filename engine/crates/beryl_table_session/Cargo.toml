@@ -15,6 +15,8 @@ iroh = ["dep:beryl_link_iroh"]
 [dependencies]
 # Parses printed fixed costs and names the colors produced by tap abilities.
 beryl_card = { path = "../beryl_card" }
+# The message value that views and errors carry instead of finished wording.
+beryl_messages = { path = "../beryl_messages", features = ["serde"] }
 # Plans a payment from the manual table's eligible mana sources and hand costs.
 beryl_rules = { path = "../beryl_rules" }
 # Supplies printed records and exact token printing keys for manual views.

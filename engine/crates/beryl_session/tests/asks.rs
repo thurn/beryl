@@ -1,6 +1,7 @@
 //! What each prompt says on the wire (`DecisionView::prompt`): the question's shape,
 //! purpose and words.
 
+use crate::common::english;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
@@ -46,11 +47,12 @@ fn line(decision: &DecisionView, record: &Prompt) -> String {
         "the wire's count is the record's"
     );
     let mut out = format!(
-        "{} {} {} {}: {title:?} {}/{}",
+        "{} {} {} {}: {:?} {}/{}",
         name(&decision.kind),
         shape_name(purpose.shape()),
         purpose.name(),
         name(part),
+        english(title),
         record.count,
         record.most,
     );
@@ -540,7 +542,7 @@ fn every_prompt_the_scenarios_reach_is_sent_with_its_shape_and_a_whole_title() {
                 shapes.get(purpose),
                 "{card}: {purpose}"
             );
-            let title = &prompt.title;
+            let title = &english(&prompt.title);
             assert_eq!(
                 title.is_empty(),
                 matches!(prompt.purpose, Purpose::Priority | Purpose::ManaColor),
@@ -623,7 +625,7 @@ fn a_look_that_may_take_nothing_is_titled_as_a_question() {
     let titles: BTreeSet<String> = decisions(&[METAMORPHOSE_PUT])
         .into_iter()
         .filter(|d| d.prompt.is(Purpose::Look))
-        .map(|d| d.prompt.title)
+        .map(|d| english(&d.prompt.title))
         .collect();
     assert_eq!(
         titles,

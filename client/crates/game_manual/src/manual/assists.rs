@@ -25,6 +25,7 @@ use beryl_protocol::protocol::{
 use beryl_protocol::script::Subject;
 use game_hud::hud::anchors::anchor_target;
 use game_hud::hud::placement_scene::PlacementScene;
+use game_table::words::Words;
 use kit_base::data::profiles::SlotName;
 use kit_base::{data::Card, geometry::Rect};
 
@@ -55,6 +56,7 @@ pub fn proposals(
     profile: Profile<'_>,
     bounds: Option<Rect>,
     metrics: kit_base::data::flat::Manual,
+    words: &Words,
 ) -> Option<Element> {
     let first = proposals.first()?.id;
     let mut panel = column()
@@ -66,7 +68,7 @@ pub fn proposals(
         .radius(size::PANEL_RADIUS);
     let Some(slot) = profile.slot(SlotName::ManualProposals) else {
         panel = panel
-            .children(proposals.iter().map(|each| proposal(each, None)))
+            .children(proposals.iter().map(|each| proposal(each, None, words)))
             .width(metrics.log.width);
         panel.anchor = Some(Anchor::Point(
             Vec2::new(metrics.edge, window.size.height / 2.0),
@@ -101,7 +103,11 @@ pub fn proposals(
         .gap(space::M)
         .min_height(0.0)
         .overflow(Overflow::ScrollY)
-        .children(proposals.iter().map(|each| proposal(each, Some(target))));
+        .children(
+            proposals
+                .iter()
+                .map(|each| proposal(each, Some(target), words)),
+        );
     if let Some(bounds) = bounds {
         // The toggle is the panel's first row, since the panel's slot is where the toggle
         // would otherwise stand over its contents.
@@ -143,6 +149,7 @@ pub fn proposal_bounds(
     opened: Option<u32>,
     profile: Profile<'_>,
     layout: Option<&PlacementScene>,
+    words: &Words,
 ) -> Option<Rect> {
     if opened != Some(proposals.first()?.id) {
         return None;
@@ -162,8 +169,8 @@ pub fn proposal_bounds(
             };
             let card = layout?.bounds(ElementId(u32::from(slot.0)))?;
             // A third of a touch target per character is wider than any text there.
-            let width =
-                label.text.chars().count() as f32 * target / f32::from(3_u8) + space::M + space::M;
+            let characters = words.format(&label.text).chars().count();
+            let width = characters as f32 * target / f32::from(3_u8) + space::M + space::M;
             Some(Rect {
                 x: card.x + (card.width - width) / 2.0,
                 y: card.y - target - space::S,
@@ -182,7 +189,7 @@ pub fn proposal_bounds(
 }
 
 /// One proposal's section, its controls as tall as a touch needs on a `phone`.
-fn proposal(proposal: &ProposalView, target: Option<f32>) -> Element {
+fn proposal(proposal: &ProposalView, target: Option<f32>, words: &Words) -> Element {
     let &ProposalView { id, revision, .. } = proposal;
     let lines = proposal.lines.iter().map(|line| {
         let whose = match line.whose {
@@ -194,7 +201,8 @@ fn proposal(proposal: &ProposalView, target: Option<f32>) -> Element {
             line: line.id,
             on: !line.on,
         };
-        let mut control = checkbox(&format!("{} · {whose}", line.text), line.on).on_press(press);
+        let mut control =
+            checkbox(&format!("{} · {whose}", words.format(&line.text)), line.on).on_press(press);
         if target.is_some() {
             control.children[0].style.shrink = 0.0;
             control.children[1].style.min_width = Some(0.0);
@@ -224,7 +232,12 @@ fn proposal(proposal: &ProposalView, target: Option<f32>) -> Element {
 /// of small buttons standing over its top edge, which follows the card as it moves. A nudge
 /// about a card that is not on the battlefield shows nothing, as the web shows none.
 #[must_use]
-pub fn labels(labels: &[LabelView], view: &PlayerView, profile: Profile<'_>) -> Vec<Element> {
+pub fn labels(
+    labels: &[LabelView],
+    view: &PlayerView,
+    profile: Profile<'_>,
+    words: &Words,
+) -> Vec<Element> {
     let manual = profile.data().manual;
     let target = manual.map(|_| profile.data().checks.target_points);
     let cards = manual.is_none_or(|manual| manual.card_labels);
@@ -259,8 +272,9 @@ pub fn labels(labels: &[LabelView], view: &PlayerView, profile: Profile<'_>) -> 
                 .name(&name)
                 .gap(space::S)
                 .children(group.into_iter().map(|label| {
-                    touch(small(button(&label.text)), target)
-                        .name(&label.text)
+                    let text = words.format(&label.text);
+                    touch(small(button(&text)), target)
+                        .name(&text)
                         .on_press(TableMessage::Label(label.id))
                 }));
             // In the compact layout the label straddles the card's top edge. This leaves

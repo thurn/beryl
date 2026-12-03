@@ -1,4 +1,5 @@
 //! The host keeps each viewer's pending suggestions and line switches.
+use beryl_messages::Msg;
 use beryl_protocol::protocol::{
     LabelView, ObjectId, PlayerView, ProposalLine, ProposalView, TableView, TargetRef,
 };
@@ -162,7 +163,7 @@ impl Assists {
                     .zip(&pending.line_ids)
                     .map(|(line, &id)| ProposalLine {
                         id,
-                        text: line.text.clone(),
+                        text: Msg::literal(line.text.clone()),
                         whose: viewer.side(line.whose),
                         on: line.on,
                     })
@@ -190,7 +191,7 @@ impl Assists {
                 Some(LabelView {
                     id: *id,
                     on,
-                    text: label.text.clone(),
+                    text: Msg::literal(label.text.clone()),
                 })
             })
             .collect();

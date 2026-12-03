@@ -2,6 +2,7 @@
 //! first learns it and each coin flip. A save replays the same under another seed, so it does
 //! not depend on the seed, and a record chance cannot reproduce stops the replay.
 
+use crate::common::english;
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
@@ -286,7 +287,7 @@ fn a_recorded_card_no_unseen_card_can_be_stops_the_replay() {
     };
     *twin = card.clone();
     let err = match Game::from_replay(&CARDS, &file, SESSION) {
-        Err(SessionError::BadReplay { reason }) => reason,
+        Err(SessionError::BadReplay { reason }) => english(&reason),
         other => panic!("replayed: {:?}", other.map(|_| ())),
     };
     assert!(
@@ -316,7 +317,7 @@ fn a_recorded_reveal_that_never_happens_stops_the_replay() {
         },
     );
     let err = match Game::from_replay(&CARDS, &file, SESSION) {
-        Err(SessionError::BadReplay { reason }) => reason,
+        Err(SessionError::BadReplay { reason }) => english(&reason),
         other => panic!("replayed: {:?}", other.map(|_| ())),
     };
     assert!(err.contains("never happened"), "{err}");

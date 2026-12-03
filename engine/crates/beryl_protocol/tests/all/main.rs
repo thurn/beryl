@@ -48,6 +48,7 @@ fn the_wire_hash_covers_additional_definitions() {
 
 #[test]
 fn each_prompt_purpose_round_trips_as_its_name() {
+    use beryl_messages::Msg;
     use beryl_protocol::prompt::{PartName, PromptView, Purpose, ShapeBody, Words};
 
     for &purpose in Purpose::ALL {
@@ -55,8 +56,8 @@ fn each_prompt_purpose_round_trips_as_its_name() {
             revision: 0,
             purpose,
             part: PartName::Pick,
-            title: String::new(),
-            subtitle: String::new(),
+            title: Msg::default(),
+            subtitle: Msg::default(),
             words: Words::default(),
             count: None,
             about: Vec::new(),
@@ -74,4 +75,62 @@ fn each_prompt_purpose_round_trips_as_its_name() {
             purpose
         );
     }
+}
+
+/// A prompt view as the session wrote it when its wording was plain strings, as recordings made
+/// then hold it, reads back with each string as a literal message.
+#[test]
+fn a_prompt_view_with_plain_strings_reads_as_literals() {
+    use beryl_messages::Msg;
+    use beryl_protocol::prompt::{PromptView, ShapeBody};
+
+    let json = r#"{
+        "revision": 2,
+        "purpose": "search",
+        "part": "pick",
+        "title": "Choose a color",
+        "subtitle": "Click an option below to select it.",
+        "words": {
+            "confirm": "Done", "counted": "Find {picked}/{of}", "decline": "Find Nothing",
+            "yes": "", "no": "", "auto": "Auto Pay", "cancel": "Cancel",
+            "piles": ["Bottom", "Top"]
+        },
+        "count": null,
+        "about": [],
+        "from": null,
+        "marks": [],
+        "buttons": [{
+            "id": {"kind": "decline"}, "label": "Next", "caption": "To Main 2",
+            "enabled": true, "primary": true
+        }],
+        "body": {"shape": "catalog", "entries": ["White", "Blue"], "chosen": 1}
+    }"#;
+    let view: PromptView = serde_json::from_str(json).unwrap();
+    assert_eq!(view.title, Msg::literal("Choose a color"));
+    assert_eq!(
+        view.subtitle,
+        Msg::literal("Click an option below to select it.")
+    );
+    assert_eq!(view.words.counted, Msg::literal("Find {picked}/{of}"));
+    assert_eq!(view.words.yes, Msg::default());
+    assert_eq!(
+        view.words.piles,
+        [Msg::literal("Bottom"), Msg::literal("Top")]
+    );
+    assert_eq!(view.buttons[0].label, Msg::literal("Next"));
+    assert_eq!(view.buttons[0].caption, Msg::literal("To Main 2"));
+    let ShapeBody::Catalog { entries, .. } = &view.body else {
+        panic!("a catalog: {:?}", view.body);
+    };
+    assert_eq!(entries, &[Msg::literal("White"), Msg::literal("Blue")]);
+    assert_eq!(
+        view.to_string().lines().next(),
+        Some("pick search: Choose a color")
+    );
+
+    // An empty subtitle stays off the wire, as it did when it was a string.
+    let mut quiet = view;
+    quiet.subtitle = Msg::default();
+    let written = serde_json::to_value(&quiet).unwrap();
+    assert!(written.get("subtitle").is_none(), "{written}");
 }

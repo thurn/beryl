@@ -25,8 +25,10 @@
 
 use beryl_engine::Layout;
 use beryl_engine::card::{Part, Purpose};
+use beryl_messages::Msg;
 
 use super::held::{Clicked, Run, Step, Table, Want, offered};
+use super::wording::text;
 use super::wording::{end_words, pile_word};
 use super::{ButtonId, Click, Marked, PartName, Pile, PlaceName, PromptButton, PromptView};
 use super::{ObjectId, ShapeBody};
@@ -105,7 +107,11 @@ impl Split {
         let [to_label, rest_label] = if rising {
             (record.places).map(|place| pile_word(purpose, place).text.to_owned())
         } else {
-            prompt.words.piles.clone()
+            prompt
+                .words
+                .piles
+                .each_ref()
+                .map(|pile| text(pile).to_owned())
         };
         if rising {
             cards.reverse();
@@ -120,14 +126,14 @@ impl Split {
             piles: [
                 Pile {
                     place: to,
-                    label: to_label,
+                    label: Msg::literal(to_label),
                     cards: Vec::new(),
                     exactly: (first && !ends).then_some(table.record.most.min(all)),
                     closed: !first,
                 },
                 Pile {
                     place: rest,
-                    label: rest_label,
+                    label: Msg::literal(rest_label),
                     cards,
                     exactly: None,
                     closed: false,
@@ -135,7 +141,7 @@ impl Split {
             ],
             ends,
             rising,
-            confirm: prompt.words.confirm.clone(),
+            confirm: text(&prompt.words.confirm).to_owned(),
         })
     }
 
@@ -244,8 +250,8 @@ impl Split {
         let picked = self.piles[0].cards.len().to_string();
         view.buttons = vec![PromptButton {
             id: ButtonId::Confirm,
-            label: self.confirm.replace("{picked}", &picked),
-            caption: String::new(),
+            label: Msg::literal(self.confirm.replace("{picked}", &picked)),
+            caption: Msg::default(),
             enabled: ready,
             primary: ready,
         }];

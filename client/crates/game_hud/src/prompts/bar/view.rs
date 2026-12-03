@@ -13,6 +13,7 @@ use crate::hud::HudIn;
 use crate::hud::phase::{clear_of_shared_piles, phase_box};
 use crate::hud::placement_scene::{Group, PlacementScene, inset, rect};
 use crate::prompts::{Piles, bar_buttons, covers_table, holds_up};
+use game_table::words::Words;
 use kit_base::data::profiles::{FloatingPrompt, Piece};
 use kit_base::geometry::Rect;
 use kit_base::tokens::{shadow, size, type_style};
@@ -51,7 +52,7 @@ pub(in crate::prompts) struct Controls {
 /// [CR 724.5]: https://yawgatog.com/resources/magic-rules/#R7245
 pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>) -> Element {
     let acting_for = input.view.is_some_and(acting_for);
-    let asks = title(prompt, acting_for);
+    let asks = title(prompt, input.words, acting_for);
     let held_up = holds_up(prompt);
     let question = matches!(prompt.body, ShapeBody::YesNo { .. });
     let slots = PromptSlots::new(input, held_up || covers_table(prompt)).map(|slots| PromptSlots {
@@ -95,7 +96,10 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
     let fitted_dock = question || prompt.is(Purpose::Discard);
     let title = (!asks.is_empty() && payment_heading.is_none()).then(|| {
         if fitted_dock {
-            question_title(&asks, prompt.title.encode_utf16().count())
+            question_title(
+                &asks,
+                input.words.format(&prompt.title).encode_utf16().count(),
+            )
         } else {
             text(&asks)
                 .style(type_style::TITLE)
@@ -104,7 +108,7 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
     });
     let subtitle = payment_heading
         .is_none()
-        .then(|| subtitle(prompt, type_style::BODY.size))
+        .then(|| subtitle(prompt, input.words, type_style::BODY.size))
         .flatten();
     let buttons: Vec<&PromptButton> = bar_buttons(prompt).collect();
     // Retargeting puts Decline above Submit (`3SEgIYXJgdQ 44:57.5`).
@@ -118,7 +122,7 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
     let others: Vec<Element> = (buttons.iter().copied())
         .filter(|b| !same(forward, b) && !same(pass_on, b))
         .rev()
-        .map(|b| dock_sized(super::heading::action_button(b, false)))
+        .map(|b| dock_sized(super::heading::action_button(b, input.words, false)))
         .collect();
     let dock = bar_column(input.profile)
         .children(title)
@@ -127,16 +131,16 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
         .children(others)
         .children(controls.map(|controls| controls.element))
         .children(forward.map(|forward| {
+            let pass_on_label = pass_on.map(|b| input.words.format(&b.label));
             turn_action(
-                dock_sized(super::heading::action_button(forward, true)),
-                pass_on,
-                &forward.caption,
+                dock_sized(super::heading::action_button(forward, input.words, true)),
+                pass_on.zip(pass_on_label.as_deref()),
+                &input.words.format(&forward.caption),
             )
-            .children(
-                pass_on
-                    .filter(|b| b.enabled)
-                    .map(|b| widgets::tooltip(&b.label, &b.label, input.data.flat.tooltip)),
-            )
+            .children(pass_on.filter(|b| b.enabled).map(|b| {
+                let label = input.words.format(&b.label);
+                widgets::tooltip(&label, &label, input.data.flat.tooltip)
+            }))
         }));
     if fitted_dock {
         return widgets::fit_dock_to_stage(dock, input.profile.fitted_stage());
@@ -147,9 +151,9 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
 /// The line under the title of `prompt` that says how to answer, where the session sends one,
 /// in body type `size` points high: Arena draws "Click an option below to select it." under
 /// "Choose One" (`SN9QFe2kM4Y 14:02.5`).
-pub(super) fn subtitle(prompt: &PromptView, size: f32) -> Option<Element> {
+pub(super) fn subtitle(prompt: &PromptView, words: &Words, size: f32) -> Option<Element> {
     (!prompt.subtitle.is_empty()).then(|| {
-        text(&prompt.subtitle)
+        text(&words.format(&prompt.subtitle))
             .style(TypeStyle {
                 size,
                 ..type_style::BODY
@@ -159,10 +163,15 @@ pub(super) fn subtitle(prompt: &PromptView, size: f32) -> Option<Element> {
     })
 }
 
-/// Place the optional pass button at the turn action's left and its caption below.
-pub fn turn_action(pressed: Element, pass_on: Option<&PromptButton>, caption: &str) -> Element {
-    let pass_on = pass_on.map(|button_view| {
-        widgets::pass_on(&button_view.label, size::BUTTON_HEIGHT)
+/// Place the optional pass button, with its label, at the turn action's left and its caption
+/// below.
+pub fn turn_action(
+    pressed: Element,
+    pass_on: Option<(&PromptButton, &str)>,
+    caption: &str,
+) -> Element {
+    let pass_on = pass_on.map(|(button_view, label)| {
+        widgets::pass_on(label, size::BUTTON_HEIGHT)
             .enabled(button_view.enabled)
             .on_press(Message::Button(button_view.id))
     });
@@ -218,8 +227,8 @@ fn floating_bar(
     let dock = (forward.is_some() || pass_on.is_some()).then(|| {
         let mut dock = dock(forward, pass_on, slots);
         dock.style.height = matches!(prompt.body, ShapeBody::Catalog { .. }).then_some(height);
-        let width = forward.map_or(0.0, |b| slots.button_width(&b.label) + gap)
-            + pass_on.map_or(0.0, |_| height);
+        let width =
+            forward.map_or(0.0, |b| slots.label_width(b) + gap) + pass_on.map_or(0.0, |_| height);
         let (placed, slot) = slots.dock("dock", width, None, None);
         if slot != 0 {
             beside_right = right - placed.x;
@@ -255,7 +264,7 @@ fn floating_bar(
     };
     let more = (!more.children.is_empty()).then(|| {
         let (width, tall) = others
-            .map(|b| (slots.button_width(&b.label), height))
+            .map(|b| (slots.label_width(b), height))
             .chain(controls_size)
             .fold(
                 (slots.metrics.button_min_width, -gap),
@@ -332,6 +341,7 @@ struct PromptSlots<'a> {
     phase: (f32, f32),
     /// The phase icon the bar draws in the middle band, with the view whose phase it shows.
     phase_icon: Option<(&'a beryl_protocol::PlayerView, Rect)>,
+    words: &'a Words,
 }
 
 impl<'a> PromptSlots<'a> {
@@ -390,6 +400,7 @@ impl<'a> PromptSlots<'a> {
             keep_clear: None,
             phase,
             phase_icon,
+            words: input.words,
         })
     }
 
@@ -606,7 +617,7 @@ fn dock(
         .children(pass_on.map(|button_view| {
             // The web's pass-on button is not an icon button: its face (`.pass-on-face` in
             // `controls.css`) casts no box shadow.
-            icon_button(icons::PASS_ON, &button_view.label)
+            icon_button(icons::PASS_ON, &slots.words.format(&button_view.label))
                 .box_shadow(Vec::new())
                 .drop_shadow(shadow::PASS_ON.to_vec())
                 .enabled(button_view.enabled)
@@ -625,6 +636,11 @@ impl PromptSlots<'_> {
         (characters * self.metrics.button_text * self.metrics.character_width
             + 2.0 * self.metrics.button_padding)
             .max(self.metrics.button_min_width)
+    }
+
+    /// Estimates how much room `button_view` needs, by its label.
+    fn label_width(&self, button_view: &PromptButton) -> f32 {
+        self.button_width(&self.words.format(&button_view.label))
     }
 
     /// Estimates how wide the longest word of `asks` is in the pill, which a line must hold.
@@ -650,7 +666,11 @@ impl PromptSlots<'_> {
     }
 
     fn button(&self, button_view: &PromptButton) -> Element {
-        self.sized(super::heading::action_button(button_view, false))
+        self.sized(super::heading::action_button(
+            button_view,
+            self.words,
+            false,
+        ))
     }
 
     fn sized(&self, element: Element) -> Element {

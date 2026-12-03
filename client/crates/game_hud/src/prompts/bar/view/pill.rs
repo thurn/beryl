@@ -88,7 +88,7 @@ pub(super) fn pill(
     // never under the least text size the phone allows.
     let below_size =
         (type_style::BODY.size * style.size / type_style::TITLE.size).max(slots.text_points);
-    let below = super::subtitle(prompt, below_size);
+    let below = super::subtitle(prompt, slots.words, below_size);
     let mut height = line
         + below
             .as_ref()

@@ -157,6 +157,11 @@ pub fn opening(input: &HudIn) -> Option<Element> {
     // `choosingFirst` and `considering`).
     let choosing_first = opponent_choosing(view, input.spinning);
     let considering = matches!(view.handling, Some(CardHandling::Hand { .. }));
+    let choice: Vec<(&PromptButton, String)> = (prompt.filter(|_| choosing_start(input)))
+        .into_iter()
+        .flat_map(|prompt| &prompt.buttons)
+        .map(|button| (button, input.words.format(&button.label)))
+        .collect();
     Some(present(
         &Presentation {
             view,
@@ -171,11 +176,7 @@ pub fn opening(input: &HudIn) -> Option<Element> {
             actions,
             waiting: actions == 0 && !choosing_first && !considering,
             press: None,
-            choice: if choosing_start(input) {
-                prompt.map_or(&[], |prompt| &prompt.buttons)
-            } else {
-                &[]
-            },
+            choice: &choice,
         },
         input.profile,
         input.data.hud.opening,
@@ -216,9 +217,9 @@ pub struct Presentation<'a> {
     pub actions: usize,
     pub waiting: bool,
     pub press: Option<fn(ObjectId) -> Action>,
-    /// The buttons shown side by side under the title (`.opening-choice`): the first is
-    /// primary and stands rightmost, as in Arena.
-    pub choice: &'a [PromptButton],
+    /// The buttons shown side by side under the title (`.opening-choice`), each with its
+    /// label: the first is primary and stands rightmost, as in Arena.
+    pub choice: &'a [(&'a PromptButton, String)],
 }
 
 /// The opening `shown` describes, over the dimmed table: the coin, the title, the hand and the
@@ -442,7 +443,7 @@ fn fan_width(metrics: SingleRow, shape: Card, count: usize) -> f32 {
 /// The play or draw buttons, `.opening-choice`: a row reversed so that the first button stands
 /// on the right, 40 points apart (so the children are laid out last to first), each at least
 /// `--button-width` wide, 40 points under what precedes them.
-fn choice(buttons: &[PromptButton], metrics: OpeningStyle) -> Option<Element> {
+fn choice(buttons: &[(&PromptButton, String)], metrics: OpeningStyle) -> Option<Element> {
     if buttons.is_empty() {
         return None;
     }
@@ -452,9 +453,9 @@ fn choice(buttons: &[PromptButton], metrics: OpeningStyle) -> Option<Element> {
         .justify_content(Justify::Center);
     choice.style.margin = [metrics.choice_top, 0.0, 0.0, 0.0];
     Some(
-        choice.children(buttons.iter().enumerate().rev().map(|(at, view)| {
+        choice.children(buttons.iter().enumerate().rev().map(|(at, (view, label))| {
             let widget = if at == 0 { primary } else { button };
-            widget(&view.label)
+            widget(label)
                 .min_width(size::BUTTON_WIDTH)
                 .enabled(view.enabled)
                 .on_press(crate::prompts::bar::Message::Button(view.id))

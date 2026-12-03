@@ -4,6 +4,7 @@
 use app_client::Input;
 use app_client::driver::{Duration, Page, Recording};
 use app_client::{Client, Config};
+use beryl_messages::Msg;
 use beryl_protocol::ipc::FixtureMessage;
 use beryl_protocol::prompt::{
     ButtonId, Pile, PlaceName, PromptButton, PromptView, Purpose, ShapeBody,
@@ -420,22 +421,22 @@ fn a_hovered_hand_card_falls_back_when_order_cards_opens() {
             "Order Cards",
             vec![PromptButton {
                 id: ButtonId::Confirm,
-                label: "Done".to_owned(),
-                caption: String::new(),
+                label: Msg::literal("Done"),
+                caption: Msg::default(),
                 enabled: true,
                 primary: true,
             }],
             ShapeBody::Split {
                 piles: vec![
                     Pile {
-                        label: "Top".to_owned(),
+                        label: Msg::literal("Top"),
                         place: Some(PlaceName::Top),
                         cards: Vec::new(),
                         exactly: None,
                         closed: true,
                     },
                     Pile {
-                        label: "Top".to_owned(),
+                        label: Msg::literal("Top"),
                         place: Some(PlaceName::Top),
                         cards: vec![lib_a, lib_b],
                         exactly: None,
@@ -493,15 +494,15 @@ fn a_hovered_hand_card_falls_back_when_choose_one_opens() {
             vec![
                 PromptButton {
                     id: ButtonId::Option { index: 0 },
-                    label: "Play Counterspell".to_owned(),
-                    caption: String::new(),
+                    label: Msg::literal("Play Counterspell"),
+                    caption: Msg::default(),
                     enabled: true,
                     primary: false,
                 },
                 PromptButton {
                     id: ButtonId::Decline,
-                    label: "Cancel".to_owned(),
-                    caption: String::new(),
+                    label: Msg::literal("Cancel"),
+                    caption: Msg::default(),
                     enabled: true,
                     primary: true,
                 },

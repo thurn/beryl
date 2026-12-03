@@ -1,4 +1,5 @@
 //! Saved cast costs retain their choices when mana payment moves before exile selection.
+use crate::common::english;
 use beryl_cards::{CARDS, names};
 use beryl_engine::card::Purpose;
 use beryl_engine::{Seat, TurnStep};
@@ -209,7 +210,8 @@ fn old_waterbend_saves_restore_a_required_implicit_tap() {
         .candidates
         .iter()
         .position(|c| {
-            matches!(c.option, Candidate::Activate { .. }) && c.label.contains("Waterbend")
+            matches!(c.option, Candidate::Activate { .. })
+                && english(&c.label).contains("Waterbend")
         })
         .unwrap();
     view = answer(&mut game, &view, activate);
@@ -264,7 +266,8 @@ fn old_waterbend_saves_restore_an_automatic_mana_rock() {
         .candidates
         .iter()
         .position(|c| {
-            matches!(c.option, Candidate::Activate { .. }) && c.label.contains("Waterbend")
+            matches!(c.option, Candidate::Activate { .. })
+                && english(&c.label).contains("Waterbend")
         })
         .unwrap();
     view = answer(&mut game, &view, activate);

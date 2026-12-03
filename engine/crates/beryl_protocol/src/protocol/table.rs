@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use beryl_messages::Msg;
 use serde::{Deserialize, Serialize};
 
 use super::{ObjectId, PowerToughness, Side, TargetRef, ZoneName};
@@ -167,7 +168,7 @@ pub struct LogLine {
     pub n: u32,
     /// The actor's display name as seen by the viewer.
     pub by: String,
-    pub text: String,
+    pub text: Msg,
     pub struck: bool,
     pub undoable: bool,
     pub blocked_by: Vec<u32>,
@@ -186,7 +187,7 @@ pub struct ProposalView {
 #[serde(rename_all = "camelCase")]
 pub struct ProposalLine {
     pub id: u32,
-    pub text: String,
+    pub text: Msg,
     pub whose: Side,
     pub on: bool,
 }
@@ -197,7 +198,7 @@ pub struct ProposalLine {
 pub struct LabelView {
     pub id: u32,
     pub on: TargetRef,
-    pub text: String,
+    pub text: Msg,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -382,7 +383,7 @@ pub struct AiTableView {
     pub session: super::SessionId,
     pub revision: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
+    pub error: Option<Msg>,
 }
 
 /// What the viewer can see or use on a manual table in addition to the shared game view.

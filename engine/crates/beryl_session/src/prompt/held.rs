@@ -6,6 +6,7 @@
 //! open decision and the clicks since. A click that answers gives a [`Run`]: the picks the
 //! prompt stands for, which the game answers one as each decision of the run arrives.
 
+use beryl_messages::Msg;
 use std::collections::VecDeque;
 
 use beryl_engine::card::{ManaColor, ManaCost, Part, Prompt, Purpose, Shape};
@@ -653,8 +654,8 @@ pub(crate) fn alike<L: Layout>(s: &State<L>, options: &[Opt<L>], on: Subject) ->
 pub(crate) fn button(id: ButtonId, label: &str, enabled: bool, primary: bool) -> PromptButton {
     PromptButton {
         id,
-        label: label.to_owned(),
-        caption: String::new(),
+        label: Msg::literal(label),
+        caption: Msg::default(),
         enabled,
         primary,
     }

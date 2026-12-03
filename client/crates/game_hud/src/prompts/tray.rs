@@ -7,9 +7,11 @@
 //! the table shows,
 //! as the web's `Prompts.#mark` plays it.
 
+use beryl_messages::Msg;
 use beryl_protocol::prompt::{ButtonId, PartName, Pile, PlaceName, PromptView, Purpose, ShapeBody};
 use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
 use beryl_protocol::script::OwnStep;
+use game_table::words::Words;
 
 use super::{Shown, Steps, begin_spans, end_spans, mark_spans, modal_selection, on_table, ways};
 use game_play::light::Span;
@@ -266,13 +268,20 @@ pub(super) fn marks(prompt: Option<Shown<'_>>) -> impl Iterator<Item = Span> + '
 
 /// The session's words for the left and right ends of a row the tray holds up (`words.piles`),
 /// written in `style` at the two ends of a strip `width` wide whose top left corner is `at`.
-pub(super) fn ends(words: &[String; 2], at: Vec2, width: f32, style: TypeStyle) -> Element {
+pub(super) fn ends(
+    piles: &[Msg; 2],
+    words: &Words,
+    at: Vec2,
+    width: f32,
+    style: TypeStyle,
+) -> Element {
+    let piles = piles.each_ref().map(|pile| words.format(pile));
     let word = |words: &str| text(words).style(style).color(color::GOLD);
     let mut ends = row()
         .name("ends")
         .width(width)
         .justify_content(Justify::SpaceBetween);
-    ends = ends.child(word(&words[0])).child(word(&words[1]));
+    ends = ends.child(word(&piles[0])).child(word(&piles[1]));
     ends.anchor = Some(Anchor::Point(at, Vec2::ZERO));
     ends
 }

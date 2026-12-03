@@ -4,6 +4,7 @@
 //! slots, from the end of the game and from a save cut off in the middle of a controlled turn
 //! and of a hidden pick.
 
+use crate::common::english;
 use beryl_cards::CARDS;
 use beryl_session::perturb::{self, Perturbation};
 use beryl_session::protocol::Side;
@@ -84,8 +85,8 @@ fn played(seed: u64, until: Until) -> (Game, PlayerView, (usize, usize)) {
             Until::HiddenPick if picking => break,
             _ => {}
         }
-        let labels: Vec<&str> = (decision.candidates.iter())
-            .map(|c| c.label.as_str())
+        let labels: Vec<String> = (decision.candidates.iter())
+            .map(|c| english(&c.label))
             .collect();
         let wanted = |part: &str| labels.iter().position(|l| l.contains(part));
         let index = wanted("Play Island")

@@ -6,6 +6,7 @@
 //! A perturbation holds on one thread, while [`with`] runs. It reaches only replay and the
 //! setup of a game: nothing in search.
 
+use beryl_messages::Msg;
 use std::cell::Cell;
 
 use beryl_engine::rng::SplitMix64;
@@ -122,7 +123,7 @@ pub(crate) fn seed(seed: u64) -> u64 {
 pub(crate) fn new_game(t: &GameTable, seed: u64, profile: Profile) -> Result<State, SessionError> {
     let mut state =
         State::new(t, self::seed(seed), profile).map_err(|misfit| SessionError::Deck {
-            reason: misfit.to_string(),
+            reason: Msg::literal(misfit.to_string()),
         })?;
     if current().slots {
         state.board().reverse_deck_slots();

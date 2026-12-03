@@ -12,6 +12,7 @@ use beryl_engine::{Layout, SlotId as _};
 
 use super::{Objects, Opens, Tabs, card};
 use crate::prompt::held::{Table, offered};
+use crate::prompt::wording::text;
 use crate::prompt::{Lies, ObjectId, PartName};
 use crate::protocol::{Candidate, DecisionView, Side, ZoneName};
 use crate::script::Subject;
@@ -120,7 +121,7 @@ impl Objects {
         };
         Some(Objects {
             purpose,
-            title: prompt.title.clone(),
+            title: text(&prompt.title).to_owned(),
             eligible: takes.iter().copied().map(card).collect(),
             tray,
             tabs,
@@ -143,11 +144,11 @@ impl Objects {
             friendly: None,
             warned: Vec::new(),
             aimed: Vec::new(),
-            confirm: prompt.words.confirm.clone(),
-            several: prompt.words.counted.clone(),
-            decline: prompt.words.decline.clone(),
+            confirm: text(&prompt.words.confirm).to_owned(),
+            several: text(&prompt.words.counted).to_owned(),
+            decline: text(&prompt.words.decline).to_owned(),
             cancel: (decision.cancellable && (purpose == Purpose::Discard || exile_cost))
-                .then(|| prompt.words.cancel.clone()),
+                .then(|| text(&prompt.words.cancel).to_owned()),
             may_target: false,
         })
     }

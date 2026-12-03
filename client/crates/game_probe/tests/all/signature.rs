@@ -1,3 +1,4 @@
+use beryl_messages::Msg;
 use beryl_protocol::GameUpdate;
 use beryl_protocol::ipc::FixtureMessage;
 use beryl_protocol::prompt::{Purpose, ShapeBody};
@@ -26,7 +27,7 @@ fn moment(name: &str, title: &str, candidates: &[u16], tapped: bool) -> GameUpda
             candidates: candidates
                 .iter()
                 .map(|&slot| CandidateView {
-                    label: "Choose this card".to_owned(),
+                    label: Msg::literal("Choose this card"),
                     option: Candidate::Object {
                         slot: ObjectId(slot),
                     },

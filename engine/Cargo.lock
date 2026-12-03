@@ -481,11 +481,13 @@ dependencies = [
  "beryl_card_store",
  "beryl_cards",
  "beryl_engine",
+ "beryl_messages",
  "beryl_protocol",
  "beryl_scenario",
  "beryl_search",
  "beryl_table",
  "beryl_test_files",
+ "beryl_words",
  "beryl_workspace_hack",
  "flate2",
  "getrandom 0.4.3",
@@ -503,6 +505,7 @@ version = "0.1.0"
 dependencies = [
  "beryl_cards",
  "beryl_engine",
+ "beryl_messages",
  "beryl_session",
  "beryl_workspace_hack",
  "libc",
@@ -516,6 +519,7 @@ name = "beryl_table"
 version = "0.1.0"
 dependencies = [
  "beryl_card_store",
+ "beryl_messages",
  "beryl_workspace_hack",
  "serde",
  "serde_json",
@@ -531,6 +535,7 @@ dependencies = [
  "beryl_cards",
  "beryl_link",
  "beryl_link_iroh",
+ "beryl_messages",
  "beryl_protocol",
  "beryl_rules",
  "beryl_session",

@@ -11,6 +11,7 @@ use beryl_engine::{
     SlotId, Zone, ZoneKey, attack_refusal, can_declare_blockers, next_step_stop, next_stop,
     refusal,
 };
+use beryl_messages::Msg;
 
 use super::ObjectId;
 use super::{
@@ -30,7 +31,7 @@ pub(super) fn decision_view<L: Layout>(
     let mut candidates: Vec<_> = match &d.candidates {
         Candidates::Objects(_) => (d.object_candidates())
             .map(|slot| CandidateView {
-                label: name(t, obs, slot).unwrap_or("a hidden card").to_owned(),
+                label: Msg::literal(name(t, obs, slot).unwrap_or("a hidden card").to_owned()),
                 option: Candidate::Object {
                     slot: ObjectId(slot.num()),
                 },
@@ -47,7 +48,7 @@ pub(super) fn decision_view<L: Layout>(
                 .map(|&o| {
                     let mut view = candidate(t, obs, o);
                     if let Some(label) = catalog_label(t, obs, d, o) {
-                        view.label = label;
+                        view.label = Msg::literal(label);
                     }
                     view
                 })
@@ -209,7 +210,7 @@ pub(super) fn halt_view<L: Layout>(
         id,
         kind: Kind::Priority,
         candidates: vec![CandidateView {
-            label: "Pass".to_owned(),
+            label: Msg::literal("Pass"),
             option: Candidate::Pass,
             payments: Vec::new(),
             blocks: Vec::new(),

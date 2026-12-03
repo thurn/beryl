@@ -13,6 +13,7 @@ use beryl_engine::{
 
 use crate::prompt::ahead;
 use crate::prompt::held::{Clicked, Run, Step, Table, Want, button, options};
+use crate::prompt::wording::text;
 use crate::prompt::{ButtonId, Click, Marked, PromptView, ShapeBody};
 use crate::protocol::DecisionView;
 use crate::protocol::ObjectId;
@@ -52,7 +53,7 @@ impl Damage {
             kinds: Vec::new(),
             after: BTreeMap::new(),
             picked: Vec::new(),
-            confirm: decision.prompt.words.confirm.clone(),
+            confirm: text(&decision.prompt.words.confirm).to_owned(),
         };
         let copy = ahead::forced(table.s);
         damage.explore(table, &copy, table.d?, &mut Vec::new());

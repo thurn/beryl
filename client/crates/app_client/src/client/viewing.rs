@@ -173,6 +173,7 @@ impl Client {
             self.show.table().profile(),
             self.show.faces().list(),
             look,
+            &self.words,
         )
     }
 

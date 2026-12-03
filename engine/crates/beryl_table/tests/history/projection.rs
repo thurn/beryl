@@ -1,7 +1,7 @@
 use super::*;
 use beryl_table::log::{HistoryLine, UndoControl};
 
-fn row(game: &Game, viewer: Seat, n: u32) -> HistoryLine<'_> {
+fn row(game: &Game, viewer: Seat, n: u32) -> HistoryLine {
     game.log
         .history(&game.table, viewer)
         .find(|line| line.n == n)
@@ -188,10 +188,10 @@ fn recorded_wording_survives_an_id_change_and_save_replay() {
     game.act(HOST, &UNDO);
     let undo = game.act(HOST, &UNDO).n;
     for viewer in [HOST, GUEST] {
-        assert_eq!(
-            row(&game, viewer, undo).text,
-            format!("Undid: {}", row(&game, viewer, moved).text)
-        );
+        let beryl_messages::Msg::Literal(text) = row(&game, viewer, moved).text else {
+            panic!("the table words its log itself");
+        };
+        assert_eq!(row(&game, viewer, undo).text, format!("Undid: {text}"));
     }
     assert_eq!(row(&game, GUEST, undo).by, HOST);
     assert_eq!(

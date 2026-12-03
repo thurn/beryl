@@ -2,6 +2,7 @@
 
 use beryl_engine::card::{CardDef, Purpose};
 use beryl_scenario::{Action, Scenario};
+use beryl_session::prompt::MsgText;
 use beryl_session::protocol::{
     Candidate as Offer, Kind as Decision, PlayerView, Side, StackItem, Status,
 };
@@ -152,7 +153,7 @@ fn use_cast_before_counter(
     checkpoint.actions = decision
         .candidates
         .iter()
-        .map(|c| c.label.clone())
+        .map(|c| MsgText(&c.label).to_string())
         .collect();
 }
 
@@ -230,10 +231,11 @@ fn review_example(
             .iter()
             .map(|c| match &c.option {
                 // A yes and a no in the prompt's own words.
-                Offer::Yes if !d.prompt.words.yes.is_empty() => d.prompt.words.yes.clone(),
-                Offer::No if !d.prompt.words.no.is_empty() => d.prompt.words.no.clone(),
-                _ => c.label.clone(),
+                Offer::Yes if !d.prompt.words.yes.is_empty() => &d.prompt.words.yes,
+                Offer::No if !d.prompt.words.no.is_empty() => &d.prompt.words.no,
+                _ => &c.label,
             })
+            .map(|label| MsgText(label).to_string())
             .collect()
     });
     let key = if card_is_asking {
@@ -283,7 +285,7 @@ fn review_choice_key(
 fn review_prompt(d: &beryl_session::protocol::DecisionView) -> String {
     // The prompt's own title, or for one that has none its purpose.
     if !d.prompt.title.is_empty() {
-        return d.prompt.title.clone();
+        return MsgText(&d.prompt.title).to_string();
     }
     let mut title = String::new();
     for (i, ch) in d.prompt.purpose.name().chars().enumerate() {

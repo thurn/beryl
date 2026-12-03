@@ -18,6 +18,7 @@ use beryl_engine::card::{Part, Purpose};
 
 use super::held::{Clicked, Run, Step, Table, Want, button};
 use super::{ButtonId, Click, Marked, PromptView, ShapeBody, Share};
+use crate::prompt::wording::text;
 use crate::protocol::{Candidate, DecisionView, Side};
 use crate::script::{Mark, Subject};
 
@@ -84,7 +85,7 @@ impl Divide {
             least,
             shares,
             friendly,
-            confirm: prompt.words.confirm.clone(),
+            confirm: text(&prompt.words.confirm).to_owned(),
         })
     }
 

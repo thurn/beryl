@@ -82,6 +82,7 @@ pub(super) fn view(prompt: &PromptView, input: &HudIn, bar: Element) -> Element 
     let ends = ends_area(prompt, input).map(|area| {
         tray::ends(
             &prompt.words.piles,
+            input.words,
             Vec2::new(area.x, area.y),
             area.width,
             label,
@@ -93,8 +94,9 @@ pub(super) fn view(prompt: &PromptView, input: &HudIn, bar: Element) -> Element 
             .filter_map(|&index| piles.get(index))
             .zip(boxes)
             .map(|(pile, area)| {
+                let pile_label = input.words.format(&pile.label);
                 let mut pile_box = row()
-                    .name(&pile.label)
+                    .name(&pile_label)
                     .width(area.width)
                     .height(area.height)
                     .passes(true);
@@ -104,7 +106,7 @@ pub(super) fn view(prompt: &PromptView, input: &HudIn, bar: Element) -> Element 
                 }
                 if !ordered {
                     pile_box = pile_box.child(
-                        text(&pile.label)
+                        text(&pile_label)
                             .style(label)
                             .color(color::GOLD)
                             .text_align(TextAlign::Center)

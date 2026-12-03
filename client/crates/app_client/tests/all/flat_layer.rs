@@ -4,6 +4,7 @@
 use app_client::Input;
 use app_client::command::{Reply, SessionCommand};
 use app_client::{Client, Config};
+use beryl_messages::Msg;
 use beryl_protocol::GameUpdate;
 use beryl_protocol::prompt::{
     ButtonId, Click, ClickReply, ClickRequest, PromptButton, PromptView, Purpose, ShapeBody,
@@ -62,8 +63,8 @@ pub(super) fn decision() -> DecisionId {
 pub(super) fn prompt_button(id: ButtonId, label: &str, primary: bool) -> PromptButton {
     PromptButton {
         id,
-        label: label.to_owned(),
-        caption: String::new(),
+        label: Msg::literal(label),
+        caption: Msg::default(),
         enabled: true,
         primary,
     }
@@ -79,8 +80,8 @@ pub(super) fn prompt(title: &str) -> PromptView {
             prompt_button(ButtonId::Decline, "Cancel", false),
         ],
         ShapeBody::Pay {
-            cost: "{1}{U}".to_owned(),
-            left: "{1}{U}".to_owned(),
+            cost: Msg::literal("{1}{U}"),
+            left: Msg::literal("{1}{U}"),
         },
     );
     prompt.revision = 3;
@@ -294,7 +295,7 @@ fn the_turn_button_has_the_pass_on_button_beside_it_and_its_caption_under_it() {
     let mut view = prompt("");
     view.buttons = vec![
         PromptButton {
-            caption: "To Main 2".to_owned(),
+            caption: Msg::literal("To Main 2"),
             ..prompt_button(ButtonId::Decline, "Next", true)
         },
         prompt_button(ButtonId::PassOn, "To End Turn", false),

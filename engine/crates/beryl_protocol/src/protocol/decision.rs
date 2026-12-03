@@ -1,6 +1,7 @@
 //! The decision types: what the viewer is asked and what they may answer.
 
 use beryl_card::CastingOption;
+use beryl_messages::Msg;
 use serde::{Deserialize, Serialize};
 
 use super::{DecisionId, Kind, Mana, ObjectId, Side, StackItem, Step, TargetRef};
@@ -185,7 +186,7 @@ pub enum PassTo {
 #[serde(rename_all = "camelCase")]
 pub struct CandidateView {
     /// A short English description, such as "Cast Mana Drain".
-    pub label: String,
+    pub label: Msg,
     pub option: Candidate,
     /// For a candidate that casts a spell or activates an ability, or answers its X or its
     /// payment plan: each way the cast can then be paid, with what it taps. None otherwise.

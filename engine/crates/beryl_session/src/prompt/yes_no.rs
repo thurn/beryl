@@ -12,6 +12,7 @@ use beryl_engine::{Choice, Layout};
 
 use super::ahead;
 use super::held::{Clicked, Run, Step, Table, button};
+use super::wording::text;
 use super::{ButtonId, Click, Marked, ObjectId, PlaceName, PromptButton, PromptView, ShapeBody};
 use crate::protocol::{Candidate, DecisionView};
 use crate::script::{Mark, Subject};
@@ -52,7 +53,7 @@ impl YesNo {
         };
         let answer = |index: u16, words: &str| {
             let label = if words.is_empty() {
-                &decision.candidates[usize::from(index)].label
+                text(&decision.candidates[usize::from(index)].label)
             } else {
                 words
             };
@@ -67,7 +68,10 @@ impl YesNo {
             purpose,
             about: prompt.about.clone(),
             places,
-            buttons: vec![answer(yes, &prompt.words.yes), answer(no, &prompt.words.no)],
+            buttons: vec![
+                answer(yes, text(&prompt.words.yes)),
+                answer(no, text(&prompt.words.no)),
+            ],
             taps: (decision.candidates[usize::from(yes)].payments.first())
                 .map(|payment| payment.taps.clone())
                 .unwrap_or_default(),

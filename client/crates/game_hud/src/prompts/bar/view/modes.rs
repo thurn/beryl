@@ -24,15 +24,20 @@ pub(super) fn view(
     input: &HudIn<'_>,
 ) -> Element {
     let panel = panel(slots, input);
+    let words = input.words;
     let choices = if let Some(selection) = modal_selection(prompt) {
+        let labels: Vec<String> = (selection.options.iter())
+            .map(|option| words.format(&option.label))
+            .collect();
         let choices: Vec<_> = selection
             .options
             .iter()
+            .zip(&labels)
             .zip(mode::modal_faces(prompt, selection, input))
-            .map(|(option, face)| {
+            .map(|((option, label), face)| {
                 (
                     Choice {
-                        label: &option.label,
+                        label,
                         face: face.map(|face| Shown::Face(face, FaceSize::Full)),
                         enabled: option.candidate.is_some(),
                     },
@@ -49,7 +54,7 @@ pub(super) fn view(
             .map(|action| {
                 slots.map_or_else(
                     || {
-                        button(&action.label)
+                        button(&words.format(&action.label))
                             .enabled(action.enabled)
                             .on_press(Message::Button(action.id))
                     },
@@ -75,11 +80,15 @@ pub(super) fn view(
         panel.face_choices(&choices, picks, grid, actions)
     } else {
         let slots = slots.expect("the original text chooser uses a compact profile");
+        let labels: Vec<String> = bar_buttons(prompt)
+            .map(|b| words.format(&b.label))
+            .collect();
         panel.text_choices(
-            bar_buttons(prompt).map(|b| (slots.button(b), b.label.as_str(), b.enabled)),
+            (bar_buttons(prompt).zip(&labels))
+                .map(|(b, label)| (slots.button(b), label.as_str(), b.enabled)),
         )
     };
-    panel.view(asks, &prompt.subtitle, choices)
+    panel.view(asks, &words.format(&prompt.subtitle), choices)
 }
 
 fn panel(slots: Option<&PromptSlots<'_>>, input: &HudIn<'_>) -> Panel {

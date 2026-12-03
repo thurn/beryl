@@ -39,6 +39,8 @@ license = "Apache-2.0"
 [workspace.dependencies]
 # The protocol types game and app crates adapt to the toolkit.
 beryl_protocol = { path = "../engine/crates/beryl_protocol" }
+# The message value that views carry in place of finished English.
+beryl_messages = { path = "../engine/crates/beryl_messages", features = ["serde"] }
 # Stores a bounded track without initializing or cloning its unused segment slots.
 arrayvec = "0.7.8"
 # Lets the renderer upload draw records as bytes without hand-written unsafe casts.

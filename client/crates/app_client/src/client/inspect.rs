@@ -67,6 +67,7 @@ impl Client {
             hovered,
             protected_player,
             until,
+            words: &self.words,
         });
         for face in faces.into_iter().flatten() {
             self.show.faces_mut().want_full(face);

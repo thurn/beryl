@@ -14,10 +14,12 @@
 //! priority.
 
 use beryl_engine::card::Purpose;
+use beryl_messages::Msg;
 
 use super::held::{Clicked, Run, Step, button};
 use super::wording::{KICKER_OPTIONS, cast_caption, improvise_caption};
 use super::{ButtonId, Click, PromptButton, PromptView, ShapeBody};
+use crate::prompt::wording::text;
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, CandidateView, CastingCost, CastingName, DecisionView};
 use beryl_protocol::prompt::{ModeSelection, WayDisplay};
@@ -45,7 +47,7 @@ pub(super) struct Offered {
 impl From<&CandidateView> for Offered {
     fn from(candidate: &CandidateView) -> Self {
         Self {
-            label: candidate.label.clone(),
+            label: text(&candidate.label).to_owned(),
             casting: match &candidate.option {
                 Candidate::Cast { casting_costs, .. } => Some(casting_costs.clone()),
                 _ => None,
@@ -116,7 +118,7 @@ impl Mode {
                 let index = u16::try_from(i).expect("at most 64 candidates");
                 button(
                     ButtonId::Option { index },
-                    label,
+                    text(label),
                     true,
                     purpose != Purpose::Modes && first == Some(i),
                 )
@@ -129,10 +131,15 @@ impl Mode {
         if purpose == Purpose::Modes {
             // The final pick answers immediately, so Done is only shown disabled.
             if !words.confirm.is_empty() {
-                buttons.push(button(ButtonId::Confirm, &words.confirm, false, false));
+                buttons.push(button(
+                    ButtonId::Confirm,
+                    text(&words.confirm),
+                    false,
+                    false,
+                ));
             }
             if decision.cancellable {
-                buttons.push(button(ButtonId::Cancel, &words.cancel, true, false));
+                buttons.push(button(ButtonId::Cancel, text(&words.cancel), true, false));
             }
         }
         Mode {
@@ -283,7 +290,7 @@ impl Mode {
                     .is_some_and(|cost| cost.kind == CastingName::Kicker)
             })
         {
-            KICKER_OPTIONS.text.clone_into(&mut view.subtitle);
+            view.subtitle = Msg::literal(KICKER_OPTIONS.text);
         }
         view.body = ShapeBody::Mode {
             about: self.about.clone(),

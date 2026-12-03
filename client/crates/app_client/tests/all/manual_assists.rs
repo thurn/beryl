@@ -6,6 +6,7 @@
 use app_client::Input;
 use app_client::command::SessionCommand;
 use app_client::{Client, Config};
+use beryl_messages::Msg;
 use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::{
     Answer, AssistsView, LabelView, ObjectId, PileName, ProposalLine, ProposalView, Side,
@@ -183,7 +184,7 @@ fn a_proposal_line_turns_off_and_apply_sends_the_proposal() {
         title: "Turn upkeep".to_owned(),
         lines: vec![ProposalLine {
             id: 1,
-            text: "Draw a card".to_owned(),
+            text: Msg::literal("Draw a card"),
             whose: Side::You,
             on: true,
         }],
@@ -220,7 +221,7 @@ fn a_compact_layout_folds_the_proposal_panel_to_a_button_that_opens_it() {
         title: "Turn upkeep".to_owned(),
         lines: vec![ProposalLine {
             id: 1,
-            text: "Draw a card".to_owned(),
+            text: Msg::literal("Draw a card"),
             whose: Side::You,
             on: true,
         }],
@@ -254,20 +255,20 @@ fn a_nudge_label_on_a_creature_applies_its_action() {
         LabelView {
             id: 4,
             on: TargetRef::Object { slot: angel },
-            text: "Move to graveyard".to_owned(),
+            text: Msg::literal("Move to graveyard"),
         },
         // A card in a hand shows no label, as the web shows none off the battlefield.
         LabelView {
             id: 5,
             on: TargetRef::Object { slot: you },
-            text: "Legend rule".to_owned(),
+            text: Msg::literal("Legend rule"),
         },
         LabelView {
             id: 6,
             on: TargetRef::Player {
                 player: Side::Opponent,
             },
-            text: "Concede".to_owned(),
+            text: Msg::literal("Concede"),
         },
     ];
     let mut client = client_at(&view);

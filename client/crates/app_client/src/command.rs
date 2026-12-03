@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 
+use beryl_messages::Msg;
 pub use beryl_protocol::SessionError;
 use beryl_protocol::ipc::decks::{CardSearchHit, DeckImportReply, DeckImportRequest, SavedDeck};
 use beryl_protocol::ipc::{
@@ -94,11 +95,11 @@ pub enum Reply {
     /// Whether the table took an action, or why it refused it.
     TableAct(TableActReply),
     /// Whether the table closed, or the reason it gave for not closing.
-    TableLeave(Result<(), String>),
+    TableLeave(Result<(), Msg>),
     /// Whether a hosted, joined or resumed table opened, or why it did not.
-    TableOpen(Result<(), String>),
+    TableOpen(Result<(), Msg>),
     /// The tables that can be resumed, the joined table first, or why they could not be read.
-    TableSaved(Result<Vec<SavedTable>, String>),
+    TableSaved(Result<Vec<SavedTable>, Msg>),
     /// The lobby asked for, which only `LobbyChange::View` answers with, or why the table
     /// refused the change. A change's new lobby comes back as `Input::Lobby`. Boxed because a
     /// lobby is far larger than every other reply.

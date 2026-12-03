@@ -1,7 +1,11 @@
 //! Card scenarios played for both seats' scripts: small scripted positions
 //! played through the engine, each seat's views fed to its screen as the session feeds them.
 
+use std::sync::LazyLock;
+
 use beryl_cards::CARDS;
+use beryl_messages::Msg;
+use beryl_words::Words;
 
 use beryl_engine::event::Tagged;
 use beryl_engine::{Observation, Seat};
@@ -11,6 +15,13 @@ use beryl_session::protocol::{Moment, PlayerView, heard, player_view};
 use beryl_session::script::{Heard, Names, Screen};
 
 pub mod fixtures;
+
+static ENGLISH: LazyLock<Words> = LazyLock::new(Words::english);
+
+/// `message` in English, as the client words it.
+pub fn english(message: &Msg) -> String {
+    ENGLISH.format(message)
+}
 
 /// Each seat's views as the scenario plays, the first player's and then the
 /// second's, each with its script: the first is the reset its screen starts from, and view

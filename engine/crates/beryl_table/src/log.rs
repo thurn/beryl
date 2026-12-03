@@ -2,6 +2,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use beryl_messages::Msg;
+
 use crate::apply::{
     AppliedChanges, Presentation, apply_mapped, apply_with_reveals, commit, next_entry, perform,
     perform_history,
@@ -28,10 +30,10 @@ pub enum UndoControl {
 /// One row of a seat's history. The actor is a seat id so the adapter can
 /// supply the corresponding display name.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct HistoryLine<'a> {
+pub struct HistoryLine {
     pub n: u32,
     pub by: Seat,
-    pub text: &'a str,
+    pub text: Msg,
     pub struck: bool,
     pub undo: Option<UndoControl>,
 }
@@ -84,7 +86,7 @@ impl Log {
     /// Projects the complete log from recorded wording and current strike and
     /// undo state. Row-level undo is offered for live batches. Draws use the
     /// separate [`Self::last_draw`] shortcut.
-    pub fn history(&self, table: &Table, viewer: Seat) -> impl Iterator<Item = HistoryLine<'_>> {
+    pub fn history(&self, table: &Table, viewer: Seat) -> impl Iterator<Item = HistoryLine> {
         self.history_with_hidden_names(table, viewer, BTreeSet::new())
     }
 
@@ -94,7 +96,7 @@ impl Log {
         &self,
         table: &Table,
         viewer: Seat,
-    ) -> impl Iterator<Item = HistoryLine<'_>> {
+    ) -> impl Iterator<Item = HistoryLine> {
         let visible: BTreeSet<_> = table
             .objects
             .values()
@@ -117,7 +119,7 @@ impl Log {
         table: &Table,
         viewer: Seat,
         hidden: BTreeSet<String>,
-    ) -> impl Iterator<Item = HistoryLine<'_>> {
+    ) -> impl Iterator<Item = HistoryLine> {
         let targets = self
             .undo_ready(table, viewer)
             .ok()
@@ -133,6 +135,7 @@ impl Log {
                 } else {
                     &line.text
                 };
+                let text = Msg::literal(text.as_str());
                 Some(HistoryLine {
                     n: entry.n,
                     by: entry.by,

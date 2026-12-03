@@ -1,7 +1,5 @@
 //! The prompt bar while its card browser is put aside.
 
-use std::borrow::Cow;
-
 use beryl_protocol::prompt::{PromptView, Purpose};
 use glam::{Vec2, Vec3};
 use kit_base::data::profiles::SlotName;
@@ -59,10 +57,13 @@ fn instruction(prompt: &PromptView, input: &HudIn<'_>) -> Element {
         |s| (s.rect, s.rect.y + s.rect.height / 2.0),
     );
     let acting_for = input.view.is_some_and(super::acting_for);
-    let words = match (prompt.subtitle.as_str(), acting_for) {
-        ("", _) => super::title(prompt, acting_for),
-        (sub, true) => Cow::Owned(format!("For opponent: {sub}")),
-        (sub, false) => Cow::Borrowed(sub),
+    let subtitle = input.words.format(&prompt.subtitle);
+    let words = if subtitle.is_empty() {
+        super::title(prompt, input.words, acting_for)
+    } else if acting_for {
+        format!("For opponent: {subtitle}")
+    } else {
+        subtitle
     };
     let mut label = text(&words)
         .style(type_style::BODY)

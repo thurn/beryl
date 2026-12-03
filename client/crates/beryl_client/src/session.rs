@@ -17,6 +17,8 @@
 //! search, and as fast as the web app's session, which runs in the same class.
 //! `--search-class` puts it in another class, to compare them.
 
+use beryl_messages::Msg;
+use beryl_protocol::prompt::MsgText;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -277,8 +279,8 @@ impl Live {
             .filter_map(|name| beryl_search::agent(name))
             .map(|agent| AgentView {
                 name: agent.name.to_owned(),
-                title: agent.title.to_owned(),
-                description: agent.description.to_owned(),
+                title: Msg::literal(agent.title),
+                description: Msg::literal(agent.description),
             })
             .collect();
         self
@@ -484,7 +486,7 @@ impl Session for Live {
                 eprintln!(
                     "beryl: {} does not reopen: {}",
                     path.display(),
-                    error.reason
+                    MsgText(&error.reason)
                 );
             } else if let Some(report) = self.tables.current_report() {
                 for deck in &report.decks {

@@ -16,6 +16,8 @@ const WIRE_SOURCES: &[&str] = &[
     "../beryl_card/src/ids.rs",
     "../beryl_card/src/prompt.rs",
     "../beryl_link/src/wire/envelope.rs",
+    "../beryl_messages/src/json.rs",
+    "../beryl_messages/src/lib.rs",
     "../beryl_table/src/action.rs",
     "../beryl_table/src/lib.rs",
     "../beryl_table/src/payment.rs",

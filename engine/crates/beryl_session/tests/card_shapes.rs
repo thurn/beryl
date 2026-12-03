@@ -20,6 +20,7 @@
 //! {3} action that puts the revealed companion into its owner's hand, and must then show the
 //! card in the human's hand.
 
+use crate::common::english;
 use std::collections::BTreeSet;
 
 use beryl_cards::{CARDS, names};
@@ -436,7 +437,7 @@ fn moments(view: &PlayerView, sideboard: &[&str]) -> Vec<Moment> {
 /// sideboard card it is about: the wish's pick and the companion question list the cards by
 /// name, and the {3} action names the revealed companion.
 fn outside_the_game(decision: &DecisionView, sideboard: &[&str]) -> Option<Moment> {
-    let labels = || decision.candidates.iter().map(|c| c.label.as_str());
+    let labels = || decision.candidates.iter().map(|c| english(&c.label));
     let moment = match decision.prompt.purpose {
         Purpose::Wish => Moment::WishPick,
         Purpose::Companion => Moment::CompanionReveal,
@@ -453,7 +454,7 @@ fn outside_the_game(decision: &DecisionView, sideboard: &[&str]) -> Option<Momen
         }
     };
     assert!(
-        labels().any(|label| sideboard.contains(&label)),
+        labels().any(|label| sideboard.contains(&label.as_str())),
         "{moment:?} names no sideboard card: {:?}",
         labels().collect::<Vec<_>>()
     );

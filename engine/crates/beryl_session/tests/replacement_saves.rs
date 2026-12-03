@@ -3,6 +3,7 @@
 //! (`Pending::StepActions`). A save that answered it replays exactly to the same game with its seed
 //! derived another way, its candidates listed in other orders and its cards in other slots.
 
+use crate::common::english;
 use beryl_cards::CARDS;
 use beryl_engine::card::Purpose;
 use beryl_session::perturb::{self, Perturbation};
@@ -52,10 +53,10 @@ fn played(seed: u64, answers: usize) -> (Game, PlayerView, usize) {
         let Status::Deciding { decision } = &view.status else {
             break;
         };
-        let labels: Vec<&str> = decision
+        let labels: Vec<String> = decision
             .candidates
             .iter()
-            .map(|c| c.label.as_str())
+            .map(|c| english(&c.label))
             .collect();
         let wanted = |prefix: &str| labels.iter().position(|l| l.starts_with(prefix));
         let index = if decision.prompt.purpose == Purpose::Replace {

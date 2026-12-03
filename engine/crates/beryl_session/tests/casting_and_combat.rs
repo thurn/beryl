@@ -11,6 +11,7 @@
 //! view, replayed under every perturbation (`beryl_session::perturb`), and resumed for one
 //! more decision.
 
+use crate::common::english;
 use std::collections::BTreeSet;
 
 use beryl_cards::{CARDS, names};
@@ -188,7 +189,14 @@ fn preferred(
         .max_by_key(|&i| {
             let c = &decision.candidates[i];
             (
-                rank(&c.option, &c.label, purpose, card, lands, has_keystone),
+                rank(
+                    &c.option,
+                    &english(&c.label),
+                    purpose,
+                    card,
+                    lands,
+                    has_keystone,
+                ),
                 std::cmp::Reverse(i),
             )
         })
@@ -275,10 +283,9 @@ fn moments(decision: &beryl_session::protocol::DecisionView) -> Vec<Moment> {
         out.push(Moment::SearchCast);
     }
     if purpose == Purpose::Attack
-        && decision
-            .candidates
-            .iter()
-            .any(|c| matches!(c.option, Candidate::Attack { .. }) && c.label.contains("band"))
+        && decision.candidates.iter().any(|c| {
+            matches!(c.option, Candidate::Attack { .. }) && english(&c.label).contains("band")
+        })
     {
         out.push(Moment::BandChoice);
     }

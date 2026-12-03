@@ -34,6 +34,8 @@ game_hud.workspace = true
 game_manual.workspace = true
 
 [dev-dependencies]
+# Builds the messages that the synthetic views in the signature tests carry.
+beryl_messages.workspace = true
 # Test the story parser without turning on synthetic views in the live client.
 game_probe = { path = ".", features = ["stories"] }
 # Builds synthetic views and scripts for game probe tests.

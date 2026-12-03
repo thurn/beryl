@@ -7,6 +7,7 @@
 //! itself against and rebuilds the game from where it can no longer go on. Loading a file
 //! upgrades it to the format this build writes first ([`crate::migrate`]).
 
+use beryl_messages::Msg;
 use std::path::Path;
 
 use beryl_engine::chance::Random;
@@ -137,7 +138,7 @@ impl Entry {
     pub(crate) fn random(&self, t: &GameTable) -> Result<Option<Random>, SessionError> {
         let seat = |player: u8| {
             Seat::try_new(player).ok_or_else(|| SessionError::BadReplay {
-                reason: format!("no seat {player}"),
+                reason: Msg::literal(format!("no seat {player}")),
             })
         };
         let find_card =
@@ -152,10 +153,10 @@ impl Entry {
                     .chain(t.sideboard(owner))
                     .find(|&c: &LargeCardIx| t.def(c).name == card)
                     .ok_or_else(|| SessionError::BadReplay {
-                        reason: format!(
+                        reason: Msg::literal(format!(
                             "player {}'s deck and sideboard have no {card} to {verb}",
                             owner.get()
-                        ),
+                        )),
                     })
             };
         Ok(Some(match self {
@@ -185,7 +186,7 @@ impl ReplayFile {
     /// How the recorded game was started.
     pub fn start(&self) -> Result<StartGame, SessionError> {
         let human = Seat::try_new(self.human).ok_or_else(|| SessionError::BadReplay {
-            reason: format!("no seat {}", self.human),
+            reason: Msg::literal(format!("no seat {}", self.human)),
         })?;
         Ok(StartGame {
             seed: self.seed,
@@ -255,54 +256,66 @@ impl ReplayFile {
                 name: name.to_owned(),
             },
             TableError::SideboardTooLarge { player, count } => SessionError::Deck {
-                reason: format!(
+                reason: Msg::literal(format!(
                     "player {} has {count} cards in their sideboard",
                     player.get()
-                ),
+                )),
             },
             TableError::SecondDeck { count } => SessionError::Deck {
-                reason: format!("a shared deck was given a second deck of {count} cards"),
+                reason: Msg::literal(format!(
+                    "a shared deck was given a second deck of {count} cards"
+                )),
             },
             TableError::Cost { card, unpayable } => SessionError::Deck {
-                reason: format!("{card} has a cost the engine cannot pay: {unpayable:?}"),
+                reason: Msg::literal(format!(
+                    "{card} has a cost the engine cannot pay: {unpayable:?}"
+                )),
             },
             TableError::Trigger { card, unmatched } => SessionError::Deck {
-                reason: format!("{card} has a trigger the engine cannot match: {unmatched:?}"),
+                reason: Msg::literal(format!(
+                    "{card} has a trigger the engine cannot match: {unmatched:?}"
+                )),
             },
             TableError::Static { card, unapplied } => SessionError::Deck {
-                reason: format!(
+                reason: Msg::literal(format!(
                     "{card} has a static ability the engine cannot apply: {unapplied:?}"
-                ),
+                )),
             },
             TableError::Unlisted { card, creates } => SessionError::Deck {
-                reason: format!("{card} creates {creates}, which it does not list"),
+                reason: Msg::literal(format!("{card} creates {creates}, which it does not list")),
             },
             TableError::Zone { card } => SessionError::Deck {
-                reason: format!(
+                reason: Msg::literal(format!(
                     "{card} has an ability that works in a zone the engine does not look in"
-                ),
+                )),
             },
             TableError::Granted { card } => SessionError::Deck {
-                reason: format!("{card} grants an ability the engine does not read"),
+                reason: Msg::literal(format!("{card} grants an ability the engine does not read")),
             },
             TableError::Players { card } => SessionError::Deck {
-                reason: format!("{card} has a filter naming players the engine cannot read"),
+                reason: Msg::literal(format!(
+                    "{card} has a filter naming players the engine cannot read"
+                )),
             },
             TableError::Replacement { card, unreplaced } => SessionError::Deck {
-                reason: format!(
+                reason: Msg::literal(format!(
                     "{card} has a replacement effect the engine cannot apply: {unreplaced:?}"
-                ),
+                )),
             },
             TableError::Rule { card, unchecked } => SessionError::Deck {
-                reason: format!(
+                reason: Msg::literal(format!(
                     "{card} names a rule change the engine cannot check: {unchecked:?}"
-                ),
+                )),
             },
             TableError::Subtypes { count } => SessionError::Deck {
-                reason: format!("the decks name {count} subtypes, more than a game can number"),
+                reason: Msg::literal(format!(
+                    "the decks name {count} subtypes, more than a game can number"
+                )),
             },
             TableError::ManaChange { card } => SessionError::Deck {
-                reason: format!("{card} has a mana change the engine does not support yet"),
+                reason: Msg::literal(format!(
+                    "{card} has a mana change the engine does not support yet"
+                )),
             },
         })?;
         let profile = with_stops(
@@ -318,7 +331,7 @@ impl ReplayFile {
     pub fn load(path: &Path, cards: &'static CardTable) -> Result<ReplayFile, SessionError> {
         let text = std::fs::read_to_string(path).map_err(SessionError::io(path))?;
         let file = serde_json::from_str(&text).map_err(|e| SessionError::BadReplay {
-            reason: e.to_string(),
+            reason: Msg::literal(e.to_string()),
         })?;
         migrate::to_current(file, cards)
     }

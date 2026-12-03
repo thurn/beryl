@@ -40,8 +40,8 @@ prompt_feature!(Pay, view::view, own);
 /// selection changes the amount. Other payments always show the amount.
 pub(super) fn shows_remaining(
     prompt: &beryl_protocol::prompt::PromptView,
-    cost: &str,
-    left: &str,
+    cost: &beryl_messages::Msg,
+    left: &beryl_messages::Msg,
 ) -> bool {
     left != cost || !(prompt.is(Purpose::Mana) || prompt.is(Purpose::Crew))
 }

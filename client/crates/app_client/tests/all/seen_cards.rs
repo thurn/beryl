@@ -1,6 +1,7 @@
 //! Seen Cards holds the script in place until its own button is pressed.
 
 use app_client::Input;
+use beryl_messages::Msg;
 use beryl_protocol::protocol::{SeenCard, Side, Why, ZoneName};
 use beryl_protocol::script::{Act, Fact, SeenCards, Table};
 use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
@@ -38,8 +39,8 @@ fn done_resumes_a_private_look_in_each_layout_and_tier() {
             script.beat([Act::Set {
                 fact: Fact::SeenCards {
                     look: SeenCards {
-                        title: "Seen Cards".to_owned(),
-                        done: "Done".to_owned(),
+                        title: Msg::literal("Seen Cards"),
+                        done: Msg::literal("Done"),
                         cards: vec![SeenCard {
                             slot: seen,
                             name: "Island".to_owned(),

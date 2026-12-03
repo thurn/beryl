@@ -18,6 +18,9 @@ mod wire_fingerprint;
 use std::fmt;
 use std::path::Path;
 
+use beryl_messages::Msg;
+
+use crate::prompt::MsgText;
 use serde::{Deserialize, Serialize};
 
 pub use beryl_card::Seat;
@@ -43,8 +46,8 @@ pub fn wire_hash(extra: &[&str]) -> String {
 pub struct AgentView {
     pub name: String,
     /// What a human calls it.
-    pub title: String,
-    pub description: String,
+    pub title: Msg,
+    pub description: Msg,
 }
 
 /// A view of one session, as the app sends it to the UI.
@@ -68,7 +71,7 @@ pub enum SessionError {
     },
     /// The decklists do not make a game.
     Deck {
-        reason: String,
+        reason: Msg,
     },
     /// The command names a session other than the one in progress: it was replaced, or never
     /// started.
@@ -105,10 +108,10 @@ pub enum SessionError {
     /// The session's thread has ended.
     Ended,
     BadReplay {
-        reason: String,
+        reason: Msg,
     },
     Io {
-        reason: String,
+        reason: Msg,
     },
 }
 
@@ -116,7 +119,7 @@ impl SessionError {
     /// The error for a failed read or write of `path`.
     pub fn io(path: &Path) -> impl FnOnce(std::io::Error) -> SessionError + '_ {
         move |e| SessionError::Io {
-            reason: format!("{}: {e}", path.display()),
+            reason: Msg::literal(format!("{}: {e}", path.display())),
         }
     }
 }
@@ -126,7 +129,9 @@ impl fmt::Display for SessionError {
         match self {
             SessionError::UnknownAgent { name } => write!(f, "no agent is named {name:?}"),
             SessionError::UnknownCard { name } => write!(f, "no card is named {name:?}"),
-            SessionError::Deck { reason } => write!(f, "the decks do not make a game: {reason}"),
+            SessionError::Deck { reason } => {
+                write!(f, "the decks do not make a game: {}", MsgText(reason))
+            }
             SessionError::StaleSession { session } => {
                 write!(f, "game {} is not in progress", session.0)
             }
@@ -148,8 +153,8 @@ impl fmt::Display for SessionError {
                 "state {revision} of the open prompt is not the one it is in, {open}"
             ),
             SessionError::Ended => write!(f, "the session has ended"),
-            SessionError::BadReplay { reason } => write!(f, "not a replay: {reason}"),
-            SessionError::Io { reason } => write!(f, "{reason}"),
+            SessionError::BadReplay { reason } => write!(f, "not a replay: {}", MsgText(reason)),
+            SessionError::Io { reason } => write!(f, "{}", MsgText(reason)),
         }
     }
 }

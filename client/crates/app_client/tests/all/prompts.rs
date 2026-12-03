@@ -8,6 +8,7 @@ use app_client::command::SessionCommand;
 use app_client::{Client, Config};
 use app_screens::screens::settings::Message as SettingsMessage;
 use beryl_card_records::{TokenMakers, card_records_among};
+use beryl_messages::Msg;
 use beryl_protocol::GameUpdate;
 use beryl_protocol::prompt::{
     ButtonId, Click, ClickRequest, PromptButton, PromptView, Purpose, ShapeBody,
@@ -37,8 +38,8 @@ const SIZE: Size = Size {
 fn button(id: ButtonId, label: &str, primary: bool, enabled: bool) -> PromptButton {
     PromptButton {
         id,
-        label: label.to_owned(),
-        caption: String::new(),
+        label: Msg::literal(label),
+        caption: Msg::default(),
         enabled,
         primary,
     }
@@ -113,7 +114,7 @@ fn priority_button(label: &str, caption: &str, enabled: bool) -> Input {
         }
     };
     let mut primary = button(ButtonId::Decline, label, true, enabled);
-    caption.clone_into(&mut primary.caption);
+    primary.caption = Msg::literal(caption);
     let prompt = prompt(Purpose::Priority, "", vec![primary], ShapeBody::Candidates);
     let Input::Update(mut update) = deciding(&board, prompt, Vec::new()) else {
         unreachable!("deciding is a view update");
@@ -355,7 +356,7 @@ fn a_numbers_steps_send_the_values_beside_it() {
         ShapeBody::Number {
             values: vec![0, 1, 2, 4],
             value: 2,
-            detail: Some("{2}{U}".to_owned()),
+            detail: Some(Msg::literal("{2}{U}")),
         },
     );
     let mut client = client();
@@ -420,7 +421,7 @@ fn the_ways_to_use_a_card_draw_one_face_each_and_a_disabled_way_sends_nothing() 
         },
     );
     let candidates = vec![CandidateView {
-        label: "+1".to_owned(),
+        label: Msg::literal("+1"),
         option: Candidate::Activate {
             slot: teferi,
             ability: 1,
@@ -497,7 +498,7 @@ fn colors(chosen: Option<u16>) -> PromptView {
             chosen.is_some(),
         )],
         ShapeBody::Catalog {
-            entries: entries.map(str::to_owned).to_vec(),
+            entries: entries.map(Msg::literal).to_vec(),
             mana: None,
             chosen,
         },
@@ -596,7 +597,7 @@ fn card_names(chosen: Option<u16>) -> PromptView {
             chosen.is_some(),
         )],
         ShapeBody::Catalog {
-            entries: entries.map(str::to_owned).to_vec(),
+            entries: entries.map(Msg::literal).to_vec(),
             mana: None,
             chosen,
         },
@@ -704,7 +705,7 @@ fn magical_hack_word_catalog_has_no_search_field() {
         vec![button(ButtonId::Confirm, "Submit 0", false, false)],
         ShapeBody::Catalog {
             entries: ["Plains", "Island", "Swamp", "Mountain", "Forest"]
-                .map(str::to_owned)
+                .map(Msg::literal)
                 .to_vec(),
             mana: None,
             chosen: None,
@@ -862,7 +863,7 @@ fn every_crowded_pick_and_put_back_card_keeps_a_press_target() {
             let body = ShapeBody::Split {
                 piles: vec![
                     Pile {
-                        label: if put_back { "On top" } else { "Hand" }.to_owned(),
+                        label: Msg::literal(if put_back { "On top" } else { "Hand" }.to_owned()),
                         place: Some(if put_back {
                             PlaceName::OnTop
                         } else {
@@ -873,7 +874,7 @@ fn every_crowded_pick_and_put_back_card_keeps_a_press_target() {
                         closed: false,
                     },
                     Pile {
-                        label: if put_back { "Hand" } else { "Library" }.to_owned(),
+                        label: Msg::literal(if put_back { "Hand" } else { "Library" }.to_owned()),
                         place: (!put_back).then_some(PlaceName::Top),
                         cards: from.to_vec(),
                         exactly: None,

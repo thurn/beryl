@@ -43,7 +43,7 @@ pub(super) fn tabs(prompt: &PromptView, input: &HudIn<'_>) -> Option<Element> {
         .gap(gap)
         .children(buttons.map(|(tab, selected)| {
             let widget = if selected { primary } else { button };
-            let mut tab_button = widget(&tab.label)
+            let mut tab_button = widget(&input.words.format(&tab.label))
                 .height(height)
                 .width(width)
                 .min_width(0.0)

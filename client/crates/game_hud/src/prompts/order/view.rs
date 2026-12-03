@@ -14,6 +14,7 @@
 
 use super::Order;
 use game_table::table::labels::ABILITY_ROLE;
+use game_table::words::Words;
 
 use beryl_protocol::prompt::{Click, PromptView, ShapeBody};
 use beryl_protocol::protocol::{Candidate, CandidateView, PlayerView, Status};
@@ -58,7 +59,7 @@ pub(super) fn view(prompt: &PromptView, input: &HudIn, bar: Element) -> Element 
     let row_items = (items.iter().zip(cells(items.len(), tray)).enumerate())
         .filter(|(_, (on, _))| input.carried != Some(**on))
         .map(|(place, (&on, cell))| {
-            let mut element = item((on, place), input.view, input.faces, cell);
+            let mut element = item((on, place), input.view, input.faces, input.words, cell);
             element.anchor = Some(Anchor::Point(Vec2::new(cell.x, cell.y), Vec2::ZERO));
             element
         });
@@ -66,7 +67,7 @@ pub(super) fn view(prompt: &PromptView, input: &HudIn, bar: Element) -> Element 
         .name("order")
         .child(shade)
         .children(row_items)
-        .child(ends(prompt, items.len(), tray))
+        .child(ends(prompt, items.len(), tray, input.words))
         .child(bar)
 }
 
@@ -79,9 +80,10 @@ fn item(
     (on, place): (Subject, usize),
     view: Option<&PlayerView>,
     faces: Option<&FaceList>,
+    words: &Words,
     cell: Rect,
 ) -> Element {
-    let (name, face) = item_face(on, view, faces);
+    let (name, face) = item_face(on, view, faces, words);
     Element {
         shows: face.map(|face| Showing::Face(face, FaceSize::Board)),
         ..Element::new(ABILITY_ROLE)
@@ -93,11 +95,12 @@ fn item(
     .on_press(Order::message(Click::Drop { on, pile: 0, at: 0 }))
 }
 
-fn item_face<'a>(
+fn item_face(
     on: Subject,
-    view: Option<&'a PlayerView>,
+    view: Option<&PlayerView>,
     faces: Option<&FaceList>,
-) -> (&'a str, Option<kit_ui::input::FaceId>) {
+    words: &Words,
+) -> (String, Option<kit_ui::input::FaceId>) {
     let candidate = candidate(on, view);
     let source = candidate.and_then(|candidate| match candidate.option {
         Candidate::Trigger { source, .. } => source,
@@ -108,7 +111,8 @@ fn item_face<'a>(
     let source_name = source_object.and_then(|object| object.name.as_deref());
     // The trigger wears the picture of the printing its source shows, as it will on the stack.
     let printing = source_object.and_then(|object| object.printing);
-    let name = source_name.or(candidate.map(|candidate| candidate.label.as_str()));
+    let label = candidate.map(|candidate| words.format(&candidate.label));
+    let name = source_name.or(label.as_deref());
     let face = name.zip(faces).and_then(|(name, faces)| {
         let candidate = candidate?;
         let plate_face = (candidate.text.is_none())
@@ -116,7 +120,7 @@ fn item_face<'a>(
             .flatten();
         plate_face.or_else(|| faces.ability_source(name, printing))
     });
-    (name.unwrap_or(""), face)
+    (name.unwrap_or("").to_owned(), face)
 }
 
 pub(super) fn details(input: &HudIn<'_>) -> Details {
@@ -126,10 +130,7 @@ pub(super) fn details(input: &HudIn<'_>) -> Details {
     };
     let items = items
         .iter()
-        .map(|&on| {
-            let (name, face) = item_face(on, input.view, input.faces);
-            (name.to_owned(), face)
-        })
+        .map(|&on| item_face(on, input.view, input.faces, input.words))
         .collect();
     Details::Order {
         items,
@@ -151,7 +152,7 @@ fn candidate(on: Subject, view: Option<&PlayerView>) -> Option<&CandidateView> {
 
 /// The session's words for the row's two ends, under it: the last to resolve at the left and
 /// the first at the right.
-fn ends(prompt: &PromptView, count: usize, tray: (TraySpace, Size)) -> Element {
+fn ends(prompt: &PromptView, count: usize, tray: (TraySpace, Size), words: &Words) -> Element {
     let (space, size) = tray;
     let (per_point, area) = (per_point(tray), tray_area(space, size));
     let style = TypeStyle {
@@ -167,7 +168,7 @@ fn ends(prompt: &PromptView, count: usize, tray: (TraySpace, Size)) -> Element {
         area.x + (area.width - width) / 2.0,
         row_bottom + ENDS_GAP / per_point,
     );
-    crate::prompts::tray::ends(&prompt.words.piles, at, width, style)
+    crate::prompts::tray::ends(&prompt.words.piles, words, at, width, style)
 }
 
 /// Logical points to stage pixels on a window `size`.
@@ -268,10 +269,11 @@ pub fn carried_item(
     view: Option<&PlayerView>,
     faces: Option<&FaceList>,
     profile: Profile<'_>,
+    words: &Words,
 ) -> Option<Element> {
     let cell = cell_of(prompt, profile, on)?;
     let (place, _) = place_of(prompt, on)?;
-    let mut element = item((on, place), view, faces, cell);
+    let mut element = item((on, place), view, faces, words, cell);
     element.press = None;
     Some(element.border((color::GOLD, size::ORDER_ITEM_RING)))
 }

@@ -9,6 +9,8 @@ publish = false
 [dependencies]
 # The card table type `sessions` takes.
 beryl_engine = { path = "../beryl_engine" }
+# The message value a session error carries as its reason.
+beryl_messages = { path = "../beryl_messages" }
 beryl_session = { path = "../beryl_session" }
 serde_json = "1.0.154"
 

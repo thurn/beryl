@@ -15,12 +15,13 @@ mod zone;
 use beryl_card::DistinctTypes;
 use beryl_engine::card::{Part, Purpose, Types};
 use beryl_engine::{Layout, SlotId as _, target_takes};
+use beryl_messages::Msg;
 
 use self::damage::Damage;
 use self::priority::Priority;
 use self::tabs::Tabs;
 use super::held::{Clicked, Run, Step, Table, Want, button, offered};
-use super::wording::{AIMED, Holes, OWN_TARGET, RETARGET_PLAYER, Wording};
+use super::wording::{AIMED, Holes, OWN_TARGET, RETARGET_PLAYER, Wording, text};
 use super::{ButtonId, Click, Lies, Marked, PartName, PromptButton, PromptView, ShapeBody};
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, DecisionView, ObjectView, Side, TargetRef, ZoneName};
@@ -271,13 +272,14 @@ impl Objects {
         } else if browsed {
             Holes::default().title(&AIMED)
         } else {
-            prompt.title.clone()
+            text(&prompt.title).to_owned()
         };
         let tray = target_tray(&eligible, objects);
         let tabs = (tray.len() == eligible.len())
             .then(|| Tabs::graveyards(table, &tray))
             .flatten();
-        let cancel = (tabs.is_some() && decision.cancellable).then(|| prompt.words.cancel.clone());
+        let cancel =
+            (tabs.is_some() && decision.cancellable).then(|| text(&prompt.words.cancel).to_owned());
         let may_target = !counted
             && !retarget
             && least == 1
@@ -302,13 +304,13 @@ impl Objects {
             friendly: Some(friendly),
             warned,
             aimed,
-            confirm: prompt.words.confirm.clone(),
-            several: prompt.words.counted.clone(),
+            confirm: text(&prompt.words.confirm).to_owned(),
+            several: text(&prompt.words.counted).to_owned(),
             cancel,
             decline: if may_target {
                 "Decline".to_owned()
             } else {
-                prompt.words.decline.clone()
+                text(&prompt.words.decline).to_owned()
             },
             may_target,
         }
@@ -353,7 +355,7 @@ impl Objects {
         };
         Objects {
             purpose,
-            title: prompt.title.clone(),
+            title: text(&prompt.title).to_owned(),
             eligible,
             tray,
             tabs: None,
@@ -371,14 +373,14 @@ impl Objects {
             friendly: None,
             warned: Vec::new(),
             aimed: Vec::new(),
-            confirm: prompt.words.confirm.clone(),
-            several: prompt.words.counted.clone(),
-            decline: prompt.words.decline.clone(),
+            confirm: text(&prompt.words.confirm).to_owned(),
+            several: text(&prompt.words.counted).to_owned(),
+            decline: text(&prompt.words.decline).to_owned(),
             cancel: (matches!(
                 purpose,
                 Purpose::ReturnToHandCost | Purpose::ExileCost | Purpose::ExileOtherCost
             ) && decision.cancellable)
-                .then(|| prompt.words.cancel.clone()),
+                .then(|| text(&prompt.words.cancel).to_owned()),
             may_target: false,
         }
     }
@@ -603,10 +605,10 @@ impl Objects {
         // A pick that waits for its button is asked about in its title, and that button
         // answers.
         let confirming = self.says(&self.warned).filter(|_| !self.aimed.is_empty());
-        (asking.or(confirming))
+        let title = (asking.or(confirming))
             .or_else(|| self.says(&self.aimed))
-            .unwrap_or(&self.title)
-            .clone_into(&mut view.title);
+            .unwrap_or(&self.title);
+        view.title = Msg::literal(title);
         // Past the most, a click picks nothing more; with one to pick, it picks another.
         let open = self.most == 1 || self.picked.len() < usize::from(self.most);
         let tray = (self.tabs.as_ref()).map_or(self.tray.as_slice(), Tabs::cards);

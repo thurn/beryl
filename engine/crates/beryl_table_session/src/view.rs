@@ -292,7 +292,7 @@ fn history(log: &Log, table: &Table, seat: Seat, names: &[Option<String>]) -> Ve
                     .and_then(Clone::clone)
                     .unwrap_or_else(|| format!("Seat {}", u16::from(row.by.0) + 1))
             },
-            text: row.text.to_owned(),
+            text: row.text.clone(),
             struck: row.struck,
             undoable: matches!(row.undo, Some(UndoControl::Available)),
             blocked_by: match row.undo {

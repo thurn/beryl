@@ -6,6 +6,7 @@ use app_client::Client;
 use app_client::Input;
 use app_client::command::{Request, SessionCommand};
 use app_screens::screens::settings::Message as SettingsMessage;
+use beryl_messages::Msg;
 use beryl_protocol::prompt::{ButtonId, Click, ClickRequest, PromptButton, ShapeBody};
 use beryl_protocol::protocol::Status;
 use beryl_protocol::script::Subject;
@@ -116,8 +117,8 @@ fn a_carry_ended_by_cancel_leaves_the_next_press_to_press_once() {
     let mut view = prompt("Order the triggers");
     view.buttons = vec![PromptButton {
         id: ButtonId::Decline,
-        label: "Cancel".to_owned(),
-        caption: String::new(),
+        label: Msg::literal("Cancel"),
+        caption: Msg::default(),
         enabled: true,
         primary: false,
     }];

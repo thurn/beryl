@@ -1,6 +1,7 @@
 use super::State;
 use crate::manual::assists;
 use beryl_protocol::protocol::ProposalView;
+use game_table::words::Words;
 use game_table::{profiles::Profile, table::Window};
 use kit_base::data::profiles::ProfileData;
 use kit_base::geometry::Rect;
@@ -13,6 +14,7 @@ pub struct Inputs<'a> {
     pub profile: Profile<'a>,
     pub bounds: Option<Rect>,
     pub metrics: kit_base::data::flat::Manual,
+    pub words: &'a Words,
 }
 
 pub type ViewKey = (
@@ -40,6 +42,7 @@ pub(super) fn render(state: State, inputs: Inputs<'_>) -> Element {
         inputs.profile,
         inputs.bounds,
         inputs.metrics,
+        inputs.words,
     )
     .expect("the panel has proposals")
 }

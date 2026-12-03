@@ -99,7 +99,7 @@ pub(super) fn table(state: &State, input: Inputs<'_>) -> Element {
     let table = view.and_then(|view| view.table.as_ref());
     let labels = view
         .zip(table)
-        .map(|(view, table)| assists::labels(&table.labels, view, profile))
+        .map(|(view, table)| assists::labels(&table.labels, view, profile, hud.words))
         .unwrap_or_default();
     let sort = view.and_then(|view| assists::sort_tray(view, window.size, profile.card()));
     let sweep = (state.sweep)
@@ -132,7 +132,14 @@ pub(super) fn table(state: &State, input: Inputs<'_>) -> Element {
         let top = profile
             .slot(SlotName::ManualConnection)
             .map_or_else(|| link::top(window.size, metrics.link), |slot| slot.rect.y);
-        link::banner(view, window.size, top, input.link_error, metrics.link)
+        link::banner(
+            view,
+            window.size,
+            top,
+            input.link_error,
+            metrics.link,
+            hud.words,
+        )
     });
     screen
         .children(controls(hud, frozen, covered, input.next_slot))

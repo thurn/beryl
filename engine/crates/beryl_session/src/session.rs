@@ -2,6 +2,7 @@
 //! blocking IPC. The human's answers arrive by [`GameSession::choose`]; views leave through
 //! the callback the session was started with.
 
+use beryl_messages::Msg;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -83,7 +84,7 @@ impl GameSession {
                 );
             })
             .map_err(|e| SessionError::Io {
-                reason: e.to_string(),
+                reason: Msg::literal(e.to_string()),
             })?;
         Ok(GameSession {
             commands,

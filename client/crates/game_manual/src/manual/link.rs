@@ -8,6 +8,7 @@
 
 use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::LinkState;
+use game_table::words::Words;
 use glam::Vec2;
 
 use crate::features::table::Message as TableMessage;
@@ -42,13 +43,14 @@ pub fn banner(
     top: f32,
     error: Option<&str>,
     metrics: LinkBanner,
+    words: &Words,
 ) -> Option<Element> {
     let table = view.table.as_ref()?;
     let peer = table.peer_name.as_deref().unwrap_or("Opponent");
     let title = match table.link {
         LinkState::Left => format!("{peer} left the table"),
         LinkState::Reconnecting => format!("{peer} is reconnecting"),
-        LinkState::Alone => table.ai.as_ref()?.error.clone()?,
+        LinkState::Alone => words.format(table.ai.as_ref()?.error.as_ref()?),
         LinkState::Connected { .. } => return None,
     };
     let width = metrics.width.min(window.width - 2.0 * space::M);

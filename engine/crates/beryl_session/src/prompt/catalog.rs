@@ -8,10 +8,12 @@ use beryl_engine::card::{ChosenKind, ManaColor, Purpose};
 use beryl_engine::chosen::ChosenValue;
 use beryl_engine::layout::Queue;
 use beryl_engine::{Layout, Opt};
+use beryl_messages::Msg;
 use beryl_protocol::prompt::ManaSelection;
 
 use super::held::{Clicked, Run, Step, Table, button, options};
 use super::{ButtonId, Click, PromptView, ShapeBody};
+use crate::prompt::wording::text;
 use crate::protocol::{Candidate, DecisionView, Mana};
 
 /// The state of a prompt of the catalog shape.
@@ -48,7 +50,7 @@ impl Catalog {
                 if !is_entry {
                     return None;
                 }
-                Some((candidate.label.clone(), u16::try_from(i).ok()?))
+                Some((text(&candidate.label).to_owned(), u16::try_from(i).ok()?))
             })
             .collect();
         (!entries.is_empty()).then(|| Catalog {
@@ -56,7 +58,7 @@ impl Catalog {
             entries,
             chosen: None,
             mana,
-            confirm: decision.prompt.words.confirm.clone(),
+            confirm: text(&decision.prompt.words.confirm).to_owned(),
         })
     }
 
@@ -100,7 +102,9 @@ impl Catalog {
                 .push(button(ButtonId::Confirm, &label, chosen, chosen));
         }
         view.body = ShapeBody::Catalog {
-            entries: self.entries.iter().map(|(name, _)| name.clone()).collect(),
+            entries: (self.entries.iter())
+                .map(|(name, _)| Msg::literal(name.as_str()))
+                .collect(),
             chosen: self.chosen,
             mana: self.mana.clone(),
         };

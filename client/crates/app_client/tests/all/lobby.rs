@@ -6,6 +6,7 @@
 use app_client::Input;
 use app_client::command::{Reply, Request, SessionCommand};
 use app_client::{Client, Config};
+use beryl_messages::Msg;
 use beryl_protocol::SessionError;
 use beryl_protocol::ipc::decks::{DeckImportReply, DeckImportRequest, SavedDeck};
 use beryl_protocol::ipc::{LobbyChange, LobbyUpdate, TableRefusalReason, TableRefused};
@@ -322,7 +323,7 @@ fn a_pasted_decklist_is_saved_and_loaded_under_its_name() {
 
     // A decklist the library cannot save says why, and can be imported again.
     client.handle(Input::Reply(Reply::DeckImport(Err(SessionError::Io {
-        reason: "The disk is full.".to_owned(),
+        reason: Msg::literal("The disk is full."),
     }))));
     assert!(reads(&frame(&mut client), "The disk is full."));
     press(&mut client, Role::Button, "Import");

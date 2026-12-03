@@ -3,6 +3,7 @@
 
 use beryl_engine::card::{ManaCost, ModeIx, ModePicks, Part, Place, Prompt, Purpose};
 use beryl_engine::{Choice, Decision, GameTable, Layout, Observation, Opt, Seat, Zone};
+use beryl_messages::Msg;
 use beryl_protocol::prompt::{ModeOption, ModeSelection};
 
 use super::wording::{
@@ -62,7 +63,7 @@ pub(crate) fn prompt_view<L: Layout>(
     let zone = shown.as_ref().map(beryl_engine::state::Object::zone);
     let mut words = worded(&d.prompt, zone, &holes);
     if takes_none {
-        words.title = holes.title(&wording(&worded_as, zone));
+        words.title = Msg::literal(holes.title(&wording(&worded_as, zone)));
     }
     let mut view = PromptView {
         about: slots(crate::protocol::slots_by_id(d.about)),
@@ -112,7 +113,7 @@ pub(crate) fn prompt_view<L: Layout>(
         && let Some((spec, words, pick, total)) = crate::protocol::rules_text::modal_target(t, obs)
     {
         let subject = beryl_card::render::render_target_subject(*spec, &words);
-        view.title = modal_target_title(subject.as_deref(), pick, total);
+        view.title = Msg::literal(modal_target_title(subject.as_deref(), pick, total));
     }
     view
 }
@@ -137,7 +138,7 @@ fn show_modes<L: Layout>(
         }
     }
     let indices = (0u8..).zip(modal.modes).map(|(index, _)| index);
-    view.subtitle = holes.label(mode_subtitle(modal.choose > 1, modal.repeat));
+    view.subtitle = Msg::literal(holes.label(mode_subtitle(modal.choose > 1, modal.repeat)));
     view.body = ShapeBody::Mode {
         about: view.about.clone(),
         selection: Some(ModeSelection {
@@ -149,7 +150,9 @@ fn show_modes<L: Layout>(
                 .collect(),
             options: indices
                 .map(|index| ModeOption {
-                    label: mode_label(t, obs, index).expect("each printed mode has text"),
+                    label: Msg::literal(
+                        mode_label(t, obs, index).expect("each printed mode has text"),
+                    ),
                     candidate: candidates[usize::from(index)],
                 })
                 .collect(),
@@ -179,8 +182,8 @@ fn word_revealed_pick<L: Layout>(
             .take(usize::from(prompt.count))
             .all(|slot| Seat::BOTH.into_iter().all(|seat| state.knows(seat, slot)));
         if public {
-            view.title = holes.title(&CHOOSE_FROM_REVEAL);
-            view.subtitle = holes.label(CHOOSE_FROM_REVEAL.subtitle);
+            view.title = Msg::literal(holes.title(&CHOOSE_FROM_REVEAL));
+            view.subtitle = Msg::literal(holes.label(CHOOSE_FROM_REVEAL.subtitle));
         }
     }
 }
@@ -195,7 +198,7 @@ fn word_hand_pick(view: &mut PromptView, holes: &Holes<'_>) {
                 zone: ZoneName::Hand,
             })
     {
-        view.subtitle = holes.label(CHOOSE_FROM_HAND);
+        view.subtitle = Msg::literal(holes.label(CHOOSE_FROM_HAND));
     }
 }
 
@@ -226,19 +229,19 @@ fn worded(prompt: &Prompt, zone: Option<Zone>, holes: &Holes) -> PromptView {
         revision: 0,
         purpose: prompt.purpose,
         part: prompt.part.into(),
-        title: holes.title(&words),
-        subtitle: holes.subtitle(&words),
+        title: Msg::literal(holes.title(&words)),
+        subtitle: Msg::literal(holes.subtitle(&words)),
         words: Words {
-            confirm: holes.label(words.confirm),
-            counted: holes.label(words.counted),
-            decline: holes.label(words.decline),
-            yes: holes.label(words.yes),
-            no: holes.label(words.no),
-            auto: holes.label(words.auto),
-            cancel: cancel_word(prompt.purpose).text.to_owned(),
+            confirm: Msg::literal(holes.label(words.confirm)),
+            counted: Msg::literal(holes.label(words.counted)),
+            decline: Msg::literal(holes.label(words.decline)),
+            yes: Msg::literal(holes.label(words.yes)),
+            no: Msg::literal(holes.label(words.no)),
+            auto: Msg::literal(holes.label(words.auto)),
+            cancel: Msg::literal(cancel_word(prompt.purpose).text.to_owned()),
             piles: end_words(prompt)
                 .unwrap_or_else(|| prompt.places.map(|place| pile_word(prompt.purpose, place)))
-                .map(|pile| pile.text.to_owned()),
+                .map(|pile| Msg::literal(pile.text)),
         },
         count: (prompt.count > 0).then_some(prompt.count),
         about: Vec::new(),

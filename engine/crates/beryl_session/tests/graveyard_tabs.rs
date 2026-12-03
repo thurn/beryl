@@ -2,6 +2,7 @@
 //! own graveyard that may return a card the filter describes, and a search of a library and a
 //! graveyard together, one zone shown at a time.
 
+use crate::common::english;
 use beryl_cards::names::{
     COUNTERSPELL, DOOMSDAY, ELITE_SPELLBINDER, ISLAND, OVERLORD_OF_THE_BALEMURK, PLAINS, REANIMATE,
     SNAPCASTER_MAGE, SWAMP, TUNDRA,
@@ -165,11 +166,11 @@ const DOOMSDAY_BOARD: Scenario = Scenario::new("doomsday")
     .library(P1, &[SWAMP; 6]);
 
 /// The zone tabs a prompt offers, in their order, with their words.
-fn zone_tabs(prompt: &PromptView) -> Vec<(Lies, &str)> {
+fn zone_tabs(prompt: &PromptView) -> Vec<(Lies, String)> {
     (prompt.buttons.iter())
         .filter_map(|button| match button.id {
             ButtonId::ShowZone { player, zone } => {
-                Some((Lies { player, zone }, button.label.as_str()))
+                Some((Lies { player, zone }, english(&button.label)))
             }
             _ => None,
         })
@@ -203,7 +204,10 @@ fn a_search_of_library_and_graveyard_shows_one_zone_at_a_time() {
     );
     assert_eq!(
         zone_tabs(prompt),
-        [(library, "Your Library"), (graveyard, "Your Graveyard")]
+        [
+            (library, "Your Library".to_owned()),
+            (graveyard, "Your Graveyard".to_owned())
+        ]
     );
     assert_eq!(prompt.from, Some(library));
     let tray = |play: &Play| match &play.decision().prompt.body {

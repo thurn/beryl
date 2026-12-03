@@ -3,6 +3,7 @@
 use super::{candidates::cost_text, mana_text};
 use beryl_engine::card::{Cost, CostPart, ManaCost};
 use beryl_engine::state::CounterKind;
+use beryl_messages::Msg;
 
 #[test]
 fn costs_read_as_printed() {
@@ -286,7 +287,7 @@ fn modal_spell_choices_and_stack_text_from_both_seats() {
                             .into_iter()
                             .enumerate()
                             .map(|(index, label)| ModeOption {
-                                label: label.to_owned(),
+                                label: Msg::literal(label),
                                 candidate: Some(u16::try_from(index).unwrap()),
                             })
                             .collect(),

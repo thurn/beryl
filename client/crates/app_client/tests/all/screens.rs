@@ -1,6 +1,7 @@
 //! The start screen, driven through the `Page` test driver: choosing an opponent, starting a
 //! game, conceding a game in progress first, and the screen's place at startup.
 
+use beryl_messages::Msg;
 use std::sync::Arc;
 
 use app_client::Input;
@@ -27,8 +28,8 @@ fn agents() -> Vec<AgentView> {
     ["random", "greedy", "expert"]
         .map(|name| AgentView {
             name: name.to_owned(),
-            title: name.to_uppercase(),
-            description: format!("The {name} agent"),
+            title: Msg::literal(name.to_uppercase()),
+            description: Msg::literal(format!("The {name} agent")),
         })
         .to_vec()
 }

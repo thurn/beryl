@@ -1,5 +1,6 @@
 //! Mana colors answer in one click. An optional imprint waits for the player to choose a card.
 
+use crate::common::english;
 use beryl_cards::names::{CHROME_MOX, FOREST, ISLAND, MANAMORPHOSE};
 use beryl_engine::card::Purpose;
 use beryl_scenario::{P0, Scenario};
@@ -55,9 +56,9 @@ fn imprint_starts_empty_and_its_source_offers_only_the_picked_cards_colors() {
         prompt
             .buttons
             .iter()
-            .map(|button| (button.label.as_str(), button.enabled))
+            .map(|button| (english(&button.label), button.enabled))
             .collect::<Vec<_>>(),
-        [("Submit 0", false), ("Decline", true)]
+        [("Submit 0".to_owned(), false), ("Decline".to_owned(), true)]
     );
     let source = play.named(CHROME_MOX, ZoneName::Battlefield, Side::You)[0];
     let chosen = play.named(MANAMORPHOSE, ZoneName::Hand, Side::You)[0];

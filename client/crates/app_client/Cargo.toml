@@ -14,6 +14,8 @@ stories = ["game_probe/stories"]
 
 [dependencies]
 beryl_protocol.workspace = true
+# The messages that table errors and views carry; replaces reading their English.
+beryl_messages.workspace = true
 glam.workspace = true
 # Reads recorded replies and encodes requests to match them, without a hand-written reader.
 serde = "1.0.229"

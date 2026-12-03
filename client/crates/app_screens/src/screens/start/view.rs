@@ -4,8 +4,8 @@
 //! fair-deal box and the buttons, the manual tables' entries (`table_entries`) and the export of
 //! bug reports, and the sound button in the corner.
 
+use beryl_protocol::DECKS;
 use beryl_protocol::SessionId;
-use beryl_protocol::{AgentView, DECKS};
 
 use super::super::bug_report;
 use super::super::settings::Message as SettingsMessage;
@@ -301,11 +301,11 @@ fn corner() -> Element {
         .child(sound)
 }
 
-/// The row that offers `agent`, which a press answers with `press`, as one of a group of radio
-/// buttons (`.start-agent`): a dot, the title, and the description under it if there is one.
-/// The chosen row is tinted gold.
+/// The row that offers a deck or an agent, `(name, description)`, which a press answers with
+/// `press`, as one of a group of radio buttons (`.start-agent`): a dot, the title, and the
+/// description under it if there is one. The chosen row is tinted gold.
 fn agent_row(
-    agent: &AgentView,
+    (name, description): (&str, &str),
     press: Message,
     chosen: bool,
     compact: Option<kit_base::data::profiles::StartScreen>,
@@ -356,18 +356,18 @@ fn agent_row(
         .name("title")
         .gap(space::M)
         .align_items(Align::End)
-        .child(text(&agent.title).style(agent_name).color(color::TYPE));
+        .child(text(name).style(agent_name).color(color::TYPE));
     let words = column()
         .name("words")
         .grow(1.0)
         .shrink(1.0)
         .child(title)
         .children(
-            (!agent.description.is_empty())
-                .then(|| text(&agent.description).style(about).color(color::TEXT_DIM)),
+            (!description.is_empty())
+                .then(|| text(description).style(about).color(color::TEXT_DIM)),
         );
     let mut element = Element::new(Role::Toggle)
-        .name(&agent.title)
+        .name(name)
         .selected(chosen)
         .gap(size::START_AGENT_GAP)
         .radius(size::START_AGENT_RADIUS)
@@ -413,12 +413,12 @@ fn fair_box(on: bool) -> Element {
 /// `compact` metrics.
 fn decks_list(state: &State, compact: Option<kit_base::data::profiles::StartScreen>) -> Element {
     let rows = DECKS.iter().enumerate().map(|(at, deck)| {
-        let offered = AgentView {
-            name: deck.key.to_owned(),
-            title: deck.title.to_owned(),
-            description: String::new(),
-        };
-        agent_row(&offered, Message::Deck(at), state.deck == at, compact)
+        agent_row(
+            (deck.title, ""),
+            Message::Deck(at),
+            state.deck == at,
+            compact,
+        )
     });
     // A phone has no room for a legend or a row each, so its two decks stand side by side
     // under no label of their own, in the row of the sound button.

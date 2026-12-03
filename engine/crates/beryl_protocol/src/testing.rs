@@ -1,5 +1,7 @@
 //! Builders for the views and scripts that tests and playback tools hand to clients.
 
+use beryl_messages::Msg;
+
 use crate::GameUpdate;
 use crate::prompt::{PartName, PromptButton, PromptView, Purpose, ShapeBody, Words};
 use crate::protocol::{
@@ -178,8 +180,8 @@ pub fn prompt(
         revision: 0,
         purpose,
         part: PartName::Pick,
-        title: title.to_owned(),
-        subtitle: String::new(),
+        title: Msg::literal(title),
+        subtitle: Msg::default(),
         words: Words::default(),
         count: None,
         about: Vec::new(),

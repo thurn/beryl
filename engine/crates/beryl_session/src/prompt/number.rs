@@ -11,10 +11,12 @@
 //! it would tap marked. Its answer continues the cast it is announced for.
 
 use beryl_engine::card::Purpose;
+use beryl_messages::Msg;
 
 use super::held::{Clicked, Run, Step};
 use super::wording::X_VALUE;
 use super::{ButtonId, Click, Marked, PromptButton, PromptView, ShapeBody};
+use crate::prompt::wording::text;
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, DecisionView};
 use crate::script::{Mark, Subject};
@@ -64,7 +66,7 @@ impl Number {
             purpose,
             values,
             at: 0,
-            confirm: decision.prompt.words.confirm.clone(),
+            confirm: text(&decision.prompt.words.confirm).to_owned(),
         })
     }
 
@@ -105,11 +107,11 @@ impl Number {
         // The button says the value it answers with under its label.
         view.buttons = vec![PromptButton {
             id: ButtonId::Confirm,
-            label: self.confirm.clone(),
+            label: Msg::literal(self.confirm.clone()),
             caption: if self.purpose == Purpose::CombatDamage {
-                value.n.to_string()
+                Msg::literal(value.n.to_string())
             } else {
-                X_VALUE.text.replace("{n}", &value.n.to_string())
+                Msg::literal(X_VALUE.text.replace("{n}", &value.n.to_string()))
             },
             enabled: true,
             primary: true,
@@ -117,7 +119,7 @@ impl Number {
         view.body = ShapeBody::Number {
             values: self.values.iter().map(|value| value.n).collect(),
             value: value.n,
-            detail: value.detail.clone(),
+            detail: value.detail.clone().map(Msg::Literal),
         };
     }
 }

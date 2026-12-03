@@ -1,4 +1,5 @@
 use beryl_card_records::{CardRecordsRequest, TokenMakers, card_records};
+use beryl_protocol::prompt::MsgText;
 // The table's deterministic action generator, compiled into this test as the table's own tests
 // compile it. A Cargo feature that only this dev-dependency turned on made `cargo test` and the
 // checks' `beryl_cli` build compile the table and everything above it twice.
@@ -712,7 +713,7 @@ fn one_thousand_random_actions_keep_unknown_names_out_of_each_view() {
                             .unwrap()
                             .log
                             .iter()
-                            .filter(|row| row.text.contains(name))
+                            .filter(|row| MsgText(&row.text).to_string().contains(name))
                             .collect::<Vec<_>>()
                     );
                 }

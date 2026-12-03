@@ -11,6 +11,7 @@ use crate::navigation::Sheet;
 use game_table::faces::FaceList;
 use game_table::profiles::Profile;
 use game_table::table::Window;
+use game_table::words::Words;
 use kit_ui::widgets::Fields;
 
 /// The game view, playback state and UI state that the HUD reads.
@@ -34,4 +35,6 @@ pub struct HudIn<'a> {
     pub spinning: bool,
     pub placement_scene: Option<&'a PlacementScene>,
     pub fields: &'a Fields,
+    /// Turns the messages in the view into text.
+    pub words: &'a Words,
 }

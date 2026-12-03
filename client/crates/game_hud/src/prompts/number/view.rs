@@ -21,6 +21,7 @@ pub(in crate::prompts) fn stepper(prompt: &PromptView, input: &HudIn) -> Option<
     else {
         return None;
     };
+    let detail = detail.as_ref().map(|detail| input.words.format(detail));
     let at = values.iter().position(|n| n == value);
     let below = at.and_then(|at| at.checked_sub(1)).map(|at| values[at]);
     let above = at.and_then(|at| values.get(at + 1).copied());

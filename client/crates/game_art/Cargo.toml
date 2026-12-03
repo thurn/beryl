@@ -10,6 +10,8 @@ workspace = true
 
 [dependencies]
 beryl_protocol.workspace = true
+# The messages that `words::Words` turns into text; replaces reading English from the views.
+beryl_messages.workspace = true
 glam.workspace = true
 kit_base.workspace = true
 kit_frame.workspace = true

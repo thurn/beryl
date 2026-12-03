@@ -8,6 +8,7 @@ use app_client::Input;
 use app_client::command::Request;
 use app_client::driver::{Page, Recording};
 use beryl_card_records::{TokenMakers, fixture_message};
+use beryl_messages::Msg;
 use beryl_protocol::GameUpdate;
 use beryl_protocol::ipc::{FixtureMessage, LIST_AGENTS, START_GAME};
 use beryl_protocol::prompt::{PromptView, Purpose, ShapeBody};
@@ -114,8 +115,10 @@ fn agents() -> Vec<AgentView> {
     ["random", "greedy", "expert"]
         .map(|name| AgentView {
             name: name.to_owned(),
-            title: name.to_uppercase(),
-            description: format!("The {name} agent, which plays as its name says it does"),
+            title: Msg::literal(name.to_uppercase()),
+            description: Msg::literal(format!(
+                "The {name} agent, which plays as its name says it does"
+            )),
         })
         .to_vec()
 }

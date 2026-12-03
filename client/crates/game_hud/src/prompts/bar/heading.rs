@@ -14,7 +14,7 @@ use super::view::{Controls, subtitle, turn_action};
 use super::{Message, captioned_dock, dock_sized};
 use crate::hud::{HudIn, players::face_centre};
 use crate::prompts::bar_buttons;
-use game_table::profiles::Profile;
+use game_table::words::Words;
 use kit_base::data::profiles::{Heading, SlotName};
 use kit_base::tokens::{color, gradient, shadow, size, space, type_style};
 use kit_text::text::TypeStyle;
@@ -45,18 +45,18 @@ pub(super) fn browser(prompt: &PromptView, asks: &str, input: &HudIn) -> Element
                 .style(type_style::TITLE)
                 .text_align(TextAlign::Center),
         )
-        .children(subtitle(prompt, type_style::BODY.size))
+        .children(subtitle(prompt, input.words, type_style::BODY.size))
         .passes(true);
     words.anchor = Some(Anchor::Point(Vec2::new(center, top), Vec2::splat(0.5)));
     let mut buttons: Vec<&PromptButton> = bar_buttons(prompt).collect();
     buttons.sort_by_key(|b| b.id != ButtonId::Confirm);
     let mut actions = match buttons.as_slice() {
         [] => None,
-        [only] => Some(dock_sized(action_button(only, true))),
+        [only] => Some(dock_sized(action_button(only, input.words, true))),
         many => Some(
             row()
                 .gap(space::M)
-                .children(many.iter().map(|b| action_button(b, false))),
+                .children(many.iter().map(|b| action_button(b, input.words, false))),
         ),
     };
     if let Some(bar) = &mut actions {
@@ -65,13 +65,13 @@ pub(super) fn browser(prompt: &PromptView, asks: &str, input: &HudIn) -> Element
     holder().name("prompt").child(words).children(actions)
 }
 
-pub(super) fn action_button(b: &PromptButton, force_primary: bool) -> Element {
+pub(super) fn action_button(b: &PromptButton, words: &Words, force_primary: bool) -> Element {
     let widget = if force_primary || b.primary {
         primary
     } else {
         button
     };
-    widget(&b.label)
+    widget(&words.format(&b.label))
         .enabled(b.enabled)
         .on_press(Message::Button(b.id))
 }
@@ -90,7 +90,7 @@ pub(super) fn payment(prompt: &PromptView, asks: &str, input: &HudIn) -> Option<
     let right = layout
         .stack_reservation(&camera)
         .map(|(left, _)| left.x - space::M);
-    Some(line(asks, prompt, input.profile, heading, right))
+    Some(line(asks, prompt, input, heading, right))
 }
 
 /// Whether every card `prompt` marks lies in the viewer's own hand, with at least one marked,
@@ -129,7 +129,7 @@ pub(super) fn bar(
         .copied()
         .find(|b| b.id == ButtonId::Confirm)
         .or_else(|| buttons.iter().copied().find(|b| b.primary));
-    let face = |b: &PromptButton| dock_sized(action_button(b, false));
+    let face = |b: &PromptButton| dock_sized(action_button(b, input.words, false));
     let others: Vec<Element> = buttons
         .iter()
         .copied()
@@ -140,7 +140,10 @@ pub(super) fn bar(
     let mut dock = captioned_dock()
         .children(others)
         .children(controls.map(|controls| controls.element))
-        .children(foot.map(|foot| turn_action(face(foot), None, &foot.caption)));
+        .children(foot.map(|foot| {
+            let caption = input.words.format(&foot.caption);
+            turn_action(face(foot), None, &caption)
+        }));
     let corner = input.profile.slot(SlotName::PromptBar).map_or_else(
         || {
             Vec2::new(
@@ -153,7 +156,7 @@ pub(super) fn bar(
     dock.anchor = Some(Anchor::Point(corner, Vec2::ONE));
     holder()
         .name("prompt")
-        .children((!asks.is_empty()).then(|| line(asks, prompt, input.profile, heading, None)))
+        .children((!asks.is_empty()).then(|| line(asks, prompt, input, heading, None)))
         .child(dock)
 }
 
@@ -163,11 +166,11 @@ pub(super) fn bar(
 fn line(
     asks: &str,
     prompt: &PromptView,
-    profile: Profile,
+    input: &HudIn,
     heading: Heading,
     right: Option<f32>,
 ) -> Element {
-    let window = profile.window();
+    let window = input.profile.window();
     let left = window.safe_area.left;
     let top = window.safe_area.top;
     let (width, height) = (
@@ -191,6 +194,7 @@ fn line(
         .passes(true);
     let below = subtitle(
         prompt,
+        input.words,
         style.size * type_style::BODY.size / type_style::TITLE.size,
     );
     let mut band = column()
@@ -216,10 +220,10 @@ pub(super) fn reveal_bar(prompt: &PromptView, asks: &str, input: &HudIn) -> Elem
     let heading = column()
         .align_items(Align::Center)
         .child(text(asks).style(type_style::TITLE).passes(true))
-        .children(subtitle(prompt, type_style::BODY.size));
+        .children(subtitle(prompt, input.words, type_style::BODY.size));
     let actions = row()
         .gap(space::M)
-        .children(bar_buttons(prompt).map(|b| action_button(b, false)));
+        .children(bar_buttons(prompt).map(|b| action_button(b, input.words, false)));
     let stops_bottom =
         face_centre(Side::You, input.profile).y + size::STEP + size::STEP_ROW_GAP / 2.0;
     let sections = centered_sections(

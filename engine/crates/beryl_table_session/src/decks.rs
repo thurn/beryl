@@ -1,5 +1,6 @@
 //! Deck library and card-store operations shared by the Tauri and HTTP commands.
 
+use beryl_messages::Msg;
 use std::io::ErrorKind;
 use std::path::Path;
 
@@ -26,13 +27,13 @@ fn imported(deck: Deck) -> DeckImportReply {
 fn error(error: DeckError) -> SessionError {
     match error {
         DeckError::Io(error) => SessionError::Io {
-            reason: error.to_string(),
+            reason: Msg::literal(error.to_string()),
         },
         DeckError::Json(error) => SessionError::Io {
-            reason: error.to_string(),
+            reason: Msg::literal(error.to_string()),
         },
         error @ (DeckError::InvalidCod | DeckError::EmptyName) => SessionError::Deck {
-            reason: error.to_string(),
+            reason: Msg::literal(error.to_string()),
         },
     }
 }
@@ -44,7 +45,7 @@ pub fn import(decks: &Decks, request: DeckImportRequest) -> Result<DeckImportRep
         (None, Some(cod)) => deck::parse_cod(&cod).map_err(error)?,
         _ => {
             return Err(SessionError::Deck {
-                reason: "Provide either deck text or a Cockatrice deck.".to_owned(),
+                reason: Msg::literal("Provide either deck text or a Cockatrice deck."),
             });
         }
     };
@@ -91,14 +92,14 @@ pub fn read_file(path: &Path) -> Result<DeckOpenReply, SessionError> {
             text: file_text(path)?,
         }),
         _ => Err(SessionError::Deck {
-            reason: "Choose a .txt, .dec or .cod deck file.".to_owned(),
+            reason: Msg::literal("Choose a .txt, .dec or .cod deck file."),
         }),
     }
 }
 
 fn file_text(path: &Path) -> Result<String, SessionError> {
     std::fs::read_to_string(path).map_err(|error| SessionError::Io {
-        reason: format!("{}: {error}", path.display()),
+        reason: Msg::literal(format!("{}: {error}", path.display())),
     })
 }
 

@@ -3,6 +3,7 @@
 //! simultaneous triggers, whether to search a library they know nothing of, and a waterbend
 //! cost mana can pay. Exact stops ask both, and replays find every such answer again.
 
+use crate::common::english;
 use beryl_cards::CARDS;
 use beryl_cards::names::{
     AANGS_ICEBERG, GET_LOST, ISLAND, JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, MANA_CRYPT,
@@ -617,7 +618,7 @@ fn asked_after_trinket_mage(scenario: &Scenario, stops: StopsSetting) -> Vec<Kin
             (true, None, None) if decision.kind != Kind::Priority => decision
                 .candidates
                 .iter()
-                .position(|c| !c.label.contains(TRINKET_MAGE))
+                .position(|c| !english(&c.label).contains(TRINKET_MAGE))
                 .unwrap_or(0),
             (true, Some(&(i, _)), _) => i,
             (true, None, Some(&(i, _))) => {

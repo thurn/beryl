@@ -4,6 +4,7 @@
 //! check where it is built (`script/build.rs`), so a step that put a card in a player's own
 //! pile, or named the wrong hand for a card taken from the shared library, fails here.
 
+use crate::common::english;
 use std::collections::BTreeSet;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
@@ -267,11 +268,11 @@ fn play_free_mulligan_board(
     let Status::Deciding { decision } = &first.view.status else {
         panic!("expected P0 mulligan decision");
     };
-    let labels: Vec<&str> = decision
+    let labels: Vec<String> = decision
         .prompt
         .buttons
         .iter()
-        .map(|b| b.label.as_str())
+        .map(|b| english(&b.label))
         .collect();
     let wanted = if p0_free {
         assert_eq!(labels, ["Keep 7", "Mulligan", "Free Mulligan"]);

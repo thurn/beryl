@@ -31,10 +31,14 @@ pub(super) fn view(state: &State, prompt: &PromptView, input: &HudIn, bar: Eleme
             bar.children.push(super::wheel::view(mana, input));
             return bar;
         }
+        let entries: Vec<String> = entries
+            .iter()
+            .map(|entry| input.words.format(entry))
+            .collect();
         let catalog = if is_searchable(prompt) {
-            searchable_panel(state, entries, *chosen, input)
+            searchable_panel(state, &entries, *chosen, input)
         } else {
-            entries_column(entries, *chosen, input, &bar)
+            entries_column(&entries, *chosen, input, &bar)
         };
         bar.children.insert(0, shade(input));
         bar.children.push(catalog);

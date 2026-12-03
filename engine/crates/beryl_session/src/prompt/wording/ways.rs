@@ -1,5 +1,6 @@
 //! The lines above a card's casting or payment options.
 
+use beryl_messages::Msg;
 use beryl_protocol::prompt::WayCaption;
 
 use super::{Worded, composed, seen};
@@ -32,8 +33,8 @@ const fn cast_name(kind: CastingName) -> Option<Worded> {
 pub(in crate::prompt) fn cast_caption(cost: &CastingCost) -> Option<WayCaption> {
     let name = cast_name(cost.kind)?;
     Some(WayCaption {
-        heading: CAST_WITH.text.to_owned(),
-        name: name.text.to_owned(),
+        heading: Msg::literal(CAST_WITH.text),
+        name: Msg::literal(name.text),
         casting: Some(cost.clone()),
     })
 }
@@ -71,8 +72,8 @@ pub(in crate::prompt) const IMPROVISE_CAPTION: [Worded; 2] = [
 pub(in crate::prompt) fn improvise_caption() -> WayCaption {
     let [heading, name] = IMPROVISE_CAPTION;
     WayCaption {
-        heading: heading.text.to_owned(),
-        name: name.text.to_owned(),
+        heading: Msg::literal(heading.text),
+        name: Msg::literal(name.text),
         casting: None,
     }
 }

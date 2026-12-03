@@ -498,7 +498,7 @@ fn a_fading_notice_pill_stays_under_a_stacked_prompt_button() {
             )],
             beryl_protocol::prompt::ShapeBody::Catalog {
                 entries: ["White", "Blue", "Black", "Red", "Green"]
-                    .map(str::to_owned)
+                    .map(beryl_messages::Msg::literal)
                     .to_vec(),
                 mana: None,
                 chosen: None,

@@ -3,6 +3,7 @@
 //! session that is no longer in progress. The app's commands and the CLI's fixture recorder
 //! both drive games through it.
 
+use beryl_messages::Msg;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -40,10 +41,10 @@ pub fn start_game(deck: &str, opponent: &str, seed: u64) -> Result<StartGame, Se
             .map(|choice| choice.key)
             .collect();
         SessionError::Deck {
-            reason: format!(
+            reason: Msg::literal(format!(
                 "no deck is named {deck:?}; the decks are {}",
                 keys.join(", ")
-            ),
+            )),
         }
     })?;
     let list: Vec<(u8, String)> = named
