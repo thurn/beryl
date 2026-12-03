@@ -1,7 +1,8 @@
 //! An ordinary flake with a known command quarantines its check and joins the pending
 //! investigation batch.
-//! Always-set checks stay on. When several checks flake in one command, the machine gets a
-//! separate ticket and every check in that command stays on.
+//! Always-set checks stay on. When several checks flake in one command, or many fail on its first
+//! try, the machine gets a separate ticket and every check in that command stays on. A flake whose
+//! failed try was ended by a signal or a cancellation is kept but counts toward nothing.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -15,7 +16,7 @@ use ignite_core::protocol::tickets::{TicketFields, TicketType};
 use ignite_core::time::Timestamp;
 use ignite_store::Result;
 use ignite_store::hub::check_state;
-use ignite_store::hub::checks::{self, MACHINE_FAULT_CHECKS};
+use ignite_store::hub::checks;
 use ignite_store::hub::{flaky_triage, meta};
 
 use super::filing::{self, Filed, Filing, UPKEEP};
@@ -235,18 +236,20 @@ fn reference(report: &FlakyEvidence) -> String {
     format!("{}@{}:{}", report.check, report.commit, report.hash)
 }
 
-/// One P1 ticket per command in which [`MACHINE_FAULT_CHECKS`] or more checks flaked and whose
-/// records have no ticket yet. Repeats on the same machine comment on its open ticket.
+/// One P1 ticket per command in which [`checks::MACHINE_FAULT_CHECKS`] or more checks flaked, or failed
+/// on the first try, and whose records have no ticket yet. Interrupted records take no part.
+/// Repeats on the same machine comment on its open ticket.
 fn machine_faults(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
     let commands: Vec<String> = {
-        let mut select = conn.prepare(
-            "SELECT command FROM flaky WHERE command != ''
+        let mut select = conn.prepare(&format!(
+            "SELECT command FROM flaky WHERE command != '' AND interrupted = 0
              GROUP BY command
-             HAVING COUNT(DISTINCT check_name) >= ?1 AND COUNT(*) > COUNT(filed)
+             HAVING ({}) AND COUNT(*) > COUNT(filed)
              ORDER BY MIN(at)",
-        )?;
+            checks::machine_fault_having()
+        ))?;
         select
-            .query_map(params![MACHINE_FAULT_CHECKS], |row| row.get(0))?
+            .query_map([], |row| row.get(0))?
             .collect::<rusqlite::Result<_>>()?
     };
     let mut filed = Vec::new();
@@ -256,15 +259,36 @@ fn machine_faults(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
             continue;
         };
         let name = machines::name(conn, first.machine.as_str())?;
-        let mut names: Vec<&str> = records.iter().map(|e| e.check.as_str()).collect();
+        let mut names: Vec<&str> = records
+            .iter()
+            .filter(|e| !e.interrupted)
+            .map(|e| e.check.as_str())
+            .collect();
         names.sort_unstable();
         names.dedup();
+        let first_try_failures = records
+            .iter()
+            .filter(|e| !e.interrupted)
+            .map(|e| e.failed_in_command as usize)
+            .max()
+            .unwrap_or(0);
+        let what = if first_try_failures > names.len() {
+            format!(
+                "{first_try_failures} checks failed on the first try of one command, and {} of them then \
+                 passed at once on the same inputs,",
+                names.len()
+            )
+        } else {
+            format!(
+                "{} checks failed and then passed at once on the same inputs in one command",
+                names.len()
+            )
+        };
         let body = format!(
-            "{} checks failed and then passed at once on the same inputs in one command on \
-             {name} ({}), at commit {}. That many at once is a fault of the machine, such as a \
-             full disk or a stuck browser page, so none of these records counts toward \
-             switching a check off.\n\nchecks: {}\n\noutput (last {OUTPUT_LINES} lines):\n{}",
-            names.len(),
+            "{what} on {name} ({}), at commit {}. That many at once is a fault of the machine \
+             or its build, such as a full disk or a stuck browser page, so none of these \
+             records counts toward switching a check off.\n\nchecks: {}\n\noutput (last \
+             {OUTPUT_LINES} lines):\n{}",
             first.machine,
             first.commit,
             names.join(", "),

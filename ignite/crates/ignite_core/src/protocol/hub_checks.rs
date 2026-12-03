@@ -100,6 +100,14 @@ pub struct FlakyReport {
     /// The last lines of the failed run's output.
     #[serde(default)]
     pub output: String,
+    /// The failed try was ended by a signal or a cancellation, not by the check failing, so the
+    /// record says nothing about the check. The hub keeps it but counts it toward nothing.
+    #[serde(default)]
+    pub interrupted: bool,
+    /// How many checks failed on the first try of the command, whether or not they passed on
+    /// retry. When many fail at once the cause is the machine or the build, not the checks.
+    #[serde(default)]
+    pub failed_in_command: u32,
 }
 
 /// A saved flake returned by `GET /checks/flaky/evidence` for its filing ticket.
@@ -114,6 +122,10 @@ pub struct FlakyEvidence {
     pub always: bool,
     pub command: String,
     pub output: String,
+    #[serde(default)]
+    pub interrupted: bool,
+    #[serde(default)]
+    pub failed_in_command: u32,
 }
 
 /// What the files in a check's fix changed.

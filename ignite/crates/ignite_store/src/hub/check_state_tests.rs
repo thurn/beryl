@@ -32,6 +32,8 @@ fn flaky(conn: &rusqlite::Connection, check: &str, commit: &str, command: &str, 
         always: false,
         command: command.to_owned(),
         output: String::new(),
+        interrupted: false,
+        failed_in_command: 0,
     };
     checks::record_flaky(conn, &report, day(at)).unwrap();
 }

@@ -368,10 +368,20 @@ fn family_areas(
     Ok((all_runs, all_failures, by_check))
 }
 
-/// When this many different checks flaked in one command run, the cause is the machine, such
-/// as a full disk or a stuck browser page, and none of those records counts toward switching a
-/// check off.
+/// When this many different checks flaked in one command run, or failed on its first try, the
+/// cause is the machine or its build, such as a full disk or a stuck browser page, and none of
+/// those records counts toward switching a check off.
 pub const MACHINE_FAULT_CHECKS: i64 = 3;
+
+/// The SQL condition on a group of a command's `flaky` rows (grouped by `command`) for the command
+/// to be a fault of the machine: [`MACHINE_FAULT_CHECKS`] or more checks flaked in it, or that
+/// many failed on its first try even if fewer passed on retry.
+pub fn machine_fault_having() -> String {
+    format!(
+        "COUNT(DISTINCT check_name) >= {MACHINE_FAULT_CHECKS} \
+         OR MAX(failed_in_command) >= {MACHINE_FAULT_CHECKS}"
+    )
+}
 
 /// The SQL condition on a `flaky` row for it to count toward switching its check off. Only
 /// reports with a command ID can tell a check flake from a batch on a faulty machine. Imported
@@ -384,12 +394,15 @@ pub fn counting_flaky() -> String {
 }
 
 /// The SQL condition on a `flaky` row for it to be about its own check rather than about the
-/// machine: it is not from a command in which [`MACHINE_FAULT_CHECKS`] or more checks flaked.
+/// machine: its failed try was not interrupted by a signal or a cancellation, and it is not
+/// from a command that [`machine_fault_having`] blames on the machine. Interrupted rows take no
+/// part in that judgement either.
 pub fn not_machine_fault() -> String {
     format!(
-        "(command = '' OR command NOT IN (
-           SELECT command FROM flaky WHERE command != ''
-           GROUP BY command HAVING COUNT(DISTINCT check_name) >= {MACHINE_FAULT_CHECKS}))"
+        "interrupted = 0 AND (command = '' OR command NOT IN (
+           SELECT command FROM flaky WHERE command != '' AND interrupted = 0
+           GROUP BY command HAVING {}))",
+        machine_fault_having()
     )
 }
 
@@ -397,8 +410,9 @@ pub fn not_machine_fault() -> String {
 /// Reporting the same (check, hash, commit) again changes nothing.
 pub fn record_flaky(conn: &Connection, report: &FlakyReport, now: Timestamp) -> Result<()> {
     conn.execute(
-        "INSERT OR IGNORE INTO flaky (check_name, hash, commit_sha, machine, at, always, command, output)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        "INSERT OR IGNORE INTO flaky (check_name, hash, commit_sha, machine, at, always, command,
+                                      output, interrupted, failed_in_command)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         params![
             report.check.as_str(),
             report.hash.as_str(),
@@ -408,6 +422,8 @@ pub fn record_flaky(conn: &Connection, report: &FlakyReport, now: Timestamp) -> 
             report.always,
             report.command,
             report.output,
+            report.interrupted,
+            report.failed_in_command,
         ],
     )?;
     Ok(())
@@ -460,7 +476,8 @@ fn flaky_evidence(
     args: impl rusqlite::Params,
 ) -> Result<Vec<FlakyEvidence>> {
     let mut query = conn.prepare_cached(&format!(
-        "SELECT check_name, hash, commit_sha, machine, at, always, command, output
+        "SELECT check_name, hash, commit_sha, machine, at, always, command, output, interrupted,
+                failed_in_command
          FROM flaky WHERE {condition} ORDER BY at, check_name, commit_sha, hash"
     ))?;
     let rows = query.query_map(args, |row| {
@@ -473,10 +490,12 @@ fn flaky_evidence(
             row.get(5)?,
             row.get(6)?,
             row.get(7)?,
+            row.get(8)?,
+            row.get(9)?,
         ))
     })?;
     rows.map(|row| {
-        let (check, hash, commit, machine, at, always, command, output) = row?;
+        let (check, hash, commit, machine, at, always, command, output, interrupted, failed) = row?;
         Ok(FlakyEvidence {
             check,
             hash,
@@ -486,6 +505,8 @@ fn flaky_evidence(
             always,
             command,
             output,
+            interrupted,
+            failed_in_command: failed,
         })
     })
     .collect()

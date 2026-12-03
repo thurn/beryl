@@ -9,12 +9,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use ignite_core::ids::{CheckName, Commit, RecordId};
 use ignite_core::manifest::{Adapter, Family};
-use ignite_core::protocol::hub::{
-    CachedResult, FlakyReport, IncompleteReason, NewResult, ResultCost,
-};
+use ignite_core::protocol::hub::{CachedResult, IncompleteReason, NewResult, ResultCost};
 use ignite_core::protocol::{Class, Outcome, Usage};
 use ignite_core::traits::{BuildFor, CommandSpec, Error, Reserve, RunResult};
 
+use super::flaky::{self, FirstTry};
 use super::prepare::moved_inputs;
 use super::units::CompileSpan;
 use crate::build::repair;
@@ -165,8 +164,9 @@ impl Checks {
             }
         };
         run.ran += u32::try_from(pending.len()).unwrap_or(u32::MAX);
-        let finals = self.attempts(ctx, tree, name, family, pending, options, run, stop);
-        self.settle(ctx, tree, family, finals, run);
+        let (finals, first_tries) =
+            self.attempts(ctx, tree, name, family, pending, options, run, stop);
+        self.settle(ctx, tree, family, finals, &first_tries, run);
     }
 
     /// Runs `pending` until each has a verdict: a failure runs once more at once, and a check
@@ -174,7 +174,8 @@ impl Checks {
     /// machine, and every check a hung command left unreported, is incomplete at once, because
     /// running it again here would end the same way. With `stop`, once a failure is confirmed
     /// by its rerun the flag is raised, and once it is raised, here or by another family, the
-    /// checks still waiting for a run are left unanswered and counted in `run.skipped`.
+    /// checks still waiting for a run are left unanswered and counted in `run.skipped`. Also
+    /// returns what the try in which each check first failed said (see [`FirstTry`]).
     #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
     pub(super) fn attempts(
         &self,
@@ -186,10 +187,11 @@ impl Checks {
         options: &RunOptions,
         run: &mut CheckRun,
         stop: Option<&AtomicBool>,
-    ) -> Vec<Final> {
+    ) -> (Vec<Final>, BTreeMap<CheckName, FirstTry>) {
         // A first failure, with its run's output and record.
         let mut failed: BTreeMap<CheckName, (Reported, PathBuf, Option<RecordId>)> =
             BTreeMap::new();
+        let mut first_tries: BTreeMap<CheckName, FirstTry> = BTreeMap::new();
         let mut tries: BTreeMap<CheckName, u32> = BTreeMap::new();
         // What each check's runs have cost so far: an equal share of every run it was in.
         let mut costs: BTreeMap<CheckName, ResultCost> = BTreeMap::new();
@@ -257,6 +259,9 @@ impl Checks {
                 break;
             }
             let mut judged = output.hung;
+            // A signal that ended the whole command ended every check that failed in it.
+            let killed = output.exit.is_none() && !output.hung;
+            let failed_in_command = flaky::failed_checks(&reported);
             let mut again = Vec::new();
             let shares = pending.len();
             for keyed in pending {
@@ -321,6 +326,14 @@ impl Checks {
                     }
                     Some((Outcome::Fail, _)) => {
                         let report = report.cloned().unwrap_or_else(|| unreachable!());
+                        let interrupted = report.interrupted || killed;
+                        first_tries.insert(
+                            check.clone(),
+                            FirstTry {
+                                interrupted,
+                                failed_in_command,
+                            },
+                        );
                         failed.insert(check, (report, output.output.clone(), record));
                         again.push(keyed);
                         judged = true;
@@ -386,20 +399,18 @@ impl Checks {
                 stop.store(true, Ordering::SeqCst);
             }
         }
-        finals
+        (finals, first_tries)
     }
 
-    /// Stores passes and failures, reports flaky checks and adds every outcome to `run`.
-    ///
-    /// A flaky report names its command by the machine and the path of the failed run's saved
-    /// output, which is the same for every check that failed in that run, so the hub can tell
-    /// one fault of the machine that made many checks flake from flaky checks.
+    /// Stores passes and failures, reports flaky checks (see [`flaky::report`]) with what
+    /// `first_tries` says of their failed try, and adds every outcome to `run`.
     pub(super) fn settle(
         &self,
         ctx: &Context,
         tree: &OpenTree,
         family: &Family,
         mut finals: Vec<Final>,
+        first_tries: &BTreeMap<CheckName, FirstTry>,
         run: &mut CheckRun,
     ) {
         let mut stored = Vec::new();
@@ -445,17 +456,16 @@ impl Checks {
                 }
                 Outcome::Flaky => {
                     if let Ok(commit) = self.trees.head(&tree.path) {
-                        flaky.push(FlakyReport {
-                            check: keyed.key.check.clone(),
-                            hash: keyed.key.hash.clone(),
+                        let first = first_tries.get(&keyed.key.check).copied();
+                        let first = first.unwrap_or_default();
+                        flaky.push(flaky::report(
+                            ctx,
                             commit,
-                            machine: ctx.machine.clone(),
-                            always: family.always,
-                            command: output.as_ref().map_or_else(String::new, |o| {
-                                format!("{}:{}", ctx.machine, o.display())
-                            }),
-                            output: output.as_deref().map(output_tail).unwrap_or_default(),
-                        });
+                            &keyed,
+                            family,
+                            output.as_deref(),
+                            first,
+                        ));
                     }
                 }
                 Outcome::Incomplete => {}
@@ -766,16 +776,6 @@ fn build_failure(reported: &[Reported], output: &RunResult) -> Option<repair::Co
         .iter()
         .any(|r| matches!(r.outcome, Outcome::Pass | Outcome::Fail | Outcome::Flaky));
     repair::run_failure(ran, output)
-}
-
-/// How many lines of a failed run's output a flaky report carries.
-const FLAKY_OUTPUT_LINES: usize = 40;
-
-/// The last lines of a saved output; empty if it cannot be read.
-fn output_tail(path: &Path) -> String {
-    let text = fs::read_to_string(path).unwrap_or_default();
-    let lines: Vec<&str> = text.lines().collect();
-    lines[lines.len().saturating_sub(FLAKY_OUTPUT_LINES)..].join("\n")
 }
 
 /// The two commands of a family, as pass times name them.

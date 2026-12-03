@@ -162,6 +162,8 @@ fn closing_a_flaky_ticket_by_batch_records_each_grouped_check_once() {
                 always: true,
                 command: format!("m-1:{commit}"),
                 output: "flaked".to_owned(),
+                interrupted: false,
+                failed_in_command: 0,
             };
             checks::record_flaky(&conn, &report, start()).unwrap();
         }
@@ -202,6 +204,8 @@ fn an_ordinary_batch_records_outcomes_only_on_the_repair_ticket() {
             always: false,
             command: "m-1:run-1".to_owned(),
             output: "flaked".to_owned(),
+            interrupted: false,
+            failed_in_command: 0,
         };
         checks::register(&conn, check).unwrap();
         checks::record_flaky(&conn, &report, start()).unwrap();

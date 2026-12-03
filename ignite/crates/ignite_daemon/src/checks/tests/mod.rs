@@ -7,6 +7,7 @@ mod concurrency;
 mod costs;
 mod express;
 mod fail_fast;
+mod flaky;
 mod hardening;
 mod listings;
 mod named;

@@ -438,6 +438,11 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("fix_outcome_harness.sql"),
         code: None,
     },
+    Migration {
+        version: 74,
+        sql: include_str!("flaky_interrupted.sql"),
+        code: None,
+    },
 ];
 
 /// The size, in bytes, the hub's write-ahead log is cut back to after a checkpoint. Without a

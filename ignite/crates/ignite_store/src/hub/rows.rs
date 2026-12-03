@@ -219,6 +219,11 @@ crate::tables! {
         output: String,
         /// The ticket filed for this record; a filed record no longer counts.
         filed: Option<String>,
+        /// 1 when the failed try was ended by a signal or a cancellation; such a record counts
+        /// toward nothing.
+        interrupted: i64,
+        /// How many checks failed on the first try of the command.
+        failed_in_command: i64,
     }
 
     Regression = "regressions" {

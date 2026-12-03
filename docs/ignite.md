@@ -3672,8 +3672,14 @@ soon as the evidence is in, without waiting for an agent.
   temporary path, a download. The hub files a P1 ticket to fix the step, also
   one per family.
 - A flaky record does not count toward switching a check off when three or more
-  unrelated checks flaked in the same command. That is one fault of the machine,
-  such as a full disk, and it gets one ticket.
+  unrelated checks flaked in the same command, or when three or more failed on
+  that command's first try, even if fewer of them passed when run again. That is
+  one fault of the machine or its build, such as a full disk, and it gets one
+  ticket.
+- A flaky record whose failed try was ended by a signal or a cancellation, such
+  as a test that cargo-nextest reports as `SIGTERM` when its run is cancelled,
+  is kept but counts toward nothing: it switches no check off, joins no ticket
+  and takes no part in the machine-fault count.
 - Checks that run outside the landing gate may get few cores. Each command is
   told its class. A check that waits on a slow tool needs a hang limit that
   allows for the cores it receives.

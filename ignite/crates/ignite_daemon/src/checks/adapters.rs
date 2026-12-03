@@ -91,6 +91,9 @@ pub struct Reported {
     pub message: Option<String>,
     /// Why an `incomplete` check has no verdict, if the command said.
     pub reason: Option<IncompleteReason>,
+    /// A failure the command blamed on a signal from outside the check, such as the SIGTERM
+    /// that cancels a whole cargo-nextest run, rather than on the check itself.
+    pub interrupted: bool,
 }
 
 /// A command as arguments: split on whitespace.
@@ -299,6 +302,7 @@ fn parsed_results(text: &str) -> (Vec<Reported>, Option<CheckName>) {
                 line.message
             },
             reason: if unfinished { None } else { line.reason },
+            interrupted: false,
         });
     }
     (reported, last)
@@ -371,9 +375,11 @@ pub fn nextest_list(text: &str, family: &str) -> Option<Vec<Listed>> {
 }
 
 /// The outcomes in cargo-nextest's libtest JSON for the tests in `listed`. A test that started
-/// and never finished is not reported.
+/// and never finished is not reported. A failed test that nextest's own status lines say a
+/// signal from outside ended is marked `interrupted` (see [`killed_from_outside`]).
 pub fn nextest_results(text: &str, listed: &[Listed]) -> Vec<Reported> {
     let mut reported = Vec::new();
+    let killed = killed_from_outside(text);
     for event in text
         .lines()
         .filter_map(|line| serde_json::from_str::<Value>(line.trim()).ok())
@@ -401,15 +407,40 @@ pub fn nextest_results(text: &str, listed: &[Listed]) -> Vec<Reported> {
             Outcome::Fail => panic_location(event["stdout"].as_str().unwrap_or_default()),
             _ => (None, None),
         };
+        let interrupted = outcome == Outcome::Fail
+            && found.target.as_ref().is_some_and(|t| {
+                let name = format!(" {} {}", t.binary_id, t.test);
+                killed.iter().any(|line| line.ends_with(&name))
+            });
         reported.push(Reported {
             check: found.check.clone(),
             outcome,
             at,
             message,
             reason: None,
+            interrupted,
         });
     }
     reported
+}
+
+/// The signals that come from outside a test: a cancelled run, a stopped verb or a killed
+/// process group. A crash such as `SIGSEGV` or `SIGABRT` is the test's own failure.
+const OUTSIDE_SIGNALS: [&str; 5] = ["SIGTERM", "SIGKILL", "SIGINT", "SIGHUP", "SIGQUIT"];
+
+/// cargo-nextest's status lines for tests that a signal from outside ended, trimmed, such as
+/// `SIGTERM [   0.036s] ( 890/1376) render::all frames::a_shake`. Each ends with the
+/// test's binary ID and name. Its libtest JSON reports such a test as an ordinary failure.
+fn killed_from_outside(text: &str) -> Vec<&str> {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| {
+            OUTSIDE_SIGNALS.iter().any(|signal| {
+                line.strip_prefix(signal)
+                    .is_some_and(|rest| rest.trim_start().starts_with('['))
+            })
+        })
+        .collect()
 }
 
 /// The file and line of the first panic in a test's output, and the two lines after it.
@@ -603,6 +634,32 @@ mod tests {
         assert_eq!(reported[0].check.as_str(), "rust:core::ids::tests::a");
         assert_eq!(reported[0].at.as_deref(), Some("src/ids.rs:88"));
         assert_eq!(reported[0].message.as_deref(), Some("left: 14  right: 12"));
+    }
+
+    /// A run cancelled by SIGTERM reports the test it killed as failed in its JSON; only the
+    /// status line says a signal ended it. A test that failed on its own in the same run is not
+    /// marked.
+    #[test]
+    fn nextest_marks_a_test_a_signal_killed_as_interrupted() {
+        let output = r#"{"type":"test","event":"failed","name":"core::core$ids::tests::a","stdout":"test a ... \n"}
+{"type":"test","event":"failed","name":"cli::cli$runs","stdout":"thread 'runs' panicked at src/cli.rs:9:5:\nno\n"}
+  Cancelling due to signal: 1 test still running
+     SIGTERM [   0.036s] ( 890/1376) core ids::tests::a
+        FAIL [   0.033s] ( 154/1376) cli::cli runs
+warning: 486/1376 tests were not run due to signal
+"#;
+        let reported = nextest_results(output, &listing());
+        let interrupted: Vec<(&str, bool)> = reported
+            .iter()
+            .map(|r| (r.check.as_str(), r.interrupted))
+            .collect();
+        assert_eq!(
+            interrupted,
+            [
+                ("rust:core::ids::tests::a", true),
+                ("rust:cli::cli::runs", false)
+            ]
+        );
     }
 
     #[test]

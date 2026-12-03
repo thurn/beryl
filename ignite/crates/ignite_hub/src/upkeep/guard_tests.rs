@@ -32,6 +32,8 @@ pub(super) fn flaky(check: &str, commit: &str, command: &str) -> FlakyReport {
         always: false,
         command: command.to_owned(),
         output: format!("{check} failed in {command}"),
+        interrupted: false,
+        failed_in_command: 0,
     }
 }
 
@@ -138,6 +140,79 @@ fn many_checks_flaking_in_one_command_switch_none_off_and_file_one_machine_ticke
     assert_eq!(check_state(&conn, "ui:b"), "on");
     assert_eq!(check_state(&conn, "rust:c"), "on");
     assert_eq!(all_tickets(&conn, clock.now()).len(), 2);
+}
+
+/// A check that nextest's SIGTERM killed mid-run "failed" and then passed. The record is kept,
+/// but it switches nothing off, joins no triage batch and files no ticket.
+#[test]
+fn an_interrupted_flake_is_kept_and_counts_toward_nothing() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let mut upkeep = Upkeep::new(None).unwrap();
+    list_check(&mut conn, "ui:a");
+
+    let report = FlakyReport {
+        interrupted: true,
+        ..flaky("ui:a", "aaaa", "m-1:run-1")
+    };
+    checks::record_flaky(&conn, &report, clock.now()).unwrap();
+    let pass = upkeep.pass(&mut conn, clock.now()).unwrap();
+    assert!(pass.checks_switched_off.is_empty());
+    assert!(pass.tickets_filed.is_empty());
+    assert_eq!(check_state(&conn, "ui:a"), "on");
+    assert!(checks::pending_flakes(&conn).unwrap().is_empty());
+    let kept = checks::command_flakes(&conn, "m-1:run-1").unwrap();
+    assert_eq!(kept.len(), 1);
+    assert!(kept[0].interrupted);
+}
+
+/// A broken run failed 27 checks at once and only one passed on retry. That one flake is filed
+/// as a fault of the machine, not as evidence against its check.
+#[test]
+fn one_flake_from_a_command_where_many_checks_failed_is_a_machine_fault() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let mut upkeep = Upkeep::new(None).unwrap();
+    register(&conn, "m-1", "jarvis", Os::Macos, clock.now());
+    list_check(&mut conn, "ui:a");
+
+    let report = FlakyReport {
+        failed_in_command: 27,
+        ..flaky("ui:a", "aaaa", "m-1:run-1")
+    };
+    checks::record_flaky(&conn, &report, clock.now()).unwrap();
+    let pass = upkeep.pass(&mut conn, clock.now()).unwrap();
+    assert!(pass.checks_switched_off.is_empty());
+    assert_eq!(check_state(&conn, "ui:a"), "on");
+    assert_eq!(pass.tickets_filed.len(), 1);
+    let machine = ticket(&conn, &pass.tickets_filed[0]);
+    assert!(machine.labels.contains(&"machine:jarvis".to_owned()));
+    assert!(
+        machine.body.contains("27 checks failed on the first try"),
+        "{}",
+        machine.body
+    );
+    assert!(checks::pending_flakes(&conn).unwrap().is_empty());
+}
+
+/// A daemon from before the interrupted and failed-in-command fields still has its reports read,
+/// as ordinary flakes.
+#[test]
+fn a_flaky_report_without_the_newer_fields_still_parses() {
+    let old = serde_json::json!({
+        "check": "ui:a",
+        "hash": "1".repeat(64),
+        "commit": "aaaa",
+        "machine": "m-1",
+        "command": "m-1:run-1",
+        "output": "failed",
+    });
+    let report: FlakyReport = serde_json::from_value(old).unwrap();
+    let expected = FlakyReport {
+        output: "failed".to_owned(),
+        ..flaky("ui:a", "aaaa", "m-1:run-1")
+    };
+    assert_eq!(report, expected);
 }
 
 #[test]
