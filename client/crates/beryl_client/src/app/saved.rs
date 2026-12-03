@@ -2,7 +2,7 @@
 
 use app_client::Failure;
 
-use crate::options::Options;
+use crate::options::{Options, Window};
 use crate::settings::{self, Saver};
 use app_client::settings::Settings;
 
@@ -18,6 +18,19 @@ pub(super) fn player_settings(
         settings.get_or_insert_default().graphics = graphics;
     }
     (settings, saver, failure)
+}
+
+/// The window a run opens: `--window` when it was given, and otherwise the saved Full Screen
+/// setting (Windowed is `Foreground`). A run that has no saved settings (`--agent`, `--replay`,
+/// no data folder) opens in full screen. An explicit `--window` changes nothing that is saved.
+pub fn window_of(options: &Options, settings: Option<&Settings>) -> Window {
+    options.window.unwrap_or_else(|| {
+        Window::saved(
+            settings
+                .map(|settings| settings.window_mode)
+                .unwrap_or_default(),
+        )
+    })
 }
 
 /// The player's saved settings and the writer of their changes, in a live game the viewer

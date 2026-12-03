@@ -6,7 +6,7 @@ use game_hud::hud::steps;
 
 use super::Client;
 use crate::command::{Request, SessionCommand};
-use crate::settings::Setting;
+use crate::settings::{Setting, WindowMode};
 
 impl Client {
     /// Changes a setting, asks the host to save the settings, and tells it the sound levels
@@ -52,6 +52,20 @@ impl Client {
             | Setting::FontScale(_)
             | Setting::ReduceMotion(_)
             | Setting::Colourblind(_) => {}
+        }
+    }
+
+    /// The host's window changed between full screen and a window by a key: the setting
+    /// follows it, and is saved as for any other change. A window already in that mode asks
+    /// nothing.
+    pub(super) fn window_mode_followed(&mut self, fullscreen: bool) {
+        let mode = if fullscreen {
+            WindowMode::Fullscreen
+        } else {
+            WindowMode::Windowed
+        };
+        if self.settings.window_mode != mode {
+            self.set(Setting::WindowMode(mode));
         }
     }
 

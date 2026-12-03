@@ -457,3 +457,18 @@ fn each_automatic_choice_is_sent_to_the_session_with_the_stops() {
         }
     }
 }
+
+#[test]
+fn a_key_that_changes_the_window_saves_the_new_mode() {
+    use app_client::settings::WindowMode;
+    let mut client = in_game();
+    client.handle(Input::Device(DeviceInput::Fullscreen(false)));
+    let settings = saved(&mut client).expect("a save");
+    assert_eq!(settings.window_mode, WindowMode::Windowed);
+    client.handle(Input::Device(DeviceInput::Fullscreen(true)));
+    let settings = saved(&mut client).expect("a save");
+    assert_eq!(settings.window_mode, WindowMode::Fullscreen);
+    // A window already in the saved mode asks for no save.
+    client.handle(Input::Device(DeviceInput::Fullscreen(true)));
+    assert!(saved(&mut client).is_none());
+}

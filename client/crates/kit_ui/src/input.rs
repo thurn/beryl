@@ -364,6 +364,9 @@ pub enum Input {
     Platform {
         mac: bool,
     },
+    /// The desktop host's window went to full screen (`true`) or to a window (`false`) by a
+    /// key, not by the settings sheet: the client changes the Full Screen setting to follow.
+    Fullscreen(bool),
     /// The visual tier to draw in.
     Tier(Tier),
 }

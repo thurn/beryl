@@ -39,7 +39,9 @@ use crate::session::{self, Live};
 /// written.
 pub fn run(options: &Options) -> Result<Finished, String> {
     let pause_at = pause_at(options)?;
-    let run = game::run_of(options, pause_at);
+    let (settings, saver, unread) = saved::player_settings(options);
+    let window = saved::window_of(options, settings.as_ref());
+    let run = game::run_of(options, window, pause_at);
     // Started before the host, from the main thread, and stopped when the run ends.
     let _load = options
         .load
@@ -51,14 +53,14 @@ pub fn run(options: &Options) -> Result<Finished, String> {
         .map(crate::options::drive_script)
         .transpose()?;
     let slow_gpu = options.slow_gpu.unwrap_or_default();
-    let (settings, saver, unread) = saved::player_settings(options);
     let telemetry = telemetry::Hooks::for_run(options, settings.as_ref());
     let data = crate::data::embedded()?;
     #[cfg(feature = "tools")]
     let (data, reload) = crate::data::initial(data, options.watch);
     let (setup, tier) = crate::tier::setup(settings.as_ref(), options.probe, Arc::clone(&data));
-    let audio = Audio::start_with(options.window == Window::None, settings.as_ref());
+    let audio = Audio::start_with(window == Window::None, settings.as_ref());
     let log = Rc::new(RefCell::new(None));
+    let saver_present = saver.is_some();
     let mut feed = AppFeed {
         source: None,
         log: Rc::clone(&log),
@@ -92,7 +94,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
         Ok(names) => client.handle(Input::Recordings(names)),
         Err(error) => eprintln!("beryl: the testing screen has no recordings: {error}"),
     }
-    let hosted = match options.window {
+    let hosted = match window {
         Window::None => {
             let host = Windowless::new(WindowlessOptions {
                 size: SIZE,
@@ -123,7 +125,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
             not(any(target_os = "ios", target_os = "android"))
         ))]
         _ => {
-            let host = winit_host(options, pause_at, slow_gpu)?;
+            let host = winit_host(options, window, saver_present, pause_at, slow_gpu)?;
             #[cfg(feature = "tools")]
             let host = host.driven(drive);
             feed.attach(options, host.inbox())?;
@@ -136,7 +138,8 @@ pub fn run(options: &Options) -> Result<Finished, String> {
     finish_run(log, hosted)
 }
 
-/// The desktop window `options` ask for, which stops the clock at `pause_at` and adds
+/// The desktop window `options` ask for, opened as `window` says, following the saved Full
+/// Screen setting when `follow_saved_mode`, which stops the clock at `pause_at` and adds
 /// `slow_gpu` to each frame.
 #[cfg(all(
     feature = "winit-host",
@@ -144,16 +147,19 @@ pub fn run(options: &Options) -> Result<Finished, String> {
 ))]
 fn winit_host(
     options: &Options,
+    window: Window,
+    follow_saved_mode: bool,
     pause_at: Option<u64>,
     slow_gpu: std::time::Duration,
 ) -> Result<WinitHost, String> {
-    let mode = match options.window {
+    let mode = match window {
         Window::Background => WindowMode::Background,
         Window::Foreground => WindowMode::Foreground,
         _ => WindowMode::Fullscreen,
     };
     WinitHost::new(beryl_host::Options {
         mode,
+        follow_saved_mode,
         title: "Beryl".to_owned(),
         size: (f64::from(SIZE.width), f64::from(SIZE.height)),
         pause_at,

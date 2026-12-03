@@ -1,7 +1,7 @@
 //! Descriptions of an unattended game and its outcome for the frame log.
 
 use crate::frame_log::Run;
-use crate::options::Options;
+use crate::options::{Options, Window};
 use crate::places::{checkout, now_ms};
 use beryl_session::protocol::{LossReason, OutcomeView, Side, Stall};
 
@@ -28,12 +28,12 @@ pub(super) fn description(
 }
 
 /// What the frame log says of a run `options` describe, stopped at `pause_at`.
-pub(super) fn run_of(options: &Options, pause_at: Option<u64>) -> Run {
+pub(super) fn run_of(options: &Options, window: Window, pause_at: Option<u64>) -> Run {
     Run {
         checkout: checkout(),
         pid: std::process::id(),
         started_ms: now_ms(),
-        window: options.window.word().to_owned(),
+        window: window.word().to_owned(),
         display_hz: 0.0,
         adapter: String::new(),
         load: crate::load::averages(),

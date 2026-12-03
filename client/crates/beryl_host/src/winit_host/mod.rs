@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use app_client::Client;
 use app_client::Input;
+use app_client::command::Request;
 use beryl_render::Renderer;
 use kit_ui::input::Lifecycle;
 use winit::application::ApplicationHandler;
@@ -29,6 +30,7 @@ use crate::winit_screen::Screen;
 
 mod platform;
 mod request;
+mod saved_mode;
 
 use platform::{event_stamp, is_fullscreen, sample_pointer, set_fullscreen};
 use request::carry_out;
@@ -51,6 +53,10 @@ pub enum WindowMode {
 #[derive(Clone, Debug)]
 pub struct Options {
     pub mode: WindowMode,
+    /// Whether the window follows the saved Full Screen setting while it runs: set for a
+    /// person's run that has the player's saved settings, never for an agent's, a replay's or a
+    /// background window.
+    pub follow_saved_mode: bool,
     pub title: String,
     /// The window's size in logical points when it is not fullscreen.
     pub size: (f64, f64),
@@ -200,6 +206,9 @@ struct Running {
     translator: Translator,
     clipboard: Clipboard,
     fullscreen: bool,
+    /// The mode the window was last put in, when it follows the saved setting
+    /// (`Options::follow_saved_mode`).
+    applied_mode: Option<app_client::settings::WindowMode>,
 }
 
 /// Where ticks come from.
@@ -334,6 +343,9 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
             translator,
             clipboard: Clipboard::default(),
             fullscreen: is_fullscreen(&window),
+            applied_mode: (self.options.follow_saved_mode
+                && self.options.mode != WindowMode::Background)
+                .then(|| saved_mode::of_window(&window)),
             window,
         })
     }
@@ -388,6 +400,10 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
         let requests = tick.map(|_| Instant::now());
         if drawn.is_some() {
             while let Some(request) = running.frames.next_request() {
+                if let Request::SaveSettings(settings) = &request {
+                    saved_mode::follow(&running.window, &mut running.applied_mode, settings);
+                    running.fullscreen = is_fullscreen(&running.window);
+                }
                 if let Some(answer) = carry_out(&running.window, &mut running.clipboard, request) {
                     running.frames.handle(answer);
                 }
@@ -523,8 +539,9 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
                 let modifiers = running.translator.modifiers();
                 if is_fullscreen_key(*physical_key, modifiers.control, modifiers.command) {
                     if *state == ElementState::Pressed && !repeat {
-                        set_fullscreen(&running.window, !running.fullscreen);
+                        let told = saved_mode::toggled(&running.window, &mut running.applied_mode);
                         running.fullscreen = is_fullscreen(&running.window);
+                        running.frames.handle(told);
                     }
                     return;
                 }

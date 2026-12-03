@@ -297,3 +297,43 @@ fn replay_resumes_only_a_file_that_exists() {
     assert!(parse(&["--replay", path, "--fixture", "verbs-zones"], true).is_err());
     let _ = std::fs::remove_file(&file);
 }
+
+/// The window a run opens: `--window` only when it is given, and otherwise the saved Full
+/// Screen setting. The setting itself is never rewritten by the option.
+#[test]
+fn the_window_is_the_saved_mode_unless_the_option_is_given() {
+    use app_client::settings::{Settings, WindowMode};
+    use beryl_client::options::Window;
+    let parse = |words: &[&str]| {
+        let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
+        Options::parse(&words, true).expect("the options parse")
+    };
+    let saved = |mode| Settings {
+        window_mode: mode,
+        ..Settings::default()
+    };
+    let windowed = saved(WindowMode::Windowed);
+    let fullscreen = saved(WindowMode::Fullscreen);
+    let absent = parse(&[]);
+    assert_eq!(absent.window, None);
+    assert_eq!(
+        beryl_client::app::window_of(&absent, Some(&windowed)),
+        Window::Foreground
+    );
+    assert_eq!(
+        beryl_client::app::window_of(&absent, Some(&fullscreen)),
+        Window::Fullscreen
+    );
+    // With no saved settings, as for an agent's run, the run opens in full screen.
+    assert_eq!(
+        beryl_client::app::window_of(&absent, None),
+        Window::Fullscreen
+    );
+    let given = parse(&["--window", "fullscreen"]);
+    assert_eq!(
+        beryl_client::app::window_of(&given, Some(&windowed)),
+        Window::Fullscreen
+    );
+    // The option does not touch the settings it overrides.
+    assert_eq!(windowed.window_mode, WindowMode::Windowed);
+}

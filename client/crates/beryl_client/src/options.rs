@@ -23,6 +23,16 @@ pub enum Window {
 }
 
 impl Window {
+    /// The window a run without `--window` opens, given the saved Full Screen setting:
+    /// `Fullscreen`, or `Foreground` for Windowed. `Background` and `None` are never saved.
+    #[must_use]
+    pub fn saved(mode: app_client::settings::WindowMode) -> Self {
+        match mode {
+            app_client::settings::WindowMode::Fullscreen => Self::Fullscreen,
+            app_client::settings::WindowMode::Windowed => Self::Foreground,
+        }
+    }
+
     /// The word the command line and the frame log use for it.
     #[must_use]
     pub fn word(self) -> &'static str {
@@ -61,7 +71,9 @@ pub struct Options {
     pub pause_at: Option<String>,
     /// How long the run lasts before the app ends it.
     pub run_for: Option<Duration>,
-    pub window: Window,
+    /// What `--window` asked to open, or `None` when it was not given, so that a person's run
+    /// opens in the saved Full Screen mode (`Window::saved`).
+    pub window: Option<Window>,
     /// Physical pixels to a logical point in a run with no window (`--scale`): 2 on macOS, the
     /// scale of a Retina display, so that an agent's run draws text as the desktop app does
     /// there, and 1 elsewhere. A window takes its display's scale instead.
@@ -139,7 +151,7 @@ impl Options {
             table: None,
             pause_at: None,
             run_for: None,
-            window: Window::Fullscreen,
+            window: None,
             scale: WINDOWLESS_SCALE,
             drive: None,
             watch: false,
@@ -209,12 +221,12 @@ impl Options {
                 "--scale" => options.scale = scale(&value()?)?,
                 "--window" => {
                     let word = value()?;
-                    options.window = Window::from_word(&word).ok_or_else(|| {
+                    options.window = Some(Window::from_word(&word).ok_or_else(|| {
                         format!(
                             "--window {word}: a window is none, background, foreground or \
                              fullscreen"
                         )
-                    })?;
+                    })?);
                 }
                 _ => return Err(format!("{option} is not an option.\n{}", usage(tools))),
             }
@@ -273,7 +285,7 @@ fn existing_file(flag: &str, value: &str) -> Result<PathBuf, String> {
 pub fn usage(tools: bool) -> String {
     let mut lines = vec![
         "usage: beryl [options]",
-        "  --window none|background|foreground|fullscreen   what to open (fullscreen)",
+        "  --window none|background|foreground|fullscreen   what to open (the saved mode)",
         "  --for <duration>                                 end after this long (bare milliseconds or a unit)",
         "  --scale <1-4>                                    pixels per point with no window",
     ];
