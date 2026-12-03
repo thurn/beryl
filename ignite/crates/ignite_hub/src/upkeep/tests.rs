@@ -658,7 +658,11 @@ fn a_tip_that_waits_an_hour_files_no_ticket_for_a_silent_machine_but_silent_does
     let report = upkeep.pass(&mut conn, clock.now()).unwrap();
     assert!(except_silent(&conn, &report.tickets_filed).is_empty());
     for id in &report.tickets_filed {
-        assert!(!ticket(&conn, id).title.contains("has not reported for an hour"));
+        assert!(
+            !ticket(&conn, id)
+                .title
+                .contains("has not reported for an hour")
+        );
     }
     clock.advance(600.0);
     tips::seen(&conn, "ef01", clock.now()).unwrap();
