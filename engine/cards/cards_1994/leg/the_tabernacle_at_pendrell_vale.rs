@@ -7,20 +7,18 @@
 
 use crate::prelude::*;
 
-pub static CARD: CardDef = Printed::TheTabernacleAtPendrellVale
-    .abilities(&[Ability::static_ability(&LayerSpec {
-        affected: permanents(Filter::Types(Types::CREATURE)),
-        condition: None,
-        modifications: &[Modification::grant(0)],
-    })])
-    .grants(&[
-        Ability::triggered(&Trigger::step(TurnStep::Upkeep, Players::You)).effect(&unless_pays(
-            &destroy(this()),
-            you(),
-            ManaCost::generic(1),
-        )),
-    ])
-    .card();
+pub static CARD: CardDef =
+    Printed::TheTabernacleAtPendrellVale
+        .abilities(&[Ability::static_ability(&LayerSpec {
+            affected: permanents(Filter::Types(Types::CREATURE)),
+            condition: None,
+            modifications: &[Modification::grant(0)],
+        })])
+        .grants(&[
+            Ability::triggered(&Trigger::step(TurnStep::Upkeep, Players::You))
+                .effect(&unless_pays(&destroy(this()), you(), ManaCost::generic(1))),
+        ])
+        .card();
 
 #[cfg(feature = "scenarios")]
 pub mod scenarios {

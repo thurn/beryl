@@ -14,7 +14,11 @@ use crate::prelude::*;
 pub static CARD: CardDef = Printed::GlacialChasm
     .abilities(&[
         Ability::cumulative_upkeep(Cost::of_parts(&[CostPart::Life(2)])),
-        when_enters(&sacrifice_chosen(Players::You, Filter::Types(Types::LAND), 1)),
+        when_enters(&sacrifice_chosen(
+            Players::You,
+            Filter::Types(Types::LAND),
+            1,
+        )),
         Ability::rule_change(&RuleChange {
             players: Players::You,
             what: Governed::Attack {
