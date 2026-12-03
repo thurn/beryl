@@ -41,6 +41,9 @@ license = "Apache-2.0"
 beryl_protocol = { path = "../engine/crates/beryl_protocol" }
 # The message value that views carry in place of finished English.
 beryl_messages = { path = "../engine/crates/beryl_messages", features = ["serde"] }
+# The formatter that turns those messages into the player's text, in place of the client's own
+# English strings.
+beryl_words = { path = "../engine/crates/beryl_words" }
 # Stores a bounded track without initializing or cloning its unused segment slots.
 arrayvec = "0.7.8"
 # Lets the renderer upload draw records as bytes without hand-written unsafe casts.
@@ -48,7 +51,7 @@ bytemuck = { version = "1.25.2", features = ["derive"] }
 # Vector and matrix math for poses and the camera, in place of hand-written math.
 glam = "0.34.3"
 # Shapes and breaks text into lines without hand-written layout or system font discovery.
-parley = { version = "0.13.0", default-features = false, features = ["std"] }
+parley = { version = "0.14.0", default-features = false, features = ["std"] }
 # Lays out text and 2D regions as flexbox and grid, in place of hand-written layout.
 taffy = "0.15.1"
 # Holds a script being compiled across frames beside the updates it borrows, without unsafe code.

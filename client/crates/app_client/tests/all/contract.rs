@@ -234,7 +234,7 @@ mod milestone_three {
 
     static FIELDS: Fields = Fields::new();
 
-    static WORDS: Words = Words;
+    static WORDS: std::sync::LazyLock<Words> = std::sync::LazyLock::new(Words::english);
 
     static ENTRIES: screens::TableEntries = screens::TableEntries::new();
 
@@ -420,6 +420,21 @@ mod milestone_three {
             find(frame, Role::Button, "Auto Pay");
             find(frame, Role::Button, "Cancel");
         }
+    }
+
+    #[test]
+    fn a_message_with_an_id_is_drawn_as_its_english_text() {
+        let mut client = client();
+        let mut shaped = prompt("");
+        shaped.title = beryl_messages::Msg::prompt_discard_cards(2);
+        client.handle(deciding(shaped));
+        let frame = client.frame(0);
+        find(frame, Role::Text, "Discard 2 cards.");
+        assert!(
+            !(frame.resolved.iter())
+                .any(|element| frame.name(element.name).contains("prompt-discard")),
+            "no element is named by the message's id"
+        );
     }
 
     #[test]

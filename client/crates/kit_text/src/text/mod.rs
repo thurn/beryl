@@ -20,9 +20,8 @@ use std::ops::Range;
 
 use parley::fontique::{Blob, Collection, CollectionOptions, SourceCache};
 use parley::{
-    FontContext, FontFamily, FontFamilyName, FontStyle, FontWeight, InlineBox, InlineBoxKind,
-    Layout, LayoutContext, LineHeight, PlainEditor, PositionedLayoutItem, StyleProperty,
-    VerticalAlign,
+    FontContext, FontFamily, FontFamilyName, FontStyle, FontWeight, InlineBox, Layout,
+    LayoutContext, LineHeight, PlainEditor, PositionedLayoutItem, StyleProperty, VerticalAlign,
 };
 
 use fonts::Font;
@@ -425,7 +424,6 @@ impl Text {
             shaped_symbols.push(shaped);
             boxes.push(InlineBox {
                 id: index as u64,
-                kind: InlineBoxKind::InFlow,
                 index: object,
                 width: em,
                 height: em,

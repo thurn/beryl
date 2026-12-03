@@ -320,6 +320,7 @@ dependencies = [
  "beryl_table",
  "beryl_table_session",
  "beryl_test_files",
+ "beryl_words",
  "beryl_workspace_hack",
  "ctrlc",
  "serde",

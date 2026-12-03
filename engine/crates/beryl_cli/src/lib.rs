@@ -36,6 +36,10 @@ pub mod workers;
 
 pub use catalog::Catalog;
 
+/// The English words the reports print a message in, shared by every report.
+pub(crate) static WORDS: std::sync::LazyLock<beryl_words::Words> =
+    std::sync::LazyLock::new(beryl_words::Words::english);
+
 /// Parses the value of `flag` as a number.
 pub fn number<T: std::str::FromStr>(flag: &str, v: &str) -> Result<T, String> {
     v.parse()

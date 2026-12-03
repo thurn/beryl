@@ -2,7 +2,6 @@
 
 use beryl_engine::card::{CardDef, Purpose};
 use beryl_scenario::{Action, Scenario};
-use beryl_session::prompt::MsgText;
 use beryl_session::protocol::{
     Candidate as Offer, Kind as Decision, PlayerView, Side, StackItem, Status,
 };
@@ -13,7 +12,7 @@ use super::definition::from_definition;
 use super::scenarios::{from_scenario, heading};
 use super::snapshot::snapshot;
 use super::{Candidate, Kind, leak, moment, timeless};
-use crate::Catalog;
+use crate::{Catalog, WORDS};
 
 /// A playable setup and the interaction it exposes to a reviewer.
 pub struct Checkpoint {
@@ -153,7 +152,7 @@ fn use_cast_before_counter(
     checkpoint.actions = decision
         .candidates
         .iter()
-        .map(|c| MsgText(&c.label).to_string())
+        .map(|c| WORDS.format(&c.label))
         .collect();
 }
 
@@ -235,7 +234,7 @@ fn review_example(
                 Offer::No if !d.prompt.words.no.is_empty() => &d.prompt.words.no,
                 _ => &c.label,
             })
-            .map(|label| MsgText(label).to_string())
+            .map(|label| WORDS.format(label))
             .collect()
     });
     let key = if card_is_asking {
@@ -285,7 +284,7 @@ fn review_choice_key(
 fn review_prompt(d: &beryl_session::protocol::DecisionView) -> String {
     // The prompt's own title, or for one that has none its purpose.
     if !d.prompt.title.is_empty() {
-        return MsgText(&d.prompt.title).to_string();
+        return WORDS.format(&d.prompt.title);
     }
     let mut title = String::new();
     for (i, ch) in d.prompt.purpose.name().chars().enumerate() {

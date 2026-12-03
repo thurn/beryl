@@ -37,6 +37,7 @@ inputs = [
   "engine/crates/beryl_link/**",
   "engine/crates/beryl_link_iroh/**",
   "engine/crates/beryl_messages/**",
+  "engine/crates/beryl_words/**",
   "engine/crates/beryl_protocol/**",
   "engine/crates/beryl_rules/**",
   "engine/crates/beryl_scenario/**",

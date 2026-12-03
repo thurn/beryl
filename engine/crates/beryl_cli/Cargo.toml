@@ -23,6 +23,8 @@ beryl_session = { path = "../beryl_session" }
 beryl_table = { path = "../beryl_table" }
 # Runs the manual table and projects it onto the shared game-update event.
 beryl_table_session = { path = "../beryl_table_session" }
+# Formats the messages the spec reports print, in place of printing their ids and arguments.
+beryl_words = { path = "../beryl_words" }
 ctrlc = "3.5.2"
 serde = { version = "1.0.229", features = ["derive"] }
 # A search's rewards are logged and read back on resume: without exact float parsing a

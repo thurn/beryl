@@ -73,6 +73,9 @@ SCENE_DEPENDENCIES: set[str] = SCENE_CRATES | {
     "smallbox",  # Inline storage for action messages.
     "beryl_protocol",
     "beryl_messages",  # The message value views carry: plain data and serde, no clock, thread or file.
+    # Formats messages with the English it compiles in. It starts no thread and reads no clock;
+    # only `Words::load_folder` reads files, and no scene crate calls it.
+    "beryl_words",
     "beryl_card_records",  # Reads the embedded card store; no clock, thread or file.
     "bytemuck",
     "glam",
