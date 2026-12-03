@@ -376,7 +376,11 @@ mod tests {
         let held = writer
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .unwrap();
-        let found = lookup(&reader, std::slice::from_ref(&k), start().plus_seconds(60.0));
+        let found = lookup(
+            &reader,
+            std::slice::from_ref(&k),
+            start().plus_seconds(60.0),
+        );
         assert!(found.unwrap()[0].is_some());
         drop(held);
         let _ = std::fs::remove_dir_all(&dir);
