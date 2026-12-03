@@ -106,7 +106,7 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
 
     private static final String PASS = "beryl:pass";
     private static final String RESOLVE = "beryl:resolve";
-    private static final String STACK_SIZE = "beryl:stackSize:";
+    private static final String STACK = "beryl:stack:";
     private static final String OPTIONAL = "beryl:optional:";
     private static final String MANA_COLOR = "beryl:manaColor:";
     private static final String TAP = "beryl:tap:";
@@ -752,8 +752,11 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
                     pass(game);
                     return false;
                 }
-                if (action.getAction().startsWith(STACK_SIZE)) {
-                    if (game.getStack().size() > Integer.parseInt(action.getAction().substring(STACK_SIZE.length()))) {
+                if (action.getAction().startsWith(STACK)) {
+                    String[] counts = action.getAction().substring(STACK.length()).split("\t");
+                    long spells = game.getStack().stream().filter(Spell.class::isInstance).count();
+                    if (spells != Integer.parseInt(counts[0])
+                            || game.getStack().size() - spells != Integer.parseInt(counts[1])) {
                         pass(game);
                         return false;
                     }
@@ -863,14 +866,16 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
     }
 
     /**
-     * `player` passes priority while more than `size` objects are on the stack, then goes on
-     * to its next command. XMage runs a command as soon as its player holds priority, so a
-     * command that Beryl made once the objects above `size` had resolved would otherwise
-     * run while they were still there, for example casting Stifle at the first of two
-     * triggers that XMage lists before the one Beryl countered.
+     * `player` passes priority until the stack holds exactly `spells` spells and `abilities`
+     * other objects, then goes on to its next command. XMage runs a command as soon as its
+     * player holds priority, so a command that Beryl made at that stack would otherwise run
+     * earlier. A count of objects alone is not enough: with Uro cast, its spell alone on the
+     * stack has the size of one of its enter triggers alone, and Stifle, cast at the next
+     * priority with both triggers on the stack, could counter the draw trigger.
      */
-    protected void waitStackSize(int turn, PhaseStep step, TestPlayer player, int size) {
-        player.addAction(new PlayerAction("wait for stack size " + size, turn, step, STACK_SIZE + size));
+    protected void waitStack(int turn, PhaseStep step, TestPlayer player, int spells, int abilities) {
+        player.addAction(new PlayerAction("wait for " + spells + " spells and " + abilities + " abilities on the stack",
+                turn, step, STACK + spells + "\t" + abilities));
     }
 
     /** Passes until the named spell is on top, then passes to let it resolve. */

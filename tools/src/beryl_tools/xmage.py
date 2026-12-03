@@ -14,8 +14,8 @@ trace is what places each Beryl action as XMage commands:
   (`spellOnStack`), and one answering an ability with no spell on the stack waits for no
   spell to be there (`!spellOnStack`), or it would answer the spell that made the ability, such
   as Portable Hole's trigger. A spell that targets an ability also waits until the stack holds
-  no more objects than Beryl's did (`waitStackSize`), or it could target another ability above
-  it. `Resolve`, and passing priority over a non-empty stack, let one object resolve
+  as many spells and abilities as Beryl's did (`waitStack`), or it could target another ability
+  above it. `Resolve`, and passing priority over a non-empty stack, let one object resolve
   (`resolveTop`). A command after the other player put something on an empty stack
   first passes priority (`passPriority`), or it would run before that.
 - Answers, including forced ones, are queued in order. The trace identifies entry copy
@@ -550,8 +550,11 @@ class Exporter:
             names = self.take_targets(action["player"])
             targets = java_string("^".join(p.stack_ability(n) for n in names))
             # XMage names the ability by its prefix alone and takes any ability on the stack,
-            # so the cast waits until the abilities Beryl resolved before it have resolved.
-            self.emit(f"waitStackSize({self.at(p)}, {who}, {len(p.stack)});")
+            # so the cast waits for the stack Beryl cast it at.
+            spells = sum(1 for item in p.stack if item["spell"])
+            self.emit(
+                f"waitStack({self.at(p)}, {who}, {spells}, {len(p.stack) - spells});"
+            )
         if p.stack and not any(cast(bool, item["spell"]) for item in p.stack):
             # XMage's spell abilities are named "Cast <card>"; an ability's text is its rule.
             self.emit(

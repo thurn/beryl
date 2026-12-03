@@ -437,7 +437,7 @@ def test_a_spell_targeting_an_ability_waits_until_that_ability_is_alone() -> Non
     [export] = xmage_export.export_all(dump, faces, set(named))
     assert export.unsupported is None, export.unsupported
     lines = export.body
-    wait = "waitStackSize(1, PhaseStep.PRECOMBAT_MAIN, playerB, 1);"
+    wait = "waitStack(1, PhaseStep.PRECOMBAT_MAIN, playerB, 0, 1);"
     [stifle] = [
         line for line in lines if line.startswith("castSpell") and '"Stifle"' in line
     ]
