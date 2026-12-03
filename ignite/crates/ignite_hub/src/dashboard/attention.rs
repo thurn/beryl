@@ -363,7 +363,11 @@ fn stranded_items(conn: &Connection, root: &str) -> Result<Vec<(Tone, String)>, 
 /// Tickets held for over a day by a session that is still active. Upkeep neither files a ticket
 /// for these nor releases them, since a slow landing gate can run for hours, so this card is
 /// where a person sees a session that may be looping.
-fn long_held_items(conn: &Connection, root: &str, now: Timestamp) -> Result<Vec<(Tone, String)>, ReadError> {
+fn long_held_items(
+    conn: &Connection,
+    root: &str,
+    now: Timestamp,
+) -> Result<Vec<(Tone, String)>, ReadError> {
     Ok(crate::upkeep::stuck::active_held(conn, now)?
         .into_iter()
         .map(|(id, hours)| {

@@ -2,7 +2,6 @@
 //! loops under no epic, and claims held too long, which are given back or left to the
 //! dashboard rather than reported.
 
-
 use ignite_core::config::Os;
 use ignite_core::protocol::hub::stop::StopOrder;
 use ignite_core::protocol::hub::{Heartbeat, MachineRegister, WorkerRole, WorkerState};
@@ -417,8 +416,14 @@ fn an_unanswered_stop_is_followed_by_a_release_at_the_hub() {
     assert_eq!(released.machine, None);
     let comments = hub::tickets::comments(&conn, &held).unwrap();
     let text = &comments.last().unwrap().text;
-    assert!(text.starts_with("Released by the hub: session s-1"), "{text}");
-    assert!(text.contains("asked machine m-1 to stop the session"), "{text}");
+    assert!(
+        text.starts_with("Released by the hub: session s-1"),
+        "{text}"
+    );
+    assert!(
+        text.contains("asked machine m-1 to stop the session"),
+        "{text}"
+    );
     assert!(text.contains("31 min later"), "{text}");
     let worker: (Option<String>, String) = conn
         .query_row("SELECT ticket, state FROM workers", [], |row| {

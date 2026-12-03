@@ -333,7 +333,10 @@ fn a_held_ticket_report_closes_once_the_ticket_is_released() {
         signature: Signature::of_subject(&work[0], "held"),
         evidence: "inactive:legacy".to_owned(),
         fields: TicketFields {
-            title: Some(format!("Ticket {} has been in progress for 7 hours", work[0])),
+            title: Some(format!(
+                "Ticket {} has been in progress for 7 hours",
+                work[0]
+            )),
             body: Some("Find out why, and release, split or finish the ticket.".to_owned()),
             ticket_type: Some(TicketType::Task),
             priority: Some(1),

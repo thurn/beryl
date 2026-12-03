@@ -5134,10 +5134,9 @@ through the release ref.
   labels and a root ID beginning with `J`. It matches reports by signature so a
   repeated sighting adds a comment and never a second ticket. They come from
   upkeep, when the oldest landing since the last verified tip has waited two
-  hours, and from
-  `POST /justiciar`, which daemons send for a crash record or a loop that keeps
-  failing, and which `ignite justiciar "<reason>"` sends for a session that
-  meets an emergency.
+  hours, and from `POST /justiciar`, which daemons send for a crash record or a
+  loop that keeps failing, and which `ignite justiciar "<reason>"` sends for a
+  session that meets an emergency.
 - Upkeep files nothing for a ticket held in progress too long. When the holding
   session's title starts with ⛔ or the daemon has reported it idle for 30
   minutes, or the ticket has been held for six hours while its session runs no

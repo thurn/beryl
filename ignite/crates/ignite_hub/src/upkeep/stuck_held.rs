@@ -243,7 +243,12 @@ pub fn release_held(conn: &mut Connection, now: Timestamp) -> Result<Vec<String>
 }
 
 /// Releases `held`'s claim at the hub if the ticket still has the same claim.
-fn release_at_hub(conn: &mut Connection, held: &Held, text: String, now: Timestamp) -> Result<bool> {
+fn release_at_hub(
+    conn: &mut Connection,
+    held: &Held,
+    text: String,
+    now: Timestamp,
+) -> Result<bool> {
     let ticket = &held.ticket;
     let id = ticket.id.as_str();
     let mut tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -259,7 +264,10 @@ fn release_at_hub(conn: &mut Connection, held: &Held, text: String, now: Timesta
     let claim = Claim {
         id,
         assignee: ticket.assignee.as_deref(),
-        machine: ticket.machine.as_ref().map(ignite_core::ids::MachineId::as_str),
+        machine: ticket
+            .machine
+            .as_ref()
+            .map(ignite_core::ids::MachineId::as_str),
         // The session stopped or went idle, so it is not to get the ticket back by itself.
         record: None,
         text,
