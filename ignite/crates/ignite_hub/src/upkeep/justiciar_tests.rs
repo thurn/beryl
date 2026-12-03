@@ -336,7 +336,7 @@ fn a_regression_closed_with_a_landed_fix_waits_for_verification_before_a_lag_tic
 }
 
 #[test]
-fn a_closed_ticket_for_the_same_stuck_landing_waits_before_a_new_one() {
+fn a_closed_ticket_for_the_same_stuck_landing_waits_before_reopening() {
     let clock = start();
     let mut conn = hub::open_in_memory().unwrap();
     landing(&mut conn, &clock);
@@ -353,11 +353,11 @@ fn a_closed_ticket_for_the_same_stuck_landing_waits_before_a_new_one() {
     );
     assert_eq!(lag_tickets(&conn, &clock), 1);
 
-    // The stall outlasted the wait, so the fix did not work and a new ticket is filed.
+    // The stall outlasted the wait, so the fix did not work and the ticket reopens.
     clock.advance(120.0);
     let second = justiciar::master_lag(&mut conn, clock.now()).unwrap();
-    assert_eq!(second[0].change, Change::Created);
-    assert_ne!(second[0].ticket, first[0].ticket);
+    assert_eq!(second[0].change, Change::Reopened);
+    assert_eq!(second[0].ticket, first[0].ticket);
 }
 
 #[test]
@@ -377,7 +377,8 @@ fn a_closed_ticket_for_an_earlier_landing_does_not_hold_back_a_new_stall() {
     clock.advance(MASTER_LAG_SECONDS + 60.0);
     let second = justiciar::master_lag(&mut conn, clock.now()).unwrap();
     assert_eq!(second.len(), 1);
-    assert_ne!(second[0].ticket, first[0].ticket);
+    assert_eq!(second[0].change, Change::Reopened);
+    assert_eq!(second[0].ticket, first[0].ticket);
 }
 
 fn regression(conn: &mut Connection, clock: &FakeClock) -> String {

@@ -3,12 +3,18 @@
 //! - An open ticket with the same signature gets a comment instead of a second ticket.
 //!   Exploration reports share a small set of tickets while they wait for approval.
 //! - Each report carries an `evidence` string that names the sighting, such as a commit or an
-//!   input hash. A report whose evidence the ticket already holds changes nothing unless it
-//!   names a tip the ticket was not known to block.
-//! - A fault that returns within [`REOPEN_SECONDS`] of upkeep closing its ticket because the
-//!   fault had cleared ([`super::clearing`]) reopens that ticket in the status it had. A fault
-//!   that returns after a person closed its ticket, or later, gets a new ticket that names the
-//!   old one.
+//!   input hash. A known sighting is never filed again: a report whose evidence any ticket with
+//!   the signature already holds, open or closed by anyone, changes nothing. A report that names
+//!   a tip or a wait scope that an open ticket with the signature was not known to block is
+//!   still added to that ticket. A ticket that upkeep closed because it saw the fault clear does
+//!   not hold its sightings, since the same evidence after a clear means the fault came back.
+//!   Without this rule a worker who closed a ticket after finding nothing to fix saw the next
+//!   report of the same sighting file a new ticket, which the next worker closed again: the
+//!   loop of 2026-12-03 on the machine cygnus.
+//! - A report with new evidence, when the newest ticket with the signature was closed within
+//!   [`REOPEN_SECONDS`], reopens that ticket with the report as a comment, whoever closed it.
+//!   A ticket that upkeep closed because its fault cleared ([`super::clearing`]) goes back to
+//!   the status it had; any other waits for a person's release unless the report is released. A report after a longer time gets a new ticket that names the old one.
 //!
 //! Each ticket also records what [`super::clearing`] needs to tell when its fault has cleared:
 //! the parts of its signature ([`FAULT_KEY`]), who filed its sightings ([`FILERS_KEY`]), when the
@@ -24,10 +30,16 @@
 //! The lookup and write are fenced by the feed position. If another write changes the feed
 //! between them, the lookup is retried.
 
+mod matches;
+
 use std::collections::BTreeMap;
 
 use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 use serde_json::Value;
+
+use matches::{
+    Match, exploration_matches, load_matches, matching, pending_exploration, saw_exploration,
+};
 
 use ignite_core::config::Os;
 use ignite_core::pins::{from_labels, machine_label};
@@ -77,8 +89,8 @@ pub const RETURNS_KEY: &str = "ignite_returns";
 /// The ticket metadata key that holds since when upkeep has seen the fault clear.
 pub const CLEARED_SINCE_KEY: &str = "ignite_cleared_since";
 
-/// How long after an automatic close a returning fault reopens the ticket instead of filing a
-/// new one: a week, so a fault that comes and goes keeps one ticket and its history.
+/// How long after a ticket is closed, by anyone, a report with new evidence reopens it instead
+/// of filing a new one: a week, so a fault that comes and goes keeps one ticket and its history.
 pub const REOPEN_SECONDS: f64 = 7.0 * 86_400.0;
 
 /// The label on every ticket the hub files by itself. A ticket with it is offered to workers
@@ -194,17 +206,9 @@ pub enum Change {
     Updated,
     /// The ticket already held this sighting.
     Unchanged,
-    /// Upkeep had closed the ticket because the fault cleared, and the fault came back.
+    /// The ticket was closed within [`REOPEN_SECONDS`], and the fault came back with new
+    /// evidence.
     Reopened,
-}
-
-struct Match {
-    id: String,
-    closed: bool,
-    pending: bool,
-    labels: Vec<String>,
-    sightings: Vec<String>,
-    metadata: BTreeMap<String, Value>,
 }
 
 /// Files `filing` on a matching live ticket, or starts a new one. Exploration findings are
@@ -305,7 +309,6 @@ fn file_with(
     record: impl FnOnce(&Connection, &str) -> Result<()>,
 ) -> Result<Option<Filed>> {
     let key = filing.signature.key();
-    let body = filing.fields.body.clone().unwrap_or_default();
     let origin = origin(conn, author.machine)?;
     let family_label = (filing.signature.category == "found")
         .then(|| format!("found-by:{}", filing.signature.subject));
@@ -326,7 +329,14 @@ fn file_with(
             pending_exploration(&matches, label)
         } else {
             matches = matching(conn, &key)?;
-            matches.iter().find(|m| !m.closed)
+            let live = matches.iter().find(|m| !m.closed);
+            if let Some(seen) = known(&matches, live, filing) {
+                return Ok(Some(Filed {
+                    ticket: seen.id.clone(),
+                    change: Change::Unchanged,
+                }));
+            }
+            live
         };
         let (ops, change) = match live {
             Some(open)
@@ -339,35 +349,12 @@ fn file_with(
                     change: Change::Unchanged,
                 }));
             }
-            Some(open) => {
-                let release = filing.released && open.pending;
-                let added_family = family_label
-                    .as_ref()
-                    .filter(|label| !open.labels.contains(label));
-                let ops = vec![
-                    Operation::Comment {
-                        id: open.id.clone(),
-                        text: body.clone(),
-                    },
-                    Operation::Update {
-                        id: open.id.clone(),
-                        set: (release || added_family.is_some()).then(|| TicketFields {
-                            status: release.then_some(Status::Open),
-                            title: added_family
-                                .map(|_| "Investigate exploration findings".to_owned()),
-                            ..TicketFields::default()
-                        }),
-                        add_labels: added_family.into_iter().cloned().collect(),
-                        remove_labels: Vec::new(),
-                        set_meta: sighting_meta(open, filing, author, now),
-                        // The fault is seen again, so any clear spell upkeep was timing ends.
-                        unset_meta: vec![CLEARED_SINCE_KEY.to_owned()],
-                    },
-                ];
-                (ops, Change::Commented)
-            }
+            Some(open) => (
+                comment(open, filing, family_label.as_ref(), author, now),
+                Change::Commented,
+            ),
             None => match matches.first().filter(|m| m.closed) {
-                Some(newest) if auto_closed_within(newest, now) => {
+                Some(newest) if closed_within(newest, now) => {
                     (reopen(newest, filing, author, now), Change::Reopened)
                 }
                 previous => (
@@ -405,6 +392,38 @@ fn file_with(
         "filing {} did not commit after {ATTEMPTS} attempts",
         filing.signature.subject
     )))
+}
+
+/// Adds a new sighting to an open ticket as a comment, releasing the ticket if the report is
+/// released and adding the report's exploration family if the ticket lacks it.
+fn comment(
+    open: &Match,
+    filing: &Filing,
+    family_label: Option<&String>,
+    author: Author,
+    now: Timestamp,
+) -> Vec<Operation> {
+    let release = filing.released && open.pending;
+    let added_family = family_label.filter(|label| !open.labels.contains(label));
+    vec![
+        Operation::Comment {
+            id: open.id.clone(),
+            text: filing.fields.body.clone().unwrap_or_default(),
+        },
+        Operation::Update {
+            id: open.id.clone(),
+            set: (release || added_family.is_some()).then(|| TicketFields {
+                status: release.then_some(Status::Open),
+                title: added_family.map(|_| "Investigate exploration findings".to_owned()),
+                ..TicketFields::default()
+            }),
+            add_labels: added_family.into_iter().cloned().collect(),
+            remove_labels: Vec::new(),
+            set_meta: sighting_meta(open, filing, author, now),
+            // The fault is seen again, so any clear spell upkeep was timing ends.
+            unset_meta: vec![CLEARED_SINCE_KEY.to_owned()],
+        },
+    ]
 }
 
 /// The open ticket with this signature, if there is one.
@@ -652,21 +671,55 @@ fn sighting_meta(
     meta
 }
 
-/// Whether upkeep closed `ticket` because its fault cleared, within [`REOPEN_SECONDS`] of `now`.
-fn auto_closed_within(ticket: &Match, now: Timestamp) -> bool {
-    ticket.closed
-        && ticket
+/// The ticket that already holds this report's evidence, when the report changes nothing. Any
+/// ticket with the signature counts, open or closed by a person or worker, so a sighting
+/// someone has already dealt with is not filed again. A ticket that upkeep closed because it
+/// saw the fault clear ([`AUTO_CLOSED_KEY`]) does not count: some filers name a lasting state
+/// rather than an occurrence (a stuck epic's evidence is always `stuck`), and upkeep has seen
+/// that state end, so the same evidence now means the fault came back. A report that adds a
+/// blocked tip or a wait scope to the open ticket is not known either: dispatch needs to learn
+/// what the fault now holds back.
+fn known<'a>(matches: &'a [Match], live: Option<&'a Match>, filing: &Filing) -> Option<&'a Match> {
+    if live.is_some_and(|open| {
+        new_blocked_tips(open, filing).is_some() || new_wait_scope(open, filing).is_some()
+    }) {
+        return None;
+    }
+    let holds = |ticket: &&Match| {
+        ticket.sightings.contains(&filing.evidence)
+            && !(ticket.closed && ticket.metadata.contains_key(AUTO_CLOSED_KEY))
+    };
+    live.filter(holds).or_else(|| matches.iter().find(holds))
+}
+
+/// Whether `ticket` was closed, by anyone, within [`REOPEN_SECONDS`] of `now`. A ticket closed
+/// before the store recorded close times falls back on when upkeep closed it.
+fn closed_within(ticket: &Match, now: Timestamp) -> bool {
+    let auto_closed = || {
+        ticket
             .metadata
             .get(AUTO_CLOSED_KEY)
             .and_then(Value::as_str)
             .and_then(|at| Timestamp::parse(at).ok())
+    };
+    ticket.closed
+        && ticket
+            .closed_at
+            .or_else(auto_closed)
             .is_some_and(|at| now.seconds_since(at) < REOPEN_SECONDS)
 }
 
-/// Reopens a ticket that upkeep closed when its fault cleared, back in the status it had, with
-/// the new sighting as a comment.
+/// Reopens a recently closed ticket with the new sighting as a comment. A ticket that upkeep
+/// closed when its fault cleared goes back to the status it had. Any other ticket reopens
+/// `open` for a released report and `pending_approval` for one that is not.
 fn reopen(ticket: &Match, filing: &Filing, author: Author, now: Timestamp) -> Vec<Operation> {
     let body = filing.fields.body.clone().unwrap_or_default();
+    let why = if ticket.metadata.contains_key(AUTO_CLOSED_KEY) {
+        "The fault came back after Ignite closed this ticket as cleared, so Ignite reopened it."
+    } else {
+        "The fault came back with new evidence within a week of this ticket being closed, so \
+         Ignite reopened it."
+    };
     let mut meta = sighting_meta(ticket, filing, author, now);
     let returns = ticket
         .metadata
@@ -675,13 +728,15 @@ fn reopen(ticket: &Match, filing: &Filing, author: Author, now: Timestamp) -> Ve
         .unwrap_or(0);
     meta.insert(RETURNS_KEY.to_owned(), Value::from(returns + 1));
     // Reopening makes a ticket `open`; one closed before a person released it goes back to
-    // waiting for that release, unless the fault now holds `master` back.
-    let status = ticket
-        .metadata
-        .get(STATUS_BEFORE_KEY)
-        .and_then(|value| serde_json::from_value::<Status>(value.clone()).ok())
-        .filter(|status| *status != Status::Open)
-        .filter(|status| !(filing.released && *status == Status::PendingApproval));
+    // waiting for that release, unless the fault now holds `master` back. A ticket a person or
+    // worker closed has no recorded status, and a report that is not released waits for a
+    // person's release as a new ticket would.
+    let status = match ticket.metadata.get(STATUS_BEFORE_KEY) {
+        Some(value) => serde_json::from_value::<Status>(value.clone()).ok(),
+        None => Some(Status::PendingApproval),
+    }
+    .filter(|status| *status != Status::Open)
+    .filter(|status| !(filing.released && *status == Status::PendingApproval));
     vec![
         Operation::Reopen {
             id: ticket.id.clone(),
@@ -703,10 +758,7 @@ fn reopen(ticket: &Match, filing: &Filing, author: Author, now: Timestamp) -> Ve
         },
         Operation::Comment {
             id: ticket.id.clone(),
-            text: format!(
-                "The fault came back after Ignite closed this ticket as cleared, so Ignite \
-                 reopened it.\n\n{body}"
-            ),
+            text: format!("{why}\n\n{body}"),
         },
     ]
 }
@@ -718,81 +770,6 @@ fn sightings_meta(mut sightings: Vec<String>) -> BTreeMap<String, Value> {
     BTreeMap::from([(SIGHTINGS_KEY.to_owned(), Value::from(sightings))])
 }
 
-/// Every ticket with this signature, newest first.
-fn matching(conn: &Connection, key: &str) -> Result<Vec<Match>> {
-    load_matches(
-        conn,
-        "json_extract(metadata, '$.ignite_signature') = ?1",
-        key,
-    )
-}
-
-/// Released tickets only participate in retry detection. Their scope stays fixed after approval.
-fn exploration_matches(conn: &Connection) -> Result<Vec<Match>> {
-    load_matches(
-        conn,
-        "status != 'closed' AND json_extract(metadata, '$.ignite_fault.category') = ?1",
-        "found",
-    )
-}
-
-/// Older exploration tickets stored the replay and commit without the diagnostic signature.
-fn saw_exploration(ticket: &Match, evidence: &str, key: &str) -> bool {
-    let legacy = evidence.split_once(':').map(|(_, replay)| replay);
-    let same_fault = ticket.metadata.get(SIGNATURE_KEY).and_then(Value::as_str) == Some(key);
-    ticket
-        .sightings
-        .iter()
-        .any(|seen| seen == evidence || (same_fault && Some(seen.as_str()) == legacy))
-}
-
-/// Keep a family together while a pending ticket covers it. When all slots are occupied,
-/// put a new family on the ticket with the fewest recorded sightings.
-fn pending_exploration<'a>(matches: &'a [Match], family_label: &str) -> Option<&'a Match> {
-    let pending = matches.iter().filter(|ticket| ticket.pending);
-    pending
-        .clone()
-        .find(|ticket| ticket.labels.iter().any(|label| label == family_label))
-        .or_else(|| {
-            (pending.clone().count() >= PENDING_EXPLORATION_LIMIT)
-                .then(|| pending.min_by_key(|ticket| ticket.sightings.len()))
-                .flatten()
-        })
-}
-
-fn load_matches(conn: &Connection, condition: &str, value: &str) -> Result<Vec<Match>> {
-    let mut select = conn.prepare_cached(&format!(
-        "SELECT id, status, labels, metadata FROM tickets
-         WHERE {condition}
-         ORDER BY created_at DESC, id DESC"
-    ))?;
-    let rows = select
-        .query_map(params![value], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, String>(2)?,
-                row.get::<_, Option<String>>(3)?,
-            ))
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
-    rows.into_iter()
-        .map(|(id, status, labels, metadata)| {
-            let labels = serde_json::from_str(&labels)
-                .map_err(|error| StoreError::Invalid(format!("labels of {id}: {error}")))?;
-            let metadata: BTreeMap<String, Value> = match metadata {
-                Some(json) => serde_json::from_str(&json)
-                    .map_err(|error| StoreError::Invalid(format!("metadata of {id}: {error}")))?,
-                None => BTreeMap::new(),
-            };
-            Ok(Match {
-                closed: status == "closed",
-                pending: status == "pending_approval",
-                id,
-                labels,
-                sightings: strings(&metadata, SIGHTINGS_KEY),
-                metadata,
-            })
-        })
-        .collect()
-}
+#[cfg(test)]
+#[path = "filing_tests.rs"]
+mod tests;

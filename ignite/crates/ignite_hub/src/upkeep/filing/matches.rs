@@ -1,0 +1,118 @@
+//! Loading the tickets a report may match: every ticket with its signature, or the open
+//! exploration tickets.
+
+use std::collections::BTreeMap;
+
+use rusqlite::{Connection, params};
+use serde_json::Value;
+
+use ignite_core::time::Timestamp;
+use ignite_store::{Result, StoreError};
+
+use super::{PENDING_EXPLORATION_LIMIT, SIGHTINGS_KEY, SIGNATURE_KEY, strings};
+
+/// A ticket a report may land on, with the sightings it already holds.
+pub(super) struct Match {
+    pub(super) id: String,
+    pub(super) closed: bool,
+    /// When the ticket was closed, by anyone; `None` while it is not closed.
+    pub(super) closed_at: Option<Timestamp>,
+    pub(super) pending: bool,
+    pub(super) labels: Vec<String>,
+    pub(super) sightings: Vec<String>,
+    pub(super) metadata: BTreeMap<String, Value>,
+}
+
+/// Every ticket with this signature, open or closed, newest first. Closed tickets are loaded
+/// with their sightings so that evidence a closed ticket already holds is never filed again.
+/// The `tickets_signature` index serves the lookup, which runs on every report.
+pub(super) fn matching(conn: &Connection, key: &str) -> Result<Vec<Match>> {
+    load_matches(
+        conn,
+        "json_extract(metadata, '$.ignite_signature') = ?1",
+        key,
+    )
+}
+
+/// Released tickets only participate in retry detection. Their scope stays fixed after approval.
+pub(super) fn exploration_matches(conn: &Connection) -> Result<Vec<Match>> {
+    load_matches(
+        conn,
+        "status != 'closed' AND json_extract(metadata, '$.ignite_fault.category') = ?1",
+        "found",
+    )
+}
+
+/// Older exploration tickets stored the replay and commit without the diagnostic signature.
+pub(super) fn saw_exploration(ticket: &Match, evidence: &str, key: &str) -> bool {
+    let legacy = evidence.split_once(':').map(|(_, replay)| replay);
+    let same_fault = ticket.metadata.get(SIGNATURE_KEY).and_then(Value::as_str) == Some(key);
+    ticket
+        .sightings
+        .iter()
+        .any(|seen| seen == evidence || (same_fault && Some(seen.as_str()) == legacy))
+}
+
+/// Keep a family together while a pending ticket covers it. When all slots are occupied,
+/// put a new family on the ticket with the fewest recorded sightings.
+pub(super) fn pending_exploration<'a>(
+    matches: &'a [Match],
+    family_label: &str,
+) -> Option<&'a Match> {
+    let pending = matches.iter().filter(|ticket| ticket.pending);
+    pending
+        .clone()
+        .find(|ticket| ticket.labels.iter().any(|label| label == family_label))
+        .or_else(|| {
+            (pending.clone().count() >= PENDING_EXPLORATION_LIMIT)
+                .then(|| pending.min_by_key(|ticket| ticket.sightings.len()))
+                .flatten()
+        })
+}
+
+pub(super) fn load_matches(conn: &Connection, condition: &str, value: &str) -> Result<Vec<Match>> {
+    let mut select = conn.prepare_cached(&format!(
+        "SELECT id, status, labels, metadata, closed_at FROM tickets
+         WHERE {condition}
+         ORDER BY created_at DESC, id DESC"
+    ))?;
+    let rows = select
+        .query_map(params![value], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, Option<String>>(3)?,
+                row.get::<_, Option<String>>(4)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    rows.into_iter()
+        .map(|(id, status, labels, metadata, closed_at)| {
+            let labels = serde_json::from_str(&labels)
+                .map_err(|error| StoreError::Invalid(format!("labels of {id}: {error}")))?;
+            let metadata: BTreeMap<String, Value> = match metadata {
+                Some(json) => serde_json::from_str(&json)
+                    .map_err(|error| StoreError::Invalid(format!("metadata of {id}: {error}")))?,
+                None => BTreeMap::new(),
+            };
+            let closed = status == "closed";
+            let closed_at =
+                match closed_at.filter(|_| closed) {
+                    Some(at) => Some(Timestamp::parse(&at).map_err(|error| {
+                        StoreError::Invalid(format!("closed_at of {id}: {error}"))
+                    })?),
+                    None => None,
+                };
+            Ok(Match {
+                closed,
+                closed_at,
+                pending: status == "pending_approval",
+                id,
+                labels,
+                sightings: strings(&metadata, SIGHTINGS_KEY),
+                metadata,
+            })
+        })
+        .collect()
+}

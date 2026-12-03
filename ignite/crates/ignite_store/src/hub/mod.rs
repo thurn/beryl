@@ -397,6 +397,11 @@ pub const MIGRATIONS: &[Migration] = &[
         sql: include_str!("listing_texts.sql"),
         code: None,
     },
+    Migration {
+        version: 67,
+        sql: include_str!("ticket_signatures.sql"),
+        code: None,
+    },
 ];
 
 /// Opens (creating if needed) and migrates the hub's database. Its waits for the write lock

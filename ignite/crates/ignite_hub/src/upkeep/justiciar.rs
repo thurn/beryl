@@ -509,6 +509,7 @@ pub fn master_lag(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
         return Ok(Vec::new());
     }
     let failures = tip_failure_note(conn, landed_at)?;
+    let after_close = closed_with_landing(conn, &ticket)?;
     let body = format!(
         "`master` has not moved for {minutes:.0} minutes: ticket {ticket} landed at {landed_at} \
          and no tip since has been verified. Tip verification is the only thing that moves \
@@ -519,12 +520,14 @@ pub fn master_lag(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
     );
     let filing = Filing {
         signature: Signature::of_subject(MASTER_LAG_SUBJECT, LABEL),
-        // New check evidence goes on the existing ticket for this landing.
-        evidence: if failures.is_empty() {
-            ticket
-        } else {
-            format!("{ticket}\n{failures}")
-        },
+        // New check evidence goes on the existing ticket for this landing. The first line is
+        // always the landing, which `recently_closed_for` reads.
+        evidence: [Some(ticket), (!failures.is_empty()).then_some(failures)]
+            .into_iter()
+            .chain([after_close.map(|at| format!("after the close at {at}"))])
+            .flatten()
+            .collect::<Vec<_>>()
+            .join("\n"),
         fields: fields(
             format!("master has not moved for {minutes:.0} minutes"),
             body,
@@ -533,6 +536,40 @@ pub fn master_lag(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
         released: true,
     };
     Ok(vec![filing::file(conn, UPKEEP, &filing, now)?])
+}
+
+/// When the newest master-lag ticket was closed by a person or worker while it held a sighting
+/// of `landing`. `filing::file` never files a sighting that a closed ticket already holds, but
+/// once [`recently_closed_for`]'s grace window has passed, or a tip after the fix has failed,
+/// the same stuck landing is news: the close did not move `master`. Naming the close in the
+/// evidence makes the report a new sighting, which reopens that ticket. Each close allows one
+/// such report, so the alert cannot loop faster than the grace window.
+fn closed_with_landing(conn: &Connection, landing: &str) -> Result<Option<String>> {
+    let key = Signature::of_subject(MASTER_LAG_SUBJECT, LABEL).key();
+    let newest: Option<(Option<String>, Option<String>)> = conn
+        .query_row(
+            "SELECT closed_at, metadata FROM tickets
+             WHERE json_extract(metadata, '$.ignite_signature') = ?1 AND status = 'closed'
+               AND NOT EXISTS (SELECT 1 FROM tickets newer
+                 WHERE json_extract(newer.metadata, '$.ignite_signature') = ?1
+                   AND newer.status != 'closed')
+             ORDER BY created_at DESC, id DESC LIMIT 1",
+            [key],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    let Some((Some(closed_at), metadata)) = newest else {
+        return Ok(None);
+    };
+    let metadata: BTreeMap<String, Value> = match metadata {
+        Some(json) => serde_json::from_str(&json)
+            .map_err(|error| StoreError::Invalid(format!("master-lag metadata: {error}")))?,
+        None => BTreeMap::new(),
+    };
+    let held = filing::strings(&metadata, SIGHTINGS_KEY)
+        .iter()
+        .any(|seen| seen.lines().next() == Some(landing));
+    Ok((held && !metadata.contains_key(filing::AUTO_CLOSED_KEY)).then_some(closed_at))
 }
 
 /// Whether a regression-stall ticket for the same regression and stall reason was closed by a

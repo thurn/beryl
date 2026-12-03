@@ -552,17 +552,16 @@ fn an_active_age_report_is_filed_once_per_claim() {
     clock.advance(25.0 * 3_600.0);
     record_command(&conn, clock.now());
     let second = filed(&mut upkeep, &mut conn, clock.now());
-    assert_eq!(second.len(), 1);
-    assert_ne!(first, second);
-    assert!(ticket(&conn, &second[0]).title.contains("still active"));
+    assert_eq!(second, first);
+    assert_ne!(ticket(&conn, &second[0]).status, Status::Closed);
 }
 
 #[test]
 fn a_closed_active_age_report_does_not_delay_a_stalled_worker_report() {
-    for (condition, title) in [
-        ("stopped", "held by a stopped session"),
-        ("idle", "held by an idle session"),
-        ("inactive", "has been in progress"),
+    for (condition, how) in [
+        ("stopped", "by a session titled"),
+        ("idle", "by an idle session"),
+        ("inactive", "hours by session"),
     ] {
         let clock = start();
         let mut conn = hub::open_in_memory().unwrap();
@@ -582,11 +581,9 @@ fn a_closed_active_age_report_does_not_delay_a_stalled_worker_report() {
         }
         clock.advance(31.0 * 60.0);
         let second = filed(&mut upkeep, &mut conn, clock.now());
-        assert_eq!(second.len(), 1, "{condition}");
-        assert!(
-            ticket(&conn, &second[0]).title.contains(title),
-            "{condition}"
-        );
+        assert_eq!(second, first, "{condition}");
+        let comments = ignite_store::hub::tickets::comments(&conn, &second[0]).unwrap();
+        assert!(comments.last().unwrap().text.contains(how), "{condition}");
     }
 }
 
@@ -722,7 +719,7 @@ fn a_ticket_reclaimed_ten_minutes_ago_is_not_held_even_if_first_claimed_long_ago
 }
 
 #[test]
-fn a_held_ticket_closed_by_a_session_waits_for_cooldown_before_refiling() {
+fn a_held_ticket_closed_by_a_session_is_not_refiled_for_the_same_claim() {
     let clock = start();
     let mut conn = hub::open_in_memory().unwrap();
     let mut upkeep = Upkeep::new(None).unwrap();
@@ -748,10 +745,10 @@ fn a_held_ticket_closed_by_a_session_waits_for_cooldown_before_refiling() {
             .tickets_filed
             .is_empty()
     );
+    // The closed report already holds this claim's sighting, so nothing is filed later either.
     clock.advance(3_660.0);
-    let second = upkeep.pass(&mut conn, clock.now()).unwrap().tickets_filed;
-    assert_eq!(second.len(), 1);
-    assert_ne!(second[0], first[0]);
+    let later = upkeep.pass(&mut conn, clock.now()).unwrap().tickets_filed;
+    assert!(later.is_empty());
 }
 
 #[test]
@@ -783,6 +780,12 @@ fn a_held_ticket_closed_by_upkeep_refiles_without_cooldown() {
             include_ready: false,
         }],
     };
+    // Upkeep records that it saw the fault clear, so the next sighting is a return.
+    conn.execute(
+        "UPDATE tickets SET metadata = json_set(metadata, '$.ignite_auto_closed', ?2) WHERE id = ?1",
+        rusqlite::params![first[0], clock.now().to_string()],
+    )
+    .unwrap();
     hub::batch::apply(
         &mut conn,
         &request,

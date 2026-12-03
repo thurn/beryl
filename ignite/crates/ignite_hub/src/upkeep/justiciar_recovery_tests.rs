@@ -280,21 +280,25 @@ fn a_closed_regression_stall_waits_for_the_same_reason_and_escalates_on_a_new_on
             .is_empty()
     );
 
-    // A different stall reason (Inactive) escalates right away without waiting for the grace window.
+    // A different stall reason (Inactive) escalates right away without waiting for the grace
+    // window, by reopening the escalation the worker closed.
     clock.advance(INACTIVE_SECONDS);
     let filed = justiciar::master_lag(&mut conn, clock.now()).unwrap();
     assert_eq!(filed.len(), 1);
-    assert_eq!(filed[0].change, Change::Created);
-    assert_ne!(filed[0].ticket, escalation);
+    assert_eq!(filed[0].change, Change::Reopened);
+    assert_eq!(filed[0].ticket, escalation);
+    let comments = hub::tickets::comments(&conn, &escalation).unwrap();
     assert!(
-        ticket(&conn, &filed[0].ticket)
-            .body
+        comments
+            .last()
+            .unwrap()
+            .text
             .contains("last recorded activity")
     );
 }
 
 #[test]
-fn a_closed_regression_stall_refiles_after_the_grace_window() {
+fn a_closed_regression_stall_is_not_refiled_for_the_same_reason() {
     let clock = FakeClock::new(Timestamp::parse("2026-06-01T00:00:00Z").unwrap());
     let mut conn = hub::open_in_memory().unwrap();
     let (regression, holder, escalation) = setup_old_regression_stall(&mut conn, &clock);
@@ -324,16 +328,14 @@ fn a_closed_regression_stall_refiles_after_the_grace_window() {
             .is_empty()
     );
 
+    // After the grace window the escalation the worker closed already holds this stall
+    // reason, so the same report changes nothing instead of filing the same escalation again.
     clock.advance(10.0);
     let filed = justiciar::master_lag(&mut conn, clock.now()).unwrap();
     assert_eq!(filed.len(), 1);
-    assert_eq!(filed[0].change, Change::Created);
-    assert_ne!(filed[0].ticket, escalation);
-    assert!(
-        ticket(&conn, &filed[0].ticket)
-            .body
-            .contains("historical 90th-percentile")
-    );
+    assert_eq!(filed[0].change, Change::Unchanged);
+    assert_eq!(filed[0].ticket, escalation);
+    assert_eq!(ticket(&conn, &escalation).status, Status::Closed);
 }
 
 #[test]
@@ -382,7 +384,7 @@ fn a_failed_tip_after_a_closed_master_lag_ticket_ends_its_grace_window() {
             .is_empty()
     );
 
-    // Once a tip seen after the fix fails, master_lag files a new ticket right away.
+    // Once a tip seen after the fix fails, master_lag reopens the ticket right away.
     conn.execute(
         "INSERT INTO tips (commit_sha, seen, state) VALUES ('deadbeef', ?1, 'failed')",
         params![clock.now().to_string()],
@@ -390,6 +392,6 @@ fn a_failed_tip_after_a_closed_master_lag_ticket_ends_its_grace_window() {
     .unwrap();
     let second = justiciar::master_lag(&mut conn, clock.now()).unwrap();
     assert_eq!(second.len(), 1);
-    assert_eq!(second[0].change, Change::Created);
-    assert_ne!(second[0].ticket, first[0].ticket);
+    assert_eq!(second[0].change, Change::Reopened);
+    assert_eq!(second[0].ticket, first[0].ticket);
 }
