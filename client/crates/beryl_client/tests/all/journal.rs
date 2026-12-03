@@ -18,7 +18,7 @@ fn stand_in_folders() -> Option<Dirs> {
 #[test]
 fn a_panic_on_a_named_thread_is_in_the_journal_file_with_a_backtrace() {
     let base = tempfile::tempdir().expect("a temporary folder");
-    let dirs = Dirs::new(base.path(), base.path().join("logs"), &Profile::current());
+    let dirs = Dirs::new(base.path(), base.path().join("logs"), Profile::current());
     beryl_session::journal::install_panic_hook();
     open_player_dirs(&dirs);
     let joined = std::thread::Builder::new()
