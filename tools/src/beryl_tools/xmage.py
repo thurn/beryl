@@ -430,6 +430,20 @@ class Exporter:
                         r"^Cumulative upkeep", self.cards.oracle.get(card, ""), re.M
                     ):
                         raise Unsupported(f"{card}'s cumulative upkeep in turn 1")
+                # A permanent that gives every creature an upkeep payment (The Tabernacle at
+                # Pendrell Vale) asks the same question at player A's turn 1 upkeep once player A
+                # has a creature. The granting permanent may be on either player's battlefield.
+                for other in cast(list[Json], self.setup["players"]):
+                    for perm in cast(list[Json], other["battlefield"]):
+                        card = cast(str, perm["card"])
+                        if re.search(
+                            r'^[^"\n]*have "At the beginning of your upkeep, [^"\n]*unless you pay',
+                            self.cards.oracle.get(card, ""),
+                            re.M,
+                        ):
+                            raise Unsupported(
+                                f"{card}'s upkeep payment for creatures in turn 1"
+                            )
         self.emit("setStrictChooseMode(true);")
 
     def permanent(self, who: str, permanent: Json, start: str, index: int) -> None:

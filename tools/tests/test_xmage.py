@@ -335,6 +335,29 @@ def test_coin_flips_replay_beryls_results() -> None:
     assert "resolveTop(2, PhaseStep.UPKEEP, playerB);" in lines
 
 
+def test_upkeep_payment_granted_to_creatures_is_unsupported_in_turn_1() -> None:
+    # XMage plays player A's turn 1 upkeep, where The Tabernacle at Pendrell Vale makes it
+    # ask whether to pay for each creature, a choice the exporter cannot script there.
+    dump = json.loads(FIXTURE.read_text())
+    entry = next(
+        e
+        for e in dump
+        if e["name"] == "Mana Crypt's flip lost: 3 damage to its controller"
+    )
+    name = "The Tabernacle at Pendrell Vale"
+    entry["setup"]["players"][1]["battlefield"].append(
+        {"card": name, "tapped": False, "face": 0, "counters": None}
+    )
+    faces = xmage_java.Faces.load(card_store.STORE)
+    faces.oracle[name] = (
+        'All creatures have "At the beginning of your upkeep, destroy this creature unless '
+        'you pay {1}."'
+    )
+    export = xmage_export.export_one(entry, 1, faces, XMAGE_CARDS | {name})
+    assert export.unsupported is not None
+    assert name in export.unsupported
+
+
 def test_xmages_unless_pays_question_is_answered_no_where_beryl_does_not_ask() -> None:
     # Player 0 cannot pay for Mana Tithe, so Beryl asks nothing, but XMage asks "Pay {1}?"
     # anyway: playerA, Mana Crypt's controller, answers no.
