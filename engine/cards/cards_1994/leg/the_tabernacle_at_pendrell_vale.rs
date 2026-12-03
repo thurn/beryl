@@ -61,6 +61,34 @@ pub mod scenarios {
                 Resolve,
                 THEM.has(Zone::Graveyard, CREATURE, 1),
             ]),
+        Scenario::new("three different creatures: paying for two destroys the third")
+            .interaction(&[Card::HillGiant])
+            .at(2, P1, TurnStep::End)
+            .battlefield(
+                P0,
+                &[
+                    VALE,
+                    CREATURE,
+                    Card::HillGiant,
+                    Card::GrizzlyBears,
+                    Card::Island,
+                    Card::Island,
+                ],
+            )
+            .actions(&[
+                ME.chooses(DecisionKind::TriggerOrder, CREATURE),
+                ME.chooses(DecisionKind::TriggerOrder, Card::HillGiant),
+                Resolve,
+                ME.yes(),
+                Resolve,
+                ME.yes(),
+                // Only two lands, so the third creature's payment is not offered.
+                Resolve,
+                // The first trigger chosen goes on the stack first, so it resolves last.
+                ME.controls(CREATURE, 0),
+                ME.controls(Card::HillGiant, 1),
+                ME.controls(Card::GrizzlyBears, 1),
+            ]),
         Scenario::new("a regeneration shield saves the creature from the destruction")
             .at(2, P1, TurnStep::End)
             .battlefield(P0, &[VALE, CREATURE, Card::Plains])
