@@ -4956,7 +4956,12 @@ the `ignite` command starts in its own process and stops when the verb ends:
 there is no login service and nothing is registered. That daemon is the machine
 `cloud-<session>`, running Linux and every family that runs there except those
 `[pool.cloud] skips` names. Its one tree is the container's checkout, which is also where a
-landing gates, and its hub sends everything to `/cloud/v1/`: it claims, lands
+landing gates. When a landing needs a second tree for a moment, to run the
+`[land] recheck_on_overlap` checks on a replay onto a tip that moved or to rerun
+a failing check at the tip, the clean checkout is lent: it is detached at that
+commit and put back on its branch afterward. Without that, on 2026-12-03 a
+finished cloud ticket was refused four times with "no landing tree is free". Its
+hub sends everything to `/cloud/v1/`: it claims, lands
 and releases its own ticket there. It also reads the fleet's result cache
 (`POST /cloud/v1/results/lookup`) and check history (`GET /cloud/v1/checks/stats`
 and `/checks/fix-outcomes`) there. A check the fleet already ran on the same

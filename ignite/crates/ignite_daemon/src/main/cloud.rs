@@ -63,11 +63,9 @@ impl Daemon {
         let (scheduler, launcher, builds, trees) = machinery(&base)?;
         let (checks, landing, idle) = assemble::checking_with(
             &base,
-            Arc::new(CloudLandTrees {
-                inner: MachineTrees {
-                    trees: trees.clone(),
-                },
-            }),
+            Arc::new(CloudLandTrees::new(MachineTrees {
+                trees: trees.clone(),
+            })),
             &trees,
             Arc::new(crate::land::express::SchedulerLender(scheduler.clone())),
             |live| Box::new(live),

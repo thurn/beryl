@@ -178,8 +178,82 @@ fn send(
 
 /// [`LandTrees`] of a cloud session: a landing gates in the checkout, which is the ticket tree,
 /// and leaves the saved-work ref for the hub to delete.
+///
+/// A container has no landing tree, but a landing still needs one for a moment: to run the
+/// `[land] recheck_on_overlap` checks on a replay onto a tip that moved, and to rerun a failing
+/// check at the tip to see whether staging already fails it. On 2026-12-03 a cloud worker's
+/// finished, checked ticket was refused four times with "no landing tree is free" for that
+/// reason, and on a busy staging every cloud landing would be. So the checkout itself is lent:
+/// a clean checkout is detached at the commit asked for, and given back on its branch's
+/// current tip when the landing releases it. Those uses run one at a time, after the gate.
 pub struct CloudLandTrees {
     pub inner: MachineTrees,
+    /// The checkout while it is lent as a landing tree.
+    pub lent: std::sync::Mutex<Option<Lent>>,
+}
+
+/// The checkout lent as a landing tree, and the branch to put it back on.
+#[derive(Clone, Debug)]
+pub struct Lent {
+    pub tree: TreeId,
+    pub path: std::path::PathBuf,
+    pub branch: String,
+}
+
+impl CloudLandTrees {
+    #[must_use]
+    pub fn new(inner: MachineTrees) -> Self {
+        Self {
+            inner,
+            lent: std::sync::Mutex::new(None),
+        }
+    }
+
+    fn lent(&self) -> std::sync::MutexGuard<'_, Option<Lent>> {
+        self.lent
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Detaches the clean, leased checkout at `at` and returns it as a landing tree; `None` when
+    /// the checkout has edits, no lease or no branch, since lending it would lose them, and when
+    /// it already holds `at` on its branch. A landing's gate asks for a landing tree at the
+    /// rebased commit, which the checkout holds, so the gate keeps running in the ticket tree
+    /// and only the rechecks at other commits borrow it.
+    fn lend(&self, at: &Commit) -> Result<Option<GateTree>> {
+        let mut lent = self.lent();
+        if let Some(held) = lent.as_ref() {
+            ignite_git::worktree::checkout_detached(&held.path, at)?;
+            return Ok(Some(GateTree {
+                tree: held.tree.clone(),
+                path: held.path.clone(),
+            }));
+        }
+        let status = self.inner.trees.status()?;
+        let Some(row) = status
+            .trees
+            .into_iter()
+            .find(|row| row.kind == trees::Kind::Ticket && row.state == "leased")
+        else {
+            return Ok(None);
+        };
+        let Some(branch) = self.inner.branch(&row.path)? else {
+            return Ok(None);
+        };
+        if self.inner.head(&row.path)? == *at || !self.inner.uncommitted(&row.path)?.is_empty() {
+            return Ok(None);
+        }
+        ignite_git::worktree::checkout_detached(&row.path, at)?;
+        *lent = Some(Lent {
+            tree: row.tree.clone(),
+            path: row.path.clone(),
+            branch,
+        });
+        Ok(Some(GateTree {
+            tree: row.tree,
+            path: row.path,
+        }))
+    }
 }
 
 impl LandTrees for CloudLandTrees {
@@ -211,27 +285,41 @@ impl LandTrees for CloudLandTrees {
         self.inner.is_ancestor(path, ancestor, descendant)
     }
 
-    /// There is no landing tree, so every pass gates in the ticket tree.
+    /// There is no landing tree, so every pass gates in the ticket tree, and a landing that
+    /// needs a second tree for a moment borrows the checkout (see [`CloudLandTrees`]).
     fn lease_landing_keeping(
         &self,
         _holder: &str,
-        _at: &Commit,
+        at: &Commit,
         _keep_free: usize,
     ) -> Result<Option<GateTree>> {
-        Ok(None)
+        self.lend(at)
     }
 
     fn lease_landing_for_products(
         &self,
         _holder: &str,
-        _at: &Commit,
+        at: &Commit,
         _products: &[String],
     ) -> Result<Option<GateTree>> {
-        Ok(None)
+        self.lend(at)
     }
 
+    /// Puts a lent checkout back on its branch at the branch's current tip, which the landing
+    /// may have moved while it was lent.
     fn release_landing(&self, tree: &TreeId, built_at: Option<&Commit>) -> Result<()> {
-        self.inner.release_landing(tree, built_at)
+        let mut lent = self.lent();
+        let Some(held) = lent.as_ref().filter(|held| held.tree == *tree).cloned() else {
+            // Only a lent checkout is ever leased as a landing tree here.
+            let _ = built_at;
+            return Ok(());
+        };
+        let name = format!("refs/heads/{}", held.branch);
+        let tip = ignite_git::refs::local_ref(&held.path, &name)?
+            .ok_or_else(|| Error::NotFound(format!("branch {} of {tree}", held.branch)))?;
+        ignite_git::worktree::check_out_keeping(&held.path, &held.branch, &tip)?;
+        *lent = None;
+        Ok(())
     }
 
     fn release_ticket(&self, tree: &TreeId, _park_at: &Commit, _caller: Option<u32>) -> Result<()> {
@@ -242,3 +330,7 @@ impl LandTrees for CloudLandTrees {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "cloud_trees_tests.rs"]
+mod tests;
