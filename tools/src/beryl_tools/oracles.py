@@ -364,6 +364,16 @@ def setup(_args: argparse.Namespace) -> int:
 
 def require_built(oracles: Sequence[Oracle] = ORACLES) -> None:
     stale = [o.name for o in oracles if not built(o)]
+    # On Linux the hub may hold a prebuilt archive for these pins (`by oracle-pack`): a cloud
+    # container whose setup ran out of time before downloading it gets it here instead.
+    if stale:
+        from . import oracle_pack
+
+        # A lock of its own, not `locked()`: some callers already hold that one.
+        with system.file_lock(root() / "fetch.lock", None):
+            if any(not built(o) for o in oracles):
+                oracle_pack.fetch_prebuilt(root())
+        stale = [o.name for o in oracles if not built(o)]
     if stale:
         raise StepFailed(
             f"{', '.join(stale)} not built at its pin; run `just oracle-setup`"

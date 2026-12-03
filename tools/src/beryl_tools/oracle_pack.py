@@ -58,6 +58,69 @@ def archive_name(repo: Path = REPO) -> str:
     return f"oracles-{key(repo)}.tar.zst"
 
 
+def artifacts_url(repo: Path = REPO) -> str | None:
+    """The hub's public artifacts address, `<[hub] public_url>/<[hub] project>/api/artifacts`
+    from `ignite.toml`, or None when either setting is missing."""
+    import tomllib
+
+    try:
+        hub = tomllib.loads((repo / "ignite.toml").read_text()).get("hub", {})
+    except (OSError, tomllib.TOMLDecodeError):
+        return None
+    url, project = hub.get("public_url"), hub.get("project")
+    if not url or not project:
+        return None
+    return f"{url.rstrip('/')}/{project}/api/artifacts"
+
+
+def fetch_prebuilt(dest: Path, repo: Path = REPO, url: str | None = None) -> bool:
+    """On Linux, downloads this key's archive from the hub and unpacks it into `dest`, the
+    oracles' cache folder. Returns whether it did; False off Linux (the archive is a Linux
+    build), without an artifacts address, or when the hub has no archive for the key.
+
+    `tools/cloud/setup.sh` downloads the archive too, but within the container's setup budget,
+    which the `ignite` build can use up, so a container could start without the oracles. This
+    runs when an oracle check finds them missing, with no budget but the download's own."""
+    if not sys.platform.startswith("linux"):
+        return False
+    url = url or artifacts_url(repo)
+    if url is None:
+        return False
+    name = archive_name(repo)
+    dest.mkdir(parents=True, exist_ok=True)
+    part = dest / f".{name}.part"
+    print(f"oracles: fetching {name} from the hub", file=sys.stderr, flush=True)
+    started = time.monotonic()
+    try:
+        got = subprocess.run(
+            ["curl", "-fsSL", "--retry", "2", "-o", str(part), f"{url}/{name}"],
+            check=False,
+            timeout=1200,
+        )
+        if got.returncode != 0:
+            print(f"oracles: the hub has no {name}", file=sys.stderr)
+            return False
+        unpacked = subprocess.run(
+            ["tar", "--use-compress-program", "zstd -d", "-xf", str(part), "-C", str(dest)],
+            check=False,
+            timeout=600,
+        )
+        if unpacked.returncode != 0:
+            return False
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f"oracles: fetching {name} failed: {e}", file=sys.stderr)
+        return False
+    finally:
+        part.unlink(missing_ok=True)
+    # The marker `setup.sh` checks, so that a later setup run skips the download.
+    (dest / f".oracles-{key(repo)}").touch()
+    print(
+        f"oracles: unpacked {name} in {time.monotonic() - started:.0f} s",
+        file=sys.stderr,
+    )
+    return True
+
+
 def pack_here(out: Path) -> int:
     """Packs this machine's `$BERYL_CACHE/oracles` into `out`, without logs and lock files."""
     from . import oracles
