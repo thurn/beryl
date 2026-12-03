@@ -112,8 +112,10 @@ impl CliApp for Codex {
             return classify_failure(&message);
         }
         match exit {
-            // The shell's "command not found" and "not executable" codes.
-            Some(126 | 127) if events.lines == 0 => TurnEnd::Hold {
+            // The shell's "command not found" and "not executable" codes. // Exit 127 also comes from the supervisor when it cannot spawn the program at all, after
+            // it writes an `ignite: cannot run` line to the output, so any output that holds no
+            // event still means the program is missing.
+            Some(126 | 127) if events.transcript.is_none() => TurnEnd::Hold {
                 reason: HoldReason::ProgramMissing,
                 message: "the codex program could not be started".to_string(),
             },

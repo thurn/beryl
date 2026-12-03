@@ -90,12 +90,17 @@ impl CliApp for Claude {
         // A program that is missing or fails before printing anything. `init` is printed
         // before any request, so a turn that was merely killed has one.
         let printed_nothing_useful = !events.result_seen && events.transcript.is_none();
+        // The shell's "not executable" and "command not found" codes. The supervisor also exits
+        // 127 when it cannot spawn the program, after writing an `ignite: cannot run` line to the
+        // output, so a line that is not an event does not change the reason.
+        if let (true, Some(code @ (126 | 127))) = (printed_nothing_useful, exit) {
+            return hold(
+                HoldReason::ProgramMissing,
+                format!("the program could not be run (exit {code})"),
+            );
+        }
         if printed_nothing_useful && events.lines == 0 {
             return match exit {
-                Some(code @ (126 | 127)) => hold(
-                    HoldReason::ProgramMissing,
-                    format!("the program could not be run (exit {code})"),
-                ),
                 Some(code) => hold(
                     HoldReason::NoFirstLine,
                     format!("the program exited with {code} before printing its first line"),

@@ -198,7 +198,10 @@ impl CliApp for Agy {
             return classify_failure(error);
         }
         match exit {
-            Some(126 | 127) if events.lines == 0 => TurnEnd::Hold {
+            // Exit 127 also comes from the supervisor when it cannot spawn the program at all, after
+            // it writes an `ignite: cannot run` line to the output, so any output that holds no
+            // event still means the program is missing.
+            Some(126 | 127) if events.transcript.is_none() => TurnEnd::Hold {
                 reason: HoldReason::ProgramMissing,
                 message: "the agy program could not be started".to_owned(),
             },
