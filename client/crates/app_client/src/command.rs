@@ -166,7 +166,9 @@ pub enum Request {
     /// changes (`screens::music`).
     Music(Option<Music>),
     /// Play music and sound effects at these levels, from 0 to 100, or none at all if `muted`.
+    /// The master level multiplies the music's and the effects'.
     Audio {
+        master: u8,
         music: u8,
         effects: u8,
         muted: bool,

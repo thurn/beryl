@@ -227,6 +227,34 @@ fn dragging_the_music_slider_saves_the_new_level() {
 }
 
 #[test]
+fn dragging_the_master_slider_saves_the_level_and_sends_it_to_the_audio() {
+    let mut client = in_game();
+    client.dispatch(&Action::new(SettingsMessage::Open));
+    click(&mut client, Role::Button, "Audio");
+    let frame = client.frame(1);
+    let slider = find(frame, Role::Slider, "Master");
+    let (left, _, right, _) = edges(frame, slider);
+    let y = centre(frame, slider).y;
+    // The master starts at 100, so drag to the middle of the track.
+    let end = Vec2::new((left + right) / 2.0, y);
+    client.handle(pointer(PointerPhase::Down, Vec2::new(right - 60.0, y)));
+    client.handle(pointer(PointerPhase::Move, end));
+    client.handle(pointer(PointerPhase::Up, end));
+    let requests: Vec<_> = std::iter::from_fn(|| client.next_request()).collect();
+    let saved = requests.iter().rev().find_map(|request| match request {
+        Request::SaveSettings(settings) => Some(settings.master),
+        _ => None,
+    });
+    let saved = saved.expect("the slider saved");
+    assert!((30..=70).contains(&saved), "{saved}");
+    let sent = requests.iter().rev().find_map(|request| match request {
+        Request::Audio { master, .. } => Some(*master),
+        _ => None,
+    });
+    assert_eq!(sent, Some(saved));
+}
+
+#[test]
 fn concede_asks_to_confirm_and_closing_the_sheet_puts_it_back() {
     use app_client::command::SessionCommand;
     let concessions = |client: &mut Client| {
