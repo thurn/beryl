@@ -97,5 +97,23 @@ pub mod scenarios {
                 ME.mana(ManaColor::Colorless, 1),
                 ME.tapped(LABYRINTH, 1),
             ]),
+        // Blood Moon makes the Labyrinth a Mountain with no abilities, so the imprinted card
+        // stays exiled with nothing to return it, and the Mountain taps for {R}.
+        Scenario::new("Ugin's Labyrinth under Blood Moon is a Mountain and the card stays exiled")
+            .interaction(&[Card::BloodMoon, Card::LightningBolt])
+            .hand(P0, &[Card::LightningBolt])
+            .permanents(P0, &[Permanent::new(LABYRINTH).exiled_with(&[SEVEN])])
+            .battlefield(P1, &[Card::BloodMoon])
+            .actions(&[
+                ME.has_subtype(LABYRINTH, Subtype::Mountain, true),
+                ME.has(Zone::Exile, SEVEN, 1),
+                ME.casts(Card::LightningBolt),
+                ME.targets_player(THEM),
+                ME.tapped(LABYRINTH, 1),
+                Resolve,
+                THEM.life(17),
+                ME.has(Zone::Exile, SEVEN, 1),
+                ME.has(Zone::Hand, SEVEN, 0),
+            ]),
     ];
 }

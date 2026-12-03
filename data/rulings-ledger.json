@@ -854,6 +854,35 @@
       ]
     }
   ],
+  "Chalice of the Void": [
+    {
+      "published_at": "2021-03-19",
+      "hash": "557c64fc33a0",
+      "scenario": [
+        "sacrificed to cast a spell it does not counter that spell",
+        "leaving the battlefield after it triggered it still counters the spell"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "b8b365c1647b",
+      "scenario": [
+        "cast for X=0 it counters Chrome Mox"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "7198b7bc8b6b",
+      "untestable": "No implemented card adds or removes charge counters from a Chalice that is already on the battlefield, so its count cannot change between the cast and the trigger."
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "405525aafd29",
+      "scenario": [
+        "with one counter it counters Brainstorm"
+      ]
+    }
+  ],
   "Chord of Calling": [
     {
       "published_at": "2020-08-07",
@@ -957,6 +986,22 @@
       "scenario": [
         "Circle of Protection: Red can choose a Bolt referred to by a trigger",
         "Circle of Protection: Red shields against the permanent a spell becomes"
+      ]
+    }
+  ],
+  "City of Traitors": [
+    {
+      "published_at": "2004-10-04",
+      "hash": "5cd449a0f2dd",
+      "scenario": [
+        "a land put onto the battlefield by Show and Tell does not sacrifice it"
+      ]
+    },
+    {
+      "published_at": "2004-10-04",
+      "hash": "9f38307e7a9c",
+      "scenario": [
+        "playing the land itself does not sacrifice it"
       ]
     }
   ],
@@ -1293,6 +1338,13 @@
       "published_at": "2021-03-19",
       "hash": "79ab914c1f56",
       "untestable": "The vocabulary only grants flash timing to spells. Land plays have no permission for Scout's Warning or Teferi, Mage of Zhalfir to change their timing."
+    }
+  ],
+  "Eldrazi Temple": [
+    {
+      "published_at": "2016-04-08",
+      "hash": "38ea939491e4",
+      "untestable": "No implemented colorless Eldrazi has an ability that can be activated outside the battlefield, so there is no source off the battlefield to pay for."
     }
   ],
   "Emergent Growth": [
@@ -1717,6 +1769,15 @@
       "published_at": "2016-07-13",
       "hash": "95e644799fa5",
       "untestable": "Commander is not built: Beryl plays two-player constructed games, which have no commander or command zone."
+    }
+  ],
+  "Glaring Fleshraker": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "6d350c4efbcb",
+      "scenario": [
+        "The Spawn is made though the colorless spell is countered"
+      ]
     }
   ],
   "Glorious Anthem": [],
@@ -2284,6 +2345,34 @@
       "hash": "de63830c2872",
       "scenario": [
         "A free cast can still be kicked"
+      ]
+    }
+  ],
+  "Kozilek's Command": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "f077878581e6",
+      "scenario": [
+        "Kozilek's Command for X=0 exiles a creature with X in its cost"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "4f0e78a4d83d",
+      "covered": "A triggered ability with no legal target leaves the stack"
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "f5b9f2d2e434",
+      "scenario": [
+        "Kozilek's Command in a graveyard counts as kindred and instant"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "21aa8a8003f2",
+      "scenario": [
+        "Kozilek's Command for X=2 makes two Spawn, scries two and draws"
       ]
     }
   ],
@@ -4047,6 +4136,15 @@
     }
   ],
   "Silent Arbiter": [],
+  "Simian Spirit Guide": [
+    {
+      "published_at": "2021-03-19",
+      "hash": "e95d2d465c45",
+      "scenario": [
+        "returned to hand as a cost it cannot pay for the same activation"
+      ]
+    }
+  ],
   "Smuggler's Copter": [
     {
       "published_at": "2017-09-29",
@@ -4970,6 +5068,36 @@
       "published_at": "2021-03-19",
       "hash": "739f47af660a",
       "covered": "Modification::SwitchPt"
+    }
+  ],
+  "Ugin's Labyrinth": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "13e64ba63cb5",
+      "untestable": "A second imprint needs the enters trigger to be copied or to trigger twice, and no implemented card copies a triggered ability or makes one trigger again."
+    }
+  ],
+  "Ugin, Eye of the Storms": [
+    {
+      "published_at": "2025-04-04",
+      "hash": "82d0365496b7",
+      "scenario": [
+        "Ugin's free casts keep sorcery timing"
+      ]
+    },
+    {
+      "published_at": "2025-04-04",
+      "hash": "8d9a60892a6a",
+      "scenario": [
+        "Ugin's free cast may still pay a kicker"
+      ]
+    },
+    {
+      "published_at": "2025-04-04",
+      "hash": "a8aa4a0d4d85",
+      "scenario": [
+        "Ugin's free cast of a spell with X in its cost has X as 0"
+      ]
     }
   ],
   "Undercity Sewers": [],

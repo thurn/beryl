@@ -92,5 +92,49 @@ pub mod scenarios {
                 Resolve,
                 THEM.life(18),
             ]),
+        // The One Ring is a colorless spell, so casting it makes a Spawn, and the Spawn is another
+        // colorless creature entering, which deals 1 damage. The cast trigger resolves above the
+        // Ring and the Ring's own enters trigger follows.
+        Scenario::new("Casting The One Ring makes a Spawn whose entering deals 1 damage")
+            .interaction(&[Card::TheOneRing])
+            .battlefield(
+                P0,
+                &[
+                    FLESHRAKER,
+                    Card::Plains,
+                    Card::Plains,
+                    Card::Plains,
+                    Card::Plains,
+                ],
+            )
+            .hand(P0, &[Card::TheOneRing])
+            .actions(&[
+                ME.casts(Card::TheOneRing),
+                stack(2),
+                Resolve,
+                ME.token_pt(SPAWN, 0, 1),
+                stack(2),
+                THEM.life(20),
+                Resolve,
+                THEM.life(19),
+                Resolve,
+                ME.controls(Card::TheOneRing, 1),
+                THEM.life(19),
+            ]),
+        // The cast trigger is above the spell on the stack, so it resolves first and does not
+        // need the spell to still be there: the Spawn is made though the spell is countered.
+        Scenario::new("The Spawn is made though the colorless spell is countered")
+            .battlefield(P0, &[FLESHRAKER, Card::Plains])
+            .hand(P0, &[Prop::Equipment])
+            .battlefield(P1, &[Card::Island, Card::Island])
+            .hand(P1, &[Prop::Instant])
+            .actions(&[
+                ME.casts(Prop::Equipment),
+                THEM.casts(Prop::Instant),
+                stack(0),
+                ME.has(Zone::Graveyard, Prop::Equipment, 1),
+                ME.token_pt(SPAWN, 0, 1),
+                THEM.life(19),
+            ]),
     ];
 }

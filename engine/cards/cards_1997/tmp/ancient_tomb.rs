@@ -43,5 +43,25 @@ pub mod scenarios {
                 Resolve,
                 ME.controls(Card::Skullclamp, 1),
             ]),
+        // Blood Moon removes the land's abilities, so it taps for {R} and deals no damage.
+        Scenario::new("Ancient Tomb under Blood Moon is a Mountain that deals no damage")
+            .interaction(&[Card::BloodMoon, Card::LightningBolt])
+            .hand(P0, &[Card::LightningBolt])
+            .battlefield(P0, &[TOMB])
+            .battlefield(P1, &[Card::BloodMoon])
+            .actions(&[
+                ME.has_subtype(TOMB, Subtype::Mountain, true),
+                ME.casts(Card::LightningBolt),
+                ME.targets_player(THEM),
+                ME.tapped(TOMB, 1),
+                Resolve,
+                THEM.life(17),
+                ME.life(20),
+            ]),
+        // The damage is dealt after the mana is added, and state-based actions then see 0 life.
+        Scenario::new("Ancient Tomb tapped at 2 life makes its controller lose")
+            .life(P0, 2)
+            .battlefield(P0, &[TOMB])
+            .actions(&[ME.activates(TOMB, 0), wins(THEM)]),
     ];
 }

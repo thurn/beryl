@@ -175,5 +175,104 @@ pub mod scenarios {
                 Resolve,
                 ME.controls(Prop::Equipment, 1),
             ]),
+        // The cast trigger is an ability on the stack above Ugin, not part of the spell, so
+        // countering Ugin does not stop it.
+        Scenario::new("Ugin countered by Force of Will still exiles the trigger's target")
+            .interaction(&[Card::ForceOfWill])
+            .hand(P0, &[UGIN])
+            .battlefield(P0, &[Card::Plains; 7])
+            .battlefield(
+                P1,
+                &[
+                    Prop::Vanilla,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                ],
+            )
+            .hand(P1, &[Card::ForceOfWill])
+            .actions(&[
+                ME.casts(UGIN),
+                ME.target_count(1),
+                THEM.casts(Card::ForceOfWill),
+                // Force of Will resolves and counters Ugin, then Ugin's trigger resolves. Nothing
+                // of the stack is left.
+                stack(0),
+                ME.has(Zone::Graveyard, UGIN, 1),
+                THEM.has(Zone::Exile, Prop::Vanilla, 1),
+                ME.controls(UGIN, 0),
+            ]),
+        // The permission changes the cost, not the timing: while the first free Equipment is on
+        // the stack, the second is not offered, so the controller can only pass.
+        Scenario::new("Ugin's free casts keep sorcery timing")
+            .permanents(
+                P0,
+                &[Permanent::new(UGIN).counters(CounterKind::Loyalty, 11)],
+            )
+            .library(P0, &[Prop::Equipment, Prop::Equipment])
+            .actions(&[
+                ME.activates(UGIN, 4),
+                Resolve,
+                ME.picks_up_to(Prop::Equipment),
+                ME.picks_up_to(Prop::Equipment),
+                ME.casts(Prop::Equipment),
+                ME.deciding(DecisionKind::Priority, 1),
+                Resolve,
+                ME.controls(Prop::Equipment, 1),
+                ME.deciding(DecisionKind::Priority, 2),
+            ]),
+        // A spell with {X} in its mana cost is cast with X as 0, so Endless One enters with no
+        // counters and dies as a 0/0.
+        Scenario::new("Ugin's free cast of a spell with X in its cost has X as 0")
+            .interaction(&[Card::EndlessOne])
+            .permanents(
+                P0,
+                &[Permanent::new(UGIN).counters(CounterKind::Loyalty, 11)],
+            )
+            .library(P0, &[Card::EndlessOne, Card::Plains])
+            .actions(&[
+                ME.activates(UGIN, 4),
+                Resolve,
+                ME.picks_up_to(Card::EndlessOne),
+                ME.casts(Card::EndlessOne),
+                Resolve,
+                ME.controls(Card::EndlessOne, 0),
+                ME.has(Zone::Graveyard, Card::EndlessOne, 1),
+            ]),
+        // Only the mana cost is skipped: the kicker is an additional cost, which the controller
+        // may still pay, here with an Eldrazi Temple's restricted mana.
+        Scenario::new("Ugin's free cast may still pay a kicker")
+            .interaction(&[Card::SowingMycospawn, Card::EldraziTemple])
+            .permanents(
+                P0,
+                &[
+                    Permanent::new(UGIN).counters(CounterKind::Loyalty, 11),
+                    Permanent::new(Card::EldraziTemple),
+                ],
+            )
+            .battlefield(P1, &[Card::Island])
+            .library(P0, &[Card::SowingMycospawn, Card::Plains, Card::Mountain])
+            .actions(&[
+                ME.activates(UGIN, 4),
+                Resolve,
+                ME.picks_up_to(Card::SowingMycospawn),
+                Action::Cast {
+                    player: P0,
+                    card: Card::SowingMycospawn,
+                    face: FaceIx::FRONT,
+                    costs: Castings::only(0),
+                },
+                ME.tapped(Card::EldraziTemple, 1),
+                Action::order_trigger(P0, Card::SowingMycospawn, 1),
+                ME.targets(Card::Island),
+                Resolve,
+                ME.picks_up_to(Card::Plains),
+                Resolve,
+                THEM.has(Zone::Exile, Card::Island, 1),
+                Resolve,
+                ME.controls(Card::SowingMycospawn, 1),
+            ]),
     ];
 }
