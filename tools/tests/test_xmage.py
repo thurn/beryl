@@ -358,6 +358,28 @@ def test_upkeep_payment_granted_to_creatures_is_unsupported_in_turn_1() -> None:
     assert name in export.unsupported
 
 
+def test_cumulative_upkeep_of_player_b_is_unsupported_after_its_first_upkeep() -> None:
+    # XMage plays player B's turn 2 upkeep before a scenario that starts in turn 3, and asks
+    # whether to pay the cumulative upkeep there, a choice the exporter cannot script.
+    dump = json.loads(FIXTURE.read_text())
+    entry = next(
+        e
+        for e in dump
+        if e["name"] == "Mana Crypt's flip lost: 3 damage to its controller"
+    )
+    name = "Mystic Remora"
+    entry["setup"]["turn"] = 3
+    entry["setup"]["step"] = "PrecombatMain"
+    entry["setup"]["players"][1]["battlefield"].append(
+        {"card": name, "tapped": False, "face": 0, "counters": None}
+    )
+    faces = xmage_java.Faces.load(card_store.STORE)
+    faces.oracle[name] = "Cumulative upkeep {1}"
+    export = xmage_export.export_one(entry, 1, faces, XMAGE_CARDS | {name})
+    assert export.unsupported is not None
+    assert name in export.unsupported
+
+
 def test_xmages_unless_pays_question_is_answered_no_where_beryl_does_not_ask() -> None:
     # Player 0 cannot pay for Mana Tithe, so Beryl asks nothing, but XMage asks "Pay {1}?"
     # anyway: playerA, Mana Crypt's controller, answers no.

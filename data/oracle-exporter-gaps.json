@@ -1024,11 +1024,5 @@
     "card": "The Tabernacle at Pendrell Vale",
     "scenario": "a regeneration shield saves the creature from the destruction",
     "gap": "XMage asks whether to pay the granted upkeep trigger's cost as a choice that its test commands cannot script at the upkeep step, which the exporter does not answer."
-  },
-  {
-    "oracle": "xmage",
-    "card": "Generated",
-    "scenario": "Generated 15",
-    "gap": "The random scenario starts with Glacial Chasm on the battlefield, and XMage asks its controller to pay the cumulative upkeep in turn 1, which Beryl's scenario start has already passed; the exporter has no answer to that choice."
   }
 ]
