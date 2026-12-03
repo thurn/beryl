@@ -228,7 +228,7 @@ impl Live {
             |dirs| dirs.data.clone(),
         );
         let decks = Decks::new(data.join("decks"));
-        let stops = inbox.clone();
+        let (stops, moves) = (inbox.clone(), inbox.clone());
         let sessions = match dirs {
             Some(dirs) => beryl_shell::sessions(&beryl_cards::CARDS, &dirs, emit),
             None => Sessions::new(&beryl_cards::CARDS, None, emit),
@@ -236,6 +236,14 @@ impl Live {
         // A game whose thread panicked is forgotten, and the client hears of it.
         .with_stopped(move |session| {
             stops.send(Input::GameStopped(session));
+        })
+        // The app measures the AI's decision times per game (`field::Measures`).
+        .with_moves(move |session, m| {
+            moves.send(Input::AiMove {
+                session,
+                think_ms: m.ms,
+                wall_ms: m.wall_ms,
+            });
         });
         let table_views = inbox.clone();
         let table_cards = cards.clone();

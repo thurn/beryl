@@ -9,6 +9,7 @@ use beryl_host::timing::Timing;
 use beryl_session::script::Verb;
 
 use super::{AppFeed, Source};
+use crate::field::Measures;
 use crate::frame_log::FrameLog;
 
 pub(super) fn start(feed: &AppFeed, epoch: Instant) {
@@ -68,9 +69,10 @@ pub(super) fn legacy_frame(log: &mut FrameLog, client: &Client, ticked: &Ticked,
 }
 
 /// Journals the time from process start to the first presented frame, once, in the shape of the
-/// telemetry event's `first_frame_ms` field.
-pub(super) fn first_frame() {
+/// telemetry event's `first_frame_ms` field, and keeps it for each game's measures.
+pub(super) fn first_frame(measures: &mut Measures) {
     if let Some(ms) = crate::field::first_frame_ms() {
+        measures.first_frame(ms);
         beryl_session::journal::info(
             "field",
             "first_frame",
@@ -79,14 +81,14 @@ pub(super) fn first_frame() {
     }
 }
 
-/// Journals the peak resident memory at the end of a game, in the shape of the telemetry event's
-/// `peak_memory_bytes` field. Nothing is written where the system does not report it.
-pub(super) fn game_over() {
-    if let Some(bytes) = crate::field::peak_memory_bytes() {
-        beryl_session::journal::info(
-            "field",
-            "game_over",
-            serde_json::json!({ "peak_memory_bytes": bytes }),
-        );
-    }
+/// Builds the measures of the game that just ended, with the peak resident memory, and journals
+/// them as one record in the shape of the telemetry's `game_finished` event, so that they exist
+/// in a run without telemetry.
+pub(super) fn game_over(measures: &mut Measures) {
+    let finished = measures.game_over(crate::field::peak_memory_bytes());
+    beryl_session::journal::info(
+        "field",
+        "game_over",
+        serde_json::to_value(finished).unwrap_or_default(),
+    );
 }

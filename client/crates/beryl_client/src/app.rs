@@ -108,6 +108,9 @@ struct AppFeed {
     bugs: Bugs,
     /// The run's crash reports, analytics and their uploader, in a run a person plays.
     telemetry: telemetry::Hooks,
+    /// The game in progress's frame and AI decision times, and the last finished game's
+    /// measures for the telemetry's `game_finished` event.
+    measures: crate::field::Measures,
     /// The host's clock at the latest frame, in nanoseconds.
     clock: u64,
     /// How the tier was chosen, which the host's setup writes before it opens and `opened`
@@ -183,6 +186,7 @@ impl AppFeed {
         }
         self.bugs.seen(input);
         self.telemetry.input(input);
+        self.measures.input(input);
         let mut summarize = false;
         if let Input::Update(update) = input {
             self.searching = matches!(update.view.status, Status::Thinking);
@@ -200,7 +204,7 @@ impl AppFeed {
                         u32::from(update.view.turn.number),
                     );
                 }
-                timing::game_over();
+                timing::game_over(&mut self.measures);
                 self.telemetry
                     .game_over(outcome, beryl_assets::take_failed_images());
                 println!("{GAME_OVER}");
@@ -286,6 +290,7 @@ impl Feed for AppFeed {
 
     fn after(&mut self, client: &mut Client, ticked: &Ticked) {
         self.telemetry.frame(client.tier(), ticked);
+        self.measures.frame(ticked);
         self.bugs.after(client);
         for sound in client.sounds() {
             if let Some(audio) = &self.audio {
@@ -343,7 +348,7 @@ impl Feed for AppFeed {
         }
         if !self.shown_first && ticked.shown.is_some() {
             self.shown_first = true;
-            timing::first_frame();
+            timing::first_frame(&mut self.measures);
             // One short line, once, which `just client smoke` waits for.
             println!("{FIRST_SHOWN} at {:.1} ms", ticked.tick as f64 / 1e6);
         }

@@ -228,6 +228,7 @@ fn surface_app_feed(
         saver,
         bugs,
         telemetry,
+        measures: crate::field::Measures::default(),
         clock: 0,
         tier,
         #[cfg(all(feature = "tools", any(unix, windows)))]

@@ -52,6 +52,15 @@ pub enum Input {
     BugSaved(Result<(), String>),
     /// The game of this session stopped because its thread panicked, and the session forgot it.
     GameStopped(SessionId),
+    /// The AI made a decision in the game of `session`, thinking for `think_ms` milliseconds
+    /// with the time the animation throttle was on taken out, and answering `wall_ms` after the
+    /// decision opened (`beryl_session::ai::AgentMove`). The app measures these per game; the
+    /// client ignores them.
+    AiMove {
+        session: SessionId,
+        think_ms: u64,
+        wall_ms: u64,
+    },
     /// Nothing changes. A thread other than the host's sends it to wake a host that sleeps until
     /// an event, so that the host looks at what the thread left for it (`Feed::wake`).
     Nudge,

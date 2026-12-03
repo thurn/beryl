@@ -1,8 +1,12 @@
 //! Measurements from players' machines: the time from process start to the first presented frame,
-//! and the peak resident memory. `app/timing.rs` writes them to the journal in the shape the
-//! telemetry events use (`first_frame_ms`, `peak_memory_bytes`).
+//! the peak resident memory, and each game's frame and AI decision times ([`GameMeasures`]).
+//! `app/timing.rs` writes them to the journal in the shape the telemetry events use
+//! (`first_frame_ms`, `peak_memory_bytes`, and the `GameMeasures` fields).
 
 use std::sync::atomic::{AtomicBool, Ordering};
+
+mod measures;
+pub use measures::{FrameTimes, GameMeasures, Measures, Percentiles, percentiles_of};
 
 use crate::app::telemetry::process_started;
 

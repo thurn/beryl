@@ -83,6 +83,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
         saver,
         bugs,
         telemetry,
+        measures: crate::field::Measures::default(),
         clock: 0,
         tier,
         #[cfg(all(feature = "tools", any(unix, windows)))]

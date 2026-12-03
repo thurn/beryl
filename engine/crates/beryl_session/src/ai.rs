@@ -19,8 +19,26 @@ use crate::protocol::{Kind, Step};
 /// How many of the agent's latest decisions a game keeps.
 pub const KEPT: usize = 200;
 
-/// The agent's latest decisions, oldest first, shared between a game and its session.
-pub type AgentMoves = Arc<Mutex<VecDeque<AgentMove>>>;
+/// The agent's latest decisions, shared between a game and its session.
+pub type AgentMoves = Arc<Mutex<Moves>>;
+
+/// What a game's session calls with each of the agent's decisions as it is kept
+/// ([`crate::Sessions::with_moves`]).
+pub(crate) type OnMove = dyn Fn(&AgentMove) + Send + Sync;
+
+/// The agent's latest [`KEPT`] decisions, oldest first, and what is told of each new one.
+#[derive(Default)]
+pub struct Moves {
+    kept: VecDeque<AgentMove>,
+    on_move: Option<Box<OnMove>>,
+}
+
+impl Moves {
+    /// Calls `on_move` with each decision kept from now on.
+    pub(crate) fn tell(&mut self, on_move: Box<OnMove>) {
+        self.on_move = Some(on_move);
+    }
+}
 
 /// One of the agent's decisions.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -99,13 +117,17 @@ fn times_at(started: Instant, now: Instant, animating: Duration) -> (u64, u64) {
     (ms(wall.saturating_sub(animating)), ms(wall))
 }
 
-/// Adds `m` to `moves`, forgetting the oldest past [`KEPT`].
+/// Adds `m` to `moves`, forgetting the oldest past [`KEPT`], after telling the session's
+/// callback of it, if it has one.
 pub(crate) fn keep(moves: &AgentMoves, m: AgentMove) {
     let mut moves = moves.lock().unwrap_or_else(PoisonError::into_inner);
-    if moves.len() == KEPT {
-        moves.pop_front();
+    if let Some(on_move) = &moves.on_move {
+        on_move(&m);
     }
-    moves.push_back(m);
+    if moves.kept.len() == KEPT {
+        moves.kept.pop_front();
+    }
+    moves.kept.push_back(m);
 }
 
 /// The latest of `moves`, oldest first.
@@ -113,6 +135,7 @@ pub fn latest(moves: &AgentMoves) -> Vec<AgentMove> {
     moves
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
+        .kept
         .iter()
         .cloned()
         .collect()

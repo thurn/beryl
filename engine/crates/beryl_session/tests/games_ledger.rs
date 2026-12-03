@@ -145,3 +145,40 @@ fn completed_games_are_appended_and_counted_in_reports() {
     assert!(second.contains("games_against_agent: 1\n"));
     assert!(second.contains("games_since_last_report: 1\n"));
 }
+
+/// `with_moves` hears every decision the agent makes in a whole game, with the game's session,
+/// the same decisions the session keeps for a report.
+#[test]
+fn every_agent_decision_is_told_with_its_session() {
+    let (send, views) = channel();
+    let (send_move, moves) = channel();
+    let sessions = Sessions::new(&beryl_cards::CARDS, None, move |update| {
+        send.send(update).unwrap();
+    })
+    .with_moves(move |session, m| send_move.send((session, m.clone())).unwrap());
+    let start = StartGame {
+        format: beryl_session::Format::CONSTRUCTED,
+        seed: 11,
+        decks: [7, 8].map(|n| vec![(n, "Island".to_owned())]),
+        human: Seat::P0,
+        opponent: "random".to_owned(),
+        stops: StopsSetting::SMART,
+        sideboards: Default::default(),
+    };
+    let session = sessions.start_game(&start, None).unwrap();
+    loop {
+        let update = next_decision(&views);
+        match update.view.status {
+            Status::Deciding { decision } => {
+                sessions.choose(decision.id, CandidateIndex(0)).unwrap();
+            }
+            Status::Over { .. } => break,
+            _ => unreachable!(),
+        }
+    }
+    let told: Vec<_> = moves.try_iter().collect();
+    assert!(!told.is_empty(), "the agent decided in the game");
+    assert!(told.iter().all(|(s, _)| *s == session));
+    let told: Vec<_> = told.into_iter().map(|(_, m)| m).collect();
+    assert_eq!(told, sessions.agent_moves());
+}

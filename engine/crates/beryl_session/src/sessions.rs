@@ -87,6 +87,9 @@ type Emit = dyn Fn(GameUpdate) + Send + Sync;
 /// What [`Sessions::with_stopped`] registers.
 type OnStopped = dyn Fn(SessionId) + Send + Sync;
 
+/// What [`Sessions::with_moves`] registers.
+type OnMoves = dyn Fn(SessionId, &AgentMove) + Send + Sync;
+
 /// The game in progress, if any, and every view it emits, sent to one callback.
 pub struct Sessions {
     /// The cards every game in these sessions is played with.
@@ -103,6 +106,8 @@ pub struct Sessions {
     current: Arc<Mutex<Current>>,
     /// Called with a game's session after its thread caught a panic ([`Sessions::with_stopped`]).
     stopped: Option<Arc<OnStopped>>,
+    /// Called with each of the agent's decisions as a game records it ([`Sessions::with_moves`]).
+    on_moves: Option<Arc<OnMoves>>,
     /// The latest view emitted, of whichever game emitted last.
     latest: Arc<Mutex<Option<GameUpdate>>>,
     budget: Budget,
@@ -167,6 +172,7 @@ impl Sessions {
             ids: SessionIds::default(),
             current: Arc::default(),
             stopped: None,
+            on_moves: None,
             latest: Arc::default(),
             budget: Budget::DEFAULT,
             inline: false,
@@ -226,6 +232,18 @@ impl Sessions {
     #[must_use]
     pub fn with_stopped(mut self, stopped: impl Fn(SessionId) + Send + Sync + 'static) -> Self {
         self.stopped = Some(Arc::new(stopped));
+        self
+    }
+
+    /// Calls `on_moves` with the game's session and each of the agent's decisions as the game
+    /// records it, on the thread the game plays on: every decision of every game started or
+    /// resumed from now on, where the session keeps only the latest few hundred for a report.
+    #[must_use]
+    pub fn with_moves(
+        mut self,
+        on_moves: impl Fn(SessionId, &AgentMove) + Send + Sync + 'static,
+    ) -> Self {
+        self.on_moves = Some(Arc::new(on_moves));
         self
     }
 
@@ -465,6 +483,10 @@ impl Sessions {
         };
         journal::info("session", "game started", about);
         let moves = game.agent_moves();
+        if let Some(on_moves) = self.on_moves.clone() {
+            (moves.lock().unwrap_or_else(PoisonError::into_inner))
+                .tell(Box::new(move |m| on_moves(session, m)));
+        }
         let latest_replay = seeded.then(|| Arc::new(Mutex::new(Some(game.replay().clone()))));
         let emit = Arc::clone(&self.emit);
         let latest = Arc::clone(&self.latest);
