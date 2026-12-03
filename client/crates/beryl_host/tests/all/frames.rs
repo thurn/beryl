@@ -4,7 +4,7 @@
 
 use app_client::Input;
 use app_client::{Client, Config};
-use beryl_host::{Draw, FrameLoop, Shown, Sleep, Ticks};
+use beryl_host::{Chosen, Draw, FrameLoop, Shown, Sleep, Ticks};
 use glam::Vec2;
 use kit_frame::frame::Frame;
 use kit_ui::input::Input as DeviceInput;
@@ -16,12 +16,18 @@ struct TestTicks {
     running: bool,
     /// How many times the loop asked for ticks to run.
     asked: u32,
+    /// The last rate the loop asked the ticks for.
+    rate: Option<f32>,
 }
 
 impl Ticks for TestTicks {
     fn set_running(&mut self, running: bool) {
         self.running = running;
         self.asked += u32::from(running);
+    }
+
+    fn set_rate(&mut self, hz: f32) {
+        self.rate = Some(hz);
     }
 }
 
@@ -281,4 +287,16 @@ fn a_refused_command_reaches_the_feed_and_shows_no_notice() {
         !(frame.resolved.iter()).any(|element| frame.name(element.name) == "failure notice"),
         "a refusal raises no notice"
     );
+}
+
+#[test]
+fn the_saved_fps_limit_caps_the_first_rate() {
+    let mut client = client();
+    let settings = app_client::settings::Settings {
+        fps_limit: app_client::settings::FpsLimit::Sixty,
+        ..app_client::settings::Settings::default()
+    };
+    client.handle(Input::Settings(settings));
+    let mut frames = FrameLoop::new(client, TestTicks::default()).paced(120.0, Chosen::BASELINE);
+    assert_eq!(frames.ticks().rate, Some(60.0));
 }

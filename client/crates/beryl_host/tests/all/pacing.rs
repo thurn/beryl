@@ -53,7 +53,7 @@ fn excerpt(text: &str) -> Vec<Logged> {
 /// the GPU samples, and returns every step with the index of the frame that caused it.
 fn replay(text: &str, with_gpu: bool) -> Vec<(usize, Step)> {
     let frames = excerpt(text);
-    let mut rule = RateRule::new(120.0, false, THRESHOLDS);
+    let mut rule = RateRule::new(120.0, f32::INFINITY, false, THRESHOLDS);
     let mut steps = Vec::new();
     for (index, pair) in frames.windows(2).enumerate() {
         let (before, frame) = (&pair[0], &pair[1]);

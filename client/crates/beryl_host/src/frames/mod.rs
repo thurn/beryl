@@ -9,7 +9,7 @@ use std::time::Instant;
 use app_client::Client;
 use app_client::Input;
 use app_client::command::{Reply, Request};
-use app_client::settings::Graphics;
+use app_client::settings::{FpsLimit, Graphics};
 use beryl_render::{Readback, Renderer};
 use kit_frame::frame::{Frame, Wake};
 use kit_ui::input::Lifecycle;
@@ -21,6 +21,7 @@ pub use crate::rate::Shown;
 use crate::rate::{RateRule, Step};
 use crate::timing::{CpuTiming, Timing, elapsed};
 
+mod limit;
 mod pacing;
 
 pub use pacing::Chosen;
@@ -148,6 +149,9 @@ pub struct FrameLoop<T> {
     /// Enhanced tier, so that a change of the setting during play can be carried out.
     graphics: Graphics,
     enhanced_available: bool,
+    /// The FPS Limit setting as the settings last said, so that a change during play can be
+    /// carried out.
+    fps_limit: FpsLimit,
     /// The drive script being played, if any (`--drive`).
     #[cfg(feature = "drive")]
     drive: Option<crate::drive::Drive>,
@@ -181,6 +185,7 @@ impl<T: Ticks> FrameLoop<T> {
             cpu: CpuTiming::default(),
             graphics: Graphics::Automatic,
             enhanced_available: false,
+            fps_limit: FpsLimit::Display,
             #[cfg(feature = "drive")]
             drive: None,
             #[cfg(feature = "drive")]
@@ -454,10 +459,13 @@ impl<T: Ticks> FrameLoop<T> {
             return Some(request);
         }
         let request = self.client.next_request()?;
-        if let Request::SaveSettings(settings) = &request
-            && settings.graphics != self.graphics
-        {
-            self.set_graphics(settings.graphics);
+        if let Request::SaveSettings(settings) = &request {
+            if settings.graphics != self.graphics {
+                self.set_graphics(settings.graphics);
+            }
+            if settings.fps_limit != self.fps_limit {
+                self.set_fps_limit(settings.fps_limit);
+            }
         }
         self.feed.request(&request);
         Some(request)

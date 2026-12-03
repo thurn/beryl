@@ -82,7 +82,13 @@ impl<T: Ticks> FrameLoop<T> {
     }
 
     fn paced_by(mut self, hz: f32, chosen: Chosen, thresholds: Thresholds) -> Self {
-        let rule = RateRule::new(hz, may_drop_tier(chosen.graphics, chosen.tier), thresholds);
+        self.fps_limit = self.client.fps_limit_setting();
+        let rule = RateRule::new(
+            hz,
+            super::limit::ceiling(self.fps_limit),
+            may_drop_tier(chosen.graphics, chosen.tier),
+            thresholds,
+        );
         self.hz = rule.hz();
         self.ticks.set_rate(rule.hz());
         self.rate = Some(rule);

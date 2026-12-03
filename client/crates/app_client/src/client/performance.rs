@@ -16,13 +16,19 @@ use kit_ui::layout::FloatLook;
 
 use super::Client;
 use crate::FrameRates;
-use crate::settings::Graphics;
+use crate::settings::{FpsLimit, Graphics};
 
 impl Client {
     /// The graphics preference the player selected.
     #[must_use]
     pub fn graphics_setting(&self) -> Graphics {
         self.settings.graphics
+    }
+
+    /// The most frames a second the player allows (FPS Limit).
+    #[must_use]
+    pub fn fps_limit_setting(&self) -> FpsLimit {
+        self.settings.fps_limit
     }
 
     /// Lets the settings sheet show whether the host's renderer can draw Enhanced.
