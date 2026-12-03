@@ -125,5 +125,9 @@ fn a_writer_that_waited_reports_its_wait_once() {
     let (first, second) = waiter.join().unwrap();
     assert!(first > Duration::ZERO);
     assert_eq!(second, Duration::ZERO);
-    assert_eq!(super::take_waited(), Duration::ZERO, "the holder never waited");
+    assert_eq!(
+        super::take_waited(),
+        Duration::ZERO,
+        "the holder never waited"
+    );
 }
