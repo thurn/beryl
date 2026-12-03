@@ -5,6 +5,10 @@ capture tablet-fps-monitor 258333336 you 2 catch-up
 story-catalog []
 action press button "Settings"
 action still
+action press button "Graphics"
+action still
+action wheel button "Quality Level: Automatic" 0,-400
+action still
 action press toggle "FPS monitor"
 action press button "close"
 action still
