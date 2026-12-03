@@ -385,6 +385,7 @@ listener = "https://jarvis.tail4b0774.ts.net"
 environment = "beryl"
 program = "ignite-codex-cloud"
 client = "0.173.0"
+worker_env = "/workspace/.beryl-codex/env.sh"
 
 # `just video` (the `arena-video` skill) for cloud sessions. The Arena recordings and their
 # indexes are only on fleet machines and are never served publicly, so a machine that offers

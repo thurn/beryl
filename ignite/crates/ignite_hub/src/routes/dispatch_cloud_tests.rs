@@ -603,6 +603,7 @@ fn add_codex(conn: &Connection, client: &str) {
             environment: "asenvcfg_saved".to_owned(),
             program: "ignite-codex-cloud".to_owned(),
             client: client.to_owned(),
+            worker_env: None,
         });
     }
     routing.publish(conn).unwrap();
@@ -785,3 +786,6 @@ fn ordinary_cloud_dispatch_stays_claudes_when_the_launcher_offers_codex() {
     );
     assert_eq!(codes(&conn), 0);
 }
+
+#[path = "dispatch_cloud_tests/recovery.rs"]
+mod recovery;

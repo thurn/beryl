@@ -120,6 +120,7 @@ fn config() -> Config {
     let codex = format!(
         "[pool.cloud.codex]\nenvironment = \"{ENVIRONMENT}\"\nprogram = \"adapter\"\n\
          client = \"{CODEX_CLIENT_VERSION}\"\n\
+         worker_env = \"/workspace/tools/env.sh\"\n\
          [pool.models.codex]\nlight = \"codex-light-model\"\nselected = \"{MODEL}\"\n"
     );
     Config::parse("ignite.toml", &format!("{CONFIG}{codex}")).unwrap()
@@ -250,6 +251,11 @@ fn a_codex_launch_prewarms_in_the_saved_environment_registers_and_submits_once()
     let tried = rig.tried();
     assert_eq!(tried.len(), 1, "one submission");
     assert_eq!(tried[0].0, THREAD);
+    assert!(
+        tried[0]
+            .2
+            .contains("source '/workspace/tools/env.sh' && ignite start")
+    );
     assert!(
         tried[0].2.contains(&format!("--cloud-code {CODE}")),
         "{}",
@@ -411,6 +417,29 @@ fn a_failed_turn_gives_the_ticket_back_naming_the_thread() {
         "{reason}"
     );
     assert!(reason.contains("failed to start"), "{reason}");
+    assert!(rig.launcher.followed().is_empty());
+}
+
+#[test]
+fn a_completed_unclaimed_turn_only_releases_its_reservation() {
+    let rig = Rig::new("completed-before-claim");
+    rig.reserve();
+    rig.launcher.round().unwrap();
+    rig.open();
+    *lock(&rig.codex.turn) = Some(CodexTurn::Completed);
+    rig.launcher.round().unwrap();
+    assert!(
+        rig.released().is_empty(),
+        "a claimed ticket stays with the worker"
+    );
+
+    lock(&rig.hub.status).sessions[0].session = None;
+    rig.launcher.round().unwrap();
+    let released = rig.released();
+    assert_eq!(released.len(), 1);
+    assert!(released[0].reservation_only);
+    assert_eq!(released[0].session, Some(thread()));
+    assert!(released[0].reason.contains("before claiming"));
     assert!(rig.launcher.followed().is_empty());
 }
 

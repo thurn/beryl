@@ -4758,7 +4758,10 @@ user-local copies otherwise. It downloads the same pinned XMage and Forge
 archive as the Claude environment. The script is idempotent and reports failed
 steps by name.
 
-It writes `$BERYL_CODEX_HOME/env.sh`, which the worker session sources to get
+It writes `$BERYL_CODEX_HOME/env.sh`. The saved `beryl` environment sets
+`BERYL_CODEX_HOME=/workspace/.beryl-codex` during setup. The launcher names that
+script in `[pool.cloud.codex] worker_env` and tells the worker to source it
+before using its code or running any Ignite command. The script gives the worker
 the same `PATH`, `CARGO_HOME`, `RUSTUP_HOME`, `IGNITE_HOME`, `IGNITE_CLOUD_DIR`,
 `BERYL_CACHE`, `UV_CACHE_DIR`, `UV_TOOL_DIR`, `JAVA_HOME` and `PKG_CONFIG_PATH`.
 It gives Ignite a private writable session directory and makes dev and test
@@ -4768,8 +4771,9 @@ folder holding the checkout, because Ignite's command lock is a sibling file
 `.<checkout name>.commands.lock` (`command_lock` in
 `ignite/crates/ignite_daemon/src/trees/slots.rs`). A read-only file system at
 any of these makes `ignite check` exit before running a check. The owner of the
-managed environment saves and publishes its setup command and `source` line;
-nothing in the repository does that. The tests are
+managed environment saves and publishes its setup command. When a Codex turn
+ends before claiming, Ignite frees that launch reservation and revokes its
+credentials on the next launcher round. The tests are
 `tools/tests/test_cloud_setup_codex.py`.
 
 ### Allocating workers

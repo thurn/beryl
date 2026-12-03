@@ -411,6 +411,10 @@ pub struct CloudSessionRelease {
     /// The session started for the ticket; `None` when the launch produced none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<CloudSessionId>,
+    /// Drop only the reservation for the named launch. A session that already claimed the
+    /// ticket keeps it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reservation_only: bool,
     /// Why, which becomes the release's note on the ticket.
     pub reason: String,
 }

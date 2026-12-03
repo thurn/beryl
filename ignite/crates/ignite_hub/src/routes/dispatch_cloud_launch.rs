@@ -14,11 +14,11 @@
 //! - `GET` and `PUT /cloud/routines/<tier>` read and record the routine a tier's sessions start
 //!   from, kept in the hub setting `cloud.routines.<tier>` with the model it was made for.
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde_json::json;
 
 use ignite_core::config::CloudPool;
-use ignite_core::ids::{MachineId, SessionId};
+use ignite_core::ids::{CloudSessionId, MachineId, SessionId, TicketId};
 use ignite_core::protocol::cloud::{
     CloudLaunch, CloudLaunchRequest, CloudProvider, CloudRoutine, CloudSessionRelease,
     CloudSessionReleased, DEFAULT_TIER, LAUNCHES_ROUTE, RELEASE_ROUTE, ROUTINES_ROUTE,
@@ -177,6 +177,12 @@ fn release(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
     launcher(conn, request)?;
     let body: CloudSessionRelease = super::body(request)?;
     let ticket = super::canonical(conn, &body.ticket)?;
+    if body.reservation_only {
+        let session = body
+            .session
+            .ok_or_else(|| failure(400, "a reservation-only release names its session"))?;
+        return release_reservation(conn, &ticket, &session, now);
+    }
     if let Some(session) = &body.session {
         let machine = format!("{CLOUD_MACHINE_PREFIX}{session}");
         let assignee: Option<String> = conn
@@ -211,6 +217,40 @@ fn release(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
             params![ticket.as_str(), CLOUD_MACHINE],
         )
         .map_err(sql_failure)?;
+    Ok(released(dropped > 0))
+}
+
+/// End the matching pre-claim launch and its credentials in one transaction. A new reservation
+/// of this ticket may already exist, so the launch code has to belong to this reservation.
+fn release_reservation(
+    conn: &mut Connection,
+    ticket: &TicketId,
+    session: &CloudSessionId,
+    now: Timestamp,
+) -> Answer {
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(sql_failure)?;
+    let dropped = tx
+        .execute(
+            "DELETE FROM reservations
+         WHERE ticket = ?1 AND machine = ?2 AND launched_at IS NOT NULL
+           AND EXISTS (SELECT 1 FROM cloud_tokens
+                       WHERE ticket = ?1 AND session = ?3 AND scope = 'code'
+                         AND revoked_at IS NULL AND created_at = reservations.launched_at)",
+            params![ticket.as_str(), CLOUD_MACHINE, session.as_str()],
+        )
+        .map_err(sql_failure)?;
+    if dropped > 0 {
+        tx.execute(
+            "UPDATE cloud_tokens SET revoked_at = ?3
+             WHERE ticket = ?1 AND session = ?2 AND scope IN ('code', 'work')
+               AND revoked_at IS NULL",
+            params![ticket.as_str(), session.as_str(), now.to_string()],
+        )
+        .map_err(sql_failure)?;
+    }
+    tx.commit().map_err(sql_failure)?;
     Ok(released(dropped > 0))
 }
 

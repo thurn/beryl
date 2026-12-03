@@ -237,7 +237,7 @@ impl CloudLauncher {
                 pending.message = Some(message.clone());
             }
         });
-        let prompt = cloud::ticket_prompt(launch, &cloud::guide_opening());
+        let prompt = cloud::codex_ticket_prompt(launch, driver.worker_env.as_deref());
         match deliver(codex, thread, &message, &prompt) {
             Delivery::Admitted => {
                 self.follow_codex(ticket, thread, launch.code_expires_at);
@@ -311,19 +311,12 @@ impl CloudLauncher {
         }
     }
 
-    /// The reason to give back the ticket of a followed Codex thread whose turn failed, or
-    /// `None` while it has not, or its status cannot be read.
-    pub(super) fn codex_failure(&self, session: &Followed) -> Option<String> {
+    /// What the native provider reports about its latest turn, even when a worker stopped
+    /// before exchanging its code and could send nothing to Ignite.
+    pub(super) fn codex_turn(&self, session: &Followed) -> Option<CodexTurn> {
         let (codex, _) = self.codex().ok()?;
         match codex.status(&session.session, None) {
-            Ok(CodexStatus {
-                turn: CodexTurn::Failed { reason },
-                ..
-            }) => Some(format!(
-                "the Codex thread {} for {} failed: {reason}",
-                session.session, session.ticket
-            )),
-            Ok(_) => None,
+            Ok(status) => Some(status.turn),
             Err(error) => {
                 eprintln!("ignite: {}'s status was not read: {error}", session.session);
                 None

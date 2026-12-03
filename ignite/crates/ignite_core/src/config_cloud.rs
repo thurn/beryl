@@ -33,6 +33,7 @@
 //! environment = "asenvcfg_..."
 //! program = "ignite-codex-cloud"
 //! client = "0.173.0"
+//! worker_env = "/workspace/tools/env.sh"
 //!
 //! # A command a session may have a fleet machine run (see `config_delegate.rs`).
 //! [pool.cloud.delegates.video]
@@ -152,6 +153,9 @@ pub struct CodexDriver {
     /// The native client version the adapter is built on, which must be
     /// [`CODEX_CLIENT_VERSION`].
     pub client: String,
+    /// Environment script installed during container setup and sourced before worker commands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worker_env: Option<String>,
 }
 
 impl CodexDriver {
@@ -354,6 +358,16 @@ impl super::Config {
                 if value.trim().is_empty() {
                     return fail(format!("pool.cloud.codex.{key}"), "must not be empty");
                 }
+            }
+            if codex
+                .worker_env
+                .as_ref()
+                .is_some_and(|path| !path.starts_with('/') || path.chars().any(char::is_control))
+            {
+                return fail(
+                    "pool.cloud.codex.worker_env".to_owned(),
+                    "must be an absolute Linux path on one line",
+                );
             }
         }
         super::delegate::validate(&cloud.delegates, |c| capabilities.declares(c))

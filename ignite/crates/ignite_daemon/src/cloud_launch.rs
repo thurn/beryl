@@ -332,14 +332,34 @@ impl CloudLauncher {
 
     /// Gives `ticket` back at the hub, with the session started for it, if any.
     fn give_back(&self, ticket: &TicketId, session: Option<&CloudSessionId>, reason: &str) {
-        eprintln!("ignite: {ticket} given back from the cloud: {reason}");
+        self.release_cloud_hold(ticket, session, reason, false);
+    }
+
+    /// Returns the hub's decision, or no decision if it could not confirm the release.
+    fn release_cloud_hold(
+        &self,
+        ticket: &TicketId,
+        session: Option<&CloudSessionId>,
+        reason: &str,
+        reservation_only: bool,
+    ) -> Option<bool> {
         let release = CloudSessionRelease {
             ticket: ticket.clone(),
             session: session.cloned(),
             reason: reason.to_owned(),
+            reservation_only,
         };
-        if let Err(error) = self.hub.release(&release) {
-            eprintln!("ignite: the cloud's hold on {ticket} was not given back: {error}");
+        match self.hub.release(&release) {
+            Ok(result) => {
+                if result.released {
+                    eprintln!("ignite: {ticket} given back from the cloud: {reason}");
+                }
+                Some(result.released)
+            }
+            Err(error) => {
+                eprintln!("ignite: the cloud's hold on {ticket} was not given back: {error}");
+                None
+            }
         }
     }
 
@@ -533,11 +553,39 @@ impl CloudLauncher {
             last_post: open.last_post,
             woken_at: session.woken_at,
         };
-        if session.session.is_codex_thread()
-            && let Some(reason) = self.codex_failure(session)
-        {
-            self.give_back(&session.ticket, Some(&session.session), &reason);
-            return false;
+        if session.session.is_codex_thread() {
+            match self.codex_turn(session) {
+                Some(CodexTurn::Failed { reason }) => {
+                    let reason = format!(
+                        "the Codex thread {} for {} failed: {reason}",
+                        session.session, session.ticket
+                    );
+                    self.give_back(&session.ticket, Some(&session.session), &reason);
+                    return false;
+                }
+                Some(CodexTurn::Completed) if claimed_at.is_none() => {
+                    let reason = format!(
+                        "the Codex thread {} finished its turn before claiming {}",
+                        session.session, session.ticket
+                    );
+                    return match self.release_cloud_hold(
+                        &session.ticket,
+                        Some(&session.session),
+                        &reason,
+                        true,
+                    ) {
+                        Some(true) => false,
+                        // Keep following a worker that claimed between the status and the release.
+                        Some(false) => self.hub.status().map_or(true, |fleet| {
+                            fleet.sessions.iter().any(|open| {
+                                open.session.as_deref() == Some(session.session.as_str())
+                            })
+                        }),
+                        None => true,
+                    };
+                }
+                _ => {}
+            }
         }
         match cloud::watch(&watched, now) {
             Watch::Release(reason) => {
