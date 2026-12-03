@@ -16,7 +16,7 @@ use super::feature::{Command, Details, Inputs, ViewKey};
 pub use kit_ui::widgets::{captioned, captioned_dock, dock_sized};
 pub use title::title;
 pub(super) use view::Controls;
-pub use view::{draws_phase, turn_action};
+pub use view::{OPPONENTS_TURN, draws_phase, turn_action};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Message {

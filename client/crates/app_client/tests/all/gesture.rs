@@ -121,6 +121,7 @@ fn a_carry_ended_by_cancel_leaves_the_next_press_to_press_once() {
         caption: Msg::default(),
         enabled: true,
         primary: false,
+        kind: beryl_protocol::prompt::ButtonKind::Other,
     }];
     view.body = ShapeBody::Order {
         items: vec![Subject::Ability { id: 1 }, Subject::Ability { id: 2 }],

@@ -653,6 +653,7 @@ fn undo_on_a_log_line_sends_its_undo() {
     let line = |n: u32, text: &str, undoable: bool| LogLine {
         n,
         by: "You".to_owned(),
+        by_viewer: true,
         text: Msg::literal(text),
         struck: false,
         undoable,
@@ -845,6 +846,7 @@ fn a_refused_undo_opens_the_log_on_the_lines_that_block_it() {
     let line = |n: u32, undoable: bool, blocked_by: Vec<u32>| LogLine {
         n,
         by: "You".to_owned(),
+        by_viewer: true,
         text: Msg::literal("Drew a card."),
         struck: false,
         undoable,
@@ -883,6 +885,7 @@ fn the_log_stays_folded_to_a_button_until_opened() {
     view.table.as_mut().unwrap().log = vec![LogLine {
         n: 1,
         by: "You".to_owned(),
+        by_viewer: true,
         text: Msg::literal("Shuffled your library."),
         struck: false,
         undoable: false,

@@ -89,46 +89,17 @@ pub fn listed(items: &[String]) -> String {
     }
 }
 
-const NUMBERS: [&str; 8] = [
-    "Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven",
-];
-
-/// A kind's name in the rules: "time", "first strike", "+1/+2" (`PlusOnePlusTwo`). The web
-/// reads its camel-case wire name; the variant's name is the same with a capital first letter.
+/// A kind's name in the rules: "time", "first strike", "+1/+2" (`PlusOnePlusTwo`), with a
+/// minus sign for the hyphen of a power and toughness kind ("\u{2212}1/\u{2212}1").
 #[must_use]
 pub fn counter_name(kind: Counter) -> String {
-    match kind {
-        Counter::PlusOne => return "+1/+1".to_owned(),
-        Counter::MinusOne => return "\u{2212}1/\u{2212}1".to_owned(),
-        _ => {}
+    let name = kind.name();
+    // A power and toughness kind's name in the rules begins with its sign.
+    if name.starts_with(['+', '-']) {
+        name.replace('-', "\u{2212}")
+    } else {
+        name.to_owned()
     }
-    let variant = format!("{kind:?}");
-    // The words of the name, split before each capital.
-    let mut words: Vec<String> = Vec::new();
-    for c in variant.chars() {
-        if c.is_ascii_uppercase() || words.is_empty() {
-            words.push(String::new());
-        }
-        if let Some(word) = words.last_mut() {
-            word.push(c);
-        }
-    }
-    // A power and toughness kind: "Plus", a number, "Plus" or "Minus", a number.
-    if let [sign, power, sign_again, toughness] = words.as_slice()
-        && [sign, sign_again]
-            .iter()
-            .all(|s| *s == "Plus" || *s == "Minus")
-        && let (Some(p), Some(t)) = (
-            NUMBERS.iter().position(|n| n == power),
-            NUMBERS.iter().position(|n| n == toughness),
-        )
-    {
-        let part =
-            |sign: &str, n: usize| format!("{}{n}", if sign == "Plus" { "+" } else { "\u{2212}" });
-        return format!("{}/{}", part(sign, p), part(sign_again, t));
-    }
-    let lower: Vec<String> = words.iter().map(|w| w.to_ascii_lowercase()).collect();
-    lower.join(" ")
 }
 
 /// How a player lost, after "lost the game".

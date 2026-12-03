@@ -367,6 +367,25 @@ def scene_literals(root: Path) -> list[str]:
     return found
 
 
+# A wire field that carries words for a player compared with a string: `button.label ==
+# "Free Mulligan"`. `non_test_lines` has already emptied each string to `""`.
+WIRE_WORDS: re.Pattern[str] = re.compile(r'\.(?:label|text|title|by)\s*[!=]=\s*""')
+
+
+def wire_words(root: Path) -> list[str]:
+    """Find game code deciding behaviour by comparing a wire field's words with a string."""
+    found: list[str] = []
+    for path in sorted(crates(root).glob("game_*/src/**/*.rs")):
+        for number, line, _ in non_test_lines(path):
+            if WIRE_WORDS.search(line):
+                found.append(
+                    f"{path.relative_to(root).as_posix()}:{number}: compares a wire field's "
+                    "words with a string, which breaks silently when the words are "
+                    "reworded or translated; compare an id or a field of its own"
+                )
+    return found
+
+
 class RustToken(NamedTuple):
     text: str
     offset: int
@@ -606,6 +625,7 @@ SOURCE_RULES: dict[str, Callable[[Path], list[str]]] = {
     "data-names": data_names,
     "scene-literals": scene_literals,
     "protocol-literals": protocol_literals,
+    "wire-words": wire_words,
     "profile-words": profile_words,
     "guides": guides,
 }
@@ -632,6 +652,7 @@ SOURCE_INPUTS: dict[str, list[str]] = {
     ],
     "scene-literals": ["client/crates/*/src/**/*.rs"],
     "protocol-literals": [LEVELS_FILE, CRATE_RUST],
+    "wire-words": ["client/crates/game_*/src/**/*.rs"],
     "profile-words": [LEVELS_FILE, CRATE_RUST],
     "guides": [
         LEVELS_FILE,

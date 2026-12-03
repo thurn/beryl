@@ -18,7 +18,7 @@ use beryl_messages::Msg;
 
 use super::held::{Clicked, Run, Step, button};
 use super::wording::{KICKER_OPTIONS, cast_caption, improvise_caption};
-use super::{ButtonId, Click, PromptButton, PromptView, ShapeBody};
+use super::{ButtonId, ButtonKind, Click, PromptButton, PromptView, ShapeBody};
 use crate::prompt::wording::text;
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, CandidateView, CastingCost, CastingName, DecisionView};
@@ -116,12 +116,18 @@ impl Mode {
                     _ => &candidate.label,
                 };
                 let index = u16::try_from(i).expect("at most 64 candidates");
-                button(
+                let mut button = button(
                     ButtonId::Option { index },
                     text(label),
                     true,
                     purpose != Purpose::Modes && first == Some(i),
-                )
+                );
+                button.kind = match candidate.option {
+                    Candidate::Mulligan => ButtonKind::Mulligan,
+                    Candidate::FreeMulligan => ButtonKind::FreeMulligan,
+                    _ => ButtonKind::Other,
+                };
+                button
             })
             .collect();
         let selection = match &decision.prompt.body {

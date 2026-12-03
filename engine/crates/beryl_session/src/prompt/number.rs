@@ -15,7 +15,7 @@ use beryl_messages::Msg;
 
 use super::held::{Clicked, Run, Step};
 use super::wording::X_VALUE;
-use super::{ButtonId, Click, Marked, PromptButton, PromptView, ShapeBody};
+use super::{ButtonId, ButtonKind, Click, Marked, PromptButton, PromptView, ShapeBody};
 use crate::prompt::wording::text;
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, DecisionView};
@@ -115,6 +115,7 @@ impl Number {
             },
             enabled: true,
             primary: true,
+            kind: ButtonKind::Other,
         }];
         view.body = ShapeBody::Number {
             values: self.values.iter().map(|value| value.n).collect(),

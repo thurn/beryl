@@ -168,6 +168,10 @@ pub struct LogLine {
     pub n: u32,
     /// The actor's display name as seen by the viewer.
     pub by: String,
+    /// Whether the actor is the viewer, whose lines the log draws brighter. Views recorded
+    /// before the field read as false.
+    #[serde(default)]
+    pub by_viewer: bool,
     pub text: Msg,
     pub struck: bool,
     pub undoable: bool,

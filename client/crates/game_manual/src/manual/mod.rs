@@ -196,14 +196,11 @@ pub fn target_from_hit(frame: &Frame, hit: Option<u32>) -> Target {
                     _ => Target::Table,
                 };
             }
-            // A life total is named for whose it is and the number, as "You 20".
+            // A life total is named for whose it is and the number, as "You 20"; the HUD that
+            // names it reads the name back.
             (Role::Player, _) => {
-                let name = frame.name(element.name);
-                return if name.starts_with("You") {
-                    Target::Life(Side::You)
-                } else {
-                    Target::Life(Side::Opponent)
-                };
+                let side = game_hud::hud::counts::life_side(frame.name(element.name));
+                return Target::Life(side.unwrap_or(Side::Opponent));
             }
             _ => {}
         }

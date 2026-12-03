@@ -205,6 +205,32 @@ pub struct PromptButton {
     pub enabled: bool,
     /// The one the prompt puts forward: at most one button of a prompt.
     pub primary: bool,
+    /// What answer it gives, where a client treats it apart from the rest. Saved views and
+    /// recordings made before the field read as [`ButtonKind::Other`].
+    #[serde(default, skip_serializing_if = "ButtonKind::is_other")]
+    pub kind: ButtonKind,
+}
+
+/// What answer a button gives, where a client decides something by it rather than by its
+/// words: the opening hand's prompt hides "Mulligan" while "Free Mulligan" is offered.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ButtonKind {
+    /// Takes a mulligan that counts toward the cards put on the bottom.
+    Mulligan,
+    /// Takes the shared-deck game's free mulligan.
+    FreeMulligan,
+    /// Any other button.
+    #[default]
+    Other,
+}
+
+impl ButtonKind {
+    /// Whether it is [`ButtonKind::Other`], which the wire leaves out.
+    #[must_use]
+    pub const fn is_other(&self) -> bool {
+        matches!(self, Self::Other)
+    }
 }
 
 /// Which button of a prompt: what a click on it names, and where the stage puts it.

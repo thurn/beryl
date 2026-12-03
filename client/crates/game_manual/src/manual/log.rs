@@ -123,7 +123,7 @@ fn line(line: &LogLine, blocks: bool, words: &Words) -> Element {
         color::TEXT
     } else if line.struck {
         color::TEXT_FAINT
-    } else if line.by == "You" {
+    } else if line.by_viewer {
         color::TEXT
     } else {
         color::TEXT_DIM

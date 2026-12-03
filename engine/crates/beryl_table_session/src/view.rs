@@ -284,6 +284,7 @@ fn history(log: &Log, table: &Table, seat: Seat, names: &[Option<String>]) -> Ve
     log.visible_history(table, seat)
         .map(|row| LogLine {
             n: row.n,
+            by_viewer: row.by == seat,
             by: if row.by == seat {
                 "You".to_owned()
             } else {

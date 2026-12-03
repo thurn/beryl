@@ -103,6 +103,16 @@ pub(super) fn life_change(side: Side, by: i32) -> Element {
 }
 
 /// The word a player's life total and its changes are named by in the tree.
+/// Whose life total the element named `name` by [`life_total`] is: the inverse of its naming,
+/// kept beside it so that a press on a total never depends on its words elsewhere.
+pub fn life_side(name: &str) -> Option<Side> {
+    let (owner, life) = name.rsplit_once(' ')?;
+    life.parse::<i32>().ok()?;
+    [Side::You, Side::Opponent]
+        .into_iter()
+        .find(|&side| whose(side) == owner)
+}
+
 fn whose(side: Side) -> &'static str {
     match side {
         Side::You => "You",

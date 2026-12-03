@@ -566,6 +566,7 @@ fn order_cards_view() -> (ViewBuilder, beryl_protocol::PlayerView, ObjectId) {
             caption: Msg::default(),
             enabled: true,
             primary: true,
+            kind: beryl_protocol::prompt::ButtonKind::Other,
         }],
         ShapeBody::Split {
             piles: vec![

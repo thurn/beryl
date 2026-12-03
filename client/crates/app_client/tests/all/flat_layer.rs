@@ -67,6 +67,7 @@ pub(super) fn prompt_button(id: ButtonId, label: &str, primary: bool) -> PromptB
         caption: Msg::default(),
         enabled: true,
         primary,
+        kind: beryl_protocol::prompt::ButtonKind::Other,
     }
 }
 

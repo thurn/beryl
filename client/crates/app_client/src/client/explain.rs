@@ -60,7 +60,7 @@ impl Client {
         let control = match node.element.name.as_str() {
             "dock" => Some("dock"),
             "more" => Some("stacked prompt controls"),
-            "Opponent's Turn" => Some("Opponent's Turn"),
+            game_hud::prompts::bar::OPPONENTS_TURN => Some(game_hud::prompts::bar::OPPONENTS_TURN),
             _ => node.parent.and_then(|parent| match parent.name.as_str() {
                 "dock" => Some("dock"),
                 "more" => Some("stacked prompt controls"),

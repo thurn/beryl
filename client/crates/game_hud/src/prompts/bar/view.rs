@@ -96,10 +96,7 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
     let fitted_dock = question || prompt.is(Purpose::Discard);
     let title = (!asks.is_empty() && payment_heading.is_none()).then(|| {
         if fitted_dock {
-            question_title(
-                &asks,
-                input.words.format(&prompt.title).encode_utf16().count(),
-            )
+            question_title(&asks, input.words.format(&prompt.title).chars().count())
         } else {
             text(&asks)
                 .style(type_style::TITLE)
@@ -689,7 +686,7 @@ impl PromptSlots<'_> {
 
 /// The words on the turn button's place while the opponent acts, Arena's label, which the
 /// web's dock shows the same way (`waitingLabel` in `ui/src/stage/PromptBar.tsx`).
-const OPPONENTS_TURN: &str = "Opponent's Turn";
+pub const OPPONENTS_TURN: &str = "Opponent's Turn";
 
 /// What stands where the prompt's buttons do while no prompt is open and the opponent acts: a
 /// disabled button saying "Opponent's Turn". The opponent acts while they decide, or while their

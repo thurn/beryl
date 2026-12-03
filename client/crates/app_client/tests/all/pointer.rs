@@ -425,6 +425,7 @@ fn a_hovered_hand_card_falls_back_when_order_cards_opens() {
                 caption: Msg::default(),
                 enabled: true,
                 primary: true,
+                kind: beryl_protocol::prompt::ButtonKind::Other,
             }],
             ShapeBody::Split {
                 piles: vec![
@@ -498,6 +499,7 @@ fn a_hovered_hand_card_falls_back_when_choose_one_opens() {
                     caption: Msg::default(),
                     enabled: true,
                     primary: false,
+                    kind: beryl_protocol::prompt::ButtonKind::Other,
                 },
                 PromptButton {
                     id: ButtonId::Decline,
@@ -505,6 +507,7 @@ fn a_hovered_hand_card_falls_back_when_choose_one_opens() {
                     caption: Msg::default(),
                     enabled: true,
                     primary: true,
+                    kind: beryl_protocol::prompt::ButtonKind::Other,
                 },
             ],
             ShapeBody::Mode {

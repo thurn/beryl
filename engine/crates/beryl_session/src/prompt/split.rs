@@ -30,7 +30,9 @@ use beryl_messages::Msg;
 use super::held::{Clicked, Run, Step, Table, Want, offered};
 use super::wording::text;
 use super::wording::{end_words, pile_word};
-use super::{ButtonId, Click, Marked, PartName, Pile, PlaceName, PromptButton, PromptView};
+use super::{
+    ButtonId, ButtonKind, Click, Marked, PartName, Pile, PlaceName, PromptButton, PromptView,
+};
 use super::{ObjectId, ShapeBody};
 use crate::protocol::{Candidate, DecisionView};
 use crate::script::{Mark, Subject};
@@ -254,6 +256,7 @@ impl Split {
             caption: Msg::default(),
             enabled: ready,
             primary: ready,
+            kind: ButtonKind::Other,
         }];
         view.body = ShapeBody::Split {
             piles: self.piles.to_vec(),

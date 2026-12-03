@@ -4,8 +4,8 @@
 use beryl_engine::card::{Purpose, Shape};
 use beryl_messages::Msg;
 use beryl_session::prompt::{
-    ButtonId, Click, ClickReply, ClickRequest, Marked, ObjectId, Pair, PartName, Pile, PlaceName,
-    PromptButton, PromptView, ShapeBody, Share, Words,
+    ButtonId, ButtonKind, Click, ClickReply, ClickRequest, Marked, ObjectId, Pair, PartName, Pile,
+    PlaceName, PromptButton, PromptView, ShapeBody, Share, Words,
 };
 use beryl_session::protocol::Side;
 use beryl_session::script::{Arrow, Mark, Subject};
@@ -33,6 +33,7 @@ fn button(id: ButtonId, label: &str) -> PromptButton {
         caption: Msg::default(),
         enabled: true,
         primary: false,
+        kind: ButtonKind::Other,
     }
 }
 

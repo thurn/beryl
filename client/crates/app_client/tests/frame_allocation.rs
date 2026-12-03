@@ -84,6 +84,7 @@ fn deciding() -> Input {
         caption: Msg::default(),
         enabled: true,
         primary: false,
+        kind: beryl_protocol::prompt::ButtonKind::Other,
     };
     let prompt = beryl_protocol::testing::prompt(
         Purpose::Mana,

@@ -330,3 +330,24 @@ def test_profile_words_count_identifier_parts_outside_profiles(tmp_path: Path) -
     assert purity.profile_words(tmp_path) == []
     write(tmp_path, f"{base}/game_table/src/feature.rs", "fn showPhone() {}")
     assert "measured 5, above 4" in purity.profile_words(tmp_path)[0]
+
+
+def test_wire_words_finds_a_wire_field_compared_with_words(tmp_path: Path) -> None:
+    path = f"{CRATES}/game_hud/src/prompts.rs"
+    write(
+        tmp_path,
+        path,
+        "fn f(button: &PromptButton) -> bool {\n"
+        '    // button.label == "Mulligan"\n'
+        "    button.kind == ButtonKind::Mulligan\n"
+        '        || button.label == "Free Mulligan"\n'
+        '        || line.by != "You"\n'
+        "}\n"
+        "#[cfg(test)]\n"
+        "mod tests {\n"
+        '    fn t() { assert!(button.text == "Done"); }\n'
+        "}\n",
+    )
+    write(tmp_path, f"{CRATES}/app_client/src/x.rs", 'let a = b.label == "x";\n')
+    found = purity.wire_words(tmp_path)
+    assert [line.split(": ")[0] for line in found] == [f"{path}:4", f"{path}:5"]

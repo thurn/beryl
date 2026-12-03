@@ -10,6 +10,7 @@ use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 use beryl_cards::CARDS;
+use beryl_session::prompt::ButtonKind;
 use beryl_session::protocol::{ObjectView, SHARED_PILE_SIDE, Side, ZoneName};
 use beryl_session::script::{Act, Fact};
 use beryl_session::{
@@ -274,8 +275,18 @@ fn play_free_mulligan_board(
         .iter()
         .map(|b| english(&b.label))
         .collect();
+    // The client tells the two mulligans apart by their kind, never by their words.
+    let kinds: Vec<ButtonKind> = decision.prompt.buttons.iter().map(|b| b.kind).collect();
     let wanted = if p0_free {
         assert_eq!(labels, ["Keep 7", "Mulligan", "Free Mulligan"]);
+        assert_eq!(
+            kinds,
+            [
+                ButtonKind::Other,
+                ButtonKind::Mulligan,
+                ButtonKind::FreeMulligan
+            ]
+        );
         Candidate::FreeMulligan
     } else {
         assert_eq!(labels, ["Keep 7", "Mulligan"]);

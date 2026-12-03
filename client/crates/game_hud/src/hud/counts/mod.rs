@@ -24,6 +24,7 @@ mod backdrop;
 mod counters;
 pub mod players;
 mod view;
+pub use view::life_side;
 use view::{life_change, life_total, pool_text};
 
 /// What one player's floats show now, so that a float is shown again only when it changes.

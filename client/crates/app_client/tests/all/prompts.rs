@@ -42,6 +42,7 @@ fn button(id: ButtonId, label: &str, primary: bool, enabled: bool) -> PromptButt
         caption: Msg::default(),
         enabled,
         primary,
+        kind: beryl_protocol::prompt::ButtonKind::Other,
     }
 }
 
@@ -1156,4 +1157,60 @@ fn tray_pointer(
     };
     event.kind = kind;
     client.handle(Input::Device(DeviceInput::Pointer(event)));
+}
+
+/// The opening hand's dock hides the regular mulligan while a free mulligan is offered, and
+/// tells the two apart by each button's kind: renamed labels change nothing.
+#[test]
+fn free_mulligan_hides_the_regular_mulligan_by_kind_not_words() {
+    use beryl_protocol::prompt::ButtonKind;
+    let mulligans = |labels: [&str; 3], free: bool| {
+        let kinds = [
+            ButtonKind::Other,
+            ButtonKind::Mulligan,
+            ButtonKind::FreeMulligan,
+        ];
+        let buttons = (0..if free { 3 } else { 2 })
+            .map(|i| PromptButton {
+                kind: kinds[i],
+                ..button(
+                    ButtonId::Option {
+                        index: u16::try_from(i).unwrap(),
+                    },
+                    labels[i],
+                    i == 0,
+                    true,
+                )
+            })
+            .collect();
+        let view = prompt(
+            Purpose::Mulligan,
+            "Keep or mulligan?",
+            buttons,
+            ShapeBody::Mode {
+                about: Vec::new(),
+                selection: None,
+                displays: Vec::new(),
+            },
+        );
+        game_hud::prompts::bar_buttons(&view)
+            .map(|button| button.id)
+            .collect::<Vec<_>>()
+    };
+    let option = |index| ButtonId::Option { index };
+    for labels in [
+        ["Keep 7", "Mulligan", "Free Mulligan"],
+        ["Garder", "Free Mulligan", "Mulligan gratuit"],
+    ] {
+        assert_eq!(
+            mulligans(labels, true),
+            [option(0), option(2)],
+            "{labels:?}"
+        );
+        assert_eq!(
+            mulligans(labels, false),
+            [option(0), option(1)],
+            "{labels:?}"
+        );
+    }
 }

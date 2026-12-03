@@ -26,7 +26,7 @@ use super::pay::Pay;
 use super::pick::Pick;
 use super::split::Split;
 use super::yes_no::YesNo;
-use super::{ButtonId, Click, Lies, PromptButton, PromptView};
+use super::{ButtonId, ButtonKind, Click, Lies, PromptButton, PromptView};
 use crate::protocol::ObjectId;
 use crate::protocol::{
     Candidate, DecisionView, ObjectView, PlayerView, Side, Status, ZoneName, mana_text,
@@ -658,6 +658,7 @@ pub(crate) fn button(id: ButtonId, label: &str, enabled: bool, primary: bool) ->
         caption: Msg::default(),
         enabled,
         primary,
+        kind: ButtonKind::Other,
     }
 }
 

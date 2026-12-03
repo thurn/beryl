@@ -30,7 +30,9 @@ pub use pick::Pick;
 pub use split::Split;
 pub use yes_no::YesNo;
 
-use beryl_protocol::prompt::{ButtonId, Marked, PromptButton, PromptView, Purpose, ShapeBody};
+use beryl_protocol::prompt::{
+    ButtonId, ButtonKind, Marked, PromptButton, PromptView, Purpose, ShapeBody,
+};
 use beryl_protocol::protocol::{ObjectId, PlayerView, ZoneName};
 use beryl_protocol::script::{Arrow, Mark, OwnStep, OwnTimings, StepTiming, Subject, Verb};
 
@@ -197,14 +199,15 @@ pub fn ways(prompt: &PromptView) -> impl Iterator<Item = &PromptButton> {
 }
 
 /// The buttons of `prompt` that belong in the action dock. Ways and zone tabs have their
-/// own controls. A regular "Mulligan" is hidden when "Free Mulligan" is offered.
+/// own controls. A regular mulligan is hidden when a free mulligan is offered, told apart by
+/// each button's `kind` rather than its words.
 pub fn bar_buttons(prompt: &PromptView) -> impl Iterator<Item = &PromptButton> {
     let has_free_mulligan = prompt.is(Purpose::Mulligan)
-        && (prompt.buttons.iter()).any(|button| button.label == "Free Mulligan");
+        && (prompt.buttons.iter()).any(|button| button.kind == ButtonKind::FreeMulligan);
     (prompt.buttons.iter())
         .filter(|button| !ways(prompt).any(|way| way.id == button.id))
         .filter(|button| !matches!(button.id, ButtonId::ShowZone { .. }))
-        .filter(move |button| !(has_free_mulligan && button.label == "Mulligan"))
+        .filter(move |button| !(has_free_mulligan && button.kind == ButtonKind::Mulligan))
 }
 
 /// Begins and ends the marks and arrows on the table that the client draws itself for the

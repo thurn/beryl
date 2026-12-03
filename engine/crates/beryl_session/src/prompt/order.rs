@@ -18,7 +18,7 @@ use beryl_messages::Msg;
 
 use super::held::{Clicked, Run, Step, Table, Want};
 use super::wording::text;
-use super::{ButtonId, Click, PromptButton, PromptView, ShapeBody};
+use super::{ButtonId, ButtonKind, Click, PromptButton, PromptView, ShapeBody};
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, DecisionView};
 use crate::script::Subject;
@@ -107,6 +107,7 @@ impl Order {
             caption: Msg::default(),
             enabled: true,
             primary: true,
+            kind: ButtonKind::Other,
         }];
         let item = |&item: &u16| Subject::Ability { id: item.into() };
         view.body = ShapeBody::Order {

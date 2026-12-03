@@ -29,6 +29,9 @@ use kit_ui::widgets::{FieldState, Fields, button, field, primary};
 const MAX_INT: i64 = i32::MAX as i64;
 const MIN_INT: i64 = i32::MIN as i64;
 
+/// The id of the command that stacks cards from the library until it hits a count.
+const STACK_UNTIL: &str = "library.stack_until";
+
 /// What the prompt reads from its field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -161,7 +164,7 @@ impl Ask {
         }
         Some(match command.asks {
             Asks::Text | Asks::TextAndNumber => {
-                let stack_until = command.id == "library.stack_until";
+                let stack_until = command.id == STACK_UNTIL;
                 let field = if stack_until {
                     "Card name or type"
                 } else {
@@ -249,7 +252,7 @@ impl Ask {
             (Stage::Sides | Stage::Text, _) => "Next".to_owned(),
             (Stage::Dice { sides }, Entry::Number { value, .. }) => format!("Roll {value}d{sides}"),
             (Stage::Count { text }, Entry::Number { value, .. }) => {
-                if self.field == "Hits" {
+                if self.stacks_until() {
                     "Put cards on stack".to_owned()
                 } else {
                     format!("Add {value} {text}")
@@ -259,6 +262,14 @@ impl Ask {
             (_, Entry::Number { value, .. }) => format!("{} {value}", self.verb),
             (_, Entry::Text(_)) => self.verb.clone(),
         }
+    }
+
+    /// Whether the command puts cards from the library on the stack until it has hit the count
+    /// (`library.stack_until`), whose count's confirm button says so rather than "Add".
+    fn stacks_until(&self) -> bool {
+        COMMANDS
+            .get(usize::from(self.command))
+            .is_some_and(|command| command.id == STACK_UNTIL)
     }
 
     /// The text the minus (`by` −1) or plus (+1) beside a number or stats leaves in the field,
@@ -316,7 +327,7 @@ impl Ask {
                 if text.trim().is_empty() {
                     return None;
                 }
-                let stack_until = command.id == "library.stack_until";
+                let stack_until = command.id == STACK_UNTIL;
                 let kind = Kind::Number {
                     min: 1,
                     max: if stack_until { 65_535 } else { MAX_INT },
