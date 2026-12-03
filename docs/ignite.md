@@ -3299,6 +3299,19 @@ failed them again and held `master` back for up to an hour. Deferring such a
 check costs nothing while its fix is written, where a stall revert would take a
 product landing out of `master`.
 
+A check with no open regression ticket gets one before upkeep switches it off.
+The ticket names the range from the newest verified tip to the first tip that
+failed the check, and says that no culprit search ran. The hour starts when the
+failing tip was seen, and a round under load can take most of an hour to reach
+its verdict. So the check was often switched off just as the round started its
+culprit search, and the switch stopped that round, because a round stops once
+every check it failed is passing or off. The search then never filed a ticket.
+On 2026-12-02 five checks were switched off with no ticket, and four of them
+were real defects. One defect, the "Order Cards" title overlapping the "Top"
+label in the landscape phone layout, held `master` back for an hour three times,
+each time under a different scenario's check, because nobody had been asked to
+fix it.
+
 A landing by verdict runs its gate on its tree's base and then pushes the change
 replayed onto the tip without running anything, so the commit on `staging` can
 be a combination that no gate ran. The landing records the base its gate passed

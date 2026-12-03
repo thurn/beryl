@@ -122,7 +122,13 @@ fn an_unproven_check_holding_master_for_an_hour_is_switched_off_and_its_ticket_t
     assert_eq!(check_state(&conn, "rust:frames"), "off");
     assert_eq!(check_state(&conn, "rust:caught"), "on");
     assert_eq!(check_state(&conn, "clippy:lint"), "on");
-    let comments = tickets::comments(&conn, &ticket).unwrap();
+    // `counts:rollouts` had no regression, so upkeep filed one, which joined this open
+    // ticket; only the comment about `rust:frames` is checked here.
+    let comments: Vec<_> = tickets::comments(&conn, &ticket)
+        .unwrap()
+        .into_iter()
+        .filter(|comment| comment.text.starts_with("rust:frames: "))
+        .collect();
     assert_eq!(comments.len(), 1);
     // The worker leaves the check off: its landing runs it and switches it on.
     assert!(comments[0].text.contains("Do not switch it on yourself"));
@@ -446,4 +452,48 @@ fn a_check_switched_back_on_keeps_its_own_hold_when_its_culprit_held_master_earl
     clock.advance(60.0);
     assert!(pass(&mut conn, &clock).is_empty());
     assert_eq!(check_state(&conn, "ui:phone/b"), "on");
+}
+
+#[test]
+fn a_check_switched_off_with_no_regression_ticket_gets_one() {
+    // The round that failed the check is stopped by the switch before its culprit search, so
+    // without this nobody would be asked to fix the check, or ever switch it back on.
+    let mut conn = hub::open_in_memory().unwrap();
+    let clock = start();
+    list_check(&mut conn, "rust:frames");
+    verified(&conn, "aaaa", &clock);
+    clock.advance(60.0);
+    failed(&conn, "bbbb", &["rust:frames"], &clock);
+    clock.advance(HOLD_SECONDS + 60.0);
+
+    assert_eq!(pass(&mut conn, &clock), ["rust:frames"]);
+    assert_eq!(check_state(&conn, "rust:frames"), "off");
+    let (ticket, first_bad, last_good): (String, String, String) = conn
+        .query_row(
+            "SELECT ticket, first_bad, last_good FROM regressions WHERE check_name = 'rust:frames'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!((first_bad.as_str(), last_good.as_str()), ("bbbb", "aaaa"));
+    let loaded = tickets::load(&conn, &ticket).unwrap().unwrap();
+    assert_ne!(
+        loaded.status,
+        ignite_core::protocol::tickets::Status::Closed
+    );
+    assert!(loaded.body.contains("no search ran"), "{}", loaded.body);
+    let comments = tickets::comments(&conn, &ticket).unwrap();
+    assert!(
+        comments
+            .iter()
+            .any(|c| c.text.contains("Do not switch it on yourself"))
+    );
+    let recorded: Option<String> = conn
+        .query_row(
+            "SELECT ticket FROM check_state_changes WHERE check_name = 'rust:frames'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(recorded, Some(ticket));
 }

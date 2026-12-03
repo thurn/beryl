@@ -28,15 +28,24 @@
 //!   platform with no machine to verify it, since that one does not hold `master` back.
 //! - The switch is recorded with the regression ticket, which gets a comment saying how to
 //!   switch the check back on with its fix.
+//! - A check with no open regression ticket gets one before it is switched off, naming the
+//!   range from the newest verified tip to the first tip it failed at and saying that no
+//!   culprit search ran. The hour starts when the failing tip was seen, and a round under load
+//!   often takes most of an hour to reach its verdict, so the check was switched off just as
+//!   the round began its culprit search. The switch then stopped that round (a round stops once
+//!   its failed checks are all passing or off), so the search never filed a regression and
+//!   nobody was asked to fix the check.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
 
 use ignite_core::config::{Os, Rules};
-use ignite_core::protocol::hub::{CheckState, ResultKey, TipFailure};
+use ignite_core::ids::Commit;
+use ignite_core::protocol::hub::{CheckState, FoundBy, RegressionReport, ResultKey, TipFailure};
 use ignite_core::protocol::tickets::{BatchRequest, Operation};
 use ignite_core::time::Timestamp;
+use ignite_core::tipround::CulpritSearch;
 use ignite_store::hub::batch::{self, BatchOutcome};
 use ignite_store::hub::check_state::{self, Switch};
 use ignite_store::hub::fleet_settings;
@@ -45,6 +54,7 @@ use ignite_store::{Result, StoreError};
 
 use super::filing::UPKEEP;
 use super::parse_time;
+use super::regressions;
 
 /// How long a check with no record of a real defect may hold `master` back. An hour is about
 /// two tip rounds under load, so a fix already on its way usually lands first, and it is half
@@ -89,7 +99,15 @@ pub(super) fn switch_off(
         {
             continue;
         }
-        let ticket = regression_ticket(&tx, &check)?;
+        let mut ticket = regression_ticket(&tx, &check)?;
+        if ticket.is_none() {
+            drop(tx);
+            ticket = file_unsearched(conn, &check, &hold, now)?;
+            tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+            if check_state::state(&tx, &check)? != Some(CheckState::On) {
+                continue;
+            }
+        }
         let held = match &hold.culprit {
             Some(culprit) => format!(
                 "Its first bad commit {} has held master back since {}, and it failed at tip {}.",
@@ -322,6 +340,55 @@ fn caught_a_defect(conn: &Connection, rules: &Rules, check: &str) -> Result<bool
         [check],
         |row| row.get(0),
     )?)
+}
+
+/// Files a regression for `check`, which has none open, over the range from the newest
+/// verified tip to the first tip it failed at, and returns its ticket. With no verified tip on
+/// record there is no range to name, and nothing is filed.
+fn file_unsearched(
+    conn: &mut Connection,
+    check: &str,
+    hold: &Hold,
+    now: Timestamp,
+) -> Result<Option<String>> {
+    let last_good: Option<String> = conn
+        .query_row(
+            "SELECT commit_sha FROM tips WHERE state = 'verified' ORDER BY seen DESC LIMIT 1",
+            [],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let Some(last_good) = last_good else {
+        return Ok(None);
+    };
+    let commit = |sha: &str| {
+        Commit::new(sha).map_err(|error| StoreError::Invalid(format!("a tip's commit: {error}")))
+    };
+    let first_bad = commit(hold.culprit.as_deref().unwrap_or(&hold.tip))?;
+    let report = RegressionReport {
+        check: ignite_core::ids::CheckName::new(check)
+            .map_err(|error| StoreError::Invalid(format!("a held check's name: {error}")))?,
+        first_bad,
+        last_good: commit(&last_good)?,
+        caused_by: None,
+        output: format!(
+            "The check failed at tip {}. Run it with `ignite test {check}` to see its output.",
+            hold.tip
+        ),
+        suspects: Vec::new(),
+        platform: hold.platform,
+        search: Some(CulpritSearch::NotRun {
+            why: format!(
+                "upkeep switched the check off after it held master back for an hour, which \
+                 stopped the round that failed it at {} before its search",
+                short(&hold.tip)
+            ),
+        }),
+        found_by: FoundBy::TipVerification,
+        detected_at: Some(commit(&hold.tip)?),
+    };
+    let (ticket, _) = regressions::file(conn, UPKEEP, &report, now)?;
+    Ok(Some(ticket))
 }
 
 /// The open regression ticket for `check`, if one was filed.
