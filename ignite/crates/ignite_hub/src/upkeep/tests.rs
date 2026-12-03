@@ -630,7 +630,7 @@ pub fn except_silent(conn: &Connection, filed: &[String]) -> Vec<String> {
 }
 
 #[test]
-fn a_tip_that_waits_an_hour_names_the_silent_machine_once() {
+fn a_tip_that_waits_an_hour_files_no_ticket_for_a_silent_machine_but_silent_does() {
     let clock = start();
     let mut conn = hub::open_in_memory().unwrap();
     let mut upkeep = Upkeep::new(None).unwrap();
@@ -652,14 +652,14 @@ fn a_tip_that_waits_an_hour_names_the_silent_machine_once() {
     let report = upkeep.pass(&mut conn, clock.now()).unwrap();
     assert!(except_silent(&conn, &report.tickets_filed).is_empty());
 
+    // Upkeep files no "has not reported for an hour" ticket. The one ticket for the silent
+    // machine is the person's ticket from `silent`.
     clock.advance(1_800.0);
     let report = upkeep.pass(&mut conn, clock.now()).unwrap();
-    let waiting = except_silent(&conn, &report.tickets_filed);
-    assert_eq!(waiting.len(), 1);
-    let filed = ticket(&conn, &waiting[0]);
-    assert!(filed.title.contains("multivac") && filed.body.contains("abcd"));
-    assert!(filed.labels.contains(&"machine:multivac".to_owned()));
-    assert_eq!(filed.priority, 1);
+    assert!(except_silent(&conn, &report.tickets_filed).is_empty());
+    for id in &report.tickets_filed {
+        assert!(!ticket(&conn, id).title.contains("has not reported for an hour"));
+    }
     clock.advance(600.0);
     tips::seen(&conn, "ef01", clock.now()).unwrap();
     let report = upkeep.pass(&mut conn, clock.now()).unwrap();

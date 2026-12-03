@@ -1,4 +1,4 @@
-//! What `stuck::tip_waiting` and `stuck::tips_waiting` file for platform and family waits.
+//! What `stuck::tip_waiting` files for platform and family waits.
 
 use ignite_core::protocol::tickets::Status;
 use ignite_core::traits::Clock;
@@ -87,11 +87,6 @@ fn upkeep_skips_waiting_tickets_for_an_off_platform() {
         unrunnable: Vec::new(),
     };
 
-    assert!(
-        stuck::tips_waiting(&mut conn, clock.now())
-            .unwrap()
-            .is_empty()
-    );
     assert!(
         stuck::tip_waiting(&mut conn, UPKEEP, &waiting, clock.now())
             .unwrap()

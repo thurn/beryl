@@ -4,7 +4,7 @@
 //!   ([`incomplete`], in `stuck_incomplete.rs`);
 //! - a cache audit whose rerun disagreed with the cache, which also switches off caching for
 //!   that check;
-//! - a tip that has waited an hour while a machine has not reported, or for checks that only
+//! - a tip that has waited an hour for checks that only
 //!   machines of another operating system can run. These hold `master` back, so their tickets
 //!   are filed released;
 //! - an epic with open tickets of which none is ready or in progress, nor waits (through any
@@ -18,11 +18,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rusqlite::{Connection, params};
+use rusqlite::Connection;
 
 use ignite_core::fleet::MachineState;
 use ignite_core::ids::{CheckName, TicketId};
-use ignite_core::pins::machine_label;
 use ignite_core::protocol::hub::{AuditReport, CheckState, TipWaiting};
 use ignite_core::protocol::tickets::{
     Graph, GraphTicket, Status, Ticket, TicketFields, TicketType,
@@ -35,7 +34,7 @@ use super::filing::{self, Author, Filed, Filing, UPKEEP};
 use super::platform_wait::PlatformWait;
 use super::regressions::OUTPUT_LINES;
 use super::signature::Signature;
-use super::{parse_time, tail};
+use super::tail;
 
 #[path = "stuck_held.rs"]
 mod held;
@@ -104,72 +103,6 @@ pub fn audit(
     Ok(filed)
 }
 
-/// Files one ticket for each machine that has not reported since a tip that has now waited an
-/// hour was first seen. A machine stays on one ticket for as long as it stays silent.
-pub fn tips_waiting(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
-    let cutoff = now.plus_seconds(-TIP_WAIT_SECONDS).to_string();
-    let oldest: Option<(String, String)> = conn
-        .query_row(
-            "SELECT commit_sha, seen FROM tips
-             WHERE state IN ('seen', 'verifying') AND seen <= ?1
-             ORDER BY seen LIMIT 1",
-            params![cutoff],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )
-        .map(Some)
-        .or_else(|error| match error {
-            rusqlite::Error::QueryReturnedNoRows => Ok(None),
-            other => Err(other),
-        })?;
-    let Some((commit, seen)) = oldest else {
-        return Ok(Vec::new());
-    };
-    let seen = parse_time(&seen)?;
-    let mut filed = Vec::new();
-    let settings = fleet_settings::settings(conn)?;
-    for machine in fleet::machines(conn)? {
-        if settings.machine(&machine.name).state == MachineState::Off {
-            continue;
-        }
-        let last_seen = parse_time(&machine.last_seen)?;
-        if last_seen >= seen {
-            continue;
-        }
-        let body = format!(
-            "Tip {commit} has waited {:.0} minutes for verification, and machine {} ({}) has \
-             not reported since {last_seen}. Checks that only it can run hold `master` until \
-             it returns.",
-            now.seconds_since(seen) / 60.0,
-            machine.name,
-            machine.id
-        );
-        let filing = Filing {
-            signature: Signature::of_subject(&machine.id, "unreachable"),
-            evidence: machine.last_seen.clone(),
-            fields: TicketFields {
-                title: Some(format!(
-                    "Machine {} has not reported for an hour",
-                    machine.name
-                )),
-                body: Some(body),
-                ticket_type: Some(TicketType::Bug),
-                priority: Some(1),
-                labels: Some(vec!["fleet".to_owned(), machine_label(&machine.name)]),
-                ..TicketFields::default()
-            },
-            deps: Vec::new(),
-            released: false,
-        };
-        filed.push(filing::file(
-            conn,
-            UPKEEP,
-            &filing.holding_tip(&commit),
-            now,
-        )?);
-    }
-    Ok(filed)
-}
-
 /// How many of a waiting tip's checks its ticket lists by name.
 const LISTED_CHECKS: usize = 20;
 
@@ -186,8 +119,7 @@ fn listed_checks(checks: &[CheckName]) -> String {
 
 /// Files one ticket for each machine running the platform a tip has waited an hour for, or one
 /// saying no such machine is registered, or, when the report names families no machine of the
-/// platform runs, one naming those families. A machine shares its ticket with [`tips_waiting`], so
-/// a machine that is silent and needed has one ticket. Each of these tickets is filed released,
+/// platform runs, one naming those families. Each of these tickets is filed released,
 /// since the tip holds `master` back. Repairs for checks the tip waits on also become blockers
 /// and are released if they still wait for approval ([`filing::release_holding`]).
 pub fn tip_waiting(
@@ -226,7 +158,7 @@ pub fn tip_waiting(
         vec![unrunnable_filing(report, &listed)]
     } else if working.is_some() && !slow {
         // Recent progress within the slow-wait bound is evidence that the round is still moving.
-        // A silent machine can still be named by `tips_waiting`.
+        // A silent machine gets its ticket from `silent::machines_silent`.
         Vec::new()
     } else if machines.is_empty() {
         vec![Filing {

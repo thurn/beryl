@@ -367,10 +367,25 @@ fn a_silent_machine_ticket_closes_once_it_reports_and_no_tip_waits() {
     clock.advance(60.0);
     tips::seen(&conn, "abcd", clock.now()).unwrap();
     clock.advance(3_700.0);
-    let report = upkeep.pass(&mut conn, clock.now()).unwrap();
-    let filed = super::tests::except_silent(&conn, &report.tickets_filed);
-    assert_eq!(filed.len(), 1);
-    let silent = filed[0].clone();
+    // Upkeep no longer files "Machine M has not reported for an hour", but a ticket filed under
+    // that signature before the filer was removed must still close by itself.
+    let legacy = Filing {
+        signature: Signature::of_subject("m-2", "unreachable"),
+        evidence: "legacy".to_owned(),
+        fields: TicketFields {
+            title: Some("Machine multivac has not reported for an hour".to_owned()),
+            body: Some("Machine multivac (m-2) has not reported.".to_owned()),
+            ticket_type: Some(TicketType::Bug),
+            priority: Some(1),
+            labels: Some(vec!["fleet".to_owned()]),
+            ..TicketFields::default()
+        },
+        deps: Vec::new(),
+        released: false,
+    };
+    let silent = filing::file(&mut conn, UPKEEP, &legacy, clock.now())
+        .unwrap()
+        .ticket;
 
     // It reports, but the tip still waits.
     clock.advance(60.0);

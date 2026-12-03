@@ -10,8 +10,7 @@
 //!   ([`regressions`]);
 //! - files remedies for test-only regression fixes and flakes, and switches off ordinary
 //!   checks that fail for those reasons ([`invalid_checks`], [`flaky`]);
-//! - files a P1 ticket for a tip that has waited an hour on a machine that has not reported,
-//!   and one for an epic in which nothing can start ([`stuck`]);
+//! - files a P1 ticket for an epic in which nothing can start ([`stuck`]);
 //! - files a P0 ticket for a person when a machine that is not off stops reporting for half
 //!   an hour ([`silent`]);
 //! - files justiciar tickets for sustained machine resource stalls ([`resource_stalls`]);
@@ -267,7 +266,6 @@ impl Upkeep {
             unproven_holds::switch_off(conn, &self.rules, now)
                 .map(|off| report.checks_switched_off.extend(off)),
         );
-        keep(stuck::tips_waiting(conn, now).map(|filed| note(&mut report, filed)));
         keep(silent::machines_silent(conn, now).map(|filed| note(&mut report, filed)));
         keep(stuck::stuck_epics(conn, now).map(|filed| note(&mut report, filed)));
         keep(freeze::pass(conn, &self.rules, now).map(|freeze| {

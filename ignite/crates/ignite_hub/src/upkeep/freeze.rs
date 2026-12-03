@@ -39,7 +39,7 @@
 //! - The recovery owner can release with `--await-tip` to leave the ticket with upkeep
 //!   while the selected tip has a progressing round and no known work for the owner.
 //! - It is not declared while a tip waits on a machine that has stopped reporting, because
-//!   stopping landings does not bring that machine back ([`super::stuck::tips_waiting`] files
+//!   stopping landings does not bring that machine back ([`silent`] files
 //!   its ticket), or while another emergency is in force. The postmortem ticket is filed
 //!   anyway: a stall of six hours needs one whether or not landings froze.
 //! - Once a session ends or replaces the freeze, upkeep does not declare it again until
@@ -278,7 +278,7 @@ fn caught_up(conn: &Connection, since: Timestamp, now: Timestamp) -> Result<bool
 }
 
 /// Whether a tip has waited [`TIP_WAIT_SECONDS`] for verification while a machine that is not
-/// switched off has not reported since the tip arrived: the case [`super::stuck::tips_waiting`]
+/// switched off has not reported since the tip arrived: the case [`super::silent`]
 /// files a ticket for. Freezing landings would not bring that machine back.
 fn waiting_on_silent_machine(conn: &Connection, now: Timestamp) -> Result<bool> {
     let cutoff = now.plus_seconds(-TIP_WAIT_SECONDS).to_string();
