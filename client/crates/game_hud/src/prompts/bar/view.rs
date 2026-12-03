@@ -65,7 +65,8 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
         keep_clear: crate::prompts::split::ends_area(prompt, input),
         ..slots
     });
-    if prompt.is(Purpose::Modes)
+    // A venture's choice of room is shown in the modes' chooser, as the session words it.
+    if (prompt.is(Purpose::Modes) || prompt.is(Purpose::Room))
         && (slots.is_some() || crate::prompts::modal_selection(prompt).is_some())
     {
         return modes::view(prompt, &asks, slots.as_ref(), input);

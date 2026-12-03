@@ -1404,6 +1404,16 @@
       "where": ["emblems a side"]
     },
     {
+      "name": "undercity-room",
+      "board": "undercity-room",
+      "until": "first mode decision for seat 0"
+    },
+    {
+      "name": "undercity-theirs",
+      "board": "undercity-theirs",
+      "until": "first priority decision for seat 0 from turn 5"
+    },
+    {
       "name": "kaito-emblem",
       "board": "kaito-emblem",
       "until": "first attacker decision for seat 0"

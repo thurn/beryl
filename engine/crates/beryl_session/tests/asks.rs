@@ -541,14 +541,15 @@ fn every_prompt_the_scenarios_reach_is_sent_with_its_shape_and_a_whole_title() {
             let prompt = *decision.prompt;
             let purpose = prompt.purpose.name();
             // The session has yet to add the revision, marks and buttons. The rules
-            // supply the picks already announced for modes and damage division.
+            // supply the picks already announced for modes and damage division, and the
+            // session lists a venture's rooms in the modes' chooser.
             assert_eq!(prompt.revision, 0, "{card}: {purpose}");
             assert!(
                 prompt.marks.is_empty() && prompt.buttons.is_empty(),
                 "{card}: {purpose}"
             );
             let body_shape = match prompt.purpose {
-                Purpose::Modes => Some(Shape::Mode),
+                Purpose::Modes | Purpose::Room => Some(Shape::Mode),
                 Purpose::DivideDamage => Some(Shape::Divide),
                 _ => None,
             };

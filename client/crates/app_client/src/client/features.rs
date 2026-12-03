@@ -207,9 +207,9 @@ pub(super) struct Features {
     /// The badged designations each player held, as the table showed them, when the screen was
     /// last built (`game_hud::hud::badges::held`).
     pub shown_badges: [u8; 2],
-    /// How many emblems each player had in the played view when the screen was last built
-    /// (`game_hud::hud::badges::emblems_held`).
-    pub shown_emblems: [usize; 2],
+    /// What each player's emblem and dungeon plates showed in the played view when the screen
+    /// was last built (`game_hud::hud::badges::plates_held`).
+    pub shown_plates: [game_hud::hud::badges::Plates; 2],
     pub companion_inspected: Option<beryl_protocol::protocol::Side>,
     pub screen_cards: super::viewing::ScreenCards,
     pub screen: Screen,
@@ -248,7 +248,7 @@ impl Default for Features {
             opening: super::viewing::Opening::default(),
             shown_companions: [false; 2],
             shown_badges: [0; 2],
-            shown_emblems: [0; 2],
+            shown_plates: Default::default(),
             companion_inspected: None,
             screen_cards: super::viewing::ScreenCards::default(),
             screen: Screen::Game,

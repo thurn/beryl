@@ -1,15 +1,15 @@
 //! Boards that put a choice to the human.
 
 use beryl_card_names::names::{
-    AANGS_ICEBERG, ABHORRENT_OCULUS, BRUNA_THE_FADING_LIGHT, COUNTERSPELL, CURRENCY_CONVERTER,
-    DAMN, DEMONIC_TUTOR, ELITE_SPELLBINDER, FLOODFARM_VERGE, FOREST, GET_LOST,
-    GISELA_THE_BROKEN_BLADE, ISLAND, JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, LIFE_AND_LIMB,
-    MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN, MANA_TITHE, MIND_TWIST, MOUNTAIN, OUST,
-    PAINTERS_SERVANT, PLAINS, REPRIEVE, SEACHROME_COAST, SINK_INTO_STUPOR, SNAPCASTER_MAGE,
-    SPARAS_HEADQUARTERS, STOCK_UP, STRIP_MINE, SUBTLETY, SWAMP, SWIFT_RECONFIGURATION,
-    TEFERI_HERO_OF_DOMINARIA, TEFERI_TIME_RAVELER, THE_WANDERING_EMPEROR, THIRST_FOR_DISCOVERY,
-    THOUGHTSEIZE, THUNDERTRAP_TRAINER, TIME_SPIRAL, TRINKET_MAGE, TUNDRA, WINDS_OF_ABANDON,
-    WORLDGORGER_DRAGON,
+    AANGS_ICEBERG, ABHORRENT_OCULUS, BRUNA_THE_FADING_LIGHT, CAVES_OF_CHAOS_ADVENTURER,
+    COUNTERSPELL, CURRENCY_CONVERTER, DAMN, DEMONIC_TUTOR, ELITE_SPELLBINDER, FLOODFARM_VERGE,
+    FOREST, GET_LOST, GISELA_THE_BROKEN_BLADE, ISLAND, JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY,
+    LIFE_AND_LIMB, MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN, MANA_TITHE, MIND_TWIST,
+    MOUNTAIN, OUST, PAINTERS_SERVANT, PLAINS, REPRIEVE, SEACHROME_COAST, SINK_INTO_STUPOR,
+    SNAPCASTER_MAGE, SPARAS_HEADQUARTERS, STOCK_UP, STRIP_MINE, SUBTLETY, SWAMP,
+    SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA, TEFERI_TIME_RAVELER, THE_WANDERING_EMPEROR,
+    THIRST_FOR_DISCOVERY, THOUGHTSEIZE, THUNDERTRAP_TRAINER, TIME_SPIRAL, TRINKET_MAGE, TUNDRA,
+    UNDERCITY, WINDS_OF_ABANDON, WORLDGORGER_DRAGON,
 };
 use beryl_engine::{DecisionKind, TurnStep};
 use beryl_scenario::{Action, P0, P1, Permanent, Pick, Scenario};
@@ -451,4 +451,27 @@ pub(super) const CHOICES: &[Scenario] = &[
             },
             Action::cast(P0, GET_LOST),
         ]),
+    // The human casts Caves of Chaos Adventurer, takes the initiative and enters the
+    // Undercity's Secret Entrance. At their next upkeep the initiative ventures again, and the
+    // human chooses between Forge and Lost Well.
+    Scenario::new("undercity-room")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .hand(P0, &[CAVES_OF_CHAOS_ADVENTURER])
+        .battlefield(P0, &[MOUNTAIN, MOUNTAIN, MOUNTAIN, MOUNTAIN])
+        .library(P0, LANDS)
+        .sideboard(P0, &[UNDERCITY])
+        .permanents(P1, &[ISLAND_, PLAINS_])
+        .library(P1, LANDS)
+        .actions(&[Action::cast(P0, CAVES_OF_CHAOS_ADVENTURER)]),
+    // The same in the opponent's turn: they take the initiative and enter the Undercity, so the
+    // human sees their badge and their dungeon.
+    Scenario::new("undercity-theirs")
+        .at(4, P1, TurnStep::PrecombatMain)
+        .battlefield(P0, &[ISLAND, PLAINS])
+        .library(P0, LANDS)
+        .hand(P1, &[CAVES_OF_CHAOS_ADVENTURER])
+        .battlefield(P1, &[MOUNTAIN, MOUNTAIN, MOUNTAIN, MOUNTAIN])
+        .library(P1, LANDS)
+        .sideboard(P1, &[UNDERCITY])
+        .actions(&[Action::cast(P1, CAVES_OF_CHAOS_ADVENTURER)]),
 ];

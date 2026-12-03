@@ -8,7 +8,7 @@ use beryl_cards::{names, props::Prop};
 use beryl_engine::Seat;
 use beryl_scenario::Permanent;
 use beryl_scenario::prelude::{
-    CounterKind, ME, P0, P1, Resolve, Scenario, THEM, TurnStep, advance_to,
+    CounterKind, DecisionKind, ME, P0, P1, Pick, Resolve, Scenario, THEM, TurnStep, advance_to,
 };
 use beryl_session::protocol::{
     CardType, ConditionProgress, GameEvent, ObjectId, PlayerDesignation, PlayerState, PlayerView,
@@ -375,4 +375,97 @@ fn a_zone_count_counts_the_cards_in_the_controllers_zone() {
         assert_eq!(english(&fact.label), format!("Cards in {place} graveyard"));
         assert_eq!((fact.count, fact.of), (5, 7));
     }
+}
+
+/// Each seat's view of the first player: "you" in theirs, "opponent" in the other's.
+fn venturer(seats: &[PlayerView; 2]) -> [&PlayerState; 2] {
+    [&seats[0].players.you, &seats[1].players.opponent]
+}
+
+/// The Undercity's scenario through Forge, Trap!, Archives and the Throne of the Dead Three:
+/// both seats see the venturer's dungeon and the room their marker is on while it is in the
+/// command zone, and the count of dungeons they have completed once it has left.
+#[test]
+fn both_seats_see_the_dungeon_and_the_count_of_completed_ones() {
+    const ADVENTURER: &str = names::CAVES_OF_CHAOS_ADVENTURER;
+    const SCENARIO: Scenario = Scenario::new("the Undercity is completed")
+        .hand(P0, &[ADVENTURER])
+        .battlefield(P0, &[names::MOUNTAIN; 4])
+        .library(
+            P0,
+            &[
+                names::FOREST,
+                names::ISLAND,
+                Prop::Vanilla,
+                Prop::Vanilla,
+                Prop::Vanilla,
+                Prop::Vanilla,
+                Prop::Vanilla,
+                Prop::Vanilla,
+            ],
+        )
+        .sideboard(P0, &[names::UNDERCITY])
+        .library(P1, &[names::ISLAND; 8])
+        .actions(&[
+            ME.casts(ADVENTURER),
+            Resolve,
+            Resolve,
+            Resolve,
+            Resolve,
+            ME.picks_up_to(names::FOREST),
+            advance_to(3, TurnStep::Upkeep),
+            Resolve,
+            // Forge, then Trap!, Archives and the Throne of the Dead Three.
+            // The Adventurer is the only creature, so Forge targets it without asking.
+            ME.answers(DecisionKind::Mode, Pick::Number { n: 1 }),
+            Resolve,
+            advance_to(3, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.done_attacking(),
+            advance_to(5, TurnStep::Upkeep),
+            Resolve,
+            ME.answers(DecisionKind::Mode, Pick::Number { n: 3 }),
+            ME.targets_player(THEM),
+            Resolve,
+            advance_to(5, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.done_attacking(),
+            advance_to(7, TurnStep::Upkeep),
+            Resolve,
+            Resolve,
+            advance_to(7, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.done_attacking(),
+            advance_to(9, TurnStep::Upkeep),
+            Resolve,
+            Resolve,
+            ME.controls(Prop::Vanilla, 1),
+            advance_to(9, TurnStep::PrecombatMain),
+        ]);
+    let views = common::views(&SCENARIO, |_, _, _| {});
+    let rooms: Vec<[Option<u8>; 2]> = (views.iter())
+        .map(|seats| venturer(seats).map(|state| state.dungeon.as_ref().map(|d| d.room)))
+        .collect();
+    assert!(
+        rooms.iter().all(|[mine, theirs]| mine == theirs),
+        "both seats see the same room"
+    );
+    for room in [0, 1, 3, 6, 8] {
+        assert!(
+            rooms.contains(&[Some(room); 2]),
+            "the marker is seen on room {room}: {rooms:?}"
+        );
+    }
+    let dungeon = (views.iter())
+        .find_map(|seats| seats[1].players.opponent.dungeon.clone())
+        .expect("the other seat sees the dungeon");
+    assert_eq!(dungeon.name, names::UNDERCITY);
+    assert_eq!(dungeon.rooms.len(), 9, "{:?}", dungeon.rooms);
+    let last = views.last().expect("views");
+    assert_eq!(
+        venturer(last).map(|state| (state.dungeon.is_none(), state.completed_dungeons)),
+        [(true, 1); 2],
+        "the completed dungeon has left, and both seats count it"
+    );
+    assert_eq!(last[0].players.opponent.completed_dungeons, 0);
 }
