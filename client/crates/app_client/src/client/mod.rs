@@ -103,7 +103,6 @@ pub struct Client {
     /// otherwise take most of an iPhone main thread's 1 MB stack.
     features: Box<features::Features>,
     routes: input::Routes,
-    navigation: navigation::Navigation,
     settings: crate::settings::Settings,
     /// The session the latest view came from, which stop and concede commands name.
     session: Option<SessionId>,
@@ -141,7 +140,6 @@ impl Client {
             layer,
             features: Box::default(),
             routes: input::Routes::default(),
-            navigation: navigation::Navigation::default(),
             settings: crate::settings::Settings::default(),
             session: None,
             step_timings: own_timings(),

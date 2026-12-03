@@ -106,6 +106,15 @@ pub fn initial(
         .or_else(|| (!targets.is_empty()).then_some(0))
 }
 
+/// The index of the target focus moves to when the target `lost` is no longer listed, as when
+/// a card it was on leaves its zone: the target of `lost`'s group whose centre is nearest to
+/// where `lost` was. `None` when that group has no targets left; the caller then chooses where
+/// focus goes, such as the main action button.
+#[must_use]
+pub fn replace(targets: &[Target], lost: &Target) -> Option<usize> {
+    enter(targets, Some(lost), lost.group)
+}
+
 /// The target of `group` that focus lands on when it enters the group from `from`: the one
 /// whose centre is nearest to `from`'s, or with nothing focused the first in the list.
 fn enter(targets: &[Target], from: Option<&Target>, group: Group) -> Option<usize> {
@@ -290,6 +299,17 @@ mod tests {
         );
         assert_eq!(id(initial(&table, HAND, |_| false, None)), Some(1));
         assert_eq!(initial(&[], HAND, |_| true, None), None);
+    }
+
+    #[test]
+    fn a_lost_target_gives_way_to_the_nearest_of_its_group() {
+        let table = table();
+        let id = |index: Option<usize>| index.map(|index| table[index].id.0);
+        // A hand card between the second and third leaves the hand.
+        let lost = target(5, HAND, 600.0, 752.0, 100.0, 140.0);
+        assert_eq!(id(replace(&table, &lost)), Some(3));
+        let alone = target(6, Group::Table(5), 600.0, 752.0, 100.0, 140.0);
+        assert_eq!(replace(&table, &alone), None);
     }
 
     #[test]

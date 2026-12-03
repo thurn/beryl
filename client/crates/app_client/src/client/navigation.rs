@@ -25,6 +25,7 @@ use beryl_protocol::script::Subject;
 use game_hud::prompts::bar;
 use kit_base::geometry::Rect;
 use kit_frame::frame::{ABILITY_IDS, ElementId, Frame, Place, REVEALED_FACE, Wake};
+use kit_scene::focus_search;
 use kit_scene::hit::{bounds, visible_bounds};
 use kit_scene::targets::{Group, Scope, Target, focus_targets_into};
 use kit_ui::input::{Pointer, PointerKind, PointerPhase};
@@ -113,13 +114,13 @@ impl Client {
     /// The thing keyboard focus is on, if any.
     #[must_use]
     pub fn focus(&self) -> Option<Focus> {
-        self.navigation.focus
+        self.features.navigation.focus
     }
 
     /// Whether the focus highlight shows.
     #[must_use]
     pub fn focus_shown(&self) -> bool {
-        self.navigation.shown
+        self.features.navigation.shown
     }
 
     /// Puts keyboard focus on the element `id` drawn in `place` in the latest frame, as a
@@ -132,11 +133,11 @@ impl Client {
         };
         let rect = visible_bounds(element).unwrap_or_else(|| bounds(element));
         let scope = Scope::of(&self.layer, self.features.layer_open);
-        self.navigation.listed = None;
-        let group = (self.navigation.targets(&self.frame, scope).iter())
+        self.features.navigation.listed = None;
+        let group = (self.features.navigation.targets(&self.frame, scope).iter())
             .find(|target| target.id == id && target.place == place)
             .map(|target| target.group);
-        self.navigation.focus = Some(Focus {
+        self.features.navigation.focus = Some(Focus {
             id,
             place,
             rect,
@@ -147,7 +148,7 @@ impl Client {
 
     /// Shows the focus highlight where focus is, as the next navigation event does.
     pub fn show_focus(&mut self) {
-        if self.navigation.show() {
+        if self.features.navigation.show() {
             self.mirror_focus();
         }
     }
@@ -155,7 +156,7 @@ impl Client {
     /// Hides the focus highlight, as moving the mouse or touching the screen does. Focus stays
     /// where it is, to be shown again by the next navigation event.
     pub fn hide_focus(&mut self) {
-        if self.navigation.hide() {
+        if self.features.navigation.hide() {
             self.mirror_focus();
         }
     }
@@ -186,7 +187,7 @@ impl Client {
         // A host that does not call `prepare` settles a frame late.
         self.settle_navigation();
         let open = self.features.layer_open;
-        let nav = &mut self.navigation;
+        let nav = &mut self.features.navigation;
         // A focus the layer took by itself, from Tab or a press on a field.
         let layer_focus = self.layer.focused();
         if layer_focus != nav.layer_seen {
@@ -242,7 +243,7 @@ impl Client {
     /// frame's targets once. Called by `prepare`, before the next frame.
     pub(super) fn settle_navigation(&mut self) {
         let open = self.features.layer_open;
-        let nav = &mut self.navigation;
+        let nav = &mut self.features.navigation;
         if !std::mem::take(&mut nav.due) {
             return;
         }
@@ -299,7 +300,7 @@ impl Client {
     /// Copies the focus into the flat layer and the table while the highlight shows, and takes
     /// the table's focus away while it is hidden.
     fn mirror_focus(&mut self) {
-        let nav = &mut self.navigation;
+        let nav = &mut self.features.navigation;
         let mut drawn = None;
         if nav.shown
             && let Some(focus) = nav.focus
@@ -362,27 +363,29 @@ fn first_choice(frame: &Frame, targets: &[Target]) -> Option<usize> {
 }
 
 /// The index of the target focus moves to when `lost` is no longer drawn: the target of the
-/// same group whose centre is nearest to where `lost` was, else the target `primary` accepts
-/// (the main action button), else none.
+/// same group nearest to where `lost` was (`focus_search::replace`), else the target `primary`
+/// accepts (the main action button), else none.
 fn replacement(
     targets: &[Target],
     lost: &Focus,
     primary: impl Fn(&Target) -> bool,
 ) -> Option<usize> {
-    let centre =
-        |rect: Rect| glam::Vec2::new(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
-    let origin = centre(lost.rect);
-    let group = lost.group.or(match lost.place {
-        Place::Layer => Some(Group::Edge),
-        Place::Named { .. } => None,
-    });
-    (targets.iter().enumerate())
-        .filter(|(_, target)| Some(target.group) == group)
-        .min_by(|(_, a), (_, b)| {
-            let distance = |target: &Target| centre(target.rect).distance(origin);
-            (distance(a).total_cmp(&distance(b))).then_with(|| a.id.cmp(&b.id))
+    let rect = lost.rect;
+    let group = lost
+        .group
+        .or((lost.place == Place::Layer).then_some(Group::Edge));
+    group
+        .and_then(|group| {
+            let lost = Target {
+                id: lost.id,
+                place: lost.place,
+                index: u32::MAX,
+                rect,
+                press: glam::Vec2::new(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0),
+                group,
+            };
+            focus_search::replace(targets, &lost)
         })
-        .map(|(index, _)| index)
         .or_else(|| targets.iter().position(primary))
 }
 
@@ -399,44 +402,5 @@ fn subject_of(id: ElementId) -> Option<Subject> {
         })
     } else {
         None
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn target(id: u32, group: Group, x: f32) -> Target {
-        let rect = Rect {
-            x,
-            y: 700.0,
-            width: 100.0,
-            height: 140.0,
-        };
-        Target {
-            id: ElementId(id),
-            place: Place::named("hand"),
-            index: id,
-            rect,
-            press: glam::Vec2::new(x + 50.0, 770.0),
-            group,
-        }
-    }
-
-    #[test]
-    fn a_lost_target_gives_way_to_its_nearest_neighbour_in_its_group() {
-        let hand = Group::Table(1);
-        let targets = [
-            target(1, hand, 100.0),
-            target(3, hand, 300.0),
-            target(9, Group::Table(2), 210.0),
-            target(40, Group::Edge, 1300.0),
-        ];
-        let lost = Focus::of(&target(2, hand, 220.0));
-        let primary = |target: &Target| target.id.0 == 40;
-        assert_eq!(replacement(&targets, &lost, primary), Some(1));
-        let alone = Focus::of(&target(2, Group::Table(5), 220.0));
-        assert_eq!(replacement(&targets, &alone, primary), Some(3));
-        assert_eq!(replacement(&targets, &alone, |_| false), None);
     }
 }

@@ -194,6 +194,8 @@ impl Registration {
 
 pub(super) struct Features {
     slots: Slots,
+    /// The one keyboard focus (`navigation`).
+    pub navigation: super::navigation::Navigation,
     pub opening: super::viewing::Opening,
     pub shown_companions: [bool; 2],
     /// The badged designations each player held when the screen was last built
@@ -230,6 +232,7 @@ impl Default for Features {
     fn default() -> Self {
         Self {
             slots: Slots::default(),
+            navigation: super::navigation::Navigation::default(),
             opening: super::viewing::Opening::default(),
             shown_companions: [false; 2],
             shown_badges: [0; 2],
