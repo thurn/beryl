@@ -305,6 +305,11 @@ pub(super) fn start(def: &'static CardDef, place: Place, witness: Option<&Witnes
         opponent_added = witness.theirs;
     }
     let mut graveyard = without(&[props::INSTANT.card], card);
+    if let Some(witness) = witness {
+        for &added in witness.mine_graveyard.iter().rev() {
+            graveyard.insert(0, added);
+        }
+    }
     let exile = if place == Place::Exile {
         leak(vec![card])
     } else {

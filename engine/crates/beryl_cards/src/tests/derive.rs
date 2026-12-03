@@ -87,6 +87,12 @@ const UNREACHED: &[(&str, &str)] = &[
          scenario; the card's hand-written scenarios cast it with thirteen cards and with four",
     ),
     (
+        "Dread Return: casting option 0 (Flashback { cost: ManaCost { generic: 0, symbols: [0, 0, 0, 0, 0, 0], x: 0 }, parts: [Chosen(Sacrifice, Chosen { zone: Battlefield, filter: Types(Types(4)), other: false, measure: Count(3) })] })",
+        "the generated graveyard payment for a flashback cost sacrifices permanents only one at a \
+         time and its positions hold no three creatures; the card's hand-written scenario \
+         flashes it back by sacrificing three",
+    ),
+    (
         "Eldrazi Temple: ability 1 (Mana)",
         "its mana pays only for a colorless Eldrazi spell or an ability of a colorless Eldrazi, \
          and no generated position casts one with it; the card's hand-written scenarios cast \
@@ -145,6 +151,12 @@ const UNREACHED: &[(&str, &str)] = &[
         "Myr Retriever: ability 0 (Triggered)",
         "its death trigger needs another artifact in its controller's graveyard, which the \
          generated death scenario does not provide; the card's hand-written scenario does",
+    ),
+    (
+        "Narcomoeba: ability 0 (Triggered)",
+        "it triggers only when it is put into its owner's graveyard from the library, which no \
+         generated position does; the card's hand-written scenarios reveal it with Balustrade \
+         Spy",
     ),
     (
         "Lure: ability 1 (Static)",

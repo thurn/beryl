@@ -37,6 +37,8 @@ pub(super) struct Witness {
     pub(super) hand: &'static [&'static str],
     /// Player 1's added cards in their graveyard, on top.
     pub(super) theirs_graveyard: &'static [&'static str],
+    /// Player 0's added cards in their graveyard, on top.
+    pub(super) mine_graveyard: &'static [&'static str],
     /// What player 0 does before the opening, every question answered.
     pub(super) prelude: &'static [Action],
 }
@@ -57,6 +59,7 @@ const REGENERATION_SHIELD: Witness = Witness {
     theirs: &[],
     hand: &[props::REGENERATION.card],
     theirs_graveyard: &[],
+    mine_graveyard: &[],
     prelude: &[
         ME.casts(props::REGENERATION.card),
         ME.targets(names::DRYAD_ARBOR),
@@ -76,6 +79,7 @@ const ABILITY_TO_TARGET: Witness = Witness {
     theirs: &[],
     hand: &[],
     theirs_graveyard: &[],
+    mine_graveyard: &[],
     prelude: &[],
 };
 
@@ -92,6 +96,7 @@ const STOLEN: Witness = Witness {
     theirs: &[Permanent::new(names::ORNITHOPTER)],
     hand: &[props::THIEF.card],
     theirs_graveyard: &[],
+    mine_graveyard: &[],
     prelude: &[
         Action::Cast {
             player: P0,
@@ -116,6 +121,7 @@ const OWN_ARTIFACT: Witness = Witness {
     theirs: &[],
     hand: &[],
     theirs_graveyard: &[],
+    mine_graveyard: &[],
     prelude: &[],
 };
 
@@ -127,6 +133,7 @@ pub(super) const ATTACHED_AURA: Witness = Witness {
     theirs: &[],
     hand: &[names::HOLY_STRENGTH],
     theirs_graveyard: &[],
+    mine_graveyard: &[],
     prelude: &[
         ME.casts(names::HOLY_STRENGTH),
         ME.targets(props::THIEF.card),
@@ -152,8 +159,34 @@ const CREATURE_CARD_IN_GRAVEYARD: Witness = Witness {
     theirs: &[],
     hand: &[],
     theirs_graveyard: &[props::VANILLA.card],
+    mine_graveyard: &[],
     prelude: &[],
 };
+
+/// A creature card in player 0's own graveyard, for a spell that targets one only in "your
+/// graveyard", as Dread Return's: the witness above puts the creature in player 1's graveyard,
+/// where such a spell has no target.
+const CREATURE_CARD_IN_YOUR_GRAVEYARD: Witness = Witness {
+    words: "with a creature card in your graveyard",
+    mine: &[],
+    theirs: &[],
+    hand: &[],
+    theirs_graveyard: &[],
+    mine_graveyard: &[props::VANILLA.card],
+    prelude: &[],
+};
+
+fn targets_a_creature_card_of_yours(ability: &Ability) -> bool {
+    ability.targets().iter().any(|spec| {
+        let mut yours = false;
+        spec.filter.walk(&mut |node| {
+            if let Node::Filter(Filter::Whose(Players::You)) = node {
+                yours = true;
+            }
+        });
+        yours && targets_a_creature_card(ability)
+    })
+}
 
 fn targets_a_creature_card(ability: &Ability) -> bool {
     ability.targets().iter().any(|spec| {
@@ -176,6 +209,7 @@ const OWN_CREATURE: Witness = Witness {
     theirs: &[],
     hand: &[],
     theirs_graveyard: &[],
+    mine_graveyard: &[],
     prelude: &[],
 };
 
@@ -188,6 +222,7 @@ const fn exile_witness(words: &'static str, hand: &'static [&'static str]) -> Wi
         mine: &[],
         theirs: &[],
         theirs_graveyard: &[],
+        mine_graveyard: &[],
         prelude: &[],
     }
 }
@@ -289,6 +324,7 @@ fn counter_on_creature(kind: CounterKind) -> &'static Witness {
         theirs: &[],
         hand: &[],
         theirs_graveyard: &[],
+        mine_graveyard: &[],
         prelude: &[],
     }))
 }
@@ -360,6 +396,9 @@ pub(super) fn witnesses(def: &'static CardDef) -> Vec<&'static Witness> {
     found.borrow_mut().extend(exile_witnesses(def));
     if abilities.clone().any(targets_a_creature_card) {
         found.borrow_mut().push(&CREATURE_CARD_IN_GRAVEYARD);
+    }
+    if abilities.clone().any(targets_a_creature_card_of_yours) {
+        found.borrow_mut().push(&CREATURE_CARD_IN_YOUR_GRAVEYARD);
     }
     for kind in counted_kinds(def) {
         found.borrow_mut().push(counter_on_creature(kind));
