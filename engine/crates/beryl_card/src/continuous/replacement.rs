@@ -96,11 +96,16 @@ impl Replacement {
     /// effects." A permanent that becomes a copy of it without entering does not get them.
     /// X is the X of the spell that became the permanent, and zero for a permanent that was
     /// not cast ([CR 107.3m]): "the value of X for that ability is the same as the value of X
-    /// for that spell". The amount is [`Amount::Fixed`] or [`Amount::X`]: the card table
-    /// refuses any other.
+    /// for that spell". The amount may also count the cards exiled with it, which as it
+    /// enters are the cards exiled to pay the cost of the spell that became it (Murktide
+    /// Regent's "for each instant and sorcery card exiled with it"; see [CR 607.2q]). The
+    /// amount is [`Amount::Fixed`], [`Amount::X`] or [`Amount::Count`] of
+    /// [`crate::Objects::ExiledWithThis`], directly or through
+    /// [`crate::Objects::Matching`]: the card table refuses any other.
     ///
     /// [CR 614.1c]: https://yawgatog.com/resources/magic-rules/#R6141c
     /// [CR 107.3m]: https://yawgatog.com/resources/magic-rules/#R1073m
+    /// [CR 607.2q]: https://yawgatog.com/resources/magic-rules/#R6072q
     pub const fn enters_with_counters(kind: CounterKind, n: &'static Amount) -> Replacement {
         Replacement::this_enters(Rewrite::EntersWithCounters(kind, n))
     }

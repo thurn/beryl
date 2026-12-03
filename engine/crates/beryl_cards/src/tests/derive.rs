@@ -185,6 +185,12 @@ const UNREACHED: &[(&str, &str)] = &[
          the card's hand-written scenarios exercise both",
     ),
     (
+        "Murktide Regent: ability 1 (Triggered)",
+        "it triggers when an instant or sorcery card leaves its controller's graveyard while it is \
+         on the battlefield, and no generated position moves such a card then; the card's \
+         hand-written scenarios shuffle a graveyard into a library under it",
+    ),
+    (
         "Nethergoyf: ability 1 (Static)",
         "it is the escape ability, which only marks that the card may be cast from a graveyard, \
          and the generated scenarios cast it from the hand; the card's hand-written scenarios \

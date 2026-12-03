@@ -1217,7 +1217,9 @@
     {
       "published_at": "2021-06-18",
       "hash": "b5f44ed04217",
-      "scenario": ["Losing delirium makes marked damage lethal"]
+      "scenario": [
+        "Losing delirium makes marked damage lethal"
+      ]
     },
     {
       "published_at": "2021-06-18",
@@ -2943,6 +2945,25 @@
     }
   ],
   "Mother of Runes": [],
+  "Murktide Regent": [
+    {
+      "published_at": "2021-06-18",
+      "hash": "7c43088ffc5b",
+      "covered": "Keywords::DELVE"
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "0164a3384ba9",
+      "scenario": [
+        "Murktide Regent delves only five of seven lands"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "8636578e770e",
+      "covered": "Keywords::DELVE"
+    }
+  ],
   "Muscle Sliver": [
     {
       "published_at": "2013-07-01",

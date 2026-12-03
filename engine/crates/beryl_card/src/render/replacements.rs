@@ -7,7 +7,7 @@ use super::words::{number, ordinal, with_article};
 use crate::ability::Ability;
 use crate::continuous::{ChosenKind, Draws, Replaced, Replacement, Rewrite};
 use crate::counter::CounterKind;
-use crate::effect::Players;
+use crate::effect::{Amount, Players};
 use crate::filter::Filter;
 use crate::ids::Zone;
 
@@ -45,9 +45,7 @@ impl Ctx {
                 )]
             }
             (_, Rewrite::EntersWithCounters(kind, n)) => {
-                let singular = format!("{} counter", kind.name());
-                let counters = self.count_of(*n, &singular, &format!("{singular}s"));
-                vec![format!("{this} enters with {counters} on it")]
+                vec![self.enters_with_counters(&this, kind, *n)]
             }
             (_, Rewrite::EntersTappedUnlessPayLife(n)) => vec![
                 format!("as {this} enters, you may pay {n} life"),
@@ -310,6 +308,21 @@ impl Ctx {
                  instead"
             )
         }
+    }
+
+    /// "This creature enters with N +1/+1 counters on it", or "with a +1/+1 counter on it for
+    /// each instant and sorcery card exiled with it", where the count follows "on it".
+    fn enters_with_counters(&mut self, this: &str, kind: CounterKind, n: Amount) -> String {
+        let singular = format!("{} counter", kind.name());
+        if let Amount::Count(objects) = n {
+            let each = self.one_of_counted(*objects);
+            return format!(
+                "{this} enters with {} on it for each {each}",
+                with_article(&singular)
+            );
+        }
+        let counters = self.count_of(n, &singular, &format!("{singular}s"));
+        format!("{this} enters with {counters} on it")
     }
 }
 

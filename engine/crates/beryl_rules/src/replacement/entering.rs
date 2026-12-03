@@ -183,8 +183,8 @@ pub(super) fn entering<L: Layout>(
             Rewrite::EntersWithCounters(kind, &Amount::Fixed(n)) => {
                 entry.counters = Some((kind, n.into()));
             }
-            Rewrite::EntersWithCounters(..) => {
-                unreachable!("the card table refuses any other amount of counters")
+            Rewrite::EntersWithCounters(kind, &amount) => {
+                entry.counters = Some((kind, exiled_to_pay(s, t, slot, amount)?.into()));
             }
             Rewrite::Choose(kind) => {
                 let value = choose_value(s, t, sink, slot, controller, kind)?;
@@ -225,6 +225,29 @@ pub(super) fn entering<L: Layout>(
         entry.face = values.record(t).1;
     }
     Ok(entry)
+}
+
+/// The value of `amount`, a count of the cards exiled with the object in `slot`, as it enters
+/// the battlefield. The card table accepts no other amount of counters but a number and X. The
+/// object is still the spell, so the cards linked to it are the ones exiled to pay its cost,
+/// which the permanent will count as exiled with it (see [CR 607.2q]): "The second ability
+/// refers only to cards exiled to pay the cost of the spell that became that permanent." Only
+/// a cost that pays with objects (delve) links cards to a spell, so a game without one counts
+/// nothing, and an object that was not cast has nothing linked to it.
+///
+/// [CR 607.2q]: https://yawgatog.com/resources/magic-rules/#R6072q
+#[cold]
+#[inline(never)]
+fn exiled_to_pay<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    amount: Amount,
+) -> Result<u8, Full> {
+    if !t.can(Capability::PaysWithObjects) {
+        return Ok(0);
+    }
+    crate::interpret::amount_through(s, t, slot, amount, None)
 }
 
 /// The counters `entry` enters with, as the replacement effects of counters leave them

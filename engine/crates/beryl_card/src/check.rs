@@ -238,7 +238,14 @@ impl Scope<'_> {
                 | Rewrite::EntersTappedUnlessFewLands(_)
                 | Rewrite::EntersTappedUnlessYouControl(..)
                 | Rewrite::EntersTappedUnlessPayLife(_)
-                | Rewrite::EntersWithCounters(_, Amount::Fixed(_) | Amount::X)
+                | Rewrite::EntersWithCounters(
+                    _,
+                    Amount::Fixed(_)
+                    | Amount::X
+                    | Amount::Count(
+                        Objects::ExiledWithThis | Objects::Matching(Objects::ExiledWithThis, _),
+                    ),
+                )
                 | Rewrite::Instead
                 | Rewrite::Dredge(_)
                 | Rewrite::Choose(_)

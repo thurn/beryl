@@ -712,6 +712,12 @@ impl Ctx {
             Objects::DrawnThisTurn(&players) => {
                 format!("card in {} hand drawn this turn", self.possessive(players))
             }
+            // "For each instant and sorcery card exiled with it": the count follows the
+            // sentence that names this object, so it is "it".
+            Objects::Matching(&Objects::ExiledWithThis, filter) => {
+                let card = Kind::Card(None);
+                format!("{} exiled with it", self.noun(filter, card).singular(card))
+            }
             other @ (Objects::This
             | Objects::Target(_)
             | Objects::AttachedTo

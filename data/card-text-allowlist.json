@@ -242,6 +242,13 @@
       "Mox Opal: [-metalcraft —-] {T} : add one mana of any color . activate only if you control three or more artifacts ."
     ]
   },
+  "Murktide Regent": {
+    "reason": "wording",
+    "note": "Oracle counts \"each instant and sorcery card exiled with it\", while the renderer names the filter of either type as \"instant or sorcery card\". Both count each exiled card that is an instant or a sorcery.",
+    "diff": [
+      "Murktide Regent: ~ enters with a +1/+1 counter on it for each instant [-and-] {+or+} sorcery card exiled with it ."
+    ]
+  },
   "Narcomoeba": {
     "reason": "wording",
     "note": "Oracle says \"put it onto the battlefield\"; the renderer says \"return ~ from your graveyard to the battlefield\" for the card that is in the graveyard. Both put that card onto the battlefield under its owner's control, which is the same instruction.",
