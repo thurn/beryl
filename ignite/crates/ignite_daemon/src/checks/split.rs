@@ -6,8 +6,10 @@
 //! 32,767 characters (`ERROR_FILENAME_EXCED_RANGE`, "The filename or extension is too long").
 //! macOS enforces a 1 MiB `ARG_MAX` (`1,048,576` bytes) across `argv` strings, `argv` pointers,
 //! and the process environment, so large families such as `client-interface` (11,000+ checks
-//! totaling nearly 1 MB of names) fail `execve` with `E2BIG` if run in a single invocation. So on
-//! every platform the checks are run in as many commands as keep each line under
+//! totaling nearly 1 MB of names) fail `execve` with `E2BIG` if run in a single invocation.
+//! Linux also refuses any one argument over 128 KiB (`MAX_ARG_STRLEN`, 131,072 bytes), and a
+//! `nextest` family's filter is one argument: the `rust` family's filter for 1,766 tests was
+//! 186 KB, and its command never started. So on every platform the checks are run in as many commands as keep each line under
 //! [`MAX_COMMAND_LINE`], one after another, and their reports are joined.
 
 use std::ops::Range;
@@ -21,9 +23,20 @@ use super::{Checks, Keyed, OpenTree, Reported, RunOptions, adapters};
 use crate::server::Context;
 
 /// The longest command line a family's run may have, in bytes: Windows's 32,767-character limit
-/// with room for quoting, and on Unix a bounded size well below macOS's 1 MiB `ARG_MAX` to leave
-/// headroom for `argv` pointers and environment variables.
-const MAX_COMMAND_LINE: usize = if cfg!(windows) { 30_000 } else { 200_000 };
+/// with room for quoting; on Linux, below the 128 KiB limit on one argument, which a `nextest`
+/// filter is; and on macOS a bounded size well below its 1 MiB `ARG_MAX` to leave headroom for
+/// `argv` pointers and environment variables.
+const MAX_COMMAND_LINE: usize = if cfg!(windows) {
+    30_000
+} else if cfg!(target_os = "linux") {
+    120_000
+} else {
+    200_000
+};
+
+// A whole command line within the limit holds no argument longer than it.
+#[cfg(target_os = "linux")]
+const _: () = assert!(MAX_COMMAND_LINE < 131_072);
 
 impl Checks {
     /// Runs the family's `run` command for `checks` and reads what it reported, with the ID the
