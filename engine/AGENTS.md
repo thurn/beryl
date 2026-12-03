@@ -26,6 +26,11 @@ heavy command.
   saves. `crates/beryl_table_session` projects each seat's view and script and
   runs solo, hosted and joined tables. Run their tests with
   `just test-rust -p beryl_table -p beryl_table_session`.
+- `crates/beryl_words` is the formatter: it turns a `beryl_messages::Msg` into
+  text from the Fluent files in `data/words/`, and does each locale's sorting,
+  case, numbers, lists and possessives with ICU4X data for the six shipped
+  locales, generated into its `data/icu` by the command in `src/locale.rs`. It
+  is the only crate that depends on Fluent or ICU4X.
 - `crates/beryl_link` supplies the handshake and in-memory and loopback TCP
   links. `crates/beryl_link_iroh` supplies the optional internet transport. The
   `iroh` check family runs its tests over loopback with the relay disabled.

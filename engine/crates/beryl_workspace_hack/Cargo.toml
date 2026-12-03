@@ -30,24 +30,39 @@ getrandom = { version = "0.4.3", default-features = false, features = ["std", "s
 hashbrown = { version = "0.17.1", default-features = false, features = ["default-hasher", "inline-more"] }
 http = { version = "1.5.0", default-features = false, features = ["default", "std"] }
 httparse = { version = "1.10.1", default-features = false, features = ["default", "std"] }
+icu_collections = { version = "2.4.0", default-features = false, features = ["alloc"] }
+icu_locale_core = { version = "2.4.0", default-features = false, features = ["alloc", "zerovec"] }
+icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data", "utf16_iter", "utf8_iter"] }
+icu_properties = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
+icu_provider = { version = "2.4.0", default-features = false, features = ["alloc", "baked", "sync"] }
 libc = { version = "0.2.191", default-features = false, features = ["default", "extra_traits", "std"] }
+litemap = { version = "0.8.3", default-features = false, features = ["alloc"] }
 memchr = { version = "2.8.3", default-features = false, features = ["alloc", "default", "std"] }
 num-traits = { version = "0.2.19", default-features = false, features = ["default", "std"] }
 once_cell = { version = "1.21.4", default-features = false, features = ["alloc", "default", "race", "std"] }
 percent-encoding = { version = "2.3.2", default-features = false, features = ["alloc", "default", "std"] }
+potential_utf = { version = "0.1.6", default-features = false, features = ["alloc", "writeable", "zerovec"] }
 proc-macro2 = { version = "1.0.107", default-features = false, features = ["default", "proc-macro"] }
 quote = { version = "1.0.47", default-features = false, features = ["default", "proc-macro"] }
 rand = { version = "0.10.3", default-features = false, features = ["alloc", "default", "std", "std_rng", "sys_rng", "thread_rng"] }
+regex-automata = { version = "0.4.18", default-features = false, features = ["alloc", "dfa-search", "meta", "nfa-pikevm", "nfa-thompson", "std", "syntax"] }
 regex-syntax = { version = "0.8.11", default-features = false, features = ["default", "std", "unicode", "unicode-age", "unicode-bool", "unicode-case", "unicode-gencat", "unicode-perl", "unicode-script", "unicode-segment"] }
 rustls-pki-types = { version = "1.15.1", default-features = false, features = ["alloc", "default", "std"] }
 serde = { version = "1.0.229", default-features = false, features = ["alloc", "default", "derive", "rc", "serde_derive", "std"] }
 serde_core = { version = "1.0.229", default-features = false, features = ["alloc", "rc", "result", "std"] }
 serde_json = { version = "1.0.154", default-features = false, features = ["default", "float_roundtrip", "std"] }
-smallvec = { version = "1.16.4", default-features = false, features = ["const_generics", "const_new"] }
+smallvec = { version = "1.16.4", default-features = false, features = ["const_generics", "const_new", "union"] }
+stable_deref_trait = { version = "1.2.1", default-features = false, features = ["alloc"] }
 syn_2_0_119 = { package = "syn", version = "2.0.119", default-features = false, features = ["clone-impls", "default", "derive", "extra-traits", "full", "parsing", "printing", "proc-macro", "visit", "visit-mut"] }
 syn_3_0_9 = { package = "syn", version = "3.0.9", default-features = false, features = ["clone-impls", "default", "derive", "extra-traits", "fold", "full", "parsing", "printing", "proc-macro", "visit"] }
+tinystr = { version = "0.8.5", default-features = false, features = ["alloc", "default", "zerovec"] }
 url = { version = "2.5.8", default-features = false, features = ["default", "serde", "std"] }
+writeable = { version = "0.6.4", default-features = false, features = ["alloc"] }
+yoke = { version = "0.8.4", default-features = false, features = ["alloc", "derive", "zerofrom"] }
+zerofrom = { version = "0.1.8", default-features = false, features = ["alloc", "derive"] }
 zeroize = { version = "1.9.1", default-features = false, features = ["alloc", "default", "derive", "zeroize_derive"] }
+zerotrie = { version = "0.2.5", default-features = false, features = ["alloc", "yoke", "zerofrom"] }
+zerovec = { version = "0.11.9", default-features = false, features = ["alloc", "derive", "yoke"] }
 
 [target.'cfg(target_os = "macos")'.build-dependencies]
 base64 = { version = "0.23.1", default-features = false, features = ["alloc", "default", "simd-unsafe", "std"] }
@@ -61,24 +76,39 @@ getrandom = { version = "0.4.3", default-features = false, features = ["std", "s
 hashbrown = { version = "0.17.1", default-features = false, features = ["default-hasher", "inline-more"] }
 http = { version = "1.5.0", default-features = false, features = ["default", "std"] }
 httparse = { version = "1.10.1", default-features = false, features = ["default", "std"] }
+icu_collections = { version = "2.4.0", default-features = false, features = ["alloc"] }
+icu_locale_core = { version = "2.4.0", default-features = false, features = ["alloc", "zerovec"] }
+icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data", "utf16_iter", "utf8_iter"] }
+icu_properties = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
+icu_provider = { version = "2.4.0", default-features = false, features = ["alloc", "baked", "sync"] }
 libc = { version = "0.2.191", default-features = false, features = ["default", "extra_traits", "std"] }
+litemap = { version = "0.8.3", default-features = false, features = ["alloc"] }
 memchr = { version = "2.8.3", default-features = false, features = ["alloc", "default", "std"] }
 num-traits = { version = "0.2.19", default-features = false, features = ["default", "std"] }
 once_cell = { version = "1.21.4", default-features = false, features = ["alloc", "default", "race", "std"] }
 percent-encoding = { version = "2.3.2", default-features = false, features = ["alloc", "default", "std"] }
+potential_utf = { version = "0.1.6", default-features = false, features = ["alloc", "writeable", "zerovec"] }
 proc-macro2 = { version = "1.0.107", default-features = false, features = ["default", "proc-macro"] }
 quote = { version = "1.0.47", default-features = false, features = ["default", "proc-macro"] }
 rand = { version = "0.10.3", default-features = false, features = ["alloc", "default", "std", "std_rng", "sys_rng", "thread_rng"] }
+regex-automata = { version = "0.4.18", default-features = false, features = ["alloc", "dfa-search", "meta", "nfa-pikevm", "nfa-thompson", "std", "syntax"] }
 regex-syntax = { version = "0.8.11", default-features = false, features = ["default", "std", "unicode", "unicode-age", "unicode-bool", "unicode-case", "unicode-gencat", "unicode-perl", "unicode-script", "unicode-segment"] }
 rustls-pki-types = { version = "1.15.1", default-features = false, features = ["alloc", "default", "std"] }
 serde = { version = "1.0.229", default-features = false, features = ["alloc", "default", "derive", "rc", "serde_derive", "std"] }
 serde_core = { version = "1.0.229", default-features = false, features = ["alloc", "rc", "result", "std"] }
 serde_json = { version = "1.0.154", default-features = false, features = ["default", "float_roundtrip", "std"] }
-smallvec = { version = "1.16.4", default-features = false, features = ["const_generics", "const_new"] }
+smallvec = { version = "1.16.4", default-features = false, features = ["const_generics", "const_new", "union"] }
+stable_deref_trait = { version = "1.2.1", default-features = false, features = ["alloc"] }
 syn_2_0_119 = { package = "syn", version = "2.0.119", default-features = false, features = ["clone-impls", "default", "derive", "extra-traits", "full", "parsing", "printing", "proc-macro", "visit", "visit-mut"] }
 syn_3_0_9 = { package = "syn", version = "3.0.9", default-features = false, features = ["clone-impls", "default", "derive", "extra-traits", "fold", "full", "parsing", "printing", "proc-macro", "visit"] }
+tinystr = { version = "0.8.5", default-features = false, features = ["alloc", "default", "zerovec"] }
 url = { version = "2.5.8", default-features = false, features = ["default", "serde", "std"] }
+writeable = { version = "0.6.4", default-features = false, features = ["alloc"] }
+yoke = { version = "0.8.4", default-features = false, features = ["alloc", "derive", "zerofrom"] }
+zerofrom = { version = "0.1.8", default-features = false, features = ["alloc", "derive"] }
 zeroize = { version = "1.9.1", default-features = false, features = ["alloc", "default", "derive", "zeroize_derive"] }
+zerotrie = { version = "0.2.5", default-features = false, features = ["alloc", "yoke", "zerofrom"] }
+zerovec = { version = "0.11.9", default-features = false, features = ["alloc", "derive", "yoke"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 base64 = { version = "0.23.1", default-features = false, features = ["alloc", "default", "simd-unsafe", "std"] }

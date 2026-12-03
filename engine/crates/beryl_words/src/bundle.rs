@@ -1,0 +1,158 @@
+//! Fluent bundles: one locale's messages, with the functions `LIST`, `POSSESSIVE` and `NUMBER`
+//! that the messages can call.
+
+use std::path::Path;
+use std::sync::Arc;
+
+use fluent_bundle::concurrent::FluentBundle;
+use fluent_bundle::{FluentArgs, FluentResource, FluentValue};
+use unic_langid::LanguageIdentifier;
+
+use crate::WordsError;
+use crate::locale::LocaleOps;
+
+pub(crate) type Bundle = FluentBundle<FluentResource>;
+
+/// The English files in `data/words/en-US`, compiled in. A test holds this list to the one
+/// `beryl_messages` generates its ids from.
+pub(crate) const ENGLISH: &[(&str, &str)] = &[
+    (
+        "errors.ftl",
+        include_str!("../../../../data/words/en-US/errors.ftl"),
+    ),
+    (
+        "hud.ftl",
+        include_str!("../../../../data/words/en-US/hud.ftl"),
+    ),
+    (
+        "log.ftl",
+        include_str!("../../../../data/words/en-US/log.ftl"),
+    ),
+    (
+        "prompts.ftl",
+        include_str!("../../../../data/words/en-US/prompts.ftl"),
+    ),
+    (
+        "screens.ftl",
+        include_str!("../../../../data/words/en-US/screens.ftl"),
+    ),
+    (
+        "table.ftl",
+        include_str!("../../../../data/words/en-US/table.ftl"),
+    ),
+];
+
+/// A bundle of `files` (name and text) in `language`, whose functions use `ops`.
+pub(crate) fn bundle(
+    language: LanguageIdentifier,
+    ops: &Arc<LocaleOps>,
+    files: impl IntoIterator<Item = (String, String)>,
+) -> Result<Bundle, WordsError> {
+    let mut bundle = Bundle::new_concurrent(vec![language]);
+    // Fluent otherwise wraps each variable's value in U+2068 and U+2069, so the English text
+    // would no longer be the client's old text character for character.
+    bundle.set_use_isolating(false);
+    for (name, text) in files {
+        let resource = FluentResource::try_new(text).map_err(|(_, errors)| WordsError::Parse {
+            file: name.clone(),
+            errors: errors.iter().map(ToString::to_string).collect(),
+        })?;
+        bundle
+            .add_resource(resource)
+            .map_err(|errors| WordsError::Parse {
+                file: name,
+                errors: errors.iter().map(ToString::to_string).collect(),
+            })?;
+    }
+    functions(&mut bundle, ops);
+    Ok(bundle)
+}
+
+/// The `*.ftl` files in `folder`, by name, sorted.
+pub(crate) fn read_folder(folder: &Path) -> Result<Vec<(String, String)>, WordsError> {
+    let io = |error| WordsError::Io {
+        path: folder.display().to_string(),
+        error,
+    };
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(folder).map_err(io)? {
+        let path = entry.map_err(io)?.path();
+        if path.extension().is_some_and(|ext| ext == "ftl") {
+            let text = std::fs::read_to_string(&path).map_err(|error| WordsError::Io {
+                path: path.display().to_string(),
+                error,
+            })?;
+            let name = path
+                .file_name()
+                .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+            files.push((name, text));
+        }
+    }
+    files.sort();
+    Ok(files)
+}
+
+/// Registers the locale's functions:
+///
+/// - `LIST(a, b, ...)` joins its arguments as the locale writes a list ("a, b and c").
+/// - `POSSESSIVE(name)` or `POSSESSIVE(name, "’")` is the name as an owner ("Opponent's").
+/// - `NUMBER(n)` writes a whole number with the locale's digits and separators. It returns
+///   text, so a plural selector takes the variable itself, `{ $count -> ... }`.
+fn functions(bundle: &mut Bundle, ops: &Arc<LocaleOps>) {
+    let list = Arc::clone(ops);
+    let possessive = Arc::clone(ops);
+    let number = Arc::clone(ops);
+    let added = [
+        bundle.add_function("LIST", move |positional, _| {
+            let items: Vec<String> = positional.iter().map(text).collect();
+            FluentValue::from(list.list(&items))
+        }),
+        bundle.add_function("POSSESSIVE", move |positional, _| {
+            let name = positional.first().map(text).unwrap_or_default();
+            let apostrophe = positional
+                .get(1)
+                .and_then(|value| text(value).chars().next())
+                .unwrap_or('\'');
+            FluentValue::from(possessive.possessive(&name, apostrophe))
+        }),
+        bundle.add_function("NUMBER", move |positional, _| match positional.first() {
+            Some(FluentValue::Number(n)) => FluentValue::from(number.number(n.value as i64)),
+            Some(other) => other.clone(),
+            None => FluentValue::None,
+        }),
+    ];
+    for result in added {
+        result.expect("a new bundle has no functions yet");
+    }
+}
+
+/// A Fluent value as text: a string as itself and a number in Fluent's plain form.
+fn text(value: &FluentValue) -> String {
+    match value {
+        FluentValue::String(text) => text.to_string(),
+        FluentValue::Number(number) => number.as_string().into_owned(),
+        _ => String::new(),
+    }
+}
+
+/// The value of `name.attribute` or `name` in `bundle`, formatted with `args`, if the bundle
+/// has it.
+pub(crate) fn format(bundle: &Bundle, id: &str, args: &FluentArgs) -> Option<String> {
+    let (name, attribute) = match id.split_once('.') {
+        Some((name, attribute)) => (name, Some(attribute)),
+        None => (id, None),
+    };
+    let message = bundle.get_message(name)?;
+    let pattern = match attribute {
+        Some(attribute) => message.get_attribute(attribute)?.value(),
+        None => message.value()?,
+    };
+    // A missing variable or message writes its name in braces in the text, which a test of
+    // that message's output shows; there is no better text to show a player.
+    let mut errors = Vec::new();
+    Some(
+        bundle
+            .format_pattern(pattern, Some(args), &mut errors)
+            .into_owned(),
+    )
+}
