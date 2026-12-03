@@ -310,6 +310,12 @@
     "tools/tests/test_ignite_script.py": [
       "ignite/checks/script.toml"
     ],
+    "tools/tests/test_manifest.py": [
+      "client/crates/beryl_update/tests/fixtures/manifest.json",
+      "client/crates/beryl_update/tests/fixtures/manifest.json.sig",
+      "client/crates/beryl_update/tests/fixtures/public.key",
+      "client/crates/beryl_update/tests/fixtures/test-secret.key"
+    ],
     "tools/tests/test_model_trial_report.py": [
       "tools/src/beryl_tools/model_trial/reviewer_prompt.txt"
     ],
