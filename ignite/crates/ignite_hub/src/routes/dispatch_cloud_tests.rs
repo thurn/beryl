@@ -132,10 +132,9 @@ fn refusal(reply: &Value) -> &str {
 }
 
 #[test]
-fn a_cloud_ask_is_refused_when_off_at_the_cap_and_for_families_it_cannot_run() {
+fn a_cloud_ask_is_refused_when_off_at_the_cap_and_for_a_regression_it_cannot_run() {
     let mut conn = hub_with_cloud();
     let mac = ticket(&mut conn, "mac work", &[], "client/src/view.rs");
-    let engine = ticket(&mut conn, "engine work", &[], "engine/src/rules.rs");
 
     // Off by default.
     let reply = ask(&mut conn, "m-1", true, start());
@@ -148,14 +147,15 @@ fn a_cloud_ask_is_refused_when_off_at_the_cap_and_for_families_it_cannot_run() {
         "the cloud's cap is 0 sessions, so none start"
     );
 
-    // On with a cap of one: the macOS-only ticket is passed over for the one Linux can run.
+    // On with a cap of one, the cloud takes the ticket whose files feed a macOS-only family:
+    // its landing leaves that family to tip verification.
     set_cloud(&mut conn, true, 1);
     let reply = ask(&mut conn, "m-1", true, at(2.0));
-    assert_eq!(reply["ticket"], engine.as_str(), "{reply}");
+    assert_eq!(reply["ticket"], mac.as_str(), "{reply}");
     assert_eq!(reply["machine"], "cloud");
     let status = super::cloud_status(&conn, at(3.0)).unwrap().unwrap();
     assert_eq!(status.sessions.len(), 1);
-    assert_eq!(status.sessions[0].ticket, engine);
+    assert_eq!(status.sessions[0].ticket, mac);
     assert_eq!(status.sessions[0].session, None);
 
     // The reservation is open, so the cap is reached.
@@ -170,24 +170,20 @@ fn a_cloud_ask_is_refused_when_off_at_the_cap_and_for_families_it_cannot_run() {
         Some("the cloud is at its cap: 1 of 1 sessions open")
     );
 
-    // Under a higher cap, the macOS-only ticket and the one whose family the cloud skips are
-    // still refused for their families.
-    let bench = ticket(&mut conn, "bench work", &[], "bench/rollouts.rs");
+    // Under a higher cap, a regression in the family the cloud skips is refused: it must run
+    // that family. A fleet machine, which runs it, takes it.
+    let bench = ticket(&mut conn, "bench fix", &[], "bench/rollouts.rs");
+    conn.execute(
+        "INSERT INTO regressions (check_name, ticket, first_bad, last_good, state)
+         VALUES ('bench:rollouts', ?1, 'b1', 'a1', 'open')",
+        [bench.as_str()],
+    )
+    .unwrap();
     set_cloud(&mut conn, true, 2);
     let reply = ask(&mut conn, "m-1", true, at(4.0));
     assert!(refusal(&reply).contains("check families"), "{reply}");
-    // The fleet machines, which run both families, take them, in either order.
-    let mut taken: Vec<String> = [("m-1", 5.0), ("m-2", 5.5)]
-        .into_iter()
-        .map(|(machine, seconds)| {
-            let reply = ask(&mut conn, machine, false, at(seconds));
-            reply["ticket"].as_str().unwrap_or_default().to_owned()
-        })
-        .collect();
-    taken.sort();
-    let mut expected = vec![mac.to_string(), bench.to_string()];
-    expected.sort();
-    assert_eq!(taken, expected);
+    let reply = ask(&mut conn, "m-1", false, at(5.0));
+    assert_eq!(reply["ticket"], bench.as_str(), "{reply}");
 
     // A machine other than the launcher may not ask on the cloud's behalf.
     let mut body = free("m-2", &["local_b"]);
@@ -519,7 +515,7 @@ fn a_manual_launch_is_refused_with_the_reason_for_a_ticket_dispatch_would_not_se
         &["needs:bench"],
         "engine/src/rules.rs",
     );
-    let mac = ticket(&mut conn, "mac work", &[], "client/src/view.rs");
+    let mac = ticket(&mut conn, "mac fix", &[], "client/src/view.rs");
     let claimed = ticket(&mut conn, "taken", &[], "engine/src/a.rs");
     conn.execute(
         "UPDATE tickets SET status = 'in_progress', assignee = 'local_w', session = 'local_w',
@@ -542,18 +538,18 @@ fn a_manual_launch_is_refused_with_the_reason_for_a_ticket_dispatch_would_not_se
         reason,
         format!("{bench} needs bench, which [pool.cloud] does not offer")
     );
+    // A regression ticket must run the family that regressed, which the cloud cannot.
+    conn.execute(
+        "INSERT INTO regressions (check_name, ticket, first_bad, last_good, state)
+         VALUES ('mac:view', ?1, 'b1', 'a1', 'open')",
+        [mac.as_str()],
+    )
+    .unwrap();
     let (status, reason) = refused(&mut conn, "thurn", &mac, 2.0);
     assert_eq!(status, 409);
-    assert!(
-        reason.contains("check families the cloud cannot run"),
-        "{reason}"
-    );
-    let skipped = ticket(&mut conn, "timing", &[], "bench/src/run.rs");
-    let (status, reason) = refused(&mut conn, "thurn", &skipped, 2.5);
-    assert_eq!(status, 409);
-    assert!(
-        reason.contains("check families the cloud cannot run"),
-        "{reason}"
+    assert_eq!(
+        reason,
+        format!("{mac} is a regression in check families the cloud cannot run on Linux: mac")
     );
     let (status, reason) = refused(&mut conn, "thurn", &claimed, 3.0);
     assert_eq!(status, 409);
@@ -579,6 +575,20 @@ fn a_manual_launch_is_refused_with_the_reason_for_a_ticket_dispatch_would_not_se
         .filter(|change| change.contains("cloud launch"))
         .collect();
     assert_eq!(launches, [format!("local_w: cloud launch {free}")]);
+}
+
+/// A ticket whose files feed a family the container does not run, because its `platforms` leave
+/// Linux out or `[pool.cloud] skips` names it, goes to the cloud: its landing leaves that family
+/// to tip verification.
+#[test]
+fn families_the_cloud_does_not_run_do_not_keep_a_ticket_off_it() {
+    let mut conn = hub_with_cloud();
+    let mac = ticket(&mut conn, "mac work", &[], "client/src/view.rs");
+    let skipped = ticket(&mut conn, "timing", &[], "bench/src/run.rs");
+    for (n, id) in [mac, skipped].iter().enumerate() {
+        let (status, reply) = manual_launch(&mut conn, "thurn", id, at(n as f64));
+        assert_eq!(status, 200, "{id}: {reply}");
+    }
 }
 
 /// The native thread a Codex launch prewarmed, and another one.

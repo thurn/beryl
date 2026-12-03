@@ -349,10 +349,13 @@ args = ["--dangerously-skip-permissions"]
 # skip, because a change to Ignite needs `fleet`, which the cloud does not offer. An exploration
 # family, such as `fuzz`, never gates a landing.
 #
-# The cloud is offered a ticket only when it runs every check family the ticket's files require
-# and it offers every capability the ticket needs: exactly `offers`, so a capability added to
-# `[capabilities]` later stays off the cloud until it is added here. A container has `cores`
-# cores, which keeps tickets that ask for more off it. Whether sessions start at all, and how
+# The cloud is offered a ticket whatever check families its files require, because its landing
+# leaves those a container does not run to tip verification. A regression ticket is the
+# exception: it is offered only when the cloud runs the family that regressed. The native app's
+# families take every engine file as input, so requiring them kept all engine work off the
+# cloud. The cloud is offered a ticket only when it offers every capability the ticket needs:
+# exactly `offers`, so a capability added to `[capabilities]` later stays off the cloud until it
+# is added here. A container has `cores` cores, which keeps tickets that ask for more off it. Whether sessions start at all, and how
 # many at once, is the fleet's cloud policy (`ignite fleet cloud`), off until the operator turns
 # it on.
 [pool.cloud]

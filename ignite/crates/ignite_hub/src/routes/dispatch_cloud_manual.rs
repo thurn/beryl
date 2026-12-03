@@ -20,6 +20,7 @@ use rusqlite::{Connection, TransactionBehavior};
 use serde_json::json;
 
 use ignite_core::config::{CloudPool, Os};
+use ignite_core::dispatch::TicketKind;
 use ignite_core::ids::{MachineId, TicketId};
 use ignite_core::protocol::cloud::{
     CloudManualLaunch, CloudManualLaunched, CloudProvider, MANUAL_LAUNCH_ROUTE,
@@ -168,9 +169,14 @@ fn refusal(
     }
     let platforms = super::families::platforms(conn)?;
     let families = cloud.families(platforms.iter().map(|(name, p)| (name.as_str(), p)));
-    if !ready.families_fit(Os::Linux, &families) {
+    // Only a regression ticket must run its families here: a landing in the cloud leaves the
+    // families a container does not run to tip verification
+    // (`ignite_core::dispatch::os_and_families_fit`).
+    let unfit = ignite_core::dispatch::unfit_families(&ready, Os::Linux, &families);
+    if ready.kind == TicketKind::Regression && !unfit.is_empty() {
         return Ok(Some(format!(
-            "{ticket} changes files whose check families the cloud cannot run on Linux"
+            "{ticket} is a regression in check families the cloud cannot run on Linux: {}",
+            unfit.join(", ")
         )));
     }
     Ok(None)

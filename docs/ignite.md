@@ -4664,7 +4664,12 @@ and `ignite manifest lint` refuses a skip with no reason, one that names no
 family, and one for a family that does not run on Linux anyway. A family the
 container does not run is left to tip verification after the landing, so a bug
 it would catch reaches `staging` first: that is why the cloud no longer lists
-the families it runs. That list held the families a research spike happened to
+the families it runs. For the same reason, dispatch offers the cloud a ticket
+whose files feed families a container does not run, except a regression ticket,
+which must run the family that regressed. The native app's families, which run
+only on macOS and Windows, take every engine file as input, so until 2026-12-02,
+when dispatch asked the cloud to run every family a ticket's files feed, no
+ticket that named an engine file was offered to it. That list held the families a research spike happened to
 run, and it left out the commit subject, Markdown and generated-file checks, the
 card text check and Pyre, all of which run on Linux.
 `defer_platforms = ["linux"]` on a family does not keep it out of a container's

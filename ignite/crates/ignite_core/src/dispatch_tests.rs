@@ -475,3 +475,33 @@ fn finished_work_is_offered_first_even_in_a_group_left_out_of_the_order() {
         ]
     );
 }
+
+#[test]
+fn the_cloud_takes_a_ticket_whose_families_it_does_not_run_unless_it_is_a_regression() {
+    let native = super::RequiredFamily {
+        name: "native-app".to_owned(),
+        platforms: crate::manifest::Platforms::Each(vec![Os::Macos, Os::Windows]),
+    };
+    let mut cloud = machine(Vec::new());
+    cloud.os = Os::Linux;
+    cloud.cloud = true;
+    cloud.families = vec!["rust".to_owned()];
+    let mut work = ticket("work", None);
+    work.families = vec![native];
+    assert!(super::platform_fits(&cloud, &work));
+    assert_eq!(
+        super::unfit_families(&work, Os::Linux, &cloud.families),
+        ["native-app"]
+    );
+    // A Linux fleet machine still needs to run the family.
+    let mut linux = cloud.clone();
+    linux.cloud = false;
+    assert!(!super::platform_fits(&linux, &work));
+    // A regression must run the family that regressed.
+    work.kind = TicketKind::Regression;
+    assert!(!super::platform_fits(&cloud, &work));
+    // A ticket that needs another operating system never goes to the cloud.
+    work.kind = TicketKind::Ordinary;
+    work.needs_os = Some(Os::Macos);
+    assert!(!super::platform_fits(&cloud, &work));
+}

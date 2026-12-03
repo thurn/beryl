@@ -184,8 +184,33 @@ pub fn room(free: &MachineFree, in_progress: &[f64]) -> f64 {
 /// Whether the machine has the operating system and check families the ticket requires, and
 /// offers every capability it needs.
 pub fn platform_fits(free: &MachineFree, ticket: &ReadyTicket) -> bool {
+    os_and_families_fit(free, ticket) && ticket.unmet_need(free.offers.as_deref()).is_none()
+}
+
+/// Whether the machine has the operating system and check families the ticket requires.
+///
+/// The cloud ([`MachineFree::cloud`]) is the exception for families: a cloud landing leaves a
+/// family the container does not run to tip verification (its `platforms` leave Linux out, or
+/// `[pool.cloud] skips` names it), so only a regression ticket, which must run the family that
+/// regressed, needs the cloud to run its families. Asking every ticket to fit kept off the cloud
+/// any ticket that named an engine or client file, since the native app's families, which run
+/// only on macOS and Windows, take every engine file as input.
+pub fn os_and_families_fit(free: &MachineFree, ticket: &ReadyTicket) -> bool {
+    if free.cloud && ticket.kind != TicketKind::Regression {
+        return ticket.needs_os.is_none_or(|needed| needed == free.os);
+    }
     ticket.platform_fits(free.os, &free.families)
-        && ticket.unmet_need(free.offers.as_deref()).is_none()
+}
+
+/// The names of the families the ticket requires that a machine running `families` on `os`
+/// does not run, in the ticket's order (see [`families_fit`]).
+pub fn unfit_families<'a>(ticket: &'a ReadyTicket, os: Os, families: &[String]) -> Vec<&'a str> {
+    ticket
+        .families
+        .iter()
+        .filter(|required| !families_fit(std::slice::from_ref(required), os, families))
+        .map(|required| required.name.as_str())
+        .collect()
 }
 
 /// Whether the scheduler admits the ticket's expected core use. Justiciar and regression tickets

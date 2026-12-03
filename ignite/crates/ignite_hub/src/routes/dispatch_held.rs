@@ -165,7 +165,7 @@ impl<'a> Fallback<'a> {
             .as_deref()
             .unwrap_or(self.free.machine.as_str());
         holds_master(ticket)
-            && ticket.platform_fits(self.free.os, &self.free.families)
+            && ignite_core::dispatch::os_and_families_fit(self.free, ticket)
             && ticket.pins.admits_machine(name)
             && !self.active.iter().any(|machine| {
                 ticket.pins.admits_machine(&machine.name)
