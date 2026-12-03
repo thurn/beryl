@@ -91,6 +91,17 @@ pub fn snapshot(view: &PlayerView, def: &'static CardDef) -> Vec<String> {
         }
     }
     places(view, def, &mut out);
+    flags(view, def, &mut out);
+    debug_assert!(
+        out.iter()
+            .all(|c| Condition::parse(c).is_ok_and(|c| c.holds(view))),
+        "a recorded condition does not hold: {out:?}"
+    );
+    out
+}
+
+/// The conditions with no argument to compute, recorded when they hold.
+fn flags(view: &PlayerView, def: &'static CardDef, out: &mut Vec<String>) {
     let castable = format!("castable {}", def.name);
     let ways = format!("ways to play {}", def.name);
     for flag in [
@@ -114,12 +125,6 @@ pub fn snapshot(view: &PlayerView, def: &'static CardDef) -> Vec<String> {
             out.push(flag.to_owned());
         }
     }
-    debug_assert!(
-        out.iter()
-            .all(|c| Condition::parse(c).is_ok_and(|c| c.holds(view))),
-        "a recorded condition does not hold: {out:?}"
-    );
-    out
 }
 
 /// The prompt's part and mana progress distinguish consecutive choices of the same shape.
