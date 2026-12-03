@@ -17,7 +17,8 @@
 //! ([`multipart`]), with each header as a tag.
 //!
 //! The phones report Rust panics only, so there the crash handler and the monitor are compiled
-//! out, and only the sender exists.
+//! out, and only the sender exists. Linux has no crash monitor either, so the monitor's state
+//! (`MonitorState`) is compiled only where the monitor is.
 
 #[cfg(any(target_os = "macos", windows))]
 mod native;
