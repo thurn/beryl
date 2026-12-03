@@ -107,11 +107,7 @@ impl Motion<'_> {
             ..after.pose
         };
         let from = self.pose(slot, at);
-        self.push(
-            slot,
-            verbs::instant(from, to, at),
-            Cause::Change(number),
-        );
+        self.push(slot, verbs::instant(from, to, at), Cause::Change(number));
         true
     }
 
