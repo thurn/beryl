@@ -39,12 +39,18 @@ pub(in crate::routes::dispatch) enum Ask {
     Machine(Box<MachineFree>),
     /// A manual launch's reservation, which the launcher has not launched yet.
     Manual(Box<Reservation>),
-    Refused(String),
+    /// No session starts, and why; `machine` is the pseudo-machine's ask, which `/next` records
+    /// like any answer so that the Fleet page shows the latest reason.
+    Refused {
+        reason: String,
+        machine: Box<MachineFree>,
+    },
 }
 
 /// Turns the launcher's ask on the cloud's behalf into the cloud pseudo-machine's, or says why
 /// no session starts. `asker` is the asking machine's registered name. `Err` holds a refusal
-/// of the request itself: no `[pool.cloud]`, or an asker that is not its launcher.
+/// of the request itself: no `[pool.cloud]`, or an asker that is not its launcher. It only
+/// reads, like the rest of the choice `/next` makes before it takes the write lock.
 pub(in crate::routes::dispatch) fn ask(
     conn: &Connection,
     free: &MachineFree,
@@ -109,11 +115,10 @@ pub(in crate::routes::dispatch) fn ask(
         cloud: true,
     };
     Ok(Ok(match refusal {
-        Some(reason) => {
-            // Recorded like any answer, so the Fleet page shows the latest reason.
-            machine_asks::record(conn, &machine, Err(&reason), now)?;
-            Ask::Refused(reason)
-        }
+        Some(reason) => Ask::Refused {
+            reason,
+            machine: Box::new(machine),
+        },
         None => Ask::Machine(Box::new(machine)),
     }))
 }

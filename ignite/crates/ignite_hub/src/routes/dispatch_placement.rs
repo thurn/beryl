@@ -1,6 +1,6 @@
 //! Compare a dispatch candidate's build time here with the fleet's recent capacity reports.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 
 use rusqlite::Connection;
@@ -10,7 +10,7 @@ use ignite_core::config::Os;
 use ignite_core::dispatch::{self, ReadyTicket};
 use ignite_core::dispatch_pressure::DispatchPressure;
 use ignite_core::fleet::{FleetSettings, MachineState};
-use ignite_core::ids::IdError;
+use ignite_core::ids::{IdError, TicketId};
 use ignite_core::machine_speed::Speed;
 use ignite_core::mix::{self, ProviderLoad};
 use ignite_core::placement::{self, MachineView, PlacementTicket};
@@ -32,6 +32,9 @@ pub(super) struct Placement<'a> {
     /// The asker's speed, which scales its own estimate as each peer's scales theirs.
     speed: Speed,
     peers: Vec<Peer>,
+    /// Tickets deferred for the first time, whose deferral `/next` records once it holds the
+    /// write lock: the choice itself only reads.
+    deferred: RefCell<Vec<TicketId>>,
 }
 
 struct Peer {
@@ -67,6 +70,7 @@ impl<'a> Placement<'a> {
             current: None,
             speed: Speed::ONE,
             peers: Vec::new(),
+            deferred: RefCell::new(Vec::new()),
         };
         if !ready.iter().any(compares) {
             return Ok(placement);
@@ -120,6 +124,11 @@ impl<'a> Placement<'a> {
         Ok(placement)
     }
 
+    /// The tickets deferred for the first time, for `placement_deferrals::record`.
+    pub(super) fn into_deferred(self) -> Vec<TicketId> {
+        self.deferred.into_inner()
+    }
+
     pub(super) fn defer(
         &self,
         conn: &Connection,
@@ -129,7 +138,7 @@ impl<'a> Placement<'a> {
         requirements: &Requirements,
     ) -> Result<Option<String>> {
         if held::holds_master(ready) {
-            return self.fastest.defer(conn, ready, now);
+            return self.fastest.defer(conn, ready, now, &self.deferred);
         }
         let Some(capacity) = &self.current else {
             return Ok(None);
@@ -191,7 +200,7 @@ impl<'a> Placement<'a> {
             }
         };
         if first.is_none() {
-            placement_deferrals::record(conn, &ready.id, now)?;
+            self.deferred.borrow_mut().push(ready.id.clone());
         }
         Ok(Some(dispatch::why_placement(&ticket, &asker, best)))
     }

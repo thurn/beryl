@@ -8,6 +8,7 @@ use serde_json::json;
 use ignite_core::fleet::MachineState;
 use ignite_core::protocol::hub::{
     Heartbeat, HeartbeatReply, MachineFree, MachineRegister, MachineRegistered, NextReply, Pause,
+    Reservation,
 };
 use ignite_core::time::Timestamp;
 use ignite_store::StoreError;
@@ -17,34 +18,131 @@ use super::{
     Answer, HUB_VERSION, Request, Response, done, failure, queue, sql_failure, store_failure, usage,
 };
 use cloud::Ask;
+use queue::choice::Committed;
 
 #[path = "dispatch_cloud.rs"]
 pub mod cloud;
 
 /// `POST /next`: reserves the next ticket for the asking machine, or for the cloud when the
 /// cloud's launcher asks on its behalf (`cloud`), or says why there is none.
+///
+/// The choice is made in a read snapshot ([`choose`]), which takes no write lock, and only its
+/// writes run in an `IMMEDIATE` transaction ([`write`]). When the write finds the chosen ticket
+/// taken by another machine in between, the choice is made once more; a second such loss
+/// answers that there is nothing, so a burst of asks cannot loop.
 pub(super) fn next(conn: &mut Connection, free: &MachineFree, now: Timestamp) -> Answer {
     let mut phases = Phases::new();
-    let answer = next_timed(conn, free, now, &mut phases);
+    let answer = next_with(conn, free, now, &mut phases, &mut |_| {});
     phases.finish();
     answer
 }
 
-fn next_timed(
+/// Why `/next` gives nothing when the ticket it chose was taken twice while it chose.
+const TAKEN: &str = "the ticket was taken while choosing";
+
+/// The most times one `/next` chooses: twice for a ticket taken in between, and once more after
+/// releasing reservations that may no longer start.
+const MAX_CHOICES: usize = 4;
+
+/// [`next`], calling `between` after each choice and before its write, where a test makes
+/// another connection's change.
+fn next_with(
     conn: &mut Connection,
     free: &MachineFree,
     now: Timestamp,
     phases: &mut Phases,
+    between: &mut dyn FnMut(&Plan),
 ) -> Answer {
-    let tx = conn
-        .transaction_with_behavior(TransactionBehavior::Immediate)
-        .map_err(sql_failure)?;
-    phases.end("begin");
-    fleet::lapse(&tx, now).map_err(|e| store_failure(&e))?;
+    lapse_due(conn, now)?;
     phases.end("lapse");
+    let mut taken = 0;
+    for _ in 0..MAX_CHOICES {
+        let plan = read_only(conn, |snapshot| choose(snapshot, free, now))?;
+        phases.end("choose");
+        between(&plan);
+        let tx = conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(sql_failure)?;
+        phases.end("lock");
+        fleet::lapse(&tx, now).map_err(|e| store_failure(&e))?;
+        let written = write(&tx, plan, taken + 1 == 2, now)?;
+        tx.commit().map_err(sql_failure)?;
+        phases.end("write");
+        match written {
+            Written::Reply(reply) => return Ok(Response::json(200, &json!(reply))),
+            Written::Taken => taken += 1,
+            Written::Released => {}
+        }
+    }
+    let reply = NextReply::Nothing(free.explain.then(|| TAKEN.to_owned()));
+    Ok(Response::json(200, &json!(reply)))
+}
+
+/// Lapses expired reservations before choosing, so their tickets can be chosen. It takes the
+/// write lock only when a point query finds one.
+fn lapse_due(conn: &mut Connection, now: Timestamp) -> Result<(), Response> {
+    let due: bool = conn
+        .query_row(
+            "SELECT EXISTS (SELECT 1 FROM reservations WHERE expires_at <= ?1)",
+            [now.to_string()],
+            |row| row.get(0),
+        )
+        .map_err(sql_failure)?;
+    if due {
+        let tx = conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(sql_failure)?;
+        fleet::lapse(&tx, now).map_err(|e| store_failure(&e))?;
+        tx.commit().map_err(sql_failure)?;
+    }
+    Ok(())
+}
+
+/// Runs `read` in a `DEFERRED` transaction, which in WAL mode is a snapshot that takes no write
+/// lock, with `query_only` on, so that a write slipped into the choice fails in tests instead of
+/// taking the write lock in the middle of it.
+fn read_only<T>(
+    conn: &mut Connection,
+    read: impl FnOnce(&Connection) -> Result<T, Response>,
+) -> Result<T, Response> {
+    let snapshot = conn
+        .transaction_with_behavior(TransactionBehavior::Deferred)
+        .map_err(sql_failure)?;
+    snapshot
+        .pragma_update(None, "query_only", true)
+        .map_err(sql_failure)?;
+    let result = read(&snapshot);
+    // The connection is used again by later requests, so `query_only` is turned off whatever
+    // the read returned.
+    let reset = snapshot.pragma_update(None, "query_only", false);
+    drop(snapshot);
+    reset.map_err(sql_failure)?;
+    result
+}
+
+/// What [`choose`] decided, for [`write`].
+enum Plan {
+    /// The cloud starts nothing. `machine` is the cloud pseudo-machine's ask, recorded so the
+    /// Fleet page shows the reason; `explain` is whether the launcher asked for it.
+    CloudRefused {
+        machine: Box<MachineFree>,
+        reason: String,
+        explain: bool,
+    },
+    /// A manual cloud reservation the launcher has not launched.
+    CloudManual(Box<Reservation>),
+    /// The queue's choice for `free`, the asking machine (or the cloud) as dispatch sees it.
+    Queue {
+        free: Box<MachineFree>,
+        choice: queue::choice::Choice,
+    },
+}
+
+/// The read half of `/next`: everything it decides, without writing.
+fn choose(conn: &Connection, free: &MachineFree, now: Timestamp) -> Result<Plan, Response> {
     let mut free = free.clone();
     if let Some((name, os, families)) =
-        fleet::dispatch_capabilities(&tx, free.machine.as_str()).map_err(|e| store_failure(&e))?
+        fleet::dispatch_capabilities(conn, free.machine.as_str()).map_err(|e| store_failure(&e))?
     {
         if os != free.os {
             return Err(failure(
@@ -58,34 +156,79 @@ fn next_timed(
     if free.name.is_none() {
         free.name = Some(free.machine.to_string());
     }
-    phases.end("capabilities");
     if free.cloud {
         let asker = free.name.clone().unwrap_or_default();
-        let ask = cloud::ask(&tx, &free, &asker, now).map_err(|e| store_failure(&e))?;
-        phases.end("cloud");
-        match ask {
+        match cloud::ask(conn, &free, &asker, now).map_err(|e| store_failure(&e))? {
             Err(refusal) => return Err(failure(403, &refusal)),
-            Ok(Ask::Refused(reason)) => {
-                tx.commit().map_err(sql_failure)?;
-                let reply = NextReply::Nothing(free.explain.then_some(reason));
-                return Ok(Response::json(200, &json!(reply)));
+            Ok(Ask::Refused { reason, machine }) => {
+                return Ok(Plan::CloudRefused {
+                    machine,
+                    reason,
+                    explain: free.explain,
+                });
             }
-            Ok(Ask::Manual(reservation)) => {
-                tx.commit().map_err(sql_failure)?;
-                let reply = NextReply::Reserved(*reservation);
-                return Ok(Response::json(200, &json!(reply)));
-            }
+            Ok(Ask::Manual(reservation)) => return Ok(Plan::CloudManual(reservation)),
             Ok(Ask::Machine(machine)) => free = *machine,
         }
     } else {
-        let routing = super::families::routing::Routing::load(&tx);
+        let routing = super::families::routing::Routing::load(conn);
         free.offers = routing
             .map_err(|e| store_failure(&e))?
             .offers(free.name.as_deref().unwrap_or_default());
-        phases.end("routing");
     }
-    let mut answer = queue::next(&tx, &free, now).map_err(|e| store_failure(&e))?;
-    phases.end("queue");
+    let choice = queue::next(conn, &free, now).map_err(|e| store_failure(&e))?;
+    Ok(Plan::Queue {
+        free: Box::new(free),
+        choice,
+    })
+}
+
+/// What [`write`] did.
+enum Written {
+    Reply(NextReply),
+    /// The chosen ticket was taken in between; choose again.
+    Taken,
+    /// Reservations that may no longer start were released; choose again.
+    Released,
+}
+
+/// The write half of `/next`, inside the caller's `IMMEDIATE` transaction. `last` says this is
+/// the last choice the request makes, so a ticket taken in between is answered as nothing.
+fn write(
+    conn: &Connection,
+    plan: Plan,
+    last: bool,
+    now: Timestamp,
+) -> Result<Written, Response> {
+    let (free, choice) = match plan {
+        Plan::CloudRefused {
+            machine,
+            reason,
+            explain,
+        } => {
+            machine_asks::record(conn, &machine, Err(&reason), now)
+                .map_err(|e| store_failure(&e))?;
+            return Ok(Written::Reply(NextReply::Nothing(explain.then_some(reason))));
+        }
+        Plan::CloudManual(reservation) => {
+            let waiting =
+                queue::choice::waiting_manual(conn, &reservation.ticket, &reservation.code)
+                    .map_err(|e| store_failure(&e))?;
+            return Ok(if waiting {
+                Written::Reply(NextReply::Reserved(*reservation))
+            } else {
+                Written::Taken
+            });
+        }
+        Plan::Queue { free, choice } => (free, choice),
+    };
+    let committed = queue::choice::commit(conn, choice, now).map_err(|e| store_failure(&e))?;
+    let mut answer = match committed {
+        Committed::Answer(answer) => answer,
+        Committed::Released => return Ok(Written::Released),
+        Committed::Taken if !last => return Ok(Written::Taken),
+        Committed::Taken => Err(TAKEN.to_owned().into()),
+    };
     if free.room.is_none()
         && let Ok(reservation) = &mut answer
     {
@@ -95,15 +238,12 @@ fn next_timed(
         .as_ref()
         .map(|reservation| reservation.ticket.as_str())
         .map_err(|wait| wait.reason.as_str());
-    machine_asks::record(&tx, &free, said, now).map_err(|e| store_failure(&e))?;
-    let reply = match answer {
+    machine_asks::record(conn, &free, said, now).map_err(|e| store_failure(&e))?;
+    Ok(Written::Reply(match answer {
         Ok(reservation) => NextReply::Reserved(reservation),
         // Only a daemon that asked for the reason gets it; an older one reads `null`.
         Err(wait) => NextReply::Nothing(free.explain.then_some(wait.reason)),
-    };
-    tx.commit().map_err(sql_failure)?;
-    phases.end("record");
-    Ok(Response::json(200, &json!(reply)))
+    }))
 }
 
 /// A `/next` phase that takes this long or longer is named on standard error.
@@ -341,3 +481,7 @@ pub(super) fn pause(
 
 #[path = "dispatch_machines_shed.rs"]
 pub(super) mod sheds;
+
+#[cfg(test)]
+#[path = "dispatch_next_tests.rs"]
+mod next_tests;

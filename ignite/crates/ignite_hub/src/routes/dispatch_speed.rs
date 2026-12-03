@@ -8,6 +8,7 @@
 //! ticket when it is nearly as fast as the fastest machine with a free slot, and otherwise the
 //! fastest takes it. A machine pin that a person or worker added still binds.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 
 use rusqlite::Connection;
@@ -152,12 +153,14 @@ impl Fastest {
 
     /// Why the asker should leave `ticket` to a faster machine, or `None` when it takes it. A
     /// ticket passed over for [`PATIENCE_S`] goes to whichever eligible machine asks, in case
-    /// the preferred machine does not ask after all.
+    /// the preferred machine does not ask after all. A first deferral is pushed on `deferred`
+    /// for the caller to record, because the choice only reads.
     pub(super) fn defer(
         &self,
         conn: &Connection,
         ticket: &ReadyTicket,
         now: Timestamp,
+        deferred: &RefCell<Vec<TicketId>>,
     ) -> Result<Option<String>> {
         if !held::holds_master(ticket) || self.peers.is_empty() {
             return Ok(None);
@@ -207,7 +210,7 @@ impl Fastest {
             return Ok(None);
         }
         if first.is_none() {
-            placement_deferrals::record(conn, &ticket.id, now)?;
+            deferred.borrow_mut().push(ticket.id.clone());
         }
         let why = if affinity.is_some_and(|name| name.eq_ignore_ascii_case(best.name)) {
             "it holds the culprit's transcript and is nearly as fast"

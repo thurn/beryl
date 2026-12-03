@@ -244,16 +244,29 @@ pub(super) fn holds_master_id(conn: &Connection, id: &str) -> Result<bool> {
     has_blocker(conn, "t.id = ?5", id)
 }
 
+/// What [`retry_reservation`] found among the idle workers' live reservations.
+#[derive(Default)]
+pub(super) struct Retry {
+    /// The reservation to give again, with `master_blocker` as it is now.
+    pub found: Option<Reservation>,
+    /// Reservations that may no longer start, to be released: during a landings freeze, while
+    /// the ticket is the parked recovery, or once its regression passes.
+    pub blocked: Vec<Reservation>,
+}
+
 /// Replays a reservation whose reply was lost. If the requester is limited to master blockers,
-/// it can retry an offer that still holds master back.
+/// it can retry an offer that still holds master back. It only reads: the caller releases
+/// [`Retry::blocked`] and corrects the found reservation's `master_blocker` while it holds the
+/// write lock.
 pub(super) fn retry_reservation(
     conn: &Connection,
     free: &MachineFree,
     paused: Paused,
     now: Timestamp,
-) -> Result<Option<Reservation>> {
+) -> Result<Retry> {
     let machine = free.machine.as_str();
     let freeze = landing_freeze(conn, now)?;
+    let mut retry = Retry::default();
     for worker in &free.idle_workers {
         let Some(mut reservation) =
             fleet::reservation_for_worker(conn, machine, worker.session.as_str())?
@@ -265,23 +278,16 @@ pub(super) fn retry_reservation(
                 || crate::upkeep::freeze::parked_recovery(conn, now)?.as_ref() == Some(&ticket.id)
                 || regressions::passing(conn, &ticket)?.is_some())
         {
-            fleet::release_reservation(conn, reservation.ticket.as_str())?;
+            retry.blocked.push(reservation);
             continue;
         }
-        let ticket = reservation.ticket.as_str();
-        let master_blocker = has_blocker(conn, "t.id = ?5", ticket)?;
-        if reservation.master_blocker != master_blocker {
-            conn.execute(
-                "UPDATE reservations SET master_blocker = ?1 WHERE ticket = ?2",
-                params![master_blocker, ticket],
-            )?;
-            reservation.master_blocker = master_blocker;
-        }
-        if paused == Paused::No || master_blocker {
-            return Ok(Some(reservation));
+        reservation.master_blocker = has_blocker(conn, "t.id = ?5", reservation.ticket.as_str())?;
+        if paused == Paused::No || reservation.master_blocker {
+            retry.found = Some(reservation);
+            return Ok(retry);
         }
     }
-    Ok(None)
+    Ok(retry)
 }
 
 /// Whether `machine` already works or has reserved a ticket that holds `master` back, so that

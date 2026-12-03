@@ -23,7 +23,7 @@ use rusqlite::Connection;
 
 use ignite_core::admission::{self, Worked};
 use ignite_core::dispatch::{self, ReadyTicket, SavedWork, TicketKind};
-use ignite_core::dispatch_pressure::{Budget, DispatchPressure, HandoffWait};
+use ignite_core::dispatch_pressure::{Budget, DispatchPressure};
 use ignite_core::fleet::{Allocations, FleetSettings, MachineState};
 use ignite_core::ids::{MachineId, SessionId, TicketId};
 use ignite_core::pins::Pins;
@@ -57,6 +57,9 @@ pub(super) mod shed;
 use files::{areas, resolved_files};
 pub use files::{named_files, resolve_named_file};
 
+#[path = "dispatch_choice.rs"]
+pub mod choice;
+use choice::{Candidate, Cap, Choice, Pick, reserve};
 #[path = "dispatch_snapshot.rs"]
 pub(super) mod machine_snapshot;
 #[path = "dispatch_view.rs"]
@@ -64,15 +67,10 @@ pub mod view;
 
 const HOLDS_ONE: &str = "this machine already works a ticket that holds master back";
 
-/// The ticket to reserve for `free`'s machine, already reserved and logged, or why there is none
-/// ([`dispatch::why_nothing`]). Call it inside an `IMMEDIATE` transaction after lapsing old
-/// reservations, so that two machines asking at once are answered one after the other and never
-/// get one ticket.
-pub fn next(
-    conn: &Connection,
-    free: &MachineFree,
-    now: Timestamp,
-) -> Result<std::result::Result<Reservation, HandoffWait>> {
+/// The ticket to reserve for `free`'s machine, or why there is none ([`dispatch::why_nothing`]).
+/// It only reads, so it can run in a snapshot that holds no write lock; [`choice::commit`] then
+/// writes the reservation after checking that the ticket is still free.
+pub fn next(conn: &Connection, free: &MachineFree, now: Timestamp) -> Result<Choice> {
     let machine = free.machine.as_str();
     let settings = fleet_settings::settings(conn)?;
     let name = free.name.as_deref().unwrap_or(machine);
@@ -84,16 +82,28 @@ pub fn next(
         } else {
             "hand-offs are paused on every machine"
         };
-        return Ok(Err(reason.to_owned().into()));
+        return Ok(Choice::wait(reason.to_owned()));
     }
-    if free.room.is_none()
-        && let Some(reservation) = held::retry_reservation(conn, free, paused, now)?
-    {
-        return Ok(Ok(reservation));
+    if free.room.is_none() {
+        let retry = held::retry_reservation(conn, free, paused, now)?;
+        let pick = match retry.found {
+            Some(reservation) => Some(Pick::Again {
+                reservation,
+                blocked: retry.blocked,
+            }),
+            None if !retry.blocked.is_empty() => Some(Pick::Release(retry.blocked)),
+            None => None,
+        };
+        if let Some(pick) = pick {
+            return Ok(Choice {
+                pick,
+                deferrals: Vec::new(),
+            });
+        }
     }
     // A checks-only machine works one master blocker at a time; an active one takes them all.
     if state == MachineState::ChecksOnly && held::holds_one(conn, machine)? {
-        return Ok(Err(HOLDS_ONE.to_owned().into()));
+        return Ok(Choice::wait(HOLDS_ONE.to_owned()));
     }
     let snapshot = Snapshot::load(conn, now)?;
     // A worker holding a reservation for another machine is not idle.
@@ -130,10 +140,8 @@ pub fn next(
         }
     }
     if state == MachineState::ChecksOnly && ready.is_empty() {
-        return Ok(Err(
-            "no ticket holding master back needs this checks-only machine"
-                .to_owned()
-                .into(),
+        return Ok(Choice::wait(
+            "no ticket holding master back needs this checks-only machine".to_owned(),
         ));
     }
     dispatch_ready(
@@ -147,6 +155,9 @@ pub fn next(
     )
 }
 
+// One choice from the ready tickets, read in one place: splitting it would pass the same dozen
+// readings between functions.
+#[allow(clippy::too_many_lines)]
 fn dispatch_ready(
     conn: &Connection,
     free: &MachineFree,
@@ -155,7 +166,7 @@ fn dispatch_ready(
     snapshot: &Snapshot,
     capacity: &capacity::Capacity<'_>,
     (paused, mut ready, mut waiting_for_queue): (Paused, Vec<ReadyTicket>, Vec<ReadyTicket>),
-) -> Result<std::result::Result<Reservation, HandoffWait>> {
+) -> Result<Choice> {
     let machine = free.machine.as_str();
     let epic_order = dispatch_groups(snapshot, &mut ready);
     let improvements = improvements_due(conn, machine)?;
@@ -215,7 +226,7 @@ fn dispatch_ready(
     let repair_can_start = |repair: &ReadyTicket| {
         candidate_for(repair).is_some() && capacity.budget.blocked(repair, name).is_none()
     };
-    match capacity.choose(name, candidates, |ticket, candidate| {
+    let chosen = capacity.choose(name, candidates, |ticket, candidate| {
         if let Some(reason) =
             held::defer_escalation(conn, paused, ticket, now, eligible, repair_can_start)?
         {
@@ -228,23 +239,26 @@ fn dispatch_ready(
             now,
             &snapshot.requirements,
         )
-    })? {
-        Some(Ok(handoff)) => reserve(conn, &free.machine, handoff, now).map(Ok),
-        Some(Err(reason)) => Ok(Err(reason)),
-        None => {
-            // Only master blockers enter admission during a backlog. If none can be offered,
-            // explain the pressure on the next ordinary ticket the machine could otherwise take.
-            if !waiting_for_queue.is_empty() {
-                let order = dispatch_groups(snapshot, &mut waiting_for_queue);
-                let wait =
-                    dispatch::eligible_tickets(free, &waiting_for_queue, &order, improvements)
-                        .filter(|ticket| candidate_for(ticket).is_some())
-                        .find_map(|ticket| capacity.budget.blocked(ticket, name));
-                if let Some(wait) = wait {
-                    return Ok(Err(wait));
-                }
-            }
-            let reason = if let Some((room, loads, pending)) = &room {
+    })?;
+    let pick = match chosen {
+        Some(Ok(candidate)) => Pick::New {
+            machine: free.machine.clone(),
+            cap: epic_cap(snapshot, &candidate.ticket),
+            candidate,
+        },
+        Some(Err(reason)) => Pick::Wait(reason),
+        // Only master blockers enter admission during a backlog. If none can be offered,
+        // explain the pressure on the next ordinary ticket the machine could otherwise take.
+        None => Pick::Wait(if waiting_for_queue.is_empty() {
+            None
+        } else {
+            let order = dispatch_groups(snapshot, &mut waiting_for_queue);
+            dispatch::eligible_tickets(free, &waiting_for_queue, &order, improvements)
+                .filter(|ticket| candidate_for(ticket).is_some())
+                .find_map(|ticket| capacity.budget.blocked(ticket, name))
+        }
+        .unwrap_or_else(|| {
+            if let Some((room, loads, pending)) = &room {
                 dispatch::why_nothing_with_room(free, &ready, &epic_order, improvements, |ticket| {
                     mix::choose(loads, room, *pending, ticket).err()
                 })
@@ -254,10 +268,34 @@ fn dispatch_ready(
                         usage::unavailable_reason(settings, &holds, free, &ready, &handoff)
                     })
                     .unwrap_or_else(|| dispatch::why_nothing(free, &ready, &epic_order))
-            };
-            Ok(Err(reason.into()))
-        }
-    }
+            }
+            .into()
+        })),
+    };
+    Ok(Choice {
+        pick,
+        deferrals: placement.into_deferred(),
+    })
+}
+
+/// The cap of the epic group of `ticket`, if it has one, with the group's tickets, so that the
+/// write can check the epic is still under it.
+fn epic_cap(snapshot: &Snapshot, ticket: &TicketId) -> Option<Cap> {
+    let group = snapshot.group(ticket);
+    let Group::Epic(epic) = &group else {
+        return None;
+    };
+    let max_workers = snapshot.cap(epic)?;
+    let members = snapshot
+        .nodes
+        .keys()
+        .filter(|id| snapshot.group(id) == group)
+        .map(|id| id.as_str().to_owned())
+        .collect();
+    Some(Cap {
+        max_workers,
+        members,
+    })
 }
 
 fn dispatch_groups(snapshot: &Snapshot, ready: &mut Vec<ReadyTicket>) -> Vec<Group> {
@@ -373,52 +411,6 @@ pub fn chain_next(
         master_blocker: held::holds_master(next),
     };
     reserve(conn, machine, candidate, now).map(Some)
-}
-
-struct Candidate {
-    ticket: TicketId,
-    kind: TicketKind,
-    session: Option<SessionId>,
-    provider: Option<String>,
-    master_blocker: bool,
-}
-
-fn reserve(
-    conn: &Connection,
-    machine: &MachineId,
-    candidate: Candidate,
-    now: Timestamp,
-) -> Result<Reservation> {
-    let code = fleet::reservation_code()?;
-    let session = match candidate.session {
-        Some(session) => session,
-        None => format!("reservation-{}", fleet::reservation_code()?)
-            .parse()
-            .map_err(|error: ignite_core::ids::IdError| StoreError::Invalid(error.to_string()))?,
-    };
-    let reservation = Reservation {
-        provider: candidate.provider,
-        master_blocker: candidate.master_blocker,
-        ticket: candidate.ticket,
-        machine: machine.clone(),
-        session,
-        expires_at: fleet::reservation_expiry(now),
-        code,
-    };
-    fleet::reserve(conn, &reservation)?;
-    let kind = match candidate.kind {
-        TicketKind::Regression => "regression",
-        TicketKind::Improvement => "improvement",
-        TicketKind::Ordinary => "product",
-    };
-    fleet::record_handoff(
-        conn,
-        machine.as_str(),
-        reservation.ticket.as_str(),
-        kind,
-        now,
-    )?;
-    Ok(reservation)
 }
 
 /// The parts of a ticket that place it in a group.
