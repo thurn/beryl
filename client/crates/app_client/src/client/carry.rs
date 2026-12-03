@@ -131,9 +131,12 @@ impl Client {
     }
 
     /// Shows the cards Auto Pay would tap while its button is under the pointer.
-    pub(super) fn suggest_payment(&mut self, point: &ScenePoint) {
-        let suggesting = match (self.features.prompts.current(), point.action()) {
-            (Some(prompt), Some(action)) if point.hovering() => {
+    pub(super) fn suggest_payment(&mut self, point: Option<&ScenePoint>) {
+        let suggesting = match (
+            self.features.prompts.current(),
+            self.press_at_pointer(point),
+        ) {
+            (Some(prompt), Some(action)) => {
                 matches!(action.downcast_ref(), Some(game_hud::prompts::bar::Message::Button(button))
                     if game_hud::prompts::shows(prompt, *button))
             }

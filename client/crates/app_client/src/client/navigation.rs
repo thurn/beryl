@@ -23,10 +23,11 @@ use beryl_protocol::DecisionId;
 use beryl_protocol::protocol::ObjectId;
 use beryl_protocol::script::Subject;
 use game_hud::prompts::bar;
+use glam::Vec2;
 use kit_base::geometry::Rect;
 use kit_frame::frame::{ABILITY_IDS, ElementId, Frame, Place, REVEALED_FACE, Wake};
 use kit_scene::focus_search;
-use kit_scene::hit::{bounds, visible_bounds};
+use kit_scene::hit::{bounds, uncovered, visible_bounds};
 use kit_scene::targets::{Group, Scope, Target, focus_targets_into};
 use kit_ui::input::{Pointer, PointerKind, PointerPhase};
 
@@ -43,6 +44,9 @@ pub struct Focus {
     /// Where it was last drawn, in logical points, from which focus moves to the nearest
     /// target when it is gone.
     pub rect: Rect,
+    /// A point inside it where a press reaches it, in logical points: where Confirm presses it
+    /// and where the hover readers look while the highlight shows (`Client::pointer_position`).
+    pub press: Vec2,
     /// Its group, when it was found in a list of targets.
     pub group: Option<Group>,
 }
@@ -53,6 +57,7 @@ impl Focus {
             id: target.id,
             place: target.place,
             rect: target.rect,
+            press: target.press,
             group: Some(target.group),
         }
     }
@@ -134,16 +139,23 @@ impl Client {
             return;
         };
         let rect = visible_bounds(element).unwrap_or_else(|| bounds(element));
+        // A table object is not listed as a target yet, so its press point is found here as
+        // the probe driver finds it: the centre of its largest uncovered rectangle.
+        let index = (self.frame.resolved.iter())
+            .position(|element| element.id == id && element.place == place)
+            .and_then(|index| u32::try_from(index).ok());
+        let free = index.and_then(|index| uncovered(&self.frame, index));
+        let press = centre(free.unwrap_or(rect));
         let scope = Scope::of(&self.layer, self.features.layer_open);
         self.features.navigation.listed = None;
-        let group = (self.features.navigation.targets(&self.frame, scope).iter())
-            .find(|target| target.id == id && target.place == place)
-            .map(|target| target.group);
+        let listed = (self.features.navigation.targets(&self.frame, scope).iter())
+            .find(|target| target.id == id && target.place == place);
         self.features.navigation.focus = Some(Focus {
             id,
             place,
             rect,
-            group,
+            press: listed.map_or(press, |target| target.press),
+            group: listed.map(|target| target.group),
         });
         self.mirror_focus();
     }
@@ -203,6 +215,7 @@ impl Client {
                     id,
                     place: Place::Layer,
                     rect: Rect::default(),
+                    press: Vec2::ZERO,
                     group: None,
                 });
             }
@@ -213,7 +226,9 @@ impl Client {
                 .find(|element| element.id == focus.id && element.place == focus.place)
             {
                 Some(element) => {
-                    focus.rect = visible_bounds(element).unwrap_or_else(|| bounds(element));
+                    let rect = visible_bounds(element).unwrap_or_else(|| bounds(element));
+                    focus.press = moved_with(focus.press, focus.rect, rect);
+                    focus.rect = rect;
                 }
                 None => lost = true,
             }
@@ -322,7 +337,25 @@ impl Client {
             self.show.set_focused(drawn);
             self.wake = Wake::Now;
         }
+        self.follow_focus();
     }
+}
+
+/// The centre of `rect`.
+fn centre(rect: Rect) -> Vec2 {
+    Vec2::new(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0)
+}
+
+/// Where the press point `press` of a thing drawn in `from` is once it is drawn in `to`: at the
+/// same place relative to its box, so that a card that slides or grows keeps its press point on
+/// it with no new search for its uncovered part. A box first seen, as that of a focus the layer
+/// took by itself, is pressed at its centre.
+fn moved_with(press: Vec2, from: Rect, to: Rect) -> Vec2 {
+    if from.width <= 0.0 || from.height <= 0.0 {
+        return centre(to);
+    }
+    let along = (press - Vec2::new(from.x, from.y)) / Vec2::new(from.width, from.height);
+    Vec2::new(to.x, to.y) + along * Vec2::new(to.width, to.height)
 }
 
 /// The sheet or menu `scope` keeps to, if any.
@@ -383,7 +416,7 @@ fn replacement(
                 place: lost.place,
                 index: u32::MAX,
                 rect,
-                press: glam::Vec2::new(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0),
+                press: centre(rect),
                 group,
             };
             focus_search::replace(targets, &lost)

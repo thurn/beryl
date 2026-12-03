@@ -229,7 +229,7 @@ impl Client {
             return;
         }
         let pointed = self
-            .mouse()
+            .pointer_position()
             .map_or(Target::Table, |at| self.manual_target_at(at));
         let on_pointer = command.id.starts_with("life.")
             || matches!(command.id, "selection.row" | "selection.column");

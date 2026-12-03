@@ -6,8 +6,6 @@ use beryl_protocol::protocol::{ObjectId, PlayerView, Side};
 use glam::Vec2;
 
 use super::Client;
-use super::card_input::{Arrange, Hold};
-use super::carry::Carry;
 use app_screens::screens::{Screen, Sheet};
 use game_hud::inspect::Viewed;
 use game_table::table::{Scroller, Table};
@@ -21,8 +19,12 @@ use kit_ui::element::Action;
 use kit_ui::input::{Button, Pointer, PointerKind, PointerPhase};
 use kit_ui::layout::{Edit, Layer, PointerTarget};
 
+mod control;
 mod keys;
+mod pointer_source;
 mod table;
+
+pub(super) use control::Control;
 
 /// The part of the scene that owns a pointer action.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,17 +67,6 @@ impl ScenePoint {
     pub fn on_screen(&self) -> bool {
         on_screen(self.target)
     }
-}
-
-/// View state used when a captured interaction changes its presentation.
-#[derive(Default)]
-pub(super) enum Control {
-    #[default]
-    None,
-    Slider(ElementId),
-    Field(ElementId),
-    Card(Hold, Option<Arrange>),
-    Order(Carry),
 }
 
 #[derive(Default)]
@@ -352,47 +343,13 @@ impl Client {
         self.routes.router.mouse()
     }
 
-    /// The cursor used to aim on the table. The report still routes its own pointer events,
-    /// but the table's pointer keeps the position it had when the report opened.
+    /// The position used to aim on the table (`pointer_position`). The report still routes its
+    /// own pointer events, but the table's pointer keeps the position it had when it opened.
     pub(super) fn table_mouse(&self) -> Option<Vec2> {
         if self.bug_open() {
             self.show.pointer().position()
         } else {
-            self.mouse()
-        }
-    }
-
-    pub(super) fn end_control(&mut self) {
-        self.routes.held_protection = None;
-        self.routes.action = None;
-        self.routes.auto_tap = None;
-        match std::mem::take(&mut self.routes.control) {
-            Control::Order(carry) if carry.lifted => self.put_item_down(),
-            Control::Card(_, arrange) => {
-                if arrange.is_some() && self.show.pointer().held().is_some() {
-                    self.preview_order(None);
-                }
-                self.release_card_motion(None);
-            }
-            Control::Field(_) => {
-                self.edit(Edit::Up);
-            }
-            _ => {}
-        }
-    }
-
-    pub(super) fn suppress_press(&mut self) {
-        self.routes.router.suppress_press();
-    }
-
-    pub(super) fn cancel_gesture(&mut self) {
-        self.routes.router.cancel();
-        self.end_control();
-    }
-
-    pub(super) fn cancel_touch(&mut self) {
-        if self.routes.router.cancel_touch() {
-            self.cancel_interaction();
+            self.pointer_position()
         }
     }
 
@@ -444,18 +401,6 @@ impl Client {
         }
     }
 
-    pub(super) fn cancel_interaction(&mut self) {
-        self.routes.scrolling.cancel();
-        self.cancel_gesture();
-        if self.features.table().sweep.is_some() {
-            self.features
-                .update_table(game_manual::features::table::Change::Sweep(None));
-            self.show_screen();
-        }
-        self.layer.point_at(None, None);
-        self.layer.hover_target(None, None);
-    }
-
     /// Delivers the routed event to the feature using the captured node.
     fn deliver_point(&mut self, point: &ScenePoint) {
         let pointer = point.pointer;
@@ -498,10 +443,7 @@ impl Client {
             }) = point.target
             && let Ok(slot) = u16::try_from(slot)
         {
-            let slot = ObjectId(slot);
-            let next = (self.features.inspector().pinned_slot() != Some(slot)).then_some(slot);
-            self.features
-                .inspect(&game_hud::hud::inspector::Message::Pin(next));
+            self.toggle_pin(ObjectId(slot));
             return;
         }
         // An established card drag keeps its source as it crosses other features.
@@ -521,7 +463,7 @@ impl Client {
             }
         }
         self.hover_flat(point);
-        self.suggest_payment(point);
+        self.suggest_payment(Some(point));
     }
 
     /// Updates visual hover using the same screen node that receives the pointer.

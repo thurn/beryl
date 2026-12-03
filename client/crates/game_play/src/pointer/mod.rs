@@ -42,6 +42,9 @@ pub struct Pointer {
     /// Where the mouse is, in logical points, while it is over the window. A touch never
     /// hovers, so a touch leaves this `None`.
     at: Option<Vec2>,
+    /// The press point of what keyboard focus is on, while its highlight shows: hover reads it
+    /// in place of the mouse (`follow`).
+    focus: Option<Vec2>,
     /// The phase of the latest pointer event.
     phase: Option<PointerPhase>,
     /// The slot of the card under the pointer, as of the last frame.
@@ -128,6 +131,7 @@ impl Pointer {
     /// show. Allocates nothing.
     pub(crate) const EMPTY: Self = Self {
         at: None,
+        focus: None,
         phase: None,
         hovered: None,
         hovered_since: 0,
@@ -148,6 +152,12 @@ impl Pointer {
                 _ => Some(pointer.position),
             };
         }
+    }
+
+    /// Makes hover read `focus`, the press point of what keyboard focus is on, in place of the
+    /// mouse, from the next frame on; `None` gives hover back to the mouse.
+    pub fn follow(&mut self, focus: Option<Vec2>) {
+        self.focus = focus;
     }
 
     /// Draws a carried card under the pointer.
@@ -289,10 +299,11 @@ impl Pointer {
         Some(fall.at(rest, now, tuning.fall_ms))
     }
 
-    /// Where the mouse is, in logical points, while it is over the window.
+    /// Where hover looks, in logical points: the focused thing's press point while hover
+    /// follows the focus (`follow`), else the mouse while it is over the window.
     #[must_use]
     pub fn position(&self) -> Option<Vec2> {
-        self.at
+        self.focus.or(self.at)
     }
 
     /// The phase of the latest pointer event.
@@ -595,7 +606,7 @@ fn hover_under(
         });
     }
     pointer.pile = None;
-    let Some(point) = pointer.at.filter(|_| pointer.held().is_none()) else {
+    let Some(point) = pointer.position().filter(|_| pointer.held().is_none()) else {
         pointer.hover(None, None, now, tuning);
         return;
     };
