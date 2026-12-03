@@ -221,6 +221,15 @@ proposal, and "Outside my authority".
 
 Nothing else is sent to the operator.
 
+The dashboard's Vizier page (`/vizier`, linked from every page's navigation)
+shows all of this in one place. At the top it shows the operator's latest
+comment on the scheduled ticket, with whether a round has answered it, and the
+open proposal. Below that it shows whether a round is running and when the next
+is due, one row per round with its model, length, cost and close note, every
+ticket a round filed, re-weighted or closed with what that ticket became, and
+the page itself. A round's actions are the changelog entries its session wrote
+between claiming and closing the round, so the vizier reports nothing extra.
+
 ## Failure modes this design guards against
 
 - **The vizier is down or out of quota.** Nothing depends on a round. Tickets
