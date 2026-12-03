@@ -8,5 +8,5 @@ pub mod stories;
 
 pub use app_screens::performance::FrameRates;
 pub use client::{
-    Client, Config, Failure, FeatureInfo, Input, composed_features, registered_features,
+    Client, Config, Failure, FeatureInfo, Focus, Input, composed_features, registered_features,
 };

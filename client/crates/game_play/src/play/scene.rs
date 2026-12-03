@@ -39,7 +39,12 @@ impl Show {
         let dress = Dress {
             effects: &self.card_effects,
             badges: &self.badges,
-            marks: &|on, look| marks::look(&data.light, &self.lit, on, now, look),
+            marks: &|on, look| {
+                marks::look(&data.light, &self.lit, on, now, look);
+                if self.focused == Some(on) {
+                    look.state |= StateBits::FOCUSED;
+                }
+            },
             pointer: &|slot, camera, look| {
                 crate::pointer::look(&self.pointer, slot, (now, camera), &data.pointer, look);
             },

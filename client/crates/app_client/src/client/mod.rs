@@ -46,6 +46,8 @@ mod inspect;
 mod lobby;
 mod manual;
 mod manual_overlays;
+mod navigation;
+pub use navigation::Focus;
 mod own;
 mod performance;
 mod profiles;
@@ -101,6 +103,7 @@ pub struct Client {
     /// otherwise take most of an iPhone main thread's 1 MB stack.
     features: Box<features::Features>,
     routes: input::Routes,
+    navigation: navigation::Navigation,
     settings: crate::settings::Settings,
     /// The session the latest view came from, which stop and concede commands name.
     session: Option<SessionId>,
@@ -138,6 +141,7 @@ impl Client {
             layer,
             features: Box::default(),
             routes: input::Routes::default(),
+            navigation: navigation::Navigation::default(),
             settings: crate::settings::Settings::default(),
             session: None,
             step_timings: own_timings(),
@@ -239,7 +243,7 @@ impl Client {
 
     fn handle_device(&mut self, event: DeviceInput) {
         match event {
-            DeviceInput::Pointer(pointer) => self.point(pointer),
+            DeviceInput::Pointer(pointer) => self.point_hiding_focus(pointer),
             DeviceInput::Key(key) => self.key(key),
             DeviceInput::Platform { mac } => {
                 self.platform = if mac { Platform::Mac } else { Platform::Other };
@@ -468,6 +472,7 @@ impl Client {
         builder.finish();
         self.follow_entry();
         self.finish_frame(table_now, transitioning);
+        self.update_navigation(transitioning);
         self.place_story();
         &self.frame
     }

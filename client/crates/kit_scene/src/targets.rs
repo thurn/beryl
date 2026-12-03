@@ -68,13 +68,22 @@ impl Scope {
 /// there is nothing to focus.
 #[must_use]
 pub fn focus_targets(frame: &Frame, scope: Scope) -> Vec<Target> {
+    let mut targets = Vec::new();
+    focus_targets_into(frame, scope, &mut targets);
+    targets
+}
+
+/// `focus_targets`, written into `targets` in place of what it held, so that a caller that
+/// lists the targets every frame reuses one buffer.
+pub fn focus_targets_into(frame: &Frame, scope: Scope, targets: &mut Vec<Target>) {
+    targets.clear();
     let root = match scope {
         Scope::Screen => None,
         Scope::Within(id) => {
             let Some(root) = (frame.resolved.iter())
                 .position(|element| element.id == id && element.place == Place::Layer)
             else {
-                return Vec::new();
+                return;
             };
             Some(root as u32)
         }
@@ -84,7 +93,6 @@ pub fn focus_targets(frame: &Frame, scope: Scope) -> Vec<Target> {
     } else {
         Group::Edge
     };
-    let mut targets = Vec::new();
     for (index, element) in frame.resolved.iter().enumerate() {
         let index = index as u32;
         if element.place != Place::Layer
@@ -108,5 +116,4 @@ pub fn focus_targets(frame: &Frame, scope: Scope) -> Vec<Target> {
     }
     // Table objects join the list here, outside a modal scope only, each in the table group
     // the scene's owner maps its place to.
-    targets
 }

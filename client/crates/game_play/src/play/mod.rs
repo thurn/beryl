@@ -128,6 +128,8 @@ pub struct Show {
     plants: Vec<Plant>,
     /// The spans and streaks the table shows.
     lit: Lit,
+    /// The table object keyboard focus is on while its highlight shows (`set_focused`).
+    focused: Option<Subject>,
     /// The effects playing, in nanoseconds since the client started, until they end.
     effects: Vec<EffectRun>,
     /// The runs under way in the frame. Keeps future effects out of each card's scan.
@@ -184,6 +186,7 @@ impl Show {
             recorded_from: 0,
             plants: Vec::new(),
             lit: Lit::with_capacity(LIGHTS),
+            focused: None,
             effects: Vec::with_capacity(LIGHTS),
             active_effects: Vec::with_capacity(LIGHTS),
             card_effects: Vec::with_capacity(LIGHTS),
@@ -221,6 +224,12 @@ impl Show {
     /// itself.
     pub fn lit_mut(&mut self) -> &mut Lit {
         &mut self.lit
+    }
+
+    /// Draws `subject` as focused (`StateBits::FOCUSED`) from the next frame, as a dwell's
+    /// focus is drawn, or no table object with `None`.
+    pub fn set_focused(&mut self, subject: Option<Subject>) {
+        self.focused = subject;
     }
 
     /// Advances the pointer animations to the frame at `now`.

@@ -455,6 +455,7 @@ fn tables_allocate_nothing() {
     }
     a_viewer_frame_allocates_nothing();
     a_rising_hand_card_allocates_nothing();
+    a_focused_table_allocates_nothing();
     a_scrolling_row_allocates_nothing();
 }
 
@@ -771,4 +772,46 @@ fn a_scrolling_row_allocates_nothing() {
         );
     }
     assert!(moving > 0, "the row slides");
+}
+
+/// Frames of a settled table with keyboard focus shown on a hand card, and of the prompt that
+/// opens over it and takes the focus to its first button: the focus is checked in each frame
+/// and moved in `prepare`.
+fn a_focused_table_allocates_nothing() {
+    let mut client = client();
+    let mut view = ViewBuilder::sample();
+    view.script(ScriptBuilder::reset().build());
+    client.handle(Input::Update(Box::new(view.update())));
+    let (id, place) = client
+        .frame(0)
+        .resolved
+        .iter()
+        .find(|element| {
+            matches!(
+                Place::in_frame(element.place),
+                Some(Place::Card {
+                    zone: ZoneName::Hand,
+                    ..
+                })
+            )
+        })
+        .map(|element| (element.id, element.place))
+        .expect("a hand card");
+    client.set_focus(id, place);
+    client.show_focus();
+    let mut now = 0;
+    for _ in 0..4 {
+        now += 16_000_000;
+        client.prepare(now);
+        let before = ALLOCATIONS.load(Ordering::Relaxed);
+        let focused = (client.frame(now).resolved.iter())
+            .any(|element| element.id == id && element.state.has(StateBits::FOCUSED));
+        let after = ALLOCATIONS.load(Ordering::Relaxed);
+        assert!(focused, "the hand card is drawn focused at {now}");
+        assert_eq!(
+            after - before,
+            0,
+            "allocations in a frame at {now} with a focused card"
+        );
+    }
 }

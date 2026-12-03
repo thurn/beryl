@@ -175,6 +175,13 @@ impl Layer {
             .flatten()
     }
 
+    /// What pressing the screen's element `id` means, enabled or not, if it has a press: how a
+    /// caller that knows a control by what it does, such as the main action button, finds its id.
+    #[must_use]
+    pub fn press_of(&self, id: ElementId) -> Option<&Action> {
+        self.find(id)?.element.press.as_ref()
+    }
+
     /// The screen's node `id`.
     pub(super) fn find(&self, id: ElementId) -> Option<&Node> {
         self.screen.as_ref().and_then(|node| node.find(id))

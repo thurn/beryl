@@ -84,6 +84,7 @@ impl Client {
         self.prepare_story(now);
         self.layer.prepare_tip();
         self.prepare_table(self.features.bug().table_time(now));
+        self.settle_navigation();
     }
 
     /// From now on, compiles every script whole as it arrives (`Show::compile_whole`): for the

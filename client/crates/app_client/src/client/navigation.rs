@@ -1,0 +1,442 @@
+//! The one keyboard focus of the client: the thing focus is on, whether a flat-layer control or
+//! a table object, kept across a relayout, a prompt that opens and a sheet or menu drawn over
+//! the table.
+//!
+//! The flat layer keeps a focus of its own (`Layer::focused`), which text fields, sliders, Tab
+//! and Return read. The focus here is the one the navigation keys move. It is copied into the
+//! layer while its highlight shows: a flat control's id is given to `Layer::focus`, and a table
+//! object takes the layer's focus away and is drawn with `StateBits::FOCUSED`. While the
+//! highlight is hidden, as it is after the mouse moves or a finger touches the screen, the focus
+//! is still kept and moved, but nothing is drawn and the layer's focus is left alone. A focus
+//! the layer takes by itself (Tab, a press on a field) becomes this focus.
+//!
+//! Each frame, after it is built, the client checks that the focused thing is still drawn,
+//! and whether a sheet or menu has opened or closed or a prompt's choices are drawn for the
+//! first time. When focus must move, it moves in `Client::prepare`, before the next frame: to
+//! the nearest remaining target of the same group, else to the main action button, or to the
+//! sheet's or the prompt's first control. Only then is the list of targets
+//! (`kit_scene::targets::focus_targets`) built, into a buffer kept here, so that a frame
+//! allocates nothing for the focus.
+
+use app_screens::screens::Sheet;
+use beryl_protocol::DecisionId;
+use beryl_protocol::protocol::ObjectId;
+use beryl_protocol::script::Subject;
+use game_hud::prompts::bar;
+use kit_base::geometry::Rect;
+use kit_frame::frame::{ABILITY_IDS, ElementId, Frame, Place, REVEALED_FACE, Wake};
+use kit_scene::hit::{bounds, visible_bounds};
+use kit_scene::targets::{Group, Scope, Target, focus_targets_into};
+use kit_ui::input::{Pointer, PointerKind, PointerPhase};
+
+use super::Client;
+
+/// The thing keyboard focus is on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Focus {
+    /// Its element id, which stays the same when the screen is laid out again.
+    pub id: ElementId,
+    /// The flat layer, or the table zone of a scene object. A card that moves to another zone
+    /// is a different target.
+    pub place: Place,
+    /// Where it was last drawn, in logical points, from which focus moves to the nearest
+    /// target when it is gone.
+    pub rect: Rect,
+    /// Its group, when it was found in a list of targets.
+    pub group: Option<Group>,
+}
+
+impl Focus {
+    fn of(target: &Target) -> Self {
+        Self {
+            id: target.id,
+            place: target.place,
+            rect: target.rect,
+            group: Some(target.group),
+        }
+    }
+}
+
+/// The focus state the client keeps between frames.
+#[derive(Default)]
+pub(super) struct Navigation {
+    focus: Option<Focus>,
+    /// Whether the focus highlight shows.
+    shown: bool,
+    /// The sheet open over the screen, as of the last frame: the feature's sheet, which may take
+    /// the screen's place, and the modal sheet or menu focus is kept inside (`Scope::Within`).
+    sheet: (Option<Sheet>, Option<ElementId>),
+    /// The focus from before that sheet or menu opened, given back when it closes.
+    saved: Option<Focus>,
+    /// The decision whose prompt was open at the last frame.
+    decision: Option<DecisionId>,
+    /// A prompt that has opened whose first choice focus has not yet moved to, because its
+    /// choices are not drawn until the table settles.
+    prompt_pending: Option<DecisionId>,
+    /// Whether a sheet or menu has opened whose first control focus has not yet moved to,
+    /// because none was drawn where a press reaches it, as while the sheet comes in.
+    sheet_pending: bool,
+    /// The layer's focus as this state last saw or set it, so that a change made by the layer
+    /// itself is noticed.
+    layer_seen: Option<ElementId>,
+    /// The table object last given to the table to draw as focused.
+    drawn: Option<Subject>,
+    /// Whether focus must move before the next frame (`settle_navigation`).
+    due: bool,
+    /// The targets of the latest frame in the scope `listed` names, if it names one.
+    targets: Vec<Target>,
+    listed: Option<Scope>,
+}
+
+impl Navigation {
+    /// Shows the focus highlight. Returns whether it was hidden.
+    pub(super) fn show(&mut self) -> bool {
+        !std::mem::replace(&mut self.shown, true)
+    }
+
+    /// Hides the focus highlight, keeping the focus. Returns whether it was shown.
+    pub(super) fn hide(&mut self) -> bool {
+        std::mem::replace(&mut self.shown, false)
+    }
+
+    /// The targets of `frame` in `scope`, listed once a frame.
+    fn targets(&mut self, frame: &Frame, scope: Scope) -> &[Target] {
+        if self.listed != Some(scope) {
+            focus_targets_into(frame, scope, &mut self.targets);
+            self.listed = Some(scope);
+        }
+        &self.targets
+    }
+}
+
+impl Client {
+    /// The thing keyboard focus is on, if any.
+    #[must_use]
+    pub fn focus(&self) -> Option<Focus> {
+        self.navigation.focus
+    }
+
+    /// Whether the focus highlight shows.
+    #[must_use]
+    pub fn focus_shown(&self) -> bool {
+        self.navigation.shown
+    }
+
+    /// Puts keyboard focus on the element `id` drawn in `place` in the latest frame, as a
+    /// navigation key does. Does nothing if the latest frame does not draw it.
+    pub fn set_focus(&mut self, id: ElementId, place: Place) {
+        let Some(element) =
+            (self.frame.resolved.iter()).find(|element| element.id == id && element.place == place)
+        else {
+            return;
+        };
+        let rect = visible_bounds(element).unwrap_or_else(|| bounds(element));
+        let scope = Scope::of(&self.layer, self.features.layer_open);
+        self.navigation.listed = None;
+        let group = (self.navigation.targets(&self.frame, scope).iter())
+            .find(|target| target.id == id && target.place == place)
+            .map(|target| target.group);
+        self.navigation.focus = Some(Focus {
+            id,
+            place,
+            rect,
+            group,
+        });
+        self.mirror_focus();
+    }
+
+    /// Shows the focus highlight where focus is, as the next navigation event does.
+    pub fn show_focus(&mut self) {
+        if self.navigation.show() {
+            self.mirror_focus();
+        }
+    }
+
+    /// Hides the focus highlight, as moving the mouse or touching the screen does. Focus stays
+    /// where it is, to be shown again by the next navigation event.
+    pub fn hide_focus(&mut self) {
+        if self.navigation.hide() {
+            self.mirror_focus();
+        }
+    }
+
+    /// Takes a pointer event, first hiding the focus highlight when the mouse moved or a
+    /// finger or pen touched the screen.
+    pub(super) fn point_hiding_focus(&mut self, pointer: Pointer) {
+        let moved = match pointer.kind {
+            PointerKind::Mouse => matches!(pointer.phase, PointerPhase::Move | PointerPhase::Down),
+            PointerKind::Touch | PointerKind::Pen => pointer.phase == PointerPhase::Down,
+        };
+        if moved {
+            self.hide_focus();
+        }
+        self.point(pointer);
+    }
+
+    /// Notes, once a frame and after the frame is built, what has changed for the focus: a focus
+    /// the layer took by itself is adopted, and the focused thing's rectangle is updated. When a
+    /// sheet or menu has opened or closed, a prompt's choices are drawn for the first time, or
+    /// the focused thing is no longer drawn, focus must move, which needs the list of targets;
+    /// that is done in `settle_navigation`, before the next frame, so that this frame allocates
+    /// nothing.
+    ///
+    /// While the screen is `moving` (an element comes in, goes out or slides), focus waits:
+    /// what is coming in cannot be pressed yet, so it is not listed as a target.
+    pub(super) fn update_navigation(&mut self, moving: bool) {
+        // A host that does not call `prepare` settles a frame late.
+        self.settle_navigation();
+        let open = self.features.layer_open;
+        let nav = &mut self.navigation;
+        // A focus the layer took by itself, from Tab or a press on a field.
+        let layer_focus = self.layer.focused();
+        if layer_focus != nav.layer_seen {
+            nav.layer_seen = layer_focus;
+            if let Some(id) = layer_focus
+                && nav
+                    .focus
+                    .is_none_or(|focus| focus.id != id || focus.place != Place::Layer)
+            {
+                nav.focus = Some(Focus {
+                    id,
+                    place: Place::Layer,
+                    rect: Rect::default(),
+                    group: None,
+                });
+            }
+        }
+        let mut lost = false;
+        if let Some(focus) = &mut nav.focus {
+            match (self.frame.resolved.iter())
+                .find(|element| element.id == focus.id && element.place == focus.place)
+            {
+                Some(element) => {
+                    focus.rect = visible_bounds(element).unwrap_or_else(|| bounds(element));
+                }
+                None => lost = true,
+            }
+        }
+        let decision = self.features.prompts.decision();
+        if decision != nav.decision {
+            nav.decision = decision;
+            nav.prompt_pending = decision;
+        }
+        let sheet = (self.features.sheet, sheet_of(Scope::of(&self.layer, open)));
+        // A prompt's choices are drawn once the table has settled, and a sheet over the table
+        // keeps the focus until it closes.
+        let closed = sheet == (None, None);
+        let prompt = nav.prompt_pending.is_some() && open && closed;
+        let first = nav.sheet_pending && !closed;
+        let moved = lost || sheet != nav.sheet || prompt;
+        if !moving && (moved || first) {
+            nav.due = true;
+            // Nothing drawn changes while the highlight is hidden, so the move can wait for
+            // whatever brings the next frame. Looking again for a sheet's first control waits
+            // too, so that a sheet with none does not keep the client drawing.
+            if nav.shown && moved {
+                self.wake = Wake::Now;
+            }
+        }
+    }
+
+    /// Moves the focus where the last frame calls for (`update_navigation`), listing that
+    /// frame's targets once. Called by `prepare`, before the next frame.
+    pub(super) fn settle_navigation(&mut self) {
+        let open = self.features.layer_open;
+        let nav = &mut self.navigation;
+        if !std::mem::take(&mut nav.due) {
+            return;
+        }
+        nav.listed = None;
+        let before = nav.focus;
+        let scope = Scope::of(&self.layer, open);
+        let sheet = (self.features.sheet, sheet_of(scope));
+        if sheet != nav.sheet {
+            // A sheet that replaces another keeps the focus saved from before the first.
+            if nav.sheet == (None, None) {
+                nav.saved = nav.focus;
+            }
+            nav.sheet = sheet;
+            nav.sheet_pending = sheet != (None, None);
+            if !nav.sheet_pending {
+                nav.focus = nav.saved.take();
+            }
+        }
+        if nav.sheet_pending {
+            nav.focus = nav.targets(&self.frame, scope).first().map(Focus::of);
+            nav.sheet_pending = nav.focus.is_none();
+        }
+        if nav.prompt_pending.is_some() && open && sheet == (None, None) {
+            nav.prompt_pending = None;
+            let targets = nav.targets(&self.frame, scope);
+            if let Some(first) = first_choice(&self.frame, targets) {
+                nav.focus = Some(Focus::of(&targets[first]));
+            }
+        }
+        if let Some(focus) = nav.focus
+            && !(self.frame.resolved.iter())
+                .any(|element| element.id == focus.id && element.place == focus.place)
+        {
+            let primary = (self.features.prompts.current())
+                .and_then(|prompt| prompt.buttons.iter().find(|button| button.primary))
+                .map(|button| button.id);
+            let targets = nav.targets(&self.frame, scope);
+            nav.focus = replacement(targets, &focus, |target| {
+                primary.is_some_and(|primary| {
+                    (self.layer.press_of(target.id))
+                        .and_then(|action| action.downcast_ref::<bar::Message>())
+                        .is_some_and(|message| *message == bar::Message::Button(primary))
+                })
+            })
+            .map(|index| Focus::of(&targets[index]));
+        }
+        if nav.focus.map(|focus| (focus.id, focus.place))
+            != before.map(|focus| (focus.id, focus.place))
+        {
+            self.mirror_focus();
+        }
+    }
+
+    /// Copies the focus into the flat layer and the table while the highlight shows, and takes
+    /// the table's focus away while it is hidden.
+    fn mirror_focus(&mut self) {
+        let nav = &mut self.navigation;
+        let mut drawn = None;
+        if nav.shown
+            && let Some(focus) = nav.focus
+        {
+            let layer = (focus.place == Place::Layer).then_some(focus.id);
+            if self.layer.focused() != layer {
+                self.layer.focus(layer);
+                self.wake = Wake::Now;
+            }
+            nav.layer_seen = layer;
+            if layer.is_none() {
+                drawn = subject_of(focus.id);
+            }
+        }
+        if drawn != nav.drawn {
+            nav.drawn = drawn;
+            self.show.set_focused(drawn);
+            self.wake = Wake::Now;
+        }
+    }
+}
+
+/// The sheet or menu `scope` keeps to, if any.
+fn sheet_of(scope: Scope) -> Option<ElementId> {
+    match scope {
+        Scope::Screen => None,
+        Scope::Within(id) => Some(id),
+    }
+}
+
+/// The index of the target focus moves to when a prompt opens: its first marked card (one a
+/// choice of the prompt can take, drawn `ELIGIBLE`), else its first button or other control,
+/// that is the first flat control inside an element named `prompt`, as every prompt's holder
+/// is named.
+fn first_choice(frame: &Frame, targets: &[Target]) -> Option<usize> {
+    use kit_frame::frame::StateBits;
+    let marked = |target: &Target| {
+        target.place != Place::Layer
+            && frame.resolved[target.index as usize]
+                .state
+                .has(StateBits::ELIGIBLE)
+    };
+    let in_prompt = |target: &Target| {
+        let mut index = target.index as usize;
+        loop {
+            let element = &frame.resolved[index];
+            if frame.name(element.name) == "prompt" {
+                return true;
+            }
+            let parent = element.parent as usize;
+            if parent == index || parent >= frame.resolved.len() {
+                return false;
+            }
+            index = parent;
+        }
+    };
+    (targets.iter().position(marked)).or_else(|| {
+        (targets.iter()).position(|target| target.place == Place::Layer && in_prompt(target))
+    })
+}
+
+/// The index of the target focus moves to when `lost` is no longer drawn: the target of the
+/// same group whose centre is nearest to where `lost` was, else the target `primary` accepts
+/// (the main action button), else none.
+fn replacement(
+    targets: &[Target],
+    lost: &Focus,
+    primary: impl Fn(&Target) -> bool,
+) -> Option<usize> {
+    let centre =
+        |rect: Rect| glam::Vec2::new(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
+    let origin = centre(lost.rect);
+    let group = lost.group.or(match lost.place {
+        Place::Layer => Some(Group::Edge),
+        Place::Named { .. } => None,
+    });
+    (targets.iter().enumerate())
+        .filter(|(_, target)| Some(target.group) == group)
+        .min_by(|(_, a), (_, b)| {
+            let distance = |target: &Target| centre(target.rect).distance(origin);
+            (distance(a).total_cmp(&distance(b))).then_with(|| a.id.cmp(&b.id))
+        })
+        .map(|(index, _)| index)
+        .or_else(|| targets.iter().position(primary))
+}
+
+/// The table object a scene element's id stands for, so that the table can draw it focused:
+/// a card's element id is its slot, and a stack ability's is `ability_element` of its number.
+fn subject_of(id: ElementId) -> Option<Subject> {
+    if id.0 < ABILITY_IDS {
+        u16::try_from(id.0).ok().map(|slot| Subject::Object {
+            slot: ObjectId(slot),
+        })
+    } else if id.0 < REVEALED_FACE {
+        Some(Subject::Ability {
+            id: id.0 - ABILITY_IDS,
+        })
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn target(id: u32, group: Group, x: f32) -> Target {
+        let rect = Rect {
+            x,
+            y: 700.0,
+            width: 100.0,
+            height: 140.0,
+        };
+        Target {
+            id: ElementId(id),
+            place: Place::named("hand"),
+            index: id,
+            rect,
+            press: glam::Vec2::new(x + 50.0, 770.0),
+            group,
+        }
+    }
+
+    #[test]
+    fn a_lost_target_gives_way_to_its_nearest_neighbour_in_its_group() {
+        let hand = Group::Table(1);
+        let targets = [
+            target(1, hand, 100.0),
+            target(3, hand, 300.0),
+            target(9, Group::Table(2), 210.0),
+            target(40, Group::Edge, 1300.0),
+        ];
+        let lost = Focus::of(&target(2, hand, 220.0));
+        let primary = |target: &Target| target.id.0 == 40;
+        assert_eq!(replacement(&targets, &lost, primary), Some(1));
+        let alone = Focus::of(&target(2, Group::Table(5), 220.0));
+        assert_eq!(replacement(&targets, &alone, primary), Some(3));
+        assert_eq!(replacement(&targets, &alone, |_| false), None);
+    }
+}
