@@ -23,6 +23,10 @@ pub const SPOOL_MAX_BYTES: u64 = 64 * 1024 * 1024;
 /// The most items the spool holds.
 pub const SPOOL_MAX_FILES: usize = 500;
 
+/// The most crash items written to the spool on one day (UTC); further ones are dropped, so that
+/// a version that crashes at every start cannot use up the month's allowance.
+pub const MAX_CRASHES_PER_DAY: u32 = 5;
+
 /// The wait after a destination's first failure, doubled after each further one.
 pub const FIRST_DELAY: Duration = Duration::from_secs(5);
 /// The longest wait between attempts.

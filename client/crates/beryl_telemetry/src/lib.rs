@@ -2,6 +2,8 @@
 //! downloads: crash reports to Sentry, analytics events to `PostHog`, and replays and bug reports to
 //! the intake Worker.
 //!
+//! Crash reports for Rust panics are made by [`crash`].
+//!
 //! Everything goes through the spool ([`spool`]), a folder of items waiting to be sent, and one
 //! uploader thread named `telemetry` that sends them. Nothing is written or sent that the
 //! player's [`Consent`] forbids, except a bug report, which the player sends on purpose. A failing
@@ -14,6 +16,7 @@
 pub mod clock;
 pub mod consent;
 pub mod constants;
+pub mod crash;
 pub mod facts;
 pub mod identity;
 pub mod journal;
@@ -33,6 +36,7 @@ pub use crate::consent::Consent;
 use crate::consent::LiveConsent;
 pub use crate::constants::Urls;
 use crate::constants::{BATCH_EVENTS, BATCH_INTERVAL, FIRST_DELAY, MAX_DELAY};
+pub use crate::crash::{CrashReports, Reporter};
 pub use crate::identity::InstallId;
 pub use crate::journal::{Journal, Level};
 pub use crate::receipt::{Receipt, receipts};
@@ -85,6 +89,8 @@ struct Inner {
     clock: Arc<dyn Clock>,
     senders: Senders,
     journal: Journal,
+    /// Held while today's count of crash items is read and saved.
+    crash_count: Mutex<()>,
     pending: Mutex<Pending>,
     signal: Mutex<Signal>,
     wake: Condvar,
@@ -134,6 +140,7 @@ impl Telemetry {
             clock: options.clock,
             senders: options.senders,
             journal: options.journal,
+            crash_count: Mutex::new(()),
             pending: Mutex::new(Pending::default()),
             signal: Mutex::new(Signal::default()),
             wake: Condvar::new(),

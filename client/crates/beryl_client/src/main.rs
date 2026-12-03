@@ -8,6 +8,8 @@ use beryl_client::options::{Options, TOOLS, usage};
 
 fn main() -> ExitCode {
     beryl_session::bugs::set_build_commit(env!("BERYL_COMMIT"));
+    // Before the crash reporter, whose hook telemetry installs when it starts and which calls
+    // this one after it (`app::telemetry`).
     beryl_session::journal::install_panic_hook();
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     if arguments.iter().any(|argument| argument == "--help") {

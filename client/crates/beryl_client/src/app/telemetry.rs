@@ -4,23 +4,39 @@
 //! the two switches, and gives it a bounded time to send what waits when the app exits or, on a
 //! phone, is suspended.
 //!
+//! Starting telemetry also starts the crash reporter (`beryl_telemetry::crash`) when crash
+//! reports have a destination. Its panic hook runs before the journal's, which `main` and, on a
+//! phone, `log_errors_in` install earlier, and then calls it.
+//!
 //! A run nobody plays (`--agent`, `--replay`, `--table`, `--fixture`, a phone's stand-in game
 //! or a replayed recording) starts none, so it writes and sends nothing.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use app_client::command::Request;
 use app_client::settings::Settings;
 use app_client::{Client, Input};
 use beryl_telemetry::constants::EXIT_FLUSH;
-use beryl_telemetry::{Consent, Telemetry, Urls};
+use beryl_telemetry::crash::JOURNAL_RECORDS;
+use beryl_telemetry::facts::Facts;
+use beryl_telemetry::{Consent, CrashReports, Reporter, Telemetry, Urls};
 
 use crate::options::Options;
 
-/// The run's telemetry, or none, the consent last applied to it, and whether the client has
-/// been told that it has a destination.
+/// The update channel crash reports name as their environment. The release pipeline sets
+/// `BERYL_CHANNEL`; a build made any other way is `development`.
+const CHANNEL: &str = match option_env!("BERYL_CHANNEL") {
+    Some(channel) => channel,
+    None => "development",
+};
+
+/// The run's telemetry and crash reporter, or neither, the consent last applied to it, and
+/// whether the client has been told that it has a destination.
 pub struct Hooks {
     telemetry: Option<Telemetry>,
+    /// Held, never read: panics are reported while it lives.
+    _reporter: Option<Reporter>,
     consent: Consent,
     told: bool,
 }
@@ -31,18 +47,35 @@ impl Hooks {
     pub fn off() -> Self {
         Self {
             telemetry: None,
+            _reporter: None,
             consent: Consent::default(),
             told: false,
         }
     }
 
     /// Starts telemetry over the data folder `data` with the switches in `settings` (both off
-    /// when there are none), sending to `urls`.
+    /// when there are none), sending to `urls`, and reports panics into its spool.
     #[must_use]
     pub fn start(data: PathBuf, settings: Option<&Settings>, urls: Urls) -> Self {
         let consent = settings.map(consent).unwrap_or_default();
+        let scrubber = beryl_shell::Scrubber::for_machine(&data);
+        let telemetry = Telemetry::start(data, consent, urls);
+        let commit = env!("BERYL_COMMIT");
+        let mut facts = Facts::machine();
+        facts.set_build(commit, CHANNEL);
+        let reporter = telemetry.report_crashes(CrashReports {
+            commit: commit.to_owned(),
+            channel: CHANNEL.to_owned(),
+            facts,
+            scrub: Arc::new(move |value| scrubber.scrub_json(value)),
+            recent: Arc::new(|| {
+                serde_json::to_value(beryl_session::journal::recent(JOURNAL_RECORDS))
+                    .unwrap_or_default()
+            }),
+        });
         Self {
-            telemetry: Some(Telemetry::start(data, consent, urls)),
+            telemetry: Some(telemetry),
+            _reporter: reporter,
             consent,
             told: false,
         }

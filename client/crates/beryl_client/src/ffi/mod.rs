@@ -82,7 +82,8 @@ impl log::Log for LibraryLog {
 }
 
 /// Sends errors and panics to the error log in `data_dir`, and libraries' warnings to
-/// `wgpu.log` beside it, once.
+/// `wgpu.log` beside it, once. It runs before the live feed starts telemetry, so the crash
+/// reporter's panic hook runs first and then calls these (`app::telemetry`).
 fn log_errors_in(data_dir: &Path) {
     if ERRORS.set(data_dir.join("beryl.log")).is_ok() {
         let logger = Box::new(LibraryLog(data_dir.join("wgpu.log")));
