@@ -219,8 +219,7 @@ impl Checks {
         let mut changes = GateChanges::from(&changes);
         changes.remove_deleted_paths(tree);
         let catches = plan::GateCatches::read(self, ctx, tree, changes.paths);
-        let (among, left_out) =
-            self.scope_with_deletions(ctx, tree, &regression, &mut changes);
+        let (among, left_out) = self.scope_with_deletions(ctx, tree, &regression, &mut changes);
         run.out_of_scope = left_out;
         let scoped: Vec<String> = among.iter().map(|(name, _)| (*name).to_owned()).collect();
         let (among, carried) = match carried {

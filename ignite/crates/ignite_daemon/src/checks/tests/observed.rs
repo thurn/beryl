@@ -156,12 +156,7 @@ fn a_change_to_an_included_file_keeps_the_family_in_scope() {
             .open(&world.ctx, &TreeId::new("tree-01").unwrap())
             .unwrap()
             .1;
-        let (affected, _) = checks.scope(
-            &world.ctx,
-            &tree,
-            &families,
-            &[changed.to_owned()],
-        );
+        let (affected, _) = checks.scope(&world.ctx, &tree, &families, &[changed.to_owned()]);
         assert_eq!(!affected.is_empty(), in_scope, "{changed}");
     }
 }
@@ -275,12 +270,7 @@ fn a_change_to_an_opened_file_keeps_the_family_in_scope() {
         .unwrap()
         .1;
     for (changed, in_scope) in [("data/opened.json", true), ("data/unread.json", false)] {
-        let (affected, _) = checks.scope(
-            &world.ctx,
-            &tree,
-            &families,
-            &[changed.to_owned()],
-        );
+        let (affected, _) = checks.scope(&world.ctx, &tree, &families, &[changed.to_owned()]);
         assert_eq!(!affected.is_empty(), in_scope, "{changed}");
     }
 }
