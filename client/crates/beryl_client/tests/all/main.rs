@@ -12,6 +12,7 @@ mod drive;
 mod ffi;
 mod fixture;
 mod frame_log;
+mod journal;
 mod live;
 mod mana_in_response;
 mod playground;

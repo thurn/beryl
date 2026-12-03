@@ -8,6 +8,7 @@ use beryl_client::options::{Options, TOOLS, usage};
 
 fn main() -> ExitCode {
     beryl_session::bugs::set_build_commit(env!("BERYL_COMMIT"));
+    beryl_session::journal::install_panic_hook();
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     if arguments.iter().any(|argument| argument == "--help") {
         println!("{}", usage(TOOLS));

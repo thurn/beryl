@@ -47,7 +47,10 @@ fn saved_settings(options: &Options) -> (Option<app_client::settings::Settings>,
 pub(super) fn data_dirs() -> Option<beryl_shell::Dirs> {
     let dirs = beryl_shell::Dirs::for_installed_app(beryl_shell::Profile::current());
     match &dirs {
-        Some(dirs) => eprintln!("beryl: data in {}", dirs.data.display()),
+        Some(dirs) => {
+            super::journal::open_player_dirs(dirs);
+            eprintln!("beryl: data in {}", dirs.data.display());
+        }
         None => eprintln!("beryl: no home folder, so no game is saved"),
     }
     dirs

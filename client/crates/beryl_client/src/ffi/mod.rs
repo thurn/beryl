@@ -89,6 +89,7 @@ fn log_errors_in(data_dir: &Path) {
         if log::set_boxed_logger(logger).is_ok() {
             log::set_max_level(log::LevelFilter::Warn);
         }
+        beryl_session::journal::install_panic_hook();
         let default = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
             report(&format!("panic: {info}"));

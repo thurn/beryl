@@ -32,6 +32,7 @@ use crate::session::{self, Commands, Live};
 use crate::settings::Saver;
 
 mod game;
+pub mod journal;
 mod saved;
 pub mod telemetry;
 mod timing;
@@ -467,6 +468,7 @@ pub(crate) fn surface_live_feed(
         data_dir.join("logs"),
         beryl_shell::Profile::current(),
     );
+    journal::open_player_dirs(&dirs);
     let mut bugs = Bugs::new(dirs.bugs.clone());
     bugs.attach(inbox.clone());
     let telemetry = telemetry::Hooks::for_surface(dirs.data.clone(), stand_in.is_some());
@@ -718,19 +720,15 @@ fn source(options: &Options, inbox: Inbox) -> Result<Source, String> {
     let resume = options.replay.clone();
     let resume_table = options.table.clone();
     // A resumed replay or table, like a game an agent plays, keeps no replay or ledger.
-    let (data, played_by) = match &options.agent {
-        Some(agent) => (
-            None,
-            Some((
-                agent.clone(),
-                options.opponent.clone(),
-                options.deck.clone(),
-                options.seed,
-            )),
-        ),
-        None if resume.is_some() || resume_table.is_some() => (None, None),
-        None => (saved::data_dirs(), None),
-    };
+    let data = journal::folders_for(options, saved::data_dirs);
+    let played_by = options.agent.as_ref().map(|agent| {
+        (
+            agent.clone(),
+            options.opponent.clone(),
+            options.deck.clone(),
+            options.seed,
+        )
+    });
     let offer = options.offer.clone();
     Ok(Source::Live(session::spawn(
         options.search_class,
