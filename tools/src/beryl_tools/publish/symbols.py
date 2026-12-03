@@ -24,7 +24,9 @@ from .. import secrets
 KEYS: tuple[str, ...] = ("sentry_org", "sentry_project", "sentry_token")
 COMMIT_PATTERN: re.Pattern[str] = re.compile(r"[0-9a-f]{40}")
 # What `sentry-cli releases new` says when a retry finds the release already made.
-ALREADY_PATTERN: re.Pattern[str] = re.compile(r"already (exists|uploaded)", re.IGNORECASE)
+ALREADY_PATTERN: re.Pattern[str] = re.compile(
+    r"already (exists|uploaded)", re.IGNORECASE
+)
 
 
 class SymbolsError(Exception):
