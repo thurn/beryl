@@ -2373,6 +2373,58 @@
       "covered": "Effect::ShuffleInto"
     }
   ],
+  "Kaito, Bane of Nightmares": [
+    {
+      "published_at": "2024-09-20",
+      "hash": "a1470d7f3ab0",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "299eef451ae5",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "9d2cdda3e777",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "93f74de8a3dd",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "729d0249ea9c",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "357707622ce7",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "7acadbcd75a4",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "988f8bf9cfa3",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "7807fc90f8b6",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "b60957d5b1ea",
+      "untestable": ""
+    }
+  ],
   "Kalonian Hydra": [
     {
       "published_at": "2013-07-01",
@@ -3289,6 +3341,13 @@
     }
   ],
   "Mother of Runes": [],
+  "Mox Opal": [
+    {
+      "published_at": "2020-08-07",
+      "hash": "365a9da9f7ac",
+      "untestable": ""
+    }
+  ],
   "Murktide Regent": [
     {
       "published_at": "2021-06-18",
@@ -3423,6 +3482,58 @@
       "published_at": "2013-07-01",
       "hash": "1eda39fd19f4",
       "covered": "Filter::Subtype"
+    }
+  ],
+  "Nethergoyf": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "c2b78b6cb30c",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "c1bace06ef25",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "f038423b572e",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "99090d0ca7ef",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "a80b2c1e8a53",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "2e963815e723",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "dfc472acf0ef",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "d1ec6ecf6aac",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "2e66b900b37f",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "3c47d0521aa3",
+      "untestable": ""
     }
   ],
   "Notion Thief": [
@@ -4891,6 +5002,58 @@
     }
   ],
   "Sylvan Scrying": [],
+  "Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "052d2cb9577f",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "29e622ef63bb",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "767fec6093f9",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "e32168d9320c",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "960f5acac5c6",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "bdb8dee5e9f0",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "2b6ff0296cbc",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "469b1f56ef80",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "f2ea768c195d",
+      "untestable": ""
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "d9b175e2807e",
+      "untestable": ""
+    }
+  ],
   "Tarmogoyf": [
     {
       "published_at": "2024-06-07",
@@ -5683,6 +5846,65 @@
       "published_at": "2020-01-24",
       "hash": "c1bace06ef25",
       "covered": "CastingOption::Escape"
+    }
+  ],
+  "Urza's Saga": [
+    {
+      "published_at": "2021-06-18",
+      "hash": "a8f4a19af2bd",
+      "untestable": ""
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "e39de6358647",
+      "untestable": ""
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "fb9ce9b69f5c",
+      "untestable": ""
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "32e71c42d9e9",
+      "untestable": ""
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "d68f0d7f9023",
+      "untestable": ""
+    }
+  ],
+  "Urza, Lord High Artificer": [
+    {
+      "published_at": "2022-12-08",
+      "hash": "9bfe7245f08f",
+      "untestable": ""
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "ef7f057d7a69",
+      "untestable": ""
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "8c78fdec0126",
+      "untestable": ""
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "295c28fbfbba",
+      "untestable": ""
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "13cd47208d65",
+      "untestable": ""
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "a8aa4a0d4d85",
+      "untestable": ""
     }
   ],
   "Valakut Awakening // Valakut Stoneforge": [

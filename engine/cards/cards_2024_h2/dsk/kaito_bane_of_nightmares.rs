@@ -253,5 +253,53 @@ pub mod scenarios {
                 THEM.tapped(Prop::Vanilla, 1),
                 THEM.counters(Prop::Vanilla, CounterKind::Stun, 1),
             ]),
-    ];
+            // Hexproof applies on his controller's turn, so the opponent's Bolt may choose only
+        // the two players.
+        Scenario::new("is hexproof on his controller's turn")
+            .interaction(&[Card::LightningBolt])
+            .permanents(P0, &[kaito(4)])
+            .battlefield(P1, &[Card::Mountain])
+            .hand(P1, &[Card::LightningBolt])
+            .actions(&[
+                advance_to(1, TurnStep::PrecombatMain),
+                ME.passes(),
+                THEM.casts(Card::LightningBolt),
+                THEM.deciding(DecisionKind::Target, 2),
+            ]),
+        // On the opponent's turn he is a planeswalker without hexproof: Bolt targets him and
+        // removes three of his four loyalty counters.
+        Scenario::new("on the opponent's turn is hit by Lightning Bolt and loses loyalty")
+            .interaction(&[Card::LightningBolt])
+            .permanents(P0, &[kaito(4)])
+            .battlefield(P1, &[Card::Mountain])
+            .hand(P1, &[Card::LightningBolt])
+            .at(2, P1, TurnStep::PrecombatMain)
+            .actions(&[
+                THEM.casts(Card::LightningBolt),
+                THEM.targets(KAITO),
+                Resolve,
+                ME.has_loyalty(KAITO, 1),
+            ]),
+        // Orcish Bowmasters' 1 damage made the opponent lose life, so the 0 draws one card.
+        Scenario::new("0 draws a card after Orcish Bowmasters dealt 1 damage to the opponent")
+            .interaction(&[Card::OrcishBowmasters])
+            .permanents(P0, &[kaito(4)])
+            .battlefield(P0, &[Card::Swamp, Card::Swamp])
+            .hand(P0, &[Card::OrcishBowmasters])
+            .library(P0, &[Card::Mountain, Card::Plains, Card::Island])
+            .actions(&[
+                advance_to(1, TurnStep::PrecombatMain),
+                ME.casts(Card::OrcishBowmasters),
+                Resolve,
+                ME.targets_player(THEM),
+                Resolve,
+                THEM.life(19),
+                ME.activates(KAITO, 3), // 0
+                Resolve,
+                ME.picks_up_to(Card::Mountain),
+                ME.done_picking(),
+                ME.has(Zone::Hand, Card::Plains, 1),
+                ME.has_cards(Zone::Hand, 1),
+            ]),
+];
 }

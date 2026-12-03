@@ -226,5 +226,21 @@ pub mod scenarios {
                 advance_to(3, TurnStep::Upkeep),
                 THEM.has_cards(Zone::Hand, 7),
             ]),
-    ];
+            // The draw step's card is the first. Brainstorm draws the second, third and fourth, and
+        // she turns over for the third only: a fourth draw does not turn her again.
+        Scenario::new("Brainstorm after the draw step transforms her once, for the third card")
+            .interaction(&[Card::Brainstorm])
+            .battlefield(P0, &[STUDENT, Card::Island])
+            .hand(P0, &[Card::Brainstorm])
+            .library(P0, &[Card::Plains; 6])
+            .library(P1, &[Card::Island; 6])
+            .actions(&[
+                advance_to(3, TurnStep::Draw),
+                ME.casts(Card::Brainstorm),
+                Resolve,
+                Resolve,
+                ME.creature(SCHOLAR, false),
+                ME.has_loyalty(SCHOLAR, 2),
+            ]),
+];
 }
