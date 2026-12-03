@@ -52,17 +52,21 @@ pub(crate) fn cost_to_enter<L: Layout>(
     copied: Option<Copiable<L>>,
 ) -> Result<Option<(&'static CostPart, bool)>, Full> {
     let face = entering_values(s, t, slot, entry, copied).face(t);
-    let Some((n, cost, may)) = (0u8..).zip(face.abilities).find_map(|(n, a)| {
+    let Some((n, cost, may, ability)) = (0u8..).zip(face.abilities).find_map(|(n, a)| {
         let r = a.replacement()?;
         match (r.replaces, r.rewrite) {
-            (Replaced::ThisEnters, Rewrite::EntersUnless { cost, may }) => Some((n, cost, may)),
+            (Replaced::ThisEnters, Rewrite::EntersUnless { cost, may }) => Some((n, cost, may, a)),
             _ => None,
         }
     }) else {
         return Ok(None);
     };
     let lost = layers::lost_entering(s, t, slot, entry, face, copied)?;
-    Ok((!lost.contains(AbilityIx::new(n))).then_some((cost, may)))
+    let paid = !lost.contains(AbilityIx::new(n));
+    if paid {
+        crate::coverage::hit(ability);
+    }
+    Ok(paid.then_some((cost, may)))
 }
 
 /// The action and the objects of `cost`, which the card table accepted as one paid as a
