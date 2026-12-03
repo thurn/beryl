@@ -1398,29 +1398,6 @@
       "where": ["resolving Teferi, Hero of Dominaria"]
     },
     {
-      "name": "kaito-emblem",
-      "board": "kaito-emblem",
-      "until": "first priority decision for seat 0",
-      "where": ["Kaito, Bane of Nightmares has 5 loyalty"]
-    },
-    {
-      "name": "kaito-emblem-their-turn",
-      "board": "kaito-emblem",
-      "until": "first priority decision for seat 1 from turn 4"
-    },
-    {
-      "name": "stunned",
-      "board": "stunned",
-      "until": "first priority decision for seat 0",
-      "where": ["Snapcaster Mage has 2 stun"]
-    },
-    {
-      "name": "stunned-after-untap",
-      "board": "stunned",
-      "until": "first priority decision for seat 1 from turn 4",
-      "where": ["Snapcaster Mage has 1 stun"]
-    },
-    {
       "name": "emblems",
       "board": "emblems",
       "until": "first priority decision for seat 0",

@@ -24,8 +24,6 @@ pub struct Furniture {
     pub companion_dialog: Option<Element>,
     /// The badges of the monarch and other designations with rules of their own.
     pub badges: Option<Element>,
-    pub emblems: Option<Element>,
-    pub emblem_dialog: Option<Element>,
     pub steps: Option<Element>,
     pub dock_full_control: Option<Element>,
     pub band_full_control: Option<Element>,
@@ -113,7 +111,6 @@ pub fn game(
         && overlays.is_empty()
         && views.companions.is_none()
         && views.badges.is_none()
-        && views.emblems.is_none()
         && views.tools.is_none()
         && !layout.anchored_to_window
     {
@@ -134,8 +131,6 @@ pub fn game(
         game.children.extend(views.badges.take());
         game.children.extend(views.companions.take());
         game.children.extend(views.companion_dialog.take());
-        game.children.extend(views.emblems.take());
-        game.children.extend(views.emblem_dialog.take());
     }
     game.children.extend(views.tools.take());
     game.children.extend(phase_drawer);

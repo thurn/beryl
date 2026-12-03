@@ -7,7 +7,6 @@ pub mod badges;
 pub mod banner;
 pub mod companion;
 pub mod counts;
-pub mod emblems;
 pub mod full_control;
 mod input;
 pub use input::HudIn;

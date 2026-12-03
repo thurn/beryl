@@ -353,15 +353,6 @@ impl Client {
             let badges = game_hud::hud::badges::held(played);
             let badges_changed = self.features.shown_badges != badges;
             self.features.shown_badges = badges;
-            let emblems = [Side::You, Side::Opponent]
-                .map(|side| played.map_or(0, |view| view.players.at(side).emblems.len()));
-            let emblems_changed = self.features.shown_emblems != emblems;
-            self.features.shown_emblems = emblems;
-            if let Some(side) = self.features.emblems_inspected
-                && played.is_none_or(|view| view.players.at(side).emblems.is_empty())
-            {
-                self.features.emblems_inspected = None;
-            }
             if let Some(side) = self.features.companion_inspected
                 && played.is_none_or(|view| view.players.at(side).companion.is_none())
             {
@@ -370,7 +361,6 @@ impl Client {
             let was_opening = self.features.opening.shown || self.show.table().hand_away();
             if companions_changed
                 || badges_changed
-                || emblems_changed
                 || was_opening
                 || played.is_some_and(game_hud::screens::opening::in_opening)
             {

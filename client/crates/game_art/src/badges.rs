@@ -154,19 +154,6 @@ pub fn plaque(object: &ObjectView, face: Option<&ListedFace>) -> Option<(Label, 
     Some((label, fill))
 }
 
-/// The loyalty of a permanent whose plaque shows power and toughness instead: a planeswalker
-/// that has become a creature, which keeps its loyalty counters. Arena shows its loyalty at the
-/// top right of the card while the plaque shows its power and toughness (`0VsYGs88NXA` 57:06.5).
-#[must_use]
-pub fn loyalty_beside_pt(object: &ObjectView) -> Option<i32> {
-    object.pt?;
-    object
-        .counters
-        .iter()
-        .find(|counter| counter.kind == Counter::Loyalty && counter.count != 0)
-        .map(|counter| counter.count)
-}
-
 /// The count of each kind of counter on `object` but loyalty, which its plaque shows, and the
 /// color its number is drawn in: the bright stat colors for +1/+1 and -1/-1 counters, and the
 /// disc's pale ink for every other kind. The manual table's named counters have a row of their

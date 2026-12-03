@@ -1131,8 +1131,6 @@ kaito-bane-of-nightmares/is-a-34-ninja-creature-only-during-his-controllers-turn
 kaito-bane-of-nightmares/lands-tapped
 kaito-bane-of-nightmares/stops-main
 kaito-bane-of-nightmares/stops-their-end
-kaito-emblem
-kaito-emblem-their-turn
 kalonian-hydra/attacking-doubles-11-counters-on-creatures-you-control
 kalonian-hydra/doubling-season-makes-hydra-enter-with-eight-and-attack-with-24-counters
 kalonian-hydra/doubling-season-makes-hydra-enter-with-eight-and-attack-with-24-counters-0
@@ -2111,8 +2109,6 @@ student-of-warfare/seven-levels-make-student-of-warfare-a-44-with-double-strike-
 student-of-warfare/two-levels-make-student-of-warfare-a-33-with-first-strike
 student-of-warfare/two-levels-make-student-of-warfare-a-33-with-first-strike-1
 student-of-warfare/vampire-hexmage-takes-student-of-warfare-back-to-level-0
-stunned
-stunned-after-untap
 subtlety/a-spells-owner-puts-it-on-the-bottom-of-their-library
 subtlety/evoked-sacrificed-its-trigger-still-tucks-a-planeswalker-spell
 subtlety/evoked-sacrificed-its-trigger-still-tucks-a-planeswalker-spell-yes-3

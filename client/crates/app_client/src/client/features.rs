@@ -200,10 +200,6 @@ pub(super) struct Features {
     /// (`game_hud::hud::badges::held`).
     pub shown_badges: [u8; 2],
     pub companion_inspected: Option<beryl_protocol::protocol::Side>,
-    /// How many emblems each player has in the view shown, you first.
-    pub shown_emblems: [usize; 2],
-    /// The player whose emblems the emblem dialog shows.
-    pub emblems_inspected: Option<beryl_protocol::protocol::Side>,
     pub screen_cards: super::viewing::ScreenCards,
     pub screen: Screen,
     pub music: Option<Music>,
@@ -238,8 +234,6 @@ impl Default for Features {
             shown_companions: [false; 2],
             shown_badges: [0; 2],
             companion_inspected: None,
-            shown_emblems: [0; 2],
-            emblems_inspected: None,
             screen_cards: super::viewing::ScreenCards::default(),
             screen: Screen::Game,
             music: None,

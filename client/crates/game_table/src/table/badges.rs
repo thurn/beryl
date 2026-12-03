@@ -12,7 +12,7 @@ mod saga;
 mod tags;
 
 use beryl_protocol::protocol::{ExileCastKind, ObjectView, PlayerView, ZoneName};
-use game_art::badges::{GLYPHS, Label, counters, loyalty_beside_pt, plaque};
+use game_art::badges::{GLYPHS, Label, counters, plaque};
 use glam::{Affine3A, Quat, Vec2};
 
 use crate::faces::ListedFace;
@@ -403,8 +403,6 @@ impl Badges {
     }
 
     /// Draws a Class's level discs, bright once reached, above the counters (`TbrYIs2juCw` 55:25).
-    /// Above them all goes the loyalty of a creature that has loyalty counters, in the plaque's
-    /// colors, where Arena puts it (`game_art::badges::loyalty_beside_pt`).
     fn write_discs(
         &self,
         object: &ObjectView,
@@ -432,15 +430,7 @@ impl Badges {
         });
         let counters = counters(object)
             .map(|(count, ink)| (count, ink, badge::COUNTER_DISC, badge::COUNTER_DISC_RIM));
-        let loyalty = loyalty_beside_pt(object).map(|count| {
-            (
-                count,
-                badge::PLAQUE_INK,
-                badge::PLAQUE_COLORLESS,
-                badge::PLAQUE_BORDER,
-            )
-        });
-        for (count, ink, fill, edge) in loyalty.into_iter().chain(levels).chain(counters) {
+        for (count, ink, fill, edge) in levels.chain(counters) {
             let mut label = Label::default();
             label.number(count, ink);
             let width = self.width(&label, numerals) + 2.0 * disc.padding * em;

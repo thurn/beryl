@@ -317,17 +317,6 @@ impl<'a> Profile<'a> {
         .map(|slot| slot.rect)
     }
 
-    /// The place of one player's emblems, in logical points: its top left corner and the height
-    /// each emblem's face is drawn at.
-    #[must_use]
-    pub fn emblems(self, side: Side) -> Option<Rect> {
-        self.slot(match side {
-            Side::You => SlotName::EmblemsYou,
-            Side::Opponent => SlotName::EmblemsOpponent,
-        })
-        .map(|slot| slot.rect)
-    }
-
     /// Resolves a group of slots against the same fitted table.
     #[must_use]
     pub fn slots<const N: usize>(self, names: [SlotName; N]) -> [Option<Slot>; N] {
