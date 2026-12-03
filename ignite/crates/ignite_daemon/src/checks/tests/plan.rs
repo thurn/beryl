@@ -259,11 +259,14 @@ platforms = "any"
 needs = ["deps"]
 list = "lister"
 run = "runner {checks}"
-inputs = ["src"]
+inputs = ["src", "game_rules/**"]
 "#,
         &["game_rules/tests/one.rs"],
         history,
     );
+    world
+        .git
+        .set_object("game_rules", Oid::new("b".repeat(40)).unwrap());
     world
         .git
         .set_commit_paths(&culprit, &["game_rules/tests/other.rs"]);

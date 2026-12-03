@@ -2284,7 +2284,7 @@ The parts:
   agent's new regression test is never skipped.
 - A close that recorded a product outcome in the previous 14 days puts one of
   its checks in the gate, outside the budget, for changes that touch an area of
-  its first bad commit. Every check of one close failed on the same first bad
+  its first bad commit and the inputs of the check's family. Every check of one close failed on the same first bad
   commit, so one of them catches that defect again. The one is a check of the
   close that already runs for another reason, else one another close chose, else
   a cached one, else the cheapest. The close's other checks are scored like any
@@ -2550,6 +2550,17 @@ listed. The always set follows the same rule. Then it computes input hashes,
 looks up the result cache, builds what the remaining checks need, and runs the
 always set and the gate. The output's `scope` line says how many families were
 left out.
+
+A recent product catch in the change's area (see [Scores](#scores)) does not
+keep its family in scope. A family the change cannot affect has the same inputs,
+and so the same result, as at the base, whatever it caught before. Until
+2026-12-03 such a catch kept its family in scope. Every file directly under
+`data/` is in one area, `data`, and all of `tools/src` is in another, so a
+landing that changed only `tools/cloud/setup.sh` and
+`data/efficiency-changes.json` built the client and the engine's tests and ran
+1,992 Rust tests, 16 minutes in all. In the week before, 39 landings changed no
+file that the engine's or the client's families read and still ran them, about
+570 minutes of gates.
 
 A path deleted since the merge base still matches the input patterns that
 covered it. The gate brings in families whose declared inputs, kept listings or

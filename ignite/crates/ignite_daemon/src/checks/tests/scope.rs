@@ -1,6 +1,8 @@
 //! The gate's scope: the families a change cannot affect are left out before anything is
 //! listed or built, and the builds a command starts run in its class.
 
+use ignite_core::protocol::hub::{CheckFix, FixOutcome, FixSource};
+
 use super::*;
 use crate::checks::Carried;
 
@@ -61,7 +63,12 @@ const METADATA: &str = r#"{"packages": [{"name": "core",
 
 /// The world of [`REPOSITORY`], whose object IDs start from `a`.
 fn repository() -> World {
-    let world = world(REPOSITORY, &[], FakeHistory::default());
+    repository_with(FakeHistory::default())
+}
+
+/// [`repository`] with the check history `history`.
+fn repository_with(history: FakeHistory) -> World {
+    let world = world(REPOSITORY, &[], history);
     for (path, c) in [
         ("docs", 'a'),
         ("docs/ignite.md", 'a'),
@@ -154,6 +161,43 @@ fn a_change_to_the_docs_lists_no_rust_family_and_builds_nothing() {
         text.contains("scope    2 families left out: the change touches none of their inputs"),
         "{text}"
     );
+}
+
+/// A product catch from the last 14 days whose culprit changed a file in the docs, so that a
+/// change to the docs is in its area. Its check reads only the client, so the change cannot
+/// alter its result. On 2026-12-02 such catches kept every family that held one in scope: a
+/// landing that changed only a shell script and the efficiency log built the client and the
+/// engine's tests and ran 1,992 Rust tests.
+#[test]
+fn a_recent_catch_in_the_area_does_not_bring_a_family_the_change_cannot_affect() {
+    let culprit: Commit = "abc1111".parse().unwrap();
+    let mut history = FakeHistory::default();
+    history.fixes.insert(
+        "client-interface:hover".to_owned(),
+        vec![CheckFix {
+            check: name("client-interface:hover"),
+            ticket: "ABCD".parse().unwrap(),
+            at: Timestamp::EPOCH.plus_seconds(-60.0),
+            outcome: FixOutcome::Product,
+            source: FixSource::Regression,
+            first_bad: Some(culprit.clone()),
+            fixing_commit: None,
+        }],
+    );
+    let world = repository_with(history);
+    world
+        .git
+        .set_commit_paths(&culprit, &["docs/ignite.md", "rust/client/src/main.rs"]);
+    listed_at_the_tip(&world);
+    let builds = world.builds.requests().len();
+
+    let restarted = daemon(&world, memory(), tree_with(&world, &["docs/ignite.md"]));
+    let gated = restarted.gate(&world.ctx, &TreeId::new("tree-01").unwrap(), &landing());
+
+    assert_eq!(gated.run.out_of_scope, ["client-interface", "rust"]);
+    assert_eq!(world.builds.requests().len(), builds, "nothing was built");
+    let ran: Vec<&str> = gated.run.outcomes.iter().map(|(c, _)| c.as_str()).collect();
+    assert_eq!(ran, ["markdown:format"]);
 }
 
 #[test]

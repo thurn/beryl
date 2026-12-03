@@ -1,8 +1,6 @@
 //! Observed reads: a Rust test's hash covers the files its build was observed to read and the
 //! files it opened at run time, with no manifest entry naming them, and no file it did not read.
 
-use std::collections::BTreeSet;
-
 use super::*;
 
 /// A Rust test family whose product names a data file the tests never read, so that it rebuilds
@@ -163,7 +161,6 @@ fn a_change_to_an_included_file_keeps_the_family_in_scope() {
             &tree,
             &families,
             &[changed.to_owned()],
-            &BTreeSet::new(),
         );
         assert_eq!(!affected.is_empty(), in_scope, "{changed}");
     }
@@ -283,7 +280,6 @@ fn a_change_to_an_opened_file_keeps_the_family_in_scope() {
             &tree,
             &families,
             &[changed.to_owned()],
-            &BTreeSet::new(),
         );
         assert_eq!(!affected.is_empty(), in_scope, "{changed}");
     }

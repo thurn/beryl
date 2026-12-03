@@ -209,7 +209,7 @@ impl Verb for CheckVerb {
         let catches = plan::GateCatches::read(&checks, ctx, &tree, changes.paths);
         let among = if read.is_ok() {
             let (among, left_out) =
-                checks.scope_with_deletions(ctx, &tree, &regression, &catches.recent, &mut changes);
+                checks.scope_with_deletions(ctx, &tree, &regression, &mut changes);
             run.out_of_scope = left_out;
             among
         } else {
@@ -379,7 +379,7 @@ fn gate_view(
             .families()
             .filter(|(name, _)| prepared.iter().any(|p| p.family == *name))
             .collect();
-        checks.scope_with_deletions(ctx, tree, &families, &catches.recent, &mut changes);
+        checks.scope_with_deletions(ctx, tree, &families, &mut changes);
     }
     gate_view_of(checks, ctx, tree, prepared, hits, &changes, catches, None)
 }

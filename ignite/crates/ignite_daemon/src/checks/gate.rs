@@ -220,11 +220,11 @@ impl Checks {
         changes.remove_deleted_paths(tree);
         let catches = plan::GateCatches::read(self, ctx, tree, changes.paths);
         let (among, left_out) =
-            self.scope_with_deletions(ctx, tree, &regression, &catches.recent, &mut changes);
+            self.scope_with_deletions(ctx, tree, &regression, &mut changes);
         run.out_of_scope = left_out;
         let scoped: Vec<String> = among.iter().map(|(name, _)| (*name).to_owned()).collect();
         let (among, carried) = match carried {
-            Some(carried) => self.carry(ctx, tree, among, carried, &catches.recent),
+            Some(carried) => self.carry(ctx, tree, among, carried),
             None => (among, Vec::new()),
         };
         run.stage(ctx, "finding the scope", scoping);
@@ -396,13 +396,12 @@ impl Checks {
         tree: &OpenTree,
         among: Vec<(&'a str, &'a Family)>,
         carried: &Carried,
-        recent: &BTreeSet<CheckName>,
     ) -> (Vec<(&'a str, &'a Family)>, Vec<String>) {
         let (judged, new): (Vec<_>, Vec<_>) = among
             .iter()
             .copied()
             .partition(|(name, _)| carried.families.iter().any(|f| f == name));
-        let (touched, untouched) = self.scope(ctx, tree, &judged, &carried.moved, recent);
+        let (touched, untouched) = self.scope(ctx, tree, &judged, &carried.moved);
         let again = among
             .into_iter()
             .filter(|(name, _)| {

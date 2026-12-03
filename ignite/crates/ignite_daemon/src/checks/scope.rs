@@ -12,6 +12,15 @@
 //! declares `digest_inputs`. A family in the always set is treated the same way: it blocks
 //! every landing its inputs touch, so it too is left out when the change touches none of them.
 //!
+//! A recent product catch does not bring its family into scope. The gate runs one check of such
+//! a catch for a change to the area of its culprit (see `plan::GateCatches`), but a check whose
+//! family the change cannot affect has the same inputs, and so the same result, as at the base.
+//! Until 2026-12-03 a catch kept its family in scope whatever the change touched. Every file
+//! directly under `data/` is in one area, `data`, so a landing that changed only a shell script
+//! and the efficiency log built the client and the engine's tests and ran 1,992 Rust tests,
+//! 16 minutes in all. In the week before, 39 landings changed no file that the engine's or the
+//! client's families read and still ran them, about 570 minutes of gates.
+//!
 //! A `nextest` family with no kept listing is judged by its declared inputs too. Its checks
 //! print no inputs of their own: each test reads its package's closure, the family's `inputs`
 //! and its package's `package_inputs`, all declared in the manifest, so the declared inputs
@@ -80,21 +89,17 @@ impl GateChanges<'_> {
 impl Checks {
     /// Splits `families` into those `changed` can affect, in order, and the names of those it
     /// cannot.
-    /// A recent product catch brings its family into scope even if the declared inputs
-    /// of the family are unaffected.
     pub(super) fn scope<'a>(
         &self,
         ctx: &Context,
         tree: &OpenTree,
         families: &[(&'a str, &'a Family)],
         changed: &[String],
-        recent: &BTreeSet<CheckName>,
     ) -> (Vec<(&'a str, &'a Family)>, Vec<String>) {
         self.scope_with_deletions(
             ctx,
             tree,
             families,
-            recent,
             &mut GateChanges {
                 paths: changed,
                 ..GateChanges::default()
@@ -107,12 +112,10 @@ impl Checks {
         ctx: &Context,
         tree: &OpenTree,
         families: &[(&'a str, &'a Family)],
-        recent: &BTreeSet<CheckName>,
         changes: &mut GateChanges<'_>,
     ) -> (Vec<(&'a str, &'a Family)>, Vec<String>) {
         let paths = changes.paths;
         let kept = self.kept_listings(ctx, tree, families);
-        let required: BTreeSet<_> = recent.iter().map(CheckName::family).collect();
         let express_only = ctx
             .config
             .express
@@ -131,9 +134,7 @@ impl Checks {
                 self.note_deleted_inputs(ctx, tree, (name, family), previous, changes);
             }
             let in_scope = match listing {
-                _ if required.contains(name) || changes.deleted_input_families.contains(name) => {
-                    true
-                }
+                _ if changes.deleted_input_families.contains(name) => true,
                 // A family without a kept listing cannot be judged from what its checks
                 // printed. When the express paths cover the whole change, the family's
                 // declared inputs are judged instead, unless it is in the always set, whose

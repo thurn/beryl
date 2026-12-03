@@ -1430,5 +1430,10 @@
     "label": "Remove the client crate line caps and the exact counts in data/client/levels.json (cap allowances, web citations, profile words, protocol literals), with their merge driver and landing recheck. Nearly every change to game_hud, game_play, game_table or app_client had to edit a count there, and parallel changes conflicted on those lines during landing",
     "metric": "bead.lead-minutes",
     "expect": "down"
+  },
+  {
+    "label": "A recent product catch in a change's area no longer keeps its check family in the landing gate's scope when the change touches none of that family's inputs. A landing that changed only tools/cloud/setup.sh and the efficiency log had built the client and the engine's tests and run 1,992 Rust tests, a 16-minute gate",
+    "metric": "bead.lead-minutes",
+    "expect": "down"
   }
 ]
