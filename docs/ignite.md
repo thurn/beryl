@@ -3865,8 +3865,15 @@ The rules for the faults listed above:
   does not count.
 - A ticket in progress is never closed. Its worker gets one comment saying the
   fault cleared.
-- The fault must stay clear for an hour, or a day once it has come back after an
-  automatic close. A pass that sees it again restarts the hour.
+- A new ticket waits 15 minutes (its settle window, set as `defer_until`) before
+  a worker may claim it, and closes as soon as its fault clears in that time.
+  Workers used to claim these tickets within a minute or two and find the fault
+  already gone. A priority 0 ticket, a ticket for incomplete checks (whose filer
+  sets its own wait) and a regression ticket get no window. A sighting that
+  comments on or reopens a ticket does not extend its window.
+- After the window, the fault must stay clear for an hour, or a day once it has
+  come back after an automatic close. A pass that sees it again restarts the
+  hour.
 - The close reason begins "Ignite closed this ticket because its fault cleared"
   and says what showed it.
 - A fault that returns within a week of an automatic close reopens that ticket,

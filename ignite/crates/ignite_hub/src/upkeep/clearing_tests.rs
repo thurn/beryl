@@ -22,7 +22,7 @@ use ignite_store::hub::batch;
 use ignite_store::hub::{self, edges, fleet, listings, results, tickets, tip_rounds, tips};
 
 use super::clearing::{CLOSE_PREFIX, HOLD_SECONDS, RETURNED_HOLD_SECONDS};
-use super::filing::{self, Change, FAULT_KEY, FILERS_KEY, Filing, UPKEEP};
+use super::filing::{self, Change, FAULT_KEY, FILERS_KEY, Filing, SETTLE_SECONDS, UPKEEP};
 use super::platform_wait::PlatformWait;
 use super::signature::Signature;
 use super::tests::{apply, comment_count, create, hold_sources, start, ticket};
@@ -146,6 +146,8 @@ fn a_fault_seen_again_starts_the_hour_over() {
     let mut conn = hub::open_in_memory().unwrap();
     let mut upkeep = Upkeep::new(None).unwrap();
     let (inside, repair) = stuck_epic(&mut conn, &mut upkeep, &clock);
+    // Past the settle window, in which a clear would close the ticket at once.
+    clock.advance(SETTLE_SECONDS);
     apply(
         &mut conn,
         vec![labels(&inside, &[], &["needs:person"])],
@@ -858,4 +860,99 @@ fn turning_off_a_machine_closes_its_waiting_ticket_while_the_tip_still_waits() {
     );
     let reason = ticket(&conn, &waiting[0]).close_reason.unwrap();
     assert!(reason.contains("turned off"), "{reason}");
+}
+
+/// A released report that machine `m-2` has stopped reporting, with sighting `evidence`.
+fn unreachable_m2(evidence: &str) -> Filing {
+    Filing {
+        signature: Signature::of_subject("m-2", "unreachable"),
+        evidence: evidence.to_owned(),
+        fields: TicketFields {
+            title: Some("Machine multivac has not reported".to_owned()),
+            body: Some(format!("Seen in {evidence}.")),
+            ticket_type: Some(TicketType::Bug),
+            priority: Some(1),
+            labels: Some(vec!["fleet".to_owned()]),
+            ..TicketFields::default()
+        },
+        deps: Vec::new(),
+        released: true,
+    }
+}
+
+/// In the week to 2026-12-03 workers claimed 67 of 69 `unreachable` tickets within minutes of
+/// filing and closed each one after finding that the machine had already reported again.
+#[test]
+fn a_new_ticket_closes_as_soon_as_its_fault_clears_inside_its_settle_window() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let mut upkeep = Upkeep::new(None).unwrap();
+    fleet::register(&conn, &machine("m-2", "multivac"), clock.now()).unwrap();
+    clock.advance(600.0);
+    let id = filing::file(&mut conn, UPKEEP, &unreachable_m2("boot-1"), clock.now())
+        .unwrap()
+        .ticket;
+    let until = clock.now().plus_seconds(SETTLE_SECONDS);
+    assert_eq!(ticket(&conn, &id).defer_until, Some(until));
+    clock.advance(60.0);
+    let closed = upkeep.pass(&mut conn, clock.now()).unwrap().tickets_closed;
+    assert!(super::tests::except_silent(&conn, &closed).is_empty());
+
+    // A second sighting inside the window does not push the window back.
+    clock.advance(60.0);
+    let again = filing::file(&mut conn, UPKEEP, &unreachable_m2("boot-2"), clock.now()).unwrap();
+    assert_eq!(again.change, Change::Commented);
+    assert_eq!(ticket(&conn, &id).defer_until, Some(until));
+
+    clock.advance(60.0);
+    fleet::register(&conn, &machine("m-2", "multivac"), clock.now()).unwrap();
+    clock.advance(60.0);
+    let closed = upkeep.pass(&mut conn, clock.now()).unwrap().tickets_closed;
+    assert_eq!(
+        super::tests::except_silent(&conn, &closed),
+        vec![id.clone()]
+    );
+    assert!(clock.now() < until);
+    let reason = ticket(&conn, &id).close_reason.unwrap();
+    assert!(reason.contains("multivac reported"), "{reason}");
+}
+
+#[test]
+fn a_fault_that_holds_past_the_settle_window_waits_out_the_usual_hold() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let mut upkeep = Upkeep::new(None).unwrap();
+    fleet::register(&conn, &machine("m-2", "multivac"), clock.now()).unwrap();
+    clock.advance(600.0);
+    let id = filing::file(&mut conn, UPKEEP, &unreachable_m2("boot-1"), clock.now())
+        .unwrap()
+        .ticket;
+    let closed = passes(&mut conn, &mut upkeep, &clock, SETTLE_SECONDS + 600.0);
+    assert!(super::tests::except_silent(&conn, &closed).is_empty());
+    assert_eq!(ticket(&conn, &id).status, Status::Open);
+
+    fleet::register(&conn, &machine("m-2", "multivac"), clock.now()).unwrap();
+    let closed = passes(&mut conn, &mut upkeep, &clock, HOLD_SECONDS - 600.0);
+    assert!(super::tests::except_silent(&conn, &closed).is_empty());
+    let closed = passes(&mut conn, &mut upkeep, &clock, 1_200.0);
+    assert_eq!(super::tests::except_silent(&conn, &closed), vec![id]);
+}
+
+#[test]
+fn a_priority_0_report_and_a_regression_get_no_settle_window() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let mut urgent = unreachable_m2("boot-1");
+    urgent.fields.priority = Some(0);
+    let id = filing::file(&mut conn, UPKEEP, &urgent, clock.now())
+        .unwrap()
+        .ticket;
+    assert_eq!(ticket(&conn, &id).defer_until, None);
+
+    let mut regression = unreachable_m2("abcd");
+    regression.signature = Signature::of_subject("rust:a", "regression");
+    let id = filing::file(&mut conn, UPKEEP, &regression, clock.now())
+        .unwrap()
+        .ticket;
+    assert_eq!(ticket(&conn, &id).defer_until, None);
 }

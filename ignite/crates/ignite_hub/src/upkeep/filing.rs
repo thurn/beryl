@@ -24,11 +24,12 @@
 //! newest sighting came ([`SIGHTED_KEY`]) and, for a fault that holds checks back, which checks
 //! ([`CHECKS_KEY`]).
 //!
-//! Reports filed by a machine pin the new ticket to that machine unless the filing includes
-//! its own machine pin. Tickets that upkeep files on its own can go to any machine.
+//! Reports filed by a machine pin the new ticket to that machine unless the filing has its own
+//! machine pin. Tickets that upkeep files on its own can go to any machine.
 //!
-//! A ticket starts at `pending_approval` unless its filing marks it as [`Filing::released`].
-//! A later released sighting releases a ticket still waiting for approval.
+//! A ticket whose fault upkeep can see clear waits [`SETTLE_SECONDS`] before it is offered. It
+//! starts at `pending_approval` unless its filing marks it as [`Filing::released`]. A later
+//! released sighting releases a ticket still waiting for approval.
 //!
 //! The lookup and write are fenced by the feed position. If another write changes the feed
 //! between them, the lookup is retried.
@@ -92,6 +93,15 @@ pub const RETURNS_KEY: &str = "ignite_returns";
 
 /// The ticket metadata key that holds since when upkeep has seen the fault clear.
 pub const CLEARED_SINCE_KEY: &str = "ignite_cleared_since";
+
+/// The ticket metadata key that holds when a new ticket's [`SETTLE_SECONDS`] window ends.
+pub const SETTLE_UNTIL_KEY: &str = "ignite_settle_until";
+
+/// How long a new ticket whose fault upkeep can see clear ([`super::clearing_kinds::settle_until`])
+/// waits (`defer_until`) before a worker may claim it; upkeep closes it as soon as the fault
+/// clears. In the week to 2026-12-03 workers claimed 116 `unreachable` and `held` tickets within
+/// minutes and found each fault already gone. A quarter hour covers a restart or a claim release.
+pub const SETTLE_SECONDS: f64 = 900.0;
 
 /// How long after a ticket is closed, by anyone, a report with new evidence reopens it instead
 /// of filing a new one: a week, so a fault that comes and goes keeps one ticket and its history.
@@ -560,6 +570,10 @@ fn create(
         fields.fallback = Some(true);
     }
     let mut metadata = fields.metadata.take().unwrap_or_default();
+    if let Some(until) = super::clearing_kinds::settle_until(filing, &fields, &metadata, now) {
+        fields.defer_until = Some(Some(until));
+        metadata.insert(SETTLE_UNTIL_KEY.to_owned(), Value::from(until.to_string()));
+    }
     metadata.insert(SIGNATURE_KEY.to_owned(), Value::from(key));
     metadata.insert(FAULT_KEY.to_owned(), fault_value(&filing.signature));
     metadata.insert(FILERS_KEY.to_owned(), Value::from(vec![author.actor]));

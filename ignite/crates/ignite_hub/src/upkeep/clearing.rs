@@ -11,6 +11,8 @@
 //! - A ticket in progress gets a comment when its fault first clears.
 //! - A ticket that anyone but its filers commented on, edited or claimed is left alone.
 //!   A release from pending approval does not count.
+//! - A new ticket still in its settle window ([`filing::SETTLE_SECONDS`] after filing, while
+//!   `defer_until` keeps workers from claiming it) closes as soon as its fault clears.
 //! - Otherwise the fault must stay clear for [`HOLD_SECONDS`], or [`RETURNED_HOLD_SECONDS`]
 //!   if it has come back since an automatic close.
 //! - A ticket filed to wait before a worker may claim it (`defer_until`) whose fault clears
@@ -36,7 +38,7 @@ use ignite_store::hub::{fleet, tickets};
 
 use super::clearing_kinds::{self, Fault, Verdict, World};
 use super::filing::{
-    self, AUTO_CLOSED_KEY, CLEARED_SINCE_KEY, FAULT_KEY, FILERS_KEY, RETURNS_KEY,
+    self, AUTO_CLOSED_KEY, CLEARED_SINCE_KEY, FAULT_KEY, FILERS_KEY, RETURNS_KEY, SETTLE_UNTIL_KEY,
     STATUS_BEFORE_KEY, UPKEEP, strings,
 };
 use super::signature::Signature;
@@ -172,7 +174,7 @@ fn act(conn: &mut Connection, ticket: &Ticket, verdict: Verdict, now: Timestamp)
             Ok(false)
         }
         Status::Open | Status::PendingApproval => {
-            if !confirmed {
+            if !confirmed && !settling(ticket, now) {
                 let returned = ticket
                     .metadata
                     .get(RETURNS_KEY)
@@ -230,6 +232,18 @@ fn act(conn: &mut Connection, ticket: &Ticket, verdict: Verdict, now: Timestamp)
         // A deferred or blocked ticket was put there by someone, who decides.
         _ => Ok(false),
     }
+}
+
+/// Whether a ticket is still in its settle window ([`filing::SETTLE_SECONDS`] after filing). A
+/// ticket in it that no worker has claimed closes as soon as its fault clears: the window exists
+/// so that upkeep can close tickets for faults that end by themselves before anyone works on them.
+fn settling(ticket: &Ticket, now: Timestamp) -> bool {
+    ticket
+        .metadata
+        .get(SETTLE_UNTIL_KEY)
+        .and_then(Value::as_str)
+        .and_then(|at| Timestamp::parse(at).ok())
+        .is_some_and(|until| now < until)
 }
 
 /// An update that only sets and unsets metadata.

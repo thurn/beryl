@@ -17,13 +17,15 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
 
 use ignite_core::fleet::{FleetSettings, MachineState};
-use ignite_core::protocol::tickets::{Status, Ticket};
+use ignite_core::protocol::tickets::{Status, Ticket, TicketFields};
 use ignite_core::time::Timestamp;
 use ignite_core::tipround::{OVERHEAD_SHARE, TipRound};
 use ignite_store::Result;
 use ignite_store::hub::{fleet, fleet_settings, machine_replacement, rows, tickets, tip_rounds};
 
-use super::filing::{BLOCKED_TIPS_KEY, CHECKS_KEY, FAULT_KEY, SIGHTED_KEY, strings};
+use super::filing::{
+    BLOCKED_TIPS_KEY, CHECKS_KEY, FAULT_KEY, Filing, SETTLE_SECONDS, SIGHTED_KEY, strings,
+};
 use super::platform_wait::{PlatformWait, WAIT_SCOPE_KEY};
 use super::stuck::{self, StuckNow, TIP_WAIT_SECONDS};
 use super::{justiciar, parse_time, regression_stalls, resource_stalls};
@@ -237,6 +239,56 @@ pub fn verdict(
         rounds_route::CATEGORY => Ok(quick_rounds(&world.rounds, sighted)),
         super::attachments::CATEGORY => super::attachments::verdict(conn, ticket),
         _ => Ok(Verdict::Unwatched),
+    }
+}
+
+/// When a new ticket for this fault may first be claimed, if it should wait
+/// [`SETTLE_SECONDS`] for upkeep to see the fault clear and close it with no worker sent. A
+/// ticket waits when [`verdict`] can show its kind of fault clearing, it is not a priority 0
+/// emergency, and its filing set no wait of its own.
+pub fn settle_until(
+    filing: &Filing,
+    fields: &TicketFields,
+    metadata: &BTreeMap<String, Value>,
+    now: Timestamp,
+) -> Option<Timestamp> {
+    let signature = &filing.signature;
+    let fault = Fault {
+        subject: signature.subject.clone(),
+        category: signature.category.clone(),
+        platform: signature.platform.clone(),
+    };
+    (fields.priority != Some(0) && fields.defer_until.is_none() && settles(&fault, metadata))
+        .then(|| now.plus_seconds(SETTLE_SECONDS))
+}
+
+/// Whether [`verdict`] can show a fault of this kind clearing, for a ticket filed with
+/// `metadata`. It must agree with [`verdict`] on which faults are watched. Faults it leaves out:
+///
+/// - The incomplete-check kinds ([`INCOMPLETE`]): `stuck_incomplete` sets their wait itself, an
+///   hour for checks left unreported and none for a cause that does not go away by itself, such
+///   as a failed build that holds `master` back.
+/// - Regression tickets, settled from verified results by `regressions::settle`, and the
+///   filing-limit and filing-loop tickets: [`verdict`] does not watch them.
+pub fn settles(fault: &Fault, metadata: &BTreeMap<String, Value>) -> bool {
+    let subject = fault.subject.as_str();
+    match fault.category.as_str() {
+        "stuck-epic" | "stuck-cycle" | "held" | "unreachable" => true,
+        category if category == super::silent::CATEGORY || category == rounds_route::CATEGORY => {
+            true
+        }
+        category if category == super::attachments::CATEGORY => {
+            metadata.contains_key(super::attachments::BUDGET_KEY)
+        }
+        category if category == justiciar::LABEL => {
+            subject == justiciar::MASTER_LAG_SUBJECT
+                || resource_stalls::Invariant::from_subject(subject).is_some()
+                || subject
+                    .rsplit_once('@')
+                    .is_some_and(|(name, _)| justiciar::watches(name))
+                || subject.starts_with(justiciar::REGRESSION_STALL_SUBJECT)
+        }
+        _ => false,
     }
 }
 
