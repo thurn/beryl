@@ -119,12 +119,7 @@ fn pieces(view: &PlayerView, input: &HudIn) -> Option<(Element, Element)> {
             let shown = Presentation {
                 view,
                 starting: Some(view.turn.active),
-                coin: profile
-                    .data()
-                    .hud
-                    .opening
-                    .wrapped_hand
-                    .is_none()
+                coin: (profile.data().hud.opening.wrapped_hand.is_none())
                     .then_some(view.turn.active == Side::You),
                 title: &title,
                 note: note(view),

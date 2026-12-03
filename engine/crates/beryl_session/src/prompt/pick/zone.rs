@@ -133,13 +133,7 @@ impl Objects {
                 most
             },
             most,
-            picked: if purpose == Purpose::OpeningHand {
-                takes.iter().copied().map(card).collect()
-            } else if lone {
-                vec![card(takes[0])]
-            } else {
-                Vec::new()
-            },
+            picked: opens_picked(purpose, lone, &takes),
             opens,
             ends,
             confirmed: true,
@@ -154,6 +148,18 @@ impl Objects {
                 .then(|| prompt.words.cancel.clone()),
             may_target: false,
         })
+    }
+}
+
+/// The cards of `takes` a pick from a zone opens with picked: every one for an opening hand's
+/// actions, the lone card a look or a search can take, or none.
+fn opens_picked(purpose: Purpose, lone: bool, takes: &[ObjectId]) -> Vec<Subject> {
+    if purpose == Purpose::OpeningHand {
+        takes.iter().copied().map(card).collect()
+    } else if lone {
+        vec![card(takes[0])]
+    } else {
+        Vec::new()
     }
 }
 
