@@ -68,6 +68,7 @@ pub mod machine_states;
 pub mod machines;
 pub mod missed;
 pub mod offline;
+mod open_holds;
 mod platform_wait;
 mod regression_stalls;
 pub mod regressions;
@@ -95,6 +96,8 @@ mod justiciar_recovery_tests;
 mod justiciar_tests;
 #[cfg(test)]
 mod missed_tests;
+#[cfg(test)]
+mod open_holds_tests;
 #[cfg(test)]
 mod platform_wait_tests;
 #[cfg(test)]
@@ -300,6 +303,7 @@ impl Upkeep {
         keep(filing_limit::file(conn, now).map(|filed| note(&mut report, filed)));
         // After every step that files, so a ticket filed on this pass opens on the same pass.
         keep(source_release::release(conn, now).map(|_| ()));
+        keep(open_holds::drop_assignees(conn, now).map(|_| ()));
         // After every step that files, so a fault seen again on this pass keeps its ticket open.
         keep(clearing::close_cleared(conn, now).map(|closed| report.tickets_closed = closed));
         keep(

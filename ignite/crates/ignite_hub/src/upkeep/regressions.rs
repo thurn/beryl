@@ -293,8 +293,7 @@ fn reopen(
         .then(|| format!("Regression: {}", report.check));
     let mut ops = vec![
         Operation::Reopen { id: ticket.clone() },
-        // The session that closed the ticket is still its assignee, and dispatch
-        // offers no ticket that has one, so without this nobody works it again.
+        // Reopening drops the assignee, so dispatch offers the ticket again.
         // Update the title and body to the check that reopened the ticket so a
         // worker reading `ignite start` or `ignite show` without `--comments` sees
         // the check that still fails rather than an earlier grouped check.
@@ -303,7 +302,6 @@ fn reopen(
             set: Some(TicketFields {
                 title,
                 body: Some(details.clone()),
-                assignee: Some(None),
                 ..TicketFields::default()
             }),
             add_labels: Vec::new(),

@@ -1410,5 +1410,10 @@
     "label": "Upkeep no longer freezes ordinary landings when master is six hours behind staging (`[rules] freeze_landings = false`), so finished product tickets land instead of waiting out the freeze and then waiting again for a new worker; it still files the stall's postmortem, and the master-lag justiciar ticket keeps the recovery",
     "metric": "bead.lead-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Reopening a closed ticket drops its assignee, and upkeep clears the assignee of any reopened ticket that still has one, so a reverted landing reopened by hand is offered to the pool at once instead of waiting, unclaimable, for a person to notice",
+    "metric": "bead.lead-minutes",
+    "expect": "down"
   }
 ]

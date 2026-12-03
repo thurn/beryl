@@ -406,6 +406,9 @@ impl<'a> Run<'a> {
         defer_until: Option<&Timestamp>,
     ) -> Step<OperationResult> {
         let mut changes = Self::opening();
+        if ticket.status == Status::Closed {
+            changes.insert("assignee".to_owned(), Value::Null);
+        }
         if let Some(until) = defer_until {
             changes.insert("defer_until".to_owned(), json!(until));
         }
@@ -652,6 +655,13 @@ impl<'a> Run<'a> {
                 changes.insert("close_reason".to_owned(), Value::Null);
             }
             _ => {}
+        }
+        // A closed ticket keeps the session that closed it as its assignee, and a claim refuses a
+        // ticket that names another session, so reopening it without dropping the assignee left
+        // finished work that no worker could take. Reopening drops it unless the write names one.
+        // A session that defers or reopens a ticket it holds keeps it, so it can still release.
+        if reopening && fields.assignee.is_none() {
+            changes.insert("assignee".to_owned(), Value::Null);
         }
         self.save(ticket, changes)?;
         if changes_epic || reparented {

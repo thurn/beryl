@@ -763,3 +763,45 @@ fn a_pending_epic_with_a_legacy_external_dependency_cannot_be_released() {
     ]));
     assert_eq!(hub.show(epic).ticket.status, Status::Open);
 }
+
+#[test]
+fn reopening_a_closed_ticket_drops_its_assignee_so_another_session_can_claim_it() {
+    let mut hub = Hub::new();
+    let closed = json!({"status": "closed", "assignee": "lander"});
+    let ids = hub.ids(json!([
+        create("Landed", None, closed.clone()),
+        create("Deferred", None, closed.clone()),
+        create("Updated", None, closed),
+        create(
+            "Held",
+            None,
+            json!({"status": "in_progress", "assignee": "holder"})
+        ),
+    ]));
+    let [landed, deferred, updated, held] = [&ids[0], &ids[1], &ids[2], &ids[3]];
+    hub.batch(json!([
+        {"op": "reopen", "id": landed},
+        {"op": "defer", "id": deferred, "until": "2000-01-01T00:00:00Z"},
+        {"op": "update", "id": updated, "set": {"status": "open"}},
+        {"op": "defer", "id": held, "until": "2000-01-01T00:00:00Z"},
+    ]));
+    for id in [landed, deferred, updated] {
+        let ticket = hub.show(id).ticket;
+        assert_eq!(
+            (ticket.status, ticket.assignee),
+            (Status::Open, None),
+            "{id}"
+        );
+    }
+    // The session holding a ticket it defers keeps it, so that it can still release it.
+    assert_eq!(hub.show(held).ticket.assignee.as_deref(), Some("holder"));
+    hub.post_as("next", json!([{"op": "claim", "id": landed}]), json!([]))
+        .unwrap();
+    assert_eq!(hub.show(landed).ticket.assignee.as_deref(), Some("next"));
+    // A reopen that names the assignee keeps it.
+    hub.batch(json!([
+        {"op": "close", "id": updated, "reason": "Done"},
+        {"op": "update", "id": updated, "set": {"status": "open", "assignee": "named"}},
+    ]));
+    assert_eq!(hub.show(updated).ticket.assignee.as_deref(), Some("named"));
+}
