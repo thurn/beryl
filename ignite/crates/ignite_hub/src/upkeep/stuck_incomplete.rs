@@ -88,8 +88,8 @@ pub fn incomplete(
     let family = report.check.family();
     let checks = checks_of(report);
     let cause = cause(report, &checks);
-    let settle = (reason(report) == IncompleteReason::Unreported)
-        .then(|| now.plus_seconds(SETTLE_SECONDS));
+    let settle =
+        (reason(report) == IncompleteReason::Unreported).then(|| now.plus_seconds(SETTLE_SECONDS));
     let labels = [LABEL.to_owned(), format!("check:{family}")];
     let evidence = format!("{}@{}", report.commit, report.machine);
     // The checks this cause holds back: once each has a result again, the cause has cleared
