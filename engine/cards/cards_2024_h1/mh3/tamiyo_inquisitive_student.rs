@@ -235,6 +235,9 @@ pub mod scenarios {
             .library(P0, &[Card::Plains; 6])
             .library(P1, &[Card::Island; 6])
             .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.done_attacking(),
                 advance_to(3, TurnStep::Draw),
                 ME.casts(Card::Brainstorm),
                 Resolve,

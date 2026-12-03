@@ -108,8 +108,6 @@ pub mod scenarios {
                 ME.activates(Card::TormodsCrypt, 0),
                 ME.targets_player(ME),
                 Resolve,
-                Resolve,
-                Resolve,
                 ME.counters(REGENT, CounterKind::PlusOne, 2),
                 ME.pt(REGENT, 5, 5),
             ]),
