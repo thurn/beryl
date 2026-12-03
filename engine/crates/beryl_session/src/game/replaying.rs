@@ -109,7 +109,7 @@ impl<'a> Checks<'a> {
             Some(difference) => Err(SessionError::BadReplay {
                 reason: Msg::error_replay_board_differs(
                     i64::from(board.turn),
-                    difference.to_string(),
+                    difference.clone(),
                 ),
             }),
         }
@@ -153,7 +153,7 @@ impl<'a> Checks<'a> {
                 reason: Msg::error_replay_no_rebuild(
                     reason,
                     i64::from(from.turn),
-                    lingering.to_string(),
+                    lingering.clone(),
                 ),
             });
         }
