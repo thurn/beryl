@@ -4111,10 +4111,10 @@ tiers with the same `[pool.cli]` and `[pool.models]` tables.
   picks the provider up at its next start once the program is installed. The
   daemon reads available memory when it computes worker room and checks for
   memory pressure again after getting a reservation.
-- A machine offers only the providers whose program is installed there, found
-  on `PATH`. The daemon never probes or holds a provider whose program is
-  missing, so a machine without `codex` simply runs no Codex workers instead of
-  filing a justiciar ticket about a fault.
+- A machine offers only the providers whose program is installed there, found on
+  `PATH`. The daemon never probes or holds a provider whose program is missing,
+  so a machine without `codex` simply runs no Codex workers instead of filing a
+  justiciar ticket about a fault.
 - Each new worker gets a session ID, `cli-<app>-<8 hex>`, which every turn
   carries in `IGNITE_SESSION`. The daemon takes the lowest free worker number
   for the provider and stores the worker's ticket, model, effort, turn number

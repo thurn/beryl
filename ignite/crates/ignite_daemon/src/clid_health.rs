@@ -315,7 +315,10 @@ impl Health {
                 program.program
             );
         }
-        if let Err(error) = self.pool.with_database(|conn| cli_slots::end_hold(conn, name)) {
+        if let Err(error) = self
+            .pool
+            .with_database(|conn| cli_slots::end_hold(conn, name))
+        {
             eprintln!("ignite: the {name} CLI hold was not cleared: {error}");
         }
         false
