@@ -1,0 +1,79 @@
+// Generated from the card store by `just card header`: notes go below the end marker.
+//! The Tabernacle at Pendrell Vale
+//! Legendary Land
+//!
+//! All creatures have "At the beginning of your upkeep, destroy this creature unless you pay {1}."
+// End of the generated card header.
+
+use crate::prelude::*;
+
+pub static CARD: CardDef = Printed::TheTabernacleAtPendrellVale
+    .abilities(&[Ability::static_ability(&LayerSpec {
+        affected: permanents(Filter::Types(Types::CREATURE)),
+        condition: None,
+        modifications: &[Modification::grant(0)],
+    })])
+    .grants(&[
+        Ability::triggered(&Trigger::step(TurnStep::Upkeep, Players::You)).effect(&unless_pays(
+            &destroy(this()),
+            you(),
+            ManaCost::generic(1),
+        )),
+    ])
+    .card();
+
+#[cfg(feature = "scenarios")]
+pub mod scenarios {
+    use crate::prelude::*;
+
+    const VALE: &str = Card::TheTabernacleAtPendrellVale;
+    const CREATURE: &str = Prop::Vanilla;
+    const ISLAND: &str = Card::Island;
+
+    pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("declining the payment destroys the creature but not the lands")
+            .at(2, P1, TurnStep::End)
+            .battlefield(P0, &[VALE, CREATURE, ISLAND])
+            .battlefield(P1, &[CREATURE])
+            .actions(&[
+                advance_to(3, TurnStep::Upkeep),
+                Resolve,
+                ME.no(),
+                ME.has(Zone::Graveyard, CREATURE, 1),
+                ME.controls(VALE, 1),
+                ME.controls(ISLAND, 1),
+                THEM.controls(CREATURE, 1),
+            ]),
+        Scenario::new("paying {1} keeps the creature")
+            .at(2, P1, TurnStep::End)
+            .battlefield(P0, &[VALE, CREATURE, ISLAND])
+            .actions(&[
+                advance_to(3, TurnStep::Upkeep),
+                Resolve,
+                ME.yes(),
+                ME.controls(CREATURE, 1),
+                ME.tapped(ISLAND, 1),
+            ]),
+        Scenario::new("an opponent's creature is checked at its controller's upkeep")
+            .at(1, P0, TurnStep::End)
+            .battlefield(P0, &[VALE])
+            .battlefield(P1, &[CREATURE])
+            .actions(&[
+                advance_to(2, TurnStep::Upkeep),
+                Resolve,
+                THEM.has(Zone::Graveyard, CREATURE, 1),
+            ]),
+        Scenario::new("a regeneration shield saves the creature from the destruction")
+            .at(2, P1, TurnStep::End)
+            .battlefield(P0, &[VALE, CREATURE, Card::Plains])
+            .hand(P0, &[Prop::Regeneration])
+            .actions(&[
+                advance_to(3, TurnStep::Upkeep),
+                stack(1),
+                ME.casts(Prop::Regeneration),
+                Resolve,
+                Resolve,
+                ME.controls(CREATURE, 1),
+            ]),
+    ];
+}
