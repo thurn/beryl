@@ -30,15 +30,20 @@ fn a_finished_verb_releases_its_build_reservation_without_starting_a_command() {
     let owner = running(&db, "L-6");
     let waiter = running(&db, "L-7");
     let disk = Arc::new(Disk::default());
-    let manager = Arc::into_inner(fixture("finished-build-owner", false).manager)
+    // A build only waits for disk space while another build runs, since only a running build can
+    // free any. The gated fixture keeps one running until the end of the test.
+    let mut builds = fixture("finished-build-owner", true);
+    let manager = Arc::into_inner(builds.manager)
         .unwrap()
         .with_room(disk.clone());
+    builds.manager = Arc::new(manager);
+    let held = builds.run_a_build_elsewhere();
     let steps = Arc::new(Steps::new(Arc::new(FakeClock::new(T0))));
     let host = Host::with_timing(
         HostParts {
             headless_dispatch: None,
             starter: Starter::new(&runs, None),
-            builds: Arc::new(manager),
+            builds: builds.manager.clone() as Arc<dyn ignite_core::traits::Builds>,
             landing: Arc::new(Landing::default()),
             db: db.clone(),
             steps: steps.clone(),
@@ -115,5 +120,7 @@ fn a_finished_verb_releases_its_build_reservation_without_starting_a_command() {
             .contains("stopped waiting for disk space")
     );
     disk.0.store(true, Ordering::Relaxed);
+    builds.release_builds(2);
     assert!(matches!(result(&second), BuildReply::Built { .. }));
+    assert!(matches!(held.join().unwrap(), BuildResult::Built { .. }));
 }

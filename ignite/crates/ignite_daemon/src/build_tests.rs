@@ -191,6 +191,29 @@ pub(crate) struct Fixture {
     dir: PathBuf,
 }
 
+impl Fixture {
+    /// Starts a build of `fixed`, whose output directory no other product uses, and returns once
+    /// its command runs, for a test that needs a build running beside the ones it asks for. On a
+    /// gated fixture the command runs until the test releases it with [`Self::release_builds`].
+    pub(crate) fn run_a_build_elsewhere(&self) -> thread::JoinHandle<BuildResult> {
+        let mut manifest = (*self.manager.settings.manifest.get()).clone();
+        manifest.products.get_mut("fixed").unwrap().outputs = names(&["fixed-target"]);
+        self.manager.settings.manifest.set(manifest);
+        let running = self.launcher.with(|state| state.active);
+        let manager = Arc::clone(&self.manager);
+        let build = thread::spawn(move || manager.ensure(&tree(), "fixed", &[]));
+        self.launcher.wait_for(|state| state.active > running);
+        build
+    }
+
+    /// Lets `count` more of a gated fixture's build commands finish.
+    pub(crate) fn release_builds(&self, count: usize) {
+        for _ in 0..count {
+            self.launcher.release_one();
+        }
+    }
+}
+
 fn oid(c: char) -> Oid {
     Oid::new(c.to_string().repeat(40)).unwrap()
 }

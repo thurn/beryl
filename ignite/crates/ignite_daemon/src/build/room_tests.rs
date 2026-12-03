@@ -1,5 +1,6 @@
-//! A build waits while the disk has less than [`START_BYTES`] free, instead of starting and failing
-//! with `ENOSPC` partway through.
+//! A build waits while the disk has less than [`START_BYTES`] free and another build is running,
+//! instead of starting and failing with `ENOSPC` partway through. With no build running, nothing
+//! will free space, so it builds at once.
 
 use std::collections::VecDeque;
 
@@ -64,6 +65,13 @@ fn with_room(name: &str, gated: bool, room: &Arc<FakeRoom>) -> Fixture {
     f
 }
 
+/// Starts another build on a gated fixture, reading the disk once with room to spare, and
+/// returns once its command is running.
+fn run_another_build(f: &Fixture, room: &Arc<FakeRoom>) -> thread::JoinHandle<BuildResult> {
+    room.set(&[Some(START_BYTES)]);
+    f.run_a_build_elsewhere()
+}
+
 /// How many pauses one wait between two readings of the free space takes.
 fn pauses_per_reading() -> usize {
     usize::try_from(RECHECK.as_millis() / super::flight::STOP_RECHECK.as_millis()).unwrap()
@@ -71,14 +79,70 @@ fn pauses_per_reading() -> usize {
 
 #[test]
 fn a_build_waits_while_the_disk_is_short_and_starts_once_it_has_room() {
-    let room = FakeRoom::new(&[Some(2), Some(START_BYTES - 1), Some(START_BYTES)]);
-    let f = with_room("room-waits", false, &room);
+    let room = FakeRoom::new(&[]);
+    let f = with_room("room-waits", true, &room);
+    let other = run_another_build(&f, &room);
+    room.set(&[Some(2), Some(START_BYTES - 1), Some(START_BYTES)]);
+    let reads = room.reads();
+    let waiter = {
+        let manager = Arc::clone(&f.manager);
+        thread::spawn(move || manager.ensure(&tree(), "tests", &[]))
+    };
+    f.launcher.wait_for(|state| state.active == 2);
+    f.launcher.release_one();
+    f.launcher.release_one();
+    let result = waiter.join().unwrap();
+    assert!(matches!(result, BuildResult::Built { .. }), "{result:?}");
+    assert!(matches!(other.join().unwrap(), BuildResult::Built { .. }));
+    // Two readings were short, each followed by a wait, and the third had room.
+    assert_eq!(room.reads() - reads, 3);
+    assert_eq!(room.pauses(), 2 * pauses_per_reading());
+    assert_eq!(f.launcher.builds().len(), 2);
+}
+
+/// A cloud container has one tree, whose outputs are under the ceiling and so are never cleaned.
+/// Its disk can stay under half the ceiling for good, and a build that waited for room there
+/// waited until the shell gave up on it.
+#[test]
+fn a_build_with_no_other_build_running_starts_on_a_short_disk() {
+    let room = FakeRoom::new(&[Some(START_BYTES - 1)]);
+    let f = with_room("room-alone", false, &room);
     let result = f.manager.ensure(&tree(), "tests", &[]);
     assert!(matches!(result, BuildResult::Built { .. }), "{result:?}");
-    // Two readings were short, each followed by a wait, and the third had room.
-    assert_eq!(room.reads(), 3);
-    assert_eq!(room.pauses(), 2 * pauses_per_reading());
-    assert_eq!(f.launcher.builds().len(), 1);
+    assert_eq!(room.pauses(), 0);
+}
+
+/// Two builds short of disk space wait for a running build, and once it ends neither counts the
+/// other, still preparing, as a build that could free space.
+#[test]
+fn builds_waiting_for_room_start_once_the_running_build_ends() {
+    let room = FakeRoom::new(&[]);
+    let f = with_room("room-two-waiting", true, &room);
+    let mut manifest = (*f.manager.settings.manifest.get()).clone();
+    manifest
+        .products
+        .get_mut("scripted-compile")
+        .unwrap()
+        .outputs = names(&["script-target"]);
+    f.manager.settings.manifest.set(manifest);
+    let other = run_another_build(&f, &room);
+    room.set(&[Some(1)]);
+    let spawn = |product: &'static str| {
+        let manager = Arc::clone(&f.manager);
+        thread::spawn(move || manager.ensure(&tree(), product, &[]))
+    };
+    let (first, second) = (spawn("tests"), spawn("scripted-compile"));
+    while lock(&f.manager.state).preparing < 2 || room.pauses() == 0 {
+        thread::yield_now();
+    }
+    // Releasing all three lets the running build end and both waiters build once they start.
+    for _ in 0..3 {
+        f.launcher.release_one();
+    }
+    assert!(matches!(other.join().unwrap(), BuildResult::Built { .. }));
+    assert!(matches!(first.join().unwrap(), BuildResult::Built { .. }));
+    assert!(matches!(second.join().unwrap(), BuildResult::Built { .. }));
+    assert_eq!(f.launcher.builds().len(), 3);
 }
 
 #[test]
@@ -110,8 +174,10 @@ fn a_disk_whose_free_space_cannot_be_read_never_holds_a_build() {
 
 #[test]
 fn a_stopped_request_stops_waiting_for_disk_space_and_builds_nothing() {
-    let room = FakeRoom::new(&[Some(1)]);
-    let f = with_room("room-stopped", false, &room);
+    let room = FakeRoom::new(&[]);
+    let f = with_room("room-stopped", true, &room);
+    let other = run_another_build(&f, &room);
+    room.set(&[Some(1)]);
     let steps = crate::steps::Steps::new(Arc::new(ignite_core::time::SystemClock));
     let check = steps.begin(
         crate::steps::Kind::Verb("check".to_owned()),
@@ -134,9 +200,12 @@ fn a_stopped_request_stops_waiting_for_disk_space_and_builds_nothing() {
     };
     let text = fs::read_to_string(output).unwrap();
     assert!(text.contains("stopped waiting for disk space"), "{text}");
-    assert!(f.launcher.builds().is_empty());
+    assert_eq!(f.launcher.builds().len(), 1, "only the other build ran");
+    f.launcher.release_one();
+    assert!(matches!(other.join().unwrap(), BuildResult::Built { .. }));
     // Nothing was remembered as failing, so the next request with room builds.
     room.set(&[Some(START_BYTES)]);
+    f.launcher.release_one();
     let next = f.manager.ensure(&tree(), "tests", &[]);
     assert!(matches!(next, BuildResult::Built { .. }), "{next:?}");
 }

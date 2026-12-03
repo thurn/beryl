@@ -13,7 +13,7 @@ use ignite_core::protocol::host::ExpressBuildStage;
 use ignite_core::traits::{BuildResult, Error, Result};
 
 use super::flight::{FlightGuard, STOP_RECHECK};
-use super::{BuildManager, NOT_STARTED, Plan};
+use super::{BuildManager, NOT_STARTED, Plan, lock};
 use crate::trees::{
     BuildSlot, CommandOwner, SharedCommandLock, Trees, ceiling_bytes, command_lock, volume_space,
 };
@@ -88,6 +88,7 @@ impl BuildManager {
         flight: &FlightGuard<'_>,
         stopped: &dyn Fn() -> bool,
     ) -> std::result::Result<Option<PreparedBuild>, BuildResult> {
+        let _preparing = Preparing::new(self);
         let trees = self
             .tree_control
             .get()
@@ -214,6 +215,12 @@ impl BuildManager {
         Ok(())
     }
 
+    /// Waits while the tree volume has less than half the tree ceiling free, so that a build
+    /// does not start and fail with `ENOSPC` partway through. Only a build command already
+    /// running on this machine can free space, by finishing or by cleaning its tree under the
+    /// ceiling, so the wait lasts only while one runs. A lone machine, such as a cloud container
+    /// with one tree whose outputs are under the ceiling, builds at once instead of waiting for
+    /// space that nothing will free.
     fn wait_for_room(
         &self,
         tree: &TreeId,
@@ -227,6 +234,15 @@ impl BuildManager {
             let Some(free) = probe.available(&root).filter(|free| *free < minimum) else {
                 return Ok(());
             };
+            if !self.a_build_runs() {
+                eprintln!(
+                    "ignite: {tree} builds with {} GB free, under half the tree ceiling ({} GB), \
+                     because no running build could free space",
+                    free / BYTES_PER_GB,
+                    minimum / BYTES_PER_GB
+                );
+                return Ok(());
+            }
             if waiting.is_none() {
                 let reason = format!(
                     "{DISK_WAIT} {} GB free, under half the tree ceiling ({} GB)",
@@ -247,6 +263,32 @@ impl BuildManager {
                 paused += STOP_RECHECK;
             }
         }
+    }
+}
+
+impl BuildManager {
+    /// Whether a build command is running now: a build in flight that is no longer preparing
+    /// its slot and disk space. Express builds run in the verb process and are never in flight.
+    fn a_build_runs(&self) -> bool {
+        let state = lock(&self.state);
+        state.flights.len() > state.preparing
+    }
+}
+
+/// Counts a build as preparing while it waits for a build slot and disk space, so that builds
+/// waiting for each other's space never count each other as running.
+struct Preparing<'a>(&'a BuildManager);
+
+impl<'a> Preparing<'a> {
+    fn new(manager: &'a BuildManager) -> Self {
+        lock(&manager.state).preparing += 1;
+        Self(manager)
+    }
+}
+
+impl Drop for Preparing<'_> {
+    fn drop(&mut self) {
+        lock(&self.0.state).preparing -= 1;
     }
 }
 

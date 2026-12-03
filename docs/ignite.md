@@ -1289,8 +1289,13 @@ Rules for trees:
   when the agent's shell timed out.
 - Before starting a build, the daemon checks free space on the volume holding
   the configured tree root. A build waits while the volume has less than half a
-  tree ceiling available, checking again every ten seconds until there is room
-  or the work is stopped.
+  tree ceiling available and another build command is running, checking again
+  every ten seconds until there is room or the work is stopped. Only a running
+  build can free space, by finishing or by cleaning its tree, so with none
+  running the build starts at once and says how much space it started with. A
+  cloud container has one tree whose outputs stay under the ceiling and are
+  never cleaned, and on 2026-12-03 a landing there waited for space that nothing
+  would free until the session's shell gave up on it.
 - The tree maintenance loop retires ticket trees after they have been free for
   24 hours, keeping the two most recently used free trees as warm donors. It
   removes the worktree, its build directories and its local database row. A

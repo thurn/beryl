@@ -232,6 +232,8 @@ struct State {
     joined: usize,
     /// Requests waiting for an output directory to be free.
     queued: usize,
+    /// Builds in `flights` still waiting for a build slot or disk space (`room`).
+    preparing: usize,
 }
 
 /// Everything a build of one request needs, worked out before any lock is taken.
