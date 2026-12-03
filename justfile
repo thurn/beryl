@@ -102,6 +102,11 @@ video *args:
 bugs *args:
     {{ by }} bugs "$@"
 
+# Publish the app: nightly, promote, hold, unhold, rollback, public, status, check-secrets
+[group('app')]
+publish *args:
+    {{ by }} publish "$@"
+
 # Package the native release app for macOS or Windows
 [group('app')]
 bundle *args:
