@@ -42,10 +42,6 @@ pub enum Input {
     /// The names of the recordings the testing screen lists, sorted. Only a tools build of the
     /// app sends it, so a release build's client has no testing screen to go to.
     Recordings(Vec<String>),
-    /// Whether the host's telemetry has anywhere to send to. The client asks the Analytics
-    /// question only once it has been told that it has; a build made without destinations
-    /// never says so.
-    Telemetry(bool),
     /// The story catalog supplied by the host.
     Stories(Arc<[crate::stories::Source]>),
     /// The bug report asked for with `Request::SaveBug` was written, or why it was not.

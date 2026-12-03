@@ -161,14 +161,10 @@ pub(super) fn start(client: &mut Client, pressed: Pressed) -> Option<KeyResponse
 
 impl Client {
     /// Whether the screen `screen` is shown and takes keys: it is the current screen, and
-    /// neither the settings sheet nor the bug report has taken its place, and the Analytics
-    /// prompt is not waiting for an answer over it.
+    /// neither the settings sheet nor the bug report has taken its place.
     pub(in crate::client) fn screen_shown(&self, screen: Screen) -> bool {
         self.features.screen == screen
-            && !matches!(
-                self.features.sheet,
-                Some(Sheet::Settings | Sheet::Analytics)
-            )
+            && self.features.sheet != Some(Sheet::Settings)
             && !self.bug_hides_screen()
     }
 

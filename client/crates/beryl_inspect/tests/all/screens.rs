@@ -37,7 +37,7 @@ fn every_recording_the_screens_file_names_is_listed() {
         .map(|(name, _)| name)
         .collect();
     let recordings = listed_recordings();
-    assert_eq!(recordings.len(), 11);
+    assert_eq!(recordings.len(), 10);
     for recording in recordings {
         assert!(
             names.contains(&recording),

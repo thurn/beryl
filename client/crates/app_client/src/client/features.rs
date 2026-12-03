@@ -5,7 +5,6 @@ use std::fmt::Debug;
 
 use crate::command::Request;
 use app_screens::performance::FpsMonitor;
-use app_screens::screens::analytics::{AnalyticsSheet, Message as AnalyticsMessage};
 use app_screens::screens::bug_report::{self, BugReport};
 use app_screens::screens::gallery::{self, GalleryScreen};
 use app_screens::screens::settings::{self, SettingsSheet};
@@ -38,7 +37,6 @@ use kit_ui::widgets::{FieldState, Fields};
 
 use super::{Client, SessionCommand};
 
-mod analytics;
 mod hud;
 mod inspect;
 mod keys;
@@ -68,7 +66,6 @@ const REGISTRY: &[Registration] = &[
     Registration::of::<GalleryScreen>("gallery", Placement::Screen(Screen::Gallery)),
     Registration::of::<BugReport>(BUG_REPORT, Placement::Sheet(Sheet::BugReport))
         .keys(&keys::BUG_REPORT_KEYS, keys::bug_report),
-    Registration::of::<AnalyticsSheet>("analytics", Placement::Sheet(Sheet::Analytics)),
     Registration::of::<GameOver>("game-over", Placement::GameOver),
     Registration::floating::<CountFloats>("life-totals"),
     Registration::floating::<PileCounts>("pile-counts"),
@@ -581,14 +578,10 @@ impl Mounted for StartScreen {
     }
 
     fn command(client: &mut Client, command: Self::Command) {
-        let command = match command {
+        client.commands.push_back(match command {
             start::Command::Concede(session) => SessionCommand::Concede(session),
-            start::Command::Start(request) => {
-                client.update_analytics(AnalyticsMessage::MatchChosen(true));
-                SessionCommand::Start(request)
-            }
-        };
-        client.commands.push_back(command);
+            start::Command::Start(request) => SessionCommand::Start(request),
+        });
     }
 
     fn request(client: &mut Client, request: Self::Request) -> bool {

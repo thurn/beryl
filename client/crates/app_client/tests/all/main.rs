@@ -22,7 +22,6 @@ fn reference() -> &'static game_table::table::Layout {
 }
 
 mod ability_printings;
-mod analytics;
 mod avatar_glow;
 mod bug_report;
 mod catalog_scroll;

@@ -15,13 +15,9 @@ impl Client {
     }
 
     /// Whether the table's floats (life totals, pile counts, notices and the gear) show.
-    /// The report keeps drawing the frozen table, and its modal overlay paints over the floats,
-    /// as the Analytics prompt's shade does.
+    /// The report keeps drawing the frozen table, and its modal overlay paints over the floats.
     pub(super) fn table_shown(&self) -> bool {
-        matches!(
-            self.features.sheet,
-            None | Some(Sheet::BugReport | Sheet::Analytics)
-        )
+        self.features.sheet.is_none() || self.bug_open()
     }
 
     /// Whether the prompt's marks and the screen show as the table stands: as they stood when
@@ -50,13 +46,11 @@ impl Client {
         }
     }
 
-    /// Changes the route before the caller composes the new screen. The Analytics prompt
-    /// only closes: no other sheet takes its place before it is answered.
+    /// Changes the route before the caller composes the new screen.
     pub(super) fn change_sheet(&mut self, sheet: Option<Sheet>) -> bool {
         let was = self.bug_open();
         let opening = sheet == Some(Sheet::BugReport);
-        let asking = self.features.sheet == Some(Sheet::Analytics);
-        if (was && opening) || (asking && sheet.is_some()) {
+        if was && opening {
             return false;
         }
         if was {
