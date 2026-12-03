@@ -3,7 +3,9 @@
 //! A session that sets a machine's state gets an end time by default
 //! ([`ignite_core::fleet::SESSION_STATE_HOURS`]), so a mitigation cannot outlive the incident
 //! that called for it. If the reason still holds when the state ends, the escalations that
-//! found it the first time (a slow platform wait, a silent machine) fire again.
+//! found it the first time (a silent machine) fire again. A slow platform wait files no
+//! ticket, so nothing of it fires again; the master-lag alert and the landings freeze watch
+//! the tip instead.
 
 use rusqlite::Connection;
 

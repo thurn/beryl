@@ -23,6 +23,7 @@ use ignite_store::hub::{self, edges, fleet, listings, results, tickets, tip_roun
 
 use super::clearing::{CLOSE_PREFIX, HOLD_SECONDS, RETURNED_HOLD_SECONDS};
 use super::filing::{self, Change, FAULT_KEY, FILERS_KEY, Filing, UPKEEP};
+use super::platform_wait::PlatformWait;
 use super::signature::Signature;
 use super::tests::{apply, comment_count, create, hold_sources, start, ticket};
 use super::{Upkeep, regressions, stuck};
@@ -421,9 +422,32 @@ fn windows_wait(conn: &mut Connection, clock: &FakeClock, name: &str) -> String 
         waited_s: 3_700.0,
         unrunnable: Vec::new(),
     };
-    let filed = stuck::tip_waiting(conn, UPKEEP, &waiting, clock.now()).unwrap();
-    assert_eq!(filed.len(), 1);
-    filed[0].ticket.clone()
+    // Upkeep no longer files a ticket for a slow machine, but one filed under the old
+    // signature before that must still close by itself.
+    assert!(
+        stuck::tip_waiting(conn, UPKEEP, &waiting, clock.now())
+            .unwrap()
+            .is_empty()
+    );
+    let legacy = Filing {
+        signature: Signature::of_subject("m-2", "unreachable"),
+        evidence: "legacy".to_owned(),
+        fields: TicketFields {
+            title: Some("Tip verification has waited an hour on machine cygnus".to_owned()),
+            body: Some("Machine cygnus (m-2) runs windows.".to_owned()),
+            ticket_type: Some(TicketType::Bug),
+            priority: Some(1),
+            labels: Some(vec!["fleet".to_owned()]),
+            needs_os: Some(Some(Os::Windows)),
+            ..TicketFields::default()
+        },
+        deps: Vec::new(),
+        released: false,
+    }
+    .holding_platform_wait(&PlatformWait::from(&waiting));
+    filing::file(conn, UPKEEP, &legacy, clock.now())
+        .unwrap()
+        .ticket
 }
 
 #[test]

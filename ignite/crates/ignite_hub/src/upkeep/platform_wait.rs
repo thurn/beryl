@@ -5,15 +5,11 @@ use serde::{Deserialize, Serialize};
 
 use ignite_core::config::Os;
 use ignite_core::ids::{CheckName, Commit};
-use ignite_core::pins::machine_label;
 use ignite_core::protocol::hub::TipWaiting;
-use ignite_core::protocol::tickets::{TicketFields, TicketType};
 use ignite_core::time::Timestamp;
 use ignite_store::Result;
 use ignite_store::hub::rows;
 
-use super::filing::Filing;
-use super::signature::Signature;
 use super::stuck::{TIP_SLOW_WAIT_SECONDS, TIP_WAIT_SECONDS};
 
 /// The most recent platform wait reported on a ticket. Heartbeats and reports of silence
@@ -38,8 +34,8 @@ pub(super) struct PlatformWait {
     /// kept every name.
     #[serde(default)]
     remaining: usize,
-    /// True when the ticket was filed because total wait time exceeded the slow-progress bound
-    /// even while a machine was still storing results.
+    /// True on tickets filed before slow waits stopped filing tickets, which only tip
+    /// verification or turning the machine off clears. New waits never set it.
     #[serde(default)]
     pub slow: bool,
 }
@@ -60,11 +56,6 @@ impl From<&TipWaiting> for PlatformWait {
 }
 
 impl PlatformWait {
-    pub fn with_slow(mut self, slow: bool) -> Self {
-        self.slow = slow;
-        self
-    }
-
     pub fn remaining(&self) -> usize {
         self.remaining.max(self.checks.len())
     }
@@ -206,60 +197,32 @@ impl PlatformWait {
         )?)
     }
 
-    /// Builds the ticket filing for one machine on the waited platform, either stalled or
-    /// progressing too slowly past [`TIP_SLOW_WAIT_SECONDS`].
-    pub fn machine_filing(
+    /// One hub log line for `machine`, the facts a ticket used to carry about a tip that waits
+    /// on this platform: how long the tip has waited, when the machine last reported and how
+    /// many awaited results it has stored lately. A slow tip is caught by the master-lag
+    /// alert and the landings freeze, so these facts are logged and no ticket is filed.
+    pub fn machine_line(
         &self,
         conn: &Connection,
-        report: &TipWaiting,
         machine: &rows::Machine,
-        waited: &str,
-        listed: &str,
+        waited_s: f64,
         now: Timestamp,
-    ) -> Result<Filing> {
-        let os = report.platform.as_str();
+    ) -> Result<String> {
         let progress = self.progress_summary(conn, machine, now)?;
-        let (title, status) = if self.slow {
-            (
-                format!(
-                    "Tip verification is progressing too slowly on machine {}",
-                    machine.name
-                ),
-                format!(
-                    "Machine {} ({}) runs {os}, last reported at {}, and is still storing \
-                     results, but the wait has passed {:.0} minutes. {progress}",
-                    machine.name,
-                    machine.id,
-                    machine.last_seen,
-                    TIP_SLOW_WAIT_SECONDS / 60.0
-                ),
-            )
+        let slow = if waited_s >= TIP_SLOW_WAIT_SECONDS {
+            ", past the slow-wait bound"
         } else {
-            (
-                format!(
-                    "Tip verification has waited an hour on machine {}",
-                    machine.name
-                ),
-                format!(
-                    "Machine {} ({}) runs {os} and last reported at {}. {progress}",
-                    machine.name, machine.id, machine.last_seen
-                ),
-            )
+            ""
         };
-        Ok(Filing {
-            signature: Signature::of_subject(&machine.id, "unreachable"),
-            evidence: format!("{}@{}", report.commit, machine.last_seen),
-            fields: TicketFields {
-                title: Some(title),
-                body: Some(format!("{waited}\n{status}\n\nchecks:\n- {listed}")),
-                ticket_type: Some(TicketType::Bug),
-                priority: Some(1),
-                labels: Some(vec!["fleet".to_owned(), machine_label(&machine.name)]),
-                needs_os: Some(Some(report.platform)),
-                ..TicketFields::default()
-            },
-            deps: Vec::new(),
-            released: false,
-        })
+        Ok(format!(
+            "ignite hub: tip {} has waited {:.0} minutes{slow} for {} checks; machine {} ({}) \
+             last reported at {}. {progress}",
+            self.commit,
+            waited_s / 60.0,
+            self.platform.as_str(),
+            machine.name,
+            machine.id,
+            machine.last_seen,
+        ))
     }
 }

@@ -172,21 +172,13 @@ fn checks_only_takes_one_tip_repair_with_no_worker_room() {
         unrunnable: Vec::new(),
     };
     let filed = stuck::tip_waiting(&mut conn, UPKEEP, &wait, at(11.0)).unwrap();
-    assert_eq!(filed.len(), 2);
+    // A slow Windows machine files no ticket of its own; the repair the tip waits on is what
+    // a paused machine is offered.
+    assert!(filed.is_empty(), "{filed:?}");
     ask["explain"] = json!(true);
     let (_, repair) = post(&mut conn, "/next", &ask, at(12.0));
     assert_eq!(offered(&repair), Some(ordinary.as_str()), "{repair}");
     assert_eq!(repair["master_blocker"], true);
-    let mut other = free("m-other", &["local_b"]);
-    other["os"] = json!("windows");
-    pause(&mut conn, &json!("m-other"), true);
-    let (_, platform_repair) = post(&mut conn, "/next", &other, at(13.0));
-    assert!(
-        filed
-            .iter()
-            .any(|result| Some(result.ticket.as_str()) == offered(&platform_repair))
-    );
-    assert_eq!(platform_repair["master_blocker"], true);
 }
 
 #[test]

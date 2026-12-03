@@ -5,7 +5,8 @@
 //! - a cache audit whose rerun disagreed with the cache, which also switches off caching for
 //!   that check;
 //! - a tip that has waited an hour for checks that only
-//!   machines of another operating system can run. These hold `master` back, so their tickets
+//!   machines of another operating system can run, when no machine of that system is registered
+//!   or none runs a family it needs. These hold `master` back, so their tickets
 //!   are filed released;
 //! - an epic with open tickets of which none is ready or in progress, nor waits (through any
 //!   chain of dependencies and epics) on a ticket that is. A ready ticket that no machine can
@@ -117,10 +118,10 @@ fn listed_checks(checks: &[CheckName]) -> String {
     listed
 }
 
-/// Files one ticket for each machine running the platform a tip has waited an hour for, or one
-/// saying no such machine is registered, or, when the report names families no machine of the
-/// platform runs, one naming those families. Each of these tickets is filed released,
-/// since the tip holds `master` back. Repairs for checks the tip waits on also become blockers
+/// Files one ticket saying no machine is registered for the platform a tip has waited an hour
+/// for, or, when the report names families no machine of the platform runs, one naming those
+/// families. Each of these tickets is filed released, since the tip holds `master` back. A
+/// platform with machines that are merely slow files nothing and logs a line per machine. Repairs for checks the tip waits on also become blockers
 /// and are released if they still wait for approval ([`filing::release_holding`]).
 pub fn tip_waiting(
     conn: &mut Connection,
@@ -151,15 +152,8 @@ pub fn tip_waiting(
         })
         .collect();
     let scope = PlatformWait::from(report);
-    let working = scope.working_machine(conn, machines.iter(), now)?;
-    let slow = working.is_some() && report.waited_s >= TIP_SLOW_WAIT_SECONDS;
-    let scope = scope.with_slow(slow);
     let filings: Vec<Filing> = if !report.unrunnable.is_empty() {
         vec![unrunnable_filing(report, &listed)]
-    } else if working.is_some() && !slow {
-        // Recent progress within the slow-wait bound is evidence that the round is still moving.
-        // A silent machine gets its ticket from `silent::machines_silent`.
-        Vec::new()
     } else if machines.is_empty() {
         vec![Filing {
             signature: Signature::of_subject(&format!("os:{os}"), "unreachable"),
@@ -180,10 +174,16 @@ pub fn tip_waiting(
             released: false,
         }]
     } else {
-        machines
-            .iter()
-            .map(|machine| scope.machine_filing(conn, report, machine, &waited, &listed, now))
-            .collect::<Result<Vec<_>>>()?
+        // A slow or silent machine is not a ticket: `justiciar::master_lag` and the landings
+        // freeze catch a slow tip, and `silent` files for a machine that stopped reporting.
+        // The facts go to the log, one line per machine.
+        for machine in &machines {
+            eprintln!(
+                "{}",
+                scope.machine_line(conn, machine, report.waited_s, now)?
+            );
+        }
+        Vec::new()
     };
     let mut filed = Vec::with_capacity(filings.len());
     for filing in filings {

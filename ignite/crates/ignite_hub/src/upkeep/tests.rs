@@ -20,7 +20,7 @@ use ignite_core::traits::Clock;
 use ignite_store::hub::batch::{self, BatchOutcome};
 use ignite_store::hub::{self, checks, edges, fleet, results, rows, tickets, tips};
 
-use super::filing::{Change, UPKEEP};
+use super::filing::UPKEEP;
 use super::{Upkeep, backup, regressions, stuck};
 
 /// Sets every automated source's allocation to zero, so the tickets the hub files stay pending
@@ -671,7 +671,7 @@ fn a_tip_that_waits_an_hour_files_no_ticket_for_a_silent_machine_but_silent_does
 }
 
 #[test]
-fn a_tip_waiting_on_another_platform_names_its_machine_on_one_ticket() {
+fn a_tip_waiting_on_another_platform_files_only_when_no_machine_is_registered() {
     let clock = start();
     let mut conn = hub::open_in_memory().unwrap();
     let register = |name: &str, id: &str, os: Os| MachineRegister {
@@ -698,43 +698,17 @@ fn a_tip_waiting_on_another_platform_names_its_machine_on_one_ticket() {
     let none = ticket(&conn, &filed[0].ticket);
     assert!(none.title.contains("No windows machine"));
 
+    // Once a Windows machine is registered, a tip that waits on it files nothing, however long
+    // it waits: the master-lag alert and the landings freeze watch the tip, and the silent
+    // machine ticket covers a machine that stopped reporting.
     fleet::register(&conn, &register("jarvis", "m-1", Os::Macos), clock.now()).unwrap();
     fleet::register(&conn, &register("cygnus", "m-3", Os::Windows), clock.now()).unwrap();
-    let filed = stuck::tip_waiting(&mut conn, UPKEEP, &waiting("abcd"), clock.now()).unwrap();
-    assert_eq!(filed.len(), 1);
-    assert_eq!(filed[0].change, Change::Created);
-    let named = ticket(&conn, &filed[0].ticket);
-    assert!(named.title.contains("cygnus"), "{}", named.title);
-    assert!(named.body.contains("rust:windows_paths") && named.body.contains("abcd"));
-    assert_eq!(named.priority, 1);
-    assert_eq!(named.needs_os, Some(Os::Windows));
-    assert!(named.labels.contains(&"machine:cygnus".to_owned()));
-
-    // A later tip waiting on the same machine adds to its ticket.
-    clock.advance(600.0);
-    let again = stuck::tip_waiting(&mut conn, UPKEEP, &waiting("ef01"), clock.now()).unwrap();
-    assert_eq!(again[0].ticket, filed[0].ticket);
-    assert_ne!(again[0].change, Change::Created);
-
-    // Once cygnus stores a result it is running the tip's checks, so a later tip that waits on
-    // it files nothing.
-    let result = NewResult {
-        key: ResultKey {
-            check: CheckName::new("rust:windows_paths").unwrap(),
-            hash: InputHash::new("a".repeat(64)).unwrap(),
-            platform: Some(Os::Windows),
-        },
-        outcome: Outcome::Pass,
-        machine: MachineId::new("m-3").unwrap(),
-        record: RecordId(1),
-        output: None,
-        cost: ignite_core::protocol::hub::ResultCost::default(),
-        areas: Vec::new(),
-    };
-    clock.advance(60.0);
-    results::store(&mut conn, &[result], clock.now()).unwrap();
-    let busy = stuck::tip_waiting(&mut conn, UPKEEP, &waiting("ab12"), clock.now()).unwrap();
-    assert!(busy.is_empty(), "{busy:?}");
+    for waited in [3_600.0, 7_300.0, 30_000.0] {
+        let mut report = waiting("abcd");
+        report.waited_s = waited;
+        let filed = stuck::tip_waiting(&mut conn, UPKEEP, &report, clock.now()).unwrap();
+        assert!(filed.is_empty(), "{filed:?}");
+    }
 }
 
 #[test]
