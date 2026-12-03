@@ -35,6 +35,7 @@ from . import (
     video,
     vm_host,
     workspace_hack,
+    worker_deploy,
 )
 from .client import cli as client_cli
 
@@ -81,6 +82,7 @@ MODULES: tuple[ModuleType, ...] = (
     system,
     video,
     vm_host,
+    worker_deploy,
     workspace_hack,
 )
 

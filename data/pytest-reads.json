@@ -17,24 +17,6 @@
     "tools/src/beryl_tools/bench.py": [
       "rust-toolchain.toml"
     ],
-    "tools/src/beryl_tools/client/camera.py": [
-      "data/client/camera-fit.json"
-    ],
-    "tools/src/beryl_tools/client/cli.py": [
-      "data/client/corpus.txt"
-    ],
-    "tools/src/beryl_tools/client/frame_profiles.py": [
-      "data/client/frame-calibration.json"
-    ],
-    "tools/src/beryl_tools/client/gate.py": [
-      "data/client/budgets.json"
-    ],
-    "tools/src/beryl_tools/client/motion_film.py": [
-      "data/client/motion-recordings.json"
-    ],
-    "tools/src/beryl_tools/client/tiers.py": [
-      "data/client/frame-rate.json"
-    ],
     "tools/src/beryl_tools/card_crates.py": [
       "engine/cards",
       "engine/crates/beryl_cards/Cargo.toml"
@@ -64,6 +46,24 @@
     ],
     "tools/src/beryl_tools/census.py": [
       "data/census-coverage.json"
+    ],
+    "tools/src/beryl_tools/client/camera.py": [
+      "data/client/camera-fit.json"
+    ],
+    "tools/src/beryl_tools/client/cli.py": [
+      "data/client/corpus.txt"
+    ],
+    "tools/src/beryl_tools/client/frame_profiles.py": [
+      "data/client/frame-calibration.json"
+    ],
+    "tools/src/beryl_tools/client/gate.py": [
+      "data/client/budgets.json"
+    ],
+    "tools/src/beryl_tools/client/motion_film.py": [
+      "data/client/motion-recordings.json"
+    ],
+    "tools/src/beryl_tools/client/tiers.py": [
+      "data/client/frame-rate.json"
     ],
     "tools/src/beryl_tools/conventions.py": [
       "data/arena-motion.json",
@@ -198,6 +198,9 @@
     "tools/src/beryl_tools/vocabulary.py": [
       "engine/crates/beryl_card/src"
     ],
+    "tools/src/beryl_tools/worker_deploy.py": [
+      "tools/worker/intake/worker.mjs"
+    ],
     "tools/src/beryl_tools/workspace_hack.py": [
       "engine/Cargo.lock",
       "engine/Cargo.toml",
@@ -212,8 +215,21 @@
       "engine/crates/beryl_bench/src/family/list.rs",
       "engine/crates/beryl_bench/count-gate.toml"
     ],
-    "tools/tests/test_count_gate_native.py": [
-      "engine/crates/beryl_bench/count-gate.toml"
+    "tools/tests/test_card.py": [
+      "engine/crates/beryl_card/src/effect/build/zones.rs",
+      "engine/crates/beryl_card/src/effect/instruction.rs",
+      "engine/crates/beryl_card/src/target.rs"
+    ],
+    "tools/tests/test_card_header.py": [
+      "engine/cards/cards_1993/lea/counterspell.rs"
+    ],
+    "tools/tests/test_card_store.py": [
+      "data/card-store.tsv"
+    ],
+    "tools/tests/test_cli_build.py": [
+      "ignite/checks/rust.toml",
+      "justfile",
+      "engine/Cargo.toml"
     ],
     "tools/tests/test_client_camera.py": [
       "data/client/profiles/desktop.json"
@@ -253,24 +269,11 @@
     "tools/tests/test_client_profiles.py": [
       "client/Cargo.toml"
     ],
-    "tools/tests/test_card.py": [
-      "engine/crates/beryl_card/src/effect/build/zones.rs",
-      "engine/crates/beryl_card/src/effect/instruction.rs",
-      "engine/crates/beryl_card/src/target.rs"
-    ],
-    "tools/tests/test_card_header.py": [
-      "engine/cards/cards_1993/lea/counterspell.rs"
-    ],
-    "tools/tests/test_card_store.py": [
-      "data/card-store.tsv"
-    ],
-    "tools/tests/test_cli_build.py": [
-      "ignite/checks/rust.toml",
-      "justfile",
-      "engine/Cargo.toml"
-    ],
     "tools/tests/test_cloud_report.py": [
       "tools/tests/fixtures/cloud-session-transcript.jsonl"
+    ],
+    "tools/tests/test_count_gate_native.py": [
+      "engine/crates/beryl_bench/count-gate.toml"
     ],
     "tools/tests/test_draft.py": [
       "tools/tests/fixtures/phase-draft.json"
@@ -310,12 +313,12 @@
     "tools/tests/test_phase_draft.py": [
       "tools/tests/fixtures/phase-draft.json"
     ],
+    "tools/tests/test_worker_js.py": [
+      "tools/worker/intake"
+    ],
     "tools/tests/test_xmage.py": [
       "tools/tests/fixtures/scenario-xmage-paid-onto-stack.json",
       "tools/tests/fixtures/scenarios-xmage.json"
-    ],
-    "tools/tests/test_worker_js.py": [
-      "tools/worker/intake"
     ]
   }
 }

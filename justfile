@@ -102,6 +102,11 @@ video *args:
 bugs *args:
     {{ by }} bugs "$@"
 
+# Deploy the intake Worker and its bucket to Cloudflare: deploy [--dry-run], status
+[group('app')]
+worker *args:
+    {{ by }} worker "$@"
+
 # Publish the app: nightly, promote, hold, unhold, rollback, public, status, check-secrets
 [group('app')]
 publish *args:
