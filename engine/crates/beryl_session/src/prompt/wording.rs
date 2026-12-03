@@ -178,16 +178,6 @@ const NONE: Wording = Wording {
     auto: BLANK,
 };
 
-/// The button under a browser that arranges: a scry, an order of triggers, a mulligan's cards.
-const DONE: Worded = seen(
-    "Done",
-    &[
-        "IHPV6yRaFlk 19:58.0",
-        "UrGalw_f35w 56:30.5",
-        "0VsYGs88NXA 54:21.5",
-    ],
-);
-
 /// A spell copy's player target.
 pub(super) const RETARGET_PLAYER: Worded = seen(
     "Target a player.",

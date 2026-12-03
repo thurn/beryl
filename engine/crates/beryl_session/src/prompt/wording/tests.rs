@@ -8,9 +8,9 @@ use beryl_words::Words;
 
 use super::{
     AIMED, GRAVEYARD_AURA_TARGET, GRAVEYARD_TARGET, Holes, KICKER_OPTIONS, OWN_TARGET, PassLeads,
-    RETARGET_PLAYER, SUBMIT_NONE, Said, Source, TAP_FOR_IMPROVISE, Worded, X_VALUE,
-    ZONES_BROWSER, cancel_word, class_level, counted, end_words, modal_target_title, pass_words,
-    pile_word, ways, zone_tabs,
+    RETARGET_PLAYER, SUBMIT_NONE, Said, Source, TAP_FOR_IMPROVISE, Worded, X_VALUE, ZONES_BROWSER,
+    cancel_word, class_level, counted, end_words, modal_target_title, pass_words, pile_word, ways,
+    zone_tabs,
 };
 use crate::protocol::Step;
 
@@ -179,12 +179,17 @@ fn holes_are_filled_from_the_record_and_the_view() {
 
 /// The English prompt files, `data/words/en-US/prompts*.ftl`.
 fn prompt_files() -> Vec<String> {
-    ["prompts", "prompts-picks", "prompts-candidates", "prompts-purposes"]
-        .map(|name| {
-            beryl_test_files::read_to_string(format!("data/words/en-US/{name}.ftl"))
-                .expect("the English prompt words")
-        })
-        .into()
+    [
+        "prompts",
+        "prompts-picks",
+        "prompts-candidates",
+        "prompts-purposes",
+    ]
+    .map(|name| {
+        beryl_test_files::read_to_string(format!("data/words/en-US/{name}.ftl"))
+            .expect("the English prompt words")
+    })
+    .into()
 }
 
 /// `message` in English.
