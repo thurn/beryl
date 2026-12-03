@@ -820,5 +820,11 @@
     "card": "Nethergoyf",
     "scenario": "Nethergoyf escapes with five card types and exiles only four",
     "gap": "XMage asks for each exiled card as its own target while Beryl ends the pick as soon as the rest are forced, so the exporter has no answer to the extra choices."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Generated",
+    "scenario": "Generated 24",
+    "gap": "The random scenario attacks with Emrakul, the Aeons Torn, and XMage asks the defending player to choose the permanents annihilator sacrifices even when they have no more than that many; the exporter has no answer to that choice."
   }
 ]
