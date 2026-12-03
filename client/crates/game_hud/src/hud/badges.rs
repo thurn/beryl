@@ -106,7 +106,11 @@ pub fn furniture(input: &HudIn<'_>) -> Option<Element> {
             badges.extend(badge(input, Shows::Designation(designation), side, along)?);
             along += 1;
         }
-        for (name, count) in input.played.map(|view| emblems(view, side)).unwrap_or_default() {
+        for (name, count) in input
+            .played
+            .map(|view| emblems(view, side))
+            .unwrap_or_default()
+        {
             badges.extend(badge(input, Shows::Emblem(name, count), side, along)?);
             along += 1;
         }
@@ -209,7 +213,12 @@ fn emblem(input: &HudIn<'_>, face: Option<FaceId>, height: f32, count: usize) ->
     let card = input.profile.card();
     let tall = height - 2.0 * (size::MENU_BORDER + space::S);
     let picture = face.map_or_else(
-        || text("Emblem").style(type_style::TIP).color(color::TEXT).passes(true),
+        || {
+            text("Emblem")
+                .style(type_style::TIP)
+                .color(color::TEXT)
+                .passes(true)
+        },
         |face| {
             let mut element = Element::new(Role::Region)
                 .width(tall * card.width / card.height)
