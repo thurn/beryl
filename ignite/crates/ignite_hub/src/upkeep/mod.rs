@@ -127,7 +127,7 @@ mod tests;
 mod unproven_holds_tests;
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rusqlite::Connection;
 
@@ -143,6 +143,11 @@ pub const BACKUP_SECONDS: f64 = 3_600.0;
 
 /// How long the thread waits between passes.
 pub const PASS_SECONDS: u64 = 60;
+
+/// A step that takes this long is named on standard error. Writers wait at most 20 s for the
+/// write lock (`ignite_store::hub::write_queue::WAIT`), so a step this slow that writes can
+/// make them fail.
+const SLOW_STEP: Duration = Duration::from_secs(2);
 
 /// What one pass did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -243,107 +248,153 @@ impl Upkeep {
         measure: &impl Fn(&Path) -> std::io::Result<DiskSpace>,
     ) -> Result<UpkeepReport> {
         let mut report = UpkeepReport::default();
-        let mut first_error: Option<StoreError> = None;
-        let mut keep = |result: Result<()>| {
-            if let Err(error) = result
-                && first_error.is_none()
-            {
-                first_error = Some(error);
-            }
-        };
-        keep(fleet::lapse(conn, now).map(|lapsed| {
-            report.lapsed_reservations = u32::try_from(lapsed.len()).unwrap_or(u32::MAX);
-        }));
-        keep(machine_states::lapse(conn, now).map(|_| ()));
-        keep(ignite_store::hub::placement_deferrals::prune(conn));
-        keep(offline::release_claims(conn, now).map(|released| report.released_claims = released));
-        keep(offline::release_unheld(conn, now).map(|released| {
-            report.released_claims.extend(released);
-        }));
-        keep(regressions::mark_fixed(conn).map(|fixed| report.regressions_fixed = fixed));
-        keep(flaky::recover_imported(conn, now).map(|restored| report.checks_restored = restored));
-        for result in [
-            invalid_checks::regressions(conn, &self.rules, now),
-            flaky::handle(conn, &self.rules, now),
-        ] {
-            keep(result.map(|remedy| {
-                report.checks_switched_off.extend(remedy.switched_off);
-                note(&mut report, remedy.filed);
-            }));
-        }
-        keep(
-            unproven_holds::switch_off(conn, &self.rules, now)
-                .map(|off| report.checks_switched_off.extend(off)),
+        let mut steps = Steps::new();
+        lapse_and_release(conn, now, &mut steps, &mut report);
+        self.check_remedies(conn, now, &mut steps, &mut report);
+        steps.keep(
+            "silent::machines_silent",
+            silent::machines_silent(conn, now).map(|filed| note(&mut report, filed)),
         );
-        keep(silent::machines_silent(conn, now).map(|filed| note(&mut report, filed)));
-        keep(stuck::stuck_epics(conn, now).map(|filed| note(&mut report, filed)));
-        keep(stuck::release_held(conn, now).map(|released| {
-            report.released_claims.extend(released);
-        }));
-        keep(freeze::pass(conn, &self.rules, now).map(|freeze| {
-            if freeze.lifted {
-                report.landings_frozen = Some(false);
-            } else if freeze.frozen {
-                report.landings_frozen = Some(true);
-            }
-            note(&mut report, freeze.filed);
-        }));
-        keep(justiciar::master_lag(conn, now).map(|filed| note(&mut report, filed)));
-        keep(resource_stalls::file(conn, now).map(|filed| note(&mut report, filed)));
-        keep(schedules::file_due(conn, now).map(|copies| report.tickets_filed.extend(copies)));
+        steps.keep(
+            "stuck::stuck_epics",
+            stuck::stuck_epics(conn, now).map(|filed| note(&mut report, filed)),
+        );
+        steps.keep(
+            "stuck::release_held",
+            stuck::release_held(conn, now).map(|released| {
+                report.released_claims.extend(released);
+            }),
+        );
+        steps.keep(
+            "freeze::pass",
+            freeze::pass(conn, &self.rules, now).map(|freeze| {
+                if freeze.lifted {
+                    report.landings_frozen = Some(false);
+                } else if freeze.frozen {
+                    report.landings_frozen = Some(true);
+                }
+                note(&mut report, freeze.filed);
+            }),
+        );
+        steps.keep(
+            "justiciar::master_lag",
+            justiciar::master_lag(conn, now).map(|filed| note(&mut report, filed)),
+        );
+        steps.keep(
+            "resource_stalls::file",
+            resource_stalls::file(conn, now).map(|filed| note(&mut report, filed)),
+        );
+        steps.keep(
+            "schedules::file_due",
+            schedules::file_due(conn, now).map(|copies| report.tickets_filed.extend(copies)),
+        );
         if let Some(files) = self.attachments.clone()
             && self
                 .last_tidy
                 .is_none_or(|last| now.seconds_since(last) >= attachments::TIDY_SECONDS)
         {
             self.last_tidy = Some(now);
-            keep(attachments::tidy(conn, &files, now).map(|tidied| {
-                report.attachments_removed = tidied.removed;
-                note(&mut report, tidied.filed.into_iter().collect());
-            }));
+            steps.keep(
+                "attachments::tidy",
+                attachments::tidy(conn, &files, now).map(|tidied| {
+                    report.attachments_removed = tidied.removed;
+                    note(&mut report, tidied.filed.into_iter().collect());
+                }),
+            );
         }
         // Listing one directory of a few files is cheap enough for every pass.
         if let Some(files) = &self.artifacts {
             match files.tidy(now) {
                 Ok(deleted) => report.artifacts_deleted = deleted,
-                Err(error) => keep(Err(StoreError::Invalid(format!(
-                    "tidying the build artifacts: {error}"
-                )))),
+                Err(error) => steps.keep(
+                    "artifacts::tidy",
+                    Err(StoreError::Invalid(format!(
+                        "tidying the build artifacts: {error}"
+                    ))),
+                ),
             }
             files.mirror_pending();
         }
-        keep(filing_loops::file(conn, now).map(|filed| note(&mut report, filed)));
-        // After every step that files, so that it counts the tickets filed on this pass.
-        keep(filing_limit::file(conn, now).map(|filed| note(&mut report, filed)));
-        // After every step that files, so a ticket filed on this pass opens on the same pass.
-        keep(source_release::release(conn, now).map(|_| ()));
-        keep(open_holds::drop_assignees(conn, now).map(|_| ()));
-        // After every step that files, so a fault seen again on this pass keeps its ticket open.
-        keep(clearing::close_cleared(conn, now).map(|closed| report.tickets_closed = closed));
-        keep(
-            ignite_store::hub::metrics::delete_expired(conn, now)
-                .map(|deleted| report.metrics_deleted = deleted),
+        steps.keep(
+            "filing_loops::file",
+            filing_loops::file(conn, now).map(|filed| note(&mut report, filed)),
         );
-        keep(ignite_store::hub::machine_snapshots::delete_expired(conn, now).map(|_| ()));
-        keep(ignite_store::hub::listings::prune(conn).map(|_| ()));
-        keep(ignite_store::hub::machine_speeds::refresh(conn, now).map(|_| ()));
-        keep(ignite_store::hub::transcripts::delete_expired(conn, now).map(|_| ()));
-        keep(ignite_store::hub::results::prune(conn, now).map(|_| ()));
-        // After `fleet::lapse`, so a reservation that lapsed on this pass ends its tokens now.
-        keep(ignite_store::hub::cloud_tokens::revoke_unheld(conn, now).map(|_| ()));
-        keep(ignite_store::hub::cloud_tokens::delete_expired(conn, now).map(|_| ()));
+        // After every step that files, so that it counts the tickets filed on this pass.
+        steps.keep(
+            "filing_limit::file",
+            filing_limit::file(conn, now).map(|filed| note(&mut report, filed)),
+        );
+        // After every step that files, so a ticket filed on this pass opens on the same pass.
+        steps.keep(
+            "source_release::release",
+            source_release::release(conn, now).map(|_| ()),
+        );
+        steps.keep(
+            "open_holds::drop_assignees",
+            open_holds::drop_assignees(conn, now).map(|_| ()),
+        );
+        // After every step that files, so a fault seen again on this pass keeps its ticket open.
+        steps.keep(
+            "clearing::close_cleared",
+            clearing::close_cleared(conn, now).map(|closed| report.tickets_closed = closed),
+        );
+        delete_expired(conn, now, &mut steps, &mut report);
+        self.backups(conn, now, &mut steps, &mut report, measure);
+        steps.finish()?;
+        Ok(report)
+    }
+
+    /// The pass's steps that file remedies for invalid regressions and flakes, and switch off
+    /// checks that fail for those reasons or whose holds were never proven.
+    fn check_remedies(
+        &self,
+        conn: &mut Connection,
+        now: Timestamp,
+        steps: &mut Steps,
+        report: &mut UpkeepReport,
+    ) {
+        for result in [
+            invalid_checks::regressions(conn, &self.rules, now),
+            flaky::handle(conn, &self.rules, now),
+        ] {
+            steps.keep(
+                "invalid_checks::regressions and flaky::handle",
+                result.map(|remedy| {
+                    report.checks_switched_off.extend(remedy.switched_off);
+                    note(report, remedy.filed);
+                }),
+            );
+        }
+        steps.keep(
+            "unproven_holds::switch_off",
+            unproven_holds::switch_off(conn, &self.rules, now)
+                .map(|off| report.checks_switched_off.extend(off)),
+        );
+    }
+
+    /// The pass's backup steps: a snapshot and an export when they are due.
+    fn backups(
+        &mut self,
+        conn: &Connection,
+        now: Timestamp,
+        steps: &mut Steps,
+        report: &mut UpkeepReport,
+        measure: &impl Fn(&Path) -> std::io::Result<DiskSpace>,
+    ) {
         if let Some(dir) = self.backups.clone() {
             match backup::remove_abandoned(&dir) {
                 Ok(()) => {
-                    keep(self.backups_due(conn, &dir, now, &mut report, measure));
-                    keep(backup::compress_existing(&dir, measure));
+                    steps.keep(
+                        "backup::snapshot and export",
+                        self.backups_due(conn, &dir, now, report, measure),
+                    );
+                    steps.keep(
+                        "backup::compress_existing",
+                        backup::compress_existing(&dir, measure),
+                    );
                 }
-                Err(error) => keep(Err(error)),
+                Err(error) => steps.keep("backup::remove_abandoned", Err(error)),
             }
-        }
-        match first_error {
-            Some(error) => Err(error),
-            None => Ok(report),
         }
     }
 
@@ -378,6 +429,129 @@ impl Upkeep {
             }
             std::thread::sleep(Duration::from_secs(PASS_SECONDS));
         }
+    }
+}
+
+/// The pass's first steps: reservations and machine states that lapsed, claims released, and
+/// regressions and imported flakes that recovered.
+fn lapse_and_release(
+    conn: &mut Connection,
+    now: Timestamp,
+    steps: &mut Steps,
+    report: &mut UpkeepReport,
+) {
+    steps.keep(
+        "fleet::lapse",
+        fleet::lapse(conn, now).map(|lapsed| {
+            report.lapsed_reservations = u32::try_from(lapsed.len()).unwrap_or(u32::MAX);
+        }),
+    );
+    steps.keep(
+        "machine_states::lapse",
+        machine_states::lapse(conn, now).map(|_| ()),
+    );
+    steps.keep(
+        "placement_deferrals::prune",
+        ignite_store::hub::placement_deferrals::prune(conn),
+    );
+    steps.keep(
+        "offline::release_claims",
+        offline::release_claims(conn, now).map(|released| report.released_claims = released),
+    );
+    steps.keep(
+        "offline::release_unheld",
+        offline::release_unheld(conn, now).map(|released| {
+            report.released_claims.extend(released);
+        }),
+    );
+    steps.keep(
+        "regressions::mark_fixed",
+        regressions::mark_fixed(conn).map(|fixed| report.regressions_fixed = fixed),
+    );
+    steps.keep(
+        "flaky::recover_imported",
+        flaky::recover_imported(conn, now).map(|restored| report.checks_restored = restored),
+    );
+}
+
+/// The pass's steps that delete rows older than any reader needs.
+fn delete_expired(conn: &Connection, now: Timestamp, steps: &mut Steps, report: &mut UpkeepReport) {
+    steps.keep(
+        "metrics::delete_expired",
+        ignite_store::hub::metrics::delete_expired(conn, now)
+            .map(|deleted| report.metrics_deleted = deleted),
+    );
+    steps.keep(
+        "machine_snapshots::delete_expired",
+        ignite_store::hub::machine_snapshots::delete_expired(conn, now).map(|_| ()),
+    );
+    steps.keep(
+        "listings::prune",
+        ignite_store::hub::listings::prune(conn).map(|_| ()),
+    );
+    steps.keep(
+        "machine_speeds::refresh",
+        ignite_store::hub::machine_speeds::refresh(conn, now).map(|_| ()),
+    );
+    steps.keep(
+        "transcripts::delete_expired",
+        ignite_store::hub::transcripts::delete_expired(conn, now).map(|_| ()),
+    );
+    steps.keep(
+        "results::prune",
+        ignite_store::hub::results::prune(conn, now).map(|_| ()),
+    );
+    // After `fleet::lapse`, so a reservation that lapsed on this pass ends its tokens now.
+    steps.keep(
+        "cloud_tokens::revoke_unheld",
+        ignite_store::hub::cloud_tokens::revoke_unheld(conn, now).map(|_| ()),
+    );
+    steps.keep(
+        "cloud_tokens::delete_expired",
+        ignite_store::hub::cloud_tokens::delete_expired(conn, now).map(|_| ()),
+    );
+}
+
+/// The steps of one pass: the first error, and the steps that were slow. Each step runs while
+/// its call to [`Steps::keep`] is built, so the time since the previous call is that step's. A
+/// step that holds the write lock for long makes every other writer wait, so slow steps are
+/// named on standard error.
+struct Steps {
+    last: Instant,
+    slow: Vec<String>,
+    first_error: Option<StoreError>,
+}
+
+impl Steps {
+    fn new() -> Self {
+        Steps {
+            last: Instant::now(),
+            slow: Vec::new(),
+            first_error: None,
+        }
+    }
+
+    /// Records the result of the step `step`, which just ended.
+    fn keep(&mut self, step: &str, result: Result<()>) {
+        let took = self.last.elapsed();
+        self.last = Instant::now();
+        if took >= SLOW_STEP {
+            self.slow
+                .push(format!("{step} {:.1} s", took.as_secs_f64()));
+        }
+        if let Err(error) = result
+            && self.first_error.is_none()
+        {
+            self.first_error = Some(error);
+        }
+    }
+
+    /// Names the slow steps, and returns the first error.
+    fn finish(self) -> Result<()> {
+        if !self.slow.is_empty() {
+            eprintln!("ignite hub upkeep: slow steps: {}", self.slow.join(", "));
+        }
+        self.first_error.map_or(Ok(()), Err)
     }
 }
 

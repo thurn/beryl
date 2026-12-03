@@ -407,7 +407,10 @@ fn answer(shared: &Shared, mut http: tiny_http::Request) {
         let _ = http.respond(reply);
         return;
     }
+    let method = http.method().to_string();
+    let started = Instant::now();
     let response = respond(shared, &mut http, now);
+    log_slow(&format!("{method} {path} ({})", response.status), started);
     let new_records = path.ends_with("/api/records") || path.ends_with("/api/metrics/import");
     let evaluate = new_records && response.status == 200;
     let mut reply = tiny_http::Response::from_data(response.body).with_status_code(response.status);
@@ -482,11 +485,26 @@ fn evaluate_rules(shared: &Shared, now: Timestamp) {
         let Ok(mut conn) = shared.connection() else {
             return;
         };
+        let started = Instant::now();
         if let Err(error) = rules::filing::evaluate_if_due(&mut conn, &shared.rules, now) {
             eprintln!("ignite hub: evaluating the improvement rules failed: {error}");
         }
+        log_slow("evaluating the improvement rules", started);
         shared.give_back(conn);
     });
+}
+
+/// A request or task that takes this long is named on standard error. Writers wait at most 20 s
+/// for SQLite's write lock, so naming what takes this long shows which writer made others fail
+/// with `database is locked`.
+const SLOW_REQUEST: Duration = Duration::from_secs(2);
+
+/// Names `what` on standard error when it took [`SLOW_REQUEST`] or more since `started`.
+fn log_slow(what: &str, started: Instant) {
+    let took = started.elapsed();
+    if took >= SLOW_REQUEST {
+        eprintln!("ignite hub: slow: {what} took {:.1} s", took.as_secs_f64());
+    }
 }
 
 /// When the improvement rules were last tried, locked while an evaluation runs.
