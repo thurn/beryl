@@ -1,0 +1,16 @@
+# Builds the green commit's engine and Ignite target folders and uploads them as
+# cloud-target-<commit>.tar.zst for cloud workers (tools/src/beryl_tools/cloud_pack.py).
+# `by cloud-pack install` copies this to ~/.config/systemd/user/ with the checkout's path in
+# place of @REPO@. It returns at once when the hub already has the pack.
+[Unit]
+Description=Beryl cloud worker build pack
+
+[Service]
+Type=oneshot
+WorkingDirectory=@REPO@
+ExecStart=%h/.local/bin/uv run --quiet --project tools by cloud-pack build
+# The PATH of the ignite-daemon user unit, so `cargo`, `ignite` and `uv` resolve as they do
+# for the daemon's builds.
+Environment="PATH=%h/.local/bin:%h/.cargo/bin:/usr/local/bin:/usr/bin:/bin"
+# A cold build took about 5 minutes for the tests alone; a run past this has hung.
+TimeoutStartSec=3h

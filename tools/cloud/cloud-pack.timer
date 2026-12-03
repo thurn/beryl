@@ -1,0 +1,11 @@
+# Runs cloud-pack.service every 10 minutes, counted from when the last run ended, so a long
+# build is never started twice.
+[Unit]
+Description=Beryl cloud worker build pack, every 10 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=10min
+
+[Install]
+WantedBy=timers.target

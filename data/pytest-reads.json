@@ -65,6 +65,10 @@
     "tools/src/beryl_tools/client/tiers.py": [
       "data/client/frame-rate.json"
     ],
+    "tools/src/beryl_tools/cloud_pack.py": [
+      "ignite.toml",
+      "ignite/checks"
+    ],
     "tools/src/beryl_tools/conventions.py": [
       "data/arena-motion.json",
       "data/ui-conventions.json",
@@ -271,6 +275,9 @@
     ],
     "tools/tests/test_client_profiles.py": [
       "client/Cargo.toml"
+    ],
+    "tools/tests/test_cloud_pack.py": [
+      "tools/cloud/setup.sh"
     ],
     "tools/tests/test_cloud_report.py": [
       "tools/tests/fixtures/cloud-session-transcript.jsonl"
