@@ -298,6 +298,40 @@
     }
   ],
   "Azorius Signet": [],
+  "Batterskull": [
+    {
+      "published_at": "2020-08-07",
+      "hash": "1e6cff424c9b",
+      "untestable": "It needs a response that removes Batterskull while its return ability is on the stack, and no scenario command responds that way."
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "f68a1371d8d6",
+      "untestable": "The Equipment staying behind is the general rule for Equipment whose creature dies; \"Batterskull returns to its owner's hand and its Germ dies\" shows the Germ dying, and no scenario destroys the Germ itself."
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "0e6a42fe5ec1",
+      "scenario": [
+        "Batterskull under Doubling Season attaches to one of two Germs"
+      ]
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "69a87c29b567",
+      "scenario": [
+        "Batterskull arrives with a Germ it is attached to",
+        "Batterskull creates one Germ"
+      ]
+    },
+    {
+      "published_at": "2020-08-07",
+      "hash": "43d5c1813306",
+      "scenario": [
+        "Batterskull equips another creature"
+      ]
+    }
+  ],
   "Benalish Hero": [
     {
       "published_at": "2008-10-01",
@@ -835,6 +869,80 @@
       "published_at": "2023-11-10",
       "hash": "9802dae67ba6",
       "covered": "Replacement::choose_as_enters"
+    }
+  ],
+  "Caves of Chaos Adventurer": [
+    {
+      "published_at": "2022-06-10",
+      "hash": "b0349848228d",
+      "scenario": [
+        "combat damage to the player with the initiative takes it"
+      ]
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "9b47e5a798e1",
+      "scenario": [
+        "attacking after completing a dungeon exiles a card that may be played for free"
+      ]
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "a6ccd649ee06",
+      "covered": "Effect::VentureIntoUndercity"
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "c80dd064fcfb",
+      "scenario": [
+        "combat damage to the player with the initiative takes it"
+      ]
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "3f3cf71f08a0",
+      "scenario": [
+        "combat damage to the player with the initiative takes it",
+        "attacking before completing a dungeon exiles a card that must be paid for"
+      ]
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "76ec0289e837",
+      "scenario": [
+        "attacking before completing a dungeon exiles a card that must be paid for",
+        "attacking after completing a dungeon exiles a card that may be played for free"
+      ]
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "33e56de5eed4",
+      "covered": "Effect::VentureIntoUndercity"
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "e5625ff9fae5",
+      "untestable": "Two-Headed Giant is not a format Beryl plays."
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "e28851a2fedf",
+      "untestable": "Undercity is the only dungeon implemented, so no scenario can show that a venture into Undercity refuses another dungeon."
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "6baa9bfa70db",
+      "untestable": "It needs a player who already has the initiative to take it again, and no implemented card lets a second effect do that in a scenario that Beryl and both oracles can play."
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "22a5656ec8a4",
+      "untestable": "It needs a card that instructs a venture into \"the dungeon\" rather than into Undercity, and none is implemented."
+    },
+    {
+      "published_at": "2022-06-10",
+      "hash": "eaf9c29ba7bc",
+      "untestable": "It is about the player with the initiative leaving the game, which a two-player scenario cannot show without the game ending."
     }
   ],
   "Chains of Mephistopheles": [
@@ -1417,6 +1525,45 @@
         "Emergent Growth cannot force one blocker against menace",
         "Emergent Growth permits additional blockers"
       ]
+    }
+  ],
+  "Emrakul, the Aeons Torn": [
+    {
+      "published_at": "2010-06-15",
+      "hash": "3f94d0d04394",
+      "scenario": [
+        "Annihilator 6 against eight permanents leaves two"
+      ]
+    },
+    {
+      "published_at": "2010-06-15",
+      "hash": "50a045edbeb7",
+      "untestable": "It needs an attack on a planeswalker and no scenario command attacks one."
+    },
+    {
+      "published_at": "2018-12-07",
+      "hash": "ef1c77327806",
+      "scenario": [
+        "Emrakul can't be countered and its cast gives an extra turn"
+      ]
+    },
+    {
+      "published_at": "2018-12-07",
+      "hash": "0ac27e809809",
+      "scenario": [
+        "Emrakul can't be countered and its cast gives an extra turn",
+        "Force of Will targeting Emrakul resolves and does not counter it"
+      ]
+    },
+    {
+      "published_at": "2018-12-07",
+      "hash": "2e58492c978b",
+      "untestable": "It needs a permanent whose enters ability targets, as Banishing Light's does, and none is implemented."
+    },
+    {
+      "published_at": "2018-12-07",
+      "hash": "6988878356f3",
+      "untestable": "It needs a colored Aura put onto the battlefield without being cast, and no scenario shows it for Emrakul."
     }
   ],
   "Entomb": [],
@@ -3395,6 +3542,30 @@
       ]
     }
   ],
+  "Omniscience": [
+    {
+      "published_at": "2018-07-13",
+      "hash": "a8aa4a0d4d85",
+      "untestable": "It needs a spell with {X} in its mana cost to be cast for free, and Omniscience's scenarios use no such card."
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "9b74326418e9",
+      "covered": "RuleChange::cast_without_paying"
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "f52e318780f1",
+      "covered": "RuleChange::cast_without_paying"
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "b665c8871aec",
+      "scenario": [
+        "Omniscience casts a creature spell from hand for free"
+      ]
+    }
+  ],
   "Opalescence": [
     {
       "published_at": "2004-10-04",
@@ -3578,6 +3749,58 @@
     }
   ],
   "Palace Guard": [],
+  "Palace Jailer": [
+    {
+      "published_at": "2021-03-19",
+      "hash": "0f0045c9dd9e",
+      "untestable": "Auras, Equipment and counters leaving with an exiled creature is the ordinary rule for any permanent that changes zones, not something Palace Jailer does. The scenario \"Flickerwisp returns a creature without its counter or attachments\" in Flickerwisp's file shows it for an exile."
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "73c7832abca9",
+      "scenario": [
+        "Palace Jailer exiles a creature and its controller draws at each of their end steps",
+        "An opponent's creature that damages the Jailer's controller returns the exiled creature"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "33473676b59e",
+      "untestable": "It is about a player leaving a multiplayer game. Beryl plays two-player games, and no card implemented lets a player leave while others remain."
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "190e04581f06",
+      "scenario": [
+        "Palace Jailer blinked by Flickerwisp leaves its first creature exiled and exiles another"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "6e2e82de02d0",
+      "scenario": [
+        "Palace Jailer exiles a creature and its controller draws at each of their end steps",
+        "An opponent's creature that damages the Jailer's controller returns the exiled creature"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "e0cf6a260d37",
+      "covered": "Trigger::takes"
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "496954e16af0",
+      "untestable": "The ruling is about which opponent becomes the monarch, and a two-player game has one opponent, so no scenario can tell \"any opponent\" from \"the same opponent\"."
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "d90cb2447fff",
+      "scenario": [
+        "Palace Jailer exiling a token leaves nothing to return"
+      ]
+    }
+  ],
   "Panglacial Wurm": [
     {
       "published_at": "2006-07-15",
@@ -4347,6 +4570,15 @@
       ]
     }
   ],
+  "Sneak Attack": [
+    {
+      "published_at": "2020-08-07",
+      "hash": "7b759bc00b1b",
+      "scenario": [
+        "Sneak Attack does not sacrifice a creature that left and was cast again"
+      ]
+    }
+  ],
   "Solitude": [
     {
       "published_at": "2021-06-18",
@@ -4528,6 +4760,15 @@
       "published_at": "2024-01-12",
       "hash": "9f4d824c4378",
       "covered": "Keywords::CONVOKE"
+    }
+  ],
+  "Stoneforge Mystic": [
+    {
+      "published_at": "2010-03-01",
+      "hash": "5dbc7df069f0",
+      "scenario": [
+        "Stoneforge Mystic puts an Equipment from hand onto the battlefield"
+      ]
     }
   ],
   "Stormchaser's Talent": [

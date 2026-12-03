@@ -73,5 +73,46 @@ pub mod scenarios {
                 ME.controls(Prop::Flier, 1),
                 ME.tapped(Card::Plains, 3),
             ]),
+        // A free spell is still a spell that would cost less than three mana, so Trinisphere
+        // makes it cost {3}.
+        Scenario::new("Omniscience with Trinisphere: a free spell costs three")
+            .interaction(&[Card::Trinisphere])
+            .battlefield(
+                P0,
+                &[
+                    Card::Omniscience,
+                    Card::Trinisphere,
+                    Card::Plains,
+                    Card::Plains,
+                    Card::Plains,
+                ],
+            )
+            .hand(P0, &[Prop::Flier])
+            .actions(&[
+                free(Prop::Flier),
+                Resolve,
+                ME.controls(Prop::Flier, 1),
+                ME.tapped(Card::Plains, 3),
+            ]),
+        // Thalia's tax applies to the free spell: a noncreature spell costs {1}.
+        Scenario::new("Omniscience with Thalia: a free noncreature spell costs one")
+            .interaction(&[Card::ThaliaGuardianOfThraben])
+            .battlefield(
+                P0,
+                &[
+                    Card::Omniscience,
+                    Card::ThaliaGuardianOfThraben,
+                    Card::Plains,
+                    Card::Plains,
+                    Card::Plains,
+                ],
+            )
+            .hand(P0, &[Prop::Artifact])
+            .actions(&[
+                free(Prop::Artifact),
+                Resolve,
+                ME.controls(Prop::Artifact, 1),
+                ME.tapped(Card::Plains, 1),
+            ]),
     ];
 }

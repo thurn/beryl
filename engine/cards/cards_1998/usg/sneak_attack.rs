@@ -104,5 +104,31 @@ pub mod scenarios {
                 Resolve,
                 ME.controls(CREATURE, 1),
             ]),
+        // Griselbrand has haste from Sneak Attack, so it can pay 7 life for seven cards the turn
+        // it arrives, and it is sacrificed at the beginning of the end step.
+        Scenario::new(
+            "Sneak Attack puts Griselbrand: seven cards for 7 life, sacrificed at the end step",
+        )
+        .interaction(&[Card::Griselbrand])
+        .battlefield(P0, &[SNEAK, Card::Mountain])
+        .hand(P0, &[Card::Griselbrand])
+        .library(P0, &[Card::Plains; 8])
+        .actions(&[
+            ME.activates(SNEAK, 0),
+            Resolve,
+            ME.picks_up_to(Card::Griselbrand),
+            ME.controls(Card::Griselbrand, 1),
+            ME.activates(Card::Griselbrand, 0),
+            Resolve,
+            ME.life(13),
+            ME.has_cards(Zone::Hand, 7),
+            advance_to(1, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.done_attacking(),
+            advance_to(1, TurnStep::End),
+            Resolve,
+            ME.has(Zone::Graveyard, Card::Griselbrand, 1),
+            ME.controls(Card::Griselbrand, 0),
+        ]),
     ];
 }

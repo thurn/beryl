@@ -763,5 +763,29 @@ pub mod decks {
                 names::REANIMATE,
             ],
         ),
+        (
+            "player-designations",
+            &[
+                names::PALACE_JAILER,
+                names::CAVES_OF_CHAOS_ADVENTURER,
+                names::FLICKERWISP,
+                names::RAGAVAN_NIMBLE_PILFERER,
+                names::MOTHER_OF_RUNES,
+            ],
+        ),
+        (
+            "put-into-play",
+            &[
+                names::SNEAK_ATTACK,
+                names::EMRAKUL_THE_AEONS_TORN,
+                names::OMNISCIENCE,
+                names::STONEFORGE_MYSTIC,
+                names::BATTERSKULL,
+                names::SHOW_AND_TELL,
+                names::GRISELBRAND,
+                names::SKULLCLAMP,
+                names::TIME_WARP,
+            ],
+        ),
     ];
 }

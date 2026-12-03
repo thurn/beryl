@@ -38,6 +38,7 @@ pub mod scenarios {
     use crate::prelude::*;
 
     const JAILER: &str = Card::PalaceJailer;
+    const SPIRIT_TOKEN: &str = "Spirit Token";
 
     pub const SCENARIOS: &[Scenario] = &[
         // The Jailer exiles the creature and makes its controller the monarch. The monarch
@@ -111,6 +112,73 @@ pub mod scenarios {
                 Resolve,
                 THEM.has_cards(Zone::Hand, 2),
                 ME.has_cards(Zone::Hand, 2),
+            ]),
+        // The exile is not tied to the Jailer: when Flickerwisp blinks the Jailer, the creature
+        // it exiled stays exiled. The Jailer comes back at the next end step with both enters
+        // triggers again, so the opponent's second creature is exiled as well.
+        Scenario::new("Palace Jailer blinked by Flickerwisp leaves its first creature exiled and exiles another")
+            .interaction(&[Card::Flickerwisp])
+            .hand(P0, &[JAILER, Card::Flickerwisp])
+            .battlefield(P0, &[Card::Plains; 7])
+            .battlefield(P1, &[Prop::Vanilla, Prop::Flier])
+            .library(P0, &[Card::Plains; 4])
+            .library(P1, &[Card::Plains; 4])
+            .actions(&[
+                ME.casts(JAILER),
+                Resolve,
+                ME.chooses(DecisionKind::TriggerOrder, JAILER),
+                ME.targets(Prop::Vanilla),
+                Resolve,
+                Resolve,
+                THEM.has(Zone::Exile, Prop::Vanilla, 1),
+                ME.casts(Card::Flickerwisp),
+                Resolve,
+                ME.targets(JAILER),
+                Resolve,
+                ME.controls(JAILER, 0),
+                THEM.has(Zone::Exile, Prop::Vanilla, 1),
+                THEM.controls(Prop::Flier, 1),
+                advance_to(1, TurnStep::PostcombatMain),
+                ME.passes(),
+                ME.chooses(DecisionKind::TriggerOrder, Card::Flickerwisp),
+                Resolve,
+                Resolve,
+                ME.chooses(DecisionKind::TriggerOrder, JAILER),
+                Resolve,
+                Resolve,
+                ME.controls(JAILER, 1),
+                THEM.has(Zone::Exile, Prop::Vanilla, 1),
+                THEM.has(Zone::Exile, Prop::Flier, 1),
+                THEM.controls(Prop::Flier, 0),
+            ]),
+        // A token that is exiled ceases to exist ([CR 111.7]), so nothing is exiled for the
+        // delayed ability to return. The opponent's Staff of the Storyteller makes the token
+        // on their own turn, and the Jailer exiles it on the next one.
+        //
+        // [CR 111.7]: https://yawgatog.com/resources/magic-rules/#R1117
+        Scenario::new("Palace Jailer exiling a token leaves nothing to return")
+            .interaction(&[Card::StaffOfTheStoryteller])
+            .at(2, P1, TurnStep::PrecombatMain)
+            .hand(P0, &[JAILER])
+            .hand(P1, &[Card::StaffOfTheStoryteller])
+            .battlefield(P0, &[Card::Plains; 4])
+            .battlefield(P1, &[Card::Plains; 2])
+            .library(P0, &[Card::Plains; 4])
+            .library(P1, &[Card::Plains; 4])
+            .actions(&[
+                THEM.casts(Card::StaffOfTheStoryteller),
+                Resolve,
+                Resolve,
+                Resolve,
+                THEM.controls(SPIRIT_TOKEN, 1),
+                advance_to(3, TurnStep::PrecombatMain),
+                ME.casts(JAILER),
+                Resolve,
+                ME.chooses(DecisionKind::TriggerOrder, JAILER),
+                Resolve,
+                Resolve,
+                THEM.controls(SPIRIT_TOKEN, 0),
+                THEM.has(Zone::Exile, SPIRIT_TOKEN, 0),
             ]),
     ];
 }

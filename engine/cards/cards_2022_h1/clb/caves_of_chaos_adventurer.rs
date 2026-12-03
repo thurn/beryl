@@ -46,6 +46,7 @@ pub static CARD: CardDef = Printed::CavesOfChaosAdventurer
 pub mod scenarios {
     use crate::prelude::*;
     use crate::tclb::undercity::scenarios as undercity;
+    use crate::tokens::TREASURE_TOKEN;
 
     const ADVENTURER: &str = Card::CavesOfChaosAdventurer;
 
@@ -177,8 +178,92 @@ pub mod scenarios {
                 THEM.has(Zone::Hand, Card::Forest, 1),
             ]);
 
+    /// Ragavan, Nimble Pilferer is the opponent's creature that deals combat damage to the
+    /// player with the initiative. Its controller takes the initiative and ventures into
+    /// the Undercity, and Ragavan's own trigger makes a Treasure and exiles the top card
+    /// of the damaged player's library.
+    const RAGAVAN_HITS: Scenario = Scenario::new(
+        "Ragavan dealing combat damage to the player with the initiative takes it and ventures",
+    )
+    .interaction(&[Card::RagavanNimblePilferer])
+    .hand(P0, &[ADVENTURER])
+    .battlefield(P0, &[Card::Mountain; 4])
+    .library(P0, &[Card::Forest, Card::Island])
+    .battlefield(P1, &[Card::RagavanNimblePilferer])
+    .library(P1, &[Card::Island, Card::Forest, Card::Island])
+    .actions(&[
+        ME.casts(ADVENTURER),
+        Resolve,
+        Resolve,
+        Resolve,
+        Resolve,
+        ME.picks_up_to(Card::Forest),
+        advance_to(2, TurnStep::BeginningOfCombat),
+        THEM.passes(),
+        THEM.attacks_with(Card::RagavanNimblePilferer),
+        ME.answers(DecisionKind::Blocker, Pick::Done),
+        advance_to(2, TurnStep::CombatDamage),
+        stack(2),
+        Resolve,
+        Resolve,
+        Resolve,
+        THEM.picks_up_to(Card::Forest),
+        THEM.has(Zone::Hand, Card::Forest, 1),
+        THEM.controls(TREASURE_TOKEN, 1),
+        ME.life(18),
+    ]);
+
+    /// Mother of Runes gives the blocking creature protection from blue, so the blue attacker
+    /// deals it no combat damage, and nothing is dealt to the player with the initiative: the
+    /// opponent does not take it and so does not venture.
+    const PROTECTED_BLOCK: Scenario =
+        Scenario::new("Mother of Runes protecting the blocker leaves the initiative where it was")
+            .interaction(&[Card::MotherOfRunes])
+            .hand(P0, &[ADVENTURER])
+            .battlefield(
+                P0,
+                &[
+                    Card::Mountain,
+                    Card::Mountain,
+                    Card::Mountain,
+                    Card::Mountain,
+                    Card::MotherOfRunes,
+                ],
+            )
+            .library(P0, &[Card::Forest, Card::Island])
+            .battlefield(P1, &[Prop::Vanilla])
+            .library(P1, &[Card::Island, Card::Forest, Card::Island])
+            .actions(&[
+                ME.casts(ADVENTURER),
+                Resolve,
+                Resolve,
+                Resolve,
+                Resolve,
+                ME.picks_up_to(Card::Forest),
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.done_attacking(),
+                advance_to(2, TurnStep::BeginningOfCombat),
+                THEM.passes(),
+                ME.passes(),
+                THEM.attacks_with(Prop::Vanilla),
+                ME.passes(),
+                ME.chooses(DecisionKind::Blocker, Card::MotherOfRunes),
+                ME.answers(DecisionKind::Blocker, Pick::Done),
+                ME.activates(Card::MotherOfRunes, 0),
+                ME.targets(Card::MotherOfRunes),
+                ME.chooses_color(Colors::BLUE),
+                advance_to(2, TurnStep::EndOfCombat),
+                stack(0),
+                ME.controls(Card::MotherOfRunes, 1),
+                ME.life(20),
+                THEM.has_cards(Zone::Hand, 1),
+            ]);
+
     pub const SCENARIOS: &[Scenario] = &[
         TAKEN_IN_COMBAT,
+        RAGAVAN_HITS,
+        PROTECTED_BLOCK,
         NOT_COMPLETED,
         COMPLETED,
         undercity::ENTRANCE,

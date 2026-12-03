@@ -656,4 +656,37 @@ pub const FAMILIES: &[Family] = &[
             (2, names::SWAMP, names::ISLAND),
         ],
     },
+    // The monarch, the initiative and a dungeon: Palace Jailer, Caves of Chaos Adventurer,
+    // Ragavan, Nimble Pilferer and Mother of Runes. Mountains stand in for Plains so the red
+    // cards can be cast.
+    Family {
+        name: "player-designations",
+        board_groups: &[],
+        swaps: &[
+            (1, names::PALACE_JAILER, names::REPRIEVE),
+            (
+                1,
+                names::CAVES_OF_CHAOS_ADVENTURER,
+                names::CURRENCY_CONVERTER,
+            ),
+            (1, names::RAGAVAN_NIMBLE_PILFERER, names::OUST),
+            (1, names::MOTHER_OF_RUNES, names::PORTABLE_HOLE),
+            (2, names::MOUNTAIN, names::PLAINS),
+        ],
+    },
+    // Permanents that skip their cost and spells cast free: Sneak Attack, Emrakul, the Aeons
+    // Torn, Omniscience, Stoneforge Mystic and Batterskull. A Mountain stands in for a Plains
+    // so Sneak Attack can be cast.
+    Family {
+        name: "put-into-play",
+        board_groups: &[],
+        swaps: &[
+            (1, names::SNEAK_ATTACK, names::REPRIEVE),
+            (1, names::EMRAKUL_THE_AEONS_TORN, names::CURRENCY_CONVERTER),
+            (1, names::OMNISCIENCE, names::OUST),
+            (1, names::STONEFORGE_MYSTIC, names::PORTABLE_HOLE),
+            (1, names::BATTERSKULL, names::STAFF_OF_THE_STORYTELLER),
+            (1, names::MOUNTAIN, names::PLAINS),
+        ],
+    },
 ];

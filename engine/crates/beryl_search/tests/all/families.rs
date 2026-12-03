@@ -565,3 +565,15 @@ fn sagas_and_classes() {
 fn equipment_and_vehicles() {
     family("equipment-and-vehicles");
 }
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
+fn player_designations() {
+    family("player-designations");
+}
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
+fn put_into_play() {
+    family("put-into-play");
+}

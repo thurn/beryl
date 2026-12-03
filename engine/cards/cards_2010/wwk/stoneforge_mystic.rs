@@ -38,6 +38,8 @@ pub static CARD: CardDef = Printed::StoneforgeMystic
 pub mod scenarios {
     use crate::prelude::*;
 
+    use crate::tokens::PHYREXIAN_GERM_TOKEN;
+
     const MYSTIC: &str = Card::StoneforgeMystic;
 
     /// Skullclamp and Leonin Scimitar are Equipment; Oust and the lands are not.
@@ -106,6 +108,43 @@ pub mod scenarios {
                 ME.done_picking(),
                 ME.controls(Card::Skullclamp, 0),
                 ME.has(Zone::Hand, Card::Skullclamp, 1),
+            ]),
+        // Skullclamp's +1/-1 on the Germ with Batterskull's +4/+4 makes a 5/3. When Batterskull
+        // goes back to its owner's hand the Germ is a 1/-1 and dies, which draws two.
+        Scenario::new("Stoneforge Mystic puts Batterskull and Skullclamp on the Germ keep it alive until Batterskull leaves")
+            .interaction(&[Card::Batterskull, Card::Skullclamp])
+            .hand(P0, &[Card::Batterskull])
+            .battlefield(
+                P0,
+                &[
+                    MYSTIC,
+                    Card::Skullclamp,
+                    Card::Plains,
+                    Card::Plains,
+                    Card::Plains,
+                    Card::Plains,
+                    Card::Plains,
+                    Card::Plains,
+                ],
+            )
+            .library(P0, &[Card::Island; 3])
+            .actions(&[
+                ME.activates(MYSTIC, 1),
+                Resolve,
+                ME.picks_up_to(Card::Batterskull),
+                Resolve,
+                ME.controls(Card::Batterskull, 1),
+                ME.token_pt(PHYREXIAN_GERM_TOKEN, 4, 4),
+                ME.activates(Card::Skullclamp, 2),
+                ME.targets(PHYREXIAN_GERM_TOKEN),
+                Resolve,
+                ME.token_pt(PHYREXIAN_GERM_TOKEN, 5, 3),
+                ME.activates(Card::Batterskull, 2),
+                Resolve,
+                ME.has(Zone::Hand, Card::Batterskull, 1),
+                ME.controls(PHYREXIAN_GERM_TOKEN, 0),
+                Resolve,
+                ME.has_cards(Zone::Hand, 3),
             ]),
     ];
 }

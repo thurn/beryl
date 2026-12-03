@@ -128,5 +128,51 @@ pub mod scenarios {
                 ME.has_cards(Zone::Library, 4),
                 ME.has_cards(Zone::Hand, 1),
             ]),
+        // Show and Tell puts Emrakul onto the battlefield without casting it, so its cast
+        // trigger never happens: the next turn is the opponent's, who draws.
+        Scenario::new("Show and Tell with Emrakul gives no extra turn")
+            .interaction(&[Card::ShowAndTell])
+            .hand(P0, &[Card::ShowAndTell, EMRAKUL])
+            .battlefield(P0, &[Card::Island; 3])
+            .actions(&[
+                ME.casts(Card::ShowAndTell),
+                ME.picks_up_to(EMRAKUL),
+                ME.controls(EMRAKUL, 1),
+                advance_to(2, TurnStep::PrecombatMain),
+                ME.has_cards(Zone::Hand, 0),
+                THEM.has_cards(Zone::Hand, 1),
+            ]),
+        // Rest in Peace exiles Emrakul instead of putting it into the graveyard, so its
+        // graveyard trigger does not happen and the library keeps no shuffled-in cards.
+        Scenario::new("Emrakul milled under Rest in Peace is exiled and does not trigger")
+            .interaction(&[Card::MentalNote, Card::RestInPeace])
+            .library(P0, &[EMRAKUL, Card::Plains, Card::Island])
+            .battlefield(P0, &[Card::Island])
+            .battlefield(P1, &[Card::RestInPeace])
+            .hand(P0, &[Card::MentalNote])
+            .actions(&[
+                ME.casts(Card::MentalNote),
+                Resolve,
+                ME.has(Zone::Exile, EMRAKUL, 1),
+                ME.has_cards(Zone::Graveyard, 0),
+                ME.has_cards(Zone::Library, 0),
+                ME.has_cards(Zone::Hand, 1),
+            ]),
+        // Force of Will targets Emrakul and resolves, but "counter target spell" does nothing
+        // to a spell that can't be countered.
+        Scenario::new("Force of Will targeting Emrakul resolves and does not counter it")
+            .interaction(&[Card::ForceOfWill])
+            .battlefield(P0, &[Card::Plains; 15])
+            .hand(P0, &[EMRAKUL])
+            .battlefield(P1, &[Card::Island; 5])
+            .hand(P1, &[Card::ForceOfWill])
+            .actions(&[
+                ME.casts(EMRAKUL),
+                THEM.casts(Card::ForceOfWill),
+                Resolve,
+                THEM.has(Zone::Graveyard, Card::ForceOfWill, 1),
+                Resolve,
+                ME.controls(EMRAKUL, 1),
+            ]),
     ];
 }

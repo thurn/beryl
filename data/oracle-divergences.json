@@ -404,5 +404,12 @@
     "scenario": "Emrakul can't be countered and its cast gives an extra turn",
     "cr": "CR 702.16b (https://yawgatog.com/resources/magic-rules/#R70216b): \"A permanent or player with protection can't be targeted by spells with the stated quality and can't be targeted by abilities from a source with the stated quality.\"",
     "reason": "XMage applies protection to a card on the stack (CardImpl.canBeTargetedBy reads its protection abilities in any zone), so the opponent's Counterspell cannot target Emrakul as a spell."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Emrakul, the Aeons Torn",
+    "scenario": "Force of Will targeting Emrakul resolves and does not counter it",
+    "cr": "CR 702.16b (https://yawgatog.com/resources/magic-rules/#R70216b): \"A permanent or player with protection can't be targeted by spells with the stated quality and can't be targeted by abilities from a source with the stated quality.\"",
+    "reason": "XMage applies protection to a card on the stack (CardImpl.canBeTargetedBy reads its protection abilities in any zone), so the opponent's Force of Will cannot target Emrakul as a spell."
   }
 ]
