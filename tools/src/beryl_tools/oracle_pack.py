@@ -25,6 +25,7 @@ import shlex
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 REPO: Path = Path(__file__).resolve().parents[3]
@@ -80,7 +81,8 @@ def fetch_prebuilt(dest: Path, repo: Path = REPO, url: str | None = None) -> boo
 
     `tools/cloud/setup.sh` downloads the archive too, but within the container's setup budget,
     which the `ignite` build can use up, so a container could start without the oracles. This
-    runs when an oracle check finds them missing, with no budget but the download's own."""
+    runs when an oracle check finds them missing, with no budget but the download's own.
+    """
     if not sys.platform.startswith("linux"):
         return False
     url = url or artifacts_url(repo)
@@ -101,7 +103,15 @@ def fetch_prebuilt(dest: Path, repo: Path = REPO, url: str | None = None) -> boo
             print(f"oracles: the hub has no {name}", file=sys.stderr)
             return False
         unpacked = subprocess.run(
-            ["tar", "--use-compress-program", "zstd -d", "-xf", str(part), "-C", str(dest)],
+            [
+                "tar",
+                "--use-compress-program",
+                "zstd -d",
+                "-xf",
+                str(part),
+                "-C",
+                str(dest),
+            ],
             check=False,
             timeout=600,
         )
@@ -119,6 +129,18 @@ def fetch_prebuilt(dest: Path, repo: Path = REPO, url: str | None = None) -> boo
         file=sys.stderr,
     )
     return True
+
+
+def fetch_missing(dest: Path, ready: Callable[[], bool]) -> None:
+    """[`fetch_prebuilt`] into `dest` unless `ready()` says the oracles are built, so that a
+    cloud container whose setup ran out of time before the download gets them when an oracle
+    check needs them. It holds a lock of its own, not `oracles.locked()`, which some callers
+    already hold, and asks `ready()` again once it has the lock."""
+    from . import system
+
+    with system.file_lock(dest / "fetch.lock", None):
+        if not ready():
+            fetch_prebuilt(dest)
 
 
 def pack_here(out: Path) -> int:

@@ -54,7 +54,16 @@ def test_a_linux_machine_unpacks_the_archive_for_its_key(
     served.mkdir()
     archive = served / oracle_pack.archive_name(repo)
     subprocess.run(
-        ["tar", "--use-compress-program", "zstd", "-cf", str(archive), "-C", str(built), "."],
+        [
+            "tar",
+            "--use-compress-program",
+            "zstd",
+            "-cf",
+            str(archive),
+            "-C",
+            str(built),
+            ".",
+        ],
         check=True,
     )
     cache = tmp_path / "cache"
