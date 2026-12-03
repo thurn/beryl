@@ -25,10 +25,12 @@ mod native;
 use std::path::PathBuf;
 use std::time::Duration;
 
+#[cfg(any(target_os = "macos", windows))]
 use serde::{Deserialize, Serialize};
 
 #[cfg(any(target_os = "macos", windows))]
 pub use self::native::{Watch, serve};
+#[cfg(any(target_os = "macos", windows))]
 use crate::consent::Consent;
 use crate::spool::{Headers, Item};
 use crate::uploader::{Outcome, Sender, outcome};
@@ -45,10 +47,12 @@ pub const FILE_FIELD: &str = "upload_file_minidump";
 pub const CONNECT_DEADLINE: Duration = Duration::from_secs(10);
 
 /// The kind of the one message the app sends the monitor: its [`MonitorState`] as JSON.
+#[cfg(any(target_os = "macos", windows))]
 const STATE_MESSAGE: u32 = 1;
 
 /// What the monitor needs in order to write a dump: where, whether it may, and what headers the
 /// item carries.
+#[cfg(any(target_os = "macos", windows))]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct MonitorState {
     data: PathBuf,
@@ -59,6 +63,7 @@ struct MonitorState {
     headers: Headers,
 }
 
+#[cfg(any(target_os = "macos", windows))]
 impl MonitorState {
     fn consent(&self) -> Consent {
         Consent {
@@ -100,6 +105,7 @@ impl Telemetry {
     }
 
     /// The monitor's state as of now.
+    #[cfg(any(target_os = "macos", windows))]
     fn monitor_state(&self) -> MonitorState {
         let consent = self.consent();
         MonitorState {

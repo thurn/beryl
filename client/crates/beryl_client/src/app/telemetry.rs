@@ -319,16 +319,21 @@ impl Hooks {
     }
 
     #[cfg(not(any(target_os = "macos", windows)))]
+    #[expect(clippy::unused_self, reason = "no monitor of native crashes runs here")]
     fn watch_native_crashes(&mut self) {}
 
     /// Tells the monitor of native crashes what changed: the consent, the install id or the
     /// common properties.
+    #[cfg(any(target_os = "macos", windows))]
     fn update_native(&self) {
-        #[cfg(any(target_os = "macos", windows))]
         if let (Some(native), Some(telemetry)) = (&self.native, &self.telemetry) {
             native.update(telemetry);
         }
     }
+
+    #[cfg(not(any(target_os = "macos", windows)))]
+    #[expect(clippy::unused_self, reason = "no monitor of native crashes runs here")]
+    fn update_native(&self) {}
 
     /// A phone's live game's telemetry, over its data folder `data`, with the switches in the
     /// settings saved there. A stand-in game, which an agent plays, has none.
