@@ -159,7 +159,11 @@ mod tests {
         register(&mut conn, "m-new", "cygnus", 20.0);
         let reply = get(&mut conn, "GET");
         let versions: FleetVersions = serde_json::from_slice(&reply.body).unwrap();
-        let ids: Vec<_> = versions.machines.iter().map(|m| m.machine.as_str()).collect();
+        let ids: Vec<_> = versions
+            .machines
+            .iter()
+            .map(|m| m.machine.as_str())
+            .collect();
         assert_eq!(ids, ["m-new"]);
     }
 }
