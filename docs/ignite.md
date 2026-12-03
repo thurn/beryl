@@ -4167,7 +4167,9 @@ setup script, can download them.
   such as `{ cloud-target = 2 }`. After an upload of that kind is stored, the
   oldest artifacts of the kind past the count are deleted with their markers.
   This keeps `cloud-target` packs, which are over a gigabyte each, from filling
-  the budget.
+  the budget. The budget check does not count the artifacts an upload will
+  replace this way, so a new pack is not refused for the space its predecessors
+  hold; they are deleted only once it is stored.
 - **Mirror.** `[hub.mirror]` gives a public `url` and a `command`
   (`tools/cloud/r2_put.sh {file} {name}`, resolved against the hub's repository
   checkout). After an upload is stored, and at every upkeep pass for each

@@ -112,21 +112,48 @@ impl ArtifactFiles {
         Ok(())
     }
 
-    /// Deletes the oldest artifacts of `kind` past what `[hub] artifact_keep` allows.
-    fn keep_newest(&self, kind: &str) -> io::Result<()> {
-        let Some(keep) = self.keep.get(kind) else {
-            return Ok(());
-        };
+    /// The artifacts of `kind` past the newest `keep` that `[hub] artifact_keep` allows, other
+    /// than `except`, oldest last. Empty for a kind the setting does not name.
+    fn past_keep(&self, kind: &str, keep: usize, except: &str) -> io::Result<Vec<String>> {
+        if !self.keep.contains_key(kind) {
+            return Ok(Vec::new());
+        }
         let mut artifacts: Vec<Artifact> = self
             .list()?
             .into_iter()
             .filter(|artifact| artifact_kind(&artifact.name) == Some(kind))
+            .filter(|artifact| artifact.name != except)
             .collect();
         artifacts.sort_by(|a, b| (b.modified, &b.name).cmp(&(a.modified, &a.name)));
-        for artifact in artifacts.into_iter().skip(*keep as usize) {
-            self.remove(&artifact.name)?;
+        Ok(artifacts
+            .into_iter()
+            .skip(keep)
+            .map(|artifact| artifact.name)
+            .collect())
+    }
+
+    /// Deletes the oldest artifacts of `kind` past what `[hub] artifact_keep` allows.
+    fn keep_newest(&self, kind: &str) -> io::Result<()> {
+        let keep = self.keep.get(kind).map_or(0, |keep| *keep as usize);
+        for name in self.past_keep(kind, keep, "")? {
+            self.remove(&name)?;
         }
         Ok(())
+    }
+
+    /// The artifacts that storing `name` will make [`Self::keep_newest`] delete: those of its
+    /// kind past the newest `keep - 1`, since the upload becomes the newest. The budget does
+    /// not count them. On 2026-12-03 a third `cloud-target` pack was refused as over the
+    /// budget, although `artifact_keep = { cloud-target = 2 }` would have deleted the oldest
+    /// once it was stored, so the newest pack on the hub fell behind the green commit. They
+    /// are deleted only after the upload is stored, so a failed upload loses nothing, and the
+    /// directory may pass the budget by them while it runs.
+    fn replaced_by(&self, name: &str) -> io::Result<Vec<String>> {
+        let Some(kind) = artifact_kind(name) else {
+            return Ok(Vec::new());
+        };
+        let keep = self.keep.get(kind).map_or(0, |keep| *keep as usize);
+        self.past_keep(kind, keep.saturating_sub(1), name)
     }
 
     /// The artifacts of the hub whose database is `database`: `artifacts/` in the same directory.
@@ -149,10 +176,11 @@ impl ArtifactFiles {
         length: Option<u64>,
     ) -> Result<u64, Refused> {
         // Uploads in flight count too, so two at once cannot both take the last of the room.
+        let replaced = self.replaced_by(name)?;
         let others: u64 = self
             .entries()?
             .iter()
-            .filter(|artifact| artifact.name != name)
+            .filter(|artifact| artifact.name != name && !replaced.contains(&artifact.name))
             .map(|artifact| artifact.bytes)
             .sum();
         let room = self.budget.saturating_sub(others);

@@ -389,3 +389,36 @@ fn artifact_keep_deletes_the_oldest_of_a_kind_with_its_marker() {
     );
     let _ = fs::remove_dir_all(dir);
 }
+
+#[test]
+fn an_upload_that_artifact_keep_makes_room_for_is_not_refused() {
+    let dir = temp("keep-budget");
+    let files = ArtifactFiles::new(dir.clone(), 10)
+        .with_keep(BTreeMap::from([("cloud-target".to_owned(), 2)]));
+    let start = SystemTime::UNIX_EPOCH + Duration::from_hours(400_000);
+    for (minutes, key) in [(1, "a"), (2, "b")] {
+        let name = format!("cloud-target-{key}.tar.zst");
+        files.write(&name, &mut &b"1234"[..], Some(4)).unwrap();
+        fs::File::options()
+            .append(true)
+            .open(dir.join(&name))
+            .unwrap()
+            .set_modified(start + Duration::from_mins(minutes))
+            .unwrap();
+    }
+    // 8 of 10 bytes are used, but the keep rule deletes `a` once `c` is stored, so the
+    // upload needs only `b`'s 4 bytes beside it.
+    files
+        .write("cloud-target-c.tar.zst", &mut &b"123456"[..], Some(6))
+        .unwrap();
+    // A kind without a keep rule still counts every other artifact.
+    let other = files.write("oracles-z.tar.zst", &mut &b"1"[..], Some(1));
+    assert!(matches!(other, Err(Refused::Full(_))), "{other:?}");
+    let mut names: Vec<String> = fs::read_dir(&dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["cloud-target-b.tar.zst", "cloud-target-c.tar.zst"]);
+    let _ = fs::remove_dir_all(dir);
+}
