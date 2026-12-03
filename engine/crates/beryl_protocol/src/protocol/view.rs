@@ -7,8 +7,9 @@ use serde::{Deserialize, Serialize};
 use crate::card_records::PrintingIx;
 
 use super::{
-    CardType, Counter, DecisionView, Declaration, FaceName, GameEvent, Keyword, ManualAbility,
-    NamedCounter, OutcomeView, RowName, Step, StopsSetting, TableView, ZoneName,
+    CardType, CompanionView, Counter, DecisionView, Declaration, DungeonView, FaceName, GameEvent,
+    Keyword, ManualAbility, NamedCounter, OutcomeView, PlayerDesignation, RowName, Step,
+    StopsSetting, TableView, ZoneName,
 };
 
 /// An object on the wire: its public slot, the number a [`Subject::Object`](crate::script::Subject) and an
@@ -342,51 +343,6 @@ pub struct PlayerState {
     pub completed_dungeons: u8,
 }
 
-/// A dungeon a player has in the command zone (CR 309.2b): its rooms and the one their
-/// venture marker is on.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DungeonView {
-    /// The dungeon card's name.
-    pub name: String,
-    /// The rooms' names, topmost first.
-    pub rooms: Vec<String>,
-    /// The room the venture marker is on, by its place in `rooms`.
-    pub room: u8,
-}
-
-/// Public information about a player's revealed companion.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CompanionView {
-    pub name: String,
-    /// The current priority decision offers the special action to this player.
-    pub can_pay: bool,
-}
-
-/// A public rule effect shown on a player.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum PlayerDesignation {
-    ProtectionFromEverything,
-    /// The player is the monarch.
-    Monarch,
-    /// The player has the initiative.
-    Initiative,
-}
-
-impl PlayerDesignation {
-    /// The title displayed when inspecting this effect.
-    #[must_use]
-    pub const fn title(self) -> &'static str {
-        match self {
-            Self::ProtectionFromEverything => "Protection from Everything",
-            Self::Monarch => "The Monarch",
-            Self::Initiative => "The Initiative",
-        }
-    }
-}
-
 /// Mana by type.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -493,6 +449,11 @@ pub struct ObjectView {
     /// Live counts for conditional abilities, shown only when the player inspects the object.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub condition_progress: Vec<ConditionProgress>,
+    /// In its owner's hand, told only to its owner: what casting it would cost now in `{...}`
+    /// notation, when cost reductions or increases (CR 601.2f) make that differ from its mana
+    /// cost, as affinity for artifacts does. The card in hand shows it in place of the printed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost: Option<String>,
     /// On the battlefield: its face up has a mana ability ([CR 605.1a]): "An activated ability
     /// is a mana ability if it meets all of the following criteria", one of which is that "it
     /// could add mana to a player’s mana pool when it resolves", as a mana rock's or a

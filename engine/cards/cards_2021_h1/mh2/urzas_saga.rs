@@ -92,6 +92,57 @@ pub mod scenarios {
                 ME.token_pt(CONSTRUCT, 1, 1),
                 ME.pt(Prop::Vanilla, 2, 1),
             ]),
+        // After chapter II the untapped Saga has both abilities it gained. Its mana ability is
+        // activated while a cost is paid, so with priority the Construct ability is the one
+        // offered.
+        Scenario::new("Urza's Saga offers its Construct ability after chapter II")
+            .hand(P0, &[SAGA])
+            .battlefield(P0, &[Card::Mountain, Card::Mountain, Prop::Vanilla])
+            .library(P0, &[Prop::Vanilla; 4])
+            .actions(&[
+                ME.plays(SAGA),
+                stack(1),
+                Resolve,
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.done_attacking(),
+                advance_to(3, TurnStep::Draw),
+                ME.passes(),
+                ME.counters(SAGA, CounterKind::Lore, 2),
+                ME.deciding(DecisionKind::Priority, 2),
+            ]),
+        // After chapter II the Saga has two abilities to choose between. The Construct counts
+        // itself and Mox Opal, grows as Lion's Eye Diamond enters, and shrinks back as the
+        // Diamond is sacrificed: the client shows each change on the token's plaque.
+        Scenario::new(
+            "Urza's Saga makes a Construct that grows and shrinks as artifacts come and go",
+        )
+        .interaction(&[Card::MoxOpal, Card::LionsEyeDiamond])
+        .hand(P0, &[SAGA, Card::MoxOpal, Card::LionsEyeDiamond])
+        .battlefield(P0, &[Card::Mountain, Card::Mountain, Prop::Vanilla])
+        .actions(&[
+            ME.plays(SAGA),
+            stack(1),
+            Resolve,
+            advance_to(1, TurnStep::BeginningOfCombat),
+            ME.passes(),
+            ME.done_attacking(),
+            advance_to(3, TurnStep::Draw),
+            ME.passes(),
+            ME.counters(SAGA, CounterKind::Lore, 2),
+            ME.casts(Card::MoxOpal),
+            Resolve,
+            Action::activate_granted(P0, SAGA, 1),
+            Resolve,
+            ME.token_pt(CONSTRUCT, 2, 2),
+            ME.casts(Card::LionsEyeDiamond),
+            Resolve,
+            ME.token_pt(CONSTRUCT, 3, 3),
+            ME.activates(Card::LionsEyeDiamond, 0),
+            ME.chooses_color(Colors::RED),
+            ME.has(Zone::Graveyard, Card::LionsEyeDiamond, 1),
+            ME.token_pt(CONSTRUCT, 2, 2),
+        ]),
         Scenario::new(
             "Urza's Saga fetches an artifact with mana cost zero or one, then is sacrificed",
         )

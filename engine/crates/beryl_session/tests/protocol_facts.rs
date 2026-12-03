@@ -469,3 +469,47 @@ fn both_seats_see_the_dungeon_and_the_count_of_completed_ones() {
     );
     assert_eq!(last[0].players.opponent.completed_dungeons, 0);
 }
+
+/// Mox Opal's mana ability is activated only with three or more artifacts. Beside one other
+/// artifact (and the opponent's, which does not count), both seats read "Metalcraft 2/3".
+#[test]
+fn a_mana_abilitys_condition_counts_toward_its_ability_word() {
+    const SCENARIO: Scenario = Scenario::new("a Mox Opal beside one artifact")
+        .battlefield(P0, &[names::MOX_OPAL, Prop::Artifact])
+        .battlefield(P1, &[Prop::Artifact]);
+    for viewer in [Seat::P0, Seat::P1] {
+        let facts = progress(&SCENARIO, names::MOX_OPAL, viewer);
+        let [fact] = facts.as_slice() else {
+            panic!("one progress entry: {facts:?}");
+        };
+        assert_eq!(english(&fact.label), "Metalcraft");
+        assert_eq!((fact.count, fact.of), (2, 3));
+    }
+}
+
+/// Thought Monitor costs {6}{U} less {1} for each artifact its owner controls. With two
+/// artifacts its owner is told it costs {4}{U}; the opponent, who cannot see the card, is told
+/// no cost, and neither is told one for a card whose cost nothing changes.
+#[test]
+fn a_reduced_cost_is_told_to_the_cards_owner_only() {
+    const SCENARIO: Scenario = Scenario::new("a Thought Monitor beside two artifacts")
+        .battlefield(P0, &[Prop::Artifact, Prop::Artifact])
+        .battlefield(P1, &[Prop::Artifact])
+        .hand(P0, &[names::THOUGHT_MONITOR, names::ISLAND]);
+    let (table, mut state) = beryl_scenario::position(&beryl_cards::CARDS, &SCENARIO).unwrap();
+    beryl_engine::rederive(&mut state, &table).unwrap();
+    for viewer in [Seat::P0, Seat::P1] {
+        let view = beryl_session::protocol::player_view(
+            &table,
+            beryl_engine::Observation::new(&state, viewer),
+            beryl_session::protocol::Moment::Playing,
+            beryl_session::StopsSetting::SMART,
+            &[],
+        );
+        let costs: Vec<_> = (view.objects.iter())
+            .filter_map(|object| object.cost.as_deref())
+            .collect();
+        let expected: &[&str] = if viewer == Seat::P0 { &["{4}{U}"] } else { &[] };
+        assert_eq!(costs, expected, "{viewer:?}");
+    }
+}

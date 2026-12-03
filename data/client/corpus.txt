@@ -2551,6 +2551,7 @@ thirst-for-discovery/discarding-two-cards-with-a-basic-land-in-hand-0
 thirst-for-discovery/discarding-two-cards-with-a-basic-land-in-hand-ask-2
 thirst-for-discovery/discarding-two-cards-with-a-basic-land-in-hand-yes-1
 thought-monitor/costs-one-less-for-each-artifact-its-controller-controls
+thought-monitor/in-hand-costs-less-as-an-artifact-enters
 thoughtseize/an-opponent-casts-thoughtseize
 thoughtseize/an-opponent-casts-thoughtseize-1
 thoughtseize/can-target-its-caster
@@ -2748,6 +2749,8 @@ urzas-saga/gains-a-mana-ability-that-pays-for-a-spell
 urzas-saga/gains-a-mana-ability-that-pays-for-a-spell-0
 urzas-saga/gains-an-ability-that-makes-a-construct-counting-artifacts
 urzas-saga/gains-an-ability-that-makes-a-construct-counting-artifacts-0
+urzas-saga/makes-a-construct-that-grows-and-shrinks-as-artifacts-come-and-go
+urzas-saga/offers-its-construct-ability-after-chapter-ii
 valakut-awakening/a-destroyed-valakut-stoneforge-is-an-instant-in-the-graveyard
 valakut-awakening/flickerwisp-cannot-return-valakut-awakening-to-the-battlefield
 valakut-awakening/pithing-needle-can-name-valakut-stoneforge-the-back-face

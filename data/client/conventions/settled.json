@@ -1,5 +1,10 @@
 {
   "entries": {
+    "A reduced cost": {
+      "recording": "thought-monitor/in-hand-costs-less-as-an-artifact-enters",
+      "at": "end",
+      "shows": "card \"Thought Monitor\" hand.yours"
+    },
     "A planeswalker that becomes a creature": {
       "recording": "kaito-emblem-their-turn",
       "at": "end",

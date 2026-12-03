@@ -285,7 +285,7 @@ impl FaceList {
     #[must_use]
     pub fn find_object(&self, object: &ObjectView) -> Option<FaceId> {
         let base = self.find_printed_object(object)?;
-        if object.type_line.is_some() || object.text.is_some() {
+        if object.type_line.is_some() || object.text.is_some() || object.cost.is_some() {
             return self.find_changed_object(base, object).or(Some(base));
         }
         Some(base)

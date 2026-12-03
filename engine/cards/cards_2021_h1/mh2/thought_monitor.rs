@@ -23,30 +23,43 @@ pub mod scenarios {
 
     const MONITOR: &str = Card::ThoughtMonitor;
 
-    pub const SCENARIOS: &[Scenario] = &[Scenario::new(
-        "Thought Monitor costs one less for each artifact its controller controls",
-    )
-    .battlefield(
-        P0,
-        &[
-            Card::Island,
-            Card::Island,
-            Card::Island,
-            Card::Island,
-            Card::Island,
-            Prop::Artifact,
-            Prop::Artifact,
-        ],
-    )
-    .battlefield(P1, &[Prop::Artifact])
-    .hand(P0, &[MONITOR])
-    .library(P0, &[Card::Island; 3])
-    .actions(&[
-        ME.casts(MONITOR),
-        ME.tapped(Card::Island, 5),
-        Resolve,
-        Resolve,
-        ME.controls(MONITOR, 1),
-        ME.has_cards(Zone::Hand, 2),
-    ])];
+    pub const SCENARIOS: &[Scenario] = &[
+        // The cost falls as an artifact enters while Thought Monitor waits in hand: {4}{U}
+        // beside two artifacts, then {3}{U} once Mox Opal joins them, which its owner's hand
+        // shows.
+        Scenario::new("Thought Monitor in hand costs less as an artifact enters")
+            .interaction(&[Card::MoxOpal])
+            .battlefield(P0, &[Card::Island, Prop::Artifact, Prop::Artifact])
+            .hand(P0, &[MONITOR, Card::MoxOpal])
+            .actions(&[
+                ME.casts(Card::MoxOpal),
+                Resolve,
+                ME.controls(Card::MoxOpal, 1),
+                ME.has_cards(Zone::Hand, 1),
+            ]),
+        Scenario::new("Thought Monitor costs one less for each artifact its controller controls")
+            .battlefield(
+                P0,
+                &[
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Prop::Artifact,
+                    Prop::Artifact,
+                ],
+            )
+            .battlefield(P1, &[Prop::Artifact])
+            .hand(P0, &[MONITOR])
+            .library(P0, &[Card::Island; 3])
+            .actions(&[
+                ME.casts(MONITOR),
+                ME.tapped(Card::Island, 5),
+                Resolve,
+                Resolve,
+                ME.controls(MONITOR, 1),
+                ME.has_cards(Zone::Hand, 2),
+            ]),
+    ];
 }

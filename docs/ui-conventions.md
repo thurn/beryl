@@ -264,13 +264,24 @@ restore the old behavior.
   frame. A tooltip on the card names the ability "Protection from Everything"
   (xc8o0M3H124 10:24.78, 9-iWvWANENU 27:31.02, Q-Hlet3WXig 5:50.01, uzg_P976qhc
   42:16.42, uzg_P976qhc 42:19.5).
+- **A reduced cost.** A card in its owner's hand shows in its cost corner what
+  casting it would cost now, after reductions such as affinity for artifacts,
+  and the cost falls as the count rises. Paying for it asks for that cost.
+  Thought Monitor in hand beside artifacts shows {1}{U} in its corner instead of
+  {6}{U}. Casting it with more artifacts asks "Pay {U}." (hLEgbzXzmhM 8:05.0,
+  hLEgbzXzmhM 8:09.5, hLEgbzXzmhM 39:45.5).
 - **A Saga's chapters.** A Saga shows its chapters down the left edge and its
   lore count on the right. The current chapter stands out. Each chapter ability
   shows its numeral at the foot of its stack card. The battlefield card
   emphasizes the rules text for its current chapter. The stack ability shows a
   Roman numeral centered at its foot. Fable's chapter II asks "Discard up to two
-  cards?" with "Decline" and "Submit 0" (GMOLhMTuijg 6:15.0, GMOLhMTuijg 6:26.0,
-  IT6nwh6HtYk 16:49.0, IT6nwh6HtYk 17:39.2, FHDdnadkX70 39:38.0).
+  cards?" with "Decline" and "Submit 0". Urza's Saga stands among its
+  controller's lands and taps like one; hovering it shows the card with "2 Lore
+  Counters" beside it. When an opponent's chapter III triggers, the watching
+  player sees its stack card with the numeral III at its foot and then the card
+  it found arrive (GMOLhMTuijg 6:15.0, GMOLhMTuijg 6:26.0, IT6nwh6HtYk 16:49.0,
+  IT6nwh6HtYk 17:39.2, FHDdnadkX70 39:38.0, SswBO8aOOgc 51:32.5, gIhJjyoJ0_M
+  28:12.0, mO8wiR8IHXU 38:48.5).
 - **A shuffle.** When a library is shuffled, a dark swirling puff of dust rises
   over the library pile for about 0.7 s. A dark smoky dust puff with pale specks
   expands over the library pile for about 0.7 s (XQi0k3X_Zu0 17:14.0,
@@ -303,8 +314,10 @@ restore the old behavior.
   when it has one, with the current count and the threshold. A count of distinct
   card types also lists the types, using the graveyard the ability refers to.
   The card preview shows Delirium 0/4 for an empty graveyard, Delirium 1/4
-  beside one card type, and Delirium 4/4 beside four types (3SEgIYXJgdQ 36:25.5,
-  AhTcvQ-lQQQ 2:18.5, y1U1ASq94mY 24:41.0).
+  beside one card type, and Delirium 4/4 beside four types. No recording shows a
+  count for Metalcraft: the text read from the Mox Opal and Galvanic Blast games
+  has only the rules text (3SEgIYXJgdQ 36:25.5, AhTcvQ-lQQQ 2:18.5, y1U1ASq94mY
+  24:41.0).
 - **An adventure on the stack.** A spell cast as an adventure shows the card's
   full frame on the stack with its adventure box highlighted, its permanent half
   dimmed, and an open-book badge in its top-left corner. When Petty Theft is
@@ -600,9 +613,10 @@ restore the old behavior.
   player's life total as a small symbol with its count, including one. A
   permanent's power and toughness update in its badge. The pool shows one
   colored symbol and count per kind. The opponent's pool also shows the count. A
-  permanent's power and toughness box flashes as its numbers change (2VW6ZzmS8U4
-  1:39.75, tovCPHl-gOM 44:02.8, IACoyoys7w8 37:32.6, FHDdnadkX70 7:00.05,
-  IEXcjBn3BXk 42:34.4).
+  permanent's power and toughness box flashes as its numbers change. Urza's
+  Saga's Construct tokens grow from 5/5 to 6/6 on their plaques as another
+  artifact enters (2VW6ZzmS8U4 1:39.75, tovCPHl-gOM 44:02.8, IACoyoys7w8
+  37:32.6, FHDdnadkX70 7:00.05, IEXcjBn3BXk 42:34.4, mO8wiR8IHXU 38:51.5).
 - **Passing to the end step.** "End Turn" passes until the end step, or the
   player's next stop where the end step is not one, through every spell and
   ability the opponent puts on the stack meanwhile. It stops sooner only for a

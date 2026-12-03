@@ -502,6 +502,14 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
                 .collect()
         }),
         condition_progress: super::progress::of(t, obs, slot),
+        cost: (o.owner() == Some(obs.viewer()))
+            .then(|| beryl_engine::cost_in_hand(obs.shown(), t, slot))
+            .flatten()
+            .map(|cost| {
+                beryl_card::render::mana_text(
+                    cost.map_generic(|n| u32::try_from(n).unwrap_or(u32::MAX)),
+                )
+            }),
         mana_ability: on_battlefield && has_mana_ability(t, obs, slot),
         attached_to: o.attached_to().map(ObjectId::of),
         exiled_by: obs.memos(slot).exiled_until().map(ObjectId::of),

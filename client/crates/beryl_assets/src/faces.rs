@@ -28,7 +28,8 @@ pub struct MatchFace {
     /// For a face that shows an ability on the stack, the ability its plate says.
     pub plate: Option<Plate>,
     /// Whether the scan gives only the face's art: a text-changing effect altered the card's
-    /// words, so the face is Beryl's drawn frame with `text`, around the scan's art.
+    /// words, or a cost reduction its cost in hand, so the face is Beryl's drawn frame with
+    /// `text`, around the scan's art.
     pub art_only: bool,
     /// For a card whose card-store layout is `adventure`, the Adventure half drawn in the lower
     /// box alongside the permanent's rules, and which box is active.
@@ -48,9 +49,11 @@ impl MatchFace {
     ) -> Self {
         let (scan, mut key) = scan_and_key(image);
         if art_only {
-            // A frame around the scan's art is a picture of its own for each changed text.
+            // A frame around the scan's art is a picture of its own for each changed text and
+            // each changed cost.
             let words = format!(
-                "{}\n{}",
+                "{}\n{}\n{}",
+                text.mana_cost.as_deref().unwrap_or(""),
                 text.type_line,
                 text.rules.as_deref().unwrap_or("")
             );

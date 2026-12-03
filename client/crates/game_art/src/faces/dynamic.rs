@@ -1,7 +1,8 @@
 //! Faces registered during play for text-changed cards and custom-text stack abilities.
 //!
 //! A match's printed faces are built once from its card records. When a text-changing effect
-//! alters a card's rules text or type line (`ObjectView::text` / `type_line`), or an ability on
+//! alters a card's rules text or type line (`ObjectView::text` / `type_line`), a cost reduction
+//! changes what a card in hand costs (`ObjectView::cost`), or an ability on
 //! the stack, or one a script puts there, carries non-printed text (`StackItem::Ability::text`),
 //! these helpers append a matching [`ListedFace`] to the list, which the host notices by its
 //! length and prepares.
@@ -20,6 +21,7 @@ pub(super) struct ChangedFace {
     base: FaceId,
     type_line: Option<String>,
     text: Option<String>,
+    cost: Option<String>,
     face: FaceId,
 }
 
@@ -31,19 +33,43 @@ pub(super) struct CustomPlate {
     face: FaceId,
 }
 
+/// What a changed face prints in place of its card's: a type line, rules text and a mana cost,
+/// each where it differs.
+#[derive(Clone, Copy)]
+struct Changed<'a> {
+    type_line: Option<&'a str>,
+    rules: Option<&'a str>,
+    cost: Option<&'a str>,
+}
+
+impl<'a> Changed<'a> {
+    const fn text(type_line: Option<&'a str>, rules: &'a str) -> Self {
+        Changed {
+            type_line,
+            rules: Some(rules),
+            cost: None,
+        }
+    }
+}
+
 impl FaceList {
     /// Registers dynamic faces for any text-changed object or custom-text stack ability in
     /// `view` not already in the list. Returns whether any face was added.
     pub fn sync_view(&mut self, view: &PlayerView) -> bool {
         let mut added = self.add_class_sections(view);
         for object in &view.objects {
-            if object.type_line.is_none() && object.text.is_none() {
+            if object.type_line.is_none() && object.text.is_none() && object.cost.is_none() {
                 continue;
             }
             let Some(base) = self.find_printed_object(object) else {
                 continue;
             };
-            added |= self.add_text_face(base, object.type_line.as_deref(), object.text.as_deref());
+            let changed = Changed {
+                type_line: object.type_line.as_deref(),
+                rules: object.text.as_deref(),
+                cost: object.cost.as_deref(),
+            };
+            added |= self.add_text_face(base, changed);
         }
         if let Status::Deciding { decision } = &view.status
             && let ShapeBody::Mode {
@@ -61,7 +87,8 @@ impl FaceList {
                 .iter()
                 .filter_map(|o| o.label.as_literal())
             {
-                added |= self.add_text_face(base, object.type_line.as_deref(), Some(label));
+                added |=
+                    self.add_text_face(base, Changed::text(object.type_line.as_deref(), label));
             }
         }
         if let Status::Deciding { decision } = &view.status {
@@ -71,7 +98,7 @@ impl FaceList {
                     && let Some(object) = view.objects.iter().find(|object| object.slot == slot)
                     && let Some((base, type_line)) = self.cast_choice_base(object, face)
                 {
-                    added |= self.add_text_face(base, type_line, Some(rules));
+                    added |= self.add_text_face(base, Changed::text(type_line, rules));
                 }
             }
         }
@@ -133,14 +160,21 @@ impl FaceList {
 
     /// Zero-allocation lookup of a previously registered text-changed face.
     pub(super) fn find_changed_object(&self, base: FaceId, object: &ObjectView) -> Option<FaceId> {
-        self.text_face(base, object.type_line.as_deref(), object.text.as_deref())
+        self.text_face(
+            base,
+            Changed {
+                type_line: object.type_line.as_deref(),
+                rules: object.text.as_deref(),
+                cost: object.cost.as_deref(),
+            },
+        )
     }
 
     /// A copy of the spell's face with the text of one mode.
     #[must_use]
     pub fn mode_face(&self, object: &ObjectView, rules: &str) -> Option<FaceId> {
         let base = self.find_printed_object(object)?;
-        self.text_face(base, object.type_line.as_deref(), Some(rules))
+        self.text_face(base, Changed::text(object.type_line.as_deref(), rules))
     }
 
     /// The face of one way to cast the card, with its rules text for that choice.
@@ -158,7 +192,7 @@ impl FaceList {
             candidate
                 .text
                 .as_deref()
-                .and_then(|rules| self.text_face(base, type_line, Some(rules)))
+                .and_then(|rules| self.text_face(base, Changed::text(type_line, rules)))
                 .unwrap_or(base),
         )
     }
@@ -176,29 +210,25 @@ impl FaceList {
         Some((base, type_line))
     }
 
-    fn text_face(
-        &self,
-        base: FaceId,
-        type_line: Option<&str>,
-        text: Option<&str>,
-    ) -> Option<FaceId> {
+    fn text_face(&self, base: FaceId, changed: Changed<'_>) -> Option<FaceId> {
         self.changed_faces
             .iter()
             .find(|entry| {
                 entry.base == base
-                    && entry.type_line.as_deref() == type_line
-                    && entry.text.as_deref() == text
+                    && entry.type_line.as_deref() == changed.type_line
+                    && entry.text.as_deref() == changed.rules
+                    && entry.cost.as_deref() == changed.cost
             })
             .map(|entry| entry.face)
     }
 
-    fn add_text_face(
-        &mut self,
-        base: FaceId,
-        type_line: Option<&str>,
-        rules: Option<&str>,
-    ) -> bool {
-        if self.text_face(base, type_line, rules).is_some() {
+    fn add_text_face(&mut self, base: FaceId, changed: Changed<'_>) -> bool {
+        let Changed {
+            type_line,
+            rules,
+            cost,
+        } = changed;
+        if self.text_face(base, changed).is_some() {
             return false;
         }
         let Some(id) = self.next_id() else {
@@ -213,6 +243,9 @@ impl FaceList {
         if let Some(rules) = rules {
             printed.text.rules = Some(rules.to_owned());
         }
+        if let Some(cost) = cost {
+            printed.text.mana_cost = Some(cost.to_owned());
+        }
         // The asset worker takes only the art from the scan and draws the current text.
         printed.art_only = true;
         self.faces.push(printed);
@@ -220,6 +253,7 @@ impl FaceList {
             base,
             type_line: type_line.map(str::to_owned),
             text: rules.map(str::to_owned),
+            cost: cost.map(str::to_owned),
             face: id,
         });
         true

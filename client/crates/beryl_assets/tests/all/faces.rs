@@ -364,3 +364,25 @@ fn the_seventeenth_full_size_face_drops_the_least_recently_used() {
     }
     assert_eq!(faces_built_on_this_thread(), 0);
 }
+
+/// A card in hand whose cost a reduction changed, as Thought Monitor's affinity does, is drawn
+/// as Beryl's frame around its scan's art, a picture for each cost: two costs over the same
+/// words never share a cached picture.
+#[test]
+fn each_changed_cost_is_a_picture_of_its_own() {
+    let face = |cost: &str| {
+        MatchFace::from_image(
+            "https://cards.scryfall.io/large/front/a/b/ab000000-0000-0000-0000-000000000001.jpg",
+            "Thought Monitor".to_owned(),
+            vec!["U".to_owned()],
+            FaceText {
+                mana_cost: Some(cost.to_owned()),
+                type_line: "Artifact Creature — Construct".to_owned(),
+                ..FaceText::default()
+            },
+            None,
+            true,
+        )
+    };
+    assert_ne!(face("{4}{U}").key, face("{3}{U}").key);
+}

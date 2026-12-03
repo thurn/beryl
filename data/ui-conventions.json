@@ -658,10 +658,32 @@
     },
     {
       "kind": "settled",
+      "name": "A reduced cost",
+      "rule": "A card in its owner's hand shows in its cost corner what casting it would cost now, after reductions such as affinity for artifacts, and the cost falls as the count rises. Paying for it asks for that cost.",
+      "arena": {
+        "does": "Thought Monitor in hand beside artifacts shows {1}{U} in its corner instead of {6}{U}. Casting it with more artifacts asks \"Pay {U}.\"",
+        "evidence": [
+          {
+            "recording": "hLEgbzXzmhM",
+            "time": "8:05.0"
+          },
+          {
+            "recording": "hLEgbzXzmhM",
+            "time": "8:09.5"
+          },
+          {
+            "recording": "hLEgbzXzmhM",
+            "time": "39:45.5"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "A Saga's chapters",
       "rule": "A Saga shows its chapters down the left edge and its lore count on the right. The current chapter stands out. Each chapter ability shows its numeral at the foot of its stack card.",
       "arena": {
-        "does": "The battlefield card emphasizes the rules text for its current chapter. The stack ability shows a Roman numeral centered at its foot. Fable's chapter II asks \"Discard up to two cards?\" with \"Decline\" and \"Submit 0\".",
+        "does": "The battlefield card emphasizes the rules text for its current chapter. The stack ability shows a Roman numeral centered at its foot. Fable's chapter II asks \"Discard up to two cards?\" with \"Decline\" and \"Submit 0\". Urza's Saga stands among its controller's lands and taps like one; hovering it shows the card with \"2 Lore Counters\" beside it. When an opponent's chapter III triggers, the watching player sees its stack card with the numeral III at its foot and then the card it found arrive.",
         "evidence": [
           {
             "recording": "GMOLhMTuijg",
@@ -682,6 +704,18 @@
           {
             "recording": "FHDdnadkX70",
             "time": "39:38.0"
+          },
+          {
+            "recording": "SswBO8aOOgc",
+            "time": "51:32.5"
+          },
+          {
+            "recording": "gIhJjyoJ0_M",
+            "time": "28:12.0"
+          },
+          {
+            "recording": "mO8wiR8IHXU",
+            "time": "38:48.5"
           }
         ]
       }
@@ -790,7 +824,7 @@
       "name": "An ability word's progress",
       "rule": "Inspecting a permanent shows its ability word, when it has one, with the current count and the threshold. A count of distinct card types also lists the types, using the graveyard the ability refers to.",
       "arena": {
-        "does": "The card preview shows Delirium 0/4 for an empty graveyard, Delirium 1/4 beside one card type, and Delirium 4/4 beside four types.",
+        "does": "The card preview shows Delirium 0/4 for an empty graveyard, Delirium 1/4 beside one card type, and Delirium 4/4 beside four types. No recording shows a count for Metalcraft: the text read from the Mox Opal and Galvanic Blast games has only the rules text.",
         "evidence": [
           {
             "recording": "3SEgIYXJgdQ",
@@ -1573,7 +1607,7 @@
       "name": "Other numbers",
       "rule": "Each kind of unspent mana appears to the left of its player's life total as a small symbol with its count, including one. A permanent's power and toughness update in its badge.",
       "arena": {
-        "does": "The pool shows one colored symbol and count per kind. The opponent's pool also shows the count. A permanent's power and toughness box flashes as its numbers change.",
+        "does": "The pool shows one colored symbol and count per kind. The opponent's pool also shows the count. A permanent's power and toughness box flashes as its numbers change. Urza's Saga's Construct tokens grow from 5/5 to 6/6 on their plaques as another artifact enters.",
         "evidence": [
           {
             "recording": "2VW6ZzmS8U4",
@@ -1594,6 +1628,10 @@
           {
             "recording": "IEXcjBn3BXk",
             "time": "42:34.4"
+          },
+          {
+            "recording": "mO8wiR8IHXU",
+            "time": "38:51.5"
           }
         ]
       }

@@ -10,7 +10,9 @@ use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::Layout;
 use crate::mana;
-use crate::state::{CastStep, Casting, PayingObjects, Pending, StackEntry, StackItem, State};
+use crate::state::{
+    CastStep, Casting, PayingObjects, Pending, RuleKind, StackEntry, StackItem, State, Zone,
+};
 use crate::table::{Capability, GameTable};
 use beryl_kernel::{Number as _, UnsignedNumber as _};
 
@@ -374,6 +376,43 @@ pub(super) fn total_cost<L: Layout>(
         }
         (_, None) => unreachable!("an ability's entry names its ability"),
     })
+}
+
+/// What casting the card in `slot` from its owner's hand would cost now, when the rule
+/// changes in force make that differ from its mana cost, as affinity for artifacts does; none
+/// otherwise, and none without a rule change of that kind, so a game without one reads
+/// nothing. X stays a symbol.
+/// [CR 601.2f](https://yawgatog.com/resources/magic-rules/#R6012f): "The total cost is the
+/// mana cost or alternative cost (as determined in rule 601.2b), plus all additional costs and
+/// cost increases, and minus all cost reductions."
+#[inline]
+pub fn cost_in_hand<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+) -> Option<ManaCost<u64>> {
+    if t.rules_of(RuleKind::SpellCost).is_empty() {
+        return None;
+    }
+    changed_cost_in_hand(s, t, slot)
+}
+
+#[cold]
+#[inline(never)]
+fn changed_cost_in_hand<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+) -> Option<ManaCost<u64>> {
+    let object = s.object(slot);
+    if object.zone() != Zone::Hand {
+        return None;
+    }
+    let player = object.owner()?;
+    let face = s.copiable(slot).face(t);
+    let printed = face.cost.map_generic(u64::from);
+    let cost = rule_change::spell_cost(s, t, player, slot, face, printed).ok()?;
+    (cost != printed).then_some(cost)
 }
 
 /// The chosen-object cost the caster is paying and the words it reads through.
