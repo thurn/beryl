@@ -399,6 +399,10 @@ pub fn cost_in_hand<L: Layout>(
 
 #[cold]
 #[inline(never)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the card in hand shows the cost of its face up, the one the client draws"
+)]
 fn changed_cost_in_hand<L: Layout>(
     s: &State<L>,
     t: &GameTable,
