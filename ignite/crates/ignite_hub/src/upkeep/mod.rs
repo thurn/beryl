@@ -38,8 +38,10 @@
 //!   (`ignite_store::hub::transcripts::delete_expired`);
 //! - deletes release candidate verdicts 90 days after their run finished
 //!   (`ignite_store::hub::candidates::delete_expired`);
-//! - deletes cached check results nobody looked up for 30 days, a few small batches at a time
+//! - deletes cached check results nobody looked up for 7 days, a few small batches at a time
 //!   (`ignite_store::hub::results::prune`);
+//! - gives up to 16 MiB of the database's free pages back to the filesystem
+//!   (`ignite_store::hub::compaction::release_free_pages`);
 //! - ends the cloud codes and work tokens of tickets that are neither reserved nor assigned,
 //!   and deletes cloud tokens a week after they expired
 //!   (`ignite_store::hub::cloud_tokens::revoke_unheld` and `delete_expired`);
@@ -592,6 +594,11 @@ fn delete_expired(conn: &Connection, now: Timestamp, steps: &mut Steps, report: 
     steps.keep(
         "results::prune",
         ignite_store::hub::results::prune(conn, now).map(|_| ()),
+    );
+    // After the deletions above, so the pages they freed go back to the filesystem.
+    steps.keep(
+        "compaction::release_free_pages",
+        ignite_store::hub::compaction::release_free_pages(conn),
     );
     // After `fleet::lapse`, so a reservation that lapsed on this pass ends its tokens now.
     steps.keep(

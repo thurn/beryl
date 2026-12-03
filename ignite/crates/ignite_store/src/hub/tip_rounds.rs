@@ -16,7 +16,7 @@ use crate::{Result, StoreError};
 
 /// How long frozen costs are kept. A round verifies the newest tip, so costs for a tip older
 /// than this are never asked for again.
-pub const COSTS_KEPT_SECONDS: f64 = 2.0 * 86_400.0;
+pub const COSTS_KEPT_SECONDS: f64 = 86_400.0;
 
 /// Each machine reports its current round alongside its heartbeat. An empty report clears the
 /// previous round even if the machine remains online.
@@ -307,17 +307,15 @@ mod tests {
         assert!((newer.costs["unit:a"] - 1.0).abs() < f64::EPSILON);
         assert!((newer.claim_seconds - 30.0).abs() < f64::EPSILON);
 
-        // Two days on, the old tips' costs are gone.
-        costs(
-            &conn,
-            &request("2345", 60.0),
-            now.plus_seconds(COSTS_KEPT_SECONDS + 20.0),
-        )
-        .unwrap();
-        let left: u32 = conn
-            .query_row("SELECT count(*) FROM tip_costs", [], |row| row.get(0))
-            .unwrap();
-        assert_eq!(left, 1);
+        // Within the day the old tips' costs are kept; a day on, they are gone.
+        let left = || -> u32 {
+            conn.query_row("SELECT count(*) FROM tip_costs", [], |row| row.get(0))
+                .unwrap()
+        };
+        costs(&conn, &request("2345", 60.0), now.plus_seconds(86_000.0)).unwrap();
+        assert_eq!(left(), 3);
+        costs(&conn, &request("6789", 60.0), now.plus_seconds(86_420.0)).unwrap();
+        assert_eq!(left(), 2, "only the tips of the last day are left");
     }
 
     #[test]

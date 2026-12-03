@@ -7,8 +7,9 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, 
 use crate::Result;
 
 /// How many listings of one family are kept; older ones are forgotten. Machines on different
-/// platforms and branches store their own, so this is more than one machine keeps.
-pub const KEPT: i64 = 48;
+/// platforms and branches store their own, so this is more than one machine keeps. At 48 the
+/// listings and their texts were 1.3 GB of the hub's database on 2026-12-03.
+pub const KEPT: i64 = 8;
 
 /// The listing stored for `family` under `hash`, if any.
 pub fn get(conn: &Connection, family: &str, hash: &str) -> Result<Option<String>> {
@@ -124,6 +125,41 @@ mod tests {
             texts(&conn),
             1,
             "the text only the oldest named is gone too"
+        );
+    }
+
+    #[test]
+    fn prune_keeps_the_eight_newest_listings_of_each_family() {
+        let conn = open_in_memory().unwrap();
+        for n in 0..10 {
+            let at = format!("2026-11-02T00:00:{n:02}.000Z");
+            put(
+                &conn,
+                "unit",
+                &format!("h{n}"),
+                &format!("[{n}]"),
+                "m-1",
+                &at,
+            )
+            .unwrap();
+        }
+        put(
+            &conn,
+            "other",
+            "h0",
+            "[other]",
+            "m-1",
+            "2026-11-01T00:00:00.000Z",
+        )
+        .unwrap();
+        assert_eq!(prune(&conn).unwrap(), 2);
+        assert_eq!(get(&conn, "unit", "h1").unwrap(), None);
+        assert_eq!(get(&conn, "unit", "h2").unwrap().as_deref(), Some("[2]"));
+        assert!(contains(&conn, "other", "h0").unwrap());
+        assert_eq!(
+            texts(&conn),
+            9,
+            "the two forgotten listings' texts are gone"
         );
     }
 

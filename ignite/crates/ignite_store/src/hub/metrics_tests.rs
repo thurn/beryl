@@ -21,11 +21,11 @@ fn count(conn: &Connection) -> i64 {
 }
 
 #[test]
-fn rows_older_than_the_retention_are_deleted_in_batches() {
+fn rows_older_than_two_weeks_are_deleted_in_batches() {
     let conn = open_in_memory().unwrap();
     let now: Timestamp = "2026-12-31T00:00:00.000Z".parse().unwrap();
-    let old = now.plus_seconds(-(KEEP_DAYS + 1.0) * 86_400.0).to_string();
-    let recent = now.plus_seconds(-(KEEP_DAYS - 1.0) * 86_400.0).to_string();
+    let old = now.plus_seconds(-15.0 * 86_400.0).to_string();
+    let recent = now.plus_seconds(-13.0 * 86_400.0).to_string();
     for n in 0..(DELETE_BATCH + 3) {
         insert(
             &conn,

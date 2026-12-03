@@ -14,8 +14,10 @@
 //! staging directories that a restart left behind. A new snapshot must have room for both the
 //! raw database and its archive while leaving space for live writers.
 //!
-//! An export is `exports/<day>.json`: every ticket with its comments and history. The newest 30
-//! are kept.
+//! An export is `exports/<day>.json.zst`: every ticket with its comments and history, as one
+//! JSON document compressed with zstd. To read one, run `zstd -d <day>.json.zst`. The newest 7
+//! are kept. Exports written before they were compressed are named `<day>.json`, and count
+//! towards the 7 until they age out.
 
 use std::collections::HashSet;
 use std::fs::{self, File};
@@ -43,7 +45,11 @@ const DAILY_DAYS: f64 = 7.0;
 const SNAPSHOT_BUDGET_BYTES: u64 = 48 * 1024 * 1024 * 1024;
 // The copy keeps a read transaction open while the hub's writers append to the WAL.
 const LIVE_WRITE_HEADROOM_BYTES: u64 = 4 * 1024 * 1024 * 1024;
-const EXPORTS_KEPT: usize = 30;
+const EXPORTS_KEPT: usize = 7;
+/// An uncompressed export was 235 MB on 2026-12-03; zstd at this level writes about a tenth.
+const EXPORT_LEVEL: i32 = 3;
+const EXPORT_SUFFIX: &str = ".json.zst";
+const OLD_EXPORT_SUFFIX: &str = ".json";
 
 fn io_error(what: &str, error: &io::Error) -> StoreError {
     StoreError::Invalid(format!("{what}: {error}"))
@@ -389,38 +395,56 @@ pub fn export(conn: &Connection, dir: &Path, now: Timestamp) -> Result<PathBuf> 
         "seq": feed::current(conn)?.0,
         "tickets": rows,
     });
-    let path = exports.join(format!("{}.json", now.day()));
-    let partial = exports.join(format!(".{}.json", now.day()));
-    fs::write(&partial, format!("{document}\n")).map_err(|e| io_error("writing an export", &e))?;
+    let day = now.day();
+    let path = exports.join(format!("{day}{EXPORT_SUFFIX}"));
+    let partial = exports.join(format!(".{day}{EXPORT_SUFFIX}"));
+    write_compressed(&partial, &document).map_err(|e| io_error("writing an export", &e))?;
     fs::rename(&partial, &path).map_err(|e| io_error("completing an export", &e))?;
-    let mut kept: Vec<PathBuf> = fs::read_dir(&exports)
-        .map_err(|e| io_error("listing exports", &e))?
-        .filter_map(|entry| entry.ok().map(|e| e.path()))
-        .filter(|p| p.extension().is_some_and(|x| x == "json") && !hidden(p))
-        .collect();
-    kept.sort();
+    let mut kept = exports_by_day(&exports).map_err(|e| io_error("listing exports", &e))?;
     if kept.len() > EXPORTS_KEPT {
-        for old in &kept[..kept.len() - EXPORTS_KEPT] {
+        for (_, old) in kept.drain(..kept.len() - EXPORTS_KEPT) {
             fs::remove_file(old).map_err(|e| io_error("removing an old export", &e))?;
         }
     }
     Ok(path)
 }
 
-fn hidden(path: &Path) -> bool {
-    path.file_name()
-        .is_some_and(|name| name.to_string_lossy().starts_with('.'))
+fn write_compressed(path: &Path, document: &serde_json::Value) -> io::Result<()> {
+    let mut encoder = zstd::stream::write::Encoder::new(File::create(path)?, EXPORT_LEVEL)?;
+    serde_json::to_writer(&mut encoder, document)?;
+    encoder.write_all(b"\n")?;
+    encoder.finish()?.sync_all()
+}
+
+/// The day an export file is named after, compressed or not, or `None` for any other file.
+fn export_day(name: &str) -> Option<&str> {
+    if name.starts_with('.') {
+        return None;
+    }
+    name.strip_suffix(EXPORT_SUFFIX)
+        .or_else(|| name.strip_suffix(OLD_EXPORT_SUFFIX))
+}
+
+/// The completed exports in `exports`, oldest day first.
+fn exports_by_day(exports: &Path) -> io::Result<Vec<(String, PathBuf)>> {
+    let mut found = Vec::new();
+    for entry in fs::read_dir(exports)? {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if let Some(day) = export_day(&name) {
+            found.push((day.to_owned(), entry.path()));
+        }
+    }
+    found.sort();
+    Ok(found)
 }
 
 /// The day of the newest export in `dir/exports`, if any.
 pub fn last_export_day(dir: &Path) -> Option<String> {
-    fs::read_dir(dir.join("exports"))
+    exports_by_day(&dir.join("exports"))
         .ok()?
-        .filter_map(std::result::Result::ok)
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .filter(|name| !name.starts_with('.'))
-        .filter_map(|name| name.strip_suffix(".json").map(str::to_owned))
-        .max()
+        .pop()
+        .map(|(day, _)| day)
 }
 
 #[cfg(test)]
@@ -435,6 +459,39 @@ mod tests {
             total: u64::MAX,
             available,
         }
+    }
+
+    #[test]
+    fn an_export_is_compressed_and_the_newest_seven_days_are_kept() {
+        let dir = ignite_core::test_files::temp_dir()
+            .join(format!("ignite-backup-export-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let exports = dir.join("exports");
+        fs::create_dir_all(&exports).unwrap();
+        // Uncompressed exports from before, one a day.
+        for day in 20..=26 {
+            fs::write(exports.join(format!("2026-11-{day}.json")), b"{}\n").unwrap();
+        }
+        assert_eq!(last_export_day(&dir).as_deref(), Some("2026-11-26"));
+        let conn = ignite_store::hub::open_in_memory().unwrap();
+        let now = Timestamp::parse("2026-11-27T12:30:00Z").unwrap();
+
+        let path = export(&conn, &dir, now).unwrap();
+
+        assert_eq!(path, exports.join("2026-11-27.json.zst"));
+        let document: serde_json::Value =
+            serde_json::from_slice(&zstd::stream::decode_all(File::open(&path).unwrap()).unwrap())
+                .unwrap();
+        assert_eq!(document["timestamp"], now.to_string());
+        assert_eq!(last_export_day(&dir).as_deref(), Some("2026-11-27"));
+        let mut left: Vec<String> = fs::read_dir(&exports)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(left.len(), 7, "{left:?}");
+        assert_eq!(left[0], "2026-11-21.json", "the oldest day is gone");
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

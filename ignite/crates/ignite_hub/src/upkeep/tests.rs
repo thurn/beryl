@@ -766,7 +766,12 @@ fn backups_are_hourly_and_exports_daily() {
 
     clock.set(Timestamp::parse("2026-11-18T00:30:00Z").unwrap());
     let report = upkeep.pass(&mut conn, clock.now()).unwrap();
-    assert!(report.export.unwrap().ends_with("exports/2026-11-18.json"));
+    assert!(
+        report
+            .export
+            .unwrap()
+            .ends_with("exports/2026-11-18.json.zst")
+    );
     assert_eq!(backup::snapshots(&dir).unwrap().len(), 3);
     std::fs::remove_dir_all(&dir).unwrap();
 }

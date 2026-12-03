@@ -5,8 +5,11 @@
 //!
 //! - the hub's efficiency rule reads `findings` rows of the last 14 days, by `source` and `at`;
 //! - the hub's backlog ratios read `window_dollars` rows of the last week, by `kind` and `at`;
+//! - the improvement follow-up (`ignite_hub::rules::filing`) compares the week before a
+//!   landing with the week after it, measured seven days after the landing, so it reads rows up
+//!   to 14 days old;
 //! - the efficiency dashboard on the hub's machine imports every row that arrived since its
-//!   last import, by `at`, which it does many times a day;
+//!   last import, which it does many times a day;
 //! - the private efficiency API pages through rows by `ingest_id`, so rows at the same
 //!   arrival time may be read on separate pages.
 //!
@@ -22,14 +25,16 @@ use ignite_core::time::Timestamp;
 
 use crate::Result;
 
-/// How long a row is kept after it arrived: longer than any reader looks back.
-pub const KEEP_DAYS: f64 = 30.0;
+/// How long a row is kept after it arrived: as long as the longest reader looks back. At 30
+/// days the table and its indexes were 4.6 GB of the hub's 15 GB database on 2026-12-03.
+pub const KEEP_DAYS: f64 = 14.0;
 
 /// The most rows one deletion removes, so that it holds the write lock for milliseconds.
 pub const DELETE_BATCH: i64 = 500;
 
-/// The most batches one call of [`delete_expired`] runs, each in its own transaction.
-pub const DELETE_BATCHES: usize = 20;
+/// The most batches one call of [`delete_expired`] runs, each in its own transaction: 50,000
+/// rows a pass, so a cut in [`KEEP_DAYS`] catches up within hours.
+pub const DELETE_BATCHES: usize = 100;
 
 /// The export tables the efficiency dashboard on the hub's machine fills from the hub's own
 /// `records` and `compile_units` for every machine, so the copies a machine exports are

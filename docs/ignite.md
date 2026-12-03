@@ -2118,7 +2118,7 @@ one global view save work:
 - An exploration check that was played on the same inputs is never played again.
 - The hub holds the cache. Each daemon keeps a copy of the entries it has seen
   and asks the hub for the rest in one request per command.
-- Entries nobody has looked up for 30 days are deleted.
+- Entries nobody has looked up for 7 days are deleted.
 
 The cache gives the right behavior when a landing is rebased. A check that reads
 only files the agent changed keeps its hash across the rebase and is a cache
@@ -3969,9 +3969,13 @@ backups. A snapshot needs room on the backup volume for the raw copy and the
 archive, with 4 GiB of headroom for live writes. The hub keeps the newest 6
 snapshots and the newest of each day for 7 days when space permits. To fit the
 next snapshot or stay within the 48 GiB retention cap, it drops extra hourly
-copies before daily copies and preserves the newest verified snapshot. Every
-daemon also keeps a ticket mirror, an append-only copy of every version of every
-ticket in `mirror.db` beside its own database.
+copies before daily copies and preserves the newest verified snapshot. A daily
+export is every ticket with its comments and history, as zstd-compressed JSON,
+and the newest 7 are kept. Upkeep gives the pages that deleted rows free back to
+the filesystem, 16 MiB a pass, and a hub that starts with more than 2 GiB and
+more than half of its database free rewrites the file with `VACUUM` before it
+serves anything. Every daemon also keeps a ticket mirror, an append-only copy of
+every version of every ticket in `mirror.db` beside its own database.
 
 - An empty mirror notes the hub's feed position, then copies every ticket
   through `GET /export`, one page of 200 a round. Afterwards it long-polls the
