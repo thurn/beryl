@@ -30,7 +30,7 @@ ENTRIES: list[dict[str, object]] = [
 
 def digests(root: Path, exports: dict[str, str]) -> dict[str, str]:
     return {
-        line["check"]: line["digest"]
+        str(line["check"]): str(line["digest"])
         for line in adapter.lines("oracle", ENTRIES, exports, root)
     }
 
@@ -117,7 +117,7 @@ def test_next_never_yields_a_scenario_it_yielded_before(
     seen: set[str] = set()
     for _ in range(3):
         found = [
-            line["check"]
+            str(line["check"])
             for line in adapter.next_checks("oracle-generated", root, state, 7)
         ]
         assert found, "a batch yields some scenarios"

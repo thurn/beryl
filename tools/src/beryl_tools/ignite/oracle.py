@@ -156,7 +156,9 @@ def digest(
 
 def card_paths(repo: Path) -> dict[str, str]:
     """Each implemented card's file, as a path from `repo`, by the card's name."""
-    found = card_files.implemented(repo / "engine" / "cards", repo / "data" / "card-store.tsv")
+    found = card_files.implemented(
+        repo / "engine" / "cards", repo / "data" / "card-store.tsv"
+    )
     return {name: path.relative_to(repo).as_posix() for name, path in found.items()}
 
 
