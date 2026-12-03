@@ -111,6 +111,12 @@ restore the old behavior.
   landing. The flight takes about one sixth of a second from both seats. The
   next card in the graveyard is exposed as the creature departs (WQiYBv23buw
   36:03.42, SN9QFe2kM4Y 33:49.69, XYkigNjhINU 34:22.57).
+- **A card the pick cannot take is blocked.** In a chooser, a card that cannot
+  be picked, whether the prompt never allowed it or an earlier pick ruled it
+  out, has no eligible mark and shows the blocked mark. Clicking it plays the
+  refusal sound and changes nothing. Only the cards that can be picked have cyan
+  outlines. Picking a creature removes the outlines of the other creatures, and
+  they can no longer be picked (krskVfn2v5Q 23:46.5, krskVfn2v5Q 23:52.6).
 - **A card you may cast from outside your hand.** While you may cast a card from
   your graveyard (flashback, escape, or a permanent that lets you) or from exile
   (Ragavan, Elite Spellbinder, adventures, or warp), it lies at the right end of
