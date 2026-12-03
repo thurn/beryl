@@ -17,9 +17,9 @@ const fn tick(tick: u64) -> u64 {
     tick * 16_666_667
 }
 
-/// A desktop client replaying the recording `verbs-zones` from a folder of its own.
+/// A client in computer mode replaying the recording `verbs-zones` from a folder of its own.
 #[allow(unsafe_code)]
-fn desktop_client(name: &str) -> *mut BerylClient {
+fn computer_client(name: &str) -> *mut BerylClient {
     let dir = std::env::temp_dir().join(format!("beryl-client-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("the folder is made");
@@ -45,7 +45,7 @@ fn desktop_client(name: &str) -> *mut BerylClient {
     };
     // SAFETY: the config's strings live for the call.
     let app = unsafe { beryl_client_new(&raw const config) };
-    assert!(!app.is_null(), "the desktop client starts");
+    assert!(!app.is_null(), "the computer client starts");
     app
 }
 
@@ -92,7 +92,7 @@ fn a_metal_layer_attaches_draws_and_attaches_again_after_it_is_lost() {
 
     let layer = CAMetalLayer::new();
     let handle: *mut c_void = std::ptr::from_ref::<CAMetalLayer>(&layer).cast_mut().cast();
-    let app = desktop_client("surface-window-metal");
+    let app = computer_client("surface-window-metal");
     // SAFETY: `app` is used on this thread only, and the layer outlives it.
     unsafe {
         attach_and_draw(
@@ -184,13 +184,13 @@ fn a_second_client_draws_in_a_window_after_the_first_closed() {
     use windows_sys::Win32::UI::WindowsAndMessaging::DestroyWindow;
 
     let (window, instance) = hidden_window();
-    let first = desktop_client("surface-window-win32-first");
+    let first = computer_client("surface-window-win32-first");
     // SAFETY: each client is used on this thread only, and the window outlives both.
     unsafe {
         attach_and_draw(first, BERYL_WINDOW_WIN32, window, instance, 0);
         assert_eq!(beryl_client_surface_lost(first), BERYL_STATUS_OK);
         beryl_client_close(first);
-        let second = desktop_client("surface-window-win32-second");
+        let second = computer_client("surface-window-win32-second");
         attach_and_draw(second, BERYL_WINDOW_WIN32, window, instance, 0);
         beryl_client_close(second);
         DestroyWindow(window);
