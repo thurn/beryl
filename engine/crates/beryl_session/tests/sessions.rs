@@ -220,19 +220,9 @@ fn a_scripted_human_plays_a_whole_game_and_its_replay_reproduces_it() {
         Err(SessionError::NotDeciding)
     );
 
-    let replays: Vec<_> = std::fs::read_dir(&dir).unwrap().collect();
-    assert_eq!(replays.len(), 1, "one replay file per game");
-    let path = replays[0].as_ref().unwrap().path();
-    let file = ReplayFile::load(&path, &CARDS).unwrap();
-    assert!(file.log.len() > decisions as usize);
-    let (_, replayed) = Game::from_replay(&CARDS, &file, session).unwrap();
-    assert_eq!(replayed, last);
     sessions.close();
-    assert_eq!(
-        *reported.lock().unwrap(),
-        [path],
-        "the end is reported once"
-    );
+    let path = the_only_replay_reproduces(&dir, session, &last, decisions);
+    assert_eq!(*reported.lock().unwrap(), [path], "reported once");
     std::fs::remove_dir_all(&dir).unwrap();
     // The end says why the loser lost.
     if let Status::Over {
@@ -346,6 +336,24 @@ fn a_concession_ends_the_game_in_defeat_and_its_replay_reproduces_it() {
     sessions.close();
     assert_eq!(*reported.lock().unwrap(), [path]);
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The path of the one replay file in `dir`, after checking that it holds more than
+/// `decisions` choices and replays game `session` to `last`.
+fn the_only_replay_reproduces(
+    dir: &std::path::Path,
+    session: SessionId,
+    last: &PlayerView,
+    decisions: u32,
+) -> std::path::PathBuf {
+    let replays: Vec<_> = std::fs::read_dir(dir).unwrap().collect();
+    assert_eq!(replays.len(), 1, "one replay file per game");
+    let path = replays[0].as_ref().unwrap().path();
+    let file = ReplayFile::load(&path, &CARDS).unwrap();
+    assert!(file.log.len() > decisions as usize);
+    let (_, replayed) = Game::from_replay(&CARDS, &file, session).unwrap();
+    assert_eq!(&replayed, last);
+    path
 }
 
 /// A callback for `Sessions::with_finished` and the paths it was called with.
