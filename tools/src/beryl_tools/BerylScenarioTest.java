@@ -106,6 +106,7 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
 
     private static final String PASS = "beryl:pass";
     private static final String RESOLVE = "beryl:resolve";
+    private static final String STACK_SIZE = "beryl:stackSize:";
     private static final String OPTIONAL = "beryl:optional:";
     private static final String MANA_COLOR = "beryl:manaColor:";
     private static final String TAP = "beryl:tap:";
@@ -751,6 +752,14 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
                     pass(game);
                     return false;
                 }
+                if (action.getAction().startsWith(STACK_SIZE)) {
+                    if (game.getStack().size() > Integer.parseInt(action.getAction().substring(STACK_SIZE.length()))) {
+                        pass(game);
+                        return false;
+                    }
+                    getActions().remove(action);
+                    return priority(game);
+                }
                 if (action.getAction().startsWith(RESOLVE)) {
                     StackObject top = game.getStack().getFirstOrNull();
                     if (top != null && (action.getAction().equals(RESOLVE)
@@ -851,6 +860,17 @@ public abstract class BerylScenarioTest extends CardTestPlayerBase {
      */
     protected void resolveTop(int turn, PhaseStep step, TestPlayer player) {
         player.addAction(new PlayerAction("resolve the top object", turn, step, RESOLVE));
+    }
+
+    /**
+     * `player` passes priority while more than `size` objects are on the stack, then goes on
+     * to its next command. XMage runs a command as soon as its player holds priority, so a
+     * command that Beryl made once the objects above `size` had resolved would otherwise
+     * run while they were still there, for example casting Stifle at the first of two
+     * triggers that XMage lists before the one Beryl countered.
+     */
+    protected void waitStackSize(int turn, PhaseStep step, TestPlayer player, int size) {
+        player.addAction(new PlayerAction("wait for stack size " + size, turn, step, STACK_SIZE + size));
     }
 
     /** Passes until the named spell is on top, then passes to let it resolve. */

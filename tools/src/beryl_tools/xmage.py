@@ -547,6 +547,9 @@ class Exporter:
         elif self.cards.targets_abilities(card, chosen.face):
             names = self.take_targets(action["player"])
             targets = java_string("^".join(p.stack_ability(n) for n in names))
+            # XMage names the ability by its prefix alone and takes any ability on the stack,
+            # so the cast waits until the abilities Beryl resolved before it have resolved.
+            self.emit(f"waitStackSize({self.at(p)}, {who}, {len(p.stack)});")
         if p.stack and not any(cast(bool, item["spell"]) for item in p.stack):
             # XMage's spell abilities are named "Cast <card>"; an ability's text is its rule.
             self.emit(
