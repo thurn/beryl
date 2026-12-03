@@ -12,10 +12,11 @@ it recorded, so the pack also holds `cloud-pack.json`: the checkout's root and `
 the `rustc -V` it was built with, and the modification time of every tracked file and every
 directory, which the unpacking side sets again.
 
-`build` keeps its own clone at `$HOME/cloud-pack/beryl` and returns at once when the hub
-already has the pack of the green commit, so the systemd timer that `install` sets up
-(`tools/cloud/cloud-pack.timer`) can run it every 10 minutes. It needs only the standard
-library.
+`build` keeps its own clone at `$HOME/cloud-pack/beryl`, which fetches the green commit from
+the public repository, and returns at once when the hub already has that commit's pack, so the
+systemd timer that `install` sets up (`tools/cloud/cloud-pack.timer`) can run it every 10
+minutes. The timer runs this file from that clone, never from a working checkout, so no step
+depends on what `master` or any checkout holds. It needs only the standard library.
 """
 
 from __future__ import annotations
@@ -154,14 +155,38 @@ def git(*args: str, cwd: Path = CLONE) -> str:
     ).stdout.strip()
 
 
+def repository_url(root: Path) -> str:
+    """`[pool.cloud] repository` in `ignite.toml`: the public address cloud containers clone,
+    which publishes `refs/ignite/green`."""
+    ignite = tomllib.loads((root / "ignite.toml").read_text())
+    return ignite["pool"]["cloud"]["repository"]
+
+
 def green_commit() -> str:
-    """Makes the pack's clone if it is missing and fetches `refs/ignite/green` from the main
-    checkout's `origin` into it."""
+    """Makes the pack's clone if it is missing and fetches `refs/ignite/green` into it.
+
+    The clone borrows the objects of this checkout's repository (`git clone --shared`), so it
+    costs little disk, but it fetches from the public repository and never reads this
+    checkout's branches: nothing here follows `master`."""
     if not (CLONE / ".git").exists():
         CLONE.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["git", "clone", "--shared", str(REPO), str(CLONE)], check=True)
-    remote = git("remote", "get-url", "origin", cwd=REPO)
-    git("fetch", "--quiet", remote, "refs/ignite/green")
+        common = git(
+            "rev-parse", "--path-format=absolute", "--git-common-dir", cwd=REPO
+        )
+        subprocess.run(
+            [
+                "git",
+                "clone",
+                "--quiet",
+                "--shared",
+                "--no-checkout",
+                common,
+                str(CLONE),
+            ],
+            check=True,
+        )
+        git("remote", "set-url", "origin", repository_url(REPO))
+    git("fetch", "--quiet", "origin", "refs/ignite/green")
     return git("rev-parse", "FETCH_HEAD")
 
 
@@ -246,13 +271,15 @@ def build(_args: argparse.Namespace) -> int:
 
 
 def install(_args: argparse.Namespace) -> int:
-    """Copies the service and timer to `~/.config/systemd/user/`, with this checkout's path
-    in place of `@REPO@`, and enables the timer."""
+    """Makes the pack's clone at the green commit, copies the service and timer to
+    `~/.config/systemd/user/` and enables the timer. The service runs this file from the
+    clone, so each run uses the code of the green commit the previous run checked out.
+    """
+    git("checkout", "--quiet", "--force", "--detach", green_commit())
     units = Path.home() / ".config/systemd/user"
     units.mkdir(parents=True, exist_ok=True)
     for unit in UNITS:
-        text = (REPO / "tools/cloud" / unit).read_text()
-        (units / unit).write_text(text.replace("@REPO@", str(REPO)))
+        shutil.copyfile(REPO / "tools/cloud" / unit, units / unit)
     systemctl = shutil.which("systemctl") or "systemctl"
     subprocess.run([systemctl, "--user", "daemon-reload"], check=True)
     return subprocess.run(
@@ -272,3 +299,11 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     verbs.add_parser(
         "install", help="install and enable the systemd timer that runs build"
     ).set_defaults(func=install)
+
+
+if __name__ == "__main__":
+    # The systemd service runs this file directly from the pack's clone, with the standard
+    # library alone, so it needs no Python environment of any checkout.
+    if sys.argv[1:] == ["build"]:
+        sys.exit(build(argparse.Namespace()))
+    sys.exit("usage: cloud_pack.py build")
