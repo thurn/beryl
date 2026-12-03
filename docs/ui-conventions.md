@@ -278,6 +278,18 @@ restore the old behavior.
   with the count at the lower right. The count changes as an energy streak
   reaches its destination (2VW6ZzmS8U4 28:51.0, bJQDi6NIrZA 20:47.0, g_Oit-lEcs4
   12:29.5).
+- **A private look that may reveal a card.** A look at the top cards of your own
+  library that may reveal one card a filter describes and put it into your hand,
+  as Narset, Parter of Veils' −2 does, opens "Choose One" over "Reveal {what}?",
+  with the cards fanned over the shaded table, the ones the filter accepts
+  outlined, "Submit 0" and "Decline" below and View Battlefield at the upper
+  right. Inspecting one of the cards shows "Private Information" under it, over
+  "Only you can see this card. It's hidden to your opponent." The rest go to the
+  bottom with no question. Narset's −2 opens Choose One over Reveal a
+  noncreature, nonland card? with the eligible cards outlined in cyan, Submit 0
+  and Decline. Hovering a card enlarges it and shows Private Information, Only
+  you can see this card. It's hidden to your opponent., beside it (yvNZVakbnrQ
+  26:06.0, yvNZVakbnrQ 34:29.0, yvNZVakbnrQ 34:30.5).
 - **A protected player.** Protection from everything puts a gold shield around
   the protected player's life orb. Enhanced flashes as the shield appears, then
   light moves along its rim. Baseline draws a still outline. The frame clears
@@ -1014,6 +1026,10 @@ recordings do not show them.
   does. The viewer closes when dismissed or when the prompt it was opened under
   ends. Cards fly to the pile and fan back out with the motions a row already
   has. Arena's recordings show no row this crowded.
+- **A draw that does not happen.** A draw that a rule stops, such as an
+  opponent's second card in a turn under Narset, Parter of Veils, shows nothing:
+  only the cards really drawn fly to the hand, and the effect goes on. Arena's
+  recordings show Narset's static ability stop no draw.
 - **A dungeon.** A dungeon in a player's command zone gets a plate in the place
   of their designation badges, after their emblems. The plate shows the
   dungeon's card and, beside it, the number of the room their venture marker is
@@ -1144,6 +1160,19 @@ recordings do not show them.
 - **Choosing a sideboard card during a game.** The catalog shows eligible card
   names to the player making the choice. Done leaves every card in the
   sideboard. The chosen card is revealed and appears in its owner's hand.
+- **Choosing among cards drawn this turn.** Sylvan Library's choice of two cards
+  in your hand drawn this turn opens over the hand under "Choose Two": the cards
+  drawn this turn are outlined as eligible and "Submit" counts the picks. Then
+  each chosen card in turn is held up over the shaded table under "Pay 4 life?",
+  answered "Pay 4 Life", which keeps it, or "Put on Top", which puts it back on
+  top of your library. The other player sees the trigger on the stack with its
+  line to its controller, the drawn cards arrive in their hand face down, a card
+  put back flies face down to their library, and their life total falls by what
+  they paid. Arena's recordings show only the opponent's Sylvan Library, whose
+  questions are not on the other player's screen. The opponent's Sylvan Library
+  trigger stands at the right edge with a line curving to its controller's
+  avatar; the streamer sees no question while the opponent answers (pE4XSNi-nZc
+  46:22.5, pE4XSNi-nZc 47:47.0, pE4XSNi-nZc 50:06.0).
 - **Choosing the deck.** The New Game screen lists the decks a game can be
   played with, "WU Control" and "Dandân", as radio rows above the opponents, and
   its subtitle names the chosen one. On a phone the two stand side by side in
@@ -1423,25 +1452,27 @@ recordings do not show them.
   your hand". Optional energy: "Pay {cost}." with "Pay {cost}" and "Decline".
   Life paid so that an effect does not happen, as cumulative upkeep asks: the
   land's question with Decline for its no, "Pay {count} life?" answered "Pay
-  {count} Life". The opening choices: "Play or draw?", answered Play or Draw,
-  and "Keep or mulligan?" over Arena's own buttons. Catalogs: "Choose Creature
-  Type", "Choose Word to Replace", "Choose New Word". Waterbend: "Tap permanents
-  to Waterbend". Convoke: "Tap creatures to Convoke". Improvise: "Tap artifacts
-  to Improvise". An artifact sacrificed for its mana while improvising:
-  "Sacrifice: Add {mana}.". A sacrifice whose filter has no name: "Sacrifice a
-  permanent.", "Sacrifice {most:words} permanents." What a declared creature is
-  aimed at: "Choose attack target", "Choose what to block". Piles of a split:
-  "Hand", "Exile", "Battlefield". The pass button's captions for where Arena
-  shows none: "To Untap", "To Upkeep", "To Main 1", "To Main 2", "To Cleanup",
-  "Nothing to play" under a halt "To Opponent's Turn" under the player's own End
-  Turn, "To My Turn" under their own End Turn before an extra turn of theirs,
-  and "Pass" over "To Opponent's Turn" before an opponent's extra turn. The
-  own-target warning (exception 7) asks Arena's question less its end, "Do you
-  want to target {name}?", and a spell picked on the stack reads "Target
-  {name}", or the warning's question where it is the player's own. Only the
-  opponent's manifest dread, fateseal and put-back are seen, and games begin
-  with the first player chosen (pE4XSNi-nZc 28:43.5, pE4XSNi-nZc 34:55.0,
-  pE4XSNi-nZc 27:18.0, 0VsYGs88NXA 16:58.0).
+  {count} Life". Where the no puts the card the question is about on an end of
+  its library, as Sylvan Library's does, the no says so as the land's "Enters
+  Tapped" does: "Put on Top", "Put on Bottom". The opening choices: "Play or
+  draw?", answered Play or Draw, and "Keep or mulligan?" over Arena's own
+  buttons. Catalogs: "Choose Creature Type", "Choose Word to Replace", "Choose
+  New Word". Waterbend: "Tap permanents to Waterbend". Convoke: "Tap creatures
+  to Convoke". Improvise: "Tap artifacts to Improvise". An artifact sacrificed
+  for its mana while improvising: "Sacrifice: Add {mana}.". A sacrifice whose
+  filter has no name: "Sacrifice a permanent.", "Sacrifice {most:words}
+  permanents." What a declared creature is aimed at: "Choose attack target",
+  "Choose what to block". Piles of a split: "Hand", "Exile", "Battlefield". The
+  pass button's captions for where Arena shows none: "To Untap", "To Upkeep",
+  "To Main 1", "To Main 2", "To Cleanup", "Nothing to play" under a halt "To
+  Opponent's Turn" under the player's own End Turn, "To My Turn" under their own
+  End Turn before an extra turn of theirs, and "Pass" over "To Opponent's Turn"
+  before an opponent's extra turn. The own-target warning (exception 7) asks
+  Arena's question less its end, "Do you want to target {name}?", and a spell
+  picked on the stack reads "Target {name}", or the warning's question where it
+  is the player's own. Only the opponent's manifest dread, fateseal and put-back
+  are seen, and games begin with the first player chosen (pE4XSNi-nZc 28:43.5,
+  pE4XSNi-nZc 34:55.0, pE4XSNi-nZc 27:18.0, 0VsYGs88NXA 16:58.0).
 - **Words: what a card's text would say.** Arena words many prompts from the
   text of the card that asks, which a prompt's record does not carry. A look, a
   search or an optional search whose cards a filter of the asking spell or

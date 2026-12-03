@@ -217,6 +217,17 @@ fn payment_words_say_the_cost_and_the_life() {
     assert_eq!(english(&life.title), "Pay 3 life?");
     assert_eq!(english(&life.yes), "Pay 3 Life");
     assert_eq!(english(&life.no), "Enters Tapped");
+    // Life paid so that a card is not put on an end of its library names that end on its no.
+    let unless_life = |end| {
+        holes.said(
+            &Prompt::new(Purpose::UnlessPaysLife).places(Place::None, end),
+            None,
+        )
+    };
+    assert_eq!(english(&unless_life(Place::None).no), "Decline");
+    assert_eq!(english(&unless_life(Place::Top).title), "Pay 3 life?");
+    assert_eq!(english(&unless_life(Place::Top).no), "Put on Top");
+    assert_eq!(english(&unless_life(Place::Bottom).no), "Put on Bottom");
 }
 
 /// The buttons that count creatures say "1 Attacker" and "2 Attackers" from the number the

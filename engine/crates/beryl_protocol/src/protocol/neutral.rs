@@ -133,6 +133,7 @@ impl ObjectView {
             named_counters: Vec::new(),
             doesnt_untap: false,
             hidden_pick: false,
+            private: false,
             castable_from_graveyard: false,
             castable_from_exile: false,
             castable_from_exile_later: false,

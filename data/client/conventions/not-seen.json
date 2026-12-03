@@ -258,6 +258,18 @@
       "recording": "terminus/cast-for-its-miracle-cost-as-the-first-draw-ask-1",
       "at": "end",
       "shows": "text \"Miracle {W}\""
+    },
+    "Choosing among cards drawn this turn": {
+      "recording": "sylvan-library/one-card-back-one-kept-for-4-life-ask-4",
+      "at": "prompt:1",
+      "shows": "button \"Put on Top\""
+    },
+    "A draw that does not happen": {
+      "recording": "narset-parter-of-veils/narset-limits-only-the-opponents-draws",
+      "at": "step:11.3.0",
+      "still": false,
+      "seat": "opponent",
+      "shows": "card \"Plains\" #263 hand.yours interactive moving"
     }
   }
 }

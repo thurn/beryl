@@ -197,7 +197,10 @@ fn show_rooms<L: Layout>(
     };
 }
 
-/// A public library pick names its filter under the chooser's heading.
+/// A library pick that may take one card a filter describes into the hand names the filter
+/// under the chooser's heading: where every card looked at is public, as a card to put into
+/// the hand; where the look is private, as a card to reveal, since the engine reveals the card
+/// taken from a private look (`may_take_from_look` in `beryl_rules`).
 fn word_revealed_pick<L: Layout>(
     view: &mut PromptView,
     holes: &Holes<'_>,
@@ -217,10 +220,12 @@ fn word_revealed_pick<L: Layout>(
             .library_cards_from_top(player)
             .take(usize::from(prompt.count))
             .all(|slot| Seat::BOTH.into_iter().all(|seat| state.knows(seat, slot)));
-        if public {
-            view.title = Msg::prompt_look_reveal_title();
-            view.subtitle = Msg::prompt_look_reveal_subtitle(what);
-        }
+        view.title = Msg::prompt_look_reveal_title();
+        view.subtitle = if public {
+            Msg::prompt_look_reveal_subtitle(what)
+        } else {
+            Msg::prompt_look_reveal_reveal(what)
+        };
     }
 }
 

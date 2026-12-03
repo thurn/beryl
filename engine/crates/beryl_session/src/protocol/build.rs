@@ -559,6 +559,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         named_counters: Vec::new(),
         doesnt_untap: on_battlefield && o.is_tapped() && stunned(obs, slot),
         hidden_pick: owner == Side::You && obs.hidden_picks().contains(slot),
+        private: private(obs, slot, owner),
         castable_from_graveyard: false,
         castable_from_exile: false,
         castable_from_exile_later: false,
@@ -567,6 +568,18 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         exile_cast_kind: None,
         designations,
     }
+}
+
+/// Whether the card in `slot`, owned by the viewer's `owner` side, lies in the viewer's library
+/// known to them and not to the opponent: a card of a private look, such as the top four cards
+/// a loyalty ability lets its controller look at. A card in a library is in a hidden zone
+/// ([CR 400.2](https://yawgatog.com/resources/magic-rules/#R4002)): "Library and hand are
+/// hidden zones, even if all the cards in one such zone happen to be revealed."
+fn private<L: Layout>(obs: Observation<'_, L>, slot: L::Slot, owner: Side) -> bool {
+    owner == Side::You
+        && obs.object(slot).zone() == Zone::Library
+        && obs.knows(slot)
+        && !obs.shown().knows(obs.viewer().opponent(), slot)
 }
 
 fn counter_views<L: Layout>(obs: Observation<'_, L>, slot: L::Slot) -> Vec<CounterView> {

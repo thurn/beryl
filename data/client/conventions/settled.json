@@ -1,5 +1,11 @@
 {
   "entries": {
+    "A private look that may reveal a card": {
+      "recording": "narset-parter-of-veils/narsets-minus-two-takes-a-noncreature-nonland-card-0",
+      "at": "prompt:1",
+      "do": ["hover card \"Oust\" #17"],
+      "shows": "text \"Private Information\""
+    },
     "A reduced cost": {
       "recording": "thought-monitor/in-hand-costs-less-as-an-artifact-enters",
       "at": "end",

@@ -145,10 +145,13 @@ prompt-look-graveyard =
     .subtitle = Return { $what } to your hand?
     .unnamed = Return a card to your hand?
 
-# Arena: FGsR_FGChOU 37:08.0 ("Choose One" over "Put a permanent card into your hand?").
+# Arena: FGsR_FGChOU 37:08.0 ("Choose One" over "Put a permanent card into your hand?"), a look
+# at revealed cards; yvNZVakbnrQ 26:06.0, 34:29.0 ("Choose One" over "Reveal a noncreature,
+# nonland card?", `.reveal`), a private look whose card taken is revealed.
 prompt-look-reveal =
     .title = Choose One
     .subtitle = Put { $what } into your hand?
+    .reveal = Reveal { $what }?
 
 # Arena: 3SEgIYXJgdQ 6:33.0, 8:39.0 ("Choose a nonland card.", under "Choose One" on an
 # opponent's hand).

@@ -188,7 +188,7 @@ fn a_look_takes_a_card_or_nothing_in_one_prompt() {
         [PLAINS, COUNTERSPELL, ISLAND, REPRIEVE].map(|name| library(&play, name));
     let tray = format!("tray #{plains} #{counterspell} #{island} #{reprieve}");
     let open = format!(
-        "pick look: Put a noncreature, nonland card into your hand?\n\
+        "pick look: Choose One\n\
          {tray}\n\
          picked 0 of 0..1\n\
          eligible {}\n\
@@ -196,13 +196,18 @@ fn a_look_takes_a_card_or_nothing_in_one_prompt() {
         cards(&[counterspell, reprieve]),
     );
     assert_eq!(play.prompt(), open);
+    // A private look whose card taken is revealed asks as Arena does (yvNZVakbnrQ 34:29.0).
+    assert_eq!(
+        crate::common::english(&play.decision().prompt.subtitle),
+        "Reveal a noncreature, nonland card?"
+    );
     assert_eq!(play.decision().kind, Kind::YesNo, "the engine asks whether");
     // A land is looked at, not taken.
     assert_eq!(play.on(plains).as_deref(), Some(open.as_str()));
     assert_eq!(
         play.on(counterspell).unwrap(),
         format!(
-            "pick look: Put a noncreature, nonland card into your hand?\n\
+            "pick look: Choose One\n\
              {tray}\n\
              picked 1 of 0..1: #{counterspell}\n\
              eligible #{reprieve}\n\

@@ -9,7 +9,9 @@
 //! player pays or declines in the middle of a resolution: mana ([`may_pay`]), life
 //! ([`may_pay_life`]), or the discard of a card ([`may_discard`]).
 
-use beryl_card::{Chosen, Cost, CostAction, CostPart, CounterKind, Effect, Measure};
+use beryl_card::{
+    Chosen, Cost, CostAction, CostPart, CounterKind, Effect, LibraryPosition, Measure, Place,
+};
 use beryl_kernel::Number as _;
 
 use crate::actions::discard;
@@ -67,7 +69,8 @@ pub fn may_pay<L: Layout>(
 }
 
 /// `player` pays `amount` life or does not, as an effect offers (CR 118.12). They are asked
-/// `prompt` with the amount, and pay on a yes. A player who cannot pay is not asked
+/// `prompt` with the amount, about the objects `about` (none, or the card the effect a no lets
+/// happen would move), and pay on a yes. A player who cannot pay is not asked
 /// ([CR 118.3](https://yawgatog.com/resources/magic-rules/#R1183)): "A player can't pay a cost
 /// without having the necessary resources to pay it fully." Paying life is losing it
 /// (see [CR 119.4](https://yawgatog.com/resources/magic-rules/#R1194)): "If a player pays life, the
@@ -81,11 +84,11 @@ pub(crate) fn may_pay_life<L: Layout>(
     player: Seat,
     amount: L::Life,
     prompt: Prompt,
+    about: Bitboard<L::Slot>,
 ) -> Result<bool, Stop> {
-    let none = Bitboard::EMPTY;
     let count = u16::try_from(amount.to_i64()).map_err(|_| crate::fixed::Full::here())?;
     if !life::can_pay_total(game.state, game.table, player, amount)
-        || !choices::yes_no(game, resolution, player, prompt.count(count), none)?
+        || !choices::yes_no(game, resolution, player, prompt.count(count), about)?
     {
         return Ok(false);
     }
@@ -255,8 +258,9 @@ pub(crate) fn unless_instruction<L: Layout>(
             may_pay(game, resolution, player, cost.mana, UNLESS)?
         }
         (Some(player), [CostPart::Life(n)]) if cost.mana.is_zero() => {
+            let (prompt, about) = unless_life_about(run, effect);
             let (game, resolution) = run.resolving();
-            may_pay_life(game, resolution, player, L::Life::from(*n), UNLESS_LIFE)?
+            may_pay_life(game, resolution, player, L::Life::from(*n), prompt, about)?
         }
         (
             Some(player),
@@ -275,6 +279,33 @@ pub(crate) fn unless_instruction<L: Layout>(
         _ => no_primitive(&cost),
     };
     run.carry_out_or_nothing((!paid).then_some(effect))
+}
+
+/// The question of an [`Effect::Unless`] that asks for life, and the objects it is about. Where
+/// the effect a no lets happen puts cards on the top or bottom of their owner's library, as
+/// Sylvan Library's "For each of those cards, pay 4 life or put the card on top of your
+/// library" does, the question is about those cards, and its no puts them at that end: the
+/// player sees which card the payment keeps where it is. Otherwise it is about nothing.
+fn unless_life_about<L: Layout>(
+    run: &Run<'_, '_, L>,
+    effect: &'static Effect,
+) -> (Prompt, Bitboard<L::Slot>) {
+    let Effect::PutIntoLibrary { objects, position } = *effect else {
+        return (UNLESS_LIFE, Bitboard::EMPTY);
+    };
+    let end = match position {
+        LibraryPosition::Top | LibraryPosition::TopAnyOrder => Place::Top,
+        LibraryPosition::Bottom
+        | LibraryPosition::BottomRandom
+        | LibraryPosition::BottomAnyOrder => Place::Bottom,
+        LibraryPosition::TopOrBottom | LibraryPosition::FromTop(_) => {
+            return (UNLESS_LIFE, Bitboard::EMPTY);
+        }
+    };
+    (
+        UNLESS_LIFE.places(Place::None, end),
+        run.scene().objects(objects),
+    )
 }
 
 /// The discard of an [`Effect::Unless`]: whether `player` discarded a card `filter` accepts

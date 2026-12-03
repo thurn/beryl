@@ -18,7 +18,7 @@ impl Holes<'_> {
             purpose,
             part,
             most,
-            places: [to, _],
+            places: [to, rest],
             ..
         } = *prompt;
         let count = i64::from(self.count);
@@ -93,10 +93,16 @@ impl Holes<'_> {
                 no: Msg::prompt_pay_life_no(),
                 ..Said::default()
             },
+            // The no names the end of the library it puts the card asked about on, where it
+            // puts one there.
             Purpose::UnlessPaysLife => Said {
                 title: Msg::prompt_unless_pays_life_title(count),
                 yes: Msg::prompt_unless_pays_life_yes(count),
-                no: Msg::prompt_decline(),
+                no: match rest {
+                    Place::Top | Place::OnTop => Msg::prompt_unless_pays_life_top(),
+                    Place::Bottom => Msg::prompt_unless_pays_life_bottom(),
+                    _ => Msg::prompt_decline(),
+                },
                 ..Said::default()
             },
             Purpose::X => Said {

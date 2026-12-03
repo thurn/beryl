@@ -672,6 +672,28 @@
     },
     {
       "kind": "settled",
+      "name": "A private look that may reveal a card",
+      "rule": "A look at the top cards of your own library that may reveal one card a filter describes and put it into your hand, as Narset, Parter of Veils' −2 does, opens \"Choose One\" over \"Reveal {what}?\", with the cards fanned over the shaded table, the ones the filter accepts outlined, \"Submit 0\" and \"Decline\" below and View Battlefield at the upper right. Inspecting one of the cards shows \"Private Information\" under it, over \"Only you can see this card. It's hidden to your opponent.\" The rest go to the bottom with no question.",
+      "arena": {
+        "does": "Narset's −2 opens Choose One over Reveal a noncreature, nonland card? with the eligible cards outlined in cyan, Submit 0 and Decline. Hovering a card enlarges it and shows Private Information, Only you can see this card. It's hidden to your opponent., beside it.",
+        "evidence": [
+          {
+            "recording": "yvNZVakbnrQ",
+            "time": "26:06.0"
+          },
+          {
+            "recording": "yvNZVakbnrQ",
+            "time": "34:29.0"
+          },
+          {
+            "recording": "yvNZVakbnrQ",
+            "time": "34:30.5"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "A protected player",
       "rule": "Protection from everything puts a gold shield around the protected player's life orb. Enhanced flashes as the shield appears, then light moves along its rim. Baseline draws a still outline. The frame clears when the protection ends. Inspecting the life total shows \"Protection from Everything\". The desktop tip also shows the ability's reminder text. The protected player gets no eligible mark when a spell or ability asks for a target.",
       "arena": {
@@ -2360,6 +2382,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "A draw that does not happen",
+      "rule": "A draw that a rule stops, such as an opponent's second card in a turn under Narset, Parter of Veils, shows nothing: only the cards really drawn fly to the hand, and the effect goes on. Arena's recordings show Narset's static ability stop no draw."
+    },
+    {
+      "kind": "not-seen",
       "name": "A dungeon",
       "rule": "A dungeon in a player's command zone gets a plate in the place of their designation badges, after their emblems. The plate shows the dungeon's card and, beside it, the number of the room their venture marker is on, from the top, as a Roman numeral on the gold plate a Saga's current chapter wears. The plate's tip shows that room's name on the same gold over the card at full size. A venture into a room that leads to more than one asks \"Choose a room\", each option a room's name and text. A room's ability goes on the stack as the dungeon's card wearing a plate with the room's name and text. A completed dungeon's plate fades out as the dungeon leaves, and the inspection of its owner's life total then lists how many dungeons they have completed. No recording shows a dungeon, a venture or Caves of Chaos Adventurer."
     },
@@ -2536,6 +2563,28 @@
       "kind": "not-seen",
       "name": "Choosing a sideboard card during a game",
       "rule": "The catalog shows eligible card names to the player making the choice. Done leaves every card in the sideboard. The chosen card is revealed and appears in its owner's hand."
+    },
+    {
+      "kind": "not-seen",
+      "name": "Choosing among cards drawn this turn",
+      "rule": "Sylvan Library's choice of two cards in your hand drawn this turn opens over the hand under \"Choose Two\": the cards drawn this turn are outlined as eligible and \"Submit\" counts the picks. Then each chosen card in turn is held up over the shaded table under \"Pay 4 life?\", answered \"Pay 4 Life\", which keeps it, or \"Put on Top\", which puts it back on top of your library. The other player sees the trigger on the stack with its line to its controller, the drawn cards arrive in their hand face down, a card put back flies face down to their library, and their life total falls by what they paid. Arena's recordings show only the opponent's Sylvan Library, whose questions are not on the other player's screen.",
+      "arena": {
+        "does": "The opponent's Sylvan Library trigger stands at the right edge with a line curving to its controller's avatar; the streamer sees no question while the opponent answers.",
+        "evidence": [
+          {
+            "recording": "pE4XSNi-nZc",
+            "time": "46:22.5"
+          },
+          {
+            "recording": "pE4XSNi-nZc",
+            "time": "47:47.0"
+          },
+          {
+            "recording": "pE4XSNi-nZc",
+            "time": "50:06.0"
+          }
+        ]
+      }
     },
     {
       "kind": "not-seen",
@@ -2821,7 +2870,7 @@
     {
       "kind": "not-seen",
       "name": "Words: prompts the recordings lack",
-      "rule": "Each is composed from the nearest prompt Arena shows. One other card to exile as a cost: \"Exile another card.\" For a return-to-hand cost, \"Return a permanent you control to its owner's hand.\", \"Return {what} you control to their owners' hands.\", and \"Return {most:words} permanents you control to their owners' hands.\" use the Island prompt's wording. The subtitle for several distinct modes: \"{most} options remaining\". A discard to hand size: \"Discard {most} cards.\" A mulligan of more than one card: \"Return {most} Cards\". Manifest dread: \"Manifest one of them.\" Looked-at cards put on top of or on the bottom of a library, where Arena says the cards go into your library whichever end they go to: \"Put {most:words} of them on top of your library.\", \"Put {most:words} of them on the bottom of your library.\" A wish's choice from outside the game: \"Choose a Card\". A venture into a room that leads to more than one: \"Choose a room\", each option a room's name and text. Prompts that entries of their own describe: \"Choose which enters first.\", \"Choose the bottom card.\", \"Choose an effect to apply.\", \"Choose Companion\", \"Put cards on the bottom.\", and \"Over or Under?\" answered \"OVER\" or \"UNDER\". Cards put back from a hand: \"Put a card on top.\", \"Put {most:words} cards on top.\" A card with miracle, the first its owner drew this turn: \"Reveal for miracle?\", and the caption over its cast, \"Miracle\". A process its player may repeat: \"Repeat?\", answered \"Repeat\" or \"Stop\". A fateseal: \"Top of Library\", answered \"BOTTOM\" or \"TOP\" as a scry's piles are named. A card that goes on top or bottom with no asker to name: \"Top or Bottom?\". Looked-at cards sent to a graveyard or the battlefield: \"Put {most:words} of them into your graveyard.\", \"Put {most:words} of them onto the battlefield.\" One card a filter names, looked at and sent somewhere Arena's recordings do not show: \"Put {what} into your hand.\", \"Put {what} into your hand?\", \"Exile {what}.\", \"Put {what} on top of your library.\", \"Put {what} on the bottom of your library.\", \"Put {what} on top of your library?\", \"Put {what} on the bottom of your library?\", \"Put {what} into your graveyard.\", \"Put {what} into your graveyard?\", \"Put {what} onto the battlefield.\" A look at a graveyard that may return a card, where the filter has no words: \"Return a card to your hand?\" An optional move of a card anywhere but to exile: \"Put that card into your hand{from}?\", \"Put that card into your graveyard{from}?\", \"Put that card onto the battlefield{from}?\", \"Put that card on top of your library{from}?\", \"Put that card on the bottom of your library{from}?\", \"Move that card{from}?\". A cost of no mana: \"Pay {0}.\" A companion: \"Put {name} into your hand\". Optional energy: \"Pay {cost}.\" with \"Pay {cost}\" and \"Decline\". Life paid so that an effect does not happen, as cumulative upkeep asks: the land's question with Decline for its no, \"Pay {count} life?\" answered \"Pay {count} Life\". The opening choices: \"Play or draw?\", answered Play or Draw, and \"Keep or mulligan?\" over Arena's own buttons. Catalogs: \"Choose Creature Type\", \"Choose Word to Replace\", \"Choose New Word\". Waterbend: \"Tap permanents to Waterbend\". Convoke: \"Tap creatures to Convoke\". Improvise: \"Tap artifacts to Improvise\". An artifact sacrificed for its mana while improvising: \"Sacrifice: Add {mana}.\". A sacrifice whose filter has no name: \"Sacrifice a permanent.\", \"Sacrifice {most:words} permanents.\" What a declared creature is aimed at: \"Choose attack target\", \"Choose what to block\". Piles of a split: \"Hand\", \"Exile\", \"Battlefield\". The pass button's captions for where Arena shows none: \"To Untap\", \"To Upkeep\", \"To Main 1\", \"To Main 2\", \"To Cleanup\", \"Nothing to play\" under a halt \"To Opponent's Turn\" under the player's own End Turn, \"To My Turn\" under their own End Turn before an extra turn of theirs, and \"Pass\" over \"To Opponent's Turn\" before an opponent's extra turn. The own-target warning (exception 7) asks Arena's question less its end, \"Do you want to target {name}?\", and a spell picked on the stack reads \"Target {name}\", or the warning's question where it is the player's own.",
+      "rule": "Each is composed from the nearest prompt Arena shows. One other card to exile as a cost: \"Exile another card.\" For a return-to-hand cost, \"Return a permanent you control to its owner's hand.\", \"Return {what} you control to their owners' hands.\", and \"Return {most:words} permanents you control to their owners' hands.\" use the Island prompt's wording. The subtitle for several distinct modes: \"{most} options remaining\". A discard to hand size: \"Discard {most} cards.\" A mulligan of more than one card: \"Return {most} Cards\". Manifest dread: \"Manifest one of them.\" Looked-at cards put on top of or on the bottom of a library, where Arena says the cards go into your library whichever end they go to: \"Put {most:words} of them on top of your library.\", \"Put {most:words} of them on the bottom of your library.\" A wish's choice from outside the game: \"Choose a Card\". A venture into a room that leads to more than one: \"Choose a room\", each option a room's name and text. Prompts that entries of their own describe: \"Choose which enters first.\", \"Choose the bottom card.\", \"Choose an effect to apply.\", \"Choose Companion\", \"Put cards on the bottom.\", and \"Over or Under?\" answered \"OVER\" or \"UNDER\". Cards put back from a hand: \"Put a card on top.\", \"Put {most:words} cards on top.\" A card with miracle, the first its owner drew this turn: \"Reveal for miracle?\", and the caption over its cast, \"Miracle\". A process its player may repeat: \"Repeat?\", answered \"Repeat\" or \"Stop\". A fateseal: \"Top of Library\", answered \"BOTTOM\" or \"TOP\" as a scry's piles are named. A card that goes on top or bottom with no asker to name: \"Top or Bottom?\". Looked-at cards sent to a graveyard or the battlefield: \"Put {most:words} of them into your graveyard.\", \"Put {most:words} of them onto the battlefield.\" One card a filter names, looked at and sent somewhere Arena's recordings do not show: \"Put {what} into your hand.\", \"Put {what} into your hand?\", \"Exile {what}.\", \"Put {what} on top of your library.\", \"Put {what} on the bottom of your library.\", \"Put {what} on top of your library?\", \"Put {what} on the bottom of your library?\", \"Put {what} into your graveyard.\", \"Put {what} into your graveyard?\", \"Put {what} onto the battlefield.\" A look at a graveyard that may return a card, where the filter has no words: \"Return a card to your hand?\" An optional move of a card anywhere but to exile: \"Put that card into your hand{from}?\", \"Put that card into your graveyard{from}?\", \"Put that card onto the battlefield{from}?\", \"Put that card on top of your library{from}?\", \"Put that card on the bottom of your library{from}?\", \"Move that card{from}?\". A cost of no mana: \"Pay {0}.\" A companion: \"Put {name} into your hand\". Optional energy: \"Pay {cost}.\" with \"Pay {cost}\" and \"Decline\". Life paid so that an effect does not happen, as cumulative upkeep asks: the land's question with Decline for its no, \"Pay {count} life?\" answered \"Pay {count} Life\". Where the no puts the card the question is about on an end of its library, as Sylvan Library's does, the no says so as the land's \"Enters Tapped\" does: \"Put on Top\", \"Put on Bottom\". The opening choices: \"Play or draw?\", answered Play or Draw, and \"Keep or mulligan?\" over Arena's own buttons. Catalogs: \"Choose Creature Type\", \"Choose Word to Replace\", \"Choose New Word\". Waterbend: \"Tap permanents to Waterbend\". Convoke: \"Tap creatures to Convoke\". Improvise: \"Tap artifacts to Improvise\". An artifact sacrificed for its mana while improvising: \"Sacrifice: Add {mana}.\". A sacrifice whose filter has no name: \"Sacrifice a permanent.\", \"Sacrifice {most:words} permanents.\" What a declared creature is aimed at: \"Choose attack target\", \"Choose what to block\". Piles of a split: \"Hand\", \"Exile\", \"Battlefield\". The pass button's captions for where Arena shows none: \"To Untap\", \"To Upkeep\", \"To Main 1\", \"To Main 2\", \"To Cleanup\", \"Nothing to play\" under a halt \"To Opponent's Turn\" under the player's own End Turn, \"To My Turn\" under their own End Turn before an extra turn of theirs, and \"Pass\" over \"To Opponent's Turn\" before an opponent's extra turn. The own-target warning (exception 7) asks Arena's question less its end, \"Do you want to target {name}?\", and a spell picked on the stack reads \"Target {name}\", or the warning's question where it is the player's own.",
       "arena": {
         "does": "Only the opponent's manifest dread, fateseal and put-back are seen, and games begin with the first player chosen.",
         "evidence": [

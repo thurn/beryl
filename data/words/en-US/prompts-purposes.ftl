@@ -91,10 +91,14 @@ prompt-pay-life =
     .no = Enters Tapped
 
 # Composed: life paid so that an effect does not happen, as cumulative upkeep or Sylvan Library
-# asks: the land's question with Decline for its no, since nothing enters tapped.
+# asks: the land's question with Decline for its no, since nothing enters tapped. Where the no
+# puts the card asked about on an end of its library, as Sylvan Library's does, the no says so
+# as the land's "Enters Tapped" says what its no does (`.top`, `.bottom`).
 prompt-unless-pays-life =
     .title = Pay { $count } life?
     .yes = Pay { $count } Life
+    .top = Put on Top
+    .bottom = Put on Bottom
 
 # Arena: 0VsYGs88NXA 55:32.0, 3sEoP_s4DQE 25:01.0 ("Select a value for X.", its button "Pay" over
 # the value).

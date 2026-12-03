@@ -527,6 +527,12 @@ pub struct ObjectView {
     /// [CR 101.4a]: https://yawgatog.com/resources/magic-rules/#R1014a
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hidden_pick: bool,
+    /// In the viewer's own library: the viewer knows the card and the opponent does not, as
+    /// for a card the viewer looks at while resolving a look at the top of their library. The
+    /// inspector says so under the card, as MTG Arena's "Private Information" note does.
+    /// Never set for the opponent's cards.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub private: bool,
     /// In the viewer's own graveyard: the viewer may cast it from there, under flashback, escape
     /// or another permission, whatever the step and whether they could pay. The table shows it
     /// at the end of the viewer's hand, ringed apart from the cards really in it, as MTG Arena

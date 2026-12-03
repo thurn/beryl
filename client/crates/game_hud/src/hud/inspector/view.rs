@@ -262,6 +262,25 @@ fn face_box(face: FaceId, name: &str, inner: f32, card: Card) -> Element {
 }
 
 /// The full-size face and its current state.
+/// The note under a card of the viewer's library that the opponent cannot see
+/// (`ObjectView::private`), in Arena's words beside a hovered card of a private look
+/// (yvNZVakbnrQ 34:30.5, 19:37.5): a heading over a dim line, as a condition's progress is.
+fn private_note(inner: f32) -> Element {
+    column()
+        .gap(space::S)
+        .child(
+            text("Private Information")
+                .style(type_style::BODY)
+                .max_width(inner),
+        )
+        .child(
+            text("Only you can see this card. It's hidden to your opponent.")
+                .style(type_style::BODY)
+                .color(color::TEXT_DIM)
+                .max_width(inner),
+        )
+}
+
 pub(super) fn inspector(input: &CardInputs<'_>) -> Element {
     let (inspected, name, place, data) = (input.inspected, input.name, input.place, input.data);
     let pad = data.pad / (data.stage_height / input.area.height);
@@ -314,6 +333,7 @@ pub(super) fn inspector(input: &CardInputs<'_>) -> Element {
         .passes(true)
         .child(face)
         .children(progress)
+        .children(input.object.private.then(|| private_note(inner)))
         .children(lines)
         .children(
             inspected

@@ -18,6 +18,7 @@
 use beryl_card::{Amount, CostPart, CounterKind, Effect, Objects};
 use beryl_kernel::Number as _;
 
+use crate::bitboard::Bitboard;
 use crate::card::Flow;
 use crate::casting::payment;
 use crate::continuous::combat_rules;
@@ -68,7 +69,14 @@ pub(crate) fn instruction<L: Layout>(run: &mut Run<'_, '_, L>) -> Flow {
             let total = L::Life::from(*n)
                 .checked_mul(L::Life::from(ages))
                 .ok_or(Full::here())?;
-            payment::may_pay_life(game, resolution, player, total, payment::UNLESS_LIFE)?
+            payment::may_pay_life(
+                game,
+                resolution,
+                player,
+                total,
+                payment::UNLESS_LIFE,
+                Bitboard::EMPTY,
+            )?
         }
         _ => no_primitive(&cost),
     };

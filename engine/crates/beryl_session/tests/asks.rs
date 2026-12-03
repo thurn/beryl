@@ -286,9 +286,9 @@ fn thundertrap_trainer_looks_at_the_top_four_for_a_card_to_take() {
     assert_eq!(
         asks(&[THUNDERTRAP_TRAINER], &[Purpose::Look]),
         [
-            // The card's filter names what it takes.
-            "yesNo pick look whether: \"Put a noncreature, nonland card into your hand?\" 4/1 \
-             >hand you's library about 2",
+            // A private look is headed "Choose One" over "Reveal a noncreature, nonland
+            // card?"; the pick after a yes names what the card's filter takes.
+            "yesNo pick look whether: \"Choose One\" 4/1 >hand you's library about 2",
             "chooseObject pick look pick: \"Put a noncreature, nonland card into your hand.\" 4/1 \
              >hand you's library about 2",
         ]

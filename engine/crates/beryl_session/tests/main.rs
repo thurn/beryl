@@ -57,6 +57,7 @@ mod payments;
 mod picks;
 mod preview;
 mod printings;
+mod private_looks;
 mod promotion;
 mod prompt;
 mod protocol_facts;
