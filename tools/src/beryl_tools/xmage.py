@@ -13,8 +13,10 @@ trace is what places each Beryl action as XMage commands:
   (`waitStackResolved`); one at a position with a spell on the stack waits for that spell
   (`spellOnStack`), and one answering an ability with no spell on the stack waits for no
   spell to be there (`!spellOnStack`), or it would answer the spell that made the ability, such
-  as Portable Hole's trigger. `Resolve`, and passing priority over a non-empty stack, let one object
-  resolve (`resolveTop`). A command after the other player put something on an empty stack
+  as Portable Hole's trigger. A spell that targets an ability also waits until the stack holds
+  no more objects than Beryl's did (`waitStackSize`), or it could target another ability above
+  it. `Resolve`, and passing priority over a non-empty stack, let one object resolve
+  (`resolveTop`). A command after the other player put something on an empty stack
   first passes priority (`passPriority`), or it would run before that.
 - Answers, including forced ones, are queued in order. The trace identifies entry copy
   choices directly. Card facts translate other questions that XMage asks differently.

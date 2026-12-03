@@ -1,0 +1,1572 @@
+[
+ {
+  "card": "Uro, Titan of Nature's Wrath",
+  "name": "Stifle counters the sacrifice trigger of Uro cast from hand",
+  "setup": {
+   "seed": 0,
+   "turn": 1,
+   "active": 0,
+   "step": "PrecombatMain",
+   "players": [
+    {
+     "life": 20,
+     "hand": [
+      "Uro, Titan of Nature's Wrath"
+     ],
+     "battlefield": [
+      {
+       "card": "Forest",
+       "tapped": false,
+       "face": 0,
+       "counters": null
+      },
+      {
+       "card": "Island",
+       "tapped": false,
+       "face": 0,
+       "counters": null
+      },
+      {
+       "card": "Island",
+       "tapped": false,
+       "face": 0,
+       "counters": null
+      }
+     ],
+     "graveyard": [],
+     "exile": [],
+     "library": [
+      "Island",
+      "Plains"
+     ]
+    },
+    {
+     "life": 20,
+     "hand": [
+      "Stifle"
+     ],
+     "battlefield": [
+      {
+       "card": "Island",
+       "tapped": false,
+       "face": 0,
+       "counters": null
+      }
+     ],
+     "graveyard": [],
+     "exile": [],
+     "library": [
+      "Island"
+     ]
+    }
+   ]
+  },
+  "actions": [
+   {
+    "action": "Cast",
+    "player": 0,
+    "card": "Uro, Titan of Nature's Wrath",
+    "face": 0,
+    "costs": 0
+   },
+   {
+    "action": "Resolve"
+   },
+   {
+    "action": "Answer",
+    "player": 0,
+    "kind": "TriggerOrder",
+    "pick": {
+     "pick": "Trigger",
+     "card": "Uro, Titan of Nature's Wrath",
+     "ability": 0
+    }
+   },
+   {
+    "action": "Resolve"
+   },
+   {
+    "action": "Answer",
+    "player": 0,
+    "kind": "YesNo",
+    "pick": {
+     "pick": "No"
+    }
+   },
+   {
+    "action": "Cast",
+    "player": 1,
+    "card": "Stifle",
+    "face": 0,
+    "costs": 0
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "Controls",
+     "player": 0,
+     "card": "Uro, Titan of Nature's Wrath",
+     "count": 1
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "Life",
+     "player": 0,
+     "life": 23
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "Life",
+     "player": 1,
+     "life": 20
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "Count",
+     "player": 0,
+     "zone": "Hand",
+     "card": null,
+     "count": 1
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "Count",
+     "player": 0,
+     "zone": "Graveyard",
+     "card": null,
+     "count": 0
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "Count",
+     "player": 0,
+     "zone": "Exile",
+     "card": null,
+     "count": 0
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "Count",
+     "player": 0,
+     "zone": "Library",
+     "card": null,
+     "count": 1
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "Count",
+     "player": 1,
+     "zone": "Hand",
+     "card": null,
+     "count": 0
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "Count",
+     "player": 1,
+     "zone": "Graveyard",
+     "card": null,
+     "count": 1
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "Count",
+     "player": 1,
+     "zone": "Graveyard",
+     "card": "Stifle",
+     "count": 1
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "Count",
+     "player": 1,
+     "zone": "Exile",
+     "card": null,
+     "count": 0
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "Count",
+     "player": 1,
+     "zone": "Library",
+     "card": null,
+     "count": 1
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "PermanentState",
+     "object": {
+      "zone": "Battlefield",
+      "player": 0,
+      "name": "Forest",
+      "index": 0
+     },
+     "state": {
+      "colors": [],
+      "types": [
+       "LAND"
+      ],
+      "subtypes": [
+       "Forest"
+      ],
+      "all_creature_types": false,
+      "keywords": [],
+      "damage": 0,
+      "attached_to": null,
+      "pt": null
+     }
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "PermanentState",
+     "object": {
+      "zone": "Battlefield",
+      "player": 0,
+      "name": "Island",
+      "index": 0
+     },
+     "state": {
+      "colors": [],
+      "types": [
+       "LAND"
+      ],
+      "subtypes": [
+       "Island"
+      ],
+      "all_creature_types": false,
+      "keywords": [],
+      "damage": 0,
+      "attached_to": null,
+      "pt": null
+     }
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "PermanentState",
+     "object": {
+      "zone": "Battlefield",
+      "player": 0,
+      "name": "Island",
+      "index": 1
+     },
+     "state": {
+      "colors": [],
+      "types": [
+       "LAND"
+      ],
+      "subtypes": [
+       "Island"
+      ],
+      "all_creature_types": false,
+      "keywords": [],
+      "damage": 0,
+      "attached_to": null,
+      "pt": null
+     }
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "PermanentState",
+     "object": {
+      "zone": "Battlefield",
+      "player": 0,
+      "name": "Uro, Titan of Nature's Wrath",
+      "index": 0
+     },
+     "state": {
+      "colors": [
+       "Blue",
+       "Green"
+      ],
+      "types": [
+       "CREATURE"
+      ],
+      "subtypes": [
+       "Elder",
+       "Giant"
+      ],
+      "all_creature_types": false,
+      "keywords": [],
+      "damage": 0,
+      "attached_to": null,
+      "pt": [
+       6,
+       6
+      ]
+     }
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "Controls",
+     "player": 0,
+     "card": "Forest",
+     "count": 1
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "Controls",
+     "player": 0,
+     "card": "Island",
+     "count": 2
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "Controls",
+     "player": 0,
+     "card": "Uro, Titan of Nature's Wrath",
+     "count": 1
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "Tapped",
+     "player": 0,
+     "card": "Uro, Titan of Nature's Wrath",
+     "count": 0
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "TappedMana",
+     "player": 0,
+     "count": 3
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "ManaPool",
+     "player": 0,
+     "amounts": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "PermanentState",
+     "object": {
+      "zone": "Battlefield",
+      "player": 1,
+      "name": "Island",
+      "index": 0
+     },
+     "state": {
+      "colors": [],
+      "types": [
+       "LAND"
+      ],
+      "subtypes": [
+       "Island"
+      ],
+      "all_creature_types": false,
+      "keywords": [],
+      "damage": 0,
+      "attached_to": null,
+      "pt": null
+     }
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "Controls",
+     "player": 1,
+     "card": "Island",
+     "count": 1
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "TappedMana",
+     "player": 1,
+     "count": 1
+    }
+   },
+   {
+    "action": "Assert",
+    "assertion": {
+     "assert": "ManaPool",
+     "player": 1,
+     "amounts": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+     ]
+    }
+   }
+  ],
+  "snapshot": 7,
+  "trace": [
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     0
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     0,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     0
+    ],
+    "stack": [
+     {
+      "name": "Uro, Titan of Nature's Wrath",
+      "spell": true,
+      "controller": 0
+     }
+    ],
+    "kept": null,
+    "flips": [],
+    "taps": [
+     "Forest",
+     "Island",
+     "Island"
+    ],
+    "mana": [
+     {
+      "source": "Forest",
+      "color": "Green",
+      "amount": 1,
+      "restricted": false
+     },
+     {
+      "source": "Island",
+      "color": "Blue",
+      "amount": 1,
+      "restricted": false
+     },
+     {
+      "source": "Island",
+      "color": "Blue",
+      "amount": 1,
+      "restricted": false
+     }
+    ],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     0,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "TriggerOrder",
+    "purpose": "trigger-order",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     0
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     0
+    ],
+    "stack": [
+     {
+      "name": "Uro, Titan of Nature's Wrath",
+      "spell": false,
+      "controller": 0
+     },
+     {
+      "name": "Uro, Titan of Nature's Wrath",
+      "spell": false,
+      "controller": 0
+     }
+    ],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [
+     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "purpose": "trigger-order",
+      "action": "Answer",
+      "player": 0,
+      "kind": "TriggerOrder",
+      "pick": {
+       "pick": "Card",
+       "card": "Uro, Titan of Nature's Wrath"
+      }
+     }
+    ],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "YesNo",
+    "purpose": "look",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     0
+    ],
+    "stack": [
+     {
+      "name": "Uro, Titan of Nature's Wrath",
+      "spell": false,
+      "controller": 0
+     },
+     {
+      "name": "Uro, Titan of Nature's Wrath",
+      "spell": false,
+      "controller": 0
+     }
+    ],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 1,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     0
+    ],
+    "stack": [
+     {
+      "name": "Uro, Titan of Nature's Wrath",
+      "spell": false,
+      "controller": 0
+     }
+    ],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [
+     "Island"
+    ],
+    "mana": [
+     {
+      "source": "Island",
+      "color": "Blue",
+      "amount": 1,
+      "restricted": false
+     }
+    ],
+    "forced": [
+     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "purpose": "target",
+      "action": "Answer",
+      "player": 1,
+      "kind": "Target",
+      "pick": {
+       "pick": "Card",
+       "card": "Uro, Titan of Nature's Wrath"
+      }
+     }
+    ],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   },
+   {
+    "turn": 1,
+    "step": "PrecombatMain",
+    "active": 0,
+    "decider": 0,
+    "kind": "Priority",
+    "purpose": "priority",
+    "paying_objects": false,
+    "graveyard_cards": [
+     0,
+     1
+    ],
+    "stack": [],
+    "kept": null,
+    "flips": [],
+    "taps": [],
+    "mana": [],
+    "forced": [],
+    "flashback": [],
+    "face_down": [],
+    "creatures": [
+     1,
+     0
+    ]
+   }
+  ],
+  "cards": {
+   "Forest": {
+    "shape": "Single",
+    "faces": [
+     {
+      "name": "Forest",
+      "abilities": [
+       {
+        "index": "Own 0",
+        "kind": "Mana",
+        "cost": {
+         "parts": [
+          {
+           "action": "Tap",
+           "of": "This"
+          }
+         ]
+        },
+        "produces": {
+         "colors": [
+          "Green"
+         ],
+         "amount": 1
+        },
+        "instructions": [
+         {
+          "kind": "AddMana",
+          "player": "You"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "Island": {
+    "shape": "Single",
+    "faces": [
+     {
+      "name": "Island",
+      "abilities": [
+       {
+        "index": "Own 0",
+        "kind": "Mana",
+        "cost": {
+         "parts": [
+          {
+           "action": "Tap",
+           "of": "This"
+          }
+         ]
+        },
+        "produces": {
+         "colors": [
+          "Blue"
+         ],
+         "amount": 1
+        },
+        "instructions": [
+         {
+          "kind": "AddMana",
+          "player": "You"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "Plains": {
+    "shape": "Single",
+    "faces": [
+     {
+      "name": "Plains",
+      "abilities": [
+       {
+        "index": "Own 0",
+        "kind": "Mana",
+        "cost": {
+         "parts": [
+          {
+           "action": "Tap",
+           "of": "This"
+          }
+         ]
+        },
+        "produces": {
+         "colors": [
+          "White"
+         ],
+         "amount": 1
+        },
+        "instructions": [
+         {
+          "kind": "AddMana",
+          "player": "You"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "Stifle": {
+    "shape": "Single",
+    "faces": [
+     {
+      "name": "Stifle",
+      "abilities": [
+       {
+        "index": "Own 0",
+        "kind": "Spell",
+        "targets": [
+         {
+          "kind": "Ability",
+          "count": 1
+         }
+        ],
+        "instructions": [
+         {
+          "kind": "Counter",
+          "objects": "Target 0"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "Uro, Titan of Nature's Wrath": {
+    "shape": "Single",
+    "faces": [
+     {
+      "name": "Uro, Titan of Nature's Wrath",
+      "abilities": [
+       {
+        "index": "Own 0",
+        "kind": "Triggered",
+        "trigger": "Enters",
+        "instructions": [
+         {
+          "kind": "Sacrifice",
+          "objects": "This"
+         }
+        ]
+       },
+       {
+        "index": "Own 1",
+        "kind": "Triggered",
+        "trigger": "Enters",
+        "instructions": [
+         {
+          "kind": "GainLife",
+          "player": "You",
+          "count": 3
+         },
+         {
+          "kind": "Draw",
+          "player": "You",
+          "count": 1
+         },
+         {
+          "kind": "Choose",
+          "player": "You",
+          "objects": "InZoneOf Hand",
+          "optional": true
+         },
+         {
+          "kind": "PutOntoBattlefield",
+          "objects": "Those"
+         }
+        ]
+       },
+       {
+        "index": "Own 2",
+        "kind": "Triggered",
+        "trigger": "Attacks",
+        "shares_paragraph": true,
+        "instructions": [
+         {
+          "kind": "GainLife",
+          "player": "You",
+          "count": 3
+         },
+         {
+          "kind": "Draw",
+          "player": "You",
+          "count": 1
+         },
+         {
+          "kind": "Choose",
+          "player": "You",
+          "objects": "InZoneOf Hand",
+          "optional": true
+         },
+         {
+          "kind": "PutOntoBattlefield",
+          "objects": "Those"
+         }
+        ]
+       },
+       {
+        "index": "Own 3",
+        "kind": "Static"
+       }
+      ],
+      "casting": [
+       {
+        "bit": 0,
+        "keyword": "Escape",
+        "alternative": true,
+        "cost": {
+         "mana": "{U}{U}{G}{G}",
+         "parts": [
+          {
+           "action": "Exile",
+           "of": "Chosen",
+           "zone": "Graveyard",
+           "other": true,
+           "count": 5
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+]

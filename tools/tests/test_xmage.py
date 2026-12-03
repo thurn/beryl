@@ -425,6 +425,25 @@ def test_a_payment_xmage_chose_onto_a_stack_makes_later_taps_by_name_unsupported
     )
 
 
+def test_a_spell_targeting_an_ability_waits_until_that_ability_is_alone() -> None:
+    # Uro's two enter triggers go on the stack together, and Beryl's Stifle targets the
+    # sacrifice trigger after the draw trigger resolved. Waiting only for no spell on the
+    # stack, XMage cast Stifle while both were there and countered the draw trigger.
+    dump = json.loads(
+        (FIXTURE.parent / "scenario-xmage-ability-target.json").read_text()
+    )
+    named = card_facts.named_cards(dump)
+    faces = xmage_java.Faces.load(card_store.STORE, named)
+    [export] = xmage_export.export_all(dump, faces, set(named))
+    assert export.unsupported is None, export.unsupported
+    lines = export.body
+    wait = "waitStackSize(1, PhaseStep.PRECOMBAT_MAIN, playerB, 1);"
+    [stifle] = [
+        line for line in lines if line.startswith("castSpell") and '"Stifle"' in line
+    ]
+    assert lines.index(wait) == lines.index(stifle) - 1
+
+
 def test_write_makes_a_class_per_card_with_a_supported_scenario(tmp_path: Path) -> None:
     (tmp_path / "Stale.java").write_text("old")
     classes = xmage_java.write(list(exports().values()), tmp_path)

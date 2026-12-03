@@ -329,6 +329,7 @@
       "tools/worker/intake"
     ],
     "tools/tests/test_xmage.py": [
+      "tools/tests/fixtures/scenario-xmage-ability-target.json",
       "tools/tests/fixtures/scenario-xmage-paid-onto-stack.json",
       "tools/tests/fixtures/scenarios-xmage.json"
     ]
