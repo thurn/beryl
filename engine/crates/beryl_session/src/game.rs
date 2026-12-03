@@ -645,6 +645,7 @@ impl Game {
                 if d.prompt.purpose == Purpose::Waterbend && d.len() == 1 {
                     0
                 } else {
+                    crate::fault::before_decision();
                     let obs = observe(&b.state, &self.table, &mut b.scratch, self.human);
                     stand_in.choose(obs, &d, self.stand_in_next.take()).0
                 }

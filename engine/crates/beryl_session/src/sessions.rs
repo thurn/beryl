@@ -5,7 +5,7 @@
 
 use beryl_messages::Msg;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use beryl_card_names::decks;
@@ -84,6 +84,9 @@ fn requested_game(request: &StartRequest) -> Result<StartGame, SessionError> {
 
 type Emit = dyn Fn(GameUpdate) + Send + Sync;
 
+/// What [`Sessions::with_stopped`] registers.
+type OnStopped = dyn Fn(SessionId) + Send + Sync;
+
 /// The game in progress, if any, and every view it emits, sent to one callback.
 pub struct Sessions {
     /// The cards every game in these sessions is played with.
@@ -95,7 +98,11 @@ pub struct Sessions {
     /// Where each game's views as the seat across the table sees them go, if anywhere.
     across: Option<Arc<Emit>>,
     ids: SessionIds,
-    current: Mutex<Current>,
+    /// Shared with each game thread, which holds it weakly, so that a game whose thread
+    /// panicked can forget itself ([`Sessions::forget`]).
+    current: Arc<Mutex<Current>>,
+    /// Called with a game's session after its thread caught a panic ([`Sessions::with_stopped`]).
+    stopped: Option<Arc<OnStopped>>,
     /// The latest view emitted, of whichever game emitted last.
     latest: Arc<Mutex<Option<GameUpdate>>>,
     budget: Budget,
@@ -112,6 +119,20 @@ struct Current {
     replay: Option<LatestReplay>,
     /// The agent's latest decisions in the game in progress ([`crate::ai`]).
     moves: Option<AgentMoves>,
+    /// The game [`Sessions::forget`] forgot, if no game started since: a command for it is
+    /// refused as [`SessionError::Ended`] rather than as a stale session.
+    forgotten: Option<SessionId>,
+}
+
+impl Current {
+    /// Forgets the game of `session` if it is the current one; see [`Sessions::forget`].
+    fn forget(&mut self, session: SessionId) {
+        if self.game.as_ref().is_some_and(|(s, _)| *s == session) {
+            self.game = None;
+            self.forgotten = Some(session);
+            journal::info("session", "game forgotten", json!({ "session": session.0 }));
+        }
+    }
 }
 
 impl Sessions {
@@ -129,7 +150,8 @@ impl Sessions {
             emit: Arc::new(emit),
             across: None,
             ids: SessionIds::default(),
-            current: Mutex::default(),
+            current: Arc::default(),
+            stopped: None,
             latest: Arc::default(),
             budget: Budget::DEFAULT,
         }
@@ -161,6 +183,23 @@ impl Sessions {
     pub fn with_across(mut self, across: impl Fn(GameUpdate) + Send + Sync + 'static) -> Self {
         self.across = Some(Arc::new(across));
         self
+    }
+
+    /// Calls `stopped` with a game's session when the game's thread panics, after the thread
+    /// caught the panic, journaled it and forgot the game ([`Sessions::forget`]). It runs on
+    /// the game thread. A game that ends because it is over, replaced, conceded or detached
+    /// never calls it.
+    #[must_use]
+    pub fn with_stopped(mut self, stopped: impl Fn(SessionId) + Send + Sync + 'static) -> Self {
+        self.stopped = Some(Arc::new(stopped));
+        self
+    }
+
+    /// Forgets the game of `session` if it is still the game in progress: its commands are
+    /// refused as [`SessionError::Ended`], and [`Sessions::resume_latest`] resumes the newest
+    /// saved game rather than returning it. A game thread that panicked calls this.
+    pub fn forget(&self, session: SessionId) {
+        self.lock().forget(session);
     }
 
     /// Records completed human games at `path`. Prepared games and fixture stand-ins are
@@ -365,6 +404,7 @@ impl Sessions {
         }
         current.replay = None;
         current.moves = None;
+        current.forgotten = None;
         let session = self.ids.allocate();
         about["session"] = json!(session.0);
         let started = game(session).and_then(|(mut game, first)| {
@@ -398,12 +438,26 @@ impl Sessions {
         } else {
             None
         };
+        // Weak, so that dropping these sessions still drops the game and stops its thread.
+        let forget = Arc::downgrade(&self.current);
+        let stopped = self.stopped.clone();
         let game = GameSession::start(
             game,
             first,
             replay,
             latest_replay.clone(),
             ledger,
+            Box::new(move |session| {
+                if let Some(current) = Weak::upgrade(&forget) {
+                    current
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .forget(session);
+                }
+                if let Some(stopped) = stopped {
+                    stopped(session);
+                }
+            }),
             move |view| {
                 let update = GameUpdate { session, view };
                 {
@@ -544,8 +598,15 @@ impl Sessions {
         session: SessionId,
         f: impl FnOnce(&GameSession) -> Result<R, SessionError>,
     ) -> Result<R, SessionError> {
-        let result = match &self.lock().game {
-            Some((current, game)) if *current == session => f(game),
+        let result = match &*self.lock() {
+            Current {
+                game: Some((current, game)),
+                ..
+            } if *current == session => f(game),
+            Current {
+                forgotten: Some(forgotten),
+                ..
+            } if *forgotten == session => Err(SessionError::Ended),
             _ => Err(SessionError::StaleSession { session }),
         };
         data["session"] = json!(session.0);

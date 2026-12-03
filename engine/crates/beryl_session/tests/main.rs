@@ -76,6 +76,7 @@ mod shared_deck;
 mod smart_stops;
 mod splits;
 mod stop_places;
+mod stopped_games;
 mod streaming;
 mod subgame;
 mod table_actions;

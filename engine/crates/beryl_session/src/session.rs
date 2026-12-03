@@ -3,6 +3,8 @@
 //! the callback the session was started with.
 
 use beryl_messages::Msg;
+use std::any::Any;
+use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -14,9 +16,9 @@ use crate::game::{Answer, Game, OpenDecision};
 use crate::ipc::ChooseRequest;
 use crate::ledger::Ledger;
 use crate::prompt::{ClickReply, ClickRequest};
-use crate::protocol::{DecisionId, PlayerView, Status, StopsSetting};
+use crate::protocol::{DecisionId, PlayerView, SessionId, Status, StopsSetting};
 use crate::sessions::LatestReplay;
-use crate::{SessionError, journal};
+use crate::{SessionError, fault, journal};
 
 /// A game against an agent, running on its own thread. Dropping it detaches the view stream
 /// and stops play at the next decision, where any pending concession is taken.
@@ -44,6 +46,19 @@ enum Command {
     Concede,
 }
 
+/// What a game thread calls with its session after it caught a panic that ended its game.
+/// A game that ends any other way (it is over, replaced, conceded or detached) never calls it.
+pub(crate) type Stopped = Box<dyn FnOnce(SessionId) + Send>;
+
+/// The message a panic was raised with, for the journal.
+fn panic_message(payload: &(dyn Any + Send)) -> String {
+    payload
+        .downcast_ref::<&str>()
+        .map(|s| (*s).to_owned())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "a panic with no message".to_owned())
+}
+
 /// The name of the thread each game plays on.
 pub const THREAD: &str = "game session";
 
@@ -58,6 +73,7 @@ impl GameSession {
         replay: Option<PathBuf>,
         latest: Option<LatestReplay>,
         ledger: Option<Arc<Ledger>>,
+        stopped: Stopped,
         emit: impl FnMut(PlayerView) + Send + 'static,
     ) -> Result<GameSession, SessionError> {
         let stop = game.stop_flag();
@@ -72,11 +88,26 @@ impl GameSession {
             latest,
             ledger,
         };
+        let faults = fault::Armed::take();
         std::thread::Builder::new()
             .name(THREAD.to_owned())
             .spawn(move || {
+                faults.arm_here();
                 let session = game.session();
-                let end = run(game, first, &received, &thread, replay.as_deref(), emit);
+                // A panic must not end the thread unseen: the session forgets the dead game
+                // and tells its caller, who can resume the game from its saved file.
+                let played = panic::catch_unwind(AssertUnwindSafe(|| {
+                    run(game, first, &received, &thread, replay.as_deref(), emit)
+                }));
+                let end = played.unwrap_or_else(|payload| {
+                    journal::error(
+                        "session",
+                        "the game stopped: its thread panicked",
+                        json!({ "session": session.0, "panic": panic_message(&*payload) }),
+                    );
+                    stopped(session);
+                    "panicked"
+                });
                 journal::info(
                     "session",
                     "thread ended",

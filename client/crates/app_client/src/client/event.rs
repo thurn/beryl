@@ -2,7 +2,7 @@
 
 use beryl_protocol::card_records::CardRecords;
 use beryl_protocol::ipc::LobbyUpdate;
-use beryl_protocol::{AgentView, GameUpdate};
+use beryl_protocol::{AgentView, GameUpdate, SessionId};
 
 use std::sync::Arc;
 
@@ -50,6 +50,8 @@ pub enum Input {
     Stories(Arc<[crate::stories::Source]>),
     /// The bug report asked for with `Request::SaveBug` was written, or why it was not.
     BugSaved(Result<(), String>),
+    /// The game of this session stopped because its thread panicked, and the session forgot it.
+    GameStopped(SessionId),
     /// Nothing changes. A thread other than the host's sends it to wake a host that sleeps until
     /// an event, so that the host looks at what the thread left for it (`Feed::wake`).
     Nudge,

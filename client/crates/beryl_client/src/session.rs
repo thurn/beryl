@@ -228,10 +228,15 @@ impl Live {
             |dirs| dirs.data.clone(),
         );
         let decks = Decks::new(data.join("decks"));
+        let stops = inbox.clone();
         let sessions = match dirs {
             Some(dirs) => beryl_shell::sessions(&beryl_cards::CARDS, &dirs, emit),
             None => Sessions::new(&beryl_cards::CARDS, None, emit),
-        };
+        }
+        // A game whose thread panicked is forgotten, and the client hears of it.
+        .with_stopped(move |session| {
+            stops.send(Input::GameStopped(session));
+        });
         let table_views = inbox.clone();
         let table_cards = cards.clone();
         let events = inbox.clone();
