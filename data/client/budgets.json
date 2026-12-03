@@ -260,8 +260,8 @@
         "why": "Measured 0.90495574 screens with 50% headroom, rounded up."
       },
       "handle_allocations": {
-        "max": 41996,
-        "why": "Measured 27,997 with 50% headroom, rounded up."
+        "max": 65304,
+        "why": "Measured 43,536 with 50% headroom, rounded up. The keyboard focus code lists focus targets (`kit_scene::targets::focus_targets_into`) when a prompt or sheet opens or the focused element disappears; each listing finds every interactive element's press point with `hit::uncovered`, whose cell grid allocates, and the highlight being hidden does not skip it because focus still moves while hidden."
       },
       "worst_frame_instructions": {
         "max": 10000000,
@@ -440,8 +440,8 @@
         "why": "Measured 0.66358042 screens with 50% headroom, rounded up."
       },
       "handle_allocations": {
-        "max": 3906,
-        "why": "Measured 2,604 with 50% headroom, rounded up."
+        "max": 8646,
+        "why": "Measured 5,764 with 50% headroom, rounded up. The keyboard focus code lists focus targets (`kit_scene::targets::focus_targets_into`) when a prompt or sheet opens or the focused element disappears; each listing finds every interactive element's press point with `hit::uncovered`, whose cell grid allocates, and the highlight being hidden does not skip it because focus still moves while hidden."
       },
       "worst_frame_instructions": {
         "max": 3000000,
