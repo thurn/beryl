@@ -1096,12 +1096,25 @@ recordings do not show them.
 - **A mulligan's hand.** It goes from sight where it lies, every card of it, as
   a permanent that leaves does; then the next hand is dealt as an opening hand
   is. No mulligan is filmed.
+- **A payment owed at upkeep.** A delayed trigger created as a spell resolves
+  waits as its own ability on the stack at the beginning of its controller's
+  next upkeep. Its controller is asked "Pay {cost}." with Pay and Decline, and
+  the opponent sees the ability and then the result. A player who cannot pay is
+  not asked, and the loss shows as any loss does. Arena's recording of an
+  opponent's Pact of Negation shows the trigger on the stack but not the payment
+  question.
 - **A permanent changing sides.** It flies across the battlefield to its new
   controller's row. Seen only before and after its move (0VsYGs88NXA 27:39.5,
   gIhJjyoJ0_M 53:21.5).
 - **A permanent's chosen value.** A value chosen as a permanent entered (a
   color, a creature type, a card name) shows on the permanent on one line, as a
   manual card's note does. Its inspection panel says "Chosen:" and the value.
+- **A process the player may repeat.** Each revealed card goes to both seats as
+  it moves to the hand, and the life total falls with it. Between cards the
+  player is asked "Repeat?" with Stop and Repeat, over the table with the
+  running life total showing. Arena's repeated processes (Grist, Grindstone)
+  repeat on their own with no question, and no recording shows an optional
+  repeat.
 - **A resolved effect's script cue.** An affect step identifies the permanent
   and the resolving spell or ability. The cue itself takes no time.
 - **A spell that ends the turn.** When a resolving spell ends the turn, play

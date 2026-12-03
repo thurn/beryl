@@ -270,6 +270,17 @@
       "still": false,
       "seat": "opponent",
       "shows": "card \"Plains\" #263 hand.yours interactive moving"
+    },
+    "A process the player may repeat": {
+      "recording": "ad-nauseam/three-reveals-then-the-player-stops-0",
+      "at": "end",
+      "shows": "button \"Repeat\""
+    },
+    "A payment owed at upkeep": {
+      "recording": "pact-of-negation/the-upkeep-payment-is-made-1",
+      "at": "end",
+      "seat": "opponent",
+      "shows": "button \"Decline\""
     }
   }
 }
