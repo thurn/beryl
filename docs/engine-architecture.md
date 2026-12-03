@@ -1417,12 +1417,12 @@ the line that made it (`Full::here`, and `Fixed::push` reports its caller), and
 capacity that ran out. A player game also lifts the decision and turn budgets to
 their counters' maximum (`Limits::PLAYER`), since a human can always concede;
 search below it plays under the defaults again, or that much room past where the
-game stands once it has gone past one (`Limits::search`). The session checks
-the default budgets of a player game itself after each step the engine plays:
-the first time the game passes one, it journals the budget and the turn and
-records them in the replay's optional `stalls` field (`Game::stalls`), once per
-game and budget, and the game goes on. The state-based iterations budget, which
-a player game keeps, still ends it, and is reported the same way.
+game stands once it has gone past one (`Limits::search`). The session checks the
+default budgets of a player game itself after each step the engine plays: the
+first time the game passes one, it journals the budget and the turn and records
+them in the replay's optional `stalls` field (`Game::stalls`), once per game and
+budget, and the game goes on. The state-based iterations budget, which a player
+game keeps, still ends it, and is reported the same way.
 
 The cube has long loops: Underworld Breach recasts Lion's Eye Diamond and Brain
 Freeze from the graveyard until a library is empty, one cast at a time. Under
