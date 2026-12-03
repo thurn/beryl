@@ -39,46 +39,64 @@ build = "cargo build -p mac"
 dir = "engine"
 outputs = ["engine/target"]
 
+[product.fuzz-tests]
+build = "cargo test --release --no-run -p search"
+dir = "engine"
+outputs = ["engine/target"]
+
 [product.skipped-only]
 build = "cargo build -p skipped"
 dir = "engine"
 outputs = ["engine/target"]
 
 [family.rust]
+kind = "regression"
 platforms = "any"
 needs = ["rust-tests", "python-env"]
 
 [family.clippy]
+kind = "regression"
 platforms = ["macos", "linux"]
 needs = ["lints"]
 
 [family.ignite]
+kind = "regression"
 platforms = "any"
 needs = ["ignite-tests"]
 
 [family.client-test]
+kind = "regression"
 platforms = ["macos", "linux"]
 needs = ["app"]
 
 [family.mac]
+kind = "regression"
 platforms = ["macos", "windows"]
 needs = ["mac-only"]
 
 [family.skipped]
+kind = "regression"
 platforms = "any"
 needs = ["skipped-only"]
 
 [family.commit]
+kind = "regression"
 platforms = "any"
+
+[family.fuzz]
+kind = "exploration"
+platforms = "any"
+needs = ["fuzz-tests"]
 """
 
 
-def test_builds_are_the_linux_target_products_of_families_the_cloud_runs() -> None:
+def test_builds_are_the_engine_products_of_regression_families_the_cloud_runs() -> None:
+    """Not Ignite's tests (a change to Ignite never reaches the cloud) and not the optimized
+    builds of an exploration family, which never gates a landing."""
     declared = tomllib.loads(CHECKS)
     skips = {"skipped": "too slow in a container", "client-test": "deferred"}
     got = cloud_pack.builds(declared["product"], declared["family"], skips)
     assert got == [
-        cloud_pack.Build("ignite-tests", "ignite", ["cargo", "test", "--no-run"]),
         cloud_pack.Build("lints", ".", ["cargo", "clippy"]),
         cloud_pack.Build(
             "rust-tests",
@@ -91,8 +109,9 @@ def test_builds_are_the_linux_target_products_of_families_the_cloud_runs() -> No
 
 def test_declared_builds_cover_the_engine_tests() -> None:
     names = [b.product for b in cloud_pack.declared_builds(REPO)]
-    assert "rust-tests" in names and "ignite-tests" in names
-    assert "client" not in names
+    assert "rust-tests" in names and "clippy" in names
+    for absent in ["client", "ignite-tests", "fuzz-tests", "exhaust-tests"]:
+        assert absent not in names
 
 
 def git(root: Path, *args: str) -> None:
@@ -161,3 +180,17 @@ def test_setup_downloads_the_name_the_producer_uploads() -> None:
     assert 'fetch_mirrored "ignite-linux-$commit.tar.zst"' in setup
     config = tomllib.loads((REPO / "ignite.toml").read_text())
     assert config["hub"]["artifact_keep"]["ignite-linux"] == 2
+
+
+def test_a_packed_folder_is_cleaned_once_it_grows_past_the_limit() -> None:
+    assert not cloud_pack.needs_clean(10**9, None)
+    assert not cloud_pack.needs_clean(1_400, 1_000)
+    assert cloud_pack.needs_clean(1_600, 1_000)
+
+
+def test_tree_bytes_leave_out_incremental(tmp_path: Path) -> None:
+    (tmp_path / "debug/incremental/x").mkdir(parents=True)
+    (tmp_path / "debug/deps").mkdir(parents=True)
+    (tmp_path / "debug/deps/lib.rlib").write_bytes(b"12345")
+    (tmp_path / "debug/incremental/x/big").write_bytes(b"0" * 100)
+    assert cloud_pack.tree_bytes(tmp_path) == 5

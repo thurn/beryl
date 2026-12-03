@@ -3,7 +3,7 @@
 A cloud container's first `rust-tests` build took 2,096 s from cold, which is most of the time
 a cloud worker had before its first check result. Cygnus runs Ubuntu, the same OS as a
 container, so it keeps one warm build of the green commit (`refs/ignite/green`) with the
-container's Cargo settings, packs `engine/target` and `ignite/target` as
+container's Cargo settings, packs `engine/target` as
 `cloud-target-<commit>.tar.zst`, and uploads it to the hub (`ignite artifact put`). The hub
 mirrors it to R2, and a cloud lease downloads and unpacks it, then builds only what changed.
 
@@ -34,6 +34,7 @@ import subprocess
 import sys
 import time
 import tomllib
+from collections import deque
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -41,9 +42,22 @@ from typing import Any
 
 REPO: Path = Path(__file__).resolve().parents[3]
 CLONE: Path = Path.home() / "cloud-pack" / "beryl"
-# The target folders a container builds into. Each `[product.*]` whose outputs are under one
-# of these is built for the pack.
+# The target folders a container builds into, which `times` leaves out.
 TARGETS: tuple[str, ...] = ("engine/target", "ignite/target")
+# The target folder the pack holds. Each `[product.*]` whose outputs are under it is built for
+# the pack. `ignite/target` is not packed: a change to Ignite needs the `fleet` capability, which
+# the cloud does not offer, so no cloud worker builds Ignite's tests.
+PACKED: str = "engine/target"
+# When the packed folder holds this many times its size after its last clean build, `build`
+# empties it and builds from cold. Cargo never deletes the units of earlier commits, so without
+# this the pack grew from 3,395 MiB to 4,088 MiB in two hours on 2026-12-03 and passed the hub's
+# artifact budget.
+GROWTH_LIMIT: float = 1.5
+CLEAN_SIZE: Path = CLONE.parent / "clean-bytes"
+# The ticket a failed run files, or comments on while it is open, so that a stale pack does not
+# go unseen.
+FAILURE_TITLE: str = "Cygnus cannot build or upload the cloud pack"
+OUTPUT_LINES: int = 60
 MANIFEST: str = "cloud-pack.json"
 VERSION: int = 1
 # The profile settings `CARGO_SETTINGS` in tools/cloud/setup.sh writes to a container's Cargo
@@ -72,8 +86,8 @@ def pack_name(commit: str) -> str:
     return f"cloud-target-{commit}.tar.zst"
 
 
-def under_targets(output: str) -> bool:
-    return any(output == t or output.startswith(t + "/") for t in TARGETS)
+def under_packed(output: str) -> bool:
+    return output == PACKED or output.startswith(PACKED + "/")
 
 
 def builds(
@@ -83,8 +97,10 @@ def builds(
 ) -> list[Build]:
     """The builds a container would run, from the `[product.*]` and `[family.*]` tables of
     `ignite/checks/*.toml` and `[pool.cloud] skips` of `ignite.toml`: every product whose
-    outputs are under `engine/target` or `ignite/target` and that a family needs whose
-    platforms include Linux and that `skips` does not name.
+    outputs are under `engine/target` and that a regression family needs whose platforms
+    include Linux and that `skips` does not name. An exploration family, such as `fuzz`, runs
+    only on idle cores and never in a landing gate, so its optimized builds would only make
+    the pack larger.
 
     `{packages}` stands for the whole workspace, less the product's `exclude` list, as Ignite
     fills it in when a caller names no packages, so that the features Cargo resolves (and so
@@ -93,14 +109,14 @@ def builds(
     for name, family in families.items():
         platforms = family.get("platforms", "any")
         linux = platforms == "any" or "linux" in platforms
-        if linux and name not in skips:
+        if linux and family.get("kind") == "regression" and name not in skips:
             needed.update(family.get("needs", []))
     out = []
     for name in sorted(needed):
         product = products.get(name)
         if product is None or not product.get("outputs"):
             continue
-        if not all(under_targets(o) for o in product["outputs"]):
+        if not all(under_packed(o) for o in product["outputs"]):
             continue
         packages = ["--workspace"]
         for excluded in product.get("exclude", []):
@@ -168,9 +184,10 @@ def repository_url(root: Path) -> str:
 def green_commit() -> str:
     """Makes the pack's clone if it is missing and fetches `refs/ignite/green` into it.
 
-    The clone borrows the objects of this checkout's repository (`git clone --shared`), so it
-    costs little disk, but it fetches from the public repository and never reads this
-    checkout's branches: nothing here follows `master`."""
+    The clone copies its first objects from this checkout's repository and then keeps its
+    own (`--reference` with `--dissociate`), so garbage collection there cannot delete a
+    commit it needs. It fetches from the public repository and never reads this checkout's
+    branches: nothing here follows `master`."""
     if not (CLONE / ".git").exists():
         CLONE.parent.mkdir(parents=True, exist_ok=True)
         common = git(
@@ -181,7 +198,9 @@ def green_commit() -> str:
                 "git",
                 "clone",
                 "--quiet",
-                "--shared",
+                "--reference",
+                common,
+                "--dissociate",
                 "--no-checkout",
                 common,
                 str(CLONE),
@@ -210,22 +229,80 @@ def batch(command: list[str]) -> list[str]:
     return ["ignite", "run", "--class", "batch", "--", *command]
 
 
-def run_builds(root: Path) -> int:
+class Failed(Exception):
+    """A step of `build` failed: what failed, and the last lines it printed."""
+
+    def __init__(self, step: str, output: list[str]) -> None:
+        super().__init__(step)
+        self.step = step
+        self.output = output
+
+
+def run(
+    step: str, command: list[str], cwd: Path, env: dict[str, str] | None = None
+) -> None:
+    """Runs `command`, printing its output and keeping the last lines for a failure report.
+    Raises [`Failed`] when it exits nonzero."""
+    tail: deque[str] = deque(maxlen=OUTPUT_LINES)
+    with subprocess.Popen(
+        command,
+        cwd=cwd,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        errors="replace",
+    ) as process:
+        output = process.stdout
+        assert output is not None
+        for line in output:
+            print(line, end="", flush=True)
+            tail.append(line.rstrip("\n"))
+    if process.returncode != 0:
+        raise Failed(f"{step} exited with status {process.returncode}", list(tail))
+
+
+def tree_bytes(path: Path) -> int:
+    """The bytes of the files under `path`, without `incremental/` directories, which the
+    pack leaves out."""
+    total = 0
+    for dirpath, dirnames, filenames in os.walk(path):
+        dirnames[:] = [d for d in dirnames if d != "incremental"]
+        for name in filenames:
+            try:
+                total += os.lstat(os.path.join(dirpath, name)).st_size
+            except FileNotFoundError:
+                continue
+    return total
+
+
+def needs_clean(size: int, clean: int | None) -> bool:
+    """Whether a packed folder of `size` bytes has grown past [`GROWTH_LIMIT`] times its size
+    after its last clean build. With no record, it has not."""
+    return clean is not None and size > clean * GROWTH_LIMIT
+
+
+def run_builds(root: Path) -> None:
+    target = root / PACKED
+    try:
+        clean: int | None = int(CLEAN_SIZE.read_text())
+    except (OSError, ValueError):
+        clean = None
+    cold = not target.exists() or needs_clean(tree_bytes(target), clean)
+    if cold and target.exists():
+        print(f"cloud-pack: {PACKED} has grown past its limit; building from cold")
+        shutil.rmtree(target)
     env = {**os.environ, **CARGO_ENV}
     for build in declared_builds(root):
         started = time.monotonic()
         print(f"cloud-pack: {build.product}: {shlex.join(build.command)}", flush=True)
-        code = subprocess.run(
-            batch(build.command), cwd=root / build.dir, env=env
-        ).returncode
-        if code != 0:
-            print(f"cloud-pack: {build.product} failed ({code})", file=sys.stderr)
-            return code
+        run(build.product, batch(build.command), root / build.dir, env)
         print(
             f"cloud-pack: {build.product} built in {time.monotonic() - started:.0f} s",
             flush=True,
         )
-    return 0
+    if cold:
+        CLEAN_SIZE.write_text(str(tree_bytes(target)))
 
 
 def ignite_name(commit: str) -> str:
@@ -276,45 +353,119 @@ def write_manifest(root: Path, commit: str) -> None:
     (root / MANIFEST).write_text(json.dumps(manifest))
 
 
-def pack(root: Path, out: Path) -> int:
-    """Packs the target folders, without `incremental/` directories, and the manifest."""
-    targets = [t for t in TARGETS if (root / t).is_dir()]
+def pack(root: Path, out: Path) -> None:
+    """Packs the engine's target folder, without `incremental/` directories, and the
+    manifest."""
     command = ["tar", "--use-compress-program", "zstd -3 -T0", "-cf", str(out)]
-    command += ["--exclude=incremental", "-C", str(root), MANIFEST, *targets]
-    return subprocess.run(command, check=False).returncode
+    command += ["--exclude=incremental", "-C", str(root), MANIFEST, PACKED]
+    run("packing", command, root)
 
 
-def build(_args: argparse.Namespace) -> int:
-    commit = green_commit()
-    name = pack_name(commit)
-    if hub_has(name) and hub_has(ignite_name(commit)):
-        print(f"cloud-pack: the hub has {name} and {ignite_name(commit)}")
-        return 0
-    git("checkout", "--quiet", "--force", "--detach", commit)
-    if not hub_has(ignite_name(commit)):
+def build_once() -> str | None:
+    """Builds, packs and uploads the green commit's pack, and its release `ignite` when the
+    hub lacks it. Returns the pack's name, or None when the hub already has it."""
+    try:
+        commit = green_commit()
+        name = pack_name(commit)
+        have_pack, have_ignite = hub_has(name), hub_has(ignite_name(commit))
+        if have_pack and have_ignite:
+            print(f"cloud-pack: the hub has {name} and {ignite_name(commit)}")
+            return None
+        git("checkout", "--quiet", "--force", "--detach", commit)
+    except (subprocess.CalledProcessError, OSError, ValueError, KeyError) as e:
+        output = getattr(e, "stderr", None) or ""
+        raise Failed(f"fetching the green commit: {e}", str(output).splitlines())
+    if not have_ignite:
         # A failed ignite build must not stop the pack, which is worth more to a container.
         upload_ignite(CLONE, commit)
-    if hub_has(name):
-        return 0
+    if have_pack:
+        return None
     started = time.monotonic()
-    code = run_builds(CLONE)
-    if code != 0:
-        return code
+    run_builds(CLONE)
     seconds = time.monotonic() - started
     write_manifest(CLONE, commit)
     out = CLONE.parent / f".{name}.part"
     try:
-        code = pack(CLONE, out)
-        if code != 0:
-            return code
+        pack(CLONE, out)
         size = out.stat().st_size / 2**20
         print(f"cloud-pack: {name}: built in {seconds:.0f} s, {size:.0f} MiB")
-        return subprocess.run(
-            ["ignite", "artifact", "put", str(out), "--name", name]
-        ).returncode
+        run(
+            "ignite artifact put",
+            ["ignite", "artifact", "put", str(out), "--name", name],
+            CLONE,
+        )
     finally:
         out.unlink(missing_ok=True)
         (CLONE / MANIFEST).unlink(missing_ok=True)
+    return name
+
+
+def open_failure() -> str | None:
+    """The open ticket a failed run filed, if any."""
+    listed = subprocess.run(
+        ["ignite", "ticket", "list", "--json", "--status", "open"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    found = [t["id"] for t in json.loads(listed) if t.get("title") == FAILURE_TITLE]
+    return found[0] if found else None
+
+
+def report(text: str, file_if_none: bool) -> None:
+    """Comments `text` on the open failure ticket, or files one with it when there is none
+    and `file_if_none`. A report that cannot reach the hub is only printed."""
+    try:
+        ticket = open_failure()
+        if ticket is not None:
+            subprocess.run(["ignite", "ticket", "comment", ticket, text], check=True)
+        elif file_if_none:
+            body = CLONE.parent / ".failure.md"
+            body.write_text(text)
+            subprocess.run(
+                [
+                    "ignite",
+                    "ticket",
+                    "create",
+                    FAILURE_TITLE,
+                    "--type",
+                    "bug",
+                    "--priority",
+                    "P1",
+                    "--automatic",
+                    "--labels",
+                    "tier:light",
+                    "--body-file",
+                    str(body),
+                ],
+                check=True,
+            )
+            body.unlink(missing_ok=True)
+    except (subprocess.CalledProcessError, OSError, ValueError) as e:
+        print(f"cloud-pack: could not report to the hub: {e}", file=sys.stderr)
+
+
+def failure_text(failed: Failed) -> str:
+    lines = "\n".join(failed.output) or "(no output)"
+    return (
+        f"`by cloud-pack build` on cygnus failed: {failed.step}. Until a run succeeds, cloud\n"
+        "workers unpack an older pack or build from cold. The service is\n"
+        "`tools/cloud/cloud-pack.service` and the code `tools/src/beryl_tools/cloud_pack.py`;\n"
+        "`journalctl --user -u cloud-pack.service` on cygnus has the whole run.\n\n"
+        f"Last lines:\n\n```\n{lines}\n```\n"
+    )
+
+
+def build(_args: argparse.Namespace) -> int:
+    try:
+        name = build_once()
+    except Failed as failed:
+        print(f"cloud-pack: {failed.step}", file=sys.stderr)
+        report(failure_text(failed), file_if_none=True)
+        return 1
+    if name is not None:
+        report(f"A later run built and uploaded `{name}`.", file_if_none=False)
+    return 0
 
 
 def install(_args: argparse.Namespace) -> int:
