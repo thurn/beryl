@@ -7,6 +7,7 @@
 //! Above the highest selected permanent stands a summary of the selected permanents: how many
 //! there are, and their total power and total toughness.
 
+use beryl_messages::Msg;
 use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::{ObjectId, Side, ZoneName};
 use beryl_protocol::script::{Mark, Subject};
@@ -16,6 +17,7 @@ use glam::Vec2;
 use game_play::light::{Lit, MarkSpan, Span};
 use game_play::verbs::Interval;
 use game_table::table::Place;
+use game_table::words::Words;
 use kit_base::data::flat::Selection;
 use kit_base::tokens::{color, type_style};
 use kit_frame::frame::{Frame, Role, StateBits};
@@ -24,9 +26,6 @@ use kit_ui::input::Rect;
 
 /// The name of the rectangle a sweep draws.
 pub const SWEEP: &str = "selection-rectangle";
-
-/// The name of the summary over the selected permanents, the web's `aria-label`.
-pub const SUMMARY: &str = "Selection";
 
 /// Adds `slot` to `selection`, or takes it out if it is there, as a Cmd-click does.
 pub fn toggle(selection: &mut Vec<ObjectId>, slot: ObjectId) {
@@ -195,6 +194,7 @@ pub fn summary(
     selection: &[ObjectId],
     over: Option<ObjectId>,
     metrics: Selection,
+    words: &Words,
 ) -> Option<Element> {
     let over = over?;
     let (mut count, mut power, mut toughness) = (0, 0, 0);
@@ -211,22 +211,26 @@ pub fn summary(
     if count == 0 {
         return None;
     }
-    let cards = if count == 1 { "card" } else { "cards" };
     let label = |words: &str| {
         text(words)
             .style(type_style::MENU)
             .color(color::SELECTION_SUMMARY_INK)
     };
     let mut panel = row()
-        .name(SUMMARY)
+        .name(&words.format(&Msg::table_selection_summary()))
         .gap(metrics.gap)
         .align_items(Align::Center)
         .background(color::SELECTION_SUMMARY)
         .border((color::SELECTION_SUMMARY_RIM, metrics.rim))
         .radius(metrics.radius)
         .passes(true)
-        .child(label(&format!("{count} {cards}")))
-        .child(label(&format!("{power}/{toughness}")));
+        .child(label(
+            &words.format(&Msg::table_selection_count(i64::from(count))),
+        ))
+        .child(label(&words.format(&Msg::table_selection_stats(
+            i64::from(power),
+            i64::from(toughness),
+        ))));
     panel.style.padding = [
         metrics.padding_y,
         metrics.padding_x,

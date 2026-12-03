@@ -15,8 +15,10 @@
 //! `ui/src/stage/PhoneChrome.tsx`), where each mana symbol and counter is a button that adds one
 //! beside a minus button that removes one.
 
+use beryl_messages::Msg;
 use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::{ManaPool, PlayerState, Side};
+use game_table::words::Words;
 use glam::Vec2;
 use kit_base::data::profiles::SlotName;
 
@@ -44,7 +46,7 @@ fn mana(pool: ManaPool) -> [(&'static str, u32); 6] {
 
 /// Both players' rows in `window`, or on the phone layout their Mana buttons.
 #[must_use]
-pub fn pools(view: &PlayerView, window: Window, profile: Profile<'_>) -> Element {
+pub fn pools(view: &PlayerView, window: Window, profile: Profile<'_>, words: &Words) -> Element {
     if let Some((bands, metrics)) = profile
         .data()
         .manual
@@ -63,6 +65,7 @@ pub fn pools(view: &PlayerView, window: Window, profile: Profile<'_>) -> Element
                 at,
                 metrics,
                 profile.data().checks.target_points,
+                words,
             )
             .map(|button| follow_orb(button, side, metrics))
         });
@@ -76,6 +79,7 @@ pub fn pools(view: &PlayerView, window: Window, profile: Profile<'_>) -> Element
                 side,
                 profile.pool_position(side),
                 adjustable(view, side),
+                words,
             )
         }))
 }
@@ -96,6 +100,7 @@ fn mana_button(
     at: Vec2,
     metrics: ManualControls,
     target: f32,
+    words: &Words,
 ) -> Option<Element> {
     let total: u32 = mana(player.mana).iter().map(|&(_, count)| count).sum();
     let counters = player
@@ -105,14 +110,14 @@ fn mana_button(
     if !adjust && total == 0 && !counters {
         return None;
     }
-    let whose = match side {
-        Side::You => "Your",
-        Side::Opponent => "Opponent's",
-    };
+    let whose = whose(side, words);
     let mut element = column();
     element.role = kit_frame::frame::Role::Button;
     let mut element = element
-        .name(&format!("{whose} mana: {total}"))
+        .name(&words.format(&Msg::table_pools_mana_button(
+            whose.as_str(),
+            i64::from(total),
+        )))
         .width(metrics.pool_width)
         .min_height(size::ICON_BUTTON.max(target))
         .align_items(Align::Center)
@@ -120,7 +125,7 @@ fn mana_button(
         .radius(size::PANEL_RADIUS)
         .background(color::PANEL)
         .border((color::METAL, size::BORDER))
-        .child(text("Mana").passes(true))
+        .child(text(&words.format(&Msg::table_pools_mana())).passes(true))
         .child(
             text(&total.to_string())
                 .style(type_style::BUTTON)
@@ -157,16 +162,21 @@ fn follow_orb(mut button: Element, side: Side, metrics: ManualControls) -> Eleme
 /// the log sheet does (`hud::phone::log_sheet`), since the life totals are floats drawn over
 /// every screen element and would show through a sheet over the viewer's strip.
 #[must_use]
-pub fn sheet(view: &PlayerView, side: Side, profile: Profile<'_>) -> Option<Element> {
+pub fn sheet(
+    view: &PlayerView,
+    side: Side,
+    profile: Profile<'_>,
+    words: &Words,
+) -> Option<Element> {
     let rect = profile.slot(SlotName::ManualPool)?.rect;
     let metrics = profile.data().manual?;
     let adjust = adjustable(view, side);
     let heading = row()
         .align_items(Align::Center)
         .justify_content(Justify::SpaceBetween)
-        .child(text("Mana").style(type_style::TITLE))
+        .child(text(&words.format(&Msg::table_pools_mana())).style(type_style::TITLE))
         .child(
-            button("Done")
+            button(&words.format(&Msg::table_done()))
                 .min_width(metrics.pool_done_width)
                 .on_press(TableMessage::ManaSheet(None)),
         );
@@ -175,30 +185,31 @@ pub fn sheet(view: &PlayerView, side: Side, profile: Profile<'_>) -> Option<Elem
         .grid_template_columns(vec![Track::Fraction(1.0); 3]);
     grid.style.display = Display::Grid;
     let grid = grid.children(entries(player(view, side), adjust).enumerate().map(
-        |(at, (name, count, words, _))| {
+        |(at, (name, count, shown, _))| {
             let at = u8::try_from(at).unwrap_or(u8::MAX);
-            let add = counter(&format!("{name} counter: {count}"), &words, adjust)
+            let add = counter(&counter_name_of(&name, count, words), &shown, adjust)
                 .grow(1.0)
                 .min_height(size::ICON_BUTTON);
             if !adjust {
                 return add;
             }
-            let remove = counter(&format!("Remove {name}"), "\u{2212}", true)
-                .min_width(size::ICON_BUTTON)
-                .min_height(size::ICON_BUTTON)
-                .on_press(TableMessage::CounterRemove { side, at });
+            let remove = counter(
+                &words.format(&Msg::table_pools_remove(name.as_str())),
+                &words.format(&Msg::table_pools_minus()),
+                true,
+            )
+            .min_width(size::ICON_BUTTON)
+            .min_height(size::ICON_BUTTON)
+            .on_press(TableMessage::CounterRemove { side, at });
             row()
                 .gap(space::S)
                 .child(add.on_press(TableMessage::Counter { side, at }))
                 .child(remove)
         },
     ));
-    let label = match side {
-        Side::You => "Your mana and counters",
-        Side::Opponent => "Opponent's mana and counters",
-    };
+    let label = words.format(&Msg::table_pools_sheet(whose(side, words)));
     let mut sheet = column()
-        .name(label)
+        .name(&label)
         .width(rect.width)
         .padding(space::M)
         .gap(space::S)
@@ -209,6 +220,19 @@ pub fn sheet(view: &PlayerView, side: Side, profile: Profile<'_>) -> Option<Elem
         .child(grid);
     sheet.anchor = Some(Anchor::Point(Vec2::new(rect.x, rect.y), Vec2::ZERO));
     Some(sheet)
+}
+
+/// The word for whose pool `side`'s is in a name: "Your" or "Opponent's".
+fn whose(side: Side, words: &Words) -> String {
+    words.format(&match side {
+        Side::You => Msg::table_pools_yours(),
+        Side::Opponent => Msg::table_pools_opponents(),
+    })
+}
+
+/// The name of the button of the counter `name` holding `count`.
+fn counter_name_of(name: &str, count: u32, words: &Words) -> String {
+    words.format(&Msg::table_pools_counter(name, i64::from(count)))
 }
 
 /// `side`'s state in `view`.
@@ -222,21 +246,18 @@ fn player(view: &PlayerView, side: Side) -> &PlayerState {
 /// `player`'s row, for `side`, at the point the desktop layout gives their pool: every mana
 /// symbol, each taking clicks, if `adjust`, and otherwise only the mana they have, taking none.
 /// Only a row that takes clicks numbers its counters as `counter_name` reads them.
-fn pool(player: &PlayerState, side: Side, position: Vec2, adjust: bool) -> Element {
-    let whose = match side {
-        Side::You => "Your",
-        Side::Opponent => "Opponent's",
-    };
+fn pool(player: &PlayerState, side: Side, position: Vec2, adjust: bool, words: &Words) -> Element {
+    let label = words.format(&Msg::table_pools_row(whose(side, words)));
     let mut element =
         row()
-            .name(&format!("{whose} counters"))
+            .name(&label)
             .gap(size::POOL_GAP)
             .align_items(Align::Center)
             .children(entries(player, adjust).enumerate().map(
-                |(at, (name, count, words, mana))| {
+                |(at, (name, count, shown, mana))| {
                     let at = u8::try_from(at).unwrap_or(u8::MAX);
                     let button =
-                        counter_cell(&format!("{name} counter: {count}"), &words, mana, adjust);
+                        counter_cell(&counter_name_of(&name, count, words), &shown, mana, adjust);
                     if adjust {
                         button.on_press(TableMessage::Counter { side, at })
                     } else {

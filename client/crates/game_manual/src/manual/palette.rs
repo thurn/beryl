@@ -95,7 +95,7 @@ impl Palette {
     ) -> Self {
         Self {
             target,
-            title: menus::title(target, view),
+            title: menus::title(target, view, words),
             rows: rows(target, view, context, settings, words),
             highlight: 0,
             query: String::new(),

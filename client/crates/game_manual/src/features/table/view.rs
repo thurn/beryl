@@ -121,13 +121,14 @@ pub(super) fn table(state: &State, input: Inputs<'_>) -> Element {
                 &state.selection,
                 state.summary_over,
                 metrics.selection,
+                hud.words,
             )
         });
     // The phone's sheet of a player's mana and counters, hidden while the table is frozen.
     let mana_sheet = view
         .zip(state.mana_sheet)
         .filter(|_| !frozen)
-        .and_then(|(view, side)| pools::sheet(view, side, profile));
+        .and_then(|(view, side)| pools::sheet(view, side, profile, hud.words));
     let covered = input.menu.is_some() || overlay_open;
     let connection = view.and_then(|view| {
         let top = profile
@@ -176,7 +177,7 @@ fn controls(input: &HudIn, frozen: bool, covered: bool, next_slot: Option<Rect>)
         .map(|table| turn::next(table, input.window, next_slot));
     let pools = input
         .view
-        .map(|view| pools::pools(view, input.window, profile));
+        .map(|view| pools::pools(view, input.window, profile, input.words));
     [
         players::players(input),
         table_steps(input, profile.size_class()),

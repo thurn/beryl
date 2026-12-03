@@ -3,7 +3,7 @@
 //! (`ui/src/table/menuRows.ts`) lays them out, in order of placement, in groups, with rows
 //! that share a submenu folded under one row, each with its key at its end.
 
-use beryl_messages::MessageId;
+use beryl_messages::{MessageId, Msg};
 use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::table_action::{Flow, SeenObject};
 use beryl_protocol::protocol::{Answer, Side, TableAction, TableObjectRef, ZoneName};
@@ -169,7 +169,7 @@ pub fn open(
             sections.push((heading, Vec::new()));
         }
         let section = sections.len() - 1;
-        let rows = card_rows(entry.command, target, view).unwrap_or_else(|| {
+        let rows = card_rows(entry.command, target, view, words).unwrap_or_else(|| {
             let act = act(entry.command, target, view, context, false);
             let mut row = MenuRow::new(&label(entry.command, target, view, words));
             row.key = context.key(entry.command);
@@ -202,8 +202,8 @@ pub fn open(
     OpenMenu {
         at,
         target,
-        title: title(target, view),
-        whose: whose(target, view),
+        title: title(target, view, words),
+        whose: whose(target, view, words),
         groups,
         page: None,
     }
@@ -215,7 +215,12 @@ pub fn open(
 /// `ui/src/table/abilities.ts`), and Scry, Surveil and Look at top cards make one for each
 /// different count the face's library instructions print (`cardFlows` in
 /// `ui/src/table/flows.ts`), as "Scry 2". `None` for any other command, which has one row.
-fn card_rows(command: &Command, target: Target, view: &PlayerView) -> Option<Vec<(MenuRow, Act)>> {
+fn card_rows(
+    command: &Command,
+    target: Target,
+    view: &PlayerView,
+    words: &Words,
+) -> Option<Vec<(MenuRow, Act)>> {
     let kind = match command.when? {
         "activated_abilities" => None,
         "card_scry" => Some(Flow::Scry),
@@ -275,7 +280,7 @@ fn card_rows(command: &Command, target: Target, view: &PlayerView) -> Option<Vec
             }),
         };
         (
-            MenuRow::new(&flow_label(kind, count)),
+            MenuRow::new(&flow_label(kind, count, words)),
             Act::Actions(vec![action]),
         )
     });
@@ -283,15 +288,13 @@ fn card_rows(command: &Command, target: Target, view: &PlayerView) -> Option<Vec
 }
 
 /// A card flow's row label, as the web's `flowLabel` writes it.
-fn flow_label(kind: Flow, count: u16) -> String {
-    match kind {
-        Flow::Scry => format!("Scry {count}"),
-        Flow::Surveil => format!("Surveil {count}"),
-        Flow::LookAtTop => {
-            let cards = if count == 1 { "card" } else { "cards" };
-            format!("Look at top {count} {cards}")
-        }
-    }
+fn flow_label(kind: Flow, count: u16, words: &Words) -> String {
+    let count = i64::from(count);
+    words.format(&match kind {
+        Flow::Scry => Msg::table_menus_scry(count),
+        Flow::Surveil => Msg::table_menus_surveil(count),
+        Flow::LookAtTop => Msg::table_menus_look_at_top(count),
+    })
 }
 
 /// A row's label: Untap in place of Tap on a tapped permanent, as the web shows it.
@@ -303,7 +306,7 @@ fn label(command: &Command, target: Target, view: &PlayerView, words: &Words) ->
             .iter()
             .any(|object| object.slot == slot && object.tapped)
     {
-        return "Untap".to_owned();
+        return words.format(&Msg::table_menus_untap());
     }
     command.label_text(words)
 }
@@ -311,18 +314,19 @@ fn label(command: &Command, target: Target, view: &PlayerView, words: &Words) ->
 /// The menu's title: the card's name, the pile's or the player's word for what it is, or
 /// "Table".
 #[must_use]
-pub fn title(target: Target, view: &PlayerView) -> String {
+pub fn title(target: Target, view: &PlayerView, words: &Words) -> String {
+    let say = |msg: Msg| words.format(&msg);
     match target {
         Target::Card(slot) => (view.objects.iter())
             .find(|object| object.slot == slot)
             .and_then(|object| object.name.clone())
-            .unwrap_or_else(|| "Card".to_owned()),
-        Target::Pile(_, ZoneName::Graveyard) => "Graveyard".to_owned(),
-        Target::Pile(_, ZoneName::Exile) => "Exile".to_owned(),
-        Target::Pile(..) => "Library".to_owned(),
-        Target::Hand(_) => "Hand".to_owned(),
-        Target::Life(Side::You | Side::Opponent) => "Life".to_owned(),
-        Target::Table => "Table".to_owned(),
+            .unwrap_or_else(|| say(Msg::table_menus_title_card())),
+        Target::Pile(_, ZoneName::Graveyard) => say(Msg::table_menus_title_graveyard()),
+        Target::Pile(_, ZoneName::Exile) => say(Msg::table_menus_title_exile()),
+        Target::Pile(..) => say(Msg::table_menus_title_library()),
+        Target::Hand(_) => say(Msg::table_menus_title_hand()),
+        Target::Life(Side::You | Side::Opponent) => say(Msg::table_menus_title_life()),
+        Target::Table => say(Msg::table_menus_title_table()),
     }
 }
 
@@ -330,16 +334,21 @@ pub fn title(target: Target, view: &PlayerView) -> String {
 /// hand's count of cards (a library's with whose it is), else whose the card (by its owner),
 /// pile or life total is, or nothing for the table.
 #[must_use]
-pub fn whose(target: Target, view: &PlayerView) -> String {
-    let word = |side: Side| match side {
-        Side::You => "Yours",
-        Side::Opponent => "Opponent’s",
+pub fn whose(target: Target, view: &PlayerView, words: &Words) -> String {
+    let word = |side: Side| {
+        words.format(&match side {
+            Side::You => Msg::table_menus_yours(),
+            Side::Opponent => Msg::table_menus_opponents(),
+        })
     };
-    let count = |count: usize| format!("{count} {}", if count == 1 { "card" } else { "cards" });
+    let count = |count: usize| {
+        let count = i64::try_from(count).unwrap_or(i64::MAX);
+        words.format(&Msg::table_menus_cards(count))
+    };
     match target {
         Target::Card(slot) => (view.objects.iter())
             .find(|object| object.slot == slot)
-            .map(|object| word(object.owner).to_owned())
+            .map(|object| word(object.owner))
             .unwrap_or_default(),
         Target::Pile(side, ZoneName::Library) => {
             let library = match side {
@@ -347,18 +356,19 @@ pub fn whose(target: Target, view: &PlayerView) -> String {
                 Side::Opponent => &view.players.opponent.library,
             };
             let whose = match side {
-                Side::You => "yours",
-                Side::Opponent => "opponent’s",
+                Side::You => Msg::table_menus_yours_lower(),
+                Side::Opponent => Msg::table_menus_opponents_lower(),
             };
-            format!("{} · {whose}", count(library.len()))
+            let count = i64::try_from(library.len()).unwrap_or(i64::MAX);
+            words.format(&Msg::table_menus_library_line(count, whose))
         }
         Target::Hand(side) => (view.table.as_ref())
             .map(|table| match side {
                 Side::You => table.orders.you.hand.len(),
                 Side::Opponent => table.orders.opponent.hand.len(),
             })
-            .map_or_else(|| word(side).to_owned(), count),
-        Target::Pile(side, _) | Target::Life(side) => word(side).to_owned(),
+            .map_or_else(|| word(side), count),
+        Target::Pile(side, _) | Target::Life(side) => word(side),
         Target::Table => String::new(),
     }
 }

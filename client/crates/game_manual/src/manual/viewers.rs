@@ -10,6 +10,7 @@
 //! (`PileViewer`, `sections`), and closing a search of a whole library asks whether to shuffle
 //! it first (UI Conventions, "Manual table pile viewers").
 
+use beryl_messages::Msg;
 use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::{ObjectId, Side, TableAction, ZoneName};
 use game_hud::inspect::Viewed;
@@ -23,6 +24,7 @@ use super::commands::seat;
 
 use game_hud::hud::piles::pile_cards;
 use game_table::faces::FaceList;
+use game_table::words::Words;
 use kit_frame::frame::{Frame, Role};
 
 /// The viewer's search field, by its name, which the web gives its search box as its label.
@@ -41,12 +43,12 @@ pub enum Sort {
 impl Sort {
     /// What the sort control says for this order, as the web's options say it.
     #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Self::Pile => "Pile order",
-            Self::Name => "Sort by name",
-            Self::ManaValue => "Sort by mana value",
-        }
+    pub fn label(self, words: &Words) -> String {
+        words.format(&match self {
+            Self::Pile => Msg::table_viewer_sort_pile(),
+            Self::Name => Msg::table_viewer_sort_name(),
+            Self::ManaValue => Msg::table_viewer_sort_mana_value(),
+        })
     }
 
     /// The order after this one, which a press on the sort control chooses.
@@ -226,6 +228,7 @@ pub fn sections(
     query: &str,
     sort: Sort,
     grouped: bool,
+    words: &Words,
 ) -> Vec<Section> {
     let name = |slot: &ObjectId| {
         (view.objects.iter())
@@ -255,7 +258,7 @@ pub fn sections(
     }
     let mut groups: Vec<Section> = Vec::new();
     for slot in visible {
-        let label = type_group(view, faces, slot);
+        let label = type_group(view, faces, slot, words);
         match groups
             .iter_mut()
             .find(|group| group.label.as_ref() == Some(&label))
@@ -274,7 +277,12 @@ pub fn sections(
 /// The card types a card's section is named for, as the web's `typeGroup` finds them: the card
 /// types its printed type line names before any dash, or else the types the view gives the
 /// object, or "Other".
-fn type_group(view: &PlayerView, faces: Option<&FaceList>, slot: ObjectId) -> String {
+fn type_group(
+    view: &PlayerView,
+    faces: Option<&FaceList>,
+    slot: ObjectId,
+    words: &Words,
+) -> String {
     // In lower case, as the words of a type line are compared, and so that no name here reads
     // as the clock types that the scene-purity check keeps out of the scene.
     const TYPES: [&str; 9] = [
@@ -292,19 +300,19 @@ fn type_group(view: &PlayerView, faces: Option<&FaceList>, slot: ObjectId) -> St
     let printed = (object.and_then(|object| object.name.as_deref()))
         .and_then(|name| faces?.type_line(name))
         .map(|line| line.split('—').next().unwrap_or(line));
-    let mut words: Vec<String> = (printed.into_iter().flat_map(str::split_whitespace))
+    let mut kinds: Vec<String> = (printed.into_iter().flat_map(str::split_whitespace))
         .filter(|word| TYPES.contains(&word.to_lowercase().as_str()))
         .map(str::to_owned)
         .collect();
-    if words.is_empty() {
-        words = (object.iter().flat_map(|object| &object.types))
+    if kinds.is_empty() {
+        kinds = (object.iter().flat_map(|object| &object.types))
             .map(|kind| format!("{kind:?}"))
             .collect();
     }
-    if words.is_empty() {
-        "Other".to_owned()
+    if kinds.is_empty() {
+        words.format(&Msg::table_viewer_other())
     } else {
-        words.join(" ")
+        kinds.join(" ")
     }
 }
 

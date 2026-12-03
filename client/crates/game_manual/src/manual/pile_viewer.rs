@@ -1,6 +1,8 @@
 //! The manual table's pile viewer controls and card grouping.
 
+use beryl_messages::Msg;
 use beryl_protocol::protocol::ZoneName;
+use game_table::words::Words;
 
 use super::viewers::{PileViewer, SEARCH, sections};
 use crate::features::table::Message as TableMessage;
@@ -32,7 +34,16 @@ pub(crate) fn table_viewer(input: &HudIn, fields: &Fields, state: &PileViewer) -
         _ => pile_cards(view, side, zone),
     };
     let query = fields.get(SEARCH).text.trim().to_lowercase();
-    let sections = sections(view, input.faces, &cards, &query, state.sort, state.grouped);
+    let words = input.words;
+    let sections = sections(
+        view,
+        input.faces,
+        &cards,
+        &query,
+        state.sort,
+        state.grouped,
+        words,
+    );
     let mut boxes: Vec<(Option<String>, Vec<Element>)> = (sections.into_iter())
         .map(|section| {
             let boxes = section
@@ -43,7 +54,7 @@ pub(crate) fn table_viewer(input: &HudIn, fields: &Fields, state: &PileViewer) -
         })
         .collect();
     let body = if state.grouped {
-        sections_grid(boxes)
+        sections_grid(boxes, words)
     } else {
         grid(boxes.pop().map(|(_, boxes)| boxes).unwrap_or_default())
     };
@@ -52,17 +63,23 @@ pub(crate) fn table_viewer(input: &HudIn, fields: &Fields, state: &PileViewer) -
         .format(&count_words(cards.len(), zone == ZoneName::Library));
     let actions = if state.confirming && state.can_shuffle(view) {
         vec![
-            primary("Shuffle").on_press(TableMessage::ViewerFinish(true)),
-            button("Don't shuffle").on_press(TableMessage::ViewerFinish(false)),
+            primary(&words.format(&Msg::table_viewer_shuffle()))
+                .on_press(TableMessage::ViewerFinish(true)),
+            button(&words.format(&Msg::table_viewer_no_shuffle()))
+                .on_press(TableMessage::ViewerFinish(false)),
         ]
     } else {
-        vec![button("Close").name("close").on_press(Message::Close)]
+        vec![
+            button(&words.format(&Msg::table_viewer_close()))
+                .name("close")
+                .on_press(Message::Close),
+        ]
     };
     let content = column()
         .name("browser")
         .align_items(Align::Center)
         .gap(space::M)
-        .child(controls(fields, state))
+        .child(controls(fields, state, words))
         .child(body);
     Some(viewer_dialog(
         (
@@ -81,10 +98,10 @@ pub(crate) fn table_viewer(input: &HudIn, fields: &Fields, state: &PileViewer) -
 /// The row of the table viewer's controls: the search field, "Group by type", checked while
 /// the viewer groups its cards, and the sort, which shows the order the viewer lists its cards
 /// in and chooses the next when pressed.
-fn controls(fields: &Fields, state: &PileViewer) -> Element {
+fn controls(fields: &Fields, state: &PileViewer, words: &Words) -> Element {
     let mut search = fields.get(SEARCH);
-    "Search".clone_into(&mut search.placeholder);
-    let group = button("Group by type")
+    search.placeholder = words.format(&Msg::table_viewer_search());
+    let group = button(&words.format(&Msg::table_viewer_group()))
         .selected(state.grouped)
         .on_press(TableMessage::ViewerGroup);
     let group = if state.grouped {
@@ -92,7 +109,7 @@ fn controls(fields: &Fields, state: &PileViewer) -> Element {
     } else {
         group
     };
-    let sort = button(state.sort.label())
+    let sort = button(&state.sort.label(words))
         .name("Sort")
         .on_press(TableMessage::ViewerSort(state.sort.next()));
     row()
@@ -107,9 +124,9 @@ fn controls(fields: &Fields, state: &PileViewer) -> Element {
 
 /// The grids of `sections`, each under its label, in one column that scrolls past the grid's
 /// height, or "Nothing here." for no card.
-fn sections_grid(sections: Vec<(Option<String>, Vec<Element>)>) -> Element {
+fn sections_grid(sections: Vec<(Option<String>, Vec<Element>)>, words: &Words) -> Element {
     if sections.is_empty() {
-        return text("Nothing here.").color(color::TEXT_DIM);
+        return text(&words.format(&Msg::table_viewer_empty())).color(color::TEXT_DIM);
     }
     let sections = sections.into_iter().map(|(label, boxes)| {
         let label = label.unwrap_or_default();

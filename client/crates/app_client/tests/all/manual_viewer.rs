@@ -66,8 +66,17 @@ fn the_viewer_sorts_searches_and_groups_its_cards() {
     let view = library_view();
     let faces = faces(&view);
     let library = view.players.you.library.clone();
-    let list =
-        |query: &str, sort, grouped| sections(&view, Some(&faces), &library, query, sort, grouped);
+    let list = |query: &str, sort, grouped| {
+        sections(
+            &view,
+            Some(&faces),
+            &library,
+            query,
+            sort,
+            grouped,
+            &game_table::words::Words::english(),
+        )
+    };
     let pile = list("", Sort::Pile, false);
     assert_eq!(
         names(&view, &pile[0]),
