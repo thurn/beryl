@@ -333,6 +333,9 @@
     "tools/tests/test_r2_signing.py": [
       "tools/tests/fixtures/sigv4"
     ],
+    "tools/tests/test_release_build.py": [
+      "tools/src/beryl_tools/client/release_images.json"
+    ],
     "tools/tests/test_worker_js.py": [
       "tools/worker/intake"
     ],
