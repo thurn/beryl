@@ -1,6 +1,10 @@
 //! `GameSession`: a [`Game`] on its own thread (architecture §19.2), so agents think without
 //! blocking IPC. The human's answers arrive by [`GameSession::choose`]; views leave through
 //! the callback the session was started with.
+//!
+//! A test that needs a game to be a function of its seed and its inputs plays it on the
+//! calling thread instead ([`crate::Sessions::on_calling_thread`]): each command plays the game
+//! on to the human's next decision before it returns, through the same code the thread runs.
 
 use beryl_messages::Msg;
 use std::any::Any;
@@ -20,18 +24,41 @@ use crate::protocol::{DecisionId, PlayerView, SessionId, Status, StopsSetting};
 use crate::sessions::LatestReplay;
 use crate::{SessionError, fault, journal};
 
-/// A game against an agent, running on its own thread. Dropping it detaches the view stream
-/// and stops play at the next decision, where any pending concession is taken.
+/// A game against an agent, running on its own thread or on the caller's. Dropping it detaches
+/// the view stream and stops play at the next decision, where any pending concession is taken.
 pub(crate) struct GameSession {
-    commands: Sender<Command>,
-    /// The human's open decision, as the thread last emitted it; none once it is answered.
+    driver: Driver,
+    /// The human's open decision, as the game last emitted it; none once it is answered.
     open: Arc<Mutex<Option<OpenDecision>>>,
     /// The game's stop flag ([`Game::stop_flag`]).
     stop: Arc<AtomicBool>,
     detached: Arc<AtomicBool>,
-    /// Set when the human requests a concession, which the thread takes at the next
-    /// decision even while the game plays on without them.
+    /// Set when the human requests a concession, which the game takes at the next decision
+    /// even while it plays on without them.
     conceded: Arc<AtomicBool>,
+}
+
+/// Where the game plays.
+enum Driver {
+    /// On its own thread, which takes each command from this channel.
+    Thread(Sender<Command>),
+    /// On the thread that sends each command: the command plays the game on to the human's next
+    /// decision, emitting every view on the way, before the call returns. None once the game
+    /// has ended, as a thread's channel closes.
+    Inline(Box<Mutex<Option<Play<Emit>>>>),
+}
+
+type Emit = Box<dyn FnMut(PlayerView) + Send>;
+
+/// Where a game stands, for a caller that watches for one that no longer moves
+/// ([`crate::Sessions::progress`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Progress {
+    /// The game's position ([`Game::state_hash`]).
+    pub state: u64,
+    /// How many entries the replay's choice log holds: one per answered decision, halt and
+    /// change of stops.
+    pub decisions: usize,
 }
 
 enum Command {
@@ -67,6 +94,9 @@ impl GameSession {
     /// ([`Game::next_view`]), beginning with `first`, the view where the game already stands,
     /// if given (a resumed game's); the replay file at `replay`, if any, is rewritten before
     /// each view at which the human decides or the game ends, and so is `latest`, if given.
+    /// The game plays on a thread of its own, or with `inline` on the calling thread, which
+    /// this call plays to the human's first decision.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn start(
         game: Game,
         first: Option<PlayerView>,
@@ -74,51 +104,75 @@ impl GameSession {
         latest: Option<LatestReplay>,
         ledger: Option<Arc<Ledger>>,
         stopped: Stopped,
+        inline: bool,
         emit: impl FnMut(PlayerView) + Send + 'static,
     ) -> Result<GameSession, SessionError> {
         let stop = game.stop_flag();
-        let (commands, received) = channel();
         let open = Arc::new(Mutex::new(None));
         let conceded = Arc::new(AtomicBool::new(false));
         let detached = Arc::new(AtomicBool::new(false));
-        let thread = Shared {
+        let shared = Shared {
             open: Arc::clone(&open),
             conceded: Arc::clone(&conceded),
             detached: Arc::clone(&detached),
             latest,
             ledger,
         };
-        let faults = fault::Armed::take();
-        std::thread::Builder::new()
-            .name(THREAD.to_owned())
-            .spawn(move || {
-                faults.arm_here();
-                let session = game.session();
-                // A panic must not end the thread unseen: the session forgets the dead game
-                // and tells its caller, who can resume the game from its saved file.
-                let played = panic::catch_unwind(AssertUnwindSafe(|| {
-                    run(game, first, &received, &thread, replay.as_deref(), emit)
-                }));
-                let end = played.unwrap_or_else(|payload| {
-                    journal::error(
-                        "session",
-                        "the game stopped: its thread panicked",
-                        json!({ "session": session.0, "panic": panic_message(&*payload) }),
-                    );
-                    stopped(session);
-                    "panicked"
-                });
-                journal::info(
-                    "session",
-                    "thread ended",
-                    json!({ "session": session.0, "why": end }),
-                );
-            })
-            .map_err(|e| SessionError::Io {
-                reason: Msg::literal(e.to_string()),
-            })?;
+        let session = game.session();
+        let driver = if inline {
+            // A panic reaches the caller, which is a test that wants to see it: the game is
+            // not forgotten and `stopped` is not called.
+            drop(stopped);
+            let emit: Emit = Box::new(emit);
+            let mut play = Play {
+                game,
+                shared,
+                replay,
+                emit,
+            };
+            let playing = match play.begin(first) {
+                Some(end) => {
+                    ended(session, end);
+                    None
+                }
+                None => Some(play),
+            };
+            Driver::Inline(Box::new(Mutex::new(playing)))
+        } else {
+            let (commands, received) = channel();
+            let faults = fault::Armed::take();
+            std::thread::Builder::new()
+                .name(THREAD.to_owned())
+                .spawn(move || {
+                    faults.arm_here();
+                    let play = Play {
+                        game,
+                        shared,
+                        replay,
+                        emit,
+                    };
+                    // A panic must not end the thread unseen: the session forgets the dead
+                    // game and tells its caller, who can resume the game from its saved file.
+                    let played =
+                        panic::catch_unwind(AssertUnwindSafe(|| run(play, first, &received)));
+                    let end = played.unwrap_or_else(|payload| {
+                        journal::error(
+                            "session",
+                            "the game stopped: its thread panicked",
+                            json!({ "session": session.0, "panic": panic_message(&*payload) }),
+                        );
+                        stopped(session);
+                        "panicked"
+                    });
+                    ended(session, end);
+                })
+                .map_err(|e| SessionError::Io {
+                    reason: Msg::literal(e.to_string()),
+                })?;
+            Driver::Thread(commands)
+        };
         Ok(GameSession {
-            commands,
+            driver,
             open,
             stop,
             detached,
@@ -126,22 +180,53 @@ impl GameSession {
         })
     }
 
-    /// Answers the human's open decision `id` with its candidate `index`. It returns at once;
-    /// the next view arrives through `emit`.
+    /// Hands `command` to the game: down the thread's channel, or played at once on this thread.
+    fn send(&self, command: Command) -> Result<(), SessionError> {
+        match &self.driver {
+            Driver::Thread(commands) => commands.send(command).map_err(|_| SessionError::Ended),
+            Driver::Inline(play) => {
+                let mut play = play.lock().unwrap_or_else(PoisonError::into_inner);
+                let playing = play.as_mut().ok_or(SessionError::Ended)?;
+                if let Some(end) = playing.command(command) {
+                    ended(playing.game.session(), end);
+                    *play = None;
+                }
+                Ok(())
+            }
+        }
+    }
+
+    /// Where a game played on the calling thread stands: none for one on its own thread, whose
+    /// position this thread cannot read without waiting on it, or once the game has ended.
+    pub(crate) fn progress(&self) -> Option<Progress> {
+        let Driver::Inline(play) = &self.driver else {
+            return None;
+        };
+        let play = play.lock().unwrap_or_else(PoisonError::into_inner);
+        let game = &play.as_ref()?.game;
+        Some(Progress {
+            state: game.state_hash(),
+            decisions: game.replay().log.len(),
+        })
+    }
+
+    /// Answers the human's open decision `id` with its candidate `index`. On its own thread
+    /// the game takes it later; the next view arrives through `emit`.
     pub(crate) fn choose(&self, request: ChooseRequest) -> Result<(), SessionError> {
-        let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
-        let answer = open
-            .ok_or(SessionError::NotDeciding)?
-            .answer(request.decision, request.index)?;
+        let answer = {
+            let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+            let answer = open
+                .ok_or(SessionError::NotDeciding)?
+                .answer(request.decision, request.index)?;
+            *open = None;
+            answer
+        };
         let answer = if request.continuation == Some(true) {
             answer.as_continuation()
         } else {
             answer
         };
-        *open = None;
-        self.commands
-            .send(Command::Choose(answer))
-            .map_err(|_| SessionError::Ended)
+        self.send(Command::Choose(answer))
     }
 
     /// Takes a click on the prompt of the human's open decision ([`Game::click`]) and returns
@@ -154,65 +239,69 @@ impl GameSession {
             .ok_or(SessionError::NotDeciding)?
             .answer(request.decision, crate::CandidateIndex(0))?;
         let (reply, received) = channel();
-        self.commands
-            .send(Command::Click(request, reply))
-            .map_err(|_| SessionError::Ended)?;
+        self.send(Command::Click(request, reply))?;
         received.recv().map_err(|_| SessionError::Ended)?
     }
 
-    /// Takes back the cast the human's open decision `id` is part of ([`Game::cancel`]). It
-    /// returns at once; the view of their priority again arrives through `emit`.
+    /// Takes back the cast the human's open decision `id` is part of ([`Game::cancel`]). The
+    /// view of their priority again arrives through `emit`.
     pub(crate) fn cancel(&self, id: DecisionId) -> Result<(), SessionError> {
-        let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
-        open.ok_or(SessionError::NotDeciding)?.cancel(id)?;
-        *open = None;
-        self.commands
-            .send(Command::Cancel)
-            .map_err(|_| SessionError::Ended)
+        {
+            let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+            open.ok_or(SessionError::NotDeciding)?.cancel(id)?;
+            *open = None;
+        }
+        self.send(Command::Cancel)
     }
 
     /// Takes back the human's latest answer from their open decision `id` ([`Game::undo`]).
-    /// It returns at once; the view of the decision it answered arrives through `emit`.
+    /// The view of the decision it answered arrives through `emit`.
     pub(crate) fn undo(&self, id: DecisionId) -> Result<(), SessionError> {
-        let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
-        open.ok_or(SessionError::NotDeciding)?.undo(id)?;
-        *open = None;
-        self.commands
-            .send(Command::Undo)
-            .map_err(|_| SessionError::Ended)
+        {
+            let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+            open.ok_or(SessionError::NotDeciding)?.undo(id)?;
+            *open = None;
+        }
+        self.send(Command::Undo)
     }
 
     /// Passes on from the human's open decision `id` to their next stop ([`Game::pass_on`]).
-    /// It returns at once; the next view arrives through `emit`.
+    /// The next view arrives through `emit`.
     pub(crate) fn pass_on(&self, id: DecisionId) -> Result<(), SessionError> {
-        let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
-        let answer = open.ok_or(SessionError::NotDeciding)?.pass_on(id)?;
-        *open = None;
-        self.commands
-            .send(Command::PassOn(answer))
-            .map_err(|_| SessionError::Ended)
+        let answer = {
+            let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+            let answer = open.ok_or(SessionError::NotDeciding)?.pass_on(id)?;
+            *open = None;
+            answer
+        };
+        self.send(Command::PassOn(answer))
     }
 
     /// Changes the human's priority stops. It takes effect at their next decision, or at the
     /// open one, whose view is emitted again with the new setting.
     pub(crate) fn set_stops(&self, stops: StopsSetting) -> Result<(), SessionError> {
-        self.commands
-            .send(Command::SetStops(stops))
-            .map_err(|_| SessionError::Ended)
+        self.send(Command::SetStops(stops))
     }
 
-    /// The human concedes ([`Game::concede`]). It returns at once; the view of the game's end
-    /// arrives through `emit` at the next decision, theirs or before the agent's next one.
+    /// The human concedes ([`Game::concede`]). The view of the game's end arrives through
+    /// `emit` at the next decision, theirs or before the agent's next one.
     pub(crate) fn concede(&self) -> Result<(), SessionError> {
         self.conceded.store(true, Ordering::Relaxed);
         *self.open.lock().unwrap_or_else(PoisonError::into_inner) = None;
-        self.commands
-            .send(Command::Concede)
-            .map_err(|_| SessionError::Ended)
+        self.send(Command::Concede)
     }
 }
 
-/// What the session shares with its thread.
+/// Journals why game `session` stopped playing.
+fn ended(session: SessionId, why: &'static str) {
+    journal::info(
+        "session",
+        "thread ended",
+        json!({ "session": session.0, "why": why }),
+    );
+}
+
+/// What the session shares with its game.
 struct Shared {
     open: Arc<Mutex<Option<OpenDecision>>>,
     conceded: Arc<AtomicBool>,
@@ -235,102 +324,136 @@ impl Drop for GameSession {
 /// The session thread: plays and emits each view, then waits for the human (or has the
 /// stand-in answer). Commands are taken only while the human decides, so a stops change lands
 /// at a definite point of the choice log. Returns why it ended, for the journal.
-fn run(
-    mut game: Game,
+fn run<E: FnMut(PlayerView)>(
+    mut play: Play<E>,
     first: Option<PlayerView>,
     commands: &Receiver<Command>,
-    shared: &Shared,
-    replay: Option<&Path>,
-    mut emit: impl FnMut(PlayerView),
 ) -> &'static str {
-    let mut publish =
-        |game: &mut Game, view, reopen| publish_view(game, view, reopen, shared, replay, &mut emit);
-    if let Some(view) = first
-        && publish(&mut game, view, true)
-    {
-        return "replaced";
+    if let Some(end) = play.begin(first) {
+        return end;
     }
     loop {
-        while let Some(view) = game.next_view() {
-            if publish(&mut game, view, true) {
-                return "replaced";
-            }
-            // The game plays on without the human: it takes their concession before the
-            // agent's next decision.
-            if let Some(view) = take_concession(&mut game, shared) {
-                let over = matches!(view.status, Status::Over { .. });
-                if publish(&mut game, view, false) {
-                    return "replaced";
-                }
-                if over {
-                    return "conceded";
-                }
-            }
+        let Ok(command) = commands.recv() else {
+            return "closed";
+        };
+        if let Some(end) = play.command(command) {
+            return end;
         }
-        if game.open().is_none() {
-            // The game is over, or stopped.
-            return "over";
+    }
+}
+
+/// A game being played and where its views go, on whichever thread plays it. Each of its
+/// functions returns why the game ended, or none when it waits on the human.
+struct Play<E> {
+    game: Game,
+    shared: Shared,
+    replay: Option<PathBuf>,
+    emit: E,
+}
+
+impl<E: FnMut(PlayerView)> Play<E> {
+    fn publish(&mut self, view: PlayerView, reopen: bool) -> bool {
+        let replay = self.replay.as_deref();
+        publish_view(
+            &mut self.game,
+            view,
+            reopen,
+            &self.shared,
+            replay,
+            &mut self.emit,
+        )
+    }
+
+    /// Emits `first`, if given, and plays on to the human's first decision.
+    fn begin(&mut self, first: Option<PlayerView>) -> Option<&'static str> {
+        if let Some(view) = first
+            && self.publish(view, true)
+        {
+            return Some("replaced");
         }
+        self.play_on()
+    }
+
+    /// Plays and emits each view up to a decision of the human's that the stand-in, if any,
+    /// does not answer for them.
+    fn play_on(&mut self) -> Option<&'static str> {
         loop {
-            if game.answer_by_stand_in() {
-                break;
+            while let Some(view) = self.game.next_view() {
+                if self.publish(view, true) {
+                    return Some("replaced");
+                }
+                // The game plays on without the human: it takes their concession before the
+                // agent's next decision.
+                if let Some(end) = self.concession() {
+                    return Some(end);
+                }
             }
-            let Ok(command) = commands.recv() else {
-                return "closed";
-            };
-            match command {
-                // A click that answers its prompt plays the game on.
-                Command::Click(request, to) if click(&mut game, shared, request, &to) => break,
-                Command::Click(..) => {}
-                // The session checked the answer against the open decision, which only this
-                // thread changes.
-                Command::Choose(answer) => {
-                    game.choose(answer);
-                    break;
-                }
-                Command::PassOn(answer) => {
-                    game.pass_on(answer);
-                    break;
-                }
-                // The session checked that the open decision can go back.
-                Command::Undo => match game.undo() {
-                    Ok(view) => {
-                        if publish(&mut game, view, true) {
-                            return "replaced";
-                        }
-                    }
-                    Err(e) => refused(&e),
-                },
-                Command::Cancel => match game.cancel() {
-                    Ok(view) => {
-                        if publish(&mut game, view, true) {
-                            return "replaced";
-                        }
-                    }
-                    Err(e) => refused(&e),
-                },
-                Command::Concede => {
-                    if let Some(view) = take_concession(&mut game, shared) {
-                        let over = matches!(view.status, Status::Over { .. });
-                        if publish(&mut game, view, false) {
-                            return "replaced";
-                        }
-                        if over {
-                            return "conceded";
-                        }
-                        break;
-                    }
-                }
-                Command::SetStops(stops) => match game.set_stops(stops) {
-                    Ok(view) => {
-                        if publish(&mut game, view, false) {
-                            return "replaced";
-                        }
-                    }
-                    Err(e) => refused(&e),
-                },
+            if self.game.open().is_none() {
+                // The game is over, or stopped.
+                return Some("over");
+            }
+            if !self.game.answer_by_stand_in() {
+                return None;
             }
         }
+    }
+
+    /// Takes a requested concession, if any, and emits its view. Returns why the game ended,
+    /// if it did.
+    fn concession(&mut self) -> Option<&'static str> {
+        let view = take_concession(&mut self.game, &self.shared)?;
+        let over = matches!(view.status, Status::Over { .. });
+        if self.publish(view, false) {
+            return Some("replaced");
+        }
+        over.then_some("conceded")
+    }
+
+    /// Takes one of the human's commands while they decide, and plays on from it.
+    fn command(&mut self, command: Command) -> Option<&'static str> {
+        let game = &mut self.game;
+        let shown = match command {
+            // A click that answers its prompt plays the game on.
+            Command::Click(request, to) => {
+                click(game, &self.shared, request, &to);
+                None
+            }
+            // The session checked the answer against the open decision, which only the game's
+            // own player changes.
+            Command::Choose(answer) => {
+                game.choose(answer);
+                None
+            }
+            Command::PassOn(answer) => {
+                game.pass_on(answer);
+                None
+            }
+            // The session checked that the open decision can go back.
+            Command::Undo => game.undo().map_err(|e| refused(&e)).ok().map(|v| (v, true)),
+            Command::Cancel => game
+                .cancel()
+                .map_err(|e| refused(&e))
+                .ok()
+                .map(|v| (v, true)),
+            Command::Concede => {
+                if let Some(end) = self.concession() {
+                    return Some(end);
+                }
+                None
+            }
+            Command::SetStops(stops) => (game.set_stops(stops))
+                .map_err(|e| refused(&e))
+                .ok()
+                .map(|v| (v, false)),
+        };
+        if let Some((view, reopen)) = shown
+            && self.publish(view, reopen)
+        {
+            return Some("replaced");
+        }
+        // At a decision still open, the game shows no next view and the stand-in, if any,
+        // answers it.
+        self.play_on()
     }
 }
 
@@ -387,22 +510,20 @@ fn take_concession(game: &mut Game, shared: &Shared) -> Option<PlayerView> {
     Some(view)
 }
 
-/// Takes a click on the game's open prompt and tells its sender what it did. Returns whether
-/// it answered the prompt: the game then plays on.
+/// Takes a click on the game's open prompt and tells its sender what it did. A click that
+/// answers the prompt closes the decision, and the game then plays on.
 fn click(
     game: &mut Game,
     shared: &Shared,
     request: ClickRequest,
     response: &Sender<Result<ClickReply, SessionError>>,
-) -> bool {
+) {
     let clicked = game.click(request);
-    let answered = matches!(clicked, Ok(ClickReply::Answered));
-    if answered {
+    if matches!(clicked, Ok(ClickReply::Answered)) {
         // The decision is closed before the click's sender hears so.
         *shared.open.lock().unwrap_or_else(PoisonError::into_inner) = None;
     }
     let _ = response.send(clicked);
-    answered
 }
 
 /// A command the session accepted that the game then refused: the two disagree on what is open.

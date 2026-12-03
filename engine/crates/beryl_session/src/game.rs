@@ -750,6 +750,15 @@ impl Game {
         &self.table
     }
 
+    /// A hash of the game's position ([`State::canonical_hash`]), the same in either layout: a
+    /// caller that sees it and the choice log unchanged knows the game has not moved.
+    pub fn state_hash(&self) -> u64 {
+        match &self.board {
+            Boards::Small(b) => b.state.canonical_hash(),
+            Boards::Large(b) => b.state.canonical_hash(),
+        }
+    }
+
     /// The engine's events the latest view reported, for tests.
     pub fn events(&self) -> Vec<Event<Large>> {
         self.events.iter().map(|e| e.event.clone()).collect()

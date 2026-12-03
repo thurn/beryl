@@ -453,6 +453,11 @@ a higher priority where supported. Asset, audio and frame-log work use separate
 threads so their I/O and decoding stay off the presentation path.
 `beryl_host::threads` maps the scheduling classes to the platform's APIs.
 
+A test that must repeat a run exactly uses `beryl_client::sync::SyncSession` in
+place of the session thread. It handles every session command as the app does,
+but plays the game and runs each agent's search serially on the calling thread,
+so a game is a function of its seed and the client's commands.
+
 No core is reserved. On a two-core floor device, reserving one would leave only
 one core for search even while the table is idle.
 

@@ -186,8 +186,9 @@ pub struct Live {
     decks: Decks,
     /// The host's inbox, which `begin` sends the agents to.
     inbox: Inbox,
-    /// The game `--agent` asked for, and the agent that answers for the viewer in it.
-    played_by: Option<(StartGame, String)>,
+    /// The game `begin` starts in place of resuming one (`--agent`), and the agent that answers
+    /// for the viewer in it, if any.
+    played_by: Option<(StartGame, Option<String>)>,
     /// The replay file `--replay` asked to resume in place of the newest game.
     resume: Option<PathBuf>,
     /// The solo manual table save `--table` asked to reopen in place of the newest game.
@@ -322,8 +323,31 @@ impl Live {
     ) -> Result<Self, String> {
         let start =
             beryl_session::start_game(deck, opponent, seed).map_err(|error| error.to_string())?;
-        self.played_by = Some((start, agent.to_owned()));
+        self.played_by = Some((start, Some(agent.to_owned())));
         Ok(self)
+    }
+
+    /// The same sessions, which start `start` on `begin` with the viewer answering their own
+    /// decisions.
+    #[must_use]
+    pub(crate) fn playing(mut self, start: StartGame) -> Self {
+        self.played_by = Some((start, None));
+        self
+    }
+
+    /// The same sessions, playing each game on the thread that sends the session its commands
+    /// (`Sessions::on_calling_thread`) with every agent searching at `budget`.
+    #[must_use]
+    pub(crate) fn on_calling_thread(self, budget: beryl_search::Budget) -> Self {
+        Self {
+            sessions: self.sessions.on_calling_thread().with_budget(budget),
+            ..self
+        }
+    }
+
+    /// Where the game in progress stands, when it plays on the calling thread.
+    pub(crate) fn progress(&self) -> Option<beryl_session::Progress> {
+        self.sessions.progress()
     }
 
     /// The same sessions, which start a fresh game of `deck` (default `options::DECK`) against
@@ -479,7 +503,7 @@ impl Session for Live {
     /// start screen when no game has sent a view.
     fn begin(&mut self) {
         if let Some((start, agent)) = &self.played_by {
-            if let Err(error) = self.sessions.start_game(start, Some(agent)) {
+            if let Err(error) = self.sessions.start_game(start, agent.as_deref()) {
                 eprintln!("beryl: the game did not start: {error:?}");
             }
         } else if let Some(path) = &self.resume {
@@ -624,7 +648,7 @@ impl Session for Live {
     /// latest of its decisions the session keeps (200).
     fn end(&mut self) {
         self.tables.shutdown();
-        if self.played_by.is_none() {
+        if !matches!(self.played_by, Some((_, Some(_)))) {
             return;
         }
         let searches: Vec<Searched> = self

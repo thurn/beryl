@@ -106,6 +106,9 @@ pub struct Sessions {
     /// The latest view emitted, of whichever game emitted last.
     latest: Arc<Mutex<Option<GameUpdate>>>,
     budget: Budget,
+    /// Each game plays on the thread that sends its commands rather than on its own
+    /// ([`Sessions::on_calling_thread`]).
+    inline: bool,
 }
 
 /// A game's replay as of its latest decision, which a bug report copies.
@@ -154,6 +157,7 @@ impl Sessions {
             stopped: None,
             latest: Arc::default(),
             budget: Budget::DEFAULT,
+            inline: false,
         }
     }
 
@@ -173,6 +177,24 @@ impl Sessions {
     pub fn with_budget(mut self, budget: Budget) -> Self {
         self.budget = budget;
         self
+    }
+
+    /// Plays each game on the thread that starts it and sends its commands, in place of a
+    /// thread of its own: a start, and each of the human's commands, plays the game on to the
+    /// human's next decision, emitting every view on the way, before it returns. With a budget
+    /// that searches on the caller's thread (`Budget::parallel` false), a game is then a
+    /// function of its seed and the commands sent, for a test that must repeat a run exactly.
+    #[must_use]
+    pub fn on_calling_thread(mut self) -> Self {
+        self.inline = true;
+        self
+    }
+
+    /// Where the game in progress stands, when it plays on the calling thread
+    /// ([`Sessions::on_calling_thread`]): none for a game on its own thread, or with no game
+    /// in progress or once it has ended.
+    pub fn progress(&self) -> Option<crate::Progress> {
+        self.lock().game.as_ref()?.1.progress()
     }
 
     /// Also sends `across` each game's view of every update as the seat across the table from
@@ -458,6 +480,7 @@ impl Sessions {
                     stopped(session);
                 }
             }),
+            self.inline,
             move |view| {
                 let update = GameUpdate { session, view };
                 {
