@@ -556,6 +556,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "beryl_threads"
+version = "0.1.0"
+dependencies = [
+ "beryl_workspace_hack",
+]
+
+[[package]]
 name = "beryl_words"
 version = "0.1.0"
 dependencies = [

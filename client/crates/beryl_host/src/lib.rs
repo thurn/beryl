@@ -47,7 +47,8 @@ pub use images::ImageOrigin;
 pub use inbox::Inbox;
 pub use native_surface::{NativeSurface, Wakeup};
 pub use threads::{
-    Class, asset_thread, current_class, interactive_thread, set_class, utility_thread,
+    Class, Handle, asset_thread, current_class, interactive_thread, registry, set_class,
+    spawn_named, utility_thread,
 };
 pub use windowless::{Windowless, WindowlessOptions};
 #[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]

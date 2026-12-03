@@ -42,6 +42,9 @@ beryl_art = { path = "../../../engine/crates/beryl_art" }
 beryl_assets = { path = "../beryl_assets" }
 beryl_render = { path = "../beryl_render" }
 game_probe = { workspace = true, optional = true }
+# The registry of named threads that `spawn_named` records, which this crate re-exports for the
+# client's other crates. It replaces direct `std::thread::Builder` calls that nothing tracked.
+beryl_threads = { path = "../../../engine/crates/beryl_threads" }
 # Pointer positions as the client's vectors.
 glam = "0.34.3"
 # The JSON object one version of the library hands to the next (`NativeSurface::handoff`), in

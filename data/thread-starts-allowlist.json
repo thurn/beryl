@@ -1,0 +1,92 @@
+{
+  "files": {
+    "client/crates/beryl_assets/src/glyphs.rs": {
+      "count": 1,
+      "reason": "the glyph worker"
+    },
+    "client/crates/beryl_assets/src/prepare.rs": {
+      "count": 2,
+      "reason": "the asset workers and their coordinator"
+    },
+    "client/crates/beryl_client/src/audio/mod.rs": {
+      "count": 3,
+      "reason": "the audio thread and the music and effect decoders"
+    },
+    "client/crates/beryl_client/src/bugs.rs": {
+      "count": 2,
+      "reason": "detached threads that open a bug report's page and run its commands"
+    },
+    "client/crates/beryl_client/src/frame_log.rs": {
+      "count": 1,
+      "reason": "the frame log's writer"
+    },
+    "client/crates/beryl_client/src/live.rs": {
+      "count": 3,
+      "reason": "tools builds only: the live socket's listener, a thread per connection, and the picture encoder"
+    },
+    "client/crates/beryl_client/src/load.rs": {
+      "count": 1,
+      "reason": "tools builds only: the load generator's busy threads"
+    },
+    "client/crates/beryl_client/src/session.rs": {
+      "count": 1,
+      "reason": "the session thread"
+    },
+    "client/crates/beryl_client/src/settings.rs": {
+      "count": 1,
+      "reason": "the settings writer"
+    },
+    "client/crates/beryl_host/src/data_watch.rs": {
+      "count": 1,
+      "reason": "the late-scan watcher of the data directory"
+    },
+    "client/crates/beryl_host/src/winit_host/request.rs": {
+      "count": 1,
+      "reason": "desktop only: a detached thread that runs the system's open command for a link"
+    },
+    "client/crates/beryl_render/src/gpu_timing.rs": {
+      "count": 1,
+      "reason": "the GPU timer"
+    },
+    "engine/crates/beryl_art/src/lib.rs": {
+      "count": 1,
+      "reason": "the art download thread"
+    },
+    "engine/crates/beryl_link/src/connection.rs": {
+      "count": 2,
+      "reason": "a connection's reader and writer threads"
+    },
+    "engine/crates/beryl_link/src/guest.rs": {
+      "count": 1,
+      "reason": "a guest link's thread"
+    },
+    "engine/crates/beryl_link_iroh/src/lib.rs": {
+      "count": 1,
+      "reason": "the network runtime's thread for manual tables, started inside a thread scope"
+    },
+    "engine/crates/beryl_session/src/bugs/filing.rs": {
+      "count": 1,
+      "reason": "a detached bug-report filing thread"
+    },
+    "engine/crates/beryl_session/src/session.rs": {
+      "count": 1,
+      "reason": "a game thread"
+    },
+    "engine/crates/beryl_table_session/src/connections/incoming.rs": {
+      "count": 1,
+      "reason": "a manual table's incoming-connection worker"
+    },
+    "engine/crates/beryl_table_session/src/connections/remote.rs": {
+      "count": 1,
+      "reason": "a manual table's remote-connection worker"
+    },
+    "engine/crates/beryl_table_session/src/guest.rs": {
+      "count": 1,
+      "reason": "a manual table guest's reader thread"
+    },
+    "engine/crates/beryl_table_session/src/host.rs": {
+      "count": 1,
+      "reason": "a manual table host's thread"
+    }
+  }
+}

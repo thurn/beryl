@@ -8,6 +8,13 @@
 //! Android it is the thread's nice value, set with `setpriority`, using the values Android's
 //! own `Process.THREAD_PRIORITY_*` constants give (`Class::nice`). On Linux, setting a class
 //! does nothing and no thread reports one.
+//!
+//! This module also re-exports `spawn_named`, which records each thread in a registry so that a
+//! host can list the threads a library still runs.
+
+// The registry of the threads the library starts (`engine/crates/beryl_threads`), here so that
+// the client's crates reach it beside the scheduling classes.
+pub use beryl_threads::{Handle, registry, spawn_named};
 
 /// A scheduling class, from the lowest of the four to the highest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

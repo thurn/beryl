@@ -54,6 +54,7 @@ from .. import (
     rulings,
     scenario_fixtures,
     scryfall,
+    thread_starts,
     two_player,
 )
 
@@ -302,6 +303,10 @@ def file_length_check(root: Path) -> list[str]:
     return file_length.check(root, root / "data" / "file-length-allowlist.json")
 
 
+def thread_starts_check(root: Path) -> list[str]:
+    return thread_starts.check(root)
+
+
 def conventions_check(root: Path) -> list[str]:
     try:
         if not conventions.stale(conventions.DATA, conventions.PAGE):
@@ -363,6 +368,16 @@ CHECKS: tuple[Check, ...] = (
             *tree(file_length.SCOPE),
             allowlist("file-length"),
             module("file_length"),
+        ),
+    ),
+    Check(
+        "thread-starts",
+        "source",
+        thread_starts_check,
+        (
+            *[f"{crate}/src/**" for crate in thread_starts.CRATES],
+            allowlist("thread-starts"),
+            module("thread_starts"),
         ),
     ),
     Check(

@@ -1,0 +1,19 @@
+[package]
+name = "beryl_threads"
+version = "0.1.0"
+description = "A process-wide registry of the named threads the client starts, so that a host can list and join them"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+# None: the engine's crates and the client both take it, so it keeps no dependency of its own. It
+# replaces direct `std::thread::Builder` calls, which nothing tracked.
+[dependencies]
+
+[dev-dependencies]
+# Every shared dependency with the whole workspace's features, so that a build of this
+# package's tests alone builds what the whole workspace's does (beryl_workspace_hack).
+beryl_workspace_hack = { path = "../beryl_workspace_hack" }

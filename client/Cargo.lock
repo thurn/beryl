@@ -543,6 +543,7 @@ dependencies = [
  "beryl_protocol",
  "beryl_render",
  "beryl_test_files",
+ "beryl_threads",
  "game_hud",
  "game_probe",
  "game_table",
@@ -819,6 +820,10 @@ dependencies = [
 
 [[package]]
 name = "beryl_test_files"
+version = "0.1.0"
+
+[[package]]
+name = "beryl_threads"
 version = "0.1.0"
 
 [[package]]
