@@ -1,17 +1,21 @@
-//! The settings file: what is written reads back the same.
+//! The settings file: what is written reads back the same, an older or newer file keeps every
+//! value, and a file that does not read falls back on its backup.
+
+use std::path::PathBuf;
 
 use app_client::settings::{
     FontScale, FpsLimit, Graphics, Locale, Overrides, ReduceMotion, RenderScale, Setting, Settings,
     WindowMode, WindowSize,
 };
-use beryl_client::settings;
+use beryl_client::settings::{self, Loaded, Unknown};
 use game_manual::manual::commands;
+use serde_json::{Value, json};
 
 #[test]
 fn settings_written_read_back_equal() {
     let dir = std::env::temp_dir().join(format!("beryl-client-settings-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    assert_eq!(settings::load(&dir), Ok(None));
+    assert_eq!(settings::load(&dir), Loaded::default());
     let mut changed = Settings::default();
     changed.apply(Setting::Music(12));
     changed.apply(Setting::Effects(99));
@@ -67,8 +71,13 @@ fn settings_written_read_back_equal() {
         .input
         .controller
         .insert("cancel".to_owned(), Some("start".to_owned()));
-    settings::save(&dir, changed.clone()).unwrap();
-    assert_eq!(settings::load(&dir), Ok(Some(changed)));
+    settings::save(&dir, changed.clone(), &Unknown::new()).unwrap();
+    let written: Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join(settings::FILE)).unwrap()).unwrap();
+    assert_eq!(written["version"], json!(2));
+    let loaded = settings::load(&dir);
+    assert_eq!(loaded.settings, Some(changed));
+    assert_eq!(loaded.problem, None);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -78,7 +87,7 @@ fn legacy_settings_take_every_later_default() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join(settings::FILE), r#"{"music": 20}"#).unwrap();
-    let loaded = settings::load(&dir).unwrap().unwrap();
+    let loaded = settings::load(&dir).settings.unwrap();
     assert_eq!(loaded.music, 20);
     assert_eq!(loaded.graphics, Graphics::Automatic);
     assert!(!loaded.fps_monitor);
@@ -126,9 +135,130 @@ fn the_stops_of_an_older_file_keep_every_automatic_choice_on() {
         r#"{"stops": {"fullControl": true, "yours": [], "theirs": []}, "graphics": "baseline"}"#,
     )
     .unwrap();
-    let loaded = settings::load(&dir).unwrap().unwrap();
+    let loaded = settings::load(&dir).settings.unwrap();
     assert!(loaded.stops.full_control);
     assert!(loaded.stops.auto_tap && loaded.stops.auto_order && loaded.stops.auto_replacement);
     assert_eq!(loaded.graphics, Graphics::Baseline);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An empty folder of its own for one test.
+fn folder(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("beryl-client-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn migrate_gives_an_unversioned_file_the_version_and_keeps_every_value() {
+    let old =
+        json!({"music": 20, "graphics": "baseline", "input": {"keyboard": {"inspect": "F2"}}});
+    let mut expected = old.clone();
+    expected["version"] = json!(2);
+    assert_eq!(settings::migrate(old), Ok(expected));
+    let later = json!({"version": 3, "music": 20});
+    assert_eq!(settings::migrate(later.clone()), Ok(later));
+    assert!(settings::migrate(json!([1, 2])).is_err());
+}
+
+#[test]
+fn an_unversioned_file_keeps_every_old_value_and_is_rewritten_as_version_two() {
+    let dir = folder("unversioned");
+    std::fs::write(
+        dir.join(settings::FILE),
+        r#"{"master": 40, "music": 20, "muted": true, "graphics": "baseline", "window_size": "1111x777", "effort": 3}"#,
+    )
+    .unwrap();
+    let loaded = settings::load(&dir);
+    let read = loaded.settings.clone().unwrap();
+    assert_eq!((read.master, read.music, read.muted), (40, 20, true));
+    assert_eq!(read.graphics, Graphics::Baseline);
+    assert_eq!(read.window_size, WindowSize::Custom(1111, 777));
+    assert_eq!(read.effort, Some(3));
+    assert_eq!(loaded.unknown, Unknown::new());
+    settings::save(&dir, read.clone(), &loaded.unknown).unwrap();
+    let text = std::fs::read_to_string(dir.join(settings::FILE)).unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(&text).unwrap()["version"],
+        json!(2)
+    );
+    assert_eq!(settings::load(&dir).settings, Some(read));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_file_that_does_not_read_is_set_aside_and_its_backup_applies() {
+    let dir = folder("garbage");
+    let mut changed = Settings::default();
+    changed.apply(Setting::Music(12));
+    settings::save(&dir, changed.clone(), &Unknown::new()).unwrap();
+    // The load that reads the file backs it up.
+    assert_eq!(settings::load(&dir).settings, Some(changed.clone()));
+    std::fs::write(dir.join(settings::UNREADABLE), "an older unreadable file").unwrap();
+    std::fs::write(dir.join(settings::FILE), "{\"music\": 1").unwrap();
+    let loaded = settings::load(&dir);
+    assert_eq!(loaded.settings, Some(changed));
+    assert!(loaded.problem.is_some());
+    assert!(!dir.join(settings::FILE).exists());
+    assert_eq!(
+        std::fs::read_to_string(dir.join(settings::UNREADABLE)).unwrap(),
+        "{\"music\": 1"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_file_that_does_not_read_with_no_backup_gives_the_defaults() {
+    let dir = folder("no-backup");
+    // An empty file, as a power loss may leave.
+    std::fs::write(dir.join(settings::FILE), "").unwrap();
+    let loaded = settings::load(&dir);
+    assert_eq!(loaded.settings, None);
+    assert!(loaded.problem.is_some());
+    assert!(dir.join(settings::UNREADABLE).exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_backup_is_written_only_from_a_file_that_reads() {
+    let dir = folder("backup");
+    std::fs::write(dir.join(settings::FILE), r#"{"music": 20}"#).unwrap();
+    assert_eq!(settings::load(&dir).problem, None);
+    let backup = std::fs::read_to_string(dir.join(settings::BACKUP)).unwrap();
+    assert_eq!(backup, r#"{"music": 20}"#);
+    // A file whose known field has the wrong shape does not read, and leaves the backup alone.
+    std::fs::write(dir.join(settings::FILE), r#"{"music": "loud"}"#).unwrap();
+    let loaded = settings::load(&dir);
+    assert!(loaded.problem.is_some());
+    assert_eq!(loaded.settings.map(|read| read.music), Some(20));
+    assert_eq!(
+        std::fs::read_to_string(dir.join(settings::BACKUP)).unwrap(),
+        backup
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_newer_file_keeps_the_fields_this_build_does_not_know_when_rewritten() {
+    let dir = folder("newer");
+    std::fs::write(
+        dir.join(settings::FILE),
+        r#"{"version": 3, "music": 20, "a_later_setting": {"on": true}}"#,
+    )
+    .unwrap();
+    let loaded = settings::load(&dir);
+    assert_eq!(loaded.problem, None);
+    let mut read = loaded.settings.unwrap();
+    assert_eq!(read.music, 20);
+    read.apply(Setting::Effects(5));
+    settings::save(&dir, read.clone(), &loaded.unknown).unwrap();
+    let text = std::fs::read_to_string(dir.join(settings::FILE)).unwrap();
+    let written: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(written["a_later_setting"], json!({"on": true}));
+    assert_eq!(written["effects"], json!(5));
+    let again = settings::load(&dir);
+    assert_eq!(again.settings, Some(read));
+    assert_eq!(again.unknown, loaded.unknown);
     let _ = std::fs::remove_dir_all(&dir);
 }

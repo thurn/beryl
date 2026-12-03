@@ -65,11 +65,11 @@ impl Hooks {
         if stand_in {
             return Self::off();
         }
-        let settings = crate::settings::load(&data).unwrap_or_else(|error| {
-            eprintln!("beryl: the saved settings could not be read, so telemetry is off: {error}");
-            None
-        });
-        Self::start(data, settings.as_ref(), Urls::from_constants())
+        let loaded = crate::settings::load(&data);
+        if let Some(error) = &loaded.problem {
+            eprintln!("beryl: the saved settings could not be read: {error}");
+        }
+        Self::start(data, loaded.settings.as_ref(), Urls::from_constants())
     }
 
     /// The telemetry, when the run has one.

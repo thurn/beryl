@@ -23,8 +23,9 @@ pub(super) fn player_settings(
 /// The player's saved settings and the writer of their changes, in a live game the viewer
 /// plays. A replayed recording, a resumed replay file and a game `--agent` plays start from
 /// the defaults and save nothing, so that a test's or an agent's run never changes the
-/// player's settings. Settings that cannot be read are journaled, the defaults apply, and the
-/// failure is `SettingsReset`, which the client shows once it exists.
+/// player's settings. Settings that cannot be read are journaled and their backup applies. With
+/// no backup that reads, the defaults apply and the failure is `SettingsReset`, which the client
+/// shows once it exists.
 fn saved_settings(options: &Options) -> (Option<Settings>, Option<Saver>, Option<Failure>) {
     #[cfg(feature = "tools")]
     if options.fixture.is_some() {
@@ -38,18 +39,22 @@ fn saved_settings(options: &Options) -> (Option<Settings>, Option<Saver>, Option
     else {
         return (None, None, None);
     };
-    let (settings, failure) = match settings::load(&dir) {
-        Ok(settings) => (settings, None),
-        Err(error) => {
-            beryl_session::journal::warn(
-                "settings",
-                "the saved settings could not be read, so the defaults apply",
-                serde_json::json!({ "error": error }),
-            );
-            (None, Some(Failure::SettingsReset))
-        }
-    };
-    (settings, Some(Saver::start(dir)), failure)
+    let loaded = settings::load(&dir);
+    let mut failure = None;
+    if let Some(error) = &loaded.problem {
+        let what = if loaded.settings.is_some() {
+            "the saved settings could not be read, so their backup applies"
+        } else {
+            failure = Some(Failure::SettingsReset);
+            "the saved settings could not be read, so the defaults apply"
+        };
+        beryl_session::journal::warn("settings", what, serde_json::json!({ "error": error }));
+    }
+    (
+        loaded.settings,
+        Some(Saver::start(dir, loaded.unknown)),
+        failure,
+    )
 }
 
 /// The web app's folders for the profile `BERYL_PROFILE` names, so that the two apps share

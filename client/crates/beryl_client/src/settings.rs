@@ -4,6 +4,7 @@
 //! frame thread does no file I/O.
 
 use std::collections::BTreeMap;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Sender};
 
@@ -14,14 +15,30 @@ use app_client::settings::{
 use beryl_session::protocol::StopsSetting;
 use game_manual::manual::bindings::Bindings;
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 /// The file's name in the data folder.
 pub const FILE: &str = "settings.json";
 
-/// The version of the settings file's shape. The file holds no version of its own: a field it
-/// lacks takes its default. Raised when a change would make an older library misread a newer
-/// file, so that the updater can tell whether two versions may share it.
-pub const VERSION: u32 = 1;
+/// The copy of the last file that read, which `load` falls back on when `FILE` does not.
+pub const BACKUP: &str = "settings.json.bak";
+
+/// Where `load` sets aside a file that does not read, so that the player's values in it are
+/// not overwritten by the next save.
+pub const UNREADABLE: &str = "settings.json.unreadable";
+
+/// The version of the settings file's shape, written in the file as `"version"`. A file with
+/// none is version 1, from before the file held one. A new field with a default does not raise
+/// it: a field the file lacks takes its default. It is raised only by a change that would make
+/// an older library misread a newer file, such as a field that changes its shape or meaning,
+/// and that change adds a step to `migrate`. The updater reads it to tell whether two versions
+/// may share the file.
+pub const VERSION: u32 = 2;
+
+/// The fields of a settings file that this build does not know, such as those a newer build
+/// wrote. They are written back beside the settings, so that running an older build does not
+/// lose a newer build's values.
+pub type Unknown = Map<String, Value>;
 
 /// The file's contents: `Settings`, field for field. A field the file lacks takes the web
 /// interface's default, so that a file from an older build still reads. A setting with one of
@@ -30,6 +47,8 @@ pub const VERSION: u32 = 1;
 #[derive(Serialize, Deserialize)]
 #[serde(default)]
 struct Saved {
+    /// The file's shape (`VERSION`).
+    version: u32,
     master: u8,
     music: u8,
     effects: u8,
@@ -69,6 +88,9 @@ struct Saved {
     calibrated_effort: Option<u8>,
     calibrated_brand: Option<String>,
     calibrated_cores: Option<u32>,
+    /// Every field this build does not know (`Unknown`).
+    #[serde(flatten)]
+    unknown: Unknown,
 }
 
 /// `Overrides`, by device: each action id's binding, or `null` for an action that lost its key
@@ -110,6 +132,7 @@ impl Default for Saved {
 impl From<Settings> for Saved {
     fn from(settings: Settings) -> Self {
         Self {
+            version: VERSION,
             master: settings.master,
             music: settings.music,
             effects: settings.effects,
@@ -139,6 +162,7 @@ impl From<Settings> for Saved {
             calibrated_effort: settings.calibrated_effort,
             calibrated_brand: settings.calibrated_brand,
             calibrated_cores: settings.calibrated_cores,
+            unknown: Unknown::new(),
         }
     }
 }
@@ -179,39 +203,137 @@ impl From<Saved> for Settings {
     }
 }
 
-/// Writes `settings` to `settings.json` in `dir`, making the folder if it is missing. The file
-/// is written whole beside its final name and then renamed, so that a crash never leaves half
-/// of one.
+/// Turns the contents of a settings file of any version into the shape of `VERSION`, keeping
+/// every value. A file with no `"version"` is version 1. Version 1 differs from version 2 only
+/// in lacking the version, so its step only adds it. A file of a later version than this build
+/// knows is left as it is: `load` reads the fields it knows and keeps the rest (`Unknown`).
+///
+/// # Errors
+///
+/// When `value` is not an object, or its version is not a number.
+pub fn migrate(mut value: Value) -> Result<Value, String> {
+    let Some(object) = value.as_object_mut() else {
+        return Err("the file is not an object".to_owned());
+    };
+    let version = match object.get("version") {
+        None => 1,
+        Some(version) => version
+            .as_u64()
+            .ok_or_else(|| format!("the version {version} is not a number"))?,
+    };
+    if version < 2 {
+        object.insert("version".to_owned(), Value::from(2));
+    }
+    Ok(value)
+}
+
+/// What `load` found in the data folder.
+#[derive(Debug, Default, PartialEq)]
+pub struct Loaded {
+    /// The saved settings; `None` when there are none to read, and the defaults apply.
+    pub settings: Option<Settings>,
+    /// The fields of the file that this build does not know, for the writer to keep.
+    pub unknown: Unknown,
+    /// Why `settings.json` could not be read, when it could not. `settings` then holds the
+    /// backup's settings, or `None` when the backup could not be read either.
+    pub problem: Option<String>,
+}
+
+/// Reads the settings in `text` and the fields among them that this build does not know.
+fn parse(text: &str) -> Result<(Settings, Unknown), String> {
+    let value: Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
+    let mut saved = Saved::deserialize(migrate(value)?).map_err(|error| error.to_string())?;
+    let unknown = std::mem::take(&mut saved.unknown);
+    Ok((saved.into(), unknown))
+}
+
+/// The settings `settings.json` in `dir` holds, with the fields it holds that this build does
+/// not know. After the file reads, it is copied to `settings.json.bak`. A file that does not
+/// read is renamed `settings.json.unreadable`, replacing an older one, and the backup is read
+/// in its place; with no backup that reads, the defaults apply. Either way `problem` says why.
+#[must_use]
+pub fn load(dir: &Path) -> Loaded {
+    let path = dir.join(FILE);
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Loaded::default(),
+        Err(error) => {
+            return Loaded {
+                problem: Some(format!("{}: {error}", path.display())),
+                ..Loaded::default()
+            };
+        }
+    };
+    match parse(&text) {
+        Ok((settings, unknown)) => {
+            if let Err(error) = std::fs::copy(&path, dir.join(BACKUP)) {
+                eprintln!("beryl: the settings could not be backed up: {error}");
+            }
+            Loaded {
+                settings: Some(settings),
+                unknown,
+                problem: None,
+            }
+        }
+        Err(error) => {
+            let problem = format!("{}: {error}", path.display());
+            let problem = match std::fs::rename(&path, dir.join(UNREADABLE)) {
+                Ok(()) => problem,
+                Err(error) => format!("{problem}; it could not be set aside: {error}"),
+            };
+            let backup = std::fs::read_to_string(dir.join(BACKUP))
+                .map_err(|error| error.to_string())
+                .and_then(|text| parse(&text));
+            match backup {
+                Ok((settings, unknown)) => Loaded {
+                    settings: Some(settings),
+                    unknown,
+                    problem: Some(problem),
+                },
+                Err(error) => Loaded {
+                    problem: Some(format!(
+                        "{problem}; the backup could not be read either: {error}"
+                    )),
+                    ..Loaded::default()
+                },
+            }
+        }
+    }
+}
+
+/// Writes `settings`, and the fields of the file that this build does not know (`unknown`), to
+/// `settings.json` in `dir`, making the folder if it is missing. The file is written whole
+/// beside its final name, synced to the disk, and then renamed over it, so that neither a crash
+/// nor a power loss leaves half of one or an empty one.
 ///
 /// # Errors
 ///
 /// When the folder or the file cannot be written.
-pub fn save(dir: &Path, settings: Settings) -> Result<(), String> {
+pub fn save(dir: &Path, settings: Settings, unknown: &Unknown) -> Result<(), String> {
     let path = dir.join(FILE);
-    let text = serde_json::to_string_pretty(&Saved::from(settings))
+    let mut saved = Saved::from(settings);
+    // A field this build knows is never taken from `unknown`, which holds none of them anyway.
+    saved.unknown.clone_from(unknown);
+    let text = serde_json::to_string_pretty(&saved)
         .map_err(|error| format!("{}: {error}", path.display()))?;
-    let partial = dir.join(format!("{FILE}.partial"));
-    std::fs::create_dir_all(dir)
-        .and_then(|()| std::fs::write(&partial, text))
-        .and_then(|()| std::fs::rename(&partial, &path))
+    write_synced(dir, &path, text.as_bytes())
         .map_err(|error| format!("{}: {error}", path.display()))
 }
 
-/// The settings `settings.json` in `dir` holds; `None` when there is no such file.
-///
-/// # Errors
-///
-/// When the file exists but cannot be read or is not settings.
-pub fn load(dir: &Path) -> Result<Option<Settings>, String> {
-    let path = dir.join(FILE);
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(format!("{}: {error}", path.display())),
-    };
-    let saved: Saved =
-        serde_json::from_str(&text).map_err(|error| format!("{}: {error}", path.display()))?;
-    Ok(Some(saved.into()))
+/// Writes `bytes` to a temporary file in `dir`, syncs it, renames it to `path` and, on unix,
+/// syncs the folder so that the rename itself survives a power loss. Windows cannot open a
+/// folder as a file, and its rename needs no folder sync.
+fn write_synced(dir: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let partial = dir.join(format!("{FILE}.partial"));
+    std::fs::create_dir_all(dir)?;
+    let mut file = std::fs::File::create(&partial)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    drop(file);
+    std::fs::rename(&partial, path)?;
+    #[cfg(unix)]
+    std::fs::File::open(dir)?.sync_all()?;
+    Ok(())
 }
 
 /// Writes settings on a thread of its own. A burst of changes, such as a slider dragged, is
@@ -221,9 +343,10 @@ pub struct Saver {
 }
 
 impl Saver {
-    /// Starts the thread that writes settings into `dir`.
+    /// Starts the thread that writes settings into `dir`, each time with `unknown`, the fields
+    /// of the loaded file that this build does not know (`Loaded::unknown`).
     #[must_use]
-    pub fn start(dir: PathBuf) -> Self {
+    pub fn start(dir: PathBuf, unknown: Unknown) -> Self {
         let (sender, receiver) = mpsc::channel::<Settings>();
         let started = std::thread::Builder::new()
             .name("settings writer".to_owned())
@@ -233,7 +356,7 @@ impl Saver {
                     while let Ok(later) = receiver.try_recv() {
                         settings = later;
                     }
-                    if let Err(error) = save(&dir, settings) {
+                    if let Err(error) = save(&dir, settings, &unknown) {
                         eprintln!("beryl: the settings could not be saved: {error}");
                     }
                 }
