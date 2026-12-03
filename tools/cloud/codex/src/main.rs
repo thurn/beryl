@@ -1,12 +1,12 @@
 //! Bridges Ignite's launcher to the version-pinned native Codex Cloud client.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::error::Error;
 use std::io::{self, Read};
 
 use codex_cloud_client::{
     AddUserMessageRequest, Client, Credentials, EnvironmentSelection, HistoryQuery, ItemSummary,
-    ListItemsRequest, ListTurnsRequest, MutationError, SubmissionMode, TurnStatus,
+    ListItemsRequest, ListTurnsRequest, MutationError, SubmissionMode, TurnStatus, TurnSummary,
     UserMessageInput,
 };
 use codex_http_client::{HttpClientFactory, OutboundProxyPolicy};
@@ -137,22 +137,32 @@ async fn status(client: &Client, request: Status) -> Result<Value, Box<dyn Error
             },
         })
         .await?;
-    let turn = match page.data.first().map(|turn| turn.summary.status) {
-        None => json!({"state": "idle"}),
-        Some(TurnStatus::Completed) => json!({"state": "completed"}),
-        Some(TurnStatus::InProgress) => json!({"state": "running"}),
-        Some(TurnStatus::Interrupted) => json!({"state": "failed", "reason": "turn interrupted"}),
-        // The service's free-form errors can contain user input, including the launch code.
-        Some(TurnStatus::Failed) => {
-            json!({"state": "failed", "reason": "turn failed in Codex Cloud"})
-        }
-        Some(TurnStatus::Unknown(_)) => return Err("Codex returned an unknown turn state".into()),
-    };
+    let turn = turn_status(page.data.first().map(|turn| &turn.summary))?;
     let admitted = match request.message {
         Some(message) => Some(was_admitted(client, &request.thread, &message).await?),
         None => None,
     };
     Ok(json!({"turn": turn, "admitted": admitted}))
+}
+
+/// Native turn timing is available even when the history has no visible agent output.
+fn turn_status(summary: Option<&TurnSummary>) -> Result<Value, Box<dyn Error>> {
+    let Some(summary) = summary else {
+        return Ok(json!({"state": "idle"}));
+    };
+    let mut turn = match summary.status {
+        TurnStatus::Completed => json!({"state": "completed"}),
+        TurnStatus::InProgress => json!({"state": "running"}),
+        TurnStatus::Interrupted => json!({"state": "failed", "reason": "turn interrupted"}),
+        // The service's free-form errors can contain user input, including the launch code.
+        TurnStatus::Failed => json!({"state": "failed", "reason": "turn failed in Codex Cloud"}),
+        TurnStatus::Unknown(_) => return Err("Codex returned an unknown turn state".into()),
+    };
+    turn["id"] = json!(summary.id);
+    turn["started_at_s"] = json!(summary.started_at);
+    turn["completed_at_s"] = json!(summary.completed_at);
+    turn["duration_ms"] = json!(summary.duration_ms);
+    Ok(turn)
 }
 
 /// Native history is available even before the worker claims and can report to Ignite.
@@ -167,6 +177,18 @@ async fn progress(client: &Client, thread: String) -> Result<Value, Box<dyn Erro
             },
         })
         .await?;
+    let mut item_counts = BTreeMap::new();
+    for item in &page.data {
+        let kind = match &item.summary {
+            Some(ItemSummary::UserMessage { .. }) => "user_message",
+            Some(ItemSummary::AgentMessage { .. }) => "agent_message",
+            Some(ItemSummary::Reasoning { .. }) => "reasoning",
+            Some(ItemSummary::CommandExecution(_)) => "command",
+            Some(ItemSummary::FileChange { .. }) => "file_change",
+            None => "other",
+        };
+        *item_counts.entry(kind).or_insert(0) += 1;
+    }
     let lines = page.data.iter().rev().filter_map(|item| {
         let detail = match item.summary.as_ref()? {
             ItemSummary::AgentMessage { text, .. } => json!({"message": excerpt(text, 6000)}),
@@ -181,7 +203,14 @@ async fn progress(client: &Client, thread: String) -> Result<Value, Box<dyn Erro
         };
         Some(json!({"turn": item.turn_id, "started_at_ms": item.started_at_ms, "detail": detail}))
     }).collect::<Vec<_>>();
-    Ok(json!({"progress": lines}))
+    Ok(json!({
+        "progress": lines,
+        "recent_items": {
+            "counts": item_counts,
+            "last_started_at_ms": page.data.iter().filter_map(|item| item.started_at_ms).max(),
+            "last_completed_at_ms": page.data.iter().filter_map(|item| item.completed_at_ms).max(),
+        }
+    }))
 }
 
 /// Keep Ignite's launch code and work credentials out of operator output.
@@ -308,7 +337,9 @@ async fn main() -> std::process::ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::excerpt;
+    use codex_cloud_client::TurnFailure;
+
+    use super::{TurnStatus, TurnSummary, excerpt, turn_status};
 
     #[test]
     fn codes_and_tokens_are_scrubbed_before_truncating() {
@@ -318,5 +349,27 @@ mod tests {
             excerpt(text, 100),
             "run igcc_[redacted]; write igcw_[redacted] and igcr_[redacted], see igcc_"
         );
+    }
+
+    #[test]
+    fn a_failed_turn_reports_timing_without_provider_error_details() {
+        let summary = TurnSummary {
+            id: "turn-1".to_owned(),
+            status: TurnStatus::Failed,
+            started_at: Some(123),
+            completed_at: Some(125),
+            duration_ms: Some(2_000),
+            error: Some(TurnFailure {
+                message: "could not start using igcc_deadbeef".to_owned(),
+                additional_details: None,
+            }),
+        };
+        let status = turn_status(Some(&summary)).unwrap();
+        assert_eq!(status["id"], "turn-1");
+        assert_eq!(status["state"], "failed");
+        assert_eq!(status["started_at_s"], 123);
+        assert_eq!(status["completed_at_s"], 125);
+        assert_eq!(status["duration_ms"], 2_000);
+        assert!(!status.to_string().contains("igcc_"));
     }
 }

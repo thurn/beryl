@@ -4513,6 +4513,14 @@ prompt is never sent twice. A Codex session is named by its thread's UUID
 everywhere, as its machine `cloud-<uuid>` and in its link. Ordinary dispatch
 never starts a Codex session.
 
+To inspect a Codex worker before it claims, send
+`{"protocol":1,"client":"0.173.0","thread":"<uuid>"}` on standard input to
+`ignite-codex-cloud status` or `ignite-codex-cloud progress`. Status includes
+the latest turn's native timestamps when the service supplies them. Progress
+includes timestamps and counts for recent history items even when the page has
+no visible agent message or shell result. A running turn may return an empty
+history page. The counts contain no item content.
+
 Cloud sessions talk to the hub only through its third listener,
 `IGNITE_HUB_CLOUD_LISTEN`, which serves the routes in
 `ignite_core::protocol::cloud::CLOUD_ROUTES` under `/cloud/v1/` and answers 404
