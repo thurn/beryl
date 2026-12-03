@@ -1380,5 +1380,10 @@
     "label": "A tip failure that already has an open regression ticket no longer lets newer staging replace the candidate, so rounds reach their verdicts instead of being stopped 15 minutes after each replacement, and a round held only by ticketed failures runs every check past the budget before handing the candidate on, so a second breakage is found while the first is being fixed instead of after it",
     "metric": "ignite.master-lag-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Codex Cloud uses the prebuilt XMage and Forge archive and keeps line tables in dev and test builds, so card checks avoid rebuilding both Java engines and writing full Rust debug information.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

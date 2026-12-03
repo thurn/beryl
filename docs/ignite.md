@@ -4743,25 +4743,30 @@ user, so `tools/cloud/setup.sh` (which needs root) does not fit it.
 `tools/cloud/setup_codex.sh [checkout]` is the entry point for the environment's
 setup phase, the one with network access. It puts everything under
 `BERYL_CODEX_HOME` (default `$HOME/.beryl-codex`): the toolchain that
-`rust-toolchain.toml` pins (`cargo/`, `rustup/`), `just` and `uv` in `bin/`, the
-release `ignite` at `ignite/bin/<release sha>/ignite` (the executable store's
-layout, so `ignite start` can find the commit it was built from) with a link
-`bin/ignite`, and the image's ALSA development files. Downloads are checked
-against SHA-256 values pinned in the script. For ALSA, the script finds the
-version of `libasound2` the image has, downloads the matching `libasound2-dev`
-with `apt-get download` (which verifies the signed APT metadata), extracts it
-without root, and writes a relocated `alsa.pc`. `PKG_CONFIG_PATH` gets that
-folder in front of whatever it held, so lookups of other libraries are
-unchanged. The script is idempotent, and stops with the missing command, package
-or folder named.
+`rust-toolchain.toml` pins (`cargo/`, `rustup/`), `just`, `uv` and
+`cargo-nextest` in `bin/`, the release `ignite` at
+`ignite/bin/<release sha>/ignite` (the executable store's layout, so
+`ignite start` can find the commit it was built from) with a link `bin/ignite`,
+and the image's ALSA development files. Downloads are checked against SHA-256
+values pinned in the script. For ALSA, the script finds the version of
+`libasound2` the image has, downloads the matching `libasound2-dev` with
+`apt-get download` (which verifies the signed APT metadata), extracts it without
+root, and writes a relocated `alsa.pc`. `PKG_CONFIG_PATH` gets that folder in
+front of whatever it held, so lookups of other libraries are unchanged. Setup
+uses JDK 21 and Maven from the image when available and installs pinned
+user-local copies otherwise. It downloads the same pinned XMage and Forge
+archive as the Claude environment. The script is idempotent and reports failed
+steps by name.
 
 It writes `$BERYL_CODEX_HOME/env.sh`, which the worker session sources to get
-the same `PATH`, `CARGO_HOME`, `RUSTUP_HOME`, `IGNITE_HOME`, `BERYL_CACHE`,
-`UV_CACHE_DIR`, `UV_TOOL_DIR` and `PKG_CONFIG_PATH`. At run time the session
-needs write access to all of those folders, to the leased checkout and its
-`.git` directory, and to the folder holding the checkout, because Ignite's
-command lock is a sibling file `.<checkout name>.commands.lock` (`command_lock`
-in `ignite/crates/ignite_daemon/src/trees/slots.rs`). A read-only file system at
+the same `PATH`, `CARGO_HOME`, `RUSTUP_HOME`, `IGNITE_HOME`, `IGNITE_CLOUD_DIR`,
+`BERYL_CACHE`, `UV_CACHE_DIR`, `UV_TOOL_DIR`, `JAVA_HOME` and `PKG_CONFIG_PATH`.
+It gives Ignite a private writable session directory and makes dev and test
+profiles keep line tables. At run time the session needs write access to all of
+those folders, to the leased checkout and its `.git` directory, and to the
+folder holding the checkout, because Ignite's command lock is a sibling file
+`.<checkout name>.commands.lock` (`command_lock` in
+`ignite/crates/ignite_daemon/src/trees/slots.rs`). A read-only file system at
 any of these makes `ignite check` exit before running a check. The owner of the
 managed environment saves and publishes its setup command and `source` line;
 nothing in the repository does that. The tests are

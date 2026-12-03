@@ -208,11 +208,14 @@ class Fixture:
         rustup = executable(self.mirror / "rustup-init", FAKE_RUSTUP_INIT)
         just = self.mirror / f"just-1.59.0-{arch}-unknown-linux-musl.tar.gz"
         tarball(just, {"just": b"#!/bin/sh\necho just\n"})
+        nextest = self.mirror / f"cargo-nextest-0.9.149-{arch}-unknown-linux-gnu.tar.gz"
+        tarball(nextest, {"cargo-nextest": b"#!/bin/sh\necho nextest\n"})
         uv = self.mirror / f"uv-{arch}-unknown-linux-gnu.tar.gz"
         tarball(uv, {f"uv-{arch}-unknown-linux-gnu/uv": b"#!/bin/sh\n"})
         self.checksums: Path = self.root / "checksums"
         self.checksums.write_text(
             f"rustup-{arch} {sha(rustup)}\njust-{arch} {sha(just)}\nuv-{arch} {sha(uv)}\n"
+            f"nextest-{arch} {sha(nextest)}\n"
         )
 
     @staticmethod
@@ -302,6 +305,8 @@ def test_fresh_setup_then_repeat(fixture: Fixture) -> None:
     assert "--default-toolchain 1.98.1" in (state / "rustup/args").read_text()
     assert (state / "bin/just").is_file()
     assert (state / "bin/uv").is_file()
+    assert (state / "bin/cargo-nextest").is_file()
+    assert (state / "session").stat().st_mode & 0o777 == 0o700
     stored = state / "ignite/bin" / fixture.commit / "ignite"
     assert stored.is_file() and os.access(stored, os.X_OK)
     assert (state / "bin/ignite").resolve() == stored.resolve()
@@ -312,14 +317,17 @@ def test_fresh_setup_then_repeat(fixture: Fixture) -> None:
             "bash",
             "-c",
             f'. {state}/env.sh; printf \'%s\\n\' "$CARGO_HOME" "$RUSTUP_HOME" '
-            '"$IGNITE_HOME" "$BERYL_CACHE" "$UV_CACHE_DIR" "$UV_TOOL_DIR"; command -v ignite',
+            '"$IGNITE_HOME" "$IGNITE_CLOUD_DIR" "$BERYL_CACHE" "$UV_CACHE_DIR" "$UV_TOOL_DIR"; '
+            "printf '%s\\n' \"$CARGO_PROFILE_TEST_DEBUG\"; command -v ignite",
         ],
         env=fixture.env(),
         capture_output=True,
         text=True,
         check=True,
     ).stdout.split()
-    *folders, ignite = probe
+    *folders, debug, ignite = probe
+    assert debug == "line-tables-only"
+    assert str(state / "session") in folders
     assert ignite == str(state / "bin/ignite")
     for folder in folders:
         assert Path(folder).is_dir() and os.access(folder, os.W_OK), folder
@@ -342,6 +350,56 @@ def test_fresh_setup_then_repeat(fixture: Fixture) -> None:
     link = state / "alsa/usr/lib/x86_64-linux-gnu/libasound.so"
     assert (state / "alsa/usr/include/alsa/asoundlib.h").is_file() and link.is_symlink()
 
+    before = snapshot(state)
+    second = fixture.run()
+    assert second.returncode == 0, second.stderr + second.stdout
+    assert snapshot(state) == before
+
+
+def test_rootless_setup_provisions_reference_engines(fixture: Fixture) -> None:
+    executable(fixture.shims / "python3", "#!/bin/sh\necho fixture-key\n")
+    executable(fixture.shims / "zstd", "#!/bin/sh\nexec gzip -d\n")
+    jdk = fixture.mirror / (
+        f"OpenJDK21U-jdk_{'aarch64' if fixture.arm() else 'x64'}_linux_hotspot_21.0.13.1_2.tar.gz"
+    )
+    maven = fixture.mirror / "apache-maven-3.9.12-bin.tar.gz"
+    tarball(jdk, {"jdk/bin/javac": b"#!/bin/sh\necho javac 21.0.13.1\n"})
+    tarball(maven, {"maven/bin/mvn": b"#!/bin/sh\necho Maven\n"})
+    arch = "aarch64" if fixture.arm() else "x86_64"
+    with fixture.checksums.open("a") as checksums:
+        checksums.write(f"temurin-{arch} {sha(jdk)}\nmaven {sha(maven)}\n")
+
+    hub = fixture.root / "hub"
+    artifacts = hub / "sample/api/artifacts"
+    artifacts.mkdir(parents=True)
+    tarball(
+        artifacts / "oracles-fixture-key.tar.zst", {"forge/oracles.stamp": b"built"}
+    )
+    executable(fixture.repo / "tools/src/beryl_tools/oracle_pack.py", "")
+    with (fixture.repo / "ignite.toml").open("a") as config:
+        config.write(f'\n[hub]\nproject = "sample"\npublic_url = "{hub.as_uri()}"\n')
+
+    first = fixture.run()
+    assert first.returncode == 0, first.stderr + first.stdout
+    state = fixture.state
+    assert (state / "cache/oracles/forge/oracles.stamp").read_text() == "built"
+    assert (state / "cache/oracles/.oracles-fixture-key").is_file()
+    probe = subprocess.run(
+        [
+            "bash",
+            "-c",
+            '. "$1/env.sh"; "$JAVA_HOME/bin/javac" -version; mvn',
+            "bash",
+            str(state),
+        ],
+        env=fixture.env(),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert probe.stdout.splitlines() == ["javac 21.0.13.1", "Maven"]
+
+    (artifacts / "oracles-fixture-key.tar.zst").unlink()
     before = snapshot(state)
     second = fixture.run()
     assert second.returncode == 0, second.stderr + second.stdout

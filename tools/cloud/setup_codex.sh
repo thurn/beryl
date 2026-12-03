@@ -6,14 +6,15 @@
 #
 # Everything lives under one private folder, `BERYL_CODEX_HOME` (default `$HOME/.beryl-codex`):
 #   cargo/, rustup/   the pinned Rust toolchain (`rust-toolchain.toml`)
-#   bin/              `just`, `uv` and a link `ignite` to the release executable
+#   bin/              `just`, `uv`, `cargo-nextest` and a link to the release `ignite`
 #   ignite/bin/<sha>/ignite
 #                     the release `ignite`, in the layout of Ignite's executable store, so that
 #                     `ignite start` can tell which commit it was built from and rebuild it when
 #                     it is behind (ignite/crates/ignite_daemon/src/cloud_version.rs)
 #   alsa/, pkgconfig/ the image's ALSA development files, extracted without root
 #   cache/, uv-cache/, uv-tools/
-#                     `BERYL_CACHE` and uv's caches, writable for the worker session
+#                     `BERYL_CACHE` (including the built oracles) and uv's caches
+#   session/          Ignite's private credentials and claim state for this worker
 #   env.sh            the variables a worker session needs; `. $BERYL_CODEX_HOME/env.sh`
 #
 # Every step returns at once when its result is already in place, so a second run changes
@@ -39,6 +40,7 @@ STATE=${BERYL_CODEX_HOME:-${HOME:?HOME is not set}/.beryl-codex}
 export CARGO_HOME=${CARGO_HOME:-$STATE/cargo}
 export RUSTUP_HOME=${RUSTUP_HOME:-$STATE/rustup}
 export IGNITE_HOME=${IGNITE_HOME:-$STATE/ignite}
+export IGNITE_CLOUD_DIR=${IGNITE_CLOUD_DIR:-$STATE/session}
 export BERYL_CACHE=${BERYL_CACHE:-$STATE/cache}
 export UV_CACHE_DIR=${UV_CACHE_DIR:-$STATE/uv-cache}
 export UV_TOOL_DIR=${UV_TOOL_DIR:-$STATE/uv-tools}
@@ -56,6 +58,10 @@ esac
 JUST_VERSION=1.59.0
 UV_VERSION=0.13.12
 RUSTUP_VERSION=1.28.2
+NEXTEST_VERSION=0.9.149
+TEMURIN_VERSION=21.0.13.1
+TEMURIN_BUILD=2
+MAVEN_VERSION=3.9.12
 checksum() {
   if [ -n "${CODEX_CHECKSUMS:-}" ]; then
     awk -v n="$1" '$1 == n { print $2 }' "$CODEX_CHECKSUMS"
@@ -66,6 +72,11 @@ checksum() {
     just-aarch64) echo 23871b1702bfd550fb5f901778fd4290ecf2ee034a45a889fbe96d89b188086d ;;
     uv-x86_64) echo 0bc2e0afabc7791518b20545e54bc5dec8c401b4063ce4b5060133a73210f8ee ;;
     uv-aarch64) echo 33566e9a9736a658745e843cae59e9d749c46b370ec1a96394a1bbae4cfc64bc ;;
+    nextest-x86_64) echo 32d1d8c0567b7a80bee2bad8bb09125c846da96bc009b2de11ec08557290c770 ;;
+    nextest-aarch64) echo 6f82e375187cf3a1f3e336879a51940c315a5d0ce7253f7e517ad28295b74189 ;;
+    temurin-x86_64) echo bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e ;;
+    temurin-aarch64) echo 8c72816a6b308842d5ed1f13e5826b69c567da4784f7238d7e800efa71fe54b1 ;;
+    maven) echo fa2c9948729296c23afd18fd01a90f62cdda09a46191b54a8bc3764c2eee812e ;;
     rustup-x86_64) echo 20a06e644b0d9bd2fbdbfd52d42540bdde820ea7df86e92e533c073da0cdd43c ;;
     rustup-aarch64) echo e3853c5a252fca15252d07cb23a1bdd9377a8c6f3efa01531109281ae47f841c ;;
   esac
@@ -97,6 +108,8 @@ ensure_dir "$STATE" BERYL_CODEX_HOME
 ensure_dir "$CARGO_HOME" CARGO_HOME
 ensure_dir "$RUSTUP_HOME" RUSTUP_HOME
 ensure_dir "$IGNITE_HOME/bin" IGNITE_HOME
+ensure_dir "$IGNITE_CLOUD_DIR" IGNITE_CLOUD_DIR
+chmod 700 "$IGNITE_CLOUD_DIR"
 ensure_dir "$BERYL_CACHE" BERYL_CACHE
 ensure_dir "$UV_CACHE_DIR" UV_CACHE_DIR
 ensure_dir "$UV_TOOL_DIR" UV_TOOL_DIR
@@ -167,6 +180,16 @@ install_uv() {
     https://github.com "$archive"
   tar -xzf "$archive" -C "$BIN" --strip-components=1 "uv-$ARCH-unknown-linux-gnu/uv" \
     || die "cannot unpack the uv archive into $BIN"
+  rm -f "$archive"
+}
+
+install_nextest() {
+  [ -x "$BIN/cargo-nextest" ] && return 0
+  log "cargo-nextest $NEXTEST_VERSION"
+  local archive=$WORK/nextest.tar.gz release=cargo-nextest-$NEXTEST_VERSION
+  fetch "nextest-$ARCH" "nextest-rs/nextest/releases/download/$release/$release-$ARCH-unknown-linux-gnu.tar.gz" \
+    https://github.com "$archive"
+  tar -xzf "$archive" -C "$BIN" cargo-nextest || die "cannot unpack cargo-nextest"
   rm -f "$archive"
 }
 
@@ -250,6 +273,68 @@ install_alsa() {
   rm -rf "$WORK/alsa-debs"
 }
 
+# The pack contains the reference engines and their Maven dependencies. The Java harnesses
+# still compile and run on the worker, so they need a JDK and Maven even when the pack is warm.
+install_oracle_tools() {
+  local candidate archive jdk_arch jdk=
+  for candidate in "${JAVA_HOME:-}" "$STATE/jdk" /usr/lib/jvm/java-21-openjdk-*; do
+    [ -n "$candidate" ] && [ -x "$candidate/bin/javac" ] || continue
+    if "$candidate/bin/javac" -version 2>&1 | grep -Eq '^javac 21([. ]|$)'; then
+      jdk=$candidate
+      break
+    fi
+  done
+  if [ -z "$jdk" ]; then
+    log "Temurin $TEMURIN_VERSION+$TEMURIN_BUILD"
+    archive=$WORK/jdk.tar.gz
+    jdk_arch=$ARCH
+    [ "$jdk_arch" != x86_64 ] || jdk_arch=x64
+    fetch "temurin-$ARCH" \
+      "adoptium/temurin21-binaries/releases/download/jdk-$TEMURIN_VERSION%2B$TEMURIN_BUILD/OpenJDK21U-jdk_${jdk_arch}_linux_hotspot_${TEMURIN_VERSION}_$TEMURIN_BUILD.tar.gz" \
+      https://github.com "$archive"
+    mkdir -p "$STATE/jdk"
+    tar -xzf "$archive" -C "$STATE/jdk" --strip-components=1 || die "cannot unpack Temurin"
+    rm -f "$archive"
+    jdk=$STATE/jdk
+  fi
+  export JAVA_HOME=$jdk
+  if ! command -v mvn > /dev/null 2>&1 && [ ! -x "$STATE/maven/bin/mvn" ]; then
+    log "Maven $MAVEN_VERSION"
+    archive=$WORK/maven.tar.gz
+    fetch maven "maven2/org/apache/maven/apache-maven/$MAVEN_VERSION/apache-maven-$MAVEN_VERSION-bin.tar.gz" \
+      https://repo.maven.apache.org "$archive"
+    mkdir -p "$STATE/maven"
+    tar -xzf "$archive" -C "$STATE/maven" --strip-components=1 || die "cannot unpack Maven"
+    rm -f "$archive"
+  fi
+}
+
+fetch_oracles() {
+  local url project key cache archive
+  url=$(sed -n '/^\[hub\]/,/^\[/s/^public_url *= *"\(.*\)"/\1/p' "$REPO/ignite.toml")
+  project=$(sed -n '/^\[hub\]/,/^\[/s/^project *= *"\(.*\)"/\1/p' "$REPO/ignite.toml")
+  [ -n "$url" ] && [ -n "$project" ] || die "configure [hub] public_url and project to retrieve the oracle pack"
+  key=$(python3 -I "$REPO/tools/src/beryl_tools/oracle_pack.py" key) || die "cannot compute the oracle pack key"
+  cache=$BERYL_CACHE/oracles
+  mkdir -p "$cache"
+  [ -f "$cache/.oracles-$key" ] && return 0
+  log "oracles $key"
+  if ! command -v zstd > /dev/null 2>&1; then
+    need apt-get dpkg-deb
+    mkdir -p "$WORK/zstd"
+    (cd "$WORK/zstd" && apt-get download zstd && dpkg-deb -x zstd_*.deb .) \
+      || die "zstd is missing and could not be extracted from APT"
+    cp "$WORK/zstd/usr/bin/zstd" "$BIN/zstd"
+    rm -rf "$WORK/zstd"
+  fi
+  archive=$WORK/oracles-$key.tar.zst
+  curl -fsSL --retry 2 --max-time 600 -o "$archive" "${url%/}/$project/api/artifacts/oracles-$key.tar.zst" \
+    || die "cannot download oracles-$key from the Ignite hub"
+  tar --use-compress-program zstd -xf "$archive" -C "$cache" || die "cannot unpack oracles-$key"
+  rm -f "$archive"
+  touch "$cache/.oracles-$key"
+}
+
 # What a worker session sources, so that it finds the same tools and writes only to these
 # folders. Written through a temporary file so that a reader never sees half of it.
 write_env() {
@@ -260,10 +345,15 @@ write_env() {
     echo "export CARGO_HOME='$CARGO_HOME'"
     echo "export RUSTUP_HOME='$RUSTUP_HOME'"
     echo "export IGNITE_HOME='$IGNITE_HOME'"
+    echo "export IGNITE_CLOUD_DIR='$IGNITE_CLOUD_DIR'"
     echo "export BERYL_CACHE='$BERYL_CACHE'"
     echo "export UV_CACHE_DIR='$UV_CACHE_DIR'"
     echo "export UV_TOOL_DIR='$UV_TOOL_DIR'"
-    echo "export PATH='$BIN':'$CARGO_HOME/bin':\"\$PATH\""
+    if [ -n "${JAVA_HOME:-}" ]; then echo "export JAVA_HOME='$JAVA_HOME'"; fi
+    echo "export PATH='$BIN':'$CARGO_HOME/bin':'$STATE/maven/bin':\"\$PATH\""
+    echo 'export CARGO_PROFILE_DEV_DEBUG=${CARGO_PROFILE_DEV_DEBUG:-line-tables-only}'
+    echo 'export CARGO_PROFILE_TEST_DEBUG=${CARGO_PROFILE_TEST_DEBUG:-line-tables-only}'
+    echo 'export CARGO_PROFILE_TEST_BUILD_OVERRIDE_DEBUG=${CARGO_PROFILE_TEST_BUILD_OVERRIDE_DEBUG:-line-tables-only}'
     echo "export PKG_CONFIG_PATH='$PKGCONFIG'\"\${PKG_CONFIG_PATH:+:\$PKG_CONFIG_PATH}\""
   } > "$env.new"
   if cmp -s "$env.new" "$env"; then rm -f "$env.new"; else mv "$env.new" "$env"; fi
@@ -272,8 +362,15 @@ write_env() {
 install_toolchain
 install_just
 install_uv
+install_nextest
+export PATH="$BIN:$PATH"
 install_ignite
 # Only Debian-family images have `apt-get`; the image's other packages are its own concern.
 if command -v apt-get > /dev/null 2>&1; then install_alsa; fi
+if [ -f "$REPO/tools/src/beryl_tools/oracle_pack.py" ]; then
+  need python3
+  install_oracle_tools
+  fetch_oracles
+fi
 write_env
 log "done; source $STATE/env.sh in the worker session"
