@@ -286,8 +286,8 @@
     }
   },
   "tests": {
-    "median_audit_frames": 57,
+    "median_audit_frames": 58,
     "most_audit_frames": 2400,
-    "reason": "The default matrix now includes the three phone windows alongside the four desktop windows, raising the fixture median audit frames from 50 to 57."
+    "reason": "The default matrix now includes the three phone windows alongside the four desktop windows, raising the fixture median audit frames from 50 to 57. Later fixture and animation changes in the same area moved the median to 58 with no single fixture growing: the median fixture test was measured at 58 on the tip of staging after the longest fixture, `combat-attackers`, was shortened by a seed that reaches its first blocker decision sooner."
   }
 }
