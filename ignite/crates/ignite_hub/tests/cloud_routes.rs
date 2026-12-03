@@ -5,7 +5,7 @@
 //! only reports,
 //! and an expired or revoked token gets 401.
 
-use std::io::{Read, Write};
+use std::io::Write;
 use std::net::TcpStream;
 
 use serde_json::{Value, json};
@@ -465,13 +465,28 @@ fn a_refused_request_is_answered_before_its_body_arrives() {
               Content-Length: 1000000\r\n\r\nPACK",
         )
         .unwrap();
-    let mut reply = Vec::new();
-    stream.read_to_end(&mut reply).unwrap();
-    let reply = String::from_utf8_lossy(&reply);
+    let read_status = |stream: TcpStream| {
+        use std::io::BufRead;
+        std::io::BufReader::new(stream)
+            .lines()
+            .next()
+            .expect("an HTTP status line")
+            .unwrap()
+    };
+    let reply = read_status(stream);
     assert!(reply.starts_with("HTTP/1.1 401"), "{reply}");
-    // The exchange, which takes no token, reads no more than a code needs.
-    let padded = format!("{{\"code\":\"igcc_00\",\"pad\":\"{}\"}}", " ".repeat(8192));
-    assert_eq!(hubs.exchange_body(padded.as_bytes()).status, 413);
+
+    // A declared length over the exchange limit must be refused before the body is sent.
+    // Reading the status line avoids making the test depend on how TCP closes with unread data.
+    let mut stream = TcpStream::connect(address).unwrap();
+    stream
+        .set_read_timeout(Some(std::time::Duration::from_secs(60)))
+        .unwrap();
+    stream
+        .write_all(b"POST /cloud/v1/exchange HTTP/1.1\r\nHost: hub\r\nContent-Length: 8192\r\n\r\n")
+        .unwrap();
+    let reply = read_status(stream);
+    assert!(reply.starts_with("HTTP/1.1 413"), "{reply}");
 }
 
 /// A landing of `ticket` by the session, as the session's daemon sends it.
