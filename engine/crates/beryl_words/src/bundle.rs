@@ -21,6 +21,10 @@ pub(crate) const ENGLISH: &[(&str, &str)] = &[
         include_str!("../../../../data/words/en-US/errors.ftl"),
     ),
     (
+        "hud-for-opponent.ftl",
+        include_str!("../../../../data/words/en-US/hud-for-opponent.ftl"),
+    ),
+    (
         "hud-progress.ftl",
         include_str!("../../../../data/words/en-US/hud-progress.ftl"),
     ),
