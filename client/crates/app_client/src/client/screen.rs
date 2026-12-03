@@ -525,7 +525,7 @@ impl Client {
         // Under a sheet, the corner stays beneath the sheet.
         let sheet = self.features.sheet.is_some();
         let corner = at.map(|_| {
-            let mut corner = screens::corner(bug, undo);
+            let mut corner = screens::corner(&self.words, bug, undo);
             if !sheet {
                 corner.layer_depth = kit_ui::element::LayerDepth::Foreground;
             }

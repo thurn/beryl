@@ -174,7 +174,7 @@ impl Rig {
         self.until("its examples", |rig| rig.examples.is_some());
         let card = self.examples.clone().expect("the examples");
         assert!(card.examples.len() >= 2, "{card:?}");
-        let first = card.examples[0].text();
+        let first = card.examples[0].text(&words());
         self.until("its examples listed", |rig| {
             has(&rig.frame(), Role::Button, &first)
         });
@@ -187,7 +187,7 @@ impl Rig {
     /// the session said it started, and for the dock to name the example.
     fn live(&mut self, card: &Card, index: usize) {
         let before = self.started;
-        let caption = card.caption(index);
+        let caption = card.caption(index, &words());
         self.until(&caption, |rig| {
             let deciding = rig.started.is_some_and(|started| {
                 Some(started) != before
@@ -218,8 +218,8 @@ fn the_bracket_key_plays_the_next_example() {
 fn the_dropdown_plays_the_example_chosen() {
     let mut rig = Rig::new();
     let card = rig.playing_counterspell();
-    rig.press(Role::Button, &card.caption(0));
-    let second = card.examples[1].text();
+    rig.press(Role::Button, &card.caption(0, &words()));
+    let second = card.examples[1].text(&words());
     rig.until("the dropdown open", |rig| {
         has(&rig.frame(), Role::List, "playground examples")
     });
@@ -269,4 +269,9 @@ fn report_text(folder: &Path) -> String {
         .find(|path| path.exists())
         .expect("a saved report");
     std::fs::read_to_string(report).unwrap()
+}
+
+/// The formatter the client shows the dock's text with.
+fn words() -> beryl_words::Words {
+    beryl_words::Words::english()
 }

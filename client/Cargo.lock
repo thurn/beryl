@@ -184,6 +184,7 @@ dependencies = [
 name = "app_screens"
 version = "0.1.0"
 dependencies = [
+ "beryl_messages",
  "beryl_protocol",
  "game_hud",
  "game_manual",
@@ -514,6 +515,7 @@ dependencies = [
  "beryl_table_session",
  "beryl_telemetry",
  "beryl_test_files",
+ "beryl_words",
  "cc",
  "flate2",
  "game_manual",
@@ -3829,6 +3831,7 @@ dependencies = [
 name = "kit_scene"
 version = "0.1.0"
 dependencies = [
+ "beryl_messages",
  "glam",
  "kit_base",
  "kit_frame",

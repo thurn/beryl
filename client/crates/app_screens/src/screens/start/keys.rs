@@ -4,6 +4,7 @@
 //! the desktop the keys of `lobby.host` (Cmd+N) open the host form, as the web's start screen
 //! binds them. Escape goes back to the start screen from the gallery.
 
+use beryl_messages::MessageId;
 use beryl_protocol::SessionId;
 use game_manual::screens::table_entries::{HOST, host_press};
 use kit_scene::Shortcut;
@@ -14,11 +15,11 @@ use crate::screens::Screen;
 
 /// The shortcuts, in the order `press` reads their indexes.
 pub const SHORTCUTS: [Shortcut; 5] = [
-    Shortcut::binding("Enter", "Play"),
-    Shortcut::binding("G", "Gallery"),
-    Shortcut::binding("T", "Testing"),
-    Shortcut::command(HOST, "Host a table"),
-    Shortcut::binding("Escape", "Back"),
+    Shortcut::binding_said("Enter", MessageId::ScreenPlay),
+    Shortcut::binding_said("G", MessageId::ScreenGallery),
+    Shortcut::binding_said("T", MessageId::ScreenTesting),
+    Shortcut::command_said(HOST, MessageId::ScreenHostATable),
+    Shortcut::binding_said("Escape", MessageId::ScreenBack),
 ];
 
 /// What the start screen and the gallery show that their keys read.

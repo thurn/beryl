@@ -13,6 +13,7 @@ impl Mounted for SettingsSheet {
         Some(features.slot::<Self>().view(settings::Inputs {
             screen: inputs.screen,
             window: inputs.window,
+            words: inputs.hud.words.clone(),
             settings: inputs.settings,
             game_over: inputs.game_over,
             layout: settings::Layout::new(inputs.profile),

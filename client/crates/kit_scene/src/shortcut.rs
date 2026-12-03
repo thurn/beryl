@@ -4,7 +4,28 @@
 //! declared it. The registry can then list every shortcut, and a menu row or tooltip can show a
 //! shortcut's keys from the same declaration (`Shortcut::describe`).
 
+use beryl_messages::MessageId;
 use kit_ui::element::{Chord, describe};
+
+/// The words that name what a shortcut does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Label {
+    /// Fixed English text, for a shortcut whose message has not been written yet.
+    Text(&'static str),
+    /// A message without arguments, which the reader formats.
+    Message(MessageId),
+}
+
+impl Label {
+    /// The label as plain text, using `format` to turn a message into text.
+    #[must_use]
+    pub fn text(self, format: impl FnOnce(MessageId) -> String) -> String {
+        match self {
+            Label::Text(text) => text.to_owned(),
+            Label::Message(id) => format(id),
+        }
+    }
+}
 
 /// Where a declared shortcut's keys come from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,17 +56,39 @@ pub enum Reach {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Shortcut {
     pub keys: Keys,
-    pub label: &'static str,
+    pub label: Label,
     pub reach: Reach,
 }
 
 impl Shortcut {
+    /// The shortcut `binding`, which does what the message `label` says while its feature is
+    /// shown.
+    #[must_use]
+    pub const fn binding_said(binding: &'static str, label: MessageId) -> Self {
+        Self {
+            keys: Keys::Binding(binding),
+            label: Label::Message(label),
+            reach: Reach::Shown,
+        }
+    }
+
+    /// The keys of the command `id`, which does what the message `label` says while its feature
+    /// is shown.
+    #[must_use]
+    pub const fn command_said(id: &'static str, label: MessageId) -> Self {
+        Self {
+            keys: Keys::Command(id),
+            label: Label::Message(label),
+            reach: Reach::Shown,
+        }
+    }
+
     /// The shortcut `binding`, which does `label` while its feature is shown.
     #[must_use]
     pub const fn binding(binding: &'static str, label: &'static str) -> Self {
         Self {
             keys: Keys::Binding(binding),
-            label,
+            label: Label::Text(label),
             reach: Reach::Shown,
         }
     }
@@ -55,7 +98,7 @@ impl Shortcut {
     pub const fn command(id: &'static str, label: &'static str) -> Self {
         Self {
             keys: Keys::Command(id),
-            label,
+            label: Label::Text(label),
             reach: Reach::Shown,
         }
     }
@@ -65,7 +108,7 @@ impl Shortcut {
     pub const fn commands(name: &'static str, label: &'static str) -> Self {
         Self {
             keys: Keys::Commands(name),
-            label,
+            label: Label::Text(label),
             reach: Reach::Shown,
         }
     }

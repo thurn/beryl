@@ -231,6 +231,7 @@ mod playback {
             },
             settings::Inputs {
                 window,
+                words: game_table::words::Words::english(),
                 screen,
                 settings,
                 game_over: input.game_over,

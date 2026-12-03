@@ -10,6 +10,7 @@ use beryl_protocol::protocol::Status;
 use beryl_protocol::{AgentView, DECKS, SessionId, StartRequest};
 use game_manual::screens::table_entries::{INVITE, NAME, TableEntries};
 use game_table::table::Window;
+use game_table::words::Words;
 use kit_scene::{Context, Feature};
 use kit_ui::element::{Action, Element};
 use kit_ui::widgets::screen::ScreenColumn;
@@ -120,6 +121,8 @@ pub struct Inputs<'a> {
     pub has_recordings: bool,
     pub entries: &'a TableEntries,
     pub fields: &'a Fields,
+    /// Turns the screen's messages into text.
+    pub words: &'a Words,
 }
 
 #[derive(PartialEq)]
@@ -131,6 +134,7 @@ pub struct ViewKey {
     session: Option<SessionId>,
     has_recordings: bool,
     entries: TableEntries,
+    words: Words,
     seed: FieldState,
     name: FieldState,
     invite: FieldState,
@@ -241,6 +245,7 @@ impl Feature for StartScreen {
             session: inputs.session,
             has_recordings: inputs.has_recordings,
             entries: inputs.entries.clone(),
+            words: inputs.words.clone(),
             seed: inputs.fields.get(SEED),
             name: inputs.fields.get(NAME),
             invite: inputs.fields.get(INVITE),

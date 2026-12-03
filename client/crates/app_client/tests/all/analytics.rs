@@ -6,7 +6,6 @@ use app_client::Client;
 use app_client::Input;
 use app_client::command::{Request, SessionCommand};
 use app_client::settings::Settings;
-use app_screens::screens::analytics::{BODY, TITLE};
 use app_screens::screens::start;
 use beryl_messages::Msg;
 use beryl_protocol::AgentView;
@@ -15,6 +14,11 @@ use kit_ui::element::Action;
 use kit_ui::input::PointerPhase;
 
 use super::flat_layer::{centre, client, deciding, find, pointer, prompt};
+
+/// The prompt's title and question, as the owner wrote them.
+const TITLE: &str = "Analytics";
+const BODY: &str = "Is it ok if we collect anonymized crash reports and gameplay logs in order to help \
+                    with debugging? You can change this at any time in the Settings.";
 
 /// What the player sees of the prompt in the latest frame: its title, its question and the
 /// buttons it offers, or `None` when its title is not drawn.
@@ -86,12 +90,6 @@ fn the_first_match_asks_over_its_opening_decision_with_the_owners_words() {
     start_match(&mut client);
     let (texts, buttons) = shown(&mut client).expect("the prompt opens");
     assert!(texts.iter().any(|text| text == BODY), "{texts:?}");
-    assert_eq!(
-        BODY,
-        "Is it ok if we collect anonymized crash reports and gameplay logs in order to help \
-         with debugging? You can change this at any time in the Settings."
-    );
-    assert_eq!(TITLE, "Analytics");
     assert!(buttons.contains(&"Yes".to_owned()), "{buttons:?}");
     assert!(buttons.contains(&"No".to_owned()), "{buttons:?}");
     // The game's own prompt waits under it: its button takes no press.

@@ -14,6 +14,8 @@
 //! over the whole window, so that the screen's own elements are kept as they were and none
 //! of them fades in again in the picture.
 
+use beryl_messages::Msg;
+use game_table::words::Words;
 use glam::Vec2;
 
 use super::{BugStage, DESCRIPTION, Inputs, Layout, Message, State, whole_window};
@@ -97,13 +99,13 @@ pub(super) fn overlay(state: &State, input: Inputs) -> Element {
     let window = whole_window(input.window.size);
     let children = match &state.stage {
         BugStage::Capturing { .. } => Vec::new(),
-        BugStage::Select { drag } => select(*drag, window, input.layout),
+        BugStage::Select { drag } => select(&input.words, *drag, window, input.layout),
         BugStage::Describe {
             region,
             saving,
             error,
         } => describe(state, input, *region, *saving, error.as_deref(), window),
-        BugStage::Saved { region, .. } => saved(*region, window, input.layout),
+        BugStage::Saved { region, .. } => saved(&input.words, *region, window, input.layout),
     };
     // The screen's top element may be no larger than the prompt bar.
     let mut overlay = column()
@@ -122,7 +124,7 @@ pub(super) fn overlay(state: &State, input: Inputs) -> Element {
 /// The stage where a region is dragged out: the shade, or the region so far with the window
 /// shaded around it, the hint until a drag starts, and the tools. On a phone, whose safe area is
 /// `phone`, the hint stands at the top left beside the tools (`body.phone .bug-hint`).
-fn select(drag: Option<Rect>, window: Rect, layout: Layout) -> Vec<Element> {
+fn select(words: &Words, drag: Option<Rect>, window: Rect, layout: Layout) -> Vec<Element> {
     let mut children = match drag {
         Some(region) => framed(region, window, SHADE_DRAG),
         None => vec![placed("shade", window).background(SHADE)],
@@ -141,7 +143,7 @@ fn select(drag: Option<Rect>, window: Rect, layout: Layout) -> Vec<Element> {
                 ..HINT
             }
         };
-        let hint = text("Drag to select")
+        let hint = text(&words.format(&Msg::screen_drag_to_select()))
             .style(style)
             .color(color::TEXT)
             .background(TOOLS)
@@ -172,7 +174,7 @@ fn select(drag: Option<Rect>, window: Rect, layout: Layout) -> Vec<Element> {
                 .child(hint.margin([HINT_TOP, 0.0, 0.0, 0.0])),
         });
     }
-    children.push(tools(Some(window), layout, window));
+    children.push(tools(words, Some(window), layout, window));
     children
 }
 
@@ -186,10 +188,13 @@ fn describe(
     error: Option<&str>,
     window: Rect,
 ) -> Vec<Element> {
+    let words = &input.words;
     let layout = input.layout;
     let metrics = layout.metrics;
     let mut state = input.description;
-    "What went wrong?".clone_into(&mut state.placeholder);
+    words
+        .format(&Msg::screen_what_went_wrong())
+        .clone_into(&mut state.placeholder);
     let ready = !state.text.trim().is_empty() && !saving;
     let mut description = field(DESCRIPTION, &state);
     description.style.min_height = Some(DESCRIPTION_HEIGHT);
@@ -200,14 +205,18 @@ fn describe(
         description.style.min_height = Some(metrics.description_least);
         description.style.max_height = Some(metrics.description_most);
     }
-    let submit = primary(if saving { "Saving…" } else { "Submit" });
+    let submit = primary(&words.format(&if saving {
+        Msg::screen_saving()
+    } else {
+        Msg::screen_submit()
+    }));
     let mut submit = submit.enabled(ready).on_press(Message::Save);
     // `size="small"`: shorter, with smaller type, and only as wide as its label.
     submit.style.height = Some(size::BUTTON_HEIGHT * ratio::SMALL_SCALE);
     submit.style.text.size = type_style::BUTTON.size * ratio::SMALL_SCALE;
     submit.style.min_width = None;
     let target = layout.target;
-    let mut ai = ai_box(report.ai);
+    let mut ai = ai_box(words, report.ai);
     if let Some(metrics) = metrics {
         // `body.phone .bug-actions .button` and `.bug-ai`: touch targets.
         submit.style.height = Some(target);
@@ -229,24 +238,29 @@ fn describe(
     } else {
         TITLE
     };
-    let mut panel_children = vec![text("Report bug").style(title).color(color::TYPE)];
+    let mut panel_children = vec![
+        text(&words.format(&Msg::screen_report_bug()))
+            .style(title)
+            .color(color::TYPE),
+    ];
     panel_children.push(description);
     if let Some(error) = error {
         panel_children.push(text(error).style(ERROR).color(color::STAT_DOWN));
     }
     panel_children.push(actions);
     let mut children = framed(region, window, SHADE_DESCRIBE);
-    children.push(placed_panel(panel(panel_children), window, layout));
-    children.push(tools(None, layout, window));
+    children.push(placed_panel(panel(words, panel_children), window, layout));
+    children.push(tools(words, None, layout, window));
     children
 }
 
 /// The stage once the report is saved: the region still framed, and "Saved".
-fn saved(region: Rect, window: Rect, layout: Layout) -> Vec<Element> {
-    let words = text("Saved").style(SAVED).color(color::TYPE);
+fn saved(words: &Words, region: Rect, window: Rect, layout: Layout) -> Vec<Element> {
+    let saved = words.format(&Msg::screen_saved());
+    let line = text(&saved).style(SAVED).color(color::TYPE);
     let mut children = framed(region, window, SHADE_DESCRIBE);
     children.push(placed_panel(
-        panel(vec![words]).name("Saved"),
+        panel(words, vec![line]).name(&saved),
         window,
         layout,
     ));
@@ -295,9 +309,9 @@ fn placed_panel(mut panel: Element, window: Rect, layout: Layout) -> Element {
 }
 
 /// The panel that holds the description or "Saved" (`.bug-panel`).
-fn panel(children: Vec<Element>) -> Element {
+fn panel(words: &Words, children: Vec<Element>) -> Element {
     let mut panel = column()
-        .name("Report bug")
+        .name(&words.format(&Msg::screen_report_bug()))
         .holds_focus()
         .width(PANEL_WIDTH)
         .gap(PANEL_GAP)
@@ -311,7 +325,8 @@ fn panel(children: Vec<Element>) -> Element {
 
 /// The "AI play" box (`.bug-ai`): a questionable play of the AI's, whose report carries the
 /// agent's latest searches.
-fn ai_box(on: bool) -> Element {
+fn ai_box(words: &Words, on: bool) -> Element {
+    let label = words.format(&Msg::screen_ai_play());
     let check = row()
         .name("checkbox")
         .width(CHECKBOX)
@@ -322,20 +337,20 @@ fn ai_box(on: bool) -> Element {
         .justify_content(Justify::Center)
         .children(on.then(|| check_mark(CHECKBOX - size::BUG_CHECK_INSET)));
     Element::new(Role::Toggle)
-        .name("AI play")
+        .name(&label)
         .selected(on)
         .gap(size::BUG_AI_GAP)
         .align_items(Align::Center)
         .on_press(Message::Ai)
         .child(check)
-        .child(text("AI play").style(HINT).color(color::TEXT_DIM))
+        .child(text(&label).style(HINT).color(color::TEXT_DIM))
 }
 
 /// The tools at the top right on their dark pill (`.bug-tools`): the whole window, while a
 /// region is being chosen, and the close button.
 /// On a phone, whose safe area is `phone`, they stand inside it and each is a touch target
 /// (`body.phone .bug-tools`).
-fn tools(whole: Option<Rect>, layout: Layout, window: Rect) -> Element {
+fn tools(words: &Words, whole: Option<Rect>, layout: Layout, window: Rect) -> Element {
     let slot = layout.tools;
     let side = slot.map_or(TOOL, |_| layout.target);
     let inset = slot.map_or(TOOLS_INSET, |slot| {
@@ -365,11 +380,15 @@ fn tools(whole: Option<Rect>, layout: Layout, window: Rect) -> Element {
         .children(whole.map(|window| {
             tool(
                 widgets::icons::WHOLE,
-                "Whole window",
+                &words.format(&Msg::screen_whole_window()),
                 Message::Whole(window),
             )
         }))
-        .child(tool(widgets::icons::CLOSE, "Close", Message::Close));
+        .child(tool(
+            widgets::icons::CLOSE,
+            &words.format(&Msg::screen_close_tool()),
+            Message::Close,
+        ));
     pill.style.padding = [size::BUG_TOOLS_PADDING; 4];
     pill.style.box_shadow = shadow::BUG_TOOLS.to_vec();
     pill

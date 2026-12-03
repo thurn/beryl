@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use beryl_protocol::protocol::Side;
 use game_table::table::Window;
+use game_table::words::Words;
 use kit_scene::{Context, Feature};
 use kit_ui::element::Element;
 use kit_ui::widgets::FieldState;
@@ -91,6 +92,8 @@ pub enum Request {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Inputs {
     pub window: Window,
+    /// Turns the screen's messages into text.
+    pub words: Words,
     pub column: Option<ScreenColumn>,
     pub filter: FieldState,
     pub card: FieldState,

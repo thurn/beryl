@@ -245,6 +245,16 @@ impl Words {
     }
 }
 
+/// Two handles are equal when they share one locale's messages, so a view that holds a handle
+/// is rebuilt when the player's language changes and not otherwise.
+impl PartialEq for Words {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.inner, &other.inner)
+    }
+}
+
+impl Eq for Words {}
+
 impl fmt::Debug for Words {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Words")

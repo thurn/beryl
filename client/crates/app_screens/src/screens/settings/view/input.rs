@@ -3,8 +3,8 @@
 
 use super::super::Inputs;
 use super::small;
+use beryl_messages::Msg;
 use game_manual::manual::commands::COMMANDS;
-use game_table::words::Words;
 use kit_base::tokens::space;
 use kit_scene::Keys;
 use kit_ui::element::{Align, Element, Justify, describe, row, text};
@@ -27,8 +27,11 @@ pub(super) fn rows(input: &Inputs) -> Vec<Element> {
         }
     };
     for shortcut in input.shortcuts {
+        let label = shortcut
+            .label
+            .text(|id| input.words.format(&Msg::Id(id, Vec::new())));
         match shortcut.keys {
-            Keys::Binding(binding) => add(shortcut.label, describe(binding, mac)),
+            Keys::Binding(binding) => add(&label, describe(binding, mac)),
             Keys::Command(id) => {
                 let keys = COMMANDS
                     .iter()
@@ -36,7 +39,7 @@ pub(super) fn rows(input: &Inputs) -> Vec<Element> {
                     .and_then(|command| command.key)
                     .map(|key| describe(if mac { key.mac } else { key.other }, mac))
                     .unwrap_or_default();
-                add(shortcut.label, keys);
+                add(&label, keys);
             }
             // A group of commands is listed command by command, each on its own keys.
             Keys::Commands(group) => {
@@ -47,9 +50,7 @@ pub(super) fn rows(input: &Inputs) -> Vec<Element> {
                 {
                     if let Some(key) = command.key {
                         add(
-                            // The settings screen's text does not use messages yet, so it is
-                            // the English wording the commands have always had.
-                            &command.label_text(&Words::english()),
+                            &command.label_text(&input.words),
                             describe(if mac { key.mac } else { key.other }, mac),
                         );
                     }

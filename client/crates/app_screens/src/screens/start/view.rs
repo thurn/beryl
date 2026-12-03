@@ -4,12 +4,14 @@
 //! fair-deal box and the buttons, the manual tables' entries (`table_entries`) and the export of
 //! bug reports, and the sound button in the corner.
 
+use beryl_messages::Msg;
 use beryl_protocol::DECKS;
 use beryl_protocol::SessionId;
 
 use super::super::bug_report;
 use super::super::settings::Message as SettingsMessage;
 use super::{Inputs, Message, Screen, State, effort_label, seed};
+use game_table::words::Words;
 use kit_base::tokens::{color, ratio, size, space, type_style};
 use kit_frame::frame::Role;
 use kit_text::text::TypeStyle;
@@ -59,20 +61,24 @@ pub(super) fn start(state: &State, input: &Inputs) -> Element {
         startable,
     } = Chosen::of(state, input);
 
+    let words = input.words;
     let heading = [
-        text("New Game").style(TITLE).color(color::GOLD),
+        text(&words.format(&Msg::screen_new_game()))
+            .style(TITLE)
+            .color(color::GOLD),
         text(state.deck().subtitle)
             .style(SUBTITLE)
             .color(color::TEXT_DIM)
             .margin([-size::START_SUBTITLE_PULL, 0.0, 0.0, 0.0]),
     ];
-    let decks = decks_list(state, None);
-    let seed_row = seed_row(&seed_state, seed_ok);
-    let buttons = buttons(going_on, state, startable, input.session);
-    let export = small(button("Export Bug Reports")).on_press(bug_report::Message::Export);
+    let decks = decks_list(words, state, None);
+    let seed_row = seed_row(words, &seed_state, seed_ok);
+    let buttons = buttons(words, going_on, state, startable, input.session);
+    let export_label = words.format(&Msg::screen_export_bug_reports());
+    let export = small(button(&export_label)).on_press(bug_report::Message::Export);
     let export_tip = tooltip(
-        "Includes screenshots, replays, and logs",
-        "Export Bug Reports",
+        &words.format(&Msg::screen_export_bug_reports_tip()),
+        &export_label,
         input.tooltip,
     );
 
@@ -84,9 +90,9 @@ pub(super) fn start(state: &State, input: &Inputs) -> Element {
     let panel = panel_look(panel)
         .children(heading)
         .child(decks)
-        .child(effort_row(state.effort, LABEL))
+        .child(effort_row(words, state.effort, LABEL))
         .child(seed_row)
-        .child(fair_box(state.fair))
+        .child(fair_box(words, state.fair))
         .child(buttons)
         .children(game_manual::screens::table_entries::entries(
             input.entries,
@@ -107,7 +113,7 @@ pub(super) fn start(state: &State, input: &Inputs) -> Element {
         .align_items(Align::Center)
         .justify_content(Justify::Center)
         .child(panel)
-        .child(corner());
+        .child(corner(words));
     whole_window(input.window.size, screen)
 }
 
@@ -126,9 +132,12 @@ struct Chosen {
 
 impl Chosen {
     fn of(state: &State, input: &Inputs) -> Self {
+        let words = input.words;
         let going_on = input.in_progress;
         let mut seed_state = input.fields.get(super::SEED);
-        "random".clone_into(&mut seed_state.placeholder);
+        words
+            .format(&Msg::screen_random())
+            .clone_into(&mut seed_state.placeholder);
         let seed_ok = seed(&seed_state.text).is_ok();
         let startable = state.agent.is_some() && seed_ok;
         Self {
@@ -154,8 +163,9 @@ fn start_column(state: &State, input: &Inputs, layout: ScreenColumn) -> Element 
         seed_ok,
         startable,
     } = Chosen::of(state, input);
+    let words = input.words;
     let target = layout.target;
-    let sound = icon_button(widgets::icons::SPEAKER, "Sound")
+    let sound = icon_button(widgets::icons::SPEAKER, &words.format(&Msg::screen_sound()))
         .width(target)
         .height(target)
         .radius(target / 2.0)
@@ -167,16 +177,16 @@ fn start_column(state: &State, input: &Inputs, layout: ScreenColumn) -> Element 
         .align_items(Align::Center)
         .justify_content(Justify::End)
         .gap(metrics.agent_gap)
-        .child(decks_list(state, Some(metrics)).grow(1.0))
+        .child(decks_list(words, state, Some(metrics)).grow(1.0))
         .child(sound);
     let label = TypeStyle {
         size: metrics.label,
         ..LABEL
     };
-    let effort = effort_row(state.effort, label)
+    let effort = effort_row(words, state.effort, label)
         .min_height(metrics.field)
         .shrink(0.0);
-    let mut seed_row = seed_row(&seed_state, seed_ok);
+    let mut seed_row = seed_row(words, &seed_state, seed_ok);
     seed_row.style.height = Some(metrics.field);
     seed_row.style.shrink = 0.0;
     if let Some(field) = seed_row.children.last_mut() {
@@ -184,9 +194,12 @@ fn start_column(state: &State, input: &Inputs, layout: ScreenColumn) -> Element 
         field.style.grow = 1.0;
         field.style.align_self = Some(Align::Stretch);
     }
-    let fair = fair_box(state.fair).min_height(metrics.field).shrink(0.0);
-    let (start, back) = start_buttons(going_on, state, startable, input.session);
-    let export = button("Export Bug Reports").on_press(bug_report::Message::Export);
+    let fair = fair_box(words, state.fair)
+        .min_height(metrics.field)
+        .shrink(0.0);
+    let (start, back) = start_buttons(words, going_on, state, startable, input.session);
+    let export = button(&words.format(&Msg::screen_export_bug_reports()))
+        .on_press(bug_report::Message::Export);
     let content = column()
         .name("start column")
         .gap(metrics.gap)
@@ -213,19 +226,21 @@ fn start_column(state: &State, input: &Inputs, layout: ScreenColumn) -> Element 
 
 /// The AI's effort: its label, the slider at `level` and the engine steps a decision that
 /// level gives the opponent's search, as `30M`, with the label in `style`.
-fn effort_row(level: u8, style: TypeStyle) -> Element {
+fn effort_row(words: &Words, level: u8, style: TypeStyle) -> Element {
+    let label = words.format(&Msg::screen_ai_effort());
     row()
-        .name("AI effort")
+        .name(&label)
         .align_self(Align::Stretch)
         .align_items(Align::Center)
         .gap(size::START_SEED_GAP)
-        .child(text("AI effort").style(style).color(color::TEXT_DIM))
-        .child(slider("AI effort", level, Message::Effort(level)))
+        .child(text(&label).style(style).color(color::TEXT_DIM))
+        .child(slider(&label, level, Message::Effort(level)))
         .child(text(&effort_label(level)).style(style).color(color::TYPE))
 }
 
 /// The seed's label and text field, holding `state`, drawn in ember unless `ok`.
-fn seed_row(state: &FieldState, ok: bool) -> Element {
+fn seed_row(words: &Words, state: &FieldState, ok: bool) -> Element {
+    let label = words.format(&Msg::screen_seed());
     let mut seed_field = field(super::SEED, state);
     seed_field.style.width = Some(SEED_WIDTH);
     seed_field.style.padding = [
@@ -239,18 +254,24 @@ fn seed_row(state: &FieldState, ok: bool) -> Element {
         seed_field.style.color = Some(color::EMBER);
     }
     row()
-        .name("Seed")
+        .name(&label)
         .align_items(Align::Center)
         .gap(size::START_SEED_GAP)
-        .child(text("Seed").style(LABEL).color(color::TEXT_DIM))
+        .child(text(&label).style(LABEL).color(color::TEXT_DIM))
         .child(seed_field)
 }
 
 /// The start button, enabled if `startable`, and with a game `going_on`, the button back to it
 /// before it (`.start-buttons`). The start button's words say what it will do: start, ask to
 /// confirm a new game, or once `confirming`, concede and start.
-fn buttons(going_on: bool, state: &State, startable: bool, session: Option<SessionId>) -> Element {
-    let (start, back) = start_buttons(going_on, state, startable, session);
+fn buttons(
+    words: &Words,
+    going_on: bool,
+    state: &State,
+    startable: bool,
+    session: Option<SessionId>,
+) -> Element {
+    let (start, back) = start_buttons(words, going_on, state, startable, session);
     // With a game in progress, going back to it comes first.
     row()
         .name("buttons")
@@ -264,27 +285,33 @@ fn buttons(going_on: bool, state: &State, startable: bool, session: Option<Sessi
 /// and start. Going back to a game in progress is the primary button then. While a fair deal
 /// is judged (`State::dealing`), the start button is disabled and says so, and nothing goes back.
 fn start_buttons(
+    words: &Words,
     going_on: bool,
     state: &State,
     startable: bool,
     session: Option<SessionId>,
 ) -> (Element, Option<Element>) {
     if state.dealing() {
-        return (primary("Dealing…").enabled(false), None);
+        return (
+            primary(&words.format(&Msg::screen_dealing())).enabled(false),
+            None,
+        );
     }
-    let label = if !going_on {
-        "Start"
+    let label = words.format(&if !going_on {
+        Msg::screen_start()
     } else if state.confirming {
-        "Concede & Start"
+        Msg::screen_concede_and_start()
     } else {
-        "New Game"
-    };
+        Msg::screen_new_game()
+    });
     let start = if going_on {
-        button(label)
+        button(&label)
     } else {
-        primary(label)
+        primary(&label)
     };
-    let back = going_on.then(|| primary("Return to Game").on_press(Message::Open(Screen::Game)));
+    let back = going_on.then(|| {
+        primary(&words.format(&Msg::screen_return_to_game())).on_press(Message::Open(Screen::Game))
+    });
     (
         start.enabled(startable).on_press(Message::Start(session)),
         back,
@@ -292,8 +319,9 @@ fn start_buttons(
 }
 
 /// The sound button in the window's corner (`SoundCorner`), which opens the settings.
-fn corner() -> Element {
-    let sound = icon_button(widgets::icons::SPEAKER, "Sound").on_press(SettingsMessage::Open);
+fn corner(words: &Words) -> Element {
+    let sound = icon_button(widgets::icons::SPEAKER, &words.format(&Msg::screen_sound()))
+        .on_press(SettingsMessage::Open);
     row()
         .name("sound corner")
         .position(Position::Absolute)
@@ -405,13 +433,17 @@ fn agent_row(
 }
 
 /// The "Fair deal" box (`.start-fair`): a checkbox and its label, which a press turns on or off.
-fn fair_box(on: bool) -> Element {
-    checkbox("Fair deal", on).on_press(Message::FairDeal)
+fn fair_box(words: &Words, on: bool) -> Element {
+    checkbox(&words.format(&Msg::screen_fair_deal()), on).on_press(Message::FairDeal)
 }
 
 /// The legend and rows that offer `DECKS`, as radio rows. A phone passes its
 /// `compact` metrics.
-fn decks_list(state: &State, compact: Option<kit_base::data::profiles::StartScreen>) -> Element {
+fn decks_list(
+    words: &Words,
+    state: &State,
+    compact: Option<kit_base::data::profiles::StartScreen>,
+) -> Element {
     let rows = DECKS.iter().enumerate().map(|(at, deck)| {
         agent_row(
             (deck.title, ""),
@@ -424,11 +456,11 @@ fn decks_list(state: &State, compact: Option<kit_base::data::profiles::StartScre
     // under no label of their own, in the row of the sound button.
     let choices = if let Some(metrics) = compact {
         row()
-            .name("Deck")
+            .name(&words.format(&Msg::screen_deck()))
             .gap(metrics.agent_gap)
             .children(rows.map(|row| row.grow(1.0).shrink(1.0)))
     } else {
-        list("Deck", rows).gap(space::S)
+        list(&words.format(&Msg::screen_deck()), rows).gap(space::S)
     };
     if compact.is_some() {
         return choices.shrink(0.0);
@@ -437,12 +469,10 @@ fn decks_list(state: &State, compact: Option<kit_base::data::profiles::StartScre
         size: LABEL.size,
         ..LABEL
     };
-    let legend = text("DECK").style(style).color(color::TEXT_DIM).margin([
-        0.0,
-        0.0,
-        size::START_LEGEND_GAP,
-        0.0,
-    ]);
+    let legend = text(&words.format(&Msg::screen_deck_legend()))
+        .style(style)
+        .color(color::TEXT_DIM)
+        .margin([0.0, 0.0, size::START_LEGEND_GAP, 0.0]);
     column()
         .name("decks")
         .align_self(Align::Stretch)

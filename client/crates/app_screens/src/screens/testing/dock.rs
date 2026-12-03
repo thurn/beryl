@@ -8,8 +8,10 @@
 //! Conventions under "Not seen in Arena", built from the lobby's deck picker's buttons and the
 //! testing screen's list rows.
 
+use beryl_messages::{MessageId, Msg};
 use beryl_protocol::SessionId;
 use game_table::table::Window;
+use game_table::words::Words;
 use glam::Vec2;
 use kit_base::tokens::{color, size, space, type_style};
 use kit_scene::{Context, Feature, Shortcut};
@@ -22,14 +24,12 @@ use super::view::list_row;
 /// The name of the dock's element, and of its open list.
 pub const DOCK: &str = "playground dock";
 pub const ENTRIES: &str = "playground examples";
-/// The words of the list's last entry, which returns to the testing screen.
-pub const BACK: &str = "Back";
 
 /// The dock's keys, in `Message` order: next, previous, restart.
 pub const SHORTCUTS: [Shortcut; 3] = [
-    Shortcut::binding("]", "Next example"),
-    Shortcut::binding("[", "Previous example"),
-    Shortcut::binding("R", "Restart example"),
+    Shortcut::binding_said("]", MessageId::ScreenNextExample),
+    Shortcut::binding_said("[", MessageId::ScreenPreviousExample),
+    Shortcut::binding_said("R", MessageId::ScreenRestartExample),
 ];
 
 /// How far below the dock's top the open list or an error stands: the button's height and a
@@ -80,6 +80,8 @@ pub enum Request {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Inputs {
     pub window: Window,
+    /// Turns the dock's messages into text.
+    pub words: Words,
     /// Where the dock's top left corner stands, in logical points: on the table's top edge,
     /// right of the game log's button, so that its open list falls clear of the opponent's
     /// life total at the edge's middle.
@@ -165,16 +167,20 @@ impl Feature for PlaygroundDock {
         let Some((card, index)) = &state.card else {
             return column().name(DOCK);
         };
-        let mut header = button(&card.caption(*index))
+        let mut header = button(&card.caption(*index, &inputs.words))
             .selected(state.open)
             .on_press(Message::Toggle);
         let rows = (0u16..)
             .zip(&card.examples)
             .map(|(at, example)| {
-                list_row(Message::Choose(at), &example.text(), None)
+                list_row(Message::Choose(at), &example.text(&inputs.words), None)
                     .selected(usize::from(at) == *index)
             })
-            .chain(std::iter::once(list_row(Message::Back, BACK, None)));
+            .chain(std::iter::once(list_row(
+                Message::Back,
+                &inputs.words.format(&Msg::screen_back()),
+                None,
+            )));
         // The button and the open list each stand at their own point of the window, and the
         // holder has no size, so that only the two take presses: a column as wide as the
         // button would also cover the table's controls beside the narrower list.

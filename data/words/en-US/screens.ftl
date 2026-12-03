@@ -13,8 +13,299 @@
 ###   { other-message-id }. Lists and possessives come from the formatter's functions.
 ### - Text that is data (a card's name, a player's name) is a variable, never a message.
 
-# Composed: the label of the gear button that opens the settings.
+# Composed: the label of the gear button that opens the settings, and the settings sheet's title.
 screen-settings = Settings
+
+# Composed: the label of the button that closes a sheet.
+screen-close = close
+
+# Composed: the button and the title of the bug report.
+screen-report-bug = Report bug
+
+# Composed.
+screen-undo = Undo
+
+# Composed.
+screen-log = Log
 
 # Composed.
 screen-concede = Concede
+
+# Composed.
+screen-concede-confirm = Confirm Concede
+
+# Composed: the first nine characters of the commit the app was built from.
+screen-build = Build { $commit }
+
+# Composed.
+screen-on = On
+
+# Composed.
+screen-off = Off
+
+# Composed.
+screen-yes = Yes
+
+# Composed.
+screen-no = No
+
+# Composed.
+screen-back = Back
+
+# Composed.
+screen-tab-gameplay = Gameplay
+
+# Composed.
+screen-tab-graphics = Graphics
+
+# Composed.
+screen-tab-audio = Audio
+
+# Composed.
+screen-tab-input = Input
+
+# Composed: the credits list, one author with their license.
+screen-credit-heading = { $kinds }: { $author } { $license }
+
+# Composed: the credits at the foot of the settings sheet.
+screen-credit-line = { $kinds }: { $author } ({ $license })
+
+# Composed.
+screen-master = Master
+
+# Composed.
+screen-music = Music
+
+# Composed.
+screen-effects = Effects
+
+# Composed.
+screen-mute = Mute
+
+# Composed.
+screen-mute-in-background = Mute in background
+
+# Composed.
+screen-fps-limit = FPS Limit
+
+# Composed.
+screen-fps-display = Display
+
+# Composed.
+screen-fps-sixty = 60
+
+# Composed.
+screen-fps-thirty = 30
+
+# Composed.
+screen-full-screen = Full Screen
+
+# Composed.
+screen-window-fullscreen = Full screen
+
+# Composed.
+screen-window-windowed = Windowed
+
+# Composed.
+screen-font-scale = Font Scale
+
+# Composed: a share of the display, or a text size, in percent.
+screen-percent = { $percent }%
+
+# Composed: a window's size in points.
+screen-window-size = { $width } x { $height }
+
+# Composed.
+screen-reduce-motion = Reduce Motion
+
+# Composed.
+screen-motion-system = System
+
+# Composed.
+screen-colourblind-indicators = Colourblind indicators
+
+# Composed.
+screen-fps-monitor = FPS monitor
+
+# Composed.
+screen-quality-level = Quality Level
+
+# Composed.
+screen-quality-automatic = Automatic
+
+# Composed.
+screen-quality-baseline = Baseline
+
+# Composed.
+screen-quality-enhanced = Enhanced
+
+# Composed.
+screen-enhanced-unavailable = Enhanced unavailable
+
+# Composed.
+screen-resolution = Resolution
+
+# Composed.
+screen-auto-tap = Auto Tap
+
+# Composed.
+screen-auto-order-triggers = Auto-order triggers
+
+# Composed.
+screen-auto-choose-replacements = Auto-choose replacements
+
+# Composed.
+screen-full-control = Full control
+
+# Composed.
+screen-send-crash-reports = Send crash reports
+
+# Composed.
+screen-send-gameplay-logs = Send gameplay logs
+
+# Composed.
+screen-language = Language
+
+# Composed.
+screen-language-english = English
+
+# Composed: Japanese is named in English, because no bundled font has Japanese characters.
+screen-language-japanese = Japanese
+
+# Composed: a language is named in itself.
+screen-language-french = Français
+
+# Composed: a language is named in itself.
+screen-language-italian = Italiano
+
+# Composed: a language is named in itself.
+screen-language-german = Deutsch
+
+# Composed: a language is named in itself.
+screen-language-spanish = Español
+
+# Composed: the shortcut of the start screen's primary button.
+screen-play = Play
+
+# Composed.
+screen-gallery = Gallery
+
+# Composed.
+screen-testing = Testing
+
+# Composed.
+screen-host-a-table = Host a table
+
+# Composed.
+screen-next-example = Next example
+
+# Composed.
+screen-previous-example = Previous example
+
+# Composed.
+screen-restart-example = Restart example
+
+# Composed.
+screen-new-game = New Game
+
+# Composed.
+screen-export-bug-reports = Export Bug Reports
+
+# Composed.
+screen-export-bug-reports-tip = Includes screenshots, replays, and logs
+
+# Composed: the seed field's placeholder.
+screen-random = random
+
+# Composed.
+screen-sound = Sound
+
+# Composed.
+screen-ai-effort = AI effort
+
+# Composed.
+screen-seed = Seed
+
+# Composed.
+screen-dealing = Dealing…
+
+# Composed.
+screen-start = Start
+
+# Composed.
+screen-concede-and-start = Concede & Start
+
+# Composed.
+screen-return-to-game = Return to Game
+
+# Composed.
+screen-fair-deal = Fair deal
+
+# Composed.
+screen-deck = Deck
+
+# Composed.
+screen-deck-legend = DECK
+
+# Composed.
+screen-drag-to-select = Drag to select
+
+# Composed: the bug report field's placeholder.
+screen-what-went-wrong = What went wrong?
+
+# Composed.
+screen-saving = Saving…
+
+# Composed.
+screen-submit = Submit
+
+# Composed.
+screen-saved = Saved
+
+# Composed.
+screen-ai-play = AI play
+
+# Composed.
+screen-whole-window = Whole window
+
+# Composed.
+screen-close-tool = Close
+
+# Composed.
+screen-no-examples = No examples
+
+# Composed.
+screen-them = Them
+
+# Composed.
+screen-find-a-card = Find a card
+
+# Composed.
+screen-scenarios = Scenarios
+
+# Composed.
+screen-stories = Stories
+
+# Composed.
+screen-play-a-card = Play a card
+
+# Composed.
+screen-playground = Playground
+
+# Composed: an example's title, then its label where that says more.
+screen-example-text = { $title } · { $label }
+
+# Composed: the card, the example played now and where it is among the card's examples.
+screen-example-caption = { $card } · { $example } ({ $number }/{ $count })
+
+# Composed.
+screen-no-stories = No stories available
+
+# Composed.
+screen-replay = Replay
+
+# Composed: as the owner wrote it.
+screen-analytics-title = Analytics
+
+# Composed: as the owner wrote it.
+screen-analytics-body = Is it ok if we collect anonymized crash reports and gameplay logs in order to help with debugging? You can change this at any time in the Settings.

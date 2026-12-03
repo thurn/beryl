@@ -3,6 +3,8 @@
 use std::convert::Infallible;
 use std::sync::Arc;
 
+use beryl_messages::Msg;
+use game_table::words::Words;
 use kit_base::data::flat::Gallery;
 use kit_base::data::profiles::GalleryArrangement;
 use kit_base::geometry::Window;
@@ -15,9 +17,11 @@ pub const PREVIEW: &str = "Story preview";
 
 pub struct GalleryScreen;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Inputs {
     pub window: Window,
+    /// Turns the screen's messages into text.
+    pub words: Words,
     pub layout: Gallery,
     pub arrangement: GalleryArrangement,
 }
@@ -99,18 +103,20 @@ impl Feature for GalleryScreen {
     }
 
     fn view_key(_: &State, inputs: &Inputs) -> Inputs {
-        *inputs
+        inputs.clone()
     }
 
     fn view(
         state: &State,
         Inputs {
             window,
+            words,
             layout,
             arrangement,
         }: Inputs,
     ) -> Element {
-        let catalog = list("Stories", story_rows(state, layout.row_height))
+        let stories = words.format(&Msg::screen_stories());
+        let catalog = list(&stories, story_rows(state, layout.row_height))
             .min_height(0.0)
             .min_width(0.0)
             .background(color::BACKDROP);
@@ -123,7 +129,8 @@ impl Feature for GalleryScreen {
                 ),
             ),
         };
-        let details = state.details.as_deref().unwrap_or("No stories available");
+        let no_stories = words.format(&Msg::screen_no_stories());
+        let details = state.details.as_deref().unwrap_or(&no_stories);
         let viewer = column()
             .min_width(0.0)
             .min_height(0.0)
@@ -135,11 +142,9 @@ impl Feature for GalleryScreen {
                     .align_items(Align::Center)
                     .justify_content(Justify::SpaceBetween)
                     .child(text(details).style(type_style::MENU).shrink(1.0))
-                    .children(
-                        state
-                            .timed
-                            .then(|| button("Replay").on_press(Message::Restart)),
-                    ),
+                    .children(state.timed.then(|| {
+                        button(&words.format(&Msg::screen_replay())).on_press(Message::Restart)
+                    })),
             )
             .child(
                 Element::new(kit_frame::frame::Role::Region)
@@ -157,9 +162,10 @@ impl Feature for GalleryScreen {
                 row()
                     .justify_content(Justify::SpaceBetween)
                     .align_items(Align::Center)
-                    .child(text("Stories").style(type_style::TITLE))
+                    .child(text(&stories).style(type_style::TITLE))
                     .child(
-                        button("Back").on_press(super::start::Message::Open(super::Screen::Start)),
+                        button(&words.format(&Msg::screen_back()))
+                            .on_press(super::start::Message::Open(super::Screen::Start)),
                     ),
             )
             .child(

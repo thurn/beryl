@@ -545,6 +545,7 @@ impl Mounted for GalleryScreen {
     fn mounted_view<'a>(features: &'a mut Features, inputs: ViewInputs<'_>) -> Option<&'a Element> {
         Some(features.slot::<Self>().view(gallery::Inputs {
             window: inputs.window,
+            words: inputs.hud.words.clone(),
             layout: inputs.hud.data.flat.gallery,
             arrangement: inputs.profile.data().gallery_arrangement,
         }))
@@ -571,6 +572,7 @@ impl Mounted for BugReport {
         }
         Some(slot.view(bug_report::Inputs {
             window: inputs.window,
+            words: inputs.hud.words.clone(),
             layout: bug_report::Layout::new(inputs.profile),
             description: inputs.fields.get(bug_report::DESCRIPTION),
         }))

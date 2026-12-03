@@ -27,6 +27,7 @@ impl Mounted for StartScreen {
             has_recordings,
             fields: inputs.fields,
             entries,
+            words: inputs.hud.words,
         }))
     }
 

@@ -6,9 +6,11 @@ pub use view::{GEAR_INSET, corner};
 
 use super::Screen;
 use crate::settings::{ScreenSettings, Setting};
+use beryl_messages::Msg;
 use game_hud::hud::log::{GameLog, Message as LogMessage};
 use game_table::profiles::Profile;
 use game_table::table::Window;
+use game_table::words::Words;
 use kit_base::data::profiles::SlotName;
 use kit_scene::{Context, Feature, Shortcut, SizeClass, Slot};
 use kit_ui::element::{Action, Element};
@@ -44,12 +46,12 @@ impl Tab {
 
     /// The words on the tab's button.
     #[must_use]
-    pub const fn label(self) -> &'static str {
+    pub fn label(self) -> Msg {
         match self {
-            Self::Gameplay => "Gameplay",
-            Self::Graphics => "Graphics",
-            Self::Audio => "Audio",
-            Self::Input => "Input",
+            Self::Gameplay => Msg::screen_tab_gameplay(),
+            Self::Graphics => Msg::screen_tab_graphics(),
+            Self::Audio => Msg::screen_tab_audio(),
+            Self::Input => Msg::screen_tab_input(),
         }
     }
 }
@@ -84,9 +86,11 @@ pub enum Request {
     ReportBug,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Inputs {
     pub window: Window,
+    /// Turns the sheet's messages into text.
+    pub words: Words,
     pub screen: Screen,
     pub settings: ScreenSettings,
     pub game_over: bool,
@@ -182,11 +186,11 @@ impl Feature for SettingsSheet {
     }
 
     fn view_key(state: &State, inputs: &Inputs) -> (Inputs, State) {
-        (*inputs, *state)
+        (inputs.clone(), *state)
     }
 
     fn view(state: &State, inputs: Inputs) -> Element {
-        view::settings(state, inputs)
+        view::settings(state, &inputs)
     }
 }
 

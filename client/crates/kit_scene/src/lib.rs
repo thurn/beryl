@@ -14,7 +14,7 @@ mod touch;
 mod tree;
 
 pub use feature::{Context, Effect, Feature, FeatureSlot, StateUpdate};
-pub use shortcut::{Keys, Pressed, Reach, Shortcut};
+pub use shortcut::{Keys, Label, Pressed, Reach, Shortcut};
 pub use slot::{SizeClass, Slot};
 pub use tree::{
     Anchor, Band, Candidate, KeepClear, Node, NodeQuery, NodeRef, ShapeAnchor, Show, SlotRef,

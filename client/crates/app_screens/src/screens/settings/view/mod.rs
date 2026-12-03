@@ -12,6 +12,8 @@ mod input;
 
 use super::{Inputs, Message, State, Tab};
 use crate::settings::{FontScale, Setting};
+use beryl_messages::Msg;
+use game_table::words::Words;
 use kit_base::tokens::{color, ratio, size, space, type_style};
 use kit_scene::SizeClass;
 use kit_ui::element::{Action, Align, Element, Justify, Overflow, Position, column, row, text};
@@ -47,20 +49,23 @@ fn small_button(label: &str, chosen: bool) -> Element {
 /// `undo` holds the press it sends, with no gap kept for a button left out. This is the web's `Corner` and `UndoButton`
 /// (`ui/src/game/Corner.tsx`). The web hides its bug button while the report is open.
 #[must_use]
-pub fn corner(bug: bool, undo: Option<Action>) -> Element {
+pub fn corner(words: &Words, bug: bool, undo: Option<Action>) -> Element {
     // Clear, as `element::holder` is: a float's top element is otherwise drawn on a panel.
     column()
         .name("corner")
         .background([0; 4])
         .border(([0; 4], 0.0))
         .gap(size::CORNER_GAP)
-        .child(icon_button(icons::GEAR, "Settings").on_press(Message::Open))
+        .child(
+            icon_button(icons::GEAR, &words.format(&Msg::screen_settings()))
+                .on_press(Message::Open),
+        )
         .children(bug.then(|| {
-            icon_button(icons::BUG, "Report bug")
+            icon_button(icons::BUG, &words.format(&Msg::screen_report_bug()))
                 .on_press(crate::screens::bug_report::Message::Open)
         }))
         .children(undo.map(|press| {
-            let mut button = icon_button(icons::UNDO, "Undo");
+            let mut button = icon_button(icons::UNDO, &words.format(&Msg::screen_undo()));
             button.press = Some(press);
             button
         }))
@@ -75,19 +80,19 @@ fn compact(input: &Inputs) -> bool {
 
 /// What the flat layer shows for the sheet: the panel in the middle of the window.
 #[must_use]
-pub(super) fn settings(state: &State, input: Inputs) -> Element {
+pub(super) fn settings(state: &State, input: &Inputs) -> Element {
     let size = input.window.size;
     let bounds = input.layout.slot.rect;
-    let open = if compact(&input) && state.tab == Tab::Input {
+    let open = if compact(input) && state.tab == Tab::Input {
         Tab::Gameplay
     } else {
         state.tab
     };
     let rows = match open {
-        Tab::Gameplay => gameplay::rows(state, &input),
-        Tab::Graphics => graphics::rows(state, &input),
-        Tab::Audio => audio::rows(&input),
-        Tab::Input => input::rows(&input),
+        Tab::Gameplay => gameplay::rows(state, input),
+        Tab::Graphics => graphics::rows(state, input),
+        Tab::Audio => audio::rows(input),
+        Tab::Input => input::rows(input),
     };
     // The rows take the height left between the tabs and the foot, and scroll within it.
     let rows = column()
@@ -111,12 +116,15 @@ pub(super) fn settings(state: &State, input: Inputs) -> Element {
             row()
                 .align_items(Align::Center)
                 .justify_content(Justify::SpaceBetween)
-                .child(text("Settings").style(type_style::TITLE))
-                .child(icon_button(icons::CLOSE, "close").on_press(Message::Close)),
+                .child(text(&input.words.format(&Msg::screen_settings())).style(type_style::TITLE))
+                .child(
+                    icon_button(icons::CLOSE, &input.words.format(&Msg::screen_close()))
+                        .on_press(Message::Close),
+                ),
         )
-        .child(tabs(open, &input, bounds.width - 2.0 * space::L))
+        .child(tabs(open, input, bounds.width - 2.0 * space::L))
         .child(rows)
-        .child(foot(state, &input));
+        .child(foot(state, input));
     let mut sheet = column()
         .name("settings")
         .holds_focus()
@@ -143,11 +151,14 @@ fn tabs(open: Tab, input: &Inputs, width: f32) -> Element {
     } else {
         &Tab::ALL[..]
     };
-    let tab = |&tab: &Tab| small_button(tab.label(), tab == open).on_press(Message::Tab(tab));
+    let words = &input.words;
+    let tab = |&tab: &Tab| {
+        small_button(&words.format(&tab.label()), tab == open).on_press(Message::Tab(tab))
+    };
     let scale = input.settings.font_scale.percent() as f32 / FontScale::Normal.percent() as f32;
     let labels: f32 = shown
         .iter()
-        .map(|tab| label_width(tab.label(), scale))
+        .map(|tab| label_width(&words.format(&tab.label()), scale))
         .sum();
     let gaps = space::S * (shown.len() - 1) as f32;
     if labels + gaps <= width {
@@ -180,12 +191,12 @@ fn foot(state: &State, input: &Inputs) -> Element {
     let compact = layout.size_class == SizeClass::Compact;
     if compact && game {
         actions.push(
-            button("Log")
+            button(&input.words.format(&Msg::screen_log()))
                 .min_width(layout.quick_action_min_width)
                 .on_press(Message::ShowLog),
         );
         actions.push(
-            button("Report bug")
+            button(&input.words.format(&Msg::screen_report_bug()))
                 .min_width(layout.quick_action_min_width)
                 .on_press(Message::ReportBug),
         );
@@ -194,9 +205,9 @@ fn foot(state: &State, input: &Inputs) -> Element {
         // Asked once in place, as the web's `ConcedeButton`: the first press turns the button
         // into the confirmation, which closing the sheet puts back.
         let concede = if state.confirm_concede {
-            primary("Confirm Concede")
+            primary(&input.words.format(&Msg::screen_concede_confirm()))
         } else {
-            button("Concede")
+            button(&input.words.format(&Msg::screen_concede()))
         };
         let concede = if compact {
             concede.min_width(layout.quick_action_min_width)
@@ -215,14 +226,16 @@ fn foot(state: &State, input: &Inputs) -> Element {
         .name("settings foot")
         .gap(space::S)
         .children(actions)
-        .children(
-            CREDITS.iter().map(|&(author, license, kinds, _)| {
-                small(&format!("{kinds}: {author} ({license})"))
-            }),
-        )
+        .children(CREDITS.iter().map(|&(author, license, kinds, _)| {
+            small(
+                &input
+                    .words
+                    .format(&Msg::screen_credit_line(kinds, author, license)),
+            )
+        }))
         .children(state.build.map(|commit| {
             let short = commit.get(..9).unwrap_or(commit);
-            small(&format!("Build {short}"))
+            small(&input.words.format(&Msg::screen_build(short)))
         }))
 }
 
@@ -245,8 +258,12 @@ fn labelled(label: &str, control: Element) -> Element {
 
 /// An on and off switch named `label` that changes `change`'s setting. It keeps its position and
 /// width steady when its text changes.
-fn switch(label: &str, on: bool, change: fn(bool) -> Setting) -> Element {
-    let mut control = if on { primary("On") } else { button("Off") };
+fn switch(words: &Words, label: &str, on: bool, change: fn(bool) -> Setting) -> Element {
+    let mut control = if on {
+        primary(&words.format(&Msg::screen_on()))
+    } else {
+        button(&words.format(&Msg::screen_off()))
+    };
     control.role = kit_frame::frame::Role::Toggle;
     labelled(
         label,
@@ -291,13 +308,15 @@ fn level(label: &str, setting: Setting) -> Element {
 }
 
 /// Who made the music and sounds, each author with their license and their packs.
-fn credits() -> Element {
+fn credits(words: &Words) -> Element {
     column()
         .name("credits")
         .gap(space::S)
         .children(CREDITS.iter().map(|&(author, license, kinds, packs)| {
             column()
-                .child(text(&format!("{kinds}: {author} {license}")))
+                .child(text(
+                    &words.format(&Msg::screen_credit_heading(kinds, author, license)),
+                ))
                 .children(packs.iter().map(|pack| text(pack)))
         }))
 }

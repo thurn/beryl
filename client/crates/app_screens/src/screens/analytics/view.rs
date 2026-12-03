@@ -2,7 +2,8 @@
 //! title, the question and the two answers. Arena asks nothing like it, so it is built from the
 //! settings sheet's panel and its two-button confirmation (UI Conventions, "Not seen in Arena").
 
-use super::{BODY, Inputs, Message, TITLE};
+use super::{Inputs, Message};
+use beryl_messages::Msg;
 use glam::Vec2;
 use kit_base::tokens::{color, size, space, type_style};
 use kit_ui::element::{Align, Anchor, Element, Justify, LayerDepth, column, row, text};
@@ -10,7 +11,7 @@ use kit_ui::widgets::{button, primary};
 
 /// The shade over the whole window, which takes every press meant for what is under it, and
 /// the panel in its middle.
-pub(super) fn analytics(input: Inputs) -> Element {
+pub(super) fn analytics(input: &Inputs) -> Element {
     let window = input.window.size;
     let bounds = input.layout.slot.rect;
     let panel = column()
@@ -20,21 +21,21 @@ pub(super) fn analytics(input: Inputs) -> Element {
         .gap(space::L)
         .background(color::PANEL)
         .radius(size::PANEL_RADIUS)
-        .child(text(TITLE).style(type_style::TITLE))
-        .child(text(BODY))
+        .child(text(&input.words.format(&Msg::screen_analytics_title())).style(type_style::TITLE))
+        .child(text(&input.words.format(&Msg::screen_analytics_body())))
         .child(
             row()
                 .gap(space::M)
                 .justify_content(Justify::End)
                 // The two answers share the panel's width, whatever its size.
                 .child(
-                    button("No")
+                    button(&input.words.format(&Msg::screen_no()))
                         .min_width(0.0)
                         .grow(1.0)
                         .on_press(Message::Answer(false)),
                 )
                 .child(
-                    primary("Yes")
+                    primary(&input.words.format(&Msg::screen_yes()))
                         .min_width(0.0)
                         .grow(1.0)
                         .on_press(Message::Answer(true)),

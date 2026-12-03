@@ -288,12 +288,14 @@ mod milestone_three {
                         has_recordings: false,
                         entries: &ENTRIES,
                         fields: &FIELDS,
+                        words: input.words,
                     },
                 ),
                 Screen::Gallery => screens::gallery::GalleryScreen::view(
                     &screens::gallery::State::default(),
                     screens::gallery::Inputs {
                         window: input.window,
+                        words: input.words.clone(),
                         layout: input.data.flat.gallery,
                         arrangement: input.profile.data().gallery_arrangement,
                     },
@@ -302,6 +304,7 @@ mod milestone_three {
                     &testing::State::default(),
                     testing::Inputs {
                         window: input.window,
+                        words: input.words.clone(),
                         column: input.profile.screen_column(),
                         filter: FieldState::default(),
                         card: FieldState::default(),
@@ -343,6 +346,7 @@ mod milestone_three {
             &State::default(),
             Inputs {
                 window: input.window,
+                words: input.words.clone(),
                 screen: input.screen,
                 settings: settings.screen(),
                 game_over: false,

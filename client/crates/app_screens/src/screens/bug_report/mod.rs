@@ -6,6 +6,7 @@ pub use view::compose;
 
 use game_table::profiles::Profile;
 use game_table::table::Window;
+use game_table::words::Words;
 use glam::Vec2;
 use kit_base::data::profiles::BugScreen;
 use kit_base::data::profiles::SlotName;
@@ -237,6 +238,8 @@ impl Layout {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Inputs {
     pub window: Window,
+    /// Turns the report's messages into text.
+    pub words: Words,
     pub layout: Layout,
     pub description: FieldState,
 }

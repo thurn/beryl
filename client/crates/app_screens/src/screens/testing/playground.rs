@@ -3,6 +3,8 @@
 //! of a tools build makes them (`beryl_cli::specs::playground`); the testing screen lists them,
 //! and the dock over the table switches between them (`dock`).
 
+use beryl_messages::{Arg, Msg};
+use game_table::words::Words;
 use serde::{Deserialize, Serialize};
 
 /// One card's playground, every variant of every example in the session's order.
@@ -31,11 +33,14 @@ pub struct Example {
 impl Example {
     /// The words a list shows for it: its title, then its label where that says more.
     #[must_use]
-    pub fn text(&self) -> String {
+    pub fn text(&self, words: &Words) -> String {
         if self.label == self.title || self.label.is_empty() {
             self.title.clone()
         } else {
-            format!("{} · {}", self.title, self.label)
+            words.format(&Msg::screen_example_text(
+                Arg::Text(self.title.clone()),
+                Arg::Text(self.label.clone()),
+            ))
         }
     }
 }
@@ -44,16 +49,18 @@ impl Card {
     /// The words the dock shows for the example at `index`: the card, the variant's label and
     /// where it is among the card's examples, `Counterspell · Default (1/3)`.
     #[must_use]
-    pub fn caption(&self, index: usize) -> String {
-        let label = self
+    pub fn caption(&self, index: usize, words: &Words) -> String {
+        let example = self
             .examples
             .get(index)
-            .map_or_else(String::new, Example::text);
-        format!(
-            "{} · {label} ({}/{})",
-            self.name,
-            index + 1,
-            self.examples.len()
-        )
+            .map_or_else(String::new, |example| example.text(words));
+        let number = i64::try_from(index + 1).unwrap_or(i64::MAX);
+        let count = i64::try_from(self.examples.len()).unwrap_or(i64::MAX);
+        words.format(&Msg::screen_example_caption(
+            Arg::Text(self.name.clone()),
+            Arg::Text(example),
+            Arg::Number(number),
+            Arg::Number(count),
+        ))
     }
 }

@@ -4,6 +4,8 @@
 use super::super::{Inputs, Message, State};
 use super::{choice, labelled, switch};
 use crate::settings::{Locale, Setting};
+use beryl_messages::Msg;
+use game_table::words::Words;
 use kit_base::tokens::space;
 use kit_ui::element::{Align, Element};
 use kit_ui::widgets::{button, list};
@@ -11,28 +13,44 @@ use kit_ui::widgets::{button, list};
 /// The tab's rows, in the order of the settings list.
 pub(super) fn rows(state: &State, input: &Inputs) -> Vec<Element> {
     let settings = input.settings;
+    let words = &input.words;
+    let said = |message: Msg| words.format(&message);
     let mut rows = vec![
-        switch("Auto Tap", settings.auto_tap, Setting::AutoTap),
         switch(
-            "Auto-order triggers",
+            words,
+            &said(Msg::screen_auto_tap()),
+            settings.auto_tap,
+            Setting::AutoTap,
+        ),
+        switch(
+            words,
+            &said(Msg::screen_auto_order_triggers()),
             settings.auto_order,
             Setting::AutoOrder,
         ),
         switch(
-            "Auto-choose replacements",
+            words,
+            &said(Msg::screen_auto_choose_replacements()),
             settings.auto_replacement,
             Setting::AutoReplacement,
         ),
-        switch("Full control", settings.full_control, Setting::FullControl),
+        switch(
+            words,
+            &said(Msg::screen_full_control()),
+            settings.full_control,
+            Setting::FullControl,
+        ),
     ];
-    rows.extend(language(state.languages_open, settings.locale));
+    rows.extend(language(words, state.languages_open, settings.locale));
     rows.push(switch(
-        "Send crash reports",
+        words,
+        &said(Msg::screen_send_crash_reports()),
         settings.collect_crash_reports,
         Setting::CollectCrashReports,
     ));
     rows.push(switch(
-        "Send gameplay logs",
+        words,
+        &said(Msg::screen_send_gameplay_logs()),
         settings.collect_gameplay_logs,
         Setting::CollectGameplayLogs,
     ));
@@ -42,11 +60,12 @@ pub(super) fn rows(state: &State, input: &Inputs) -> Vec<Element> {
 /// The language row: a button showing the chosen language that opens the list of every
 /// language under it while `open`. The list is a plain list in the sheet rather than a menu
 /// sheet of its own, so it scrolls with the other rows.
-fn language(open: bool, chosen: Locale) -> Vec<Element> {
+fn language(words: &Words, open: bool, chosen: Locale) -> Vec<Element> {
+    let label = words.format(&Msg::screen_language());
     let row = labelled(
-        "Language",
-        button(native(chosen))
-            .name("Language")
+        &label,
+        button(&words.format(&native(chosen)))
+            .name(&label)
             .min_width(0.0)
             .on_press(Message::Languages),
     );
@@ -55,8 +74,8 @@ fn language(open: bool, chosen: Locale) -> Vec<Element> {
             "languages",
             Locale::ALL.iter().map(|&locale| {
                 choice(
-                    "Language",
-                    native(locale),
+                    &label,
+                    &words.format(&native(locale)),
                     locale == chosen,
                     Setting::Locale(locale),
                 )
@@ -72,13 +91,13 @@ fn language(open: bool, chosen: Locale) -> Vec<Element> {
 
 /// The language's name in that language. Japanese is named in English, because no bundled font
 /// has Japanese characters, which would be drawn as the missing-character glyph.
-const fn native(locale: Locale) -> &'static str {
+fn native(locale: Locale) -> Msg {
     match locale {
-        Locale::English => "English",
-        Locale::Japanese => "Japanese",
-        Locale::French => "Français",
-        Locale::Italian => "Italiano",
-        Locale::German => "Deutsch",
-        Locale::Spanish => "Español",
+        Locale::English => Msg::screen_language_english(),
+        Locale::Japanese => Msg::screen_language_japanese(),
+        Locale::French => Msg::screen_language_french(),
+        Locale::Italian => Msg::screen_language_italian(),
+        Locale::German => Msg::screen_language_german(),
+        Locale::Spanish => Msg::screen_language_spanish(),
     }
 }

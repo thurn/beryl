@@ -8,18 +8,12 @@ mod view;
 
 use game_table::profiles::Profile;
 use game_table::table::Window;
+use game_table::words::Words;
 use kit_base::data::profiles::SlotName;
 use kit_scene::{Context, Feature, Slot};
 use kit_ui::element::Element;
 
 pub struct AnalyticsSheet;
-
-/// The prompt's title, as the owner wrote it.
-pub const TITLE: &str = "Analytics";
-/// The prompt's question, as the owner wrote it.
-pub const BODY: &str = "Is it ok if we collect anonymized crash reports and gameplay logs in \
-                        order to help with debugging? You can change this at any time in the \
-                        Settings.";
 
 #[allow(clippy::struct_excessive_bools)] // Each is one independent fact about this run.
 #[derive(Debug, Default)]
@@ -52,9 +46,11 @@ pub enum Request {
     Answer(bool),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Inputs {
     pub window: Window,
+    /// Turns the prompt's messages into text.
+    pub words: Words,
     pub layout: Layout,
 }
 
@@ -100,10 +96,10 @@ impl Feature for AnalyticsSheet {
     }
 
     fn view_key(_: &State, inputs: &Inputs) -> Inputs {
-        *inputs
+        inputs.clone()
     }
 
     fn view(_: &State, inputs: Inputs) -> Element {
-        view::analytics(inputs)
+        view::analytics(&inputs)
     }
 }

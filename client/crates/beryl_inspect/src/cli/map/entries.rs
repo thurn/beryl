@@ -114,6 +114,7 @@ fn source_lines(directory: &Path) -> Result<usize, String> {
 }
 
 pub(super) fn features() -> Vec<Entry> {
+    let words = game_table::words::Words::english();
     app_client::registered_features()
         .chain(app_client::composed_features())
         .map(|feature| {
@@ -126,7 +127,10 @@ pub(super) fn features() -> Vec<Entry> {
                         Keys::Command(id) => format!("command {id}"),
                         Keys::Commands(group) => format!("commands {group}"),
                     };
-                    format!("{keys} ({})", shortcut.label)
+                    let label = shortcut
+                        .label
+                        .text(|id| words.format(&beryl_messages::Msg::Id(id, Vec::new())));
+                    format!("{keys} ({label})")
                 })
                 .collect::<Vec<_>>()
                 .join(", ");

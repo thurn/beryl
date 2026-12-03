@@ -49,6 +49,7 @@ impl Mounted for TestingScreen {
     fn mounted_view<'a>(features: &'a mut Features, inputs: ViewInputs<'_>) -> Option<&'a Element> {
         Some(features.slot::<Self>().view(testing::Inputs {
             window: inputs.window,
+            words: inputs.hud.words.clone(),
             column: inputs.profile.screen_column(),
             filter: inputs.fields.get(testing::FILTER),
             card: inputs.fields.get(testing::CARD),
@@ -109,6 +110,7 @@ impl Mounted for PlaygroundDock {
         );
         Some(slot.view(dock::Inputs {
             window: inputs.window,
+            words: inputs.hud.words.clone(),
             at,
         }))
     }

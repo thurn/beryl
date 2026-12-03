@@ -12,7 +12,9 @@
 //! with spec moments under the title "Scenarios", filters them with a field whose placeholder
 //! is "Find a card", and names the seats "You" and "Them"; this screen uses those words.
 
+use beryl_messages::Msg;
 use beryl_protocol::protocol::Side;
+use game_table::words::Words;
 
 use super::{CARD, FILTER, Inputs, Message, State};
 use kit_base::tokens::{color, size, space, type_style};
@@ -24,18 +26,15 @@ use kit_ui::widgets::{button, field, list, primary, screen::whole_window};
 pub const RECORDINGS: &str = "recordings";
 /// The name of the playground's list: the card found, then its examples.
 pub const PLAYGROUND: &str = "playground";
-/// The words the playground's list shows for a card with no example.
-pub const NO_EXAMPLES: &str = "No examples";
-
-/// The words of the seat toggle, which is on while recordings replay from the opponent's seat:
-/// the web's name for that seat.
-pub const THEIRS: &str = "Them";
 
 /// What the flat layer shows on the screen.
 #[must_use]
 pub(super) fn testing(testing: &State, input: &Inputs) -> Element {
     let mut state = input.filter.clone();
-    "Find a card".clone_into(&mut state.placeholder);
+    input
+        .words
+        .format(&Msg::screen_find_a_card())
+        .clone_into(&mut state.placeholder);
     let query = testing.filter.to_lowercase();
     let layout = input.column;
     let filter = field(FILTER, &state).grow(1.0);
@@ -62,8 +61,10 @@ pub(super) fn testing(testing: &State, input: &Inputs) -> Element {
                 layout.map(|layout| layout.metrics.list_row),
             )
         });
-    let stories = list("Stories", stories).grow(1.0).basis(0.0);
-    let story_heading = || text("Stories").style(type_style::MENU).shrink(0.0);
+    let stories_label = input.words.format(&Msg::screen_stories());
+    let stories = list(&stories_label, stories).grow(1.0).basis(0.0);
+    let story_heading = || text(&stories_label).style(type_style::MENU).shrink(0.0);
+    let scenarios = input.words.format(&Msg::screen_scenarios());
     let show_stories = !testing.stories.is_empty();
     let rows = list(RECORDINGS, rows).grow(1.0).basis(0.0);
     if let Some(layout) = layout {
@@ -75,8 +76,8 @@ pub(super) fn testing(testing: &State, input: &Inputs) -> Element {
             .align_items(Align::Center)
             .justify_content(Justify::SpaceBetween)
             .shrink(0.0)
-            .child(text("Scenarios").style(type_style::TITLE))
-            .child(seat_toggle(testing.seat));
+            .child(text(&scenarios).style(type_style::TITLE))
+            .child(seat_toggle(&input.words, testing.seat));
         let filter = filter
             .grow(0.0)
             .height(layout.metrics.start.field)
@@ -99,9 +100,9 @@ pub(super) fn testing(testing: &State, input: &Inputs) -> Element {
         .name("header")
         .gap(space::L)
         .align_items(Align::Center)
-        .child(text("Scenarios").style(type_style::TITLE))
+        .child(text(&scenarios).style(type_style::TITLE))
         .child(filter)
-        .child(seat_toggle(testing.seat));
+        .child(seat_toggle(&input.words, testing.seat));
     whole_window(
         input.window.size,
         column()
@@ -138,25 +139,28 @@ pub(super) fn testing(testing: &State, input: &Inputs) -> Element {
 /// the examples of the card picked. Each row is at least `minimum` tall, as the list rows are.
 fn playground(testing: &State, input: &Inputs, minimum: Option<f32>) -> Element {
     let mut state = input.card.clone();
-    "Play a card".clone_into(&mut state.placeholder);
+    let words = &input.words;
+    words
+        .format(&Msg::screen_play_a_card())
+        .clone_into(&mut state.placeholder);
     let mut field = field(CARD, &state).shrink(0.0);
     field.style.align_self = Some(Align::Stretch);
     let found = (testing.found.as_deref()).map(|card| list_row(Message::Pick, card, minimum));
-    let mut notes = Vec::new();
+    let mut notes: Vec<String> = Vec::new();
     let mut examples = Vec::new();
     match &testing.examples {
         Some(Ok(card)) => {
-            notes.extend(card.missing.iter().map(String::as_str));
+            notes.extend(card.missing.iter().cloned());
             if card.examples.is_empty() {
-                notes.push(NO_EXAMPLES);
+                notes.push(words.format(&Msg::screen_no_examples()));
             }
             examples.extend(
-                (0u16..)
-                    .zip(&card.examples)
-                    .map(|(at, example)| list_row(Message::Play(at), &example.text(), minimum)),
+                (0u16..).zip(&card.examples).map(|(at, example)| {
+                    list_row(Message::Play(at), &example.text(words), minimum)
+                }),
             );
         }
-        Some(Err(why)) => notes.push(why),
+        Some(Err(why)) => notes.push(why.clone()),
         None => {}
     }
     column()
@@ -166,12 +170,16 @@ fn playground(testing: &State, input: &Inputs, minimum: Option<f32>) -> Element 
         .basis(0.0)
         .min_width(0.0)
         .min_height(0.0)
-        .child(text("Playground").style(type_style::MENU).shrink(0.0))
+        .child(
+            text(&words.format(&Msg::screen_playground()))
+                .style(type_style::MENU)
+                .shrink(0.0),
+        )
         .child(field)
         .children(
             notes
                 .into_iter()
-                .map(|note| text(note).style(type_style::BODY).color(color::TEXT_DIM)),
+                .map(|note| text(&note).style(type_style::BODY).color(color::TEXT_DIM)),
         )
         // An empty list would be a focusable box smaller than a phone's touch target.
         .children((found.is_some() || !examples.is_empty()).then(|| {
@@ -184,12 +192,13 @@ fn playground(testing: &State, input: &Inputs, minimum: Option<f32>) -> Element 
 
 /// The toggle for the seat recordings replay from: on, drawn as the primary button, while it
 /// is the opponent's.
-fn seat_toggle(seat: Side) -> Element {
+fn seat_toggle(words: &Words, seat: Side) -> Element {
     let theirs = seat == Side::Opponent;
+    let label = words.format(&Msg::screen_them());
     let (mut toggle, next) = if theirs {
-        (primary(THEIRS), Side::You)
+        (primary(&label), Side::You)
     } else {
-        (button(THEIRS), Side::Opponent)
+        (button(&label), Side::Opponent)
     };
     toggle.role = Role::Toggle;
     toggle.selected(theirs).on_press(Message::Seat(next))

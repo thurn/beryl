@@ -81,6 +81,9 @@ beryl_table = { path = "../../../engine/crates/beryl_table" }
 beryl_protocol = { path = "../../../engine/crates/beryl_protocol" }
 # The messages the agents' titles and the table errors carry.
 beryl_messages = { path = "../../../engine/crates/beryl_messages", features = ["serde"] }
+# The formatter the playground tests word the dock's text with. It replaces nothing: the
+# client already depends on it.
+beryl_words.workspace = true
 # The spool and uploader of crash reports, analytics, replays and bug reports, and the
 # player's consent. It is the workspace's own crate and replaces nothing.
 beryl_telemetry = { path = "../beryl_telemetry" }
