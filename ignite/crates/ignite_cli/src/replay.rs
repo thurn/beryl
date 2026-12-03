@@ -228,7 +228,7 @@ fn plan_for(areas: &[String], checks: &[GateCheck], gate: &Budget) -> GatePlan {
         unbuilt: &no_builds,
         landing: None,
         deleted_inputs: &BTreeSet::new(),
-        recent_product_catches: &BTreeSet::new(),
+        recent_product_catches: &[],
         paid: &paid,
         billions_per_cpu_second: BILLIONS_PER_CPU_SECOND,
     };

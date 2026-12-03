@@ -1415,5 +1415,10 @@
     "label": "Reopening a closed ticket drops its assignee, and upkeep clears the assignee of any reopened ticket that still has one, so a reverted landing reopened by hand is offered to the pool at once instead of waiting, unclaimable, for a person to notice",
     "metric": "bead.lead-minutes",
     "expect": "down"
+  },
+  {
+    "label": "The landing gate runs one check of each close that recently recorded a product catch in the change's areas, not every check the close stamped, and ignores closes that stamped several families. A one-line game_hud change had run 59 such interface checks from 24 closes outside the gate's budget",
+    "metric": "bead.lead-minutes",
+    "expect": "down"
   }
 ]

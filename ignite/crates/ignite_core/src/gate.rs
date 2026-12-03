@@ -5,8 +5,12 @@
 //!
 //! - The always set (checks in a family marked `always = true`) is looked up or run on every
 //!   landing, outside the threshold and the budget.
-//! - A check whose own file the change edits, whose input was deleted, or that recently caught
-//!   a product bug in one of the change's areas, runs outside the budget.
+//! - A check whose own file the change edits, or whose input was deleted, runs outside the
+//!   budget. So does one check of each close that recently recorded a product bug caught in one
+//!   of the change's areas: every check of a close failed on the same first bad commit, so one
+//!   of them catches that defect again. The one is a member that already runs for another
+//!   reason when there is one, else a cached member, else the cheapest. The close's other checks
+//!   are scored like any other.
 //! - A check with an open regression ticket is left out and reported as known to fail, unless
 //!   the ticket being landed is that regression's, in which case it must run, outside the
 //!   budget. This holds in the always set and for deleted inputs too, unless the change edits
@@ -96,8 +100,9 @@ pub struct GateInput<'a> {
     pub landing: Option<&'a TicketId>,
     /// Checks with a declared or recorded input deleted by this change.
     pub deleted_inputs: &'a BTreeSet<CheckName>,
-    /// Checks with a recent product catch in an area this change touches.
-    pub recent_product_catches: &'a BTreeSet<CheckName>,
+    /// The recent product catches in an area this change touches, one set of checks for each
+    /// regression close that recorded them. One check of each set must run.
+    pub recent_product_catches: &'a [BTreeSet<CheckName>],
     /// The checks an earlier gate of the same change chose by score. The budget belongs
     /// to the change, not to each gate: such a check, when cached, still counts against it.
     pub paid: &'a BTreeSet<CheckName>,
@@ -216,6 +221,8 @@ pub fn plan(input: &GateInput<'_>, budget: &Budget) -> GatePlan {
     let mut scored: Vec<&GateCheck> = Vec::new();
     let mut must_run: Vec<(&GateCheck, Why)> = Vec::new();
     let mut always: Vec<&GateCheck> = Vec::new();
+    // Checks of a recent close that nothing else forces: one per close runs, the rest are scored.
+    let mut recent: Vec<&GateCheck> = Vec::new();
     for check in checks {
         // A check that already fails at the tip is known to fail even in the always set: the
         // set exists so that no landing produces a tip that fails it, and this tip already does.
@@ -236,7 +243,19 @@ pub fn plan(input: &GateInput<'_>, budget: &Budget) -> GatePlan {
                 plan.known_failing
                     .push((check.check.clone(), ticket.clone()));
             }
-        } else if input.recent_product_catches.contains(&check.check) {
+        } else if input
+            .recent_product_catches
+            .iter()
+            .any(|close| close.contains(&check.check))
+        {
+            recent.push(check);
+        } else {
+            scored.push(check);
+        }
+    }
+    let chosen = one_per_close(input, &always, &must_run, &recent);
+    for check in recent {
+        if chosen.contains(&check.check) {
             must_run.push((check, Why::RecentProductCatch));
         } else {
             scored.push(check);
@@ -287,6 +306,52 @@ pub fn plan(input: &GateInput<'_>, budget: &Budget) -> GatePlan {
         &mut plan,
     );
     plan
+}
+
+/// The checks of `recent` that must run so that each recent close in
+/// [`GateInput::recent_product_catches`] has one check in the gate. A close with a member in
+/// `always` or `must_run` needs none. Otherwise the close's member in `recent` that another
+/// close already chose runs, else a cached one, since it costs nothing, else its cheapest, by
+/// name among equals. A close none of whose
+/// checks this change lists needs none.
+///
+/// Before 2026-12-03 every check of a close ran. Closes that record a fix stamp each check filed
+/// on the ticket, and an interface regression is filed for each phone layout it breaks, so one
+/// close of a toolkit fix stamped 46 interface checks, and every later change to the client ran
+/// all of them, outside the budget, for 14 days. On 2026-12-03 a one-line change to `game_hud`
+/// ran 59 such checks from 24 closes.
+fn one_per_close(
+    input: &GateInput<'_>,
+    always: &[&GateCheck],
+    must_run: &[(&GateCheck, Why)],
+    recent: &[&GateCheck],
+) -> BTreeSet<CheckName> {
+    let forced: BTreeSet<&CheckName> = always
+        .iter()
+        .map(|check| &check.check)
+        .chain(must_run.iter().map(|(check, _)| &check.check))
+        .collect();
+    let mut chosen = BTreeSet::new();
+    for close in input.recent_product_catches {
+        if close.iter().any(|check| forced.contains(check)) {
+            continue;
+        }
+        let best = recent
+            .iter()
+            .filter(|check| close.contains(&check.check))
+            .min_by(|a, b| {
+                let again = |check: &GateCheck| chosen.contains(&check.check);
+                again(b)
+                    .cmp(&again(a))
+                    .then(b.cached.cmp(&a.cached))
+                    .then(cost(input, a).total_cmp(&cost(input, b)))
+                    .then(a.check.cmp(&b.check))
+            });
+        if let Some(best) = best {
+            chosen.insert(best.check.clone());
+        }
+    }
+    chosen
 }
 
 /// The start-ups of the families of `checks` that are not in `started` yet, in billions of

@@ -22,7 +22,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::config::Rules;
-use crate::ids::{CheckName, Commit};
+use crate::ids::{CheckName, Commit, TicketId};
 use crate::inputs::{self, CrateGraph};
 use crate::protocol::hub::{AreaStats, CheckFix, CheckStatsReply, FixOutcome};
 use crate::time::Timestamp;
@@ -74,6 +74,8 @@ pub fn effective_cost_cpu_s(cpu_s: f64, wall_s: f64, shared_by: u32) -> f64 {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProductCatch {
     pub check: CheckName,
+    /// The regression or flaky ticket whose close recorded the catch.
+    pub ticket: TicketId,
     pub at: Timestamp,
     /// An empty string represents an unknown area and contributes only to the family rate.
     pub areas: Vec<String>,
@@ -84,7 +86,10 @@ pub struct ProductCatch {
 ///
 /// Checks in `[rules] budgets` families are excluded: their fixes touch product code only to
 /// bring a measured cost back under a limit, not to fix a defect a player or caller could see,
-/// matching `upkeep::unproven_holds`.
+/// matching `upkeep::unproven_holds`. So is every check of a close that stamped more than one
+/// family, as in [`proven_checks`]: on 2026-11-22 the close of an Ignite fix (AW6JE) stamped 85
+/// checks in 12 families as product catches, and each of them was then forced into every
+/// landing that touched its areas for 14 days.
 pub fn product_catches(
     fixes: Vec<CheckFix>,
     rules: &Rules,
@@ -94,6 +99,7 @@ pub fn product_catches(
 ) -> Vec<ProductCatch> {
     let mut fixes = fixes;
     fixes.sort_unstable_by_key(|fix| std::cmp::Reverse(fix.at));
+    let single = single_family_closes(&fixes);
     let mut seen = BTreeSet::new();
     let mut by_commit = BTreeMap::<Commit, Vec<String>>::new();
     fixes
@@ -102,6 +108,7 @@ pub fn product_catches(
             fix.outcome == FixOutcome::Product
                 && fix.at <= now
                 && !rules.is_budget(fix.check.as_str())
+                && single.contains(&(fix.ticket.clone(), fix.at))
         })
         .filter_map(|fix| {
             let areas = if let Some(commit) = fix.first_bad {
@@ -124,6 +131,7 @@ pub fn product_catches(
             };
             Some(ProductCatch {
                 check: fix.check,
+                ticket: fix.ticket,
                 at: fix.at,
                 areas: if areas.is_empty() {
                     vec![String::new()]
@@ -140,8 +148,21 @@ pub fn product_catches(
 /// `(ticket, at)` is ignored, because a fix for one check on a multi-family or reopened ticket
 /// otherwise stamps every unrelated co-filed check as having caught a product defect.
 pub fn proven_checks(fixes: &[CheckFix], rules: &Rules) -> BTreeSet<CheckName> {
-    let mut families_by_close: BTreeMap<(&crate::ids::TicketId, Timestamp), BTreeSet<&str>> =
-        BTreeMap::new();
+    let single = single_family_closes(fixes);
+    fixes
+        .iter()
+        .filter(|fix| {
+            fix.outcome == FixOutcome::Product
+                && !rules.is_budget(fix.check.as_str())
+                && single.contains(&(fix.ticket.clone(), fix.at))
+        })
+        .map(|fix| fix.check.clone())
+        .collect()
+}
+
+/// The closes, each a `(ticket, at)`, whose product outcomes all name checks of one family.
+fn single_family_closes(fixes: &[CheckFix]) -> BTreeSet<(TicketId, Timestamp)> {
+    let mut families_by_close: BTreeMap<(&TicketId, Timestamp), BTreeSet<&str>> = BTreeMap::new();
     for fix in fixes {
         if fix.outcome == FixOutcome::Product {
             families_by_close
@@ -150,16 +171,10 @@ pub fn proven_checks(fixes: &[CheckFix], rules: &Rules) -> BTreeSet<CheckName> {
                 .insert(fix.check.family());
         }
     }
-    fixes
-        .iter()
-        .filter(|fix| {
-            fix.outcome == FixOutcome::Product
-                && !rules.is_budget(fix.check.as_str())
-                && families_by_close
-                    .get(&(&fix.ticket, fix.at))
-                    .is_some_and(|families| families.len() == 1)
-        })
-        .map(|fix| fix.check.clone())
+    families_by_close
+        .into_iter()
+        .filter(|(_, families)| families.len() == 1)
+        .map(|((ticket, at), _)| (ticket.clone(), at))
         .collect()
 }
 
@@ -460,9 +475,10 @@ mod tests {
     #[test]
     fn product_catches_excludes_budget_families() {
         let now = Timestamp::parse("2026-11-27T05:00:00Z").unwrap();
-        let make = |check: &str| CheckFix {
+        // Separate tickets, since one close that stamped both families would count for neither.
+        let make = |check: &str, ticket: &str| CheckFix {
             check: CheckName::new(check).unwrap(),
-            ticket: crate::ids::TicketId::new("T1").unwrap(),
+            ticket: crate::ids::TicketId::new(ticket).unwrap(),
             at: now,
             outcome: FixOutcome::Product,
             source: crate::protocol::hub::FixSource::Regression,
@@ -474,7 +490,7 @@ mod tests {
             ..Rules::default()
         };
         let catches = product_catches(
-            vec![make("counts:family/costs"), make("rust:a::b")],
+            vec![make("counts:family/costs", "T1"), make("rust:a::b", "T2")],
             &rules,
             &CrateGraph::default(),
             &crate::fakes::FakeGit::default(),
@@ -482,6 +498,51 @@ mod tests {
         );
         assert_eq!(catches.len(), 1);
         assert_eq!(catches[0].check.as_str(), "rust:a::b");
+    }
+
+    #[test]
+    fn product_catches_ignore_closes_that_stamped_several_families() {
+        let t1 = Timestamp::parse("2026-11-27T05:00:00Z").unwrap();
+        let t2 = Timestamp::parse("2026-11-27T06:00:00Z").unwrap();
+        let make = |check: &str, ticket: &str, at: Timestamp| CheckFix {
+            check: CheckName::new(check).unwrap(),
+            ticket: crate::ids::TicketId::new(ticket).unwrap(),
+            at,
+            outcome: FixOutcome::Product,
+            source: crate::protocol::hub::FixSource::Regression,
+            first_bad: None,
+            fixing_commit: None,
+        };
+        let fixes = vec![
+            make("client-interface:story/a", "T1", t1),
+            make("client-interface:story/b", "T1", t1),
+            // An Ignite fix whose close stamped checks of three families.
+            make("app:smoke", "T2", t1),
+            make("b3d-clippy:clippy", "T2", t1),
+            make("rust:a::b", "T2", t1),
+            // The same ticket's later close of one family counts.
+            make("rust:a::b", "T2", t2),
+        ];
+        let catches = product_catches(
+            fixes,
+            &Rules::default(),
+            &CrateGraph::default(),
+            &crate::fakes::FakeGit::default(),
+            t2,
+        );
+        let mut found: Vec<(&str, &str)> = catches
+            .iter()
+            .map(|c| (c.ticket.as_str(), c.check.as_str()))
+            .collect();
+        found.sort_unstable();
+        assert_eq!(
+            found,
+            [
+                ("T1", "client-interface:story/a"),
+                ("T1", "client-interface:story/b"),
+                ("T2", "rust:a::b"),
+            ]
+        );
     }
 
     #[test]

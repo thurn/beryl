@@ -69,7 +69,7 @@ fn plan_landing(
         unbuilt,
         landing,
         deleted_inputs: &BTreeSet::new(),
-        recent_product_catches: &BTreeSet::new(),
+        recent_product_catches: &[],
         paid: &paid,
         billions_per_cpu_second: BILLIONS_PER_CPU_SECOND,
     };
@@ -102,7 +102,7 @@ fn a_deleted_input_forces_a_fresh_run_even_with_a_cold_product() {
             unbuilt: &unbuilt("deps"),
             landing: None,
             deleted_inputs: &deleted_inputs,
-            recent_product_catches: &BTreeSet::new(),
+            recent_product_catches: &[],
             paid: &BTreeSet::new(),
             billions_per_cpu_second: BILLIONS_PER_CPU_SECOND,
         },
@@ -127,7 +127,7 @@ fn a_deleted_input_does_not_force_a_check_with_an_open_regression() {
             unbuilt: &none(),
             landing: Some(&TicketId::new("other.1").unwrap()),
             deleted_inputs: &deleted_inputs,
-            recent_product_catches: &BTreeSet::new(),
+            recent_product_catches: &[],
             paid: &BTreeSet::new(),
             billions_per_cpu_second: BILLIONS_PER_CPU_SECOND,
         },
@@ -475,7 +475,7 @@ fn checks_an_earlier_gate_of_the_change_chose_still_count_when_cached() {
         unbuilt: &unbuilt,
         landing: None,
         deleted_inputs: &BTreeSet::new(),
-        recent_product_catches: &BTreeSet::new(),
+        recent_product_catches: &[],
         paid: &paid,
         billions_per_cpu_second: BILLIONS_PER_CPU_SECOND,
     };
@@ -519,7 +519,7 @@ fn a_cached_check_is_answered_when_earlier_charges_passed_the_budget() {
         unbuilt: &unbuilt,
         landing: None,
         deleted_inputs: &BTreeSet::new(),
-        recent_product_catches: &BTreeSet::new(),
+        recent_product_catches: &[],
         paid: &paid,
         billions_per_cpu_second: BILLIONS_PER_CPU_SECOND,
     };
@@ -527,4 +527,61 @@ fn a_cached_check_is_answered_when_earlier_charges_passed_the_budget() {
     assert_eq!(names(&plan.cached), ["a:paid", "tests:free"], "{plan:?}");
     assert!(plan.run.is_empty(), "{plan:?}");
     assert_eq!(left_names(&plan.past_budget), ["tests:new"]);
+}
+
+#[test]
+fn one_check_of_each_recent_close_runs_and_the_rest_are_scored() {
+    // Each close stamped checks that failed on the same first bad commit, such as one
+    // interface story at several phone layouts.
+    let edited = GateCheck {
+        edited: true,
+        ..check("ui:edited", 0, 50, 0.0, 5.0)
+    };
+    let cached = GateCheck {
+        cached: true,
+        ..check("ui:cached", 0, 50, 0.0, 50.0)
+    };
+    let checks = [
+        check("ui:phone-a", 0, 50, 0.0, 30.0),
+        check("ui:phone-b", 0, 50, 0.0, 10.0),
+        check("ui:phone-c", 0, 50, 0.0, 20.0),
+        check("ui:phone-d", 0, 50, 0.0, 1.0),
+        edited,
+        cached,
+    ];
+    let set = |members: &[&str]| members.iter().map(|m| name(m)).collect::<BTreeSet<_>>();
+    let closes = [
+        // The cheapest member runs.
+        set(&["ui:phone-a", "ui:phone-b", "ui:phone-c"]),
+        // A member the change edits already runs, so nothing more does.
+        set(&["ui:phone-c", "ui:edited"]),
+        // A cached member costs nothing, so it is answered from the cache.
+        set(&["ui:cached", "ui:phone-d"]),
+        // A member another close chose already runs.
+        set(&["ui:phone-a", "ui:phone-b"]),
+        // A close none of whose checks this change lists needs none.
+        set(&["ui:gone"]),
+    ];
+    let plan = plan(
+        &GateInput {
+            areas: &[AREA.to_owned()],
+            checks: &checks,
+            unbuilt: &none(),
+            landing: None,
+            deleted_inputs: &BTreeSet::new(),
+            recent_product_catches: &closes,
+            paid: &BTreeSet::new(),
+            billions_per_cpu_second: BILLIONS_PER_CPU_SECOND,
+        },
+        &gate(0.5, 0.0),
+    );
+
+    assert_eq!(names(&plan.run), ["ui:edited", "ui:phone-b"]);
+    assert_eq!(plan.run[1].why, Why::RecentProductCatch);
+    assert_eq!(names(&plan.cached), ["ui:cached"]);
+    assert_eq!(plan.cached[0].why, Why::RecentProductCatch);
+    assert_eq!(
+        left_names(&plan.tip),
+        ["ui:phone-a", "ui:phone-c", "ui:phone-d"]
+    );
 }

@@ -12,6 +12,7 @@ use ignite_core::inputs::{self, CrateGraph};
 use ignite_core::manifest::{Family, Kind};
 use ignite_core::protocol::hub::{CachedResult, CheckState, CheckStats, CheckStatsReply};
 use ignite_core::score::{self, AreaRecord, Cost, ProductCatch};
+use ignite_core::time::Timestamp;
 
 use super::{Checks, OpenTree, Prepared};
 use crate::server::Context;
@@ -50,7 +51,11 @@ pub(crate) fn areas(changed: &[String], graph: &CrateGraph) -> Vec<String> {
 pub(super) struct GateCatches {
     pub areas: Vec<String>,
     pub records: Vec<ProductCatch>,
+    /// Every check of [`GateCatches::closes`], whose families the gate lists.
     pub recent: BTreeSet<CheckName>,
+    /// The recent product catches in the change's areas, one set of checks per close that
+    /// recorded them. The gate runs one check of each.
+    pub closes: Vec<BTreeSet<CheckName>>,
     pub regressions: BTreeMap<CheckName, TicketId>,
 }
 
@@ -65,15 +70,23 @@ impl GateCatches {
         let now = ctx.clock.now();
         let records = product_catches(checks, ctx, tree);
         let regressions = super::verbs::open_regressions(ctx);
-        let recent = records
+        let mut by_close = BTreeMap::<(&TicketId, Timestamp), BTreeSet<CheckName>>::new();
+        for catch in records
             .iter()
             .filter(|catch| catch.applies(&areas, now) && !regressions.contains_key(&catch.check))
-            .map(|catch| catch.check.clone())
-            .collect();
+        {
+            by_close
+                .entry((&catch.ticket, catch.at))
+                .or_default()
+                .insert(catch.check.clone());
+        }
+        let closes: Vec<BTreeSet<CheckName>> = by_close.into_values().collect();
+        let recent = closes.iter().flatten().cloned().collect();
         Self {
             areas,
             records,
             recent,
+            closes,
             regressions,
         }
     }
@@ -121,7 +134,7 @@ pub(crate) struct GateView {
     product_scored: BTreeSet<String>,
     /// The ticket being landed, whose own regression's check must run in this gate.
     pub landing: Option<TicketId>,
-    pub recent_product_catches: BTreeSet<CheckName>,
+    pub recent_product_catches: Vec<BTreeSet<CheckName>>,
     deleted_inputs: BTreeSet<CheckName>,
     /// Build products the tree has never built.
     pub unbuilt: BTreeSet<String>,
@@ -200,7 +213,7 @@ impl GateView {
                 .map(|reply| reply.family.clone())
                 .collect(),
             landing: landing.cloned(),
-            recent_product_catches: catches.recent,
+            recent_product_catches: catches.closes,
             deleted_inputs,
             unbuilt: BTreeSet::new(),
             rate: ClassRates::default().land(),
