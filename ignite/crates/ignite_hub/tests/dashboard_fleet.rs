@@ -446,6 +446,41 @@ fn the_home_page_shows_attention_cards_above_active() {
     assert!(section.contains("pinned to plan9"));
 }
 
+/// A ticket held for over a day by a session that is still running commands is shown as one
+/// card, since upkeep neither files a ticket for it nor releases it. A claim just as old whose
+/// worker has gone quiet is upkeep's to release, so it gets no card.
+#[test]
+fn a_day_long_claim_by_an_active_session_is_one_attention_card() {
+    let conn = seeded();
+    conn.execute_batch(
+        "INSERT INTO tickets (id, title, type, status, labels, notes, assignee, session, machine,
+                              tree, claimed_at, created_at, updated_at, created_by, version) VALUES
+           ('h1', 'Long landing', 'task', 'in_progress', '[]', '', 'cli-claude-busy',
+            'cli-claude-busy', 'm-j', 'tree-04', '2026-11-16T10:00:00.000Z',
+            '2026-11-16T00:00:00.000Z', '2026-11-16T00:00:00.000Z', 'x', 1),
+           ('h2', 'Quiet hold', 'task', 'in_progress', '[]', '', 'cli-claude-quiet',
+            'cli-claude-quiet', 'm-j', 'tree-05', '2026-11-16T10:00:00.000Z',
+            '2026-11-16T00:00:00.000Z', '2026-11-16T00:00:00.000Z', 'x', 1);
+         INSERT INTO workers (machine, session, app, role, state, ticket, command, command_since,
+                              command_running, last_running_at) VALUES
+           ('m-j', 'cli-claude-busy', 'claude', 'worker', 'working', 'h1', 'land',
+            '2026-11-17T11:50:00.000Z', 1, '2026-11-17T11:59:00.000Z'),
+           ('m-j', 'cli-claude-quiet', 'claude', 'worker', 'working', 'h2', 'land',
+            '2026-11-16T11:00:00.000Z', 0, '2026-11-16T11:00:00.000Z');",
+    )
+    .unwrap();
+    let body = page(&conn, "/");
+    let start = body.find("id=\"attention\"").expect("an attention section");
+    let section = body[start..].split("</section>").next().unwrap();
+    assert_eq!(section.matches("session active").count(), 1, "{section}");
+    assert!(
+        section.contains("in progress for 26 hours, session active"),
+        "{section}"
+    );
+    assert!(section.contains("href=\"/h1\""), "{section}");
+    assert!(!section.contains("href=\"/h2\""), "{section}");
+}
+
 #[test]
 fn a_reporting_cli_pool_can_start_workers_for_a_regression() {
     let mut conn = seeded();

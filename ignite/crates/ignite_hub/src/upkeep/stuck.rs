@@ -14,8 +14,10 @@
 //!   does not count as ready. An epic with a ticket still `pending_approval` is
 //!   waiting for a person, not stuck;
 //! - a loop of tickets that wait on one another and are under no epic;
-//! - a ticket held in progress too long, which is reported for the justiciar to look at
-//!   ([`held`], in `stuck_held.rs`).
+//!
+//! A ticket held in progress too long is not reported: [`release_held`] gives back stale
+//! claims, and the dashboard shows long claims by active sessions ([`held`], in
+//! `stuck_held.rs`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -42,8 +44,7 @@ mod held;
 #[path = "stuck_incomplete.rs"]
 mod incomplete;
 
-pub use held::{ACTIVE_HELD_SECONDS, HELD_REFILE_COOLDOWN_SECONDS, HELD_SECONDS, STOPPED_SECONDS};
-use held::{file_held, find_held};
+pub use held::{ACTIVE_HELD_SECONDS, HELD_SECONDS, STOPPED_SECONDS, active_held, release_held};
 
 pub use incomplete::{ROUND_LIMIT, incomplete};
 
@@ -228,10 +229,9 @@ fn unrunnable_filing(report: &TipWaiting, listed: &str) -> Filing {
     }
 }
 
-/// Files one ticket for each epic whose open tickets are all blocked, one for each loop of
-/// tickets under no epic that wait on one another, and one for each ticket held in progress too
-/// long (see [`held`]). Of nested stuck epics, only the innermost is reported, since the outer
-/// one waits on it.
+/// Files one ticket for each epic whose open tickets are all blocked, and one for each loop of
+/// tickets under no epic that wait on one another. Of nested stuck epics, only the innermost is
+/// reported, since the outer one waits on it.
 pub fn stuck_epics(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
     let graph = tickets::graph(conn, false, now)?;
     let stranded = super::machines::unassignable(conn)?.into_iter().collect();
@@ -240,26 +240,23 @@ pub fn stuck_epics(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> 
         .map(|(epic, lines)| epic_filing(&epic, &lines))
         .collect();
     filings.extend(find_cycles(&graph).iter().map(|cycle| cycle_filing(cycle)));
-    let held = find_held(conn, &graph, now)?;
     let mut filed = Vec::with_capacity(filings.len());
     for filing in &filings {
         filed.push(filing::file(conn, UPKEEP, filing, now)?);
-    }
-    for held in &held {
-        filed.extend(file_held(conn, held, now)?);
     }
     Ok(filed)
 }
 
 /// What the ticket graph shows stuck now, named as the subjects of the signatures
-/// [`stuck_epics`] files under, so [`super::clearing`] can tell which of those faults cleared.
+/// [`stuck_epics`] files under, and the stale claims that upkeep reported under `held` before
+/// it released them itself, so [`super::clearing`] can tell which of those faults cleared.
 pub(super) struct StuckNow {
     pub epics: BTreeSet<String>,
     pub cycles: BTreeSet<String>,
     pub held: BTreeSet<String>,
 }
 
-/// The epics, loops and held tickets [`stuck_epics`] would file for at `now`.
+/// The stuck epics and loops, and the stale claims [`release_held`] gives back, at `now`.
 pub(super) fn stuck_now(conn: &Connection, now: Timestamp) -> Result<StuckNow> {
     let graph = tickets::graph(conn, false, now)?;
     let stranded = super::machines::unassignable(conn)?.into_iter().collect();
@@ -272,10 +269,7 @@ pub(super) fn stuck_now(conn: &Connection, now: Timestamp) -> Result<StuckNow> {
             .iter()
             .map(|cycle| cycle.join(", "))
             .collect(),
-        held: find_held(conn, &graph, now)?
-            .into_iter()
-            .map(|held| held.ticket)
-            .collect(),
+        held: held::stale_now(conn, now)?,
     })
 }
 

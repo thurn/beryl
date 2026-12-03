@@ -327,22 +327,37 @@ fn a_held_ticket_report_closes_once_the_ticket_is_released() {
         params![work[0], clock.now().to_string()],
     )
     .unwrap();
+    // Upkeep no longer reports a ticket held too long, but a report filed under that signature
+    // before must still close by itself once the claim is released.
+    let legacy = Filing {
+        signature: Signature::of_subject(&work[0], "held"),
+        evidence: "inactive:legacy".to_owned(),
+        fields: TicketFields {
+            title: Some(format!("Ticket {} has been in progress for 7 hours", work[0])),
+            body: Some("Find out why, and release, split or finish the ticket.".to_owned()),
+            ticket_type: Some(TicketType::Task),
+            priority: Some(1),
+            labels: Some(vec!["justiciar".to_owned()]),
+            ..TicketFields::default()
+        },
+        deps: Vec::new(),
+        released: false,
+    };
+    let held = filing::file(&mut conn, UPKEEP, &legacy, clock.now())
+        .unwrap()
+        .ticket;
+    // The claim names no machine, so once it is stale the hub releases it itself.
     clock.advance(stuck::HELD_SECONDS + 60.0);
     let report = upkeep.pass(&mut conn, clock.now()).unwrap();
-    assert_eq!(report.tickets_filed.len(), 1);
-    let held = report.tickets_filed[0].clone();
-    conn.execute(
-        "UPDATE tickets SET status = 'closed' WHERE id = ?1",
-        [&work[0]],
-    )
-    .unwrap();
+    assert!(report.tickets_filed.is_empty(), "{report:?}");
+    assert_eq!(report.released_claims, [work[0].clone()]);
     assert_eq!(
         passes(&mut conn, &mut upkeep, &clock, 2.0 * HOLD_SECONDS),
         vec![held.clone()]
     );
     let reason = ticket(&conn, &held).close_reason.unwrap();
     assert!(
-        reason.contains(&format!("ticket {} is closed", work[0])),
+        reason.contains(&format!("ticket {} is no longer in progress", work[0])),
         "{reason}"
     );
 }

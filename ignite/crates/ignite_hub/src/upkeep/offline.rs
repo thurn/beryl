@@ -14,7 +14,7 @@
 //! heartbeat ever ends that claim, and the stall rule covers only Ignite's own workers, so
 //! without this step the ticket would count against its epic's allocation for good.
 
-use rusqlite::{Connection, TransactionBehavior};
+use rusqlite::{Connection, Transaction, TransactionBehavior};
 use serde_json::Value;
 
 use ignite_core::ids::{MachineId, SessionId, TreeId};
@@ -71,51 +71,89 @@ pub fn release_claims(conn: &mut Connection, now: Timestamp) -> Result<Vec<Strin
              Any unsaved work stays in that machine's tree{tree}, and in its saved work on \
              the remote if any was pushed. The ticket is back in the queue."
         );
-        let ops = vec![
-            Operation::Update {
-                id: id.clone(),
-                set: Some(TicketFields {
-                    status: Some(Status::Open),
-                    assignee: Some(None),
-                    ..TicketFields::default()
-                }),
-                add_labels: Vec::new(),
-                remove_labels: Vec::new(),
-                set_meta: record
-                    .into_iter()
-                    .map(|record| (RELEASED_OFFLINE_KEY.to_owned(), record))
-                    .collect(),
-                unset_meta: Vec::new(),
-            },
-            Operation::Comment {
-                id: id.clone(),
-                text,
-            },
-        ];
-        let request = BatchRequest {
-            preconditions: vec![Precondition::Assignee {
-                id: id
-                    .parse()
-                    .map_err(|e| StoreError::Invalid(format!("{e}")))?,
-                assignee: Some(assignee.clone()),
-            }],
-            ops,
+        let claim = Claim {
+            id: &id,
+            assignee: Some(&assignee),
+            machine: Some(&machine),
+            record,
+            text,
         };
-        match batch::apply_in(&mut tx, &request, ACTOR, super::filing::UPKEEP.machine, now)? {
-            BatchOutcome::Applied(_) => {}
-            BatchOutcome::Conflict(_) => continue,
+        if give_back(&mut tx, claim, now)? {
+            released.push(id);
         }
-        let cleared = ["session", "tree", "machine", "claimed_at", "provider"]
-            .map(|column| (column, Value::Null));
-        set_columns(&tx, &id, ACTOR, &cleared, now)?;
+    }
+    tx.commit()?;
+    Ok(released)
+}
+
+/// A claim for [`give_back`] to release.
+pub(super) struct Claim<'a> {
+    pub id: &'a str,
+    /// The assignee the ticket must still have, so that a claim taken meanwhile is left alone.
+    pub assignee: Option<&'a str>,
+    /// The machine whose worker row for the ticket goes back to idle.
+    pub machine: Option<&'a str>,
+    /// A [`ReleasedOffline`] record, for a claim its session may take back when it returns.
+    pub record: Option<Value>,
+    /// The comment that says why the hub released the claim.
+    pub text: String,
+}
+
+/// Returns `claim`'s ticket to the queue inside `tx`: status `open`, no assignee, session,
+/// tree, machine or provider, and a comment. Returns false, changing nothing, when the ticket's
+/// assignee changed since it was read.
+pub(super) fn give_back(tx: &mut Transaction, claim: Claim, now: Timestamp) -> Result<bool> {
+    let Claim {
+        id,
+        assignee,
+        machine,
+        record,
+        text,
+    } = claim;
+    let ops = vec![
+        Operation::Update {
+            id: id.to_owned(),
+            set: Some(TicketFields {
+                status: Some(Status::Open),
+                assignee: Some(None),
+                ..TicketFields::default()
+            }),
+            add_labels: Vec::new(),
+            remove_labels: Vec::new(),
+            set_meta: record
+                .into_iter()
+                .map(|record| (RELEASED_OFFLINE_KEY.to_owned(), record))
+                .collect(),
+            unset_meta: Vec::new(),
+        },
+        Operation::Comment {
+            id: id.to_owned(),
+            text,
+        },
+    ];
+    let request = BatchRequest {
+        preconditions: vec![Precondition::Assignee {
+            id: id
+                .parse()
+                .map_err(|e| StoreError::Invalid(format!("{e}")))?,
+            assignee: assignee.map(str::to_owned),
+        }],
+        ops,
+    };
+    match batch::apply_in(tx, &request, ACTOR, super::filing::UPKEEP.machine, now)? {
+        BatchOutcome::Applied(_) => {}
+        BatchOutcome::Conflict(_) => return Ok(false),
+    }
+    let cleared = ["session", "tree", "machine", "claimed_at", "provider"]
+        .map(|column| (column, Value::Null));
+    set_columns(tx, id, ACTOR, &cleared, now)?;
+    if let Some(machine) = machine {
         tx.execute(
             "UPDATE workers SET ticket = NULL, state = 'idle' WHERE machine = ?1 AND ticket = ?2",
             rusqlite::params![machine, id],
         )?;
-        released.push(id);
     }
-    tx.commit()?;
-    Ok(released)
+    Ok(true)
 }
 
 /// The [`ReleasedOffline`] record of a claim released at `now`, as ticket metadata. A claim

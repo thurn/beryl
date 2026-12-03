@@ -11,6 +11,9 @@
 //! - files remedies for test-only regression fixes and flakes, and switches off ordinary
 //!   checks that fail for those reasons ([`invalid_checks`], [`flaky`]);
 //! - files a P1 ticket for an epic in which nothing can start ([`stuck`]);
+//! - gives back a claim whose session stopped, went idle or has been inactive for six hours,
+//!   by asking its daemon to stop the session or, failing that, releasing it at the hub
+//!   ([`stuck::release_held`]);
 //! - files a P0 ticket for a person when a machine that is not off stops reporting for half
 //!   an hour ([`silent`]);
 //! - files justiciar tickets for sustained machine resource stalls ([`resource_stalls`]);
@@ -142,8 +145,9 @@ pub const PASS_SECONDS: u64 = 60;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UpkeepReport {
     pub lapsed_reservations: u32,
-    /// Tickets whose claim was released because their machine went offline, or because no
-    /// Ignite session or machine held them.
+    /// Tickets whose claim the hub released: their machine went offline, no Ignite session or
+    /// machine held them, or their session stopped or went idle and its daemon did not release
+    /// them when asked.
     pub released_claims: Vec<String>,
     /// Tickets created or commented on.
     pub tickets_filed: Vec<String>,
@@ -270,6 +274,9 @@ impl Upkeep {
         );
         keep(silent::machines_silent(conn, now).map(|filed| note(&mut report, filed)));
         keep(stuck::stuck_epics(conn, now).map(|filed| note(&mut report, filed)));
+        keep(stuck::release_held(conn, now).map(|released| {
+            report.released_claims.extend(released);
+        }));
         keep(freeze::pass(conn, &self.rules, now).map(|freeze| {
             if freeze.lifted {
                 report.landings_frozen = Some(false);

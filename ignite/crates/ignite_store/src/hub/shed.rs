@@ -1,8 +1,12 @@
 //! Orders to shed build tickets and to stop one worker, waiting for their machine's next
-//! heartbeat, and the record of each in the fleet's recent changes (see
+//! heartbeat, the record of each in the fleet's recent changes, and the stops upkeep asked for
+//! on tickets held too long (see
 //! `ignite_core::protocol::hub::shed` and `ignite_core::protocol::hub::stop`).
 
+use std::collections::BTreeSet;
+
 use rusqlite::{Connection, params};
+use serde::{Deserialize, Serialize};
 
 use ignite_core::protocol::hub::shed::ShedOrder;
 use ignite_core::protocol::hub::stop::StopOrder;
@@ -52,6 +56,46 @@ pub fn take_stops(conn: &Connection, machine: &str) -> Result<Vec<StopOrder>> {
         conn.execute("DELETE FROM meta WHERE key = ?1", [&key])?;
     }
     Ok(orders)
+}
+
+fn upkeep_stop_key(ticket: &str) -> String {
+    format!("upkeep_stop:{ticket}")
+}
+
+/// When upkeep asked a daemon to stop the session holding a ticket, and which claim it asked
+/// about, named by the claim's `claimed_at`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpkeepStop {
+    pub claimed_at: Timestamp,
+    pub at: Timestamp,
+}
+
+/// Records that upkeep asked for `ticket`'s session to be stopped, replacing an earlier record.
+pub fn record_upkeep_stop(conn: &Connection, ticket: &str, stop: &UpkeepStop) -> Result<()> {
+    meta::put(conn, &upkeep_stop_key(ticket), stop)
+}
+
+/// The stop upkeep last asked for on `ticket`, if any.
+pub fn upkeep_stop(conn: &Connection, ticket: &str) -> Result<Option<UpkeepStop>> {
+    meta::get(conn, &upkeep_stop_key(ticket))
+}
+
+/// Deletes the stop records of every ticket not in `keep`, so that a record does not outlive
+/// the claim it was made for.
+pub fn forget_upkeep_stops(conn: &Connection, keep: &BTreeSet<String>) -> Result<()> {
+    let keys = {
+        let mut select = conn.prepare("SELECT key FROM meta WHERE key LIKE 'upkeep_stop:%'")?;
+        select
+            .query_map([], |row| row.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?
+    };
+    for key in keys {
+        let ticket = key.trim_start_matches("upkeep_stop:");
+        if !keep.contains(ticket) {
+            conn.execute("DELETE FROM meta WHERE key = ?1", [&key])?;
+        }
+    }
+    Ok(())
 }
 
 /// Records a shed in the fleet's recent changes. The row keeps the settings in force, which a

@@ -1,9 +1,10 @@
 //! What `stuck::stuck_epics` finds beyond a plain blocked epic: tickets no machine can take,
-//! loops under no epic, and tickets held for hours.
+//! loops under no epic, and claims held too long, which are given back or left to the
+//! dashboard rather than reported.
 
-use std::collections::BTreeSet;
 
 use ignite_core::config::Os;
+use ignite_core::protocol::hub::stop::StopOrder;
 use ignite_core::protocol::hub::{Heartbeat, MachineRegister, WorkerRole, WorkerState};
 use ignite_core::protocol::tickets::{EdgeKind, Operation, Status, TicketType};
 use ignite_core::time::Timestamp;
@@ -11,6 +12,7 @@ use ignite_core::traits::Clock;
 use ignite_store::hub::{self, edges};
 
 use super::Upkeep;
+use super::stuck::{STOPPED_SECONDS, active_held, release_held};
 use super::tests::{all_tickets, apply, create, start, ticket};
 
 fn label(id: &str, label: &str) -> Operation {
@@ -125,55 +127,6 @@ fn a_loop_of_tickets_under_no_epic_is_reported_once() {
             .count(),
         1
     );
-}
-
-#[test]
-fn a_ticket_held_for_over_six_hours_is_reported_once_for_the_justiciar() {
-    let clock = start();
-    let mut conn = hub::open_in_memory().unwrap();
-    let mut upkeep = Upkeep::new(None).unwrap();
-    let ids = apply(
-        &mut conn,
-        vec![create("Long", TicketType::Task, None, &[])],
-        clock.now(),
-    );
-    apply(
-        &mut conn,
-        vec![Operation::Claim { id: ids[0].clone() }],
-        clock.now(),
-    );
-    clock.advance(5.0 * 3_600.0);
-    assert!(
-        upkeep
-            .pass(&mut conn, clock.now())
-            .unwrap()
-            .tickets_filed
-            .is_empty()
-    );
-    clock.advance(2.0 * 3_600.0);
-    let report = upkeep.pass(&mut conn, clock.now()).unwrap();
-    assert_eq!(report.tickets_filed.len(), 1);
-    let filed = ticket(&conn, &report.tickets_filed[0]);
-    assert!(filed.labels.contains(&"justiciar".to_owned()));
-    assert!(
-        filed.body.contains("held for 7 hours by session test"),
-        "{}",
-        filed.body
-    );
-    clock.advance(3_600.0);
-    assert!(
-        upkeep
-            .pass(&mut conn, clock.now())
-            .unwrap()
-            .tickets_filed
-            .is_empty()
-    );
-    let labelled: BTreeSet<_> = all_tickets(&conn, clock.now())
-        .into_iter()
-        .filter(|t| t.labels.contains(&"justiciar".to_owned()))
-        .map(|t| t.id)
-        .collect();
-    assert_eq!(labelled.len(), 1);
 }
 
 #[test]
@@ -341,256 +294,215 @@ fn a_tip_waiting_on_checks_files_open_and_releases_tickets_holding_them() {
     );
 }
 
-/// Claims a ticket for session `s-1` and returns the ticket's ID.
-fn held_by_s1(conn: &mut rusqlite::Connection, now: ignite_core::time::Timestamp) -> String {
+/// Claims a ticket for session `s-1` on machine `m-1` in tree `tree-01`, and returns its ID.
+fn held_by_s1(conn: &mut rusqlite::Connection, now: Timestamp) -> String {
     let work = apply(conn, vec![create("Work", TicketType::Task, None, &[])], now);
     conn.execute(
         "UPDATE tickets SET status = 'in_progress', assignee = 's-1', session = 's-1',
-         claimed_at = ?2 WHERE id = ?1",
+         machine = 'm-1', tree = 'tree-01', claimed_at = ?2 WHERE id = ?1",
         rusqlite::params![work[0], now.to_string()],
     )
     .unwrap();
     work[0].clone()
 }
 
-fn set_title(conn: &rusqlite::Connection, title: &str, now: ignite_core::time::Timestamp) {
+fn set_title(conn: &rusqlite::Connection, title: &str, now: Timestamp) {
     hub::session_titles::record(conn, "s-1", title, now).unwrap();
 }
 
-fn set_worker(
-    conn: &rusqlite::Connection,
-    ticket: &str,
-    state: &str,
-    since: ignite_core::time::Timestamp,
-) {
+fn set_worker(conn: &rusqlite::Connection, ticket: &str, state: &str, since: Timestamp) {
     conn.execute("DELETE FROM workers", []).unwrap();
     conn.execute(
         "INSERT INTO workers (machine, session, app, role, ticket, state, state_since)
-         VALUES ('m', 's-1', 'claude', 'worker', ?1, ?2, ?3)",
+         VALUES ('m-1', 's-1', 'claude', 'worker', ?1, ?2, ?3)",
         rusqlite::params![ticket, state, since.to_string()],
     )
     .unwrap();
 }
 
-#[test]
-fn a_ticket_held_by_a_stopped_session_is_reported_after_thirty_minutes() {
-    let clock = start();
-    let mut conn = hub::open_in_memory().unwrap();
-    let mut upkeep = Upkeep::new(None).unwrap();
-    held_by_s1(&mut conn, clock.now());
-    set_title(&conn, "⛔ [T1] stopped", clock.now());
-    clock.advance(20.0 * 60.0);
-    assert!(
-        upkeep
-            .pass(&mut conn, clock.now())
-            .unwrap()
-            .tickets_filed
-            .is_empty()
-    );
-    clock.advance(15.0 * 60.0);
-    let report = upkeep.pass(&mut conn, clock.now()).unwrap();
-    assert_eq!(report.tickets_filed.len(), 1);
-    let filed = ticket(&conn, &report.tickets_filed[0]);
-    assert!(filed.labels.contains(&"justiciar".to_owned()));
-    assert!(
-        filed.body.contains("held 35 min by a session titled ⛔"),
-        "{}",
-        filed.body
-    );
-    clock.advance(600.0);
-    assert!(
-        upkeep
-            .pass(&mut conn, clock.now())
-            .unwrap()
-            .tickets_filed
-            .is_empty()
-    );
-}
-
-#[test]
-fn a_ticket_held_by_an_idle_session_is_reported_after_thirty_minutes() {
-    let clock = start();
-    let mut conn = hub::open_in_memory().unwrap();
-    let mut upkeep = Upkeep::new(None).unwrap();
-    let held = held_by_s1(&mut conn, clock.now());
-    set_title(&conn, "⚒️ [T1] working", clock.now());
-    set_worker(&conn, &held, "idle", clock.now());
-    clock.advance(20.0 * 60.0);
-    assert!(
-        upkeep
-            .pass(&mut conn, clock.now())
-            .unwrap()
-            .tickets_filed
-            .is_empty()
-    );
-    clock.advance(15.0 * 60.0);
-    let report = upkeep.pass(&mut conn, clock.now()).unwrap();
-    assert_eq!(report.tickets_filed.len(), 1);
-    let filed = ticket(&conn, &report.tickets_filed[0]);
-    assert!(
-        filed.body.contains("held 35 min by an idle session"),
-        "{}",
-        filed.body
-    );
-}
-
-#[test]
-fn a_ticket_held_by_a_working_session_waits_six_hours() {
-    let clock = start();
-    let mut conn = hub::open_in_memory().unwrap();
-    let mut upkeep = Upkeep::new(None).unwrap();
-    let held = held_by_s1(&mut conn, clock.now());
-    set_title(&conn, "⚒️ [T1] working", clock.now());
-    set_worker(&conn, &held, "working", clock.now());
-    clock.advance(5.0 * 3_600.0);
-    assert!(
-        upkeep
-            .pass(&mut conn, clock.now())
-            .unwrap()
-            .tickets_filed
-            .is_empty()
-    );
-    clock.advance(2.0 * 3_600.0);
-    assert_eq!(
-        upkeep
-            .pass(&mut conn, clock.now())
-            .unwrap()
-            .tickets_filed
-            .len(),
-        1
-    );
-}
-
 /// Records that session `s-1` ran a landing gate check that ended at `at`.
-fn record_command(conn: &rusqlite::Connection, at: ignite_core::time::Timestamp) {
+fn record_command(conn: &rusqlite::Connection, at: Timestamp) {
     conn.execute(
         "INSERT INTO records (machine, session, verb, class, family, queued_s, wall_s, cpu_s,
                               peak_mb, ignite, at)
-         VALUES ('m', 's-1', 'land', 'express', 'rust', 0, 60, 60, 100, 'v', ?1)",
+         VALUES ('m-1', 's-1', 'land', 'express', 'rust', 0, 60, 60, 100, 'v', ?1)",
         [at.to_string()],
     )
     .unwrap();
 }
 
-fn filed(
-    upkeep: &mut Upkeep,
-    conn: &mut rusqlite::Connection,
-    now: ignite_core::time::Timestamp,
-) -> Vec<String> {
-    upkeep.pass(conn, now).unwrap().tickets_filed
+/// The stops waiting for machine `m-1`'s next heartbeat, which the heartbeat takes.
+fn stops(conn: &rusqlite::Connection) -> Vec<StopOrder> {
+    hub::shed::take_stops(conn, "m-1").unwrap()
 }
 
-/// A session still running its landing gate after six hours, as on a slow machine, is not
-/// reported: a justiciar that read the report released such a ticket while its gate passed.
-/// A day-long hold is reported even so, which still catches a session that loops.
+fn assert_quiet(report: &super::UpkeepReport) {
+    assert!(report.tickets_filed.is_empty(), "{report:?}");
+    assert!(report.released_claims.is_empty(), "{report:?}");
+}
+
+/// In the 2026-12-03 loop on cygnus, a stopped session's claim was reported to the justiciar
+/// again and again while the ticket did not move. Now the hub asks the daemon to stop the
+/// session, which saves its work and releases the ticket, and files nothing.
 #[test]
-fn a_ticket_whose_session_still_runs_commands_waits_a_day() {
+fn a_stopped_session_is_asked_to_stop_after_thirty_minutes_and_nothing_is_filed() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let mut upkeep = Upkeep::new(None).unwrap();
+    let held = held_by_s1(&mut conn, clock.now());
+    set_title(&conn, "⛔ [T1] stopped", clock.now());
+    clock.advance(20.0 * 60.0);
+    assert_quiet(&upkeep.pass(&mut conn, clock.now()).unwrap());
+    assert!(stops(&conn).is_empty());
+
+    clock.advance(15.0 * 60.0);
+    assert_quiet(&upkeep.pass(&mut conn, clock.now()).unwrap());
+    let ordered = stops(&conn);
+    assert_eq!(ordered.len(), 1);
+    let order = &ordered[0];
+    assert_eq!(order.ticket.as_str(), held);
+    assert_eq!(order.session.as_str(), "s-1");
+    assert_eq!(order.by, "the hub");
+    assert!(!order.discard);
+    assert!(order.reason.contains("35 min"), "{}", order.reason);
+    assert!(order.reason.contains("⛔"), "{}", order.reason);
+    assert_eq!(
+        order.claim.as_ref().map(|claim| claim.tree.as_str()),
+        Some("tree-01")
+    );
+    assert_eq!(ticket(&conn, &held).status, Status::InProgress);
+
+    // The daemon releases the claim, as `ignite pool stop` does, and the record of the stop is
+    // forgotten with it.
+    clock.advance(60.0);
+    conn.execute(
+        "UPDATE tickets SET status = 'open', assignee = NULL, session = NULL, machine = NULL,
+         tree = NULL, claimed_at = NULL WHERE id = ?1",
+        [&held],
+    )
+    .unwrap();
+    assert_quiet(&upkeep.pass(&mut conn, clock.now()).unwrap());
+    assert!(stops(&conn).is_empty());
+    assert_eq!(hub::shed::upkeep_stop(&conn, &held).unwrap(), None);
+}
+
+/// When the daemon has not released the claim 30 minutes after the hub asked, the hub
+/// releases it itself, with a comment, and the daemon's next heartbeat finds the ticket gone.
+#[test]
+fn an_unanswered_stop_is_followed_by_a_release_at_the_hub() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let mut upkeep = Upkeep::new(None).unwrap();
+    let held = held_by_s1(&mut conn, clock.now());
+    set_worker(&conn, &held, "idle", clock.now());
+    clock.advance(35.0 * 60.0);
+    assert_quiet(&upkeep.pass(&mut conn, clock.now()).unwrap());
+    let ordered = stops(&conn);
+    assert_eq!(ordered.len(), 1);
+    assert!(ordered[0].reason.contains("idle"), "{}", ordered[0].reason);
+
+    // A pass before the wait is over asks nothing again.
+    clock.advance(20.0 * 60.0);
+    assert_quiet(&upkeep.pass(&mut conn, clock.now()).unwrap());
+    assert!(stops(&conn).is_empty());
+
+    clock.advance(11.0 * 60.0);
+    let report = upkeep.pass(&mut conn, clock.now()).unwrap();
+    assert!(report.tickets_filed.is_empty(), "{report:?}");
+    assert_eq!(report.released_claims, std::slice::from_ref(&held));
+    let released = ticket(&conn, &held);
+    assert_eq!(released.status, Status::Open);
+    assert_eq!(released.assignee, None);
+    assert_eq!(released.session, None);
+    assert_eq!(released.machine, None);
+    let comments = hub::tickets::comments(&conn, &held).unwrap();
+    let text = &comments.last().unwrap().text;
+    assert!(text.starts_with("Released by the hub: session s-1"), "{text}");
+    assert!(text.contains("asked machine m-1 to stop the session"), "{text}");
+    assert!(text.contains("31 min later"), "{text}");
+    let worker: (Option<String>, String) = conn
+        .query_row("SELECT ticket, state FROM workers", [], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })
+        .unwrap();
+    assert_eq!(worker, (None, "idle".to_owned()));
+    assert_eq!(hub::shed::upkeep_stop(&conn, &held).unwrap(), None);
+}
+
+/// A claim with no machine has no daemon to ask, so the hub releases it as soon as it is
+/// stale.
+#[test]
+fn a_stale_claim_with_no_machine_is_released_at_the_hub() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let mut upkeep = Upkeep::new(None).unwrap();
+    let held = held_by_s1(&mut conn, clock.now());
+    conn.execute("UPDATE tickets SET machine = NULL WHERE id = ?1", [&held])
+        .unwrap();
+    clock.advance(5.0 * 3_600.0);
+    assert_quiet(&upkeep.pass(&mut conn, clock.now()).unwrap());
+    clock.advance(2.0 * 3_600.0);
+    let report = upkeep.pass(&mut conn, clock.now()).unwrap();
+    assert!(report.tickets_filed.is_empty(), "{report:?}");
+    assert_eq!(report.released_claims, std::slice::from_ref(&held));
+    let comments = hub::tickets::comments(&conn, &held).unwrap();
+    let text = &comments.last().unwrap().text;
+    assert!(text.contains("held the ticket for 7 hours"), "{text}");
+    assert!(text.contains("no worker to stop"), "{text}");
+}
+
+#[test]
+fn a_working_session_with_no_recent_command_is_asked_to_stop_at_six_hours() {
     let clock = start();
     let mut conn = hub::open_in_memory().unwrap();
     let mut upkeep = Upkeep::new(None).unwrap();
     let held = held_by_s1(&mut conn, clock.now());
     set_title(&conn, "⚒️ [T1] working", clock.now());
     set_worker(&conn, &held, "working", clock.now());
-    clock.advance(23.0 * 3_600.0);
+    clock.advance(6.0 * 3_600.0 - 40.0 * 60.0);
     record_command(&conn, clock.now());
-    assert!(filed(&mut upkeep, &mut conn, clock.now()).is_empty());
-    clock.advance(3_600.0 + 60.0);
-    record_command(&conn, clock.now().plus_seconds(-60.0));
-    let report = filed(&mut upkeep, &mut conn, clock.now());
-    assert_eq!(report.len(), 1);
-    let body = ticket(&conn, &report[0]).body;
+    assert_quiet(&upkeep.pass(&mut conn, clock.now()).unwrap());
+    assert!(stops(&conn).is_empty());
+    clock.advance(41.0 * 60.0);
+    assert_quiet(&upkeep.pass(&mut conn, clock.now()).unwrap());
+    let ordered = stops(&conn);
+    assert_eq!(ordered.len(), 1);
     assert!(
-        body.contains("held for 24 hours by an active session"),
-        "{body}"
-    );
-    assert!(body.contains("last recorded a command 1 min ago"), "{body}");
-}
-
-fn close_reviewed_report(conn: &mut rusqlite::Connection, id: &str, now: Timestamp) {
-    apply(
-        conn,
-        vec![Operation::Close {
-            id: id.to_owned(),
-            reason: "The worker is still making progress".to_owned(),
-            include_ready: false,
-        }],
-        now,
+        ordered[0].reason.contains("6 hours and has run no command"),
+        "{}",
+        ordered[0].reason
     );
 }
 
+/// A session still running its landing gate after a day, as on a slow machine, is neither
+/// stopped nor reported: it is one card on the dashboard until the claim ends.
 #[test]
-fn an_active_age_report_is_filed_once_per_claim() {
+fn an_active_session_past_a_day_is_left_to_the_dashboard() {
     let clock = start();
     let mut conn = hub::open_in_memory().unwrap();
     let mut upkeep = Upkeep::new(None).unwrap();
     let held = held_by_s1(&mut conn, clock.now());
     set_worker(&conn, &held, "working", clock.now());
-    clock.advance(25.0 * 3_600.0);
+    clock.advance(23.0 * 3_600.0);
     record_command(&conn, clock.now());
-    let first = filed(&mut upkeep, &mut conn, clock.now());
-    assert_eq!(first.len(), 1);
-    close_reviewed_report(&mut conn, &first[0], clock.now());
+    assert_quiet(&upkeep.pass(&mut conn, clock.now()).unwrap());
+    assert!(active_held(&conn, clock.now()).unwrap().is_empty());
 
-    clock.advance(3.0 * 3_600.0);
-    record_command(&conn, clock.now());
-    let mut upkeep = Upkeep::new(None).unwrap();
-    assert!(filed(&mut upkeep, &mut conn, clock.now()).is_empty());
-
-    conn.execute(
-        "UPDATE tickets SET metadata = json_set(metadata, '$.ignite_sightings', json('[\"held\"]'))
-         WHERE id = ?1",
-        [&first[0]],
-    )
-    .unwrap();
-    assert!(filed(&mut upkeep, &mut conn, clock.now()).is_empty());
-
-    conn.execute(
-        "UPDATE tickets SET claimed_at = ?2 WHERE id = ?1",
-        rusqlite::params![held, clock.now().to_string()],
-    )
-    .unwrap();
-    clock.advance(25.0 * 3_600.0);
-    record_command(&conn, clock.now());
-    let second = filed(&mut upkeep, &mut conn, clock.now());
-    assert_eq!(second, first);
-    assert_ne!(ticket(&conn, &second[0]).status, Status::Closed);
+    clock.advance(2.0 * 3_600.0);
+    record_command(&conn, clock.now().plus_seconds(-60.0));
+    assert_quiet(&upkeep.pass(&mut conn, clock.now()).unwrap());
+    assert!(stops(&conn).is_empty());
+    assert_eq!(
+        active_held(&conn, clock.now()).unwrap(),
+        [(held.clone(), 25)]
+    );
+    assert_eq!(ticket(&conn, &held).status, Status::InProgress);
 }
 
-#[test]
-fn a_closed_active_age_report_does_not_delay_a_stalled_worker_report() {
-    for (condition, how) in [
-        ("stopped", "by a session titled"),
-        ("idle", "by an idle session"),
-        ("inactive", "hours by session"),
-    ] {
-        let clock = start();
-        let mut conn = hub::open_in_memory().unwrap();
-        let mut upkeep = Upkeep::new(None).unwrap();
-        let held = held_by_s1(&mut conn, clock.now());
-        set_worker(&conn, &held, "working", clock.now());
-        clock.advance(25.0 * 3_600.0);
-        record_command(&conn, clock.now());
-        let first = filed(&mut upkeep, &mut conn, clock.now());
-        assert_eq!(first.len(), 1);
-        close_reviewed_report(&mut conn, &first[0], clock.now());
-
-        match condition {
-            "stopped" => set_title(&conn, "⛔ stopped", clock.now()),
-            "idle" => set_worker(&conn, &held, "idle", clock.now()),
-            _ => {}
-        }
-        clock.advance(31.0 * 60.0);
-        let second = filed(&mut upkeep, &mut conn, clock.now());
-        assert_eq!(second, first, "{condition}");
-        let comments = ignite_store::hub::tickets::comments(&conn, &second[0]).unwrap();
-        assert!(comments.last().unwrap().text.contains(how), "{condition}");
-    }
-}
-
+/// A detached run keeps its claim active while the daemon reports it running, and the claim
+/// becomes stale once the run is no longer seen.
 #[test]
 fn a_detached_run_keeps_its_claim_active_through_completion_and_then_expires() {
-    use super::stuck::{STOPPED_SECONDS, stuck_epics};
-
     for outcome in ["finished", "stalled", "down", "reassigned", "silent"] {
         let clock = start();
         let mut conn = hub::open_in_memory().unwrap();
@@ -629,7 +541,8 @@ fn a_detached_run_keeps_its_claim_active_through_completion_and_then_expires() {
         };
         clock.advance(7.0 * 3_600.0);
         hub::fleet::heartbeat(&mut conn, &beat, clock.now()).unwrap();
-        assert!(stuck_epics(&mut conn, clock.now()).unwrap().is_empty());
+        assert!(release_held(&mut conn, clock.now()).unwrap().is_empty());
+        assert!(stops(&conn).is_empty(), "{outcome}");
 
         let worker = &mut beat.workers[0];
         match outcome {
@@ -640,7 +553,8 @@ fn a_detached_run_keeps_its_claim_active_through_completion_and_then_expires() {
                 worker.command_running = false;
                 clock.advance(2.0 * 60.0);
                 hub::fleet::heartbeat(&mut conn, &beat, clock.now()).unwrap();
-                assert!(stuck_epics(&mut conn, clock.now()).unwrap().is_empty());
+                assert!(release_held(&mut conn, clock.now()).unwrap().is_empty());
+                assert!(stops(&conn).is_empty(), "{outcome}");
                 clock.advance(STOPPED_SECONDS);
                 hub::fleet::heartbeat(&mut conn, &beat, clock.now()).unwrap();
             }
@@ -655,31 +569,11 @@ fn a_detached_run_keeps_its_claim_active_through_completion_and_then_expires() {
                 hub::fleet::heartbeat(&mut conn, &beat, clock.now()).unwrap();
             }
         }
-        let report = stuck_epics(&mut conn, clock.now()).unwrap();
-        assert_eq!(report.len(), 1, "{outcome}");
-        assert!(ticket(&conn, &report[0].ticket).title.contains(&held));
+        assert!(release_held(&mut conn, clock.now()).unwrap().is_empty());
+        let ordered = stops(&conn);
+        assert_eq!(ordered.len(), 1, "{outcome}");
+        assert_eq!(ordered[0].ticket.as_str(), held, "{outcome}");
     }
-}
-
-/// A working session whose last command ended more than 30 minutes ago is reported at six
-/// hours, and the report says when that command ended.
-#[test]
-fn a_ticket_whose_session_stopped_running_commands_is_reported_at_six_hours() {
-    let clock = start();
-    let mut conn = hub::open_in_memory().unwrap();
-    let mut upkeep = Upkeep::new(None).unwrap();
-    let held = held_by_s1(&mut conn, clock.now());
-    set_worker(&conn, &held, "working", clock.now());
-    clock.advance(6.0 * 3_600.0 - 40.0 * 60.0);
-    record_command(&conn, clock.now());
-    clock.advance(41.0 * 60.0);
-    let report = filed(&mut upkeep, &mut conn, clock.now());
-    assert_eq!(report.len(), 1);
-    let body = ticket(&conn, &report[0]).body;
-    assert!(
-        body.contains("last recorded a command 41 min ago"),
-        "{body}"
-    );
 }
 
 #[test]
@@ -709,92 +603,29 @@ fn a_ticket_reclaimed_ten_minutes_ago_is_not_held_even_if_first_claimed_long_ago
     apply(&mut conn, vec![claim()], clock.now());
     clock.advance(10.0 * 60.0);
     assert_eq!(ticket(&conn, &work[0]).status, Status::InProgress);
-    assert!(
-        upkeep
-            .pass(&mut conn, clock.now())
-            .unwrap()
-            .tickets_filed
-            .is_empty()
-    );
+    assert_quiet(&upkeep.pass(&mut conn, clock.now()).unwrap());
 }
 
+/// A stop asked for one claim does not hold back the stop for the next claim of the ticket.
 #[test]
-fn a_held_ticket_closed_by_a_session_is_not_refiled_for_the_same_claim() {
+fn a_new_claim_gets_its_own_stop() {
     let clock = start();
     let mut conn = hub::open_in_memory().unwrap();
     let mut upkeep = Upkeep::new(None).unwrap();
-    let ids = apply(
-        &mut conn,
-        vec![create("Long", TicketType::Task, None, &[])],
-        clock.now(),
-    );
-    apply(
-        &mut conn,
-        vec![Operation::Claim { id: ids[0].clone() }],
-        clock.now(),
-    );
-    clock.advance(7.0 * 3_600.0);
-    let first = upkeep.pass(&mut conn, clock.now()).unwrap().tickets_filed;
-    assert_eq!(first.len(), 1);
-    close_reviewed_report(&mut conn, &first[0], clock.now());
-    clock.advance(3_600.0);
-    assert!(
-        upkeep
-            .pass(&mut conn, clock.now())
-            .unwrap()
-            .tickets_filed
-            .is_empty()
-    );
-    // The closed report already holds this claim's sighting, so nothing is filed later either.
-    clock.advance(3_660.0);
-    let later = upkeep.pass(&mut conn, clock.now()).unwrap().tickets_filed;
-    assert!(later.is_empty());
-}
+    let held = held_by_s1(&mut conn, clock.now());
+    set_worker(&conn, &held, "idle", clock.now());
+    clock.advance(35.0 * 60.0);
+    upkeep.pass(&mut conn, clock.now()).unwrap();
+    assert_eq!(stops(&conn).len(), 1);
 
-#[test]
-fn a_held_ticket_closed_by_upkeep_refiles_without_cooldown() {
-    use super::filing::UPKEEP;
-    use ignite_core::protocol::tickets::BatchRequest;
-
-    let clock = start();
-    let mut conn = hub::open_in_memory().unwrap();
-    let mut upkeep = Upkeep::new(None).unwrap();
-    let ids = apply(
-        &mut conn,
-        vec![create("Long", TicketType::Task, None, &[])],
-        clock.now(),
-    );
-    apply(
-        &mut conn,
-        vec![Operation::Claim { id: ids[0].clone() }],
-        clock.now(),
-    );
-    clock.advance(7.0 * 3_600.0);
-    let first = upkeep.pass(&mut conn, clock.now()).unwrap().tickets_filed;
-    assert_eq!(first.len(), 1);
-    let request = BatchRequest {
-        preconditions: Vec::new(),
-        ops: vec![Operation::Close {
-            id: first[0].clone(),
-            reason: "cleared".to_owned(),
-            include_ready: false,
-        }],
-    };
-    // Upkeep records that it saw the fault clear, so the next sighting is a return.
+    clock.advance(60.0);
     conn.execute(
-        "UPDATE tickets SET metadata = json_set(metadata, '$.ignite_auto_closed', ?2) WHERE id = ?1",
-        rusqlite::params![first[0], clock.now().to_string()],
+        "UPDATE tickets SET claimed_at = ?2 WHERE id = ?1",
+        rusqlite::params![held, clock.now().to_string()],
     )
     .unwrap();
-    hub::batch::apply(
-        &mut conn,
-        &request,
-        UPKEEP.actor,
-        UPKEEP.machine,
-        clock.now(),
-    )
-    .unwrap();
-    clock.advance(5.0 * 60.0);
-    let second = upkeep.pass(&mut conn, clock.now()).unwrap().tickets_filed;
-    assert_eq!(second.len(), 1);
+    set_worker(&conn, &held, "idle", clock.now());
+    clock.advance(35.0 * 60.0);
+    assert_quiet(&upkeep.pass(&mut conn, clock.now()).unwrap());
+    assert_eq!(stops(&conn).len(), 1);
 }
