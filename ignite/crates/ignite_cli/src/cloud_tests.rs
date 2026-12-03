@@ -163,7 +163,7 @@ fn a_cloud_session_uses_the_ticket_verbs_and_a_bug_reports_files_through_the_clo
     assert!(started.text.contains("Doubled"), "{}", started.text);
     assert!(started.text.contains(&format!("session {SESSION}")));
     assert!(
-        started.text.contains("ignite guide cloud-worker"),
+        started.text.contains("CLOUD-WORKER: working in a cloud container"),
         "{}",
         started.text
     );

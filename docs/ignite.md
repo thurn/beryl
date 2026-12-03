@@ -4693,8 +4693,10 @@ minutes, and in a container the count gate and a cold build of the engine's
 tests take longer. It passes `ignite check` before `ignite land`: the
 container's local database keeps each finished check family's results, so the
 landing reruns only what changed since, and a command stopped at 2 hours loses
-only the family it was running. `ignite guide cloud-worker` holds the rules, and
-`ignite prime` names it when `IGNITE_CLOUD_TOKEN` is set.
+only the family it was running. `ignite guide cloud-worker` holds the rules. The
+cloud `ignite start` prints them before the ticket's brief, because a long brief
+is shown only in part, and `ignite prime` names them when `IGNITE_CLOUD_TOKEN`
+is set.
 
 **What stays local.** `ignite release --needs <capability> -m <note>` gives the
 ticket back with a `needs:` label, so dispatch never offers it to the cloud

@@ -170,12 +170,18 @@ pub fn start_with(
         );
     }
     let claimed = claim(granted);
-    let mut text = format!("{saved}\n{}", claimed.text.trim_end());
-    if claimed.exit == Exit::Success {
-        text.push_str(
-            "\nguide    ignite guide cloud-worker   (read it before you change anything)",
-        );
-    }
+    // The cloud worker's rules come before the brief rather than as a pointer after it. A
+    // brief runs to tens of kilobytes, which the session's shell keeps in a file and shows only
+    // the start of, and a worker that never read the rules ran `ignite land` in the
+    // foreground, where the shell stopped it at 30 minutes.
+    let text = match ignite_core::guide::topic("cloud-worker") {
+        Some(guide) if claimed.exit == Exit::Success => format!(
+            "{saved}\n\n{}\n{}",
+            guide.text.trim_end(),
+            claimed.text.trim_end()
+        ),
+        _ => format!("{saved}\n{}", claimed.text.trim_end()),
+    };
     Reply {
         exit: claimed.exit,
         text,
