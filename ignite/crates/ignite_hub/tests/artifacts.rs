@@ -46,11 +46,23 @@ fn send(
     token: Option<&str>,
     body: &[u8],
 ) -> (u16, Vec<u8>) {
+    let (status, _, body) = send_request(address, method, path, token, "", body);
+    (status, body)
+}
+
+fn send_request(
+    address: SocketAddr,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    headers: &str,
+    body: &[u8],
+) -> (u16, String, Vec<u8>) {
     let auth = token.map_or_else(String::new, |token| {
         format!("Authorization: Bearer {token}\r\nX-Actor: tester\r\n")
     });
     let head = format!(
-        "{method} {path} HTTP/1.0\r\nHost: hub\r\nConnection: close\r\n{auth}\
+        "{method} {path} HTTP/1.1\r\nHost: hub\r\nConnection: close\r\n{auth}{headers}\
          Content-Length: {}\r\n\r\n",
         body.len()
     );
@@ -63,7 +75,11 @@ fn send(
     let split = reply.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
     let head = String::from_utf8_lossy(&reply[..split]).into_owned();
     let status = head.split(' ').nth(1).unwrap().parse().unwrap();
-    (status, reply[split + 4..].to_vec())
+    (
+        status,
+        head.to_ascii_lowercase(),
+        reply[split + 4..].to_vec(),
+    )
 }
 
 fn temp(name: &str) -> std::path::PathBuf {
@@ -106,8 +122,10 @@ fn an_upload_on_the_private_listener_downloads_from_the_public_one() {
     let (status, downloaded) = send(public_at, "GET", path, None, b"");
     assert_eq!(status, 200);
     assert!(downloaded == bytes, "the download differs from the upload");
-    let (status, head) = send(public_at, "HEAD", path, None, b"");
+    let (status, headers, head) = send_request(public_at, "HEAD", path, None, "", b"");
     assert_eq!((status, head.len()), (200, 0));
+    assert!(headers.contains("content-length: 3000000"));
+    assert!(headers.contains("accept-ranges: bytes"));
 
     // The list is private.
     let (status, list) = send(private_at, "GET", "/pj/api/artifacts", None, b"");
@@ -121,6 +139,56 @@ fn an_upload_on_the_private_listener_downloads_from_the_public_one() {
     );
 
     private.stop();
+    public.stop();
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn the_public_listener_can_resume_an_interrupted_download() {
+    let dir = temp("ranges");
+    let database = dir.join("hub.sqlite");
+    let files = ArtifactFiles::beside(&database, 64);
+    let name = "oracles-123abc.tar.zst";
+    let contents = b"abcdefghij";
+    files.write(name, &mut &contents[..], None).unwrap();
+    let public = HubServer {
+        config: Config::parse("ignite.toml", CONFIG).unwrap(),
+        listen: "127.0.0.1:0".to_owned(),
+        database,
+        wordmark: None,
+    }
+    .start_read_only()
+    .unwrap();
+    let path = format!("/pj/api/artifacts/{name}");
+    let fetch = |headers: &str| send_request(public.address(), "GET", &path, None, headers, b"");
+
+    for (request, start, end) in [
+        ("bytes=4-", 4, 10),
+        ("bytes=3-6", 3, 7),
+        ("bytes=-2", 8, 10),
+        ("bytes=8-120", 8, 10),
+    ] {
+        let (status, headers, body) = fetch(&format!("Range: {request}\r\n"));
+        assert_eq!(status, 206);
+        assert!(headers.contains(&format!("content-range: bytes {start}-{}/10", end - 1)));
+        assert!(headers.contains(&format!("content-length: {}", end - start)));
+        assert_eq!(body, contents[start..end]);
+    }
+    let (status, headers, body) = fetch("Range: bytes=10-\r\n");
+    assert_eq!(status, 416);
+    assert!(headers.contains("content-range: bytes */10"));
+    assert!(body.is_empty());
+
+    for request in [
+        "Range: bytes=4-3\r\n",
+        "Range: bytes=1-2,4-8\r\n",
+        "Range: bytes=3-\r\nIf-Range: \"different\"\r\n",
+    ] {
+        let (status, headers, body) = fetch(request);
+        assert_eq!(status, 200);
+        assert!(!headers.contains("content-range:"));
+        assert_eq!(body, contents);
+    }
     public.stop();
     let _ = fs::remove_dir_all(dir);
 }

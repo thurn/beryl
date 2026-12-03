@@ -3954,8 +3954,10 @@ setup script, can download them.
   `GET /artifacts/<name>` downloads one on either listener, including the public
   one at `[hub] public_url`. Like every hub route, these are under
   `/<project>/api`, so the public address of an artifact is
-  `<public_url>/<project>/api/artifacts/<name>`. Both are streamed, never held
-  in memory. `GET /artifacts` lists them, on the private listener only.
+  `<public_url>/<project>/api/artifacts/<name>`. Uploads and downloads stream
+  from disk. Downloads include the file length and accept a single byte range so
+  clients can resume a transfer. `GET /artifacts` lists artifacts on the private
+  listener.
 - **Budget and removal.** `[hub] artifact_budget_gb` (default 10) caps the
   total, and an upload that would pass it is refused with 507. Upkeep keeps the
   newest 3 artifacts of each kind, deletes the rest, and over the budget deletes

@@ -10,7 +10,8 @@
 //! the server hands the first two routes the connection itself ([`stream`]) before it reads a
 //! body. The listing is an ordinary route ([`handle`]).
 
-use std::io::Cursor;
+use std::io::{Cursor, Read, Seek, SeekFrom};
+use std::ops::Range;
 
 use serde_json::json;
 
@@ -44,7 +45,22 @@ pub fn stream(
         );
     }
     match method.as_str() {
-        "GET" | "HEAD" => download(name, files),
+        "GET" | "HEAD" => {
+            let mut range = None;
+            if method == "GET"
+                && !http
+                    .headers()
+                    .iter()
+                    .any(|header| header.field.equiv("If-Range"))
+            {
+                let mut values = http
+                    .headers()
+                    .iter()
+                    .filter(|header| header.field.equiv("Range"));
+                range = values.next().filter(|_| values.next().is_none());
+            }
+            download(name, files, range.map(|header| header.value.as_str()))
+        }
         "PUT" if private => {
             if !authorized(http) {
                 return failure(401, "Missing or unknown token");
@@ -65,12 +81,42 @@ pub fn stream(
     }
 }
 
-fn download(name: &str, files: &ArtifactFiles) -> tiny_http::ResponseBox {
+/// Resolves a single byte range against this file. As allowed by RFC 9110, ignore unsupported
+/// units, invalid syntax and multipart requests and send the full representation instead.
+fn byte_range(value: &str, bytes: u64) -> Option<Range<u64>> {
+    let (unit, specifier) = value.split_once('=')?;
+    if !unit.eq_ignore_ascii_case("bytes") {
+        return None;
+    }
+    let number = |value: &str| {
+        value.bytes().all(|byte| byte.is_ascii_digit()).then(|| {
+            value.bytes().fold(0u64, |n, byte| {
+                n.saturating_mul(10).saturating_add(u64::from(byte - b'0'))
+            })
+        })
+    };
+    let (first, last) = specifier.split_once('-')?;
+    if first.is_empty() {
+        if last.is_empty() {
+            return None;
+        }
+        return Some(bytes.saturating_sub(number(last)?)..bytes);
+    }
+    let first = number(first)?;
+    if last.is_empty() {
+        return Some(first..bytes);
+    }
+    let last = number(last)?;
+    (last >= first).then(|| first..last.saturating_add(1).min(bytes))
+}
+
+fn download(name: &str, files: &ArtifactFiles, range: Option<&str>) -> tiny_http::ResponseBox {
     match files.open(name) {
-        Ok((file, bytes)) => {
-            let headers = [
+        Ok((mut file, bytes)) => {
+            let mut headers: Vec<_> = [
                 ("Content-Type", media_type(name)),
                 ("X-Content-Type-Options", "nosniff"),
+                ("Accept-Ranges", "bytes"),
                 // An artifact's name changes with its contents, but an upload may replace a
                 // broken one under the same name, so caches check back.
                 ("Cache-Control", "no-cache"),
@@ -78,8 +124,35 @@ fn download(name: &str, files: &ArtifactFiles) -> tiny_http::ResponseBox {
             .into_iter()
             .filter_map(|(field, value)| tiny_http::Header::from_bytes(field, value).ok())
             .collect();
-            let length = usize::try_from(bytes).ok();
-            tiny_http::Response::new(200.into(), headers, file, length, None).boxed()
+            let (status, length) = match range.and_then(|value| byte_range(value, bytes)) {
+                None => (200, bytes),
+                Some(range) if range.is_empty() => {
+                    let value = format!("bytes */{bytes}");
+                    if let Ok(header) = tiny_http::Header::from_bytes("Content-Range", value) {
+                        headers.push(header);
+                    }
+                    (416, 0)
+                }
+                Some(range) => {
+                    if let Err(error) = file.seek(SeekFrom::Start(range.start)) {
+                        return failure(500, &error.to_string());
+                    }
+                    let value = format!("bytes {}-{}/{bytes}", range.start, range.end - 1);
+                    if let Ok(header) = tiny_http::Header::from_bytes("Content-Range", value) {
+                        headers.push(header);
+                    }
+                    (206, range.end - range.start)
+                }
+            };
+            tiny_http::Response::new(
+                status.into(),
+                headers,
+                file.take(length),
+                usize::try_from(length).ok(),
+                None,
+            )
+            .with_chunked_threshold(usize::MAX)
+            .boxed()
         }
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             failure(404, &format!("no artifact {name}"))
