@@ -226,7 +226,8 @@ impl HubClient {
 
     /// Sends a request, trying again while the hub cannot be reached or answers with a server
     /// error: `retries` times, and for as long as [`HubClient::restart_window`] while the hub
-    /// looks like it is restarting ([`restarting_status`], [`restarting_error`]). A 401 is sent
+    /// looks like it is restarting ([`restarting_status`], [`restarting_error`]), counted from the
+    /// first failure that looked like a restart. A 401 is sent
     /// again once, after the token is read again ([`HubClient::reading_token_from`]); `send`
     /// builds each request afresh, so the new token goes with it.
     fn with_retries(
@@ -235,7 +236,11 @@ impl HubClient {
         success_body_limit: Option<u64>,
         send: impl Fn() -> std::result::Result<ureq::http::Response<ureq::Body>, ureq::Error>,
     ) -> Result<Answer> {
-        let began = std::time::Instant::now();
+        // The window starts at the first failure that looks like a restart, not at the first try.
+        // A `/feed` long poll or a slow request could already have run past the window when the
+        // hub restarted under it, and then had only `retries` tries, three seconds of pauses, to
+        // outlast a restart that took four.
+        let mut restart_seen: Option<std::time::Instant> = None;
         let mut last;
         let mut attempt: u32 = 0;
         let mut reread = false;
@@ -279,7 +284,15 @@ impl HubClient {
                 }
             };
             attempt += 1;
-            if !self.tries_again(attempt, restarting, began.elapsed()) {
+            let since_restart = match restart_seen {
+                Some(at) => at.elapsed(),
+                None if restarting => {
+                    restart_seen = Some(std::time::Instant::now());
+                    Duration::ZERO
+                }
+                None => Duration::ZERO,
+            };
+            if !self.tries_again(attempt, restarting, since_restart) {
                 break;
             }
         }
@@ -292,7 +305,8 @@ impl HubClient {
 
 impl HubClient {
     /// Whether a request that has failed `attempt` times, the last time with a failure that
-    /// looks like a restart if `restarting`, is sent again `elapsed` after its first try.
+    /// looks like a restart if `restarting`, is sent again `elapsed` after its first failure that
+    /// looked like a restart.
     fn tries_again(&self, attempt: u32, restarting: bool, elapsed: Duration) -> bool {
         attempt <= self.retries || (restarting && elapsed < self.restart_window)
     }
@@ -305,7 +319,8 @@ fn restarting_status(status: u16) -> bool {
 }
 
 /// Whether a failed request says that nothing listens at the hub's address yet: the connection
-/// was refused, or cut before an answer, as when the hub stops mid-request.
+/// was refused, or cut before an answer, as when the hub stops mid-request. A hub that stops
+/// while a request body is still being sent shows as a broken pipe.
 fn restarting_error(error: &ureq::Error) -> bool {
     use std::io::ErrorKind;
     match error {
@@ -315,6 +330,7 @@ fn restarting_error(error: &ureq::Error) -> bool {
             ErrorKind::ConnectionRefused
                 | ErrorKind::ConnectionReset
                 | ErrorKind::ConnectionAborted
+                | ErrorKind::BrokenPipe
                 | ErrorKind::UnexpectedEof
         ),
         _ => false,

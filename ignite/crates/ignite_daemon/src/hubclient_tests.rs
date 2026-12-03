@@ -231,6 +231,35 @@ fn a_hub_behind_a_proxy_that_answers_502_while_it_restarts_is_waited_for() {
     assert_eq!(*calls.lock().unwrap(), 7);
 }
 
+/// The restart window counts from the first failure that looks like a restart. A long request
+/// (a `/feed` long poll) that had already run past the window when the hub restarted under it
+/// used to get only `retries` more tries, and failed with the proxy's 502.
+#[test]
+fn a_request_that_ran_past_the_window_before_the_hub_restarted_still_waits_for_it() {
+    let calls = Arc::new(Mutex::new(0));
+    let counter = calls.clone();
+    let hub = FakeHttpHub::start(move |_, _, _| {
+        let call = {
+            let mut calls = counter.lock().unwrap();
+            *calls += 1;
+            *calls
+        };
+        match call {
+            // The first answer takes longer than the whole window.
+            1 => {
+                std::thread::sleep(Duration::from_millis(400));
+                (502, "Bad Gateway".to_owned())
+            }
+            2..=4 => (502, "Bad Gateway".to_owned()),
+            _ => (200, "{}".to_owned()),
+        }
+    });
+    restart_tolerant(hub.port, Duration::from_millis(300))
+        .records(&[record("test")])
+        .unwrap();
+    assert_eq!(*calls.lock().unwrap(), 5);
+}
+
 #[test]
 fn a_server_error_that_is_not_a_restart_is_tried_only_retries_times() {
     // Decided without a network: whether a failure looks like a restart depends on the
