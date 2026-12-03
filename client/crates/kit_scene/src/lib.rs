@@ -2,6 +2,7 @@
 
 pub mod browser;
 mod feature;
+pub mod focus_search;
 pub mod hit;
 pub mod input;
 pub mod scroll;
