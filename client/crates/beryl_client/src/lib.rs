@@ -13,6 +13,8 @@ pub mod fixture;
 pub mod frame_log;
 pub mod frame_trace;
 mod frame_writer;
+#[cfg(feature = "tools")]
+pub mod freeze_install;
 mod images;
 #[cfg(all(feature = "tools", any(unix, windows)))]
 pub mod live;

@@ -247,6 +247,12 @@ exhaust *args:
 freeze-saves *args:
     cargo run --quiet --release --manifest-path {{ quote(justfile_directory() / "engine" / "Cargo.toml") }} -p beryl_cli_main -- freeze-saves {{ quote(justfile_directory() / "engine" / "crates" / "beryl_session" / "tests" / "saves") }} "$@"
 
+# Freeze a whole data folder from this build: settings, decks, games, ledger and a table save (client/crates/beryl_client/tests/folders)
+[group('test')]
+[no-cd]
+freeze-install *args:
+    cargo run --quiet --profile test --manifest-path {{ quote(justfile_directory() / "client" / "Cargo.toml") }} -p beryl_client --features tools --bin beryl -- --freeze-install {{ quote(justfile_directory() / "client" / "crates" / "beryl_client" / "tests" / "folders") }} "$@"
+
 # A seeded WU Control mirror game between two agents at low priority, as a transcript (--seed N, --out FILE)
 [group('agents')]
 [no-cd]

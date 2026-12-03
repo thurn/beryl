@@ -494,6 +494,7 @@ version = "0.1.0"
 dependencies = [
  "app_client",
  "app_screens",
+ "base64 0.23.1",
  "beryl_assets",
  "beryl_cards",
  "beryl_cli",
@@ -511,6 +512,7 @@ dependencies = [
  "beryl_telemetry",
  "beryl_test_files",
  "cc",
+ "flate2",
  "game_manual",
  "game_play",
  "game_probe",

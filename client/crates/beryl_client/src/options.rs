@@ -80,6 +80,9 @@ pub struct Options {
     /// With `fixture`, write that recording to this file as JSON and exit, for a phone's app to
     /// replay.
     pub write_fixture: Option<String>,
+    /// Build a data folder from this build, store it in this folder of frozen folders and exit
+    /// (`--freeze-install`).
+    pub freeze_install: Option<PathBuf>,
     /// A fresh game in which this agent answers for the viewer, so that a run with no person
     /// plays a whole game and the AI searches (`--agent`).
     pub agent: Option<String>,
@@ -144,6 +147,7 @@ impl Options {
             slow_gpu: None,
             fixed_hz: None,
             write_fixture: None,
+            freeze_install: None,
             agent: None,
             opponent: OPPONENT.to_owned(),
             deck: DECK.to_owned(),
@@ -173,6 +177,9 @@ impl Options {
                 "--slow-gpu" if tools => options.slow_gpu = Some(duration(&value()?)?),
                 "--fixed-hz" if tools => options.fixed_hz = Some(rate(&value()?)?),
                 "--write-fixture" if tools => options.write_fixture = Some(value()?),
+                "--freeze-install" if tools => {
+                    options.freeze_install = Some(PathBuf::from(value()?))
+                }
                 "--agent" if tools => options.agent = Some(value()?),
                 "--opponent" if tools => options.opponent = value()?,
                 "--deck" if tools => options.deck = deck(&value()?)?,
@@ -289,6 +296,9 @@ pub fn usage(tools: bool) -> String {
         );
         lines.push(
             "  --write-fixture <path>                           write --fixture's recording, exit",
+        );
+        lines.push(
+            "  --freeze-install <folder>                        freeze a data folder in <folder>, exit",
         );
         lines.push(
             "  --agent <name>                                   a new game this agent plays for you",

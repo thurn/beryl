@@ -37,6 +37,8 @@ tools = [
     "beryl_host/headless",
     "dep:socket2",
     "dep:beryl_cli",
+    "dep:base64",
+    "dep:flate2",
     "beryl_cards/scenarios",
 ]
 
@@ -82,6 +84,11 @@ beryl_messages = { path = "../../../engine/crates/beryl_messages", features = ["
 # The spool and uploader of crash reports, analytics, replays and bug reports, and the
 # player's consent. It is the workspace's own crate and replaces nothing.
 beryl_telemetry = { path = "../beryl_telemetry" }
+# `--freeze-install` stores a data folder as gzipped JSON of base64 file contents, as the replay
+# corpus stores saves. They replace hand-written encoders; both releases are in Cargo.lock
+# already, through beryl_session and the network crates.
+base64 = { version = "0.23.1", optional = true }
+flate2 = { version = "1.1.11", optional = true }
 # The web app's data folders, so that both apps share replays, the ledger and bug reports.
 beryl_shell = { path = "../../../engine/crates/beryl_shell" }
 # Receives wgpu's warnings on a phone, which shows no standard error, and writes them to a file

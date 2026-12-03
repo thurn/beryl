@@ -35,6 +35,16 @@ fn main() -> ExitCode {
             Err(error) => failed(&error),
         };
     }
+    #[cfg(feature = "tools")]
+    if let Some(folder) = &options.freeze_install {
+        return match beryl_client::freeze_install::freeze(folder) {
+            Ok(frozen) => {
+                println!("{}", frozen.print());
+                ExitCode::SUCCESS
+            }
+            Err(error) => failed(&error),
+        };
+    }
     match app::run(&options) {
         Ok(finished) => {
             println!("{}", finished.summary.print(&finished.run));
