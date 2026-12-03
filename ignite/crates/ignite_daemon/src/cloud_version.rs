@@ -52,7 +52,10 @@ pub fn unshallow(repo: &Path, remote: &str) -> Result<bool> {
     if git(repo, &["rev-parse", "--is-shallow-repository"])?.trim() != "true" {
         return Ok(false);
     }
-    git(repo, &["fetch", "--quiet", "--no-tags", "--unshallow", remote])?;
+    git(
+        repo,
+        &["fetch", "--quiet", "--no-tags", "--unshallow", remote],
+    )?;
     Ok(true)
 }
 

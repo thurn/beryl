@@ -128,12 +128,14 @@ fn a_shallow_clone_is_deepened_and_a_full_one_left_alone() {
     let url = format!("file://{}", origin.display());
     git(&dir, &["clone", "-q", "--depth", "1", &url, "clone"]);
     let clone = dir.join("clone");
-    assert!(Command::new("git")
-        .current_dir(&clone)
-        .args(["cat-file", "-e", old.as_str()])
-        .status()
-        .map(|status| !status.success())
-        .unwrap());
+    assert!(
+        Command::new("git")
+            .current_dir(&clone)
+            .args(["cat-file", "-e", old.as_str()])
+            .status()
+            .map(|status| !status.success())
+            .unwrap()
+    );
     assert!(unshallow(&clone, "origin").unwrap());
     git(&clone, &["log", "--format=%an", &format!("{old}..HEAD")]);
     assert!(!unshallow(&clone, "origin").unwrap());

@@ -240,7 +240,9 @@ fn a_code_for_another_ticket_is_saved_and_named_and_a_retry_reuses_the_tokens() 
     });
     assert_eq!(again.exit, Exit::Success, "{}", again.text);
     assert!(
-        again.text.contains("uses the tokens an earlier start saved"),
+        again
+            .text
+            .contains("uses the tokens an earlier start saved"),
         "{}",
         again.text
     );

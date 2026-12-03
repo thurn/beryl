@@ -141,7 +141,13 @@ pub fn start_with(
         // one whose tree could not be leased, has already saved the tokens. A retry for the
         // same ticket uses those, so the session can recover without a new code.
         Err(error @ ignite_core::traits::Error::Invalid(_)) => match dir.load() {
-            Ok(Some(saved)) if saved.tokens.ticket.as_str().eq_ignore_ascii_case(ticket.trim()) => {
+            Ok(Some(saved))
+                if saved
+                    .tokens
+                    .ticket
+                    .as_str()
+                    .eq_ignore_ascii_case(ticket.trim()) =>
+            {
                 (saved, "uses the tokens an earlier start saved in")
             }
             _ => return failed(&error),
