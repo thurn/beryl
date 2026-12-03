@@ -30,11 +30,18 @@ AGENT_ENV = (
 
 
 def default_cache() -> Path:
-    """~/Library/Caches/beryl, or on Windows %LOCALAPPDATA%\beryl."""
+    """~/Library/Caches/beryl on macOS, %LOCALAPPDATA%\beryl on Windows and
+    $XDG_CACHE_HOME/beryl (or ~/.cache/beryl) on Linux. The Rust tools copy this rule
+    (`beryl_inspect::pack::machine_cache`, `beryl_cli::match_log::cache`,
+    `beryl_client::places`), as do efficiency/src/beryl_efficiency/paths.py and
+    tools/cloud/setup.sh."""
     local = os.environ.get("LOCALAPPDATA")
     if sys.platform == "win32" and local:
         return Path(local) / "beryl"
-    return Path.home() / "Library" / "Caches" / "beryl"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Caches" / "beryl"
+    xdg = os.environ.get("XDG_CACHE_HOME")
+    return (Path(xdg) if xdg else Path.home() / ".cache") / "beryl"
 
 
 def cache_root() -> Path:

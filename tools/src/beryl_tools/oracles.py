@@ -3,7 +3,7 @@ are checked against (docs/engine-architecture.md, section 17.2).
 
 `oracle-setup` installs Maven and openjdk@21 with Homebrew when they are missing (on Windows,
 the Microsoft Build of OpenJDK 21 with winget, and Maven from Apache into the cache), fetches each
-oracle at the commit pinned below into ~/Library/Caches/beryl/oracles, and builds only the
+oracle at the commit pinned below into $BERYL_CACHE/oracles, and builds only the
 modules the harnesses need, with JAVA_HOME on JDK 21 and a Maven repository of its own in the
 cache. A checkout at its pin whose build stamp matches is left alone, so a second run is a quick
 no-op. Logs go to oracles/logs; the command prints a JSON summary on stdout.

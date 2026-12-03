@@ -32,19 +32,22 @@ pub(crate) fn out_dir() -> PathBuf {
     cache_dir().join("b3d").join("out")
 }
 
-/// The cache folder: `~/Library/Caches/beryl`, or on Windows `%LOCALAPPDATA%\beryl`, unless
-/// `$BERYL_CACHE` names another.
+/// The cache folder: `$BERYL_CACHE` when set, else `~/Library/Caches/beryl` on macOS,
+/// `%LOCALAPPDATA%\beryl` on Windows and `$XDG_CACHE_HOME/beryl` (or `~/.cache/beryl`) on
+/// Linux, the same rule as `default_cache` in `tools/src/beryl_tools/paths.py`.
 fn cache_dir() -> PathBuf {
-    std::env::var_os("BERYL_CACHE").map_or_else(
-        || {
-            if cfg!(windows) {
-                PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("beryl")
-            } else {
-                home().join("Library").join("Caches").join("beryl")
-            }
-        },
-        PathBuf::from,
-    )
+    let var = |name: &str| std::env::var_os(name).filter(|dir| !dir.is_empty());
+    if let Some(dir) = var("BERYL_CACHE") {
+        return PathBuf::from(dir);
+    }
+    let base = if cfg!(windows) {
+        PathBuf::from(var("LOCALAPPDATA").unwrap_or_default())
+    } else if cfg!(target_os = "macos") {
+        home().join("Library").join("Caches")
+    } else {
+        var("XDG_CACHE_HOME").map_or_else(|| home().join(".cache"), PathBuf::from)
+    };
+    base.join("beryl")
 }
 
 fn home() -> PathBuf {

@@ -691,7 +691,7 @@ OWN_COMMANDS: tuple[Command, ...] = (
         (
             ("just client frames", "the newest log of a run from this checkout"),
             (
-                "just client frames ~/Library/Caches/beryl/b3d/frames/1794743250854-11214.jsonl",
+                "just client frames $BERYL_CACHE/b3d/frames/1794743250854-11214.jsonl",
                 "one log",
             ),
         ),

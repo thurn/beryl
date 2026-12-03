@@ -208,7 +208,8 @@ fetch_oracles() {
   local url key cache
   url=$(artifacts_url)
   key=$(python3 -I "$REPO/tools/src/beryl_tools/oracle_pack.py" key 2> /dev/null) || return 0
-  cache=${BERYL_CACHE:-$HOME/Library/Caches/beryl}/oracles
+  # The default is Linux's, from `default_cache` in tools/src/beryl_tools/paths.py.
+  cache=${BERYL_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/beryl}/oracles
   mkdir -p "$cache" || return 1
   # The marker says the archive for this key was unpacked here, by this or an earlier run.
   local marker="$cache/.oracles-$key"

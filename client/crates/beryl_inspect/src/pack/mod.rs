@@ -100,20 +100,30 @@ pub fn path(dir: &Path, hash: &str) -> PathBuf {
     dir.join(format!("recordings-{hash}.bin"))
 }
 
-/// The client's part of the per-machine cache: `$BERYL_CACHE/b3d`, where `$BERYL_CACHE` is
-/// `~/Library/Caches/beryl` unless set, or `%LOCALAPPDATA%\beryl` on Windows.
+/// The client's part of the per-machine cache: `$BERYL_CACHE/b3d`.
 #[must_use]
 pub fn cache_dir() -> PathBuf {
-    let cache = match std::env::var_os("BERYL_CACHE") {
-        Some(dir) if !dir.is_empty() => PathBuf::from(dir),
-        _ if cfg!(windows) => {
-            PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("beryl")
-        }
-        _ => {
-            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join("Library/Caches/beryl")
-        }
+    machine_cache().join("b3d")
+}
+
+/// The per-machine cache: `$BERYL_CACHE` when set, else `~/Library/Caches/beryl` on macOS,
+/// `%LOCALAPPDATA%\beryl` on Windows and `$XDG_CACHE_HOME/beryl` (or `~/.cache/beryl`) on
+/// Linux, the same rule as `default_cache` in `tools/src/beryl_tools/paths.py`.
+#[must_use]
+pub fn machine_cache() -> PathBuf {
+    let var = |name: &str| std::env::var_os(name).filter(|dir| !dir.is_empty());
+    if let Some(dir) = var("BERYL_CACHE") {
+        return PathBuf::from(dir);
+    }
+    let home = || PathBuf::from(var("HOME").unwrap_or_default());
+    let base = if cfg!(windows) {
+        PathBuf::from(var("LOCALAPPDATA").unwrap_or_default())
+    } else if cfg!(target_os = "macos") {
+        home().join("Library/Caches")
+    } else {
+        var("XDG_CACHE_HOME").map_or_else(|| home().join(".cache"), PathBuf::from)
     };
-    cache.join("b3d")
+    base.join("beryl")
 }
 
 /// The path of the pack for `hash` in `dir`, built first with `recorder` if it is missing. A

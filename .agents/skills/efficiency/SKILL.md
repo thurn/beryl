@@ -27,8 +27,9 @@ Rows from before the switch, from the old run log, CPU sampler, token pool,
 lock log and `tk`, stay in the store as history.
 
 The store is `$BERYL_CACHE/efficiency/store.sqlite`
-(by default `~/Library/Caches/beryl/efficiency/` on macOS and
-`%LOCALAPPDATA%\beryl\efficiency\` on Windows). Every store includes fleet
+(by default `~/Library/Caches/beryl/efficiency/` on macOS,
+`%LOCALAPPDATA%\beryl\efficiency\` on Windows and `~/.cache/beryl/efficiency/` on
+Linux). Every store includes fleet
 records and posted measurements: the hub's machine reads them from its
 database and other machines over the network.
 The design, with every definition, is `docs/efficiency-dashboard.md`; the code

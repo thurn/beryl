@@ -10,12 +10,16 @@ from pathlib import Path
 
 
 def default_cache() -> Path:
-    """~/Library/Caches/beryl, or on Windows %LOCALAPPDATA%\\beryl: the same rule as
+    """~/Library/Caches/beryl on macOS, %LOCALAPPDATA%\\beryl on Windows and
+    $XDG_CACHE_HOME/beryl (or ~/.cache/beryl) on Linux: the same rule as
     tools/src/beryl_tools/paths.py, copied so that nothing here imports the tools."""
     local = os.environ.get("LOCALAPPDATA")
     if sys.platform == "win32" and local:
         return Path(local) / "beryl"
-    return Path.home() / "Library" / "Caches" / "beryl"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Caches" / "beryl"
+    xdg = os.environ.get("XDG_CACHE_HOME")
+    return (Path(xdg) if xdg else Path.home() / ".cache") / "beryl"
 
 
 def cache_root() -> Path:

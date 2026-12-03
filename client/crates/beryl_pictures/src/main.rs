@@ -282,13 +282,7 @@ pub(crate) fn open(options: &Options) -> Result<SceneHost, Error> {
 
 /// The directory pictures are written to, `$BERYL_CACHE/b3d/out`, which is made if needed.
 pub(crate) fn out_dir() -> Result<PathBuf, Error> {
-    let cache = std::env::var_os("BERYL_CACHE")
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Library/Caches/beryl"))
-        })
-        .ok_or_else(|| Error::Failed("neither BERYL_CACHE nor HOME is set".to_owned()))?;
-    let dir = cache.join("b3d/out");
+    let dir = beryl_inspect::pack::cache_dir().join("out");
     std::fs::create_dir_all(&dir)
         .map_err(|why| Error::Failed(format!("{}: {why}", dir.display())))?;
     Ok(dir)
