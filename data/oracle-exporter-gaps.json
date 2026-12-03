@@ -474,6 +474,102 @@
     "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
   },
   {
+    "oracle": "forge",
+    "card": "Doomsday",
+    "scenario": "generated 1: cast from hand",
+    "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
+  },
+  {
+    "oracle": "forge",
+    "card": "Doomsday",
+    "scenario": "generated 2: cast from hand",
+    "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
+  },
+  {
+    "oracle": "forge",
+    "card": "Doomsday",
+    "scenario": "generated 3: cast from hand",
+    "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
+  },
+  {
+    "oracle": "forge",
+    "card": "Doomsday",
+    "scenario": "generated 4: cast from hand",
+    "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
+  },
+  {
+    "oracle": "forge",
+    "card": "Doomsday",
+    "scenario": "generated 5: cast from hand",
+    "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
+  },
+  {
+    "oracle": "forge",
+    "card": "Doomsday",
+    "scenario": "generated 6: cast from hand",
+    "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
+  },
+  {
+    "oracle": "forge",
+    "card": "Doomsday",
+    "scenario": "generated 7: cast from hand",
+    "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
+  },
+  {
+    "oracle": "forge",
+    "card": "Doomsday",
+    "scenario": "generated 8: cast from hand",
+    "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
+  },
+  {
+    "oracle": "forge",
+    "card": "Doomsday",
+    "scenario": "generated 9: cast from hand",
+    "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
+  },
+  {
+    "oracle": "forge",
+    "card": "Doomsday",
+    "scenario": "generated 10: cast from hand",
+    "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
+  },
+  {
+    "oracle": "forge",
+    "card": "Doomsday",
+    "scenario": "generated 11: cast from hand",
+    "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
+  },
+  {
+    "oracle": "forge",
+    "card": "Doomsday",
+    "scenario": "generated 12: cast from hand",
+    "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
+  },
+  {
+    "oracle": "forge",
+    "card": "Doomsday",
+    "scenario": "generated 13: cast from hand",
+    "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
+  },
+  {
+    "oracle": "forge",
+    "card": "Doomsday",
+    "scenario": "generated 14: cast from hand",
+    "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
+  },
+  {
+    "oracle": "forge",
+    "card": "Doomsday",
+    "scenario": "generated 15: cast from hand",
+    "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
+  },
+  {
+    "oracle": "forge",
+    "card": "Doomsday",
+    "scenario": "generated 16: cast from hand",
+    "gap": "The Forge harness ends the game before answering the order of the cards put on top, so the arrangement picks have nothing to answer."
+  },
+  {
     "oracle": "xmage",
     "card": "Doomsday",
     "scenario": "Doomsday with fewer than five cards keeps them all and halves odd life up",

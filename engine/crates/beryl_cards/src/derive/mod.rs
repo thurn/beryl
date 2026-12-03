@@ -166,22 +166,20 @@ pub(super) fn for_card_with(cards: &'static CardTable, def: &'static CardDef) ->
         failures: Vec::new(),
         cut: 0,
     };
-    // A dungeon is never in a hand or on the stack: a player brings it into the command zone by
-    // venturing (CR 309.2a), so no scenario can cast or play it. Its rooms are played from the
-    // cards that venture.
-    if def
-        .faces
-        .first()
-        .is_some_and(|face| face.types.contains(beryl_card::Types::DUNGEON))
-    {
-        return generated;
-    }
     let mut generator = Generator {
         cards,
         def,
         counters: recipe::counter_payment_setup(def),
         generated: &mut generated,
     };
+    if def
+        .faces
+        .first()
+        .is_some_and(|face| face.types.contains(beryl_card::Types::DUNGEON))
+    {
+        generator.dungeon();
+        return generated;
+    }
     let witnesses = witnesses(def);
     for (place, witness) in positions(def, &witnesses) {
         // Playing the same actions from a witness can exercise a different ability.
@@ -240,6 +238,45 @@ struct Generator<'a> {
 }
 
 impl Generator<'_> {
+    /// Play a dungeon's rooms from the cards that venture into it. A dungeon is never in a
+    /// hand or on the stack: a player brings it into the command zone from outside the game
+    /// by venturing into it (CR 309.2a), so no scenario can cast or play it.
+    /// Each card that lists the dungeon among the cards it creates is played instead, from
+    /// each of its own places and openings, with the dungeon in its owner's sideboard as a
+    /// real game has it. A run is kept only where one of the dungeon's rooms went on the
+    /// stack.
+    fn dungeon(&mut self) {
+        let dungeon = self.def;
+        let venturers = self.cards.cards().iter().copied().filter(|card| {
+            card.tokens.iter().any(|&t| std::ptr::eq(t, dungeon)) && !has_custom_body(card)
+        });
+        for venturer in venturers {
+            for place in Place::of(venturer) {
+                if matches!(place, Place::Mana(..)) {
+                    continue;
+                }
+                let mut start = start(venturer, place, None);
+                start.setup.players[0].sideboard = Vec::leak(vec![dungeon.name]);
+                let start = start.interaction(Vec::leak(
+                    start
+                        .interaction
+                        .iter()
+                        .copied()
+                        .chain([venturer.name])
+                        .collect(),
+                ));
+                let mut seen = BTreeSet::new();
+                let preamble = preamble(venturer, place);
+                for (label, stimuli) in
+                    openings(self.cards, venturer, place, &start, &[], &preamble)
+                {
+                    let label = format!("{label} {} by {}", place.words(), venturer.name);
+                    self.opening(place, &start, &[], &label, &stimuli, &mut seen);
+                }
+            }
+        }
+    }
+
     /// Play one opening and its alternate answers. Return whether a mana opening has
     /// already shown the source paying for a spell.
     fn opening(

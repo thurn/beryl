@@ -81,12 +81,6 @@ const UNREACHED: &[(&str, &str)] = &[
          scenarios exercise it",
     ),
     (
-        "Doomsday: ability 0 (Spell)",
-        "its first instruction is an exact pick of five cards from a library and graveyard, then \
-         an order for the cards put on top, and the generator scripts neither, so it generates no \
-         scenario; the card's hand-written scenarios cast it with thirteen cards and with four",
-    ),
-    (
         "Dread Return: casting option 0 (Flashback { cost: ManaCost { generic: 0, symbols: [0, 0, 0, 0, 0, 0], x: 0 }, parts: [Chosen(Sacrifice, Chosen { zone: Battlefield, filter: Types(Types(4)), other: false, measure: Count(3) })] })",
         "the generated graveyard payment for a flashback cost sacrifices permanents only one at a \
          time and its positions hold no three creatures; the card's hand-written scenario \
@@ -691,7 +685,8 @@ fn parts_of(def: &'static CardDef) -> Vec<(String, usize)> {
 #[test]
 fn every_ability_of_a_generated_card_is_exercised_by_its_generated_scenarios() {
     let failures = each_card(|def, scenarios| {
-        // A dungeon has no generated scenarios: its rooms are played from the cards that venture.
+        // A dungeon's generated scenarios venture into it once, from a card that ventures, so
+        // they reach only its first room. Its hand-written scenarios play the other rooms.
         if def
             .front()
             .types

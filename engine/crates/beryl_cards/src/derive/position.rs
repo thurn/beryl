@@ -289,7 +289,7 @@ pub(super) fn start(def: &'static CardDef, place: Place, witness: Option<&Witnes
         vec![land]
     } else {
         let mut lands = without(LANDS, card);
-        lands.extend(red_and_green(def, place));
+        lands.extend(more_lands(def, place));
         lands
     };
     let mut battlefield: Vec<Permanent> = lands.into_iter().map(Permanent::new).collect();
@@ -525,9 +525,11 @@ fn interaction_cards(cards: impl Iterator<Item = &'static str>) -> Vec<&'static 
     cards
 }
 
-/// Supplement the base lands for red and green costs. Battlefield openings also need
-/// to pay the visible face's activation costs.
-fn red_and_green(def: &'static CardDef, place: Place) -> Vec<&'static str> {
+/// Supplement the base lands for the card's colored costs: a Mountain for each {R} and a Forest
+/// for each {G}, and the Plains, Islands or Swamps that a cost needs beyond those in [`LANDS`],
+/// as Doomsday's {B}{B}{B} needs a third Swamp. Battlefield openings also need to pay the
+/// visible face's activation costs.
+fn more_lands(def: &'static CardDef, place: Place) -> Vec<&'static str> {
     let abilities = match place {
         Place::Battlefield(face) => def.face(face).abilities,
         _ => &[],
@@ -552,7 +554,16 @@ fn red_and_green(def: &'static CardDef, place: Place) -> Vec<&'static str> {
             .max()
             .unwrap_or(0)
     };
-    let mut lands = vec![names::MOUNTAIN; usize::from(most(ManaColor::Red))];
+    let mut lands = Vec::new();
+    for (color, land) in [
+        (ManaColor::White, names::PLAINS),
+        (ManaColor::Blue, names::ISLAND),
+        (ManaColor::Black, names::SWAMP),
+    ] {
+        let have = LANDS.iter().filter(|&&l| l == land).count();
+        lands.extend(vec![land; usize::from(most(color)).saturating_sub(have)]);
+    }
+    lands.extend(vec![names::MOUNTAIN; usize::from(most(ManaColor::Red))]);
     lands.extend(vec![names::FOREST; usize::from(most(ManaColor::Green))]);
     without(&lands, def.name)
 }
