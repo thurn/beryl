@@ -50,7 +50,10 @@ fn a_checkout_with_edits_is_not_lent() {
         refs::branch(&lease.path).unwrap().as_deref(),
         Some(lease.branch.as_str())
     );
-    assert_eq!(fs::read_to_string(lease.path.join("a.txt")).unwrap(), "an edit\n");
+    assert_eq!(
+        fs::read_to_string(lease.path.join("a.txt")).unwrap(),
+        "an edit\n"
+    );
 }
 
 #[test]
