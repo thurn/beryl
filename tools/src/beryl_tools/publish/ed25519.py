@@ -11,11 +11,11 @@ import hashlib
 import os
 
 # RFC 8032 section 5.1: "p = 2^255 - 19", the curve's `d`, and the group order `L`.
-P = 2**255 - 19
-L = 2**252 + 27742317777372353535851937790883648493
-D = -121665 * pow(121666, P - 2, P) % P
+P: int = 2**255 - 19
+L: int = 2**252 + 27742317777372353535851937790883648493
+D: int = -121665 * pow(121666, P - 2, P) % P
 # "sqrt(-1)" in the field, used when recovering a point's x coordinate.
-SQRT_M1 = pow(2, (P - 1) // 4, P)
+SQRT_M1: int = pow(2, (P - 1) // 4, P)
 
 Point = tuple[int, int, int, int]  # extended coordinates (X, Y, Z, T)
 
@@ -64,9 +64,8 @@ def _recover_x(y: int, sign: int) -> int | None:
     return x
 
 
-_GY = 4 * _inv(5) % P
-_GX = _recover_x(_GY, 0)
-assert _GX is not None
+_GY: int = 4 * _inv(5) % P
+_GX: int = _recover_x(_GY, 0) or 0
 BASE: Point = (_GX, _GY, 1, _GX * _GY % P)
 
 

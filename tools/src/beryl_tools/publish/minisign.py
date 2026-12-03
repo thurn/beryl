@@ -20,7 +20,7 @@ from dataclasses import dataclass
 
 from . import ed25519
 
-ALGORITHM = b"Ed"
+ALGORITHM: bytes = b"Ed"
 
 
 class FormatError(ValueError):

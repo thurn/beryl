@@ -16,15 +16,18 @@ from typing import Any, Callable
 from .state import ChannelState
 from .store import Store
 
-FORMAT = 1
-PLATFORMS = ("macos-arm64", "windows-x64")
-LIBRARY_NAMES = {"macos-arm64": "libberyl_game.dylib", "windows-x64": "beryl_game.dll"}
+FORMAT: int = 1
+PLATFORMS: tuple[str, ...] = ("macos-arm64", "windows-x64")
+LIBRARY_NAMES: dict[str, str] = {
+    "macos-arm64": "libberyl_game.dylib",
+    "windows-x64": "beryl_game.dll",
+}
 # The manifest is fetched on every poll, so clients may cache it only briefly.
-CACHE_CONTROL = "max-age=60"
+CACHE_CONTROL: str = "max-age=60"
 
-_HEX40 = re.compile(r"[0-9a-f]{40}")
-_HEX64 = re.compile(r"[0-9a-f]{64}")
-_TOP_KEYS = (
+_HEX40: re.Pattern[str] = re.compile(r"[0-9a-f]{40}")
+_HEX64: re.Pattern[str] = re.compile(r"[0-9a-f]{64}")
+_TOP_KEYS: tuple[str, ...] = (
     "format",
     "serial",
     "sha",
@@ -35,7 +38,7 @@ _TOP_KEYS = (
     "files",
     "bad",
 )
-_FILE_KEYS = ("path", "sha256", "size", "group")
+_FILE_KEYS: tuple[str, ...] = ("path", "sha256", "size", "group")
 
 
 class ManifestError(ValueError):
@@ -194,7 +197,7 @@ def parse(data: bytes) -> Manifest:
         sha=raw["sha"],
         built_at=raw["built_at"],
         platform=raw["platform"],
-        interface=tuple(interface),  # pyre-ignore[6]
+        interface=tuple(interface),
         save_format=raw["save_format"],
         files=tuple(entries),
         bad=tuple(raw["bad"]),

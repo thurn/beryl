@@ -1,3 +1,4 @@
+import argparse
 import dataclasses
 import json
 import os
@@ -12,8 +13,8 @@ from beryl_tools.publish import cli, manifest, minisign
 from beryl_tools.publish.state import ChannelState
 from beryl_tools.publish.store import MemoryStore
 
-ROOT = Path(__file__).resolve().parents[2]
-FIXTURES = ROOT / "client/crates/beryl_update/tests/fixtures"
+ROOT: Path = Path(__file__).resolve().parents[2]
+FIXTURES: Path = ROOT / "client/crates/beryl_update/tests/fixtures"
 
 
 def sample() -> manifest.Manifest:
@@ -60,7 +61,7 @@ def test_empty_lists_are_written_inline() -> None:
         {"format": 2},
     ],
 )
-def test_validation_refuses(change: dict) -> None:
+def test_validation_refuses(change: dict[str, object]) -> None:
     with pytest.raises(manifest.ManifestError):
         manifest.validate(dataclasses.replace(sample(), **change))
 
@@ -140,21 +141,21 @@ def test_keygen_sign_and_verify_key(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     key = configured(tmp_path, monkeypatch)
-    assert cli.keygen(SimpleNamespace()) == 0
+    assert cli.keygen(argparse.Namespace()) == 0
     line = capsys.readouterr().out.strip()
     assert minisign.parse_secret_key(key.read_text()).public().line() == line
     assert stat.S_IMODE(key.stat().st_mode) == 0o600
-    assert cli.keygen(SimpleNamespace()) == 1
+    assert cli.keygen(argparse.Namespace()) == 1
     assert "refusing" in capsys.readouterr().err
     target = tmp_path / "m.json"
     target.write_bytes(b"{}")
-    assert cli.sign(SimpleNamespace(file=str(target)), now=5) == 0
+    assert cli.sign(argparse.Namespace(file=str(target)), now=5) == 0
     comment = minisign.verify(
         minisign.parse_public_key(line), b"{}", (tmp_path / "m.json.sig").read_bytes()
     )
     assert comment == "timestamp:5\tfile:m.json"
     capsys.readouterr()
-    assert cli.status(SimpleNamespace(verify_key=True)) == 0
+    assert cli.status(argparse.Namespace(verify_key=True)) == 0
     assert capsys.readouterr().out.strip() == "ok"
 
 
@@ -162,6 +163,6 @@ def test_unconfigured_key_prints_and_exits_zero(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("BERYL_SECRETS", str(tmp_path / "absent.toml"))
-    assert cli.keygen(SimpleNamespace()) == 0
-    assert cli.status(SimpleNamespace(verify_key=True)) == 0
+    assert cli.keygen(argparse.Namespace()) == 0
+    assert cli.status(argparse.Namespace(verify_key=True)) == 0
     assert "not configured: manifest_key_path" in capsys.readouterr().out
