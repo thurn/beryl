@@ -57,6 +57,7 @@ mod candidate;
 mod coverage;
 mod covered;
 mod culprit;
+mod defer;
 mod dependents;
 mod families;
 mod green;

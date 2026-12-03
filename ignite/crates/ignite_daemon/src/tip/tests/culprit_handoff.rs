@@ -67,3 +67,49 @@ fn a_machine_the_hub_names_no_faster_searcher_for_searches_itself() {
     assert_eq!(report.search, Some(CulpritSearch::Bisected { runs: 1 }));
     assert_eq!(report.first_bad, tip);
 }
+
+/// With `[rules] defer_unproven`, a failure with no record of a real defect is filed at once
+/// through the pooled search, so upkeep can switch it off without waiting for a search here.
+#[test]
+fn an_unproven_failure_is_filed_for_the_pool_before_any_search() {
+    let (world, mut ctx, tip, failing) = failing_world();
+    ctx.config.rules.defer_unproven = true;
+
+    world.verifier().verify(&ctx, &tip).unwrap();
+
+    let runs: Vec<Commit> = world.work.runs().into_iter().map(|run| run.1).collect();
+    assert_eq!(runs, vec![tip.clone()], "no probe ran here");
+    // The fake files a handed-off report as a regression too: only that one report.
+    assert_eq!(world.hub.regressions().len(), 1);
+    let handoffs = world.hub.handoffs();
+    let [handoff] = handoffs.as_slice() else {
+        panic!("expected one handed-off search, got {handoffs:?}");
+    };
+    assert_eq!(handoff.inputs, failing.inputs);
+    assert_eq!(
+        handoff.report.search,
+        Some(CulpritSearch::NotRun {
+            why: crate::tip::defer::WHY.to_owned()
+        })
+    );
+    assert_eq!(
+        (&handoff.report.last_good, &handoff.report.first_bad),
+        (&commit("aaaa000"), &tip)
+    );
+}
+
+/// A check with a recorded product catch keeps its search here, where a revert is possible.
+#[test]
+fn a_proven_failure_is_still_searched_here() {
+    let (world, mut ctx, tip, failing) = failing_world();
+    ctx.config.rules.defer_unproven = true;
+    world.work.set_proven(&failing.check);
+
+    world.verifier().verify(&ctx, &tip).unwrap();
+
+    assert!(world.hub.handoffs().is_empty());
+    assert_eq!(
+        world.hub.regressions()[0].search,
+        Some(CulpritSearch::Bisected { runs: 1 })
+    );
+}

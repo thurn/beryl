@@ -24,6 +24,11 @@
 //! - Its record is `check_fix_outcomes`. Any `product` outcome is evidence of a real defect,
 //!   except for a check in one of the `[rules] budgets` families, whose product fixes are
 //!   performance work to get back under a limit.
+//! - With `[rules] defer_unproven`, a check that failed in a failed tip's verdict is switched
+//!   off as soon as its regression ticket is open, without waiting for the hour. Tip
+//!   verification files that ticket before any culprit search (`ignite_daemon`'s `tip::defer`),
+//!   so `master` no longer waits for a fix nobody has started. The hour remains for a check
+//!   seen failing only on superseded tips, and for a failure whose regression was not filed.
 //! - A protected check (`[rules] protected`) is never switched off, and neither is a check on a
 //!   platform with no machine to verify it, since that one does not hold `master` back.
 //! - The switch is recorded with the regression ticket, which gets a comment saying how to
@@ -56,9 +61,10 @@ use super::filing::UPKEEP;
 use super::parse_time;
 use super::regressions;
 
-/// How long a check with no record of a real defect may hold `master` back. An hour is about
-/// two tip rounds under load, so a fix already on its way usually lands first, and it is half
-/// the stall revert's 120 minutes, so the check is switched off before its culprit is reverted.
+/// How long a check with no record of a real defect may hold `master` back when it is not
+/// switched off sooner under `[rules] defer_unproven`. An hour is about two tip rounds under
+/// load, and it is half the stall revert's 120 minutes, so the check is switched off before its
+/// culprit is reverted.
 pub(super) const HOLD_SECONDS: f64 = 3600.0;
 
 /// One check failing at tips seen since the newest verified tip.
@@ -87,7 +93,8 @@ pub(super) fn switch_off(
     let unavailable = fleet_settings::unavailable_platforms(conn, &settings, now)?;
     let mut switched = Vec::new();
     for (check, hold) in holds {
-        if now.seconds_since(hold.since) < HOLD_SECONDS
+        let hour_up = now.seconds_since(hold.since) >= HOLD_SECONDS;
+        if !(hour_up || rules.defer_unproven && hold.confirmed)
             || rules.is_protected(&check)
             || hold.platform.is_some_and(|os| unavailable.contains(&os))
         {
@@ -101,6 +108,12 @@ pub(super) fn switch_off(
         }
         let mut ticket = regression_ticket(&tx, &check)?;
         if ticket.is_none() {
+            // Before the hour, only a filed regression lets the check go off: the tip round files
+            // it right after its verdict, and its ticket keeps the fault owned while the check is
+            // off.
+            if !hour_up {
+                continue;
+            }
             drop(tx);
             ticket = file_unsearched(conn, &check, &hold, now)?;
             tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;

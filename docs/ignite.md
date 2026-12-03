@@ -3289,7 +3289,24 @@ tip is not switched off again at once. Its record is the hub's
 `[rules] budgets` families, such as instruction counts, where a fix that brings
 the cost back under its limit is performance work, not a defect caught.
 Protected checks, lints and formatters among them, are never switched off this
-way, and neither is a check on a platform no machine can verify. The switch is
+way, and neither is a check on a platform no machine can verify.
+
+With `[rules] defer_unproven = true`, such a check does not wait for the hour.
+As soon as a tip round has recorded a failed verdict, it files the regression of
+each failing check that is not a build, not protected and has no recorded
+product catch, through the pooled culprit search, before it searches for any
+culprit itself. Upkeep switches the check off at its next pass once that ticket
+is open and the check is in a failed tip's verdict, and the tip is verified
+again without it. A free machine searches for the culprit and adds it to the
+ticket. The hour remains for a check seen failing only on superseded tips, and
+for a failure whose regression was not filed. Two things made the hour costly.
+It counts from when the tip was seen, and a loaded round often took most of it
+to reach a verdict, so `master` waited out the rest, and then another round,
+for a fix nobody had started: over the seven days to 2026-12-02, 80 failed tips
+failed only on checks that upkeep later switched off. And when the hour had
+already passed at the verdict, upkeep switched the check off within a minute,
+the round found its failure recovered before searching, and no regression was
+filed at all. The switch is
 recorded against the check's open regression ticket, which gets a comment
 telling its worker not to switch the check on: the landing of that ticket runs
 the check in its gate while it is off, and when the landing is pushed, the hub

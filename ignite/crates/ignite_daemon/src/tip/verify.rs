@@ -528,6 +528,10 @@ impl TipVerifier {
                         Ok(())
                     })
             };
+            // Before anything can find the failure recovered: see `defer`.
+            if recorded.is_ok() {
+                self.hand_off_unproven(ctx, last, tip, scope, &failed, &mut regressions, &verdicts);
+            }
             // Checks whose cache is disabled must run again to establish a new verdict.
             // Their older cached passes cannot end a search or requeue a settled tip.
             if recorded.is_ok() && failed.iter().all(|check| check.reuse) {

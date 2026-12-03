@@ -265,6 +265,12 @@ protected = [
   "black",
 ]
 budgets = ["counts", "client-frame-counts"]
+# `defer_unproven` switches such a check off as soon as tip verification has filed its
+# regression, instead of after an hour: the tip round files it before any culprit search and
+# leaves the search to the pool. Over the seven days to 2026-12-02, 80 failed tips failed only on
+# checks upkeep later switched off this way, each holding `master` back until the hour ran out
+# and another round passed. Set it to false to go back to the hour.
+defer_unproven = true
 
 # A ticket's `effort:` label overrides this default. Apps without an entry use medium.
 [pool.default_effort]

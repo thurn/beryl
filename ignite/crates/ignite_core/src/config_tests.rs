@@ -204,6 +204,7 @@ fn the_repository_configuration_parses() {
             .map(str::to_owned)
             .into(),
             budgets: ["counts", "client-frame-counts"].map(str::to_owned).into(),
+            defer_unproven: true,
             ..Rules::default()
         },
     );
@@ -251,6 +252,7 @@ fn a_check_is_protected_by_its_own_name_or_its_family() {
         report_only: Vec::new(),
         protected: vec!["lint".to_owned(), "tests:boots".to_owned()],
         budgets: vec!["counts".to_owned()],
+        defer_unproven: false,
     };
     assert!(rules.is_protected("lint:workspace"));
     assert!(rules.is_protected("tests:boots"));

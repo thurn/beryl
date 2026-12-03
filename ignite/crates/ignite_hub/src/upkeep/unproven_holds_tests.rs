@@ -497,3 +497,66 @@ fn a_check_switched_off_with_no_regression_ticket_gets_one() {
         .unwrap();
     assert_eq!(recorded, Some(ticket));
 }
+
+/// With `[rules] defer_unproven`, a confirmed failure whose regression is filed goes off at the
+/// next pass. One with no ticket, one seen only on superseded tips, and a proven or protected
+/// one wait as before.
+#[test]
+fn with_defer_unproven_a_ticketed_unproven_failure_is_switched_off_at_once() {
+    let mut conn = hub::open_in_memory().unwrap();
+    let clock = start();
+    let checks = [
+        "rust:ticketed",
+        "rust:unticketed",
+        "rust:caught",
+        "clippy:lint",
+    ];
+    for check in checks.iter().chain(&["rust:observed"]) {
+        list_check(&mut conn, check);
+    }
+    fixed_before(&conn, "rust:caught", "product");
+    let ticket = regression_ticket(&mut conn, "rust:ticketed", &clock);
+    for check in ["rust:caught", "clippy:lint", "rust:observed"] {
+        regression_ticket(&mut conn, check, &clock);
+    }
+    verified(&conn, "aaaa", &clock);
+    clock.advance(60.0);
+    observed_superseded(&conn, "bbbb", &["rust:observed"], &clock);
+    observed_superseded(&conn, "cccc", &["rust:observed"], &clock);
+    failed(&conn, "dddd", &checks, &clock);
+    let rules = Rules {
+        defer_unproven: true,
+        ..rules()
+    };
+
+    clock.advance(60.0);
+    let off = unproven_holds::switch_off(&mut conn, &rules, clock.now()).unwrap();
+    assert_eq!(off, ["rust:ticketed"]);
+    assert_eq!(tickets::comments(&conn, &ticket).unwrap().len(), 1);
+    for check in [
+        "rust:unticketed",
+        "rust:caught",
+        "clippy:lint",
+        "rust:observed",
+    ] {
+        assert_eq!(check_state(&conn, check), "on", "{check}");
+    }
+
+    clock.advance(HOLD_SECONDS);
+    let off = unproven_holds::switch_off(&mut conn, &rules, clock.now()).unwrap();
+    assert_eq!(off, ["rust:observed", "rust:unticketed"]);
+}
+
+/// Without the setting, a ticketed failure still waits for the hour.
+#[test]
+fn without_defer_unproven_a_ticketed_failure_waits_for_the_hour() {
+    let mut conn = hub::open_in_memory().unwrap();
+    let clock = start();
+    list_check(&mut conn, "rust:ticketed");
+    regression_ticket(&mut conn, "rust:ticketed", &clock);
+    verified(&conn, "aaaa", &clock);
+    clock.advance(60.0);
+    failed(&conn, "bbbb", &["rust:ticketed"], &clock);
+    clock.advance(60.0);
+    assert!(pass(&mut conn, &clock).is_empty());
+}

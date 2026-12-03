@@ -418,6 +418,11 @@ pub struct Rules {
     /// so the rule that switches off unproven checks holding `master` back does not count it.
     #[serde(default)]
     pub budgets: Vec<String>,
+    /// Defer a failing check with no record of a real defect as soon as tip verification has
+    /// filed its regression, rather than after it has held `master` back for an hour: the round
+    /// files the regression before any culprit search, and upkeep switches the check off at once.
+    #[serde(default)]
+    pub defer_unproven: bool,
 }
 
 impl Default for Rules {
@@ -427,6 +432,7 @@ impl Default for Rules {
             report_only: names(&["tier-gap"]),
             protected: names(&["app", "ui-smoke", "clippy", "pyre", "ui-types", "source"]),
             budgets: Vec::new(),
+            defer_unproven: false,
         }
     }
 }

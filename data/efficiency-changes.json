@@ -1395,5 +1395,10 @@
     "label": "The Codex Cloud bootstrap reuses the compiler and components in a saved image when they match the pinned Rust toolchain. A fresh install took 76 seconds in the measured worker.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "A failing tip check with no record of catching a real defect is filed at once through the pooled culprit search and switched off by upkeep at its next pass, instead of holding master back for the hour counted from when the tip was seen",
+    "metric": "ignite.master-lag-minutes",
+    "expect": "down"
   }
 ]
