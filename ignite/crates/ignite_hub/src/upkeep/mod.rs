@@ -39,7 +39,8 @@
 //! - once an hour, measures each machine's speed from the last week's check records, which
 //!   dispatch uses to send work that holds `master` back to the fastest machine
 //!   (`ignite_store::hub::machine_speeds`);
-//! - takes an hourly snapshot of the database and a daily export ([`backup`]).
+//! - takes an hourly snapshot of the database without its caches and measurements, and a daily
+//!   export ([`backup`]).
 //!
 //! The routes call the rest as reports arrive: a landing a tip round reverted ([`reverted::file`]),
 //! a regression ([`regressions::file`], which
@@ -79,6 +80,7 @@ pub mod reverted;
 pub mod schedules;
 pub mod signature;
 pub mod silent;
+mod snapshot_copy;
 pub mod source_release;
 pub mod stuck;
 mod unproven_holds;

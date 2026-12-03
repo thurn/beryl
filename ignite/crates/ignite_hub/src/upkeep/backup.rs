@@ -1,8 +1,9 @@
 //! The hub's backups: an hourly snapshot of the database and a daily export of the tickets, as
 //! the ticket service made them.
 //!
-//! A snapshot is a directory named after its time (`2026-11-17T14-00-00.000Z`) holding the
-//! compressed database and `manifest.json` with the time, feed position and database SHA-256.
+//! A snapshot is a directory named after its time (`2026-11-17T14-00-00.000Z`) holding a
+//! compressed copy of the database without its caches and measurements ([`super::snapshot_copy`]
+//! says which tables lose their rows, and why) and `manifest.json` with the time, feed position and database SHA-256.
 //! The database is checked with `PRAGMA integrity_check` before compression. The directory is
 //! published only after the archive decompresses to the same checksum. To restore a copy into a
 //! scratch directory, run `zstd -d hub.sqlite.zst -o hub.sqlite` and compare that database's
@@ -21,7 +22,7 @@ use std::fs::{self, File};
 use std::io::{self, BufRead as _, BufReader, Write as _};
 use std::path::{Path, PathBuf};
 
-use rusqlite::{Connection, params};
+use rusqlite::Connection;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
@@ -40,7 +41,7 @@ const MANIFEST: &str = "manifest.json";
 const SNAPSHOTS_KEPT: usize = 6;
 const DAILY_DAYS: f64 = 7.0;
 const SNAPSHOT_BUDGET_BYTES: u64 = 48 * 1024 * 1024 * 1024;
-// VACUUM can keep a read transaction open while the hub's writers append to the WAL.
+// The copy keeps a read transaction open while the hub's writers append to the WAL.
 const LIVE_WRITE_HEADROOM_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 const EXPORTS_KEPT: usize = 30;
 
@@ -92,7 +93,7 @@ pub(super) fn snapshot_with_space(
     measure: &impl Fn(&Path) -> io::Result<DiskSpace>,
 ) -> Result<PathBuf> {
     fs::create_dir_all(dir).map_err(|e| io_error("creating the backup directory", &e))?;
-    // Use the logical database size to estimate the copy, including pages in SQLite's WAL.
+    // The pages of the kept tables estimate the copy, including pages in SQLite's WAL.
     let database_bytes = database_bytes(conn)?;
     let required = database_bytes
         .saturating_add(archive_bytes(database_bytes))
@@ -114,14 +115,9 @@ pub(super) fn snapshot_with_space(
     Ok(destination)
 }
 
+/// The bytes a snapshot's database takes before compression: the pages of the tables it keeps.
 fn database_bytes(conn: &Connection) -> Result<u64> {
-    let bytes: i64 = conn.query_row(
-        "SELECT page_count * page_size FROM pragma_page_count(), pragma_page_size()",
-        [],
-        |row| row.get(0),
-    )?;
-    u64::try_from(bytes)
-        .map_err(|_| StoreError::Invalid(format!("invalid hub database size: {bytes} bytes")))
+    super::snapshot_copy::kept_bytes(conn)
 }
 
 fn archive_bytes(database_bytes: u64) -> u64 {
@@ -169,8 +165,8 @@ fn make_snapshot_space(
 
 fn write_snapshot(conn: &Connection, staging: &Path, now: Timestamp) -> Result<()> {
     let file = staging.join(DATABASE);
-    // VACUUM INTO writes a consistent copy while other connections keep writing.
-    conn.execute("VACUUM INTO ?1", params![file.to_string_lossy()])?;
+    // A consistent copy of the kept tables, written while other connections keep writing.
+    super::snapshot_copy::write(conn, &file)?;
     let copy = Connection::open(&file)?;
     let integrity: String = copy.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
     if integrity != "ok" {
