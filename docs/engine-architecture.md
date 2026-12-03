@@ -1414,10 +1414,10 @@ report stall rates. A player game that runs out of a capacity of `Small` goes on
 in `Large` instead (§4.1). In debug builds the `Full` that stalls a game records
 the line that made it (`Full::here`, and `Fixed::push` reports its caller), and
 `Scratch::capacity_stall` returns it, so a test that fails on a stall names the
-capacity that ran out. A player game also lifts the decision and turn
-budgets to their counters' maximum (`Limits::PLAYER`), since a human can always
-concede; search below it plays under the defaults again, or that much room past
-where the game stands once it has gone past one (`Limits::search`).
+capacity that ran out. A player game also lifts the decision and turn budgets to
+their counters' maximum (`Limits::PLAYER`), since a human can always concede;
+search below it plays under the defaults again, or that much room past where the
+game stands once it has gone past one (`Limits::search`).
 
 The cube has long loops: Underworld Breach recasts Lion's Eye Diamond and Brain
 Freeze from the graveyard until a library is empty, one cast at a time. Under
