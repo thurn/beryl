@@ -103,11 +103,9 @@ impl<L: Layout> State<L> {
         to: Zone,
         place: Place,
     ) -> Result<(), Full> {
-        let incarnation = self
-            .object(slot)
-            .incarnation
-            .checked_add(1)
-            .ok_or(Full::here())?;
+        let Some(incarnation) = self.object(slot).incarnation.checked_add(1) else {
+            return Err(Full::here());
+        };
         // A card about to be seen has its identity settled first, before anything reads it
         // ([`chance`]): every player sees a card in a public zone (see CR 400.2 below), and
         // its owner sees one in their hand.
@@ -560,11 +558,9 @@ impl<L: Layout> State<L> {
     ///
     /// [CR 704.5d]: https://yawgatog.com/resources/magic-rules/#R7045d
     pub fn cease_to_exist(&mut self, slot: L::Slot) -> Result<(), Full> {
-        let incarnation = self
-            .object(slot)
-            .incarnation
-            .checked_add(1)
-            .ok_or(Full::here())?;
+        let Some(incarnation) = self.object(slot).incarnation.checked_add(1) else {
+            return Err(Full::here());
+        };
         if self.zones.mask == 0 {
             leave::<L, true>(self, slot, Zone::Nowhere);
         } else {

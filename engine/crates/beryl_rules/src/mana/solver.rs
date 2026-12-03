@@ -621,11 +621,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
             )?;
             out = ranked.into_plans();
         }
-        return if failed.get() {
-            Err(Full::here())
-        } else {
-            Ok(out)
-        };
+        return (!failed.get()).then_some(out).ok_or(Full::here());
     }
     let max_outcomes = if !colors
         && pool == [L::Mana::ZERO; KINDS]
