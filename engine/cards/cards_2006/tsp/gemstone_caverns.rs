@@ -149,7 +149,7 @@ pub mod scenarios {
                 ME.controls(CAVERNS, 1),
                 ME.controls(Card::LeylineOfTheVoid, 1),
                 ME.has(Zone::Exile, SPARE, 1),
-                ME.has_cards(Zone::Hand, 5),
+                ME.has_cards(Zone::Hand, 4),
             ]),
         Scenario::new("Gemstone Caverns is not offered to the starting player")
             .pregame(P0)
