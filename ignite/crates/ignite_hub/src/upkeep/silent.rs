@@ -45,19 +45,10 @@ pub const RETIRED_SECONDS: f64 = 24.0 * 3_600.0;
 /// [`fleet_settings::ONLINE_SECONDS`] and [`RETIRED_SECONDS`].
 pub fn machines_silent(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
     let settings = fleet_settings::settings(conn)?;
-    // A machine registered again under a new ID keeps its old row, so only the row that
-    // reported last speaks for a name.
-    let mut latest: BTreeMap<String, rows::Machine> = BTreeMap::new();
-    for machine in fleet::machines(conn)? {
-        let newer = latest
-            .get(&machine.name)
-            .is_none_or(|seen| seen.last_seen < machine.last_seen);
-        if newer {
-            latest.insert(machine.name.clone(), machine);
-        }
-    }
     let mut filed = Vec::new();
-    for machine in latest.into_values() {
+    // A machine registered again under a new ID replaces its old record, so the old record is
+    // not listed and files nothing.
+    for machine in fleet::machines(conn)? {
         if settings.machine(&machine.name).state == MachineState::Off {
             continue;
         }
@@ -152,12 +143,21 @@ pub fn storage_stuck(
 }
 
 /// Whether the machine `id` is still silent since the ticket last saw it at `sighted`.
+/// `replaced` maps each replaced machine's ID to its replacement's: a reinstalled machine never
+/// reports under its old ID again, so its ticket would otherwise stay open for good, as cygnus's
+/// did on 2026-12-03.
 pub fn verdict(
     machines: &[rows::Machine],
+    replaced: &BTreeMap<String, String>,
     settings: &FleetSettings,
     id: &str,
     sighted: Timestamp,
 ) -> Verdict {
+    if let Some(new) = replaced.get(id) {
+        return Verdict::Cleared(format!(
+            "machine {id} registered again as {new}, which replaces it."
+        ));
+    }
     let Some(machine) = machines.iter().find(|machine| machine.id == id) else {
         return Verdict::Cleared(format!("machine {id} is no longer registered."));
     };
@@ -336,5 +336,69 @@ mod tests {
         register(&conn, "m-old", "cygnus", at(0.0));
         register(&conn, "m-new", "cygnus", at(3_000.0));
         assert!(machines_silent(&mut conn, at(3_600.0)).unwrap().is_empty());
+    }
+
+    /// On 2026-12-03 cygnus registered under a new ID; its ticket about the old ID must close by
+    /// itself, though the old ID never reports again.
+    #[test]
+    fn the_ticket_about_a_replaced_machine_closes_by_itself() {
+        let mut conn = hub::open_in_memory().unwrap();
+        let mut upkeep = crate::upkeep::Upkeep::new(None).unwrap();
+        register(&conn, "m-old", "cygnus", at(0.0));
+        let report = upkeep
+            .pass(&mut conn, at(fleet_settings::ONLINE_SECONDS))
+            .unwrap();
+        assert_eq!(report.tickets_filed.len(), 1);
+        let id = report.tickets_filed[0].clone();
+
+        let mut closed = Vec::new();
+        for step in 1..=10 {
+            let now = at(fleet_settings::ONLINE_SECONDS + 600.0 * f64::from(step));
+            register(&conn, "m-new", "cygnus", now);
+            closed.extend(upkeep.pass(&mut conn, now).unwrap().tickets_closed);
+        }
+        assert_eq!(closed, vec![id.clone()]);
+        let reason = tickets::load(&conn, &id)
+            .unwrap()
+            .unwrap()
+            .close_reason
+            .unwrap();
+        assert!(reason.contains("registered again as m-new"), "{reason}");
+    }
+
+    /// A tip that waited on a machine's old ID is not waiting on anything once a new
+    /// registration has replaced that ID.
+    #[test]
+    fn a_wait_on_a_replaced_machine_is_cleared() {
+        use crate::upkeep::clearing_kinds::{self, Fault, World};
+        use crate::upkeep::filing::{Filing, UPKEEP};
+        use crate::upkeep::signature::Signature;
+
+        let mut conn = hub::open_in_memory().unwrap();
+        register(&conn, "m-old", "cygnus", at(0.0));
+        let filing = Filing {
+            signature: Signature::of_subject("m-old", "unreachable"),
+            evidence: "waited".to_owned(),
+            fields: TicketFields {
+                title: Some("A tip waits on cygnus".to_owned()),
+                ..TicketFields::default()
+            },
+            deps: Vec::new(),
+            released: true,
+        };
+        let filed = filing::file(&mut conn, UPKEEP, &filing, at(60.0)).unwrap();
+        let ticket = tickets::load(&conn, &filed.ticket).unwrap().unwrap();
+        let fault = Fault::of(&ticket.metadata).unwrap();
+        let verdict = |conn: &Connection, now| {
+            let world = World::load(conn, now).unwrap();
+            clearing_kinds::verdict(conn, &world, &fault, &ticket).unwrap()
+        };
+        assert_eq!(verdict(&conn, at(120.0)), Verdict::Present);
+
+        register(&conn, "m-new", "cygnus", at(180.0));
+        assert_eq!(
+            verdict(&conn, at(180.0)),
+            Verdict::Cleared("machine m-old registered again as m-new, which replaces it.".into())
+        );
     }
 }

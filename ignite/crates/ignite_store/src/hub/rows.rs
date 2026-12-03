@@ -138,6 +138,7 @@ crate::tables! {
         version: String,
         last_seen: String,
         cli_apps: String,
+        replaced_by: Option<String>,
     }
 
     Worker = "workers" {

@@ -7,7 +7,7 @@ use ignite_core::ids::TicketId;
 use ignite_core::protocol::hub::{Heartbeat, MachineRegister, Reservation};
 use ignite_core::time::Timestamp;
 
-use crate::hub::{emergency, rows};
+use crate::hub::{emergency, machine_replacement, rows};
 use crate::{Result, StoreError};
 
 /// How long a reservation waits for `ignite start` to claim it before it lapses.
@@ -18,7 +18,9 @@ pub fn reservation_expiry(now: Timestamp) -> Timestamp {
     now.plus_seconds(RESERVATION_SECONDS)
 }
 
-/// Adds the machine, or replaces what the hub knows of it, and marks it seen at `now`.
+/// Adds the machine, or replaces what the hub knows of it, and marks it seen at `now`. Another
+/// record with the same name becomes replaced by this one ([`machine_replacement`]). The hub's
+/// caller runs it in the transaction that issues the machine's token.
 pub fn register(conn: &Connection, machine: &MachineRegister, now: Timestamp) -> Result<()> {
     let families =
         serde_json::to_string(&machine.families).map_err(|e| StoreError::Invalid(e.to_string()))?;
@@ -28,7 +30,7 @@ pub fn register(conn: &Connection, machine: &MachineRegister, now: Timestamp) ->
          ON CONFLICT(id) DO UPDATE SET name = excluded.name, os = excluded.os,
            cores = excluded.cores, memory_mb = excluded.memory_mb,
            families = excluded.families, version = excluded.version,
-           last_seen = excluded.last_seen",
+           last_seen = excluded.last_seen, replaced_by = NULL",
         params![
             machine.machine.as_str(),
             machine.name,
@@ -40,6 +42,7 @@ pub fn register(conn: &Connection, machine: &MachineRegister, now: Timestamp) ->
             now.to_string(),
         ],
     )?;
+    machine_replacement::replace_namesakes(conn, machine.machine.as_str(), &machine.name)?;
     super::tip_rounds::record_activity(conn, machine.machine.as_str(), None)?;
     Ok(())
 }
@@ -141,11 +144,12 @@ pub fn idle_since(conn: &Connection, session: &str) -> Result<Option<String>> {
     Ok(since)
 }
 
-/// Every machine, ordered by name.
+/// Every machine that no later registration under its name has replaced, ordered by name.
 pub fn machines(conn: &Connection) -> Result<Vec<rows::Machine>> {
     let mut statement = conn.prepare(
-        "SELECT id, name, os, cores, memory_mb, families, version, last_seen, cli_apps
-         FROM machines ORDER BY name, id",
+        "SELECT id, name, os, cores, memory_mb, families, version, last_seen, cli_apps,
+                replaced_by
+         FROM machines WHERE replaced_by IS NULL ORDER BY name, id",
     )?;
     let machines = statement
         .query_map([], |row| {
@@ -159,6 +163,7 @@ pub fn machines(conn: &Connection) -> Result<Vec<rows::Machine>> {
                 version: row.get(6)?,
                 last_seen: row.get(7)?,
                 cli_apps: row.get(8)?,
+                replaced_by: row.get(9)?,
             })
         })?
         .collect::<std::result::Result<_, _>>()?;

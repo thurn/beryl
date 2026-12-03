@@ -25,6 +25,7 @@ mod landing_recovery_tests;
 pub mod leases;
 pub mod listings;
 pub mod machine_asks;
+pub mod machine_replacement;
 pub mod machine_snapshots;
 pub mod machine_speeds;
 mod meta;
@@ -401,6 +402,11 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 67,
         sql: include_str!("ticket_signatures.sql"),
         code: None,
+    },
+    Migration {
+        version: 68,
+        sql: include_str!("machine_replacements.sql"),
+        code: Some(machine_replacement::backfill),
     },
 ];
 

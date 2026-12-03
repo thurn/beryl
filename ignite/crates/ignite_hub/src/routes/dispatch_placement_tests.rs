@@ -144,8 +144,11 @@ fn the_warm_machine_takes_the_ticket_and_reservation_clears_the_deferral() {
     assert_eq!(placement_deferrals::first(&conn, &ticket).unwrap(), None);
 }
 
+/// A machine reinstalled under its name registers with a new ID, and the hub keeps the old
+/// record as replaced. A capacity report still stored for the replaced record must not stand
+/// for the name.
 #[test]
-fn the_reason_uses_the_selected_report_when_machine_names_repeat() {
+fn the_reason_ignores_the_report_of_a_replaced_record_of_the_name() {
     let mut conn = machines();
     let ticket = build_ticket(&mut conn, &[]);
     conn.execute(
@@ -159,6 +162,11 @@ fn the_reason_uses_the_selected_report_when_machine_names_repeat() {
         post(&mut conn, "/machines/register", &other, start()).0,
         200
     );
+    // m-2 registers again and replaces m-0, which had replaced it.
+    let again = json!({"machine": "m-2", "name": "remote", "os": "macos",
+                       "cores": 20, "memory_mb": 16384, "families": [], "version": "v"});
+    ignite_store::hub::fleet::register(&conn, &serde_json::from_value(again).unwrap(), start())
+        .unwrap();
     record(&conn, "m-0", &capacity(false), start());
     record(&conn, "m-2", &capacity(true), start());
     let cold = request("m-1", &capacity(false), 0);

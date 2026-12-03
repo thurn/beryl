@@ -21,7 +21,7 @@ use ignite_core::protocol::tickets::{Status, Ticket};
 use ignite_core::time::Timestamp;
 use ignite_core::tipround::{OVERHEAD_SHARE, TipRound};
 use ignite_store::Result;
-use ignite_store::hub::{fleet, fleet_settings, rows, tickets, tip_rounds};
+use ignite_store::hub::{fleet, fleet_settings, machine_replacement, rows, tickets, tip_rounds};
 
 use super::filing::{CHECKS_KEY, FAULT_KEY, SIGHTED_KEY, strings};
 use super::platform_wait::{PlatformWait, WAIT_SCOPE_KEY};
@@ -93,6 +93,8 @@ pub struct World {
     now: Timestamp,
     stuck: StuckNow,
     machines: Vec<rows::Machine>,
+    /// Each replaced machine's ID, mapped to the ID of the machine that replaced it.
+    replaced: BTreeMap<String, String>,
     settings: FleetSettings,
     /// Some tip has waited [`TIP_WAIT_SECONDS`] or more for verification.
     tip_waiting: bool,
@@ -126,6 +128,7 @@ impl World {
             now,
             stuck: stuck::stuck_now(conn, now)?,
             machines: fleet::machines(conn)?,
+            replaced: machine_replacement::replaced(conn)?,
             settings: fleet_settings::settings(conn)?,
             tip_waiting,
             master_lagging,
@@ -190,6 +193,7 @@ pub fn verdict(
         "unreachable" => unreachable(conn, world, subject, ticket, sighted),
         super::silent::CATEGORY => Ok(super::silent::verdict(
             &world.machines,
+            &world.replaced,
             &world.settings,
             subject,
             sighted,
@@ -249,6 +253,13 @@ fn unreachable(
     ticket: &Ticket,
     sighted: Timestamp,
 ) -> Result<Verdict> {
+    // A reinstalled machine never reports under its old ID again, so a tip that waited on that
+    // ID can no longer be shown to have stopped waiting on it.
+    if let Some(new) = world.replaced.get(subject) {
+        return Ok(Verdict::Cleared(format!(
+            "machine {subject} registered again as {new}, which replaces it."
+        )));
+    }
     let named = world
         .machines
         .iter()
