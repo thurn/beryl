@@ -14,6 +14,7 @@
 pub mod clock;
 pub mod consent;
 pub mod constants;
+pub mod facts;
 pub mod identity;
 pub mod journal;
 pub mod receipt;

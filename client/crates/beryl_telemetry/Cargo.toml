@@ -26,3 +26,13 @@ ureq = { version = "3", default-features = false, features = ["native-tls"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+# The processor's brand string and the memory size through `sysctlbyname`, in place of running
+# `sysctl` as a subprocess. The release already in Cargo.lock.
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2.191"
+
+# The memory through `GlobalMemoryStatusEx` and the processor's name and the build number from
+# the registry, in place of running `wmic`. The release `beryl_client` already links.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Registry", "Win32_System_SystemInformation"] }
