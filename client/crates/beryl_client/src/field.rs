@@ -113,6 +113,6 @@ mod tests {
         }
         let after = peak_memory_bytes().unwrap();
         assert!(after >= before);
-        assert!(std::hint::black_box(&big)[4096] == 1);
+        assert_eq!(std::hint::black_box(&big)[4096], 1);
     }
 }
