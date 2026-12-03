@@ -134,7 +134,7 @@ fn line(line: &LogLine, blocks: bool, words: &Words) -> Element {
     let undoable = line.undoable || !line.blocked_by.is_empty();
     let rewind_label = commands::command("table.rewind").map_or_else(
         || words.format(&Msg::table_log_rewind()),
-        |(_, c)| c.label.to_owned(),
+        |(_, c)| c.label_text(words),
     );
     let undo_label = words.format(&Msg::table_log_undo());
     let controls = row()

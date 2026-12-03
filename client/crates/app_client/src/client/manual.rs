@@ -160,7 +160,7 @@ impl Client {
         if view.table.is_none() {
             return false;
         }
-        let menu = menus::open(target, view, at, &self.table_context());
+        let menu = menus::open(target, view, at, &self.table_context(), self.words());
         self.update_table_menu(&context_menu::Message::Open(menu));
         self.show_screen();
         true

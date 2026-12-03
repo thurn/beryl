@@ -105,6 +105,10 @@ pub(crate) const ENGLISH: &[(&str, &str)] = &[
         include_str!("../../../../data/words/en-US/table-assists.ftl"),
     ),
     (
+        "table-commands.ftl",
+        include_str!("../../../../data/words/en-US/table-commands.ftl"),
+    ),
+    (
         "table-labels.ftl",
         include_str!("../../../../data/words/en-US/table-labels.ftl"),
     ),

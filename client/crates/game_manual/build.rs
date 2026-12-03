@@ -11,7 +11,8 @@ fn main() {
 }
 
 /// Writes each command of `data/table-commands.json`, in the file's order, as a `Command`
-/// constant of `src/manual/commands.rs` in the array `COMMANDS`, and the sample deck a solo
+/// constant of `src/manual/commands.rs` (a command's label, group, menu section and submenu are
+/// the `MessageId`s of `data/words/en-US/table-commands.ftl`, so one missing there fails the build) in the array `COMMANDS`, and the sample deck a solo
 /// table starts with, `docs/sample-decks/...-wu-control.txt` read as the web's `deck_import`
 /// reads a pasted list (a blank line after the main deck starts the sideboard), as the JSON of
 /// a `TableSoloRequest`, `SOLO_REQUEST`. An `action` template stays JSON text, filled in when a
@@ -52,12 +53,22 @@ fn command_line(command: &serde_json::Value) -> String {
             text(&value["other"])
         )
     };
+    let message = |kind: &str, slug: &str| format!("MessageId::TableCommand{kind}{}", camel(slug));
     let placement = |value: &serde_json::Value| {
+        // A menu section with no name (the empty slug) has no message.
+        let group = value["group"].as_str().unwrap();
+        let group = if group.is_empty() {
+            "None".to_owned()
+        } else {
+            format!("Some({})", message("Menu", group))
+        };
+        let submenu = value.get("submenu").map_or_else(
+            || "None".to_owned(),
+            |name| format!("Some({})", message("Submenu", name.as_str().unwrap())),
+        );
         format!(
-            "Placement {{ group: {}, order: {}, submenu: {} }}",
-            text(&value["group"]),
+            "Placement {{ group: {group}, order: {}, submenu: {submenu} }}",
             value["order"].as_u64().unwrap(),
-            optional(value.get("submenu")),
         )
     };
     let mut line = String::new();
@@ -85,6 +96,10 @@ fn command_line(command: &serde_json::Value) -> String {
         .and_then(serde_json::Value::as_array)
         .map(|aliases| aliases.iter().map(&key).collect())
         .unwrap_or_default();
+    let label_id = format!(
+        "MessageId::TableCommand{}",
+        camel(&command["id"].as_str().unwrap().replace('.', "-"))
+    );
     writeln!(
         line,
         "    Command {{ id: {id}, label: {label}, applies_to: AppliesTo::{applies}, \
@@ -92,7 +107,7 @@ fn command_line(command: &serde_json::Value) -> String {
          menu: {menu}, also_applies_to: &[{also}], group: {group}, assist: {assist}, \
          when: {when}, action: {action}, client: {client} }},",
         id = text(&command["id"]),
-        label = text(&command["label"]),
+        label = label_id,
         applies = camel(command["applies_to"].as_str().unwrap()),
         scope = camel(command["scope"].as_str().unwrap()),
         asks = camel(command["asks"].as_str().unwrap()),
@@ -102,7 +117,7 @@ fn command_line(command: &serde_json::Value) -> String {
         aliases = aliases.join(", "),
         menu = menu.map_or("None".to_owned(), |m| format!("Some({m})")),
         also = also.join(", "),
-        group = text(&command["group"]),
+        group = message("Group", command["group"].as_str().unwrap()),
         assist = command.get("assist").map_or("None".to_owned(), |a| {
             format!("Some(Assist::{})", camel(a.as_str().unwrap()))
         }),
@@ -152,7 +167,7 @@ fn solo_request(deck: &std::path::Path) -> String {
 /// `snake_case` as `CamelCase`: the name of the variant a value of the commands file names.
 fn camel(snake: &str) -> String {
     snake
-        .split('_')
+        .split(['_', '-'])
         .map(|word| {
             let mut chars = word.chars();
             chars.next().map_or_else(String::new, |first| {

@@ -65,3 +65,41 @@ fn registry_templates_deserialize_as_table_actions() {
         }
     }
 }
+
+/// A command's name is a message of `data/words/en-US/table-commands.ftl`, not a field of the
+/// registry: `table-command-` and its id with each dot and underscore written as a hyphen. The
+/// groups it is listed under and its menu sections and submenus are named there the same way,
+/// by the slugs the registry holds.
+#[test]
+fn every_command_and_group_has_a_message() {
+    let words = include_str!("../../../../data/words/en-US/table-commands.ftl");
+    let has = |id: String| {
+        let line = format!("{id} = ");
+        assert!(
+            words.lines().any(|l| l.starts_with(&line)),
+            "no message {id}"
+        );
+    };
+    let commands: Vec<Value> = serde_json::from_str(REGISTRY).unwrap();
+    for command in commands {
+        let id = command["id"].as_str().unwrap();
+        assert!(command.get("label").is_none(), "{id} has a label");
+        has(format!("table-command-{}", id.replace(['.', '_'], "-")));
+        has(format!(
+            "table-command-group-{}",
+            command["group"].as_str().unwrap()
+        ));
+        let mut placements = vec![command.get("menu")];
+        if let Some(also) = command.get("also_applies_to").and_then(Value::as_object) {
+            placements.extend(also.values().map(Some));
+        }
+        for placement in placements.into_iter().flatten().filter(|p| p.is_object()) {
+            if let Some(group) = placement["group"].as_str().filter(|g| !g.is_empty()) {
+                has(format!("table-command-menu-{group}"));
+            }
+            if let Some(submenu) = placement.get("submenu").and_then(Value::as_str) {
+                has(format!("table-command-submenu-{submenu}"));
+            }
+        }
+    }
+}

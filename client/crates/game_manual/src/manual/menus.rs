@@ -3,10 +3,12 @@
 //! (`ui/src/table/menuRows.ts`) lays them out, in order of placement, in groups, with rows
 //! that share a submenu folded under one row, each with its key at its end.
 
+use beryl_messages::MessageId;
 use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::table_action::{Flow, SeenObject};
 use beryl_protocol::protocol::{Answer, Side, TableAction, TableObjectRef, ZoneName};
 use game_hud::inspect::Viewed;
+use game_table::words::Words;
 use glam::Vec2;
 
 use super::commands::{self, Asks, Command, Entry, Values};
@@ -118,25 +120,31 @@ pub struct OpenMenu {
 }
 
 /// A run of a menu's rows under one heading, or none, each with what it does.
-type Section<'a> = (Option<&'a str>, Vec<MenuRow>);
+type Section = (Option<MessageId>, Vec<MenuRow>);
 
 /// The groups whose name the web shows no heading for: they are separated only by a line.
-const UNHEADED: [&str; 8] = [
-    "Primary",
-    "Card",
-    "Library",
-    "Life",
-    "Hand",
-    "Graveyard",
-    "Exile",
-    "",
+const UNHEADED: [Option<MessageId>; 8] = [
+    Some(MessageId::TableCommandMenuPrimary),
+    Some(MessageId::TableCommandMenuCard),
+    Some(MessageId::TableCommandMenuLibrary),
+    Some(MessageId::TableCommandMenuLife),
+    Some(MessageId::TableCommandMenuHand),
+    Some(MessageId::TableCommandMenuGraveyard),
+    Some(MessageId::TableCommandMenuExile),
+    None,
 ];
 
 /// The context menu of `target` at `view`, opened at `at`, with each row's key as the player
 /// bound it, written for the platform (`context`). A row is enabled when giving its command
 /// does something here (`act`).
 #[must_use]
-pub fn open(target: Target, view: &PlayerView, at: Vec2, context: &Context) -> OpenMenu {
+pub fn open(
+    target: Target,
+    view: &PlayerView,
+    at: Vec2,
+    context: &Context,
+    words: &Words,
+) -> OpenMenu {
     let kind = target.applies_to(view);
     let mut entries: Vec<Entry> = commands::commands_for(kind, view, context)
         .into_iter()
@@ -146,12 +154,14 @@ pub fn open(target: Target, view: &PlayerView, at: Vec2, context: &Context) -> O
     entries.sort_by_key(|entry| entry.menu.map_or(0, |menu| menu.order));
     // Each section: its heading, its rows with what each does, and its submenus' rows.
     let mut sections: Vec<Section> = Vec::new();
-    let mut folders: Vec<(usize, usize, &str)> = Vec::new();
+    let mut folders: Vec<(usize, usize, MessageId)> = Vec::new();
     for entry in &entries {
         let Some(placement) = entry.menu else {
             continue;
         };
-        let heading = (!UNHEADED.contains(&placement.group)).then_some(placement.group);
+        let heading = (!UNHEADED.contains(&placement.group))
+            .then_some(placement.group)
+            .flatten();
         let new_section = sections
             .last()
             .is_none_or(|(last, _)| *last != heading || entry.command.id == "table.every_action");
@@ -161,7 +171,7 @@ pub fn open(target: Target, view: &PlayerView, at: Vec2, context: &Context) -> O
         let section = sections.len() - 1;
         let rows = card_rows(entry.command, target, view).unwrap_or_else(|| {
             let act = act(entry.command, target, view, context, false);
-            let mut row = MenuRow::new(&label(entry.command, target, view));
+            let mut row = MenuRow::new(&label(entry.command, target, view, words));
             row.key = context.key(entry.command);
             vec![(row, act)]
         });
@@ -174,7 +184,7 @@ pub fn open(target: Target, view: &PlayerView, at: Vec2, context: &Context) -> O
                     let found =
                         (folders.iter()).position(|&(s, _, name)| s == section && name == folder);
                     let folder_index = found.unwrap_or_else(|| {
-                        rows.push(MenuRow::new(folder));
+                        rows.push(MenuRow::new(&commands::say(words, folder)));
                         folders.push((section, rows.len() - 1, folder));
                         folders.len() - 1
                     });
@@ -285,7 +295,7 @@ fn flow_label(kind: Flow, count: u16) -> String {
 }
 
 /// A row's label: Untap in place of Tap on a tapped permanent, as the web shows it.
-fn label(command: &Command, target: Target, view: &PlayerView) -> String {
+fn label(command: &Command, target: Target, view: &PlayerView, words: &Words) -> String {
     if command.id == "permanent.tap"
         && let Target::Card(slot) = target
         && view
@@ -295,7 +305,7 @@ fn label(command: &Command, target: Target, view: &PlayerView) -> String {
     {
         return "Untap".to_owned();
     }
-    command.label.to_owned()
+    command.label_text(words)
 }
 
 /// The menu's title: the card's name, the pile's or the player's word for what it is, or

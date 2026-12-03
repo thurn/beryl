@@ -672,10 +672,13 @@ There are three ways to act at the table.
 
 Context menus, the command list and shortcuts use the registry in
 `data/table-commands.json`. Each entry names the command, its target, the action
-or UI operation it runs, any prompt, and any default key.
+or UI operation it runs, any prompt, and any default key. A command's name is
+not in the registry: it is the message `table-command-library-look-top` (the id
+with each dot and underscore written as a hyphen) in
+`data/words/en-US/table-commands.ftl`.
 
 ```json
-{ "id": "library.look_top", "label": "Look at top cards…",
+{ "id": "library.look_top",
   "applies_to": "library", "asks": "number",
   "key": { "mac": "Cmd+W", "other": "Ctrl+W" } }
 ```

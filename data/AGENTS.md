@@ -113,8 +113,11 @@ This adds to the root `AGENTS.md`, whose rules all apply here.
   (a reusable animation such as a card moving to a zone), measured from the
   recordings. Beryl's own timings started from these.
 - `table-commands.json`: the manual table's command list, context menus and
-  default shortcuts, transcribed from the Cockatrice appendix. `key_aliases`
-  adds alternative keys for the same command. `also_applies_to` gives commands
+  default shortcuts, transcribed from the Cockatrice appendix. It holds no
+  wording: a command's name is the message `table-command-` and its id with dots
+  and underscores as hyphens, and `group`, `menu.group` and `submenu` are slugs
+  of messages, all in `words/en-US/table-commands.ftl`. `key_aliases` adds
+  alternative keys for the same command. `also_applies_to` gives commands
   additional targets with the same menu placement (`true`), a different
   placement (an object) or no menu placement (`false`). `when` names a condition
   the UI supplies, such as whether the card is two-faced. An `action` is a

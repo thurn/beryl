@@ -191,8 +191,8 @@ pub fn rows(
             rows.push(Row {
                 command: entry.index,
                 target: each,
-                label: command.label.to_owned(),
-                group: command.group.to_owned(),
+                label: command.label_text(words),
+                group: command.group_text(words),
                 key: context.key(command),
                 detail: (at > 0).then(|| detail(each, words)).flatten(),
             });

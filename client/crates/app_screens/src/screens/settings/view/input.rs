@@ -4,6 +4,7 @@
 use super::super::Inputs;
 use super::small;
 use game_manual::manual::commands::COMMANDS;
+use game_table::words::Words;
 use kit_base::tokens::space;
 use kit_scene::Keys;
 use kit_ui::element::{Align, Element, Justify, describe, row, text};
@@ -12,14 +13,17 @@ use kit_ui::element::{Align, Element, Justify, describe, row, text};
 /// declare them.
 pub(super) fn rows(input: &Inputs) -> Vec<Element> {
     let mac = input.mac;
-    let mut shortcuts: Vec<(&str, Vec<String>)> = Vec::new();
-    let mut add = |label: &'static str, keys: String| {
-        if let Some((_, all)) = shortcuts.iter_mut().find(|(seen, _)| *seen == label) {
+    let mut shortcuts: Vec<(String, Vec<String>)> = Vec::new();
+    let mut add = |label: &str, keys: String| {
+        if let Some((_, all)) = shortcuts.iter_mut().find(|(seen, _)| seen == label) {
             if !keys.is_empty() && !all.contains(&keys) {
                 all.push(keys);
             }
         } else {
-            shortcuts.push((label, Vec::from_iter((!keys.is_empty()).then_some(keys))));
+            shortcuts.push((
+                label.to_owned(),
+                Vec::from_iter((!keys.is_empty()).then_some(keys)),
+            ));
         }
     };
     for shortcut in input.shortcuts {
@@ -36,10 +40,16 @@ pub(super) fn rows(input: &Inputs) -> Vec<Element> {
             }
             // A group of commands is listed command by command, each on its own keys.
             Keys::Commands(group) => {
-                for command in COMMANDS.iter().filter(|command| command.group == group) {
+                let group = format!("table-command-group-{group}");
+                for command in COMMANDS
+                    .iter()
+                    .filter(|command| command.group.as_str() == group)
+                {
                     if let Some(key) = command.key {
                         add(
-                            command.label,
+                            // The settings screen's text does not use messages yet, so it is
+                            // the English wording the commands have always had.
+                            &command.label_text(&Words::english()),
                             describe(if mac { key.mac } else { key.other }, mac),
                         );
                     }
@@ -51,11 +61,11 @@ pub(super) fn rows(input: &Inputs) -> Vec<Element> {
         .into_iter()
         .map(|(label, keys)| {
             row()
-                .name(label)
+                .name(&label)
                 .gap(space::M)
                 .align_items(Align::Center)
                 .justify_content(Justify::SpaceBetween)
-                .child(text(label).shrink(1.0))
+                .child(text(&label).shrink(1.0))
                 .child(small(&keys.join(", ")))
         })
         .collect()

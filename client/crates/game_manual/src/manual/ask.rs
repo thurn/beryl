@@ -146,7 +146,7 @@ impl Ask {
     #[must_use]
     pub fn open(index: u16, target: Target, view: &PlayerView, words: &Words) -> Option<Self> {
         let command = COMMANDS.get(usize::from(index))?;
-        let label = command.label.trim_end_matches('…').to_owned();
+        let label = command.label_text(words).trim_end_matches('…').to_owned();
         let say = |message: Msg| words.format(&message);
         let ask = |kind, field: &str, start: String, stage, verb: &str| Self {
             command: index,

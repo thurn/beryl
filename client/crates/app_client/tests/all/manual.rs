@@ -14,8 +14,9 @@ use beryl_protocol::protocol::{LogLine, ObjectId, Side, TableAction, TableArrow,
 use beryl_protocol::script::{Act, Arrow, Span as Edge, Subject};
 use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, script, step, table, timing};
 use game_manual::manual::bindings::Bindings;
-use game_manual::manual::commands::{AppliesTo, commands_for};
+use game_manual::manual::commands::{AppliesTo, commands_for, say};
 use game_manual::manual::{Context, Target, target_at};
+use game_table::words::Words;
 use glam::Vec2;
 use kit_frame::frame::{Frame, Role, StateBits, Wake};
 use kit_scene::hit::{self, PointerHit};
@@ -222,8 +223,11 @@ fn right_clicking_a_permanent_opens_its_menu() {
         let Some(placement) = entry.menu else {
             continue;
         };
-        let row = placement.submenu.unwrap_or(entry.command.label);
-        assert!(rows.contains(&row), "no row {row:?} in {rows:?}");
+        let row = placement.submenu.map_or_else(
+            || entry.command.label_text(&Words::english()),
+            |submenu| say(&Words::english(), submenu),
+        );
+        assert!(rows.contains(&row.as_str()), "no row {row:?} in {rows:?}");
     }
     assert!(
         (frame.resolved.iter())
@@ -402,7 +406,7 @@ fn a_submenu_row_on_the_compact_sheet_shows_its_rows_with_back() {
     client.frame(10 * MS);
     let frame = client.frame(10 * MS + LONG_PRESS).clone();
     let first: Vec<String> = menu_rows(&frame).into_iter().map(str::to_owned).collect();
-    let (folder, submenu_rows): (&str, Vec<&str>) = {
+    let (folder, submenu_rows): (String, Vec<String>) = {
         let name = commands_for(
             AppliesTo::Library,
             &view,
@@ -410,6 +414,7 @@ fn a_submenu_row_on_the_compact_sheet_shows_its_rows_with_back() {
         )
         .iter()
         .find_map(|entry| entry.menu.and_then(|placement| placement.submenu))
+        .map(|submenu| say(&Words::english(), submenu))
         .expect("a library has a submenu");
         let inside = commands_for(
             AppliesTo::Library,
@@ -417,23 +422,26 @@ fn a_submenu_row_on_the_compact_sheet_shows_its_rows_with_back() {
             &Context::new(true, &Bindings::new()),
         )
         .iter()
-        .filter(|entry| entry.menu.and_then(|placement| placement.submenu) == Some(name))
-        .map(|entry| entry.command.label)
+        .filter(|entry| {
+            (entry.menu.and_then(|placement| placement.submenu))
+                .is_some_and(|submenu| say(&Words::english(), submenu) == name)
+        })
+        .map(|entry| entry.command.label_text(&Words::english()))
         .collect();
         (name, inside)
     };
-    assert!(first.iter().any(|row| row == folder));
+    assert!(first.contains(&folder));
     let press = |client: &mut Client, frame: &Frame, name: &str| {
         let at = middle(frame, Role::MenuItem, name);
         client.handle(touch(PointerPhase::Down, at));
         client.handle(touch(PointerPhase::Up, at));
         client.frame(20 * MS + LONG_PRESS).clone()
     };
-    let frame = press(&mut client, &frame, folder);
+    let frame = press(&mut client, &frame, &folder);
     let rows = menu_rows(&frame);
     assert_eq!(rows[0], "Back", "{rows:?}");
     for row in &submenu_rows {
-        assert!(rows.contains(row), "no {row:?} in {rows:?}");
+        assert!(rows.contains(&row.as_str()), "no {row:?} in {rows:?}");
     }
     assert!(
         (frame.resolved.iter())
@@ -1160,8 +1168,11 @@ fn the_graveyard_viewer_lists_its_cards_with_their_commands() {
         let Some(placement) = entry.menu else {
             continue;
         };
-        let row = placement.submenu.unwrap_or(entry.command.label);
-        assert!(rows.contains(&row), "no row {row:?} in {rows:?}");
+        let row = placement.submenu.map_or_else(
+            || entry.command.label_text(&Words::english()),
+            |submenu| say(&Words::english(), submenu),
+        );
+        assert!(rows.contains(&row.as_str()), "no row {row:?} in {rows:?}");
     }
 }
 

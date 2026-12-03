@@ -33,6 +33,7 @@ SHARED = (
     "data/design-tokens.json",
     "data/catalogs.json",
     "data/table-commands.json",
+    "data/words",
     "data/save-breaks.json",
     "data/ui-conventions.json",
     "docs/sample-decks",

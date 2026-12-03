@@ -14,6 +14,8 @@ pub mod arrows;
 pub mod ask;
 pub mod assists;
 pub mod bindings;
+#[cfg(test)]
+mod command_words;
 pub mod commands;
 pub mod drop;
 pub mod link;

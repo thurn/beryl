@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 
+use beryl_messages::{MessageId, Msg};
 use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::table_action::{
     Card as TableCard, Destination, Position, Seat, Selection, Zone,
@@ -15,6 +16,7 @@ use beryl_protocol::protocol::{
     TableObjectRef, TableView, ZoneName,
 };
 use beryl_protocol::script::Subject;
+use game_table::words::Words;
 use serde_json::Value;
 
 use super::{Context, Target};
@@ -81,16 +83,18 @@ pub struct CommandKey {
 /// rows, and the submenu it is folded into, if any.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Placement {
-    pub group: &'static str,
+    /// The menu's section, or none for the section with no name.
+    pub group: Option<MessageId>,
     pub order: u32,
-    pub submenu: Option<&'static str>,
+    pub submenu: Option<MessageId>,
 }
 
 /// One command of `data/table-commands.json`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Command {
     pub id: &'static str,
-    pub label: &'static str,
+    /// The message of the command's name.
+    pub label: MessageId,
     pub applies_to: AppliesTo,
     pub scope: Scope,
     pub asks: Asks,
@@ -100,7 +104,8 @@ pub struct Command {
     /// The other targets the command applies to, each with its menu placement there, or none
     /// when it applies there with no row in the menu.
     pub also_applies_to: &'static [(AppliesTo, Option<Placement>)],
-    pub group: &'static str,
+    /// The message of the name of the group the command is listed under.
+    pub group: MessageId,
     pub assist: Option<Assist>,
     /// The condition of the table or target under which the command is offered, if any.
     pub when: Option<&'static str>,
@@ -113,12 +118,30 @@ pub struct Command {
 include!(concat!(env!("OUT_DIR"), "/table_commands.rs"));
 
 impl Command {
+    /// The command's name as `words` write it.
+    #[must_use]
+    pub fn label_text(&self, words: &Words) -> String {
+        say(words, self.label)
+    }
+
+    /// The name of the group the command is listed under, as `words` write it.
+    #[must_use]
+    pub fn group_text(&self, words: &Words) -> String {
+        say(words, self.group)
+    }
+
     /// Whether the command applies to targets of the kind `kind`, with a menu row there or not
     /// (`applies` in `ui/src/table/TableMenu.tsx`).
     #[must_use]
     pub fn applies(&self, kind: AppliesTo) -> bool {
         self.applies_to == kind || self.also_applies_to.iter().any(|(other, _)| *other == kind)
     }
+}
+
+/// The text of the message `id`, which has no variables, as `words` write it.
+#[must_use]
+pub fn say(words: &Words, id: MessageId) -> String {
+    words.format(&Msg::Id(id, Vec::new()))
 }
 
 /// A command that applies to a target, with its menu placement there.

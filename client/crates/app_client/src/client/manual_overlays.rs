@@ -416,7 +416,7 @@ impl Client {
         let displaced = self.settings.bindings.bind(command, &binding, mac);
         let label = displaced
             .and_then(commands::command)
-            .map(|(_, command)| command.label);
+            .map(|(_, command)| command.label_text(self.words()));
         let notice = label.map_or_else(
             || "Shortcut saved.".to_owned(),
             |label| format!("{label} lost its shortcut."),
