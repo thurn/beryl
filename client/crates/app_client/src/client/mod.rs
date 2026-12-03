@@ -40,6 +40,7 @@ use kit_ui::layout::Layer;
 use std::sync::Arc;
 
 mod actions;
+mod analytics;
 mod input;
 mod inspect;
 mod lobby;
@@ -225,6 +226,7 @@ impl Client {
                 self.show_screen();
             }
             Input::Stories(sources) => self.set_stories(sources),
+            Input::Telemetry(destination) => self.set_telemetry_destination(destination),
             Input::BugSaved(result) => {
                 if self.update_bug(&bug_report::Message::Saved(result)) {
                     self.show_screen();
@@ -274,7 +276,8 @@ impl Client {
     /// Applies a session update and lays out what its next frames will draw.
     fn take_game_update(&mut self, update: Box<GameUpdate>) {
         // Session numbers only grow, so a newer one is a game the client has not shown yet.
-        if self.session.is_none_or(|shown| update.session > shown) {
+        let new_session = self.session.is_none_or(|shown| update.session > shown);
+        if new_session {
             self.update_start(&start::Message::NewSession);
             self.features.companion_inspected = None;
         }
@@ -328,6 +331,7 @@ impl Client {
             table,
             views: shown.into_iter().chain(coming),
         });
+        self.ask_analytics(new_session);
         self.show_screen();
     }
 

@@ -75,11 +75,11 @@ impl Client {
         let read_whole = view
             .filter(|_| input.profile.data().table_style.full_card_faces)
             .map(|view| self.show.faces().list().read_whole(view));
-        // The settings sheet takes the screen's place in the flat
-        // layer; the bug report is drawn over the screen. Before a game has a view and with no
-        // prompt open, the game screen shows nothing, so that no empty panel is drawn over the
-        // table. Once a game has a view it shows the players' furniture, and once the game has
-        // ended, the result.
+        // The settings sheet takes the screen's place in the flat layer; the bug report and the
+        // Analytics prompt are drawn over the screen. Before a game has a view and with no prompt
+        // open, the game screen shows nothing, so that no empty panel is drawn over the table.
+        // Once a game has a view it shows the players' furniture, and once the game has ended,
+        // the result.
         let under = if !under_visible
             || (self.features.screen == Screen::Game
                 && input.prompt.is_none()
@@ -96,7 +96,7 @@ impl Client {
         let opening = under.is_some() && game_opening;
         let shown = match sheet {
             Some(Sheet::Settings) => sheet_view,
-            Some(Sheet::BugReport) => Some(bug_report::compose(under, sheet_view)),
+            Some(_) => Some(bug_report::compose(under, sheet_view)),
             None => under,
         };
         let music = screens::music(self.features.screen, view);

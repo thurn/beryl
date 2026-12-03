@@ -1136,6 +1136,13 @@ recordings do not show them.
   or "Decline". The random order of the rest asks nothing. The recordings show
   Thassa's Oracle only when it wins at once, with no look on screen (XQi0k3X_Zu0
   15:08.0, Qrd11-wXZrk 26:57.5).
+- **The Analytics prompt.** Before the opening hand of the first match an
+  install plays, a panel over the shaded table asks "Is it ok if we collect
+  anonymized crash reports and gameplay logs in order to help with debugging?
+  You can change this at any time in the Settings." under the title "Analytics",
+  with No and Yes side by side. The mulligan waits until it is answered, and it
+  is never asked again. The words are the owner's. It is built from the settings
+  panel and its buttons.
 - **The companion action button.** The player's companion line shows the
   three-mana cost. Press the line to inspect the card and open the action when
   the player can pay. The card flies from the line into the hand, then the line

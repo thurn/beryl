@@ -11,15 +11,18 @@ use std::path::PathBuf;
 
 use app_client::command::Request;
 use app_client::settings::Settings;
+use app_client::{Client, Input};
 use beryl_telemetry::constants::EXIT_FLUSH;
 use beryl_telemetry::{Consent, Telemetry, Urls};
 
 use crate::options::Options;
 
-/// The run's telemetry, or none, and the consent last applied to it.
+/// The run's telemetry, or none, the consent last applied to it, and whether the client has
+/// been told that it has a destination.
 pub struct Hooks {
     telemetry: Option<Telemetry>,
     consent: Consent,
+    told: bool,
 }
 
 impl Hooks {
@@ -29,6 +32,7 @@ impl Hooks {
         Self {
             telemetry: None,
             consent: Consent::default(),
+            told: false,
         }
     }
 
@@ -40,6 +44,7 @@ impl Hooks {
         Self {
             telemetry: Some(Telemetry::start(data, consent, urls)),
             consent,
+            told: false,
         }
     }
 
@@ -76,6 +81,23 @@ impl Hooks {
     #[must_use]
     pub fn telemetry(&self) -> Option<&Telemetry> {
         self.telemetry.as_ref()
+    }
+
+    /// Tells `client`, once, that this run's telemetry has somewhere to send to, which lets it
+    /// ask the Analytics question. A run with no telemetry, or one whose build has no
+    /// destinations, says nothing, and the client never asks.
+    pub fn tell(&mut self, client: &mut Client) {
+        if self.told {
+            return;
+        }
+        self.told = true;
+        if self
+            .telemetry
+            .as_ref()
+            .is_some_and(|telemetry| telemetry.urls().any_destination())
+        {
+            client.handle(Input::Telemetry(true));
+        }
     }
 
     /// A request the client made: settings saved with a switch or the Analytics answer changed

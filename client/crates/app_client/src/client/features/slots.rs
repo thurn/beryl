@@ -7,6 +7,7 @@
 use std::cell::RefCell;
 
 use app_screens::performance::FpsMonitor;
+use app_screens::screens::analytics::AnalyticsSheet;
 use app_screens::screens::bug_report::BugReport;
 use app_screens::screens::gallery::GalleryScreen;
 use app_screens::screens::settings::SettingsSheet;
@@ -85,6 +86,7 @@ feature_slots! {
         playground_dock: PlaygroundDock,
         gallery: GalleryScreen,
         bug_report: BugReport,
+        analytics: AnalyticsSheet,
         game_over: GameOver,
         life_totals: CountFloats,
         pile_counts: PileCounts,
