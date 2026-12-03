@@ -357,7 +357,15 @@ fn decision_what<L: Layout>(
                         measure: Measure::Count(u8::try_from(d.prompt.most).unwrap_or(u8::MAX)),
                         ..*chosen
                     };
-                    render_cost_permanents(chosen, &words)
+                    // The title says "you control" itself, as Arena's "Return an Island you
+                    // control to its owner's hand." does, so a filter that names its
+                    // controller, as ninjutsu's does, is not said twice.
+                    render_cost_permanents(chosen, &words).map(|what| {
+                        match what.strip_suffix(" you control") {
+                            Some(shorter) => shorter.to_owned(),
+                            None => what,
+                        }
+                    })
                 }
                 (Purpose::ExileCost | Purpose::ExileOtherCost, CostAction::Exile) => {
                     Some(render_card_filter(chosen.filter, &words))

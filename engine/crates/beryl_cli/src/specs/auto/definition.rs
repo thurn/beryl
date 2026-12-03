@@ -8,7 +8,7 @@ use beryl_card_names::names::{
 };
 use beryl_engine::card::{AbilityKind, CardDef, CostAction, Face, Measure, Objects, Timing, Types};
 use beryl_engine::state::CounterKind;
-use beryl_engine::{DecisionKind, Seat, TurnStep};
+use beryl_engine::{DecisionKind, Seat, TurnStep, Zone};
 use beryl_scenario::{Action, P0, P1, Permanent, Scenario};
 
 use super::{Candidate, Kind, leak};
@@ -62,15 +62,30 @@ pub(super) fn table(name: &'static str, turn: u16, active: Seat, step: TurnStep)
 }
 
 /// The abilities the definition's moments cover: activated abilities other than mana
-/// abilities, of the front face, by index among its abilities.
+/// abilities, of the front face, by index among its abilities, that work on the battlefield.
+/// One that works only from a hand, such as ninjutsu, is a way to play the card
+/// ([`hand_activated`]).
 pub(super) fn activated(face: &Face) -> Vec<(u8, &'static beryl_engine::card::Ability)> {
     face.abilities
         .iter()
         .enumerate()
         .filter(|(_, a)| a.kind() == AbilityKind::Activated)
+        .filter(|(_, a)| a.zones().contains(Zone::Battlefield))
         .filter(|(_, a)| !a.cost().does(CostAction::Discard))
         .filter(|(_, a)| !matches!(a.cost().measure(), Some(Measure::TotalPower(_))))
         .filter_map(|(i, a)| Some((u8::try_from(i).ok()?, a)))
+        .collect()
+}
+
+/// The front face's activated abilities that work from a hand and not on the battlefield, such
+/// as ninjutsu, by index among its abilities.
+pub(super) fn hand_activated(face: &Face) -> Vec<u8> {
+    face.abilities
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| a.kind() == AbilityKind::Activated)
+        .filter(|(_, a)| a.zones().contains(Zone::Hand) && !a.zones().contains(Zone::Battlefield))
+        .filter_map(|(i, _)| u8::try_from(i).ok())
         .collect()
 }
 

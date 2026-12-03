@@ -6,8 +6,8 @@ use beryl_engine::chance::Chance;
 use beryl_engine::event::Tagged;
 use beryl_engine::state::{Pending, StackEntry, Turn};
 use beryl_engine::{
-    Choice, GameTable, Large, Layout, Outcome, Profile, Relayout, Replay, Scratch, Small,
-    StallReason, State, Step, apply, next_in_step,
+    Choice, Decision, GameTable, Large, Layout, Opt, Outcome, Profile, Relayout, Replay, Scratch,
+    Small, StallReason, State, Step, Zone, apply, next_in_step,
 };
 
 /// The game's state and the engine's working memory for it, in one layout.
@@ -229,6 +229,19 @@ impl Boards {
 
     pub(super) fn turn(&self) -> &Turn {
         on_board!(self, b => b.state.turn())
+    }
+
+    /// Whether `d` offers activating an ability of a card in a hand, such as ninjutsu's.
+    pub(super) fn offers_from_hand(&self, d: &Decision<Large>) -> bool {
+        fn offers<L: Layout>(s: &State<L>, d: &Decision<L>) -> bool {
+            (0..d.len() as u16).any(|i| {
+                matches!(
+                    d.candidates.option(Choice(i)),
+                    Some(Opt::Activate { slot, .. }) if s.object(slot).zone() == Zone::Hand
+                )
+            })
+        }
+        on_board!(self, b => offers(&b.state, &d.relayout()))
     }
 
     /// Whether a creature is blocking.

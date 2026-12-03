@@ -5,6 +5,12 @@
       "at": "end",
       "shows": "card \"Thought Monitor\" hand.yours"
     },
+    "A creature that enters attacking": {
+      "recording": "ninjutsu-planeswalker",
+      "at": "step:8.5.0",
+      "still": false,
+      "shows": "arrow \"attack\""
+    },
     "A planeswalker that becomes a creature": {
       "recording": "kaito-emblem-their-turn",
       "at": "end",

@@ -126,6 +126,7 @@ static NINJUTSU_PARTS: [CostPart; 2] = [
     CostPart::return_to_hand(Filter::All(&[
         Filter::Types(Types::CREATURE),
         Filter::Unblocked,
+        Filter::Attacking,
         Filter::Whose(&Players::You),
     ])),
 ];

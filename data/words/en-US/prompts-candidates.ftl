@@ -99,6 +99,8 @@ prompt-candidate-activate-cost = { $card }: { $cost }
 prompt-candidate-activate = Activate { $card }
 # Composed: the cost of an activated ability with no cost to write.
 prompt-candidate-activate-free = Activate
+# Arena: 0VsYGs88NXA 27:51.75 ("Ninjutsu" over the ability's frame in the card's Choose One).
+prompt-candidate-ninjutsu = Ninjutsu
 # Composed: a crew cost, as Oracle text writes it.
 prompt-candidate-crew = Crew { $power }
 # Composed: a waterbend cost, as Oracle text writes it.

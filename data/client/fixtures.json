@@ -1717,6 +1717,34 @@
       ]
     },
     {
+      "name": "ninjutsu-ways",
+      "board": "ninjutsu",
+      "until": "first priority decision for seat 0",
+      "where": ["step declareBlockers", "blocking"],
+      "clicks": ["Kaito, Bane of Nightmares"]
+    },
+    {
+      "name": "ninjutsu-cost",
+      "board": "ninjutsu",
+      "until": "first priority decision for seat 0",
+      "where": ["step declareBlockers", "blocking"],
+      "clicks": ["Kaito, Bane of Nightmares", "press option 1"]
+    },
+    {
+      "name": "ninjutsu-attacks",
+      "board": "ninjutsu",
+      "until": "first priority decision for seat 0",
+      "where": ["step declareBlockers", "blocking"],
+      "clicks": ["Kaito, Bane of Nightmares", "press option 1", "Grizzly Bears", "press confirm"]
+    },
+    {
+      "name": "ninjutsu-planeswalker",
+      "board": "ninjutsu-planeswalker",
+      "until": "first priority decision for seat 0",
+      "where": ["step declareBlockers"],
+      "clicks": ["Kaito, Bane of Nightmares", "press option 1", "Wetland Sambar", "press confirm"]
+    },
+    {
       "name": "ways-daze",
       "board": "ways-daze",
       "until": "first priority decision for seat 0",

@@ -4,6 +4,7 @@ use beryl_engine::card::Purpose;
 use beryl_engine::layout::Queue;
 use beryl_engine::rng::SplitMix64;
 use beryl_engine::state::StackEntry;
+use beryl_engine::table::Capability;
 use beryl_engine::{
     Candidates, Choice, Decision, DecisionKind, GameTable, Large, Layout, Opt, Relayout, Replay,
     Scratch, State, Step, TurnStep, apply, view,
@@ -156,7 +157,7 @@ impl Game {
             return None;
         }
         match d.kind {
-            DecisionKind::Priority if self.own_top() || self.quiet_combat() => {
+            DecisionKind::Priority if self.own_top() || self.quiet_combat(d) => {
                 debug_assert_eq!(d.candidates.option(Choice(0)), Some(Opt::Pass));
                 Some(Choice(0))
             }
@@ -262,7 +263,15 @@ impl Game {
     /// actions ... have been dealt with"), and the engine's smart stops, which the agent's
     /// search shares, give it to both players whenever creatures attack. Like Arena, the
     /// session stops the human after the opponent's attack, and after blocks.
-    pub(super) fn quiet_combat(&self) -> bool {
+    ///
+    /// Unblocked attackers are what ninjutsu needs ([CR 702.49a]: "[Cost], Reveal this card
+    /// from your hand, Return an unblocked attacking creature you control to its owner's
+    /// hand"), so after no blocks the session still stops an attacker who can activate an
+    /// ability from their hand, in a game with such a card: Arena stops there with the Ninja
+    /// playable (`0VsYGs88NXA 27:46`).
+    ///
+    /// [CR 702.49a]: https://yawgatog.com/resources/magic-rules/#R70249a
+    pub(super) fn quiet_combat(&self, d: &Decision<Large>) -> bool {
         if !self.board.stack_is_empty() {
             return false;
         }
@@ -270,7 +279,12 @@ impl Game {
         let attacker = turn.active() == self.human;
         match turn.step() {
             TurnStep::DeclareAttackers => attacker,
-            TurnStep::DeclareBlockers => !self.any_blocking(),
+            TurnStep::DeclareBlockers => {
+                !self.any_blocking()
+                    && !(attacker
+                        && self.table.can(Capability::Ninjutsu)
+                        && self.board.offers_from_hand(d))
+            }
             _ => false,
         }
     }

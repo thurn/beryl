@@ -172,6 +172,11 @@ pub(super) fn candidate<L: Layout>(
             Candidate::Lethal { slot: id(slot) },
         ),
         Opt::Cast { slot, face, costs } => cast_candidate(t, obs, slot, face, costs),
+        // Arena names ninjutsu by its keyword over its frame in the "Choose One" of the card
+        // (`0VsYGs88NXA 27:51.75`); the frame shows its cost.
+        Opt::Activate { slot, ability } if is_ninjutsu(t, obs, slot, ability) => {
+            (Msg::prompt_candidate_ninjutsu(), activate(slot, ability))
+        }
         Opt::Activate { slot, ability } => (
             match activated_cost(t, obs, slot, ability) {
                 Some(cost) => Msg::prompt_candidate_activate_cost(named(slot), cost),
@@ -589,6 +594,17 @@ fn activated_cost<L: Layout>(
 ) -> Option<Msg> {
     let (card, face, ability) = face_ability(t, obs, slot, ability)?;
     Some(cost_text(t.def(card).face(face).ability(ability).cost()))
+}
+
+/// Whether ability `ability` of the object in `slot` is ninjutsu.
+fn is_ninjutsu<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    slot: L::Slot,
+    ability: ObjectAbility,
+) -> bool {
+    face_ability(t, obs, slot, ability)
+        .is_some_and(|(card, face, ability)| t.def(card).face(face).ability(ability).is_ninjutsu())
 }
 
 /// A mana cost in braces, X first, as Oracle text writes it: "{X}{2}{W}{W}", the card

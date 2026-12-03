@@ -2,18 +2,72 @@
 
 use beryl_card_names::names::{
     ABHORRENT_OCULUS, ADELINE_RESPLENDENT_CATHAR, BEZA_THE_BOUNDING_SPRING, COUNTERSPELL,
-    CURRENCY_CONVERTER, ELITE_SPELLBINDER, ISLAND, JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY,
-    JACE_WIELDER_OF_MYSTERIES, MALCOLM_ALLURING_SCOUNDREL, OVERLORD_OF_THE_MISTMOORS, PLAINS,
-    SEACHROME_COAST, SNAPCASTER_MAGE, STAFF_OF_THE_STORYTELLER, STOCK_UP, SUBTLETY,
+    CURRENCY_CONVERTER, ELITE_SPELLBINDER, GEIST_OF_THE_MOORS, GRIZZLY_BEARS, ISLAND,
+    JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, JACE_WIELDER_OF_MYSTERIES,
+    KAITO_BANE_OF_NIGHTMARES, MALCOLM_ALLURING_SCOUNDREL, ORNITHOPTER, OVERLORD_OF_THE_MISTMOORS,
+    PLAINS, SEACHROME_COAST, SNAPCASTER_MAGE, STAFF_OF_THE_STORYTELLER, STOCK_UP, SUBTLETY, SWAMP,
     SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA, THE_WANDERING_EMPEROR, TRINKET_MAGE, TUNDRA,
+    WETLAND_SAMBAR,
 };
 use beryl_engine::{DecisionKind, TurnStep};
 use beryl_scenario::{Action, P0, P1, Permanent, Pick, Scenario};
 
 use super::shorthand::{INSECT_TOKEN, ISLAND_, LANDS, PLAINS_, cast_with_option, choose};
 
+/// The human's hand on the ninjutsu boards: Kaito, Bane of Nightmares, whose ninjutsu the two
+/// Islands and the Swamp beside their attackers pay for.
+const NINJA_HAND: &[&str] = &[KAITO_BANE_OF_NIGHTMARES];
+const SWAMP_: Permanent = Permanent::new(SWAMP);
+
 /// Boards of attacks and blocks, and the games they end.
 pub(super) const COMBAT: &[Scenario] = &[
+    // The human attacks with three creatures and the opponent blocks one, so that after
+    // blockers either of the two unblocked attackers can pay the ninjutsu cost of Kaito, Bane
+    // of Nightmares in hand, and the blocked one cannot.
+    Scenario::new("ninjutsu")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .permanents(
+            P0,
+            &[
+                Permanent::new(WETLAND_SAMBAR),
+                Permanent::new(GRIZZLY_BEARS),
+                Permanent::new(ORNITHOPTER),
+                ISLAND_,
+                ISLAND_,
+                SWAMP_,
+            ],
+        )
+        .hand(P0, NINJA_HAND)
+        .library(P0, LANDS)
+        .permanents(P1, &[Permanent::new(GEIST_OF_THE_MOORS), ISLAND_, PLAINS_])
+        .library(P1, LANDS)
+        .actions(&[
+            choose(P0, DecisionKind::Attacker, WETLAND_SAMBAR),
+            choose(P0, DecisionKind::Attacker, GRIZZLY_BEARS),
+            // The last creature that may attack ends the declaration.
+            choose(P0, DecisionKind::Attacker, ORNITHOPTER),
+            choose(P1, DecisionKind::Blocker, GEIST_OF_THE_MOORS),
+            choose(P1, DecisionKind::BlockTarget, ORNITHOPTER),
+        ]),
+    // The human's one attacker attacks the opponent's planeswalker, so that Kaito, Bane of
+    // Nightmares' ninjutsu puts him onto the battlefield attacking that planeswalker.
+    Scenario::new("ninjutsu-planeswalker")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .permanents(
+            P0,
+            &[Permanent::new(WETLAND_SAMBAR), ISLAND_, ISLAND_, SWAMP_],
+        )
+        .hand(P0, NINJA_HAND)
+        .library(P0, LANDS)
+        .permanents(
+            P1,
+            &[Permanent::new(JACE_THE_MIND_SCULPTOR), ISLAND_, PLAINS_],
+        )
+        .library(P1, LANDS)
+        .actions(&[
+            choose(P0, DecisionKind::Attacker, WETLAND_SAMBAR),
+            choose(P0, DecisionKind::AttackTarget, JACE_THE_MIND_SCULPTOR),
+        ]),
     // The opponent attacks with Beza, the Bounding Spring into a human at 3 life with nothing
     // to block it, and the game ends on its damage. The opponent has a graveyard and an exile
     // pile, which the way back to the result must stay clear of.

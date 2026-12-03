@@ -45,7 +45,7 @@
       "at": "end",
       "shows": "button \"Auto Pay\" interactive primary"
     },
-    "A creature that enters attacking": {
+    "Choosing what an entering attacker attacks": {
       "recording": "adeline-resplendent-cathar/adelines-human-attacks-a-planeswalker-ask-3",
       "at": "end",
       "shows": "text \"Choose attack target\""

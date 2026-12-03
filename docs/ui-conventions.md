@@ -173,6 +173,17 @@ restore the old behavior.
   The countered spell crumbles in place under the counterspell, which stays
   until the debris is gone and then fades, 0.5 to 0.9 s later (I3Te0m1bBFw
   39:50.0, IEXcjBn3BXk 51:35.0).
+- **A creature that enters attacking.** A creature put onto the battlefield
+  attacking what another creature attacked, as ninjutsu puts it, asks nothing:
+  the returned attacker vanishes to its owner's hand, the creature flies from
+  the hand and lands tapped at the end of its controller's creature row, and an
+  attack line to a planeswalker moves from the returned creature to it. The
+  opponent sees the card held up in Revealed Cards while its ability waits.
+  After the cost's pick, a white puff takes the returned attacker to hand, then
+  Kaito lands tapped at the right end of the creature row with the attack
+  chevron and no question. On the opponent's side the card shows in Revealed
+  Cards at the top left while the ability resolves (0VsYGs88NXA 27:58.0,
+  0VsYGs88NXA 28:01.0, SswBO8aOOgc 33:09.3).
 - **A finished ability.** It is removed at once, with no fade (by-c8b).
 - **A library while its owner scries.** In the Enhanced tier, while a scry or
   surveil prompt holds a library's cards up, a glow lies over that library's
@@ -980,8 +991,6 @@ recordings do not show them.
 - **A cost paid as a spell resolves.** Mana streaks from its sources into the
   resolving spell or ability, as into a spell being cast. No such payment is
   seen.
-- **A creature that enters attacking.** It gets an explicit choice of what it
-  attacks, and its line stays drawn throughout (by-l26, by-y3sp).
 - **A crowded row on the landscape layout.** On the landscape layout, a
   battlefield row whose cards do not fit at its smallest size stands as one pile
   where its first card would stand, with its stacked edge, no count, and the
@@ -1127,6 +1136,10 @@ recordings do not show them.
   the row of the sound button. The Dandân deck is one library both players draw
   from, so Fair deal, which compares two players' opening hands, is hidden while
   it is chosen. Arena's play screen has no equivalent.
+- **Choosing what an entering attacker attacks.** A creature that enters
+  attacking a player or planeswalker its controller chooses gets an explicit
+  choice of what it attacks, and its line stays drawn throughout (by-l26,
+  by-y3sp).
 - **Controlling another player.** While the viewer controls the opponent's turn,
   each decision they make for the opponent says "For opponent" before what it
   asks; a priority says only that.

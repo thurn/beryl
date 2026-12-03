@@ -482,6 +482,28 @@
     },
     {
       "kind": "settled",
+      "name": "A creature that enters attacking",
+      "rule": "A creature put onto the battlefield attacking what another creature attacked, as ninjutsu puts it, asks nothing: the returned attacker vanishes to its owner's hand, the creature flies from the hand and lands tapped at the end of its controller's creature row, and an attack line to a planeswalker moves from the returned creature to it. The opponent sees the card held up in Revealed Cards while its ability waits.",
+      "arena": {
+        "does": "After the cost's pick, a white puff takes the returned attacker to hand, then Kaito lands tapped at the right end of the creature row with the attack chevron and no question. On the opponent's side the card shows in Revealed Cards at the top left while the ability resolves.",
+        "evidence": [
+          {
+            "recording": "0VsYGs88NXA",
+            "time": "27:58.0"
+          },
+          {
+            "recording": "0VsYGs88NXA",
+            "time": "28:01.0"
+          },
+          {
+            "recording": "SswBO8aOOgc",
+            "time": "33:09.3"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "A finished ability",
       "rule": "It is removed at once, with no fade.",
       "reports": [
@@ -2311,15 +2333,6 @@
     },
     {
       "kind": "not-seen",
-      "name": "A creature that enters attacking",
-      "rule": "It gets an explicit choice of what it attacks, and its line stays drawn throughout.",
-      "reports": [
-        "by-l26",
-        "by-y3sp"
-      ]
-    },
-    {
-      "kind": "not-seen",
       "name": "A crowded row on the landscape layout",
       "rule": "On the landscape layout, a battlefield row whose cards do not fit at its smallest size stands as one pile where its first card would stand, with its stacked edge, no count, and the eligible mark if any card of it is eligible. Pressing the pile opens the viewer, headed with the row's name (\"Lands\", \"Opponent's Creatures\"), which lists the row's cards; pressing one there does what pressing it on the table does. The viewer closes when dismissed or when the prompt it was opened under ends. Cards fly to the pile and fan back out with the motions a row already has. Arena's recordings show no row this crowded."
     },
@@ -2506,6 +2519,15 @@
       "kind": "not-seen",
       "name": "Choosing the deck",
       "rule": "The New Game screen lists the decks a game can be played with, \"WU Control\" and \"Dandân\", as radio rows above the opponents, and its subtitle names the chosen one. On a phone the two stand side by side in the row of the sound button. The Dandân deck is one library both players draw from, so Fair deal, which compares two players' opening hands, is hidden while it is chosen. Arena's play screen has no equivalent."
+    },
+    {
+      "kind": "not-seen",
+      "name": "Choosing what an entering attacker attacks",
+      "rule": "A creature that enters attacking a player or planeswalker its controller chooses gets an explicit choice of what it attacks, and its line stays drawn throughout.",
+      "reports": [
+        "by-l26",
+        "by-y3sp"
+      ]
     },
     {
       "kind": "not-seen",

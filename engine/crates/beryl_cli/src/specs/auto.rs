@@ -292,8 +292,13 @@ fn select(
                     })
             }),
             Kind::FollowOn => !earlier(&ended_alike),
+            // More than one way offered, or one that is not a cast, such as ninjutsu, which
+            // opens the choice with the cast beside it.
             Kind::Ways => {
-                r[0].contains(&format!("ways to play {}", def.name))
+                let hand_way = definition::hand_activated(def.front())
+                    .iter()
+                    .any(|k| r[0].contains(&format!("offers {} ability {k}", def.name)));
+                (r[0].contains(&format!("ways to play {}", def.name)) || hand_way)
                     && !earlier(&|cj, _| cj.kind == Kind::Ways)
             }
         };

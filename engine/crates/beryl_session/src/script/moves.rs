@@ -303,11 +303,17 @@ impl Builder<'_> {
             return;
         }
         let mut zone = was.zone;
+        // Whether an ability goes on the stack before the card moves: a card revealed to pay
+        // its own ability's cost, as ninjutsu's "Reveal this card from your hand" (see
+        // CR 702.49a), stays in hand while the ability waits, and Arena holds it up in Revealed
+        // Cards then (`SswBO8aOOgc 33:09.3`).
+        let mut waits = false;
         // Where its next move takes it, and whether the view's end still names this card:
         // a library gives a slot another card when it is shuffled.
         let (mut next, mut kept) = (None, true);
         for event in &self.events[i + 1..] {
             match event {
+                GameEvent::Ability { .. } if next.is_none() => waits = true,
                 &GameEvent::ZoneChange { slot: s, to, .. } if s == slot => {
                     next.get_or_insert(to);
                     zone = to;
@@ -327,7 +333,7 @@ impl Builder<'_> {
                 _ => {}
             }
         }
-        if was.zone != ZoneName::Library && next.is_some_and(public) {
+        if was.zone != ZoneName::Library && next.is_some_and(public) && !waits {
             return;
         }
         let end = self.after.objects.get(&slot).filter(|_| kept);

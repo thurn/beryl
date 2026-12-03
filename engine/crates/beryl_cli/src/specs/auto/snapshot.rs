@@ -6,7 +6,7 @@ use beryl_session::protocol::ObjectId;
 use beryl_session::protocol::{Candidate as Offer, PlayerView, Side, StackItem, Status, ZoneName};
 use serde_json::json;
 
-use super::definition::activated;
+use super::definition::{activated, hand_activated};
 use crate::fixture::Condition;
 
 /// The conditions that hold of `view` at its first live decision, in the fixture conditions'
@@ -66,6 +66,14 @@ pub fn snapshot(view: &PlayerView, def: &'static CardDef) -> Vec<String> {
                 && o.controller == Side::You
                 && o.name.as_deref() == Some(def.name)
         });
+        // A way to play the card from a hand that is not a cast, such as ninjutsu, offered.
+        if json!(decision.kind) == json!("priority") {
+            for k in hand_activated(def.front()) {
+                if offered.contains(&k) {
+                    out.push(format!("offers {} ability {k}", def.name));
+                }
+            }
+        }
         if json!(decision.kind) == json!("priority") && mine_on_battlefield {
             for (k, _) in activated(def.front()) {
                 if offered.contains(&k) {

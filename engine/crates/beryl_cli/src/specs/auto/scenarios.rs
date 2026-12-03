@@ -345,8 +345,8 @@ fn number(setup: &[Action]) -> usize {
 /// cost ([CR 118.9](https://yawgatog.com/resources/magic-rules/#R1189): "Some spells have
 /// alternative costs ... An alternative cost is a cost listed in a spell's text, or applied to
 /// it from another effect, that its controller may pay rather than paying the spell's mana
-/// cost"), an ability activated from the hand by discarding it (cycling, CR 702.29a), or a
-/// second castable face.
+/// cost"), an ability activated from the hand (cycling, CR 702.29a, or ninjutsu, CR 702.49a),
+/// or a second castable face.
 fn ways_to_play(def: &'static CardDef) -> bool {
     let front = def.front();
     !front.casting.is_empty()
@@ -354,6 +354,7 @@ fn ways_to_play(def: &'static CardDef) -> bool {
             a.kind() == AbilityKind::Activated
                 && a.cost().does(beryl_engine::card::CostAction::Discard)
         })
+        || !super::definition::hand_activated(front).is_empty()
         || def.shape.can_cast_back()
 }
 

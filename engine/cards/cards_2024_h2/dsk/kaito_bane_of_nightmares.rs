@@ -108,6 +108,60 @@ pub mod scenarios {
                 ME.pt(KAITO, 3, 4),
                 THEM.life(17),
             ]),
+        // Only an unblocked attacker pays the cost: of three attackers, the blocked one is not
+        // offered, and the one picked goes back to hand while the other two stay in combat.
+        Scenario::new("ninjutsu offers the two unblocked attackers and not the blocked one")
+            .hand(P0, &[KAITO])
+            .battlefield(
+                P0,
+                &[
+                    Prop::Vanilla,
+                    Prop::GreenCreature,
+                    Prop::ColorlessCreature,
+                    Card::Island,
+                    Card::Island,
+                    Card::Swamp,
+                ],
+            )
+            .battlefield(P1, &[Prop::Flier])
+            .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(Prop::Vanilla),
+                ME.attacks_with(Prop::GreenCreature),
+                ME.attacks_with(Prop::ColorlessCreature),
+                THEM.chooses(DecisionKind::Blocker, Prop::Flier),
+                THEM.chooses(DecisionKind::BlockTarget, Prop::ColorlessCreature),
+                ME.activates(KAITO, 0),
+                ME.deciding(DecisionKind::ChooseObject, 2),
+                ME.picks(Prop::GreenCreature),
+                Resolve,
+                ME.has(Zone::Hand, Prop::GreenCreature, 1),
+                ME.attacking(KAITO, 1),
+                ME.attacking(Prop::Vanilla, 1),
+                ME.attacking(Prop::ColorlessCreature, 1),
+            ]),
+        // Kaito attacks what the returned creature attacked, here a planeswalker, and his 3
+        // damage removes its 3 loyalty, not the player's life.
+        Scenario::new("ninjutsu attacks the planeswalker the returned creature attacked")
+            .hand(P0, &[KAITO])
+            .battlefield(
+                P0,
+                &[Prop::Vanilla, Card::Island, Card::Island, Card::Swamp],
+            )
+            .battlefield(P1, &[Prop::Planeswalker])
+            .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(Prop::Vanilla),
+                ME.chooses(DecisionKind::AttackTarget, Prop::Planeswalker),
+                ME.activates(KAITO, 0),
+                Resolve,
+                ME.attacking(KAITO, 1),
+                advance_to(1, TurnStep::PostcombatMain),
+                THEM.life(20),
+                THEM.controls(Prop::Planeswalker, 0),
+            ]),
         // During his controller's turn, with a loyalty counter, Kaito is a 3/4 Ninja creature;
         // on the opponent's turn he is a planeswalker.
         Scenario::new("is a 3/4 Ninja creature only during his controller's turn")
