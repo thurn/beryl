@@ -238,6 +238,11 @@
       "recording": "thassas-oracle/wins-when-devotion-reaches-the-library-size-0",
       "at": "prompt:1",
       "shows": "text \"Put one of them on top of your library?\""
+    },
+    "The opponent's opening hand actions": {
+      "recording": "leyline-of-the-void/a-leyline-of-the-void-in-the-opponents-opening-hand-begins-on-their-side",
+      "at": "end",
+      "shows": "card \"Leyline of the Void\" #278 battlefield.theirs.others"
     }
   }
 }

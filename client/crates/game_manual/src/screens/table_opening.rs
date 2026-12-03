@@ -19,7 +19,7 @@ use kit_base::data::profiles::SlotName;
 use crate::features::table::Message as TableMessage;
 use crate::manual::opening::{OpeningPress, prompt};
 use game_hud::hud::HudIn;
-use game_hud::screens::opening::{Presentation, present};
+use game_hud::screens::opening::{Presentation, note, present};
 use game_table::table::Window;
 use kit_base::tokens::{color, size, space};
 use kit_ui::element::{Action, Align, Anchor, Element, row};
@@ -69,6 +69,7 @@ fn pieces(view: &PlayerView, input: &HudIn) -> Option<(Element, Element)> {
                 starting: None,
                 coin: None,
                 title,
+                note: note(view),
                 hand: &[],
                 hand_hidden: false,
                 rows: 0,
@@ -126,6 +127,7 @@ fn pieces(view: &PlayerView, input: &HudIn) -> Option<(Element, Element)> {
                     .is_none()
                     .then_some(view.turn.active == Side::You),
                 title: &title,
+                note: note(view),
                 hand: &in_hand,
                 hand_hidden: false,
                 rows: hand.len(),

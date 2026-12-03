@@ -36,7 +36,9 @@ impl Objects {
     ///   two cards of your library. Manifest one of them").
     ///
     /// A lone card a look or a search can take opens picked, except an optional exile
-    /// from the player's own hand.
+    /// from the player's own hand. The cards of an opening hand that can act open picked
+    /// all, as Arena's "Opening Hand Actions" says: "You will take all available opening hand
+    /// actions unless you deselect them." (`FHDdnadkX70 4:51.5`, `Jid9FrYiQSs 23:25.0`).
     pub(super) fn from_zone<L: Layout>(
         table: &Table<'_, L>,
         purpose: Purpose,
@@ -131,7 +133,9 @@ impl Objects {
                 most
             },
             most,
-            picked: if lone {
+            picked: if purpose == Purpose::OpeningHand {
+                takes.iter().copied().map(card).collect()
+            } else if lone {
                 vec![card(takes[0])]
             } else {
                 Vec::new()

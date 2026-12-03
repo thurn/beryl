@@ -83,6 +83,11 @@
       ],
       "shows": "card \"Stock Up\" hand.yours interactive moving selected"
     },
+    "Opening hand actions": {
+      "recording": "gemstone-caverns/and-leyline-of-the-void-both-begin-on-the-battlefield-ask-2",
+      "at": "prompt:1",
+      "shows": "text \"Opening Hand Actions\""
+    },
     "The kept opening hand": {
       "recording": "opening-keep",
       "at": "2700ms",

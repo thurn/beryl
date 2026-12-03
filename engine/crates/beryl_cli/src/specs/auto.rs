@@ -100,6 +100,9 @@ struct Candidate {
 
 /// What a recorded seat's decision is: its kind, what it asks, what asks it.
 fn question_of(recorded: &[String]) -> Vec<&str> {
+    // Before the first turn, how many cards an opening hand offers to act with is part of the
+    // question: one card and two lay out differently.
+    let before_the_game = recorded.iter().any(|c| c == "turn 0");
     recorded
         .iter()
         .map(String::as_str)
@@ -113,6 +116,7 @@ fn question_of(recorded: &[String]) -> Vec<&str> {
             ]
             .iter()
             .any(|p| c.starts_with(p))
+                || (before_the_game && c.ends_with(" candidates"))
         })
         .collect()
 }
@@ -216,12 +220,22 @@ fn select(
     recorded: &[Recorded],
     dropped: &mut Vec<(String, String)>,
 ) -> Vec<bool> {
+    // A question asked before the first turn that is not a mulligan's is an action from an
+    // opening hand, or a question that action asks, and in the card's own scenario it is the
+    // card's: no stack entry names it as the question's source.
+    let before_the_game = |seat: &[String]| {
+        seat.iter().any(|c| c == "turn 0")
+            && seat.iter().any(|c| c.starts_with("prompt "))
+            && !seat
+                .iter()
+                .any(|c| c.starts_with("prompt mulligan") || c.starts_with("prompt put-on-bottom"))
+    };
     let asks = |r: &[Vec<String>; 2]| {
         let mine = [
             format!("resolving {}", def.name),
             format!("casting {}", def.name),
         ];
-        r.iter().flatten().any(|c| mine.contains(c))
+        r.iter().flatten().any(|c| mine.contains(c)) || r.iter().any(|seat| before_the_game(seat))
     };
     let label = |c: &Candidate| c.title.rsplit(" · ").next().map(str::to_owned);
     let mut kept = vec![false; candidates.len()];

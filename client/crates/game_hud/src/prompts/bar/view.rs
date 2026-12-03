@@ -52,7 +52,13 @@ pub(in crate::prompts) struct Controls {
 /// [CR 724.5]: https://yawgatog.com/resources/magic-rules/#R7245
 pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>) -> Element {
     let acting_for = input.view.is_some_and(acting_for);
-    let asks = title(prompt, input.words, acting_for);
+    // The opening screen writes what an opening hand's actions ask over their cards.
+    let opening_writes = prompt.is(Purpose::OpeningHand);
+    let asks = if opening_writes {
+        String::new()
+    } else {
+        title(prompt, input.words, acting_for)
+    };
     let held_up = holds_up(prompt);
     let question = matches!(prompt.body, ShapeBody::YesNo { .. });
     let slots = PromptSlots::new(input, held_up || covers_table(prompt)).map(|slots| PromptSlots {
@@ -103,8 +109,7 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
                 .text_align(TextAlign::Center)
         }
     });
-    let subtitle = payment_heading
-        .is_none()
+    let subtitle = (payment_heading.is_none() && !opening_writes)
         .then(|| subtitle(prompt, input.words, type_style::BODY.size))
         .flatten();
     let buttons: Vec<&PromptButton> = bar_buttons(prompt).collect();
@@ -372,7 +377,10 @@ impl<'a> PromptSlots<'a> {
         let phase = phase_icon.map_or((bar.x, bar.x), |(_, bounds)| {
             (bounds.x, bounds.x + bounds.width)
         });
-        let opening = input.view.is_some_and(crate::screens::opening::in_opening);
+        let opening = input.view.is_some_and(crate::screens::opening::in_opening)
+            && !input
+                .prompt
+                .is_some_and(crate::screens::opening::asked_on_table);
         let mut dock = dock?.rect;
         if opening
             && let (Some(wrapped), Some(room)) = (

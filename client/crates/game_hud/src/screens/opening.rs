@@ -48,7 +48,9 @@ use kit_frame::frame::{ElementId, Role};
 use kit_scene::{Show, grid::grid_element};
 use kit_space::arrange::Grid;
 use kit_text::text::TypeStyle;
-use kit_ui::element::{Action, Align, Anchor, Element, Justify, Overflow, column, row, text};
+use kit_ui::element::{
+    Action, Align, Anchor, Element, Justify, Overflow, TextAlign, column, row, text,
+};
 use kit_ui::widgets::screen::backdrop;
 use kit_ui::widgets::{button, primary};
 
@@ -110,15 +112,37 @@ pub(crate) fn choosing_start(input: &HudIn) -> bool {
             .is_some_and(|prompt| !prompt.buttons.is_empty())
 }
 
-/// Whether the game screen shows the opening.
+/// Whether the game screen shows the opening: in the opening, unless the open prompt is a
+/// question the table asks, such as the card Gemstone Caverns exiles from the hand it began
+/// the game from, which Arena asks over the table with the hand at its foot ("(Gemstone
+/// Caverns) Exile a card.", `Jid9FrYiQSs 23:28.0`).
 #[must_use]
 pub fn shown(input: &HudIn) -> bool {
-    opening_view(input).is_some()
+    opening_view(input).is_some() && !input.prompt.is_some_and(asked_on_table)
+}
+
+/// Whether `prompt`, open in the opening, is asked over the table rather than on the opening
+/// screen: every question but who plays first, a mulligan, the cards it puts on the bottom, a
+/// companion and the actions of an opening hand.
+#[must_use]
+pub fn asked_on_table(prompt: &PromptView) -> bool {
+    ![
+        Purpose::PlayOrDraw,
+        Purpose::Mulligan,
+        Purpose::PutOnBottom,
+        Purpose::Companion,
+        Purpose::OpeningHand,
+    ]
+    .into_iter()
+    .any(|purpose| prompt.is(purpose))
 }
 
 /// What the game screen shows in the opening, or none once it is over.
 #[must_use]
 pub fn opening(input: &HudIn) -> Option<Element> {
+    if !shown(input) {
+        return None;
+    }
     let view = opening_view(input)?;
     let you = &view.players.you;
     // While the coin spins, the opening does not show who starts, as the web's `Opening` holds
@@ -128,6 +152,9 @@ pub fn opening(input: &HudIn) -> Option<Element> {
     // opening offers no decision, as the web's offers none until its view has played out.
     let caught_up = input.view.is_some_and(|latest| std::ptr::eq(latest, view));
     let prompt = input.prompt.filter(|_| caught_up);
+    if let Some(actions) = prompt.filter(|prompt| prompt.is(Purpose::OpeningHand)) {
+        return Some(opening_actions(input, view, actions));
+    }
     let picking = bottom_prompt(prompt);
     let hand: Vec<ObjectId> = (view.objects.iter())
         .filter(|object| object.zone == ZoneName::Hand && object.owner == Side::You)
@@ -168,6 +195,7 @@ pub fn opening(input: &HudIn) -> Option<Element> {
             starting,
             coin: Some(starting == Some(Side::You) || choosing_first),
             title: &title,
+            note: note(view),
             hand: &shown,
             hand_hidden: starting.is_none(),
             rows: hand.len(),
@@ -181,6 +209,46 @@ pub fn opening(input: &HudIn) -> Option<Element> {
         input.profile,
         input.data.hud.opening,
     ))
+}
+
+/// Arena's "Opening Hand Actions" (`FHDdnadkX70 4:51.5`, `Jid9FrYiQSs 23:25.0`): its title and
+/// the line under it, and only the cards of the hand that can act, each picked as the prompt
+/// opens, over the dimmed table with no coin. A click on a card unpicks or picks it again
+/// (the table's card takes the click, as in a put-on-bottom pick), and Submit in the prompt
+/// bar takes the actions still picked.
+fn opening_actions(input: &HudIn, view: &PlayerView, prompt: &PromptView) -> Element {
+    let marked =
+        |slot: ObjectId| (prompt.marks.iter()).any(|marked| marked.on == Subject::Object { slot });
+    let offered: Vec<ObjectId> = (view.objects.iter())
+        .filter(|object| object.zone == ZoneName::Hand && object.owner == Side::You)
+        .map(|object| object.slot)
+        .filter(|&slot| marked(slot))
+        .collect();
+    let title = input.words.format(&prompt.title);
+    let subtitle = input.words.format(&prompt.subtitle);
+    let actions = crate::prompts::bar_buttons(prompt).count();
+    present(
+        &Presentation {
+            view,
+            starting: None,
+            coin: None,
+            title: &title,
+            note: Some(&subtitle)
+                .filter(|line| !line.is_empty())
+                .map(String::as_str),
+            hand: &offered,
+            hand_hidden: false,
+            rows: offered.len(),
+            bottom: &[],
+            slots: 0,
+            actions,
+            waiting: false,
+            press: None,
+            choice: &[],
+        },
+        input.profile,
+        input.data.hud.opening,
+    )
 }
 
 /// Whether the coin rocks between the seats while the opponent chooses who starts.
@@ -209,6 +277,8 @@ pub struct Presentation<'a> {
     /// Whether to draw the coin and whether it bears the starting player's 1.
     pub coin: Option<bool>,
     pub title: &'a str,
+    /// The line under the title, such as what the opponent declared ([`note`]).
+    pub note: Option<&'a str>,
     pub hand: &'a [ObjectId],
     pub hand_hidden: bool,
     pub rows: usize,
@@ -279,7 +349,7 @@ pub fn present(shown: &Presentation, profile: Profile, style: OpeningStyle) -> E
             .color(color::OPENING_TITLE)
             .drop_shadow(scaled_shadows(&shadow::OPENING_TITLE, scale));
     }
-    let note = note_line(view, &sizes);
+    let note = note_line(shown.note, &sizes);
     let title_gap = if note.is_some() { 0.0 } else { sizes.title_gap };
     heading.style.margin = [0.0, 0.0, title_gap, 0.0];
     let hand_row = hand_grid(shown, &sizes, profile.card(), card);
@@ -327,17 +397,33 @@ pub fn present(shown: &Presentation, profile: Profile, style: OpeningStyle) -> E
         .child(screen)
 }
 
-/// The line under the title about the opponent's declaration ([`note`]), which takes the gap
-/// under the title in its place.
-fn note_line(view: &PlayerView, sizes: &Sizes) -> Option<Element> {
-    note(view).map(|words| {
+/// The line under the title, such as the opponent's declaration ([`note`]), which takes the
+/// gap under the title in its place.
+fn note_line(words: Option<&str>, sizes: &Sizes) -> Option<Element> {
+    words.map(|words| {
         let mut line = text(words)
             .style(sizes.note)
             .color(color::TEXT)
+            .text_align(TextAlign::Center)
+            .max_width(sizes.note_width)
             .passes(true);
         line.style.margin = [0.0, 0.0, sizes.title_gap, 0.0];
         line
     })
+}
+
+/// About how many lines `words` take wrapped at `width` in type `size` points high, taking a
+/// letter of the body face as half its size wide, so that the phone's hand leaves the room
+/// before the text is shaped.
+#[expect(
+    clippy::cast_precision_loss,
+    reason = "a line under the title holds only a few dozen letters"
+)]
+fn note_lines(words: &str, size: f32, width: f32) -> f32 {
+    let letter = size / 2.0;
+    (words.chars().count() as f32 * letter / width.max(letter))
+        .ceil()
+        .max(1.0)
 }
 
 /// Converts a desktop opening shadow's stage lengths to window points.
@@ -515,7 +601,8 @@ fn title(view: &PlayerView, starting: Option<Side>, picking: bool) -> String {
 /// line for it is Beryl's own (UI Conventions, "A free mulligan"): without it, the opponent's
 /// hand, which taking a free mulligan reveals, looked like hidden information shown by
 /// mistake.
-fn note(view: &PlayerView) -> Option<&'static str> {
+#[must_use]
+pub fn note(view: &PlayerView) -> Option<&'static str> {
     (view.players.opponent.mulligan == Declaration::WillFreeMulligan)
         .then_some("Your opponent has taken a free mulligan")
 }
@@ -567,8 +654,10 @@ struct Sizes {
     coin: TypeStyle,
     title: TypeStyle,
     title_gap: f32,
-    /// The line under the title about the opponent's declaration ([`note`]).
+    /// The line under the title about the opponent's declaration ([`note`]), and the width it
+    /// wraps at.
     note: TypeStyle,
+    note_width: f32,
     /// The width of each card of the hand, and of each card on its way to the bottom.
     card: f32,
     slot: f32,
@@ -644,6 +733,7 @@ impl Sizes {
             title: text_style(TITLE),
             title_gap: metrics.title_gap * scale,
             note: text_style(NOTE),
+            note_width: safe_width,
             card: metrics.card * hand_scale,
             slot: metrics.slot * hand_scale,
             card_gap: metrics.card_gap * hand_scale,
@@ -685,7 +775,11 @@ impl Sizes {
             size: wrapped.coin_line,
             ..NOTE
         };
-        let note_line = note(shown.view).map_or(0.0, |_| note_style.size * note_style.line_height);
+        let note_line = shown.note.map_or(0.0, |words| {
+            note_lines(words, note_style.size, room.width)
+                * note_style.size
+                * note_style.line_height
+        });
         let header = coin / 2.0
             + wrapped.coin_line
             + wrapped.coin_gap
@@ -742,6 +836,7 @@ impl Sizes {
             },
             title_gap: wrapped.title_gap,
             note: note_style,
+            note_width: room.width,
             card,
             slot,
             card_gap: wrapped.gap,

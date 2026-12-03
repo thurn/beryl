@@ -560,6 +560,31 @@ restore the old behavior.
   milling player's library from the first card to the last, even when the
   opponent mills (6aai5sMxV1o 4:28.07, EyXrltZ1IBE 3:03.13, tovCPHl-gOM
   14:55.15).
+- **Opening hand actions.** After the mulligans, a player whose opening hand
+  holds cards that can act from it, such as Gemstone Caverns, Devourer of
+  Destiny and Leyline of the Void, sees "Opening Hand Actions" over "You will
+  take all available opening hand actions unless you deselect them." on the
+  dimmed table. Only those cards are laid out, large and side by side, and each
+  opens picked with the selected outline. A click on a card unpicks it or picks
+  it again, and "Submit" takes the actions still picked, in the order the cards
+  were offered. Nothing else is asked first, and the hand's other cards stay out
+  of sight under the screen. Submit stands in the prompt bar, as Keep 7 does,
+  where Arena puts it under the cards. After Submit the table shows again: a
+  card that begins the game on the battlefield flies there from the hand, and a
+  question its action asks, such as Gemstone Caverns' "Exile a card.", is asked
+  over the table with the hand at its foot. A card revealed from the hand stays
+  in its owner's hand, and the opponent sees it in the Revealed Cards pile at
+  the upper left. Leyline of the Void's use from an opening hand is not in the
+  recordings: it is composed from the same screen. A dark screen titled "Opening
+  Hand Actions" over that line, with the one card that can act in the middle,
+  outlined in gold, an orange Submit under it and View Battlefield at the top
+  right. After Submit the table shows again. Gemstone Caverns lands at the left
+  of its owner's side, and "(Gemstone Caverns) Exile a card." is asked over the
+  table with the hand glowing and "Submit 0" at the lower right. An opponent's
+  revealed Devourer of Destiny stands in the Revealed Cards pile at the upper
+  left of the table until its trigger at their first upkeep. The revealing
+  player's own table shows no pile (FHDdnadkX70 4:51.5, Jid9FrYiQSs 23:25.0,
+  Jid9FrYiQSs 23:28.0, tovCPHl-gOM 7:24.0).
 - **Ordering cards on a library.** Cards a player puts back on their library in
   an order of their choice (Halimar Depths, and the cards a look leaves on top
   or on the bottom) lie in one row under "Order Cards", the library's top card
@@ -1209,6 +1234,12 @@ recordings do not show them.
   down from their library to their hand, as long as any card flies and never
   spinning round on the way. One they discard flies to their graveyard and turns
   face up on the way, as their spells do. Only the player's own are seen.
+- **The opponent's opening hand actions.** While the opponent chooses their
+  opening hand actions, the other player sees the table with their own hand at
+  its foot. A card the opponent puts onto the battlefield then flies there from
+  their hand, as a card put onto the battlefield from a hand does at any time.
+  Arena's opponent seat is filmed only for a revealed Devourer of Destiny, which
+  stands in the Revealed Cards pile.
 - **The phone.** It plays what the desktop plays; its layout and gestures are
   Beryl's own. Every motion is one of the desktop's verbs between the phone's
   places. A card flies between your hand's fan, the stack at the right of the

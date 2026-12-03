@@ -1514,6 +1514,32 @@
     },
     {
       "kind": "settled",
+      "name": "Opening hand actions",
+      "rule": "After the mulligans, a player whose opening hand holds cards that can act from it, such as Gemstone Caverns, Devourer of Destiny and Leyline of the Void, sees \"Opening Hand Actions\" over \"You will take all available opening hand actions unless you deselect them.\" on the dimmed table. Only those cards are laid out, large and side by side, and each opens picked with the selected outline. A click on a card unpicks it or picks it again, and \"Submit\" takes the actions still picked, in the order the cards were offered. Nothing else is asked first, and the hand's other cards stay out of sight under the screen. Submit stands in the prompt bar, as Keep 7 does, where Arena puts it under the cards. After Submit the table shows again: a card that begins the game on the battlefield flies there from the hand, and a question its action asks, such as Gemstone Caverns' \"Exile a card.\", is asked over the table with the hand at its foot. A card revealed from the hand stays in its owner's hand, and the opponent sees it in the Revealed Cards pile at the upper left. Leyline of the Void's use from an opening hand is not in the recordings: it is composed from the same screen.",
+      "arena": {
+        "does": "A dark screen titled \"Opening Hand Actions\" over that line, with the one card that can act in the middle, outlined in gold, an orange Submit under it and View Battlefield at the top right. After Submit the table shows again. Gemstone Caverns lands at the left of its owner's side, and \"(Gemstone Caverns) Exile a card.\" is asked over the table with the hand glowing and \"Submit 0\" at the lower right. An opponent's revealed Devourer of Destiny stands in the Revealed Cards pile at the upper left of the table until its trigger at their first upkeep. The revealing player's own table shows no pile.",
+        "evidence": [
+          {
+            "recording": "FHDdnadkX70",
+            "time": "4:51.5"
+          },
+          {
+            "recording": "Jid9FrYiQSs",
+            "time": "23:25.0"
+          },
+          {
+            "recording": "Jid9FrYiQSs",
+            "time": "23:28.0"
+          },
+          {
+            "recording": "tovCPHl-gOM",
+            "time": "7:24.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "Ordering cards on a library",
       "rule": "Cards a player puts back on their library in an order of their choice (Halimar Depths, and the cards a look leaves on top or on the bottom) lie in one row under \"Order Cards\", the library's top card at the right: \"Bottom\" is written under the row's left end and \"Top\" under its right. A card dragged along the row goes where it is let go. A scry keeps its two piles, and cards put back from the hand keep their own screen (exception 8).",
       "arena": {
@@ -2653,6 +2679,11 @@
       "kind": "not-seen",
       "name": "The opponent's draws and discards",
       "rule": "A card the opponent draws flies face down from their library to their hand, as long as any card flies and never spinning round on the way. One they discard flies to their graveyard and turns face up on the way, as their spells do. Only the player's own are seen."
+    },
+    {
+      "kind": "not-seen",
+      "name": "The opponent's opening hand actions",
+      "rule": "While the opponent chooses their opening hand actions, the other player sees the table with their own hand at its foot. A card the opponent puts onto the battlefield then flies there from their hand, as a card put onto the battlefield from a hand does at any time. Arena's opponent seat is filmed only for a revealed Devourer of Destiny, which stands in the Revealed Cards pile."
     },
     {
       "kind": "not-seen",

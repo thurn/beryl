@@ -252,8 +252,8 @@ prompt-sacrifice =
         }
 
 # Arena: TbrYIs2juCw 32:00.5, 3sEoP_s4DQE 58:07.5, rjPyWNcNT_Y 17:28.5 ("Exile a blue card.");
-# 9-iWvWANENU 34:25.7 ("Exile three cards."). Composed: "Exile a card." and the single card of a
-# graveyard.
+# 9-iWvWANENU 34:25.7 ("Exile three cards."); Jid9FrYiQSs 23:28.0, 29:17.5 ("(Gemstone Caverns)
+# Exile a card.", a choice from the chooser's hand). Composed: the single card of a graveyard.
 prompt-exile-cost =
     .title = Exile { $what }.
     .unnamed = Exile a card.

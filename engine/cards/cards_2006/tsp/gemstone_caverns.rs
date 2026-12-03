@@ -121,6 +121,36 @@ pub mod scenarios {
                 ME.has(Zone::Hand, SPARE, 2),
                 ME.has_cards(Zone::Hand, 7),
             ]),
+        // Two cards act from one opening hand: both are offered on one screen, and the
+        // actions are taken in the order the engine offered them, the Leyline's first.
+        Scenario::new("Gemstone Caverns and Leyline of the Void both begin on the battlefield")
+            .interaction(&[Card::LeylineOfTheVoid])
+            .pregame(P1)
+            .library(
+                P0,
+                &[
+                    CAVERNS,
+                    Card::LeylineOfTheVoid,
+                    SPARE,
+                    ISLAND,
+                    ISLAND,
+                    ISLAND,
+                    ISLAND,
+                    ISLAND,
+                ],
+            )
+            .library(P1, &[ISLAND; 8])
+            .actions(&[
+                Action::answer(P1, DecisionKind::KeepOrMulligan, Pick::Keep),
+                Action::answer(P0, DecisionKind::KeepOrMulligan, Pick::Keep),
+                ME.picks_up_to(Card::LeylineOfTheVoid),
+                ME.picks_up_to(CAVERNS),
+                ME.picks(SPARE),
+                ME.controls(CAVERNS, 1),
+                ME.controls(Card::LeylineOfTheVoid, 1),
+                ME.has(Zone::Exile, SPARE, 1),
+                ME.has_cards(Zone::Hand, 5),
+            ]),
         Scenario::new("Gemstone Caverns is not offered to the starting player")
             .pregame(P0)
             .library(P0, HAND)

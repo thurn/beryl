@@ -95,7 +95,8 @@ pub(super) fn payment(prompt: &PromptView, asks: &str, input: &HudIn) -> Option<
 
 /// Whether every card `prompt` marks lies in the viewer's own hand, with at least one marked,
 /// while it holds no cards up. Priority marks the cards the player may play, and the cards put
-/// on the bottom after a mulligan are picked on the opening's own screen, so neither counts.
+/// on the bottom after a mulligan and those an opening hand acts with are picked on the
+/// opening's own screen, so none of these counts.
 pub(super) fn picks_in_hand(prompt: &PromptView, view: &PlayerView) -> bool {
     let ShapeBody::Pick { tray, .. } = &prompt.body else {
         return false;
@@ -104,6 +105,7 @@ pub(super) fn picks_in_hand(prompt: &PromptView, view: &PlayerView) -> bool {
         || prompt.marks.is_empty()
         || prompt.is(Purpose::Priority)
         || prompt.is(Purpose::PutOnBottom)
+        || prompt.is(Purpose::OpeningHand)
     {
         return false;
     }

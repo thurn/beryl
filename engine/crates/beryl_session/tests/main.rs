@@ -49,6 +49,7 @@ mod hidden_picks;
 mod mana_prompts;
 mod modes;
 mod object_states;
+mod opening_hand;
 mod own_turn;
 mod paid_costs;
 mod payments;

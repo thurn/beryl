@@ -226,6 +226,18 @@ impl Holes<'_> {
                 title: Msg::prompt_room_title(),
                 ..Said::default()
             },
+            // A card of the chooser's own hand to exile, as Gemstone Caverns' and Karn
+            // Liberated's, is worded as a hand cost is: "(Gemstone Caverns) Exile a card."
+            // (`Jid9FrYiQSs 23:28.0`, `Jid9FrYiQSs 29:17.5`), less the asker's name.
+            Purpose::Choose
+                if matches!(zone, Some(Zone::Hand)) && matches!(to, Place::Exile) && most <= 1 =>
+            {
+                Said::picks(named(
+                    what,
+                    |what| Msg::prompt_exile_cost_title(what),
+                    Msg::prompt_exile_cost_unnamed(),
+                ))
+            }
             Purpose::Choose => Said::picks(Msg::prompt_choose_title(one)),
             Purpose::Discard if count != 0 => {
                 Said::picks(Msg::prompt_discard_up_to_title(most)).declining()
