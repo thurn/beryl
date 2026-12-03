@@ -107,10 +107,7 @@ impl<'a> Checks<'a> {
         match difference {
             None => Ok(()),
             Some(difference) => Err(SessionError::BadReplay {
-                reason: Msg::error_replay_board_differs(
-                    i64::from(board.turn),
-                    difference.clone(),
-                ),
+                reason: Msg::error_replay_board_differs(i64::from(board.turn), difference.clone()),
             }),
         }
     }
