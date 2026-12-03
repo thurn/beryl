@@ -197,7 +197,7 @@ impl Pay {
                             })
                     {
                         let mut prompt = act_prompt(slot, None);
-                        let mode = Mode::improvise(slot, &mana, &prompt.words.cancel);
+                        let mode = Mode::improvise(slot, mana, &prompt.words.cancel);
                         mode.show(&mut prompt);
                         self.choosing = Some((slot, prompt));
                         return Clicked::Changed;

@@ -16,8 +16,8 @@
 use beryl_engine::card::Purpose;
 use beryl_messages::Msg;
 
-use super::held::{Clicked, Run, Step, button, labelled};
-use super::wording::{KICKER_OPTIONS, cast_caption, improvise_caption};
+use super::held::{Clicked, Run, Step, labelled};
+use super::wording::{cast_caption, improvise_caption};
 use super::{ButtonId, ButtonKind, Click, PromptButton, PromptView, ShapeBody};
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, CandidateView, CastingCost, CastingName, DecisionView};
@@ -234,9 +234,7 @@ impl Mode {
     }
 
     /// A payment choice returns to the cost with one of the permanent's roles selected.
-    pub(super) fn improvise(slot: ObjectId, mana: &str, cancel: &Msg) -> Mode {
-        use super::wording::TAP_FOR_IMPROVISE;
-
+    pub(super) fn improvise(slot: ObjectId, mana: Msg, cancel: &Msg) -> Mode {
         let improvise = ButtonId::Option { index: 0 };
         let mana_option = ButtonId::Option { index: 1 };
         Mode {
@@ -249,8 +247,8 @@ impl Mode {
                 level: None,
             }],
             buttons: vec![
-                button(improvise, TAP_FOR_IMPROVISE.text, true, false),
-                button(mana_option, mana, true, false),
+                labelled(improvise, Msg::prompt_way_tap_for_improvise(), true, false),
+                labelled(mana_option, mana, true, false),
                 labelled(ButtonId::Decline, cancel.clone(), true, false),
             ],
         }
@@ -295,7 +293,7 @@ impl Mode {
                     .is_some_and(|cost| cost.kind == CastingName::Kicker)
             })
         {
-            view.subtitle = Msg::literal(KICKER_OPTIONS.text);
+            view.subtitle = Msg::prompt_way_options();
         }
         view.body = ShapeBody::Mode {
             about: self.about.clone(),

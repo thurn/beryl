@@ -28,7 +28,7 @@ use beryl_engine::card::{Part, Purpose};
 use beryl_messages::Msg;
 
 use super::held::{Clicked, Run, Step, Table, Want, offered};
-use super::wording::{counted, text};
+use super::wording::counted;
 use super::wording::{end_words, pile_word};
 use super::{
     ButtonId, ButtonKind, Click, Marked, PartName, Pile, PlaceName, PromptButton, PromptView,
@@ -107,13 +107,9 @@ impl Split {
         // An order of one pile has the words of its ends where a split has its piles' names.
         let rising = end_words(record).is_some();
         let [to_label, rest_label] = if rising {
-            (record.places).map(|place| pile_word(purpose, place).text.to_owned())
+            record.places.map(|place| pile_word(purpose, place))
         } else {
-            prompt
-                .words
-                .piles
-                .each_ref()
-                .map(|pile| text(pile).to_owned())
+            prompt.words.piles.clone()
         };
         if rising {
             cards.reverse();
@@ -128,14 +124,14 @@ impl Split {
             piles: [
                 Pile {
                     place: to,
-                    label: Msg::literal(to_label),
+                    label: to_label,
                     cards: Vec::new(),
                     exactly: (first && !ends).then_some(table.record.most.min(all)),
                     closed: !first,
                 },
                 Pile {
                     place: rest,
-                    label: Msg::literal(rest_label),
+                    label: rest_label,
                     cards,
                     exactly: None,
                     closed: false,

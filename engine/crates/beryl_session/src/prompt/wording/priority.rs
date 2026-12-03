@@ -1,7 +1,7 @@
 //! Labels and captions for passing priority.
 
-use super::{BLANK, Worded, composed, seen};
 use crate::protocol::Step;
+use beryl_messages::Msg;
 
 /// Where a pass of priority leads, for the pass button's words ([`pass_words`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,63 +28,43 @@ pub(crate) enum PassLeads {
 /// captions of the untap step, the upkeep, the main phases and the cleanup step, a halt's and
 /// the ones under an "End Turn" and under the "Pass" before an opponent's extra turn are
 /// composed.
-pub(crate) const fn pass_words(
-    leads: PassLeads,
-    yours: bool,
-    next_yours: bool,
-) -> (Worded, Worded) {
-    let pass = if yours { NEXT } else { PASS };
+pub(crate) fn pass_words(leads: PassLeads, yours: bool, next_yours: bool) -> (Msg, Msg) {
+    let pass = if yours {
+        Msg::prompt_pass_next()
+    } else {
+        Msg::prompt_pass()
+    };
+    let to_opponents_turn = Msg::prompt_pass_to_opponents_turn;
     match leads {
-        PassLeads::Halt => (END_TURN, composed("Nothing to play")),
-        PassLeads::Resolve => (
-            seen("Resolve", &["0VsYGs88NXA 22:57.5", "3sEoP_s4DQE 18:40.5"]),
-            BLANK,
+        PassLeads::Halt => (
+            Msg::prompt_pass_end_turn(),
+            Msg::prompt_pass_nothing_to_play(),
         ),
-        PassLeads::CombatDamage => (pass, TO_DAMAGE),
+        PassLeads::Resolve => (Msg::prompt_pass_resolve(), Msg::default()),
+        PassLeads::CombatDamage => (pass, Msg::prompt_pass_to_damage()),
         PassLeads::Step(step) => (
             pass,
             match step {
-                Step::Untap => composed("To Untap"),
-                Step::Upkeep => composed("To Upkeep"),
-                Step::Draw => seen("To Draw", &["IEXcjBn3BXk 19:44.5"]),
-                Step::PrecombatMain => composed("To Main 1"),
-                Step::BeginningOfCombat => {
-                    seen("To Combat", &["0VsYGs88NXA 17:05.0", "3sEoP_s4DQE 43:25.5"])
-                }
-                Step::DeclareAttackers => seen(
-                    "To Attackers",
-                    &["0VsYGs88NXA 23:23.5", "IHPV6yRaFlk 45:44.0"],
-                ),
-                Step::DeclareBlockers => seen(
-                    "To Blockers",
-                    &["0VsYGs88NXA 55:14.5", "qF4GF-vfc8Y 1:09:57.5"],
-                ),
-                Step::FirstStrikeDamage => seen(
-                    "To First Strike Damage",
-                    &["5UHzpVvUkfI 1:01:22.0", "0VsYGs88NXA 1:06:59.0"],
-                ),
-                Step::CombatDamage => TO_DAMAGE,
-                Step::EndOfCombat => seen(
-                    "To End of Combat",
-                    &["3sEoP_s4DQE 23:41.5", "qF4GF-vfc8Y 1:09:45.0"],
-                ),
-                Step::PostcombatMain => composed("To Main 2"),
-                Step::End => seen("To End", &["0VsYGs88NXA 28:06.5", "IEXcjBn3BXk 35:37.5"]),
-                Step::Cleanup => composed("To Cleanup"),
+                Step::Untap => Msg::prompt_pass_to_untap(),
+                Step::Upkeep => Msg::prompt_pass_to_upkeep(),
+                Step::Draw => Msg::prompt_pass_to_draw(),
+                Step::PrecombatMain => Msg::prompt_pass_to_main_1(),
+                Step::BeginningOfCombat => Msg::prompt_pass_to_combat(),
+                Step::DeclareAttackers => Msg::prompt_pass_to_attackers(),
+                Step::DeclareBlockers => Msg::prompt_pass_to_blockers(),
+                Step::FirstStrikeDamage => Msg::prompt_pass_to_first_strike_damage(),
+                Step::CombatDamage => Msg::prompt_pass_to_damage(),
+                Step::EndOfCombat => Msg::prompt_pass_to_end_of_combat(),
+                Step::PostcombatMain => Msg::prompt_pass_to_main_2(),
+                Step::End => Msg::prompt_pass_to_end(),
+                Step::Cleanup => Msg::prompt_pass_to_cleanup(),
             },
         ),
         PassLeads::NextTurn => match (yours, next_yours) {
-            (true, false) => (END_TURN, TO_OPPONENTS_TURN),
-            (true, true) => (END_TURN, composed("To My Turn")),
-            (false, true) => (seen("My Turn", MY_TURN), seen("End Turn", MY_TURN)),
-            (false, false) => (PASS, TO_OPPONENTS_TURN),
+            (true, false) => (Msg::prompt_pass_end_turn(), to_opponents_turn()),
+            (true, true) => (Msg::prompt_pass_end_turn(), Msg::prompt_pass_to_my_turn()),
+            (false, true) => (Msg::prompt_pass_my_turn(), Msg::prompt_pass_end_turn()),
+            (false, false) => (Msg::prompt_pass(), to_opponents_turn()),
         },
     }
 }
-
-const NEXT: Worded = seen("Next", &["0VsYGs88NXA 17:05.0", "3sEoP_s4DQE 43:25.5"]);
-const PASS: Worded = seen("Pass", &["0VsYGs88NXA 23:23.5", "3sEoP_s4DQE 57:17.0"]);
-const END_TURN: Worded = seen("End Turn", &["0VsYGs88NXA 28:06.0", "IEXcjBn3BXk 35:37.5"]);
-const TO_DAMAGE: Worded = seen("To Damage", &["0VsYGs88NXA 27:40.0", "3sEoP_s4DQE 43:55.0"]);
-const TO_OPPONENTS_TURN: Worded = composed("To Opponent's Turn");
-const MY_TURN: &[&str] = &["0VsYGs88NXA 25:31.5", "3sEoP_s4DQE 22:22.0"];

@@ -7,10 +7,9 @@ use beryl_messages::Msg;
 use beryl_words::Words;
 
 use super::{
-    AIMED, GRAVEYARD_AURA_TARGET, GRAVEYARD_TARGET, Holes, KICKER_OPTIONS, OWN_TARGET, PassLeads,
-    RETARGET_PLAYER, SUBMIT_NONE, Said, Source, TAP_FOR_IMPROVISE, Worded, X_VALUE, ZONES_BROWSER,
-    cancel_word, class_level, counted, end_words, modal_target_title, pass_words, pile_word, ways,
-    zone_tabs,
+    AIMED, GRAVEYARD_AURA_TARGET, GRAVEYARD_TARGET, Holes, OWN_TARGET, PassLeads, RETARGET_PLAYER,
+    SUBMIT_NONE, Said, Source, Worded, X_VALUE, ZONES_BROWSER, cancel_word, class_level, counted,
+    end_words, modal_target_title, pass_words, pile_word, zone_tabs,
 };
 use crate::protocol::Step;
 
@@ -116,7 +115,7 @@ fn every_purpose_and_button_has_words() {
                     && part == Part::Second
                     && library);
             assert_eq!(
-                end_words(&prompt).is_some_and(|ends| ends.iter().all(|end| !end.text.is_empty())),
+                end_words(&prompt).is_some_and(|ends| ends.iter().all(|end| !end.is_empty())),
                 ordered,
                 "{purpose:?} {part:?} {place:?}"
             );
@@ -127,7 +126,7 @@ fn every_purpose_and_button_has_words() {
                 // the hand cards are put back from.
                 let nowhere = place == Place::None && purpose != Purpose::PutBack;
                 assert_eq!(
-                    pile_word(purpose, place).text.is_empty(),
+                    pile_word(purpose, place).is_empty(),
                     nowhere,
                     "{purpose:?} {place:?}"
                 );
@@ -184,6 +183,7 @@ fn prompt_files() -> Vec<String> {
         "prompts-picks",
         "prompts-candidates",
         "prompts-purposes",
+        "prompts-ways",
     ]
     .map(|name| {
         beryl_test_files::read_to_string(format!("data/words/en-US/{name}.ftl"))
@@ -310,7 +310,7 @@ const STEPS: [Step; 13] = [
 ];
 
 /// Every place a pass leads, on the viewer's turn and on an opponent's.
-fn passes() -> impl Iterator<Item = (Worded, Worded)> {
+fn passes() -> impl Iterator<Item = (Msg, Msg)> {
     let leads = [
         PassLeads::Halt,
         PassLeads::Resolve,
@@ -330,47 +330,25 @@ fn passes() -> impl Iterator<Item = (Worded, Worded)> {
 #[test]
 fn the_pass_button_has_words_wherever_it_leads() {
     for (label, caption) in passes() {
-        assert!(!label.text.is_empty());
+        assert!(!label.is_empty());
         assert_eq!(
-            caption.text.is_empty(),
-            label.text == "Resolve",
+            caption.is_empty(),
+            label == Msg::prompt_pass_resolve(),
             "{label:?}"
         );
     }
 }
 
-/// Every string of a prompt: each purpose's words in every way the table words it, the piles',
-/// the ends', the cancel's and the pass button's words, and the standalone strings. Blank
-/// strings are left out.
+/// Every string of a prompt that is not a message yet: each purpose's words in every way the
+/// table words it, the cancel's, and the standalone strings. Blank strings are left out.
 fn table() -> Vec<Worded> {
     let mut words = Vec::new();
-    words.extend(passes().flat_map(|(label, caption)| [label, caption]));
     for wording in [OWN_TARGET, AIMED, GRAVEYARD_TARGET] {
         words.extend(wording.all());
     }
-    words.extend([
-        RETARGET_PLAYER,
-        X_VALUE,
-        SUBMIT_NONE,
-        GRAVEYARD_AURA_TARGET,
-        KICKER_OPTIONS,
-        TAP_FOR_IMPROVISE,
-        ways::IMPROVISE_TAP_MANA,
-        ways::IMPROVISE_SACRIFICE_MANA,
-    ]);
+    words.extend([RETARGET_PLAYER, X_VALUE, SUBMIT_NONE, GRAVEYARD_AURA_TARGET]);
     words.extend(zone_tabs());
     words.extend(ZONES_BROWSER.all());
-    words.extend(ways::IMPROVISE_CAPTION);
-    words.extend(ways::cast_words());
-    for &purpose in Purpose::ALL {
-        words.extend(PLACES.map(|place| pile_word(purpose, place)));
-        for part in PARTS {
-            for place in PLACES {
-                let prompt = Prompt::new(purpose).part(part).places(place, place);
-                words.extend(end_words(&prompt).into_iter().flatten());
-            }
-        }
-    }
     words.retain(|worded| !worded.text.is_empty());
     words
 }
@@ -432,6 +410,7 @@ fn ui_conventions_quotes_every_composed_word() {
             ("{from}", "{ $from }"),
             ("{source}", "{ $source }"),
             ("{count}", "{ $count }"),
+            ("{mana}", "{ $mana }"),
             // A candidate's name calls the card it names `$card`.
             ("{name}", "{ $card }"),
             ("{cost}", "{ $cost }"),
@@ -491,7 +470,7 @@ fn every_seen_word_cites_a_recording_and_time() {
 /// piles keep their names, and the cards a look takes are no order.
 #[test]
 fn cards_ordered_on_the_library_lie_between_bottom_and_top() {
-    let ends = |prompt: &Prompt| end_words(prompt).map(|ends| ends.map(|end| end.text));
+    let ends = |prompt: &Prompt| end_words(prompt).map(|ends| ends.map(|end| english(&end)));
     let order = |first, second| {
         Prompt::new(Purpose::Arrange)
             .part(Part::Second)
@@ -499,11 +478,11 @@ fn cards_ordered_on_the_library_lie_between_bottom_and_top() {
     };
     assert_eq!(
         ends(&order(Place::Top, Place::Top)),
-        Some(["Bottom", "Top"])
+        Some(["Bottom", "Top"].map(str::to_owned))
     );
     assert_eq!(
         ends(&order(Place::Hand, Place::Bottom)),
-        Some(["Bottom", "Top"])
+        Some(["Bottom", "Top"].map(str::to_owned))
     );
     let scry = Prompt::new(Purpose::Scry).places(Place::Bottom, Place::Top);
     assert_eq!(ends(&scry.part(Part::Second)), None);
@@ -512,7 +491,7 @@ fn cards_ordered_on_the_library_lie_between_bottom_and_top() {
         None
     );
     let triggers = Prompt::new(Purpose::TriggerOrder);
-    assert_eq!(ends(&triggers), Some(["Last", "First"]));
+    assert_eq!(ends(&triggers), Some(["Last", "First"].map(str::to_owned)));
 }
 
 /// Where the next turn is taken decides the words of the pass that ends this one, not whose
@@ -521,12 +500,24 @@ fn cards_ordered_on_the_library_lie_between_bottom_and_top() {
 fn the_end_of_a_turn_names_whose_turn_comes_next() {
     let words = |yours, next_yours| {
         let (label, caption) = pass_words(PassLeads::NextTurn, yours, next_yours);
-        (label.text, caption.text)
+        (english(&label), english(&caption))
     };
-    assert_eq!(words(true, false), ("End Turn", "To Opponent's Turn"));
-    assert_eq!(words(true, true), ("End Turn", "To My Turn"));
-    assert_eq!(words(false, true), ("My Turn", "End Turn"));
-    assert_eq!(words(false, false), ("Pass", "To Opponent's Turn"));
+    assert_eq!(
+        words(true, false),
+        ("End Turn".to_owned(), "To Opponent's Turn".to_owned())
+    );
+    assert_eq!(
+        words(true, true),
+        ("End Turn".to_owned(), "To My Turn".to_owned())
+    );
+    assert_eq!(
+        words(false, true),
+        ("My Turn".to_owned(), "End Turn".to_owned())
+    );
+    assert_eq!(
+        words(false, false),
+        ("Pass".to_owned(), "To Opponent's Turn".to_owned())
+    );
 }
 
 /// Every message of the English prompt file cites the recording and time Arena shows its words

@@ -18,6 +18,7 @@ use beryl_engine::{
     Choice, Decision, GameTable, Layout, Opt, Replay, Scratch, SlotId as _, State, Step, apply,
     interchangeable, mana_contribution, next,
 };
+use beryl_messages::Msg;
 
 use super::{Outlook, PaymentRole, Pick};
 use crate::preview::tapped;
@@ -166,7 +167,7 @@ impl Due {
     }
 
     /// The mana action to show beside improvise when this artifact can do both.
-    pub(super) fn improvise_alternative(&self, slot: ObjectId) -> Option<String> {
+    pub(super) fn improvise_alternative(&self, slot: ObjectId) -> Option<Msg> {
         if self.purpose != Purpose::Improvise {
             return None;
         }

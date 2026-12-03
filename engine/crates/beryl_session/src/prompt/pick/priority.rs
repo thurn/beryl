@@ -4,7 +4,6 @@ use beryl_engine::card::Purpose;
 use beryl_engine::{Layout, Scratch, SlotId as _, observe};
 use beryl_messages::Msg;
 
-use super::button;
 use crate::prompt::held::{Clicked, Run, Step, Table, labelled};
 use crate::prompt::mode::{Chosen, Mode, Offered, Way};
 use crate::prompt::open::act_prompt;
@@ -173,19 +172,19 @@ impl Priority {
         };
         let words = |leads| {
             let (label, caption) = pass_words(leads, self.yours, self.next_yours);
-            (Msg::literal(label.text), caption.text)
+            (label, caption)
         };
         let (label, caption) = match (&decision.pass_to, decision.halt) {
             (_, true) => words(PassLeads::Halt),
             (Some(to), false) => words(leads(to)),
-            (None, false) => (self.word.clone(), ""),
+            (None, false) => (self.word.clone(), Msg::default()),
         };
         let pass = PromptButton {
-            caption: Msg::literal(caption),
+            caption,
             ..labelled(ButtonId::Decline, label, self.pass.is_some(), true)
         };
         let on = (decision.pass_on.as_ref())
-            .map(|to| button(ButtonId::PassOn, words(leads(to)).1, true, false));
+            .map(|to| labelled(ButtonId::PassOn, words(leads(to)).1, true, false));
         self.buttons = std::iter::once(pass).chain(on).collect();
     }
 

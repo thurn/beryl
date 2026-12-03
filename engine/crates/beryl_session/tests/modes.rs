@@ -84,7 +84,7 @@ fn a_card_with_several_ways_opens_the_choice_among_them() {
     );
     assert_eq!(play.on(diver).as_deref(), Some(ways.as_str()));
     let prompt = &play.decision().prompt;
-    assert_eq!(prompt.subtitle, "Choose options.");
+    assert_eq!(crate::common::english(&prompt.subtitle), "Choose options.");
     let ShapeBody::Mode { displays, .. } = &prompt.body else {
         panic!("expected two ways");
     };
@@ -92,7 +92,7 @@ fn a_card_with_several_ways_opens_the_choice_among_them() {
     assert!(displays[0].captions.is_empty());
     assert_eq!(displays[1].button, option(kicked));
     let caption = &displays[1].captions[0];
-    assert_eq!(caption.heading, "Cast With");
+    assert_eq!(crate::common::english(&caption.heading), "Cast With");
     let cost = caption.casting.as_ref().unwrap();
     assert_eq!(cost.kind, CastingName::Kicker);
     assert_eq!(cost.mana, "{X}");

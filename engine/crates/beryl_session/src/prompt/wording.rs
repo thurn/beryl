@@ -70,23 +70,7 @@ pub(crate) use priority::{PassLeads, pass_words};
 #[cfg(test)]
 pub(crate) use said::Said;
 pub(crate) use said::{counted, mode_subtitle};
-pub(super) use ways::{
-    KICKER_OPTIONS, TAP_FOR_IMPROVISE, cast_caption, improvise_caption, improvise_mana_label,
-};
-
-/// The text of wording the session composes itself, which a view carries as a literal: the
-/// session fills in a title's holes and a button's count on that text. A message with an id
-/// gives its id, as no wording the session edits has one.
-pub(crate) fn text(msg: &Msg) -> &str {
-    debug_assert!(
-        matches!(msg, Msg::Literal(_)),
-        "{msg:?} has an id: the purposes that hold it keep the message, not its text"
-    );
-    match msg {
-        Msg::Literal(text) => text,
-        Msg::Id(id, _) => id.as_str(),
-    }
-}
+pub(super) use ways::{cast_caption, improvise_caption, improvise_mana_label};
 
 /// Where a prompt's words come from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -470,7 +470,12 @@ fn cards_ordered_on_top_of_the_library_list_the_top_card_last() {
         )
     );
     assert_eq!(
-        play.decision().prompt.words.piles,
+        play.decision()
+            .prompt
+            .words
+            .piles
+            .each_ref()
+            .map(crate::common::english),
         ["Bottom".to_owned(), "Top".to_owned()]
     );
     // Dropped after the Counterspell, at the row's right end, the Oust is the top card.

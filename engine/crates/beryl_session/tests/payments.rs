@@ -465,8 +465,14 @@ fn an_artifact_can_choose_whether_to_improvise_or_make_mana() {
         let ShapeBody::Mode { displays, .. } = &prompt.body else {
             panic!("expected two ways");
         };
-        assert_eq!(displays[0].captions[0].heading, "Pay With");
-        assert_eq!(displays[0].captions[0].name, "Improvise");
+        assert_eq!(
+            crate::common::english(&displays[0].captions[0].heading),
+            "Pay With"
+        );
+        assert_eq!(
+            crate::common::english(&displays[0].captions[0].name),
+            "Improvise"
+        );
         assert!(matches!(
             play.game.opponent_view().status,
             beryl_session::Status::Thinking

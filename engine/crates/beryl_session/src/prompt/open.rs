@@ -239,8 +239,7 @@ fn worded(prompt: &Prompt, zone: Option<Zone>, holes: &Holes) -> PromptView {
             auto: said.auto,
             cancel: cancel_word(prompt.purpose),
             piles: end_words(prompt)
-                .unwrap_or_else(|| prompt.places.map(|place| pile_word(prompt.purpose, place)))
-                .map(|pile| Msg::literal(pile.text)),
+                .unwrap_or_else(|| prompt.places.map(|place| pile_word(prompt.purpose, place))),
         },
         count: (prompt.count > 0).then_some(prompt.count),
         about: Vec::new(),
