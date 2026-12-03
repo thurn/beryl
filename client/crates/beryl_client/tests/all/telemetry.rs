@@ -220,7 +220,11 @@ fn error_events_carry_only_a_kind_and_a_code_beside_the_common_properties() {
                 .chars()
                 .all(|c| c.is_ascii_digit())
         );
-        assert!(!serde_json::Value::Object(event.clone()).to_string().contains(&home));
+        assert!(
+            !serde_json::Value::Object(event.clone())
+                .to_string()
+                .contains(&home)
+        );
         assert!(!event.contains_key("path") && !event.contains_key("message"));
     }
 }
