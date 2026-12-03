@@ -3,12 +3,11 @@
 
 use crate::client;
 use client::Input;
-use kit_ui::input::Input as DeviceInput;
 use std::sync::Arc;
 
 use super::{DriverError, Duration, Moment, Page, REPLY_DELAY, STILL_LIMIT, TICK};
 use kit_frame::frame::Wake;
-use kit_ui::input::{Button, Modifiers, Pointer, PointerKind, PointerPhase};
+use kit_ui::input::{Button, Input as DeviceInput, Modifiers, Pointer, PointerKind, PointerPhase};
 
 #[derive(Default)]
 pub(super) struct Cues {

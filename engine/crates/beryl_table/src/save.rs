@@ -9,7 +9,9 @@ use serde::{Deserialize, Serialize};
 use crate::state::MarkerSource;
 use crate::{Chance, Entry, Log, Refusal, Table};
 
-const FORMAT: u32 = 1;
+/// The version of the save format, written in each save's header and checked when one is
+/// read. Raised when an older reader would misread a save.
+pub const FORMAT: u32 = 1;
 
 #[derive(Debug)]
 pub enum SaveError {

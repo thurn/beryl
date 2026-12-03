@@ -7,7 +7,6 @@
 #include <stddef.h>
 
 #include "beryl_client.h"
-#include "offscreen.h"
 
 /* A sixtieth of a second, in nanoseconds. */
 #define TICK 16666667ull
@@ -35,6 +34,14 @@ static BerylPointer pointer(uint32_t id, uint32_t kind, uint32_t phase, float x)
     return event;
 }
 
+/* The mouse's wheel, turned by wheel_y in whatever unit it is sent with. */
+static BerylPointer wheel(float wheel_y) {
+    BerylPointer event = pointer(0, BERYL_POINTER_MOUSE, BERYL_PHASE_WHEEL, 400.0f);
+    event.button = BERYL_BUTTON_NONE;
+    event.wheel_y = wheel_y;
+    return event;
+}
+
 static BerylKey key(uint32_t code, uint32_t phase) {
     BerylKey event;
     event.code = code;
@@ -43,14 +50,10 @@ static BerylKey key(uint32_t code, uint32_t phase) {
     return event;
 }
 
-/* Returns 0 when every call returned what the header says, else the number of the
- * first check that failed. */
-int beryl_client_header_test(const char *data_dir) {
+/* A whole config for a phone replaying the recording verbs-zones from data_dir. */
+static BerylConfig config_for(const char *data_dir) {
     BerylConfig config;
-    BerylRequest request;
-    BerylClient *app;
-    int requests = 0;
-    int bugs_saved = 0;
+    config.size = sizeof(BerylConfig);
     config.fixture = "verbs-zones";
     config.data_dir = data_dir;
     config.stand_in = NULL;
@@ -60,6 +63,65 @@ int beryl_client_header_test(const char *data_dir) {
     config.display_hz = 120.0f;
     config.wake = NULL;
     config.context = NULL;
+    config.mode = BERYL_MODE_MOBILE;
+    config.version_dir = NULL;
+    config.handoff = NULL;
+    config.handoff_len = 0;
+    config.wake_generation = 0;
+    return config;
+}
+
+/* Returns 0 when the version, build facts and starting checks return what the header
+ * says, else the number of the first check that failed. A config whose size ends
+ * before mode, as a host built before mode existed would fill it, starts the app in
+ * short_dir even though the bytes after it name no mode. */
+static int test_start(const char *short_dir) {
+    BerylConfig config = config_for(short_dir);
+    BerylClient *app;
+    char handoff[16];
+    if (beryl_interface_version() !=
+        (((uint32_t)BERYL_INTERFACE_MAJOR << 16) | BERYL_INTERFACE_MINOR)) {
+        return 20;
+    }
+    if (beryl_build_info() == NULL || beryl_build_info()[0] != '{') {
+        return 21;
+    }
+    if (beryl_threads_running() > 1000) {
+        return 22;
+    }
+    if (beryl_client_new(NULL) != NULL) {
+        return 23;
+    }
+    config.mode = 99;
+    if (beryl_client_new(&config) != NULL) {
+        return 24; /* the whole config is read, so its mode names nothing */
+    }
+    config.size = (uint32_t)offsetof(BerylConfig, mode);
+    app = beryl_client_new(&config);
+    if (app == NULL) {
+        return 25; /* a short config leaves mode unread */
+    }
+    if (beryl_client_status(app) != BERYL_STATUS_OK ||
+        beryl_client_handoff(app, handoff, sizeof handoff) != 0) {
+        return 26;
+    }
+    beryl_client_close(app);
+    return 0;
+}
+
+/* Returns 0 when every call returned what the header says, else the number of the
+ * first check that failed. */
+int beryl_client_header_test(const char *data_dir, const char *short_dir) {
+    BerylConfig config = config_for(data_dir);
+    BerylRequest request;
+    BerylClient *app;
+    BerylInsets insets;
+    int requests = 0;
+    int bugs_saved = 0;
+    int started = test_start(short_dir);
+    if (started != 0) {
+        return started;
+    }
     app = beryl_client_new(&config);
     if (app == NULL) {
         return 1;
@@ -67,14 +129,39 @@ int beryl_client_header_test(const char *data_dir) {
     if (beryl_client_next_request(app, &request)) {
         return 2; /* no surface yet, so nothing to ask */
     }
-    beryl_client_offscreen(app, 800, 600);
+    insets.top = 0.0f;
+    insets.right = 0.0f;
+    insets.bottom = 0.0f;
+    insets.left = 0.0f;
+    if (beryl_client_surface(app, NULL, 800, 600, 1.0f, insets) != BERYL_STATUS_FAILED) {
+        return 8;
+    }
+    if (beryl_client_surface_window(app, BERYL_WINDOW_APPKIT_VIEW, NULL, NULL, 800, 600,
+                                    1.0f, insets) != BERYL_STATUS_FAILED) {
+        return 9; /* this library cannot draw in a desktop window yet */
+    }
+    if (beryl_client_offscreen(app, 800, 600) != BERYL_STATUS_OK) {
+        return 10;
+    }
     beryl_client_pointer(app, pointer(1, BERYL_POINTER_TOUCH, BERYL_PHASE_DOWN, 400.0f));
     beryl_client_pointer(app, pointer(1, BERYL_POINTER_TOUCH, BERYL_PHASE_MOVE, 410.0f));
     beryl_client_pointer(app, pointer(1, BERYL_POINTER_TOUCH, BERYL_PHASE_UP, 410.0f));
+    if (beryl_client_pointer_wheel(app, wheel(3.0f), BERYL_WHEEL_PIXELS) != BERYL_STATUS_OK ||
+        beryl_client_pointer_wheel(app, wheel(2.0f), BERYL_WHEEL_LINES) != BERYL_STATUS_OK ||
+        beryl_client_pointer_wheel(app, wheel(1.0f), 99) != BERYL_STATUS_FAILED) {
+        return 11;
+    }
     beryl_client_key(app, key(BERYL_KEY_BACK, BERYL_KEY_DOWN));
     beryl_client_key(app, key(BERYL_KEY_BACK, BERYL_KEY_UP));
-    beryl_client_text(app, "h\xc3\xa9llo");
-    beryl_client_lifecycle(app, BERYL_LOW_MEMORY);
+    if (beryl_client_text(app, "h\xc3\xa9llo") != BERYL_STATUS_OK ||
+        beryl_client_text_insert(app, "ab") != BERYL_STATUS_OK ||
+        beryl_client_text_preedit(app, "") != BERYL_STATUS_OK ||
+        beryl_client_paste(app, "pasted") != BERYL_STATUS_OK) {
+        return 12;
+    }
+    if (beryl_client_lifecycle(app, BERYL_LOW_MEMORY) != BERYL_STATUS_OK) {
+        return 13;
+    }
     /* Neither names anything, so both are dropped. */
     beryl_client_pointer(app, pointer(2, 99, BERYL_PHASE_DOWN, 400.0f));
     beryl_client_key(app, key(999, BERYL_KEY_DOWN));
@@ -84,8 +171,11 @@ int beryl_client_header_test(const char *data_dir) {
     if (!valid_wake(beryl_client_frame(app, 1001 * TICK))) {
         return 4;
     }
+    if (beryl_client_status(app) != BERYL_STATUS_OK) {
+        return 14;
+    }
     while (beryl_client_next_request(app, &request)) {
-        if (request.kind > BERYL_REQUEST_BUGS_SAVED || ++requests > 100) {
+        if (request.kind > BERYL_REQUEST_RELOAD || ++requests > 100) {
             return 5;
         }
         if (request.kind == BERYL_REQUEST_BUGS_SAVED && request.text != NULL) {
@@ -99,7 +189,9 @@ int beryl_client_header_test(const char *data_dir) {
     if (beryl_bug_archive(NULL, NULL) || beryl_bug_archive(data_dir, data_dir)) {
         return 7;
     }
-    beryl_client_surface_lost(app);
+    if (beryl_client_surface_lost(app) != BERYL_STATUS_OK) {
+        return 15;
+    }
     beryl_client_close(app);
     return 0;
 }

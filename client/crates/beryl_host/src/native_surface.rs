@@ -13,7 +13,6 @@ use std::time::Instant;
 use app_client::Client;
 use app_client::Input;
 use app_client::command::Request;
-#[cfg(feature = "headless")]
 use beryl_render::Target;
 use beryl_render::{Native, Presented, Readback, Renderer, Surface};
 use kit_frame::frame::{Frame, Wake};
@@ -152,7 +151,6 @@ impl NativeSurface {
                             .map(|surface| screen.output = Output::Surface(Some(surface)))
                     }
                     // A headless renderer has no GPU instance to make a surface with.
-                    #[cfg(feature = "headless")]
                     Output::Target(_) => {
                         Err("this phone host draws offscreen and takes no surface".to_owned())
                     }
@@ -169,12 +167,12 @@ impl NativeSurface {
     }
 
     /// Draws into an offscreen target of `width` by `height` pixels at one pixel per point, in
-    /// place of a native surface: for a test of the C functions, which has no view to give.
+    /// place of a native surface: for a host or a test that has no view to give. A release
+    /// library has it too, since it needs only the renderer.
     ///
     /// # Errors
     ///
     /// When there is no GPU adapter or device.
-    #[cfg(feature = "headless")]
     pub fn offscreen(&mut self, width: u32, height: u32) -> Result<(), String> {
         let size = surface_input(width, height, 1.0, Insets::default());
         match std::mem::replace(&mut self.state, State::Moving) {
@@ -283,7 +281,30 @@ impl NativeSurface {
 
     /// The edited text field's whole new contents. Dropped before the first surface.
     pub fn text(&mut self, text: String) {
-        self.give(Input::Device(DeviceInput::Text(TextChange::Replace(text))));
+        self.text_change(TextChange::Replace(text));
+    }
+
+    /// A change to the edited text field: its whole contents, characters inserted at the caret,
+    /// or an input method's composing text. Dropped before the first surface.
+    pub fn text_change(&mut self, change: TextChange) {
+        self.give(Input::Device(DeviceInput::Text(change)));
+    }
+
+    /// The clipboard's text, the platform's answer to `Request::Paste`. Dropped before the first
+    /// surface.
+    pub fn paste(&mut self, text: String) {
+        self.give(Input::Device(DeviceInput::Paste(text)));
+    }
+
+    /// How many points one line of a wheel scrolls, from the client's data, for a host whose
+    /// system reports wheel movement in lines.
+    #[must_use]
+    pub fn wheel_notch_points(&mut self) -> f32 {
+        match &mut self.state {
+            State::Waiting(waiting) => waiting.0.data().pointer.wheel_notch_points,
+            State::Running(running) => running.frames.client().data().pointer.wheel_notch_points,
+            State::Moving => unreachable!("a phone host is never left moving"),
+        }
     }
 
     /// The next thing the client asks of the platform, or `None`, as always before the first
@@ -415,8 +436,7 @@ struct Screen {
 enum Output {
     /// The platform's surface, while it has given one.
     Surface(Option<Surface>),
-    /// An offscreen target, for a test.
-    #[cfg(feature = "headless")]
+    /// An offscreen target, for a host or test with no view.
     Target(Target),
 }
 
@@ -443,7 +463,6 @@ impl Draw for Screen {
                     Presented::Skipped { .. } => None,
                 }
             }
-            #[cfg(feature = "headless")]
             Output::Target(target) => {
                 self.renderer.render(frame, target);
                 Some(Shown {
@@ -460,7 +479,6 @@ impl Draw for Screen {
             Output::Surface(surface) => {
                 Some(self.renderer.read_back_frame(frame, surface.as_ref()?))
             }
-            #[cfg(feature = "headless")]
             Output::Target(target) => Some(self.renderer.read_back(target)),
         }
     }

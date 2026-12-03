@@ -18,7 +18,7 @@ use jni_sys::{
 
 use super::{
     BERYL_REQUEST_HAPTIC, BERYL_WAKE_AT, BERYL_WAKE_NOW, BerylClient, BerylInsets, BerylKey,
-    BerylPointer, Start,
+    BerylPointer, Start, start_client, with_client,
 };
 
 /// An `ANativeWindow` the app holds a reference to, released when dropped.
@@ -250,7 +250,7 @@ pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_create(
         opponent: stand_in_opponent,
         seed: (stand_in_seed != 0).then_some(stand_in_seed as u64),
     });
-    super::new(Start {
+    start_client(Start {
         fixture,
         data_dir: PathBuf::from(data_dir),
         stand_in,
@@ -282,27 +282,29 @@ pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_surface(
     // SAFETY: `app` came from `create`; `ANativeWindow_fromSurface` takes a reference to the
     // window behind a live `Surface`, which `Window` releases when the surface is lost.
     unsafe {
-        let app = &mut *(app as *mut BerylClient);
-        let Some(window) = NonNull::new(ndk_sys::ANativeWindow_fromSurface(env, surface)) else {
-            super::report("the Surface has no ANativeWindow");
-            return;
-        };
-        // The window stays referenced while the renderer's surface uses it.
-        let native = Native::AndroidWindow(window.cast());
-        // Hold the old reference through the resize, in case the renderer still uses it.
-        let _previous = app.window.replace(Window(window));
-        app.surface(
-            native,
-            width.max(1) as u32,
-            height.max(1) as u32,
-            scale,
-            BerylInsets {
-                top,
-                right,
-                bottom,
-                left,
-            },
-        );
+        with_client(app as *mut BerylClient, (), |app| {
+            let Some(window) = NonNull::new(ndk_sys::ANativeWindow_fromSurface(env, surface))
+            else {
+                super::report("the Surface has no ANativeWindow");
+                return;
+            };
+            // The window stays referenced while the renderer's surface uses it.
+            let native = Native::AndroidWindow(window.cast());
+            // Hold the old reference through the resize, in case the renderer still uses it.
+            let _previous = app.window.replace(Window(window));
+            app.surface(
+                native,
+                width.max(1) as u32,
+                height.max(1) as u32,
+                scale,
+                BerylInsets {
+                    top,
+                    right,
+                    bottom,
+                    left,
+                },
+            );
+        });
     }
 }
 
@@ -450,7 +452,9 @@ pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_text(
     // SAFETY: the JVM's call, as documented.
     unsafe {
         let text = utf16(env, text);
-        (*(app as *mut BerylClient)).surface_host.text(text);
+        with_client(app as *mut BerylClient, (), |app| {
+            app.surface_host.text(text)
+        });
     }
 }
 
@@ -472,9 +476,11 @@ pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_nextRequest(
 ) -> jint {
     // SAFETY: the JVM's call, as documented.
     unsafe {
-        let app = &mut *(app as *mut BerylClient);
-        let request = app.next_request();
-        app.request_has_text = request.is_some_and(|request| !request.text.is_null());
+        let request = with_client(app as *mut BerylClient, None, |app| {
+            let request = app.next_request();
+            app.request_has_text = request.is_some_and(|request| !request.text.is_null());
+            request
+        });
         let Some(request) = request else {
             return -1;
         };
@@ -504,11 +510,17 @@ pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_requestText(
 ) -> jstring {
     // SAFETY: the JVM's call, as documented.
     unsafe {
-        let app = &*(app as *mut BerylClient);
-        if !app.request_has_text {
+        let units = with_client(app as *mut BerylClient, None, |app| {
+            app.request_has_text.then(|| {
+                app.request_text
+                    .to_string_lossy()
+                    .encode_utf16()
+                    .collect::<Vec<u16>>()
+            })
+        });
+        let Some(units) = units else {
             return std::ptr::null_mut();
-        }
-        let units: Vec<u16> = app.request_text.to_string_lossy().encode_utf16().collect();
+        };
         match (**env).NewString {
             Some(new) => new(env, units.as_ptr(), units.len() as jsize),
             None => std::ptr::null_mut(),

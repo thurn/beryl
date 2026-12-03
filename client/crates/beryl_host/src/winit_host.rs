@@ -694,6 +694,9 @@ fn carry_out(window: &Window, clipboard: &mut Clipboard, request: Request) -> Op
         | Request::Music(_)
         | Request::Audio { .. }
         | Request::Replay { .. }
+        // This binary is the whole app, with no library to swap or start again.
+        | Request::SwapLibrary(_)
+        | Request::Reload
         | Request::Quit => {}
     }
     None

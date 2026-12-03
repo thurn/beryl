@@ -10,8 +10,10 @@ use std::sync::mpsc::{Sender, channel};
 use std::time::Duration;
 
 use beryl_client::ffi::{
-    BERYL_SUSPENDED, BerylConfig, beryl_client_close, beryl_client_frame, beryl_client_lifecycle,
-    beryl_client_new, beryl_client_offscreen,
+    BERYL_INTERFACE_MAJOR, BERYL_INTERFACE_MINOR, BERYL_MODE_MOBILE, BERYL_STATUS_FAILED,
+    BERYL_STATUS_OK, BERYL_SUSPENDED, BERYL_WAKE_NEVER, BerylConfig, beryl_client_close,
+    beryl_client_frame, beryl_client_lifecycle, beryl_client_new, beryl_client_offscreen,
+    beryl_client_status, beryl_interface_version, panic_on_next_call,
 };
 use beryl_client::fixture;
 use beryl_client::frame_log::{self, InputLine};
@@ -19,7 +21,7 @@ use beryl_client::frame_log::{self, InputLine};
 #[allow(unsafe_code)]
 unsafe extern "C" {
     /// Defined in `tests/c/header.c`: 0 when every call returned what the header says.
-    fn beryl_client_header_test(data_dir: *const c_char) -> i32;
+    fn beryl_client_header_test(data_dir: *const c_char, short_dir: *const c_char) -> i32;
 }
 
 /// A folder of this test's own, empty.
@@ -34,10 +36,15 @@ fn folder(name: &str) -> PathBuf {
 #[allow(unsafe_code)]
 fn the_header_test_calls_every_function_and_its_valid_inputs_arrive() {
     let dir = folder("ffi-header");
-    fixture::write("verbs-zones", &dir.join("verbs-zones.json")).expect("the recording writes");
+    let short_dir = folder("ffi-header-short");
+    for dir in [&dir, &short_dir] {
+        fixture::write("verbs-zones", &dir.join("verbs-zones.json")).expect("the recording writes");
+    }
     let path = CString::new(dir.to_string_lossy().as_bytes()).expect("no NUL in the path");
-    // SAFETY: the C program takes a NUL-terminated path that lives for the call.
-    let failed = unsafe { beryl_client_header_test(path.as_ptr()) };
+    let short_path =
+        CString::new(short_dir.to_string_lossy().as_bytes()).expect("no NUL in the path");
+    // SAFETY: the C program takes NUL-terminated paths that live for the call.
+    let failed = unsafe { beryl_client_header_test(path.as_ptr(), short_path.as_ptr()) };
     assert_eq!(failed, 0, "check {failed} of tests/c/header.c failed");
 
     let logs: Vec<PathBuf> = std::fs::read_dir(&dir)
@@ -61,15 +68,28 @@ fn the_header_test_calls_every_function_and_its_valid_inputs_arrive() {
         "the log counts frames against the display rate the host gave, not {}",
         log.run.display_hz
     );
-    let pointers: Vec<(u8, &str)> = log
+    let pointers: Vec<(u8, &str, f32)> = log
         .inputs
         .iter()
         .filter_map(|line| match line {
-            InputLine::Pointer { id, phase, .. } => Some((*id, phase.as_str())),
+            InputLine::Pointer {
+                id, phase, wheel_y, ..
+            } => Some((*id, phase.as_str(), *wheel_y)),
             _ => None,
         })
         .collect();
-    assert_eq!(pointers, [(1, "Down"), (1, "Move"), (1, "Up")]);
+    let notch = wheel_notch_points();
+    assert_eq!(
+        pointers,
+        [
+            (1, "Down", 0.0),
+            (1, "Move", 0.0),
+            (1, "Up", 0.0),
+            (0, "Wheel", 3.0),
+            (0, "Wheel", 2.0 * notch),
+        ],
+        "a wheel in pixels arrives as sent, and one in lines scaled by the data's notch"
+    );
     let keys: Vec<(&str, &str)> = log
         .inputs
         .iter()
@@ -97,6 +117,8 @@ fn the_header_test_calls_every_function_and_its_valid_inputs_arrive() {
                 left: 0.0,
             },
             &InputLine::Text { length: 5 },
+            &InputLine::Text { length: 2 },
+            &InputLine::Text { length: 0 },
             &InputLine::Lifecycle {
                 event: "LowMemory".to_owned()
             },
@@ -105,12 +127,103 @@ fn the_header_test_calls_every_function_and_its_valid_inputs_arrive() {
     assert!(log.summary.is_some(), "closing the app finishes its log");
 }
 
+/// The points one line of a wheel scrolls, from the checkout's pointer data.
+fn wheel_notch_points() -> f32 {
+    let text = beryl_test_files::read_to_string("data/client/pointer.json")
+        .expect("the pointer data reads");
+    let data: serde_json::Value = serde_json::from_str(&text).expect("the pointer data parses");
+    data["wheel_notch_points"]
+        .as_f64()
+        .expect("the pointer data has a notch") as f32
+}
+
+/// The `BERYL_INTERFACE_` define named `name` in the header's text.
+fn header_define(header: &str, name: &str) -> u32 {
+    let prefix = format!("#define {name} ");
+    header
+        .lines()
+        .find_map(|line| line.strip_prefix(&prefix))
+        .unwrap_or_else(|| panic!("the header defines {name}"))
+        .trim()
+        .parse()
+        .unwrap_or_else(|_| panic!("{name} is a number"))
+}
+
+#[test]
+fn the_header_names_the_interface_version_the_library_has() {
+    let header =
+        beryl_test_files::read_to_string("client/crates/beryl_client/include/beryl_client.h")
+            .expect("the header reads");
+    let major = header_define(&header, "BERYL_INTERFACE_MAJOR");
+    let minor = header_define(&header, "BERYL_INTERFACE_MINOR");
+    assert_eq!(
+        (major, minor),
+        (BERYL_INTERFACE_MAJOR, BERYL_INTERFACE_MINOR)
+    );
+    assert_eq!(beryl_interface_version(), (major << 16) | minor);
+}
+
+/// A config replaying the recording `verbs-zones` from `data_dir`.
+fn replay_config(data_dir: &CString) -> BerylConfig {
+    BerylConfig {
+        size: u32::try_from(size_of::<BerylConfig>()).expect("the config is small"),
+        fixture: c"verbs-zones".as_ptr(),
+        data_dir: data_dir.as_ptr(),
+        stand_in: std::ptr::null(),
+        stand_in_deck: std::ptr::null(),
+        stand_in_opponent: std::ptr::null(),
+        stand_in_seed: 0,
+        display_hz: 120.0,
+        wake: None,
+        context: std::ptr::null_mut(),
+        mode: BERYL_MODE_MOBILE,
+        version_dir: std::ptr::null(),
+        handoff: std::ptr::null(),
+        handoff_len: 0,
+        wake_generation: 0,
+    }
+}
+
+#[test]
+#[allow(unsafe_code)]
+fn a_panic_in_a_call_fails_the_client_instead_of_reaching_the_host() {
+    let dir = folder("ffi-panic");
+    fixture::write("verbs-zones", &dir.join("verbs-zones.json")).expect("the recording writes");
+    let path = CString::new(dir.to_string_lossy().as_bytes()).expect("no NUL in the path");
+    let config = replay_config(&path);
+    // SAFETY: the config's strings live for the call.
+    let app = unsafe { beryl_client_new(&raw const config) };
+    assert!(!app.is_null(), "the app starts");
+    // SAFETY: `app` came from `beryl_client_new` and is used on this thread only.
+    unsafe {
+        assert_eq!(beryl_client_status(app), BERYL_STATUS_OK);
+        panic_on_next_call(app);
+        assert_eq!(
+            beryl_client_offscreen(app, 800, 600),
+            BERYL_STATUS_FAILED,
+            "the call that panicked fails"
+        );
+        assert_eq!(beryl_client_status(app), BERYL_STATUS_FAILED);
+        assert_eq!(
+            beryl_client_offscreen(app, 800, 600),
+            BERYL_STATUS_FAILED,
+            "every later call fails without running"
+        );
+        let wake = beryl_client_frame(app, 1_000_000_000);
+        assert_eq!(
+            wake.kind, BERYL_WAKE_NEVER,
+            "a failed client wants no frame"
+        );
+        beryl_client_close(app);
+    }
+}
+
 /// The wake callback the live test gives: it sends on the channel its context points to.
 #[allow(unsafe_code)]
-unsafe extern "C" fn woken(context: *mut c_void) {
+unsafe extern "C" fn woken(context: *mut c_void, generation: u64) {
     // SAFETY: the context is the test's sender, alive until the app is closed.
-    let sender = unsafe { &*context.cast::<Sender<()>>() };
-    let _ = sender.send(());
+    let sender = unsafe { &*context.cast::<Sender<u64>>() };
+    let _ = sender.send(generation);
 }
 
 #[test]
@@ -118,17 +231,13 @@ unsafe extern "C" fn woken(context: *mut c_void) {
 fn with_no_recording_the_app_plays_a_live_game_whose_views_wake_the_host() {
     let dir = folder("ffi-live");
     let path = CString::new(dir.to_string_lossy().as_bytes()).expect("no NUL in the path");
-    let (sender, woke) = channel::<()>();
+    let (sender, woke) = channel::<u64>();
     let config = BerylConfig {
         fixture: std::ptr::null(),
-        data_dir: path.as_ptr(),
-        stand_in: std::ptr::null(),
-        stand_in_deck: std::ptr::null(),
-        stand_in_opponent: std::ptr::null(),
-        stand_in_seed: 0,
-        display_hz: 120.0,
         wake: Some(woken),
         context: std::ptr::from_ref(&sender).cast_mut().cast(),
+        wake_generation: 7,
+        ..replay_config(&path)
     };
     // SAFETY: the config's strings live for the call, and the callback's sender outlives the
     // app, which is closed below.
@@ -152,7 +261,11 @@ fn with_no_recording_the_app_plays_a_live_game_whose_views_wake_the_host() {
     });
     // SAFETY: the app came from `beryl_client_new` and is not used again.
     unsafe { beryl_client_close(app) };
-    assert!(woken.is_ok(), "no view of the live game woke the host");
+    assert_eq!(
+        woken.ok(),
+        Some(7),
+        "a view of the live game wakes the host with the generation it gave"
+    );
     assert!(
         summarized,
         "suspending a live game wrote no summary before the app closed"

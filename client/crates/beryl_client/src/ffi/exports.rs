@@ -1,0 +1,534 @@
+//! Every C function but `beryl_client_new`. Each catches a panic: one that takes a client runs
+//! through `with_client`, and one that takes none through `shielded`.
+
+use std::ffi::{CString, c_char, c_void};
+use std::path::Path;
+use std::ptr::NonNull;
+use std::sync::OnceLock;
+
+use beryl_render::Native;
+use kit_frame::frame::Wake;
+use kit_ui::input::{Lifecycle, TextChange};
+
+use super::{
+    BERYL_INTERFACE_MAJOR, BERYL_INTERFACE_MINOR, BERYL_LOW_MEMORY, BERYL_RESUMED,
+    BERYL_STATUS_FAILED, BERYL_STATUS_OK, BERYL_SUSPENDED, BERYL_WAKE_AT, BERYL_WAKE_NEVER,
+    BERYL_WAKE_NOW, BERYL_WHEEL_LINES, BERYL_WHEEL_PIXELS, BerylClient, BerylInsets, BerylKey,
+    BerylPointer, BerylRequest, BerylWake, key_from_c, optional, pointer_from_c, report,
+    request_to_c, shielded, surface_from_c, with_client,
+};
+
+/// What `beryl_client_frame` returns for a failed client: no frame is wanted.
+const NO_WAKE: BerylWake = BerylWake {
+    kind: BERYL_WAKE_NEVER,
+    at: 0,
+    hz: 0.0,
+};
+
+/// `BERYL_STATUS_OK` when `ok`, else `BERYL_STATUS_FAILED`.
+fn status(ok: bool) -> u32 {
+    if ok {
+        BERYL_STATUS_OK
+    } else {
+        BERYL_STATUS_FAILED
+    }
+}
+
+impl BerylClient {
+    /// The host's surface, which must stay valid until `surface_lost`. Returns
+    /// `BERYL_STATUS_FAILED`, after writing why to the error log, when it cannot be attached.
+    #[allow(unsafe_code)]
+    pub(super) fn surface(
+        &mut self,
+        native: Native,
+        width: u32,
+        height: u32,
+        scale: f32,
+        safe: BerylInsets,
+    ) -> u32 {
+        let (scale, safe_area) = surface_from_c(scale, safe);
+        // SAFETY: each caller passes a surface the host keeps valid until `surface_lost`.
+        let attached = unsafe {
+            self.surface_host
+                .surface(native, width, height, scale, safe_area)
+        };
+        if let Err(error) = &attached {
+            report(error);
+        }
+        status(attached.is_ok())
+    }
+
+    fn frame(&mut self, now: u64) -> BerylWake {
+        let (kind, at) = match self.surface_host.frame(now) {
+            Wake::Now => (BERYL_WAKE_NOW, 0),
+            Wake::At(at) => (BERYL_WAKE_AT, at),
+            Wake::Never => (BERYL_WAKE_NEVER, 0),
+        };
+        BerylWake {
+            kind,
+            at,
+            hz: self.surface_host.hz(),
+        }
+    }
+
+    fn lifecycle(&mut self, event: u32) {
+        let lifecycle = match event {
+            BERYL_SUSPENDED => Lifecycle::Suspended,
+            BERYL_RESUMED => Lifecycle::Resumed,
+            BERYL_LOW_MEMORY => Lifecycle::LowMemory,
+            _ => return,
+        };
+        self.surface_host.lifecycle(lifecycle);
+    }
+
+    /// The next request the platform carries out, skipping those the app keeps.
+    pub(super) fn next_request(&mut self) -> Option<BerylRequest> {
+        while let Some(request) = self.surface_host.next_request() {
+            if let Some(out) = request_to_c(&request, &mut self.request_text) {
+                return Some(out);
+            }
+        }
+        None
+    }
+}
+
+/// The interface's version, `BERYL_INTERFACE_MAJOR << 16 | BERYL_INTERFACE_MINOR`.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn beryl_interface_version() -> u32 {
+    shielded(0, || (BERYL_INTERFACE_MAJOR << 16) | BERYL_INTERFACE_MINOR)
+}
+
+/// Facts about this build, as a static NUL-terminated JSON object: the commit it was built
+/// from and the version numbers of the files it reads and writes, which decide whether another
+/// version can share them. Takes no client, so it may be called before `beryl_client_new` and
+/// after `beryl_client_close`. NULL only if building the text panicked.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn beryl_build_info() -> *const c_char {
+    static INFO: OnceLock<CString> = OnceLock::new();
+    shielded(std::ptr::null(), || {
+        INFO.get_or_init(|| {
+            let info = serde_json::json!({
+                "commit": env!("BERYL_COMMIT"),
+                "save_format": beryl_session::replay::FORMAT_VERSION,
+                "table_format": beryl_table::save::FORMAT,
+                "settings_version": crate::settings::VERSION,
+            });
+            CString::new(info.to_string()).unwrap_or_default()
+        })
+        .as_ptr()
+    })
+}
+
+/// The number of threads this library started that are still running. Threads the system's
+/// audio and graphics frameworks start are not counted. The library keeps no list of its
+/// threads yet, so this is always 0.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn beryl_threads_running() -> u32 {
+    0
+}
+
+/// `BERYL_STATUS_FAILED` once a call with `app` has panicked, or when `app` is NULL, else
+/// `BERYL_STATUS_OK`. A host calls it after `beryl_client_frame`, which returns no status.
+///
+/// # Safety
+///
+/// `app` must be NULL or come from `beryl_client_new` and not be closed.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_status(app: *mut BerylClient) -> u32 {
+    // SAFETY: the caller's promise, passed on.
+    unsafe { with_client(app, BERYL_STATUS_FAILED, |_| BERYL_STATUS_OK) }
+}
+
+/// The host has a surface to draw in: on iOS a `CAMetalLayer`, `width` by `height` physical
+/// pixels at `scale` pixels per point. `BERYL_STATUS_FAILED` when it is NULL or cannot be
+/// attached.
+///
+/// # Safety
+///
+/// `app` must come from `beryl_client_new`. `native_surface` must be a live `CAMetalLayer` that the
+/// host keeps until it calls `beryl_client_surface_lost`.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_surface(
+    app: *mut BerylClient,
+    native_surface: *mut c_void,
+    width: u32,
+    height: u32,
+    scale: f32,
+    safe_area: BerylInsets,
+) -> u32 {
+    // SAFETY: `app` is the host's pointer from `beryl_client_new`, used on one thread.
+    unsafe {
+        with_client(app, BERYL_STATUS_FAILED, |app| {
+            let Some(layer) = NonNull::new(native_surface) else {
+                return BERYL_STATUS_FAILED;
+            };
+            app.surface(Native::MetalLayer(layer), width, height, scale, safe_area)
+        })
+    }
+}
+
+/// A desktop host's window to draw in: for `BERYL_WINDOW_APPKIT_VIEW` the `CAMetalLayer` of a
+/// layer-backed view, for `BERYL_WINDOW_WIN32` an `HWND` and its `HINSTANCE`. The library
+/// cannot draw in a desktop window yet, so this returns `BERYL_STATUS_FAILED` and changes
+/// nothing.
+///
+/// # Safety
+///
+/// `app` must come from `beryl_client_new`.
+#[allow(unsafe_code, clippy::too_many_arguments)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_surface_window(
+    app: *mut BerylClient,
+    _kind: u32,
+    _handle: *mut c_void,
+    _handle2: *mut c_void,
+    _width: u32,
+    _height: u32,
+    _scale: f32,
+    _insets: BerylInsets,
+) -> u32 {
+    // SAFETY: `app` is the host's pointer from `beryl_client_new`, used on one thread.
+    unsafe { with_client(app, BERYL_STATUS_FAILED, |_| BERYL_STATUS_FAILED) }
+}
+
+/// The host lost its surface, or may no longer draw in it.
+///
+/// # Safety
+///
+/// `app` must come from `beryl_client_new`.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_surface_lost(app: *mut BerylClient) -> u32 {
+    // SAFETY: `app` is the host's pointer from `beryl_client_new`, used on one thread.
+    unsafe {
+        with_client(app, BERYL_STATUS_FAILED, |app| {
+            app.surface_host.surface_lost();
+            #[cfg(target_os = "android")]
+            {
+                app.window = None;
+            }
+            BERYL_STATUS_OK
+        })
+    }
+}
+
+/// The app was suspended (`BERYL_SUSPENDED`), resumed (`BERYL_RESUMED`), or memory is low
+/// (`BERYL_LOW_MEMORY`). Any other value is ignored.
+///
+/// # Safety
+///
+/// `app` must come from `beryl_client_new`.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_lifecycle(app: *mut BerylClient, event: u32) -> u32 {
+    // SAFETY: `app` is the host's pointer from `beryl_client_new`, used on one thread.
+    unsafe {
+        with_client(app, BERYL_STATUS_FAILED, |app| {
+            app.lifecycle(event);
+            BERYL_STATUS_OK
+        })
+    }
+}
+
+/// The display is ready for a frame at `now_nanoseconds`, the platform's monotonic time. Draws
+/// one if one is wanted, and says when the next is. A failed client wants none, at a rate of 0.
+///
+/// # Safety
+///
+/// `app` must come from `beryl_client_new`.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_frame(
+    app: *mut BerylClient,
+    now_nanoseconds: u64,
+) -> BerylWake {
+    // SAFETY: `app` is the host's pointer from `beryl_client_new`, used on one thread.
+    unsafe { with_client(app, NO_WAKE, |app| app.frame(now_nanoseconds)) }
+}
+
+/// A mouse, touch or pen event. One whose id is over 255 or whose kind, phase, button or
+/// modifier bits name nothing is dropped, as is any before the first surface.
+///
+/// # Safety
+///
+/// `app` must come from `beryl_client_new`.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_pointer(app: *mut BerylClient, event: BerylPointer) {
+    // SAFETY: `app` is the host's pointer from `beryl_client_new`, used on one thread.
+    unsafe {
+        with_client(app, (), |app| {
+            if let Some(pointer) = pointer_from_c(event) {
+                app.surface_host.pointer(pointer);
+            }
+        });
+    }
+}
+
+/// A pointer event whose wheel movement is in `unit`: `BERYL_WHEEL_PIXELS` for points, or
+/// `BERYL_WHEEL_LINES` for lines, which the library turns into points with its own data.
+/// `BERYL_STATUS_FAILED` for a unit no constant names; otherwise as `beryl_client_pointer`.
+///
+/// # Safety
+///
+/// `app` must come from `beryl_client_new`.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_pointer_wheel(
+    app: *mut BerylClient,
+    event: BerylPointer,
+    unit: u32,
+) -> u32 {
+    // SAFETY: `app` is the host's pointer from `beryl_client_new`, used on one thread.
+    unsafe {
+        with_client(app, BERYL_STATUS_FAILED, |app| {
+            let scale = match unit {
+                BERYL_WHEEL_PIXELS => 1.0,
+                BERYL_WHEEL_LINES => app.surface_host.wheel_notch_points(),
+                _ => return BERYL_STATUS_FAILED,
+            };
+            let mut pointer = event;
+            pointer.wheel_x *= scale;
+            pointer.wheel_y *= scale;
+            if let Some(pointer) = pointer_from_c(pointer) {
+                app.surface_host.pointer(pointer);
+            }
+            BERYL_STATUS_OK
+        })
+    }
+}
+
+/// A key event. One whose code, phase or modifier bits name nothing is dropped, as is any
+/// before the first surface.
+///
+/// # Safety
+///
+/// `app` must come from `beryl_client_new`.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_key(app: *mut BerylClient, event: BerylKey) {
+    // SAFETY: `app` is the host's pointer from `beryl_client_new`, used on one thread.
+    unsafe {
+        with_client(app, (), |app| {
+            if let Some(key) = key_from_c(event) {
+                app.surface_host.key(key);
+            }
+        });
+    }
+}
+
+/// Hands the client the text change `change` makes of the host's UTF-8 string, or does nothing
+/// for NULL.
+///
+/// # Safety
+///
+/// `app` must come from `beryl_client_new`, and `utf8` be NULL or valid and NUL-terminated for the
+/// length of the call.
+#[allow(unsafe_code)]
+unsafe fn text_change(
+    app: *mut BerylClient,
+    utf8: *const c_char,
+    change: fn(String) -> TextChange,
+) -> u32 {
+    // SAFETY: the caller's promises.
+    unsafe {
+        with_client(app, BERYL_STATUS_FAILED, |app| {
+            if let Some(text) = optional(utf8) {
+                app.surface_host.text_change(change(text));
+            }
+            BERYL_STATUS_OK
+        })
+    }
+}
+
+/// The edited field's whole new contents, UTF-8. NULL is ignored.
+///
+/// # Safety
+///
+/// `app` must come from `beryl_client_new`, and `utf8` be NULL or valid and NUL-terminated for the
+/// length of the call.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_text(app: *mut BerylClient, utf8: *const c_char) -> u32 {
+    // SAFETY: the caller's promises, passed on.
+    unsafe { text_change(app, utf8, TextChange::Replace) }
+}
+
+/// Characters typed, or committed by an input method, inserted at the caret of the field the
+/// library edits in place, UTF-8. NULL is ignored.
+///
+/// # Safety
+///
+/// As for `beryl_client_text`.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_text_insert(
+    app: *mut BerylClient,
+    utf8: *const c_char,
+) -> u32 {
+    // SAFETY: the caller's promises, passed on.
+    unsafe { text_change(app, utf8, TextChange::Insert) }
+}
+
+/// The text an input method is composing, UTF-8, shown at the caret and not yet part of the
+/// field's text. An empty string ends the composing. NULL is ignored.
+///
+/// # Safety
+///
+/// As for `beryl_client_text`.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_text_preedit(
+    app: *mut BerylClient,
+    utf8: *const c_char,
+) -> u32 {
+    // SAFETY: the caller's promises, passed on.
+    unsafe { text_change(app, utf8, TextChange::Preedit) }
+}
+
+/// The clipboard's text, UTF-8, the host's answer to `BERYL_REQUEST_PASTE`. NULL is ignored.
+///
+/// # Safety
+///
+/// As for `beryl_client_text`.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_paste(app: *mut BerylClient, utf8: *const c_char) -> u32 {
+    // SAFETY: the caller's promises.
+    unsafe {
+        with_client(app, BERYL_STATUS_FAILED, |app| {
+            if let Some(text) = optional(utf8) {
+                app.surface_host.paste(text);
+            }
+            BERYL_STATUS_OK
+        })
+    }
+}
+
+/// Writes the next thing the client asks of the platform into `out` and returns true, or
+/// returns false when there is none. The request's text stays valid until the next call of
+/// this function or of `beryl_client_frame`.
+///
+/// # Safety
+///
+/// `app` must come from `beryl_client_new`, and `out` point to a writable `BerylRequest`.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_next_request(
+    app: *mut BerylClient,
+    out: *mut BerylRequest,
+) -> bool {
+    // SAFETY: `app` is the host's pointer from `beryl_client_new`, used on one thread.
+    unsafe {
+        with_client(app, false, |app| {
+            let Some(request) = app.next_request() else {
+                return false;
+            };
+            // SAFETY: the host passes a writable request, as documented.
+            out.write(request);
+            true
+        })
+    }
+}
+
+/// The bytes this client hands to the next version of the library, which a host passes as the
+/// next `BerylConfig`'s `handoff`. Returns how many there are, and writes them to `buffer` only
+/// when `capacity` holds them all. The client hands nothing over yet, so this returns 0.
+///
+/// # Safety
+///
+/// `app` must come from `beryl_client_new`, and `buffer` have `capacity` writable bytes.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_handoff(
+    app: *mut BerylClient,
+    _buffer: *mut c_char,
+    _capacity: u32,
+) -> u32 {
+    // SAFETY: `app` is the host's pointer from `beryl_client_new`, used on one thread.
+    unsafe { with_client(app, 0, |_| 0) }
+}
+
+/// Writes a bundle of the one bug report in the folder `report_folder` to the file
+/// `destination`, atomically (`beryl_session::bugs::archive::write_one`). Returns false, after
+/// printing why, when either path is NULL or the bundle cannot be written. It takes no app, so
+/// the iOS host calls it on its upload queue.
+///
+/// # Safety
+///
+/// Each path must be NULL or valid and NUL-terminated for the length of the call.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_bug_archive(
+    report_folder: *const c_char,
+    destination: *const c_char,
+) -> bool {
+    shielded(false, || {
+        // SAFETY: the host's paths, as documented.
+        let (Some(folder), Some(destination)) = (unsafe { optional(report_folder) }, unsafe {
+            optional(destination)
+        }) else {
+            report("beryl_bug_archive: a path is NULL");
+            return false;
+        };
+        match beryl_session::bugs::archive::write_one(Path::new(&folder), Path::new(&destination)) {
+            Ok(()) => true,
+            Err(error) => {
+                report(&format!("the bug report {folder} was not bundled: {error}"));
+                false
+            }
+        }
+    })
+}
+
+/// Draws into an offscreen target of `width` by `height` pixels in place of a native surface,
+/// for a host or test that has no view to give. `BERYL_STATUS_FAILED` when there is no GPU.
+///
+/// # Safety
+///
+/// `app` must come from `beryl_client_new`.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_offscreen(
+    app: *mut BerylClient,
+    width: u32,
+    height: u32,
+) -> u32 {
+    // SAFETY: `app` is the host's pointer from `beryl_client_new`, used on one thread.
+    unsafe {
+        with_client(app, BERYL_STATUS_FAILED, |app| {
+            let drawn = app.surface_host.offscreen(width, height);
+            if let Err(error) = &drawn {
+                report(error);
+            }
+            status(drawn.is_ok())
+        })
+    }
+}
+
+/// Ends the app. Its frame log is finished and written before this returns. A failed client
+/// is not freed, since its state may be half changed and freeing it could panic again.
+///
+/// # Safety
+///
+/// `app` must be NULL or come from `beryl_client_new`, and is not used again.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_close(app: *mut BerylClient) {
+    // SAFETY: `app` is the host's pointer from `beryl_client_new`, given up here.
+    let Some(client) = (unsafe { app.as_mut() }) else {
+        return;
+    };
+    if client.failed {
+        return;
+    }
+    shielded((), || {
+        // SAFETY: as above; nothing uses `app` after this.
+        drop(unsafe { Box::from_raw(app) });
+    });
+}

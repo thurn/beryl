@@ -18,6 +18,11 @@ use serde::{Deserialize, Serialize};
 /// The file's name in the data folder.
 pub const FILE: &str = "settings.json";
 
+/// The version of the settings file's shape. The file holds no version of its own: a field it
+/// lacks takes its default. Raised when a change would make an older library misread a newer
+/// file, so that the updater can tell whether two versions may share it.
+pub const VERSION: u32 = 1;
+
 /// The file's contents: `Settings`, field for field. A field the file lacks takes the web
 /// interface's default, so that a file from an older build still reads. A setting with one of
 /// a few values is written by its name (`Named`), such as `"graphics": "automatic"`.

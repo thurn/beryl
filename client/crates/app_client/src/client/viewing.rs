@@ -13,8 +13,7 @@ use game_hud::hud::steps;
 use game_hud::hud::viewer::{Playback, RevealedFace};
 use game_play::light::Span;
 use game_play::verbs::Interval;
-use game_table::table::Place;
-use game_table::table::{Moves, Relaid, Window, has_attachments};
+use game_table::table::{Moves, Place, Relaid, Window, has_attachments};
 use kit_base::pose::Curve;
 use kit_frame::frame::{ElementId, Place as FramePlace, ShowPlacement};
 

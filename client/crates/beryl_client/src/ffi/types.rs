@@ -11,9 +11,45 @@ use kit_ui::input::{
     Button, Insets, Key, KeyCode, KeyPhase, Modifiers, Pointer, PointerKind, PointerPhase,
 };
 
-/// What `beryl_client_new` starts.
+/// The interface's major version: a host refuses a library whose major differs from its own.
+/// Any change to the layout of `BerylRequest`, `BerylWake`, `BerylPointer` or `BerylKey`, or to
+/// a function's arguments, raises it.
+pub const BERYL_INTERFACE_MAJOR: u32 = 1;
+/// The interface's minor version: raised for each new function. A host looks up every function
+/// added after minor 0 by name, so it works with a library of a higher minor.
+pub const BERYL_INTERFACE_MINOR: u32 = 0;
+
+/// Returned by a function that did what it was asked.
+pub const BERYL_STATUS_OK: u32 = 0;
+/// Returned by a function that could not do what it was asked, and by every call after a panic
+/// in the library has failed the client.
+pub const BERYL_STATUS_FAILED: u32 = 1;
+
+/// A phone's host: iOS or Android.
+pub const BERYL_MODE_MOBILE: u32 = 0;
+/// A desktop host that loads the library: macOS or Windows.
+pub const BERYL_MODE_COMPUTER: u32 = 1;
+
+/// For `beryl_client_surface_window` on macOS: `handle` is the `CAMetalLayer` of the host's
+/// layer-backed view.
+pub const BERYL_WINDOW_APPKIT_VIEW: u32 = 0;
+/// For `beryl_client_surface_window` on Windows: `handle` is the `HWND` and `handle2` the
+/// `HINSTANCE`.
+pub const BERYL_WINDOW_WIN32: u32 = 1;
+
+/// For `beryl_client_pointer_wheel`: the wheel's movement is in points.
+pub const BERYL_WHEEL_PIXELS: u32 = 0;
+/// For `beryl_client_pointer_wheel`: the wheel's movement is in lines, which the library turns
+/// into points with its own data.
+pub const BERYL_WHEEL_LINES: u32 = 1;
+
+/// What `beryl_client_new` starts. `size` is the number of bytes of it the host filled in:
+/// the library reads only those, and takes every field after them as zero, so that a field
+/// added at the end does not break a host built before it.
 #[repr(C)]
 pub struct BerylConfig {
+    /// `sizeof(BerylConfig)` as the host was built, or fewer bytes.
+    pub size: u32,
     /// The recording to replay, a UTF-8 C string: `<data_dir>/<fixture>.json` is read. NULL
     /// plays a live game.
     pub fixture: *const c_char,
@@ -35,11 +71,23 @@ pub struct BerylConfig {
     pub stand_in_seed: u64,
     /// The display's highest refresh rate, in frames a second.
     pub display_hz: f32,
-    /// Called with `context`, from any thread, when an input arrives from another thread while
-    /// the host may have paused its ticks: the host asks for a frame soon, hopping to its main
-    /// thread itself. May be NULL.
-    pub wake: Option<unsafe extern "C" fn(context: *mut c_void)>,
+    /// Called with `context` and `wake_generation`, from any thread, when an input arrives from
+    /// another thread while the host may have paused its ticks: the host asks for a frame soon,
+    /// hopping to its main thread itself. May be NULL.
+    pub wake: Option<unsafe extern "C" fn(context: *mut c_void, generation: u64)>,
     pub context: *mut c_void,
+    /// `BERYL_MODE_MOBILE` or `BERYL_MODE_COMPUTER`. A value no constant names fails the start.
+    pub mode: u32,
+    /// The folder holding this version's files (the card store, audio and optional packs), a
+    /// UTF-8 C string, or NULL for files built into the library.
+    pub version_dir: *const c_char,
+    /// The bytes the previous version of the library handed over (`beryl_client_handoff`), or
+    /// NULL. `handoff_len` is their number.
+    pub handoff: *const u8,
+    pub handoff_len: u32,
+    /// Passed back as the second argument of every call of `wake`, so that a host which has
+    /// replaced the library can ignore a late wake from the one before.
+    pub wake_generation: u64,
 }
 
 /// The parts of the surface that system bars or a notch cover, in points.
@@ -99,7 +147,8 @@ pub struct BerylKey {
 
 /// Something the client asks of the platform: `kind` is a `BERYL_REQUEST_` value. `haptic` is
 /// a `BERYL_HAPTIC_` value for a haptic. The rectangle is the edited field's, in points.
-/// `text` is the field's contents, the path to share or the URL, else NULL.
+/// `text` is the field's contents, the path to share, the URL, the text to copy or the commit
+/// to swap to, else NULL.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BerylRequest {
@@ -143,6 +192,11 @@ pub const BERYL_REQUEST_SHARE: u32 = 2;
 pub const BERYL_REQUEST_HAPTIC: u32 = 3;
 pub const BERYL_REQUEST_OPEN_URL: u32 = 4;
 pub const BERYL_REQUEST_BUGS_SAVED: u32 = 5;
+pub const BERYL_REQUEST_QUIT: u32 = 6;
+pub const BERYL_REQUEST_COPY: u32 = 7;
+pub const BERYL_REQUEST_PASTE: u32 = 8;
+pub const BERYL_REQUEST_SWAP: u32 = 9;
+pub const BERYL_REQUEST_RELOAD: u32 = 10;
 
 pub const BERYL_HAPTIC_LIGHT: u32 = 0;
 pub const BERYL_HAPTIC_MEDIUM: u32 = 1;
@@ -312,8 +366,20 @@ pub fn request_to_c(request: &Request, text: &mut CString) -> Option<BerylReques
         }
         #[cfg(target_os = "android")]
         Request::BugsSaved { .. } => return None,
-        // A phone's text is edited in its native field, which copies and pastes for itself, so
-        // the clipboard requests of a field edited in place never come from a phone's client.
+        // A phone's text is edited in its native field, which copies and pastes for itself, and
+        // a phone's app is never quit or swapped, so a phone host never sees these five. A
+        // desktop host that loads the library carries each out.
+        Request::Quit => out.kind = BERYL_REQUEST_QUIT,
+        Request::Copy(copied) => {
+            out.kind = BERYL_REQUEST_COPY;
+            out.text = set_text(copied);
+        }
+        Request::Paste => out.kind = BERYL_REQUEST_PASTE,
+        Request::SwapLibrary(commit) => {
+            out.kind = BERYL_REQUEST_SWAP;
+            out.text = set_text(commit);
+        }
+        Request::Reload => out.kind = BERYL_REQUEST_RELOAD,
         // The app's feed takes the bug report's picture and saves the report, as it sees each
         // request first; nothing exports bug reports from a phone yet.
         Request::SaveSettings(_)
@@ -322,13 +388,8 @@ pub fn request_to_c(request: &Request, text: &mut CString) -> Option<BerylReques
         | Request::SaveBug { .. }
         | Request::Music(_)
         | Request::Audio { .. }
-        | Request::Copy(_)
-        | Request::Paste
-        // A phone's app has no testing screen, whose recordings only a desktop tools build
-        // lists.
-        | Request::Replay { .. }
-        // A phone's app is never quit from inside it.
-        | Request::Quit => return None,
+        // The app has no testing screen outside a tools build, which replays in the app itself.
+        | Request::Replay { .. } => return None,
     }
     Some(out)
 }
@@ -408,6 +469,25 @@ mod tests {
         .expect("crosses");
         assert_eq!(saved.kind, BERYL_REQUEST_BUGS_SAVED);
         assert_eq!(text.as_deref(), Some("/data/bugs"));
+
+        for (request, kind, expected) in [
+            (Request::Quit, BERYL_REQUEST_QUIT, None),
+            (
+                Request::Copy("copied".to_owned()),
+                BERYL_REQUEST_COPY,
+                Some("copied"),
+            ),
+            (Request::Paste, BERYL_REQUEST_PASTE, None),
+            (
+                Request::SwapLibrary("abc123".to_owned()),
+                BERYL_REQUEST_SWAP,
+                Some("abc123"),
+            ),
+            (Request::Reload, BERYL_REQUEST_RELOAD, None),
+        ] {
+            let (out, text) = convert(&request).expect("crosses");
+            assert_eq!((out.kind, text.as_deref()), (kind, expected), "{request:?}");
+        }
     }
 
     #[test]

@@ -67,11 +67,12 @@ final class TableController: UIViewController {
                     withOptionalCString(standInOpponent) { standInOpponent in
                         documents.path.withCString { dir in
                             var config = BerylConfig(
+                                size: UInt32(MemoryLayout<BerylConfig>.size),
                                 fixture: fixture, data_dir: dir, stand_in: standIn,
                                 stand_in_deck: standInDeck, stand_in_opponent: standInOpponent,
                                 stand_in_seed: standInSeed,
                                 display_hz: Float(UIScreen.main.maximumFramesPerSecond),
-                                wake: { context in
+                                wake: { context, _ in
                                     // Any thread: ask for a frame soon, on the main thread. The
                                     // controller lives as long as the app.
                                     guard let context else { return }
@@ -79,7 +80,9 @@ final class TableController: UIViewController {
                                         .takeUnretainedValue()
                                     DispatchQueue.main.async { controller.resume() }
                                 },
-                                context: context)
+                                context: context,
+                                mode: UInt32(BERYL_MODE_MOBILE), version_dir: nil, handoff: nil,
+                                handoff_len: 0, wake_generation: 0)
                             return beryl_client_new(&config)
                         }
                     }

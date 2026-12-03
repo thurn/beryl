@@ -1,11 +1,27 @@
 /*
- * The client's C functions, which the phone hosts call (docs/beryl-3d.md, "Hosts").
- * Written by hand to match src/ffi in beryl_client. Every function is called on the
- * platform's main thread, which owns the view and the display's ticks. Only the
- * wake callback in BerylConfig is called from other threads.
+ * The client's C functions, which the phone hosts and the desktop host call
+ * (docs/beryl-3d.md, "Hosts"). Written by hand to match src/ffi in beryl_client.
+ * Every function is called on the platform's main thread, which owns the view and
+ * the display's ticks. Only the wake callback in BerylConfig is called from other
+ * threads.
  *
  * Every enumerated value is a uint32_t with named constants. A value no constant
  * names is dropped.
+ *
+ * Versions. beryl_interface_version returns BERYL_INTERFACE_MAJOR << 16 |
+ * BERYL_INTERFACE_MINOR as the library was built. A host refuses a library whose
+ * major differs from its own, and accepts one with a higher minor.
+ * - The major rises for any change to the layout of BerylRequest, BerylWake,
+ *   BerylPointer or BerylKey, or to the arguments or result of a function.
+ * - The minor rises for each new function. A host looks up every function added
+ *   after minor 0 by name, and copes with its absence.
+ * - BerylConfig grows at its end without a change of version: the host sets size,
+ *   and the library reads only that many bytes and takes later fields as zero.
+ *
+ * Failure. No function lets a panic in the library unwind into the host. After one,
+ * the client has failed: every later call with it does nothing and returns
+ * BERYL_STATUS_FAILED, or false, 0 or NULL where a function has no status, and
+ * beryl_client_frame wants no frame.
  */
 #ifndef BERYL_CLIENT_H
 #define BERYL_CLIENT_H
@@ -13,10 +29,28 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define BERYL_INTERFACE_MAJOR 1
+#define BERYL_INTERFACE_MINOR 0
+
+enum {
+    BERYL_STATUS_OK = 0,
+    BERYL_STATUS_FAILED = 1,
+};
+
+/* BerylConfig's mode: a phone's host (iOS, Android), or a desktop host that loads
+ * the library (macOS, Windows). */
+enum {
+    BERYL_MODE_MOBILE = 0,
+    BERYL_MODE_COMPUTER = 1,
+};
+
 /* The whole app: the client, the replay or session, and the renderer. */
 typedef struct BerylClient BerylClient;
 
 typedef struct {
+    /* sizeof(BerylConfig) as the host was built. The library reads only this many
+     * bytes, which must end at the end of a field. */
+    uint32_t size;
     /* The recording to replay: <data_dir>/<fixture>.json is read. UTF-8. NULL
      * plays a live game. */
     const char *fixture;
@@ -35,12 +69,24 @@ typedef struct {
     uint64_t stand_in_seed;
     /* The display's highest refresh rate, in frames a second. */
     float display_hz;
-    /* Called with context, from any thread, when an input arrives from another
-     * thread while the host may have paused its ticks: ask for a frame soon,
-     * hopping to the main thread. May be NULL. The app is never freed, so wake
-     * and context must stay valid for the process's life. */
-    void (*wake)(void *context);
+    /* Called with context and wake_generation, from any thread, when an input
+     * arrives from another thread while the host may have paused its ticks: ask for
+     * a frame soon, hopping to the main thread. May be NULL. wake and context must
+     * stay valid until beryl_client_close returns. */
+    void (*wake)(void *context, uint64_t generation);
     void *context;
+    /* BERYL_MODE_MOBILE or BERYL_MODE_COMPUTER. Any other value fails the start. */
+    uint32_t mode;
+    /* The folder holding this version's files (the card store, audio and optional
+     * packs), UTF-8, or NULL for the files built into the library. */
+    const char *version_dir;
+    /* The bytes beryl_client_handoff gave from the previous version of the library,
+     * and their number, or NULL and 0. */
+    const uint8_t *handoff;
+    uint32_t handoff_len;
+    /* Passed to every call of wake, so that a host which has replaced the library
+     * can tell a late wake from the one before. */
+    uint64_t wake_generation;
 } BerylConfig;
 
 /* The parts of the surface that system bars or a notch cover, in points. */
@@ -185,6 +231,21 @@ enum {
     BERYL_REQUEST_HAPTIC = 3,
     BERYL_REQUEST_OPEN_URL = 4,
     BERYL_REQUEST_BUGS_SAVED = 5,
+    BERYL_REQUEST_QUIT = 6,
+    BERYL_REQUEST_COPY = 7,
+    BERYL_REQUEST_PASTE = 8,
+    BERYL_REQUEST_SWAP = 9,
+    BERYL_REQUEST_RELOAD = 10,
+};
+
+enum {
+    BERYL_WINDOW_APPKIT_VIEW = 0,
+    BERYL_WINDOW_WIN32 = 1,
+};
+
+enum {
+    BERYL_WHEEL_PIXELS = 0,
+    BERYL_WHEEL_LINES = 1,
 };
 
 enum {
@@ -194,9 +255,14 @@ enum {
 
 /* Something the app asks of the platform. For BEGIN_TEXT_ENTRY, the rectangle is
  * the edited field's, in points, and one field is edited at a time. `text` is the
- * field's contents, the path to share, the URL or, for BUGS_SAVED, the absolute path
- * of the bugs folder (sent once at start and after each saved report), else NULL: UTF-8 the app owns,
- * valid until the next call of beryl_client_next_request or beryl_client_frame. */
+ * field's contents, the path to share, the URL, the text to put on the clipboard
+ * (COPY), the commit to swap to (SWAP) or, for BUGS_SAVED, the absolute path of the
+ * bugs folder (sent once at start and after each saved report), else NULL: UTF-8
+ * the app owns, valid until the next call of beryl_client_next_request or
+ * beryl_client_frame. QUIT ends the app. PASTE asks for the clipboard's text, which
+ * the host gives with beryl_client_paste. SWAP stops this version of the library and
+ * starts the one built from the commit; RELOAD starts this version again. A phone's
+ * host never receives QUIT, COPY, PASTE, SWAP or RELOAD. */
 typedef struct {
     uint32_t kind;     /* BERYL_REQUEST_ */
     uint32_t haptic;   /* BERYL_HAPTIC_, for BERYL_REQUEST_HAPTIC */
@@ -207,32 +273,81 @@ typedef struct {
     const char *text;
 } BerylRequest;
 
+/* BERYL_INTERFACE_MAJOR << 16 | BERYL_INTERFACE_MINOR, as the library was built.
+ * Takes no struct, so a host can call it before anything whose layout might differ. */
+uint32_t beryl_interface_version(void);
+
+/* A static JSON object, UTF-8: {"commit": "<the build's commit>", "save_format": <n>,
+ * "table_format": <n>, "settings_version": <n>}. May be called before
+ * beryl_client_new and after beryl_client_close. */
+const char *beryl_build_info(void);
+
+/* The number of threads this library started that still run. Threads the system's
+ * audio and graphics frameworks start are not counted. May be called after
+ * beryl_client_close. */
+uint32_t beryl_threads_running(void);
+
 /* Starts the app replaying config->fixture, or playing a live game when it is
- * NULL. NULL, after printing why, when the recording cannot be read. */
+ * NULL. NULL, after writing why to the error log, when config is NULL, its mode
+ * names nothing, the recording cannot be read, or starting fails. */
 BerylClient *beryl_client_new(const BerylConfig *config);
+
+/* BERYL_STATUS_FAILED once the client has failed, else BERYL_STATUS_OK. Call it
+ * after beryl_client_frame, which returns no status. */
+uint32_t beryl_client_status(BerylClient *app);
 
 /* The host has a surface: on iOS a CAMetalLayer, kept until beryl_client_surface_lost.
  * width and height are physical pixels; scale is pixels per point. A scale that is
  * not a positive number is taken as 1, and an inset that is negative or not a
- * number as 0. */
-void beryl_client_surface(BerylClient *app, void *native_surface, uint32_t width,
-                     uint32_t height, float scale, BerylInsets safe_area);
+ * number as 0. BERYL_STATUS_FAILED when native_surface is NULL or cannot be used. */
+uint32_t beryl_client_surface(BerylClient *app, void *native_surface, uint32_t width,
+                              uint32_t height, float scale, BerylInsets safe_area);
+
+/* A desktop host's window, kept until beryl_client_surface_lost: for
+ * BERYL_WINDOW_APPKIT_VIEW, handle is the CAMetalLayer the host made for its
+ * layer-backed view; for BERYL_WINDOW_WIN32, handle is the HWND and handle2 its
+ * HINSTANCE. Otherwise as beryl_client_surface. This library cannot draw in a
+ * desktop window yet and returns BERYL_STATUS_FAILED. */
+uint32_t beryl_client_surface_window(BerylClient *app, uint32_t kind, void *handle,
+                                     void *handle2, uint32_t width, uint32_t height,
+                                     float scale, BerylInsets insets);
+
+/* Draws into an offscreen target of width by height pixels at one pixel per point,
+ * in place of a surface, for a host or test with no view. BERYL_STATUS_FAILED when
+ * there is no GPU. */
+uint32_t beryl_client_offscreen(BerylClient *app, uint32_t width, uint32_t height);
 
 /* The host lost its surface, or may no longer draw in it. */
-void beryl_client_surface_lost(BerylClient *app);
+uint32_t beryl_client_surface_lost(BerylClient *app);
 
 /* A pointer event. Dropped before the first surface, and when its position or
  * wheel is not a finite number. */
 void beryl_client_pointer(BerylClient *app, BerylPointer event);
 
+/* A pointer event whose wheel_x and wheel_y are in unit: BERYL_WHEEL_PIXELS
+ * (points) or BERYL_WHEEL_LINES, which the library turns into points.
+ * BERYL_STATUS_FAILED for any other unit. */
+uint32_t beryl_client_pointer_wheel(BerylClient *app, BerylPointer event, uint32_t unit);
+
 /* A key event. Dropped before the first surface. */
 void beryl_client_key(BerylClient *app, BerylKey event);
 
 /* The edited field's whole new contents, UTF-8. Dropped before the first surface. */
-void beryl_client_text(BerylClient *app, const char *utf8);
+uint32_t beryl_client_text(BerylClient *app, const char *utf8);
+
+/* Characters typed or committed by an input method, UTF-8, inserted at the caret
+ * of the field the library edits in place. Dropped before the first surface. */
+uint32_t beryl_client_text_insert(BerylClient *app, const char *utf8);
+
+/* The text an input method is composing, UTF-8, shown at the caret and not yet
+ * part of the field. An empty string ends the composing. */
+uint32_t beryl_client_text_preedit(BerylClient *app, const char *utf8);
+
+/* The clipboard's text, UTF-8, the answer to BERYL_REQUEST_PASTE. */
+uint32_t beryl_client_paste(BerylClient *app, const char *utf8);
 
 /* BERYL_SUSPENDED, BERYL_RESUMED or BERYL_LOW_MEMORY. */
-void beryl_client_lifecycle(BerylClient *app, uint32_t event);
+uint32_t beryl_client_lifecycle(BerylClient *app, uint32_t event);
 
 /* Draws one frame if one is wanted at now_nanoseconds, the monotonic clock's time.
  * Returns when the next is wanted: now, at a time, never. */
@@ -241,6 +356,14 @@ BerylWake beryl_client_frame(BerylClient *app, uint64_t now_nanoseconds);
 /* Writes the next thing the app asks of the platform into *out and returns true,
  * or returns false when there is none. Call after each frame until false. */
 bool beryl_client_next_request(BerylClient *app, BerylRequest *out);
+
+/* The bytes to pass as the next version's BerylConfig handoff. Returns how many
+ * there are, and writes them into buffer only when capacity holds them all. */
+uint32_t beryl_client_handoff(BerylClient *app, char *buffer, uint32_t capacity);
+
+/* Ends the app; its frame log is written before this returns. A failed client is
+ * not freed. app is not used again. */
+void beryl_client_close(BerylClient *app);
 
 /* Writes a bundle (a ZIP, as `by bugs import` and `by bugs serve` read) of the one
  * bug report in the folder report_folder to the file destination, atomically.

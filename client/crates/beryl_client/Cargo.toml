@@ -63,6 +63,9 @@ beryl_search = { path = "../../../engine/crates/beryl_search" }
 beryl_session = { path = "../../../engine/crates/beryl_session" }
 # The manual table's session, including its encrypted internet and localhost connections.
 beryl_table_session = { path = "../../../engine/crates/beryl_table_session", features = ["iroh"] }
+# The manual table's save format number, which `beryl_build_info` reports. It replaces nothing:
+# beryl_table_session already depends on it.
+beryl_table = { path = "../../../engine/crates/beryl_table" }
 # The lobby request the session thread hands the manual table. It replaces nothing: app_client
 # and beryl_session already depend on it.
 beryl_protocol = { path = "../../../engine/crates/beryl_protocol" }

@@ -5,8 +5,7 @@ use super::{KeyChord, Page};
 use crate::client;
 use client::{Input, Request};
 use kit_ui::element::Chord;
-use kit_ui::input::Input as DeviceInput;
-use kit_ui::input::{Key, KeyCode, KeyPhase, TextChange};
+use kit_ui::input::{Input as DeviceInput, Key, KeyCode, KeyPhase, TextChange};
 
 impl Page {
     /// Presses the field `locator` names and types `text` at its caret, as a desktop host

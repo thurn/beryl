@@ -179,6 +179,9 @@ pub enum Request {
         name: String,
         seat: Side,
     },
+    /// A desktop host loads the library built from this commit, or this one again (`Reload`).
+    SwapLibrary(String),
+    Reload,
 }
 
 /// How strong a haptic tap is.
