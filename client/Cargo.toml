@@ -6,6 +6,7 @@
 resolver = "3"
 members = [
     "crates/beryl_client",
+    "crates/beryl_desktop",
     "crates/beryl_assets",
     "crates/beryl_host",
     "crates/beryl_inspect",
