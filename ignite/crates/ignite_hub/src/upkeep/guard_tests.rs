@@ -580,3 +580,98 @@ fn unknown_machine_and_provider_pins_are_reported() {
     assert!(reason(&ids[0]).contains("plan9"));
     assert!(reason(&ids[1]).contains("gemini"));
 }
+
+#[test]
+fn a_flake_of_a_check_an_open_ticket_covers_comments_there_instead_of_filing() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    hold_sources(&mut conn);
+    let mut upkeep = Upkeep::new(None).unwrap();
+    for name in ["ui:covered", "ui:other", "unit:remedied"] {
+        list_check(&mut conn, name);
+    }
+    checks::record_flaky(&conn, &flaky("ui:covered", "aaaa", "m-1:one"), clock.now()).unwrap();
+    let report = upkeep.pass(&mut conn, clock.now()).unwrap();
+    let [batch]: [String; 1] = report.tickets_filed.try_into().expect("one batch");
+    // Once approved the batch is open work, and the check is switched back on for the repair.
+    apply(
+        &mut conn,
+        vec![Operation::Update {
+            id: batch.clone(),
+            set: Some(TicketFields {
+                status: Some(Status::Open),
+                ..TicketFields::default()
+            }),
+            add_labels: Vec::new(),
+            remove_labels: Vec::new(),
+            set_meta: BTreeMap::new(),
+            unset_meta: Vec::new(),
+        }],
+        clock.now(),
+    );
+    checks::set_state(&conn, "ui:covered", CheckState::On).unwrap();
+    let before = comment_count(&conn, &batch);
+
+    clock.advance(60.0);
+    checks::record_flaky(&conn, &flaky("ui:covered", "bbbb", "m-1:two"), clock.now()).unwrap();
+    let report = upkeep.pass(&mut conn, clock.now()).unwrap();
+    assert!(report.tickets_filed.is_empty());
+    assert_eq!(comment_count(&conn, &batch), before + 1);
+    let comments = ignite_store::hub::tickets::comments(&conn, &batch).unwrap();
+    assert!(
+        comments
+            .last()
+            .unwrap()
+            .text
+            .contains("ui:covered failed in m-1:two")
+    );
+    assert_eq!(checks::filed_flakes(&conn, &batch).unwrap().len(), 2);
+    assert_eq!(all_tickets(&conn, clock.now()).len(), 1);
+
+    // A remedy ticket that names the check absorbs its flakes the same way.
+    let remedy = apply(
+        &mut conn,
+        vec![Operation::Create {
+            fields: TicketFields {
+                title: Some("Remedy".to_owned()),
+                ticket_type: Some(TicketType::Bug),
+                metadata: Some(
+                    [(
+                        "ignite_checks".to_owned(),
+                        serde_json::json!(["unit:remedied"]),
+                    )]
+                    .into(),
+                ),
+                ..TicketFields::default()
+            },
+            parent: None,
+            deps: Vec::new(),
+            request_key: None,
+        }],
+        clock.now(),
+    )
+    .remove(0);
+    clock.advance(60.0);
+    checks::record_flaky(
+        &conn,
+        &flaky("unit:remedied", "cccc", "m-1:three"),
+        clock.now(),
+    )
+    .unwrap();
+    let report = upkeep.pass(&mut conn, clock.now()).unwrap();
+    eprintln!(
+        "DBG {:?} {:?} {:?}",
+        report.tickets_filed,
+        ticket(&conn, &remedy).metadata,
+        ignite_store::hub::flaky_triage::covering_ticket(&conn, "unit:remedied")
+    );
+    assert!(report.tickets_filed.is_empty());
+    assert_eq!(comment_count(&conn, &remedy), 1);
+
+    // A different check still files a new batch.
+    clock.advance(60.0);
+    checks::record_flaky(&conn, &flaky("ui:other", "dddd", "m-1:four"), clock.now()).unwrap();
+    let report = upkeep.pass(&mut conn, clock.now()).unwrap();
+    assert_eq!(report.tickets_filed.len(), 1);
+    assert_ne!(report.tickets_filed[0], batch);
+}

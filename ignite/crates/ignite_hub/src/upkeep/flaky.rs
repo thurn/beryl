@@ -7,14 +7,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
-use rusqlite::{Connection, TransactionBehavior, params};
+use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 
 use ignite_core::config::Rules;
 use ignite_core::pins::machine_label;
 use ignite_core::protocol::hub::FlakyEvidence;
-use ignite_core::protocol::tickets::{TicketFields, TicketType};
+use ignite_core::protocol::tickets::{BatchRequest, Operation, TicketFields, TicketType};
 use ignite_core::time::Timestamp;
 use ignite_store::Result;
+use ignite_store::hub::batch::{self, BatchOutcome};
 use ignite_store::hub::check_state;
 use ignite_store::hub::checks;
 use ignite_store::hub::{flaky_triage, meta};
@@ -97,10 +98,15 @@ fn ordinary_batch(
         .iter()
         .filter(|e| !always.contains(&e.check))
         .collect();
+    if pending.is_empty() {
+        return Ok(());
+    }
+    let mut tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let pending = absorb_into_open_tickets(&mut tx, pending, now)?;
     let Some(first) = pending.first() else {
+        tx.commit()?;
         return Ok(());
     };
-    let mut tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let names: BTreeSet<_> = pending.iter().map(|e| e.check.as_str()).collect();
     let filed = filing::file_pending_batch(
         &mut tx,
@@ -140,6 +146,51 @@ fn ordinary_batch(
     outcome.switched_off.extend(switched_off);
     outcome.filed.push(filed);
     Ok(())
+}
+
+/// Adds the flakes of checks that an open ticket already covers to that ticket as one comment
+/// each, marks them filed, and returns the rest. Without this, a check that flakes again while
+/// its ticket is open would get a second ticket that repeats the first.
+fn absorb_into_open_tickets<'a>(
+    tx: &mut Transaction<'_>,
+    pending: Vec<&'a FlakyEvidence>,
+    now: Timestamp,
+) -> Result<Vec<&'a FlakyEvidence>> {
+    let mut covering: BTreeMap<String, Option<String>> = BTreeMap::new();
+    let mut absorbed: BTreeMap<String, Vec<&FlakyEvidence>> = BTreeMap::new();
+    let mut rest = Vec::new();
+    for evidence in pending {
+        let slot = if let Some(slot) = covering.get(&evidence.check) {
+            slot.clone()
+        } else {
+            let found = flaky_triage::covering_ticket(tx, &evidence.check)?;
+            covering.insert(evidence.check.clone(), found.clone());
+            found
+        };
+        match slot {
+            Some(ticket) => absorbed.entry(ticket).or_default().push(evidence),
+            None => rest.push(evidence),
+        }
+    }
+    for (ticket, records) in absorbed {
+        let request = BatchRequest {
+            preconditions: Vec::new(),
+            ops: vec![Operation::Comment {
+                id: ticket.clone(),
+                text: batch_summary(records.iter().copied()),
+            }],
+        };
+        match batch::apply_automatic_in(tx, &request, UPKEEP.actor, UPKEEP.machine, now)? {
+            BatchOutcome::Applied(_) => {}
+            BatchOutcome::Conflict(conflict) => {
+                return Err(ignite_store::StoreError::Invalid(format!(
+                    "commenting flakes on {ticket}: {conflict:?}"
+                )));
+            }
+        }
+        acknowledge(tx, &ticket, records.iter().copied())?;
+    }
+    Ok(rest)
 }
 
 fn acknowledge<'a>(
@@ -303,6 +354,7 @@ fn machine_faults(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
                 ticket_type: Some(TicketType::Bug),
                 priority: Some(1),
                 labels: Some(vec!["machine".to_owned(), machine_label(&name)]),
+                metadata: Some([(filing::CHECKS_KEY.to_owned(), serde_json::json!(names))].into()),
                 ..TicketFields::default()
             },
             deps: Vec::new(),
