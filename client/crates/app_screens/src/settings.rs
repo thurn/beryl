@@ -6,6 +6,7 @@ mod stored;
 pub use choices::{
     FontScale, FpsLimit, Graphics, Locale, Named, ReduceMotion, RenderScale, WindowMode, WindowSize,
 };
+pub use kit_scene::rebinds::Overrides;
 pub use stored::Settings;
 
 /// The values displayed by the settings sheet.
