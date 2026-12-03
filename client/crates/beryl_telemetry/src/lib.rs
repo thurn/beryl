@@ -14,6 +14,7 @@
 pub mod clock;
 pub mod consent;
 pub mod constants;
+pub mod identity;
 pub mod journal;
 pub mod receipt;
 pub mod spool;
@@ -31,6 +32,7 @@ pub use crate::consent::Consent;
 use crate::consent::LiveConsent;
 pub use crate::constants::Urls;
 use crate::constants::{BATCH_EVENTS, BATCH_INTERVAL, FIRST_DELAY, MAX_DELAY};
+pub use crate::identity::InstallId;
 pub use crate::journal::{Journal, Level};
 pub use crate::receipt::{Receipt, receipts};
 pub use crate::spool::{Caps, Entry, Headers, Item, Kind, Spool};
@@ -76,6 +78,8 @@ struct Inner {
     data: PathBuf,
     spool: Spool,
     consent: LiveConsent,
+    /// The install id, while either switch is on.
+    install_id: Mutex<Option<InstallId>>,
     urls: Urls,
     clock: Arc<dyn Clock>,
     senders: Senders,
@@ -124,6 +128,7 @@ impl Telemetry {
             spool: Spool::new(&data, options.caps).with_journal(Arc::clone(&options.journal)),
             data,
             consent: LiveConsent::new(consent),
+            install_id: Mutex::new(None),
             urls,
             clock: options.clock,
             senders: options.senders,
@@ -132,6 +137,7 @@ impl Telemetry {
             signal: Mutex::new(Signal::default()),
             wake: Condvar::new(),
         });
+        inner.apply_identity(consent);
         let thread = Arc::clone(&inner);
         let started = std::thread::Builder::new()
             .name("telemetry".to_owned())
@@ -168,6 +174,13 @@ impl Telemetry {
     #[must_use]
     pub fn consent(&self) -> Consent {
         self.inner.consent.get()
+    }
+
+    /// The install id, which exists while "Collect crash reports" or "Collect gameplay logs"
+    /// is on, for analytics events and crash reports to carry.
+    #[must_use]
+    pub fn install_id(&self) -> Option<InstallId> {
+        lock(&self.inner.install_id).clone()
     }
 
     /// What the uploader has done so far.
@@ -214,9 +227,11 @@ impl Telemetry {
     /// Applies a new consent at once: forgets queued events and items it forbids, deletes the
     /// spool's items it forbids (a crash report held for an answer is deleted by a "No"), and
     /// lets the uploader send what it now allows. Bug reports and receipts are never deleted.
+    /// The install id is made when either switch is on and deleted when both are off.
     pub fn set_consent(&self, consent: Consent) {
         let inner = &*self.inner;
         inner.consent.set(consent);
+        inner.apply_identity(consent);
         {
             let mut pending = lock(&inner.pending);
             if !consent.may_write(Kind::Analytics) {
@@ -290,6 +305,33 @@ struct Backoff {
 }
 
 impl Inner {
+    /// Makes or reads the install id while either switch is on, and deletes it when both are
+    /// off.
+    fn apply_identity(&self, consent: Consent) {
+        let mut held = lock(&self.install_id);
+        if consent.crash_reports || consent.gameplay_logs {
+            if held.is_none() {
+                match InstallId::load_or_create(&self.data) {
+                    Ok(id) => *held = Some(id),
+                    Err(error) => (self.journal)(
+                        Level::Warn,
+                        "the install id could not be made, so events carry none this run",
+                        json!({ "error": error.to_string() }),
+                    ),
+                }
+            }
+        } else {
+            *held = None;
+            if let Err(error) = InstallId::forget(&self.data) {
+                (self.journal)(
+                    Level::Warn,
+                    "the install id could not be deleted",
+                    json!({ "error": error.to_string() }),
+                );
+            }
+        }
+    }
+
     fn wake(&self) {
         lock(&self.signal).woken = true;
         self.wake.notify_all();

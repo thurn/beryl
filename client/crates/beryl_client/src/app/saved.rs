@@ -1,4 +1,4 @@
-//! The settings the player saved, and the writer that saves their changes.
+//! The settings the player saved, the writer that saves their changes, and the data folders.
 
 use crate::options::Options;
 use crate::settings::{self, Saver};
@@ -39,4 +39,16 @@ fn saved_settings(options: &Options) -> (Option<app_client::settings::Settings>,
         None
     });
     (settings, Some(Saver::start(dir)))
+}
+
+/// The web app's folders for the profile `BERYL_PROFILE` names, so that the two apps share
+/// replays, the games ledger and bug reports, and a game saved by either resumes in the
+/// other. Prints the data folder.
+pub(super) fn data_dirs() -> Option<beryl_shell::Dirs> {
+    let dirs = beryl_shell::Dirs::for_installed_app(beryl_shell::Profile::current());
+    match &dirs {
+        Some(dirs) => eprintln!("beryl: data in {}", dirs.data.display()),
+        None => eprintln!("beryl: no home folder, so no game is saved"),
+    }
+    dirs
 }

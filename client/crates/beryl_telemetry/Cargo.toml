@@ -14,6 +14,9 @@ workspace = true
 # versions the workspace already has.
 serde.workspace = true
 serde_json.workspace = true
+# The install id's 128 random bits from the operating system's generator. It replaces reading
+# `/dev/urandom` and calling `BCryptGenRandom` by hand. The release already in Cargo.lock.
+getrandom = "0.4.3"
 
 # The uploads use the system's TLS, except on Android, which has none a Rust crate can link:
 # rustls there. The release and features `beryl_art` downloads card images with, in place of a

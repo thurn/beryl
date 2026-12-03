@@ -6,5 +6,6 @@ mod analytics;
 mod cap;
 mod consent;
 mod harness;
+mod identity;
 mod kinds;
 mod retry;

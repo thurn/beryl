@@ -33,6 +33,7 @@ use crate::settings::Saver;
 
 mod game;
 mod saved;
+pub mod telemetry;
 mod timing;
 
 pub(crate) use game::StandIn;
@@ -101,6 +102,8 @@ struct AppFeed {
     saver: Option<Saver>,
     /// The bug report's picture, tree and views, and where reports go.
     bugs: Bugs,
+    /// The run's crash reports, analytics and their uploader, in a run a person plays.
+    telemetry: telemetry::Hooks,
     /// The host's clock at the latest frame, in nanoseconds.
     clock: u64,
     /// How the tier was chosen, which the host's setup writes before it opens and `opened`
@@ -197,6 +200,7 @@ impl AppFeed {
         }
         if let Input::Device(DeviceInput::Lifecycle(Lifecycle::Suspended)) = input {
             summarize = self.finish == Finish::AtSuspend;
+            self.telemetry.flush();
         }
         if summarize && let Some(Ok(log)) = self.log.borrow_mut().as_mut() {
             log.summarize();
@@ -327,6 +331,7 @@ impl Feed for AppFeed {
     }
 
     fn request(&mut self, request: &Request) {
+        self.telemetry.request(request);
         match request {
             Request::Music(music) => {
                 if let Some(audio) = &self.audio {
@@ -411,6 +416,7 @@ impl Feed for AppFeed {
 
     fn exiting(&mut self) {
         timing::exiting(self);
+        self.telemetry.flush();
     }
 
     fn ended(&self) -> bool {
@@ -441,7 +447,7 @@ pub(crate) fn surface_fixture_feed(
         None,
         log_dir,
         display_hz,
-        (Finish::AtFixtureEnd, bugs),
+        (Finish::AtFixtureEnd, bugs, telemetry::Hooks::off()),
     )
 }
 
@@ -463,6 +469,7 @@ pub(crate) fn surface_live_feed(
     );
     let mut bugs = Bugs::new(dirs.bugs.clone());
     bugs.attach(inbox.clone());
+    let telemetry = telemetry::Hooks::for_surface(dirs.data.clone(), stand_in.is_some());
     let resolved = stand_in.map(|stand_in| {
         let deck = stand_in
             .deck
@@ -498,19 +505,20 @@ pub(crate) fn surface_live_feed(
         game,
         data_dir,
         display_hz,
-        (Finish::AtSuspend, bugs),
+        (Finish::AtSuspend, bugs, telemetry),
     )
 }
 
 /// A phone's app feed of `source`, writing its frame log in `log_dir` against `display_hz`,
-/// finishing it as `finish` says and writing bug reports with `bugs`, which the host uploads.
+/// finishing it as `finish` says, writing bug reports with `bugs`, which the host uploads, and
+/// holding `telemetry`.
 fn surface_app_feed(
     source: Source,
     fixture: Option<String>,
     game: Option<String>,
     log_dir: PathBuf,
     display_hz: f32,
-    (finish, bugs): (Finish, Bugs),
+    (finish, bugs, telemetry): (Finish, Bugs, telemetry::Hooks),
 ) -> Box<dyn Feed> {
     let (fixture_is_none, game_is_none) = (fixture.is_none(), game.is_none());
     Box::new(AppFeed {
@@ -543,6 +551,7 @@ fn surface_app_feed(
         audio: (fixture_is_none && game_is_none).then(|| Audio::start_with(false, None)),
         saver: None,
         bugs: bugs.uploading(),
+        telemetry,
         clock: 0,
         tier: Rc::default(),
         #[cfg(all(feature = "tools", any(unix, windows)))]
@@ -558,7 +567,7 @@ fn surface_app_feed(
 /// written.
 pub fn run(options: &Options) -> Result<Finished, String> {
     let pause_at = pause_at(options)?;
-    let run = run_of(options, pause_at);
+    let run = game::run_of(options, pause_at);
     // Started before the host, from the main thread, and stopped when the run ends.
     let _load = options
         .load
@@ -571,6 +580,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
         .transpose()?;
     let slow_gpu = options.slow_gpu.unwrap_or_default();
     let (settings, saver) = saved::player_settings(options);
+    let telemetry = telemetry::Hooks::for_run(options, settings.as_ref());
     let data = crate::data::embedded()?;
     #[cfg(feature = "tools")]
     let (data, reload) = crate::data::initial(data, options.watch);
@@ -594,6 +604,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
         audio: Some(audio),
         saver,
         bugs: Bugs::for_installed_app(),
+        telemetry,
         clock: 0,
         tier,
         #[cfg(all(feature = "tools", any(unix, windows)))]
@@ -718,7 +729,7 @@ fn source(options: &Options, inbox: Inbox) -> Result<Source, String> {
             )),
         ),
         None if resume.is_some() || resume_table.is_some() => (None, None),
-        None => (data_dirs(), None),
+        None => (saved::data_dirs(), None),
     };
     let offer = options.offer.clone();
     Ok(Source::Live(session::spawn(
@@ -743,23 +754,6 @@ fn source(options: &Options, inbox: Inbox) -> Result<Source, String> {
         },
         inbox,
     )))
-}
-
-/// What the frame log says of a run `options` describe, stopped at `pause_at`.
-fn run_of(options: &Options, pause_at: Option<u64>) -> Run {
-    game::run_of(options, pause_at)
-}
-
-/// The web app's folders for the profile `BERYL_PROFILE` names, so that the two apps share
-/// replays, the games ledger and bug reports, and a game saved by either resumes in the
-/// other. Prints the data folder.
-fn data_dirs() -> Option<beryl_shell::Dirs> {
-    let dirs = beryl_shell::Dirs::for_installed_app(beryl_shell::Profile::current());
-    match &dirs {
-        Some(dirs) => eprintln!("beryl: data in {}", dirs.data.display()),
-        None => eprintln!("beryl: no home folder, so no game is saved"),
-    }
-    dirs
 }
 
 /// Where `--pause-at` stops the clock, in nanoseconds.

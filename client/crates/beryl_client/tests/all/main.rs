@@ -17,3 +17,4 @@ mod mana_in_response;
 mod playground;
 mod session;
 mod settings;
+mod telemetry;

@@ -69,6 +69,9 @@ beryl_table = { path = "../../../engine/crates/beryl_table" }
 # The lobby request the session thread hands the manual table. It replaces nothing: app_client
 # and beryl_session already depend on it.
 beryl_protocol = { path = "../../../engine/crates/beryl_protocol" }
+# The spool and uploader of crash reports, analytics, replays and bug reports, and the
+# player's consent. It is the workspace's own crate and replaces nothing.
+beryl_telemetry = { path = "../beryl_telemetry" }
 # The web app's data folders, so that both apps share replays, the ledger and bug reports.
 beryl_shell = { path = "../../../engine/crates/beryl_shell" }
 # Receives wgpu's warnings on a phone, which shows no standard error, and writes them to a file
