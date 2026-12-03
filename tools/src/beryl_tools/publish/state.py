@@ -1,5 +1,8 @@
 """`channel/state.json`: serials, the hold flag, whether public is on, bad commits and history.
 
+`promoted` holds, per platform, the canary serial that public was last promoted from, and
+`crashed` the commits Sentry reported a crash for, which promotion never publishes.
+
 Every write is a compare-and-swap on the store's etag, retried a few times, so two publishers
 cannot lose each other's update. A serial only rises.
 """
@@ -29,6 +32,8 @@ def empty() -> dict[str, Any]:
         "public_on": False,
         "bad": [],
         "history": {},
+        "promoted": {},
+        "crashed": [],
     }
 
 

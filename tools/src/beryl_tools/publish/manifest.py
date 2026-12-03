@@ -245,10 +245,13 @@ def publish_to_channel(
     platform: str,
     manifest_bytes: bytes,
     signature: bytes,
+    published_at: str | None = None,
 ) -> None:
     """Writes `channel/<channel>/<platform>.json` and `.json.sig`, then appends the channel's
     history entry. Promotion, the nightly and rollback all publish through here, so this is the
     one place that writes a channel. The manifest is checked first and must be for `platform`.
+    The history records `published_at`, or the manifest's `built_at` when it is not given; a
+    promotion passes the time of publishing, because its manifest was built hours earlier.
     """
     m = parse(manifest_bytes)
     if m.platform != platform:
@@ -256,4 +259,6 @@ def publish_to_channel(
     key = channel_key(channel, platform)
     store.put(key, manifest_bytes, "application/json", CACHE_CONTROL)
     store.put(key + ".sig", signature, "text/plain", CACHE_CONTROL)
-    state.record_publish(channel, platform, m.serial, m.sha, m.built_at, m.save_format)
+    state.record_publish(
+        channel, platform, m.serial, m.sha, published_at or m.built_at, m.save_format
+    )

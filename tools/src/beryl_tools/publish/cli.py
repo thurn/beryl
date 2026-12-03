@@ -1,16 +1,19 @@
-"""`by publish`: the subcommands. `check-secrets`, `keygen`, `sign` and `status --verify-key` are
-implemented so far."""
+"""`by publish`: the subcommands. `nightly` and `rollback` are not implemented yet."""
 
 from __future__ import annotations
 
 import argparse
+import importlib
 import os
 import sys
 import time
 from pathlib import Path
+from typing import Callable
 
 from .. import secrets
-from . import minisign
+from . import minisign, promote, sentry
+from .state import ChannelState
+from .store import Store
 
 
 def check_secrets(args: argparse.Namespace) -> int:
@@ -121,15 +124,128 @@ def verify_key() -> int:
     return 0
 
 
+R2_KEYS: tuple[str, ...] = (
+    "r2_account_id",
+    "r2_bucket",
+    "r2_access_key_id",
+    "r2_secret_access_key",
+)
+
+
+def open_store(have: secrets.Secrets) -> Store | None:
+    """The releases bucket. Raises `secrets.NotConfigured` when an R2 key is absent, and prints
+    why and returns None when this build has no R2 client."""
+    have.require(*R2_KEYS)
+    try:
+        r2 = importlib.import_module(f"{__package__}.r2")
+    except ModuleNotFoundError:
+        print("publish: this build has no R2 client", file=sys.stderr)
+        return None
+    return r2.R2Store.from_secrets(have)
+
+
+def _with_store(run: Callable[[secrets.Secrets, Store], int]) -> int:
+    """Loads the secrets and the store and calls `run`. A missing key prints `not configured`
+    and exits 0, so a scheduled run before the accounts exist files no failure."""
+    have = _load_secrets()
+    if have is None:
+        return 1
+    try:
+        store = open_store(have)
+        if store is None:
+            return 1
+        return run(have, store)
+    except secrets.NotConfigured as e:
+        print(e)
+        return 0
+    except promote.Refused as e:
+        print(f"publish: refused: {e}", file=sys.stderr)
+        return 2
+
+
+def _signer(have: secrets.Secrets) -> promote.Signer:
+    return promote.Signer(minisign.parse_secret_key(_key_path(have).read_text()))
+
+
+def promote_command(args: argparse.Namespace) -> int:
+    if bool(args.due) == bool(args.sha):
+        print("publish promote: give either --due or a commit", file=sys.stderr)
+        return 2
+
+    def run(have: secrets.Secrets, store: Store) -> int:
+        state = ChannelState(store)
+        signer = _signer(have)
+        if args.due:
+            # Every Sentry key is required up front, so an unconfigured Sentry stops the
+            # scheduled run as `not configured` rather than skipping each platform.
+            have.require("sentry_org", "sentry_project", "sentry_token")
+            promote.due(
+                store,
+                state,
+                signer,
+                promote.system_clock,
+                lambda sha: sentry.crash_reported(sha, have),
+            )
+        else:
+            promote.promote_now(
+                store, state, signer, args.sha, promote.system_clock, args.force
+            )
+        return 0
+
+    return _with_store(run)
+
+
+def hold(args: argparse.Namespace) -> int:
+    def run(have: secrets.Secrets, store: Store) -> int:
+        ChannelState(store).set_hold(True, args.reason)
+        print(f"hold set: {args.reason}")
+        return 0
+
+    return _with_store(run)
+
+
+def unhold(args: argparse.Namespace) -> int:
+    def run(have: secrets.Secrets, store: Store) -> int:
+        ChannelState(store).set_hold(False)
+        print("hold cleared")
+        return 0
+
+    return _with_store(run)
+
+
+def public(args: argparse.Namespace) -> int:
+    def run(have: secrets.Secrets, store: Store) -> int:
+        ChannelState(store).set_public(args.state == "on")
+        print(f"public channel: {args.state}")
+        return 0
+
+    return _with_store(run)
+
+
 def status(args: argparse.Namespace) -> int:
     if args.verify_key:
         return verify_key()
-    return not_implemented(args)
+
+    def run(have: secrets.Secrets, store: Store) -> int:
+        lines = promote.status_lines(ChannelState(store).read(), promote.system_clock())
+        print("\n".join(lines))
+        return 0
+
+    return _with_store(run)
 
 
 def not_implemented(args: argparse.Namespace) -> int:
     print(f"publish {args.verb}: not implemented")
     return 1
+
+
+COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
+    "promote": promote_command,
+    "hold": hold,
+    "unhold": unhold,
+    "public": public,
+    "status": status,
+}
 
 
 def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -146,7 +262,11 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
         (
             "promote",
             "publish a canary version to public",
-            [("sha", {"nargs": "?"}), ("--due", {"action": "store_true"})],
+            [
+                ("sha", {"nargs": "?"}),
+                ("--due", {"action": "store_true"}),
+                ("--force", {"action": "store_true"}),
+            ],
         ),
         ("hold", "set the hold flag", [("reason", {})]),
         ("unhold", "clear the hold flag", []),
@@ -171,4 +291,4 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
         v = verbs.add_parser(name, help=help_text)
         for arg, kwargs in arguments:
             v.add_argument(arg, **kwargs)  # pyre-ignore[6]
-        v.set_defaults(func=status if name == "status" else not_implemented)
+        v.set_defaults(func=COMMANDS.get(name, not_implemented))
