@@ -604,6 +604,7 @@ fn add_codex(conn: &Connection, client: &str) {
             program: "ignite-codex-cloud".to_owned(),
             client: client.to_owned(),
             worker_env: None,
+            worker_setup: None,
         });
     }
     routing.publish(conn).unwrap();

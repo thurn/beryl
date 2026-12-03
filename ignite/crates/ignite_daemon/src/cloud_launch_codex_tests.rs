@@ -121,6 +121,7 @@ fn config() -> Config {
         "[pool.cloud.codex]\nenvironment = \"{ENVIRONMENT}\"\nprogram = \"adapter\"\n\
          client = \"{CODEX_CLIENT_VERSION}\"\n\
          worker_env = \"/workspace/tools/env.sh\"\n\
+         worker_setup = \"Prepare a writable checkout with the project setup script.\"\n\
          [pool.models.codex]\nlight = \"codex-light-model\"\nselected = \"{MODEL}\"\n"
     );
     Config::parse("ignite.toml", &format!("{CONFIG}{codex}")).unwrap()
@@ -260,6 +261,11 @@ fn a_codex_launch_prewarms_in_the_saved_environment_registers_and_submits_once()
         tried[0].2.contains(&format!("--cloud-code {CODE}")),
         "{}",
         tried[0].2
+    );
+    assert!(
+        tried[0]
+            .2
+            .contains("Prepare a writable checkout with the project setup script.")
     );
     assert!(rig.released().is_empty());
     let followed = rig.launcher.followed();

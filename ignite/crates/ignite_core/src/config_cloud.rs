@@ -156,6 +156,10 @@ pub struct CodexDriver {
     /// Environment script installed during container setup and sourced before worker commands.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worker_env: Option<String>,
+    /// Project-specific preparation for a worker whose published environment is stale or whose
+    /// managed checkout cannot be written. The launcher includes it in the first prompt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worker_setup: Option<String>,
 }
 
 impl CodexDriver {
@@ -367,6 +371,16 @@ impl super::Config {
                 return fail(
                     "pool.cloud.codex.worker_env".to_owned(),
                     "must be an absolute Linux path on one line",
+                );
+            }
+            if codex
+                .worker_setup
+                .as_ref()
+                .is_some_and(|setup| setup.trim().is_empty() || codex.worker_env.is_none())
+            {
+                return fail(
+                    "pool.cloud.codex.worker_setup".to_owned(),
+                    "must give setup instructions and have a worker_env to check",
                 );
             }
         }

@@ -237,7 +237,11 @@ impl CloudLauncher {
                 pending.message = Some(message.clone());
             }
         });
-        let prompt = cloud::codex_ticket_prompt(launch, driver.worker_env.as_deref());
+        let prompt = cloud::codex_ticket_prompt(
+            launch,
+            driver.worker_env.as_deref(),
+            driver.worker_setup.as_deref(),
+        );
         match deliver(codex, thread, &message, &prompt) {
             Delivery::Admitted => {
                 self.follow_codex(ticket, thread, launch.code_expires_at);

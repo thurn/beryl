@@ -4787,7 +4787,10 @@ folder holding the checkout, because Ignite's command lock is a sibling file
 any of these makes `ignite check` exit before running a check. The owner of the
 managed environment saves and publishes its setup command. When a Codex turn
 ends before claiming, Ignite frees that launch reservation and revokes its
-credentials on the next launcher round. The tests are
+credentials on the next launcher round. The Codex launcher's `worker_setup`
+fallback can prepare a separate checkout and activate the same setup inside its
+writable scratch directory. This allows a new worker to start while a published
+snapshot is stale. Each command uses the scratch write scope. The tests are
 `tools/tests/test_cloud_setup_codex.py`.
 
 ### Allocating workers

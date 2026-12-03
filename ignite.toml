@@ -386,6 +386,33 @@ environment = "beryl"
 program = "ignite-codex-cloud"
 client = "0.173.0"
 worker_env = "/workspace/.beryl-codex/env.sh"
+worker_setup = '''
+Use the shell tool's `with_additional_permissions` mode with
+`additional_permissions.file_system.write: ["/workspace/scratch"]` for the following
+Bash commands and each later command in this checkout. Keep the managed checkout read-only.
+
+```bash
+set -e
+work=/workspace/scratch/ignite-beryl
+checkout="$work/checkout"
+mkdir -p "$work"
+if [ ! -d "$checkout/.git" ]; then
+  git clone --shared --no-checkout /workspace/beryl "$checkout"
+  git -C "$checkout" remote set-url origin "$(git -C /workspace/beryl remote get-url origin)"
+fi
+git -C "$checkout" fetch --no-tags origin '+refs/heads/staging:refs/remotes/origin/staging'
+git -C "$checkout" checkout --detach refs/remotes/origin/staging
+env -u CARGO_HOME -u RUSTUP_HOME -u IGNITE_HOME -u IGNITE_CLOUD_DIR \
+  -u BERYL_CACHE -u UV_CACHE_DIR -u UV_TOOL_DIR \
+  BERYL_CODEX_TOOLCHAIN_CACHE=/workspace/.beryl-dev \
+  BERYL_CODEX_HOME="$work/setup" bash "$checkout/tools/cloud/setup_codex.sh" "$checkout"
+```
+
+Wait for setup to finish. Use `/workspace/scratch/ignite-beryl/checkout` as the working
+folder and source `/workspace/scratch/ignite-beryl/setup/env.sh` in each shell before
+using Ignite. If the scoped write request is denied or setup fails, report the failure
+and stop before exchanging the code.
+'''
 
 # `just video` (the `arena-video` skill) for cloud sessions. The Arena recordings and their
 # indexes are only on fleet machines and are never served publicly, so a machine that offers

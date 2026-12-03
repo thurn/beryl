@@ -259,7 +259,11 @@ pub fn ticket_prompt(launch: &CloudLaunch, opening: &str) -> String {
 
 /// A native Codex worker must source the environment supplied by its published setup before
 /// exchanging the code. Its shell sessions need to stay attached while Ignite runs a command.
-pub fn codex_ticket_prompt(launch: &CloudLaunch, worker_env: Option<&str>) -> String {
+pub fn codex_ticket_prompt(
+    launch: &CloudLaunch,
+    worker_env: Option<&str>,
+    worker_setup: Option<&str>,
+) -> String {
     const OPENING: &str = "Run `ignite guide cloud-worker` after claiming. For long Ignite \
         commands, keep this turn open and wait on the shell tool's running command. Land or \
         release the ticket through Ignite before ending the turn.";
@@ -268,12 +272,22 @@ pub fn codex_ticket_prompt(launch: &CloudLaunch, worker_env: Option<&str>) -> St
     };
     let quoted = format!("'{}'", path.replace('\'', "'\\''"));
     let prefix = format!("source {quoted} && ");
-    let setup = format!(
-        "Before trading the code, check that the checkout, its Git directory, and the checkout's \
-         parent are writable. If setup left `{path}` missing or the checkout is read-only, \
-         report the startup failure and stop. Source `{path}` \
-         in each new shell that runs Ignite. "
+    let mut setup = format!(
+        "Before trading the code, check that `{path}` exists and that the checkout, its Git \
+         directory, and the checkout's parent are writable. If those checks pass, source \
+         `{path}` in each new shell that runs Ignite. "
     );
+    if let Some(fallback) = worker_setup {
+        setup.push_str(
+            "If the published setup fails those checks, do this preparation first. Run the \
+             `ignite start` command below from the prepared checkout with the prepared \
+             environment script in its `source` step.\n\n",
+        );
+        setup.push_str(fallback);
+        setup.push_str("\n\n");
+    } else {
+        setup.push_str("If setup fails those checks, report the startup failure and stop. ");
+    }
     worker_prompt(launch, &prefix, &setup, OPENING)
 }
 
