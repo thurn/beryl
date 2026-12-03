@@ -605,4 +605,29 @@ pub const FAMILIES: &[Family] = &[
             (1, names::SMUGGLERS_COPTER, names::THIRST_FOR_DISCOVERY),
         ],
     },
+    // Colorless mana and spells: Eldrazi Temple, Ugin's Labyrinth, Ugin, Eye of the Storms,
+    // Glaring Fleshraker, Kozilek's Command and The One Ring.
+    Family {
+        name: "colorless",
+        board_groups: &[],
+        swaps: &[
+            (1, names::ELDRAZI_TEMPLE, names::PLAINS),
+            (1, names::UGINS_LABYRINTH, names::ISLAND),
+            (1, names::GLARING_FLESHRAKER, names::REPRIEVE),
+            (1, names::UGIN_EYE_OF_THE_STORMS, names::CURRENCY_CONVERTER),
+            (1, names::KOZILEKS_COMMAND, names::OUST),
+            (1, names::THE_ONE_RING, names::PORTABLE_HOLE),
+        ],
+    },
+    // Fast mana: Ancient Tomb, City of Traitors, Chalice of the Void and Simian Spirit Guide.
+    Family {
+        name: "fast-mana",
+        board_groups: &[],
+        swaps: &[
+            (1, names::ANCIENT_TOMB, names::PLAINS),
+            (1, names::CITY_OF_TRAITORS, names::ISLAND),
+            (1, names::CHALICE_OF_THE_VOID, names::REPRIEVE),
+            (1, names::SIMIAN_SPIRIT_GUIDE, names::OUST),
+        ],
+    },
 ];

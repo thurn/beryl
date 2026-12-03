@@ -37,6 +37,18 @@ fn graveyard_picks() {
     family("graveyard-picks");
 }
 
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
+fn colorless() {
+    family("colorless");
+}
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
+fn fast_mana() {
+    family("fast-mana");
+}
+
 fn family_with_sideboard(name: &str, sideboard: &Decklist) {
     let cards = keystone_family(name).expect("a keystone family");
     let n = games(8).div_ceil(4).max(2);

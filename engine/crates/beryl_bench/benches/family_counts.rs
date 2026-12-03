@@ -68,6 +68,8 @@ fn measure(w: &FamilyWorkload, side: TransitionSide) -> u64 {
 #[bench::amass(FamilyWorkload::new("amass"))]
 #[bench::sagas_and_classes(FamilyWorkload::new("sagas-and-classes"))]
 #[bench::equipment_and_vehicles(FamilyWorkload::new("equipment-and-vehicles"))]
+#[bench::colorless(FamilyWorkload::new("colorless"))]
+#[bench::fast_mana(FamilyWorkload::new("fast-mana"))]
 fn present(w: FamilyWorkload) -> u64 {
     black_box(measure(&w, TransitionSide::Present))
 }
@@ -111,6 +113,8 @@ fn present(w: FamilyWorkload) -> u64 {
 #[bench::amass(FamilyWorkload::new("amass"))]
 #[bench::sagas_and_classes(FamilyWorkload::new("sagas-and-classes"))]
 #[bench::equipment_and_vehicles(FamilyWorkload::new("equipment-and-vehicles"))]
+#[bench::colorless(FamilyWorkload::new("colorless"))]
+#[bench::fast_mana(FamilyWorkload::new("fast-mana"))]
 fn control(w: FamilyWorkload) -> u64 {
     black_box(measure(&w, TransitionSide::Control))
 }

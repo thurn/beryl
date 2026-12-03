@@ -713,5 +713,31 @@ pub mod decks {
                 names::WEAR_TEAR,
             ],
         ),
+        (
+            "colorless",
+            &[
+                names::ELDRAZI_TEMPLE,
+                names::UGINS_LABYRINTH,
+                names::UGIN_EYE_OF_THE_STORMS,
+                names::GLARING_FLESHRAKER,
+                names::KOZILEKS_COMMAND,
+                names::CAVERN_OF_SOULS,
+                names::SOWING_MYCOSPAWN,
+                names::THE_ONE_RING,
+            ],
+        ),
+        (
+            "fast-mana",
+            &[
+                names::ANCIENT_TOMB,
+                names::CITY_OF_TRAITORS,
+                names::CHALICE_OF_THE_VOID,
+                names::SIMIAN_SPIRIT_GUIDE,
+                names::TRINISPHERE,
+                names::BLOOD_MOON,
+                names::CHROME_MOX,
+                names::FURY,
+            ],
+        ),
     ];
 }
