@@ -6,6 +6,16 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **Leyline of the Void exiled an opponent's token instead of letting it die.**
+  The Leyline's replacement filter was "owned by an opponent", which matches a
+  token as well as a card, so a token destroyed under the Leyline never reached
+  the graveyard and Blood Artist and other "dies" triggers did not see it die.
+  The card says "a card", and a token is not a card (CR 111.1). The filter now
+  excludes tokens, and the renderer prints that filter as "a card". The scenario
+  `a token still dies under Leyline of the Void and ceases to exist` guards it.
+  No lint or type can catch it: a filter that is too wide still renders and
+  plays, so the guard is a scenario that observes the token's death.
+
 - **A room of a dungeon that put a card onto the battlefield panicked.** The
   Undercity's last room, Throne of the Dead Three, puts a creature card onto the
   battlefield. `put_onto_instruction` (`beryl_rules`' `zones/mod.rs`) read

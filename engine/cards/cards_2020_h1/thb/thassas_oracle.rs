@@ -84,5 +84,50 @@ pub mod scenarios {
                     Card::Tundra,
                 ]),
             ]),
+        // Stifle counters the enters trigger, so the Oracle never looks at the library and the
+        // comparison of devotion with the library's size is never made: nobody wins.
+        Scenario::new("Thassa's Oracle with its trigger stifled wins nothing")
+            .interaction(&[Card::Stifle])
+            .battlefield(P0, &[Card::Island; 2])
+            .hand(P0, &[Card::ThassasOracle])
+            .library(P0, &[Card::Tundra, Card::Plains])
+            .battlefield(P1, &[Card::Island])
+            .hand(P1, &[Card::Stifle])
+            .actions(&[
+                ME.casts(Card::ThassasOracle),
+                Resolve,
+                ME.passes(),
+                THEM.casts(Card::Stifle),
+                stack(0),
+                ME.controls(Card::ThassasOracle, 1),
+                ME.has_cards(Zone::Library, 2),
+                ME.life(20),
+                THEM.life(20),
+                THEM.has(Zone::Graveyard, Card::Stifle, 1),
+                advance_to(2, TurnStep::Draw),
+                ME.has_cards(Zone::Library, 2),
+            ]),
+        // Get Lost destroys the Oracle in response to its trigger, so devotion to blue is zero as
+        // the trigger resolves: nothing is looked at or moved, and 0 is less than the two cards of
+        // the library, so nobody wins.
+        Scenario::new(
+            "Thassa's Oracle whose devotion is zero as its trigger resolves looks at nothing",
+        )
+        .interaction(&[Card::GetLost])
+        .battlefield(P0, &[Card::Island; 2])
+        .hand(P0, &[Card::ThassasOracle])
+        .library(P0, &[Card::Tundra, Card::Plains])
+        .battlefield(P1, &[Card::Plains, Card::Plains])
+        .hand(P1, &[Card::GetLost])
+        .actions(&[
+            ME.casts(Card::ThassasOracle),
+            Resolve,
+            ME.passes(),
+            THEM.casts(Card::GetLost),
+            Resolve,
+            ME.controls(Card::ThassasOracle, 0),
+            ME.library_top(&[Card::Tundra, Card::Plains]),
+            ME.life(20),
+        ]),
     ];
 }

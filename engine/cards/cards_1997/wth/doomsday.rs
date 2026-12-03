@@ -107,5 +107,105 @@ pub mod scenarios {
                 THEM.has_cards(Zone::Graveyard, 1),
                 ME.life(7),
             ]),
+        // Doomsday's pile is five cards in the order chosen, and Brainstorm draws from the top, so
+        // the three cards it draws are the first three of that order: the Instant, the Sorcery and
+        // the Artifact. Brainstorm then puts the Artifact and the Sorcery back, the Sorcery last
+        // and so on top.
+        Scenario::new("Doomsday then Brainstorm draws the top three cards in the order chosen")
+            .interaction(&[Card::Brainstorm])
+            .battlefield(P0, &[Card::Swamp, Card::Swamp, Card::Swamp, Card::Island])
+            .hand(P0, &[Card::Doomsday, Card::Brainstorm])
+            .library(
+                P0,
+                &[
+                    Prop::Artifact,
+                    Prop::Flier,
+                    Prop::Vanilla,
+                    Prop::Instant,
+                    Prop::Sorcery,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                ],
+            )
+            .actions(&[
+                ME.casts(Card::Doomsday),
+                Resolve,
+                ME.picks(Prop::Artifact),
+                ME.picks(Prop::Flier),
+                ME.picks(Prop::Vanilla),
+                ME.picks(Prop::Instant),
+                ME.picks(Prop::Sorcery),
+                ME.picks(Prop::Instant),
+                ME.picks(Prop::Sorcery),
+                ME.picks(Prop::Artifact),
+                ME.picks(Prop::Flier),
+                ME.library_top(&[
+                    Prop::Instant,
+                    Prop::Sorcery,
+                    Prop::Artifact,
+                    Prop::Flier,
+                    Prop::Vanilla,
+                ]),
+                ME.casts(Card::Brainstorm),
+                Resolve,
+                ME.has(Zone::Hand, Prop::Instant, 1),
+                ME.has(Zone::Hand, Prop::Sorcery, 1),
+                ME.has(Zone::Hand, Prop::Artifact, 1),
+                ME.has_cards(Zone::Hand, 3),
+                ME.picks(Prop::Artifact),
+                ME.picks(Prop::Sorcery),
+                ME.library_top(&[Prop::Sorcery, Prop::Artifact, Prop::Flier, Prop::Vanilla]),
+                ME.has(Zone::Hand, Prop::Instant, 1),
+                ME.has_cards(Zone::Hand, 1),
+            ]),
+        // The opponent's Leyline of the Void exiles Doomsday's controller's cards that would go to
+        // their graveyard, but the cards Doomsday puts into the library never go there: the two
+        // chosen from the graveyard reach the library, and the three Islands left over and Doomsday
+        // itself are exiled.
+        Scenario::new("Doomsday with the opponent's Leyline of the Void keeps the chosen cards")
+            .interaction(&[Card::LeylineOfTheVoid])
+            .battlefield(P0, &[Card::Swamp, Card::Swamp, Card::Swamp])
+            .hand(P0, &[Card::Doomsday])
+            .graveyard(P0, &[Card::Counterspell, Card::Plains])
+            .library(
+                P0,
+                &[
+                    Prop::Artifact,
+                    Card::Tundra,
+                    Prop::Flier,
+                    Card::Island,
+                    Card::Island,
+                    Card::Island,
+                ],
+            )
+            .battlefield(P1, &[Card::LeylineOfTheVoid])
+            .actions(&[
+                ME.casts(Card::Doomsday),
+                Resolve,
+                ME.picks(Card::Counterspell),
+                ME.picks(Card::Plains),
+                ME.picks(Prop::Artifact),
+                ME.picks(Card::Tundra),
+                ME.picks(Prop::Flier),
+                ME.picks(Card::Counterspell),
+                ME.picks(Card::Plains),
+                ME.picks(Prop::Artifact),
+                ME.picks(Card::Tundra),
+                ME.library_top(&[
+                    Card::Counterspell,
+                    Card::Plains,
+                    Prop::Artifact,
+                    Card::Tundra,
+                    Prop::Flier,
+                ]),
+                ME.has_cards(Zone::Library, 5),
+                ME.has_cards(Zone::Graveyard, 0),
+                ME.has(Zone::Exile, Card::Island, 3),
+                ME.has(Zone::Exile, Card::Doomsday, 1),
+                ME.life(10),
+            ]),
     ];
 }

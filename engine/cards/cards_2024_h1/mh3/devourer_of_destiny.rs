@@ -155,5 +155,54 @@ pub mod scenarios {
             THEM.controls(Prop::Vanilla, 1),
             ME.has(Zone::Graveyard, DEVOURER, 1),
         ]),
+        // Two Devourers revealed: each puts its own trigger on the stack at the first upkeep, and
+        // each looks at four cards. The first puts the Vanilla back and exiles the Flier, Instant and
+        // Artifact; the second then sees the Vanilla, the Sorcery, the Green creature and the Flash
+        // creature, keeps the Green creature and exiles the rest.
+        Scenario::new("two Devourers of Destiny revealed look at four cards twice")
+            .pregame(P0)
+            .library(
+                P0,
+                &[
+                    DEVOURER,
+                    DEVOURER,
+                    ISLAND,
+                    ISLAND,
+                    ISLAND,
+                    ISLAND,
+                    ISLAND,
+                    Prop::Flier,
+                    Prop::Vanilla,
+                    Prop::Instant,
+                    Prop::Artifact,
+                    Prop::Sorcery,
+                    Prop::GreenCreature,
+                    Prop::FlashCreature,
+                    Prop::ColorlessCreature,
+                    ISLAND,
+                ],
+            )
+            .library(P1, &[ISLAND; 12])
+            .actions(&[
+                Action::answer(P0, DecisionKind::KeepOrMulligan, Pick::Keep),
+                Action::answer(P1, DecisionKind::KeepOrMulligan, Pick::Keep),
+                ME.picks_up_to(DEVOURER),
+                ME.picks_up_to(DEVOURER),
+                advance_to(1, TurnStep::Upkeep),
+                stack(2),
+                Resolve,
+                ME.yes(),
+                ME.picks(Prop::Vanilla),
+                Resolve,
+                ME.yes(),
+                ME.picks(Prop::GreenCreature),
+                ME.has(Zone::Exile, Prop::Flier, 1),
+                ME.has(Zone::Exile, Prop::Vanilla, 1),
+                ME.has(Zone::Exile, Prop::Instant, 1),
+                ME.has(Zone::Exile, Prop::Artifact, 1),
+                ME.has(Zone::Exile, Prop::Sorcery, 1),
+                ME.has(Zone::Exile, Prop::FlashCreature, 1),
+                ME.library_top(&[Prop::GreenCreature, Prop::ColorlessCreature]),
+            ]),
     ];
 }

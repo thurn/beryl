@@ -177,5 +177,53 @@ pub mod scenarios {
                 THEM.has(Zone::Exile, SPARE, 1),
                 ME.controls(CAVERNS, 0),
             ]),
+        // Blood Moon makes Caverns a Mountain that has lost its own mana ability, so it taps for
+        // {R} and asks for no color. Its luck counter is not an ability, so it stays.
+        Scenario::new("Gemstone Caverns under Blood Moon taps for red and keeps its luck counter")
+            .interaction(&[Card::BloodMoon, Card::LightningBolt])
+            .hand(P0, &[Card::LightningBolt])
+            .permanents(
+                P0,
+                &[
+                    Permanent::new(Card::BloodMoon),
+                    Permanent::new(CAVERNS).counters(CounterKind::Luck, 1),
+                ],
+            )
+            .actions(&[
+                ME.has_subtype(CAVERNS, Subtype::Mountain, true),
+                ME.counters(CAVERNS, CounterKind::Luck, 1),
+                ME.casts(Card::LightningBolt),
+                ME.targets_player(THEM),
+                Resolve,
+                ME.tapped(CAVERNS, 1),
+                THEM.life(17),
+            ]),
+        // Two Caverns both begin on the battlefield, each exiling a card. They are the same
+        // card, so the legend rule's choice asks nothing, and one goes to the graveyard before
+        // either can be tapped for mana.
+        Scenario::new(
+            "two Gemstone Caverns beginning on the battlefield leave one before any mana",
+        )
+        .pregame(P1)
+        .library(
+            P0,
+            &[
+                CAVERNS, CAVERNS, SPARE, SPARE, ISLAND, ISLAND, ISLAND, ISLAND,
+            ],
+        )
+        .library(P1, &[ISLAND; 8])
+        .actions(&[
+            Action::answer(P1, DecisionKind::KeepOrMulligan, Pick::Keep),
+            Action::answer(P0, DecisionKind::KeepOrMulligan, Pick::Keep),
+            ME.picks_up_to(CAVERNS),
+            ME.picks_up_to(CAVERNS),
+            ME.picks(SPARE),
+            ME.picks(SPARE),
+            ME.controls(CAVERNS, 1),
+            ME.has(Zone::Graveyard, CAVERNS, 1),
+            ME.has(Zone::Exile, SPARE, 2),
+            ME.tapped(CAVERNS, 0),
+            ME.counters(CAVERNS, CounterKind::Luck, 1),
+        ]),
     ];
 }

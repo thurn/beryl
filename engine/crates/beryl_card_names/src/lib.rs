@@ -739,5 +739,29 @@ pub mod decks {
                 names::FURY,
             ],
         ),
+        (
+            "piles",
+            &[
+                names::DOOMSDAY,
+                names::THASSAS_ORACLE,
+                names::AD_NAUSEAM,
+                names::PACT_OF_NEGATION,
+                names::BRAINSTORM,
+                names::LIONS_EYE_DIAMOND,
+                names::DARK_RITUAL,
+                names::FORCE_OF_WILL,
+            ],
+        ),
+        (
+            "opening-hand",
+            &[
+                names::LEYLINE_OF_THE_VOID,
+                names::GEMSTONE_CAVERNS,
+                names::DEVOURER_OF_DESTINY,
+                names::REST_IN_PEACE,
+                names::CHROME_MOX,
+                names::REANIMATE,
+            ],
+        ),
     ];
 }

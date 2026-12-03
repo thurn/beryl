@@ -28,30 +28,48 @@ pub mod scenarios {
 
     /// Three reveals and a stop: each card is put into the hand after it is seen, its mana value
     /// (2, 1, then 3) is lost as life, and the player decides after each card.
-    pub const SCENARIOS: &[Scenario] =
-        &[
-            Scenario::new("Ad Nauseam: three reveals, then the player stops")
-                .battlefield(P0, &[Card::Swamp; 5])
-                .hand(P0, &[Card::AdNauseam])
-                .library(
-                    P0,
-                    &[
-                        Prop::GreenCreature,
-                        Prop::Artifact,
-                        Prop::FlashCreature,
-                        Card::Island,
-                    ],
-                )
-                .actions(&[
-                    ME.casts(Card::AdNauseam),
-                    Resolve,
-                    ME.yes(),
-                    ME.yes(),
-                    ME.no(),
-                    ME.life(14),
-                    ME.has_cards(Zone::Hand, 3),
-                    ME.has(Zone::Hand, Prop::FlashCreature, 1),
-                    ME.has_cards(Zone::Library, 1),
-                ]),
-        ];
+    pub const SCENARIOS: &[Scenario] = &[
+        Scenario::new("Ad Nauseam: three reveals, then the player stops")
+            .battlefield(P0, &[Card::Swamp; 5])
+            .hand(P0, &[Card::AdNauseam])
+            .library(
+                P0,
+                &[
+                    Prop::GreenCreature,
+                    Prop::Artifact,
+                    Prop::FlashCreature,
+                    Card::Island,
+                ],
+            )
+            .actions(&[
+                ME.casts(Card::AdNauseam),
+                Resolve,
+                ME.yes(),
+                ME.yes(),
+                ME.no(),
+                ME.life(14),
+                ME.has_cards(Zone::Hand, 3),
+                ME.has(Zone::Hand, Prop::FlashCreature, 1),
+                ME.has_cards(Zone::Library, 1),
+            ]),
+        // Force of Will has mana value 5, and the player is at 4 life: the life total goes
+        // to -1 and the spell is still not finished, so the player may reveal another card.
+        // The state-based action ends the game only once the spell has finished.
+        Scenario::new("Ad Nauseam may go on at a life total below zero and loses afterwards")
+            .interaction(&[Card::ForceOfWill])
+            .battlefield(P0, &[Card::Swamp; 5])
+            .hand(P0, &[Card::AdNauseam])
+            .life(P0, 4)
+            .library(P0, &[Card::ForceOfWill, Card::Island, Card::Island])
+            .actions(&[
+                ME.casts(Card::AdNauseam),
+                Resolve,
+                ME.has(Zone::Hand, Card::ForceOfWill, 1),
+                ME.yes(),
+                ME.has_cards(Zone::Hand, 2),
+                ME.no(),
+                ME.life(-1),
+                wins(THEM),
+            ]),
+    ];
 }

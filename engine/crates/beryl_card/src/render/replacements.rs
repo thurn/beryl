@@ -127,9 +127,16 @@ impl Ctx {
 
     /// "If [objects] would be put into [zone] from anywhere, [instead]."
     fn replaced_put_into(&mut self, objects: Filter, zone: Zone, instead: Zone) -> String {
-        // A card owned by an opponent is put into "an opponent's graveyard", as the Leylines say.
-        let opponents_graveyard =
-            zone == Zone::Graveyard && matches!(objects, Filter::Owned(&Players::EachOpponent));
+        // A card (not a token) owned by an opponent is put into "an opponent's graveyard", as the Leylines say.
+        let opponents_graveyard = zone == Zone::Graveyard
+            && matches!(
+                objects,
+                Filter::Owned(&Players::EachOpponent)
+                    | Filter::All(&[
+                        Filter::Owned(&Players::EachOpponent),
+                        Filter::Not(&Filter::Token)
+                    ])
+            );
         let what = if objects == Filter::Any {
             "a card or token".to_owned()
         } else if opponents_graveyard {

@@ -20,6 +20,27 @@
       "covered": "Two granting Slivers make a third Sliver's enters trigger fire twice"
     }
   ],
+  "Ad Nauseam": [
+    {
+      "published_at": "2026-03-20",
+      "hash": "50956f3f568a",
+      "scenario": [
+        "Ad Nauseam may go on at a life total below zero and loses afterwards"
+      ]
+    },
+    {
+      "published_at": "2026-03-20",
+      "hash": "15c4f089f0cb",
+      "covered": "Amount::ManaValue"
+    },
+    {
+      "published_at": "2026-03-20",
+      "hash": "794bced3fa2e",
+      "scenario": [
+        "Ad Nauseam: three reveals, then the player stops"
+      ]
+    }
+  ],
   "Adventurous Eater // Have a Bite": [
     {
       "published_at": "2026-03-20",
@@ -1215,6 +1236,30 @@
       ]
     }
   ],
+  "Devourer of Destiny": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "fb644ff4b9b3",
+      "scenario": [
+        "Devourer of Destiny's cast trigger happens once, not for a spell cast in response"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "959f258afbfb",
+      "scenario": [
+        "two Devourers of Destiny revealed look at four cards twice"
+      ]
+    },
+    {
+      "published_at": "2024-06-07",
+      "hash": "fd918095d73c",
+      "scenario": [
+        "Devourer of Destiny revealed on the play puts one of four back and exiles the rest",
+        "Devourer of Destiny revealed on the draw looks at its owner's first upkeep"
+      ]
+    }
+  ],
   "Diminish": [
     {
       "published_at": "2017-11-17",
@@ -1225,6 +1270,22 @@
       "published_at": "2017-11-17",
       "hash": "c3d1fce26f7c",
       "covered": "Modification::SetBasePt"
+    }
+  ],
+  "Doomsday": [
+    {
+      "published_at": "2018-03-16",
+      "hash": "c5016b207e17",
+      "scenario": [
+        "Doomsday with fewer than five cards keeps them all and halves odd life up"
+      ]
+    },
+    {
+      "published_at": "2018-03-16",
+      "hash": "b98e63369274",
+      "scenario": [
+        "Doomsday keeps five cards from library and graveyard and exiles the rest"
+      ]
     }
   ],
   "Doubling Season": [
@@ -1764,6 +1825,22 @@
     }
   ],
   "Gemrazer": [],
+  "Gemstone Caverns": [
+    {
+      "published_at": "2021-03-19",
+      "hash": "fd918095d73c",
+      "scenario": [
+        "Gemstone Caverns and Leyline of the Void both begin on the battlefield"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "7f873fc6642b",
+      "scenario": [
+        "two Gemstone Caverns beginning on the battlefield leave one before any mana"
+      ]
+    }
+  ],
   "Gisela, the Broken Blade": [
     {
       "published_at": "2016-07-13",
@@ -2377,6 +2454,37 @@
     }
   ],
   "Krark-Clan Ironworks": [],
+  "Leyline of the Void": [
+    {
+      "published_at": "2024-09-20",
+      "hash": "9446443edf89",
+      "scenario": [
+        "a token still dies under Leyline of the Void and ceases to exist"
+      ]
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "fd918095d73c",
+      "scenario": [
+        "a Leyline of the Void in the opening hand begins on the battlefield on the play",
+        "a Leyline of the Void in the opening hand begins on the battlefield on the draw"
+      ]
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "d4a03a5e298d",
+      "scenario": [
+        "a card discarded under Leyline of the Void is exiled and still discarded"
+      ]
+    },
+    {
+      "published_at": "2024-09-20",
+      "hash": "6e2ebf8ed840",
+      "scenario": [
+        "Leyline of the Void exiles a dying creature and leaves Reanimate no target"
+      ]
+    }
+  ],
   "Life from the Loam": [
     {
       "published_at": "2024-01-12",
@@ -3398,6 +3506,27 @@
       "published_at": "2024-09-20",
       "hash": "0917fd39f7c6",
       "covered": "Ability::impending"
+    }
+  ],
+  "Pact of Negation": [
+    {
+      "published_at": "2013-06-07",
+      "hash": "e44d32737694",
+      "untestable": "The blue color comes from the card store's color indicator, which is not text, so no text-changing effect has anything of it to change; the color-changing half of the ruling is the layer system's, covered by the layers family."
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "72c0771bf258",
+      "scenario": [
+        "Pact of Negation countered by Force of Will has no upkeep trigger"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "fe932a498d69",
+      "scenario": [
+        "Pact of Negation that can't counter still threatens the upkeep payment"
+      ]
     }
   ],
   "Painter's Servant": [
@@ -4817,6 +4946,42 @@
         "Thalia: an opponent's Counterspell costs one more",
         "Thalia: a creature spell costs no more"
       ]
+    }
+  ],
+  "Thassa's Oracle": [
+    {
+      "published_at": "2020-01-24",
+      "hash": "2f23634db9b6",
+      "covered": "Amount::Devotion"
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "ec487d397273",
+      "covered": "Amount::Devotion"
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "b9a5711c49f3",
+      "scenario": [
+        "Thassa's Oracle wins when devotion reaches the library size"
+      ]
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "2e23ffa16400",
+      "scenario": [
+        "Thassa's Oracle whose devotion is zero as its trigger resolves looks at nothing"
+      ]
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "abd9465970d0",
+      "covered": "Amount::Devotion"
+    },
+    {
+      "published_at": "2020-01-24",
+      "hash": "ce90a3398699",
+      "covered": "Amount::Devotion"
     }
   ],
   "The Eldest Reborn": [

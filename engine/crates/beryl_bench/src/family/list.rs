@@ -630,4 +630,30 @@ pub const FAMILIES: &[Family] = &[
             (1, names::SIMIAN_SPIRIT_GUIDE, names::OUST),
         ],
     },
+    // A library rebuilt by hand, a loop the player stops and winning or losing by an effect:
+    // Doomsday, Thassa's Oracle, Ad Nauseam and Pact of Negation. Swamps pay for the first and
+    // the third.
+    Family {
+        name: "piles",
+        board_groups: &[],
+        swaps: &[
+            (1, names::DOOMSDAY, names::REPRIEVE),
+            (1, names::THASSAS_ORACLE, names::OUST),
+            (1, names::AD_NAUSEAM, names::PORTABLE_HOLE),
+            (1, names::PACT_OF_NEGATION, names::NO_MORE_LIES),
+            (3, names::SWAMP, names::PLAINS),
+        ],
+    },
+    // Actions between the mulligan and the first turn: Leyline of the Void, Gemstone Caverns and
+    // Devourer of Destiny. Swamps pay for the Leyline.
+    Family {
+        name: "opening-hand",
+        board_groups: &[],
+        swaps: &[
+            (1, names::LEYLINE_OF_THE_VOID, names::REPRIEVE),
+            (1, names::GEMSTONE_CAVERNS, names::PLAINS),
+            (1, names::DEVOURER_OF_DESTINY, names::OUST),
+            (2, names::SWAMP, names::ISLAND),
+        ],
+    },
 ];
