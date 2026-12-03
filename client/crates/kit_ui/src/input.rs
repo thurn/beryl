@@ -156,6 +156,116 @@ pub enum KeyPhase {
     Up,
 }
 
+/// A navigation action: what a key or a controller button means once the client's bindings have
+/// mapped it, or what a test gives directly. It carries no time, like a key event.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NavEvent {
+    pub action: Nav,
+    pub phase: NavPhase,
+}
+
+/// Closed: the navigation actions, which move and use the one keyboard and controller focus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Nav {
+    /// Moves focus to the nearest target in that direction.
+    Up,
+    Down,
+    Left,
+    Right,
+    /// Presses the focused target.
+    Confirm,
+    /// Closes what is open, or hides the focus.
+    Cancel,
+    /// Shows or hides the enlarged card for the focused target.
+    Inspect,
+    /// Presses the main action button, whatever is focused.
+    Primary,
+    /// Moves focus to the next group of targets, or the previous one.
+    NextGroup,
+    PreviousGroup,
+    /// Moves focus to the numbered group, counting from 1.
+    Group(u8),
+    /// Scrolls the scroll area that holds the focus.
+    ScrollUp,
+    ScrollDown,
+}
+
+/// Whether a navigation action's key or button went down, repeats while held, or came up. The
+/// host repeats a held one on its own timer, since the client reads no clock.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NavPhase {
+    Down,
+    Repeat,
+    Up,
+}
+
+/// A game controller event, as the desktop host reads it before the client's bindings map it
+/// to a navigation action.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PadEvent {
+    /// A button went down.
+    Down(PadButton),
+    /// A button came up.
+    Up(PadButton),
+    /// The d-pad or the left stick was pushed in a direction, repeats while held there, or was
+    /// let go. The host turns stick positions into directions with a dead zone.
+    Move(PadMove),
+    /// The right stick, which scrolls: logical points to scroll, positive toward the end. The
+    /// host works it out from how far the stick is pushed and the time since its last scroll
+    /// event, since the client reads no clock.
+    Scroll(f32),
+    /// A controller was connected.
+    Connected,
+    /// The controller was disconnected: the client releases anything held by its buttons.
+    Disconnected,
+}
+
+/// A controller button, named by its position rather than its label, which differs between
+/// makers (the south button is A on one and Cross on another).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PadButton {
+    South,
+    East,
+    West,
+    North,
+    LeftShoulder,
+    RightShoulder,
+    LeftTrigger,
+    RightTrigger,
+    Start,
+    Select,
+    DPadUp,
+    DPadDown,
+    DPadLeft,
+    DPadRight,
+    /// Pressing a stick in.
+    LeftStick,
+    RightStick,
+}
+
+/// A direction from the d-pad or the left stick.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PadMove {
+    pub stick: PadStick,
+    pub direction: PadDirection,
+    pub phase: NavPhase,
+}
+
+/// What gave a direction.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PadStick {
+    DPad,
+    LeftStick,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PadDirection {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
 /// A change to the focused text field's text from outside the client's own key handling.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TextChange {
@@ -189,6 +299,11 @@ pub enum Input {
     /// A mouse, touch or pen event.
     Pointer(Pointer),
     Key(Key),
+    /// A navigation action, from a key or controller button mapped by the bindings or from a
+    /// test.
+    Nav(NavEvent),
+    /// A game controller event. Only the desktop host reads controllers.
+    Pad(PadEvent),
     /// Text typed into the focused field, or its native field's new contents on a phone.
     Text(TextChange),
     /// The platform's clipboard held this text when the client asked for it

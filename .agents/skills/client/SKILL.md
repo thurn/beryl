@@ -34,7 +34,8 @@ Each `--do` runs one action, in argument order after `--at` (after `--from`
 for `diff`). Use `press <locator>`, `hover <locator>`, `menu <locator>`
 (right click), `drag <locator> to <locator>`, or `hold <locator> over <locator>`
 to stop mid-drag. Other actions are `type <locator> "<text>"`, `key <name>`,
-`move <x>,<y>`, `step <duration>` and `still`. A point can replace a
+`nav <action>` (such as `nav confirm` or `nav group 2`), `pad <button> down|up`
+(such as `pad south down`), `move <x>,<y>`, `step <duration>` and `still`. A point can replace a
 locator, as in `drag 700,500 to card #8`. Give `diff` the same start and end
 to isolate an action's effect.
 

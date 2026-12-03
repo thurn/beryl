@@ -5,7 +5,9 @@ use super::{KeyChord, Page};
 use crate::client;
 use client::{Input, Request};
 use kit_ui::element::Chord;
-use kit_ui::input::{Input as DeviceInput, Key, KeyCode, KeyPhase, TextChange};
+use kit_ui::input::{
+    Input as DeviceInput, Key, KeyCode, KeyPhase, Nav, NavEvent, NavPhase, PadEvent, TextChange,
+};
 
 impl Page {
     /// Presses the field `locator` names and types `text` at its caret, as a desktop host
@@ -72,5 +74,27 @@ impl Page {
             })));
         }
         self.render();
+    }
+
+    /// Presses and releases a navigation action, as the bindings give it for a key or a
+    /// controller button, as a `nav` action does.
+    pub fn nav(&mut self, action: Nav) {
+        for phase in [NavPhase::Down, NavPhase::Up] {
+            self.give(Input::Device(DeviceInput::Nav(NavEvent { action, phase })));
+        }
+        self.render();
+    }
+
+    /// Hands the client a controller event as the desktop host would, as a `pad` action does.
+    pub fn pad(&mut self, event: PadEvent) {
+        self.give(Input::Device(DeviceInput::Pad(event)));
+        self.render();
+    }
+
+    /// The last navigation action or controller event the client took
+    /// (`Client::last_nav_input`).
+    #[must_use]
+    pub fn last_nav_input(&self) -> Option<&DeviceInput> {
+        self.client.last_nav_input()
     }
 }

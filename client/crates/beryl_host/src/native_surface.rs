@@ -279,6 +279,10 @@ impl NativeSurface {
         self.give(Input::Device(DeviceInput::Key(key)));
     }
 
+    // No method here gives `Input::Nav` or `Input::Pad`, so a phone never sends them:
+    // controllers are read only by the desktop host, and a phone's keys reach the client as key
+    // events, which the client's bindings map to navigation actions.
+
     /// The edited text field's whole new contents. Dropped before the first surface.
     pub fn text(&mut self, text: String) {
         self.text_change(TextChange::Replace(text));

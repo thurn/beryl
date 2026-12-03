@@ -10,7 +10,10 @@ use beryl_client::frame_trace::Reason;
 use beryl_host::rate::Step;
 use beryl_host::timing::{DisplayTick, FrameTiming, GraphicsTier, Outcome, PacingChange, Timing};
 use beryl_host::{Shown, Ticked};
-use kit_ui::input::{Insets, Lifecycle, Size};
+use kit_ui::input::{
+    Insets, Lifecycle, Nav, NavEvent, NavPhase, PadButton, PadDirection, PadEvent, PadMove,
+    PadStick, Size,
+};
 use std::time::Instant;
 
 const MS: u64 = 1_000_000;
@@ -288,6 +291,67 @@ fn an_input_line_says_how_long_ago_the_last_frame_was_drawn() {
         .as_f64()
         .expect("a time since the frame");
     assert!(since >= 0.0, "{since}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn navigation_and_controller_inputs_are_written_and_read_back() {
+    let dir = dir("nav-inputs");
+    let mut log = FrameLog::create(&dir, &plain_run(46)).expect("the log is made");
+    let given = [
+        DeviceInput::Nav(NavEvent {
+            action: Nav::Group(2),
+            phase: NavPhase::Repeat,
+        }),
+        DeviceInput::Pad(PadEvent::Down(PadButton::South)),
+        DeviceInput::Pad(PadEvent::Up(PadButton::RightShoulder)),
+        DeviceInput::Pad(PadEvent::Move(PadMove {
+            stick: PadStick::LeftStick,
+            direction: PadDirection::Left,
+            phase: NavPhase::Down,
+        })),
+        DeviceInput::Pad(PadEvent::Scroll(-12.5)),
+        DeviceInput::Pad(PadEvent::Connected),
+        DeviceInput::Pad(PadEvent::Disconnected),
+    ];
+    for input in given {
+        log.input(&Input::Device(input));
+    }
+    let path = log.path().to_owned();
+    log.finish().expect("the log is finished");
+
+    let read = frame_log::read(&path).expect("the log reads back");
+    let text = |words: &str| words.to_owned();
+    assert_eq!(
+        read.inputs,
+        [
+            InputLine::Nav {
+                action: text("Group(2)"),
+                phase: text("Repeat"),
+            },
+            InputLine::PadButton {
+                button: text("South"),
+                phase: text("Down"),
+            },
+            InputLine::PadButton {
+                button: text("RightShoulder"),
+                phase: text("Up"),
+            },
+            InputLine::PadMove {
+                stick: text("LeftStick"),
+                direction: text("Left"),
+                phase: text("Down"),
+            },
+            InputLine::PadScroll { points: -12.5 },
+            InputLine::PadConnection { connected: true },
+            InputLine::PadConnection { connected: false },
+        ]
+    );
+    let lines = std::fs::read_to_string(&path).expect("the log reads");
+    assert!(
+        lines.contains(r#""pad_button":{"button":"South","phase":"Down"}"#),
+        "{lines}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -2,7 +2,7 @@
 
 use glam::Vec2;
 use kit_probe::driver::{Action, Duration, KeyChord, Moment, Name, Offset};
-use kit_ui::input::KeyCode;
+use kit_ui::input::{KeyCode, Nav, PadButton, PadEvent};
 
 fn ms(milliseconds: u64) -> Duration {
     Duration::from_millis(milliseconds)
@@ -104,6 +104,22 @@ fn every_action_name_is_a_line_run_accepts() {
                 ..KeyChord::plain(KeyCode::B)
             }),
         ),
+        ("nav confirm", Action::Nav(Nav::Confirm)),
+        ("nav Next_Group", Action::Nav(Nav::NextGroup)),
+        ("nav group 3", Action::Nav(Nav::Group(3))),
+        ("nav scroll_down", Action::Nav(Nav::ScrollDown)),
+        (
+            "pad south down",
+            Action::Pad(PadEvent::Down(PadButton::South)),
+        ),
+        (
+            "pad left_trigger up",
+            Action::Pad(PadEvent::Up(PadButton::LeftTrigger)),
+        ),
+        (
+            "pad dpad_left down",
+            Action::Pad(PadEvent::Down(PadButton::DPadLeft)),
+        ),
         ("move 400,300", Action::Move(Vec2::new(400.0, 300.0))),
         (
             "wheel list \"Opponent\" 0,-400",
@@ -125,4 +141,15 @@ fn every_action_name_is_a_line_run_accepts() {
     assert!(error.contains("press <locator>"), "{error}");
     let error = "key F13".parse::<Action>().unwrap_err().to_string();
     assert!(error.contains("not a key's name"), "{error}");
+    for (line, why) in [
+        ("nav jump", "not a navigation action"),
+        ("nav group 0", "not a navigation action"),
+        ("nav", "not a navigation action"),
+        ("pad south", "down or up"),
+        ("pad south sideways", "down or up"),
+        ("pad triangle down", "not a controller button"),
+    ] {
+        let error = line.parse::<Action>().unwrap_err().to_string();
+        assert!(error.contains(why), "{line}: {error}");
+    }
 }

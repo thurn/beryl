@@ -387,17 +387,11 @@ impl Page {
     ///
     /// When a locator of the action names no single uncovered element in the present frame.
     pub fn try_act(&mut self, action: &Action) -> Result<(), DriverError> {
-        let locators: Vec<&str> = match action {
-            Action::Press(locator)
-            | Action::Touch(_, locator)
-            | Action::Hover(locator)
-            | Action::Menu(locator)
-            | Action::Type(locator, _)
-            | Action::Wheel(locator, _) => vec![locator],
-            Action::Drag(from, to) | Action::Hold(from, to) => vec![from, to],
-            Action::Key(_) | Action::Move(_) | Action::Step(_) | Action::Still => Vec::new(),
-        };
-        for locator in locators.into_iter().filter(|text| point(text).is_none()) {
+        for locator in action
+            .locators()
+            .into_iter()
+            .filter(|text| point(text).is_none())
+        {
             let element = self.try_find(locator)?;
             if uncovered(self.frame(), element.index).is_none() {
                 let message = format!("no part of '{locator}' can be pressed: it is covered");
@@ -445,6 +439,8 @@ impl Page {
             }
             Action::Type(locator, text) => self.type_text(locator, text),
             Action::Key(chord) => self.key_chord(*chord),
+            Action::Nav(action) => self.nav(*action),
+            Action::Pad(event) => self.pad(*event),
             Action::Move(point) => self.move_to(*point),
             Action::Wheel(locator, by) => {
                 let point = self.point(locator);

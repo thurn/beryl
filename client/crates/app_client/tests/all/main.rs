@@ -54,6 +54,7 @@ mod manual_controls;
 mod manual_drop;
 mod manual_start;
 mod manual_viewer;
+mod nav_input;
 mod notices;
 mod object_states;
 mod orb;

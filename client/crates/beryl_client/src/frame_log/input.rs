@@ -2,7 +2,7 @@
 //! when it came.
 
 use kit_ui::input::Input as DeviceInput;
-use kit_ui::input::{Modifiers, TextChange};
+use kit_ui::input::{Modifiers, PadEvent, TextChange};
 use serde::{Deserialize, Serialize};
 
 use app_client::Input;
@@ -57,6 +57,32 @@ pub enum InputLine {
         phase: String,
         modifiers: Vec<String>,
     },
+    /// A navigation action, such as `Confirm` or `Group(2)`, and whether it went down, repeats
+    /// or came up.
+    Nav {
+        action: String,
+        phase: String,
+    },
+    /// A controller button, by its position such as `South`, going `Down` or `Up`.
+    PadButton {
+        button: String,
+        phase: String,
+    },
+    /// A direction from the d-pad or the left stick (`DPad` or `LeftStick`), and whether it
+    /// was pushed, repeats or was let go.
+    PadMove {
+        stick: String,
+        direction: String,
+        phase: String,
+    },
+    /// The right stick's scroll, in logical points.
+    PadScroll {
+        points: f32,
+    },
+    /// A controller was connected, or disconnected.
+    PadConnection {
+        connected: bool,
+    },
     /// Text typed into the edited field, or its new contents, as its length in characters:
     /// the text itself may be private.
     Text {
@@ -106,6 +132,29 @@ impl InputLine {
                 code: format!("{:?}", key.code),
                 phase: format!("{:?}", key.phase),
                 modifiers: modifier_names(key.modifiers),
+            },
+            Input::Device(DeviceInput::Nav(nav)) => Self::Nav {
+                action: format!("{:?}", nav.action),
+                phase: format!("{:?}", nav.phase),
+            },
+            Input::Device(DeviceInput::Pad(pad)) => match *pad {
+                PadEvent::Down(button) | PadEvent::Up(button) => Self::PadButton {
+                    button: format!("{button:?}"),
+                    phase: (if matches!(pad, PadEvent::Down(_)) {
+                        "Down"
+                    } else {
+                        "Up"
+                    })
+                    .to_owned(),
+                },
+                PadEvent::Move(moved) => Self::PadMove {
+                    stick: format!("{:?}", moved.stick),
+                    direction: format!("{:?}", moved.direction),
+                    phase: format!("{:?}", moved.phase),
+                },
+                PadEvent::Scroll(points) => Self::PadScroll { points },
+                PadEvent::Connected => Self::PadConnection { connected: true },
+                PadEvent::Disconnected => Self::PadConnection { connected: false },
             },
             Input::Device(DeviceInput::Text(
                 TextChange::Replace(text) | TextChange::Insert(text) | TextChange::Preedit(text),

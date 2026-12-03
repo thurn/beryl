@@ -45,6 +45,7 @@ mod inspect;
 mod lobby;
 mod manual;
 mod manual_overlays;
+mod nav_input;
 mod navigation;
 pub use navigation::Focus;
 mod own;
@@ -242,6 +243,7 @@ impl Client {
         match event {
             DeviceInput::Pointer(pointer) => self.point_hiding_focus(pointer),
             DeviceInput::Key(key) => self.key(key),
+            DeviceInput::Nav(_) | DeviceInput::Pad(_) => self.nav_input(event),
             DeviceInput::Platform { mac } => {
                 self.platform = if mac { Platform::Mac } else { Platform::Other };
             }

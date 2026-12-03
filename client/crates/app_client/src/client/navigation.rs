@@ -87,6 +87,8 @@ pub(super) struct Navigation {
     /// The targets of the latest frame in the scope `listed` names, if it names one.
     targets: Vec<Target>,
     listed: Option<Scope>,
+    /// The last navigation or controller event the client was handed (`nav_input`).
+    pub(super) carried: Option<kit_ui::input::Input>,
 }
 
 impl Navigation {

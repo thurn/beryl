@@ -4,7 +4,7 @@
 use glam::Vec2;
 
 use super::moment::{Duration, ParseError};
-use kit_ui::input::{KeyCode, Modifiers, PointerPhase};
+use kit_ui::input::{KeyCode, Modifiers, Nav, PadButton, PadEvent, PointerPhase};
 
 /// One action. Wherever an action takes a locator, it also takes a point of the window,
 /// `<x>,<y>` in logical points (`point`), so that a drag can start on the empty table, where no
@@ -30,6 +30,12 @@ pub enum Action {
     Type(String, String),
     /// `key <name>`, or `key <modifiers>+<name>` as in `key Cmd+B`
     Key(KeyChord),
+    /// `nav <action>`: a navigation action pressed and released, as the bindings give it, such
+    /// as `nav confirm`, `nav next_group` or `nav group 2` (`nav_action`).
+    Nav(Nav),
+    /// `pad <button> down|up`: a controller button going down or coming up, such as
+    /// `pad south down` (`pad_button`). Only `PadEvent::Down` and `PadEvent::Up` are written.
+    Pad(PadEvent),
     /// `move <x>,<y>`
     Move(Vec2),
     /// `wheel <locator> <x>,<y>`: turns the mouse wheel over the element by that many logical
@@ -102,6 +108,29 @@ impl KeyChord {
     }
 }
 
+impl Action {
+    /// The locators the action names, which must each find one uncovered element, or points
+    /// of the window in their place.
+    #[must_use]
+    pub fn locators(&self) -> Vec<&str> {
+        match self {
+            Self::Press(locator)
+            | Self::Touch(_, locator)
+            | Self::Hover(locator)
+            | Self::Menu(locator)
+            | Self::Type(locator, _)
+            | Self::Wheel(locator, _) => vec![locator],
+            Self::Drag(from, to) | Self::Hold(from, to) => vec![from, to],
+            Self::Key(_)
+            | Self::Nav(_)
+            | Self::Pad(_)
+            | Self::Move(_)
+            | Self::Step(_)
+            | Self::Still => Vec::new(),
+        }
+    }
+}
+
 impl std::str::FromStr for Action {
     type Err = ParseError;
 
@@ -109,7 +138,7 @@ impl std::str::FromStr for Action {
         let line = line.trim();
         let actions = "The actions are press <locator>, hover <locator>, menu <locator>, drag <locator> to \
                        <locator>, hold <locator> over <locator>, type <locator> \"<text>\", key \
-                       <name>, touch <down|move|up|cancel> <locator>, move <x>,<y>, wheel <locator> <x>,<y>, step <duration> and still. A \
+                       <name>, nav <action>, pad <button> down|up, touch <down|move|up|cancel> <locator>, move <x>,<y>, wheel <locator> <x>,<y>, step <duration> and still. A \
                        point <x>,<y> may stand in place of a locator";
         let expected =
             |why: &str| ParseError(format!("'{line}' is not an action: {why}. {actions}"));
@@ -167,6 +196,8 @@ impl std::str::FromStr for Action {
                     "'{rest}' is not a key's name, with Cmd+, Ctrl+, Alt+ or Shift+ before it"
                 ))
             }),
+            "nav" => nav_line(rest).map_err(|why| expected(&why)),
+            "pad" => pad_line(rest).map_err(|why| expected(&why)),
             "move" => point(rest)
                 .map(Self::Move)
                 .ok_or_else(|| expected("move needs a point, as in move 400,300")),
@@ -192,6 +223,96 @@ impl std::str::FromStr for Action {
             ))),
         }
     }
+}
+
+/// The action of a `nav` line, from what follows `nav`, or why it is none.
+fn nav_line(rest: &str) -> Result<Action, String> {
+    nav_action(rest).map(Action::Nav).ok_or_else(|| {
+        format!(
+            "'{rest}' is not a navigation action: up, down, left, right, confirm, cancel, \
+             inspect, primary, next_group, previous_group, group <n>, scroll_up or scroll_down"
+        )
+    })
+}
+
+/// The action of a `pad` line, from what follows `pad`, or why it is none.
+fn pad_line(rest: &str) -> Result<Action, String> {
+    let (button, phase) = rest.rsplit_once(' ').unwrap_or((rest, ""));
+    let button = button.trim();
+    let button = pad_button(button).ok_or_else(|| {
+        format!(
+            "'{button}' is not a controller button: south, east, west, north, left_shoulder, \
+             right_shoulder, left_trigger, right_trigger, start, select, dpad_up, dpad_down, \
+             dpad_left, dpad_right, left_stick or right_stick"
+        )
+    })?;
+    match phase {
+        "down" => Ok(Action::Pad(PadEvent::Down(button))),
+        "up" => Ok(Action::Pad(PadEvent::Up(button))),
+        _ => Err("pad needs a button and then down or up".to_owned()),
+    }
+}
+
+/// The navigation action a name means, in any case: `up`, `down`, `left`, `right`, `confirm`,
+/// `cancel`, `inspect`, `primary`, `next_group`, `previous_group`, `group <n>` for n from 1,
+/// `scroll_up` or `scroll_down`.
+#[must_use]
+pub fn nav_action(name: &str) -> Option<Nav> {
+    let lower = name.trim().to_ascii_lowercase();
+    if let Some(number) = lower.strip_prefix("group ") {
+        return number
+            .trim()
+            .parse()
+            .ok()
+            .filter(|&n| n > 0)
+            .map(Nav::Group);
+    }
+    [
+        ("up", Nav::Up),
+        ("down", Nav::Down),
+        ("left", Nav::Left),
+        ("right", Nav::Right),
+        ("confirm", Nav::Confirm),
+        ("cancel", Nav::Cancel),
+        ("inspect", Nav::Inspect),
+        ("primary", Nav::Primary),
+        ("next_group", Nav::NextGroup),
+        ("previous_group", Nav::PreviousGroup),
+        ("scroll_up", Nav::ScrollUp),
+        ("scroll_down", Nav::ScrollDown),
+    ]
+    .into_iter()
+    .find(|(word, _)| *word == lower)
+    .map(|(_, nav)| nav)
+}
+
+/// The controller button a name means, in any case: `south`, `east`, `west`, `north`,
+/// `left_shoulder`, `right_shoulder`, `left_trigger`, `right_trigger`, `start`, `select`,
+/// `dpad_up`, `dpad_down`, `dpad_left`, `dpad_right`, `left_stick` or `right_stick`.
+#[must_use]
+pub fn pad_button(name: &str) -> Option<PadButton> {
+    let lower = name.to_ascii_lowercase();
+    [
+        ("south", PadButton::South),
+        ("east", PadButton::East),
+        ("west", PadButton::West),
+        ("north", PadButton::North),
+        ("left_shoulder", PadButton::LeftShoulder),
+        ("right_shoulder", PadButton::RightShoulder),
+        ("left_trigger", PadButton::LeftTrigger),
+        ("right_trigger", PadButton::RightTrigger),
+        ("start", PadButton::Start),
+        ("select", PadButton::Select),
+        ("dpad_up", PadButton::DPadUp),
+        ("dpad_down", PadButton::DPadDown),
+        ("dpad_left", PadButton::DPadLeft),
+        ("dpad_right", PadButton::DPadRight),
+        ("left_stick", PadButton::LeftStick),
+        ("right_stick", PadButton::RightStick),
+    ]
+    .into_iter()
+    .find(|(word, _)| *word == lower)
+    .map(|(_, button)| button)
 }
 
 /// The point `<x>,<y>` that `text` writes, in logical points, if it writes one rather than a

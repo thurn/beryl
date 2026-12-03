@@ -27,7 +27,8 @@ use kit_frame::frame::Wake;
 use kit_probe::agent::locate;
 use kit_scene::hit::uncovered;
 use kit_ui::input::{
-    Button, Key, KeyPhase, Modifiers, Pointer, PointerKind, PointerPhase, TextChange,
+    Button, Key, KeyPhase, Modifiers, NavEvent, NavPhase, Pointer, PointerKind, PointerPhase,
+    TextChange,
 };
 
 /// How many moves a drag makes between its press and its release.
@@ -267,6 +268,19 @@ impl Drive {
                         .push_back((at, Input::Device(DeviceInput::Key(key))));
                 }
             }
+            Action::Nav(action) => {
+                for phase in [NavPhase::Down, NavPhase::Up] {
+                    let nav = NavEvent {
+                        action: *action,
+                        phase,
+                    };
+                    self.pending
+                        .push_back((at, Input::Device(DeviceInput::Nav(nav))));
+                }
+            }
+            Action::Pad(event) => self
+                .pending
+                .push_back((at, Input::Device(DeviceInput::Pad(*event)))),
             Action::Move(point) => self.pointer(at, PointerPhase::Move, *point, Button::None),
             Action::Wheel(locator, by) => {
                 let point = point(locator)?;
