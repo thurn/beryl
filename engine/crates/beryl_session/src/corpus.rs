@@ -15,7 +15,6 @@ use std::path::Path;
 use std::time::SystemTime;
 
 use beryl_engine::CardTable;
-use beryl_protocol::prompt::MsgText;
 use flate2::Compression;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
@@ -127,7 +126,7 @@ impl fmt::Display for Failure {
 impl Failure {
     fn of(level: Level, e: SessionError) -> Failure {
         let reason = match e {
-            SessionError::BadReplay { reason } => MsgText(&reason).to_string(),
+            SessionError::BadReplay { reason } => crate::ai::english().format(&reason),
             e => e.to_string(),
         };
         Failure { level, reason }

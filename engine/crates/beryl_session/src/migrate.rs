@@ -443,7 +443,6 @@ pub fn breaks() -> Result<Vec<Break>, serde_json::Error> {
 
 #[cfg(test)]
 mod tests {
-    use beryl_protocol::prompt::MsgText;
     use serde_json::json;
 
     use crate::save::Chosen;
@@ -497,7 +496,7 @@ mod tests {
         let Err(SessionError::BadReplay { reason }) = upgrade(newer, &CARDS, &chain) else {
             panic!("a newer file upgraded");
         };
-        let reason = MsgText(&reason).to_string();
+        let reason = crate::ai::english().format(&reason);
         assert!(reason.contains("newer build"), "{reason}");
         let chain: [Step; 1] = [FORGETS_THE_VERSION];
         assert!(upgrade(json!({}), &CARDS, &chain).is_err());

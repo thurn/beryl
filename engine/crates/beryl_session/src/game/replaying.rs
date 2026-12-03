@@ -120,7 +120,7 @@ impl<'a> Checks<'a> {
         &self,
         file: &ReplayFile,
         turn: u16,
-        reason: String,
+        reason: Msg,
     ) -> Result<(ReplayFile, bool), SessionError> {
         let Some(from) = self
             .reached
@@ -128,20 +128,18 @@ impl<'a> Checks<'a> {
             .rev()
             .find(|c| c.elapsed_turns() <= turn)
         else {
-            return Err(SessionError::BadReplay {
-                reason: Msg::error_cause(reason),
-            });
+            return Err(SessionError::BadReplay { reason });
         };
         if from.outer.is_some() || from.elapsed.is_some() {
             let end = file.log.iter().position(|entry| {
                 matches!(entry, Entry::Checkpoint(checkpoint) if std::ptr::eq(checkpoint.as_ref(), *from))
-            }).ok_or_else(|| SessionError::BadReplay { reason: Msg::error_cause(reason.clone()) })?;
+            }).ok_or_else(|| SessionError::BadReplay { reason: reason.clone() })?;
             let mut prefix = file.clone();
             prefix.log.truncate(end + 1);
             journal::warn(
                 "replay",
                 "replayed to an earlier checkpoint",
-                json!({ "turn": from.turn, "reason": reason }),
+                json!({ "turn": from.turn, "reason": MsgText(&reason).to_string() }),
             );
             return Ok((prefix, true));
         }
@@ -157,7 +155,7 @@ impl<'a> Checks<'a> {
         journal::warn(
             "replay",
             "rebuilt the game from a turn's beginning",
-            json!({ "turn": from.turn, "reason": reason }),
+            json!({ "turn": from.turn, "reason": MsgText(&reason).to_string() }),
         );
         Ok((
             ReplayFile {
@@ -227,7 +225,7 @@ impl Game {
                 let (rebuilt, stop_at_checkpoint) = checks.rebuild(
                     file,
                     game.board.elapsed_turns(),
-                    MsgText(&reason).to_string(),
+                    reason,
                 )?;
                 game = Game::begin(cards, &rebuilt, session, budget)?;
                 game.replay_log(&rebuilt, &mut Checks::new(&rebuilt), stop_at_checkpoint)?;
