@@ -7,6 +7,11 @@ use beryl_client::app;
 use beryl_client::options::{Options, TOOLS, usage};
 
 fn main() -> ExitCode {
+    // First, so that the monitor never creates a window, an application or a Dock icon.
+    #[cfg(any(target_os = "macos", windows))]
+    if let Some(status) = crash_monitor() {
+        return status;
+    }
     app::telemetry::process_started();
     app::record_commit();
     // Before the crash reporter, whose hook telemetry installs when it starts and which calls
@@ -36,6 +41,10 @@ fn main() -> ExitCode {
         };
     }
     #[cfg(feature = "tools")]
+    if let Some(fault) = options.crash_test {
+        return app::telemetry::crash_test(&options, fault);
+    }
+    #[cfg(feature = "tools")]
     if let Some(folder) = &options.freeze_install {
         return match beryl_client::freeze_install::freeze(folder) {
             Ok(frozen) => {
@@ -53,6 +62,30 @@ fn main() -> ExitCode {
         }
         Err(error) => failed(&error),
     }
+}
+
+/// Runs the monitor of native crashes (`beryl_telemetry::minidump`) when the command line is
+/// `--crash-monitor <socket>`, which the app gives the copy of itself it starts at launch, and
+/// gives the status to exit with. `None` for any other command line.
+#[cfg(any(target_os = "macos", windows))]
+fn crash_monitor() -> Option<ExitCode> {
+    let mut arguments = std::env::args_os().skip(1);
+    if arguments.next()? != beryl_telemetry::minidump::MONITOR_FLAG {
+        return None;
+    }
+    let Some(socket) = arguments.next() else {
+        eprintln!("beryl: --crash-monitor needs a socket path");
+        return Some(ExitCode::from(2));
+    };
+    Some(
+        match beryl_telemetry::minidump::serve(std::path::Path::new(&socket)) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("beryl: {error}");
+                ExitCode::from(1)
+            }
+        },
+    )
 }
 
 /// Prints `error` and gives the status to exit with: `beryl_inspect`'s

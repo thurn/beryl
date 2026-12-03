@@ -31,6 +31,14 @@ ureq = { version = "3", default-features = false, features = ["native-tls"] }
 [target.'cfg(target_os = "android")'.dependencies]
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 
+# Native crashes on the desktop (`minidump`): `crash-handler` catches a fault, an abort or a stack
+# overflow in the app, and `minidumper` has a monitor process write the crashed app's minidump
+# over a local socket. They replace writing a signal and exception handler and a minidump writer
+# by hand. The phones report Rust panics only, so they link neither.
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+crash-handler = "0.8.1"
+minidumper = "0.11.0"
+
 # The processor's brand string and the memory size through `sysctlbyname`, in place of running
 # `sysctl` as a subprocess. The release already in Cargo.lock.
 [target.'cfg(target_os = "macos")'.dependencies]

@@ -17,6 +17,8 @@ mod freeze_install;
 mod journal;
 mod live;
 mod mana_in_response;
+#[cfg(target_os = "macos")]
+mod native_crash;
 mod playground;
 mod session;
 mod settings;

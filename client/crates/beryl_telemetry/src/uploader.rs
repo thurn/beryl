@@ -1,11 +1,13 @@
 //! How each kind of item is sent: the [`Sender`] trait, the table of one sender per kind, and
-//! the senders for `PostHog`, Sentry and the intake Worker.
+//! the senders for `PostHog`, Sentry and the intake Worker. Minidumps are sent by
+//! [`crate::minidump`]'s sender.
 
 use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 
 use crate::constants::{REQUEST_TIMEOUT, Urls, platform};
+use crate::minidump::Minidump;
 use crate::spool::{Item, Kind};
 
 /// What became of one attempt to send an item.
@@ -35,15 +37,14 @@ pub trait Sender: Send + Sync {
 pub struct Senders([Box<dyn Sender>; 5]);
 
 impl Senders {
-    /// The senders a build uses. Minidumps are held until a minidump sender is registered with
-    /// [`Senders::set`].
+    /// The senders a build uses.
     #[must_use]
     pub fn standard() -> Self {
         let http = agent();
         Self([
             Box::new(Analytics(http.clone())),
             Box::new(Envelope(http.clone())),
-            Box::new(Unsent),
+            Box::new(Minidump(http.clone())),
             Box::new(Replay(http.clone())),
             Box::new(Bundle(http)),
         ])
@@ -97,15 +98,6 @@ pub fn outcome(answer: Result<ureq::http::Response<ureq::Body>, ureq::Error>) ->
                 .map(Duration::from_secs),
         },
         _ => Outcome::Rejected { status },
-    }
-}
-
-/// Holds every item: the kind's sender is registered by a later part of the app.
-struct Unsent;
-
-impl Sender for Unsent {
-    fn send(&self, _: &Item, _: &Urls) -> Outcome {
-        Outcome::Hold
     }
 }
 

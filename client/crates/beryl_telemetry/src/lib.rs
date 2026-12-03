@@ -2,7 +2,8 @@
 //! downloads: crash reports to Sentry, analytics events to `PostHog`, and replays and bug reports to
 //! the intake Worker.
 //!
-//! Crash reports for Rust panics are made by [`crash`].
+//! Crash reports for Rust panics are made by [`crash`], and minidumps of native crashes on the
+//! desktop by [`minidump`].
 //!
 //! Everything goes through the spool ([`spool`]), a folder of items waiting to be sent, and one
 //! uploader thread named `telemetry` that sends them. Nothing is written or sent that the
@@ -21,6 +22,7 @@ pub mod event;
 pub mod facts;
 pub mod identity;
 pub mod journal;
+pub mod minidump;
 pub mod receipt;
 pub mod spool;
 pub mod state;
@@ -139,23 +141,7 @@ impl Telemetry {
     /// [`Telemetry::start`], with a clock, senders or caps of the caller's own.
     #[must_use]
     pub fn start_with(data: PathBuf, consent: Consent, urls: Urls, options: Options) -> Self {
-        let match_tenths = State::load(&data).match_tenths;
-        let inner = Arc::new(Inner {
-            spool: Spool::new(&data, options.caps).with_journal(Arc::clone(&options.journal)),
-            data,
-            consent: LiveConsent::new(consent),
-            install_id: Mutex::new(None),
-            urls,
-            facts: Mutex::new(Facts::machine()),
-            match_tenths: AtomicU64::new(match_tenths),
-            clock: options.clock,
-            senders: options.senders,
-            journal: options.journal,
-            crash_count: Mutex::new(()),
-            pending: Mutex::new(Pending::default()),
-            signal: Mutex::new(Signal::default()),
-            wake: Condvar::new(),
-        });
+        let inner = Inner::new(data, consent, urls, options);
         inner.apply_identity(consent);
         let thread = Arc::clone(&inner);
         let started = std::thread::Builder::new()
@@ -169,6 +155,12 @@ impl Telemetry {
             );
         }
         Self { inner }
+    }
+
+    /// The common properties events carry now.
+    #[must_use]
+    pub fn facts(&self) -> Facts {
+        lock(&self.inner.facts).clone()
     }
 
     /// The data folder the spool is in.
@@ -365,6 +357,28 @@ struct Backoff {
 }
 
 impl Inner {
+    /// The shared state of a spool over the data folder `data`, with no uploader and no install
+    /// id yet.
+    fn new(data: PathBuf, consent: Consent, urls: Urls, options: Options) -> Arc<Self> {
+        let match_tenths = State::load(&data).match_tenths;
+        Arc::new(Self {
+            spool: Spool::new(&data, options.caps).with_journal(Arc::clone(&options.journal)),
+            data,
+            consent: LiveConsent::new(consent),
+            install_id: Mutex::new(None),
+            urls,
+            facts: Mutex::new(Facts::machine()),
+            match_tenths: AtomicU64::new(match_tenths),
+            clock: options.clock,
+            senders: options.senders,
+            journal: options.journal,
+            crash_count: Mutex::new(()),
+            pending: Mutex::new(Pending::default()),
+            signal: Mutex::new(Signal::default()),
+            wake: Condvar::new(),
+        })
+    }
+
     /// Makes or reads the install id while either switch is on, and deletes it when both are
     /// off.
     fn apply_identity(&self, consent: Consent) {

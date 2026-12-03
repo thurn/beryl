@@ -1,0 +1,300 @@
+//! The two halves of native crash capture on macOS and Windows: the crash handler the app
+//! attaches ([`Watch`]), and the monitor process that writes the dump ([`serve`]).
+
+use std::fs::File;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use crash_handler::{CrashEventResult, CrashHandler, make_crash_event};
+use minidumper::{Client, LoopAction, MinidumpBinary, Server, ServerHandler, SocketName};
+use serde_json::json;
+
+use super::{CONNECT_DEADLINE, MONITOR_FLAG, MonitorState, STATE_MESSAGE, socket_path};
+use crate::journal::{self, Journal, Level};
+use crate::spool::Kind;
+use crate::{Inner, Options, Telemetry, destination_on, lock};
+
+/// How long the app waits for the monitor it started to accept its connection.
+const CONNECT_WAIT: Duration = Duration::from_secs(5);
+
+/// How often the monitor checks that its app is still there.
+const WATCH_INTERVAL: Duration = Duration::from_millis(500);
+
+/// The app's side: the crash handler and its connection to the monitor. Dropping it detaches
+/// the handler and closes the connection, after which the monitor exits.
+pub struct Watch {
+    // Fields drop in this order: the handler detaches before the connection closes.
+    _handler: CrashHandler,
+    client: Arc<Client>,
+    /// Held so that the monitor is not reaped early; it exits by itself.
+    _monitor: Child,
+    journal: Journal,
+}
+
+impl Watch {
+    /// Tells the monitor what a dump written now carries and whether it may be written, after
+    /// the consent, the install id or the common properties changed.
+    pub fn update(&self, telemetry: &Telemetry) {
+        if let Err(error) = send(&self.client, &telemetry.monitor_state()) {
+            (self.journal)(
+                Level::Warn,
+                "the crash monitor could not be told of a change",
+                json!({ "error": error }),
+            );
+        }
+    }
+}
+
+impl Telemetry {
+    /// Starts the monitor from `executable`, which must handle
+    /// [`MONITOR_FLAG`](super::MONITOR_FLAG) first thing in `main`, and attaches a crash
+    /// handler that has the monitor write the app's minidump when it faults. `None` when the
+    /// consent forbids writing minidumps, when they have no destination, and when the monitor
+    /// cannot be started or reached, which is journaled: the app then runs without.
+    #[must_use]
+    pub fn watch_native_crashes(&self, executable: &Path) -> Option<Watch> {
+        let inner = &*self.inner;
+        if !inner.consent.get().may_write(Kind::Minidump)
+            || !destination_on(&inner.urls, Kind::Minidump)
+        {
+            return None;
+        }
+        match start(
+            executable,
+            &self.monitor_state(),
+            Arc::clone(&inner.journal),
+        ) {
+            Ok(watch) => Some(watch),
+            Err(error) => {
+                (inner.journal)(
+                    Level::Warn,
+                    "the crash monitor did not start, so native crashes are not reported this run",
+                    json!({ "error": error }),
+                );
+                None
+            }
+        }
+    }
+}
+
+fn start(executable: &Path, state: &MonitorState, journal: Journal) -> Result<Watch, String> {
+    let socket = socket_path();
+    let mut monitor = Command::new(executable)
+        .arg(MONITOR_FLAG)
+        .arg(&socket)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .spawn()
+        .map_err(|error| format!("the monitor could not be started: {error}"))?;
+    let connected = connect(&socket, &mut monitor).and_then(|client| {
+        let client = Arc::new(client);
+        send(&client, state)?;
+        let handler = attach(Arc::clone(&client))?;
+        Ok((handler, client))
+    });
+    match connected {
+        Ok((handler, client)) => Ok(Watch {
+            _handler: handler,
+            client,
+            _monitor: monitor,
+            journal,
+        }),
+        Err(error) => {
+            let _ = monitor.kill();
+            let _ = monitor.wait();
+            Err(error)
+        }
+    }
+}
+
+/// Connects to the monitor at `socket`, waiting up to [`CONNECT_WAIT`] for it to listen.
+fn connect(socket: &Path, monitor: &mut Child) -> Result<Client, String> {
+    let started = Instant::now();
+    loop {
+        match Client::with_name(SocketName::Path(socket)) {
+            Ok(client) => return Ok(client),
+            Err(error) => {
+                if let Ok(Some(status)) = monitor.try_wait() {
+                    return Err(format!(
+                        "the monitor exited ({status}) before it was reached"
+                    ));
+                }
+                if started.elapsed() > CONNECT_WAIT {
+                    return Err(format!("the monitor could not be reached: {error}"));
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+    }
+}
+
+fn send(client: &Client, state: &MonitorState) -> Result<(), String> {
+    let message = serde_json::to_vec(state).map_err(|error| error.to_string())?;
+    client
+        .send_message(STATE_MESSAGE, message)
+        .map_err(|error| error.to_string())
+}
+
+/// Attaches the crash handler: on a fault, an abort or a stack overflow it asks the monitor for
+/// a dump, then lets the process end as it would have.
+fn attach(client: Arc<Client>) -> Result<CrashHandler, String> {
+    #[expect(
+        unsafe_code,
+        reason = "the callback runs in a crashed process; it only talks to the monitor"
+    )]
+    let event = unsafe {
+        make_crash_event(move |context: &crash_handler::CrashContext| {
+            // On macOS the dump request travels by a Mach port and the messages by the socket,
+            // unsynchronized: the ping makes the monitor read the latest state first.
+            let _ = client.ping();
+            CrashEventResult::Handled(client.request_dump(context).is_ok())
+        })
+    };
+    CrashHandler::attach(event).map_err(|error| format!("the crash handler: {error}"))
+}
+
+/// Runs the monitor on `socket` until the app's dump is written, the app's connection closes,
+/// or no app has connected within [`CONNECT_DEADLINE`]. `main` calls it when started with
+/// [`MONITOR_FLAG`](super::MONITOR_FLAG).
+///
+/// # Errors
+///
+/// When the socket cannot be listened on or the server's loop fails.
+pub fn serve(socket: &Path) -> Result<(), String> {
+    let mut server = Server::with_name(SocketName::Path(socket))
+        .map_err(|error| format!("the crash monitor could not listen: {error}"))?;
+    let shutdown = Arc::new(AtomicBool::new(false));
+    let monitor = Monitor {
+        ready: Arc::new(AtomicBool::new(false)),
+        state: Mutex::new(None),
+        journal: journal::stderr(),
+    };
+    let ready = Arc::clone(&monitor.ready);
+    let stop = Arc::clone(&shutdown);
+    std::thread::spawn(move || watchdog(&ready, &stop));
+    let ran = server.run(Box::new(monitor), &shutdown, None);
+    let _ = std::fs::remove_file(socket);
+    ran.map_err(|error| format!("the crash monitor failed: {error}"))
+}
+
+/// Stops the monitor when no app has sent its state within [`CONNECT_DEADLINE`], and on macOS
+/// when the app that started it has gone, which the server's loop does not notice when the
+/// app's dump could not be written.
+fn watchdog(ready: &AtomicBool, stop: &AtomicBool) {
+    let started = Instant::now();
+    #[cfg(unix)]
+    let parent = std::os::unix::process::parent_id();
+    loop {
+        std::thread::sleep(WATCH_INTERVAL);
+        let late = !ready.load(Ordering::Acquire) && started.elapsed() >= CONNECT_DEADLINE;
+        #[cfg(unix)]
+        let orphaned = std::os::unix::process::parent_id() != parent;
+        #[cfg(not(unix))]
+        let orphaned = false;
+        if late || orphaned {
+            stop.store(true, Ordering::Release);
+            return;
+        }
+    }
+}
+
+/// The monitor's handler: the app's latest state, and a spool to write the dump to.
+struct Monitor {
+    /// Whether the app has sent its state, after which its disconnection ends the monitor.
+    ready: Arc<AtomicBool>,
+    state: Mutex<Option<(MonitorState, Arc<Inner>)>>,
+    journal: Journal,
+}
+
+impl Monitor {
+    /// The file a dump is written to before it becomes an item.
+    fn dump_path(state: &MonitorState) -> PathBuf {
+        state
+            .data
+            .join("telemetry")
+            .join(format!("minidump-{}.dmp", std::process::id()))
+    }
+}
+
+impl ServerHandler for Monitor {
+    fn create_minidump_file(&self) -> Result<(File, PathBuf), std::io::Error> {
+        let held = lock(&self.state);
+        let Some((state, _)) = held.as_ref() else {
+            return Err(std::io::Error::other("the app sent no state"));
+        };
+        let path = Self::dump_path(state);
+        if let Some(folder) = path.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        Ok((File::create(&path)?, path))
+    }
+
+    fn on_minidump_created(&self, result: Result<MinidumpBinary, minidumper::Error>) -> LoopAction {
+        let held = lock(&self.state);
+        let written = match result {
+            Ok(binary) => {
+                let bytes = binary
+                    .contents
+                    .map_or_else(|| std::fs::read(&binary.path), Ok);
+                drop(binary.file);
+                let _ = std::fs::remove_file(&binary.path);
+                bytes.map_err(|error| error.to_string())
+            }
+            Err(error) => Err(error.to_string()),
+        };
+        match (written, held.as_ref()) {
+            (Ok(bytes), Some((state, inner))) => {
+                inner.spool_crash(Kind::Minidump, &state.headers, &bytes);
+            }
+            (Err(error), _) => (self.journal)(
+                Level::Warn,
+                "the crashed app's minidump could not be written",
+                json!({ "error": error }),
+            ),
+            (Ok(_), None) => {}
+        }
+        // The app is ending: there is nothing left to watch.
+        LoopAction::Exit
+    }
+
+    fn on_message(&self, kind: u32, buffer: Vec<u8>) {
+        if kind != STATE_MESSAGE {
+            return;
+        }
+        let Ok(state) = serde_json::from_slice::<MonitorState>(&buffer) else {
+            (self.journal)(
+                Level::Warn,
+                "the crash monitor received a state it could not read",
+                serde_json::Value::Null,
+            );
+            return;
+        };
+        let mut held = lock(&self.state);
+        let inner = match held.take() {
+            Some((old, inner)) if old.data == state.data && old.sentry_dsn == state.sentry_dsn => {
+                inner.consent.set(state.consent());
+                inner
+            }
+            _ => {
+                let options = Options {
+                    journal: Arc::clone(&self.journal),
+                    ..Options::default()
+                };
+                Inner::new(state.data.clone(), state.consent(), state.urls(), options)
+            }
+        };
+        *held = Some((state, inner));
+        self.ready.store(true, Ordering::Release);
+    }
+
+    fn on_client_disconnected(&self, clients: usize) -> LoopAction {
+        if clients == 0 && self.ready.load(Ordering::Acquire) {
+            LoopAction::Exit
+        } else {
+            LoopAction::Continue
+        }
+    }
+}

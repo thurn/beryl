@@ -6,6 +6,8 @@ pub mod app;
 pub mod audio;
 pub mod bugs;
 pub mod cards;
+#[cfg(feature = "tools")]
+pub mod crash_test;
 mod data;
 pub mod ffi;
 pub mod field;

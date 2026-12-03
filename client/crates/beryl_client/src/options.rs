@@ -115,6 +115,10 @@ pub struct Options {
     pub graphics: Option<Graphics>,
     /// The measurement's verdict at startup, in place of the one it measures (`--probe`).
     pub probe: Option<Verdict>,
+    /// Crash on purpose, as this says, once the monitor of native crashes has started
+    /// (`--crash-test`).
+    #[cfg(feature = "tools")]
+    pub crash_test: Option<crate::crash_test::Fault>,
     /// Where card images the cache lacks download from (`--images`, or else `BERYL_IMAGES`):
     /// Scryfall unless a tools build names a stub server or nowhere.
     pub images: ImageOrigin,
@@ -133,8 +137,8 @@ pub const WINDOWLESS_SCALE: u8 = if cfg!(target_os = "macos") { 2 } else { 1 };
 
 /// Whether this build has the options only a debug build has (`--fixture`, `--replay`,
 /// `--pause-at`, `--drive`, `--watch`, `--load`, `--slow-gpu`, `--fixed-hz`, `--agent`, `--opponent`, `--deck`, `--seed`,
-/// `--search-class`, `--offer`, `--tier`, `--probe` and `--images`, and the `BERYL_IMAGES`
-/// environment variable).
+/// `--search-class`, `--offer`, `--tier`, `--probe`, `--images` and `--crash-test`, and the
+/// `BERYL_IMAGES` and `BERYL_SENTRY_DSN` environment variables).
 pub const TOOLS: bool = cfg!(feature = "tools");
 
 impl Options {
@@ -169,6 +173,8 @@ impl Options {
             graphics: None,
             probe: None,
             images: ImageOrigin::Live,
+            #[cfg(feature = "tools")]
+            crash_test: None,
         };
         let mut images = None;
         let mut rest = arguments.iter();
@@ -211,6 +217,10 @@ impl Options {
                 }
                 "--probe" if tools => options.probe = Some(verdict(&value()?)?),
                 "--images" if tools => images = Some(value()?),
+                #[cfg(feature = "tools")]
+                "--crash-test" if tools => {
+                    options.crash_test = Some(crate::crash_test::Fault::parse(&value()?)?);
+                }
                 "--for" => {
                     let text = value()?;
                     options.run_for = Some(match text.parse::<u64>() {
@@ -343,6 +353,9 @@ pub fn usage(tools: bool) -> String {
         );
         lines.push(
             "                                                   (or BERYL_IMAGES; nowhere draws no scans)",
+        );
+        lines.push(
+            "  --crash-test null|abort|stack-overflow           crash once native crashes are watched",
         );
     }
     lines.join("\n")

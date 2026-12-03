@@ -122,11 +122,14 @@ fn authority(url: &str) -> Option<&str> {
     Some(rest.split('/').next().unwrap_or(rest))
 }
 
-/// A Sentry DSN taken apart: where envelopes go and the key that authorizes them.
+/// A Sentry DSN taken apart: where envelopes and minidumps go and the key that authorizes them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Dsn {
     /// `scheme://host[:port][/path]/api/<project>/envelope/`.
     pub envelope_url: String,
+    /// `scheme://host[:port][/path]/api/<project>/minidump/?sentry_key=<key>`: the minidump
+    /// endpoint takes its key in the query, since its body is a form.
+    pub minidump_url: String,
     /// The DSN's public key.
     pub key: String,
 }
@@ -145,6 +148,9 @@ impl Dsn {
         }
         Some(Self {
             envelope_url: format!("{scheme}://{host_and_path}/api/{project}/envelope/"),
+            minidump_url: format!(
+                "{scheme}://{host_and_path}/api/{project}/minidump/?sentry_key={key}"
+            ),
             key: key.to_owned(),
         })
     }
@@ -178,6 +184,10 @@ mod tests {
             "https://o1.ingest.sentry.io/api/42/envelope/"
         );
         assert_eq!(dsn.key, "abc");
+        assert_eq!(
+            dsn.minidump_url,
+            "https://o1.ingest.sentry.io/api/42/minidump/?sentry_key=abc"
+        );
         let dsn = Dsn::parse("http://k@127.0.0.1:9000/sub/1").unwrap();
         assert_eq!(
             dsn.envelope_url,

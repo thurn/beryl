@@ -6,7 +6,10 @@
 //!
 //! Starting telemetry also starts the crash reporter (`beryl_telemetry::crash`) when crash
 //! reports have a destination. Its panic hook runs before the journal's, which `main` and, on a
-//! phone, `log_errors_in` install earlier, and then calls it.
+//! phone, `log_errors_in` install earlier, and then calls it. A desktop run also starts the
+//! monitor of native crashes (`beryl_telemetry::minidump`), when "Collect crash reports" is on or
+//! the Analytics prompt has not been answered: `main` handles the monitor's flag. A yes given
+//! during the run takes effect for native crashes at the next start.
 //!
 //! It also sends the events of the app's start: `app_started` after the first frame shown,
 //! `consent_answered` when the Analytics prompt is answered "Yes", `tier_chosen` from the
@@ -53,6 +56,13 @@ const CHANNEL: &str = match option_env!("BERYL_CHANNEL") {
     Some(channel) => channel,
     None => "development",
 };
+
+/// The crash handler and its monitor process, which exist only on the desktop: the phones report
+/// Rust panics only.
+#[cfg(any(target_os = "macos", windows))]
+type Native = beryl_telemetry::minidump::Watch;
+#[cfg(not(any(target_os = "macos", windows)))]
+type Native = ();
 
 /// When the process started, as near as the app can tell: the first call of
 /// [`process_started`].
@@ -191,6 +201,8 @@ pub struct Hooks {
     telemetry: Option<Telemetry>,
     /// Held, never read: panics are reported while it lives.
     _reporter: Option<Reporter>,
+    /// The native crash handler, on a desktop run.
+    native: Option<Native>,
     consent: Consent,
     told: bool,
     /// Whether the run before this one ended cleanly, read at start.
@@ -214,6 +226,7 @@ impl Hooks {
         Self {
             telemetry: None,
             _reporter: None,
+            native: None,
             consent: Consent::default(),
             told: false,
             last_run_clean: true,
@@ -278,9 +291,42 @@ impl Hooks {
         if options.agent.is_some() || options.replay.is_some() || options.table.is_some() {
             return Self::off();
         }
-        match beryl_shell::Dirs::for_installed_app(beryl_shell::Profile::current()) {
-            Some(dirs) => Self::start(dirs.data, settings, Urls::from_constants()),
-            None => Self::off(),
+        let Some(dirs) = beryl_shell::Dirs::for_installed_app(beryl_shell::Profile::current())
+        else {
+            return Self::off();
+        };
+        let mut hooks = Self::start(dirs.data, settings, urls());
+        hooks.watch_native_crashes();
+        hooks
+    }
+
+    /// Starts the monitor of native crashes and attaches the crash handler, before the window
+    /// is created. The executable is started again as the monitor, which only `main` handles,
+    /// so only the desktop app's run calls this.
+    #[cfg(any(target_os = "macos", windows))]
+    fn watch_native_crashes(&mut self) {
+        let Some(telemetry) = &self.telemetry else {
+            return;
+        };
+        match std::env::current_exe() {
+            Ok(executable) => self.native = telemetry.watch_native_crashes(&executable),
+            Err(error) => beryl_session::journal::warn(
+                "telemetry",
+                "the app's executable could not be found, so native crashes are not reported",
+                serde_json::json!({ "error": error.to_string() }),
+            ),
+        }
+    }
+
+    #[cfg(not(any(target_os = "macos", windows)))]
+    fn watch_native_crashes(&mut self) {}
+
+    /// Tells the monitor of native crashes what changed: the consent, the install id or the
+    /// common properties.
+    fn update_native(&self) {
+        #[cfg(any(target_os = "macos", windows))]
+        if let (Some(native), Some(telemetry)) = (&self.native, &self.telemetry) {
+            native.update(telemetry);
         }
     }
 
@@ -342,6 +388,7 @@ impl Hooks {
             if answered_yes {
                 telemetry.record(&Event::ConsentAnswered);
             }
+            self.update_native();
         }
     }
 
@@ -412,6 +459,7 @@ impl Hooks {
                 tier: tiered.tier.clone(),
             });
         }
+        self.update_native();
     }
 
     /// A frame was drawn in `tier`: sends `app_started` after the first frame shown, and
@@ -535,6 +583,35 @@ impl Hooks {
             eprintln!("beryl: the telemetry marker could not be changed: {error}");
         }
     }
+}
+
+/// Where a desktop run sends: the build's destinations, except that a tools build takes the
+/// Sentry DSN from `BERYL_SENTRY_DSN` when it is set, so that a test can point crash reports at
+/// its stub server.
+fn urls() -> Urls {
+    #[cfg_attr(
+        not(feature = "tools"),
+        expect(unused_mut, reason = "only tools builds change it")
+    )]
+    let mut urls = Urls::from_constants();
+    #[cfg(feature = "tools")]
+    if let Some(dsn) = std::env::var_os("BERYL_SENTRY_DSN") {
+        urls.sentry_dsn = dsn.to_string_lossy().into_owned();
+    }
+    urls
+}
+
+/// Runs `--crash-test`: starts telemetry as a desktop run does, which starts the monitor of
+/// native crashes, then faults as `fault` says, so a test sees a minidump reach the spool.
+#[cfg(feature = "tools")]
+pub fn crash_test(options: &Options, fault: crate::crash_test::Fault) -> std::process::ExitCode {
+    let (settings, _, _) = super::saved::player_settings(options);
+    let hooks = Hooks::for_run(options, settings.as_ref());
+    if hooks.native.is_none() {
+        eprintln!("beryl: --crash-test: the monitor of native crashes did not start");
+        return std::process::ExitCode::from(1);
+    }
+    crate::crash_test::fault(fault)
 }
 
 /// The word the frame log and the events use for `tier`.
