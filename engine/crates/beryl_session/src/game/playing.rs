@@ -280,10 +280,10 @@ impl Game {
         match turn.step() {
             TurnStep::DeclareAttackers => attacker,
             TurnStep::DeclareBlockers => {
-                !self.any_blocking()
-                    && !(attacker
-                        && self.table.can(Capability::Ninjutsu)
-                        && self.board.offers_from_hand(d))
+                let ninjutsu = attacker
+                    && self.table.can(Capability::Ninjutsu)
+                    && self.board.offers_from_hand(d);
+                !self.any_blocking() && !ninjutsu
             }
             _ => false,
         }

@@ -186,12 +186,6 @@ const EQUIVALENT: &[(&str, &str, &str, &str)] = &[
     ),
     (
         "Kaito, Bane of Nightmares",
-        "ability 0, cost",
-        "drop part 0",
-        "revealing the card from your hand changes no game state, and no card in the pool reacts to a card being revealed",
-    ),
-    (
-        "Kaito, Bane of Nightmares",
         "ability 1, modification",
         "1 SetSubtypeWord(SubtypeWord(Ninja))",
         "setting his type to creature already drops his Kaito subtype, so adding Ninja and replacing his subtypes with Ninja leave him a Ninja only",
