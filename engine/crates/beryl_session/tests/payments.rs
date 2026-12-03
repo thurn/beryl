@@ -32,6 +32,7 @@ use beryl_session::script::Mark;
 use play::{Play, card, cards};
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn returning_a_permanent_cost_uses_an_on_table_picker_for_either_seat() {
     use beryl_card::{
         Ability, CardDef, CastingOption, CostPart, Face, Filter, ManaCost, Subtype, SubtypeWord,
