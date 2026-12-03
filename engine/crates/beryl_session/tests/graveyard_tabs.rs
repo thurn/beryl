@@ -10,6 +10,7 @@ use beryl_engine::TurnStep;
 use beryl_scenario::{P0, P1, Scenario};
 use beryl_session::prompt::{ButtonId, Lies, PromptView, Purpose, ShapeBody};
 use beryl_session::protocol::{Candidate, Side, ZoneName};
+use beryl_session::script::{Mark, Subject};
 
 use crate::play::Play;
 
@@ -51,6 +52,11 @@ fn either_graveyard_can_supply_a_target() {
     assert_eq!(tray, &play.view.players.opponent.graveyard);
     assert!(tray.contains(&their_creature));
     assert_eq!(blocked, &[their_land]);
+    // The land is marked blocked as well, so a click on it is refused, as one on a card an
+    // earlier pick rules out is.
+    assert!(decision.prompt.marks.iter().any(|marked| {
+        marked.mark == Mark::Blocked && marked.on == Subject::Object { slot: their_land }
+    }));
     assert_eq!(
         decision
             .prompt

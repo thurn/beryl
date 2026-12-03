@@ -179,6 +179,12 @@
       "do": ["press card \"Trinket Mage\"", "press card \"Tundra\""],
       "shows": "button \"Submit 2\""
     },
+    "A card the pick cannot take is blocked": {
+      "recording": "reveal-by-type",
+      "at": "end",
+      "do": ["press card \"Trinket Mage\"", "press card \"Tundra\""],
+      "shows": "card \"Swamp\" library.yours interactive blocked"
+    },
     "The Revealed Cards between reveals": {
       "recording": "malevolent-rumble/takes-a-permanent",
       "seat": "opponent",

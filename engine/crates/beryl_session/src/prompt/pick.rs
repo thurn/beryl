@@ -611,10 +611,11 @@ impl Objects {
         let open = self.most == 1 || self.picked.len() < usize::from(self.most);
         let tray = (self.tabs.as_ref()).map_or(self.tray.as_slice(), Tabs::cards);
         let hand = view.from.is_some_and(|lies| lies.zone == ZoneName::Hand);
-        let ineligible = tray
+        let ineligible: Vec<_> = tray
             .iter()
             .copied()
-            .filter(|&slot| (hand || self.tabs.is_some()) && !self.eligible.contains(&card(slot)));
+            .filter(|&slot| (hand || self.tabs.is_some()) && !self.eligible.contains(&card(slot)))
+            .collect();
         let mut blocked: Vec<_> = self.blocked_by_picks(self.matched_types()).collect();
         view.marks = (self.eligible.iter())
             .filter_map(|&on| {
@@ -637,6 +638,12 @@ impl Objects {
                 Some(Marked { on, mark })
             })
             .collect();
+        // A card the pick cannot take is marked blocked too, so a click on it is refused the
+        // same way as a click on a card an earlier pick rules out.
+        view.marks.extend(ineligible.iter().map(|&slot| Marked {
+            on: Subject::Object { slot },
+            mark: Mark::Blocked,
+        }));
         view.buttons = if asking.is_some() {
             vec![
                 button(ButtonId::Confirm, OWN_TARGET.confirm.text, true, false),

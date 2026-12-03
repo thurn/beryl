@@ -18,7 +18,7 @@ use beryl_session::protocol::ObjectId;
 use beryl_session::protocol::{Candidate, Kind, Side, ZoneName};
 use beryl_session::replay::Entry;
 use beryl_session::save::Kind as SavedKind;
-use beryl_session::script::Mark;
+use beryl_session::script::{Mark, Subject};
 use beryl_session::{StartGame, StopsSetting};
 use play::{Play, cards};
 
@@ -314,10 +314,16 @@ fn a_look_at_a_hand_opens_with_its_one_card_picked() {
     assert_eq!(picked, &[play::card(counterspell)]);
     assert_eq!(
         prompt.marks,
-        [Marked {
-            on: play::card(counterspell),
-            mark: Mark::Selected,
-        }]
+        [
+            Marked {
+                on: play::card(counterspell),
+                mark: Mark::Selected,
+            },
+            Marked {
+                on: Subject::Object { slot: plains },
+                mark: Mark::Blocked,
+            },
+        ]
     );
     assert!(
         prompt
