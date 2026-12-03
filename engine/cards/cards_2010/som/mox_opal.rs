@@ -41,7 +41,7 @@ pub mod scenarios {
         Scenario::new("Mox Opal cannot be activated with only two artifacts")
             .battlefield(P0, &[MOX, Prop::Artifact])
             .actions(&[THEM.deciding(DecisionKind::Priority, 2)]),
-            // The second Opal is the third artifact and so could tap for mana, but the legend rule
+        // The second Opal is the third artifact and so could tap for mana, but the legend rule
         // is checked before anyone has priority: one Opal is put into the graveyard first,
         // leaving two artifacts and no metalcraft.
         Scenario::new("two Mox Opals meet the legend rule before either can tap")
@@ -55,5 +55,5 @@ pub mod scenarios {
                 ME.has(Zone::Graveyard, MOX, 1),
                 ME.tapped(MOX, 0),
             ]),
-];
+    ];
 }

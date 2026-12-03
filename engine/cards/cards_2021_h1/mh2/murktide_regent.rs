@@ -98,7 +98,7 @@ pub mod scenarios {
                 ME.counters(REGENT, CounterKind::PlusOne, 2),
                 ME.pt(REGENT, 5, 5),
             ]),
-            // Tormod's Crypt exiles its controller's own graveyard: the instant and the sorcery
+        // Tormod's Crypt exiles its controller's own graveyard: the instant and the sorcery
         // each trigger the Regent as they leave, and the land and the Crypt do not.
         Scenario::new("Murktide Regent grows for each instant and sorcery Tormod's Crypt exiles")
             .interaction(&[Card::TormodsCrypt])
@@ -108,8 +108,11 @@ pub mod scenarios {
                 ME.activates(Card::TormodsCrypt, 0),
                 ME.targets_player(ME),
                 Resolve,
+                ME.chooses(DecisionKind::TriggerOrder, REGENT),
+                Resolve,
+                Resolve,
                 ME.counters(REGENT, CounterKind::PlusOne, 2),
                 ME.pt(REGENT, 5, 5),
             ]),
-];
+    ];
 }

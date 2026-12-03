@@ -226,7 +226,7 @@ pub mod scenarios {
                 advance_to(3, TurnStep::Upkeep),
                 THEM.has_cards(Zone::Hand, 7),
             ]),
-            // The draw step's card is the first. Brainstorm draws the second, third and fourth, and
+        // The draw step's card is the first. Brainstorm draws the second, third and fourth, and
         // she turns over for the third only: a fourth draw does not turn her again.
         Scenario::new("Brainstorm after the draw step transforms her once, for the third card")
             .interaction(&[Card::Brainstorm])
@@ -245,5 +245,5 @@ pub mod scenarios {
                 ME.creature(SCHOLAR, false),
                 ME.has_loyalty(SCHOLAR, 2),
             ]),
-];
+    ];
 }

@@ -61,7 +61,7 @@ pub mod scenarios {
                 ME.controls(MONITOR, 1),
                 ME.has_cards(Zone::Hand, 2),
             ]),
-            // Trinisphere itself is one of the five artifacts, so affinity would make the spell
+        // Trinisphere itself is one of the five artifacts, so affinity would make the spell
         // cost {1}{U}, and Trinisphere raises the total to three.
         Scenario::new("Thought Monitor with four artifacts under Trinisphere costs three")
             .interaction(&[Card::Trinisphere])
@@ -88,5 +88,5 @@ pub mod scenarios {
                 Resolve,
                 ME.controls(MONITOR, 1),
             ]),
-];
+    ];
 }

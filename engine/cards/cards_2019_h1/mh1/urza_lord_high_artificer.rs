@@ -118,7 +118,7 @@ pub mod scenarios {
                 ME.plays(Card::Island),
                 ME.controls(Card::Island, 1),
             ]),
-            // The Drum has tapped for Urza's ability, so it is tapped and has nothing left for its
+        // The Drum has tapped for Urza's ability, so it is tapped and has nothing left for its
         // own: of the two mana the pair could make, only Urza's blue is there.
         Scenario::new("Urza taps a Springleaf Drum for blue and the Drum cannot tap for itself")
             .interaction(&[Card::SpringleafDrum])
@@ -129,5 +129,5 @@ pub mod scenarios {
                 ME.tapped(URZA, 0),
                 ME.mana(ManaColor::Blue, 1),
             ]),
-];
+    ];
 }

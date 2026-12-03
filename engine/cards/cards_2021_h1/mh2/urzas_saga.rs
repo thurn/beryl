@@ -177,7 +177,7 @@ pub mod scenarios {
                 ME.controls(Card::ThoughtMonitor, 0),
                 ME.has(Zone::Graveyard, SAGA, 1),
             ]),
-            // Blood Moon makes the Saga a Mountain with none of its chapter abilities. A Saga with
+        // Blood Moon makes the Saga a Mountain with none of its chapter abilities. A Saga with
         // no chapter abilities is not sacrificed however many lore counters it has, so the
         // three counters leave it on the battlefield.
         Scenario::new("Urza's Saga under Blood Moon is a Mountain and is not sacrificed")
@@ -253,5 +253,5 @@ pub mod scenarios {
                 ME.controls(Card::MoxOpal, 0),
                 ME.has(Zone::Graveyard, SAGA, 1),
             ]),
-];
+    ];
 }

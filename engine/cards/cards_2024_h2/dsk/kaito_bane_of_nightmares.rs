@@ -253,7 +253,7 @@ pub mod scenarios {
                 THEM.tapped(Prop::Vanilla, 1),
                 THEM.counters(Prop::Vanilla, CounterKind::Stun, 1),
             ]),
-            // Hexproof applies on his controller's turn, so the opponent's Bolt may choose only
+        // Hexproof applies on his controller's turn, so the opponent's Bolt may choose only
         // the two players.
         Scenario::new("is hexproof on his controller's turn")
             .interaction(&[Card::LightningBolt])
@@ -301,5 +301,5 @@ pub mod scenarios {
                 ME.has(Zone::Hand, Card::Plains, 1),
                 ME.has_cards(Zone::Hand, 1),
             ]),
-];
+    ];
 }

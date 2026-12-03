@@ -122,7 +122,7 @@ pub mod scenarios {
             .graveyard(P0, &[Prop::Instant])
             .graveyard(P1, &[Prop::Sorcery])
             .actions(&[ME.casts(GOYF), Resolve, ME.pt(GOYF, 1, 2)]),
-            // Nethergoyf counts the instant of its controller's graveyard only. Tarmogoyf counts
+        // Nethergoyf counts the instant of its controller's graveyard only. Tarmogoyf counts
         // every graveyard: the instant, the sorcery and the creature.
         Scenario::new("Nethergoyf and Tarmogoyf each count their own graveyards")
             .interaction(&[Card::Tarmogoyf])
@@ -130,5 +130,5 @@ pub mod scenarios {
             .graveyard(P0, &[Prop::Instant])
             .graveyard(P1, &[Prop::Sorcery, Prop::Flier])
             .actions(&[ME.pt(GOYF, 1, 2), ME.pt(Card::Tarmogoyf, 3, 4)]),
-];
+    ];
 }
