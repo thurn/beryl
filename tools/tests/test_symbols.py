@@ -20,7 +20,7 @@ HAVE: secrets.Secrets = secrets.fake(
 class Fake:
     def __init__(self, replies: dict[str, symbols.Result] | None = None) -> None:
         self.calls: list[tuple[list[str], dict[str, str]]] = []
-        self.replies = replies or {}
+        self.replies: dict[str, symbols.Result] = replies or {}
 
     def __call__(
         self, command: Sequence[str], env: Mapping[str, str]
