@@ -3,9 +3,13 @@ written with them, which both oracle exporters find a land's mana ability by."""
 
 from __future__ import annotations
 
+import re
 from typing import cast
 
 Json = dict[str, object]
+
+# A card's reference to itself in Oracle text, as "this land": XMage writes the card's name.
+SELF_REFERENCE: re.Pattern[str] = re.compile(r" [Tt]his \w+")
 
 # Beryl's colors of mana as XMage's mana symbols.
 SYMBOLS: dict[str, str] = {
@@ -50,5 +54,7 @@ def priced_mana_text(abilities: list[Json], paragraphs: list[str]) -> str | None
         return None
     for p in paragraphs:
         if ": Add " in p:
-            return p.rstrip(".")
+            # XMage writes a card's reference to itself ("this land") as the card's name, so
+            # the text that selects the ability stops before it.
+            return SELF_REFERENCE.split(p, maxsplit=1)[0].rstrip(".")
     return None

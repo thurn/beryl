@@ -11,6 +11,7 @@ import pytest
 from beryl_tools import (
     card_store,
     deps,
+    mana_symbols,
     oracles,
     oracle_exports,
     xmage,
@@ -1395,3 +1396,16 @@ def test_shared_scenario_is_unsupported() -> None:
     faces = xmage_java.Faces.load(card_store.STORE)
     export = xmage_export.export_one(entry, 1, faces, XMAGE_CARDS)
     assert export.unsupported == "no oracle plays a shared library"
+
+
+def test_priced_mana_text_stops_before_a_reference_to_the_card_itself() -> None:
+    # XMage writes "this land" as the card's name, so the selecting text ends before it.
+    ability: dict[str, object] = {"kind": "Mana", "produces": {"amount": 0}}
+    text = mana_symbols.priced_mana_text(
+        [ability],
+        [
+            "{T}: Add {C}. If a card is exiled with this land, add {C}{C} instead.",
+            "{T}: Return the exiled card to its owner's hand.",
+        ],
+    )
+    assert text == "{T}: Add {C}. If a card is exiled with"
