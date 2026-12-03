@@ -428,7 +428,10 @@ impl Client {
             Act::Answer(answer) => self.send_answer(answer),
             Act::AskX(source, row) => {
                 self.show_ask(game_manual::manual::ask::Ask::ability_x(
-                    source, row, target,
+                    source,
+                    row,
+                    target,
+                    self.words(),
                 ));
             }
             Act::Leave => self.leave_table(),

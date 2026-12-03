@@ -12,6 +12,7 @@
 //! (`ui/src/table/TableLog.tsx`), which is the game's `LogPanel` with the table's lines.
 
 use crate::features::log::Message as LogMessage;
+use beryl_messages::Msg;
 use beryl_protocol::protocol::{LogLine, TableAction};
 use game_table::words::Words;
 use glam::Vec2;
@@ -22,9 +23,6 @@ use kit_base::{data::flat::ManualLog, geometry::Rect};
 use kit_frame::frame::Role;
 use kit_ui::element::{Align, Anchor, Element, Overflow, column, holder, row, text};
 use kit_ui::widgets::{button, icon_button, icons};
-
-/// The panel's name and its heading's words.
-pub const TITLE: &str = "Log";
 
 /// The action a line's Undo sends.
 #[must_use]
@@ -61,7 +59,12 @@ pub fn log(
     if lines.is_empty() {
         return None;
     }
-    let name = if open { "Hide log" } else { "Show log" };
+    let name = words.format(&if open {
+        Msg::table_log_hide()
+    } else {
+        Msg::table_log_show()
+    });
+    let title = words.format(&Msg::table_log_title());
     let toggle = |button: Element| button.selected(open).on_press(LogMessage::Toggle);
     let lines = || {
         let mut list = column()
@@ -79,7 +82,7 @@ pub fn log(
     };
     let panel = |width: f32| {
         column()
-            .name(TITLE)
+            .name(&title)
             .width(width)
             .gap(space::S)
             .padding(space::M)
@@ -93,7 +96,7 @@ pub fn log(
             toggle: corner,
             panel: area,
         } => {
-            let mut button = toggle(icon_button(icons::LOG, name));
+            let mut button = toggle(icon_button(icons::LOG, &name));
             button.anchor = Some(Anchor::Point(Vec2::new(corner.x, corner.y), Vec2::ZERO));
             let open = open.then(|| {
                 let mut shown = panel(metrics.width).child(lines());
@@ -104,7 +107,7 @@ pub fn log(
         }
     };
     let corner = Anchor::Point(Vec2::new(rect.x + rect.width, rect.y), Vec2::X);
-    let heading = toggle(icon_button(icons::LOG, name));
+    let heading = toggle(icon_button(icons::LOG, &name));
     if !open {
         let mut folded = heading;
         folded.anchor = Some(corner);
@@ -118,7 +121,7 @@ pub fn log(
 /// One line of the log: its number, who, what, and its controls, highlighted as the web's
 /// `[data-blocks-undo]` line is (`ui/src/screens/styles/table.css`) if it `blocks` an undo.
 fn line(line: &LogLine, blocks: bool, words: &Words) -> Element {
-    let words = format!("{} {} {}", line.n, line.by, words.format(&line.text));
+    let said = format!("{} {} {}", line.n, line.by, words.format(&line.text));
     let ink = if blocks {
         color::TEXT
     } else if line.struck {
@@ -129,19 +132,23 @@ fn line(line: &LogLine, blocks: bool, words: &Words) -> Element {
         color::TEXT_DIM
     };
     let undoable = line.undoable || !line.blocked_by.is_empty();
-    let rewind_label = commands::command("table.rewind").map_or("Rewind to here", |(_, c)| c.label);
+    let rewind_label = commands::command("table.rewind").map_or_else(
+        || words.format(&Msg::table_log_rewind()),
+        |(_, c)| c.label.to_owned(),
+    );
+    let undo_label = words.format(&Msg::table_log_undo());
     let controls = row()
         .name("controls")
         .gap(space::S)
         .wrap(true)
         .children(undoable.then(|| {
-            button("Undo")
-                .name("Undo")
+            button(&undo_label)
+                .name(&undo_label)
                 .on_press(LogMessage::Undo(line.n))
         }))
         .child(
-            button(rewind_label)
-                .name(rewind_label)
+            button(&rewind_label)
+                .name(&rewind_label)
                 .on_press(LogMessage::Rewind(line.n)),
         );
     let shown = column()
@@ -149,7 +156,7 @@ fn line(line: &LogLine, blocks: bool, words: &Words) -> Element {
         .gap(space::S)
         .align_items(Align::Start)
         .selected(blocks)
-        .child(text(&words).style(type_style::BODY).color(ink))
+        .child(text(&said).style(type_style::BODY).color(ink))
         .child(controls);
     if blocks {
         shown.background(BLOCKS_UNDO).radius(size::MENU_ROW_RADIUS)

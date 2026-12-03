@@ -1,6 +1,7 @@
 use super::State;
 use crate::manual::order;
 use beryl_protocol::{PlayerView, protocol::ObjectView};
+use game_table::words::Words;
 use kit_base::data::Card;
 use kit_ui::element::Element;
 use kit_ui::input::Size;
@@ -11,6 +12,7 @@ pub struct Inputs<'a> {
     pub window: Size,
     /// The card whose shape the tray's boxes take.
     pub card: Card,
+    pub words: &'a Words,
 }
 
 pub type ViewKey = (Size, Card, Vec<ObjectView>);
@@ -23,5 +25,6 @@ pub(super) fn render(state: &State, inputs: Inputs<'_>) -> Element {
         state.as_ref().expect("order tray is open"),
         inputs.view,
         (inputs.window, inputs.card),
+        inputs.words,
     )
 }

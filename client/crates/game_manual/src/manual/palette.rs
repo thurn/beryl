@@ -11,6 +11,7 @@
 //! (`filter.ts`).
 
 use crate::features::palette::Message as PaletteMessage;
+use beryl_messages::Msg;
 use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::{Side, ZoneName};
 use glam::Vec2;
@@ -18,6 +19,7 @@ use glam::Vec2;
 use super::commands;
 use super::menus::{self, Act};
 use super::{Context, Target};
+use game_table::words::Words;
 use kit_base::data::flat::Palette as PaletteMetrics;
 use kit_base::tokens::{color, size, space, type_style};
 use kit_frame::frame::Role;
@@ -26,7 +28,10 @@ use kit_ui::input::Size;
 use kit_ui::widgets::{Fields, field};
 
 /// The command list's field, by its name, which is also its placeholder.
-pub const FIELD: &str = "Search commands";
+#[must_use]
+pub fn field_name(words: &Words) -> String {
+    words.format(&Msg::table_palette_search())
+}
 
 /// The targets the command list offers commands for after the one it acts on, as the web's
 /// `commandListDefaults` (`ui/src/table/commands.ts`) lists them for the viewer.
@@ -42,7 +47,10 @@ const DEFAULTS: [Target; 4] = [
 pub const RESET: u16 = u16::MAX;
 
 /// What the list shows once the keys are reset (`setNotice` in `TablePalette`).
-pub const RESET_NOTICE: &str = "Shortcuts reset.";
+#[must_use]
+pub fn reset_notice(words: &Words) -> String {
+    words.format(&Msg::table_palette_reset_notice())
+}
 
 /// One row of the command list: the command (an index of `COMMANDS`, or `RESET`), what it acts
 /// on, its label, its group, its key written for the platform and, for a row acting on
@@ -51,10 +59,10 @@ pub const RESET_NOTICE: &str = "Shortcuts reset.";
 pub struct Row {
     pub command: u16,
     pub target: Target,
-    pub label: &'static str,
-    pub group: &'static str,
+    pub label: String,
+    pub group: String,
     pub key: Option<String>,
-    pub detail: Option<&'static str>,
+    pub detail: Option<String>,
 }
 
 /// The open command list: what it acts on, every row it offers, the row the keys highlight
@@ -78,11 +86,17 @@ impl Palette {
     /// The command list acting on `target` at `view`, with what the client knows (`context`),
     /// and with the row that resets the keys at its top if `settings`.
     #[must_use]
-    pub fn open(target: Target, view: &PlayerView, context: &Context, settings: bool) -> Self {
+    pub fn open(
+        target: Target,
+        view: &PlayerView,
+        context: &Context,
+        settings: bool,
+        words: &Words,
+    ) -> Self {
         Self {
             target,
             title: menus::title(target, view),
-            rows: rows(target, view, context, settings),
+            rows: rows(target, view, context, settings, words),
             highlight: 0,
             query: String::new(),
             settings,
@@ -92,20 +106,20 @@ impl Palette {
     }
 
     /// Builds the rows again, as the keys they show have changed, keeping the highlight.
-    pub fn refresh(&mut self, view: &PlayerView, context: &Context) {
-        self.rows = rows(self.target, view, context, self.settings);
+    pub fn refresh(&mut self, view: &PlayerView, context: &Context, words: &Words) {
+        self.rows = rows(self.target, view, context, self.settings, words);
     }
 
     /// The rows `query` matches, in the order the list shows them (`matching`).
     #[must_use]
-    pub fn matched(&self, query: &str) -> Vec<&Row> {
-        let grouped = matching(query, &self.rows);
+    pub fn matched(&self, query: &str, words: &Words) -> Vec<&Row> {
+        let grouped = matching(query, &self.rows, words);
         // The list groups its rows under their headings, in the order each group first comes,
         // and the keys move through the rows as they are shown.
         let mut groups: Vec<&str> = Vec::new();
         for row in &grouped {
-            if !groups.contains(&row.group) {
-                groups.push(row.group);
+            if !groups.contains(&row.group.as_str()) {
+                groups.push(&row.group);
             }
         }
         groups
@@ -124,9 +138,9 @@ impl Palette {
         }
     }
 
-    /// Moves the highlight one row down, or up if not `down`, going round at the ends.
-    pub fn move_highlight(&mut self, down: bool) {
-        let count = self.matched(&self.query).len();
+    /// Moves the highlight one row down, or up if not `down`, going round the `count` rows the
+    /// query matches.
+    pub fn move_highlight(&mut self, down: bool, count: usize) {
         if count == 0 {
             return;
         }
@@ -143,14 +157,20 @@ impl Palette {
 /// kind, each command once, leaving out the list's own command and those the client cannot
 /// give yet (`TableCommands.list` with `#supports`).
 #[must_use]
-pub fn rows(target: Target, view: &PlayerView, context: &Context, settings: bool) -> Vec<Row> {
+pub fn rows(
+    target: Target,
+    view: &PlayerView,
+    context: &Context,
+    settings: bool,
+    words: &Words,
+) -> Vec<Row> {
     let mut rows: Vec<Row> = Vec::new();
     if settings {
         rows.push(Row {
             command: RESET,
             target: Target::Table,
-            label: "Reset shortcuts",
-            group: "Shortcuts",
+            label: words.format(&Msg::table_palette_reset()),
+            group: words.format(&Msg::table_palette_shortcuts()),
             key: None,
             detail: None,
         });
@@ -171,10 +191,10 @@ pub fn rows(target: Target, view: &PlayerView, context: &Context, settings: bool
             rows.push(Row {
                 command: entry.index,
                 target: each,
-                label: command.label,
-                group: command.group,
+                label: command.label.to_owned(),
+                group: command.group.to_owned(),
                 key: context.key(command),
-                detail: (at > 0).then(|| detail(each)).flatten(),
+                detail: (at > 0).then(|| detail(each, words)).flatten(),
             });
         }
     }
@@ -182,33 +202,34 @@ pub fn rows(target: Target, view: &PlayerView, context: &Context, settings: bool
 }
 
 /// What a row acting on a default target says it acts on (`detail` in `TablePalette`).
-fn detail(target: Target) -> Option<&'static str> {
-    match target {
-        Target::Life(_) => Some("You"),
-        Target::Pile(_, ZoneName::Library) => Some("Your library"),
-        Target::Hand(_) => Some("Your hand"),
-        _ => None,
-    }
+fn detail(target: Target, words: &Words) -> Option<String> {
+    let message = match target {
+        Target::Life(_) => Msg::table_palette_you(),
+        Target::Pile(_, ZoneName::Library) => Msg::table_palette_your_library(),
+        Target::Hand(_) => Msg::table_palette_your_hand(),
+        _ => return None,
+    };
+    Some(words.format(&message))
 }
 
 /// The rows whose label holds every word of `query`, those where some word starts a word of
 /// the label first, each kept in its order (`match` in `ui/src/table/filter.ts`).
 #[must_use]
-pub fn matching<'a>(query: &str, rows: &'a [Row]) -> Vec<&'a Row> {
-    let query = query.to_lowercase();
-    let words: Vec<&str> = query.split_whitespace().collect();
-    if words.is_empty() {
+pub fn matching<'a>(query: &str, rows: &'a [Row], words: &Words) -> Vec<&'a Row> {
+    let query = words.lower(query);
+    let terms: Vec<&str> = query.split_whitespace().collect();
+    if terms.is_empty() {
         return rows.iter().collect();
     }
     let mut prefixes = Vec::new();
     let mut substrings = Vec::new();
     for row in rows {
-        let label = row.label.to_lowercase();
-        if !words.iter().all(|word| label.contains(word)) {
+        let label = words.lower(&row.label);
+        if !terms.iter().all(|term| label.contains(term)) {
             continue;
         }
         let prefix = (label.split(|c: char| !c.is_alphanumeric()))
-            .any(|label_word| words.iter().any(|word| label_word.starts_with(word)));
+            .any(|label_word| terms.iter().any(|term| label_word.starts_with(term)));
         if prefix {
             prefixes.push(row);
         } else {
@@ -223,25 +244,32 @@ pub fn matching<'a>(query: &str, rows: &'a [Row]) -> Vec<&'a Row> {
 /// field, with what it acts on beside it, then the matching rows under their groups' headings,
 /// the highlighted one drawn as a menu's active row, and the keys that work in it.
 #[must_use]
-pub fn panel(palette: &Palette, fields: &Fields, window: Size, metrics: PaletteMetrics) -> Element {
-    let mut state = fields.get(FIELD);
-    FIELD.clone_into(&mut state.placeholder);
+pub fn panel(
+    palette: &Palette,
+    fields: &Fields,
+    window: Size,
+    metrics: PaletteMetrics,
+    words: &Words,
+) -> Element {
+    let field_name = field_name(words);
+    let mut state = fields.get(&field_name);
+    field_name.clone_into(&mut state.placeholder);
     let query = state.text.clone();
     let header = row()
         .name("header")
         .gap(space::M)
         .align_items(Align::Center)
-        .child(field(FIELD, &state).grow(1.0))
+        .child(field(&field_name, &state).grow(1.0))
         .child(text(&palette.title).name("acting").color(color::TEXT_DIM));
-    let matched = palette.matched(&query);
+    let matched = palette.matched(&query, words);
     let mut results: Vec<Element> = Vec::new();
     let mut group = None;
     for (at, row_view) in matched.iter().enumerate() {
-        if group != Some(row_view.group) {
-            group = Some(row_view.group);
+        if group != Some(row_view.group.as_str()) {
+            group = Some(&row_view.group);
             if !row_view.group.is_empty() {
                 results.push(
-                    text(row_view.group)
+                    text(&row_view.group)
                         .style(type_style::MENU_HINT)
                         .color(color::TEXT_FAINT),
                 );
@@ -249,17 +277,17 @@ pub fn panel(palette: &Palette, fields: &Fields, window: Size, metrics: PaletteM
         }
         let at_u16 = u16::try_from(at).unwrap_or(u16::MAX);
         results.push(list_row(
-            row_view.label,
-            (row_view.detail, row_view.key.as_deref()),
+            &row_view.label,
+            (row_view.detail.as_deref(), row_view.key.as_deref()),
             at == palette.highlight,
             PaletteMessage::Choose(at_u16),
         ));
     }
     if matched.is_empty() {
-        results.push(text("No matching commands").color(color::TEXT_DIM));
+        results.push(text(&words.format(&Msg::table_palette_no_match())).color(color::TEXT_DIM));
     }
     let capture = palette.capturing.then(|| {
-        kit_ui::widgets::button("Press a key · Esc cancels")
+        kit_ui::widgets::button(&words.format(&Msg::table_palette_capture()))
             .name("capture")
             .on_press(PaletteMessage::CancelCapture)
     });
@@ -272,8 +300,13 @@ pub fn panel(palette: &Palette, fields: &Fields, window: Size, metrics: PaletteM
         .children(results);
     list.role = Role::List;
     let hints = row().name("hints").gap(space::L).children(
-        ["Enter run", "Option+Enter bind a key", "Esc close"].map(|hint| {
-            text(hint)
+        [
+            Msg::table_palette_hint_run(),
+            Msg::table_palette_hint_bind(),
+            Msg::table_palette_hint_close(),
+        ]
+        .map(|hint| {
+            text(&words.format(&hint))
                 .style(type_style::MENU_HINT)
                 .color(color::TEXT_DIM)
         }),

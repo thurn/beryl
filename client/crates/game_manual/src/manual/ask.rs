@@ -9,6 +9,7 @@
 //! the per-command starts and labels of `TableCommands.run` (`ui/src/table/TableMenu.tsx`).
 
 use crate::features::ask::Message as AskMessage;
+use beryl_messages::Msg;
 use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::table_action::{Adjustment, Flow};
 use beryl_protocol::protocol::{Answer, Side, TableAction, TableObjectRef, ZoneName};
@@ -19,6 +20,7 @@ use super::Target;
 use super::commands::{self, Asks, COMMANDS, Command, Values};
 use game_hud::hud::placement_scene::PlacementScene;
 use game_table::profiles::Profile;
+use game_table::words::Words;
 use kit_base::tokens::{color, size, space};
 use kit_ui::element::{Align, Anchor, Element, column, row};
 use kit_ui::input::Window;
@@ -142,9 +144,10 @@ impl Ask {
     /// The prompt for the command at `index` of `COMMANDS` acting on `target` at `view`, or
     /// `None` for a command that asks for nothing typed.
     #[must_use]
-    pub fn open(index: u16, target: Target, view: &PlayerView) -> Option<Self> {
+    pub fn open(index: u16, target: Target, view: &PlayerView, words: &Words) -> Option<Self> {
         let command = COMMANDS.get(usize::from(index))?;
         let label = command.label.trim_end_matches('…').to_owned();
+        let say = |message: Msg| words.format(&message);
         let ask = |kind, field: &str, start: String, stage, verb: &str| Self {
             command: index,
             target,
@@ -160,16 +163,19 @@ impl Ask {
                 max: 1_000_000,
                 current: None,
             };
-            return Some(ask(kind, "Sides", "6".to_owned(), Stage::Sides, ""));
+            return Some(ask(
+                kind,
+                &say(Msg::table_ask_sides()),
+                "6".to_owned(),
+                Stage::Sides,
+                "",
+            ));
         }
         Some(match command.asks {
             Asks::Text | Asks::TextAndNumber => {
                 let stack_until = command.id == STACK_UNTIL;
-                let field = if stack_until {
-                    "Card name or type"
-                } else {
-                    &label
-                };
+                let named = say(Msg::table_ask_card_name_or_type());
+                let field = if stack_until { &named } else { &label };
                 let stage = if command.asks == Asks::Text {
                     Stage::Only
                 } else {
@@ -178,11 +184,12 @@ impl Ask {
                 let start = note(command, target, view).unwrap_or_default();
                 ask(Kind::Text, field, start, stage, &label)
             }
-            Asks::Number => number(command, target, view, &label, index),
+            Asks::Number => number(command, target, view, (&label, index), words),
             Asks::Stats => {
                 let current = base_stats(target, view);
                 let start = format!("{}/{}", current.0, current.1);
-                ask(Kind::Stats { current }, &label, start, Stage::Only, "Set")
+                let verb = say(Msg::table_ask_set());
+                ask(Kind::Stats { current }, &label, start, Stage::Only, &verb)
             }
             Asks::None | Asks::Target | Asks::Token => return None,
         })
@@ -192,7 +199,7 @@ impl Ask {
     /// names, as the web's `activateAbility` asks it (`ui/src/table/abilities.ts`): any number
     /// from 0, starting at 0, confirmed as "Set X to 3".
     #[must_use]
-    pub fn ability_x(source: TableObjectRef, row: usize, target: Target) -> Self {
+    pub fn ability_x(source: TableObjectRef, row: usize, target: Target, words: &Words) -> Self {
         Self {
             command: commands::command("card.ability").map_or(u16::MAX, |(index, _)| index),
             target,
@@ -201,10 +208,10 @@ impl Ask {
                 max: 65_535,
                 current: None,
             },
-            field: "Choose X".to_owned(),
+            field: words.format(&Msg::table_ask_choose_x()),
             start: "0".to_owned(),
             stage: Stage::X { source, row },
-            verb: "Set X to".to_owned(),
+            verb: words.format(&Msg::table_ask_set_x_to()),
         }
     }
 
@@ -244,21 +251,27 @@ impl Ask {
     /// What the confirm button says for `text`: what will happen, or "Confirm" while the text
     /// is no value.
     #[must_use]
-    pub fn label(&self, text: &str) -> String {
+    pub fn label(&self, text: &str, words: &Words) -> String {
+        let say = |message: Msg| words.format(&message);
         let Some(entry) = self.read(text) else {
-            return "Confirm".to_owned();
+            return say(Msg::table_ask_confirm());
         };
         match (&self.stage, entry) {
-            (Stage::Sides | Stage::Text, _) => "Next".to_owned(),
-            (Stage::Dice { sides }, Entry::Number { value, .. }) => format!("Roll {value}d{sides}"),
+            (Stage::Sides | Stage::Text, _) => say(Msg::table_ask_next()),
+            (Stage::Dice { sides }, Entry::Number { value, .. }) => {
+                say(Msg::table_ask_roll(value.to_string(), sides.to_string()))
+            }
             (Stage::Count { text }, Entry::Number { value, .. }) => {
                 if self.stacks_until() {
-                    "Put cards on stack".to_owned()
+                    say(Msg::table_ask_put_on_stack())
                 } else {
-                    format!("Add {value} {text}")
+                    say(Msg::table_ask_add(value.to_string(), text.as_str()))
                 }
             }
-            (_, Entry::Stats(power, toughness)) => format!("Set {power}/{toughness}"),
+            (_, Entry::Stats(power, toughness)) => say(Msg::table_ask_set_stats(
+                power.to_string(),
+                toughness.to_string(),
+            )),
             (_, Entry::Number { value, .. }) => format!("{} {value}", self.verb),
             (_, Entry::Text(_)) => self.verb.clone(),
         }
@@ -292,7 +305,7 @@ impl Ask {
     /// the command makes with what was typed at `view`. `None` while the text is no value, or
     /// is empty where a text is needed first.
     #[must_use]
-    pub fn confirm(&self, text: &str, view: &PlayerView) -> Option<Confirmed> {
+    pub fn confirm(&self, text: &str, view: &PlayerView, words: &Words) -> Option<Confirmed> {
         let entry = self.read(text)?;
         if let (Stage::X { source, row }, Entry::Number { value, .. }) = (&self.stage, &entry) {
             return Some(Confirmed::Answer(Answer::ActivateAbility {
@@ -321,7 +334,8 @@ impl Ask {
                     max: 100,
                     current: None,
                 };
-                return Some(next(kind, "Dice", Stage::Dice { sides: value }, ""));
+                let field = words.format(&Msg::table_ask_dice());
+                return Some(next(kind, &field, Stage::Dice { sides: value }, ""));
             }
             (Stage::Text, Entry::Text(text)) => {
                 if text.trim().is_empty() {
@@ -333,8 +347,12 @@ impl Ask {
                     max: if stack_until { 65_535 } else { MAX_INT },
                     current: None,
                 };
-                let field = if stack_until { "Hits" } else { "Number" };
-                return Some(next(kind, field, Stage::Count { text }, ""));
+                let field = words.format(&if stack_until {
+                    Msg::table_ask_hits()
+                } else {
+                    Msg::table_ask_number()
+                });
+                return Some(next(kind, &field, Stage::Count { text }, ""));
             }
             (Stage::Dice { sides }, Entry::Number { value, .. }) => {
                 values.insert("number", (*sides).into());
@@ -399,7 +417,13 @@ fn look_flow(
 /// total starts at the current total and takes any integer; a mulligan starts at the hand's
 /// size and may be zero; a library command is bounded by the cards in the library; anything
 /// else starts at 1.
-fn number(command: &Command, target: Target, view: &PlayerView, label: &str, index: u16) -> Ask {
+fn number(
+    command: &Command,
+    target: Target,
+    view: &PlayerView,
+    (label, index): (&str, u16),
+    words: &Words,
+) -> Ask {
     let side = target.side().unwrap_or(Side::You);
     let life = matches!(target, Target::Life(_)).then(|| i64::from(player_life(view, side)));
     let hand = (view.table.as_ref()).map_or(7, |table| match side {
@@ -432,14 +456,14 @@ fn number(command: &Command, target: Target, view: &PlayerView, label: &str, ind
         count.clamp(1, 65_535)
     };
     let verb = match command.id {
-        "library.draw_cards" => "Draw",
-        "library.move_top_cards_to_graveyard" => "Mill",
-        _ => label,
+        "library.draw_cards" => words.format(&Msg::table_ask_draw()),
+        "library.move_top_cards_to_graveyard" => words.format(&Msg::table_ask_mill()),
+        _ => label.to_owned(),
     };
     let field = if command.id == "library.draw_cards" {
-        "Cards to draw"
+        words.format(&Msg::table_ask_cards_to_draw())
     } else {
-        label
+        label.to_owned()
     };
     Ask {
         command: index,
@@ -449,10 +473,10 @@ fn number(command: &Command, target: Target, view: &PlayerView, label: &str, ind
             max,
             current: life,
         },
-        field: field.to_owned(),
+        field,
         start: start.clamp(min, max).to_string(),
         stage: Stage::Only,
-        verb: verb.to_owned(),
+        verb,
     }
 }
 
@@ -510,21 +534,35 @@ fn relative(mut action: TableAction, by: i64) -> TableAction {
 
 /// The common counter names Add counter offers above its field, as the web's
 /// `counterSuggestions` (`ui/src/table/cardState.ts`): a press on one adds that counter.
-pub const COUNTER_SUGGESTIONS: [&str; 6] = [
-    "+1/+1",
-    "\u{2212}1/\u{2212}1",
-    "loyalty",
-    "charge",
-    "lore",
-    "stun",
-];
+fn counter_suggestions() -> [Msg; 6] {
+    [
+        Msg::table_counter_plus_one(),
+        Msg::table_counter_minus_one(),
+        Msg::table_counter_loyalty(),
+        Msg::table_counter_charge(),
+        Msg::table_counter_lore(),
+        Msg::table_counter_stun(),
+    ]
+}
 
-/// The common counter names of the ask prompt open for `ask`, if its command offers them: Add
-/// counter's, as the web's `TableMenu` gives the prompt `suggestions` for a named counter.
+/// Whether the ask prompt open for `ask` offers common counter names: Add counter's, as the
+/// web's `TableMenu` gives the prompt `suggestions` for a named counter.
 #[must_use]
-pub fn suggestions(ask: &Ask) -> Option<&'static [&'static str]> {
-    let command = COMMANDS.get(usize::from(ask.command))?;
-    (command.id == "counter.add_named").then_some(&COUNTER_SUGGESTIONS[..])
+pub fn offers_suggestions(ask: &Ask) -> bool {
+    COMMANDS
+        .get(usize::from(ask.command))
+        .is_some_and(|command| command.id == "counter.add_named")
+}
+
+/// The common counter names of the ask prompt open for `ask`, if its command offers them.
+#[must_use]
+pub fn suggestions(ask: &Ask, words: &Words) -> Option<Vec<String>> {
+    offers_suggestions(ask).then(|| {
+        counter_suggestions()
+            .iter()
+            .map(|name| words.format(name))
+            .collect()
+    })
 }
 
 /// Places the phone's ask prompt before its element is built or reused.
@@ -538,7 +576,7 @@ pub fn dock_anchor(
     Some(super::profiles::ask_anchor(
         bands,
         metrics,
-        suggestions(ask).is_some(),
+        offers_suggestions(ask),
         layout,
     ))
 }
@@ -554,6 +592,7 @@ pub fn dock(
     profile: Profile<'_>,
     anchor: Option<Anchor>,
     inset: f32,
+    words: &Words,
 ) -> Element {
     let state = fields.get(&ask.field);
     let text = &state.text;
@@ -567,13 +606,23 @@ pub fn dock(
         })
     };
     let input = field(&ask.field, &state);
-    let confirm = primary(&ask.label(text))
+    let confirm = primary(&ask.label(text, words))
         .name("confirm")
         .enabled(value.is_some())
         .on_press(AskMessage::Confirm);
-    let cancel = button("Cancel").name("close").on_press(AskMessage::Close);
-    let minus = step(-1, "−", "Less");
-    let plus = step(1, "+", "More");
+    let cancel = button(&words.format(&Msg::table_cancel()))
+        .name("close")
+        .on_press(AskMessage::Close);
+    let minus = step(
+        -1,
+        &words.format(&Msg::table_ask_minus()),
+        &words.format(&Msg::table_ask_less()),
+    );
+    let plus = step(
+        1,
+        &words.format(&Msg::table_ask_plus()),
+        &words.format(&Msg::table_ask_more()),
+    );
     let panel = column()
         .name("ask")
         .holds_focus()
@@ -586,7 +635,7 @@ pub fn dock(
             [minus, plus],
             input,
             [cancel, confirm],
-            suggestions(ask),
+            suggestions(ask, words).as_deref(),
             (banded.0, banded.1, anchor),
         );
     }
@@ -600,7 +649,7 @@ pub fn dock(
         .child(confirm);
     // The common counter names stand in a row of small buttons above the field, as the web's
     // `.table-ask-suggestions` does.
-    let common = suggestions(ask).map(|names| {
+    let common = suggestions(ask, words).map(|names| {
         row()
             .name("Common counters")
             .gap(space::S)

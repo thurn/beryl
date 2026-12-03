@@ -8,10 +8,12 @@
 //! with the tray's own timing, as the pile viewer's cards move.
 
 use crate::features::library_order::Message as LibraryOrderMessage;
+use beryl_messages::Msg;
 use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::table_action::{Destination, Position, Zone};
 use beryl_protocol::protocol::{ObjectId, Side, TableAction};
 use beryl_protocol::script::Subject;
+use game_table::words::Words;
 use kit_base::data::Card;
 
 use super::commands::{move_cards, seat};
@@ -22,9 +24,6 @@ use kit_ui::element::{Element, Overflow, row};
 use kit_ui::input::Size;
 use kit_ui::widgets::screen::overlay;
 use kit_ui::widgets::{button, primary};
-
-/// The tray's title.
-pub const TITLE: &str = "Order Cards";
 
 /// The cards being ordered onto `side`'s library, the top card first, and the one the arrow
 /// keys move.
@@ -92,7 +91,12 @@ impl LibraryOrder {
 /// The tray over a window of `window`'s size: its title, the cards in a row with the
 /// highlighted one marked, Done and Cancel.
 #[must_use]
-pub fn tray(order: &LibraryOrder, view: &PlayerView, (window, shape): (Size, Card)) -> Element {
+pub fn tray(
+    order: &LibraryOrder,
+    view: &PlayerView,
+    (window, shape): (Size, Card),
+    words: &Words,
+) -> Element {
     let boxes = order
         .cards
         .iter()
@@ -109,13 +113,14 @@ pub fn tray(order: &LibraryOrder, view: &PlayerView, (window, shape): (Size, Car
     let cards = tray_grid("cards", boxes, window)
         .max_height(tray_height(window))
         .overflow(Overflow::ScrollY);
-    let done = primary("Done")
+    let done = primary(&words.format(&Msg::table_done()))
         .name("done")
         .on_press(LibraryOrderMessage::Done);
-    let cancel = button("Cancel")
+    let cancel = button(&words.format(&Msg::table_cancel()))
         .name("close")
         .on_press(LibraryOrderMessage::Close);
-    overlay(window, (TITLE, None), None, cards, vec![done, cancel])
+    let title = words.format(&Msg::table_order_title());
+    overlay(window, (&title, None), None, cards, vec![done, cancel])
 }
 
 /// Manual prompt trays share the choice overlay's width, including its header and buttons.

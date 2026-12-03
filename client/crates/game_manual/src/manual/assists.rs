@@ -18,6 +18,7 @@
 //!   placed, and Cancel leaves the cards where they were.
 
 use crate::features::proposals::Message as ProposalsMessage;
+use beryl_messages::Msg;
 use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::{
     Answer, LabelView, ObjectId, PileName, ProposalView, Side, TablePrompt, TargetRef, ZoneName,
@@ -43,9 +44,6 @@ use kit_ui::widgets::screen::overlay;
 use kit_ui::widgets::start_panel::{checkbox, small};
 use kit_ui::widgets::{button, primary};
 
-/// The proposal panel's name.
-pub const PROPOSALS: &str = "Proposals";
-
 /// The proposals, with a checkbox per change and Apply for each proposal. Like the web's
 /// compact footer, the open review needs its own space so players can still use the cards.
 #[must_use]
@@ -59,8 +57,10 @@ pub fn proposals(
     words: &Words,
 ) -> Option<Element> {
     let first = proposals.first()?.id;
+    let say = |message: Msg| words.format(&message);
+    let heading = say(Msg::table_proposals());
     let mut panel = column()
-        .name(PROPOSALS)
+        .name(&heading)
         .gap(space::M)
         .padding(space::M)
         .background(color::PANEL)
@@ -79,14 +79,15 @@ pub fn proposals(
     let rect = slot.rect;
     let target = profile.data().checks.target_points;
     let open = opened == Some(first);
+    let hide = say(Msg::table_proposals_hide());
     let name = if open {
-        "Hide proposals"
+        hide.clone()
     } else {
-        "Show proposals"
+        say(Msg::table_proposals_show())
     };
-    let mut toggle = small(button(PROPOSALS))
+    let mut toggle = small(button(&heading))
         .min_height(target)
-        .name(name)
+        .name(&name)
         .selected(open)
         .on_press(ProposalsMessage::Toggle((!open).then_some(first)));
     toggle.style.padding = [0.0, space::M, 0.0, space::M];
@@ -127,8 +128,8 @@ pub fn proposals(
         .width(metrics.log.width.min(rect.width))
         .max_height(safe.height - 2.0 * space::M)
         .child(
-            small(button("Hide proposals"))
-                .name(name)
+            small(button(&hide))
+                .name(&name)
                 .min_height(target)
                 .on_press(ProposalsMessage::Toggle(None)),
         )
@@ -192,17 +193,20 @@ pub fn proposal_bounds(
 fn proposal(proposal: &ProposalView, target: Option<f32>, words: &Words) -> Element {
     let &ProposalView { id, revision, .. } = proposal;
     let lines = proposal.lines.iter().map(|line| {
-        let whose = match line.whose {
-            Side::You => "yours",
-            Side::Opponent => "theirs",
-        };
+        let whose = words.format(&match line.whose {
+            Side::You => Msg::table_yours(),
+            Side::Opponent => Msg::table_theirs(),
+        });
         let press = ProposalsMessage::Line {
             id,
             line: line.id,
             on: !line.on,
         };
-        let mut control =
-            checkbox(&format!("{} · {whose}", words.format(&line.text)), line.on).on_press(press);
+        let mut control = checkbox(
+            &words.format(&Msg::table_proposal_line(words.format(&line.text), whose)),
+            line.on,
+        )
+        .on_press(press);
         if target.is_some() {
             control.children[0].style.shrink = 0.0;
             control.children[1].style.min_width = Some(0.0);
@@ -210,8 +214,9 @@ fn proposal(proposal: &ProposalView, target: Option<f32>, words: &Words) -> Elem
         }
         touch(control, target)
     });
-    let apply = touch(small(primary("Apply")), target)
-        .name("Apply")
+    let apply_label = words.format(&Msg::table_proposals_apply());
+    let apply = touch(small(primary(&apply_label)), target)
+        .name(&apply_label)
         .align_self(Align::Start)
         .enabled(proposal.lines.iter().any(|line| line.on))
         .on_press(ProposalsMessage::Apply { id, revision });
@@ -250,14 +255,20 @@ pub fn labels(
                 if !battlefield || !cards {
                     continue;
                 }
-                (Subject::Object { slot }, format!("labels {}", slot.0))
+                (
+                    Subject::Object { slot },
+                    words.format(&Msg::table_labels_card(slot.0.to_string())),
+                )
             }
             TargetRef::Player { player } => {
                 let whose = match player {
-                    Side::You => "your",
-                    Side::Opponent => "opponent's",
+                    Side::You => words.format(&Msg::table_your()),
+                    Side::Opponent => words.possessive("opponent", '\''),
                 };
-                (Subject::Player { player }, format!("{whose} life labels"))
+                (
+                    Subject::Player { player },
+                    words.format(&Msg::table_labels_life(whose)),
+                )
             }
             TargetRef::Ability { .. } => continue,
         };
@@ -303,7 +314,7 @@ fn touch(element: Element, target: Option<f32>) -> Element {
 /// sort: the cards not yet placed in a row, then a row for each pile with its name, and Done
 /// and Cancel.
 #[must_use]
-pub fn sort_tray(view: &PlayerView, window: Size, shape: Card) -> Option<Element> {
+pub fn sort_tray(view: &PlayerView, window: Size, shape: Card, words: &Words) -> Option<Element> {
     let Some(TablePrompt::Sort {
         title,
         cards,
@@ -330,13 +341,13 @@ pub fn sort_tray(view: &PlayerView, window: Size, shape: Card) -> Option<Element
             window,
         ));
     for (pile, cards) in piles.iter().zip(placed) {
-        let name = pile_name(*pile);
+        let name = words.format(&pile_name(*pile));
         body = body.child(
             column()
-                .name(name)
+                .name(&name)
                 .gap(space::S)
                 .align_items(Align::Center)
-                .child(text(name).style(type_style::BODY).color(color::TEXT_DIM))
+                .child(text(&name).style(type_style::BODY).color(color::TEXT_DIM))
                 .child(super::order::tray_grid(
                     "cards",
                     cards.iter().copied().map(card).collect(),
@@ -345,11 +356,11 @@ pub fn sort_tray(view: &PlayerView, window: Size, shape: Card) -> Option<Element
         );
     }
     let ready = placed.iter().map(Vec::len).sum::<usize>() == cards.len();
-    let done = primary("Done")
+    let done = primary(&words.format(&Msg::table_done()))
         .name("done")
         .enabled(ready)
         .on_press(TableMessage::SortDone);
-    let cancel = button("Cancel")
+    let cancel = button(&words.format(&Msg::table_cancel()))
         .name("close")
         .on_press(TableMessage::SortCancel);
     Some(overlay(
@@ -362,11 +373,11 @@ pub fn sort_tray(view: &PlayerView, window: Size, shape: Card) -> Option<Element
 }
 
 /// The words a sorting tray shows over a pile, as the web's tray labels them.
-fn pile_name(pile: PileName) -> &'static str {
+fn pile_name(pile: PileName) -> Msg {
     match pile {
-        PileName::Top => "Top",
-        PileName::Bottom => "Bottom",
-        PileName::Graveyard => "Graveyard",
+        PileName::Top => Msg::table_pile_top(),
+        PileName::Bottom => Msg::table_pile_bottom(),
+        PileName::Graveyard => Msg::table_pile_graveyard(),
     }
 }
 

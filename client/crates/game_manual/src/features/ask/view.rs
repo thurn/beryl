@@ -1,6 +1,6 @@
 use super::State;
 use crate::manual::ask;
-use game_table::{profiles::Profile, table::Window};
+use game_table::{profiles::Profile, table::Window, words::Words};
 use kit_base::data::profiles::ProfileData;
 use kit_ui::element::Element;
 use kit_ui::{
@@ -15,6 +15,7 @@ pub struct Inputs<'a> {
     pub profile: Profile<'a>,
     pub anchor: Option<Anchor>,
     pub inset: f32,
+    pub words: &'a Words,
 }
 
 pub type ViewKey = (Window, ProfileData, FieldState, Option<Anchor>, f32);
@@ -37,5 +38,6 @@ pub(super) fn render(state: &State, inputs: Inputs<'_>) -> Element {
         inputs.profile,
         inputs.anchor,
         inputs.inset,
+        inputs.words,
     )
 }

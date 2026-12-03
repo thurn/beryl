@@ -7,6 +7,7 @@
 //! row, and the back row's lands and other permanents. Several cards dropped on the top of a
 //! library open the order tray instead (`super::order`).
 
+use beryl_messages::Msg;
 use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::table_action::{self as table, Position, Row, Selection, Zone};
 use beryl_protocol::protocol::{
@@ -17,6 +18,7 @@ use glam::Vec2;
 
 use super::commands::{move_cards, seat};
 use game_table::table::{DropZone, Place};
+use game_table::words::Words;
 use kit_base::data::flat::DropTarget;
 use kit_base::tokens::{color, ratio, type_style};
 use kit_frame::frame::{Frame, Resolved, Role, StateBits};
@@ -411,7 +413,7 @@ fn object(view: &PlayerView, slot: ObjectId) -> Option<&ObjectView> {
 /// metal line round a faint glow, and over a library its two halves, Top and Bottom, the one
 /// under the pointer lit. The pointer goes through it.
 #[must_use]
-pub fn target(to: &Destination, metrics: DropTarget) -> Element {
+pub fn target(to: &Destination, metrics: DropTarget, words: &Words) -> Element {
     let mut outline = column()
         .name(TARGET)
         .width(to.rect.width)
@@ -439,6 +441,9 @@ pub fn target(to: &Destination, metrics: DropTarget) -> Element {
             .child(text(label).style(type_style::BODY).color(ink))
     };
     outline
-        .child(half("Top", end == End::Top))
-        .child(half("Bottom", end == End::Bottom))
+        .child(half(&words.format(&Msg::table_drop_top()), end == End::Top))
+        .child(half(
+            &words.format(&Msg::table_drop_bottom()),
+            end == End::Bottom,
+        ))
 }

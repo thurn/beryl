@@ -16,7 +16,11 @@ pub enum Message {
     Reset,
     Capture(bool),
     Query(String),
-    Highlight(bool),
+    /// Moves the highlight among the `count` rows the query matches.
+    Highlight {
+        down: bool,
+        count: usize,
+    },
     Choose(u16),
     CancelCapture,
     Close,
@@ -60,7 +64,7 @@ impl Feature for CommandList {
             Message::Open(_) | Message::Reset => unreachable!("handled above"),
             Message::Capture(capturing) => palette.capturing = *capturing,
             Message::Query(query) => palette.set_query(query),
-            Message::Highlight(down) => palette.move_highlight(*down),
+            Message::Highlight { down, count } => palette.move_highlight(*down, *count),
             Message::Close => {
                 *state = None;
                 context.request(Request::ClearFocus);

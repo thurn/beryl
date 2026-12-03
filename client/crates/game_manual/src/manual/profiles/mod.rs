@@ -18,7 +18,7 @@ pub(super) fn ask_dock(
     inputs: [Option<Element>; 2],
     field: Element,
     actions: [Element; 2],
-    suggestions: Option<&[&str]>,
+    suggestions: Option<&[String]>,
     (bands, metrics, anchor): (TableBands, &Banded, Option<Anchor>),
 ) -> Element {
     const SUGGESTIONS_PER_ROW: u8 = 3;

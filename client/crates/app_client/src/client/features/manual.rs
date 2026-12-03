@@ -263,6 +263,7 @@ impl Mounted for CommandList {
             metrics: inputs.hud.data.flat.manual.palette,
             fields: inputs.fields,
             window: inputs.window.size,
+            words: inputs.hud.words,
         }))
     }
 
@@ -292,6 +293,7 @@ impl Mounted for AskPrompt {
             window: inputs.window,
             profile: inputs.profile,
             anchor,
+            words: inputs.hud.words,
         }))
     }
 
@@ -322,6 +324,7 @@ impl Mounted for TokenSearch {
             view: inputs.view,
             fields: inputs.fields,
             window: inputs.window.size,
+            words: inputs.hud.words,
         }))
     }
 
@@ -349,6 +352,7 @@ impl Mounted for OrderTray {
             view: inputs.view?,
             window: inputs.window.size,
             card: inputs.profile.card(),
+            words: inputs.hud.words,
         }))
     }
 

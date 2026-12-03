@@ -25,8 +25,10 @@ use game_manual::manual::bindings::binding_for;
 use game_manual::manual::commands::{self, COMMANDS};
 use game_manual::manual::menus;
 use game_manual::manual::order::LibraryOrder;
-use game_manual::manual::palette::{self, Palette, RESET, RESET_NOTICE};
-use game_manual::manual::tokens::{self, Choice, CustomToken, TokenChoice, TokenSearch};
+use game_manual::manual::palette::{self, Palette, RESET};
+use game_manual::manual::tokens::{
+    self, Choice, CustomField, CustomToken, TokenChoice, TokenSearch,
+};
 use kit_ui::input::{Key, KeyCode, KeyPhase};
 use kit_ui::widgets::FieldState;
 
@@ -37,11 +39,13 @@ impl Client {
         let Some(view) = self.show.latest().map(|update| &update.view) else {
             return;
         };
-        let palette = Palette::open(target, view, &self.table_context(), settings);
-        self.over(palette::FIELD, FieldState::default());
+        let words = self.words().clone();
+        let palette = Palette::open(target, view, &self.table_context(), settings, &words);
+        let field = palette::field_name(&words);
+        self.over(&field, FieldState::default());
         self.update_palette(&PaletteMessage::Open(palette));
         self.show_screen();
-        self.layer.focus_field(palette::FIELD);
+        self.layer.focus_field(&field);
     }
 
     /// Opens the ask prompt of the command at `index` of `COMMANDS` acting on `target`.
@@ -49,7 +53,7 @@ impl Client {
         let Some(view) = self.show.latest().map(|update| &update.view) else {
             return;
         };
-        if let Some(ask) = Ask::open(index, target, view) {
+        if let Some(ask) = Ask::open(index, target, view, self.words()) {
             self.show_ask(ask);
         }
     }
@@ -57,10 +61,11 @@ impl Client {
     /// Opens the token search of the command at `index` of `COMMANDS`, whose token is made face
     /// down if `face_down`.
     pub(super) fn open_tokens(&mut self, index: u16, face_down: bool) {
-        self.over(tokens::FIELD, FieldState::default());
+        let field = tokens::search_field(self.words());
+        self.over(&field, FieldState::default());
         self.update_tokens(&TokenMessage::Open(TokenSearch::open(index, face_down)));
         self.show_screen();
-        self.layer.focus_field(tokens::FIELD);
+        self.layer.focus_field(&field);
     }
 
     /// Opens the library order tray for `cards`, the top card first, going onto `side`'s
@@ -93,18 +98,21 @@ impl Client {
         self.layer.focus_field(&name);
     }
 
+    /// What the command list's field holds.
+    fn palette_query(&self) -> String {
+        let field = palette::field_name(self.words());
+        self.layer.fields().get(&field).text
+    }
+
     /// Keeps what the command list's or the token search's field holds as its query, and asks
     /// the store for tokens matching a token search's new query.
     pub(super) fn follow_table_query(&mut self) {
         if self.features.palette().is_some() {
-            self.update_palette(&PaletteMessage::Query(
-                self.layer.fields().get(palette::FIELD).text,
-            ));
+            self.update_palette(&PaletteMessage::Query(self.palette_query()));
         }
         if self.features.tokens().search.is_some() {
-            self.update_tokens(&TokenMessage::Query(
-                self.layer.fields().get(tokens::FIELD).text,
-            ));
+            let field = tokens::search_field(self.words());
+            self.update_tokens(&TokenMessage::Query(self.layer.fields().get(&field).text));
         }
     }
 
@@ -177,8 +185,9 @@ impl Client {
             {
                 let down = key.code == KeyCode::ArrowDown;
                 let view = self.show.latest().map(|update| &update.view);
-                if self.features.palette().is_some() {
-                    self.update_palette(&PaletteMessage::Highlight(down));
+                if let Some(open) = self.features.palette() {
+                    let count = open.matched(&self.palette_query(), self.words()).len();
+                    self.update_palette(&PaletteMessage::Highlight { down, count });
                 } else if let Some(view) = view {
                     self.features.highlight_token(Highlight { down, view });
                 }
@@ -201,13 +210,14 @@ impl Client {
         let Some(open) = self.features.palette() else {
             return;
         };
-        let query = self.layer.fields().get(palette::FIELD).text;
-        let Some(row) = open.matched(&query).get(at).map(|row| (*row).clone()) else {
+        let query = self.palette_query();
+        let Some(row) = (open.matched(&query, self.words()).get(at)).map(|row| (*row).clone())
+        else {
             return;
         };
         if row.command == RESET {
             self.settings.bindings.reset();
-            self.bindings_changed(RESET_NOTICE.to_owned());
+            self.bindings_changed(palette::reset_notice(self.words()));
             return;
         }
         self.update_palette(&PaletteMessage::Reset);
@@ -237,10 +247,10 @@ impl Client {
             .features
             .ask()
             .as_ref()
-            .and_then(ask::suggestions)
-            .and_then(|names| names.get(usize::from(at)));
-        if let Some(&name) = suggested {
-            self.confirm_ask_with(name);
+            .and_then(|ask| ask::suggestions(ask, self.words()))
+            .and_then(|names| names.into_iter().nth(usize::from(at)));
+        if let Some(name) = suggested {
+            self.confirm_ask_with(&name);
         }
     }
 
@@ -252,7 +262,7 @@ impl Client {
         let Some(view) = self.show.latest().map(|update| &update.view) else {
             return;
         };
-        match ask.confirm(text, view) {
+        match ask.confirm(text, view, self.words()) {
             Some(Confirmed::Next(next)) => self.show_ask(*next),
             Some(Confirmed::Send(actions)) => {
                 self.update_ask(&AskMessage::Reset);
@@ -337,13 +347,15 @@ impl Client {
     /// Opens the custom token form for the token search's command at `command`, its fields
     /// empty and its name focused, making the token face down if `face_down`.
     fn open_custom(&mut self, command: u16, face_down: bool) {
-        self.over(tokens::NAME, FieldState::default());
-        for name in tokens::CUSTOM_FIELDS {
-            self.layer.set_field(name, FieldState::default());
+        let name = CustomField::Name.label(self.words());
+        self.over(&name, FieldState::default());
+        for field in CustomField::ALL {
+            let label = field.label(self.words());
+            self.layer.set_field(&label, FieldState::default());
         }
         self.update_tokens(&TokenMessage::Custom(CustomToken::open(command, face_down)));
         self.show_screen();
-        self.layer.focus_field(tokens::NAME);
+        self.layer.focus_field(&name);
     }
 
     /// Makes the token the custom token form describes, face down if `shift` or if the search
@@ -352,7 +364,7 @@ impl Client {
         let Some(form) = self.features.tokens().custom.clone() else {
             return;
         };
-        if let Some(choice) = form.choice(self.layer.fields()) {
+        if let Some(choice) = form.choice(self.layer.fields(), self.words()) {
             self.make_token(form.command, &choice, shift || form.face_down);
         }
     }
@@ -364,9 +376,9 @@ impl Client {
         let Some(open) = self.features.palette() else {
             return;
         };
-        let query = self.layer.fields().get(palette::FIELD).text;
-        let bindable =
-            (open.matched(&query).get(open.highlight)).is_some_and(|row| row.command != RESET);
+        let query = self.palette_query();
+        let bindable = (open.matched(&query, self.words()).get(open.highlight))
+            .is_some_and(|row| row.command != RESET);
         if !bindable {
             return;
         }
@@ -389,9 +401,9 @@ impl Client {
         let Some(open) = self.features.palette() else {
             return;
         };
-        let query = self.layer.fields().get(palette::FIELD).text;
+        let query = self.palette_query();
         let Some(row) = open
-            .matched(&query)
+            .matched(&query, self.words())
             .get(open.highlight)
             .map(|row| row.command)
         else {
@@ -420,7 +432,7 @@ impl Client {
             self.bindings_changed(notice);
         } else {
             self.show_screen();
-            self.layer.focus_field(palette::FIELD);
+            self.layer.focus_field(&palette::field_name(self.words()));
         }
     }
 
@@ -428,11 +440,12 @@ impl Client {
     /// its field takes keys again, and the settings are saved.
     fn bindings_changed(&mut self, notice: String) {
         let context = self.table_context();
+        let words = self.words().clone();
         let view = self.show.latest().map(|update| &update.view);
         let rows = view.map(|view| {
             let mut rebuilt = self.features.palette().clone();
             if let Some(open) = &mut rebuilt {
-                open.refresh(view, &context);
+                open.refresh(view, &context, &words);
             }
             rebuilt
         });
@@ -443,7 +456,7 @@ impl Client {
         self.requests
             .push_back(Request::SaveSettings(self.settings.clone()));
         self.show_screen();
-        self.layer.focus_field(palette::FIELD);
+        self.layer.focus_field(&palette::field_name(self.words()));
     }
 
     /// Puts the order tray's cards on the library in its order and closes it.

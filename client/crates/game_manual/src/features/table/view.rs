@@ -101,14 +101,15 @@ pub(super) fn table(state: &State, input: Inputs<'_>) -> Element {
         .zip(table)
         .map(|(view, table)| assists::labels(&table.labels, view, profile, hud.words))
         .unwrap_or_default();
-    let sort = view.and_then(|view| assists::sort_tray(view, window.size, profile.card()));
+    let sort =
+        view.and_then(|view| assists::sort_tray(view, window.size, profile.card(), hud.words));
     let sweep = (state.sweep)
         .filter(|(from, to)| from.distance(*to) >= input.drag_threshold)
         .map(|(from, to)| selection::rectangle(selection::sweep_box(from, to), metrics.sweep_rim));
     let landing = state
         .landing
         .as_ref()
-        .map(|to| drop::target(to, metrics.drop));
+        .map(|to| drop::target(to, metrics.drop, hud.words));
     // The summary hides while a sweep is drawn, as the web's hides while selecting, and while
     // the command list, a prompt or the order tray is open over the table, or the table is frozen.
     let overlay_open = input.overlay_open;
