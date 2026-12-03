@@ -76,7 +76,6 @@ COUNTERS: dict[str, str] = {
     "Loyalty": "LOYALTY",
     "Lore": "LORE",
     "Time": "TIME",
-    "Age": "AGE",
     "Story": "STORY",
     "Ice": "ICE",
     "Chorus": "CHORUS",
