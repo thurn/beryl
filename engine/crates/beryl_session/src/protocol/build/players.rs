@@ -88,6 +88,7 @@ pub(super) fn player_state<L: Layout>(
             )
             .collect(),
         dungeon: dungeon(t, obs, p),
+        completed_dungeons: obs.shown().dungeon_place(p).completed,
     }
 }
 
@@ -101,7 +102,6 @@ fn dungeon<L: Layout>(t: &GameTable, obs: Observation<'_, L>, p: Seat) -> Option
             .filter_map(|ability| Some(ability.room_of()?.name.to_owned()))
             .collect(),
         room: place.room,
-        completed: place.completed,
     })
 }
 

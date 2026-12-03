@@ -81,6 +81,9 @@ pub(crate) fn prompt_view<L: Layout>(
     };
     word_revealed_pick(&mut view, &holes, worded_as, obs, d.player);
     word_hand_pick(&mut view, &holes);
+    if d.prompt.purpose == Purpose::Room {
+        show_rooms(&mut view, t, obs, d);
+    }
     if d.prompt.purpose == Purpose::Modes {
         show_modes(&mut view, t, obs, d, &holes);
     }
@@ -153,6 +156,42 @@ fn show_modes<L: Layout>(
                     candidate: candidates[usize::from(index)],
                 })
                 .collect(),
+        }),
+        displays: Vec::new(),
+    };
+}
+
+/// A venture into a room that leads to more than one is chosen in the chooser a modal spell's
+/// modes use, one option for each room the venture marker may move to, each its name and text.
+fn show_rooms<L: Layout>(
+    view: &mut PromptView,
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    d: &Decision<L>,
+) {
+    use crate::protocol::rules_text::room_label;
+    let options: Vec<ModeOption> = (0..d.len())
+        .filter_map(|i| {
+            let index = u16::try_from(i).ok()?;
+            let Some(Opt::Number(room)) = d.candidates.option(Choice(index)) else {
+                return None;
+            };
+            Some(ModeOption {
+                label: Msg::literal(room_label(t, obs, d.player, room)?),
+                candidate: Some(index),
+            })
+        })
+        .collect();
+    if options.is_empty() {
+        return;
+    }
+    view.body = ShapeBody::Mode {
+        about: view.about.clone(),
+        selection: Some(ModeSelection {
+            remaining: 1,
+            repeat: false,
+            picked: vec![0; options.len()],
+            options,
         }),
         displays: Vec::new(),
     };

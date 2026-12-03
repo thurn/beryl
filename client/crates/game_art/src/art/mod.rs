@@ -2,6 +2,7 @@
 
 pub mod companion;
 pub mod crown;
+pub mod initiative;
 pub mod orb;
 mod orb_coords;
 pub mod protection;
