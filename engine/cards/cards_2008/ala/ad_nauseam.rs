@@ -26,5 +26,32 @@ pub static CARD: CardDef = Printed::AdNauseam
 pub mod scenarios {
     use crate::prelude::*;
 
-    pub const SCENARIOS: &[Scenario] = &[];
+    /// Three reveals and a stop: each card is put into the hand after it is seen, its mana value
+    /// (2, 1, then 3) is lost as life, and the player decides after each card.
+    pub const SCENARIOS: &[Scenario] =
+        &[
+            Scenario::new("Ad Nauseam: three reveals, then the player stops")
+                .battlefield(P0, &[Card::Swamp; 5])
+                .hand(P0, &[Card::AdNauseam])
+                .library(
+                    P0,
+                    &[
+                        Prop::GreenCreature,
+                        Prop::Artifact,
+                        Prop::FlashCreature,
+                        Card::Island,
+                    ],
+                )
+                .actions(&[
+                    ME.casts(Card::AdNauseam),
+                    Resolve,
+                    ME.yes(),
+                    ME.yes(),
+                    ME.no(),
+                    ME.life(14),
+                    ME.has_cards(Zone::Hand, 3),
+                    ME.has(Zone::Hand, Prop::FlashCreature, 1),
+                    ME.has_cards(Zone::Library, 1),
+                ]),
+        ];
 }

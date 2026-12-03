@@ -553,5 +553,19 @@
       "Ugin, Eye of the Storms: whenever you cast a colorless spell , exile up to one target {+colored+} permanent [-that's one or more colors-] .",
       "Ugin, Eye of the Storms: -11 : search your library for any number of colorless nonland cards , exile them , then shuffle . [-until end of turn ,-] you may cast [-those cards-] {+them this turn+} without paying their mana costs ."
     ]
+  },
+  "Ad Nauseam": {
+    "reason": "wording",
+    "note": "Oracle says \"put that card into your hand\"; the renderer says \"return it to its owner's hand\" as its own sentence. The revealed card is in its owner's library, and the hand it goes to is the controller's, who is also the owner. Same move, same order.",
+    "diff": [
+      "Ad Nauseam: reveal the top card of your library [-and put that card into your-] {+. return it to its owner's+} hand . you lose life equal to its mana value . you may repeat this process any number of times ."
+    ]
+  },
+  "Pact of Negation": {
+    "reason": "wording",
+    "note": "Oracle says \"pay {3}{U}{U}. If you don't, you lose the game\"; the renderer says \"you lose the game unless you pay {3}{U}{U}\". Both are the same optional payment with the same penalty.",
+    "diff": [
+      "Pact of Negation: counter target spell . at the beginning of your next upkeep , {+you lose the game unless you+} pay {3} {U} {U} . [-if you don't , you lose the game .-]"
+    ]
   }
 }

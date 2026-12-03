@@ -850,5 +850,23 @@
     "card": "Generated",
     "scenario": "Generated 64",
     "gap": "The non-starting player holds Gemstone Caverns; XMage offers its opening-hand action (beginning the game with it on the battlefield) before the first turn, and the exporter has no answer to that choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Ad Nauseam",
+    "scenario": "Ad Nauseam: three reveals, then the player stops",
+    "gap": "XMage fails with \"Missing CHOICE def\" at the spell's repeat decision, because the exporter emits no choice for the yes or no that Beryl asks after each revealed card."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Ad Nauseam",
+    "scenario": "generated 1: cast from hand",
+    "gap": "XMage fails with \"Missing CHOICE def\" at the spell's repeat decision, because the exporter emits no choice for the yes or no that Beryl asks after each revealed card."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Ad Nauseam",
+    "scenario": "generated 2: cast from hand",
+    "gap": "XMage fails with \"Missing CHOICE def\" at the spell's repeat decision, because the exporter emits no choice for the yes or no that Beryl asks after each revealed card."
   }
 ]
