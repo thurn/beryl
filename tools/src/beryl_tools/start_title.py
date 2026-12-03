@@ -50,7 +50,7 @@ def reminder(event: dict[str, object]) -> str | None:
         "In the Claude desktop app, load `mcp__ccd_session_mgmt__set_session_title` with "
         "ToolSearch in a message of its own, then call it with session_id `self` in the same "
         "message as your first reads of the tree. In Codex, call `set_thread_title` alongside "
-        "them."
+        "them. A Claude Code session in a terminal has no title tool and skips this."
     )
 
 

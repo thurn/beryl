@@ -27,6 +27,9 @@ def test_the_session_is_the_one_ignite_records(tmp_path: Path) -> None:
     assert turn_ended.session(DESKTOP) == "local_w1"
     assert turn_ended.session({"IGNITE_SESSION": "local_x", **DESKTOP}) == "local_x"
     assert turn_ended.session(no_cloud(tmp_path)) is None
+    terminal = {"CLAUDE_CODE_SESSION_ID": "59391641-5fb0-449d-ae18-bef84f0198bf"}
+    assert turn_ended.session(terminal) == terminal["CLAUDE_CODE_SESSION_ID"]
+    assert turn_ended.session({**terminal, **DESKTOP}) == "local_w1"
 
 
 def test_a_cloud_session_file_names_the_session(tmp_path: Path) -> None:

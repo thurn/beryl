@@ -61,8 +61,8 @@ desktop and Android smoke tests, the frame gates or the calibrated count gate:
 | Rust                | [rustup](https://rustup.rs); `rust-toolchain.toml` pins it                   |
 | uv                  | [the uv installer](https://docs.astral.sh/uv/)                               |
 | just, cargo-nextest | Their prebuilt binaries, or `cargo install` as above                         |
-| Ignite              | As on macOS. `ignite install` registers no login service on Linux, so run    |
-|                     | `ignite daemon` in this checkout from a systemd user unit                    |
+| Ignite              | As on macOS. `ignite install` writes systemd user units for the daemon and   |
+|                     | the monitor, and enables lingering so they start at boot                     |
 
 `libssl-dev` is for the system TLS that downloads use, `libasound2-dev` for
 audio playback, Vulkan for the client's headless rendering, and Valgrind for

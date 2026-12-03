@@ -19,7 +19,8 @@ the shell it started the hook with). A turn that ends while a background command
 command or a monitor script, still runs under that process is waiting to be woken, not stopping.
 
 The session is the one Ignite records for the ticket lease: `IGNITE_SESSION`, else the desktop
-app's `CLAUDE_CODE_HOST_SESSION_ID` (`local_...`), the same variables the `ignite` client reads.
+app's `CLAUDE_CODE_HOST_SESSION_ID` (`local_...`), else `CLAUDE_CODE_SESSION_ID`, which names a
+Claude Code session started in a terminal, the same variables the `ignite` client reads.
 A cloud session (Claude Code on the web, started by Ignite's cloud launcher) sets neither, so
 there the session is the one saved in the container's cloud session file,
 `$IGNITE_CLOUD_DIR/session.json` (by default `/run/ignite-cloud/session.json`), which
@@ -40,7 +41,11 @@ import subprocess
 import sys
 from collections.abc import Mapping
 
-SESSION_VARIABLES: tuple[str, ...] = ("IGNITE_SESSION", "CLAUDE_CODE_HOST_SESSION_ID")
+SESSION_VARIABLES: tuple[str, ...] = (
+    "IGNITE_SESSION",
+    "CLAUDE_CODE_HOST_SESSION_ID",
+    "CLAUDE_CODE_SESSION_ID",
+)
 
 # Where a cloud session keeps its tokens unless `IGNITE_CLOUD_DIR` names another folder
 # (`ignite_core::protocol::cloud::CLOUD_DIR`), and the file that holds them.
@@ -72,7 +77,7 @@ def cloud_session(env: Mapping[str, str]) -> str | None:
 
 
 def session(env: Mapping[str, str]) -> str | None:
-    """The session Ignite knows this one by, or None outside the desktop app, Ignite and a cloud
+    """The session Ignite knows this one by, or None outside Claude Code, Ignite and a cloud
     session."""
     for name in SESSION_VARIABLES:
         value = env.get(name, "").strip()
