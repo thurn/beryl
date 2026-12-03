@@ -434,6 +434,13 @@
       "Underworld Breach: at the beginning of [-the-] {+each+} end step , sacrifice ~ ."
     ]
   },
+  "Crop Rotation": {
+    "reason": "wording",
+    "note": "Oracle says \"put that card onto the battlefield\" and the renderer says \"put it onto the battlefield\". Both mean the land card found by the search.",
+    "diff": [
+      "Crop Rotation: as an additional cost to cast ~ , sacrifice a land . search your library for a land card , put [-that card-] {+it+} onto the battlefield , then shuffle ."
+    ]
+  },
   "Crypt Feaster": {
     "reason": "wording",
     "note": "Threshold is an ability word with no rules meaning. \"There are seven or more cards in your graveyard\" and \"you have seven or more cards in graveyard\" count the same cards, those in the controller's graveyard.",

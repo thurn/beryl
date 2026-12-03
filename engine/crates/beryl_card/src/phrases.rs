@@ -3,7 +3,7 @@
 use crate::effect::build::{its_controller, unless_pays};
 use crate::{
     Ability, Amount, CardDef, Cost, CostPart, Effect, Filter, ManaCost, Players, Subtype,
-    SubtypeWord, Trigger, Types,
+    SubtypeWord, Supertypes, Trigger, Types,
 };
 
 /// The creature subtype and the printed 0/0 black Army token for an amass instruction.
@@ -42,6 +42,14 @@ pub const fn instant_or_sorcery() -> Filter {
 /// Matches a creature you control.
 pub const fn creature_you_control() -> Filter {
     Filter::All(&[Filter::Types(Types::CREATURE), Filter::Whose(&Players::You)])
+}
+
+/// Matches a nonbasic land (Wasteland, Blood Moon).
+pub const fn nonbasic_land() -> Filter {
+    Filter::All(&[
+        Filter::Types(Types::LAND),
+        Filter::Not(&Filter::Supertypes(Supertypes::BASIC)),
+    ])
 }
 
 /// Tap and sacrifice this permanent to pay the activation cost.

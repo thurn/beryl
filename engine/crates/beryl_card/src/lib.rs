@@ -101,7 +101,7 @@ pub use words::{
 pub mod prelude {
     pub use crate::effect::build::*;
     pub use crate::phrases::{
-        amass, creature_you_control, instant_or_sorcery, tap_and_sacrifice,
+        amass, creature_you_control, instant_or_sorcery, nonbasic_land, tap_and_sacrifice,
         unless_its_controller_pays, when_enters, whenever_attacks,
     };
     pub use crate::{

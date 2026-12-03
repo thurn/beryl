@@ -868,5 +868,125 @@
     "card": "Ad Nauseam",
     "scenario": "generated 2: cast from hand",
     "gap": "XMage fails with \"Missing CHOICE def\" at the spell's repeat decision, because the exporter emits no choice for the yes or no that Beryl asks after each revealed card."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Crop Rotation",
+    "scenario": "generated 1: cast from hand",
+    "gap": "XMage asks which land to sacrifice for the additional cost as a target (\"TargetSacrifice: Select a land\") when the player controls several lands, and the exporter emits no target for a sacrifice cost."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Crop Rotation",
+    "scenario": "generated 2: cast from hand",
+    "gap": "XMage asks which land to sacrifice for the additional cost as a target (\"TargetSacrifice: Select a land\") when the player controls several lands, and the exporter emits no target for a sacrifice cost."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Crop Rotation",
+    "scenario": "generated 3: cast from hand",
+    "gap": "XMage asks which land to sacrifice for the additional cost as a target (\"TargetSacrifice: Select a land\") when the player controls several lands, and the exporter emits no target for a sacrifice cost."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Crop Rotation",
+    "scenario": "generated 4: cast from hand",
+    "gap": "XMage asks which land to sacrifice for the additional cost as a target (\"TargetSacrifice: Select a land\") when the player controls several lands, and the exporter emits no target for a sacrifice cost."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Crop Rotation",
+    "scenario": "generated 5: cast from hand",
+    "gap": "XMage asks which land to sacrifice for the additional cost as a target (\"TargetSacrifice: Select a land\") when the player controls several lands, and the exporter emits no target for a sacrifice cost."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Crop Rotation",
+    "scenario": "generated 6: cast from hand",
+    "gap": "XMage asks which land to sacrifice for the additional cost as a target (\"TargetSacrifice: Select a land\") when the player controls several lands, and the exporter emits no target for a sacrifice cost."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Crop Rotation",
+    "scenario": "generated 7: cast from hand",
+    "gap": "XMage asks which land to sacrifice for the additional cost as a target (\"TargetSacrifice: Select a land\") when the player controls several lands, and the exporter emits no target for a sacrifice cost."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Crop Rotation",
+    "scenario": "generated 8: cast from hand with filter partners",
+    "gap": "XMage asks which land to sacrifice for the additional cost as a target (\"TargetSacrifice: Select a land\") when the player controls several lands, and the exporter emits no target for a sacrifice cost."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Crop Rotation",
+    "scenario": "generated 9: cast from hand with filter partners",
+    "gap": "XMage asks which land to sacrifice for the additional cost as a target (\"TargetSacrifice: Select a land\") when the player controls several lands, and the exporter emits no target for a sacrifice cost."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Crop Rotation",
+    "scenario": "generated 10: cast from hand with filter partners",
+    "gap": "XMage asks which land to sacrifice for the additional cost as a target (\"TargetSacrifice: Select a land\") when the player controls several lands, and the exporter emits no target for a sacrifice cost."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Crop Rotation",
+    "scenario": "generated 11: cast from hand with filter partners",
+    "gap": "XMage asks which land to sacrifice for the additional cost as a target (\"TargetSacrifice: Select a land\") when the player controls several lands, and the exporter emits no target for a sacrifice cost."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Crop Rotation",
+    "scenario": "generated 12: cast from hand with filter partners",
+    "gap": "XMage asks which land to sacrifice for the additional cost as a target (\"TargetSacrifice: Select a land\") when the player controls several lands, and the exporter emits no target for a sacrifice cost."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Crop Rotation",
+    "scenario": "generated 13: cast from hand with filter partners",
+    "gap": "XMage asks which land to sacrifice for the additional cost as a target (\"TargetSacrifice: Select a land\") when the player controls several lands, and the exporter emits no target for a sacrifice cost."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Crop Rotation",
+    "scenario": "generated 14: cast from hand with filter partners",
+    "gap": "XMage asks which land to sacrifice for the additional cost as a target (\"TargetSacrifice: Select a land\") when the player controls several lands, and the exporter emits no target for a sacrifice cost."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Mox Diamond",
+    "scenario": "discarding a land puts Mox Diamond onto the battlefield",
+    "gap": "XMage asks which land card to discard as a target when Mox Diamond would enter, and the exporter emits no target for the discard that Mox Diamond's replacement effect asks."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Mox Diamond",
+    "scenario": "Mox Diamond taps for white mana",
+    "gap": "XMage asks which color of mana Mox Diamond adds as a choice when it pays for a spell, and the exporter emits no choice for it."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Mox Diamond",
+    "scenario": "generated 1: cast from hand",
+    "gap": "XMage asks which land card to discard as a target when Mox Diamond would enter, and the exporter emits no target for the discard that Mox Diamond's replacement effect asks."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Mox Diamond",
+    "scenario": "generated 3: cast Wetland Sambar paying beside Island",
+    "gap": "XMage asks which color of mana Mox Diamond adds as a choice when it pays for a spell, and the exporter emits no choice for it."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Mox Diamond",
+    "scenario": "generated 4: cast Wetland Sambar paying beside Plains",
+    "gap": "XMage asks which color of mana Mox Diamond adds as a choice when it pays for a spell, and the exporter emits no choice for it."
+  },
+  {
+    "oracle": "forge",
+    "card": "Mox Diamond",
+    "scenario": "generated 4: cast Wetland Sambar paying beside Plains",
+    "gap": "Forge's AI taps Mox Diamond for a color other than the {G} that Wetland Sambar needs beside a Plains, so it does not cast the creature."
   }
 ]
