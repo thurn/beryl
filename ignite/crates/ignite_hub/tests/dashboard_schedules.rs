@@ -1,5 +1,5 @@
 //! Meta-tickets on the dashboard: the home page's "Scheduled" section, the schedule on a
-//! meta-ticket's page and the link from a copy back to its meta-ticket.
+//! meta-ticket's page, the link from a copy back to its meta-ticket, and the vizier's page.
 
 use rusqlite::Connection;
 use serde_json::{Value, json};
@@ -27,11 +27,15 @@ fn page(conn: &Connection, path: &str) -> String {
 }
 
 fn apply(conn: &mut Connection, op: &Value) -> String {
+    apply_as(conn, "Derek", op)
+}
+
+fn apply_as(conn: &mut Connection, actor: &str, op: &Value) -> String {
     let request: BatchRequest = serde_json::from_value(json!({"ops": [op]})).unwrap();
     match batch::apply(
         conn,
         &request,
-        "Derek",
+        actor,
         "m-test",
         Timestamp::parse(NOW).unwrap(),
     ) {
@@ -77,4 +81,90 @@ fn a_meta_ticket_shows_its_schedule_and_its_copies_link_back() {
         &json!({"op": "update", "id": meta, "set": {"status": "deferred"}}),
     );
     assert!(page(&conn, &format!("/{meta}")).contains("Paused"));
+}
+
+/// The vizier's page finds the meta-ticket labelled `vizier` and shows the operator's latest
+/// comment with its answer, the vizier's open proposal, the running round, what the round's
+/// session did to other tickets, and the notes with their section names as headings.
+#[test]
+fn the_vizier_page_shows_rounds_actions_orders_and_notes() {
+    let mut conn = hub::open_in_memory().unwrap();
+    assert!(page(&conn, "/vizier").contains("No scheduled ticket is labelled vizier"));
+    // Every page's navigation links the vizier's page.
+    assert!(page(&conn, "/").contains("href=\"/vizier\""));
+
+    let meta = apply(
+        &mut conn,
+        &json!({"op": "create", "fields": {"title": "Vizier round", "type": "meta",
+                "every_hours": 2, "labels": ["vizier"],
+                "notes": "Comments read through: none\n\nStanding orders\n- Cloud first"}}),
+    );
+    let promoted = apply(
+        &mut conn,
+        &json!({"op": "create", "fields": {"title": "Old idea"}}),
+    );
+    let stale = apply(
+        &mut conn,
+        &json!({"op": "create", "fields": {"title": "Stale idea"}}),
+    );
+    apply(
+        &mut conn,
+        &json!({"op": "comment", "id": meta, "text": "Put cloud workers first."}),
+    );
+    let round = apply(
+        &mut conn,
+        &json!({"op": "create", "parent": meta, "fields": {"title": "Vizier round"}}),
+    );
+    let session = "cli-claude-0a1b2c3d";
+    conn.execute(
+        "UPDATE tickets SET status = 'in_progress', session = ?1, assignee = ?1,
+                claimed_at = '2026-11-17T11:30:00.000Z' WHERE id = ?2",
+        rusqlite::params![session, round],
+    )
+    .unwrap();
+    let filed = apply_as(
+        &mut conn,
+        session,
+        &json!({"op": "create", "fields": {"title": "Faster cloud launches"}}),
+    );
+    apply_as(
+        &mut conn,
+        session,
+        &json!({"op": "update", "id": promoted, "set": {"allocation": 300}}),
+    );
+    apply_as(
+        &mut conn,
+        session,
+        &json!({"op": "close", "id": stale, "reason": "stale"}),
+    );
+    apply_as(
+        &mut conn,
+        session,
+        &json!({"op": "create", "fields": {"title": "Raise the General weight",
+                "labels": ["proposal", "needs:person"]}}),
+    );
+
+    let vizier = page(&conn, "/vizier");
+    assert!(vizier.contains("Your latest order"), "{vizier}");
+    assert!(vizier.contains("Put cloud workers first."));
+    assert!(vizier.contains("Not answered yet"));
+    assert!(vizier.contains("Open proposal"));
+    assert!(vizier.contains("Raise the General weight"));
+    assert!(vizier.contains("Running"));
+    assert!(vizier.contains(&format!("href=\"/{round}\"")));
+    assert!(vizier.contains("Faster cloud launches"));
+    assert!(vizier.contains("Filed"));
+    assert!(vizier.contains("Allocation default → 300"), "{vizier}");
+    assert!(vizier.contains("Stale idea"));
+    assert!(vizier.contains("Closed"));
+    assert!(vizier.contains(&format!("href=\"/{filed}\"")));
+    assert!(vizier.contains("<h4>Standing orders</h4>"), "{vizier}");
+    assert!(vizier.contains("Cloud first"));
+
+    apply_as(
+        &mut conn,
+        session,
+        &json!({"op": "comment", "id": meta, "text": "Done: promoted the cloud tickets."}),
+    );
+    assert!(page(&conn, "/vizier").contains("Answered"));
 }

@@ -28,6 +28,7 @@ pub mod spend_view;
 pub mod status;
 pub mod ticket;
 pub mod tips;
+pub mod vizier;
 
 mod fleet_cloud;
 mod fleet_providers;

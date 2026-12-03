@@ -21,6 +21,7 @@ use super::data::ReadError;
 use super::references::{dashboard_root, percent_encode, ticket_url};
 use super::{
     assets, available, explore, home, landings, machines, pool, session, status, ticket, tips,
+    vizier,
 };
 use crate::routes::{Request, Response};
 
@@ -375,18 +376,7 @@ fn serve_pages(
         }
         Route::MachinesRedirect => redirect("/fleet", &request.query),
         Route::Fleet(page) => {
-            let built = match page {
-                available::PATH => available::options(conn, &root, &seq, now),
-                "fleet" => machines::options(conn, &root, &seq, now, editable.then_some(project)),
-                "pool" => {
-                    pool::options(conn, &root, &seq, private, now, editable.then_some(project))
-                }
-                "epics" => pool::epics(conn, &root, &seq, now),
-                "landings" => landings::options(conn, &root, &seq, now),
-                "tips" => tips::options(conn, &root, &seq, private, now),
-                _ => explore::options(conn, &root, &seq, now),
-            };
-            match built.map(brand) {
+            match fleet_options(conn, page, site, (&root, &seq), now).map(brand) {
                 Err(error) => failed(&error),
                 Ok(options) if fragment_kind == Some("all") => {
                     fragment(&seq, regions(&options), head)
@@ -428,6 +418,27 @@ fn serve_pages(
             }
         }
     })
+}
+
+/// The page `page` from the dashboard's navigation, for the listener `site`.
+fn fleet_options(
+    conn: &Connection,
+    page: &str,
+    site: &Site,
+    (root, seq): (&str, &str),
+    now: Timestamp,
+) -> Result<PageOptions, ReadError> {
+    let editor = site.editable.then_some(site.project);
+    match page {
+        available::PATH => available::options(conn, root, seq, now),
+        "fleet" => machines::options(conn, root, seq, now, editor),
+        "pool" => pool::options(conn, root, seq, site.private, now, editor),
+        "epics" => pool::epics(conn, root, seq, now),
+        "landings" => landings::options(conn, root, seq, now),
+        "tips" => tips::options(conn, root, seq, site.private, now),
+        vizier::PATH => vizier::options(conn, root, site.project, seq, now),
+        _ => explore::options(conn, root, seq, now),
+    }
 }
 
 /// The reply on the private listener for a session route: the redirect from the page's first
