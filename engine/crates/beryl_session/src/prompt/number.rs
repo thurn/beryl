@@ -16,7 +16,6 @@ use beryl_messages::Msg;
 use super::held::{Clicked, Run, Step};
 use super::wording::X_VALUE;
 use super::{ButtonId, ButtonKind, Click, Marked, PromptButton, PromptView, ShapeBody};
-use crate::prompt::wording::text;
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, DecisionView};
 use crate::script::{Mark, Subject};
@@ -29,7 +28,7 @@ pub(crate) struct Number {
     values: Vec<Value>,
     /// The one set, by its place among `values`.
     at: usize,
-    confirm: String,
+    confirm: Msg,
 }
 
 /// A number the decision offers.
@@ -66,7 +65,7 @@ impl Number {
             purpose,
             values,
             at: 0,
-            confirm: text(&decision.prompt.words.confirm).to_owned(),
+            confirm: decision.prompt.words.confirm.clone(),
         })
     }
 
@@ -107,7 +106,7 @@ impl Number {
         // The button says the value it answers with under its label.
         view.buttons = vec![PromptButton {
             id: ButtonId::Confirm,
-            label: Msg::literal(self.confirm.clone()),
+            label: self.confirm.clone(),
             caption: if self.purpose == Purpose::CombatDamage {
                 Msg::literal(value.n.to_string())
             } else {

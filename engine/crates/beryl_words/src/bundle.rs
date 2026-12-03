@@ -45,6 +45,10 @@ pub(crate) const ENGLISH: &[(&str, &str)] = &[
         include_str!("../../../../data/words/en-US/prompts-picks.ftl"),
     ),
     (
+        "prompts-purposes.ftl",
+        include_str!("../../../../data/words/en-US/prompts-purposes.ftl"),
+    ),
+    (
         "prompts.ftl",
         include_str!("../../../../data/words/en-US/prompts.ftl"),
     ),

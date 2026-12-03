@@ -4,18 +4,6 @@ use super::{NONE, Worded, Wording, seen};
 use crate::prompt::Lies;
 use crate::protocol::{Side, ZoneName};
 
-/// The button under a prompt that picks, which counts what is picked: "Submit 0", "Submit 1",
-/// "Submit 2".
-pub(super) const SUBMIT: Worded = seen(
-    "Submit {picked}",
-    &[
-        "0VsYGs88NXA 25:33.5",
-        "3sEoP_s4DQE 39:01.5",
-        "0VsYGs88NXA 45:18.0",
-        "5UHzpVvUkfI 27:36.5",
-    ],
-);
-
 /// That button with nothing picked, where picking nothing is an answer: "Target up to one
 /// nonland permanent you control.", "Untap up to two lands.".
 pub(in crate::prompt) const SUBMIT_NONE: Worded =

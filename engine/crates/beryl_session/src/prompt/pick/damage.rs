@@ -11,9 +11,10 @@ use beryl_engine::{
     Choice, Decision, Layout, Opt, SlotId as _, State, interchangeable, preferred_damage,
 };
 
+use beryl_messages::Msg;
+
 use crate::prompt::ahead;
-use crate::prompt::held::{Clicked, Run, Step, Table, Want, button, options};
-use crate::prompt::wording::text;
+use crate::prompt::held::{Clicked, Run, Step, Table, Want, labelled, options};
 use crate::prompt::{ButtonId, Click, Marked, PromptView, ShapeBody};
 use crate::protocol::DecisionView;
 use crate::protocol::ObjectId;
@@ -29,7 +30,7 @@ pub(crate) struct Damage {
     after: BTreeMap<Vec<usize>, Left>,
     /// The recipients picked to be dealt lethal damage, in the order they were.
     picked: Vec<ObjectId>,
-    confirm: String,
+    confirm: Msg,
 }
 
 /// What a set of picks leaves.
@@ -53,7 +54,7 @@ impl Damage {
             kinds: Vec::new(),
             after: BTreeMap::new(),
             picked: Vec::new(),
-            confirm: text(&decision.prompt.words.confirm).to_owned(),
+            confirm: decision.prompt.words.confirm.clone(),
         };
         let copy = ahead::forced(table.s);
         damage.explore(table, &copy, table.d?, &mut Vec::new());
@@ -197,9 +198,9 @@ impl Damage {
             .chain(suggested.map(marked(Mark::Suggested)))
             .chain(eligible.map(marked(Mark::Eligible)))
             .collect();
-        view.buttons = vec![button(
+        view.buttons = vec![labelled(
             ButtonId::Confirm,
-            &self.confirm,
+            self.confirm.clone(),
             left.ends,
             left.ends,
         )];

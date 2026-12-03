@@ -114,7 +114,9 @@ fn returning_a_permanent_cost_uses_an_on_table_picker_for_either_seat() {
             "Return an Island you control to its owner's hand."
         );
         assert!(decision.prompt.buttons.iter().any(|button| {
-            button.id == ButtonId::Cancel && button.label == "Cancel" && button.enabled
+            button.id == ButtonId::Cancel
+                && crate::common::english(&button.label) == "Cancel"
+                && button.enabled
         }));
         let watching = play.game.opponent_view();
         assert!(matches!(watching.status, Status::Thinking));

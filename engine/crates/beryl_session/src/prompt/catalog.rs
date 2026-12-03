@@ -11,9 +11,9 @@ use beryl_engine::{Layout, Opt};
 use beryl_messages::Msg;
 use beryl_protocol::prompt::ManaSelection;
 
-use super::held::{Clicked, Run, Step, Table, button, options};
+use super::held::{Clicked, Run, Step, Table, labelled, options};
 use super::{ButtonId, Click, PromptView, ShapeBody};
-use crate::prompt::wording::text;
+use crate::prompt::wording::{counted, text};
 use crate::protocol::{Candidate, DecisionView, Mana};
 
 /// The state of a prompt of the catalog shape.
@@ -26,7 +26,7 @@ pub(crate) struct Catalog {
     chosen: Option<u16>,
     mana: Option<ManaSelection>,
     /// The confirm button's words, `{picked}` still to fill.
-    confirm: String,
+    confirm: Msg,
 }
 
 impl Catalog {
@@ -58,7 +58,7 @@ impl Catalog {
             entries,
             chosen: None,
             mana,
-            confirm: text(&decision.prompt.words.confirm).to_owned(),
+            confirm: decision.prompt.words.confirm.clone(),
         })
     }
 
@@ -95,11 +95,9 @@ impl Catalog {
         view.buttons.clear();
         if self.mana.is_none() {
             let chosen = self.chosen.is_some();
-            let label = self
-                .confirm
-                .replace("{picked}", &u8::from(chosen).to_string());
+            let label = counted(&self.confirm, usize::from(chosen), 0);
             view.buttons
-                .push(button(ButtonId::Confirm, &label, chosen, chosen));
+                .push(labelled(ButtonId::Confirm, label, chosen, chosen));
         }
         view.body = ShapeBody::Catalog {
             entries: (self.entries.iter())

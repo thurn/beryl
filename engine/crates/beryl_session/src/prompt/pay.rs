@@ -18,10 +18,10 @@ use beryl_engine::{Decision, GameTable, Layout, SignedNumber, SlotId as _, State
 use beryl_messages::Msg;
 
 use self::taps::Due;
-use super::held::{Clicked, Run, Step, Table, Want, button};
+use super::held::{Clicked, Run, Step, Table, Want, labelled};
 use super::mode::Mode;
 use super::open::act_prompt;
-use super::wording::text;
+use super::wording::counted;
 use super::{ButtonId, Click, Marked, PartName, PromptView, ShapeBody};
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, DecisionView, mana_text};
@@ -42,9 +42,9 @@ pub(crate) struct Pay {
     cost: String,
     /// The confirm button's words, `{picked}` still to fill: empty where the purpose has no
     /// such button, and the pick that pays the cost in full answers.
-    confirm: String,
-    auto: String,
-    cancel: Option<String>,
+    confirm: Msg,
+    auto: Msg,
+    cancel: Option<Msg>,
     /// The payment under the chooser and the open chooser, if a source pays in two ways.
     base: PromptView,
     choosing: Option<(ObjectId, PromptView)>,
@@ -116,10 +116,10 @@ impl Pay {
             picked_power: 0,
             now,
             cost: mana.unwrap_or_else(|| table.record.count.to_string()),
-            confirm: text(&prompt.words.confirm).to_owned(),
-            auto: text(&prompt.words.auto).to_owned(),
+            confirm: prompt.words.confirm.clone(),
+            auto: prompt.words.auto.clone(),
             cancel: (purpose == Purpose::Crew && decision.cancellable)
-                .then(|| text(&prompt.words.cancel).to_owned()),
+                .then(|| prompt.words.cancel.clone()),
             base: (**prompt).clone(),
             choosing: None,
         })
@@ -197,7 +197,7 @@ impl Pay {
                             })
                     {
                         let mut prompt = act_prompt(slot, None);
-                        let mode = Mode::improvise(slot, &mana, text(&prompt.words.cancel));
+                        let mode = Mode::improvise(slot, &mana, &prompt.words.cancel);
                         mode.show(&mut prompt);
                         self.choosing = Some((slot, prompt));
                         return Clicked::Changed;
@@ -280,20 +280,24 @@ impl Pay {
         let confirms = !self.confirm.is_empty();
         let paid = confirms && self.now.paid;
         let ready = self.now.run.is_some();
-        let auto = button(ButtonId::Auto, &self.auto, ready, ready && !paid);
+        let auto = labelled(ButtonId::Auto, self.auto.clone(), ready, ready && !paid);
         let confirm = confirms.then(|| {
             let selected = if view.is(Purpose::Crew) {
-                self.picked_power.to_string()
+                usize::try_from(self.picked_power).unwrap_or(usize::MAX)
             } else {
-                self.picked.len().to_string()
+                self.picked.len()
             };
-            let label = (self.confirm).replace("{picked}", &selected);
-            button(ButtonId::Confirm, &label, paid, paid)
+            labelled(
+                ButtonId::Confirm,
+                counted(&self.confirm, selected, 0),
+                paid,
+                paid,
+            )
         });
         let cancel = self
             .cancel
-            .as_deref()
-            .map(|label| button(ButtonId::Cancel, label, true, false));
+            .as_ref()
+            .map(|label| labelled(ButtonId::Cancel, label.clone(), true, false));
         view.buttons = [auto].into_iter().chain(cancel).chain(confirm).collect();
         view.body = ShapeBody::Pay {
             cost: Msg::literal(self.cost.clone()),

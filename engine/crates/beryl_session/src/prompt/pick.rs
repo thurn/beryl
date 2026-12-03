@@ -21,7 +21,7 @@ use self::damage::Damage;
 use self::priority::Priority;
 use self::tabs::Tabs;
 use super::held::{Clicked, Run, Step, Table, Want, button, labelled, offered};
-use super::wording::{AIMED, Holes, OWN_TARGET, RETARGET_PLAYER, Wording, counted, text};
+use super::wording::{AIMED, Holes, OWN_TARGET, RETARGET_PLAYER, Wording, counted};
 use super::{ButtonId, Click, Lies, Marked, PartName, PromptButton, PromptView, ShapeBody};
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, DecisionView, ObjectView, Side, TargetRef, ZoneName};
@@ -154,7 +154,7 @@ pub(crate) struct Objects {
     several: Msg,
     decline: Msg,
     /// The caption for taking back this cast, when the session can still do so.
-    cancel: Option<String>,
+    cancel: Option<Msg>,
     /// Triggered "you may ... target ..." ability: Decline picks a legal target to put the
     /// ability on the stack and records `No` for its resolution `May`.
     may_target: bool,
@@ -279,8 +279,7 @@ impl Objects {
         let tabs = (tray.len() == eligible.len())
             .then(|| Tabs::graveyards(table, &tray))
             .flatten();
-        let cancel =
-            (tabs.is_some() && decision.cancellable).then(|| text(&prompt.words.cancel).to_owned());
+        let cancel = (tabs.is_some() && decision.cancellable).then(|| prompt.words.cancel.clone());
         let may_target = !counted
             && !retarget
             && least == 1
@@ -381,7 +380,7 @@ impl Objects {
                 purpose,
                 Purpose::ReturnToHandCost | Purpose::ExileCost | Purpose::ExileOtherCost
             ) && decision.cancellable)
-                .then(|| text(&prompt.words.cancel).to_owned()),
+                .then(|| prompt.words.cancel.clone()),
             may_target: false,
         }
     }
@@ -677,7 +676,7 @@ impl Objects {
     fn buttons(&self) -> Vec<PromptButton> {
         let mut buttons = Vec::new();
         if let Some(cancel) = &self.cancel {
-            buttons.push(button(ButtonId::Cancel, cancel, true, false));
+            buttons.push(labelled(ButtonId::Cancel, cancel.clone(), true, false));
         }
         let confirms = !self.answers_by_click();
         let ready = self.ready();

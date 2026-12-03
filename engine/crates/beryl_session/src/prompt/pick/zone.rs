@@ -12,7 +12,6 @@ use beryl_engine::{Layout, SlotId as _};
 
 use super::{Objects, Opens, Tabs, card};
 use crate::prompt::held::{Table, offered};
-use crate::prompt::wording::text;
 use crate::prompt::{Lies, ObjectId, PartName};
 use crate::protocol::{Candidate, DecisionView, Side, ZoneName};
 use crate::script::Subject;
@@ -148,7 +147,7 @@ impl Objects {
             several: prompt.words.counted.clone(),
             decline: prompt.words.decline.clone(),
             cancel: (decision.cancellable && (purpose == Purpose::Discard || exile_cost))
-                .then(|| text(&prompt.words.cancel).to_owned()),
+                .then(|| prompt.words.cancel.clone()),
             may_target: false,
         })
     }

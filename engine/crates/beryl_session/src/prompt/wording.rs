@@ -29,10 +29,10 @@
 //!
 //! # Messages and holes
 //!
-//! The words of the purposes whose strings are messages (the picks, looks, discards, "may"
-//! questions and the shared fragments) are in `data/words/en-US/prompts-picks.ftl`, built into
-//! messages by [`Holes::said`]; the citation of each is the comment above its message. The
-//! templates below are the purposes not moved yet.
+//! The words of every purpose are messages in `data/words/en-US/prompts-picks.ftl` (the picks,
+//! looks, discards, "may" questions and the shared fragments) and `prompts-purposes.ftl` (the
+//! rest), built by [`Holes::said`]; the citation of each is the comment above its message. The
+//! templates below are the strings of the target prompts, which are not moved yet.
 //!
 //! A template's holes are a closed set, filled from the record and the view:
 //!
@@ -59,7 +59,6 @@ mod priority;
 mod purposes;
 mod said;
 mod ways;
-use chooser::SUBMIT;
 #[cfg(test)]
 use chooser::zone_tabs;
 pub(super) use chooser::{
@@ -68,7 +67,6 @@ pub(super) use chooser::{
 pub(crate) use holes::Holes;
 pub(crate) use piles::{end_words, pile_word};
 pub(crate) use priority::{PassLeads, pass_words};
-pub(crate) use purposes::wording;
 #[cfg(test)]
 pub(crate) use said::Said;
 pub(crate) use said::{counted, mode_subtitle};
@@ -190,41 +188,11 @@ const DONE: Worded = seen(
     ],
 );
 
-/// Heading and button of a private look.
-/// The button that takes nothing: beside "Take Action", under a search, under a look that may
-/// take a card (`IHPV6yRaFlk 28:19.5`, `qF4GF-vfc8Y 30:13.0`), under a card offered to cast
-/// (`XYkigNjhINU 19:07.5`, `jD7VqaT8VC8 49:52.0`).
-const DECLINE: Worded = seen("Decline", &["SswBO8aOOgc 42:37.0", "pE4XSNi-nZc 34:00.5"]);
-
 /// A spell copy's player target.
 pub(super) const RETARGET_PLAYER: Worded = seen(
     "Target a player.",
     &["3SEgIYXJgdQ 44:52.0", "tovCPHl-gOM 15:37.0"],
 );
-
-/// "Auto Pay", under a cost being paid.
-const AUTO_PAY: Worded = seen("Auto Pay", &["0VsYGs88NXA 20:46.0", "SswBO8aOOgc 23:48.5"]);
-
-/// A prompt that picks, with its title. Where picking nothing is an answer, submitting none
-/// gives it, unless the purpose has a word of its own for that.
-const fn picks(title: Worded) -> Wording {
-    Wording {
-        title,
-        confirm: SUBMIT,
-        counted: SUBMIT,
-        decline: SUBMIT_NONE,
-        ..NONE
-    }
-}
-
-/// A browser that arranges, with its title.
-const fn arranges(title: Worded) -> Wording {
-    Wording {
-        title,
-        confirm: DONE,
-        ..NONE
-    }
-}
 
 /// What a target prompt asks before it takes one of the viewer's own permanents for a removal
 /// (UI Conventions, exception 7): the question, and the buttons that answer and take it back.
@@ -257,55 +225,33 @@ pub(crate) const AIMED: Wording = Wording {
 /// reads "Pay" over "X = 0".
 pub(crate) const X_VALUE: Worded = seen("X = {n}", &["0VsYGs88NXA 55:32.0"]);
 
-/// The title of a target prompt for a mode of a modal spell: what the mode targets, as
-/// "Target a creature." (`0VsYGs88NXA 25:33.5`) or, of a mode that names none, "Choose any
-/// target.", and which of the targets it is where the spell asks more than one.
-const MODAL_TARGET: Worded = seen("Target {what}.", &["0VsYGs88NXA 25:33.5"]);
-const MODAL_ANY_TARGET: Worded = seen(
-    "Choose any target.",
-    &["I3Te0m1bBFw 32:12.0", "IEXcjBn3BXk 38:17.5"],
-);
-const MODAL_PICK: Worded = seen(" ({pick} of {total})", &["iRr-GeSF0lI 1:04:37.5"]);
-
-/// The title of a mode's target prompt: "Target a creature. (1 of 2)".
-pub(crate) fn modal_target_title(subject: Option<&str>, pick: usize, total: u8) -> String {
-    let mut title = subject.map_or_else(
-        || MODAL_ANY_TARGET.text.to_owned(),
-        |s| MODAL_TARGET.text.replace("{what}", s),
-    );
-    if total > 1 {
-        title.push_str(
-            &MODAL_PICK
-                .text
-                .replace("{pick}", &pick.to_string())
-                .replace("{total}", &total.to_string()),
-        );
+/// The title of a mode's target prompt: "Target a creature. (1 of 2)". `subject` is what the
+/// mode targets, as the card's rules text says it, or none where the mode names none; the
+/// count of which target it is follows where the spell asks more than one.
+pub(crate) fn modal_target_title(subject: Option<&str>, pick: usize, total: u8) -> Msg {
+    let pick = i64::try_from(pick).unwrap_or(i64::MAX);
+    let total = i64::from(total);
+    match (subject, total > 1) {
+        (Some(what), false) => Msg::prompt_modal_target_title(what),
+        (None, false) => Msg::prompt_modal_target_any(),
+        (Some(what), true) => Msg::prompt_modal_target_numbered(what, pick, total),
+        (None, true) => Msg::prompt_modal_target_any_numbered(pick, total),
     }
-    title
 }
 
 /// The button that takes a prompt back: "Cancel" under what a cast asks and under a browser of
-/// ways to use a card (`0VsYGs88NXA 18:50.0`), "Cancel Attacks" and "Cancel Blocks" once a
-/// creature is declared.
-pub(crate) const fn cancel_word(purpose: Purpose) -> Worded {
+/// ways to use a card, "Cancel Attacks" and "Cancel Blocks" once a creature is declared.
+pub(crate) fn cancel_word(purpose: Purpose) -> Msg {
     match purpose {
-        Purpose::Attack => seen(
-            "Cancel Attacks",
-            &["0VsYGs88NXA 27:29.5", "3sEoP_s4DQE 26:21.0"],
-        ),
-        Purpose::Block => seen(
-            "Cancel Blocks",
-            &["0VsYGs88NXA 18:13.0", "5UHzpVvUkfI 22:53.5"],
-        ),
-        _ => seen("Cancel", &["0VsYGs88NXA 20:46.0", "3sEoP_s4DQE 39:01.5"]),
+        Purpose::Attack => Msg::prompt_cancel_attacks(),
+        Purpose::Block => Msg::prompt_cancel_blocks(),
+        _ => Msg::prompt_cancel(),
     }
 }
 
 /// The level printed on each option of the Class chooser.
-pub(super) const CLASS_LEVEL: Worded = seen("Level {level}", &["TbrYIs2juCw 55:26.45"]);
-
-pub(super) fn class_level(level: u8) -> String {
-    CLASS_LEVEL.text.replace("{level}", &level.to_string())
+pub(super) fn class_level(level: u8) -> Msg {
+    Msg::prompt_class_level(i64::from(level))
 }
 
 #[cfg(test)]

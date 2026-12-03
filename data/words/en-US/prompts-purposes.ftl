@@ -1,0 +1,263 @@
+### Prompt wording for the arranging, paying, declaring, choosing and dividing purposes.
+###
+### The rules at the top of prompts.ftl hold here. Each message is one purpose, with an attribute
+### for each string it shows. `$source`, `$cost`, `$what` and `$count` are text or numbers the
+### session fills in; `$picked` is the number picked, which the client adds when it formats.
+
+# Arena: WCknTZNbraE 1:25:28.5, krskVfn2v5Q 20:20.5 ("Assign Damage", over "Drag creatures to
+# pre-assign damage.").
+prompt-combat-damage =
+    .title = Assign Damage
+
+# Arena: UrGalw_f35w 56:30.5, iRr-GeSF0lI 1:01:01.0, rjPyWNcNT_Y 17:34.0 ("Order Triggers", over
+# "Drag triggers to choose resolution order").
+prompt-trigger-order =
+    .title = Order Triggers
+    .subtitle = Drag triggers to choose resolution order
+
+# Arena: IHPV6yRaFlk 19:58.0 ("Scry"), a library sorting screen.
+prompt-scry =
+    .title = Scry
+
+# Arena: 3SEgIYXJgdQ 7:04.7, 2VW6ZzmS8U4 12:47.0 ("Surveil", Undercity Sewers and Raucous
+# Theater).
+prompt-surveil =
+    .title = Surveil
+    .subtitle = Drag cards to put them on the top of your library or into your graveyard.
+
+# Composed: from "Drag cards to order them on top of your library." (yvNZVakbnrQ 22:50.5,
+# 32:32.0): only an opponent's is in the recordings (pE4XSNi-nZc 27:18.0).
+prompt-put-back =
+    .bottom = Put cards on the bottom.
+    .top =
+        { $most ->
+            [0] Put a card on top.
+            [1] Put a card on top.
+           *[other] Put { prompt-number-word } cards on top.
+        }
+
+# Composed: no recording shows an optional repeat. Built as an optional question is, with the
+# answers named for what they do.
+prompt-repeat =
+    .title = Repeat?
+    .yes = Repeat
+    .no = Stop
+
+# Composed: a fateseal is not in the recordings but as an opponent's (pE4XSNi-nZc 34:55.0). Its
+# answers are a scry's piles.
+prompt-fateseal =
+    .title = Top of Library
+
+# Arena: IHPV6yRaFlk 19:58.0, jD7VqaT8VC8 29:41.5 ("TOP"), a scry's pile.
+prompt-answer-top = TOP
+
+# Arena: IHPV6yRaFlk 19:58.0, jD7VqaT8VC8 29:41.5 ("BOTTOM"), a scry's pile.
+prompt-answer-bottom = BOTTOM
+
+# Composed: a scry's browser under the asker's name, with its piles ("Subtlety"); `.unnamed`
+# where no name is known.
+prompt-top-or-bottom =
+    .title = { $source }
+    .unnamed = Top or Bottom?
+
+# Composed: no recording shows a player mutating their own creature. Built as the top-or-bottom
+# choice is, under the mutating card's name.
+prompt-mutate =
+    .title = { $source }
+    .unnamed = Over or Under?
+    .yes = OVER
+    .no = UNDER
+
+# Arena: RwKoGGUmw2k 23:00.5, gIhJjyoJ0_M 27:44.0 ("Explore", over "Drag the card to put it on
+# top of your library or into your graveyard.", its piles "Library" and "Graveyard").
+prompt-explore =
+    .title = Explore
+    .yes = Graveyard
+    .no = Library
+
+# Arena: 0VsYGs88NXA 56:48.5, 3sEoP_s4DQE 25:15.0, SswBO8aOOgc 23:48.5 ("Pay {2}{U}.", with
+# Decline and Auto Pay). Composed: `.yes`, and `.unnamed`, the title of a cost with no mana.
+# Counter payment is composed: 3SEgIYXJgdQ 10:57.0 shows the opponent's ability.
+prompt-pay-cost =
+    .title = Pay { $cost }.
+    .unnamed = Pay { "{0}" }.
+    .yes = Pay { $cost }
+
+# Arena: WCknTZNbraE 27:25.5, XYkigNjhINU 1:02:46.0 ("Pay 2 life?", over "Select whether to pay 2
+# life or to enter the battlefield tapped."; "Pay 2 Life", "Enters Tapped").
+prompt-pay-life =
+    .title = Pay { $count } life?
+    .yes = Pay { $count } Life
+    .no = Enters Tapped
+
+# Composed: life paid so that an effect does not happen, as cumulative upkeep or Sylvan Library
+# asks: the land's question with Decline for its no, since nothing enters tapped.
+prompt-unless-pays-life =
+    .title = Pay { $count } life?
+    .yes = Pay { $count } Life
+
+# Arena: 0VsYGs88NXA 55:32.0, 3sEoP_s4DQE 25:01.0 ("Select a value for X.", its button "Pay" over
+# the value).
+prompt-x =
+    .title = Select a value for X.
+    .confirm = Pay
+
+# Arena: g_Oit-lEcs4 10:46.0 ("Select Cost", over "Φ represents a cost of 2 life.", with "Done"
+# and "Cancel": Dismember cast).
+prompt-phyrexian-cost =
+    .title = Select Cost
+    .subtitle = Φ represents a cost of 2 life.
+
+# Composed: the recordings' games begin with the choice made ("You Go First", 0VsYGs88NXA
+# 16:58.0).
+prompt-play-or-draw =
+    .title = Play or draw?
+
+# Composed: Arena asks nothing, "Mulligan" and "Keep 7" stand under who goes first (0VsYGs88NXA
+# 16:58.0, UrGalw_f35w 16:04.5). The buttons are the decision's candidates.
+prompt-mulligan =
+    .title = Keep or mulligan?
+
+# Arena: jD7VqaT8VC8 49:52.0, 50:00.5 ("Cast that card?", under "Select Card to Cast"; "Cast that
+# card without paying its mana cost?", XYkigNjhINU 19:07.5, I3Te0m1bBFw 26:15.0). Composed:
+# `.confirm`, as Arena casts by a click on the card.
+prompt-cast-offer =
+    .title = Cast that card?
+    .confirm = Cast
+
+# Arena: 0VsYGs88NXA 18:50.0, 3sEoP_s4DQE 17:48.0, TbrYIs2juCw 55:26.45 ("Choose One", over
+# "Click an option below to select it.").
+prompt-act =
+    .title = Choose One
+    .subtitle = Click an option below to select it.
+
+# Arena: UrGalw_f35w 45:18.5 ("Choose Color", under "Choose One"). Arena takes a color at a
+# click.
+prompt-color =
+    .title = Choose Color
+
+# Composed: the wheel has no words or submit button (tovCPHl-gOM 44:03.17, IHPV6yRaFlk 23:04.40);
+# Creature Type, which no card asks yet, is composed on "Choose Color".
+prompt-creature-type =
+    .title = Choose Creature Type
+
+# Arena: xc8o0M3H124 8:47.0 ("Choose a card name.", "(Pithing Needle) Choose a card name."). A
+# name of a kind ("a nonland card name") has the same heading.
+prompt-card-name =
+    .title = Choose a card name.
+
+# Composed: no recording shows a wish's choice from outside the game.
+prompt-wish =
+    .title = Choose a Card
+
+# Composed: Arena reveals a companion before the game without asking.
+prompt-companion =
+    .title = Choose Companion
+
+# Arena: FHDdnadkX70 4:51.5, Jid9FrYiQSs 23:25.0 ("Opening Hand Actions", "Submit"). Every action
+# is picked as the prompt opens, and "Submit" alone answers with those still picked, none or all.
+prompt-opening-hand =
+    .title = Opening Hand Actions
+    .subtitle = You will take all available opening hand actions unless you deselect them.
+    .submit = Submit
+
+# Composed: on "Choose Color".
+prompt-replace-word =
+    .title = Choose Word to Replace
+
+# Composed: on "Choose Color".
+prompt-new-word =
+    .title = Choose New Word
+
+# Arena: 3sEoP_s4DQE 28:32.5, bJQDi6NIrZA 21:42.5 ("Distribute damage among any number of target
+# creatures.", rjPyWNcNT_Y 17:40.0 "...and/or planeswalkers."). Composed: `.unnamed`.
+prompt-divide-damage =
+    .title = Distribute damage among { $what }.
+    .unnamed = Distribute damage.
+
+# Composed: as `prompt-divide-damage`.
+prompt-distribute-counters =
+    .title = Distribute counters.
+
+# Arena: 3sEoP_s4DQE 28:32.5, bJQDi6NIrZA 21:42.5 ("Submit", with no count): the button that
+# confirms a division.
+prompt-submit-alone = Submit
+
+# Arena: UrGalw_f35w 57:11.5, RwKoGGUmw2k 23:07.5 ("Tap any number of other creatures you control
+# with total power 3 or more.", with Cancel and Submit; Submit counts the selected creatures'
+# total power, RwKoGGUmw2k 23:09.0). Auto Pay follows UI Conventions, "Paying with permanents".
+prompt-crew =
+    .title = Tap any number of other creatures you control with total power { $count } or more.
+
+# Arena: 0VsYGs88NXA 20:46.0, SswBO8aOOgc 23:48.5 ("Auto Pay", under a cost being paid).
+prompt-auto-pay = Auto Pay
+
+# Composed: no waterbend is in the recordings (UI Conventions, "Paying with permanents").
+prompt-waterbend =
+    .title = Tap permanents to Waterbend
+
+# Composed: as `prompt-waterbend`: the recordings show no convoke or improvise payment.
+prompt-convoke =
+    .title = Tap creatures to Convoke
+
+# Composed: as `prompt-waterbend`.
+prompt-improvise =
+    .title = Tap artifacts to Improvise
+
+# Arena: 5UHzpVvUkfI 47:31.0 ("Delve", over "Each card you exile from your graveyard pays for
+# {1}", with "Submit 0"): the title alone, as the prompt bar shows one line.
+prompt-delve =
+    .title = Delve
+
+# Arena: 0VsYGs88NXA 27:29.0, 3sEoP_s4DQE 23:41.5 ("Choose attackers.", with "No Attacks" and "All
+# Attack"); 0VsYGs88NXA 27:29.5, 37:14.0, IEXcjBn3BXk 38:13.0 ("1 Attacker", "2 Attackers").
+# Arena aims an attacker with an arrow and no words (SswBO8aOOgc 33:30.5); `.aim` is composed.
+# client: picked
+prompt-attack =
+    .title = Choose attackers.
+    .aim = Choose attack target
+    .picked =
+        { $picked ->
+            [1] 1 Attacker
+           *[other] { $picked } Attackers
+        }
+    .decline = No Attacks
+    .auto = All Attack
+
+# Arena: 0VsYGs88NXA 18:12.0, 5UHzpVvUkfI 1:01:22.0 ("Choose blockers.", with "No Blocks");
+# 0VsYGs88NXA 18:13.0, 53:45.0, IEXcjBn3BXk 24:05.0 ("1 Blocker", "2 Blockers"). `.aim` is
+# composed.
+# client: picked
+prompt-block =
+    .title = Choose blockers.
+    .aim = Choose what to block
+    .picked =
+        { $picked ->
+            [1] 1 Blocker
+           *[other] { $picked } Blockers
+        }
+    .decline = No Blocks
+
+# Arena: 0VsYGs88NXA 20:46.0, 3sEoP_s4DQE 39:01.5 ("Cancel", under what a cast asks and under a
+# browser of ways to use a card; 0VsYGs88NXA 18:50.0).
+prompt-cancel = Cancel
+
+# Arena: 0VsYGs88NXA 27:29.5, 3sEoP_s4DQE 26:21.0 ("Cancel Attacks", once a creature is
+# declared).
+prompt-cancel-attacks = Cancel Attacks
+
+# Arena: 0VsYGs88NXA 18:13.0, 5UHzpVvUkfI 22:53.5 ("Cancel Blocks", once a creature is declared).
+prompt-cancel-blocks = Cancel Blocks
+
+# Arena: 0VsYGs88NXA 25:33.5 ("Target a creature."); I3Te0m1bBFw 32:12.0, IEXcjBn3BXk 38:17.5
+# ("Choose any target.", of a mode that names none). Composed: the `.numbered` forms, which say
+# which of the targets it is where the spell asks more than one; iRr-GeSF0lI 1:04:37.5 shows
+# "(1 of 2)".
+prompt-modal-target =
+    .title = Target { $what }.
+    .any = Choose any target.
+    .numbered = Target { $what }. ({ $pick } of { $total })
+    .any-numbered = Choose any target. ({ $pick } of { $total })
+
+# Arena: TbrYIs2juCw 55:26.45 ("Level 2", printed on each option of the Class chooser).
+prompt-class-level = Level { $level }

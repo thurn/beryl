@@ -404,13 +404,13 @@ fn assert_surveil_prompt(local: &super::PlayerView, [sent, kept]: [super::Object
         panic!("surveil did not open a prompt");
     };
     assert_eq!(local_decision.prompt.purpose, Purpose::Surveil);
-    assert_eq!(local_decision.prompt.title, "Surveil");
+    assert_eq!(english(&local_decision.prompt.title), "Surveil");
     assert_eq!(
-        local_decision.prompt.subtitle,
+        english(&local_decision.prompt.subtitle),
         "Drag cards to put them on the top of your library or into your graveyard."
     );
     assert_eq!(local_decision.prompt.words.piles, ["Graveyard", "Library"]);
-    assert_eq!(local_decision.prompt.words.confirm, "Done");
+    assert_eq!(english(&local_decision.prompt.words.confirm), "Done");
     assert!(
         local
             .objects

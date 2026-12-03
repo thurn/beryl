@@ -7,10 +7,10 @@ use beryl_messages::Msg;
 use beryl_words::Words;
 
 use super::{
-    AIMED, CLASS_LEVEL, GRAVEYARD_AURA_TARGET, GRAVEYARD_TARGET, Holes, KICKER_OPTIONS,
-    MODAL_ANY_TARGET, MODAL_PICK, MODAL_TARGET, OWN_TARGET, PassLeads, RETARGET_PLAYER,
-    SUBMIT_NONE, Said, Source, TAP_FOR_IMPROVISE, Worded, Wording, X_VALUE, ZONES_BROWSER,
-    cancel_word, end_words, pass_words, pile_word, ways, wording, zone_tabs,
+    AIMED, GRAVEYARD_AURA_TARGET, GRAVEYARD_TARGET, Holes, KICKER_OPTIONS, OWN_TARGET, PassLeads,
+    RETARGET_PLAYER, SUBMIT_NONE, Said, Source, TAP_FOR_IMPROVISE, Worded, X_VALUE,
+    ZONES_BROWSER, cancel_word, class_level, counted, end_words, modal_target_title, pass_words,
+    pile_word, ways, zone_tabs,
 };
 use crate::protocol::Step;
 
@@ -40,21 +40,6 @@ const ZONES: [Option<Zone>; 4] = [
     Some(Zone::Hand),
     Some(Zone::Graveyard),
 ];
-
-/// Every way the table words `purpose`, for the purposes whose words are not messages yet.
-fn entries(purpose: Purpose) -> impl Iterator<Item = Wording> {
-    PARTS.into_iter().flat_map(move |part| {
-        PLACES.into_iter().flat_map(move |place| {
-            (0..=3).map(move |most| {
-                let prompt = Prompt::new(purpose)
-                    .part(part)
-                    .places(place, Place::None)
-                    .most(most);
-                wording(&prompt)
-            })
-        })
-    })
-}
 
 /// Every way the words of `purpose` are messages, with every hole filled and with none.
 fn said_entries(purpose: Purpose) -> impl Iterator<Item = (Said, Said)> {
@@ -90,7 +75,7 @@ fn said_entries(purpose: Purpose) -> impl Iterator<Item = (Said, Said)> {
 #[test]
 fn every_purpose_and_button_has_words() {
     for &purpose in Purpose::ALL {
-        assert!(!cancel_word(purpose).text.is_empty(), "{purpose:?}");
+        assert!(!cancel_word(purpose).is_empty(), "{purpose:?}");
         for (entry, _) in said_entries(purpose) {
             // The priority uses its turn button. The mana wheel uses symbols alone.
             assert_eq!(
@@ -190,16 +175,80 @@ fn holes_are_filled_from_the_record_and_the_view() {
     );
     // A card with no name here leaves its title to the unnamed one, and so does no cost.
     assert_eq!(fill("{source}"), None);
-    let pay_life = wording(&Prompt::new(Purpose::PayLife).count(3));
-    assert_eq!(holes.title(&pay_life), "Pay 3 life?");
-    let unless = wording(&Prompt::new(Purpose::UnlessPays));
-    assert_eq!(holes.title(&unless), "Pay {2}{U}.");
-    assert_eq!(Holes::default().title(&unless), "Pay {0}.");
+}
+
+/// The English prompt files, `data/words/en-US/prompts*.ftl`.
+fn prompt_files() -> Vec<String> {
+    ["prompts", "prompts-picks", "prompts-candidates", "prompts-purposes"]
+        .map(|name| {
+            beryl_test_files::read_to_string(format!("data/words/en-US/{name}.ftl"))
+                .expect("the English prompt words")
+        })
+        .into()
 }
 
 /// `message` in English.
 fn english(message: &Msg) -> String {
     Words::english().format(message)
+}
+
+/// The payment words say the cost, and name no mana as `{0}`; a life payment says its count.
+#[test]
+fn payment_words_say_the_cost_and_the_life() {
+    let holes = Holes {
+        count: 3,
+        cost: Some("{2}{U}"),
+        ..Holes::default()
+    };
+    let said = |purpose, holes: Holes| holes.said(&Prompt::new(purpose), None);
+    let unless = said(Purpose::UnlessPays, holes);
+    assert_eq!(english(&unless.title), "Pay {2}{U}.");
+    assert_eq!(english(&unless.yes), "Pay {2}{U}");
+    assert_eq!(english(&unless.no), "Decline");
+    let free = said(Purpose::UnlessPays, Holes::default());
+    assert_eq!(english(&free.title), "Pay {0}.");
+    assert_eq!(english(&free.yes), "");
+    let life = said(Purpose::PayLife, holes);
+    assert_eq!(english(&life.title), "Pay 3 life?");
+    assert_eq!(english(&life.yes), "Pay 3 Life");
+    assert_eq!(english(&life.no), "Enters Tapped");
+}
+
+/// The buttons that count creatures say "1 Attacker" and "2 Attackers" from the number the
+/// session adds.
+#[test]
+fn declaring_buttons_count_with_a_plural() {
+    let attack = Holes::default().said(&Prompt::new(Purpose::Attack), None);
+    let words = |n| english(&counted(&attack.confirm, n, 0));
+    assert_eq!(
+        (words(0).as_str(), words(1).as_str()),
+        ("0 Attackers", "1 Attacker")
+    );
+    assert_eq!(words(2), "2 Attackers");
+    assert_eq!(english(&attack.decline), "No Attacks");
+    assert_eq!(english(&attack.auto), "All Attack");
+    let block = Holes::default().said(&Prompt::new(Purpose::Block).part(Part::Aim), None);
+    assert_eq!(english(&block.title), "Choose what to block");
+    assert_eq!(english(&counted(&block.confirm, 3, 0)), "3 Blockers");
+    assert_eq!(english(&block.decline), "No Blocks");
+    assert_eq!(english(&cancel_word(Purpose::Attack)), "Cancel Attacks");
+    assert_eq!(english(&cancel_word(Purpose::Block)), "Cancel Blocks");
+    assert_eq!(english(&cancel_word(Purpose::Crew)), "Cancel");
+}
+
+/// A mode's target title names what it targets, and which of the targets it is where there is
+/// more than one.
+#[test]
+fn a_modes_target_title_counts_its_targets() {
+    let title = |subject, pick, total| english(&modal_target_title(subject, pick, total));
+    assert_eq!(title(Some("a creature"), 1, 1), "Target a creature.");
+    assert_eq!(
+        title(Some("a creature"), 1, 2),
+        "Target a creature. (1 of 2)"
+    );
+    assert_eq!(title(None, 2, 1), "Choose any target.");
+    assert_eq!(title(None, 2, 3), "Choose any target. (2 of 3)");
+    assert_eq!(english(&class_level(2)), "Level 2");
 }
 
 #[test]
@@ -297,10 +346,6 @@ fn table() -> Vec<Worded> {
     words.extend([
         RETARGET_PLAYER,
         X_VALUE,
-        MODAL_TARGET,
-        MODAL_ANY_TARGET,
-        MODAL_PICK,
-        CLASS_LEVEL,
         SUBMIT_NONE,
         GRAVEYARD_AURA_TARGET,
         KICKER_OPTIONS,
@@ -313,7 +358,6 @@ fn table() -> Vec<Worded> {
     words.extend(ways::IMPROVISE_CAPTION);
     words.extend(ways::cast_words());
     for &purpose in Purpose::ALL {
-        words.extend(entries(purpose).flat_map(|entry| entry.all()));
         words.extend(PLACES.map(|place| pile_word(purpose, place)));
         for part in PARTS {
             for place in PLACES {
@@ -321,7 +365,6 @@ fn table() -> Vec<Worded> {
                 words.extend(end_words(&prompt).into_iter().flatten());
             }
         }
-        words.push(cancel_word(purpose));
     }
     words.retain(|worded| !worded.text.is_empty());
     words
@@ -375,12 +418,7 @@ fn ui_conventions_quotes_every_composed_word() {
     let texts: BTreeSet<&str> = table.iter().map(|worded| worded.text).collect();
     // The words that have moved to messages are in the English file, where a hole is a
     // variable or the number's words.
-    let english = ["prompts-picks.ftl", "prompts-candidates.ftl"]
-        .map(|file| {
-            beryl_test_files::read_to_string(format!("data/words/en-US/{file}"))
-                .expect("the English prompt words")
-        })
-        .concat();
+    let english = prompt_files().join("\n");
     let in_file = |phrase: &str| {
         let message = [
             ("{most:words}", "{ prompt-number-word }"),
@@ -391,6 +429,8 @@ fn ui_conventions_quotes_every_composed_word() {
             ("{count}", "{ $count }"),
             // A candidate's name calls the card it names `$card`.
             ("{name}", "{ $card }"),
+            ("{cost}", "{ $cost }"),
+            ("{0}", "{ \"{0}\" }"),
         ]
         .iter()
         .fold(phrase.to_owned(), |text, (hole, variable)| {
@@ -489,8 +529,7 @@ fn the_end_of_a_turn_names_whose_turn_comes_next() {
 /// recording can show.
 #[test]
 fn every_message_cites_a_recording_or_says_it_is_composed() {
-    let file = beryl_test_files::read_to_string("data/words/en-US/prompts-picks.ftl")
-        .expect("the English prompt words");
+    let file = prompt_files().join("\n");
     let mut comment: Vec<&str> = Vec::new();
     let mut messages = 0;
     for line in file.lines() {

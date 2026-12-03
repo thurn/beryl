@@ -145,7 +145,12 @@ impl Mode {
                 ));
             }
             if decision.cancellable {
-                buttons.push(button(ButtonId::Cancel, text(&words.cancel), true, false));
+                buttons.push(labelled(
+                    ButtonId::Cancel,
+                    words.cancel.clone(),
+                    true,
+                    false,
+                ));
             }
         }
         Mode {
@@ -159,7 +164,7 @@ impl Mode {
 
     /// The choice among the ways to use a card at priority. When each way is to cast, the
     /// face can stand on its own or carry the caption of the cost it will pay.
-    pub(super) fn act(offered: &[Offered], slot: ObjectId, ways: &[Way], cancel: &str) -> Mode {
+    pub(super) fn act(offered: &[Offered], slot: ObjectId, ways: &[Way], cancel: &Msg) -> Mode {
         let buttons: Vec<_> = ways
             .iter()
             .map(|way| {
@@ -176,10 +181,8 @@ impl Mode {
                     } => (ButtonId::Ability { nth }, label, level),
                     Way::UnusableFace { face, ref label } => (ButtonId::Face { face }, label, None),
                 };
-                let label = level.map_or_else(
-                    || label.clone(),
-                    |level| Msg::literal(super::wording::class_level(level)),
-                );
+                let label =
+                    level.map_or_else(|| Msg::literal(label.as_str()), super::wording::class_level);
                 labelled(id, label, matches!(id, ButtonId::Option { .. }), false)
             })
             .collect();
@@ -227,13 +230,13 @@ impl Mode {
             displays,
             buttons: buttons
                 .into_iter()
-                .chain([button(ButtonId::Decline, cancel, true, false)])
+                .chain([labelled(ButtonId::Decline, cancel.clone(), true, false)])
                 .collect(),
         }
     }
 
     /// A payment choice returns to the cost with one of the permanent's roles selected.
-    pub(super) fn improvise(slot: ObjectId, mana: &str, cancel: &str) -> Mode {
+    pub(super) fn improvise(slot: ObjectId, mana: &str, cancel: &Msg) -> Mode {
         use super::wording::TAP_FOR_IMPROVISE;
 
         let improvise = ButtonId::Option { index: 0 };
@@ -250,7 +253,7 @@ impl Mode {
             buttons: vec![
                 button(improvise, TAP_FOR_IMPROVISE.text, true, false),
                 button(mana_option, mana, true, false),
-                button(ButtonId::Decline, cancel, true, false),
+                labelled(ButtonId::Decline, cancel.clone(), true, false),
             ],
         }
     }

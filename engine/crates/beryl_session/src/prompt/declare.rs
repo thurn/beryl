@@ -20,10 +20,12 @@ use std::collections::HashSet;
 use beryl_engine::card::{Part, Purpose};
 use beryl_engine::{Choice, Decision, Layout, Opt, SlotId as _, State};
 
+use beryl_messages::Msg;
+
 use super::ahead;
-use super::held::{Clicked, Run, Step, Table, Want, alike, button, named, options};
+use super::held::{Clicked, Run, Step, Table, Want, alike, labelled, named, options};
 use super::{ButtonId, Click, Marked, ObjectId, Pair, PartName, PromptView, ShapeBody};
-use crate::prompt::wording::text;
+use crate::prompt::wording::counted;
 use crate::protocol::{Candidate, DecisionView, Side};
 use crate::script::{Arrow, Mark, Subject};
 
@@ -50,10 +52,10 @@ pub(crate) struct Declare {
     /// they can be aimed at. A click on one answers.
     aims: Option<Vec<Subject>>,
     /// The buttons' words, `{picked}` still to fill.
-    confirm: String,
-    decline: String,
-    auto: String,
-    cancel: String,
+    confirm: Msg,
+    decline: Msg,
+    auto: Msg,
+    cancel: Msg,
 }
 
 impl Declare {
@@ -80,10 +82,10 @@ impl Declare {
             pairs: Vec::new(),
             aiming: Vec::new(),
             aims: None,
-            confirm: text(&prompt.words.confirm).to_owned(),
-            decline: text(&prompt.words.decline).to_owned(),
-            auto: text(&prompt.words.auto).to_owned(),
-            cancel: text(&prompt.words.cancel).to_owned(),
+            confirm: prompt.words.confirm.clone(),
+            decline: prompt.words.decline.clone(),
+            auto: prompt.words.auto.clone(),
+            cancel: prompt.words.cancel.clone(),
         };
         if prompt.part == PartName::Aim {
             declare.aiming.clone_from(&prompt.about);
@@ -280,17 +282,15 @@ impl Declare {
             Vec::new()
         } else if count == 0 {
             let all = !self.auto.is_empty();
-            let auto = all.then(|| button(ButtonId::Auto, &self.auto, true, true));
-            let none = button(ButtonId::Decline, &self.decline, true, !all);
+            let auto = all.then(|| labelled(ButtonId::Auto, self.auto.clone(), true, true));
+            let none = labelled(ButtonId::Decline, self.decline.clone(), true, !all);
             auto.into_iter().chain([none]).collect()
         } else {
-            let confirm = (self.confirm)
-                .replace("{picked}", &count.to_string())
-                .replace("{s}", if count == 1 { "" } else { "s" });
+            let confirm = counted(&self.confirm, count, 0);
             let aimed = self.aiming.is_empty();
             vec![
-                button(ButtonId::Confirm, &confirm, aimed, aimed),
-                button(ButtonId::Decline, &self.cancel, true, false),
+                labelled(ButtonId::Confirm, confirm, aimed, aimed),
+                labelled(ButtonId::Decline, self.cancel.clone(), true, false),
             ]
         };
         view.body = ShapeBody::Declare {

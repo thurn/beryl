@@ -17,7 +17,6 @@ use beryl_engine::{Candidates, Choice, Decision, GameTable, Layout, Opt, State};
 use beryl_messages::Msg;
 
 use super::held::{Clicked, Run, Step, Table, Want};
-use super::wording::text;
 use super::{ButtonId, ButtonKind, Click, PromptButton, PromptView, ShapeBody};
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, DecisionView};
@@ -32,7 +31,7 @@ pub(crate) struct Order {
     /// What names each candidate's trigger in the decisions after the first, as the indexes
     /// shift: the slot of its source and which of the source's abilities it is.
     named: Vec<(Option<ObjectId>, u8)>,
-    confirm: String,
+    confirm: Msg,
 }
 
 impl Order {
@@ -49,7 +48,7 @@ impl Order {
         Some(Order {
             items: resolving_order(table.s, table.t, table.d?),
             named,
-            confirm: text(&decision.prompt.words.confirm).to_owned(),
+            confirm: decision.prompt.words.confirm.clone(),
         })
     }
 
@@ -103,7 +102,7 @@ impl Order {
         view.marks = Vec::new();
         view.buttons = vec![PromptButton {
             id: ButtonId::Confirm,
-            label: Msg::literal(self.confirm.clone()),
+            label: self.confirm.clone(),
             caption: Msg::default(),
             enabled: true,
             primary: true,

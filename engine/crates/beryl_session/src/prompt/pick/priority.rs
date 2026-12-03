@@ -8,7 +8,7 @@ use super::button;
 use crate::prompt::held::{Clicked, Run, Step, Table, labelled};
 use crate::prompt::mode::{Chosen, Mode, Offered, Way};
 use crate::prompt::open::act_prompt;
-use crate::prompt::wording::{PassLeads, pass_words, text};
+use crate::prompt::wording::{PassLeads, pass_words};
 use crate::prompt::{ButtonId, Click, Marked, PromptButton, PromptView, ShapeBody, TapPreview};
 use crate::protocol::ObjectId;
 use crate::protocol::{
@@ -221,8 +221,7 @@ impl Priority {
                 // Several ways to use it: the choice among them opens over the priority.
                 Some(card) => {
                     let prompt = act_prompt(slot, card.name.as_deref());
-                    let mode =
-                        Mode::act(&self.offered, slot, &card.ways, text(&prompt.words.cancel));
+                    let mode = Mode::act(&self.offered, slot, &card.ways, &prompt.words.cancel);
                     let trade = (card.slot != card.offered).then_some((card.slot, card.offered));
                     self.acting = Some(Acting {
                         prompt,

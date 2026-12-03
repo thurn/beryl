@@ -1,7 +1,8 @@
 //! The words of the purposes whose strings are messages ([`Said`]), and the counts the session
 //! adds to a button's message ([`counted`]).
 //!
-//! A purpose moved here has an entry of `data/words/en-US/prompts-picks.ftl` for each string.
+//! A purpose moved here has an entry of `data/words/en-US/prompts-picks.ftl` for each string;
+//! the arranging, paying and declaring purposes are in `purposes.rs`.
 //! Where the English text depends on a count, the message selects on it with a plural
 //! selector, so no `{s}` and no `if n == 1` is left in Rust. The recording or composition each
 //! string comes from is the comment above its message.
@@ -62,7 +63,7 @@ pub(crate) fn counted(message: &Msg, picked: usize, of: u16) -> Msg {
 impl Said {
     /// A prompt that picks, with its title. Where picking nothing is an answer, submitting none
     /// gives it.
-    fn picks(title: Msg) -> Said {
+    pub(super) fn picks(title: Msg) -> Said {
         Said {
             title,
             confirm: Msg::prompt_submit(),
@@ -73,7 +74,7 @@ impl Said {
     }
 
     /// A browser that arranges, with its title.
-    fn arranges(title: Msg) -> Said {
+    pub(super) fn arranges(title: Msg) -> Said {
         Said {
             title,
             confirm: Msg::prompt_done(),
@@ -174,26 +175,13 @@ fn of_what(to: Place, asks: bool, what: &str) -> Option<Msg> {
 }
 
 impl Holes<'_> {
-    /// The words of `prompt`, whose cards lie in `zone`, with what `self` fills in. A purpose
-    /// whose words are not messages yet has its template text filled in and carried as a
-    /// literal.
+    /// The words of `prompt`, whose cards lie in `zone`, with what `self` fills in.
     pub(crate) fn said(&self, prompt: &Prompt, zone: Option<Zone>) -> Said {
-        self.moved(prompt, zone).unwrap_or_else(|| {
-            let words = super::wording(prompt);
-            Said {
-                title: Msg::literal(self.title(&words)),
-                subtitle: Msg::literal(self.subtitle(&words)),
-                confirm: Msg::literal(self.label(words.confirm)),
-                counted: Msg::literal(self.label(words.counted)),
-                decline: Msg::literal(self.label(words.decline)),
-                yes: Msg::literal(self.label(words.yes)),
-                no: Msg::literal(self.label(words.no)),
-                auto: Msg::literal(self.label(words.auto)),
-            }
-        })
+        self.moved(prompt, zone)
+            .unwrap_or_else(|| self.said_purposes(prompt))
     }
 
-    /// The words of a purpose that has them as messages, or None for another.
+    /// The words of a purpose of the picks and looks, or None for another.
     #[allow(clippy::too_many_lines)]
     fn moved(&self, prompt: &Prompt, zone: Option<Zone>) -> Option<Said> {
         let Prompt {

@@ -15,10 +15,10 @@
 
 use beryl_engine::Layout;
 use beryl_engine::card::{Part, Purpose};
+use beryl_messages::Msg;
 
-use super::held::{Clicked, Run, Step, Table, Want, button};
+use super::held::{Clicked, Run, Step, Table, Want, labelled};
 use super::{ButtonId, Click, Marked, PromptView, ShapeBody, Share};
-use crate::prompt::wording::text;
 use crate::protocol::{Candidate, DecisionView, Side};
 use crate::script::{Mark, Subject};
 
@@ -34,7 +34,7 @@ pub(crate) struct Divide {
     shares: Vec<Share>,
     /// The recipients the viewer controls.
     friendly: Vec<Subject>,
-    confirm: String,
+    confirm: Msg,
 }
 
 impl Divide {
@@ -85,7 +85,7 @@ impl Divide {
             least,
             shares,
             friendly,
-            confirm: text(&prompt.words.confirm).to_owned(),
+            confirm: prompt.words.confirm.clone(),
         })
     }
 
@@ -143,7 +143,12 @@ impl Divide {
                 },
             })
             .collect();
-        view.buttons = vec![button(ButtonId::Confirm, &self.confirm, given, given)];
+        view.buttons = vec![labelled(
+            ButtonId::Confirm,
+            self.confirm.clone(),
+            given,
+            given,
+        )];
         view.body = ShapeBody::Divide {
             total: self.total,
             left: self.left(),

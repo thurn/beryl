@@ -110,7 +110,7 @@ pub(crate) fn prompt_view<L: Layout>(
         && let Some((spec, words, pick, total)) = crate::protocol::rules_text::modal_target(t, obs)
     {
         let subject = beryl_card::render::render_target_subject(*spec, &words);
-        view.title = Msg::literal(modal_target_title(subject.as_deref(), pick, total));
+        view.title = modal_target_title(subject.as_deref(), pick, total);
     }
     view
 }
@@ -237,7 +237,7 @@ fn worded(prompt: &Prompt, zone: Option<Zone>, holes: &Holes) -> PromptView {
             yes: said.yes,
             no: said.no,
             auto: said.auto,
-            cancel: Msg::literal(cancel_word(prompt.purpose).text.to_owned()),
+            cancel: cancel_word(prompt.purpose),
             piles: end_words(prompt)
                 .unwrap_or_else(|| prompt.places.map(|place| pile_word(prompt.purpose, place)))
                 .map(|pile| Msg::literal(pile.text)),
