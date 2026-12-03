@@ -1405,5 +1405,10 @@
     "label": "Codex Cloud fetches the current Ignite release after provisioning the oracle archive. A worker that built Ignite before the download spent another 176 seconds on the first claim after the release moved.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Upkeep no longer freezes ordinary landings when master is six hours behind staging (`[rules] freeze_landings = false`), so finished product tickets land instead of waiting out the freeze and then waiting again for a new worker; it still files the stall's postmortem, and the master-lag justiciar ticket keeps the recovery",
+    "metric": "bead.lead-minutes",
+    "expect": "down"
   }
 ]

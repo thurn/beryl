@@ -413,6 +413,11 @@ pub struct Rules {
     /// Checks that stay on when upkeep files a remedy, each a family (`clippy`) or a whole
     /// check name (`family:name`). The `never-caught` rule also skips these checks.
     pub protected: Vec<String>,
+    /// Whether upkeep refuses ordinary landings across the fleet once `master` is six hours
+    /// behind `staging` (the hub's `upkeep::freeze`). When false, upkeep still files the stall's
+    /// postmortem, and the master-lag justiciar ticket keeps owning the recovery.
+    #[serde(default = "default_freeze_landings")]
+    pub freeze_landings: bool,
     /// Families whose checks hold a measured cost under a limit, such as instruction counts.
     /// A fix that brings one back under its limit is a performance fix, not a defect caught,
     /// so the rule that switches off unproven checks holding `master` back does not count it.
@@ -429,12 +434,18 @@ impl Default for Rules {
     fn default() -> Self {
         let names = |list: &[&str]| list.iter().map(|&name| name.to_owned()).collect();
         Self {
+            freeze_landings: default_freeze_landings(),
             report_only: names(&["tier-gap"]),
             protected: names(&["app", "ui-smoke", "clippy", "pyre", "ui-types", "source"]),
             budgets: Vec::new(),
             defer_unproven: false,
         }
     }
+}
+
+/// Upkeep freezes landings unless a configuration says not to.
+const fn default_freeze_landings() -> bool {
+    true
 }
 
 impl Rules {

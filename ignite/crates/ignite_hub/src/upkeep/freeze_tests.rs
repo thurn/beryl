@@ -2,6 +2,7 @@
 
 use rusqlite::{Connection, params};
 
+use ignite_core::config::Rules;
 use ignite_core::fakes::FakeClock;
 use ignite_core::ids::TicketId;
 use ignite_core::protocol::emergency::{EMERGENCY_LASTS_S, Emergency, EmergencyScope};
@@ -93,11 +94,16 @@ fn six_hours_of_lag_freezes_landings_except_for_fixes() {
     let stuck = landing(&mut conn, &clock);
     let regression = labelled(&mut conn, &clock, "regression");
     clock.advance(FREEZE_SECONDS - 60.0);
-    assert_eq!(freeze::pass(&mut conn, clock.now()).unwrap().filed, []);
+    assert_eq!(
+        freeze::pass(&mut conn, &Rules::default(), clock.now())
+            .unwrap()
+            .filed,
+        []
+    );
     assert_eq!(in_force(&conn, &clock), None);
 
     clock.advance(120.0);
-    let report = freeze::pass(&mut conn, clock.now()).unwrap();
+    let report = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     assert!(report.frozen);
     assert_eq!(report.filed.len(), 2);
     let frozen = in_force(&conn, &clock).expect("landings are frozen");
@@ -138,7 +144,11 @@ fn a_master_lag_freeze_owns_recovery_until_it_ends() {
     let mut conn = hub::open_in_memory().unwrap();
     landing(&mut conn, &clock);
     clock.advance(FREEZE_SECONDS);
-    assert!(freeze::pass(&mut conn, clock.now()).unwrap().frozen);
+    assert!(
+        freeze::pass(&mut conn, &Rules::default(), clock.now())
+            .unwrap()
+            .frozen
+    );
     assert!(
         super::justiciar::master_lag(&mut conn, clock.now())
             .unwrap()
@@ -147,7 +157,11 @@ fn a_master_lag_freeze_owns_recovery_until_it_ends() {
 
     // Ending the emergency early restores ordinary lag escalation for the same stall.
     emergency::clear(&conn).unwrap();
-    assert!(!freeze::pass(&mut conn, clock.now()).unwrap().frozen);
+    assert!(
+        !freeze::pass(&mut conn, &Rules::default(), clock.now())
+            .unwrap()
+            .frozen
+    );
     assert_eq!(
         super::justiciar::master_lag(&mut conn, clock.now())
             .unwrap()
@@ -183,13 +197,13 @@ fn the_freeze_is_renewed_past_its_lapse_and_allows_new_fixes() {
     let mut conn = hub::open_in_memory().unwrap();
     landing(&mut conn, &clock);
     clock.advance(FREEZE_SECONDS);
-    freeze::pass(&mut conn, clock.now()).unwrap();
+    freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     let declared = in_force(&conn, &clock).unwrap();
 
     let incident = labelled(&mut conn, &clock, "incident");
     for _ in 0..3 {
         clock.advance(EMERGENCY_LASTS_S / 2.0);
-        freeze::pass(&mut conn, clock.now()).unwrap();
+        freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     }
     let renewed = in_force(&conn, &clock).expect("still frozen after the first two hours");
     assert_eq!(renewed.declared_at, declared.declared_at);
@@ -203,7 +217,7 @@ fn landings_resume_once_master_holds_every_landing_before_the_freeze() {
     let mut conn = hub::open_in_memory().unwrap();
     landing(&mut conn, &clock);
     clock.advance(FREEZE_SECONDS);
-    let report = freeze::pass(&mut conn, clock.now()).unwrap();
+    let report = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     let frozen = report.filed[0].ticket.clone();
 
     // A fix lands during the freeze, and `master` reaches a tip before it.
@@ -212,7 +226,7 @@ fn landings_resume_once_master_holds_every_landing_before_the_freeze() {
     clock.advance(60.0);
     verify(&conn, &clock, "aaaaaaa");
     clock.advance(60.0);
-    let report = freeze::pass(&mut conn, clock.now()).unwrap();
+    let report = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     assert!(report.lifted);
     assert_eq!(in_force(&conn, &clock), None);
     // No worker holds the ticket, so upkeep closes it.
@@ -228,7 +242,7 @@ fn the_freeze_ticket_stays_open_until_master_catches_up() {
     let mut conn = hub::open_in_memory().unwrap();
     landing(&mut conn, &clock);
     clock.advance(FREEZE_SECONDS);
-    let report = freeze::pass(&mut conn, clock.now()).unwrap();
+    let report = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     let frozen = report.filed[0].ticket.clone();
     assert!(freeze::holds_open(&conn, &frozen).unwrap());
     assert!(!freeze::holds_open(&conn, &report.filed[1].ticket).unwrap());
@@ -240,7 +254,11 @@ fn the_freeze_ticket_stays_open_until_master_catches_up() {
     .unwrap();
     verify(&conn, &clock, "aaaaaaa");
     clock.advance(60.0);
-    assert!(freeze::pass(&mut conn, clock.now()).unwrap().lifted);
+    assert!(
+        freeze::pass(&mut conn, &Rules::default(), clock.now())
+            .unwrap()
+            .lifted
+    );
     assert!(!freeze::holds_open(&conn, &frozen).unwrap());
     assert_ne!(ticket(&conn, &frozen).status, Status::Closed);
     assert_eq!(comment_count(&conn, &frozen), 1);
@@ -252,21 +270,21 @@ fn a_freeze_a_session_ended_is_not_declared_again_for_the_same_stall() {
     let mut conn = hub::open_in_memory().unwrap();
     landing(&mut conn, &clock);
     clock.advance(FREEZE_SECONDS);
-    freeze::pass(&mut conn, clock.now()).unwrap();
+    freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     // `ignite emergency end` from the ticket's worker.
     emergency::clear(&conn).unwrap();
     clock.advance(3600.0);
-    let report = freeze::pass(&mut conn, clock.now()).unwrap();
+    let report = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     assert_eq!(report.filed, []);
     assert_eq!(in_force(&conn, &clock), None);
 
     // Once `master` catches up, a later stall freezes landings again.
     verify(&conn, &clock, "aaaaaaa");
     clock.advance(60.0);
-    freeze::pass(&mut conn, clock.now()).unwrap();
+    freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     landing(&mut conn, &clock);
     clock.advance(FREEZE_SECONDS);
-    freeze::pass(&mut conn, clock.now()).unwrap();
+    freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     assert!(in_force(&conn, &clock).is_some());
 }
 
@@ -293,15 +311,16 @@ fn another_emergency_in_force_is_left_alone() {
         ..declared
     };
     emergency::impose(&conn, &declared).unwrap();
-    let report = freeze::pass(&mut conn, clock.now()).unwrap();
+    let report = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     assert!(!report.frozen);
     assert_eq!(in_force(&conn, &clock), Some(declared));
-    assert_postmortem_without_freeze(&mut conn, &clock, &report.filed);
+    assert_postmortem_without_freeze(&mut conn, &Rules::default(), &clock, &report.filed);
 }
 
 /// A stall that did not freeze landings still gets one postmortem, which later passes leave be.
 fn assert_postmortem_without_freeze(
     conn: &mut Connection,
+    rules: &Rules,
     clock: &FakeClock,
     filed: &[super::filing::Filed],
 ) {
@@ -320,7 +339,7 @@ fn assert_postmortem_without_freeze(
     );
     assert_eq!(waits_on(conn, postmortem.id.as_str()), Vec::<String>::new());
     clock.advance(600.0);
-    let again = freeze::pass(conn, clock.now()).unwrap();
+    let again = freeze::pass(conn, rules, clock.now()).unwrap();
     assert!(again.filed.iter().all(|f| f.change == Change::Unchanged));
     assert_eq!(postmortems(conn, clock), [postmortem.id.to_string()]);
 }
@@ -343,8 +362,73 @@ fn a_tip_waiting_on_a_silent_machine_does_not_freeze_landings() {
     )
     .unwrap();
     clock.advance(FREEZE_SECONDS);
-    let report = freeze::pass(&mut conn, clock.now()).unwrap();
+    let report = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     assert!(!report.frozen);
     assert_eq!(in_force(&conn, &clock), None);
-    assert_postmortem_without_freeze(&mut conn, &clock, &report.filed);
+    assert_postmortem_without_freeze(&mut conn, &Rules::default(), &clock, &report.filed);
+}
+
+fn unfrozen() -> Rules {
+    Rules {
+        freeze_landings: false,
+        ..Rules::default()
+    }
+}
+
+/// With `[rules] freeze_landings = false`, a six-hour stall files only its postmortem, landings
+/// go on, and the master-lag justiciar ticket keeps the recovery.
+#[test]
+fn a_switched_off_freeze_files_the_postmortem_and_leaves_landings_open() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    landing(&mut conn, &clock);
+    clock.advance(FREEZE_SECONDS);
+    let report = freeze::pass(&mut conn, &unfrozen(), clock.now()).unwrap();
+    assert!(!report.frozen);
+    assert_eq!(in_force(&conn, &clock), None);
+    let postmortem = ticket(&conn, &report.filed[0].ticket);
+    assert!(
+        postmortem.body.contains("freeze_landings"),
+        "{}",
+        postmortem.body
+    );
+    assert_postmortem_without_freeze(&mut conn, &unfrozen(), &clock, &report.filed);
+    assert_eq!(
+        super::justiciar::master_lag(&mut conn, clock.now())
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+/// A freeze in force when the setting goes off is lifted at the next pass, with a comment on its
+/// ticket, and the master-lag justiciar ticket takes over the recovery.
+#[test]
+fn switching_the_freeze_off_lifts_a_freeze_in_force() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    landing(&mut conn, &clock);
+    clock.advance(FREEZE_SECONDS);
+    let frozen = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
+    assert!(frozen.frozen);
+    let ticket = frozen.filed[0].ticket.clone();
+    let comments = comment_count(&conn, &ticket);
+
+    clock.advance(60.0);
+    let report = freeze::pass(&mut conn, &unfrozen(), clock.now()).unwrap();
+    assert!(report.lifted);
+    assert_eq!(in_force(&conn, &clock), None);
+    assert_eq!(comment_count(&conn, &ticket), comments + 1);
+    assert!(!freeze::holds_open(&conn, &ticket).unwrap());
+    assert_eq!(
+        super::justiciar::master_lag(&mut conn, clock.now())
+            .unwrap()
+            .len(),
+        1
+    );
+
+    clock.advance(60.0);
+    let again = freeze::pass(&mut conn, &unfrozen(), clock.now()).unwrap();
+    assert!(!again.frozen && !again.lifted);
+    assert_eq!(comment_count(&conn, &ticket), comments + 1);
 }

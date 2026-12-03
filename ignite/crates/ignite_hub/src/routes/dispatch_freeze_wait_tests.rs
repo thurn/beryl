@@ -53,7 +53,12 @@ impl Recovery {
             ],
         )
         .unwrap();
-        let report = freeze::pass(&mut conn, clock.now()).unwrap();
+        let report = freeze::pass(
+            &mut conn,
+            &ignite_core::config::Rules::default(),
+            clock.now(),
+        )
+        .unwrap();
         assert!(report.frozen);
         let ticket = report.filed[0].ticket.clone();
         let mut recovery = Self {
@@ -164,9 +169,13 @@ fn freeze_recovery_stays_parked_through_progress_and_promotion() {
     recovery.beat(None);
     recovery.assert_parked();
     assert!(
-        freeze::pass(&mut recovery.conn, recovery.clock.now())
-            .unwrap()
-            .lifted
+        freeze::pass(
+            &mut recovery.conn,
+            &ignite_core::config::Rules::default(),
+            recovery.clock.now()
+        )
+        .unwrap()
+        .lifted
     );
     assert_eq!(
         hub::tickets::load(&recovery.conn, &recovery.ticket)

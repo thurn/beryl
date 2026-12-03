@@ -160,7 +160,12 @@ fn an_adopted_landings_freeze_keeps_its_allowances_and_ends_when_master_catches_
         rusqlite::params![at(0.0).to_string(), work],
     )
     .unwrap();
-    let report = freeze::pass(&mut conn, at(FREEZE_SECONDS)).unwrap();
+    let report = freeze::pass(
+        &mut conn,
+        &ignite_core::config::Rules::default(),
+        at(FREEZE_SECONDS),
+    )
+    .unwrap();
     assert!(report.frozen);
     let frozen = report.filed[0].ticket.clone();
     let declared = hub::emergency::in_force(&conn, at(FREEZE_SECONDS))
@@ -206,7 +211,12 @@ fn an_adopted_landings_freeze_keeps_its_allowances_and_ends_when_master_catches_
     assert_eq!(post(&mut conn, "/emergency", &stranger, later(3.0)).0, 409);
 
     // Upkeep renews the adopted freeze past the two hours a declaration lasts.
-    freeze::pass(&mut conn, later(3600.0)).unwrap();
+    freeze::pass(
+        &mut conn,
+        &ignite_core::config::Rules::default(),
+        later(3600.0),
+    )
+    .unwrap();
     let renewed = hub::emergency::in_force(&conn, later(EMERGENCY_LASTS_S + 60.0))
         .unwrap()
         .expect("upkeep renews the adopted freeze");
@@ -217,7 +227,15 @@ fn an_adopted_landings_freeze_keeps_its_allowances_and_ends_when_master_catches_
         [later(3700.0).to_string()],
     )
     .unwrap();
-    assert!(freeze::pass(&mut conn, later(3700.0)).unwrap().lifted);
+    assert!(
+        freeze::pass(
+            &mut conn,
+            &ignite_core::config::Rules::default(),
+            later(3700.0)
+        )
+        .unwrap()
+        .lifted
+    );
     assert!(
         hub::emergency::in_force(&conn, later(3701.0))
             .unwrap()

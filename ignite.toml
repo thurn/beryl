@@ -249,6 +249,14 @@ seconds = 60        # of running checks per landing
 # and for a budget family a fix that brought the cost back under the limit does not count.
 [rules]
 report_only = ["tier-gap"]
+# `freeze_landings` lets upkeep refuse every ordinary landing once master is six hours behind
+# staging. Off since 2026-12-03 (it was on, the only behavior, before): in the seven days before,
+# eight freezes of 47 to 181 minutes overlapped 114 of the 385 hours that finished product
+# tickets spent between their first landing gate and landing, and tickets the freeze released
+# waited up to four more hours for a worker. Tip rounds no longer give way to newer landings, so
+# landings no longer keep master from moving. Upkeep still files the postmortem, and the
+# master-lag justiciar ticket keeps the recovery. Set it to true to freeze again.
+freeze_landings = false
 protected = [
   "native-app",
   "native-ios",

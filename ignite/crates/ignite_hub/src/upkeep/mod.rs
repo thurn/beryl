@@ -265,7 +265,7 @@ impl Upkeep {
         keep(stuck::tips_waiting(conn, now).map(|filed| note(&mut report, filed)));
         keep(silent::machines_silent(conn, now).map(|filed| note(&mut report, filed)));
         keep(stuck::stuck_epics(conn, now).map(|filed| note(&mut report, filed)));
-        keep(freeze::pass(conn, now).map(|freeze| {
+        keep(freeze::pass(conn, &self.rules, now).map(|freeze| {
             if freeze.lifted {
                 report.landings_frozen = Some(false);
             } else if freeze.frozen {

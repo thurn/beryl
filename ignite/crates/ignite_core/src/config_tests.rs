@@ -186,6 +186,7 @@ fn the_repository_configuration_parses() {
     assert_eq!(
         config.rules,
         Rules {
+            freeze_landings: false,
             protected: [
                 "native-app",
                 "native-ios",
@@ -249,6 +250,7 @@ fn default_effort_is_configured_per_app() {
 #[test]
 fn a_check_is_protected_by_its_own_name_or_its_family() {
     let rules = Rules {
+        freeze_landings: true,
         report_only: Vec::new(),
         protected: vec!["lint".to_owned(), "tests:boots".to_owned()],
         budgets: vec!["counts".to_owned()],

@@ -44,10 +44,19 @@
 //!   anyway: a stall of six hours needs one whether or not landings froze.
 //! - Once a session ends or replaces the freeze, upkeep does not declare it again until
 //!   `master` has caught up with the landings that were waiting when it froze.
+//! - `[rules] freeze_landings = false` switches the freeze off: upkeep files only the
+//!   postmortem, and the master-lag justiciar ticket keeps the recovery. A freeze in force when
+//!   the setting goes off is lifted at the next pass. The tip loop no longer gives way to newer
+//!   landings: a round that has listed its checks keeps running, and the culprit search runs
+//!   between fixed commits. So landings no longer stop `master` from moving. In the seven days
+//!   to 2026-12-03 eight freezes overlapped 114 of the 385 hours that finished product tickets
+//!   spent between their first landing gate and landing. Tickets the freeze released then
+//!   waited up to four hours more for a worker, because each needed a new one after the freeze.
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
+use ignite_core::config::Rules;
 use ignite_core::ids::{MachineId, SessionId, TicketId};
 use ignite_core::protocol::emergency::{Allowance, Emergency, EmergencyScope};
 use ignite_core::protocol::tickets::{
@@ -113,8 +122,8 @@ pub struct FreezeReport {
     pub lifted: bool,
 }
 
-/// One pass: declares, renews or ends the landings freeze.
-pub fn pass(conn: &mut Connection, now: Timestamp) -> Result<FreezeReport> {
+/// One pass: declares, renews or ends the landings freeze, as `rules` allow.
+pub fn pass(conn: &mut Connection, rules: &Rules, now: Timestamp) -> Result<FreezeReport> {
     let mut report = FreezeReport::default();
     let session = session();
     let in_force = emergency::in_force(conn, now)?;
@@ -128,6 +137,13 @@ pub fn pass(conn: &mut Connection, now: Timestamp) -> Result<FreezeReport> {
                 report.lifted = true;
             }
             caught_up_comment(conn, &freeze, ours.is_some(), now)?;
+            set_state(conn, None)?;
+        } else if !rules.freeze_landings {
+            if ours.is_some() {
+                emergency::clear(conn)?;
+                report.lifted = true;
+                switched_off_comment(conn, &freeze, now)?;
+            }
             set_state(conn, None)?;
         } else if let Some(current) = ours {
             emergency::impose(conn, &renewed(conn, current.clone(), now)?)?;
@@ -146,7 +162,9 @@ pub fn pass(conn: &mut Connection, now: Timestamp) -> Result<FreezeReport> {
         landed_at,
         waited,
     };
-    let skipped = if in_force.is_some() {
+    let skipped = if !rules.freeze_landings {
+        Some("the landings freeze is switched off (`[rules] freeze_landings` in ignite.toml)")
+    } else if in_force.is_some() {
         Some("another emergency was already in force")
     } else if waiting_on_silent_machine(conn, now)? {
         Some("a tip was waiting on a machine that had stopped reporting")
@@ -472,6 +490,24 @@ fn caught_up_comment(
     let request = BatchRequest {
         preconditions: Vec::new(),
         ops,
+    };
+    batch::apply(conn, &request, UPKEEP.actor, UPKEEP.machine, now)?;
+    Ok(())
+}
+
+/// Says on the freeze's ticket that landings resumed because the freeze was switched off. The
+/// ticket stays open for its worker: the master-lag justiciar ticket takes over the recovery.
+fn switched_off_comment(conn: &mut Connection, freeze: &Freeze, now: Timestamp) -> Result<()> {
+    let request = BatchRequest {
+        preconditions: Vec::new(),
+        ops: vec![Operation::Comment {
+            id: freeze.ticket.to_string(),
+            text: "Landings resumed: `[rules] freeze_landings` in ignite.toml switched the \
+                   landings freeze off. `master` is still behind, so the master-lag justiciar \
+                   ticket goes on with the recovery. Close this ticket once its mitigations are \
+                   recorded."
+                .to_owned(),
+        }],
     };
     batch::apply(conn, &request, UPKEEP.actor, UPKEEP.machine, now)?;
     Ok(())
