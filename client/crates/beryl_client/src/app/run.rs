@@ -1,0 +1,276 @@
+//! `run`, which runs the desktop app under the winit host or the windowless one, and the
+//! helpers that start its source and finish its frame log.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use app_client::{Client, Config, Input};
+use beryl_host::{Inbox, Windowless, WindowlessOptions};
+#[cfg(all(
+    feature = "winit-host",
+    not(any(target_os = "ios", target_os = "android"))
+))]
+use beryl_host::{WindowMode, WinitHost};
+#[cfg(feature = "tools")]
+use beryl_session::protocol::Side;
+
+#[cfg(all(feature = "tools", any(unix, windows)))]
+use super::LIVE_SOCKET;
+use super::{
+    AppFeed, Finish, Finished, Logged, SIZE, Source, WINDOWLESS_HZ, failures, game, journal, saved,
+    telemetry,
+};
+use crate::audio::Audio;
+use crate::bugs::Bugs;
+#[cfg(feature = "tools")]
+use crate::fixture::Fixture;
+use crate::options::{Options, Window};
+use crate::places::frames_dir;
+#[cfg(all(feature = "tools", any(unix, windows)))]
+use crate::places::out_dir;
+use crate::session::{self, Live};
+
+/// Runs the app as `options` say, until its window closes or `--for` has passed.
+///
+/// # Errors
+///
+/// When an option's value names nothing, the host cannot start, or the frame log cannot be
+/// written.
+pub fn run(options: &Options) -> Result<Finished, String> {
+    let pause_at = pause_at(options)?;
+    let run = game::run_of(options, pause_at);
+    // Started before the host, from the main thread, and stopped when the run ends.
+    let _load = options
+        .load
+        .map(|(threads, class)| crate::load::start(threads, class));
+    #[cfg(feature = "tools")]
+    let drive = options
+        .drive
+        .as_deref()
+        .map(crate::options::drive_script)
+        .transpose()?;
+    let slow_gpu = options.slow_gpu.unwrap_or_default();
+    let (settings, saver, unread) = saved::player_settings(options);
+    let telemetry = telemetry::Hooks::for_run(options, settings.as_ref());
+    let data = crate::data::embedded()?;
+    #[cfg(feature = "tools")]
+    let (data, reload) = crate::data::initial(data, options.watch);
+    let (setup, tier) = crate::tier::setup(settings.as_ref(), options.probe, Arc::clone(&data));
+    let audio = Audio::start_with(options.window == Window::None, settings.as_ref());
+    let log = Rc::new(RefCell::new(None));
+    let mut feed = AppFeed {
+        source: None,
+        log: Rc::clone(&log),
+        log_dir: frames_dir(),
+        finish: if options.agent.is_some() {
+            Finish::GameOver
+        } else {
+            Finish::AtExit
+        },
+        ended: false,
+        quit: false,
+        run: run.clone(),
+        searching: false,
+        shown_first: false,
+        audio: Some(audio),
+        saver,
+        bugs: Bugs::for_installed_app(),
+        telemetry,
+        clock: 0,
+        tier,
+        #[cfg(all(feature = "tools", any(unix, windows)))]
+        live: None,
+    };
+    let mut client = Client::new(data, Config::LARGEST);
+    client.handle(Input::Stories(story_sources()));
+    failures::hand_over(&mut client, settings, unread);
+    // A tools build lists the recordings, so its start screen offers the testing screen.
+    #[cfg(feature = "tools")]
+    match beryl_inspect::recordings::listed() {
+        Ok(names) => client.handle(Input::Recordings(names)),
+        Err(error) => eprintln!("beryl: the testing screen has no recordings: {error}"),
+    }
+    let hosted = match options.window {
+        Window::None => {
+            let host = Windowless::new(WindowlessOptions {
+                size: SIZE,
+                scale: f32::from(options.scale),
+                hz: WINDOWLESS_HZ,
+                pause_at,
+                end_after: options.run_for,
+                slow_gpu,
+            });
+            #[cfg(feature = "tools")]
+            let host = host.driven(drive);
+            feed.attach(options, host.inbox())?;
+            #[cfg(feature = "tools")]
+            let _watch = crate::data::start_watch(reload, host.inbox())?;
+            host.run(client, Box::new(feed), setup)
+        }
+        // A phone's app is its Swift or Kotlin host, which calls `crate::ffi`.
+        #[cfg(any(target_os = "ios", target_os = "android"))]
+        _ => Err(
+            "a phone has no desktop window: its host calls beryl_client's C functions".to_owned(),
+        ),
+        // The desktop library, built without the winit host, is given its window by the
+        // program that loads it.
+        #[cfg(not(any(feature = "winit-host", target_os = "ios", target_os = "android")))]
+        _ => Err("this build has no window of its own: run it with --window none".to_owned()),
+        #[cfg(all(
+            feature = "winit-host",
+            not(any(target_os = "ios", target_os = "android"))
+        ))]
+        _ => {
+            let host = winit_host(options, pause_at, slow_gpu)?;
+            #[cfg(feature = "tools")]
+            let host = host.driven(drive);
+            feed.attach(options, host.inbox())?;
+            #[cfg(feature = "tools")]
+            let _watch = crate::data::start_watch(reload, host.inbox())?;
+            host.run(client, Box::new(feed), setup)
+        }
+    };
+    let log = log.borrow_mut().take();
+    finish_run(log, hosted)
+}
+
+/// The desktop window `options` ask for, which stops the clock at `pause_at` and adds
+/// `slow_gpu` to each frame.
+#[cfg(all(
+    feature = "winit-host",
+    not(any(target_os = "ios", target_os = "android"))
+))]
+fn winit_host(
+    options: &Options,
+    pause_at: Option<u64>,
+    slow_gpu: std::time::Duration,
+) -> Result<WinitHost, String> {
+    let mode = match options.window {
+        Window::Background => WindowMode::Background,
+        Window::Foreground => WindowMode::Foreground,
+        _ => WindowMode::Fullscreen,
+    };
+    WinitHost::new(beryl_host::Options {
+        mode,
+        title: "Beryl".to_owned(),
+        size: (f64::from(SIZE.width), f64::from(SIZE.height)),
+        pause_at,
+        end_after: options.run_for,
+        slow_gpu,
+        fixed_hz: options.fixed_hz.map(f32::from),
+    })
+}
+
+#[cfg(feature = "tools")]
+fn story_sources() -> Arc<[app_client::stories::Source]> {
+    beryl_inspect::gallery_sources().unwrap_or_else(|why| {
+        eprintln!("beryl: could not load checkout stories: {why}");
+        app_client::stories::embedded()
+    })
+}
+
+#[cfg(not(feature = "tools"))]
+use app_client::stories::embedded as story_sources;
+
+/// Finishes the frame log after the host exits, keeping the host's error if it failed. A host
+/// that called `Feed::exiting` has written the summary already, and `FrameLog::finish` then
+/// writes nothing more.
+fn finish_run(log: Option<Logged>, hosted: Result<(), String>) -> Result<Finished, String> {
+    if let Err(error) = hosted {
+        // The log still gets its summary, so that the frames before the error can be read.
+        if let Some(Ok(log)) = log {
+            let _ = log.finish();
+        }
+        return Err(error);
+    }
+    let log = log.ok_or("the host ended before it opened")??;
+    let path = log.path().to_owned();
+    let summary = log
+        .finish()
+        .map_err(|error| format!("the frame log could not be written: {error}"))?;
+    let run = crate::frame_log::read_run(&path)?;
+    Ok(Finished { summary, run, path })
+}
+
+/// The session thread, or with `--fixture` the recording. With `--agent`, the session starts a
+/// fresh game that the agent plays for the viewer, and keeps no replay or ledger, so that
+/// neither app has an unfinished game of it to resume. With `--replay`, it resumes that file's
+/// game and likewise keeps none.
+// Only the recording can fail to start, and only a build with `tools` has one.
+#[cfg_attr(not(feature = "tools"), expect(clippy::unnecessary_wraps))]
+pub(super) fn source(options: &Options, inbox: Inbox) -> Result<Source, String> {
+    #[cfg(feature = "tools")]
+    if let Some(name) = &options.fixture {
+        return Fixture::new(name, Side::You).map(|fixture| Source::Fixture(Box::new(fixture)));
+    }
+    #[cfg(not(feature = "tools"))]
+    let _ = options;
+    let resume = options.replay.clone();
+    let resume_table = options.table.clone();
+    // A resumed replay or table, like a game an agent plays, keeps no replay or ledger.
+    let data = journal::folders_for(options, saved::data_dirs);
+    let played_by = options.agent.as_ref().map(|agent| {
+        (
+            agent.clone(),
+            options.opponent.clone(),
+            options.deck.clone(),
+            options.seed,
+        )
+    });
+    let offer = options.offer.clone();
+    Ok(Source::Live(session::spawn(
+        options.search_class,
+        {
+            let inbox = inbox.clone();
+            move || {
+                let mut live = Live::new(data, inbox).offering(&offer);
+                if let Some(path) = resume {
+                    live = live.resuming(path);
+                }
+                if let Some(path) = resume_table {
+                    live = live.resuming_table(path);
+                }
+                match played_by {
+                    Some((agent, opponent, deck, seed)) => live
+                        .played_by(&agent, &opponent, &deck, seed)
+                        .expect("validated deck"),
+                    None => live,
+                }
+            }
+        },
+        inbox,
+    )))
+}
+
+/// Where `--pause-at` stops the clock, in nanoseconds.
+fn pause_at(options: &Options) -> Result<Option<u64>, String> {
+    let Some(text) = &options.pause_at else {
+        return Ok(None);
+    };
+    #[cfg(feature = "tools")]
+    return crate::fixture::moment(text, options.fixture.as_deref(), SIZE).map(Some);
+    #[cfg(not(feature = "tools"))]
+    Err(format!("--pause-at {text}: this build cannot pause"))
+}
+
+/// Opens the live socket for this process, and says where it is. A socket that cannot be made
+/// leaves the app running without one.
+#[cfg(all(feature = "tools", any(unix, windows)))]
+pub(super) fn start_live(inbox: Inbox) -> Option<crate::live::Live> {
+    let pid = std::process::id();
+    let dir = crate::live::socket_dir();
+    match crate::live::Live::start(&dir, pid, out_dir(), inbox) {
+        Ok(live) => {
+            println!(
+                "{LIVE_SOCKET} {}",
+                crate::live::socket_path(&dir, pid).display()
+            );
+            Some(live)
+        }
+        Err(error) => {
+            eprintln!("beryl: {error}");
+            None
+        }
+    }
+}

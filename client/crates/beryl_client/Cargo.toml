@@ -17,8 +17,16 @@ workspace = true
 [[bin]]
 name = "beryl"
 path = "src/main.rs"
+# The static app opens its own window. A library build (`--no-default-features`) leaves the
+# winit host out, and with it this binary.
+required-features = ["winit-host"]
 
 [features]
+default = ["winit-host"]
+# The desktop window, through `beryl_host`'s winit host. The desktop library, which the program
+# that loads it gives a window, is built without it, and then `app::run` supports only
+# `--window none`.
+winit-host = ["beryl_host/winit"]
 # What only a debug build has: `--fixture`, which replays a recording from the recordings pack
 # instead of playing a game, `--pause-at`, `--drive`, `--load`, `--slow-gpu`, and `--agent`
 # with its `--opponent`, `--seed` and `--search-class`, and the testing screen's card playground,
@@ -42,7 +50,7 @@ kit_frame.workspace = true
 kit_probe.workspace = true
 kit_ui.workspace = true
 beryl_assets = { path = "../beryl_assets" }
-beryl_host = { path = "../beryl_host" }
+beryl_host = { path = "../beryl_host", default-features = false }
 beryl_inspect = { path = "../beryl_inspect", optional = true }
 # The card playground of the tools build (`beryl_cli::specs::playground`): each card's examples,
 # set up from its scenarios and played against an automated opponent. It replaces the browser

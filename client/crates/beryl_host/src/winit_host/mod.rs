@@ -4,19 +4,16 @@
 //! requests do.
 
 use kit_ui::input::Input as DeviceInput;
-use std::path::Path;
-use std::process::Command;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
 use app_client::Client;
 use app_client::Input;
-use app_client::command::Request;
 use beryl_render::Renderer;
 use kit_ui::input::Lifecycle;
 use winit::application::ApplicationHandler;
-use winit::dpi::{LogicalPosition, LogicalSize};
+use winit::dpi::LogicalSize;
 use winit::event::{ElementState, KeyEvent, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
@@ -29,6 +26,12 @@ use crate::frames::{Chosen, Feed, FrameLoop, Opened, Opening, Sleep, Ticks};
 use crate::inbox::Inbox;
 use crate::timing::{DisplayTick, FrameTiming, Outcome, Timing, elapsed};
 use crate::winit_screen::Screen;
+
+mod platform;
+mod request;
+
+use platform::{event_stamp, is_fullscreen, sample_pointer, set_fullscreen};
+use request::carry_out;
 
 /// What the window is (decision C15: the faster choice is the default).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -592,148 +595,4 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
         };
         event_loop.set_control_flow(flow);
     }
-}
-
-/// While a mouse button is held, tells the client where the pointer is now, as the system has
-/// it (`Translator::sample_while_held`): before each frame, so the frame draws a dragged card
-/// under the cursor, and on each move event, so a drag keeps frames coming. The move is stamped
-/// with the time it was read.
-fn sample_pointer(running: &mut Running) {
-    #[cfg(target_os = "macos")]
-    if running.translator.held()
-        && let Some(position) = crate::macos::pointer_now(&running.window)
-        && let Some(input) = running.translator.sampled(position)
-    {
-        running.frames.handle_stamped(input, Some(Instant::now()));
-    }
-    #[cfg(not(target_os = "macos"))]
-    let _ = running;
-}
-
-/// When the operating system stamped the mouse or key event behind `event`, where the host can
-/// learn it: on macOS, for a pointer move or button and for a key going down or up. The frame log
-/// keeps it beside the time the client took the event.
-fn event_stamp(event: &WindowEvent) -> Option<Instant> {
-    if !matches!(
-        event,
-        WindowEvent::CursorMoved { .. }
-            | WindowEvent::MouseInput { .. }
-            | WindowEvent::KeyboardInput { .. }
-    ) {
-        return None;
-    }
-    #[cfg(target_os = "macos")]
-    {
-        crate::macos::event_stamp()
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        None
-    }
-}
-
-/// Makes `window` cover the whole display, or puts it back. On macOS this is winit's "simple"
-/// fullscreen: the window grows over the display and hides the menu bar and the Dock, and the
-/// window server composes it as it does any window. A fullscreen Space, which winit's
-/// `Fullscreen::Borderless` makes on macOS, lets the system show the surface directly on a
-/// `ProMotion` display, with a variable refresh: there the display link's own timestamps skipped
-/// 12.5 ms or more about twice a second under load, so frames came late at every rate down to
-/// 30 Hz, while the composed window held 120 Hz (docs/beryl-3d.md, "Measurements").
-fn set_fullscreen(window: &Window, on: bool) {
-    #[cfg(target_os = "macos")]
-    {
-        use winit::platform::macos::WindowExtMacOS;
-        window.set_simple_fullscreen(on);
-    }
-    #[cfg(not(target_os = "macos"))]
-    window.set_fullscreen(on.then_some(winit::window::Fullscreen::Borderless(None)));
-}
-
-/// Whether `window` covers the whole display (`set_fullscreen`).
-fn is_fullscreen(window: &Window) -> bool {
-    #[cfg(target_os = "macos")]
-    {
-        use winit::platform::macos::WindowExtMacOS;
-        window.simple_fullscreen()
-    }
-    #[cfg(not(target_os = "macos"))]
-    window.fullscreen().is_some()
-}
-
-/// Carries out one of the client's requests, and returns the input that answers it, if any. A
-/// desktop has no haptics, and its text fields are edited in place, so text entry only turns
-/// the input method on over the field.
-fn carry_out(window: &Window, clipboard: &mut Clipboard, request: Request) -> Option<Input> {
-    match request {
-        Request::BeginTextEntry { rect, .. } => {
-            window.set_ime_allowed(true);
-            window.set_ime_cursor_area(
-                LogicalPosition::new(rect.x, rect.y),
-                LogicalSize::new(rect.width, rect.height),
-            );
-        }
-        Request::EndTextEntry => window.set_ime_allowed(false),
-        Request::Copy(text) => clipboard.copy(text),
-        Request::Paste => {
-            return clipboard
-                .paste()
-                .map(|text| Input::Device(DeviceInput::Paste(text)));
-        }
-        Request::Share { path } => reveal(&path),
-        Request::OpenUrl(url) => open_url(url),
-        // A desktop has no haptics. The app's feed saves the settings, plays the sound,
-        // replays a recording, takes the bug report's picture, saves the report, exports the
-        // reports and ends the run on a quit, as it sees each request first (`Feed::request`).
-        // Only a phone's feed announces saved reports for upload.
-        Request::Haptic(_)
-        | Request::BugsSaved { .. }
-        | Request::ExportBugs
-        | Request::FreezeFrame
-        | Request::SaveBug { .. }
-        | Request::SaveSettings(_)
-        | Request::Music(_)
-        | Request::Audio { .. }
-        | Request::Replay { .. }
-        // This binary is the whole app, with no library to swap or start again.
-        | Request::SwapLibrary(_)
-        | Request::Reload
-        | Request::Quit => {}
-    }
-    None
-}
-
-/// Shows the file at `path` in the system's file browser, on a thread of its own so that the
-/// frame thread never waits for it.
-fn reveal(path: &Path) {
-    #[cfg(target_os = "macos")]
-    let command = ("open", vec!["-R".into(), path.as_os_str().to_owned()]);
-    #[cfg(not(target_os = "macos"))]
-    let command = (
-        "explorer",
-        vec![{
-            let mut argument = std::ffi::OsString::from("/select,");
-            argument.push(path.as_os_str());
-            argument
-        }],
-    );
-    spawn(command.0, command.1);
-}
-
-/// Opens `url` in the default browser, on a thread of its own.
-fn open_url(url: String) {
-    #[cfg(target_os = "macos")]
-    spawn("open", vec![url.into()]);
-    #[cfg(not(target_os = "macos"))]
-    spawn(
-        "cmd",
-        vec!["/C".into(), "start".into(), "".into(), url.into()],
-    );
-}
-
-fn spawn(program: &'static str, arguments: Vec<std::ffi::OsString>) {
-    std::thread::spawn(move || {
-        if let Err(error) = Command::new(program).args(&arguments).status() {
-            eprintln!("{program} failed: {error}");
-        }
-    });
 }

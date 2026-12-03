@@ -6,14 +6,11 @@ use kit_ui::input::Input as DeviceInput;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::Arc;
 
+use app_client::Client;
 use app_client::Input;
 use app_client::command::Request;
-use app_client::{Client, Config};
-use beryl_host::{Feed, Inbox, Opened, Ticked, Windowless, WindowlessOptions};
-#[cfg(not(any(target_os = "ios", target_os = "android")))]
-use beryl_host::{WindowMode, WinitHost};
+use beryl_host::{Feed, Inbox, Opened, Ticked};
 #[cfg(feature = "tools")]
 use beryl_session::protocol::Side;
 use beryl_session::protocol::Status;
@@ -24,21 +21,22 @@ use crate::audio::Audio;
 use crate::bugs::Bugs;
 use crate::fixture::Fixture;
 use crate::frame_log::{FrameLog, Run, Summary};
-use crate::options::{Options, Window};
-#[cfg(all(feature = "tools", any(unix, windows)))]
-use crate::places::out_dir;
-use crate::places::{checkout, frames_dir, now_ms};
-use crate::session::{self, Commands, Live};
+use crate::options::Options;
+use crate::session::Commands;
 use crate::settings::Saver;
 
 mod failures;
+mod feeds;
 mod game;
 pub mod journal;
+mod run;
 mod saved;
 pub mod telemetry;
 mod timing;
 
+pub(crate) use feeds::{surface_fixture_feed, surface_live_feed};
 pub(crate) use game::StandIn;
+pub use run::run;
 
 /// The window the app opens, and the windowless host stands in for, in logical points: the
 /// size `just client` draws a recording at unless told otherwise.
@@ -142,9 +140,9 @@ impl AppFeed {
         self.bugs.attach(inbox.clone());
         #[cfg(all(feature = "tools", any(unix, windows)))]
         {
-            self.live = start_live(inbox.clone());
+            self.live = run::start_live(inbox.clone());
         }
-        self.source = Some(source(options, inbox)?);
+        self.source = Some(run::source(options, inbox)?);
         Ok(())
     }
 
@@ -431,360 +429,5 @@ impl Feed for AppFeed {
             return true;
         }
         self.quit || (self.finish == Finish::GameOver && self.ended)
-    }
-}
-
-/// The feed of a phone's app (`beryl_client`'s C functions): it replays `fixture`, the recording
-/// `name`, writes its frame log in `log_dir`, and summarizes it when the replay ends. The
-/// log counts frames against `display_hz`, the display's highest rate, where the host's rate
-/// rule starts.
-pub(crate) fn surface_fixture_feed(
-    name: &str,
-    fixture: Fixture,
-    log_dir: PathBuf,
-    display_hz: f32,
-    inbox: Inbox,
-) -> Box<dyn Feed> {
-    let mut bugs = Bugs::new(beryl_session::bugs::dir());
-    bugs.attach(inbox);
-    surface_app_feed(
-        Source::Fixture(Box::new(fixture)),
-        Some(name.to_owned()),
-        None,
-        log_dir,
-        display_hz,
-        (Finish::AtFixtureEnd, bugs, telemetry::Hooks::off()),
-    )
-}
-
-/// The feed of a phone's app that plays a live game: the session thread keeps its replays and
-/// its ledger of games in `data_dir`, as the web app keeps them in its data folder on a phone,
-/// where the frame log is written too, and sends its views to `inbox`. With `stand_in`, that
-/// agent answers the person's decisions in a fresh game. The log names `display_hz`, as
-/// `surface_fixture_feed`'s does.
-pub(crate) fn surface_live_feed(
-    data_dir: PathBuf,
-    stand_in: Option<StandIn>,
-    display_hz: f32,
-    inbox: Inbox,
-) -> Box<dyn Feed> {
-    let dirs = beryl_shell::Dirs::new(
-        &data_dir,
-        data_dir.join("logs"),
-        beryl_shell::Profile::current(),
-    );
-    journal::open_player_dirs(&dirs);
-    let mut bugs = Bugs::new(dirs.bugs.clone());
-    bugs.attach(inbox.clone());
-    let telemetry = telemetry::Hooks::for_surface(dirs.data.clone(), stand_in.is_some());
-    let resolved = stand_in.map(|stand_in| {
-        let deck = stand_in
-            .deck
-            .unwrap_or_else(|| crate::options::DECK.to_owned());
-        let opponent = stand_in
-            .opponent
-            .unwrap_or_else(|| crate::options::OPPONENT.to_owned());
-        let seed = stand_in.seed.unwrap_or_else(session::clock_seed);
-        (stand_in.agent, deck, opponent, seed)
-    });
-    let game = resolved.as_ref().map(|(agent, deck, opponent, seed)| {
-        game::description(agent, opponent, deck, *seed, beryl_host::Class::Default)
-    });
-    let commands = session::spawn(
-        beryl_host::Class::Default,
-        {
-            let inbox = inbox.clone();
-            move || {
-                let live = Live::new(Some(dirs), inbox);
-                match resolved {
-                    Some((agent, deck, opponent, seed)) => live
-                        .with_stand_in(&agent, Some(&deck), Some(&opponent), Some(seed))
-                        .expect("validated stand-in deck"),
-                    None => live,
-                }
-            }
-        },
-        inbox,
-    );
-    surface_app_feed(
-        Source::Live(commands),
-        None,
-        game,
-        data_dir,
-        display_hz,
-        (Finish::AtSuspend, bugs, telemetry),
-    )
-}
-
-/// A phone's app feed of `source`, writing its frame log in `log_dir` against `display_hz`,
-/// finishing it as `finish` says, writing bug reports with `bugs`, which the host uploads, and
-/// holding `telemetry`.
-fn surface_app_feed(
-    source: Source,
-    fixture: Option<String>,
-    game: Option<String>,
-    log_dir: PathBuf,
-    display_hz: f32,
-    (finish, bugs, telemetry): (Finish, Bugs, telemetry::Hooks),
-) -> Box<dyn Feed> {
-    let (fixture_is_none, game_is_none) = (fixture.is_none(), game.is_none());
-    Box::new(AppFeed {
-        source: Some(source),
-        log: Rc::new(RefCell::new(None)),
-        log_dir,
-        finish,
-        ended: false,
-        quit: false,
-        run: Run {
-            checkout: checkout(),
-            pid: std::process::id(),
-            started_ms: now_ms(),
-            window: "phone".to_owned(),
-            display_hz,
-            adapter: String::new(),
-            load: None,
-            fixture,
-            pause_at_ms: None,
-            drive: None,
-            load_threads: None,
-            slow_gpu_ms: None,
-            game,
-        },
-        searching: false,
-        shown_first: false,
-        // A person's live game plays sound, at the default levels until the settings screen
-        // sends others. A replayed recording and an agent's stand-in game stay silent, so that
-        // smoke runs make no noise, as `Audio::start_with` does for a desktop run with no window.
-        audio: (fixture_is_none && game_is_none).then(|| Audio::start_with(false, None)),
-        saver: None,
-        bugs: bugs.uploading(),
-        telemetry,
-        clock: 0,
-        tier: Rc::default(),
-        #[cfg(all(feature = "tools", any(unix, windows)))]
-        live: None,
-    })
-}
-
-/// Runs the app as `options` say, until its window closes or `--for` has passed.
-///
-/// # Errors
-///
-/// When an option's value names nothing, the host cannot start, or the frame log cannot be
-/// written.
-pub fn run(options: &Options) -> Result<Finished, String> {
-    let pause_at = pause_at(options)?;
-    let run = game::run_of(options, pause_at);
-    // Started before the host, from the main thread, and stopped when the run ends.
-    let _load = options
-        .load
-        .map(|(threads, class)| crate::load::start(threads, class));
-    #[cfg(feature = "tools")]
-    let drive = options
-        .drive
-        .as_deref()
-        .map(crate::options::drive_script)
-        .transpose()?;
-    let slow_gpu = options.slow_gpu.unwrap_or_default();
-    let (settings, saver, unread) = saved::player_settings(options);
-    let telemetry = telemetry::Hooks::for_run(options, settings.as_ref());
-    let data = crate::data::embedded()?;
-    #[cfg(feature = "tools")]
-    let (data, reload) = crate::data::initial(data, options.watch);
-    let (setup, tier) = crate::tier::setup(settings.as_ref(), options.probe, Arc::clone(&data));
-    let audio = Audio::start_with(options.window == Window::None, settings.as_ref());
-    let log = Rc::new(RefCell::new(None));
-    let mut feed = AppFeed {
-        source: None,
-        log: Rc::clone(&log),
-        log_dir: frames_dir(),
-        finish: if options.agent.is_some() {
-            Finish::GameOver
-        } else {
-            Finish::AtExit
-        },
-        ended: false,
-        quit: false,
-        run: run.clone(),
-        searching: false,
-        shown_first: false,
-        audio: Some(audio),
-        saver,
-        bugs: Bugs::for_installed_app(),
-        telemetry,
-        clock: 0,
-        tier,
-        #[cfg(all(feature = "tools", any(unix, windows)))]
-        live: None,
-    };
-    let mut client = Client::new(data, Config::LARGEST);
-    client.handle(Input::Stories(story_sources()));
-    failures::hand_over(&mut client, settings, unread);
-    // A tools build lists the recordings, so its start screen offers the testing screen.
-    #[cfg(feature = "tools")]
-    match beryl_inspect::recordings::listed() {
-        Ok(names) => client.handle(Input::Recordings(names)),
-        Err(error) => eprintln!("beryl: the testing screen has no recordings: {error}"),
-    }
-    let hosted = match options.window {
-        Window::None => {
-            let host = Windowless::new(WindowlessOptions {
-                size: SIZE,
-                scale: f32::from(options.scale),
-                hz: WINDOWLESS_HZ,
-                pause_at,
-                end_after: options.run_for,
-                slow_gpu,
-            });
-            #[cfg(feature = "tools")]
-            let host = host.driven(drive);
-            feed.attach(options, host.inbox())?;
-            #[cfg(feature = "tools")]
-            let _watch = crate::data::start_watch(reload, host.inbox())?;
-            host.run(client, Box::new(feed), setup)
-        }
-        // A phone's app is its Swift or Kotlin host, which calls `crate::ffi`.
-        #[cfg(any(target_os = "ios", target_os = "android"))]
-        _ => Err(
-            "a phone has no desktop window: its host calls beryl_client's C functions".to_owned(),
-        ),
-        #[cfg(not(any(target_os = "ios", target_os = "android")))]
-        window => {
-            let mode = match window {
-                Window::Background => WindowMode::Background,
-                Window::Foreground => WindowMode::Foreground,
-                _ => WindowMode::Fullscreen,
-            };
-            let host = WinitHost::new(beryl_host::Options {
-                mode,
-                title: "Beryl".to_owned(),
-                size: (f64::from(SIZE.width), f64::from(SIZE.height)),
-                pause_at,
-                end_after: options.run_for,
-                slow_gpu,
-                fixed_hz: options.fixed_hz.map(f32::from),
-            })?;
-            #[cfg(feature = "tools")]
-            let host = host.driven(drive);
-            feed.attach(options, host.inbox())?;
-            #[cfg(feature = "tools")]
-            let _watch = crate::data::start_watch(reload, host.inbox())?;
-            host.run(client, Box::new(feed), setup)
-        }
-    };
-    let log = log.borrow_mut().take();
-    finish_run(log, hosted)
-}
-
-#[cfg(feature = "tools")]
-fn story_sources() -> Arc<[app_client::stories::Source]> {
-    beryl_inspect::gallery_sources().unwrap_or_else(|why| {
-        eprintln!("beryl: could not load checkout stories: {why}");
-        app_client::stories::embedded()
-    })
-}
-
-#[cfg(not(feature = "tools"))]
-use app_client::stories::embedded as story_sources;
-
-/// Finishes the frame log after the host exits, keeping the host's error if it failed. A host
-/// that called `Feed::exiting` has written the summary already, and `FrameLog::finish` then
-/// writes nothing more.
-fn finish_run(log: Option<Logged>, hosted: Result<(), String>) -> Result<Finished, String> {
-    if let Err(error) = hosted {
-        // The log still gets its summary, so that the frames before the error can be read.
-        if let Some(Ok(log)) = log {
-            let _ = log.finish();
-        }
-        return Err(error);
-    }
-    let log = log.ok_or("the host ended before it opened")??;
-    let path = log.path().to_owned();
-    let summary = log
-        .finish()
-        .map_err(|error| format!("the frame log could not be written: {error}"))?;
-    let run = crate::frame_log::read_run(&path)?;
-    Ok(Finished { summary, run, path })
-}
-
-/// The session thread, or with `--fixture` the recording. With `--agent`, the session starts a
-/// fresh game that the agent plays for the viewer, and keeps no replay or ledger, so that
-/// neither app has an unfinished game of it to resume. With `--replay`, it resumes that file's
-/// game and likewise keeps none.
-// Only the recording can fail to start, and only a build with `tools` has one.
-#[cfg_attr(not(feature = "tools"), expect(clippy::unnecessary_wraps))]
-fn source(options: &Options, inbox: Inbox) -> Result<Source, String> {
-    #[cfg(feature = "tools")]
-    if let Some(name) = &options.fixture {
-        return Fixture::new(name, Side::You).map(|fixture| Source::Fixture(Box::new(fixture)));
-    }
-    #[cfg(not(feature = "tools"))]
-    let _ = options;
-    let resume = options.replay.clone();
-    let resume_table = options.table.clone();
-    // A resumed replay or table, like a game an agent plays, keeps no replay or ledger.
-    let data = journal::folders_for(options, saved::data_dirs);
-    let played_by = options.agent.as_ref().map(|agent| {
-        (
-            agent.clone(),
-            options.opponent.clone(),
-            options.deck.clone(),
-            options.seed,
-        )
-    });
-    let offer = options.offer.clone();
-    Ok(Source::Live(session::spawn(
-        options.search_class,
-        {
-            let inbox = inbox.clone();
-            move || {
-                let mut live = Live::new(data, inbox).offering(&offer);
-                if let Some(path) = resume {
-                    live = live.resuming(path);
-                }
-                if let Some(path) = resume_table {
-                    live = live.resuming_table(path);
-                }
-                match played_by {
-                    Some((agent, opponent, deck, seed)) => live
-                        .played_by(&agent, &opponent, &deck, seed)
-                        .expect("validated deck"),
-                    None => live,
-                }
-            }
-        },
-        inbox,
-    )))
-}
-
-/// Where `--pause-at` stops the clock, in nanoseconds.
-fn pause_at(options: &Options) -> Result<Option<u64>, String> {
-    let Some(text) = &options.pause_at else {
-        return Ok(None);
-    };
-    #[cfg(feature = "tools")]
-    return crate::fixture::moment(text, options.fixture.as_deref(), SIZE).map(Some);
-    #[cfg(not(feature = "tools"))]
-    Err(format!("--pause-at {text}: this build cannot pause"))
-}
-
-/// Opens the live socket for this process, and says where it is. A socket that cannot be made
-/// leaves the app running without one.
-#[cfg(all(feature = "tools", any(unix, windows)))]
-fn start_live(inbox: Inbox) -> Option<crate::live::Live> {
-    let pid = std::process::id();
-    let dir = crate::live::socket_dir();
-    match crate::live::Live::start(&dir, pid, out_dir(), inbox) {
-        Ok(live) => {
-            println!(
-                "{LIVE_SOCKET} {}",
-                crate::live::socket_path(&dir, pid).display()
-            );
-            Some(live)
-        }
-        Err(error) => {
-            eprintln!("beryl: {error}");
-            None
-        }
     }
 }

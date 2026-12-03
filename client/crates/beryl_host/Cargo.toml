@@ -10,6 +10,11 @@ publish = false
 workspace = true
 
 [features]
+default = ["winit"]
+# The desktop window and its events (`WinitHost`, `Translator`), with the clipboard and the macOS
+# display link they use. The static app has it; the desktop library, which is given its window by
+# the program that loads it, leaves it out.
+winit = ["dep:winit", "dep:arboard", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:objc2-quartz-core"]
 # `Headless`, which plays a recording through the test driver and draws its frames offscreen.
 headless = ["dep:game_probe"]
 # `--drive`, which plays a script of actions through the frame loop. Only a debug build of the
@@ -59,10 +64,10 @@ serde_json.workspace = true
 # The desktop window and its events, in place of hand-written platform windowing. The phones
 # have native Swift and Kotlin hosts instead (decision C7), which call `native_surface::NativeSurface`.
 [target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
-winit = "0.30.13"
+winit = { version = "0.30.13", optional = true }
 # The system clipboard that a text field copies to and pastes from (src/clipboard.rs), in place of
 # hand-written pasteboard calls. Without its default `image-data` feature: only text is copied.
-arboard = { version = "3.4.1", default-features = false }
+arboard = { version = "3.4.1", default-features = false, optional = true }
 
 # The display link that asks macOS for the display's highest refresh rate (src/macos.rs): winit
 # and wgpu offer none, and without one the prototype's window ran at 60 Hz on a 120 Hz display.
@@ -70,10 +75,10 @@ arboard = { version = "3.4.1", default-features = false }
 # position during a drag (`NSWindow`'s `mouseLocationOutsideOfEventStream`). These replace
 # hand-written Objective-C message sends.
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2 = "0.6.5"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSEvent", "NSResponder", "NSView", "NSWindow", "objc2-quartz-core"] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSObject", "NSRunLoop"] }
-objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "CABase", "CADisplayLink", "CAFrameRateRange"] }
+objc2 = { version = "0.6.5", optional = true }
+objc2-app-kit = { version = "0.3.2", default-features = false, optional = true, features = ["std", "NSApplication", "NSEvent", "NSResponder", "NSView", "NSWindow", "objc2-quartz-core"] }
+objc2-foundation = { version = "0.3.2", default-features = false, optional = true, features = ["std", "NSObject", "NSRunLoop"] }
+objc2-quartz-core = { version = "0.3.2", default-features = false, optional = true, features = ["std", "CABase", "CADisplayLink", "CAFrameRateRange"] }
 
 # Exercises the phone host's Metal surface on Apple silicon without opening a window.
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dev-dependencies]

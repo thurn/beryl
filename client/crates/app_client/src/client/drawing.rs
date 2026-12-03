@@ -1,0 +1,219 @@
+//! `Client::frame`, which builds the frame at a time from the table, the HUD and the flat layer,
+//! and the helpers that draw the HUD's parts into it.
+
+use game_hud::hud::banner;
+use game_hud::hud::{counts, notices, piles};
+use game_manual::features::table::RefusalSound;
+use game_play::play::Show;
+use game_table::faces::CARD_BACK;
+use kit_frame::frame::{Frame, FrameBuilder, Wake};
+use kit_scene::Tree;
+use kit_ui::input::{FaceSize, Tier};
+use kit_ui::layout::{self, Layer};
+
+use super::{Client, Screen, features, own, result};
+
+impl Client {
+    /// The frame at `now`, in nanoseconds since the client started.
+    pub fn frame(&mut self, now: u64) -> &Frame {
+        if self.reuse_game_frame(now) {
+            return &self.frame;
+        }
+        self.now = now;
+        self.features.begin_frame(now);
+        // The table plays on its own clock, which the bug report stops (`bug`).
+        let table_now = self.bug_frame(now);
+        self.prepare_table(table_now);
+        let reporting = self.bug_open();
+        self.advance_gesture(now);
+        self.advance_prompt(table_now);
+        self.table_frame(table_now);
+        let seen_cards = self.seen_cards_mounted();
+        let covers = self.prompt_covers_table();
+        self.show.cover_table(covers);
+        let targets = self.features.prompts.targets(self.table_open());
+        let transitioning = self.tick_layer(now)
+            | self.shake_button(table_now)
+            | self.routes.scrolling.moving(now, &self.data().pointer);
+        self.show.advance_pointer(table_now);
+        self.show.advance_slide(table_now);
+        self.inspect(table_now);
+        self.viewing_frame(table_now);
+        self.pose_opening_coin(table_now);
+        self.layer
+            .visit_shows(|placement| self.show.update_show(placement));
+        let visible = self.hud_shown();
+        // The guided start's opening and an open pile viewer cover the table's life totals and
+        // pile counts, not notices.
+        let counted = visible && !self.guided_start() && self.features.viewer().open().is_none();
+        let manual = self.features.screen == Screen::Table;
+        let card = self.data().card.size();
+        let mut builder = FrameBuilder::new(&mut self.frame, self.tier, card);
+        // The flat layer is placed for the table's camera, so the frame takes it even when no
+        // game view writes the table, as on the start screen (the "layer drawn" check).
+        builder.camera(self.show.table().camera().view_projection);
+        builder.sounds(self.features.update_table(RefusalSound));
+        self.show.frame(table_now, &mut builder);
+        // Elements anchored to a card, an ability or a player stand where the table drew it.
+        let table = self.show.table();
+        table.write_hud_anchors(&mut builder, visible);
+        if manual {
+            table.write_drop_regions(&mut builder);
+        }
+        self.layer
+            .follow(|subject| game_hud::hud::anchors::spot_of(&builder, subject));
+        update_hud_features(
+            &mut self.features,
+            &mut self.layer,
+            &self.show,
+            (table_now, self.tier),
+            (visible, counted, covers),
+            targets,
+        );
+        Tree::solve_float_anchors(&mut self.layer, &builder);
+        let (layout_nodes, text_runs) = self.layer.take_work();
+        builder.layout_work(layout_nodes, text_runs);
+        builder.placement_work(self.show.table().take_placed(), self.show.take_compiled());
+        // The bug report is drawn whether or not the table has settled (`bug`).
+        let settled = self.show.settled();
+        self.features.layer_open = reporting || settled || seen_cards;
+        own::focus_catalog_prompt(&mut self.features, &mut self.layer, settled);
+        let faces = self.show.faces();
+        // While scripts play only what waits for the table (`Element::waits`) is left out.
+        let face_layers = |face, size| match size {
+            FaceSize::Board => faces.board_layer_of(face),
+            FaceSize::Full => faces.full_layer_of(face),
+        };
+        let layers = layout::FaceLayers {
+            back: CARD_BACK,
+            layer: &face_layers,
+        };
+        let table = self.show.table();
+        let plane = table.camera().screen_plane();
+        let orbs = visible && !manual;
+        self.layer.write_with(
+            &mut builder,
+            &plane,
+            self.features.layer_open,
+            Some(&layers),
+            |builder| {
+                draw_orb_effects(&self.show, &self.features, (table_now, orbs), builder);
+                result::write(&self.show, &self.features, table_now, &plane, builder);
+                if visible && !manual {
+                    game_hud::hud::orb_marks::write(
+                        self.show.lit(),
+                        table_now,
+                        table,
+                        &plane,
+                        self.layer.icons(),
+                        builder,
+                    );
+                }
+            },
+        );
+        builder.finish();
+        self.follow_entry();
+        self.finish_frame(table_now, transitioning);
+        self.update_navigation(transitioning);
+        self.place_story();
+        &self.frame
+    }
+
+    /// Updates hover over the drawn frame and schedules its successor.
+    fn finish_frame(&mut self, table_now: u64, transitioning: bool) {
+        self.features.prompts.placed_let_go(&mut self.show);
+        self.show.point(&mut self.frame, table_now);
+        // The inspector and a pile's count follow what was just found under the pointer in the
+        // next frame, and a prompt whose view has just played out draws its marks in it.
+        let own_due = self.features.prompts.due() && self.show.settled();
+        let inspecting = self.features.inspector().needs_frame(self.hovered_slot());
+        self.wake = if transitioning
+            || self.seen_cards_need_layout(table_now)
+            || own_due
+            || inspecting
+            || self
+                .features
+                .piles()
+                .due(self.show.pointer().hovered_pile())
+        {
+            Wake::Now
+        } else {
+            self.timed_wake(table_now)
+        };
+    }
+}
+
+/// Draws the life orbs' turn and decision glows and the AI thinking indicator.
+fn draw_orb_effects(
+    show: &Show,
+    features: &features::Features,
+    (now, orbs): (u64, bool),
+    builder: &mut FrameBuilder<'_>,
+) {
+    let table = show.table();
+    let plane = table.camera().screen_plane();
+    features.avatar_glows().write(
+        &game_hud::hud::avatar_glow::Draws {
+            table,
+            plane: &plane,
+            view: show.shown().map(|update| &update.view),
+            latest: show.latest().map(|update| &update.view),
+            now,
+            shown: orbs && !features.opening.shown,
+        },
+        builder,
+    );
+    features
+        .banner_state()
+        .draw_thinking(table, &plane, now, builder);
+}
+
+/// Updates the HUD features (totals, piles, notices, rows and banner) for the current frame.
+fn update_hud_features(
+    features: &mut features::Features,
+    layer: &mut Layer,
+    show: &Show,
+    (table_now, tier): (u64, Tier),
+    (visible, counted, covers): (bool, bool, bool),
+    targets: [bool; 2],
+) {
+    let table = show.table();
+    // Each total shows what `prepare` laid out, over the opening too, as the web's does.
+    let opening = features.opening.shown;
+    features.totals(counts::Draw {
+        layer,
+        counts: show.counts(),
+        effects: show.effects(),
+        now: table_now,
+        table,
+        tier,
+        visible: counted,
+        targets,
+        dimmed: opening,
+    });
+    features.update_piles(piles::Draw {
+        layer,
+        table,
+        hovered: show.pointer().hovered_pile(),
+        visible: counted && !covers,
+        stack_count: show.counts().stack,
+    });
+    features.notices(notices::Draw {
+        layer,
+        notices: show.notices(),
+        now: table_now,
+        table,
+        visible,
+    });
+    let manual = features.screen == Screen::Table;
+    features.banner(banner::Draw {
+        layer,
+        view: show.shown().map(|update| &update.view),
+        latest: show.latest().map(|update| &update.view),
+        now: table_now,
+        visible,
+        allow_thinking: !opening && !manual,
+        orb_scale: table.layout().play.life.orb_scale,
+        tuning: table.data().hud,
+    });
+}

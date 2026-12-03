@@ -325,7 +325,7 @@ Translate the *technique* cleanly into the client's architecture
     of `(slot_seed, now)` with zero heap allocations in `Client::frame`.
   - Never make `Show::wake` return `Wake::Now` forever for idle looping VFX, or
     headless test commands like `--do still` will never settle. Signal ambient
-    VFX ticks to live display hosts (`beryl_host/src/frames.rs`) separately from
+    VFX ticks to live display hosts (`beryl_host/src/frames/mod.rs`) separately from
     finite script wake, and freeze ambient motion under reduced motion.
 
 #### For 3D Card Motion, Splines & Timing
