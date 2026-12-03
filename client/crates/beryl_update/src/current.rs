@@ -36,6 +36,21 @@ pub struct Current {
 }
 
 impl Current {
+    /// A file of this build's format naming `current` from `channel` at `serial`, with no
+    /// other version and no field it does not know.
+    pub fn new(current: String, serial: u64, channel: String) -> Current {
+        Current {
+            format: FORMAT,
+            current,
+            previous: None,
+            pending: None,
+            bad: Vec::new(),
+            serial,
+            channel,
+            extra: Map::new(),
+        }
+    }
+
     /// The `current.json` at `path`: `Ok(None)` when there is none.
     ///
     /// # Errors

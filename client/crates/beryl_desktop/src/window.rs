@@ -5,17 +5,20 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 
+use beryl_update::Layout;
+
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, KeyEvent, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::window::{Window, WindowId};
 
-use crate::client::{Client, Start};
+use crate::client::{Client, Libraries, Start};
 use crate::events::{Event, Translator, is_fullscreen_key};
 use crate::ffi::{Api, BERYL_LOW_MEMORY, BERYL_RESUMED, BERYL_SUSPENDED};
 use crate::frames::{Clock, Plan, plan};
 use crate::requests::{Clipboard, Outcome, carry_out};
+use crate::swap::{Kind, Library, Swapper, Version};
 use crate::wake::WakeCell;
 
 /// The window's size in logical points when it opens.
@@ -35,9 +38,17 @@ pub enum UserEvent {
 pub struct Launch {
     pub api: Api,
     pub data_dir: PathBuf,
-    pub version_dir: Option<PathBuf>,
+    /// The version `api` was loaded from.
+    pub version: Version,
     pub fixture: Option<String>,
 }
+
+/// What the library draws into: the view's `CAMetalLayer` on macOS, and the window itself
+/// elsewhere.
+#[cfg(target_os = "macos")]
+type Layer = crate::macos::Surface;
+#[cfg(not(target_os = "macos"))]
+type Layer = ();
 
 /// Opens the window and runs until it closes or the library asks to quit.
 pub fn run(launch: Launch) -> Result<(), String> {
@@ -54,7 +65,9 @@ pub fn run(launch: Launch) -> Result<(), String> {
             }
         }
     });
+    let swapper = Swapper::new(Layout::new(&launch.data_dir), launch.version.clone());
     let mut app = App {
+        swapper,
         launch,
         wake,
         proxy,
@@ -70,6 +83,7 @@ pub fn run(launch: Launch) -> Result<(), String> {
 
 struct App {
     launch: Launch,
+    swapper: Swapper,
     wake: &'static WakeCell,
     #[cfg_attr(not(target_os = "macos"), expect(dead_code, reason = "macOS only"))]
     proxy: EventLoopProxy<UserEvent>,
@@ -90,8 +104,7 @@ enum Ticks {
 struct Running {
     client: Client,
     ticks: Ticks,
-    #[cfg(target_os = "macos")]
-    surface: crate::macos::Surface,
+    surface: Layer,
     window: Window,
     translator: Translator,
     clipboard: Clipboard,
@@ -116,10 +129,11 @@ impl App {
             launch.api,
             &Start {
                 data_dir: &launch.data_dir,
-                version_dir: launch.version_dir.as_deref(),
+                version_dir: launch.version.located.version_dir.as_deref(),
                 fixture: launch.fixture.as_deref(),
                 display_hz,
                 wake: self.wake,
+                handoff: None,
             },
         )?;
         #[cfg_attr(not(target_os = "macos"), expect(unused_mut, reason = "macOS samples"))]
@@ -137,11 +151,10 @@ impl App {
             (surface, link.map_or(Ticks::Redraw, Ticks::Link))
         };
         #[cfg(not(target_os = "macos"))]
-        let ticks = Ticks::Redraw;
+        let (surface, ticks) = ((), Ticks::Redraw);
         let mut running = Running {
             client,
             ticks,
-            #[cfg(target_os = "macos")]
             surface,
             fullscreen: false,
             window,
@@ -150,25 +163,53 @@ impl App {
             hz: display_hz,
             timer: None,
         };
-        running.attach()?;
+        attach(
+            &mut running.client,
+            &running.window,
+            &running.translator,
+            &running.surface,
+        )?;
         running.resume();
         Ok(running)
     }
 
-    /// Asks the client for a frame, carries out its requests and schedules the next frame.
+    /// Asks the client for a frame, carries out its requests and schedules the next frame. A
+    /// swap the client asks for runs after its requests are drained, between frames.
     fn frame(&mut self, event_loop: &ActiveEventLoop) {
         let now = self.clock.now();
         let Some(running) = &mut self.running else {
             return;
         };
+        let (launch, wake_cell, swapper) = (&self.launch, self.wake, &mut self.swapper);
         running.sample_pointer();
         let wake = running.client.frame(now);
-        while let Some(request) = running.client.next_request() {
+        let mut result = running.swap(launch, wake_cell, |libraries, client| {
+            swapper.after_frame(libraries, client, now)
+        });
+        let mut asked = None;
+        while result.is_ok()
+            && asked.is_none()
+            && let Some(request) = running.client.next_request()
+        {
             match carry_out(Some(&running.window), &mut running.clipboard, request) {
                 Outcome::Done => {}
                 Outcome::Paste(text) => running.client.paste(&text),
                 Outcome::Quit => event_loop.exit(),
+                Outcome::Swap(commit) => asked = Some(Kind::Swap(commit)),
+                Outcome::Reload => asked = Some(Kind::Reload),
             }
+        }
+        if let (Ok(()), Some(kind)) = (&result, asked) {
+            result = running.swap(launch, wake_cell, |libraries, client| {
+                swapper.request(libraries, client, kind, now)
+            });
+        }
+        if let Err(error) = result {
+            // No client runs: close the window rather than send events to none.
+            self.error = Some(error);
+            self.running = None;
+            event_loop.exit();
+            return;
         }
         if running.client.failed() {
             self.error = Some("the library failed; its error log says why".into());
@@ -182,7 +223,13 @@ impl App {
                 link.set_rate(wake.hz);
             }
         }
-        match plan(wake, now, running.hz) {
+        // A version on trial is asked for frames throughout, so that its trial measures drawing.
+        let plan = if self.swapper.on_trial() {
+            Plan::Run
+        } else {
+            plan(wake, now, running.hz)
+        };
+        match plan {
             Plan::Run => running.set_ticking(true),
             Plan::Pause => running.set_ticking(false),
             Plan::PauseUntil(at) => {
@@ -194,35 +241,30 @@ impl App {
 }
 
 impl Running {
-    /// Gives the client the window at its current size and scale.
-    fn attach(&mut self) -> Result<(), String> {
-        let size = self.translator.size();
-        let scale = self.translator.scale();
-        #[cfg(target_os = "macos")]
-        let (kind, handles) = {
-            self.surface.fit(scale);
-            (
-                crate::ffi::BERYL_WINDOW_APPKIT_VIEW,
-                (self.surface.layer(), std::ptr::null_mut()),
-            )
+    /// Runs `f` with the swap's calls on this window and its client.
+    fn swap<R>(
+        &mut self,
+        launch: &Launch,
+        wake: &'static WakeCell,
+        f: impl FnOnce(&mut dyn Library<Loaded = Api, Client = Client>, &mut Client) -> R,
+    ) -> R {
+        let Running {
+            client,
+            window,
+            translator,
+            surface,
+            ..
+        } = self;
+        let display_hz = display_hz(window);
+        let mut libraries = Libraries {
+            data_dir: &launch.data_dir,
+            fixture: launch.fixture.as_deref(),
+            display_hz,
+            wake,
+            check_commit: false,
+            attach: |client: &mut Client| attach(client, window, translator, surface),
         };
-        #[cfg(windows)]
-        let (kind, handles) = (
-            crate::ffi::BERYL_WINDOW_WIN32,
-            crate::windows::handles(&self.window).ok_or("the window has no Win32 handle")?,
-        );
-        #[cfg(not(any(target_os = "macos", windows)))]
-        let (kind, handles): (u32, _) = (u32::MAX, (std::ptr::null_mut(), std::ptr::null_mut()));
-        // SAFETY: the layer or window lives in `self` beside the client, which closes first.
-        #[expect(unsafe_code, reason = "handing the library the window")]
-        unsafe {
-            self.client.surface_window(
-                kind,
-                handles,
-                (size.width.max(1), size.height.max(1)),
-                scale as f32,
-            )
-        }
+        f(&mut libraries, client)
     }
 
     /// Starts the ticks again: after an input, a wake or the timer.
@@ -276,6 +318,43 @@ impl Running {
                 .set_fullscreen(on.then_some(winit::window::Fullscreen::Borderless(None)));
             self.fullscreen = self.window.fullscreen().is_some();
         }
+    }
+}
+
+/// Gives `client` the window at its current size and scale.
+fn attach(
+    client: &mut Client,
+    window: &Window,
+    translator: &Translator,
+    layer: &Layer,
+) -> Result<(), String> {
+    let _ = (window, layer);
+    let size = translator.size();
+    let scale = translator.scale();
+    #[cfg(target_os = "macos")]
+    let (kind, handles) = {
+        layer.fit(scale);
+        (
+            crate::ffi::BERYL_WINDOW_APPKIT_VIEW,
+            (layer.layer(), std::ptr::null_mut()),
+        )
+    };
+    #[cfg(windows)]
+    let (kind, handles) = (
+        crate::ffi::BERYL_WINDOW_WIN32,
+        crate::windows::handles(window).ok_or("the window has no Win32 handle")?,
+    );
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let (kind, handles): (u32, _) = (u32::MAX, (std::ptr::null_mut(), std::ptr::null_mut()));
+    // SAFETY: the layer or window lives in `Running` beside the client, which closes first.
+    #[expect(unsafe_code, reason = "handing the library the window")]
+    unsafe {
+        client.surface_window(
+            kind,
+            handles,
+            (size.width.max(1), size.height.max(1)),
+            scale as f32,
+        )
     }
 }
 
@@ -390,7 +469,14 @@ impl ApplicationHandler<UserEvent> for App {
         }
         for event in events {
             if event == Event::Surface {
-                if let Err(error) = running.attach() {
+                let Running {
+                    client,
+                    window,
+                    translator,
+                    surface,
+                    ..
+                } = running;
+                if let Err(error) = attach(client, window, translator, surface) {
                     eprintln!("{error}");
                 }
             } else {

@@ -88,6 +88,10 @@ pub enum Outcome {
     Paste(String),
     /// End the app.
     Quit,
+    /// Swap to the version built from this commit, once the requests are drained.
+    Swap(String),
+    /// Start the running version again, once the requests are drained.
+    Reload,
 }
 
 /// Carries out `request`. `window` is `None` in offscreen mode, where text entry has no input
@@ -125,8 +129,8 @@ pub fn carry_out(window: Option<&Window>, clipboard: &mut Clipboard, request: Re
             }
         }
         Request::Quit => return Outcome::Quit,
-        Request::Swap(commit) => eprintln!("a swap to {commit} was asked for; not done yet"),
-        Request::Reload => eprintln!("a reload was asked for; not done yet"),
+        Request::Swap(commit) => return Outcome::Swap(commit),
+        Request::Reload => return Outcome::Reload,
         Request::Haptic | Request::BugsSaved => {}
     }
     Outcome::Done
@@ -271,19 +275,21 @@ mod tests {
     }
 
     #[test]
-    fn quit_ends_the_app_and_others_are_done() {
+    fn quit_and_swaps_go_back_to_the_host_and_others_are_done() {
         let mut clipboard = Clipboard::default();
         assert_eq!(
             carry_out(None, &mut clipboard, Request::Quit),
             Outcome::Quit
         );
-        for request in [
-            Request::Haptic,
-            Request::BugsSaved,
-            Request::EndTextEntry,
-            Request::Reload,
-            Request::Swap("abc".into()),
-        ] {
+        assert_eq!(
+            carry_out(None, &mut clipboard, Request::Swap("abc".into())),
+            Outcome::Swap("abc".into())
+        );
+        assert_eq!(
+            carry_out(None, &mut clipboard, Request::Reload),
+            Outcome::Reload
+        );
+        for request in [Request::Haptic, Request::BugsSaved, Request::EndTextEntry] {
             assert_eq!(carry_out(None, &mut clipboard, request), Outcome::Done);
         }
     }

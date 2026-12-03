@@ -1,0 +1,353 @@
+//! Changing the running game library for another version while the window stays open.
+//!
+//! The library asks for a swap with a `SWAP` request naming a commit whose version is fully
+//! downloaded in `update/versions/<commit>/`. Between frames, on the main thread, the host
+//! asks the old client for its handoff (the state the next version resumes from), writes the
+//! commit as `pending` in `update/current.json`, closes the old client, raises the wake
+//! generation so that the old library's late wakes are ignored, loads the new library from its
+//! own folder, starts a client of it with the handoff and gives it the window. The window is
+//! not touched in between, so the last frame the old library presented stays on screen.
+//!
+//! The new version stays on trial until it has drawn for [`TRIAL_NS`] without failing. Then
+//! it becomes `current`, the old one `previous`, and `pending` is cleared. If it fails to load,
+//! to start or to draw, its commit is added to `bad`, `pending` is cleared and the version that
+//! ran before is started again the same way. A `RELOAD` request (the GPU device was lost)
+//! starts the running version again with the same sequence and changes nothing on disk.
+//!
+//! The library's calls are behind the [`Library`] trait, so that tests can follow the
+//! sequence without a real library.
+
+use beryl_update::manifest::parse;
+use beryl_update::{Current, Layout, is_name};
+
+use crate::library::{LIBRARY, Located};
+
+/// How long, in nanoseconds of the host's clock, a new version draws without failing before it
+/// becomes the current one.
+pub const TRIAL_NS: u64 = 10_000_000_000;
+
+/// The channel written to a `current.json` the host creates. The manifest names none.
+const CHANNEL: &str = "public";
+
+/// What the library asked for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// Run the version built from this commit.
+    Swap(String),
+    /// Start the running version again.
+    Reload,
+}
+
+/// The calls a swap makes into libraries and their clients.
+pub trait Library {
+    /// A loaded library, whose interface version has been checked.
+    type Loaded;
+    /// A started client of a library.
+    type Client;
+
+    /// `beryl_client_handoff`: the bytes the next client resumes from, or `None` when the
+    /// client has failed or gives none.
+    fn handoff(&mut self, client: &mut Self::Client) -> Option<Vec<u8>>;
+    /// `beryl_client_close`. The client is not called again.
+    fn close(&mut self, client: &mut Self::Client);
+    /// Raises the wake generation and returns the new one.
+    fn advance(&mut self) -> u64;
+    /// Loads the library of `version`, refusing one whose interface major is not the host's.
+    /// With `commit`, a test build also refuses a library whose `beryl_build_info` names
+    /// another commit.
+    fn load(&mut self, version: &Located, commit: Option<&str>) -> Result<Self::Loaded, String>;
+    /// `beryl_client_new` with the window's current size and scale, the version's folder,
+    /// `handoff` and `generation`.
+    fn start(
+        &mut self,
+        loaded: Self::Loaded,
+        version: &Located,
+        handoff: Option<&[u8]>,
+        generation: u64,
+    ) -> Result<Self::Client, String>;
+    /// Gives the client the window (`beryl_client_surface_window`), or an offscreen target.
+    fn attach(&mut self, client: &mut Self::Client) -> Result<(), String>;
+    /// Whether the client has failed (`beryl_client_status`).
+    fn failed(&mut self, client: &mut Self::Client) -> bool;
+}
+
+/// A version the host can run: its library and files, and the commit it was built from when
+/// that is known.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Version {
+    pub located: Located,
+    pub commit: Option<String>,
+}
+
+/// The swaps of one window: which version runs, and the one on trial.
+pub struct Swapper {
+    layout: Layout,
+    running: Version,
+    trial: Option<Trial>,
+}
+
+/// A version that has started and has not yet drawn for [`TRIAL_NS`].
+struct Trial {
+    /// The commit swapped to, or `None` for a reload, which is never written to disk.
+    commit: Option<String>,
+    /// The version to start again if this one fails.
+    previous: Version,
+    /// When the swap was asked for.
+    asked: u64,
+    /// When the new client drew its first frame.
+    first_frame: Option<u64>,
+}
+
+/// A start that failed: why, and the handoff to start the previous version with.
+struct Failed {
+    error: String,
+    handoff: Option<Vec<u8>>,
+}
+
+impl Swapper {
+    /// The swaps under the data folder whose layout is `layout`, starting from `running`.
+    pub fn new(layout: Layout, running: Version) -> Swapper {
+        Swapper {
+            layout,
+            running,
+            trial: None,
+        }
+    }
+
+    /// Whether a version is on trial, during which the host keeps asking for frames so that
+    /// the trial measures drawing.
+    pub fn on_trial(&self) -> bool {
+        self.trial.is_some()
+    }
+
+    /// Carries out `kind`, asked for at `now`, replacing `client`. An error means no version
+    /// could be started again, and the host must end.
+    pub fn request<L: Library + ?Sized>(
+        &mut self,
+        library: &mut L,
+        client: &mut L::Client,
+        kind: Kind,
+        now: u64,
+    ) -> Result<(), String> {
+        let commit = match kind {
+            Kind::Reload => None,
+            Kind::Swap(commit) => {
+                if !is_name(&commit) {
+                    eprintln!("swap: {commit:?} is not a version's name; not swapped");
+                    return Ok(());
+                }
+                if self.trial.is_some() || self.running.commit.as_deref() == Some(&commit) {
+                    eprintln!("swap: {commit} is already running or on trial; not swapped");
+                    return Ok(());
+                }
+                Some(commit)
+            }
+        };
+        let target = match &commit {
+            None => self.running.clone(),
+            Some(commit) => {
+                let dir = self.layout.version(commit);
+                Version {
+                    located: Located {
+                        library: dir.join(LIBRARY),
+                        version_dir: Some(dir),
+                    },
+                    commit: Some(commit.clone()),
+                }
+            }
+        };
+        let handoff = library.handoff(client);
+        if let Some(commit) = &commit {
+            self.write(|current| current.pending = Some(commit.clone()));
+        }
+        library.close(client);
+        let result = start(library, client, &target, commit.as_deref(), handoff);
+        // A reload during a swap's trial keeps that trial: the swapped-to version is still the
+        // one that must draw for the whole time, and the one to return to is unchanged.
+        let (commit, previous) = match self.trial.take() {
+            Some(trial) if commit.is_none() => (trial.commit, trial.previous),
+            _ => (commit, self.running.clone()),
+        };
+        match result {
+            Ok(()) => {
+                self.running = target;
+                self.trial = Some(Trial {
+                    commit,
+                    previous,
+                    asked: now,
+                    first_frame: None,
+                });
+                Ok(())
+            }
+            Err(failed) => {
+                self.running = previous;
+                self.fall_back(library, client, commit, failed)
+            }
+        }
+    }
+
+    /// Called after each frame of `client` at `now`. A failed client on trial is replaced by
+    /// the previous version; one that has drawn for [`TRIAL_NS`] becomes current. An error
+    /// means no version could be started again.
+    pub fn after_frame<L: Library + ?Sized>(
+        &mut self,
+        library: &mut L,
+        client: &mut L::Client,
+        now: u64,
+    ) -> Result<(), String> {
+        let Some(trial) = &mut self.trial else {
+            return Ok(());
+        };
+        if library.failed(client) {
+            let Some(trial) = self.trial.take() else {
+                return Ok(());
+            };
+            let handoff = library.handoff(client);
+            library.close(client);
+            self.running = trial.previous;
+            let failed = Failed {
+                error: "the new version failed while drawing".into(),
+                handoff,
+            };
+            return self.fall_back(library, client, trial.commit, failed);
+        }
+        let first = *trial.first_frame.get_or_insert_with(|| {
+            let ms = now.saturating_sub(trial.asked) / 1_000_000;
+            let what = trial.commit.as_deref().unwrap_or("the reload");
+            eprintln!("swap: {what} drew its first frame {ms} ms after the request");
+            now
+        });
+        if now.saturating_sub(first) < TRIAL_NS {
+            return Ok(());
+        }
+        let Some(trial) = self.trial.take() else {
+            return Ok(());
+        };
+        if let Some(commit) = trial.commit {
+            let serial = serial(&self.running);
+            let previous = trial.previous.commit;
+            self.write(|current| {
+                let old = std::mem::replace(&mut current.current, commit.clone());
+                current.previous = previous.or(Some(old)).filter(|old| !old.is_empty());
+                current.pending = None;
+                if let Some(serial) = serial {
+                    current.serial = serial;
+                }
+            });
+        }
+        Ok(())
+    }
+
+    /// After the swap to `commit` failed: marks it bad, clears `pending` and starts the running
+    /// version again with `failed.handoff`. A reload that failed is not retried.
+    fn fall_back<L: Library + ?Sized>(
+        &mut self,
+        library: &mut L,
+        client: &mut L::Client,
+        commit: Option<String>,
+        failed: Failed,
+    ) -> Result<(), String> {
+        let Some(commit) = commit else {
+            return Err(format!("the reload failed: {}", failed.error));
+        };
+        eprintln!("swap: {commit} failed and is marked bad: {}", failed.error);
+        self.write(|current| {
+            current.pending = None;
+            if !current.bad.contains(&commit) {
+                current.bad.push(commit.clone());
+            }
+        });
+        let running = self.running.clone();
+        start(library, client, &running, None, failed.handoff).map_err(|again| {
+            format!(
+                "the swap to {commit} failed ({}), and the version before it did not start \
+                 again: {}",
+                failed.error, again.error
+            )
+        })
+    }
+
+    /// Changes `current.json` with `change`. A missing or unreadable file is replaced by one
+    /// naming the running version. Nothing is written when the result names no version, as when
+    /// a test build runs a library whose commit is unknown and has not swapped yet.
+    fn write(&self, change: impl FnOnce(&mut Current)) {
+        let path = self.layout.current_file();
+        let mut current = match Current::read(&path) {
+            Ok(Some(current)) => current,
+            read => {
+                if let Err(error) = read {
+                    eprintln!("swap: {error}; writing a new one");
+                }
+                Current::new(
+                    self.running.commit.clone().unwrap_or_default(),
+                    serial(&self.running).unwrap_or(0),
+                    CHANNEL.into(),
+                )
+            }
+        };
+        change(&mut current);
+        if current.current.is_empty() {
+            return;
+        }
+        if let Err(error) = current.write(&path) {
+            eprintln!("swap: {} could not be written: {error}", path.display());
+        }
+    }
+}
+
+/// The serial in the manifest of `version`, if it has a readable one.
+fn serial(version: &Version) -> Option<u64> {
+    let dir = version.located.version_dir.as_ref()?;
+    let bytes = std::fs::read(dir.join(beryl_update::paths::MANIFEST)).ok()?;
+    parse(&bytes).ok().map(|manifest| manifest.serial)
+}
+
+/// Starts a client of `version` in place of the closed `client`: raises the wake generation,
+/// loads the library, starts the client with `handoff` and gives it the window. When the new
+/// client started but could not take the window, the handoff to fall back with is taken from it,
+/// if it can still give one, since it may have changed state after taking the first.
+fn start<L: Library + ?Sized>(
+    library: &mut L,
+    client: &mut L::Client,
+    version: &Version,
+    commit: Option<&str>,
+    handoff: Option<Vec<u8>>,
+) -> Result<(), Failed> {
+    let generation = library.advance();
+    let loaded = match library.load(&version.located, commit) {
+        Ok(loaded) => loaded,
+        Err(error) => return Err(Failed { error, handoff }),
+    };
+    let mut started = match library.start(loaded, &version.located, handoff.as_deref(), generation)
+    {
+        Ok(started) => started,
+        Err(error) => return Err(Failed { error, handoff }),
+    };
+    if let Err(error) = library.attach(&mut started) {
+        let handoff = library.handoff(&mut started);
+        library.close(&mut started);
+        return Err(Failed { error, handoff });
+    }
+    *client = started;
+    Ok(())
+}
+
+/// The `commit` field of `beryl_build_info`'s JSON object, read without a JSON parser, which
+/// the host does not link.
+pub fn build_commit(info: &str) -> Option<String> {
+    let after = &info[info.find("\"commit\"")? + "\"commit\"".len()..];
+    let value = after.trim_start().strip_prefix(':')?.trim_start();
+    let value = value.strip_prefix('"')?;
+    Some(value[..value.find('"')?].to_owned())
+}
+
+/// Whether the commit a library reports, `reported`, is the folder name `folder` it was loaded
+/// from. Either may be a prefix of the other, of at least seven characters.
+pub fn same_commit(reported: &str, folder: &str) -> bool {
+    let shorter = reported.len().min(folder.len());
+    shorter >= 7 && reported[..shorter].eq_ignore_ascii_case(&folder[..shorter])
+}
+
+#[cfg(test)]
+#[path = "swap_tests.rs"]
+mod tests;

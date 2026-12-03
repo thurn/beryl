@@ -28,7 +28,6 @@ impl WakeCell {
     }
 
     /// Ends the current generation, before a new library starts, and returns the new one.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the swap raises it"))]
     pub fn advance(&self) -> u64 {
         self.generation.fetch_add(1, Ordering::AcqRel) + 1
     }

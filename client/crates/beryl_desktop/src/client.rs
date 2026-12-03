@@ -3,7 +3,7 @@
 //! `beryl_client_close`, which writes the frame log and stops the library's threads.
 #![expect(unsafe_code, reason = "calls into the loaded library")]
 
-use std::ffi::{CString, c_void};
+use std::ffi::{CStr, CString, c_void};
 use std::path::Path;
 
 use crate::events::Event;
@@ -11,7 +11,9 @@ use crate::ffi::{
     Api, BERYL_MODE_COMPUTER, BERYL_STATUS_FAILED, BerylClient, BerylConfig, BerylInsets,
     BerylRequest, BerylWake,
 };
+use crate::library::Located;
 use crate::requests::Request;
+use crate::swap::{Library, build_commit, same_commit};
 use crate::wake::{WakeCell, wake};
 
 /// What a client is started with.
@@ -26,9 +28,11 @@ pub struct Start<'a> {
     pub display_hz: f32,
     /// Where the library's wake calls go.
     pub wake: &'static WakeCell,
+    /// What the previous version's `beryl_client_handoff` gave, to resume from.
+    pub handoff: Option<&'a [u8]>,
 }
 
-/// A started client.
+/// A started client. Its pointer is NULL once it has been closed.
 pub struct Client {
     api: Api,
     app: *mut BerylClient,
@@ -40,7 +44,7 @@ fn c_string(text: &str) -> Result<CString, String> {
 }
 
 impl Client {
-    /// Starts a client of `api` in desktop mode, with no handoff.
+    /// Starts a client of `api` in desktop mode, with the wake cell's current generation.
     pub fn start(api: Api, start: &Start) -> Result<Client, String> {
         let path = |path: &Path| {
             path.to_str()
@@ -67,11 +71,13 @@ impl Client {
             version_dir: version_dir
                 .as_ref()
                 .map_or(std::ptr::null(), |text| text.as_ptr()),
-            handoff: std::ptr::null(),
-            handoff_len: 0,
+            handoff: start.handoff.map_or(std::ptr::null(), <[u8]>::as_ptr),
+            handoff_len: start
+                .handoff
+                .map_or(0, |bytes| u32::try_from(bytes.len()).unwrap_or(0)),
             wake_generation: start.wake.generation(),
         };
-        // SAFETY: the config is whole, its strings live for the call, and `wake` may be called
+        // SAFETY: the config is whole, its strings and handoff live for the call, and `wake` may be called
         // with the leaked context from any thread for the life of the process.
         let app = unsafe { (api.beryl_client_new)(&raw const config) };
         if app.is_null() {
@@ -80,10 +86,39 @@ impl Client {
         Ok(Client { api, app })
     }
 
-    /// Whether the client has failed: every later call does nothing.
+    /// Whether the client has failed, so that every later call does nothing, or is closed.
     pub fn failed(&self) -> bool {
-        // SAFETY: `app` is this client's, live until `Drop`.
-        unsafe { (self.api.beryl_client_status)(self.app) == BERYL_STATUS_FAILED }
+        // SAFETY: `app` is this client's, live until it is closed.
+        self.app.is_null()
+            || unsafe { (self.api.beryl_client_status)(self.app) == BERYL_STATUS_FAILED }
+    }
+
+    /// The bytes the next version resumes from (`beryl_client_handoff`), or `None` when the
+    /// client gives none, as a failed one does.
+    pub fn handoff(&mut self) -> Option<Vec<u8>> {
+        if self.app.is_null() {
+            return None;
+        }
+        // SAFETY: `app` is live; a NULL buffer asks only for the length.
+        let len = unsafe { (self.api.beryl_client_handoff)(self.app, std::ptr::null_mut(), 0) };
+        if len == 0 {
+            return None;
+        }
+        let mut bytes = vec![0_u8; len as usize];
+        // SAFETY: `bytes` holds `len` writable bytes.
+        let written =
+            unsafe { (self.api.beryl_client_handoff)(self.app, bytes.as_mut_ptr().cast(), len) };
+        (written == len).then_some(bytes)
+    }
+
+    /// Ends the client (`beryl_client_close`), which writes its frame log and stops its
+    /// threads. Later calls do nothing, and dropping it closes nothing again.
+    pub fn close(&mut self) {
+        if !self.app.is_null() {
+            // SAFETY: `app` is live, and is not used again.
+            unsafe { (self.api.beryl_client_close)(self.app) };
+            self.app = std::ptr::null_mut();
+        }
     }
 
     /// Gives the client a window to draw in: `kind` is `BERYL_WINDOW_APPKIT_VIEW` with a
@@ -124,10 +159,7 @@ impl Client {
     }
 
     /// The window can no longer be drawn in.
-    #[expect(
-        dead_code,
-        reason = "a window that loses its surface comes with the swap"
-    )]
+    #[expect(dead_code, reason = "no window event loses the surface yet")]
     pub fn surface_lost(&mut self) {
         // SAFETY: `app` is live.
         unsafe { (self.api.beryl_client_surface_lost)(self.app) };
@@ -194,8 +226,93 @@ impl Client {
 
 impl Drop for Client {
     fn drop(&mut self) {
-        // SAFETY: `app` is live, and is not used again.
-        unsafe { (self.api.beryl_client_close)(self.app) };
+        self.close();
+    }
+}
+
+/// The commit `api`'s library was built from, as its `beryl_build_info` names it.
+pub fn library_commit(api: &Api) -> Option<String> {
+    // SAFETY: the function takes nothing and returns NULL or a static NUL-terminated string.
+    let info = unsafe { (api.beryl_build_info)() };
+    if info.is_null() {
+        return None;
+    }
+    // SAFETY: as above.
+    build_commit(&unsafe { CStr::from_ptr(info) }.to_string_lossy())
+}
+
+/// The swap's calls on real libraries, for one window or offscreen target, which `attach`
+/// gives a new client.
+pub struct Libraries<'a, A> {
+    pub data_dir: &'a Path,
+    pub fixture: Option<&'a str>,
+    pub display_hz: f32,
+    pub wake: &'static WakeCell,
+    /// Whether a library must report the commit of the folder it was loaded from. Only a test
+    /// build checks this, since a release library's embedded commit is not part of what the
+    /// signed manifest vouches for.
+    pub check_commit: bool,
+    pub attach: A,
+}
+
+impl<A: FnMut(&mut Client) -> Result<(), String>> Library for Libraries<'_, A> {
+    type Loaded = Api;
+    type Client = Client;
+
+    fn handoff(&mut self, client: &mut Client) -> Option<Vec<u8>> {
+        client.handoff()
+    }
+
+    fn close(&mut self, client: &mut Client) {
+        client.close();
+    }
+
+    fn advance(&mut self) -> u64 {
+        self.wake.advance()
+    }
+
+    fn load(&mut self, version: &Located, commit: Option<&str>) -> Result<Api, String> {
+        let api = Api::load(&version.library)?;
+        if self.check_commit
+            && let Some(commit) = commit
+        {
+            let reported = library_commit(&api).unwrap_or_default();
+            if !same_commit(&reported, commit) {
+                return Err(format!(
+                    "the library in the folder of {commit} was built from {reported:?}"
+                ));
+            }
+        }
+        Ok(api)
+    }
+
+    fn start(
+        &mut self,
+        api: Api,
+        version: &Located,
+        handoff: Option<&[u8]>,
+        generation: u64,
+    ) -> Result<Client, String> {
+        debug_assert_eq!(generation, self.wake.generation());
+        Client::start(
+            api,
+            &Start {
+                data_dir: self.data_dir,
+                version_dir: version.version_dir.as_deref(),
+                fixture: self.fixture,
+                display_hz: self.display_hz,
+                wake: self.wake,
+                handoff,
+            },
+        )
+    }
+
+    fn attach(&mut self, client: &mut Client) -> Result<(), String> {
+        (self.attach)(client)
+    }
+
+    fn failed(&mut self, client: &mut Client) -> bool {
+        client.failed()
     }
 }
 
