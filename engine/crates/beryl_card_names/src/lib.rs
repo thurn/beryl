@@ -337,6 +337,32 @@ pub mod decks {
             ],
         ),
         (
+            "artifact-engines",
+            &[
+                names::URZAS_SAGA,
+                names::MOX_OPAL,
+                names::URZA_LORD_HIGH_ARTIFICER,
+                names::THOUGHT_MONITOR,
+                names::BLOOD_MOON,
+                names::SPRINGLEAF_DRUM,
+                names::KRARK_CLAN_IRONWORKS,
+                names::PITHING_NEEDLE,
+            ],
+        ),
+        (
+            "tempo-threats",
+            &[
+                names::KAITO_BANE_OF_NIGHTMARES,
+                names::TAMIYO_INQUISITIVE_STUDENT,
+                names::MURKTIDE_REGENT,
+                names::NETHERGOYF,
+                names::BRAINSTORM,
+                names::ORCISH_BOWMASTERS,
+                names::TARMOGOYF,
+                names::JACE_VRYNS_PRODIGY,
+            ],
+        ),
+        (
             "convoke",
             &[
                 names::CHORD_OF_CALLING,

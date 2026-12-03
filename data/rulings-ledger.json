@@ -2377,52 +2377,65 @@
     {
       "published_at": "2024-09-20",
       "hash": "a1470d7f3ab0",
-      "untestable": ""
+      "scenario": [
+        "ninjutsu returns the unblocked attacker and Kaito attacks in its place"
+      ]
     },
     {
       "published_at": "2024-09-20",
       "hash": "299eef451ae5",
-      "untestable": ""
+      "scenario": [
+        "ninjutsu attacks the planeswalker the returned creature attacked"
+      ]
     },
     {
       "published_at": "2024-09-20",
       "hash": "9d2cdda3e777",
-      "untestable": ""
+      "untestable": "Beryl has no scenario with a first strike attacker beside ninjutsu; the ninjutsu timing is the one every ninjutsu card shares."
     },
     {
       "published_at": "2024-09-20",
       "hash": "93f74de8a3dd",
-      "untestable": ""
+      "untestable": "Seeing that Kaito was never declared as an attacker needs a card that triggers on attackers, which no scenario of this file has."
     },
     {
       "published_at": "2024-09-20",
       "hash": "729d0249ea9c",
-      "untestable": ""
+      "scenario": [
+        "0 draws a card when an opponent lost life this turn",
+        "0 draws no card when only its controller lost life"
+      ]
     },
     {
       "published_at": "2024-09-20",
       "hash": "357707622ce7",
-      "untestable": ""
+      "untestable": "Ninjutsu's cost reveals Kaito and returns the attacker; nothing in a scenario can take Kaito out of the hand between the cost and the resolution."
     },
     {
       "published_at": "2024-09-20",
       "hash": "7acadbcd75a4",
-      "untestable": ""
+      "untestable": "A player who lost the game ends the game, so no scenario can act afterward."
     },
     {
       "published_at": "2024-09-20",
       "hash": "988f8bf9cfa3",
-      "untestable": ""
+      "scenario": [
+        "ninjutsu offers the two unblocked attackers and not the blocked one"
+      ]
     },
     {
       "published_at": "2024-09-20",
       "hash": "7807fc90f8b6",
-      "untestable": ""
+      "scenario": [
+        "is a 3/4 Ninja creature only during his controller's turn"
+      ]
     },
     {
       "published_at": "2024-09-20",
       "hash": "b60957d5b1ea",
-      "untestable": ""
+      "scenario": [
+        "−2 taps a creature and stuns it for an untap step"
+      ]
     }
   ],
   "Kalonian Hydra": [
@@ -3345,7 +3358,9 @@
     {
       "published_at": "2020-08-07",
       "hash": "365a9da9f7ac",
-      "untestable": ""
+      "scenario": [
+        "two Mox Opals meet the legend rule before either can tap"
+      ]
     }
   ],
   "Murktide Regent": [
@@ -3488,52 +3503,60 @@
     {
       "published_at": "2024-06-07",
       "hash": "c2b78b6cb30c",
-      "untestable": ""
+      "scenario": [
+        "Nethergoyf cannot escape with three card types"
+      ]
     },
     {
       "published_at": "2024-06-07",
       "hash": "c1bace06ef25",
-      "untestable": ""
+      "untestable": "The window before an opponent can act follows from priority passing in the active player's turn, which every scenario already shows."
     },
     {
       "published_at": "2024-06-07",
       "hash": "f038423b572e",
-      "untestable": ""
+      "untestable": "No card with two permissions to cast it from a graveyard is implemented beside Nethergoyf."
     },
     {
       "published_at": "2024-06-07",
       "hash": "99090d0ca7ef",
-      "untestable": ""
+      "untestable": "The list of card types is printed data and Nethergoyf's counting is shown by its scenarios with lands, instants, sorceries, artifacts and creatures."
     },
     {
       "published_at": "2024-06-07",
       "hash": "a80b2c1e8a53",
-      "untestable": ""
+      "untestable": "Escape grants no timing change, so no scenario can show an absent difference beyond the one shown for a sorcery-speed creature."
     },
     {
       "published_at": "2024-06-07",
       "hash": "2e963815e723",
-      "untestable": ""
+      "scenario": [
+        "Nethergoyf cannot escape with three card types"
+      ]
     },
     {
       "published_at": "2024-06-07",
       "hash": "dfc472acf0ef",
-      "untestable": ""
+      "scenario": [
+        "Nethergoyf escapes with four card types in the graveyard"
+      ]
     },
     {
       "published_at": "2024-06-07",
       "hash": "d1ec6ecf6aac",
-      "untestable": ""
+      "untestable": "Escape is the only casting option Nethergoyf has, and no second alternative cost is implemented for it."
     },
     {
       "published_at": "2024-06-07",
       "hash": "2e66b900b37f",
-      "untestable": ""
+      "untestable": "The order of cost increases and reductions is the cost pipeline's, shown by the Trinisphere scenarios."
     },
     {
       "published_at": "2024-06-07",
       "hash": "3c47d0521aa3",
-      "untestable": ""
+      "scenario": [
+        "Nethergoyf escapes with four card types in the graveyard"
+      ]
     }
   ],
   "Notion Thief": [
@@ -5006,52 +5029,56 @@
     {
       "published_at": "2024-06-07",
       "hash": "052d2cb9577f",
-      "untestable": ""
+      "untestable": "The back face's colour is printed data from the card store, which the card-text check compares with Oracle text."
     },
     {
       "published_at": "2024-06-07",
       "hash": "29e622ef63bb",
-      "untestable": ""
+      "untestable": "Loyalty abilities are available when the stack is empty in a main phase for every planeswalker, a rule no card-specific scenario adds to."
     },
     {
       "published_at": "2024-06-07",
       "hash": "767fec6093f9",
-      "untestable": ""
+      "untestable": "Every zone but the battlefield reads the front face through State queries, which the generated play-from-hand scenario already relies on."
     },
     {
       "published_at": "2024-06-07",
       "hash": "e32168d9320c",
-      "untestable": ""
+      "untestable": "Only a transform effect other than her own leaves her a creature that transforms without loyalty counters, and no such card is implemented."
     },
     {
       "published_at": "2024-06-07",
       "hash": "960f5acac5c6",
-      "untestable": ""
+      "untestable": "Beryl has no Commander format, so colour identity is never read."
     },
     {
       "published_at": "2024-06-07",
       "hash": "bdb8dee5e9f0",
-      "untestable": ""
+      "untestable": "Mana value is read through State queries from the front face for every double-faced card."
     },
     {
       "published_at": "2024-06-07",
       "hash": "2b6ff0296cbc",
-      "untestable": ""
+      "untestable": "No card here puts Tamiyo onto the battlefield transformed."
     },
     {
       "published_at": "2024-06-07",
       "hash": "469b1f56ef80",
-      "untestable": ""
+      "scenario": [
+        "the third card drawn in a turn turns her into a planeswalker"
+      ]
     },
     {
       "published_at": "2024-06-07",
       "hash": "f2ea768c195d",
-      "untestable": ""
+      "untestable": "No card implemented puts a single-faced card onto the battlefield transformed."
     },
     {
       "published_at": "2024-06-07",
       "hash": "d9b175e2807e",
-      "untestable": ""
+      "scenario": [
+        "−7 draws half the library rounded up and removes the maximum hand size"
+      ]
     }
   ],
   "Tarmogoyf": [
@@ -5852,59 +5879,76 @@
     {
       "published_at": "2021-06-18",
       "hash": "a8f4a19af2bd",
-      "untestable": ""
+      "untestable": "The Urza's land type is a plain subtype with no rules text of its own, and none of the Urza's lands is implemented, so there is nothing for the Saga to interact with."
     },
     {
       "published_at": "2021-06-18",
       "hash": "e39de6358647",
-      "untestable": ""
+      "scenario": [
+        "Urza's Saga gains a mana ability that pays for a spell"
+      ]
     },
     {
       "published_at": "2021-06-18",
       "hash": "fb9ce9b69f5c",
-      "untestable": ""
+      "scenario": [
+        "Urza's Saga fetches an artifact with mana cost zero or one, then is sacrificed",
+        "Urza's Saga finds nothing when no artifact costs zero or one"
+      ]
     },
     {
       "published_at": "2021-06-18",
       "hash": "32e71c42d9e9",
-      "untestable": ""
+      "scenario": [
+        "Urza's Saga fetches an artifact with mana cost zero or one, then is sacrificed"
+      ]
     },
     {
       "published_at": "2021-06-18",
       "hash": "d68f0d7f9023",
-      "untestable": ""
+      "scenario": [
+        "Urza's Saga offers its Construct ability after chapter II"
+      ]
     }
   ],
   "Urza, Lord High Artificer": [
     {
       "published_at": "2022-12-08",
       "hash": "9bfe7245f08f",
-      "untestable": ""
+      "untestable": "Casting without paying the mana cost is the same permission every free cast uses, and no card with a mandatory additional cost can be exiled by Urza in a scenario without a second card for it."
     },
     {
       "published_at": "2022-12-08",
       "hash": "ef7f057d7a69",
-      "untestable": ""
+      "scenario": [
+        "Urza taps an artifact for blue"
+      ]
     },
     {
       "published_at": "2022-12-08",
       "hash": "8c78fdec0126",
-      "untestable": ""
+      "scenario": [
+        "Urza plays an exiled land"
+      ]
     },
     {
       "published_at": "2022-12-08",
       "hash": "295c28fbfbba",
-      "untestable": ""
+      "scenario": [
+        "Urza creates a Construct that counts the artifacts its controller controls"
+      ]
     },
     {
       "published_at": "2022-12-08",
       "hash": "13cd47208d65",
-      "untestable": ""
+      "scenario": [
+        "Urza leaves an unplayed exiled card in exile"
+      ]
     },
     {
       "published_at": "2022-12-08",
       "hash": "a8aa4a0d4d85",
-      "untestable": ""
+      "untestable": "No card with {X} in its mana cost is in a scenario Urza can exile; the X decision is the one every free cast makes."
     }
   ],
   "Valakut Awakening // Valakut Stoneforge": [

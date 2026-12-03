@@ -61,6 +61,18 @@ fn opening_hand() {
     family("opening-hand");
 }
 
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
+fn artifact_engines() {
+    family("artifact-engines");
+}
+
+#[test]
+#[ignore = "random games of one family: `just fuzz` plays them"]
+fn tempo_threats() {
+    family("tempo-threats");
+}
+
 fn family_with_sideboard(name: &str, sideboard: &Decklist) {
     let cards = keystone_family(name).expect("a keystone family");
     let n = games(8).div_ceil(4).max(2);

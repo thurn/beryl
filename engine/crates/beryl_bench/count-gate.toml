@@ -162,6 +162,10 @@ ratio = 1.25
 ratio = 1.25
 
 [family.put-into-play]
+[family.artifact-engines]
+ratio = 1.25
+
+[family.tempo-threats]
 ratio = 1.25
 
 # Cygnus. The rollout bar was measured twice on the recorded revision in WSL.
@@ -244,6 +248,8 @@ piles = 1.25
 opening-hand = 1.25
 player-designations = 1.25
 put-into-play = 1.25
+artifact-engines = 1.25
+tempo-threats = 1.25
 
 # Jarvis. Two runs at this revision measured 343,230,758 instructions.
 [profile.m-cf83bfb6]
@@ -307,6 +313,8 @@ piles = 1.25
 opening-hand = 1.25
 player-designations = 1.25
 put-into-play = 1.25
+artifact-engines = 1.25
+tempo-threats = 1.25
 
 [family.evoke]
 ratio = 1.25

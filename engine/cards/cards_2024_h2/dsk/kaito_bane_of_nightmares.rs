@@ -265,6 +265,10 @@ pub mod scenarios {
                 ME.passes(),
                 THEM.casts(Card::LightningBolt),
                 THEM.deciding(DecisionKind::Target, 2),
+                THEM.targets_player(ME),
+                Resolve,
+                ME.life(17),
+                ME.has_loyalty(KAITO, 4),
             ]),
         // On the opponent's turn he is a planeswalker without hexproof: Bolt targets him and
         // removes three of his four loyalty counters.

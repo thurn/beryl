@@ -129,5 +129,29 @@ pub mod scenarios {
                 ME.tapped(URZA, 0),
                 ME.mana(ManaColor::Blue, 1),
             ]),
+    Scenario::new("Urza leaves an unplayed exiled card in exile")
+            .battlefield(
+                P0,
+                &[
+                    URZA,
+                    Card::Mountain,
+                    Card::Mountain,
+                    Card::Mountain,
+                    Card::Mountain,
+                    Card::Mountain,
+                ],
+            )
+            .library(P0, &[Card::Island, Card::Island])
+            .library(P1, &[Card::Island; 4])
+            .actions(&[
+                ME.activates(URZA, 2),
+                Resolve,
+                ME.has(Zone::Exile, Card::Island, 1),
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.done_attacking(),
+                advance_to(3, TurnStep::PrecombatMain),
+                ME.has(Zone::Exile, Card::Island, 1),
+            ]),
     ];
 }

@@ -687,6 +687,30 @@ pub const FAMILIES: &[Family] = &[
             (1, names::STONEFORGE_MYSTIC, names::PORTABLE_HOLE),
             (1, names::BATTERSKULL, names::STAFF_OF_THE_STORYTELLER),
             (1, names::MOUNTAIN, names::PLAINS),
+    // A land that is a Saga, every artifact a mana source and a cost that falls with a count:
+    // Urza's Saga, Mox Opal, Urza, Lord High Artificer and Thought Monitor.
+    Family {
+        name: "artifact-engines",
+        board_groups: &[],
+        swaps: &[
+            (1, names::URZAS_SAGA, names::REPRIEVE),
+            (1, names::MOX_OPAL, names::OUST),
+            (1, names::URZA_LORD_HIGH_ARTIFICER, names::PORTABLE_HOLE),
+            (1, names::THOUGHT_MONITOR, names::NO_MORE_LIES),
+        ],
+    },
+    // Ninjutsu, a planeswalker that is a creature on its controller's turn, the third draw and
+    // costs paid from a graveyard: Kaito, Bane of Nightmares, Tamiyo, Inquisitive Student,
+    // Murktide Regent and Nethergoyf. Swamps pay for Kaito and Nethergoyf.
+    Family {
+        name: "tempo-threats",
+        board_groups: &[],
+        swaps: &[
+            (1, names::KAITO_BANE_OF_NIGHTMARES, names::REPRIEVE),
+            (1, names::TAMIYO_INQUISITIVE_STUDENT, names::OUST),
+            (1, names::MURKTIDE_REGENT, names::PORTABLE_HOLE),
+            (1, names::NETHERGOYF, names::NO_MORE_LIES),
+            (2, names::SWAMP, names::ISLAND),
         ],
     },
 ];

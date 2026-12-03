@@ -74,6 +74,8 @@ fn measure(w: &FamilyWorkload, side: TransitionSide) -> u64 {
 #[bench::opening_hand(FamilyWorkload::new("opening-hand"))]
 #[bench::player_designations(FamilyWorkload::new("player-designations"))]
 #[bench::put_into_play(FamilyWorkload::new("put-into-play"))]
+#[bench::artifact_engines(FamilyWorkload::new("artifact-engines"))]
+#[bench::tempo_threats(FamilyWorkload::new("tempo-threats"))]
 fn present(w: FamilyWorkload) -> u64 {
     black_box(measure(&w, TransitionSide::Present))
 }
@@ -123,6 +125,8 @@ fn present(w: FamilyWorkload) -> u64 {
 #[bench::opening_hand(FamilyWorkload::new("opening-hand"))]
 #[bench::player_designations(FamilyWorkload::new("player-designations"))]
 #[bench::put_into_play(FamilyWorkload::new("put-into-play"))]
+#[bench::artifact_engines(FamilyWorkload::new("artifact-engines"))]
+#[bench::tempo_threats(FamilyWorkload::new("tempo-threats"))]
 fn control(w: FamilyWorkload) -> u64 {
     black_box(measure(&w, TransitionSide::Control))
 }
