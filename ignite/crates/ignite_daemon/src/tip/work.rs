@@ -32,6 +32,10 @@ pub struct CheckTipWork {
     pub trees: Arc<dyn LandTrees>,
     /// How many landing trees the machine has.
     pub landing_trees: usize,
+    /// The class its listings, builds and runs ask for cores in: `tip` for tip rounds, whose
+    /// work may draw on the tip reserve before `master` moves, and `batch` for a release
+    /// candidate run (see `crate::candidate`), which never does.
+    pub class: Class,
 }
 
 impl CheckTipWork {
@@ -49,14 +53,15 @@ impl CheckTipWork {
         products: &[String],
         f: impl FnOnce(&TreeId) -> T,
     ) -> Result<T> {
+        let keep_free = self.keep_free();
         let lease = wait_for_tree(
             ctx.clock.as_ref(),
             || {
                 if products.is_empty() {
-                    self.trees.lease_landing(holder, commit)
+                    self.trees.lease_landing_keeping(holder, commit, keep_free)
                 } else {
                     self.trees
-                        .lease_landing_for_products(holder, commit, products)
+                        .lease_landing_for_products_keeping(holder, commit, products, keep_free)
                 }
             },
             || std::thread::sleep(TREE_POLL),
@@ -64,6 +69,15 @@ impl CheckTipWork {
         let value = f(&lease.tree);
         self.trees.release_landing(&lease.tree, Some(commit))?;
         Ok(value)
+    }
+
+    /// How many other landing trees a lease leaves free. A tip round takes any free tree, and
+    /// leaves one for landings by running one family fewer than the machine has landing trees
+    /// ([`TipWork::parallel`]). Work in another class, a release candidate run, can run beside
+    /// a round, so it also takes a tree only while another stays free, unless the machine has
+    /// only one.
+    fn keep_free(&self) -> usize {
+        usize::from(self.class != Class::Tip && self.landing_trees > 1)
     }
 
     /// The products each family needs, by family name, to tell which build a check waits on.
@@ -83,7 +97,8 @@ impl CheckTipWork {
 impl TipWork for CheckTipWork {
     fn checks(&self, ctx: &Context, commit: &Commit, phase: ListingPhase) -> Result<TipSet> {
         self.at(ctx, commit, |tree| {
-            self.checks.regression_checks_for(ctx, tree, phase)
+            self.checks
+                .regression_checks_for(ctx, tree, phase, self.class)
         })?
     }
 
@@ -115,7 +130,7 @@ impl TipWork for CheckTipWork {
         rerun: bool,
         pre_move: bool,
     ) -> Vec<TipRun> {
-        let options = options(rerun, pre_move);
+        let options = options(rerun, pre_move, self.class);
         match self.at(ctx, commit, |tree| {
             self.checks.run(ctx, tree, checks, &options)
         }) {
@@ -133,7 +148,7 @@ impl TipWork for CheckTipWork {
         callbacks: &crate::checks::BatchCallbacks<'_>,
         pre_move: bool,
     ) -> (Vec<TipRun>, usize) {
-        let options = options(false, pre_move);
+        let options = options(false, pre_move, self.class);
         // Families run at once, each in a tree of its own, preferably one that built the
         // products the family needs.
         let needs = self.family_needs();
@@ -163,6 +178,10 @@ impl TipWork for CheckTipWork {
 
     fn single_batch(&self) -> std::collections::BTreeSet<String> {
         self.checks.single_batch()
+    }
+
+    fn exploration_families(&self) -> std::collections::BTreeSet<String> {
+        self.checks.exploration_families()
     }
 
     /// One fewer than the landing trees, so that a landing always finds a tree free.
@@ -251,15 +270,16 @@ pub fn ticketed_landings(ctx: &Context, commits: Vec<CommitPaths>) -> Result<Vec
 /// on the cores the machine keeps for tip work (`Reserve::TipRound`), so that agents holding
 /// every other core cannot hold `master` back. So do culprit searches and reverts
 /// (`TipVerifier::probe`), which the tip loop waits for. Checks past the budget, after `master`
-/// moves, take free cores like any other `tip` work.
-fn options(rerun: bool, pre_move: bool) -> RunOptions {
+/// moves, take free cores like any other `tip` work. Work in another class, such as a release
+/// candidate run's, never draws on the reserve.
+fn options(rerun: bool, pre_move: bool, class: Class) -> RunOptions {
     RunOptions {
         verb: "tip".to_owned(),
-        class: Class::Tip,
+        class,
         rerun,
         ticket: None,
         session: None,
-        reserve: pre_move.then_some(Reserve::TipRound),
+        reserve: (pre_move && class == Class::Tip).then_some(Reserve::TipRound),
     }
 }
 

@@ -22,9 +22,9 @@ use ignite_core::config::HubConfig;
 use ignite_core::ids::{CheckName, Commit, RecordId, Seq, TicketId};
 use ignite_core::protocol::cli::{TranscriptAppend, TranscriptPage};
 use ignite_core::protocol::hub::{
-    AuditReport, CachedResult, Claim, CulpritSearcher, ExplorationFind, FlakyReport,
-    IncompleteReport, JusticiarCleared, JusticiarReport, Landed, LandedCommit, LandedReply,
-    LandingAttribution, LandingRegression, LandingsReply, LandingsRequest, ListingKey,
+    AuditReport, CachedResult, CandidateVerdict, Claim, CulpritSearcher, ExplorationFind,
+    FlakyReport, IncompleteReport, JusticiarCleared, JusticiarReport, Landed, LandedCommit,
+    LandedReply, LandingAttribution, LandingRegression, LandingsReply, LandingsRequest, ListingKey,
     ListingLookup, ListingReply, LookupReply, LookupRequest, MAX_BODY_BYTES, MachineFree,
     MetricsImport, NewResult, OpenRegression, OpenRegressions, Pause, Record, RecordBatch,
     RegressionAttribution, RegressionFiled, RegressionReport, ReportFiled, Reservation, ResultKey,
@@ -546,6 +546,15 @@ impl Hub for HubClient {
     fn tip_check_failures(&self, failures: &TipCheckFailures) -> Result<()> {
         let _: serde_json::Value = self.post("/tips/failures", failures)?;
         Ok(())
+    }
+
+    /// A hub built before it stored candidate verdicts answers 404, which is "not stored".
+    fn candidate_verdict(&self, verdict: &CandidateVerdict) -> Result<bool> {
+        match self.post::<_, serde_json::Value>("/candidates", verdict) {
+            Ok(_) => Ok(true),
+            Err(Error::NotFound(_)) => Ok(false),
+            Err(error) => Err(error),
+        }
     }
 
     fn tip_verified(&self, verified: &TipVerified) -> Result<()> {

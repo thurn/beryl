@@ -251,7 +251,7 @@ fn a_tip_family_prefers_the_landing_tree_that_built_its_products() {
 
     let client = f
         .trees
-        .lease_landing_for_products("tip client", None, &f.tip(), &["client".to_owned()])
+        .lease_landing_for_products("tip client", None, &f.tip(), &["client".to_owned()], 0)
         .unwrap()
         .unwrap();
     assert_eq!(client.tree.as_str(), "landing-2");
@@ -261,10 +261,33 @@ fn a_tip_family_prefers_the_landing_tree_that_built_its_products() {
     // A lease that asks for no product gets the tree built nearest the tip.
     let any = f
         .trees
-        .lease_landing_for_products("tip other", None, &f.tip(), &[])
+        .lease_landing_for_products("tip other", None, &f.tip(), &[], 0)
         .unwrap()
         .unwrap();
     assert_eq!(any.tree.as_str(), "landing-1");
+}
+
+#[test]
+fn a_lease_for_products_that_keeps_one_free_leaves_the_last_landing_tree() {
+    let f = Fixture::with_landing(1, 2, 3);
+    let client = ["client".to_owned()];
+    let first = f
+        .trees
+        .lease_landing_for_products("candidate a", None, &f.tip(), &client, 1)
+        .unwrap();
+    assert!(first.is_some());
+    // One landing tree is left, which a landing needs, so a second lease is refused.
+    let second = f
+        .trees
+        .lease_landing_for_products("candidate b", None, &f.tip(), &client, 1)
+        .unwrap();
+    assert!(second.is_none());
+    assert!(
+        f.trees
+            .lease_landing_for_products("tip", None, &f.tip(), &client, 0)
+            .unwrap()
+            .is_some()
+    );
 }
 
 #[test]

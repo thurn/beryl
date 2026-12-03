@@ -42,9 +42,9 @@ impl Trees {
         self.lease_landing_keeping(holder, None, tip, 1)
     }
 
-    /// Leases a landing tree at `tip` as [`Trees::lease_landing_keeping`] does with nothing kept
-    /// free, but among free trees prefers the one that built the most of `products`, nearest
-    /// the tip, falling back to the tree built nearest the tip.
+    /// Leases a landing tree at `tip` as [`Trees::lease_landing_keeping`] does, while more than
+    /// `keep_free` trees are free, but among free trees prefers the one that built the most of
+    /// `products`, nearest the tip, falling back to the tree built nearest the tip.
     ///
     /// A tip round runs several families of checks at once, each in its own landing tree. Given
     /// whichever tree was built nearest the tip, a family that needs the `client` build often got
@@ -56,8 +56,9 @@ impl Trees {
         owner: Option<&Handle>,
         tip: &Commit,
         products: &[String],
+        keep_free: usize,
     ) -> Result<Option<TreeLease>> {
-        self.lease_landing_preferring(holder, owner, tip, 0, products)
+        self.lease_landing_preferring(holder, owner, tip, keep_free, products)
     }
 
     /// Leases the landing tree `owner` already holds, or else the free landing tree built

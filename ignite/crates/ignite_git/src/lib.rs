@@ -64,6 +64,10 @@ impl Git for GitCli {
         refs::remote_tip(&self.repo, &self.remote, branch)
     }
 
+    fn fetch_commit(&self, commit: &Commit) -> Result<()> {
+        refs::fetch_commit(&self.repo, &self.remote, commit)
+    }
+
     fn known_tip(&self, branch: &str) -> Result<Commit> {
         refs::cached_tip(&self.repo, &self.remote, branch)
     }

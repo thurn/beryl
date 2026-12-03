@@ -29,14 +29,30 @@ impl Checks {
     /// A family that cannot be listed, one whose products cannot be built for its listing, and
     /// a check whose inputs cannot be resolved are not errors: they come back in
     /// [`TipSet::unlisted`], so the other families still verify and the tip waits for these.
+    ///
+    /// The listing's builds and commands ask for cores in `class`. In the `tip` class they may
+    /// draw on the tip reserve, because a round lists its checks before it knows which must
+    /// pass for `master` to move.
     pub(crate) fn regression_checks_for(
         &self,
         ctx: &Context,
         tree: &TreeId,
         phase: ListingPhase,
+        class: Class,
     ) -> Result<TipSet> {
         let (checks, tree) = self.open(ctx, tree)?;
-        Ok(checks.regression_in(ctx, &tree, phase, false))
+        Ok(checks.regression_in(ctx, &tree, phase, false, class))
+    }
+
+    /// The families the manifest declares of kind exploration, by name.
+    pub(crate) fn exploration_families(&self) -> std::collections::BTreeSet<String> {
+        self.settings
+            .manifest
+            .families
+            .iter()
+            .filter(|(_, declared)| declared.family.kind == Kind::Exploration)
+            .map(|(name, _)| name.clone())
+            .collect()
     }
 
     /// Keys an ancestor's regression checks without building products or running lists.
@@ -47,14 +63,14 @@ impl Checks {
     ) -> Result<CachedTipSet> {
         let (checks, tree) = self.open(ctx, tree)?;
         Ok(CachedTipSet {
-            listing: checks.regression_in(ctx, &tree, ListingPhase::All, true),
+            listing: checks.regression_in(ctx, &tree, ListingPhase::All, true, Class::Tip),
             covered_by: checks.covered_by().clone(),
         })
     }
 
     #[cfg(test)]
     pub(crate) fn regression_checks(&self, ctx: &Context, tree: &TreeId) -> Result<TipSet> {
-        self.regression_checks_for(ctx, tree, ListingPhase::All)
+        self.regression_checks_for(ctx, tree, ListingPhase::All, Class::Tip)
     }
 
     /// Lists a phase using the candidate's manifests, including families this machine cannot run.
@@ -70,6 +86,7 @@ impl Checks {
         tree: &OpenTree,
         phase: ListingPhase,
         cached_only: bool,
+        class: Class,
     ) -> TipSet {
         let among: Vec<(&str, &Family)> = self
             .settings
@@ -106,11 +123,11 @@ impl Checks {
             // so listing, and the builds it needs, may draw on the tip reserve.
             let options = RunOptions {
                 verb: "tip".to_owned(),
-                class: Class::Tip,
+                class,
                 rerun: false,
                 ticket: None,
                 session: None,
-                reserve: Some(Reserve::TipRound),
+                reserve: (class == Class::Tip).then_some(Reserve::TipRound),
             };
             let mut run = CheckRun::default();
             let prepared = if cached_only {

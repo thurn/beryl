@@ -178,6 +178,7 @@ impl Parts {
                 trees: self.trees.clone(),
             }),
             landing_trees: self.trees.landing_count(),
+            class: ignite_core::protocol::Class::Tip,
         };
         TipRoundVerb::new(
             Arc::new(work),

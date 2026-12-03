@@ -77,10 +77,15 @@ fn with_shim_verb(mut raw: Vec<String>) -> Vec<String> {
 
 fn answer(cli: &Cli, raw: &[String]) -> Reply {
     let verb = cli.command.verb();
-    if cli.detach && !matches!(verb, "run" | "test" | "check" | "land" | "wait") {
+    if cli.detach
+        && !matches!(
+            verb,
+            "run" | "test" | "check" | "land" | "candidate" | "wait"
+        )
+    {
         return Reply::text(
             Exit::Usage,
-            "usage    ignite --detach <run|test|check|land|wait> ...",
+            "usage    ignite --detach <run|test|check|land|candidate|wait> ...",
         );
     }
     if let Some(reply) = client::not_built(verb) {

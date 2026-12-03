@@ -72,6 +72,7 @@ mod split;
 mod state;
 mod sweep;
 mod verify;
+mod whole;
 mod work;
 
 #[cfg(test)]
@@ -96,6 +97,7 @@ use crate::server::Context;
 pub(crate) use candidate::CHECKING_GRACE_S;
 pub(crate) use culprit::{bisect, with_culprit};
 pub use round::{ROUND_VERB, TipLoop, TipRoundVerb};
+pub use whole::{WholeRun, run_whole};
 pub use work::{CheckTipWork, ticketed_landings};
 
 /// The most runs one culprit search may make before it reports a range.
@@ -322,6 +324,12 @@ pub trait TipWork: Send + Sync {
     }
     /// Families declared `single_batch = true`, whose tip checks run in one claimable batch.
     fn single_batch(&self) -> BTreeSet<String> {
+        BTreeSet::new()
+    }
+    /// The families of kind exploration, which search for new bugs and verify no commit. A
+    /// listing of regression checks has none of their checks, and a release candidate run
+    /// drops any it is given.
+    fn exploration_families(&self) -> BTreeSet<String> {
         BTreeSet::new()
     }
     /// The landings after `from` up to and including `to`, oldest first.

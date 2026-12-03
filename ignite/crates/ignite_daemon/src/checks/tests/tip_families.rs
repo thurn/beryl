@@ -88,7 +88,12 @@ inputs = ["src"]
     let rust_lists = lists(&world, "rust").len();
 
     let build_phase = windows
-        .regression_checks_for(&world.ctx, &tree(), ListingPhase::Build)
+        .regression_checks_for(
+            &world.ctx,
+            &tree(),
+            ListingPhase::Build,
+            ignite_core::protocol::Class::Tip,
+        )
         .unwrap();
     assert!(build_phase.checks.is_empty(), "{:?}", build_phase.checks);
     assert!(

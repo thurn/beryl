@@ -91,6 +91,18 @@ pub(super) enum RunPhase {
     /// (see `sweep`). It yields between batches when the shared candidate changes or
     /// `master` advances to the tip.
     Sweep,
+    /// A release candidate run (see `crate::candidate`): every check of the commit that has no
+    /// stored result, with nothing to promote. No newer tip ends it and no failure stops it, so
+    /// every family runs to the end.
+    Candidate,
+}
+
+impl RunPhase {
+    /// Whether the phase runs nothing that `master` waits for, so a failure stops no other
+    /// family and nothing draws on the tip reserve.
+    fn after_master(self) -> bool {
+        matches!(self, Self::AfterMaster | Self::Sweep | Self::Candidate)
+    }
 }
 
 /// What the threads of one round share.
@@ -103,8 +115,9 @@ struct Round<'a> {
     /// with work under way: the next round is what moves `master` now, and the checks left
     /// over are in the next tip's set.
     after_master: bool,
-    /// Whether the round is a [`RunPhase::Sweep`], after its required failure was reported.
-    sweep: bool,
+    /// What the round runs its checks for. A [`RunPhase::Sweep`] runs after its required
+    /// failure was reported.
+    phase: RunPhase,
     /// Claim names for checks scoped to an OS or to an individual verifier.
     claim_scopes: BTreeMap<&'a str, (Os, bool)>,
     /// The result key of each check to run, which the hub looks up for a stored result.
@@ -192,7 +205,9 @@ impl Round<'_> {
         {
             return true;
         }
-        let ended = if self.sweep {
+        let ended = if self.phase == RunPhase::Candidate {
+            None
+        } else if self.phase == RunPhase::Sweep {
             // `master` reaches the tip only by moving from where the round found it.
             super::round::master_reached(self.ctx, self.tip)
                 .filter(|master| self.verifier.master_at_start.as_ref() != Some(master))
@@ -425,7 +440,7 @@ impl TipVerifier {
         to_run: &[&TipCheck],
         phase: RunPhase,
     ) -> Result<FamilyRuns> {
-        let after_master = matches!(phase, RunPhase::AfterMaster | RunPhase::Sweep);
+        let after_master = phase.after_master();
         let costs = |family: &str| family_costs(ctx, tip, family);
         let queue = by_family(batches(
             &self.listed,
@@ -438,7 +453,7 @@ impl TipVerifier {
             ctx,
             tip,
             after_master,
-            sweep: phase == RunPhase::Sweep,
+            phase,
             claim_scopes: claim_scopes(to_run),
             keys: to_run
                 .iter()

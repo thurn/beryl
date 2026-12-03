@@ -94,6 +94,17 @@ pub trait LandTrees: Send + Sync {
     ) -> Result<Option<GateTree>> {
         self.lease_landing(holder, at)
     }
+    /// [`LandTrees::lease_landing_for_products`] while more than `keep_free` other trees stay
+    /// free, as a release candidate run leases them so that a landing still finds one.
+    fn lease_landing_for_products_keeping(
+        &self,
+        holder: &str,
+        at: &Commit,
+        _products: &[String],
+        keep_free: usize,
+    ) -> Result<Option<GateTree>> {
+        self.lease_landing_keeping(holder, at, keep_free)
+    }
     /// Frees a landing tree; `built_at` is the commit its builds now match.
     fn release_landing(&self, tree: &TreeId, built_at: Option<&Commit>) -> Result<()>;
     /// Whether a landing that changes `change` builds less at `head` in its ticket tree, whose
@@ -282,10 +293,24 @@ impl LandTrees for MachineTrees {
         at: &Commit,
         products: &[String],
     ) -> Result<Option<GateTree>> {
+        self.lease_landing_for_products_keeping(holder, at, products, 0)
+    }
+
+    fn lease_landing_for_products_keeping(
+        &self,
+        holder: &str,
+        at: &Commit,
+        products: &[String],
+        keep_free: usize,
+    ) -> Result<Option<GateTree>> {
         let owner = crate::steps::current().and_then(|activity| activity.handle());
-        let lease = self
-            .trees
-            .lease_landing_for_products(holder, owner.as_ref(), at, products)?;
+        let lease = self.trees.lease_landing_for_products(
+            holder,
+            owner.as_ref(),
+            at,
+            products,
+            keep_free,
+        )?;
         Ok(lease.map(|lease| GateTree {
             tree: lease.tree,
             path: lease.path,

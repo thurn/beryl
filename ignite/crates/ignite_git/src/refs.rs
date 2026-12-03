@@ -44,6 +44,26 @@ pub fn remote_tip(repo: &Path, remote: &str, branch: &str) -> Result<Commit> {
     cached_tip(repo, remote, branch)
 }
 
+/// Makes `commit`'s objects present in `repo`: nothing when they already are, else a fetch of
+/// the commit itself from `remote`. A commit the remote does not have, or a failed fetch, is
+/// [`Error::Unreachable`].
+pub fn fetch_commit(repo: &Path, remote: &str, commit: &Commit) -> Result<()> {
+    let mut exists = cmd::git(repo, ["cat-file", "-e", &format!("{commit}^{{commit}}")]);
+    if cmd::output(&mut exists)?.status.success() {
+        return Ok(());
+    }
+    let mut fetch = cmd::git(
+        repo,
+        ["fetch", "--quiet", "--no-tags", remote, commit.as_str()],
+    );
+    let out = cmd::output(&mut fetch)?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(Error::Unreachable(cmd::failure(&fetch, &out)))
+    }
+}
+
 /// How many times a fetch that hit a lock held by another git process is tried, and how long
 /// the first pause is (each further pause is one pause longer).
 const LOCK_TRIES: u32 = 6;

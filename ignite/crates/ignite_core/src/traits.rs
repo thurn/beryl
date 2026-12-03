@@ -22,7 +22,9 @@ use crate::protocol::hub::{
     ResultKey, SessionTitle, StoredListing, TicketBrief, TipCheckFailures, TipClaim, TipClaimReply,
     TipUnclaimed, TipUnclaimedReply, TipVerified, TipWaiting, TipWaitingFiled,
 };
-use crate::protocol::hub::{CulpritSearcher, RevertFiled, Reverted, Verdict, VerdictKey};
+use crate::protocol::hub::{
+    CandidateVerdict, CulpritSearcher, RevertFiled, Reverted, Verdict, VerdictKey,
+};
 use crate::protocol::tickets::{
     BatchReply, BatchRequest, FeedBatch, ImportReply, ImportRequest, LeaseOp, LeaseReply, Ticket,
     TicketDetail, TicketQuery, WholeTicket,
@@ -311,6 +313,11 @@ pub trait Git: Send + Sync {
     fn push(&self, tree: &Path, commit: &Commit, branch: &str) -> Result<Push>;
     /// The remote branch's newest commit.
     fn tip(&self, branch: &str) -> Result<Commit>;
+    /// Makes `commit`'s objects present in the checkout, fetching it from the remote when it is
+    /// not, so that a landing tree can be leased at it. Fakes, which never fetch, do nothing.
+    fn fetch_commit(&self, _commit: &Commit) -> Result<()> {
+        Ok(())
+    }
     /// The remote branch's newest commit as this checkout last saw it, by a fetch or by a push
     /// from it, without asking the remote. Cheap enough to call every few seconds. Fakes, which
     /// never fetch, answer [`Git::tip`].
@@ -487,6 +494,11 @@ pub trait Hub: Send + Sync {
     fn tip_check_failures(&self, failures: &TipCheckFailures) -> Result<()> {
         let _ = failures;
         Ok(())
+    }
+    /// Stores a release candidate run's verdict for its commit and platform
+    /// (`POST /candidates`). Returns false when the hub does not store verdicts yet.
+    fn candidate_verdict(&self, _verdict: &CandidateVerdict) -> Result<bool> {
+        Err(not_supported("store a candidate verdict"))
     }
     /// The candidate automatic tip rounds share (`GET /tips/candidate`).
     fn tip_candidate(&self) -> Result<Option<TipCandidate>>;

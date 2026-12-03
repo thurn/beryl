@@ -238,12 +238,22 @@ fn a_tip_waits_for_a_foreign_build_listing_without_building_it() {
     assert_eq!(foreign_check.key, mac_check.key);
     assert!(!foreign_check.runnable);
     let local = windows
-        .regression_checks_for(&world.ctx, &tree(), ListingPhase::Build)
+        .regression_checks_for(
+            &world.ctx,
+            &tree(),
+            ListingPhase::Build,
+            ignite_core::protocol::Class::Tip,
+        )
         .unwrap();
     assert!(local.checks.is_empty());
     assert!(local.unlisted.is_empty());
     let peers = windows
-        .regression_checks_for(&world.ctx, &tree(), ListingPhase::PeerBuild)
+        .regression_checks_for(
+            &world.ctx,
+            &tree(),
+            ListingPhase::PeerBuild,
+            ignite_core::protocol::Class::Tip,
+        )
         .unwrap();
     assert!(peers.unlisted.is_empty());
     assert_eq!(peers.checks, std::slice::from_ref(foreign_check));

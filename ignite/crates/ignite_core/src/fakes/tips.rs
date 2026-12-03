@@ -5,7 +5,8 @@ use std::sync::Mutex;
 
 use crate::ids::Commit;
 use crate::protocol::hub::{
-    CulpritSearcher, LandingRegression, RegressionFiled, TipUnclaimed, TipUnclaimedReply,
+    CandidateVerdict, CulpritSearcher, LandingRegression, RegressionFiled, TipUnclaimed,
+    TipUnclaimedReply,
 };
 use crate::tipround::{
     TipBudgetPlan, TipCandidate, TipCandidateUpdate, TipCosts, TipCostsRequest, TipCoverage,
@@ -34,9 +35,22 @@ pub(super) struct FakeTips {
     searcher: Mutex<Option<CulpritSearcher>>,
     /// Every failure whose search was handed off, in order.
     handoffs: Mutex<Vec<LandingRegression>>,
+    /// Every candidate verdict stored, in order.
+    candidates: Mutex<Vec<CandidateVerdict>>,
 }
 
 impl FakeHub {
+    /// Every candidate verdict stored so far, in order.
+    pub fn candidate_verdicts(&self) -> Vec<CandidateVerdict> {
+        lock(&self.tips.candidates).clone()
+    }
+
+    pub(super) fn fake_candidate_verdict(&self, verdict: &CandidateVerdict) -> Result<bool> {
+        self.reachable()?;
+        lock(&self.tips.candidates).push(verdict.clone());
+        Ok(true)
+    }
+
     /// Makes `culprit_searcher` hand every search to `searcher`.
     pub fn set_culprit_searcher(&self, searcher: Option<CulpritSearcher>) {
         *lock(&self.tips.searcher) = searcher;

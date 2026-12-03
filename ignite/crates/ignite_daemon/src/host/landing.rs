@@ -27,11 +27,12 @@ impl Host {
         self.running(ctx, &call.handle)?;
         let keep_free = usize::try_from(call.keep_free).unwrap_or(usize::MAX);
         let lease = match &call.products {
-            Some(products) if keep_free == 0 => self.landing.lease_for_products(
+            Some(products) => self.landing.lease_for_products(
                 &call.holder,
                 &call.handle,
                 &call.commit,
                 products,
+                keep_free,
             )?,
             _ => self
                 .landing
@@ -79,9 +80,10 @@ impl LandingTrees for TreesLanding {
         owner: &Handle,
         at: &Commit,
         products: &[String],
+        keep_free: usize,
     ) -> Result<Option<TreeLease>> {
         self.trees
-            .lease_landing_for_products(holder, Some(owner), at, products)
+            .lease_landing_for_products(holder, Some(owner), at, products, keep_free)
     }
 
     fn release(&self, owner: &Handle, tree: &TreeId, built: Option<&Commit>) -> Result<()> {

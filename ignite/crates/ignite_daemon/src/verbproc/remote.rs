@@ -342,6 +342,16 @@ impl LandTrees for RemoteLandTrees {
         self.lease_remote(holder, at, 0, Some(products.to_vec()))
     }
 
+    fn lease_landing_for_products_keeping(
+        &self,
+        holder: &str,
+        at: &Commit,
+        products: &[String],
+        keep_free: usize,
+    ) -> Result<Option<GateTree>> {
+        self.lease_remote(holder, at, keep_free, Some(products.to_vec()))
+    }
+
     fn release_landing(&self, tree: &TreeId, built_at: Option<&Commit>) -> Result<()> {
         let call = ReleaseLanding {
             handle: self.remote.link.handle().clone(),

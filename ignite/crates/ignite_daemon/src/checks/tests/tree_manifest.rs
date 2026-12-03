@@ -229,7 +229,12 @@ fn a_tip_uses_the_candidates_build_families_and_reserves_their_cores() {
 
     let builds = world
         .checks
-        .regression_checks_for(&world.ctx, &tree(), ListingPhase::Build)
+        .regression_checks_for(
+            &world.ctx,
+            &tree(),
+            ListingPhase::Build,
+            ignite_core::protocol::Class::Tip,
+        )
         .unwrap();
     assert_eq!(builds.checks.len(), 1);
     assert_eq!(builds.checks[0].check, name("unit:a"));
@@ -261,7 +266,12 @@ fn a_tip_uses_the_candidates_build_families_and_reserves_their_cores() {
 
     let other = world
         .checks
-        .regression_checks_for(&world.ctx, &tree(), ListingPhase::Other)
+        .regression_checks_for(
+            &world.ctx,
+            &tree(),
+            ListingPhase::Other,
+            ignite_core::protocol::Class::Tip,
+        )
         .unwrap();
     assert_eq!(other.checks.len(), 1);
     assert_eq!(other.checks[0].check, name("other:b"));
