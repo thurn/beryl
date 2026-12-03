@@ -360,7 +360,11 @@ fn service_unit(
         .collect();
     let mut variables = String::new();
     for (key, value) in environment {
-        let _ = writeln!(variables, "Environment={}", quoted(&format!("{key}={value}")));
+        let _ = writeln!(
+            variables,
+            "Environment={}",
+            quoted(&format!("{key}={value}"))
+        );
     }
     let (kind, install) = match launch {
         Launch::KeepAlive => (

@@ -124,18 +124,20 @@ impl TlsHub {
                 let connection = rustls::ServerConnection::new(config.clone()).unwrap();
                 let mut tls = rustls::StreamOwned::new(connection, stream);
                 // A client that refuses the certificate ends the handshake, and the read fails.
-                if let Some(head) = answer(&mut tls) {
-                    seen.lock().unwrap().push(head);
-                }
+                answer(&mut tls, &seen);
             }
         });
         TlsHub { port, heads }
     }
 }
 
-/// Reads one request from `stream` and answers it; returns the request's head, or `None` when
-/// the connection failed first.
-fn answer(stream: &mut (impl std::io::Read + std::io::Write)) -> Option<String> {
+/// Reads one request from `stream`, adds its head to `seen` and answers it; does nothing more
+/// once the connection fails. The head is added before the answer is written, so a client that
+/// has its answer always finds its request in `seen`.
+fn answer(
+    stream: &mut (impl std::io::Read + std::io::Write),
+    seen: &Mutex<Vec<String>>,
+) -> Option<()> {
     let mut request = Vec::new();
     let mut byte = [0u8; 1];
     while !request.ends_with(b"\r\n\r\n") {
@@ -155,7 +157,9 @@ fn answer(stream: &mut (impl std::io::Read + std::io::Write)) -> Option<String> 
         .unwrap_or(0);
     let mut body = vec![0u8; length];
     stream.read_exact(&mut body).ok()?;
-    let reply = if head.contains("/exchange ") {
+    let exchange = head.contains("/exchange ");
+    seen.lock().unwrap().push(head);
+    let reply = if exchange {
         REPLY
     } else {
         r#"{"refused": false, "text": "told"}"#
@@ -167,7 +171,7 @@ fn answer(stream: &mut (impl std::io::Read + std::io::Write)) -> Option<String> 
     );
     stream.write_all(response.as_bytes()).ok()?;
     stream.flush().ok()?;
-    Some(head)
+    Some(())
 }
 
 /// The test authority is in no system's trust store, so the exchange refuses the listener's

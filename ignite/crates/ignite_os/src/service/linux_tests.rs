@@ -142,10 +142,7 @@ fn the_hub_keeps_its_listen_address_for_a_later_install() {
         dir: scratch("hub"),
         systemctl: &recorder,
     };
-    let listen = vec![(
-        "IGNITE_HUB_LISTEN".to_owned(),
-        "127.0.0.1:7345".to_owned(),
-    )];
+    let listen = vec![("IGNITE_HUB_LISTEN".to_owned(), "127.0.0.1:7345".to_owned())];
     units
         .install(
             HUB_UNIT,
@@ -156,7 +153,10 @@ fn the_hub_keeps_its_listen_address_for_a_later_install() {
         )
         .unwrap();
     assert_eq!(
-        units.variable(HUB_UNIT, "IGNITE_HUB_LISTEN").unwrap().as_deref(),
+        units
+            .variable(HUB_UNIT, "IGNITE_HUB_LISTEN")
+            .unwrap()
+            .as_deref(),
         Some("127.0.0.1:7345")
     );
     assert_eq!(units.variable(DAEMON_UNIT, "PATH").unwrap(), None);
@@ -167,8 +167,16 @@ fn quoting_survives_spaces_quotes_percents_and_dollars() {
     let awkward = r#"C:\a "b" 50% $HOME"#;
     let line = format!("Environment={}", quoted(&format!("X={awkward}")));
     assert_eq!(recorded_variable(&line, "X").as_deref(), Some(awkward));
-    let unit = service_unit("t", Launch::KeepAlive, &strings(&["/bin/echo", "$HOME"]), &[]);
-    assert!(unit.contains("ExecStart=\"/bin/echo\" \"$$HOME\"\n"), "{unit}");
+    let unit = service_unit(
+        "t",
+        Launch::KeepAlive,
+        &strings(&["/bin/echo", "$HOME"]),
+        &[],
+    );
+    assert!(
+        unit.contains("ExecStart=\"/bin/echo\" \"$$HOME\"\n"),
+        "{unit}"
+    );
 }
 
 #[test]
