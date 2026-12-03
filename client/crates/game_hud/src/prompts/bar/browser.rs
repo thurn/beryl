@@ -61,7 +61,9 @@ fn instruction(prompt: &PromptView, input: &HudIn<'_>) -> Element {
     let words = if subtitle.is_empty() {
         super::title(prompt, input.words, acting_for)
     } else if acting_for {
-        input.words.format(&super::title::for_opponent(&prompt.subtitle))
+        input
+            .words
+            .format(&super::title::for_opponent(&prompt.subtitle))
     } else {
         subtitle
     };
