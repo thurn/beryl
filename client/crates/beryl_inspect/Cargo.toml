@@ -62,6 +62,9 @@ libc = "0.2.191"
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_SystemInformation", "Win32_System_Threading"] }
 
 [dev-dependencies]
+# The message a recorded button carries, which the explain test compares with, in place of the
+# button's English text that the engine no longer sends.
+beryl_messages.workspace = true
 # Opens repository files and records each read, so Ignite reruns the tests when one changes.
 beryl_test_files = { path = "../../../engine/crates/beryl_test_files" }
 # The points on screen the pointer tests press and drag to, the vector type the client's

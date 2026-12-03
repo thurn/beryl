@@ -44,7 +44,7 @@ fn a_two_row_hand_displaces_the_docks_preferred_slot() {
                     .prompt
                     .buttons
                     .iter()
-                    .any(|button| button.label == "Auto Pay") =>
+                    .any(|button| button.label == beryl_messages::Msg::prompt_auto_pay()) =>
             {
                 Some(decision)
             }
