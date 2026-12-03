@@ -241,7 +241,12 @@ pub fn reachable(frame: &Frame, context: &Context) -> Vec<Fault> {
                 continue;
             }
             let (width, height) = (side, side);
-            let min = Size { width, height };
+            // A strip laid out at exactly the target measures a hair under it in `f32`
+            // (see `SIZE_TOLERANCE`), so the square searched for is that much smaller.
+            let min = Size {
+                width: width - SIZE_TOLERANCE,
+                height: height - SIZE_TOLERANCE,
+            };
             let overlaps = overlaps.get_or_insert_with(|| Overlaps::new(frame));
             // An uncovered card is pressed over its box and the margin around it.
             let with_margin = press_area(frame, overlaps, index)
