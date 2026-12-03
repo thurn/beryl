@@ -476,7 +476,6 @@ install_just
 install_uv
 install_nextest
 export PATH="$BIN:$PATH"
-install_ignite
 # Only Debian-family images have `apt-get`; the image's other packages are its own concern.
 if command -v apt-get > /dev/null 2>&1; then install_alsa; fi
 if [ -f "$REPO/tools/src/beryl_tools/oracle_pack.py" ]; then
@@ -484,5 +483,8 @@ if [ -f "$REPO/tools/src/beryl_tools/oracle_pack.py" ]; then
   install_oracle_tools
   fetch_oracles
 fi
+# The archive can take minutes to download. Fetch and build the release after it is ready, so
+# a release that moved during provisioning does not make the first claim build Ignite again.
+install_ignite
 write_env
 log "done; source $STATE/env.sh in the worker session"

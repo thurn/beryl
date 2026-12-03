@@ -420,6 +420,8 @@ def test_rootless_setup_provisions_reference_engines(fixture: Fixture) -> None:
     payload = archive.read_bytes()
     part = len(payload) // 5
     requests: list[str | None] = []
+    fixture.git("commit", "--allow-empty", "-qm", "new Ignite release")
+    new_release = fixture.git("rev-parse", "HEAD")
 
     class ArtifactHandler(BaseHTTPRequestHandler):
         def do_GET(self) -> None:
@@ -444,6 +446,8 @@ def test_rootless_setup_provisions_reference_engines(fixture: Fixture) -> None:
             self.end_headers()
             # Four connections close early before the fifth reaches the end of the file.
             end = start + part if len(requests) < 5 else len(payload)
+            if end == len(payload):
+                fixture.git("update-ref", "refs/ignite/release", new_release)
             self.wfile.write(payload[start:end])
 
     executable(fixture.repo / "tools/src/beryl_tools/oracle_pack.py", "")
@@ -463,6 +467,10 @@ def test_rootless_setup_provisions_reference_engines(fixture: Fixture) -> None:
     assert first.returncode == 0, first.stderr + first.stdout
     assert requests == [None, *(f"bytes={part * chunk}-" for chunk in range(1, 5))]
     state = fixture.state
+    assert (
+        state / "bin/ignite"
+    ).readlink() == state / "ignite/bin" / new_release / "ignite"
+    assert not (state / "ignite/bin" / fixture.commit).exists()
     assert (state / "cache/oracles/forge/oracles.stamp").read_text() == "built"
     assert (state / "cache/oracles/.oracles-fixture-key").is_file()
     probe = subprocess.run(
