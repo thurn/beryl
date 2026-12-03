@@ -322,6 +322,9 @@
     "tools/tests/test_phase_draft.py": [
       "tools/tests/fixtures/phase-draft.json"
     ],
+    "tools/tests/test_r2_signing.py": [
+      "tools/tests/fixtures/sigv4"
+    ],
     "tools/tests/test_worker_js.py": [
       "tools/worker/intake"
     ],

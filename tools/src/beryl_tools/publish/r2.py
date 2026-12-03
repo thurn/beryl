@@ -22,7 +22,7 @@ from pathlib import Path
 
 from .store import MUST_NOT_EXIST, PreconditionFailed
 
-log = logging.getLogger(__name__)
+log: logging.Logger = logging.getLogger(__name__)
 
 ALGORITHM = "AWS4-HMAC-SHA256"
 REGION = "auto"
