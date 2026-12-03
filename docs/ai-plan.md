@@ -43,11 +43,12 @@ The November 12–13 ladder screened twelve candidates and played three matches.
 `guard` was promoted after scoring 52.4% over 574 games at 3M (+23 Elo \[−10,
 +57\]). `order` changed which child the tree visited first and scored +6 Elo
 [−13, +24] over 1,652 games. Using the expert as the root default scored +54 Elo
-[+17, +92] over 400 games and remained a diagnostic. Most other candidates
-stopped at the suite. For example, `hold` fixed five of its targeted entries,
-but the gate stopped it when one Teferi untap entry went from 20/20 to 17/20. A
-separate champion check had passed that entry 37/40.
-[Early ladder results](ladder.md)
+[+17, +92] over 400 games against that day's champion. Added to the December 3
+champion, it scored +5 Elo [−24, +34] over 800 games (§6.12). It names cards, so
+it remains a yardstick. Most other candidates stopped at the suite. For example,
+`hold` fixed five of its targeted entries, but the gate stopped it when one
+Teferi untap entry went from 20/20 to 17/20. A separate champion check had
+passed that entry 37/40. [Early ladder results](ladder.md)
 
 The early trees overrated some attacks. At `beza-trinket-into-blockers`, the
 tree put the attack 0.066 ahead of holding back. Two thousand paired rollouts
@@ -377,6 +378,26 @@ promotion threshold for this speed change, and every suite entry tied. The
 ladder now uses `cede` alongside `bonus`, as the app already did.
 [Ladder results](ladder.md)
 
+### 6.12 `expert`
+
+`expert` makes the WU Control mirror's hand-written expert (`ExpertAgent`) the
+default move at PIMC and whole-turn decisions. With `guard`, the search keeps
+that default unless the paired check or the turn search overturns it. Combat
+declarations still take the combat planner's answer. The expert names cards, so
+`expert` is a yardstick and is never promoted. On November 12 it scored 56.8%
+over 400 games against that day's champion, or +54 Elo [+17, +92]. Since then
+the champion has gained general versions of several of the expert's rules
+(`hold`, `waste`, `combat` and `walker`) and the whole-turn search.
+
+The December 3 audit added `expert` to the current champion and played 800 games
+at 3M steps, four pairs in five from a set of 107 positions. The challenger won
+404 games and lost 396, a score of 50.5% [47.0%, 54.0%], or +5 Elo [−24, +34].
+The interval includes zero, so the audit measured no difference in either
+direction. The challenger played a move other than its default in 25.7%
+(9,038/35,130) of logged decisions with an anchor record, against 18.6%
+(2,413/12,996) for the champion. These rates are descriptive, for the reasons
+given in §2.3. [Ladder results](ladder.md)
+
 ## 7. A policy model trained on search decisions
 
 The proposed model would learn to rank moves from the game state, card effects,
@@ -414,3 +435,6 @@ winner-prediction test did not measure.
 - The campaign left `hold`'s isolated strength and the cause of the earlier
   `snapcaster-sorcery-speed` regression unmeasured. It also left open whether a
   broader set of candidate attacks and blocks would help the combat planner.
+- Do the expert's matchup-specific rules still add strength to the current
+  search? The December 3 audit measured +5 Elo [−24, +34], so an effect of up to
+  about 30 Elo in either direction remains possible (§6.12).
