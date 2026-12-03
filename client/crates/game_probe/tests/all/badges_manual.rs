@@ -120,7 +120,11 @@ fn a_permanent_that_doesnt_untap_wears_a_lock_in_its_top_left_corner() {
 /// creature as on his controller's turn when `creature`, at rest.
 fn kaito(creature: bool) -> GameUpdate {
     let mut builder = ViewBuilder::new();
-    let kaito = builder.card(ZoneName::Battlefield, Side::You, "Kaito, Bane of Nightmares");
+    let kaito = builder.card(
+        ZoneName::Battlefield,
+        Side::You,
+        "Kaito, Bane of Nightmares",
+    );
     kaito.types = if creature {
         vec![CardType::Creature]
     } else {
