@@ -379,6 +379,13 @@ launch_tier = "haiku"
 # workers").
 listener = "https://jarvis.tail4b0774.ts.net"
 
+# Install the signed-in native launcher adapter with tools/cloud/codex/install.
+# The launcher service must have the install directory on PATH.
+[pool.cloud.codex]
+environment = "beryl"
+program = "ignite-codex-cloud"
+client = "0.173.0"
+
 # `just video` (the `arena-video` skill) for cloud sessions. The Arena recordings and their
 # indexes are only on fleet machines and are never served publicly, so a machine that offers
 # `arena` runs the command and sends back its output and the stills and text files it printed
