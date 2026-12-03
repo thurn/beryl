@@ -153,6 +153,7 @@
       "engine/crates/beryl_session/Cargo.toml",
       "engine/crates/beryl_table/Cargo.toml",
       "engine/crates/beryl_table_session/Cargo.toml",
+      "engine/crates/beryl_threads/Cargo.toml",
       "engine/crates/beryl_words/Cargo.toml",
       "ignite/checks/client.toml",
       "data/pytest-reads.json"

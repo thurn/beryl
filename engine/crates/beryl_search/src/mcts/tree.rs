@@ -104,6 +104,10 @@ impl<L: Layout> Tree<L> {
 
     pub(super) fn grow(&mut self, t: &GameTable, policy: &RolloutPolicy, iterations: u32) {
         for _ in 0..iterations {
+            // A stopped search ends as if its budget ran out (`crate::stop`).
+            if crate::stop::requested() {
+                return;
+            }
             self.iterate(t, policy);
             ROLLOUTS.fetch_add(1, Ordering::Relaxed);
         }

@@ -21,7 +21,7 @@ use crate::ledger::Ledger;
 use crate::prompt::{ClickReply, ClickRequest};
 use crate::protocol::{CandidateIndex, DecisionId, PlayerView, SessionId, Status, StopsSetting};
 use crate::replay::ReplayFile;
-use crate::session::GameSession;
+use crate::session::{GameSession, Retired};
 use crate::{
     Format, GameUpdate, HandOver, Prepared, Seat, SessionError, SessionIds, StartGame,
     StartRequest, bugs, journal,
@@ -125,15 +125,27 @@ struct Current {
     /// The game [`Sessions::forget`] forgot, if no game started since: a command for it is
     /// refused as [`SessionError::Ended`] rather than as a stale session.
     forgotten: Option<SessionId>,
+    /// The threads of games replaced or forgotten that may still run: a conceded game's
+    /// thread plays on to save its result. [`Sessions::close`] joins them.
+    retired: Vec<Retired>,
 }
 
 impl Current {
     /// Forgets the game of `session` if it is the current one; see [`Sessions::forget`].
     fn forget(&mut self, session: SessionId) {
         if self.game.as_ref().is_some_and(|(s, _)| *s == session) {
-            self.game = None;
+            self.retire();
             self.forgotten = Some(session);
             journal::info("session", "game forgotten", json!({ "session": session.0 }));
+        }
+    }
+
+    /// Lets the game in progress go, keeping its thread for [`Sessions::close`] to join, and
+    /// lets go of the threads of games retired before that have ended.
+    fn retire(&mut self) {
+        self.retired.retain(|thread| !thread.is_finished());
+        if let Some((_, game)) = self.game.take() {
+            self.retired.extend(game.retire());
         }
     }
 }
@@ -421,9 +433,10 @@ impl Sessions {
     ) -> Result<SessionId, SessionError> {
         let mut current = self.lock();
         // Stop the old game before the new one can emit.
-        if let Some((old, _)) = current.game.take() {
+        if let Some((old, _)) = &current.game {
             journal::info("session", "game replaced", json!({ "session": old.0 }));
         }
+        current.retire();
         current.replay = None;
         current.moves = None;
         current.forgotten = None;
@@ -492,7 +505,7 @@ impl Sessions {
                 }
                 emit(update);
             },
-        )?;
+        );
         current.game = Some((session, game));
         current.replay = latest_replay;
         current.moves = Some(moves);
@@ -530,6 +543,26 @@ impl Sessions {
             .as_ref()
             .map(ai::latest)
             .unwrap_or_default()
+    }
+
+    /// Ends the game in progress and every game whose thread still runs, and waits for their
+    /// threads to end: what a client does as it closes. Each game stops at once, and a search
+    /// in progress ends within one of its iterations (`beryl_search::stop`). A game the human
+    /// conceded still takes the concession and saves its result before its thread ends.
+    /// Commands for the game in progress are refused afterwards.
+    pub fn close(&self) {
+        let retired = {
+            let mut current = self.lock();
+            let session = current.game.as_ref().map(|(session, _)| *session);
+            current.retire();
+            current.forgotten = session.or(current.forgotten);
+            std::mem::take(&mut current.retired)
+        };
+        // Joined without the lock, which a game thread that panics takes to forget its game.
+        for thread in retired {
+            thread.join();
+        }
+        journal::info("session", "sessions closed", json!(null));
     }
 
     /// The human concedes game `session` ([`crate::Game::concede`]).

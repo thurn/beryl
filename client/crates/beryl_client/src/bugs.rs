@@ -15,7 +15,7 @@ use crate::frame_log::Attachment;
 use app_client::Client;
 use app_client::Input;
 use app_client::command::Request;
-use beryl_host::Inbox;
+use beryl_host::{Handle, Inbox, spawn_named};
 use beryl_render::Picture;
 use beryl_session::GameUpdate;
 use beryl_session::Sessions;
@@ -65,7 +65,14 @@ pub struct Bugs {
     inbox: Option<Inbox>,
     /// Whether the host uploads saved reports, and so is told the folder.
     uploads: Uploads,
+    /// The threads that write a report or export the reports, which dropping `Bugs` joins.
+    writers: Writers,
 }
+
+/// The threads that write a report or export the reports, apart from `Bugs` so that `Bugs` can
+/// still be rebuilt from itself.
+#[derive(Default)]
+struct Writers(Vec<Handle<()>>);
 
 /// Whether the host uploads the reports it saves (a phone's does), and is told the folder with
 /// `Request::BugsSaved` at the start and after each save.
@@ -95,6 +102,7 @@ impl Bugs {
             replayed: None,
             inbox: None,
             uploads: Uploads::Off,
+            writers: Writers::default(),
         }
     }
 
@@ -239,9 +247,9 @@ impl Bugs {
     }
 
     /// Writes `job` on a thread of its own and sends the result to the host's inbox.
-    fn write_apart(&self, job: Job) {
+    fn write_apart(&mut self, job: Job) {
         let inbox = self.inbox.clone();
-        std::thread::spawn(move || {
+        self.start("bug report writer", move || {
             let saved = job.write(None, None);
             if let Some(inbox) = inbox {
                 inbox.send(Input::BugSaved(saved));
@@ -249,12 +257,18 @@ impl Bugs {
         });
     }
 
+    /// Starts a thread called `name` running `work`, which dropping `Bugs` joins.
+    fn start(&mut self, name: &str, work: impl FnOnce() + Send + 'static) {
+        self.writers.0.retain(|writer| !writer.is_finished());
+        self.writers.0.push(spawn_named(name, work));
+    }
+
     /// Zips every open report into `beryl-bug-reports.zip` in the Downloads folder, on a thread
     /// of its own, and prints its path; winit offers no save dialog.
-    pub fn export(&self) {
+    pub fn export(&mut self) {
         let folder = self.folder.clone();
         let destination = downloads().join("beryl-bug-reports.zip");
-        std::thread::spawn(move || {
+        self.start("bug report export", move || {
             let saved = bugs::archive::active(&folder)
                 .and_then(|folders| bugs::archive::save(&folders, &destination));
             match saved {
@@ -262,6 +276,19 @@ impl Bugs {
                 Err(error) => eprintln!("beryl: the bug reports were not exported: {error}"),
             }
         });
+    }
+}
+
+impl Drop for Writers {
+    /// Waits for each report being written or exported, and then for each report being filed,
+    /// which a writer may have queued: a closing client leaves no thread of its library running,
+    /// and a report the player saved or exported is finished first.
+    fn drop(&mut self) {
+        for writer in self.0.drain(..) {
+            // A panic in a writer has been printed, and the report it wrote is incomplete.
+            let _ = writer.join();
+        }
+        bugs::filing::wait();
     }
 }
 

@@ -6,7 +6,6 @@
 //! calling thread instead ([`crate::Sessions::on_calling_thread`]): each command plays the game
 //! on to the human's next decision before it returns, through the same code the thread runs.
 
-use beryl_messages::Msg;
 use std::any::Any;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
@@ -14,6 +13,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use beryl_threads::{Handle, spawn_named};
 use serde_json::json;
 
 use crate::game::{Answer, Game, OpenDecision};
@@ -36,6 +36,32 @@ pub(crate) struct GameSession {
     /// Set when the human requests a concession, which the game takes at the next decision
     /// even while it plays on without them.
     conceded: Arc<AtomicBool>,
+    /// The game's thread, if it plays on one.
+    thread: Option<Handle<()>>,
+}
+
+/// The thread of a game that no longer has a screen ([`GameSession::retire`]), which may still
+/// be saving a conceded game's result, and its stop flag, so that a closing session can stop
+/// and join it.
+pub(crate) struct Retired {
+    stop: Arc<AtomicBool>,
+    thread: Handle<()>,
+}
+
+impl Retired {
+    /// Whether the thread has ended.
+    pub(crate) fn is_finished(&self) -> bool {
+        self.thread.is_finished()
+    }
+
+    /// Stops the game and waits for its thread to end. A search in progress ends within one
+    /// of its iterations (`beryl_search::stop`), and a requested concession is still taken and
+    /// saved before the thread ends.
+    pub(crate) fn join(self) {
+        self.stop.store(true, Ordering::Relaxed);
+        // The thread catches its game's panic itself, so joining it never fails.
+        let _ = self.thread.join();
+    }
 }
 
 /// Where the game plays.
@@ -106,7 +132,7 @@ impl GameSession {
         stopped: Stopped,
         inline: bool,
         emit: impl FnMut(PlayerView) + Send + 'static,
-    ) -> Result<GameSession, SessionError> {
+    ) -> GameSession {
         let stop = game.stop_flag();
         let open = Arc::new(Mutex::new(None));
         let conceded = Arc::new(AtomicBool::new(false));
@@ -119,6 +145,7 @@ impl GameSession {
             ledger,
         };
         let session = game.session();
+        let mut thread = None;
         let driver = if inline {
             // A panic reaches the caller, which is a test that wants to see it: the game is
             // not forgotten and `stopped` is not called.
@@ -141,43 +168,47 @@ impl GameSession {
         } else {
             let (commands, received) = channel();
             let faults = fault::Armed::take();
-            std::thread::Builder::new()
-                .name(THREAD.to_owned())
-                .spawn(move || {
-                    faults.arm_here();
-                    let play = Play {
-                        game,
-                        shared,
-                        replay,
-                        emit,
-                    };
-                    // A panic must not end the thread unseen: the session forgets the dead
-                    // game and tells its caller, who can resume the game from its saved file.
-                    let played =
-                        panic::catch_unwind(AssertUnwindSafe(|| run(play, first, &received)));
-                    let end = played.unwrap_or_else(|payload| {
-                        journal::error(
-                            "session",
-                            "the game stopped: its thread panicked",
-                            json!({ "session": session.0, "panic": panic_message(&*payload) }),
-                        );
-                        stopped(session);
-                        "panicked"
-                    });
-                    ended(session, end);
-                })
-                .map_err(|e| SessionError::Io {
-                    reason: Msg::literal(e.to_string()),
-                })?;
+            thread = Some(spawn_named(THREAD, move || {
+                faults.arm_here();
+                let play = Play {
+                    game,
+                    shared,
+                    replay,
+                    emit,
+                };
+                // A panic must not end the thread unseen: the session forgets the dead
+                // game and tells its caller, who can resume the game from its saved file.
+                let played = panic::catch_unwind(AssertUnwindSafe(|| run(play, first, &received)));
+                let end = played.unwrap_or_else(|payload| {
+                    journal::error(
+                        "session",
+                        "the game stopped: its thread panicked",
+                        json!({ "session": session.0, "panic": panic_message(&*payload) }),
+                    );
+                    stopped(session);
+                    "panicked"
+                });
+                ended(session, end);
+            }));
             Driver::Thread(commands)
         };
-        Ok(GameSession {
+        GameSession {
             driver,
             open,
             stop,
             detached,
             conceded,
-        })
+            thread,
+        }
+    }
+
+    /// Lets the game go, as dropping it does, and returns its thread, if it plays on one, for
+    /// the session to join when it closes.
+    pub(crate) fn retire(mut self) -> Option<Retired> {
+        let thread = self.thread.take()?;
+        let stop = Arc::clone(&self.stop);
+        drop(self);
+        Some(Retired { stop, thread })
     }
 
     /// Hands `command` to the game: down the thread's channel, or played at once on this thread.

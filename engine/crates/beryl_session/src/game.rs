@@ -503,8 +503,20 @@ impl Game {
                         .iter()
                         .map(|label| crate::ai::english().format(label))
                         .collect();
-                    (self.agent.choose(obs, &d, self.agent_next), labels)
+                    let stop = Some(Arc::clone(&self.stop));
+                    let agent = &mut self.agent;
+                    let next = self.agent_next;
+                    let c = beryl_search::stop::while_stoppable(stop, || {
+                        agent.choose(obs, &d, next)
+                    });
+                    (c, labels)
                 });
+                // A search stopped part way returns a move that depends on when it stopped,
+                // which a replay could not find again, so the game stops without playing it.
+                if self.stop.load(Ordering::Relaxed) {
+                    self.at = At::Stopped;
+                    return Some(self.view());
+                }
                 self.note_agent_move(kind, candidates, c, started);
                 self.agent_decides(c);
                 self.play_on(false);
@@ -680,7 +692,10 @@ impl Game {
     /// again. A cast in progress is taken back first ([`Game::cancel`]). After a subgame
     /// concession, the next view resumes the suspended game.
     pub fn concede(&mut self) -> Option<PlayerView> {
-        if !matches!(self.at, At::Agent(_) | At::Human(..)) {
+        // A stopped game stands at the agent's decision it did not make, where a concession
+        // is taken as at any agent decision: a session that closes stops its game, and the
+        // human's concession still ends it.
+        if !matches!(self.at, At::Agent(_) | At::Human(..) | At::Stopped) {
             return None;
         }
         if self.cancellable() {
@@ -704,8 +719,9 @@ impl Game {
         Some(self.view())
     }
 
-    /// A flag that, once set, stops the game before the agent's next decision: the game in
-    /// progress returns a stopped view, and no decision opens again. A session sets it when it
+    /// A flag that, once set, stops the game before the agent's next decision, or during it,
+    /// when the agent's search ends early and its move is discarded (`beryl_search::stop`): the
+    /// game in progress returns a stopped view, and no decision opens again. A session sets it when it
     /// is dropped, so an abandoned game stops thinking.
     pub fn stop_flag(&self) -> Arc<AtomicBool> {
         Arc::clone(&self.stop)

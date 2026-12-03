@@ -788,6 +788,7 @@ dependencies = [
  "beryl_messages",
  "beryl_protocol",
  "beryl_search",
+ "beryl_threads",
  "beryl_words",
  "flate2",
  "getrandom 0.4.3",

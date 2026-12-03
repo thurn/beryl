@@ -19,6 +19,7 @@ mod mcts;
 mod overlay;
 pub mod pace;
 mod rollout;
+pub mod stop;
 mod values;
 mod wide;
 

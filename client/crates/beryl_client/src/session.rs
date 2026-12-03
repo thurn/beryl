@@ -24,11 +24,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
-use std::thread::JoinHandle;
 
 use app_client::Input;
 use app_client::command::{Reply, SessionCommand};
-use beryl_host::{Class, Inbox};
+use beryl_host::{Class, Handle, Inbox, spawn_named};
 use beryl_protocol::AgentView;
 use beryl_protocol::ipc::{
     LobbyChange, Platform, TableHostRequest, TableHostSettings, TableJoinRequest,
@@ -97,7 +96,7 @@ pub trait Session {
 /// session thread once it has run every command sent so far, and waits for it.
 pub struct Commands {
     sender: Option<Sender<Work>>,
-    thread: Option<JoinHandle<()>>,
+    thread: Option<Handle<()>>,
 }
 
 impl Commands {
@@ -132,6 +131,9 @@ impl Drop for Commands {
     }
 }
 
+/// The name of the session thread.
+pub const THREAD: &str = "session";
+
 /// Starts the session thread in `class`: `make` builds the session there, which `begin`s,
 /// runs each command sent, sending each reply to `inbox`, and `end`s when `Commands` is
 /// dropped.
@@ -145,24 +147,21 @@ pub fn spawn<S: Session>(
     inbox: Inbox,
 ) -> Commands {
     let (sender, commands) = channel::<Work>();
-    let thread = std::thread::Builder::new()
-        .name("session".to_owned())
-        .spawn(move || {
-            beryl_host::set_class(class);
-            let mut session = make();
-            session.begin();
-            for work in commands {
-                let answer = match work {
-                    Work::Command(command) => Input::Reply(session.run(command)),
-                    Work::Bug(job) => Input::BugSaved(session.save_bug(*job)),
-                };
-                if !inbox.send(answer) {
-                    break;
-                }
+    let thread = spawn_named(THREAD, move || {
+        beryl_host::set_class(class);
+        let mut session = make();
+        session.begin();
+        for work in commands {
+            let answer = match work {
+                Work::Command(command) => Input::Reply(session.run(command)),
+                Work::Bug(job) => Input::BugSaved(session.save_bug(*job)),
+            };
+            if !inbox.send(answer) {
+                break;
             }
-            session.end();
-        })
-        .expect("the session thread starts");
+        }
+        session.end();
+    });
     Commands {
         sender: Some(sender),
         thread: Some(thread),
@@ -646,8 +645,13 @@ impl Session for Live {
     /// Shuts the manual table down so that it can be resumed, as the web app does on quit.
     /// With `--agent`, prints what the opponent's searches did (`search_report`), over the
     /// latest of its decisions the session keeps (200).
+    /// Closes the manual table, stops every game and waits for its thread, and waits for the
+    /// bug reports being filed: the session thread ends only once no game or report it started
+    /// still runs. A conceded game still saves its result first.
     fn end(&mut self) {
         self.tables.shutdown();
+        self.sessions.close();
+        beryl_session::bugs::filing::wait();
         if !matches!(self.played_by, Some((_, Some(_)))) {
             return;
         }

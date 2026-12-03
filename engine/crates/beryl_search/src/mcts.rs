@@ -454,32 +454,37 @@ fn grow_parallel<L: Layout>(
         .collect();
     let barrier = Barrier::new(trees.len());
     let failed = Mutex::new(None);
+    // Each thread runs under the caller's stop flag, so a stopped search's trees stop growing.
+    let flag = crate::stop::current();
     thread::scope(|scope| {
         for ((tree, plan), slot) in trees.iter_mut().zip(plans.iter_mut()).zip(&board) {
             let (board, barrier, failed) = (&board, &barrier, &failed);
+            let flag = flag.clone();
             scope.spawn(move || {
-                loop {
-                    *slot.lock().expect("a board slot") = (tree.counts(), plan.left);
-                    barrier.wait();
-                    let done = failed.lock().expect("the failure").is_some()
-                        || finished(
-                            board
-                                .iter()
-                                .map(|s| s.lock().expect("a board slot").clone()),
-                            stop,
-                        );
-                    // Every thread reads the board before any writes it again.
-                    barrier.wait();
-                    if done {
-                        break;
+                crate::stop::while_stoppable(flag, || {
+                    loop {
+                        *slot.lock().expect("a board slot") = (tree.counts(), plan.left);
+                        barrier.wait();
+                        let done = failed.lock().expect("the failure").is_some()
+                            || finished(
+                                board
+                                    .iter()
+                                    .map(|s| s.lock().expect("a board slot").clone()),
+                                stop,
+                            );
+                        // Every thread reads the board before any writes it again.
+                        barrier.wait();
+                        if done {
+                            break;
+                        }
+                        let n = plan.take();
+                        // A panicking tree still meets every barrier, so the others end with it
+                        // rather than wait for it forever.
+                        if let Err(e) = catch_unwind(AssertUnwindSafe(|| tree.grow(t, policy, n))) {
+                            failed.lock().expect("the failure").get_or_insert(e);
+                        }
                     }
-                    let n = plan.take();
-                    // A panicking tree still meets every barrier, so the others end with it
-                    // rather than wait for it forever.
-                    if let Err(e) = catch_unwind(AssertUnwindSafe(|| tree.grow(t, policy, n))) {
-                        failed.lock().expect("the failure").get_or_insert(e);
-                    }
-                }
+                });
             });
         }
     });

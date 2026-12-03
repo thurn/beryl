@@ -489,6 +489,7 @@ dependencies = [
  "beryl_search",
  "beryl_table",
  "beryl_test_files",
+ "beryl_threads",
  "beryl_words",
  "beryl_workspace_hack",
  "flate2",

@@ -99,6 +99,9 @@ fn held(k: usize) -> bool {
 /// taken. `grow(item, i, held)` grows item `i` until it is done, and returns `true`, or
 /// until `held()`, and returns `false`; the thread then puts the item back for a thread that
 /// may run and waits until it may run again. Worker 0 is never held, so every item gets done.
+///
+/// Each worker runs under the calling thread's stop flag ([`crate::stop`]), and once the search
+/// is asked to stop, every worker ends with the items left as they are.
 pub(crate) fn share<T: Send>(
     items: &mut [T],
     threads: usize,
@@ -109,30 +112,37 @@ pub(crate) fn share<T: Send>(
     let returned: Mutex<Vec<usize>> = Mutex::new(Vec::new());
     let done = AtomicUsize::new(0);
     let (queue, taken, returned, done, grow) = (&queue, &taken, &returned, &done, &grow);
+    let flag = crate::stop::current();
     thread::scope(|scope| {
         for k in 0..threads {
+            let flag = flag.clone();
             scope.spawn(move || {
-                while done.load(Ordering::Acquire) < queue.len() {
-                    if held(k) {
-                        thread::sleep(NAP);
-                        continue;
+                crate::stop::while_stoppable(flag, || {
+                    while done.load(Ordering::Acquire) < queue.len() {
+                        if crate::stop::requested() {
+                            break;
+                        }
+                        if held(k) {
+                            thread::sleep(NAP);
+                            continue;
+                        }
+                        let next = returned.lock().expect("returned items").pop().or_else(|| {
+                            let i = taken.fetch_add(1, Ordering::Relaxed);
+                            (i < queue.len()).then_some(i)
+                        });
+                        // Every item is taken: others grow the last ones, or hold one to return.
+                        let Some(i) = next else {
+                            thread::sleep(NAP);
+                            continue;
+                        };
+                        let mut item = queue[i].lock().expect("an item");
+                        if grow(&mut item, i, &|| held(k)) {
+                            done.fetch_add(1, Ordering::Release);
+                        } else {
+                            returned.lock().expect("returned items").push(i);
+                        }
                     }
-                    let next = returned.lock().expect("returned items").pop().or_else(|| {
-                        let i = taken.fetch_add(1, Ordering::Relaxed);
-                        (i < queue.len()).then_some(i)
-                    });
-                    // Every item is taken: others grow the last ones, or hold one to return.
-                    let Some(i) = next else {
-                        thread::sleep(NAP);
-                        continue;
-                    };
-                    let mut item = queue[i].lock().expect("an item");
-                    if grow(&mut item, i, &|| held(k)) {
-                        done.fetch_add(1, Ordering::Release);
-                    } else {
-                        returned.lock().expect("returned items").push(i);
-                    }
-                }
+                });
             });
         }
     });

@@ -29,6 +29,9 @@ beryl_engine = { path = "../beryl_engine" }
 # The wire types this crate builds and re-exports at the same paths.
 beryl_protocol = { path = "../beryl_protocol" }
 beryl_search = { path = "../beryl_search" }
+# Starts each game thread through the registry of the threads the client starts, so that a
+# closing session can be checked for threads left behind. It replaces `std::thread::Builder`.
+beryl_threads = { path = "../beryl_threads" }
 # The frozen save corpus is gzipped (`corpus`): a save's JSON shrinks twentyfold.
 flate2 = "1.1.10"
 serde = { version = "1.0.229", features = ["derive"] }

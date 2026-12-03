@@ -1,9 +1,5 @@
 {
   "files": {
-    "client/crates/beryl_client/src/bugs.rs": {
-      "count": 2,
-      "reason": "detached threads that open a bug report's page and run its commands"
-    },
     "client/crates/beryl_client/src/live.rs": {
       "count": 3,
       "reason": "tools builds only: the live socket's listener, a thread per connection, and the picture encoder"
@@ -11,10 +7,6 @@
     "client/crates/beryl_client/src/load.rs": {
       "count": 1,
       "reason": "tools builds only: the load generator's busy threads"
-    },
-    "client/crates/beryl_client/src/session.rs": {
-      "count": 1,
-      "reason": "the session thread"
     },
     "client/crates/beryl_host/src/data_watch.rs": {
       "count": 1,
@@ -35,14 +27,6 @@
     "engine/crates/beryl_link_iroh/src/lib.rs": {
       "count": 1,
       "reason": "the network runtime's thread for manual tables, started inside a thread scope"
-    },
-    "engine/crates/beryl_session/src/bugs/filing.rs": {
-      "count": 1,
-      "reason": "a detached bug-report filing thread"
-    },
-    "engine/crates/beryl_session/src/session.rs": {
-      "count": 1,
-      "reason": "a game thread"
     },
     "engine/crates/beryl_table_session/src/connections/incoming.rs": {
       "count": 1,

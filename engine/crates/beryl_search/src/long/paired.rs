@@ -119,6 +119,9 @@ impl<'a, L: Layout> PairedRollouts<'a, L> {
         let grow = |share: &mut Share, _: usize, held: &dyn Fn() -> bool| {
             let mut scratch = Scratch::unchecked();
             while share.limit - share.spent >= PAIR_STEPS {
+                if crate::stop::requested() {
+                    break;
+                }
                 if held() {
                     return false;
                 }

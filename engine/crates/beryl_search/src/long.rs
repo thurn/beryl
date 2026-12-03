@@ -1496,8 +1496,9 @@ impl<L: Layout> Tree<L> {
         self.grow_until(t, policy, target, &|| false);
     }
 
-    /// Grows the tree until its work reaches `target`, and returns `true`, or until `held()`
-    /// between iterations, and returns `false`.
+    /// Grows the tree until its work reaches `target` or the search is asked to stop
+    /// ([`crate::stop`]), and returns `true`, or until `held()` between iterations, and returns
+    /// `false`.
     fn grow_until(
         &mut self,
         t: &GameTable,
@@ -1506,6 +1507,9 @@ impl<L: Layout> Tree<L> {
         held: &dyn Fn() -> bool,
     ) -> bool {
         while self.work < target {
+            if crate::stop::requested() {
+                return true;
+            }
             if held() {
                 return false;
             }

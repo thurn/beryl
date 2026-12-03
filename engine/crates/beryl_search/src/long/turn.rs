@@ -361,8 +361,9 @@ impl<L: Layout> TurnSearch<'_, L> {
         limit.saturating_sub(self.extra)
     }
 
+    /// Whether `work` more steps fit under `limit`: never once the search is stopped (`stop`).
     fn room(&self, limit: u64, work: u64) -> bool {
-        limit.saturating_sub(self.spent()) >= work
+        limit.saturating_sub(self.spent()) >= work && !crate::stop::requested()
     }
 
     fn copy(&mut self, line: &Line<L>) -> Line<L> {
