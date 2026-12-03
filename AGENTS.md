@@ -145,8 +145,10 @@ questions that a description can't.
   Build what it asks for, and change or remove the matching exception in the
   same change.
 - Explicitly confirm with the user before adding a numbered exception to UI
-  Conventions. Ask in chat, and add it only after a clear yes. Never infer one
-  from an old report or a design choice nobody asked for.
+  Conventions that no ticket or request of his calls for. Ask in chat, and add
+  it only after a clear yes. Never infer one from an old report or a design
+  choice nobody asked for. A ticket that says to add the exception already has
+  his yes (see Ignite).
 - Anything the recordings don't show is built from animations and prompt types
   Beryl already has, never a new look, and listed in UI Conventions under "Not
   seen in Arena".
@@ -174,7 +176,11 @@ each command prints. `ignite guide <topic>` holds the rules for one situation.
   UI), and filing a ticket whose work includes more than 30 minutes of anything
   other than writing code, such as simulations, tournaments, collecting logs,
   manual QA or monitoring. That covers a ticket filed as part of an epic.
-  Running a check or test suite while writing code does not count.
+  Running a check or test suite while writing code does not count. The question
+  comes before the work is filed: a ticket that says to raise a count-gate bar,
+  add an exception or run that work already has his yes, so the worker on it
+  goes ahead without asking. Ask only for one that no ticket or request of his
+  calls for.
 - **No Fable without an explicit ask**: never label a ticket `tier:fable`, and
   never start a session or subagent on a Fable model, unless the user has
   explicitly asked for it. When launching more than one subagent at a time,
