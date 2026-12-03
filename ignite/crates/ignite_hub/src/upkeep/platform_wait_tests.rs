@@ -338,7 +338,9 @@ fn a_partial_stored_wait_counts_any_platform_result_as_progress() {
     use ignite_core::config::Os;
     use ignite_core::ids::{CheckName, Commit, InputHash, MachineId, RecordId};
     use ignite_core::protocol::Outcome;
-    use ignite_core::protocol::hub::{MachineRegister, NewResult, ResultCost, ResultKey, TipWaiting};
+    use ignite_core::protocol::hub::{
+        MachineRegister, NewResult, ResultCost, ResultKey, TipWaiting,
+    };
 
     let clock = start();
     let conn = hub::open_in_memory().unwrap();
