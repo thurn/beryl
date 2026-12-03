@@ -62,7 +62,7 @@ pub(crate) fn withhold<L: Layout>(
         for index in designated {
             let ability = &abilities[index.index()];
             if !available(s, slot, ability) {
-                lost = lost.with(index).ok_or(Full)?;
+                lost = lost.with(index).ok_or(Full::here())?;
                 missing = true;
                 missing_mana |= ability.kind() == AbilityKind::Mana;
             }

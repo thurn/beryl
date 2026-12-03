@@ -141,22 +141,18 @@ fn plays_on(seed: u64, fixed: bool, kinds: &mut HashMap<String, u64>) {
         on_battlefield > 255,
         "seed {seed}: only {on_battlefield} permanents to start"
     );
-    let outcome = play(
-        &t,
-        &mut s,
-        &mut Scratch::new(),
-        &mut agents(seed),
-        |s, d| {
-            *kinds.entry(format!("{:?}", d.kind)).or_default() += 1;
-            assert!(!d.is_empty(), "seed {seed}: {d:?}");
-            s.check_invariants(&t)
-                .unwrap_or_else(|v| panic!("seed {seed}: {v:?}"));
-        },
-    );
+    let mut x = Scratch::new();
+    let outcome = play(&t, &mut s, &mut x, &mut agents(seed), |s, d| {
+        *kinds.entry(format!("{:?}", d.kind)).or_default() += 1;
+        assert!(!d.is_empty(), "seed {seed}: {d:?}");
+        s.check_invariants(&t)
+            .unwrap_or_else(|v| panic!("seed {seed}: {v:?}"));
+    });
     assert_ne!(
         outcome,
         Outcome::Stalled(StallReason::Capacity),
-        "seed {seed}: a capacity ran out in Large"
+        "seed {seed}: a capacity ran out in Large: {:?}",
+        x.capacity_stall()
     );
 }
 

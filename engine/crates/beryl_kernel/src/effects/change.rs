@@ -147,8 +147,8 @@ impl<L: Layout> LayerChange<L> {
             Modification::LoseAbility(ability) => LayerChange::LoseAbility(ability),
             Modification::SetBasePt(&Amount::Fixed(power), &Amount::Fixed(toughness)) => {
                 LayerChange::SetBasePt(
-                    L::Pt::try_from_i64(power.into()).ok_or(Full)?,
-                    L::Pt::try_from_i64(toughness.into()).ok_or(Full)?,
+                    L::Pt::try_from_i64(power.into()).ok_or(Full::here())?,
+                    L::Pt::try_from_i64(toughness.into()).ok_or(Full::here())?,
                 )
             }
             Modification::AddChosenColor => LayerChange::AddColors(chosen()),

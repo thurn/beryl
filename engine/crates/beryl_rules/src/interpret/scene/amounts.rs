@@ -81,8 +81,14 @@ impl<L: Layout> Scene<'_, L> {
                 each.map(|player| i64::from(theirs(player).count())).sum()
             }
             Amount::Count(objects) => self.objects(*objects).count().into(),
-            Amount::Times(n, amount) => self.value(*amount)?.checked_mul(n.into()).ok_or(Full)?,
-            Amount::Plus(n, amount) => self.value(*amount)?.checked_add(n.into()).ok_or(Full)?,
+            Amount::Times(n, amount) => self
+                .value(*amount)?
+                .checked_mul(n.into())
+                .ok_or(Full::here())?,
+            Amount::Plus(n, amount) => self
+                .value(*amount)?
+                .checked_add(n.into())
+                .ok_or(Full::here())?,
             Amount::Half { of, round_up } => round_half(self.value(*of)?, round_up),
             // See CR 300.1: each card type once, among the cards: a token is none (see CR 108.2).
             // A union of types, the same in any order the cards are read.
@@ -239,7 +245,7 @@ impl<L: Layout> Scene<'_, L> {
     /// that would determine the result of an effect yields a negative number, zero is used
     /// instead".
     pub(crate) fn amount(&self, amount: Amount) -> Result<L::Count, Full> {
-        L::Count::try_from_i64(self.value(amount)?.max(0)).ok_or(Full)
+        L::Count::try_from_i64(self.value(amount)?.max(0)).ok_or(Full::here())
     }
 
     /// The non-negative value of `amount` as a count of cards or choices (CR 608.2h, CR 107.1b),
@@ -252,7 +258,7 @@ impl<L: Layout> Scene<'_, L> {
     /// Reads an amount for a caller whose instruction still takes a byte, such as choosing
     /// how many targets to allow.
     pub(crate) fn byte_amount(&self, amount: Amount) -> Result<u8, Full> {
-        u8::try_from(self.value(amount)?.max(0)).map_err(|_| Full)
+        u8::try_from(self.value(amount)?.max(0)).map_err(|_| Full::here())
     }
 }
 

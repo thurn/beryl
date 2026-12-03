@@ -654,7 +654,7 @@ fn an_instruction_out_of_room_stops_the_resolution_at_once() {
     ]));
     let (t, mut s, mut x, p, source) = game_with_source();
     let (question, ended) = run(&t, &mut s, &mut x, source, &SWARM, &[], &[]);
-    assert_eq!((question, ended), (None, Err(Full)));
+    assert_eq!((question, ended), (None, Err(Full::here())));
     assert_eq!(life(&s, p), 20);
 }
 

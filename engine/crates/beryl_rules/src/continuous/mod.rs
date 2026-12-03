@@ -168,7 +168,7 @@ pub(crate) fn instruction<L: Layout>(
                 use beryl_kernel::Number as _;
                 let scene = run.scene();
                 let number = |amount: &Amount| {
-                    L::Pt::try_from_i64(scene.amount(*amount)?.to_i64()).ok_or(Full)
+                    L::Pt::try_from_i64(scene.amount(*amount)?.to_i64()).ok_or(Full::here())
                 };
                 LayerChange::SetBasePt(number(power)?, number(toughness)?)
             }
@@ -178,7 +178,7 @@ pub(crate) fn instruction<L: Layout>(
                 use beryl_kernel::Number as _;
                 let scene = run.scene();
                 let number = |amount: &Amount| {
-                    L::Pt::try_from_i64(scene.amount(*amount)?.to_i64()).ok_or(Full)
+                    L::Pt::try_from_i64(scene.amount(*amount)?.to_i64()).ok_or(Full::here())
                 };
                 LayerChange::ModifyPt(number(power)?, number(toughness)?)
             }

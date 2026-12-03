@@ -154,7 +154,7 @@ fn run<L: Layout>(
     let stopped = sink.asking.end();
     sink.revealed = Bitboard::EMPTY;
     match done {
-        Err(Full) if stopped.is_some() => {
+        Err(_) if stopped.is_some() => {
             sink.restore_scopes(scopes);
             // Values and copies chosen for permanents of a batch that stopped before they
             // moved.

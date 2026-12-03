@@ -12,9 +12,53 @@ pub struct Fixed<T, const N: usize> {
     len: u8,
 }
 
-/// A push into a full [`Fixed`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Full;
+/// A push into a full [`Fixed`], or any other capacity of a layout running out.
+///
+/// Debug builds record the line that made it ([`Full::here`]), so a game that stalls names
+/// the capacity that ran out; release builds keep `Full` zero-sized. Two `Full`s are equal
+/// whatever their origins, so tests compare a result with `Err(Full::here())`.
+#[derive(Clone, Copy)]
+pub struct Full {
+    #[cfg(debug_assertions)]
+    at: &'static std::panic::Location<'static>,
+}
+
+impl Full {
+    /// A `Full` made by the caller's line.
+    #[track_caller]
+    #[inline]
+    pub fn here() -> Full {
+        Full {
+            #[cfg(debug_assertions)]
+            at: std::panic::Location::caller(),
+        }
+    }
+
+    /// The line that made this `Full`, in debug builds.
+    pub fn origin(&self) -> Option<&'static std::panic::Location<'static>> {
+        #[cfg(debug_assertions)]
+        return Some(self.at);
+        #[cfg(not(debug_assertions))]
+        None
+    }
+}
+
+impl PartialEq for Full {
+    fn eq(&self, _: &Full) -> bool {
+        true
+    }
+}
+
+impl Eq for Full {}
+
+impl std::fmt::Debug for Full {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.origin() {
+            Some(at) => write!(f, "Full at {at}"),
+            None => f.write_str("Full"),
+        }
+    }
+}
 
 impl<T: Clone + Default, const N: usize> Fixed<T, N> {
     pub fn new() -> Self {
@@ -50,10 +94,11 @@ impl<T: Clone, const N: usize> Fixed<T, N> {
         &mut self.items[..len]
     }
 
+    #[track_caller]
     pub fn push(&mut self, item: T) -> Result<(), Full> {
         let len = self.len();
         if len == N {
-            return Err(Full);
+            return Err(Full::here());
         }
         self.items[len] = item;
         self.len += 1;
@@ -61,10 +106,11 @@ impl<T: Clone, const N: usize> Fixed<T, N> {
     }
 
     /// Inserts at `index`, shifting later items up.
+    #[track_caller]
     pub fn insert(&mut self, index: usize, item: T) -> Result<(), Full> {
         let len = self.len();
         if len == N {
-            return Err(Full);
+            return Err(Full::here());
         }
         for i in (index..len).rev() {
             self.items[i + 1] = self.items[i].clone();
@@ -160,8 +206,20 @@ mod tests {
         let mut v: Fixed<u8, 2> = Fixed::new();
         assert_eq!(v.push(1), Ok(()));
         assert_eq!(v.push(2), Ok(()));
-        assert_eq!(v.push(3), Err(Full));
+        assert_eq!(v.push(3), Err(Full::here()));
         assert_eq!(v.as_slice(), &[1, 2]);
+    }
+
+    /// A stalled game's report names the push that ran out of room, not `Fixed::push`.
+    #[test]
+    #[cfg(debug_assertions)]
+    fn a_full_push_names_the_line_that_pushed() {
+        let mut v: Fixed<u8, 1> = Fixed::new();
+        assert_eq!(v.push(1), Ok(()));
+        let (full, line) = (v.push(2).unwrap_err(), line!());
+        let at = full.origin().expect("debug builds record the origin");
+        assert_eq!((at.file(), at.line()), (file!(), line));
+        assert!(format!("{full:?}").starts_with("Full at "), "{full:?}");
     }
 
     #[test]

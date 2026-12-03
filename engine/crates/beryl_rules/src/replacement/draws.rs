@@ -152,7 +152,10 @@ pub(crate) fn draw_count<L: Layout>(
         let effect = (s.object_ref(slot), index);
         if !game.sink.applied.as_slice().contains(&effect) {
             result.applied.push(effect)?;
-            result.cards = result.cards.checked_add(u32::from(plus)).ok_or(Full)?;
+            result.cards = result
+                .cards
+                .checked_add(u32::from(plus))
+                .ok_or(Full::here())?;
             crate::coverage::hit(ability);
         }
     }

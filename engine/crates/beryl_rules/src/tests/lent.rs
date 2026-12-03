@@ -486,7 +486,10 @@ fn seventeen_lent_rows_are_full_in_small_and_widened_equals_large() {
         g.give(g.me, "Test Cauldron", StateZone::Battlefield);
     }
     let mut large = g.s.widen();
-    assert_eq!(layers::refresh(&mut g.s, &g.t, &mut Sink::off()), Err(Full));
+    assert_eq!(
+        layers::refresh(&mut g.s, &g.t, &mut Sink::off()),
+        Err(Full::here())
+    );
     layers::refresh(&mut large, &g.t, &mut Sink::off()).unwrap();
     reference::check_references(&large, &g.t).unwrap();
     assert_eq!(large.grant_rows().len(), 17);

@@ -119,7 +119,7 @@ pub(crate) fn dealt<L: Layout>(
     };
     game.settle(e)?;
     if let Some(controller) = lifelink {
-        life::gain(game, controller, amount.to_layout().ok_or(Full)?)?;
+        life::gain(game, controller, amount.to_layout().ok_or(Full::here())?)?;
     }
     Ok((amount, to))
 }
@@ -204,7 +204,7 @@ pub(crate) fn instruction<L: Layout>(
     if let Some(players) = players {
         for player in run.in_turn_order(players) {
             let damage = deal(run.game(), source, Recipient::Player(player), amount, false)?;
-            dealt = dealt.checked_add(damage.to_u32()).ok_or(Full)?;
+            dealt = dealt.checked_add(damage.to_u32()).ok_or(Full::here())?;
         }
     }
     if let Some(objects) = permanents {
@@ -213,7 +213,7 @@ pub(crate) fn instruction<L: Layout>(
         while let Some(permanent) = run.state().next_permanent(&mut left) {
             let to = Recipient::Permanent(permanent.into());
             let damage = deal(run.game(), source, to, amount, false)?;
-            dealt = dealt.checked_add(damage.to_u32()).ok_or(Full)?;
+            dealt = dealt.checked_add(damage.to_u32()).ok_or(Full::here())?;
         }
     }
     Outcome::of(damaged, dealt)
@@ -281,7 +281,7 @@ fn divided<L: Layout>(
             Recipient::Permanent(object)
         };
         let damage = deal(run.game(), source, to, L::Count::from(share), false)?;
-        dealt = dealt.checked_add(damage.to_u32()).ok_or(Full)?;
+        dealt = dealt.checked_add(damage.to_u32()).ok_or(Full::here())?;
     }
     Outcome::of(damaged, dealt)
 }

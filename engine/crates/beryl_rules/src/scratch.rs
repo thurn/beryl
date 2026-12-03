@@ -5,6 +5,7 @@
 
 #[cfg(debug_assertions)]
 use crate::decision::{Outcome, StallReason};
+use crate::fixed::Full;
 use crate::layout::{Layout, Small};
 use crate::profile::Profile;
 #[cfg(debug_assertions)]
@@ -22,6 +23,8 @@ pub struct Scratch<L: Layout = Small> {
     pub counts: Counts,
     pub events: Sink<L>,
     spare: Box<State<L>>,
+    /// The capacity that last stalled a game played with this scratch.
+    stalled_by: Option<Full>,
     /// Whether debug builds check each state `next` returns and `apply` is handed
     /// ([`assert_sound`]); [`Scratch::unchecked`] turns it off.
     #[cfg(debug_assertions)]
@@ -37,6 +40,7 @@ impl<L: Layout> Default for Scratch<L> {
             counts: Counts::default(),
             events: Sink::default(),
             spare: Box::new(State::empty(Profile::EXACT)),
+            stalled_by: None,
             #[cfg(debug_assertions)]
             checked: true,
             #[cfg(debug_assertions)]
@@ -70,6 +74,17 @@ impl<L: Layout> Scratch<L> {
             checked: false,
             ..Self::default()
         }
+    }
+
+    /// The capacity that last stalled a game played with this scratch, if one did: in debug
+    /// builds its `Debug` names the line that ran out of room ([`Full::origin`]).
+    pub fn capacity_stall(&self) -> Option<Full> {
+        self.stalled_by
+    }
+
+    /// Records that `full` stalled the game.
+    pub(crate) fn stall_on(&mut self, full: Full) {
+        self.stalled_by = Some(full);
     }
 
     /// The spare state, a copy of `s`, and the sink, for a run of a body on a copy.

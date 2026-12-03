@@ -291,7 +291,7 @@ fn put_copy<L: Layout>(
     let (s, t) = (&mut *game.state, game.table);
     let slot = L::Slot::pool()
         .find(|&slot| s.object(slot).zone() == Zone::Nowhere)
-        .ok_or(Full)?;
+        .ok_or(Full::here())?;
     let face = s.make_token(t, slot, controller, what)?;
     // It is put on the stack, not cast (CR 707.10): no Cast event follows.
     event::move_one(s, t, game.sink, slot, Zone::Stack, Reason::Effect)?;

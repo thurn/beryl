@@ -422,7 +422,7 @@ fn fires<L: Layout>(
                 Some(info(
                     None,
                     player,
-                    L::Count::try_from_i64(attacking.into()).ok_or(Full)?,
+                    L::Count::try_from_i64(attacking.into()).ok_or(Full::here())?,
                 ))
             } else {
                 None
@@ -472,7 +472,7 @@ fn fires<L: Layout>(
         ) if whose(player) => {
             let dealing = subject.count(sources, &words());
             if dealing > 0 {
-                let count = L::Count::try_from_i64(dealing.into()).ok_or(Full)?;
+                let count = L::Count::try_from_i64(dealing.into()).ok_or(Full::here())?;
                 Some(info(None, controller, count))
             } else {
                 None
@@ -502,7 +502,7 @@ fn fires<L: Layout>(
                 Some(info(
                     None,
                     controller,
-                    L::Count::try_from_i64(matching.into()).ok_or(Full)?,
+                    L::Count::try_from_i64(matching.into()).ok_or(Full::here())?,
                 ))
             } else {
                 None

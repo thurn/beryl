@@ -140,7 +140,7 @@ impl<L: Layout> State<L> {
         match store.search(player, kind) {
             Ok(at) => {
                 let row = &mut store.rows.as_mut_slice()[at];
-                row.count = row.count.checked_add(amount).ok_or(Full)?;
+                row.count = row.count.checked_add(amount).ok_or(Full::here())?;
                 Ok(())
             }
             Err(at) => store.rows.insert(

@@ -83,7 +83,7 @@ impl<L: Layout> ActivationPayment<L> {
             return Ok(cost);
         }
         let colored = i64::from(cost.symbol_count() - u32::from(cost.symbols[5]));
-        let generic = L::Mana::try_from_i64(cost.generic.to_i64() + colored).ok_or(Full)?;
+        let generic = L::Mana::try_from_i64(cost.generic.to_i64() + colored).ok_or(Full::here())?;
         Ok(ManaCost {
             generic,
             symbols: [0, 0, 0, 0, 0, cost.symbols[5]],

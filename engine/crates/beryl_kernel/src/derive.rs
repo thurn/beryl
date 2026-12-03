@@ -129,7 +129,7 @@ impl<L: Layout> Rederive<'_, L> {
     pub fn add_grant(&mut self, row: GrantRow<L>) -> Result<usize, crate::fixed::Full> {
         let k = self.0.grants.rows.len();
         if k >= L::AbilityMask::WIDTH {
-            return Err(crate::fixed::Full);
+            return Err(crate::fixed::Full::here());
         }
         self.0.grants.rows.push(row)?;
         Ok(k)

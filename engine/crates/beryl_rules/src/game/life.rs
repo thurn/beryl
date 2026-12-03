@@ -78,7 +78,7 @@ fn note_life_lost_cold<L: Layout>(
     amount: i64,
 ) -> Result<(), Full> {
     if amount > 0 {
-        let by = L::Count::try_from_i64(amount).ok_or(Full)?;
+        let by = L::Count::try_from_i64(amount).ok_or(Full::here())?;
         s.count_by(t, Count::LifeLost, player, by)?;
     }
     Ok(())
@@ -114,7 +114,11 @@ pub(crate) fn gain_instruction<L: Layout>(
     players: Players,
     amount: Amount,
 ) -> Result<Outcome<L>, Full> {
-    let amount: L::Life = run.scene().amount(amount)?.to_layout().ok_or(Full)?;
+    let amount: L::Life = run
+        .scene()
+        .amount(amount)?
+        .to_layout()
+        .ok_or(Full::here())?;
     change(
         run,
         players,
@@ -130,7 +134,7 @@ pub(crate) fn lose_instruction<L: Layout>(
     players: Players,
     amount: Amount,
 ) -> Result<Outcome<L>, Full> {
-    let amount = L::Life::try_from_i64(run.scene().value(amount)?.max(0)).ok_or(Full)?;
+    let amount = L::Life::try_from_i64(run.scene().value(amount)?.max(0)).ok_or(Full::here())?;
     change(
         run,
         players,
@@ -159,5 +163,8 @@ fn change<L: Layout>(
             .abs_diff(beryl_kernel::Number::to_i64(before));
         total += diff;
     }
-    Outcome::of(Bitboard::EMPTY, u32::try_from(total).map_err(|_| Full)?)
+    Outcome::of(
+        Bitboard::EMPTY,
+        u32::try_from(total).map_err(|_| Full::here())?,
+    )
 }

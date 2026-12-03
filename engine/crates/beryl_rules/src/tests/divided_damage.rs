@@ -307,7 +307,7 @@ fn share_rows_follow_stack_entries_when_the_state_widens_and_an_entry_leaves() {
     game.s.put_on_stack(&mut sink, entry).unwrap();
     assert_eq!(
         game.s.announce_damage_share(TargetPlace::FIRST, 2),
-        Err(crate::fixed::Full)
+        Err(crate::fixed::Full::here())
     );
 
     let mut wide = game.s.widen();

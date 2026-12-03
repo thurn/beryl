@@ -123,7 +123,7 @@ fn grant<L: Layout>(
         if members.contains(s.battlefield()[i]) {
             let d = &mut s.results()[i];
             // `add_grant` gives no place past the mask's width.
-            d.granted = d.granted.with_row(k).ok_or(Full)?;
+            d.granted = d.granted.with_row(k).ok_or(Full::here())?;
         }
     }
     Ok(())
@@ -233,7 +233,7 @@ fn read<L: Layout>(
     };
     let number = |amount| {
         let value = defined(s, t, amount, by, member)?;
-        <L::Pt as beryl_kernel::Number>::try_from_usize(value).ok_or(Full)
+        <L::Pt as beryl_kernel::Number>::try_from_usize(value).ok_or(Full::here())
     };
     Ok(match spec.modifications[usize::from(part)] {
         Modification::SetPower(power) => LayerChange::DefinedPower(number(power)?),
@@ -288,11 +288,11 @@ pub(super) fn apply<L: Layout>(
         LayerChange::LoseAllAbilities | LayerChange::SetLandTypes(_)
             if s.definition(s.battlefield()[i]).face(t).abilities.len() > L::AbilityMask::WIDTH =>
         {
-            return Err(Full);
+            return Err(Full::here());
         }
         LayerChange::LoseAbility(ability) => {
             let d = &mut s.results()[i];
-            d.lost = d.lost.with(ability).ok_or(Full)?;
+            d.lost = d.lost.with(ability).ok_or(Full::here())?;
             return Ok(());
         }
         LayerChange::Control(_)
@@ -435,8 +435,8 @@ fn modify<L: Layout>(
         }
         LayerChange::ModifyPt(p, t) => {
             use beryl_kernel::Number as _;
-            d.power = d.power.checked_add(p).ok_or(Full)?;
-            d.toughness = d.toughness.checked_add(t).ok_or(Full)?;
+            d.power = d.power.checked_add(p).ok_or(Full::here())?;
+            d.toughness = d.toughness.checked_add(t).ok_or(Full::here())?;
         }
         // CR 613.4d: "Layer 7d: Effects that switch a creature's power and toughness are
         // applied."
@@ -467,16 +467,16 @@ fn defined<L: Layout>(
         Amount::Fixed(n) => usize::from(n),
         Amount::Times(n, amount) => usize::from(n)
             .checked_mul(defined(s, t, amount, by, member)?)
-            .ok_or(Full)?,
+            .ok_or(Full::here())?,
         Amount::ManaValue(Objects::Those) => {
             let Some(member) = member else {
                 unreachable!("a part that reads each permanent is read for each");
             };
-            usize::try_from(s.mana_value(t, member)).map_err(|_| Full)?
+            usize::try_from(s.mana_value(t, member)).map_err(|_| Full::here())?
         }
         Amount::Plus(n, amount) => defined(s, t, amount, by, member)?
             .checked_add(usize::from(n))
-            .ok_or(Full)?,
+            .ok_or(Full::here())?,
         Amount::Half { of, round_up } => {
             let whole = defined(s, t, of, by, member)?;
             if round_up {
@@ -533,8 +533,8 @@ pub(super) fn counters<L: Layout>(s: &mut Rederive<'_, L>) -> Result<(), Full> {
         let d = &mut s.results()[i];
         let delta = c.plus_one.to_i64() - c.minus_one.to_i64();
         let adjust = |v: L::Pt| v.to_i64().checked_add(delta).and_then(L::Pt::try_from_i64);
-        d.power = adjust(d.power).ok_or(Full)?;
-        d.toughness = adjust(d.toughness).ok_or(Full)?;
+        d.power = adjust(d.power).ok_or(Full::here())?;
+        d.toughness = adjust(d.toughness).ok_or(Full::here())?;
     }
     Ok(())
 }

@@ -33,7 +33,7 @@ impl<S: SlotId> BlockList<S> for [Option<S>; 3] {
 
     #[inline]
     fn push(&mut self, slot: S) -> Result<(), Full> {
-        let free = self.iter_mut().find(|s| s.is_none()).ok_or(Full)?;
+        let free = self.iter_mut().find(|s| s.is_none()).ok_or(Full::here())?;
         *free = Some(slot);
         Ok(())
     }

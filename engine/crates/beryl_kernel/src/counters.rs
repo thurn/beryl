@@ -498,7 +498,7 @@ impl<L: Layout> State<L> {
         let n = self
             .counters_of(object.slot, kind)
             .checked_add(amount)
-            .ok_or(Full)?;
+            .ok_or(Full::here())?;
         self.set_counters(object.slot, kind, n)?;
         if layered
             || self

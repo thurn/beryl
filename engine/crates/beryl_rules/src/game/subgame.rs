@@ -35,7 +35,7 @@ impl<L: Layout> Resolution<'_, L> {
     /// [CR 730.5]: https://yawgatog.com/resources/magic-rules/#R7305
     pub fn play_subgame(&mut self, game: &mut Game<'_, L>) -> Result<Outcome, Stop> {
         if !State::<L>::SUPPORTS_SUBGAMES {
-            return Err(Stop::Full);
+            return Err(Stop::Full(Full::here()));
         }
         debug_assert!(self.ability.starts_subgame(), "an undeclared subgame");
         if let Some(answer) = game.sink.asking.recorded() {

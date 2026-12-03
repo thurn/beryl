@@ -118,7 +118,11 @@ impl<L: Layout, const TARGETS: bool> Situation<L, TARGETS> {
     /// `Full` if a check needed more classes of sources than [`Funds`] holds, so that its answer was
     /// not found: the options listed stand only if this is `Ok`.
     pub(super) fn complete(&self) -> Result<(), Full> {
-        if self.full.get() { Err(Full) } else { Ok(()) }
+        if self.full.get() {
+            Err(Full::here())
+        } else {
+            Ok(())
+        }
     }
 }
 
@@ -355,7 +359,7 @@ fn refused<L: Layout, const TARGETS: bool>(
     match payable {
         Ok(true) => {}
         Ok(false) => return Some(Refusal::Cost),
-        Err(Full) => {
+        Err(_) => {
             now.full.set(true);
             return Some(Refusal::Cost);
         }

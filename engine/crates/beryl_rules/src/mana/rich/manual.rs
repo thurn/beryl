@@ -46,7 +46,7 @@ pub(in crate::mana) fn manual_extra_options<L: Layout, N: beryl_kernel::Unsigned
                 act.each_made_split(&mut |made, restricted_made| {
                     let mut after = pool_after_price;
                     for (a, &m) in after.iter_mut().zip(&made) {
-                        *a = a.checked_add(m).ok_or(Full)?;
+                        *a = a.checked_add(m).ok_or(Full::here())?;
                     }
                     let mut spare = RichSupply::NONE;
                     for (k, &n) in restricted_made.iter().enumerate() {
@@ -155,7 +155,7 @@ pub(in crate::mana) fn manual_pay_extra<L: Layout, N: beryl_kernel::UnsignedNumb
             first.get_or_insert((price_spend, made, restricted_made));
             let mut after = pool_after_price;
             for (a, &m) in after.iter_mut().zip(&made) {
-                *a = a.checked_add(m).ok_or(Full)?;
+                *a = a.checked_add(m).ok_or(Full::here())?;
             }
             let mut spare = RichSupply::NONE;
             for (k, &n) in restricted_made.iter().enumerate() {

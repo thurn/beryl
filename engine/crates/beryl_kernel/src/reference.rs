@@ -369,10 +369,10 @@ mod tests {
         let owner = state.object(slot).pile_seat();
         assert_eq!(
             state.move_object(&mut Sink::off(), slot, Zone::Graveyard, Place::Top),
-            Err(Full)
+            Err(Full::here())
         );
-        assert_eq!(state.shuffle_library(owner), Err(Full));
-        assert_eq!(state.cease_to_exist(slot), Err(Full));
+        assert_eq!(state.shuffle_library(owner), Err(Full::here()));
+        assert_eq!(state.cease_to_exist(slot), Err(Full::here()));
         assert_eq!(state.library(owner), &[slot]);
         assert!(state.current(current).is_some());
         assert!(state.current(original).is_none());

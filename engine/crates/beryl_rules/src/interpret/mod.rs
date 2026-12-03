@@ -98,7 +98,7 @@ pub(crate) fn finish<L: Layout>(game: &mut Game<'_, L>, flow: Flow) -> Result<bo
     match flow {
         Ok(()) | Err(Stop::EndTurn | Stop::RestartGame) => Ok(false),
         Err(Stop::Pause) => Ok(true),
-        Err(Stop::Full) => Err(Full),
+        Err(Stop::Full(full)) => Err(full),
     }
 }
 
@@ -215,7 +215,7 @@ pub(crate) fn mana_ability_multiplied<L: Layout>(
     }) = ability.body()
     {
         debug_assert!(mana.includes(color));
-        let amount = mana.amount.checked_mul(multiplier).ok_or(Full)?;
+        let amount = mana.amount.checked_mul(multiplier).ok_or(Full::here())?;
         let activation = activation();
         let (player, source) = (activation.of.controller.seat(), activation.of.source);
         let added = s.add_mana(player, source, color, amount)?;
@@ -240,7 +240,7 @@ pub(crate) fn mana_ability_multiplied<L: Layout>(
             if amount == 0 {
                 continue;
             }
-            let scaled = amount.checked_mul(multiplier).ok_or(Full)?;
+            let scaled = amount.checked_mul(multiplier).ok_or(Full::here())?;
             let kind = match term.kinds {
                 beryl_card::Kinds::Fixed(bits) if bits.is_power_of_two() => {
                     ManaColor::ALL[bits.trailing_zeros() as usize]
@@ -260,7 +260,7 @@ pub(crate) fn mana_ability_multiplied<L: Layout>(
         .produces()
         .amount
         .checked_mul(multiplier - 1)
-        .ok_or(Full)?;
+        .ok_or(Full::here())?;
     mana_ability(s, t, sink, || activation, ability, color, words)?;
     if extra > 0 {
         let added = s.add_mana(player, source, color, extra)?;

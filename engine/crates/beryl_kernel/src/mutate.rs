@@ -149,7 +149,12 @@ impl<L: Layout> State<L> {
         let o = self.object_mut(to.slot());
         let amount_count = amount;
         let next_damage = if types.contains(Types::CREATURE) {
-            Some(o.damage.amount.checked_add(amount_count).ok_or(Full)?)
+            Some(
+                o.damage
+                    .amount
+                    .checked_add(amount_count)
+                    .ok_or(Full::here())?,
+            )
         } else {
             None
         };
@@ -388,7 +393,7 @@ impl<L: Layout> State<L> {
         let values = self.copiable(card);
         let copy = L::Slot::pool()
             .find(|&slot| self.object(slot).zone == Zone::Nowhere)
-            .ok_or(Full)?;
+            .ok_or(Full::here())?;
         let face = self.make_token(t, copy, owner, values)?;
         self.move_object(sink, copy, zone, crate::zone::Place::Top)?;
         self.object_mut(copy).face = face;
@@ -407,7 +412,7 @@ impl<L: Layout> State<L> {
         let o = self.object_mut(slot);
         debug_assert_eq!(o.zone, Zone::Nowhere);
         if o.incarnation == u16::MAX {
-            return Err(Full);
+            return Err(Full::here());
         }
         o.card = values.card();
         o.owner = Some(owner);

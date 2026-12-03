@@ -433,7 +433,7 @@ impl<L: Layout> State<L> {
     ) -> Result<(), Full> {
         if t.can(count.capability()) {
             let n = &mut self.trackers.counts[player.index()][count.index()];
-            *n = n.checked_add(by).ok_or(Full)?;
+            *n = n.checked_add(by).ok_or(Full::here())?;
         }
         Ok(())
     }

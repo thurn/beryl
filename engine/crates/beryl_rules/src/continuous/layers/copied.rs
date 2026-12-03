@@ -79,7 +79,7 @@ fn copy_grants<L: Layout>(s: &mut Rederive<'_, L>, t: &GameTable, at: usize) -> 
         })?;
         let d = &mut s.results()[at];
         // `add_grant` gives no place past the mask's width.
-        d.granted = d.granted.with_row(k).ok_or(Full)?;
+        d.granted = d.granted.with_row(k).ok_or(Full::here())?;
     }
     Ok(())
 }

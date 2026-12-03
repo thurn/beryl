@@ -81,7 +81,7 @@ impl SmallPiles {
     ) -> Result<(), Full> {
         let len = usize::from(self.lens[list]);
         if len == room {
-            return Err(Full);
+            return Err(Full::here());
         }
         let start = Self::start(list);
         // A loop, as `Fixed::insert`'s, which counts fewer instructions than a `memmove` call
@@ -98,7 +98,7 @@ impl SmallPiles {
     fn push_within(&mut self, list: usize, room: usize, item: Slot) -> Result<(), Full> {
         let len = usize::from(self.lens[list]);
         if len == room {
-            return Err(Full);
+            return Err(Full::here());
         }
         self.items[Self::start(list) + len] = item;
         self.lens[list] += 1;

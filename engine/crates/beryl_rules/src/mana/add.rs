@@ -144,7 +144,11 @@ pub(crate) fn add_in_any_combination_instruction<L: Layout>(
     players: Players,
     amount: Amount,
 ) -> Result<Outcome<L>, Stop> {
-    let amount = run.scene().amount(amount)?.to_layout::<u32>().ok_or(Full)?;
+    let amount = run
+        .scene()
+        .amount(amount)?
+        .to_layout::<u32>()
+        .ok_or(Full::here())?;
     let source = run.resolution().entry.object();
     let about = source
         .filter(|&object| run.state().is_current(object))

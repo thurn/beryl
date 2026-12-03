@@ -116,10 +116,10 @@ impl<L: Layout> TurnPlan<L> {
 
     fn insert(&mut self, index: usize, steps: &[TurnStep], starts_phase: bool) -> Result<(), Full> {
         if steps.len() > L::Queue::<PlannedStep, CAPACITY>::CAPACITY - self.remaining.len() {
-            return Err(Full);
+            return Err(Full::here());
         }
-        let added = u32::try_from(steps.len()).map_err(|_| Full)?;
-        self.next_id.checked_add(added).ok_or(Full)?;
+        let added = u32::try_from(steps.len()).map_err(|_| Full::here())?;
+        self.next_id.checked_add(added).ok_or(Full::here())?;
         for (offset, &step) in steps.iter().enumerate() {
             self.next_id += 1;
             self.remaining.insert(
@@ -457,14 +457,14 @@ impl<L: Layout> State<L> {
         assert!(self.has_turn_plan());
         let plan = &mut self.turn_plan;
         let added = phases.iter().try_fold(0usize, |count, phase| {
-            count.checked_add(phase.steps().len()).ok_or(Full)
+            count.checked_add(phase.steps().len()).ok_or(Full::here())
         })?;
         if added > L::Queue::<PlannedStep, CAPACITY>::CAPACITY - plan.remaining.len() {
-            return Err(Full);
+            return Err(Full::here());
         }
         plan.next_id
-            .checked_add(u32::try_from(added).map_err(|_| Full)?)
-            .ok_or(Full)?;
+            .checked_add(u32::try_from(added).map_err(|_| Full::here())?)
+            .ok_or(Full::here())?;
         let mut index = plan.phase_end(0);
         for phase in phases {
             let steps = phase.steps();
@@ -510,7 +510,7 @@ impl<L: Layout> State<L> {
     /// [CR 725.1d]: https://yawgatog.com/resources/magic-rules/#R7251d
     pub fn cut_to_cleanup(&mut self) -> Result<Event<L>, Full> {
         assert!(self.has_turn_plan());
-        self.turn_plan.next_id.checked_add(1).ok_or(Full)?;
+        self.turn_plan.next_id.checked_add(1).ok_or(Full::here())?;
         self.turn_plan.remaining.clear();
         self.turn_plan.insert(0, &[TurnStep::Cleanup], true)?;
         Ok(Event::TurnPlanChanged(TurnChange::CutToCleanup))

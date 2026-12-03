@@ -14,6 +14,7 @@ use beryl_cards::{CARDS, names};
 use beryl_engine::card::{CardDef, Colors, FaceIx, Words};
 use beryl_engine::coverage;
 use beryl_engine::filter::Filter;
+use beryl_engine::fixed::Full;
 use beryl_engine::rng::SplitMix64;
 use beryl_engine::state::{Pending, StackItem};
 use beryl_engine::{
@@ -43,7 +44,7 @@ fn random_games_keep_the_invariants() {
     coverage::start();
     for seed in seeds(n) {
         let (t, s) = game(seed);
-        let outcome = if seed % 4 == 3 {
+        let (outcome, ran_out) = if seed % 4 == 3 {
             fuzz(&t, s.widen(), seed, &mut kinds)
         } else {
             let played = play_widening(
@@ -55,10 +56,12 @@ fn random_games_keep_the_invariants() {
                 &mut agents(seed),
             );
             widened.extend(played.filled.map(|list| (seed, list)));
-            played.outcome
+            (played.outcome, played.ran_out)
         };
         match outcome {
-            Outcome::Stalled(StallReason::Capacity) => panic!("seed {seed}: a capacity ran out"),
+            Outcome::Stalled(StallReason::Capacity) => {
+                panic!("seed {seed}: a capacity ran out: {ran_out:?}")
+            }
             Outcome::Stalled(reason) => stalls.push((seed, reason)),
             Outcome::Win(_) | Outcome::Draw => {}
         }
@@ -73,13 +76,14 @@ fn random_games_keep_the_invariants() {
 
 /// Plays game `seed` from `s` with random agents, checking the reference implementations at
 /// every decision and counting the decisions by kind. Debug assertions, which `just fuzz`
-/// keeps on, check the invariants at every step.
+/// keeps on, check the invariants at every step. Returns the outcome and, if the game
+/// stalled for room, the capacity that ran out.
 fn fuzz<L: Layout>(
     t: &GameTable,
     mut s: State<L>,
     seed: u64,
     kinds: &mut HashMap<String, u64>,
-) -> Outcome {
+) -> (Outcome, Option<Full>) {
     /// Names the game when the engine panics during it.
     struct Game(u64);
     impl Drop for Game {
@@ -90,13 +94,15 @@ fn fuzz<L: Layout>(
         }
     }
     let _game = Game(seed);
-    play(t, &mut s, &mut Scratch::new(), &mut agents(seed), |s, d| {
+    let mut x = Scratch::new();
+    let outcome = play(t, &mut s, &mut x, &mut agents(seed), |s, d| {
         *kinds.entry(format!("{:?}", d.kind)).or_default() += 1;
         assert!(!d.is_empty(), "seed {seed}: {d:?}");
         if let Err(v) = beryl_engine::check_references(s, t) {
             panic!("a reference: {v:?}");
         }
-    })
+    });
+    (outcome, x.capacity_stall())
 }
 
 /// Widening is lossless: a game widened into [`Large`] at its start offers every decision

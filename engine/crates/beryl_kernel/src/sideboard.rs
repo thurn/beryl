@@ -219,7 +219,7 @@ impl<L: Layout> State<L> {
                 let object = self.object(slot);
                 object.zone == Zone::Nowhere && object.incarnation < u16::MAX
             })
-            .ok_or(Full)?;
+            .ok_or(Full::here())?;
         let incarnation = self.object(slot).incarnation;
         *self.object_mut(slot) = Object {
             card,

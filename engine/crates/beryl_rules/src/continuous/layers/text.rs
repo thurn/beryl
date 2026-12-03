@@ -134,7 +134,7 @@ fn type_line<L: Layout>(
         return Ok(Changed::default());
     }
     if face.abilities.len() > L::AbilityMask::WIDTH {
-        return Err(Full);
+        return Err(Full::here());
     }
     let gone = printed.minus(now).mana().intrinsic_mana();
     let kept = now.mana().intrinsic_mana();
@@ -142,8 +142,8 @@ fn type_line<L: Layout>(
     for (n, ability) in face.abilities.iter().enumerate() {
         let colors = ability.produces().colors;
         if is_simple(ability) && colors != 0 && colors & gone == colors && colors & kept == 0 {
-            let n = AbilityIx::new(u8::try_from(n).map_err(|_| Full)?);
-            d.lost = d.lost.with(n).ok_or(Full)?;
+            let n = AbilityIx::new(u8::try_from(n).map_err(|_| Full::here())?);
+            d.lost = d.lost.with(n).ok_or(Full::here())?;
             removed = true;
         }
     }

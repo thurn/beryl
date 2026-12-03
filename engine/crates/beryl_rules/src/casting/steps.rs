@@ -552,7 +552,7 @@ pub(crate) fn cast_before<L: Layout>(s: &State<L>) -> Result<L::Count, Full> {
     for p in s.players().in_seat_order() {
         total += s.counted(Count::SpellsCast, p).to_i64();
     }
-    L::Count::try_from_i64((total - 1).max(0)).ok_or(Full)
+    L::Count::try_from_i64((total - 1).max(0)).ok_or(Full::here())
 }
 
 /// The [`Event::Ability`] that says `entry`, an ability on the stack. It goes straight to the

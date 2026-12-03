@@ -474,13 +474,13 @@ fn run_answered<L: Layout>(
     let ran = body(s, t, sink, answers, entry, ability, shares);
     let stopped = sink.asking.end();
     match ran {
-        Err(Full) => {
+        Err(full) => {
             sink.restore_scopes(scopes);
             // Values and copies chosen for permanents of a batch that stopped before they
             // moved.
             sink.chosen.clear();
             sink.copies.clear();
-            stopped.map_or(Err(Full), |question| Ok(Some(question)))
+            stopped.map_or(Err(full), |question| Ok(Some(question)))
         }
         ran => ran,
     }

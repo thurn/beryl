@@ -217,7 +217,7 @@ impl<L: Layout> State<L> {
     pub fn gain_life(&mut self, player: Seat, amount: L::Life) -> Result<Event<L>, Full> {
         debug_assert!(amount >= L::Life::ZERO);
         let life = &mut self.player_mut(player).life;
-        *life = life.checked_add(amount).ok_or(Full)?;
+        *life = life.checked_add(amount).ok_or(Full::here())?;
         self.life_changed();
         Ok(Event::LifeGain { player, amount })
     }
@@ -253,7 +253,7 @@ impl<L: Layout> State<L> {
     pub fn lose_life(&mut self, player: Seat, amount: L::Life) -> Result<Event<L>, Full> {
         debug_assert!(amount >= L::Life::ZERO);
         let life = &mut self.player_mut(player).life;
-        *life = life.checked_sub(amount).ok_or(Full)?;
+        *life = life.checked_sub(amount).ok_or(Full::here())?;
         self.life_changed();
         Ok(Event::LifeLoss { player, amount })
     }
@@ -277,8 +277,8 @@ impl<L: Layout> State<L> {
         if loses_life {
             let life = &mut self.player_mut(player).life;
             *life = life
-                .checked_sub(amount.to_layout().ok_or(Full)?)
-                .ok_or(Full)?;
+                .checked_sub(amount.to_layout().ok_or(Full::here())?)
+                .ok_or(Full::here())?;
             self.life_changed();
         }
         Ok(Event::Damage {
@@ -302,7 +302,9 @@ impl<L: Layout> State<L> {
         amount: u8,
     ) -> Result<Event<L>, Full> {
         let pool = &mut self.player_mut(player).mana[color];
-        *pool = pool.checked_add(L::Mana::from(amount)).ok_or(Full)?;
+        *pool = pool
+            .checked_add(L::Mana::from(amount))
+            .ok_or(Full::here())?;
         Ok(Event::Mana {
             player,
             source,

@@ -58,7 +58,7 @@ pub fn scry<L: Layout>(
     }
     let top = order_on_top(game, resolution, player, left, scry)?;
     if n > 0 {
-        let bottom = L::Count::try_from_i64(i64::from(bottom)).ok_or(Full)?;
+        let bottom = L::Count::try_from_i64(i64::from(bottom)).ok_or(Full::here())?;
         game.sink.note(Event::Scry {
             player,
             top,
@@ -92,8 +92,8 @@ pub(super) fn order_on_top<L: Layout>(
             .expect("a card selected from the library");
         s.reorder_library(card, Place::Top)?;
     }
-    let count = i64::try_from(order.len()).map_err(|_| Full)?;
-    Ok(L::Count::try_from_i64(count).ok_or(Full)?)
+    let count = i64::try_from(order.len()).map_err(|_| Full::here())?;
+    Ok(L::Count::try_from_i64(count).ok_or(Full::here())?)
 }
 
 /// [`Effect::Scry`](beryl_card::Effect::Scry): "[Player] scries [count]." The outcome is the

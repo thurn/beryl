@@ -177,7 +177,7 @@ fn pay_units<L: Layout, const MEMORY: bool>(
     for (unit, &kind) in units.iter().zip(kinds.iter()) {
         let kind = kind.unwrap_or_else(|| lowest_kind(unit.kinds));
         let color = ManaColor::ALL[kind];
-        spent[kind] = spent[kind].checked_add(unit.n).ok_or(Full)?;
+        spent[kind] = spent[kind].checked_add(unit.n).ok_or(Full::here())?;
         match unit.from {
             From::Remembered(_) => {}
             From::Restricted(slot) => {

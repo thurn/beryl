@@ -126,12 +126,16 @@ fn list<L: Layout, N: beryl_kernel::UnsignedNumber>(
                 let mut rest = remaining;
                 pay_unit(&mut rest, kind);
                 let mut after = pool;
-                after[kind] = after[kind].checked_add((c.amount - 1).into()).ok_or(Full)?;
+                after[kind] = after[kind]
+                    .checked_add((c.amount - 1).into())
+                    .ok_or(Full::here())?;
                 ok = sources.units(after, &taps).pays(rest) || pays_rich(after, rest)?;
             }
             if !ok && !c.is_restricted() {
                 let mut after = pool;
-                after[kind] = after[kind].checked_add(c.amount.into()).ok_or(Full)?;
+                after[kind] = after[kind]
+                    .checked_add(c.amount.into())
+                    .ok_or(Full::here())?;
                 ok = pays_rich(after, remaining)?;
             }
             if !ok {

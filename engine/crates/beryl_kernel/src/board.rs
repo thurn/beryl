@@ -231,7 +231,7 @@ impl<L: Layout> Board<'_, L> {
     ) -> Result<L::Slot, Full> {
         let slot = L::Slot::pool()
             .find(|&slot| self.0.object(slot).zone == Zone::Nowhere)
-            .ok_or(Full)?;
+            .ok_or(Full::here())?;
         let mut values = Copiable::of_card(card);
         for &addition in additions {
             values = values.with_addition(addition)?;

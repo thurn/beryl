@@ -136,7 +136,10 @@ fn ninth_player_counter_row_is_full_in_small_and_fits_in_large() {
         game.s.add_player_counters(game.me, kind, 1).unwrap();
     }
     let ninth = CounterKind::ALL[8];
-    assert_eq!(game.s.add_player_counters(game.me, ninth, 1), Err(Full));
+    assert_eq!(
+        game.s.add_player_counters(game.me, ninth, 1),
+        Err(Full::here())
+    );
     assert_eq!(game.s.player_counters_of(game.me, ninth), 0);
     let mut large = game.s.widen();
     large.add_player_counters(game.me, ninth, 1).unwrap();

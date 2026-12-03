@@ -101,7 +101,7 @@ fn the_fourth_block_fits_after_widening() {
             g.s.block(blocker, attacker).unwrap();
             continue;
         }
-        assert_eq!(g.s.block(blocker, attacker), Err(Full));
+        assert_eq!(g.s.block(blocker, attacker), Err(Full::here()));
         assert!(!g.s.object(slot).is_blocked());
         let mut large = g.s.widen();
         let blocker = large.permanent_at(guard.to().unwrap()).unwrap();

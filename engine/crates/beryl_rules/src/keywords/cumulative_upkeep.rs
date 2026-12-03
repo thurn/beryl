@@ -67,7 +67,7 @@ pub(crate) fn instruction<L: Layout>(run: &mut Run<'_, '_, L>) -> Flow {
         [CostPart::Life(n)] if cost.mana.is_zero() => {
             let total = L::Life::from(*n)
                 .checked_mul(L::Life::from(ages))
-                .ok_or(Full)?;
+                .ok_or(Full::here())?;
             payment::may_pay_life(game, resolution, player, total, payment::UNLESS_LIFE)?
         }
         _ => no_primitive(&cost),

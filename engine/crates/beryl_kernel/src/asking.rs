@@ -9,7 +9,7 @@
 //!
 //! A run that may pause is run on a copy of the state with the record so far. A question
 //! the record cannot answer is kept here and the run stops: the code that asked returns
-//! [`Full`](crate::fixed::Full), which every function of the rules already passes up, and
+//! [`Full`](crate::fixed::Full::here()), which every function of the rules already passes up, and
 //! whoever opened the run tells the two apart with [`Asking::paused`]. The copy is then
 //! discarded and the question waits in the committed state's `pending` with the record.
 //!
@@ -85,10 +85,11 @@ impl<L: Layout> Asking<L> {
 
     /// Stops the run at `question`. The caller returns [`Full`] to unwind.
     #[inline]
+    #[track_caller]
     pub fn stop(&mut self, question: Decision<L>) -> Full {
         debug_assert!(self.open, "a run stopped that cannot pause");
         self.question = Some(question);
-        Full
+        Full::here()
     }
 
     /// Notes that the question the run is stopping at is a hidden pick.

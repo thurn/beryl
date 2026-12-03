@@ -294,8 +294,8 @@ fn advance<L: Layout>(
                     continue;
                 }
                 Ok(false) => s.forget_last_known(),
-                Err(Full) => {
-                    stall(s, StallReason::Capacity);
+                Err(full) => {
+                    stall_full(s, x, full);
                     continue;
                 }
             }
@@ -309,7 +309,7 @@ fn advance<L: Layout>(
                     } else {
                         turn::begin_turn(s, t, &mut x.events)
                     };
-                    stall_if_full(advanced, s);
+                    stall_if_full(advanced, s, x);
                     continue;
                 }
             }
@@ -320,13 +320,17 @@ fn advance<L: Layout>(
             stall_if_full(
                 perform_priority(s, t, x, a, s.turn().priority(), Opt::Pass),
                 s,
+                x,
             );
             settled = handed_over(s, passes);
             continue;
         }
-        let Ok(d) = decision(s, t, &mut x.events) else {
-            stall(s, StallReason::Capacity);
-            continue;
+        let d = match decision(s, t, &mut x.events) {
+            Ok(d) => d,
+            Err(full) => {
+                stall_full(s, x, full);
+                continue;
+            }
         };
         debug_assert!(!d.is_empty());
         let priority = d.kind == DecisionKind::Priority;
@@ -338,7 +342,7 @@ fn advance<L: Layout>(
         if silent {
             x.counts.silent += 1;
             let passes = s.turn().passes();
-            stall_if_full(perform(s, t, x, a, &d, Choice(0)), s);
+            stall_if_full(perform(s, t, x, a, &d, Choice(0)), s, x);
             // A priority decision's first candidate is passing.
             settled = priority && handed_over(s, passes);
             continue;
@@ -394,17 +398,17 @@ pub fn apply<L: Layout>(
     c: Choice,
 ) {
     debug_assert!(s.outcome().is_none(), "apply after the game ended");
-    if layers::refresh(s, t, &mut x.events).is_err() {
-        return stall(s, StallReason::Capacity);
+    if let Err(full) = layers::refresh(s, t, &mut x.events) {
+        return stall_full(s, x, full);
     }
     #[cfg(debug_assertions)]
     assert_sound(s, t, x);
     match decision(s, t, &mut x.events) {
         Ok(d) => {
             debug_assert!(usize::from(c.0) < d.len(), "choice out of range");
-            stall_if_full(perform(s, t, x, a, &d, c), s);
+            stall_if_full(perform(s, t, x, a, &d, c), s, x);
         }
-        Err(Full) => stall(s, StallReason::Capacity),
+        Err(full) => stall_full(s, x, full),
     }
     x.settle_counts();
 }
@@ -421,8 +425,8 @@ pub fn apply_decided<L: Layout>(
     c: Choice,
 ) {
     debug_assert!(s.outcome().is_none(), "apply after the game ended");
-    if layers::refresh(s, t, &mut x.events).is_err() {
-        return stall(s, StallReason::Capacity);
+    if let Err(full) = layers::refresh(s, t, &mut x.events) {
+        return stall_full(s, x, full);
     }
     #[cfg(debug_assertions)]
     {
@@ -433,7 +437,7 @@ pub fn apply_decided<L: Layout>(
         debug_assert_eq!(built.as_ref(), Ok(d), "a decision other than the open one");
     }
     debug_assert!(usize::from(c.0) < d.len(), "choice out of range");
-    stall_if_full(perform(s, t, x, a, d, c), s);
+    stall_if_full(perform(s, t, x, a, d, c), s, x);
     x.settle_counts();
 }
 
@@ -442,10 +446,18 @@ fn stall<L: Layout>(s: &mut State<L>, reason: StallReason) {
     s.end_game(Outcome::Stalled(reason));
 }
 
+/// Ends the game stalled because `full`, a capacity, ran out (§12.3), keeping `full` in the
+/// scratch so a test can name the capacity ([`Scratch::capacity_stall`]).
+#[cold]
+fn stall_full<L: Layout>(s: &mut State<L>, x: &mut Scratch<L>, full: Full) {
+    x.stall_on(full);
+    stall(s, StallReason::Capacity);
+}
+
 /// Ends the game stalled if `done` ran out of a capacity (§12.3).
-fn stall_if_full<L: Layout>(done: Result<(), Full>, s: &mut State<L>) {
-    if done.is_err() {
-        stall(s, StallReason::Capacity);
+fn stall_if_full<L: Layout>(done: Result<(), Full>, s: &mut State<L>, x: &mut Scratch<L>) {
+    if let Err(full) = done {
+        stall_full(s, x, full);
     }
 }
 

@@ -103,7 +103,11 @@ impl<L: Layout> State<L> {
         to: Zone,
         place: Place,
     ) -> Result<(), Full> {
-        let incarnation = self.object(slot).incarnation.checked_add(1).ok_or(Full)?;
+        let incarnation = self
+            .object(slot)
+            .incarnation
+            .checked_add(1)
+            .ok_or(Full::here())?;
         // A card about to be seen has its identity settled first, before anything reads it
         // ([`chance`]): every player sees a card in a public zone (see CR 400.2 below), and
         // its owner sees one in their hand.
@@ -342,7 +346,7 @@ impl<L: Layout> State<L> {
             return Ok(card);
         }
         if self.object(card).incarnation == u16::MAX || self.object(low).incarnation == u16::MAX {
-            return Err(Full);
+            return Err(Full::here());
         }
         let (moved, displaced) = (self.object(card).card, self.object(low).card);
         for (slot, identity) in [(low, moved), (card, displaced)] {
@@ -526,7 +530,7 @@ impl<L: Layout> State<L> {
             // A library never holds more than its owner's deck slots, or a shared deck's.
             let object = self.object(slot);
             if object.incarnation == u16::MAX || rebound.contains(slot) {
-                return Err(Full);
+                return Err(Full::here());
             }
             rebound.insert(slot);
             cards.push_bounded(object.card);
@@ -556,7 +560,11 @@ impl<L: Layout> State<L> {
     ///
     /// [CR 704.5d]: https://yawgatog.com/resources/magic-rules/#R7045d
     pub fn cease_to_exist(&mut self, slot: L::Slot) -> Result<(), Full> {
-        let incarnation = self.object(slot).incarnation.checked_add(1).ok_or(Full)?;
+        let incarnation = self
+            .object(slot)
+            .incarnation
+            .checked_add(1)
+            .ok_or(Full::here())?;
         if self.zones.mask == 0 {
             leave::<L, true>(self, slot, Zone::Nowhere);
         } else {

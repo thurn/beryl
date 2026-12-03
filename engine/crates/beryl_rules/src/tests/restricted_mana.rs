@@ -298,7 +298,10 @@ fn a_fifth_restricted_source_is_full_in_small_and_pays_in_large() {
     }
     assert_eq!(pays_casting(&mut g, generic(8), eldrazi), Ok(true));
     g.give(g.me, PAIR.name, Zone::Battlefield);
-    assert_eq!(pays_casting(&mut g, generic(10), eldrazi), Err(Full));
+    assert_eq!(
+        pays_casting(&mut g, generic(10), eldrazi),
+        Err(Full::here())
+    );
 
     let large = g.s.widen();
     let slot: <Large as Layout>::Slot = SlotId::to(eldrazi).unwrap();

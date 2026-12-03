@@ -130,7 +130,7 @@ fn record_read<L: Layout>(
         if amount != L::Mana::default() {
             s.record_spent_on_x(
                 color,
-                u8::try_from(beryl_kernel::Number::to_i64(amount)).map_err(|_| Full)?,
+                u8::try_from(beryl_kernel::Number::to_i64(amount)).map_err(|_| Full::here())?,
             )?;
         }
     }

@@ -90,7 +90,8 @@ fn plays(name: &str, first_seed: u64) {
                 *stalls.entry((*family).to_owned()).or_default() += 1;
             }
             Outcome::Stalled(reason) => {
-                panic!("{name}, {family}, seed {seed}: stalled on {reason:?}")
+                let ran_out = played.ran_out;
+                panic!("{name}, {family}, seed {seed}: stalled on {reason:?} ({ran_out:?})")
             }
             Outcome::Win(_) | Outcome::Draw => {}
         }

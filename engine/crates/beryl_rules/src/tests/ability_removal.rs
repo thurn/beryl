@@ -326,5 +326,5 @@ fn losing_more_abilities_than_the_mask_names_stalls() {
     let plain = find(&s, &t, Seat::P0, "Test Plain");
     s.board().place(plain, Zone::Battlefield).unwrap();
     let refreshed = layers::refresh(&mut s, &t, &mut crate::replacement::event::Sink::off());
-    assert_eq!(refreshed, Err(Full));
+    assert_eq!(refreshed, Err(Full::here()));
 }

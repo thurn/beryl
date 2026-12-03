@@ -235,7 +235,7 @@ impl<L: Layout> Casting<L> {
     /// on in a larger layout, which keeps the same field.
     pub fn pay_color(&mut self, color: usize) -> Result<(), crate::fixed::Full> {
         if self.paid(color) == 7 {
-            return Err(crate::fixed::Full);
+            return Err(crate::fixed::Full::here());
         }
         self.paid_colors += 1 << (3 * color);
         Ok(())
@@ -757,8 +757,8 @@ impl<L: Layout> State<L> {
             // `hidden` marks the first 32 entries, one bit each, as many as a `Small`
             // record holds. A `Large` record may hold more, but a hidden pick past them
             // cannot be marked, so it is refused as a full record is.
-            let position = u32::try_from(r.record.len()).map_err(|_| Full)?;
-            r.hidden |= 1u32.checked_shl(position).ok_or(Full)?;
+            let position = u32::try_from(r.record.len()).map_err(|_| Full::here())?;
+            r.hidden |= 1u32.checked_shl(position).ok_or(Full::here())?;
         }
         r.record.push(answer)
     }

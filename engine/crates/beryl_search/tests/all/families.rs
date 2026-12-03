@@ -149,7 +149,8 @@ fn play(
         }
         match game.outcome {
             Outcome::Stalled(StallReason::Capacity) => {
-                panic!("{name}, seed {seed}: a capacity ran out in Large");
+                let ran_out = game.ran_out;
+                panic!("{name}, seed {seed}: a capacity ran out in Large: {ran_out:?}");
             }
             Outcome::Stalled(reason) => {
                 *played.stalls.entry(format!("{reason:?}")).or_default() += 1;

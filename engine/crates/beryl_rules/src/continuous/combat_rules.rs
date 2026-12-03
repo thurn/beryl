@@ -242,7 +242,7 @@ pub(crate) fn times(cost: ManaCost, n: u32) -> Result<ManaCost, Full> {
 
 /// The two costs together, or [`Full`] where a count would not fit: a cost never saturates.
 fn add_checked(a: ManaCost, b: ManaCost) -> Result<ManaCost, Full> {
-    let fits = |x: u8, y: u8| x.checked_add(y).ok_or(Full);
+    let fits = |x: u8, y: u8| x.checked_add(y).ok_or(Full::here());
     let mut sum = a;
     sum.generic = fits(a.generic, b.generic)?;
     for (i, symbol) in sum.symbols.iter_mut().enumerate() {
@@ -252,7 +252,7 @@ fn add_checked(a: ManaCost, b: ManaCost) -> Result<ManaCost, Full> {
         let pair = beryl_card::Hybrid::pair(colors).expect("a pair of a hybrid cost");
         let total = a.hybrid.count(pair) + n;
         if total > beryl_card::Hybrid::MOST {
-            return Err(Full);
+            return Err(Full::here());
         }
         sum.hybrid = sum.hybrid.with_count(pair, total);
     }

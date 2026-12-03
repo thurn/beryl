@@ -108,7 +108,9 @@ fn continue_product<L: Layout>(
         if kinds == 0 {
             continue;
         }
-        let scaled = amount.checked_mul(production.multiplier).ok_or(Full)?;
+        let scaled = amount
+            .checked_mul(production.multiplier)
+            .ok_or(Full::here())?;
         if !kinds.is_power_of_two() {
             let (remaining, per_choice) = if term.uniform {
                 (1, scaled)

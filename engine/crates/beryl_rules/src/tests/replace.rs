@@ -629,5 +629,5 @@ fn doubling_two_hundred_tokens_is_full_in_small() {
     with_game(&t, &mut s, &mut x, bear, |game, _| {
         result = tokens::create(game, Seat::P0, values, 200, TokenEntry::default());
     });
-    assert_eq!(result, Err(Full));
+    assert_eq!(result, Err(Full::here()));
 }

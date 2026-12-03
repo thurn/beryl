@@ -196,7 +196,7 @@ fn a_full_store_returns_full_and_a_wide_one_grows() {
         assert_eq!(large.remember(wide(slot), Memo::Paid(paid)), Ok(()));
         assert_eq!(large.remember(wide(slot), Memo::X(1)), Ok(()));
     }
-    assert_eq!(small.remember(last, Memo::X(4)), Err(Full));
+    assert_eq!(small.remember(last, Memo::X(4)), Err(Full::here()));
     // What did not fit is in no index.
     assert_eq!(small.x_of(last), 0);
     assert!(!small.keyed.contains(last));

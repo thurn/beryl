@@ -158,7 +158,10 @@ fn seventeen_rows_are_full_in_small_and_fit_in_large() {
     let (mut g, grunt) = grunt();
     give(&mut g, "Test Banner", 17);
     let mut large = g.s.widen();
-    assert_eq!(layers::refresh(&mut g.s, &g.t, &mut Sink::off()), Err(Full));
+    assert_eq!(
+        layers::refresh(&mut g.s, &g.t, &mut Sink::off()),
+        Err(Full::here())
+    );
     layers::refresh(&mut large, &g.t, &mut Sink::off()).unwrap();
     reference::check_references(&large, &g.t).unwrap();
     assert_eq!(large.grant_rows().len(), 17);

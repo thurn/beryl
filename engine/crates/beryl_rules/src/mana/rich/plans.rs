@@ -181,7 +181,7 @@ fn run_search<L: Layout>(
         stop: false,
     };
     ctx.search(&free, 0, &mut [0; CLASSES], &mut Vec::new());
-    if ctx.full { Err(Full) } else { Ok(()) }
+    if ctx.full { Err(Full::here()) } else { Ok(()) }
 }
 
 /// An activation of a priced extra a plan may make, with what it makes; the payment of its
@@ -245,7 +245,7 @@ impl<L: Layout, F: FnMut(Plan<L>, Sequence<L::Mana>, &[u8; CLASSES], &mut bool, 
             match wasteful {
                 Ok(false) => self.search(free, i, used, chosen),
                 Ok(true) => {}
-                Err(Full) => self.full = true,
+                Err(_) => self.full = true,
             }
             chosen.pop();
             used[ei] -= 1;
@@ -325,11 +325,11 @@ impl<L: Layout, F: FnMut(Plan<L>, Sequence<L::Mana>, &[u8; CLASSES], &mut bool, 
         let payments = each_pool_payment(pool, option.price, &mut |price_spend, left| {
             let mut after = left;
             for (p, &m) in after.iter_mut().zip(&option.made) {
-                *p = p.checked_add(m).ok_or(Full)?;
+                *p = p.checked_add(m).ok_or(Full::here())?;
             }
             let mut next_res = extra_restricted;
             for (r, &m) in next_res.iter_mut().zip(&option.restricted_made) {
-                *r = r.checked_add(m.to_u32()).ok_or(Full)?;
+                *r = r.checked_add(m.to_u32()).ok_or(Full::here())?;
             }
             steps.push(Step {
                 extra: option.extra,

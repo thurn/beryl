@@ -214,7 +214,7 @@ pub(crate) fn double<L: Layout>(
     let after = counters_on(run, permanents, Some(kind));
     Outcome::of(
         permanents.slots(),
-        u32::try_from(after.abs_diff(before)).map_err(|_| Full)?,
+        u32::try_from(after.abs_diff(before)).map_err(|_| Full::here())?,
     )
 }
 
@@ -249,7 +249,7 @@ pub(crate) fn remove_all_instruction<L: Layout>(
     let after = counters_on(run, permanents, None);
     Outcome::of(
         permanents.slots(),
-        u32::try_from(after.abs_diff(before)).map_err(|_| Full)?,
+        u32::try_from(after.abs_diff(before)).map_err(|_| Full::here())?,
     )
 }
 
@@ -272,7 +272,7 @@ fn change<L: Layout>(
     let after = counters_on(run, permanents, Some(kind));
     Outcome::of(
         permanents.slots(),
-        u32::try_from(after.abs_diff(before)).map_err(|_| Full)?,
+        u32::try_from(after.abs_diff(before)).map_err(|_| Full::here())?,
     )
 }
 

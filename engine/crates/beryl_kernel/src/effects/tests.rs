@@ -104,7 +104,7 @@ fn a_full_store_returns_full_and_a_wide_one_grows() {
     let one_more = pump(nth(&small, EFFECTS));
     assert_eq!(
         small.start_effect(CardIx::FIRST, one_more, Duration::EndOfTurn),
-        Err(Full)
+        Err(Full::here())
     );
     assert_eq!(small.effects().len(), EFFECTS);
     // What did not fit is in no index.
@@ -678,7 +678,7 @@ fn a_full_table_of_sets_returns_full_and_a_wide_one_grows() {
             &[PUMPED],
             Duration::EndOfTurn
         ),
-        Err(Full)
+        Err(Full::here())
     );
     // What did not fit is in no index.
     assert_eq!(small.effects, began);

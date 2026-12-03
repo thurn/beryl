@@ -91,7 +91,7 @@ fn damage_uses_more_than_sixteen_shields_in_large() {
             20,
             false,
         ),
-        Err(crate::fixed::Full)
+        Err(crate::fixed::Full::here())
     );
 
     let reference = large.object_ref(source.to().unwrap());
@@ -255,7 +255,7 @@ fn power_reaching_128_through_counters_stalls_in_small_and_is_exact_in_large() {
     let mut large: State<Large> = small.widen();
     assert_eq!(
         layers::refresh(&mut small, &t, &mut Scratch::new().events),
-        Err(crate::fixed::Full)
+        Err(crate::fixed::Full::here())
     );
     refresh(&mut large, &t);
     assert_eq!(
@@ -298,7 +298,7 @@ fn counters_reaching_256_stall_in_small_and_are_exact_in_large() {
 
     assert_eq!(
         small.add_counters(object, CounterKind::Lore, 56, false),
-        Err(crate::fixed::Full)
+        Err(crate::fixed::Full::here())
     );
     let large_bear = bear.to().unwrap();
     let large_obj = large.current(large.object_ref(large_bear)).unwrap();
@@ -319,7 +319,7 @@ fn marked_damage_reaching_256_stalls_in_small_and_is_exact_in_large() {
 
     assert_eq!(
         small.mark_damage(source, perm, 56, false),
-        Err(crate::fixed::Full)
+        Err(crate::fixed::Full::here())
     );
 
     // Give the creature 300 toughness in `Large` so 256 marked damage is nonlethal.
@@ -353,7 +353,7 @@ fn mana_pool_reaching_256_stalls_in_small_and_is_exact_in_large() {
 
     assert_eq!(
         small.add_mana(p, None, crate::card::ManaColor::Blue, 56),
-        Err(crate::fixed::Full)
+        Err(crate::fixed::Full::here())
     );
     let _ = large
         .add_mana(p, None, crate::card::ManaColor::Blue, 56)
@@ -407,7 +407,7 @@ fn stack_mana_value_counts_every_x_and_checks_narrow_effect_amounts() {
     let mut game = Game::new(&mut small, &t, &mut scratch.events);
     let run = Run::new(&mut game, &mut narrow_resolution);
     let value = Amount::ManaValue(Objects::This);
-    assert_eq!(run.scene().amount(value), Err(Full));
+    assert_eq!(run.scene().amount(value), Err(Full::here()));
 
     let mut scratch = Scratch::new();
     let mut wide_resolution = Resolution::new(
@@ -466,7 +466,7 @@ fn life_past_i16_max_gained_in_steps_stalls_in_small_and_is_exact_in_large() {
     assert_eq!(small.player(p).life(), 32_760);
     let mut large: State<Large> = small.widen();
 
-    assert_eq!(small.gain_life(p, 10), Err(crate::fixed::Full));
+    assert_eq!(small.gain_life(p, 10), Err(crate::fixed::Full::here()));
     let _ = large.gain_life(p, 10).unwrap();
     assert_eq!(large.player(p).life(), 32_770);
 }
@@ -590,7 +590,10 @@ fn doubling_three_hundred_counters_places_three_hundred_more() {
         .add_counters(current, CounterKind::Charge, 200, false)
         .unwrap();
     let mut large = small.widen();
-    assert_eq!(resolve(&mut small, &t, bear, &DOUBLE), Err(Stop::Full));
+    assert_eq!(
+        resolve(&mut small, &t, bear, &DOUBLE),
+        Err(Stop::Full(Full::here()))
+    );
 
     let bear = bear.to().unwrap();
     let current = large.current(large.object_ref(bear)).unwrap();
@@ -613,7 +616,7 @@ fn removing_all_counters_clears_three_hundred_counters_of_one_kind() {
     let mut large = small.widen();
     assert_eq!(
         small.add_counters(current, CounterKind::Charge, 100, false),
-        Err(Full)
+        Err(Full::here())
     );
     resolve(&mut small, &t, bear, &REMOVE).unwrap();
     assert_eq!(small.counters_of(bear, CounterKind::Charge), 0);
@@ -642,10 +645,13 @@ fn gaining_and_losing_three_hundred_life_is_exact_in_large() {
     let bear = put(&mut small, &t, p, "Test Bear");
     let mut large = small.widen();
     let mut small_for_loss = small;
-    assert_eq!(resolve(&mut small, &t, bear, &GAIN), Err(Stop::Full));
+    assert_eq!(
+        resolve(&mut small, &t, bear, &GAIN),
+        Err(Stop::Full(Full::here()))
+    );
     assert_eq!(
         resolve(&mut small_for_loss, &t, bear, &LOSE),
-        Err(Stop::Full)
+        Err(Stop::Full(Full::here()))
     );
 
     let bear = bear.to().unwrap();
@@ -665,7 +671,10 @@ fn losing_more_than_i16_max_life_is_exact_in_large() {
     let (t, mut small, p) = game();
     let bear = put(&mut small, &t, p, "Test Bear");
     let mut large = small.widen();
-    assert_eq!(resolve(&mut small, &t, bear, &LOSE), Err(Stop::Full));
+    assert_eq!(
+        resolve(&mut small, &t, bear, &LOSE),
+        Err(Stop::Full(Full::here()))
+    );
     resolve(&mut large, &t, bear.to().unwrap(), &LOSE).unwrap();
     assert_eq!(large.player(p).life(), -39_980);
 }
@@ -688,7 +697,7 @@ fn three_hundred_combat_damage_just_kills_the_first_blocker() {
     }
     assert_eq!(
         layers::refresh(&mut small, &t, &mut Scratch::new().events),
-        Err(Full)
+        Err(Full::here())
     );
 
     for (slot, power, toughness) in [(attacker, 300, 2), (first, 0, 300), (second, 0, 1)] {
@@ -728,7 +737,7 @@ fn three_hundred_floating_mana_can_pay_two_hundred_eighty() {
     let color = ManaColor::Blue;
     let _ = small.add_mana(p, None, color, 200).unwrap();
     let mut large = small.widen();
-    assert_eq!(small.add_mana(p, None, color, 100), Err(Full));
+    assert_eq!(small.add_mana(p, None, color, 100), Err(Full::here()));
     let _ = large.add_mana(p, None, color, 100).unwrap();
     let cost = ManaCost::new(250, [0, 30, 0, 0, 0, 0]);
     let scratch = &mut Scratch::new();
@@ -831,7 +840,10 @@ fn a_calculated_amount_can_exceed_i32_max_without_losing_counters() {
     let (t, mut small, p) = game();
     let bear = put(&mut small, &t, p, "Test Bear");
     let mut large = small.widen();
-    assert_eq!(resolve(&mut small, &t, bear, &PUT), Err(Stop::Full));
+    assert_eq!(
+        resolve(&mut small, &t, bear, &PUT),
+        Err(Stop::Full(Full::here()))
+    );
     let bear = bear.to().unwrap();
     resolve(&mut large, &t, bear, &PUT).unwrap();
     assert_eq!(large.counters_of(bear, CounterKind::Charge), 250_u32.pow(4));
@@ -849,7 +861,10 @@ fn three_hundred_token_copies_can_enter_as_one_event_in_large() {
     let (t, mut small, p) = game();
     let source = put(&mut small, &t, p, "Test Bear");
     let mut large = small.widen();
-    assert_eq!(resolve(&mut small, &t, source, &COPY), Err(Stop::Full));
+    assert_eq!(
+        resolve(&mut small, &t, source, &COPY),
+        Err(Stop::Full(Full::here()))
+    );
     resolve(&mut large, &t, source.to().unwrap(), &COPY).unwrap();
     assert_eq!(large.battlefield().len(), 301);
 }
@@ -926,7 +941,7 @@ fn a_fixed_base_power_above_i8_max_widens_instead_of_clamping() {
     let words = &Words::NONE;
     assert_eq!(
         LayerChange::<crate::layout::Small>::resolve(change, Seat::P0, words, chosen),
-        Err(Full)
+        Err(Full::here())
     );
     assert_eq!(
         LayerChange::<Large>::resolve(change, Seat::P0, words, chosen),

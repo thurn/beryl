@@ -51,7 +51,9 @@ impl MatchingChanges {
     pub(super) fn add_for_single_color(mut self, color: ManaColor) -> Result<[u8; KINDS], Full> {
         if self.type_produced > 0 {
             let k = color.index();
-            self.fixed[k] = self.fixed[k].checked_add(self.type_produced).ok_or(Full)?;
+            self.fixed[k] = self.fixed[k]
+                .checked_add(self.type_produced)
+                .ok_or(Full::here())?;
         }
         Ok(self.fixed)
     }
@@ -239,7 +241,7 @@ fn apply<L: Layout>(
         match *change.change {
             ManaChange::Adds { added, .. } => record_added(&mut out, added)?,
             ManaChange::Multiplies { by, .. } => {
-                out.multiplier = out.multiplier.checked_mul(by).ok_or(Full)?;
+                out.multiplier = out.multiplier.checked_mul(by).ok_or(Full::here())?;
             }
         }
     }
@@ -250,10 +252,10 @@ fn record_added(out: &mut MatchingChanges, added: Added) -> Result<(), Full> {
     match added {
         Added::Of(mana) => {
             let k = mana.colors.trailing_zeros() as usize;
-            out.fixed[k] = out.fixed[k].checked_add(mana.amount).ok_or(Full)?;
+            out.fixed[k] = out.fixed[k].checked_add(mana.amount).ok_or(Full::here())?;
         }
         Added::TypeProduced => {
-            out.type_produced = out.type_produced.checked_add(1).ok_or(Full)?;
+            out.type_produced = out.type_produced.checked_add(1).ok_or(Full::here())?;
         }
     }
     Ok(())
@@ -463,10 +465,10 @@ pub(super) fn append_extra_mana<M: beryl_kernel::UnsignedNumber>(
             .iter_mut()
             .find(|t| t.kinds == mask && !t.uniform)
         {
-            existing.amount = existing.amount.checked_add(n.into()).ok_or(Full)?;
+            existing.amount = existing.amount.checked_add(n.into()).ok_or(Full::here())?;
         } else {
             if *count >= terms.len() {
-                return Err(Full);
+                return Err(Full::here());
             }
             terms[*count] = super::rich::EvaluatedTerm {
                 kinds: mask,

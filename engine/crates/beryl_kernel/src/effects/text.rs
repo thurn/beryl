@@ -193,7 +193,7 @@ impl<L: Layout> State<L> {
             kept.len() - 1
         };
         // A layout that keeps more than 254 sets would name one as AS_PRINTED; none does.
-        u8::try_from(at + 1).map_err(|_| Full)
+        u8::try_from(at + 1).map_err(|_| Full::here())
     }
 
     /// Whether a text change is in force or the stack's abilities keep a set of them: the

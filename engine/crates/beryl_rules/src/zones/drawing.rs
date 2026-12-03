@@ -263,7 +263,7 @@ fn instructions<L: Layout>(
         Err(Stop::EndTurn | Stop::RestartGame) => {
             unreachable!("a draw replacement cannot end the turn or restart the game")
         }
-        Err(Stop::Full) => Err(Full),
+        Err(Stop::Full(full)) => Err(full),
         // A question the record could not answer stops the run, to be asked; with no question
         // the game is over.
         Err(Stop::Pause) => match resolution.question.take() {

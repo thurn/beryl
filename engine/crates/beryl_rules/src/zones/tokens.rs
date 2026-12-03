@@ -81,7 +81,7 @@ pub fn create<L: Layout>(
     let mut tokens = Bitboard::EMPTY;
     let mut free = L::Slot::pool().filter(|&slot| s.object(slot).zone() == Zone::Nowhere);
     for _ in 0..beryl_kernel::UnsignedNumber::to_usize(count) {
-        let slot = free.next().ok_or(Full)?;
+        let slot = free.next().ok_or(Full::here())?;
         tokens.insert(slot);
     }
     // A copy of a double-faced permanent enters with the same face up (CR 707.8a).

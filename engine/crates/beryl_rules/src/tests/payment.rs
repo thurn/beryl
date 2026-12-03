@@ -257,7 +257,7 @@ fn offering_payments_with_a_full_pool_does_not_wrap_remaining_mana() {
 
     // Enumerating all plans considers tapping Test Crypt, which would overflow Small's u8 pool
     // instead of wrapping or saturating.
-    assert!(matches!(
+    assert!(
         mana::plans(
             &g.s,
             &g.t,
@@ -267,9 +267,9 @@ fn offering_payments_with_a_full_pool_does_not_wrap_remaining_mana() {
             Bitboard::EMPTY,
             false,
             mana::Paying::NOTHING,
-        ),
-        Err(crate::fixed::Full)
-    ));
+        )
+        .is_err()
+    );
 
     let greedy = mana::plans(
         &g.s,
@@ -2684,7 +2684,7 @@ fn rich_mana_overflow_returns_full_and_pays_after_widening() {
             let paying = mana::Paying::NOTHING;
             assert_eq!(
                 mana::payable(&small, &t, p, cost, exclude, paying),
-                Err(crate::fixed::Full),
+                Err(crate::fixed::Full::here()),
                 "{source} with {swamps} Swamps"
             );
             assert!(
@@ -2692,10 +2692,7 @@ fn rich_mana_overflow_returns_full_and_pays_after_widening() {
                     .unwrap()
                     .pays_for(&small, &t, cost, exclude, paying)
             );
-            assert!(matches!(
-                mana::plans(&small, &t, &mut sink, p, cost, exclude, true, paying),
-                Err(crate::fixed::Full)
-            ));
+            assert!(mana::plans(&small, &t, &mut sink, p, cost, exclude, true, paying).is_err());
 
             let mut large = small.widen();
             let mut sink = Sink::off();

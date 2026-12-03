@@ -69,8 +69,8 @@ impl Change {
     /// `n` rewritten, or [`Full`] when the result does not fit in the layout.
     pub(super) fn apply<N: UnsignedNumber>(self, n: N) -> Result<N, Full> {
         match self {
-            Change::Multiply(m) => n.checked_mul(m.into()).ok_or(Full),
-            Change::Plus(m) => n.checked_add(m.into()).ok_or(Full),
+            Change::Multiply(m) => n.checked_mul(m.into()).ok_or(Full::here()),
+            Change::Plus(m) => n.checked_add(m.into()).ok_or(Full::here()),
         }
     }
 

@@ -53,7 +53,7 @@ fn surveil<L: Layout>(
     // CR 701.25d: "An ability that triggers whenever a player surveils triggers after the
     // process described in rule 701.25a is complete, even if some or all of those actions
     // were impossible."
-    let graveyard = L::Count::try_from_i64(i64::from(buried.count())).ok_or(Full)?;
+    let graveyard = L::Count::try_from_i64(i64::from(buried.count())).ok_or(Full::here())?;
     game.sink.note(Event::Surveil {
         player,
         top,

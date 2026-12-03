@@ -68,7 +68,7 @@ impl<L: Layout> Outcome<L> {
     pub(crate) fn of(objects: Bitboard<L::Slot>, number: u32) -> Result<Outcome<L>, Full> {
         Ok(Outcome {
             objects,
-            number: L::Count::try_from_i64(i64::from(number)).ok_or(Full)?,
+            number: L::Count::try_from_i64(i64::from(number)).ok_or(Full::here())?,
             did: number > 0,
             ..Self::NOTHING
         })
@@ -79,7 +79,7 @@ impl<L: Layout> Outcome<L> {
     pub(crate) fn with(self, other: Outcome<L>) -> Result<Outcome<L>, Full> {
         Ok(Outcome {
             objects: self.objects | other.objects,
-            number: self.number.checked_add(other.number).ok_or(Full)?,
+            number: self.number.checked_add(other.number).ok_or(Full::here())?,
             did: self.did || other.did,
             hidden: self.hidden || other.hidden,
             subgame_nonwinners: self.subgame_nonwinners.union(other.subgame_nonwinners),

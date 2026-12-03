@@ -39,7 +39,9 @@ pub(in crate::mana) fn pay<L: Layout>(
         for (i, &(at, kind, _)) in sources.remembered().iter().enumerate().rev() {
             if plan.remembered & (1 << i) != 0 {
                 remembered::spend(s, t, player, usize::from(at), paying)?;
-                spent[usize::from(kind)] = spent[usize::from(kind)].checked_add(1).ok_or(Full)?;
+                spent[usize::from(kind)] = spent[usize::from(kind)]
+                    .checked_add(1)
+                    .ok_or(Full::here())?;
             }
         }
     }
@@ -98,7 +100,7 @@ pub(in crate::mana) fn pay<L: Layout>(
             remembered::spend(s, t, player, last, paying)?;
             steps.spent[usize::from(color_ix)] = steps.spent[usize::from(color_ix)]
                 .checked_add(c.amount.into())
-                .ok_or(Full)?;
+                .ok_or(Full::here())?;
         } else {
             activate_consuming(s, t, sink, tapped_source(s, slot), color, c.is_consumed())?;
         }
@@ -113,7 +115,7 @@ pub(in crate::mana) fn pay<L: Layout>(
             s.spend_mana(
                 player,
                 ManaColor::ALL[k],
-                L::Mana::try_from_i64(n.into()).ok_or(Full)?,
+                L::Mana::try_from_i64(n.into()).ok_or(Full::here())?,
             );
         }
     }
@@ -179,7 +181,7 @@ impl<L: Layout> Steps<'_, L> {
                 if self.restricted_spend[k] > 0 {
                     remembered::spend(s, t, player, at, paying)?;
                     self.restricted_spend[k] -= 1;
-                    self.spent[k] = self.spent[k].checked_add(1).ok_or(Full)?;
+                    self.spent[k] = self.spent[k].checked_add(1).ok_or(Full::here())?;
                 }
             }
         }
@@ -190,7 +192,7 @@ impl<L: Layout> Steps<'_, L> {
 fn spent_amounts<L: Layout>(spent: [u32; KINDS]) -> Result<[L::Mana; KINDS], Full> {
     let mut amounts = [L::Mana::ZERO; KINDS];
     for (amount, used) in amounts.iter_mut().zip(spent) {
-        *amount = L::Mana::try_from_i64(used.into()).ok_or(Full)?;
+        *amount = L::Mana::try_from_i64(used.into()).ok_or(Full::here())?;
     }
     Ok(amounts)
 }
@@ -212,7 +214,7 @@ pub(in crate::mana) fn activate_extra_step<L: Layout>(
             s.spend_mana(
                 player,
                 ManaColor::ALL[k],
-                L::Mana::try_from_i64(n.into()).ok_or(Full)?,
+                L::Mana::try_from_i64(n.into()).ok_or(Full::here())?,
             );
         }
     }

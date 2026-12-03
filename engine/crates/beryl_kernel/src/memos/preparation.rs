@@ -73,7 +73,7 @@ impl<L: Layout> State<L> {
         let owner = self.controller(source);
         let copy = L::Slot::pool()
             .find(|&slot| self.object(slot).zone() == Zone::Nowhere)
-            .ok_or(Full)?;
+            .ok_or(Full::here())?;
         // The copy starts to exist in exile. It did not enter exile from another zone.
         let face = self.make_token(t, copy, owner, values.turned(t, FaceIx::BACK))?;
         self.move_object(sink, copy, Zone::Exile, Place::Top)?;

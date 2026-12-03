@@ -277,12 +277,12 @@ pub(super) fn spell_cost<L: Layout>(
 /// Checks the adjusted generic requirement after decreases and the minimum have applied.
 #[inline]
 pub(super) fn fit_cost<L: Layout>(cost: ManaCost<u64>) -> Result<ManaCost<L::Mana>, Full> {
-    let generic = i64::try_from(cost.generic).map_err(|_| Full)?;
-    let generic = L::Mana::try_from_i64(generic).ok_or(Full)?;
+    let generic = i64::try_from(cost.generic).map_err(|_| Full::here())?;
+    let generic = L::Mana::try_from_i64(generic).ok_or(Full::here())?;
     if std::mem::size_of::<L::Mana>() > 1
         && generic.to_u32().checked_add(cost.symbol_count()).is_none()
     {
-        return Err(Full);
+        return Err(Full::here());
     }
     Ok(cost.map_generic(|_| generic))
 }

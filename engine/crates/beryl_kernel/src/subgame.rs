@@ -162,7 +162,7 @@ impl<L: Layout> State<L> {
     /// [CR 730.1b]: https://yawgatog.com/resources/magic-rules/#R7301b
     pub fn deal_subgame(&self, format: Format) -> Result<Self, Full> {
         if !Self::SUPPORTS_SUBGAMES {
-            return Err(Full);
+            return Err(Full::here());
         }
         let mut inner = Self::empty_in(
             format,
@@ -218,7 +218,7 @@ impl<L: Layout> State<L> {
     /// [CR 730.6]: https://yawgatog.com/resources/magic-rules/#R7306
     pub fn enter_subgame(&mut self, inner: Self) -> Result<(), Full> {
         if !Self::SUPPORTS_SUBGAMES {
-            return Err(Full);
+            return Err(Full::here());
         }
         self.count_decision();
         let outer = std::mem::replace(self, inner);

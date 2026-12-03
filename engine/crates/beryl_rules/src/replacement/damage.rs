@@ -187,7 +187,7 @@ fn replaced<L: Layout>(game: &mut Game<'_, L>, mut p: Damage<L>) -> Result<Damag
                 p.amount - game.state.prevent_with(c.at, p.amount)
             }
             Change::Multiply(n) => {
-                beryl_kernel::Number::checked_mul(p.amount, n.into()).ok_or(Full)?
+                beryl_kernel::Number::checked_mul(p.amount, n.into()).ok_or(Full::here())?
             }
         };
     }

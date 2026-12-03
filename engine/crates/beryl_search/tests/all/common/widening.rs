@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use beryl_engine::fixed::Full;
 use beryl_engine::{
     Choice, Decision, GameTable, Large, Layout, Misfit, Outcome, Replay, Scratch, Small,
     StallReason, State, Step, apply, next, observe,
@@ -10,13 +11,14 @@ use beryl_engine::{
 use beryl_scenario::LayoutComparison;
 use beryl_search::{AgentDecision, GameAgent};
 
-/// How a game went: its outcome, its decisions, and the list that filled if it left
-/// [`Small`].
+/// How a game went: its outcome, its decisions, the list that filled if it left [`Small`],
+/// and the capacity that ran out if the game stalled in [`Large`] too.
 pub struct Widened {
     pub outcome: Outcome,
     pub decisions: u32,
     pub filled: Option<&'static str>,
     pub entered_subgame: bool,
+    pub ran_out: Option<Full>,
 }
 
 /// The engine call a game makes next: advancing to the next decision, or applying a choice.
@@ -123,6 +125,7 @@ pub fn play_watched(
                     decisions,
                     filled: None,
                     entered_subgame: false,
+                    ran_out: None,
                 };
             }
             Some(Step::Decide(d)) => {
@@ -163,6 +166,7 @@ pub fn play_watched(
         decisions,
         filled: Some(filled),
         entered_subgame,
+        ran_out: xl.capacity_stall(),
     }
 }
 

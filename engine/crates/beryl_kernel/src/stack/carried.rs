@@ -166,7 +166,7 @@ impl<L: Layout> State<L> {
         let group = (Seat::BOTH.len()..=usize::from(u16::MAX))
             .map_while(|i| L::Index::try_from(i).ok())
             .find(|&group| !self.carried_objects.iter().any(|row| row.group == group))
-            .ok_or(Full)?;
+            .ok_or(Full::here())?;
         trigger.info.subject = group;
         let previous_len = self.carried_objects.len();
         let added = objects.iter().try_for_each(|slot| {

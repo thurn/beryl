@@ -394,9 +394,9 @@ fn complete<L: Layout, const MEMORY: bool>(
         // A restricted source's unspent mana floats as mana that remembers, apart from the
         // pool's counts (see CR 106.6).
         if made > spent[i] && !(MEMORY && c.is_restricted()) {
-            let rem = L::Mana::try_from_i64(i64::from(made - spent[i])).ok_or(Full)?;
+            let rem = L::Mana::try_from_i64(i64::from(made - spent[i])).ok_or(Full::here())?;
             let fl = &mut left[lowest_kind(c.kinds)];
-            *fl = fl.checked_add(rem).ok_or(Full)?;
+            *fl = fl.checked_add(rem).ok_or(Full::here())?;
         }
     }
     Ok(Some((left, true)))
@@ -523,7 +523,7 @@ fn offer_colors<L: Layout>(
         }
         !full
     })?;
-    if failed { Err(Full) } else { Ok(full) }
+    if failed { Err(Full::here()) } else { Ok(full) }
 }
 
 /// The plans a payment of `cost` for what `paying` is for offers, at most one per distinct
@@ -602,7 +602,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
             key != (false, 0, 0)
         })?;
         if failed.get() {
-            return Err(Full);
+            return Err(Full::here());
         }
         let mut out = Plans::<L>::default();
         if let Some((_, p)) = best {
@@ -621,7 +621,11 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
             )?;
             out = ranked.into_plans();
         }
-        return if failed.get() { Err(Full) } else { Ok(out) };
+        return if failed.get() {
+            Err(Full::here())
+        } else {
+            Ok(out)
+        };
     }
     let max_outcomes = if !colors
         && pool == [L::Mana::ZERO; KINDS]
@@ -703,7 +707,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
         })?;
     }
     if full || failed.get() {
-        return Err(Full);
+        return Err(Full::here());
     }
     if rich {
         super::rich::plans(
@@ -717,7 +721,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
             &mut out,
         )?;
         if failed.get() {
-            return Err(Full);
+            return Err(Full::here());
         }
     }
     // A plan is dominated only by one sacrificing fewer.
@@ -791,7 +795,7 @@ pub(crate) fn plans_accepting<L: Layout, const CHECK: bool, const CHECK_ALL: boo
     if s.profile().taps_mana == Some(player) {
         looking_ahead(s, t, player, cost, &sources, &mut kept, accepted)?;
         if failed.get() {
-            return Err(Full);
+            return Err(Full::here());
         }
     }
     Ok(kept)

@@ -113,7 +113,7 @@ impl<M: UnsignedNumber> RichActivation<M> {
     ) -> Result<bool, Full> {
         for term in self.extra_terms() {
             let k = term.kinds.trailing_zeros() as usize;
-            made[k] = made[k].checked_add(term.amount).ok_or(Full)?;
+            made[k] = made[k].checked_add(term.amount).ok_or(Full::here())?;
         }
         let mut produced = 0;
         for (k, n) in own.into_iter().enumerate() {
@@ -147,7 +147,7 @@ impl<M: UnsignedNumber> RichActivation<M> {
             for term in self.terms() {
                 for (k, n) in most.iter_mut().enumerate() {
                     if term.kinds & (1 << k) != 0 {
-                        *n = n.checked_add(term.amount).ok_or(Full)?;
+                        *n = n.checked_add(term.amount).ok_or(Full::here())?;
                     }
                 }
             }
@@ -318,7 +318,7 @@ pub(in crate::mana) fn collect_extra<L: Layout>(
         return Ok(has_restricted);
     }
     if extras.len() >= CLASSES {
-        return Err(Full);
+        return Err(Full::here());
     }
     let most = activations
         .iter()
@@ -380,24 +380,24 @@ fn eval_activation<L: Layout>(
         if multiplier > 1 && !term.uniform && !kinds.is_power_of_two() && amount > 1 {
             for _ in 0..amount {
                 if count >= terms.len() {
-                    return Err(Full);
+                    return Err(Full::here());
                 }
                 terms[count] = EvaluatedTerm {
                     kinds,
-                    amount: L::Mana::try_from_i64(multiplier.into()).ok_or(Full)?,
+                    amount: L::Mana::try_from_i64(multiplier.into()).ok_or(Full::here())?,
                     uniform: true,
                 };
                 count += 1;
             }
         } else {
-            let scaled = amount.checked_mul(multiplier).ok_or(Full)?;
+            let scaled = amount.checked_mul(multiplier).ok_or(Full::here())?;
             let uniform = term.uniform || (multiplier > 1 && !kinds.is_power_of_two());
             if count >= terms.len() {
-                return Err(Full);
+                return Err(Full::here());
             }
             terms[count] = EvaluatedTerm {
                 kinds,
-                amount: L::Mana::try_from_i64(scaled.into()).ok_or(Full)?,
+                amount: L::Mana::try_from_i64(scaled.into()).ok_or(Full::here())?,
                 uniform,
             };
             count += 1;
@@ -448,7 +448,7 @@ fn assign_terms<M: UnsignedNumber>(
     };
     if term.kinds.is_power_of_two() {
         let k = term.kinds.trailing_zeros() as usize;
-        made[k] = made[k].checked_add(term.amount).ok_or(Full)?;
+        made[k] = made[k].checked_add(term.amount).ok_or(Full::here())?;
         let cont = assign_terms(terms, ix + 1, made, f);
         made[k] -= term.amount;
         return cont;
@@ -456,7 +456,7 @@ fn assign_terms<M: UnsignedNumber>(
     if term.uniform {
         for k in 0..KINDS {
             if term.kinds & (1 << k) != 0 {
-                made[k] = made[k].checked_add(term.amount).ok_or(Full)?;
+                made[k] = made[k].checked_add(term.amount).ok_or(Full::here())?;
                 let cont = assign_terms(terms, ix + 1, made, f);
                 made[k] -= term.amount;
                 if !cont? {
@@ -489,7 +489,7 @@ fn assign_each_of<M: UnsignedNumber>(
         let min_n = if rest_mask == 0 { left.to_u32() } else { 0 };
         for n in (min_n..=left.to_u32()).rev() {
             let n = M::try_from_i64(n.into()).expect("bounded by the term");
-            made[k] = made[k].checked_add(n).ok_or(Full)?;
+            made[k] = made[k].checked_add(n).ok_or(Full::here())?;
             let cont = assign_each_of(kinds, k + 1, left - n, made, f);
             made[k] -= n;
             if !cont? {

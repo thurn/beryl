@@ -105,7 +105,7 @@ pub(crate) fn decision<L: Layout>(
         let amount = L::Count::try_from_i64(amount).expect("within the remaining count");
         if trample::allows(s, t, dividing, first, amount) {
             options.push(Opt::Number(
-                u8::try_from(amount.to_i64()).map_err(|_| Full)?,
+                u8::try_from(amount.to_i64()).map_err(|_| Full::here())?,
             ))?;
         }
     }

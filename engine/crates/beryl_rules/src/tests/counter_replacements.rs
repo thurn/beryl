@@ -268,10 +268,10 @@ fn two_hundred_counters_doubled_is_full_in_small() {
     let mut resolution = Resolution::of_trigger(&ability, &NO_ABILITY);
     let mut g = Game::new(&mut doubled, &t, &mut x.events);
     let result = Run::new(&mut g, &mut resolution).carry_out(&DOUBLE_LORE);
-    assert_eq!(result, Err(Stop::Full));
+    assert_eq!(result, Err(Stop::Full(Full::here())));
 
     put(&t, &mut s, &mut x, Seat::P0, "Test Counter Doubler");
-    assert_eq!(add(&t, &mut s, &mut x, bear, 200), Err(Full));
+    assert_eq!(add(&t, &mut s, &mut x, bear, 200), Err(Full::here()));
 }
 
 /// A Saga's first lore counter is put by its intrinsic replacement effect (CR 715.3a), so a

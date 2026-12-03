@@ -83,7 +83,7 @@ pub(crate) fn may_pay_life<L: Layout>(
     prompt: Prompt,
 ) -> Result<bool, Stop> {
     let none = Bitboard::EMPTY;
-    let count = u16::try_from(amount.to_i64()).map_err(|_| crate::fixed::Full)?;
+    let count = u16::try_from(amount.to_i64()).map_err(|_| crate::fixed::Full::here())?;
     if !life::can_pay_total(game.state, game.table, player, amount)
         || !choices::yes_no(game, resolution, player, prompt.count(count), none)?
     {

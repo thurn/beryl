@@ -18,8 +18,8 @@ fn a_per_player_list_holds_one_deck_and_leaves_the_other_alone() {
     for i in 0..Slot::DECK_SLOTS {
         piles.push(0, Slot::from_index(i)).unwrap();
     }
-    assert_eq!(piles.push(0, Slot::new(200)), Err(Full));
-    assert_eq!(piles.insert(0, 0, Slot::new(200)), Err(Full));
+    assert_eq!(piles.push(0, Slot::new(200)), Err(Full::here()));
+    assert_eq!(piles.insert(0, 0, Slot::new(200)), Err(Full::here()));
     piles.push(1, Slot::new(100)).unwrap();
     assert_eq!(piles.list(0).len(), Slot::DECK_SLOTS);
     assert_eq!(piles.list(1), &[Slot::new(100)]);
@@ -31,7 +31,7 @@ fn the_shared_list_holds_both_decks() {
     for i in 0..Slot::SHARED_DECK_SLOTS {
         piles.push_shared(Slot::from_index(i)).unwrap();
     }
-    assert_eq!(piles.push_shared(Slot::new(200)), Err(Full));
+    assert_eq!(piles.push_shared(Slot::new(200)), Err(Full::here()));
     assert_eq!(piles.list(0).len(), 120);
     assert!(piles.list(1).is_empty());
     assert_eq!(piles.remove(0, 0), Slot::new(0));

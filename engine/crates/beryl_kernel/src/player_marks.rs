@@ -126,7 +126,7 @@ impl<L: Layout> State<L> {
         *place = DungeonPlace {
             dungeon: 0,
             room: 0,
-            completed: place.completed.checked_add(1).ok_or(Full)?,
+            completed: place.completed.checked_add(1).ok_or(Full::here())?,
         };
         Ok(())
     }

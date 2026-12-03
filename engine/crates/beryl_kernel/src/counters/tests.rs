@@ -246,7 +246,10 @@ fn a_full_table_returns_full_and_a_wide_one_grows() {
         }
     }
     let object = current(&small, last);
-    assert_eq!(small.add_counters(object, first, 1, false), Err(Full));
+    assert_eq!(
+        small.add_counters(object, first, 1, false),
+        Err(Full::here())
+    );
     // What did not fit is nowhere, and a kind kept in a field needs no room.
     assert_eq!(small.counters_of(last, first), 0);
     assert!(!small.keyed.contains(last));

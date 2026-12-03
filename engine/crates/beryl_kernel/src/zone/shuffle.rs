@@ -32,7 +32,7 @@ impl<L: Layout> State<L> {
         let mut cards: PileCards<L> = Default::default();
         for &slot in slots.iter() {
             if self.object(slot).incarnation == u16::MAX {
-                return Err(Full);
+                return Err(Full::here());
             }
             if !on_top.contains(slot) {
                 cards.push(self.object(slot).card)?;

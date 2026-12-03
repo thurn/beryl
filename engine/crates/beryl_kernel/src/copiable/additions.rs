@@ -175,7 +175,11 @@ pub trait AdditionList<C: CardId>:
     /// Adds `addition` after the others. [`Full`] if the list has no room for it.
     #[inline]
     fn push(&mut self, addition: Addition<C>) -> Result<(), Full> {
-        let free = self.as_mut().iter_mut().find(|a| a.is_none()).ok_or(Full)?;
+        let free = self
+            .as_mut()
+            .iter_mut()
+            .find(|a| a.is_none())
+            .ok_or(Full::here())?;
         *free = Some(addition);
         Ok(())
     }
