@@ -376,6 +376,12 @@ fn service_unit(
             "",
         ),
     };
+    // `KillMode=process`: when the unit stops, or its main process exits, systemd ends only the
+    // main process. Its default, `control-group`, ends every process the unit ever started,
+    // whatever its process group, so each daemon restart into a new release killed every
+    // supervisor, verb process and command on the machine, which are meant to outlive it. The
+    // monitor's detached processes, such as the justiciar it starts, outlive its oneshot run
+    // the same way.
     format!(
         "# Written by `ignite install`; running it again replaces this file.\n\
          [Unit]\n\
@@ -383,6 +389,7 @@ fn service_unit(
          \n\
          [Service]\n\
          ExecStart={}\n\
+         KillMode=process\n\
          {variables}{kind}{install}",
         command.join(" ")
     )

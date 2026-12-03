@@ -5497,12 +5497,17 @@ halves for `clones`, `hostcpu`, `occupants`, `proc`, `service`, `system` and
 shared with macOS. The login services are systemd user units in
 `~/.config/systemd/user`: `ignite-daemon.service`, `ignite-hub.service`, and
 `ignite-monitor.service`, which `ignite-monitor.timer` starts every two minutes.
-`ignite install` also runs `loginctl enable-linger`, so the user's manager and
-the daemon start at boot without a login. Where no systemd user manager answers,
-as in a container, install registers nothing and the monitor is unsupported.
-Notifications go through `notify-send`. Check manifests list `linux` as a
-platform beside `macos` and `windows`, and `defer_platforms = ["linux"]` leaves
-a family to tip verification on the machines that can run it.
+Each unit sets `KillMode=process`, so systemd ends only the unit's own process
+when it stops or restarts. Its default ends every process the unit started,
+which would kill the supervisors and verb processes that outlive a daemon
+restart. A machine installed before this setting has it once `ignite install`
+runs again. `ignite install` also runs `loginctl enable-linger`, so the user's
+manager and the daemon start at boot without a login. Where no systemd user
+manager answers, as in a container, install registers nothing and the monitor is
+unsupported. Notifications go through `notify-send`. Check manifests list
+`linux` as a platform beside `macos` and `windows`, and
+`defer_platforms = ["linux"]` leaves a family to tip verification on the
+machines that can run it.
 
 On Windows the daemon uses a named pipe for the client (a client that
 disconnects ends its `ignite run`), job objects to end a tree's processes, and
