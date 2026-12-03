@@ -3301,20 +3301,19 @@ again without it. A free machine searches for the culprit and adds it to the
 ticket. The hour remains for a check seen failing only on superseded tips, and
 for a failure whose regression was not filed. Two things made the hour costly.
 It counts from when the tip was seen, and a loaded round often took most of it
-to reach a verdict, so `master` waited out the rest, and then another round,
-for a fix nobody had started: over the seven days to 2026-12-02, 80 failed tips
+to reach a verdict, so `master` waited out the rest, and then another round, for
+a fix nobody had started: over the seven days to 2026-12-02, 80 failed tips
 failed only on checks that upkeep later switched off. And when the hour had
 already passed at the verdict, upkeep switched the check off within a minute,
 the round found its failure recovered before searching, and no regression was
-filed at all. The switch is
-recorded against the check's open regression ticket, which gets a comment
-telling its worker not to switch the check on: the landing of that ticket runs
-the check in its gate while it is off, and when the landing is pushed, the hub
-switches it on, recording the landing's session as who did it. Workers once
-switched such checks on before landing, and tip rounds at tips without the fix
-failed them again and held `master` back for up to an hour. Deferring such a
-check costs nothing while its fix is written, where a stall revert would take a
-product landing out of `master`.
+filed at all. The switch is recorded against the check's open regression ticket,
+which gets a comment telling its worker not to switch the check on: the landing
+of that ticket runs the check in its gate while it is off, and when the landing
+is pushed, the hub switches it on, recording the landing's session as who did
+it. Workers once switched such checks on before landing, and tip rounds at tips
+without the fix failed them again and held `master` back for up to an hour.
+Deferring such a check costs nothing while its fix is written, where a stall
+revert would take a product landing out of `master`.
 
 A check with no open regression ticket gets one before upkeep switches it off.
 The ticket names the range from the newest verified tip to the first tip that
