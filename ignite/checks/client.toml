@@ -132,12 +132,13 @@ inputs = [
 # that touched only the game's crates. Such a change can break it only through the API the client
 # calls, which the `client` build of the scored the client families also compiles; otherwise it is
 # scored, and tip verification runs it.
-# Linux: runs there (spike) and is deferred like Windows until a Linux verifier exists.
+# Windows is deferred because no fleet machine runs Windows, and Linux because cygnus, the only
+# Linux fleet machine, is not yet trusted to hold `master` back.
 [family.client-clippy]
 kind = "regression"
 adapter = "jsonl"
 platforms = ["macos", "windows", "linux"]
-defer_platforms = ["linux"]
+defer_platforms = ["windows", "linux"]
 needs = ["python-env"]
 always = true
 # A build check: a failure means the code does not type-check, so `green` does not move.

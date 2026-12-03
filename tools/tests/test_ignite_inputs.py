@@ -21,7 +21,7 @@ import tomllib
 from pathlib import Path
 
 from beryl_tools.ignite import python
-from beryl_tools.ignite.windows_parity import evidence_gaps, windows_inventory
+from beryl_tools.ignite.cygnus_parity import cygnus_inventory, evidence_gaps
 
 REPO: Path = Path(__file__).resolve().parents[2]
 ADAPTER: re.Pattern[str] = re.compile(r"-m (beryl_tools\.ignite\.\w+)")
@@ -127,18 +127,18 @@ def test_every_family_declares_the_modules_its_adapter_loads() -> None:
 
 
 def test_every_in_scope_family_can_run_on_cygnus() -> None:
-    _, gaps = windows_inventory(REPO)
+    _, gaps = cygnus_inventory(REPO)
     assert gaps == []
 
 
-def test_windows_evidence_requires_every_listed_check_and_local_measurement() -> None:
+def test_cygnus_evidence_requires_every_listed_check_and_local_measurement() -> None:
     def passed(check: str, machine: str = "cygnus-id") -> dict[str, object]:
         return {
             "check": check,
             "outcome": "pass",
             "cached": False,
             "machine": machine,
-            "os": "windows",
+            "os": "linux",
             "revision": "verified-tip",
         }
 
@@ -146,9 +146,9 @@ def test_windows_evidence_requires_every_listed_check_and_local_measurement() ->
     expected = {*listings, "exhaust"}
     evidence = {
         "listings": listings,
-        "results": [passed("counts:rollouts", "other-windows-id"), passed("rust:a")],
+        "results": [passed("counts:rollouts", "other-linux-id"), passed("rust:a")],
     }
-    assert evidence_gaps(expected, evidence, "verified-tip", "cygnus-id") == [
+    assert evidence_gaps(expected, evidence, "verified-tip", "cygnus-id", "linux") == [
         "exhaust: no listing or idle sample",
         "counts:rollouts: verdict is from a different verifier or revision",
         "rust:b: missing verdict",
@@ -160,7 +160,7 @@ def test_windows_evidence_requires_every_listed_check_and_local_measurement() ->
             for check in ["counts:rollouts", "rust:a", "rust:b", "exhaust:sample"]
         ],
     }
-    assert evidence_gaps(expected, evidence, "verified-tip", "cygnus-id") == []
+    assert evidence_gaps(expected, evidence, "verified-tip", "cygnus-id", "linux") == []
 
 
 def test_the_closure_follows_imports_at_load_and_skips_those_in_functions(

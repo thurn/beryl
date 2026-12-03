@@ -1,4 +1,8 @@
-"""Validate Windows check enrollment and the evidence from a qualification run."""
+"""Validate cygnus's check enrollment and the evidence from a qualification run.
+
+Cygnus verifies every family that runs on its operating system, so that a tip's checks for that
+system have a machine to pass on. It ran Windows until 2026-12, and runs Ubuntu 24.04 since.
+"""
 
 from __future__ import annotations
 
@@ -13,23 +17,19 @@ from ..paths import REPO
 
 # The browser families were retired with the web client. Keep their exclusions
 # explicit in case one returns. The Simulator build still runs on macOS.
-WINDOWS_EXCLUSIONS: frozenset[str] = frozenset(
-    {
-        "native-ios",
-        "ui-test",
-        "ui-smoke",
-        "shots",
-        "motion",
-        "ui-counts",
-        "b3d-web-drift",
-    }
+RETIRED: frozenset[str] = frozenset(
+    {"ui-test", "ui-smoke", "shots", "motion", "ui-counts", "b3d-web-drift"}
 )
 
 
-def windows_inventory(root: Path) -> tuple[set[str], list[str]]:
-    """Compare every current declaration with the configured Windows capabilities."""
+def cygnus_inventory(root: Path) -> tuple[set[str], list[str]]:
+    """Compare every current declaration with the families cygnus enrolls.
+
+    A family is expected on cygnus when its `platforms` are "any" or name cygnus's `os`.
+    """
     config = tomllib.loads((root / "ignite.toml").read_text(encoding="utf-8"))
     cygnus = config["machine"]["cygnus"]
+    os = cygnus["os"]
     enabled = set(cygnus.get("families", []))
     resources = cygnus.get("resources", {})
     families = {
@@ -39,30 +39,31 @@ def windows_inventory(root: Path) -> tuple[set[str], list[str]]:
         .get("family", {})
         .items()
     }
-    expected = families.keys() - WINDOWS_EXCLUSIONS
-    gaps = [
-        f"{name}: missing Windows enrollment" for name in sorted(expected - enabled)
-    ]
+    expected = {
+        name
+        for name, family in families.items()
+        if name not in RETIRED
+        and (family["platforms"] == "any" or os in family["platforms"])
+    }
+    gaps = [f"{name}: missing {os} enrollment" for name in sorted(expected - enabled)]
     gaps.extend(
-        f"{name}: unexpected Windows enrollment" for name in sorted(enabled - expected)
+        f"{name}: unexpected {os} enrollment" for name in sorted(enabled - expected)
     )
-    if cygnus["os"] != "windows":
-        gaps.append("Cygnus: expected a Windows verifier")
     if families.get("native-ios", {}).get("platforms") != ["macos"]:
         gaps.append("native-ios: expected macOS Simulator coverage")
     for name in sorted(expected):
-        family = families[name]
-        platforms = family["platforms"]
-        if platforms != "any" and "windows" not in platforms:
-            gaps.append(f"{name}: declaration excludes Windows")
-        for resource in family.get("resources", []):
+        for resource in families[name].get("resources", []):
             if resources.get(resource, 0) < 1:
                 gaps.append(f"{name}: Cygnus has no {resource} resource")
     return expected, gaps
 
 
 def evidence_gaps(
-    families: set[str], evidence: dict[str, Any], revision: str, verifier: str
+    families: set[str],
+    evidence: dict[str, Any],
+    revision: str,
+    verifier: str,
+    os: str,
 ) -> list[str]:
     """Require a fresh pass for every independently listed check or idle sample."""
     listings = evidence["listings"]
@@ -88,7 +89,7 @@ def evidence_gaps(
             gaps.append(f"{check}: no fresh passing verdict")
         if (
             result.get("machine") != verifier
-            or result.get("os") != "windows"
+            or result.get("os") != os
             or result.get("revision") != revision
         ):
             gaps.append(f"{check}: verdict is from a different verifier or revision")
@@ -112,9 +113,11 @@ def main() -> int:
     parser.add_argument("--revision", required=True)
     parser.add_argument("--verifier", required=True)
     args = parser.parse_args()
-    families, gaps = windows_inventory(REPO)
+    families, gaps = cygnus_inventory(REPO)
+    config = tomllib.loads((REPO / "ignite.toml").read_text(encoding="utf-8"))
+    os = config["machine"]["cygnus"]["os"]
     evidence = json.loads(args.evidence.read_text(encoding="utf-8"))
-    gaps.extend(evidence_gaps(families, evidence, args.revision, args.verifier))
+    gaps.extend(evidence_gaps(families, evidence, args.revision, args.verifier, os))
     if gaps:
         print("\n".join(gaps))
         return 1

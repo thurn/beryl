@@ -149,7 +149,7 @@
       "ignite/checks/client.toml",
       "data/pytest-reads.json"
     ],
-    "tools/src/beryl_tools/ignite/windows_parity.py": [
+    "tools/src/beryl_tools/ignite/cygnus_parity.py": [
       "ignite.toml",
       "ignite/checks"
     ],

@@ -323,11 +323,11 @@ that will run the measurement and validates its own limits. Use `Profile.digest`
 in the machine-relative Ignite listing and to scope the trend. Runtime or
 profile errors give setup or incomplete results.
 
-For Windows qualification, run
-`ignite test --rerun counts:* client-frame-counts:*` on Cygnus. Record the
-verifier, checkout revision, and selected guest profiles. A cached pass from
-another verifier or calibration cannot establish the new baseline. See
-[qualifying Windows checks](ignite.md#qualifying-windows-checks).
+To qualify a new verifier, run
+`ignite test --rerun counts:* client-frame-counts:*` on it. Record the verifier,
+checkout revision, and selected guest profiles. A cached pass from another
+verifier or calibration cannot establish the new baseline. See
+[qualifying cygnus's checks](ignite.md#qualifying-cygnuss-checks).
 
 [Frame calibrations](beryl-3d.md#frame-calibrations) describes the native and
 Callgrind profiles for Beryl 3D.

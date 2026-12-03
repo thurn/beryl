@@ -51,6 +51,23 @@ Set `PYTHONUTF8=1`, so Python reads and writes text as UTF-8. Keep the checkout
 and `BERYL_CACHE` on one Dev Drive (ReFS): copies there are block clones, as
 APFS clones are on macOS, and Defender's scans slow builds less.
 
+On Ubuntu 24.04 (x86-64), which runs the tests and the agents but not the native
+desktop and Android smoke tests, the frame gates or the calibrated count gate:
+
+| Tool                | Install                                                                      |
+| ------------------- | ---------------------------------------------------------------------------- |
+| System packages     | `sudo apt-get install build-essential pkg-config libssl-dev libasound2-dev`  |
+|                     | `libvulkan1 mesa-vulkan-drivers zstd valgrind openjdk-21-jdk-headless maven` |
+| Rust                | [rustup](https://rustup.rs); `rust-toolchain.toml` pins it                   |
+| uv                  | [the uv installer](https://docs.astral.sh/uv/)                               |
+| just, cargo-nextest | Their prebuilt binaries, or `cargo install` as above                         |
+| Ignite              | As on macOS. `ignite install` registers no login service on Linux, so run    |
+|                     | `ignite daemon` in this checkout from a systemd user unit                    |
+
+`libssl-dev` is for the system TLS that downloads use, `libasound2-dev` for
+audio playback, Vulkan for the client's headless rendering, and Valgrind for
+`just count-gate --relative`.
+
 Run `just dev` to build and open the native desktop app or `just bundle` to
 package a release. On macOS the bundle is `Beryl.app`. On Windows keep
 `beryl.exe` beside the packaged `audio/` directory. `just smoke` checks desktop

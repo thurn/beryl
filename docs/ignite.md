@@ -4721,8 +4721,8 @@ ticket that named an engine file was offered to it. That list held the families
 a research spike happened to run, and it left out the commit subject, Markdown
 and generated-file checks, the card text check and Pyre, all of which run on
 Linux. `defer_platforms = ["linux"]` on a family does not keep it out of a
-container's landing gate: it only means tip verification does not wait for a
-Linux fleet machine, since none exists.
+container's landing gate: it only means tip verification does not wait for the
+Linux fleet machine, cygnus.
 
 **Delegated commands.** Some commands only read files that exist on fleet
 machines, such as an index of recordings. `[pool.cloud.delegates.<name>]` lists
@@ -5423,7 +5423,7 @@ do. The hub is the one shared point.
 
 ```toml
 [machine.cygnus]
-os = "windows"
+os = "linux"
 families = ["rust", "doctests", "clippy", "rust-format", "ignite", "source"]
 tip_build_cores = 6
 ```
@@ -5442,13 +5442,13 @@ rounds to the families it names; the landing gate still runs every family in
 `families`. A family left out is never listed or built there in a tip round: its
 checks are keyed from the listing another machine kept at the hub, and other
 machines' results pass it. Cygnus names only the families that must pass on
-Windows, so that its rounds leave the portable families to the faster Macs.
+Linux, so that its rounds leave the portable families to the faster Macs.
 
 What is shared, and what is not:
 
 - **Tickets, the result cache and records are shared** through the hub.
 - **Build output is not shared.** Incremental builds belong to one path on one
-  machine, and Windows output is useless to a Mac. The fleet grows by placing
+  machine, and Linux output is useless to a Mac. The fleet grows by placing
   whole sessions, each with a build tree, on machines with cores.
 - **A machine is known by an ID** the daemon creates and stores, not by its
   hostname, so renaming a machine does not split its history.
@@ -5457,11 +5457,14 @@ How the machines divide verification:
 
 - A check with `platforms = "any"` needs one pass anywhere. Cygnus can verify
   engine logic and run the XMage and Forge oracle checks for the fleet.
-- A check with a platform list needs a pass on each platform that lists it. The
-  `counts` family checks rollout instructions and present costs in Lima on macOS
-  and in WSL on Windows. The `ignite-platform` family covers Ignite code that
-  behaves differently across operating systems. Both systems verify native
-  desktop startup and Android builds. The Macs verify iOS Simulator builds.
+- A check with a platform list needs a pass on each platform that lists it,
+  except one in its `defer_platforms`, which tip verification does not wait for.
+  The `counts` family checks rollout instructions and present costs in Lima on
+  macOS. The `ignite-platform` family covers Ignite code that behaves
+  differently across operating systems. The Macs verify native desktop startup,
+  Android builds and iOS Simulator builds. Cygnus verifies the families that
+  list Linux. No machine runs Windows since cygnus moved to Ubuntu in 2026-12,
+  and every family that lists `windows` defers it.
 - A daemon prefers the checks only it can run, then claims portable ones. Fleet
   policy controls which machines can take tickets and verify tips. See
   [Fleet settings](#fleet-settings).
@@ -5491,40 +5494,33 @@ A machine lists a family it does not run only to key the checks other machines
 run. It keeps that listing, or its failure, for the family's current inputs, so
 a family it cannot build is not tried again on every tip round.
 
-### Qualifying Windows checks
+### Qualifying cygnus's checks
 
-Cygnus runs the native desktop, Android, engine, client, Python, and oracle
-families. The iOS Simulator build remains on macOS. The Windows audit also
-excludes the retired browser families `ui-test`, `ui-smoke`, `shots`, `motion`,
-`ui-counts`, and `b3d-web-drift`. The browser-free `ui-format`, `ui-types`,
-`ui-unit`, `b3d-timeline`, `b3d-timeline-drift`, and `b3d-web-match` families
-were retired with the web client. The native replay checks cover the former
-every-tick family as well.
+Cygnus runs every family whose `platforms` are `"any"` or name `linux`: the
+engine, client, Python, Ignite and oracle families. The count gate, the frame
+families calibrated per verifier, and the native desktop and Android smoke tests
+do not list Linux yet, and the iOS Simulator build remains on macOS. The retired
+browser families `ui-test`, `ui-smoke`, `shots`, `motion`, `ui-counts`, and
+`b3d-web-drift` stay excluded in case one returns.
 
-Use the account running the daemon for these setup commands. Install the pinned
-Windows Rust toolchain, cargo-nextest, `uv`, and `just`. Put Linux `uv` on the
-default WSL distribution's path so Pyre can use the locked Linux environment.
-Run `just oracle-setup` for XMage and Forge. Provision the pinned Android SDK
-and NDK with `just mobile-setup` after installing JDK 21 and the Android
-command-line tools. Run `just bench-count` and `just client vm` to provision the
-WSL counting guests. Keep `oracle` and `bench-vm` in Cygnus's resource
-declaration. Use the daemon's registered verifier ID for both counting profiles.
-See
-[calibrating instruction counts](benchmarking.md#calibrating-instruction-counts).
+Install the packages and tools that README.md lists for Ubuntu with the account
+that runs the daemon, then run `just oracle-setup` for XMage and Forge. Ignite
+registers no login service on Linux, so run `ignite daemon` from a systemd user
+unit. Keep `oracle` in cygnus's resource declaration.
 
-Add any new Windows family to Cygnus's `families` and declare the resources it
-needs. The `test_ignite_inputs.py` pytest checks enrollment against all current
-declarations. To qualify a revision, use a clean Windows lease and record its
-commit and verifier ID. List the applicable finite checks with their native
-adapters. Run them with `ignite test --rerun --json` and explicit `family:*`
-selectors. Compare the listed check names with the switch-offs in
+Add any new family that runs on Linux to cygnus's `families` and declare the
+resources it needs. The `test_ignite_inputs.py` pytest checks enrollment against
+all current declarations. To qualify a revision, use a clean lease on cygnus and
+record its commit and verifier ID. List the applicable finite checks with their
+native adapters. Run them with `ignite test --rerun --json` and explicit
+`family:*` selectors. Compare the listed check names with the switch-offs in
 `ignite flaky list`. Generate and run a fixed sample from each exploration
 family's `next` command. Keep the native listings and results with the ticket
 evidence. A shared cache hit, switch-off, partial result, skip or nonpassing
 verdict leaves that check unqualified.
 
-`uv run --project tools python -m beryl_tools.ignite.windows_parity` compares
-the evidence with the current manifest. Supply the JSON file, `--revision`, and
+`uv run --project tools python -m beryl_tools.ignite.cygnus_parity` compares the
+evidence with the current manifest. Supply the JSON file, `--revision`, and
 `--verifier`. The file's `listings` object maps each family to its independent
 check names. Its `results` array contains one row per check with `check`,
 `outcome`, `cached`, `machine`, `os`, and `revision` from the observed run. Use
