@@ -54,6 +54,30 @@ impl BuildManager {
         self
     }
 
+    /// Puts a build of another tree in flight for tests, standing for a build whose end or
+    /// cleanup could free space, so that a build on a short disk waits.
+    #[cfg(test)]
+    pub(crate) fn hold_other_build(&self) {
+        let request = Request {
+            tree: TreeId::new("tree-held").unwrap(),
+            product: "held".to_owned(),
+            packages: Vec::new(),
+        };
+        let hash = ignite_core::ids::InputHash::new("e".repeat(64)).unwrap();
+        super::lock(&self.state).flights.insert(
+            (request, hash),
+            Arc::new(super::flight::Flight::new(Vec::new(), None, None)),
+        );
+    }
+
+    /// Ends the build that [`Self::hold_other_build`] put in flight.
+    #[cfg(test)]
+    pub(crate) fn end_other_build(&self) {
+        super::lock(&self.state)
+            .flights
+            .retain(|(request, _), _| request.product != "held");
+    }
+
     pub(super) fn stopped_waiting(&self, plan: &Plan, blocker: Option<&str>) -> BuildResult {
         let blocker = blocker.map_or_else(String::new, |blocker| {
             format!(" after waiting for {blocker}")

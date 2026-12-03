@@ -33,6 +33,8 @@ fn a_finished_verb_releases_its_build_reservation_without_starting_a_command() {
     let manager = Arc::into_inner(fixture("finished-build-owner", false).manager)
         .unwrap()
         .with_room(disk.clone());
+    // A build on a short disk waits only while another build could free space.
+    manager.hold_other_build();
     let steps = Arc::new(Steps::new(Arc::new(FakeClock::new(T0))));
     let host = Host::with_timing(
         HostParts {

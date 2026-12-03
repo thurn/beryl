@@ -65,23 +65,6 @@ fn with_room(name: &str, gated: bool, room: &Arc<FakeRoom>) -> Fixture {
     f
 }
 
-/// Puts a build of another tree in flight, standing for a build whose end or cleanup could
-/// free space, and returns its key so that a test can end it.
-fn hold_another_build(f: &Fixture) -> (Request, ignite_core::ids::InputHash) {
-    let key = (
-        Request {
-            tree: TreeId::new("tree-02").unwrap(),
-            product: "tests".to_owned(),
-            packages: Vec::new(),
-        },
-        ignite_core::ids::InputHash::new("e".repeat(64)).unwrap(),
-    );
-    lock(&f.manager.state)
-        .flights
-        .insert(key.clone(), Arc::new(Flight::new(Vec::new(), None, None)));
-    key
-}
-
 /// How many pauses one wait between two readings of the free space takes.
 fn pauses_per_reading() -> usize {
     usize::try_from(RECHECK.as_millis() / super::flight::STOP_RECHECK.as_millis()).unwrap()
@@ -91,7 +74,7 @@ fn pauses_per_reading() -> usize {
 fn a_build_waits_while_the_disk_is_short_and_starts_once_it_has_room() {
     let room = FakeRoom::new(&[Some(2), Some(START_BYTES - 1), Some(START_BYTES)]);
     let f = with_room("room-waits", false, &room);
-    hold_another_build(&f);
+    f.manager.hold_other_build();
     let result = f.manager.ensure(&tree(), "tests", &[]);
     assert!(matches!(result, BuildResult::Built { .. }), "{result:?}");
     // Two readings were short, each followed by a wait, and the third had room.
@@ -116,7 +99,7 @@ fn a_build_alone_on_its_machine_starts_on_a_short_disk() {
 fn a_waiting_build_starts_when_the_other_builds_end() {
     let room = FakeRoom::new(&[Some(1)]);
     let f = with_room("room-others-end", false, &room);
-    let other = hold_another_build(&f);
+    f.manager.hold_other_build();
     let waiter = {
         let manager = Arc::clone(&f.manager);
         thread::spawn(move || manager.ensure(&tree(), "tests", &[]))
@@ -124,7 +107,7 @@ fn a_waiting_build_starts_when_the_other_builds_end() {
     while room.pauses() == 0 {
         thread::yield_now();
     }
-    lock(&f.manager.state).flights.remove(&other);
+    f.manager.end_other_build();
     let result = waiter.join().unwrap();
     assert!(matches!(result, BuildResult::Built { .. }), "{result:?}");
 }
@@ -160,7 +143,7 @@ fn a_disk_whose_free_space_cannot_be_read_never_holds_a_build() {
 fn a_stopped_request_stops_waiting_for_disk_space_and_builds_nothing() {
     let room = FakeRoom::new(&[Some(1)]);
     let f = with_room("room-stopped", false, &room);
-    hold_another_build(&f);
+    f.manager.hold_other_build();
     let steps = crate::steps::Steps::new(Arc::new(ignite_core::time::SystemClock));
     let check = steps.begin(
         crate::steps::Kind::Verb("check".to_owned()),
