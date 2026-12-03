@@ -1,0 +1,21 @@
+{
+  "comment": "The image files a release may contain, by file name. A package holds no card image or card artwork: card images reach a player only from Scryfall, at run time. `release_build` fails when an output is an image (by extension or by its first bytes) that is not named here.",
+  "allowed": [
+    {
+      "name": "icon.icns",
+      "reason": "The macOS app icon."
+    },
+    {
+      "name": "ember-foundry.png",
+      "reason": "A table texture drawn for Beryl, the Ember Foundry tabletop."
+    },
+    {
+      "name": "tideglass-observatory.png",
+      "reason": "A table texture drawn for Beryl, the Tideglass Observatory tabletop."
+    },
+    {
+      "name": "cedar-sanctuary.png",
+      "reason": "A table texture drawn for Beryl, the Cedar Sanctuary tabletop."
+    }
+  ]
+}

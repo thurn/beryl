@@ -3,9 +3,10 @@
 //! it. A phone build compiles nothing: its tests do not run.
 //!
 //! It also sets `BERYL_COMMIT`, the commit the binary is built from, which a bug report records:
-//! a bundled app runs from no checkout, so it cannot ask git when it runs. The variable is set
-//! for this package only, so a new commit rebuilds `beryl_client` but not the scene or inspect
-//! crates it depends on.
+//! a bundled app runs from no checkout, so it cannot ask git when it runs. A release build gives
+//! the commit in the environment variable of the same name; otherwise it is `HEAD`'s. The
+//! variable is set for this package only, so a new commit rebuilds `beryl_client` but not the
+//! scene or inspect crates it depends on.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -42,9 +43,23 @@ fn git(args: &[&str]) -> Option<String> {
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
 }
 
-/// Sets `BERYL_COMMIT` to `HEAD`'s hash, and reruns once `HEAD` moves: a commit, a checkout or
-/// a fast-forward of the branch it is on.
+/// Sets `BERYL_COMMIT` to the environment's `BERYL_COMMIT` when that is set and not empty (the
+/// release build sets it to the commit it releases), and fails the build when it is not 40
+/// hexadecimal digits. Otherwise it is `HEAD`'s hash, and the build reruns once `HEAD` moves: a
+/// commit, a checkout or a fast-forward of the branch it is on.
 fn commit() {
+    println!("cargo:rerun-if-env-changed=BERYL_COMMIT");
+    if let Some(given) = std::env::var("BERYL_COMMIT")
+        .ok()
+        .filter(|value| !value.is_empty())
+    {
+        assert!(
+            given.len() == 40 && given.bytes().all(|byte| byte.is_ascii_hexdigit()),
+            "BERYL_COMMIT must be 40 hexadecimal digits, not {given:?}"
+        );
+        println!("cargo:rustc-env=BERYL_COMMIT={given}");
+        return;
+    }
     let head = git(&["rev-parse", "HEAD"]).unwrap_or_else(|| "unknown".to_owned());
     println!("cargo:rustc-env=BERYL_COMMIT={head}");
     let mut watched = vec![
