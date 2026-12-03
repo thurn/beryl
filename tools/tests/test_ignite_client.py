@@ -303,7 +303,15 @@ def test_frame_limits_have_a_separate_native_family_with_all_card_inputs(
     assert aggregate["needs"] == interface["needs"]
     assert aggregate["inputs"] == interface["inputs"]
     config = tomllib.loads((paths.REPO / "ignite.toml").read_text())
-    assert adapter.FRAME_LIMITS_FAMILY in config["machine"]["cygnus"]["families"]
+    # The family's frame limits are calibrated per GPU, so some machine whose OS the family
+    # lists must enroll it, or no tip ever runs it.
+    platforms = aggregate["platforms"]
+    assert isinstance(platforms, list)
+    assert any(
+        machine["os"] in platforms
+        and adapter.FRAME_LIMITS_FAMILY in machine.get("families", [])
+        for machine in config["machine"].values()
+    )
     monkeypatch.setattr(
         adapter,
         "test_names",
