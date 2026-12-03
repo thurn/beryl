@@ -32,11 +32,25 @@ fn a_reply_that_is_not_one_session_id_fails_the_launch() {
         failed: false,
         cost_usd: None,
     };
-    assert!(session_in(&reply_of("`cse_013PYaBcF7nERGmV4xH7a2vX`.")).is_ok());
+    for good in [
+        "`cse_013PYaBcF7nERGmV4xH7a2vX`.",
+        "session_id: cse_013PYaBcF7nERGmV4xH7a2vX",
+        "`session_id`: `cse_013PYaBcF7nERGmV4xH7a2vX`",
+        "SESSION_ID=cse_013PYaBcF7nERGmV4xH7a2vX",
+    ] {
+        assert_eq!(
+            session_in(&reply_of(good)).unwrap().as_str(),
+            "cse_013PYaBcF7nERGmV4xH7a2vX",
+            "{good}"
+        );
+    }
     for bad in [
         "cse_short",
         "cse_013PYaBcF7nERGmV4xH7a2vX; rm -rf /",
         "The session is cse_013PYaBcF7nERGmV4xH7a2vX",
+        "session_id: cse_013PYaBcF7nERGmV4xH7a2vX and more",
+        "session_id cse_013PYaBcF7nERGmV4xH7a2vX",
+        "session_id:",
         "--cloud",
         "",
     ] {

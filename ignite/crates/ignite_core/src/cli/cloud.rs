@@ -184,8 +184,26 @@ fn bare(text: &str) -> &str {
         .trim_matches(|c: char| c == '`' || c == '"' || c == '\'' || c.is_whitespace())
 }
 
+/// The reply without a leading `session_id:` or `session_id=` label, the field name
+/// `RemoteTrigger` answers with. A launch turn copied that label into its reply once, and the
+/// launcher gave back a ticket whose session had started.
+fn unlabelled(text: &str) -> &str {
+    let text = text.trim().trim_start_matches('`');
+    let Some(head) = text.get(.."session_id".len()) else {
+        return text;
+    };
+    if !head.eq_ignore_ascii_case("session_id") {
+        return text;
+    }
+    let rest = text["session_id".len()..].trim_start_matches(['`', '"', '\'']);
+    rest.trim_start()
+        .strip_prefix([':', '='])
+        .map_or(text, str::trim_start)
+}
+
 /// The cloud session a launch turn's reply names. The reply must be the ID alone, of the shape
-/// `^cse_[A-Za-z0-9]{20,40}$`; anything else is the reason the launch failed.
+/// `^cse_[A-Za-z0-9]{20,40}$`, or that ID after a `session_id:` label; anything else is the
+/// reason the launch failed.
 pub fn session_in(reply: &Reply) -> Result<CloudSessionId, String> {
     if reply.failed {
         return Err(match &reply.text {
@@ -195,7 +213,7 @@ pub fn session_in(reply: &Reply) -> Result<CloudSessionId, String> {
     }
     let text = reply.text.as_deref().unwrap_or("");
     // A UUID is a Codex thread's shape, which no Claude launch turn starts.
-    let claude = CloudSessionId::new(bare(text))
+    let claude = CloudSessionId::new(bare(unlabelled(text)))
         .ok()
         .filter(|id| !id.is_codex_thread());
     claude.ok_or_else(|| {
