@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use app_client::command::Request;
 use app_client::settings::Settings;
-use beryl_client::app::telemetry::Hooks;
+use beryl_client::app::telemetry::{Hooks, marker};
 use beryl_telemetry::{Urls, identity};
 use serde_json::json;
 
@@ -74,4 +74,40 @@ fn the_flush_at_exit_writes_queued_events_to_the_spool() {
     assert_eq!(telemetry.spool_folder().entries().len(), 0);
     hooks.flush();
     assert_eq!(telemetry.spool_folder().entries().len(), 1);
+}
+
+#[test]
+fn the_marker_is_present_while_running_and_absent_after_exiting() {
+    let data = data_dir("marker");
+    let settings = logs_on();
+    let hooks = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+    assert!(hooks.last_run_clean());
+    assert!(marker(&data.0).exists());
+    hooks.exiting();
+    assert!(!marker(&data.0).exists());
+
+    let again = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+    assert!(again.last_run_clean());
+}
+
+#[test]
+fn a_marker_left_behind_reports_the_last_run_as_not_clean() {
+    let data = data_dir("unclean");
+    let settings = logs_on();
+    let first = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+    assert!(marker(&data.0).exists());
+    // The run ends without `exiting`, as when the process is killed.
+    drop(first);
+
+    let second = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+    assert!(!second.last_run_clean());
+}
+
+#[test]
+fn with_both_switches_off_no_marker_is_written() {
+    let data = data_dir("marker-off");
+    let hooks = Hooks::start(data.0.clone(), Some(&Settings::default()), unreachable());
+    assert!(!marker(&data.0).exists());
+    hooks.exiting();
+    assert!(!data.0.join("telemetry").exists());
 }

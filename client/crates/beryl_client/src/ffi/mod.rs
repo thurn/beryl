@@ -85,6 +85,7 @@ impl log::Log for LibraryLog {
 /// `wgpu.log` beside it, once. It runs before the live feed starts telemetry, so the crash
 /// reporter's panic hook runs first and then calls these (`app::telemetry`).
 fn log_errors_in(data_dir: &Path) {
+    crate::app::telemetry::process_started();
     if ERRORS.set(data_dir.join("beryl.log")).is_ok() {
         let logger = Box::new(LibraryLog(data_dir.join("wgpu.log")));
         if log::set_boxed_logger(logger).is_ok() {

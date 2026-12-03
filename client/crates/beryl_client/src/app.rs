@@ -178,6 +178,7 @@ impl AppFeed {
             log.input_stamped(input, stamped);
         }
         self.bugs.seen(input);
+        self.telemetry.input(input);
         let mut summarize = false;
         if let Input::Update(update) = input {
             self.searching = matches!(update.view.status, Status::Thinking);
@@ -243,7 +244,9 @@ impl Feed for AppFeed {
         self.run.adapter.clone_from(&opened.adapter);
         let log = FrameLog::create(&self.log_dir, &self.run)
             .map_err(|error| format!("the frame log could not be written: {error}"));
-        if let (Ok(log), Some(tiered)) = (&log, self.tier.borrow_mut().take()) {
+        let tiered = self.tier.borrow_mut().take();
+        self.telemetry.opened(opened, tiered.as_ref());
+        if let (Ok(log), Some(tiered)) = (&log, tiered) {
             log.tier(tiered);
         }
         *self.log.borrow_mut() = Some(log);
@@ -275,6 +278,7 @@ impl Feed for AppFeed {
     }
 
     fn after(&mut self, client: &mut Client, ticked: &Ticked) {
+        self.telemetry.frame(client.tier(), ticked);
         self.bugs.after(client);
         for sound in client.sounds() {
             if let Some(audio) = &self.audio {
@@ -427,7 +431,7 @@ impl Feed for AppFeed {
 
     fn exiting(&mut self) {
         timing::exiting(self);
-        self.telemetry.flush();
+        self.telemetry.exiting();
     }
 
     fn ended(&self) -> bool {

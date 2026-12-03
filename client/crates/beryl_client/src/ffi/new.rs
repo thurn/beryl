@@ -185,6 +185,7 @@ unsafe fn read_config(config: *const BerylConfig) -> Option<BerylConfig> {
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn beryl_client_new(config: *const BerylConfig) -> *mut BerylClient {
+    crate::app::telemetry::process_started();
     shielded(std::ptr::null_mut(), || {
         // SAFETY: the host's config, as documented.
         let Some(config) = (unsafe { read_config(config) }) else {

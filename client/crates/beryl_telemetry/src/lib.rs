@@ -17,6 +17,7 @@ pub mod clock;
 pub mod consent;
 pub mod constants;
 pub mod crash;
+pub mod event;
 pub mod facts;
 pub mod identity;
 pub mod journal;
@@ -26,6 +27,7 @@ pub mod state;
 pub mod uploader;
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -37,6 +39,8 @@ use crate::consent::LiveConsent;
 pub use crate::constants::Urls;
 use crate::constants::{BATCH_EVENTS, BATCH_INTERVAL, FIRST_DELAY, MAX_DELAY};
 pub use crate::crash::{CrashReports, Reporter};
+pub use crate::event::{Event, FIRST_HOUR_TENTHS};
+pub use crate::facts::Facts;
 pub use crate::identity::InstallId;
 pub use crate::journal::{Journal, Level};
 pub use crate::receipt::{Receipt, receipts};
@@ -86,6 +90,10 @@ struct Inner {
     /// The install id, while either switch is on.
     install_id: Mutex<Option<InstallId>>,
     urls: Urls,
+    /// The common properties every event carries.
+    facts: Mutex<Facts>,
+    /// Tenths of a minute of matches played on this install, for the first-hour rule.
+    match_tenths: AtomicU64,
     clock: Arc<dyn Clock>,
     senders: Senders,
     journal: Journal,
@@ -131,12 +139,15 @@ impl Telemetry {
     /// [`Telemetry::start`], with a clock, senders or caps of the caller's own.
     #[must_use]
     pub fn start_with(data: PathBuf, consent: Consent, urls: Urls, options: Options) -> Self {
+        let match_tenths = State::load(&data).match_tenths;
         let inner = Arc::new(Inner {
             spool: Spool::new(&data, options.caps).with_journal(Arc::clone(&options.journal)),
             data,
             consent: LiveConsent::new(consent),
             install_id: Mutex::new(None),
             urls,
+            facts: Mutex::new(Facts::machine()),
+            match_tenths: AtomicU64::new(match_tenths),
             clock: options.clock,
             senders: options.senders,
             journal: options.journal,
@@ -195,6 +206,47 @@ impl Telemetry {
     #[must_use]
     pub fn status(&self) -> Status {
         lock(&self.inner.signal).status.clone()
+    }
+
+    /// Changes the common properties that later events carry, such as the tier or the input
+    /// kind.
+    pub fn update_facts(&self, change: impl FnOnce(&mut Facts)) {
+        change(&mut lock(&self.inner.facts));
+    }
+
+    /// The tenths of a minute of matches played on this install, read from [`State`] at start.
+    #[must_use]
+    pub fn match_tenths(&self) -> u64 {
+        self.inner.match_tenths.load(Ordering::Acquire)
+    }
+
+    /// Replaces the count of tenths of a minute of matches that the first-hour rule reads.
+    /// Whoever counts the minutes also saves them in [`State`].
+    pub fn set_match_tenths(&self, tenths: u64) {
+        self.inner.match_tenths.store(tenths, Ordering::Release);
+    }
+
+    /// Queues `event` with the common properties, the install id as its `distinct_id`, and the
+    /// properties that tell `PostHog` to store no IP address and look up no location. Nothing
+    /// happens while gameplay logs are off, when analytics has no destination, when there is no
+    /// install id, or after the first hour of matches for an event that is not
+    /// [`Event::always_sent`].
+    pub fn record(&self, event: &Event) {
+        if !event.always_sent() && self.match_tenths() >= FIRST_HOUR_TENTHS {
+            return;
+        }
+        let Some(install_id) = self.install_id() else {
+            return;
+        };
+        let mut properties = lock(&self.inner.facts).properties();
+        properties.extend(event.properties());
+        properties.insert("$ip".to_owned(), Value::Null);
+        properties.insert("$geoip_disable".to_owned(), Value::Bool(true));
+        self.record_analytics(json!({
+            "event": event.name(),
+            "distinct_id": install_id.as_str(),
+            "properties": properties,
+        }));
     }
 
     /// Queues one `PostHog` event, a JSON object with `event`, `distinct_id` and `properties`.

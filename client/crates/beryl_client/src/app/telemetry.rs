@@ -8,37 +8,81 @@
 //! reports have a destination. Its panic hook runs before the journal's, which `main` and, on a
 //! phone, `log_errors_in` install earlier, and then calls it.
 //!
+//! It also sends the events of the app's start: `app_started` after the first frame shown,
+//! `consent_answered` when the Analytics prompt is answered "Yes", `tier_chosen` from the
+//! startup measurement, and `tier_changed` when the rate rule or the player changes the tier or
+//! the frame rate. Whether the last run ended cleanly is told by a marker file,
+//! `<data>/telemetry/running` ([`marker`]): it is made at start and removed when the app exits
+//! or a phone's app is suspended, so finding it at start means the run before was ended some
+//! other way. The marker is kept only while gameplay logs are on, so that a run with both
+//! switches off writes nothing.
+//!
 //! A run nobody plays (`--agent`, `--replay`, `--table`, `--fixture`, a phone's stand-in game
 //! or a replayed recording) starts none, so it writes and sends nothing.
 
-use std::path::PathBuf;
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, OnceLock};
+use std::time::Instant;
 
 use app_client::command::Request;
 use app_client::settings::Settings;
 use app_client::{Client, Input};
+use beryl_host::rate::Step;
+use beryl_host::{Opened, Ticked};
 use beryl_telemetry::constants::EXIT_FLUSH;
 use beryl_telemetry::crash::JOURNAL_RECORDS;
 use beryl_telemetry::facts::Facts;
-use beryl_telemetry::{Consent, CrashReports, Reporter, Telemetry, Urls};
+use beryl_telemetry::{Consent, CrashReports, Event, Reporter, Telemetry, Urls};
+use kit_ui::input::{Input as DeviceInput, Lifecycle, PointerKind, Tier};
 
 use crate::options::Options;
+use crate::tier::Tiered;
 
-/// The update channel crash reports name as their environment. The release pipeline sets
-/// `BERYL_CHANNEL`; a build made any other way is `development`.
+/// The update channel crash reports name as their environment and analytics events carry. The
+/// release pipeline sets `BERYL_CHANNEL`; a build made any other way is `development`.
 const CHANNEL: &str = match option_env!("BERYL_CHANNEL") {
     Some(channel) => channel,
     None => "development",
 };
 
-/// The run's telemetry and crash reporter, or neither, the consent last applied to it, and
-/// whether the client has been told that it has a destination.
+/// When the process started, as near as the app can tell: the first call of
+/// [`process_started`].
+static PROCESS_STARTED: OnceLock<Instant> = OnceLock::new();
+
+/// When the process started. `main` and the phone library's entry points call it first, so
+/// that `app_started` measures the time to the first frame from there.
+pub fn process_started() -> Instant {
+    *PROCESS_STARTED.get_or_init(Instant::now)
+}
+
+/// The marker file whose presence at start says that the last run did not end cleanly.
+#[must_use]
+pub fn marker(data: &Path) -> PathBuf {
+    data.join("telemetry").join("running")
+}
+
+/// The run's telemetry and crash reporter, or neither, the consent last applied to it, whether
+/// the client has been told that it has a destination, and what the start events need to know.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is a separate fact about the run"
+)]
 pub struct Hooks {
     telemetry: Option<Telemetry>,
     /// Held, never read: panics are reported while it lives.
     _reporter: Option<Reporter>,
     consent: Consent,
     told: bool,
+    /// Whether the run before this one ended cleanly, read at start.
+    last_run_clean: bool,
+    /// Whether `app_started` has been sent.
+    started: bool,
+    /// The tier as of the last frame, once a frame has been drawn.
+    tier: Option<Tier>,
+    /// Whether the host has said memory is low, after which the tier stays Baseline.
+    low_memory: bool,
+    /// The display's refresh rate, once the host has opened.
+    display_hz: f32,
 }
 
 impl Hooks {
@@ -50,6 +94,11 @@ impl Hooks {
             _reporter: None,
             consent: Consent::default(),
             told: false,
+            last_run_clean: true,
+            started: false,
+            tier: None,
+            low_memory: false,
+            display_hz: 0.0,
         }
     }
 
@@ -58,6 +107,7 @@ impl Hooks {
     #[must_use]
     pub fn start(data: PathBuf, settings: Option<&Settings>, urls: Urls) -> Self {
         let consent = settings.map(consent).unwrap_or_default();
+        let last_run_clean = !marker(&data).exists();
         let scrubber = beryl_shell::Scrubber::for_machine(&data);
         let telemetry = Telemetry::start(data, consent, urls);
         let commit = env!("BERYL_COMMIT");
@@ -73,12 +123,22 @@ impl Hooks {
                     .unwrap_or_default()
             }),
         });
-        Self {
+        telemetry.update_facts(|facts| {
+            facts.set_build(commit, CHANNEL);
+            facts.set_input_kind("mouse");
+            if let Some(settings) = settings {
+                facts.set_locale(settings.locale.word());
+            }
+        });
+        let hooks = Self {
             telemetry: Some(telemetry),
             _reporter: reporter,
             consent,
-            told: false,
-        }
+            last_run_clean,
+            ..Self::off()
+        };
+        hooks.mark_running(consent.gameplay_logs);
+        hooks
     }
 
     /// The desktop run's telemetry, over the installed app's data folder, where the settings
@@ -116,6 +176,12 @@ impl Hooks {
         self.telemetry.as_ref()
     }
 
+    /// Whether the run before this one ended cleanly, as `app_started` reports it.
+    #[must_use]
+    pub fn last_run_clean(&self) -> bool {
+        self.last_run_clean
+    }
+
     /// Tells `client`, once, that this run's telemetry has somewhere to send to, which lets it
     /// ask the Analytics question. A run with no telemetry, or one whose build has no
     /// destinations, says nothing, and the client never asks.
@@ -134,15 +200,121 @@ impl Hooks {
     }
 
     /// A request the client made: settings saved with a switch or the Analytics answer changed
-    /// apply the new consent.
+    /// apply the new consent, and an answer of "Yes" sends `consent_answered`.
     pub fn request(&mut self, request: &Request) {
         let (Some(telemetry), Request::SaveSettings(settings)) = (&self.telemetry, request) else {
             return;
         };
+        telemetry.update_facts(|facts| facts.set_locale(settings.locale.word()));
         let consent = consent(settings);
         if consent != self.consent {
+            let answered_yes = !self.consent.asked && consent.asked && consent.gameplay_logs;
             self.consent = consent;
             telemetry.set_consent(consent);
+            self.mark_running(consent.gameplay_logs);
+            if answered_yes {
+                telemetry.record(&Event::ConsentAnswered);
+            }
+        }
+    }
+
+    /// Notes what an input says about the run: the kind of device the player last used, the
+    /// display's size, low memory, and a phone's suspension, after which the system may end the
+    /// app without a word, so that the run counts as ended cleanly until it resumes.
+    pub fn input(&mut self, input: &Input) {
+        let Some(telemetry) = &self.telemetry else {
+            return;
+        };
+        let Input::Device(device) = input else {
+            return;
+        };
+        let kind = match device {
+            DeviceInput::Pointer(pointer) => Some(match pointer.kind {
+                PointerKind::Touch => "touch",
+                PointerKind::Mouse | PointerKind::Pen => "mouse",
+            }),
+            DeviceInput::Key(_) => Some("keyboard"),
+            _ => None,
+        };
+        if let Some(kind) = kind {
+            telemetry.update_facts(|facts| facts.set_input_kind(kind));
+        }
+        match device {
+            DeviceInput::Surface { size, scale, .. } => {
+                let (width, height) = (size.width * scale, size.height * scale);
+                let hz = self.display_hz;
+                telemetry.update_facts(|facts| {
+                    facts.set_display(width.round() as u32, height.round() as u32, *scale, hz);
+                });
+            }
+            DeviceInput::Lifecycle(Lifecycle::LowMemory) => self.low_memory = true,
+            DeviceInput::Lifecycle(Lifecycle::Suspended) => self.mark_running(false),
+            DeviceInput::Lifecycle(Lifecycle::Resumed) => {
+                self.mark_running(self.consent.gameplay_logs);
+            }
+            _ => {}
+        }
+    }
+
+    /// The host opened: notes the display's rate and the graphics adapter, and sends
+    /// `tier_chosen` when the startup measurement chose the tier.
+    pub fn opened(&mut self, opened: &Opened, tiered: Option<&Tiered>) {
+        self.display_hz = opened.display_hz;
+        let Some(telemetry) = &self.telemetry else {
+            return;
+        };
+        telemetry.update_facts(|facts| {
+            facts.adapter_name = Some(opened.adapter.clone());
+            if let Some(display) = &mut facts.display {
+                display.hz = opened.display_hz;
+            }
+            if let Some(tiered) = tiered {
+                facts.set_tier(&tiered.tier);
+            }
+        });
+        if let Some(tiered) = tiered {
+            telemetry.record(&Event::TierChosen {
+                setting: tiered.setting.clone(),
+                median_ms: tiered.median_ms,
+                slowest_ms: tiered.slowest_ms,
+                tier: tiered.tier.clone(),
+            });
+        }
+    }
+
+    /// A frame was drawn in `tier`: sends `app_started` after the first frame shown, and
+    /// `tier_changed` when the tier or the rate changed since the frame before.
+    pub fn frame(&mut self, tier: Tier, ticked: &Ticked) {
+        let Some(telemetry) = &self.telemetry else {
+            return;
+        };
+        if !self.started && ticked.shown.is_some() {
+            self.started = true;
+            let ms = process_started().elapsed().as_millis();
+            telemetry.record(&Event::AppStarted {
+                first_frame_ms: u64::try_from(ms).unwrap_or(u64::MAX),
+                last_run_clean: self.last_run_clean,
+            });
+        }
+        if let Some(was) = self.tier.replace(tier)
+            && was != tier
+        {
+            let reason = if ticked.step == Some(Step::Baseline) {
+                "rate_rule"
+            } else if self.low_memory {
+                "low_memory"
+            } else {
+                "setting"
+            };
+            telemetry.update_facts(|facts| facts.set_tier(tier_word(tier)));
+            telemetry.record(&changed(tier_word(was), tier_word(tier), reason));
+        }
+        if let Some(Step::Rate(hz)) = ticked.step {
+            let (from, to) = (
+                format!("{}hz", ticked.hz.round()),
+                format!("{}hz", hz.round()),
+            );
+            telemetry.record(&changed(&from, &to, "rate_rule"));
         }
     }
 
@@ -152,6 +324,50 @@ impl Hooks {
         if let Some(telemetry) = &self.telemetry {
             telemetry.flush(EXIT_FLUSH);
         }
+    }
+
+    /// The app is about to exit: sends what waits and removes the marker, since this run ended
+    /// cleanly.
+    pub fn exiting(&self) {
+        self.flush();
+        self.mark_running(false);
+    }
+
+    /// Makes the marker file when `running`, and removes it otherwise.
+    fn mark_running(&self, running: bool) {
+        let Some(telemetry) = &self.telemetry else {
+            return;
+        };
+        let file = marker(telemetry.data());
+        let result = if running {
+            file.parent()
+                .map_or(Ok(()), std::fs::create_dir_all)
+                .and_then(|()| std::fs::write(&file, b""))
+        } else {
+            match std::fs::remove_file(&file) {
+                Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error),
+                _ => Ok(()),
+            }
+        };
+        if let Err(error) = result {
+            eprintln!("beryl: the telemetry marker could not be changed: {error}");
+        }
+    }
+}
+
+/// The word the frame log and the events use for `tier`.
+fn tier_word(tier: Tier) -> &'static str {
+    match tier {
+        Tier::Baseline => "baseline",
+        Tier::Enhanced => "enhanced",
+    }
+}
+
+fn changed(from: &str, to: &str, reason: &str) -> Event {
+    Event::TierChanged {
+        from: from.to_owned(),
+        to: to.to_owned(),
+        reason: reason.to_owned(),
     }
 }
 
