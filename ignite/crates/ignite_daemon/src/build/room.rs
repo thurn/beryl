@@ -13,7 +13,7 @@ use ignite_core::protocol::host::ExpressBuildStage;
 use ignite_core::traits::{BuildResult, Error, Result};
 
 use super::flight::{FlightGuard, STOP_RECHECK};
-use super::{BuildManager, NOT_STARTED, Plan};
+use super::{BuildManager, NOT_STARTED, Plan, Request};
 use crate::trees::{
     BuildSlot, CommandOwner, SharedCommandLock, Trees, ceiling_bytes, command_lock, volume_space,
 };
@@ -99,12 +99,14 @@ impl BuildManager {
                     &plan.request.tree,
                     &plan.product.outputs,
                     Some(flight.command_owner()),
+                    Some(&plan.request),
                     stopped,
                 )
                 .map(Some),
             _ if self.room.is_some() => self
                 .wait_for_room(
                     &plan.request.tree,
+                    Some(&plan.request),
                     || {
                         (
                             plan.path.clone(),
@@ -126,6 +128,7 @@ impl BuildManager {
         tree: &TreeId,
         outputs: &[String],
         owner: Option<CommandOwner>,
+        own: Option<&Request>,
         stopped: &dyn Fn() -> bool,
     ) -> Result<PreparedBuild> {
         let slot = Self::wait_for_slot(trees, tree, outputs, stopped)?;
@@ -133,6 +136,7 @@ impl BuildManager {
         trees.prepare_build(tree, ceiling_bytes(&settings), stopped)?;
         self.wait_for_room(
             tree,
+            own,
             || {
                 let (root, settings) = trees.build_volume();
                 (root, ceiling_bytes(&settings) / 2)
@@ -196,7 +200,7 @@ impl BuildManager {
                         .as_ref()
                         .is_some_and(|activity| activity.cancelled())
                 };
-                let _slot = self.prepare_compiled(&trees, &tree, &[], None, &cancelled)?;
+                let _slot = self.prepare_compiled(&trees, &tree, &[], None, None, &cancelled)?;
                 if cancelled() {
                     return Err(Error::Conflict(format!(
                         "the express build in {tree} was stopped"
@@ -214,9 +218,16 @@ impl BuildManager {
         Ok(())
     }
 
+    /// Waits while the tree volume has less than half the tree ceiling free, so that a build
+    /// does not start and then fail with `ENOSPC` partway through. Space comes back only when
+    /// another build ends or cleans its tree under the ceiling, so the wait lasts only while some
+    /// other build is running. A build alone on its machine starts at once: in a cloud container,
+    /// the one tree's outputs sit under the ceiling and nothing else builds, so waiting there
+    /// would never end. `own` is the waiting build's request, which is already in flight.
     fn wait_for_room(
         &self,
         tree: &TreeId,
+        own: Option<&Request>,
         volume: impl Fn() -> (std::path::PathBuf, u64),
         stopped: &dyn Fn() -> bool,
     ) -> Result<()> {
@@ -227,6 +238,15 @@ impl BuildManager {
             let Some(free) = probe.available(&root).filter(|free| *free < minimum) else {
                 return Ok(());
             };
+            if !self.others_building(own) {
+                eprintln!(
+                    "ignite: {tree} builds with {} GB free, under half the tree ceiling ({} GB), \
+                     because no other build on this machine could free space",
+                    free / BYTES_PER_GB,
+                    minimum / BYTES_PER_GB
+                );
+                return Ok(());
+            }
             if waiting.is_none() {
                 let reason = format!(
                     "{DISK_WAIT} {} GB free, under half the tree ceiling ({} GB)",
@@ -247,6 +267,16 @@ impl BuildManager {
                 paused += STOP_RECHECK;
             }
         }
+    }
+}
+
+impl BuildManager {
+    /// Whether a build other than `own` is running on this machine.
+    fn others_building(&self, own: Option<&Request>) -> bool {
+        super::lock(&self.state)
+            .flights
+            .keys()
+            .any(|(request, _)| Some(request) != own)
     }
 }
 
