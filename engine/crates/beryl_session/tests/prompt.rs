@@ -237,6 +237,7 @@ fn x() -> Worked {
                 values: vec![0, 1, 2, 3],
                 value: 2,
                 detail: Some(Msg::literal("{2}{U}")),
+                symbols: Vec::new(),
             },
         ),
         "number x: Choose X\n\

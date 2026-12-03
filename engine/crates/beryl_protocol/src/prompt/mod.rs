@@ -12,7 +12,7 @@ pub use crate::protocol::ObjectId;
 /// What a prompt's pick is for, which [`PromptView::purpose`] names, and its [`Shape`].
 pub use beryl_card::{Purpose, Shape};
 pub use view::{
-    ButtonId, ButtonKind, Click, ClickReply, ClickRequest, Lies, ManaSelection, Marked, ModeOption,
-    ModeSelection, Pair, PartName, Pile, PlaceName, PromptButton, PromptView, ShapeBody, Share,
-    TapPreview, WayCaption, WayDisplay, Words, shape_name,
+    ButtonId, ButtonKind, Click, ClickReply, ClickRequest, CostSymbol, Lies, ManaSelection, Marked,
+    ModeOption, ModeSelection, Pair, PartName, Phyrexian, Pile, PlaceName, PromptButton,
+    PromptView, ShapeBody, Share, TapPreview, WayCaption, WayDisplay, Words, shape_name,
 };

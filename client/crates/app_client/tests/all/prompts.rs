@@ -11,7 +11,8 @@ use beryl_card_records::{TokenMakers, card_records_among};
 use beryl_messages::Msg;
 use beryl_protocol::GameUpdate;
 use beryl_protocol::prompt::{
-    ButtonId, Click, ClickRequest, PromptButton, PromptView, Purpose, ShapeBody,
+    ButtonId, Click, ClickRequest, CostSymbol, Phyrexian, PromptButton, PromptView, Purpose,
+    ShapeBody,
 };
 use beryl_protocol::protocol::{
     Candidate, CandidateView, DecisionView, Kind, ObjectId, PassTo, SessionId, Side, Status, Step,
@@ -362,6 +363,7 @@ fn a_numbers_steps_send_the_values_beside_it() {
             values: vec![0, 1, 2, 4],
             value: 2,
             detail: Some(Msg::literal("{2}{U}")),
+            symbols: Vec::new(),
         },
     );
     let mut client = client();
@@ -393,6 +395,7 @@ fn a_number_at_its_highest_value_cannot_step_up() {
             values: vec![0, 1],
             value: 1,
             detail: None,
+            symbols: Vec::new(),
         },
     );
     let mut client = client();
@@ -402,6 +405,43 @@ fn a_number_at_its_highest_value_cannot_step_up() {
     assert!(frame.resolved[more].state.has(StateBits::DISABLED));
     let at = centre(frame, more);
     assert_eq!(press(&mut client, at), None);
+}
+
+/// "Select Cost" draws each Phyrexian symbol of the cost as a button: a press on one sends
+/// its index in the cost, and one the player cannot switch is disabled and sends nothing.
+#[test]
+fn a_phyrexian_symbol_is_a_button_that_sends_its_place_in_the_cost() {
+    let mut builder = ViewBuilder::sample();
+    builder.script(ScriptBuilder::reset().build());
+    let symbol = |symbol: &str, phyrexian: Option<(bool, bool)>| CostSymbol {
+        symbol: symbol.to_owned(),
+        phyrexian: phyrexian.map(|(life, enabled)| Phyrexian { life, enabled }),
+    };
+    let cost = prompt(
+        Purpose::PhyrexianCost,
+        "Select Cost",
+        vec![button(ButtonId::Confirm, "Done", true, true)],
+        ShapeBody::Number {
+            values: vec![0, 1],
+            value: 1,
+            detail: None,
+            symbols: vec![
+                symbol("{1}", None),
+                symbol("{B/P}", Some((true, true))),
+                symbol("{B/P}", Some((false, false))),
+            ],
+        },
+    );
+    let mut client = client();
+    client.handle(deciding(&builder, cost, Vec::new()));
+    let frame = client.frame(0);
+    find(frame, Role::Text, "{1}");
+    let first = find(frame, Role::Button, "Phyrexian symbol 1");
+    let second = find(frame, Role::Button, "Phyrexian symbol 2");
+    assert!(frame.resolved[second].state.has(StateBits::DISABLED));
+    let (first, second) = (centre(frame, first), centre(frame, second));
+    assert_eq!(press(&mut client, first), Some(Click::Entry { index: 1 }));
+    assert_eq!(press(&mut client, second), None);
 }
 
 #[test]

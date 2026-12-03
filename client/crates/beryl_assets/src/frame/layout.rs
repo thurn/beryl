@@ -235,8 +235,10 @@ pub(crate) struct SetText {
 }
 
 /// The mana symbols' code points in the Mana font, which `ui/src/components/Mana.tsx` uses too.
+/// A Phyrexian symbol ("P", or "B/P" of a color) is the font's Phyrexian glyph.
 fn mana_code(symbol: &str) -> Option<char> {
     let code = match symbol {
+        "P" | "W/P" | "U/P" | "B/P" | "R/P" | "G/P" => 0xe618,
         "W" => 0xe600,
         "U" => 0xe601,
         "B" => 0xe602,
@@ -259,7 +261,8 @@ pub(crate) const LOYALTY_SHIELD: char = '\u{e628}';
 /// A mana symbol's disc, as `mana-symbols.css` colors it: the color's own, or the generic
 /// stone for numbers and the other symbols.
 fn disc_color(symbol: &str) -> [u8; 3] {
-    match symbol {
+    // A Phyrexian symbol of a color is on that color's disc.
+    match symbol.strip_suffix("/P").unwrap_or(symbol) {
         "W" => [0xf6, 0xf2, 0xc8],
         "U" => [0xc4, 0xec, 0xfb],
         "B" => [0xb3, 0xa8, 0xa3],

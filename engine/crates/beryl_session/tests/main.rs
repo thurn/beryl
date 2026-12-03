@@ -54,6 +54,7 @@ mod opening_hand;
 mod own_turn;
 mod paid_costs;
 mod payments;
+mod phyrexian_cost;
 mod picks;
 mod preview;
 mod printings;

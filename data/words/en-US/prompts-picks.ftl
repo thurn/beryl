@@ -221,6 +221,11 @@ prompt-search =
     .title = Search for { $what }.
     .unnamed = Search for a card.
 
+# Arena: tovCPHl-gOM 40:24.0 ("Exile" over one fan of the cards searched, with "Done" alone:
+# Surgical Extraction's search of a graveyard, a hand and a library).
+prompt-search-exile =
+    .title = Exile
+
 # Arena: gIhJjyoJ0_M 20:07.0, iRr-GeSF0lI 25:17.5, yvNZVakbnrQ 21:53.5 ("Untap up to two
 # lands."). The one asker untaps lands.
 prompt-untap =

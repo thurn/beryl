@@ -286,6 +286,14 @@ impl Holes<'_> {
                 subtitle: Msg::prompt_take_by_type_subtitle(),
                 ..Said::picks(Msg::prompt_take_by_type_title(most)).declining()
             },
+            // A search that exiles what it finds is one browser headed "Exile", answered by
+            // "Done" whatever is picked (`tovCPHl-gOM 40:24.0`).
+            Purpose::Search if matches!(to, Place::Exile) => Said {
+                confirm: Msg::prompt_done(),
+                counted: Msg::prompt_done(),
+                decline: Msg::prompt_done(),
+                ..Said::picks(Msg::prompt_search_exile_title())
+            },
             Purpose::Search => Said::picks(named(
                 what,
                 |what| Msg::prompt_search_title(what),

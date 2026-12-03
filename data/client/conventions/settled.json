@@ -388,6 +388,16 @@
       "recording": "doomsday/keeps-five-cards-from-library-and-graveyard-and-exiles-the-rest-0",
       "at": "prompt:1",
       "shows": "button \"Your Library\""
+    },
+    "Phyrexian mana": {
+      "recording": "dismember/paid-with-mana-0",
+      "at": "prompt:1",
+      "shows": "button \"Phyrexian symbol 1\""
+    },
+    "A search of three zones that exiles": {
+      "recording": "surgical-extraction/exiles-the-cards-in-all-three-zones-ask-3",
+      "at": "prompt:1",
+      "shows": "text \"Exile\""
     }
   }
 }

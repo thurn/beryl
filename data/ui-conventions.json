@@ -788,6 +788,24 @@
     },
     {
       "kind": "settled",
+      "name": "A search of three zones that exiles",
+      "rule": "A search of a player's graveyard, hand and library whose cards are exiled, as Surgical Extraction's, opens one browser headed \"Exile\": every card it can find, from all the zones searched, lies in one fan sorted by name, with no zone tabs. \"Done\" answers with the cards picked, any number, none included. The other player sees only the cards that leave for exile.",
+      "arena": {
+        "does": "Surgical Extraction, cast at instant speed on the opponent's turn, opens a browser headed \"Exile\" over the shaded table about 13 s after the cast, once the spell resolves. About nine cards fan in the middle with a slider under them, and one \"Done\" button sits under the fan. There are no tabs. The recordings hold only this one instance, so how the zones are told apart and whether the fan holds only the cards that can be chosen is not seen.",
+        "evidence": [
+          {
+            "recording": "tovCPHl-gOM",
+            "time": "40:24.0"
+          },
+          {
+            "recording": "tovCPHl-gOM",
+            "time": "40:28.0"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "A shuffle",
       "rule": "When a library is shuffled, a dark swirling puff of dust rises over the library pile for about 0.7 s.",
       "arena": {
@@ -1757,6 +1775,28 @@
           {
             "recording": "3sEoP_s4DQE",
             "time": "24:49.6"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
+      "name": "Phyrexian mana",
+      "rule": "A cost with Phyrexian symbols draws each as the Phyrexian symbol on its color's disc wherever a cost is drawn: the card, the stack card and the payment. Casting such a spell first opens \"Select Cost\" over \"Φ represents a cost of 2 life.\", with the cost drawn symbol by symbol: a symbol only mana pays is drawn as itself, and each Phyrexian symbol is a button showing its color's symbol while it is paid with mana and the Phyrexian symbol while it is paid with 2 life. A press switches that symbol. A symbol whose switch would leave a cost the player cannot pay, such as more life than they have, cannot be pressed. \"Done\" answers with how many are paid with life, and \"Cancel\" takes the cast back. The target comes next, then the payment of the mana left, and the life is lost as the cost is paid.",
+      "arena": {
+        "does": "Dismember's cast opens a full-screen \"Select Cost\" browser over \"Φ represents a cost of 2 life.\" about 1 s after the card reaches the stack. The cost row sits in the middle: the generic \"1\", then each Phyrexian symbol as its color's symbol with a small up arrow above it and a down arrow below. Clicking an arrow flips that one symbol to Φ. \"Done\" (orange) and \"Cancel\" (blue) sit under the row, and \"View Battlefield\" at the upper right. After \"Done\" comes \"Target a creature.\", and the life total drops by 2 for each symbol paid with life, with a red \"2\" beside it each time.",
+        "evidence": [
+          {
+            "recording": "g_Oit-lEcs4",
+            "time": "10:48.0"
+          },
+          {
+            "recording": "g_Oit-lEcs4",
+            "time": "10:49.0"
+          },
+          {
+            "recording": "g_Oit-lEcs4",
+            "time": "10:52.5"
           }
         ]
       }

@@ -278,7 +278,20 @@ pub(crate) fn zones_instruction<L: Layout>(
     zones::look_at(game, searcher, hidden);
     let limit = count.min(candidates.count());
     let min = if filter == Filter::Any { limit } else { 0 };
-    let prompt = Prompt::new(Purpose::Search).most(u16::try_from(count).unwrap_or(u16::MAX));
+    // The prompt says where the cards found go where that is exile, which a UI words as its
+    // own browser (Arena's "Exile").
+    let place = match found {
+        Found::Exile => prompt::Place::Exile,
+        Found::ToHand
+        | Found::RevealToHand
+        | Found::OntoBattlefield
+        | Found::OntoBattlefieldTapped
+        | Found::IntoGraveyard
+        | Found::OnTopAfterShuffle => prompt::Place::None,
+    };
+    let prompt = Prompt::new(Purpose::Search)
+        .most(u16::try_from(count).unwrap_or(u16::MAX))
+        .places(place, prompt::Place::None);
     let cards = resolution.described_by(filter, |resolution| {
         choices::pick_up_to(game, resolution, searcher, candidates, min, limit, prompt)
     })?;

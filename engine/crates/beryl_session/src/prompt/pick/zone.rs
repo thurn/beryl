@@ -3,7 +3,8 @@
 //! viewer's own hand is picked where it lies. None answers by a click: each has a button that
 //! confirms what is picked, and one that declines where the prompt may answer with nothing.
 //! A search of cards that lie in two zones, a library and a graveyard, shows one zone at a time
-//! behind a tab for each (`tabs.rs`).
+//! behind a tab for each (`tabs.rs`); a search that exiles what it finds, of any zones, lays
+//! them all out in one tray.
 
 use std::collections::VecDeque;
 
@@ -79,7 +80,7 @@ impl Objects {
             Opens::Instead(_) => table.record.most.min(all),
             _ => table.record.most.max(1).min(all),
         };
-        let searched = lies.zone == ZoneName::Library && table.record.count == 0;
+        let searched = searches(table, purpose, lies, &offered);
         let own_hand = lies
             == Lies {
                 player: Side::You,
@@ -98,8 +99,13 @@ impl Objects {
         } else {
             cards.clone()
         };
-        // A search whose cards lie in two zones shows one at a time, behind a tab for each.
-        let tabs = searched.then(|| Tabs::zones(table, &tray)).flatten();
+        // A search whose cards lie in two zones shows one at a time, behind a tab for each,
+        // except one that exiles what it finds: Arena's "Exile" fans the cards of all the zones
+        // searched together (`tovCPHl-gOM 40:24.0`).
+        let exiles = purpose == Purpose::Search && table.record.places[0] == Place::Exile;
+        let tabs = (searched && !exiles)
+            .then(|| Tabs::zones(table, &tray))
+            .flatten();
         let optional_hand_exile = own_hand
             && purpose == Purpose::Look
             && table.record.places[0] == Place::Exile
@@ -223,4 +229,21 @@ impl Pile {
         }
         asked
     }
+}
+
+/// Whether a choice for `purpose` of the cards that lie as `lies` searches: a whole library, or
+/// several zones, such as a graveyard, a hand and a library, where some card of `offered`,
+/// those the open decision on `table` offers, lies elsewhere than as `lies`. A search of several
+/// zones lays out what it can find in all of them, as a search of a library does.
+fn searches<L: Layout>(
+    table: &Table<'_, L>,
+    purpose: Purpose,
+    lies: Lies,
+    offered: &[ObjectId],
+) -> bool {
+    let elsewhere = |slot: &ObjectId| {
+        (table.object(*slot)).is_some_and(|o| o.zone != lies.zone || o.owner != lies.player)
+    };
+    let several = purpose == Purpose::Search && offered.iter().any(elsewhere);
+    (lies.zone == ZoneName::Library || several) && table.record.count == 0
 }

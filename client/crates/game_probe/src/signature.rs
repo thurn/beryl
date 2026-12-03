@@ -272,6 +272,25 @@ impl Measure {
         ])
     }
 
+    /// A number's body: how many values it offers, what the value means, and how many symbols
+    /// its cost is drawn as, where it is drawn symbol by symbol.
+    fn number_body(&mut self, body: &ShapeBody) -> Value {
+        let ShapeBody::Number {
+            values,
+            detail,
+            symbols,
+            ..
+        } = body
+        else {
+            return Value::Null;
+        };
+        json!([
+            values.len(),
+            (detail.as_ref()).map(|words| self.words.prompt(&self.english.format(words))),
+            symbols.len()
+        ])
+    }
+
     fn prompt_body(&mut self, body: &ShapeBody) -> Value {
         match body {
             ShapeBody::Pick {
@@ -304,10 +323,7 @@ impl Measure {
                     .collect::<Vec<_>>()
             ),
             ShapeBody::YesNo { about, places } => json!([about.len(), places]),
-            ShapeBody::Number { values, detail, .. } => json!([
-                values.len(),
-                (detail.as_ref()).map(|words| self.words.prompt(&self.english.format(words)))
-            ]),
+            ShapeBody::Number { .. } => self.number_body(body),
             ShapeBody::Mode {
                 about,
                 displays,

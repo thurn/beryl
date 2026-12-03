@@ -1,8 +1,8 @@
 use crate::hud::HudIn;
-use beryl_protocol::prompt::{Click, PromptView, ShapeBody};
+use beryl_protocol::prompt::{Click, CostSymbol, PromptView, ShapeBody};
 use kit_base::tokens::{color, size, space, type_style};
 use kit_text::text::TypeStyle;
-use kit_ui::element::{Align, Element, column, row, text};
+use kit_ui::element::{Align, Element, Justify, column, row, text};
 use kit_ui::widgets::{button, icon_button, icons};
 
 use super::Number;
@@ -11,16 +11,21 @@ pub(super) use crate::prompts::feature::bar_only as view;
 
 /// A number's value, with what it means, between the step to the value below it and the step
 /// to the value above it, as the web's `Stepper` draws it, and about how large it is drawn. A
-/// step with no value to go to cannot be pressed. Nothing for any other prompt.
+/// step with no value to go to cannot be pressed. A number drawn as a cost's symbols is
+/// drawn as [`cost_row`]. Nothing for any other prompt.
 pub(in crate::prompts) fn stepper(prompt: &PromptView, input: &HudIn) -> Option<Controls> {
     let ShapeBody::Number {
         values,
         value,
         detail,
+        symbols,
     } = &prompt.body
     else {
         return None;
     };
+    if !symbols.is_empty() {
+        return Some(cost_row(symbols));
+    }
     let detail = detail.as_ref().map(|detail| input.words.format(detail));
     let at = values.iter().position(|n| n == value);
     let below = at.and_then(|at| at.checked_sub(1)).map(|at| values[at]);
@@ -116,4 +121,49 @@ fn stepper_size(
         f32::from(steps) * (size::ICON_BUTTON + space::S) + shown.0,
         size::ICON_BUTTON.max(shown.1),
     )
+}
+
+/// A cost symbol by symbol, as Arena's "Select Cost" draws it (`g_Oit-lEcs4 10:46`): a symbol
+/// only mana pays is drawn as itself, and a Phyrexian symbol is a button that shows how it is
+/// paid now, its color's symbol for mana or the Phyrexian symbol for 2 life, and switches it
+/// when pressed. A symbol that cannot switch cannot be pressed.
+fn cost_row(symbols: &[CostSymbol]) -> Controls {
+    let mut phyrexian = 0;
+    let element = row()
+        .name("cost")
+        .gap(space::S)
+        .align_items(Align::Center)
+        .justify_content(Justify::Center)
+        .children(symbols.iter().enumerate().map(|(i, symbol)| {
+            let Some(paid) = symbol.phyrexian else {
+                return text(&symbol.symbol).style(type_style::TITLE);
+            };
+            phyrexian += 1;
+            let shown = if paid.life {
+                "{P}".to_owned()
+            } else {
+                symbol.symbol.replace("/P}", "}")
+            };
+            let mut element = button(&shown)
+                .name(&format!("Phyrexian symbol {phyrexian}"))
+                .width(size::ICON_BUTTON)
+                .height(size::ICON_BUTTON)
+                .selected(paid.life)
+                .enabled(paid.enabled);
+            element.style.text = type_style::TITLE;
+            element.style.min_width = Some(size::ICON_BUTTON);
+            element.style.padding = [0.0; 4];
+            match u16::try_from(i) {
+                Ok(index) if paid.enabled => {
+                    element.on_press(Number::message(Click::Entry { index }))
+                }
+                _ => element,
+            }
+        }));
+    #[expect(clippy::cast_precision_loss, reason = "a cost has a few symbols")]
+    let width = symbols.len() as f32 * (size::ICON_BUTTON + space::S);
+    Controls {
+        element,
+        size: (width, size::ICON_BUTTON),
+    }
 }

@@ -1,11 +1,12 @@
 //! Picks from a graveyard: a target from either player's graveyard, a look at the player's
 //! own graveyard that may return a card the filter describes, and a search of a library and a
-//! graveyard together, one zone shown at a time.
+//! graveyard together, one zone shown at a time, and a search of a graveyard, a hand and a
+//! library that exiles what it finds, all in one tray.
 
 use crate::common::english;
 use beryl_cards::names::{
     COUNTERSPELL, DOOMSDAY, ELITE_SPELLBINDER, ISLAND, OVERLORD_OF_THE_BALEMURK, PLAINS, REANIMATE,
-    SNAPCASTER_MAGE, SWAMP, TUNDRA,
+    SNAPCASTER_MAGE, SURGICAL_EXTRACTION, SWAMP, TUNDRA,
 };
 use beryl_engine::TurnStep;
 use beryl_scenario::{P0, P1, Scenario};
@@ -257,4 +258,59 @@ fn a_search_of_library_and_graveyard_shows_one_zone_at_a_time() {
     );
     play.press(ButtonId::Confirm);
     assert!(!play.decision().prompt.is(Purpose::Search));
+}
+
+/// Surgical Extraction on the opponent's Snapcaster Mage in their graveyard, with another in
+/// each of their hand and library.
+const EXTRACTION: Scenario = Scenario::new("surgical extraction")
+    .at(3, P0, TurnStep::PrecombatMain)
+    .hand(P0, &[SURGICAL_EXTRACTION])
+    .battlefield(P0, &[SWAMP])
+    .graveyard(P1, &[SNAPCASTER_MAGE])
+    .hand(P1, &[SNAPCASTER_MAGE])
+    .library(P1, &[SNAPCASTER_MAGE, ISLAND, ISLAND]);
+
+/// A search of three zones that exiles what it finds is Arena's one "Exile" browser
+/// (`tovCPHl-gOM 40:24.0`): the copies in the graveyard, the hand and the library all lie in
+/// its tray, with no tabs, and "Done" answers with any number picked, none included.
+#[test]
+fn a_search_that_exiles_lays_out_every_zone_in_one_tray() {
+    let mut play = Play::scenario(&EXTRACTION);
+    play.choose(|candidate| matches!(candidate, Candidate::Cast { .. }));
+    while !play.decision().prompt.is(Purpose::Search) {
+        play.choose(|candidate| {
+            matches!(
+                candidate,
+                Candidate::Number { n: 0 } | Candidate::Pass | Candidate::Object { .. }
+            )
+        });
+    }
+    let prompt = &play.decision().prompt;
+    assert_eq!(english(&prompt.title), "Exile");
+    assert!(zone_tabs(prompt).is_empty());
+    let ShapeBody::Pick { tray, .. } = &prompt.body else {
+        panic!("expected a pick");
+    };
+    let mut copies = [ZoneName::Graveyard, ZoneName::Hand, ZoneName::Library]
+        .into_iter()
+        .flat_map(|zone| play.named(SNAPCASTER_MAGE, zone, Side::Opponent))
+        .collect::<Vec<_>>();
+    let mut tray = tray.clone();
+    copies.sort();
+    tray.sort();
+    assert_eq!(tray, copies);
+    let labels: Vec<String> = (prompt.buttons.iter())
+        .filter(|button| matches!(button.id, ButtonId::Confirm | ButtonId::Decline))
+        .map(|button| english(&button.label))
+        .collect();
+    assert!(labels.iter().all(|label| label == "Done"), "{labels:?}");
+    for slot in copies {
+        play.on(slot);
+    }
+    play.press(ButtonId::Confirm);
+    assert_eq!(
+        play.named(SNAPCASTER_MAGE, ZoneName::Exile, Side::Opponent)
+            .len(),
+        3
+    );
 }

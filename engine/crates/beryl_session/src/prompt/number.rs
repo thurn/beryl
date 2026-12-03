@@ -1,6 +1,6 @@
 //! The number shape: one of the numbers offered, set and then confirmed.
 //!
-//! Its one purpose is the value of X
+//! Its first purpose is the value of X
 //! ([CR 601.2b](https://yawgatog.com/resources/magic-rules/#R6012b): "If the spell has a
 //! variable cost that will be paid as it's being cast (such as an {X} in its mana cost; see
 //! rule 107.3), the player announces the value of that variable"). The prompt opens at the
@@ -9,15 +9,25 @@
 //! mana cost or alternative cost (as determined in rule 601.2b), plus all additional costs and
 //! cost increases, and minus all cost reductions"), with what the engine's default payment of
 //! it would tap marked. Its answer continues the cast it is announced for.
+//!
+//! Its second is how many of a cost's Phyrexian symbols are paid with 2 life
+//! ([CR 107.4f](https://yawgatog.com/resources/magic-rules/#R1074f): "A Phyrexian mana symbol
+//! represents a cost that can be paid either with one mana of its color or by paying 2 life").
+//! As Arena's "Select Cost" draws it (`g_Oit-lEcs4 10:46`), the prompt shows the cost symbol
+//! by symbol, and a click on a Phyrexian symbol switches it between mana and life; the value
+//! is how many are paid with life, and a symbol switches only to a value the decision offers.
 
-use beryl_engine::card::Purpose;
+use beryl_engine::card::{Prompt, Purpose};
 use beryl_messages::Msg;
 
+use super::held::labelled;
 use super::held::{Clicked, Run, Step};
 use super::wording::X_VALUE;
-use super::{ButtonId, ButtonKind, Click, Marked, PromptButton, PromptView, ShapeBody};
-use crate::protocol::ObjectId;
+use super::{
+    ButtonId, ButtonKind, Click, CostSymbol, Marked, Phyrexian, PromptButton, PromptView, ShapeBody,
+};
 use crate::protocol::{Candidate, DecisionView};
+use crate::protocol::{ObjectId, mana_text};
 use crate::script::{Mark, Subject};
 
 /// The state of a prompt of the number shape.
@@ -29,6 +39,11 @@ pub(crate) struct Number {
     /// The one set, by its place among `values`.
     at: usize,
     confirm: Msg,
+    /// The button that takes back the cast the number is announced for, where it may be.
+    cancel: Option<Msg>,
+    /// For the Phyrexian symbols of a cost: the cost symbol by symbol, each with whether it
+    /// is paid with life (always false for a symbol that is not Phyrexian). Empty otherwise.
+    symbols: Vec<(String, bool)>,
 }
 
 /// A number the decision offers.
@@ -44,8 +59,12 @@ struct Value {
 }
 
 impl Number {
-    /// The state the number prompt for `purpose` of `decision` opens in.
-    pub(crate) fn open(purpose: Purpose, decision: &DecisionView) -> Option<Number> {
+    /// The state the number prompt of `record`, for `purpose` of `decision`, opens in.
+    pub(crate) fn open(
+        purpose: Purpose,
+        decision: &DecisionView,
+        record: &Prompt,
+    ) -> Option<Number> {
         let mut values: Vec<Value> = (decision.candidates.iter().enumerate())
             .filter_map(|(i, candidate)| {
                 let Candidate::Number { n } = candidate.option else {
@@ -61,12 +80,47 @@ impl Number {
             })
             .collect();
         values.sort_by_key(|value| value.n);
-        (!values.is_empty()).then(|| Number {
+        let phyrexian = purpose == Purpose::PhyrexianCost;
+        let mut number = (!values.is_empty()).then(|| Number {
             purpose,
             values,
             at: 0,
             confirm: decision.prompt.words.confirm.clone(),
-        })
+            cancel: (phyrexian && decision.cancellable)
+                .then(|| decision.prompt.words.cancel.clone()),
+            symbols: if phyrexian {
+                cost_symbols(&mana_text(record.cost))
+            } else {
+                Vec::new()
+            },
+        })?;
+        number.pay_first_with_life(number.values[0].n);
+        Some(number)
+    }
+
+    /// Pays the first `n` Phyrexian symbols with life and the rest with mana.
+    fn pay_first_with_life(&mut self, n: u8) {
+        let mut left = n;
+        for (symbol, life) in &mut self.symbols {
+            *life = is_phyrexian(symbol) && left > 0;
+            left -= u8::from(*life);
+        }
+    }
+
+    /// The place among `values` of the value that switching the symbol at `index` of the
+    /// cost leaves, if that symbol is Phyrexian and the decision offers the value.
+    fn switched(&self, index: usize) -> Option<usize> {
+        let (symbol, life) = self.symbols.get(index)?;
+        if !is_phyrexian(symbol) {
+            return None;
+        }
+        let n = self.values[self.at].n;
+        let to = if *life {
+            n.checked_sub(1)?
+        } else {
+            n.checked_add(1)?
+        };
+        self.values.iter().position(|value| value.n == to)
     }
 
     pub(crate) fn click(&mut self, click: Click) -> Clicked {
@@ -75,11 +129,21 @@ impl Number {
                 match self.values.iter().position(|value| value.n == n) {
                     Some(at) if at != self.at => {
                         self.at = at;
+                        self.pay_first_with_life(n);
                         Clicked::Changed
                     }
                     _ => Clicked::Same,
                 }
             }
+            Click::Entry { index } => match self.switched(usize::from(index)) {
+                Some(at) => {
+                    self.at = at;
+                    let life = &mut self.symbols[usize::from(index)].1;
+                    *life = !*life;
+                    Clicked::Changed
+                }
+                None => Clicked::Same,
+            },
             Click::Button {
                 button: ButtonId::Confirm,
             } => {
@@ -103,23 +167,51 @@ impl Number {
                 mark: Mark::Suggested,
             })
             .collect();
-        // The button says the value it answers with under its label.
+        // The button says the value it answers with under its label, except under "Select
+        // Cost", whose symbols say it, as Arena's "Done" there has no caption.
         view.buttons = vec![PromptButton {
             id: ButtonId::Confirm,
             label: self.confirm.clone(),
-            caption: if self.purpose == Purpose::CombatDamage {
-                Msg::literal(value.n.to_string())
-            } else {
-                Msg::literal(X_VALUE.text.replace("{n}", &value.n.to_string()))
+            caption: match self.purpose {
+                Purpose::CombatDamage => Msg::literal(value.n.to_string()),
+                Purpose::PhyrexianCost => Msg::default(),
+                _ => Msg::literal(X_VALUE.text.replace("{n}", &value.n.to_string())),
             },
             enabled: true,
             primary: true,
             kind: ButtonKind::Other,
         }];
+        if let Some(cancel) = &self.cancel {
+            view.buttons
+                .push(labelled(ButtonId::Cancel, cancel.clone(), true, false));
+        }
         view.body = ShapeBody::Number {
             values: self.values.iter().map(|value| value.n).collect(),
             value: value.n,
             detail: value.detail.clone().map(Msg::Literal),
+            symbols: (self.symbols.iter().enumerate())
+                .map(|(i, (symbol, life))| CostSymbol {
+                    symbol: symbol.clone(),
+                    phyrexian: is_phyrexian(symbol).then(|| Phyrexian {
+                        life: *life,
+                        enabled: self.switched(i).is_some(),
+                    }),
+                })
+                .collect(),
         };
     }
+}
+
+/// The symbols of `cost`, written as Oracle text writes costs ("{1}{B/P}{B/P}"), each paid
+/// with mana for now.
+fn cost_symbols(cost: &str) -> Vec<(String, bool)> {
+    (cost.split_inclusive('}'))
+        .filter(|symbol| symbol.starts_with('{'))
+        .map(|symbol| (symbol.to_owned(), false))
+        .collect()
+}
+
+/// Whether `symbol`, such as "{B/P}", is a Phyrexian symbol.
+fn is_phyrexian(symbol: &str) -> bool {
+    symbol.ends_with("/P}")
 }

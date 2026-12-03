@@ -47,7 +47,9 @@ use std::fmt::{self, Display, Formatter, Write as _};
 
 use beryl_messages::{Arg, Msg};
 
-use super::{ButtonId, Marked, ObjectId, Pile, PromptButton, PromptView, ShapeBody, shape_name};
+use super::{
+    ButtonId, CostSymbol, Marked, ObjectId, Pile, PromptButton, PromptView, ShapeBody, shape_name,
+};
 use crate::protocol::Side;
 use crate::script::{Mark, Subject, wire};
 
@@ -226,17 +228,7 @@ impl Display for ShapeBody {
                     writeln!(f, "about{}", cards(about))
                 }
             }
-            ShapeBody::Number {
-                values,
-                value,
-                detail,
-            } => {
-                write!(f, "number {value} of{}", Each(values.iter()))?;
-                if let Some(detail) = detail {
-                    write!(f, " ({})", MsgText(detail))?;
-                }
-                f.write_str("\n")
-            }
+            ShapeBody::Number { .. } => number(f, self),
             ShapeBody::Catalog {
                 entries, chosen, ..
             } => {
@@ -286,6 +278,45 @@ impl Display for ShapeBody {
             }
             ShapeBody::Candidates => Ok(()),
         }
+    }
+}
+
+/// A number's body: its value among the values offered, what the value means, and its cost
+/// symbol by symbol where it is drawn so.
+fn number(f: &mut Formatter<'_>, body: &ShapeBody) -> fmt::Result {
+    let ShapeBody::Number {
+        values,
+        value,
+        detail,
+        symbols,
+    } = body
+    else {
+        return Ok(());
+    };
+    write!(f, "number {value} of{}", Each(values.iter()))?;
+    if let Some(detail) = detail {
+        write!(f, " ({})", MsgText(detail))?;
+    }
+    if !symbols.is_empty() {
+        write!(f, " cost{}", Each(symbols.iter()))?;
+    }
+    f.write_str("\n")
+}
+
+/// A symbol of a cost drawn symbol by symbol: a Phyrexian symbol paid with life is marked
+/// "=life", and one a click may not switch "!".
+impl Display for CostSymbol {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.symbol)?;
+        if let Some(phyrexian) = self.phyrexian {
+            if phyrexian.life {
+                f.write_str("=life")?;
+            }
+            if !phyrexian.enabled {
+                f.write_str("!")?;
+            }
+        }
+        Ok(())
     }
 }
 

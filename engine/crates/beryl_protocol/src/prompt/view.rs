@@ -337,6 +337,12 @@ pub enum ShapeBody {
         value: u8,
         /// What the value means, where it means more than itself: the total cost an X makes.
         detail: Option<Msg>,
+        /// For a cost whose Phyrexian symbols are each paid with mana or with 2 life, where the
+        /// value is how many are paid with life: the cost symbol by symbol, in the order it is
+        /// written, so the UI draws each Phyrexian symbol as a switch. A click on one is
+        /// [`Click::Entry`] with its index here. Empty for any other number.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        symbols: Vec<CostSymbol>,
     },
     /// One of a few answers, each a button.
     Mode {
@@ -514,6 +520,32 @@ impl PlaceName {
     }
 }
 
+/// One symbol of a cost drawn symbol by symbol ([`ShapeBody::Number`]'s `symbols`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CostSymbol {
+    /// The symbol as Oracle text writes it: "{1}", "{B}", "{B/P}".
+    pub symbol: String,
+    /// For a Phyrexian symbol: how it is paid now, and whether a click may switch it. None for
+    /// a symbol that only mana pays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phyrexian: Option<Phyrexian>,
+}
+
+/// How one Phyrexian symbol of a cost is paid
+/// ([CR 107.4f](https://yawgatog.com/resources/magic-rules/#R1074f)): "A Phyrexian mana
+/// symbol represents a cost that can be paid either with one mana of its color or by paying 2
+/// life."
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Phyrexian {
+    /// With 2 life rather than with mana.
+    pub life: bool,
+    /// A click switches it: false where the other way would leave a cost the player cannot
+    /// pay, such as 2 more life than they have.
+    pub enabled: bool,
+}
+
 /// What a click on an open prompt names. The UI sends what was clicked and decides nothing:
 /// whether the click picks, unpicks, aims or does nothing is the session's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -529,7 +561,8 @@ pub enum Click {
     /// A number: the value of a number prompt, or with `on` that recipient's share of a
     /// division.
     Number { n: u8, on: Option<Subject> },
-    /// An entry of a catalog, by index.
+    /// An entry of a catalog, or a symbol of a number prompt's cost ([`ShapeBody::Number`]'s
+    /// `symbols`), by index.
     Entry { index: u16 },
 }
 

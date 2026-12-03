@@ -380,6 +380,7 @@ mod milestone_three {
                 values: vec![0, 1],
                 value: 0,
                 detail: None,
+                symbols: Vec::new(),
             },
             ShapeBody::Mode {
                 about: Vec::new(),

@@ -20,10 +20,12 @@ pub fn icon(name: &str) -> InlineIcon<'_> {
     }
 }
 
-/// The Mana font's character for `symbol`, if the font supplies a glyph.
+/// The Mana font's character for `symbol`, if the font supplies a glyph. A Phyrexian symbol
+/// ("P", or "B/P" of a color) is the font's Phyrexian glyph, as its `ms-p` class draws it.
 #[must_use]
 fn code(symbol: &str) -> Option<char> {
     let point = match symbol {
+        "P" | "W/P" | "U/P" | "B/P" | "R/P" | "G/P" => 0xe618,
         "W" => 0xe600,
         "U" => 0xe601,
         "B" => 0xe602,
@@ -44,7 +46,8 @@ fn code(symbol: &str) -> Option<char> {
 /// the generic color for a number or any other symbol, as `ManaSymbol` picks its class.
 #[must_use]
 fn colors(symbol: &str) -> ([u8; 4], [u8; 4]) {
-    match symbol {
+    // A Phyrexian symbol of a color is on that color's disc.
+    match symbol.strip_suffix("/P").unwrap_or(symbol) {
         "W" => (symbol::W, symbol::INK),
         "U" => (symbol::U, symbol::U_INK),
         "B" => (symbol::B, symbol::INK),
@@ -65,5 +68,7 @@ mod tests {
         assert_eq!(code("15"), Some('\u{e614}'));
         assert_eq!(code("16"), None);
         assert_eq!(code("W/U"), None);
+        assert_eq!(code("B/P"), Some('\u{e618}'));
+        assert_eq!(code("P"), Some('\u{e618}'));
     }
 }

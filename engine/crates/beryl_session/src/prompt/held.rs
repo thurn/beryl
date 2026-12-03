@@ -116,13 +116,13 @@ impl Held {
                 Shaped::Mode(Mode::open(purpose, decision))
             }
             Shape::Pick if purpose == Purpose::CombatDamage && record.part == Part::Count => {
-                Shaped::Number(Number::open(purpose, decision)?)
+                Shaped::Number(Number::open(purpose, decision, &record)?)
             }
             Shape::Pick => Shaped::Pick(Pick::open(&table, purpose, decision)?),
             Shape::Order => Shaped::Order(Order::open(&table, decision)?),
             Shape::Split => Shaped::Split(Split::open(&table, decision)?),
             Shape::YesNo => Shaped::YesNo(YesNo::open(&table, purpose, decision)?),
-            Shape::Number => Shaped::Number(Number::open(purpose, decision)?),
+            Shape::Number => Shaped::Number(Number::open(purpose, decision, &record)?),
             Shape::Mode => Shaped::Mode(Mode::open(purpose, decision)),
             Shape::Catalog => Shaped::Catalog(Catalog::open(&table, decision)?),
             Shape::Divide => Shaped::Divide(Divide::open(&table, purpose, decision)?),

@@ -319,6 +319,18 @@ restore the old behavior.
   it found arrive (GMOLhMTuijg 6:15.0, GMOLhMTuijg 6:26.0, IT6nwh6HtYk 16:49.0,
   IT6nwh6HtYk 17:39.2, FHDdnadkX70 39:38.0, SswBO8aOOgc 51:32.5, gIhJjyoJ0_M
   28:12.0, mO8wiR8IHXU 38:48.5).
+- **A search of three zones that exiles.** A search of a player's graveyard,
+  hand and library whose cards are exiled, as Surgical Extraction's, opens one
+  browser headed "Exile": every card it can find, from all the zones searched,
+  lies in one fan sorted by name, with no zone tabs. "Done" answers with the
+  cards picked, any number, none included. The other player sees only the cards
+  that leave for exile. Surgical Extraction, cast at instant speed on the
+  opponent's turn, opens a browser headed "Exile" over the shaded table about 13
+  s after the cast, once the spell resolves. About nine cards fan in the middle
+  with a slider under them, and one "Done" button sits under the fan. There are
+  no tabs. The recordings hold only this one instance, so how the zones are told
+  apart and whether the fan holds only the cards that can be chosen is not seen
+  (tovCPHl-gOM 40:24.0, tovCPHl-gOM 40:28.0).
 - **A shuffle.** When a library is shuffled, a dark swirling puff of dust rises
   over the library pile for about 0.7 s. A dark smoky dust puff with pale specks
   expands over the library pile for about 0.7 s (XQi0k3X_Zu0 17:14.0,
@@ -668,6 +680,26 @@ restore the old behavior.
   s; the spell then goes to its graveyard. The row closes up after the permanent
   is gone (RwKoGGUmw2k 27:36.4, bJQDi6NIrZA 51:46, TbrYIs2juCw 30:37,
   5UHzpVvUkfI 58:17.0, 3sEoP_s4DQE 24:49.6).
+- **Phyrexian mana.** A cost with Phyrexian symbols draws each as the Phyrexian
+  symbol on its color's disc wherever a cost is drawn: the card, the stack card
+  and the payment. Casting such a spell first opens "Select Cost" over "Φ
+  represents a cost of 2 life.", with the cost drawn symbol by symbol: a symbol
+  only mana pays is drawn as itself, and each Phyrexian symbol is a button
+  showing its color's symbol while it is paid with mana and the Phyrexian symbol
+  while it is paid with 2 life. A press switches that symbol. A symbol whose
+  switch would leave a cost the player cannot pay, such as more life than they
+  have, cannot be pressed. "Done" answers with how many are paid with life, and
+  "Cancel" takes the cast back. The target comes next, then the payment of the
+  mana left, and the life is lost as the cost is paid. Dismember's cast opens a
+  full-screen "Select Cost" browser over "Φ represents a cost of 2 life." about
+  1 s after the card reaches the stack. The cost row sits in the middle: the
+  generic "1", then each Phyrexian symbol as its color's symbol with a small up
+  arrow above it and a down arrow below. Clicking an arrow flips that one symbol
+  to Φ. "Done" (orange) and "Cancel" (blue) sit under the row, and "View
+  Battlefield" at the upper right. After "Done" comes "Target a creature.", and
+  the life total drops by 2 for each symbol paid with life, with a red "2"
+  beside it each time (g_Oit-lEcs4 10:48.0, g_Oit-lEcs4 10:49.0, g_Oit-lEcs4
+  10:52.5).
 - **Stun counters.** A stun counter is a grey disc down the permanent's right
   edge, named "Stun Counter" in the inspector. A tapped permanent with a stun
   counter also wears the lock in its top corner, the manual table's mark for a
