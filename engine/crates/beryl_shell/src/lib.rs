@@ -2,15 +2,18 @@
 //! they keep one set of data: the profile an instance runs as ([`Profile`]), the folders it
 //! keeps its data, logs and bug reports in ([`Dirs`]), the game sessions that save replays and
 //! the games ledger there ([`sessions`]), resuming the newest unfinished game
-//! ([`resume_latest`]), and finding and zipping a saved bug report ([`reports`]). A game saved
+//! ([`resume_latest`]), finding and zipping a saved bug report ([`reports`]), and removing the
+//! player's paths and names from any text before it leaves the machine ([`Scrubber`]). A game saved
 //! by either app resumes in the other. Nothing here names a Tauri or windowing type.
 
 mod dirs;
 mod profile;
 pub mod reports;
+mod scrub;
 
 pub use dirs::{Dirs, desktop_base, desktop_logs};
 pub use profile::{InvalidName, Profile};
+pub use scrub::Scrubber;
 
 use beryl_engine::CardTable;
 use beryl_session::{GameUpdate, SessionId, Sessions};

@@ -12,6 +12,14 @@ beryl_engine = { path = "../beryl_engine" }
 beryl_session = { path = "../beryl_session" }
 serde_json = "1.0.154"
 
+[target.'cfg(unix)'.dependencies]
+# Reads the host name for `scrub`, in place of shelling out to `hostname`.
+libc = "0.2.191"
+
+[target.'cfg(windows)'.dependencies]
+# Reads the host name for `scrub`, in place of shelling out to `hostname`.
+windows-sys = { version = "0.61.2", features = ["Win32_System_SystemInformation"] }
+
 [dev-dependencies]
 # Every shared dependency with the whole workspace's features, so that a build of this
 # package's tests alone builds what the whole workspace's does (beryl_workspace_hack).
