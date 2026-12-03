@@ -243,6 +243,51 @@ pub enum PadButton {
     RightStick,
 }
 
+impl PadButton {
+    /// Every button, in the order `kit_base::data::input::BUTTONS` lists their names.
+    pub const ALL: [Self; 16] = [
+        Self::South,
+        Self::East,
+        Self::West,
+        Self::North,
+        Self::LeftShoulder,
+        Self::RightShoulder,
+        Self::LeftTrigger,
+        Self::RightTrigger,
+        Self::Start,
+        Self::Select,
+        Self::DPadUp,
+        Self::DPadDown,
+        Self::DPadLeft,
+        Self::DPadRight,
+        Self::LeftStick,
+        Self::RightStick,
+    ];
+
+    /// The name a binding gives the button, by its position: `south`, `left_shoulder` and so on.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::South => "south",
+            Self::East => "east",
+            Self::West => "west",
+            Self::North => "north",
+            Self::LeftShoulder => "left_shoulder",
+            Self::RightShoulder => "right_shoulder",
+            Self::LeftTrigger => "left_trigger",
+            Self::RightTrigger => "right_trigger",
+            Self::Start => "start",
+            Self::Select => "select",
+            Self::DPadUp => "dpad_up",
+            Self::DPadDown => "dpad_down",
+            Self::DPadLeft => "dpad_left",
+            Self::DPadRight => "dpad_right",
+            Self::LeftStick => "left_stick",
+            Self::RightStick => "right_stick",
+        }
+    }
+}
+
 /// A direction from the d-pad or the left stick.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PadMove {

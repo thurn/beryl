@@ -292,27 +292,9 @@ pub fn nav_action(name: &str) -> Option<Nav> {
 #[must_use]
 pub fn pad_button(name: &str) -> Option<PadButton> {
     let lower = name.to_ascii_lowercase();
-    [
-        ("south", PadButton::South),
-        ("east", PadButton::East),
-        ("west", PadButton::West),
-        ("north", PadButton::North),
-        ("left_shoulder", PadButton::LeftShoulder),
-        ("right_shoulder", PadButton::RightShoulder),
-        ("left_trigger", PadButton::LeftTrigger),
-        ("right_trigger", PadButton::RightTrigger),
-        ("start", PadButton::Start),
-        ("select", PadButton::Select),
-        ("dpad_up", PadButton::DPadUp),
-        ("dpad_down", PadButton::DPadDown),
-        ("dpad_left", PadButton::DPadLeft),
-        ("dpad_right", PadButton::DPadRight),
-        ("left_stick", PadButton::LeftStick),
-        ("right_stick", PadButton::RightStick),
-    ]
-    .into_iter()
-    .find(|(word, _)| *word == lower)
-    .map(|(_, button)| button)
+    PadButton::ALL
+        .into_iter()
+        .find(|button| button.name() == lower)
 }
 
 /// The point `<x>,<y>` that `text` writes, in logical points, if it writes one rather than a

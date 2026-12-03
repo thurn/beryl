@@ -193,9 +193,14 @@ fn priority_button_shortcuts_leave_the_game_alone_while_settings_are_open() {
     }
 }
 
+/// Return presses the focused control, and Space the orange button whatever is focused, so
+/// that Space passes priority as it does in Arena.
 #[test]
 fn priority_button_shortcuts_press_the_focused_control() {
-    for code in [KeyCode::Space, KeyCode::Enter] {
+    for (code, pressed) in [
+        (KeyCode::Space, ButtonId::Decline),
+        (KeyCode::Enter, ButtonId::PassOn),
+    ] {
         let mut client = client();
         let input = prompt(
             Purpose::Priority,
@@ -219,11 +224,9 @@ fn priority_button_shortcuts_press_the_focused_control() {
             Some(SessionCommand::Click(ClickRequest {
                 decision: decision(),
                 revision: 2,
-                click: Click::Button {
-                    button: ButtonId::PassOn,
-                },
+                click: Click::Button { button: pressed },
             })),
-            "{code:?} presses the focused pass-on button"
+            "{code:?} presses {pressed:?}"
         );
     }
 }

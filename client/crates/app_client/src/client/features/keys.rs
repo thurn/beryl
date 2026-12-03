@@ -1,8 +1,10 @@
 //! The keyboard shortcuts of the registered features (docs/beryl-3d-architecture.md, "Toolkit
 //! capabilities"). Each feature declares its shortcuts as data on its registry entry, and this
 //! router sends a key that no focused element took to the feature that declared it. `Client`
-//! matches no chord of its own: the focused element's keys (Tab, Return, the arrows and
-//! Escape) belong to the flat layer, and every other key is one a feature declared.
+//! matches no chord of its own: the keys the bindings make navigation actions go to the
+//! navigation stage first (`client/nav_input.rs`), the focused element's keys (Tab, Return, the
+//! arrows and Escape) then belong to the flat layer, and every other key is one a feature
+//! declared.
 
 use app_screens::screens::bug_report::{self, BugStage};
 use app_screens::screens::{Screen, Sheet, start};
@@ -60,12 +62,17 @@ pub(super) fn bug_report(client: &mut Client, pressed: Pressed) -> Option<KeyRes
 
 /// The game's undo, and the keys that press the prompt's primary (orange) button: Space and
 /// Return, as Space presses it in Arena whatever the prompt asks, whether that is to pass
-/// priority, to submit a choice or to confirm a selection.
+/// priority, to submit a choice or to confirm a selection. The bindings give Space and Return
+/// to the Primary and Confirm navigation actions first (`Client::nav_key`); these rows answer
+/// when no binding does.
 pub(super) const PROMPT_BAR: [Shortcut; 3] = [
     Shortcut::binding("Cmd+Z", "Undo").on_every_screen(),
     Shortcut::binding("Space", "Press the orange button"),
     Shortcut::binding("Return", "Press the orange button"),
 ];
+
+/// The index in `PROMPT_BAR` of Return.
+const RETURN: usize = 2;
 
 pub(super) fn prompt_bar(client: &mut Client, pressed: Pressed) -> Option<KeyResponse<Action>> {
     if !pressed.first || client.features.screen != Screen::Game {
@@ -74,30 +81,50 @@ pub(super) fn prompt_bar(client: &mut Client, pressed: Pressed) -> Option<KeyRes
     if pressed.index == 0 {
         return Some(KeyResponse::Action(Action::new(bar::Message::Undo)));
     }
+    // Return goes to the focused control before it reaches here, and a disabled one keeps it,
+    // so that Return never passes priority behind a control the player chose. Space always
+    // presses the orange button, focused control or not. A scrolling list that holds the
+    // focus after a press on one of its entries is not a control (it has no press), so Return
+    // still presses the orange button there.
     let prompts = &client.features.prompts;
-    if client.features.sheet.is_some() || !client.show.settled() || prompts.waiting_for_reply() {
-        return None;
-    }
-    // Every prompt with an enabled primary button takes the key, not only priority: a
-    // choice's "Submit 1" is the same orange button as "Next" or "Resolve".
-    let prompt = prompts.current()?;
-    // Return already goes to the focused control. Space also presses the focused control
-    // while this shortcut is available, so it cannot pass priority behind that control. A
-    // scrolling list that holds the focus after a press on one of its entries is not a
-    // control (it has no press), so Space still presses the orange button there.
-    if client.layer.focused_control(client.features.layer_open) {
+    let quiet = client.features.sheet.is_none()
+        && client.show.settled()
+        && !prompts.waiting_for_reply()
+        && prompts.current().is_some();
+    if quiet && pressed.index == RETURN && client.layer.focused_control(client.features.layer_open)
+    {
         return client
             .layer
             .focused_press(client.features.layer_open)
             .map(KeyResponse::Action);
     }
-    if prompts.browser_hidden() {
-        return None;
+    client.primary_press().map(KeyResponse::Action)
+}
+
+impl Client {
+    /// The press of the open prompt's primary (orange) button, when the game screen shows it
+    /// enabled with no sheet over it and nothing in motion. Every prompt with an enabled primary
+    /// button has one, not only priority: a choice's "Submit 1" is the same orange button as
+    /// "Next" or "Resolve".
+    pub(in crate::client) fn primary_press(&self) -> Option<Action> {
+        let prompts = &self.features.prompts;
+        if self.features.screen != Screen::Game
+            || self.features.sheet.is_some()
+            || !self.show.settled()
+            || prompts.waiting_for_reply()
+            || prompts.browser_hidden()
+        {
+            return None;
+        }
+        let button = prompts
+            .current()?
+            .buttons
+            .iter()
+            .find(|button| button.primary)?;
+        button
+            .enabled
+            .then(|| Action::new(bar::Message::Button(button.id)))
     }
-    let button = prompt.buttons.iter().find(|button| button.primary)?;
-    button
-        .enabled
-        .then(|| KeyResponse::Action(Action::new(bar::Message::Button(button.id))))
 }
 
 /// The manual table's keys: Escape clears the selection, and the keys of every table command

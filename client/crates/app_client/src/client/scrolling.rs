@@ -134,8 +134,12 @@ impl Client {
         Some((Target::Row(row), view))
     }
 
+    /// Scrolls the scroll area that holds the focus, or the table row last pressed, by a
+    /// scrolling key. Returns whether it scrolled: an area already at its end that way leaves
+    /// the key to what comes after it, such as a move to the nearest focus target.
     pub(super) fn scroll_key(&mut self, key: Key) -> bool {
         let step = self.data().pointer.scroll.key_step_points;
+        let rows = self.rows_scroll();
         let update = self
             .layer
             .scroll_key(key, self.features.layer_open, step)
@@ -144,13 +148,17 @@ impl Client {
                 let row = self
                     .routes
                     .row_focus
-                    .filter(|_| self.layer.focused().is_none() && self.rows_scroll())?;
+                    .filter(|_| self.layer.focused().is_none() && rows)?;
                 let offset = row_viewport(self.show.table(), row)?.key(key, step)?;
                 Some((Target::Row(row), offset))
             });
         let Some((target, offset)) = update else {
             return false;
         };
+        let now = viewport(target, &self.layer, self.show.table(), rows);
+        if now.is_some_and(|view| view.offset == offset) {
+            return false;
+        }
         self.routes.scrolling.cancel();
         self.apply_scroll(target, offset);
         true

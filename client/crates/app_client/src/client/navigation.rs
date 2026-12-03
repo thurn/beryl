@@ -294,24 +294,69 @@ impl Client {
             && !(self.frame.resolved.iter())
                 .any(|element| element.id == focus.id && element.place == focus.place)
         {
-            let primary = (self.features.prompts.current())
-                .and_then(|prompt| prompt.buttons.iter().find(|button| button.primary))
-                .map(|button| button.id);
             let targets = nav.targets(&self.frame, scope);
-            nav.focus = replacement(targets, &focus, |target| {
-                primary.is_some_and(|primary| {
-                    (self.layer.press_of(target.id))
-                        .and_then(|action| action.downcast_ref::<bar::Message>())
-                        .is_some_and(|message| *message == bar::Message::Button(primary))
-                })
-            })
-            .map(|index| Focus::of(&targets[index]));
+            let primary = primary_button(&self.layer, &self.features.prompts);
+            nav.focus =
+                replacement(targets, &focus, primary).map(|index| Focus::of(&targets[index]));
         }
         if nav.focus.map(|focus| (focus.id, focus.place))
             != before.map(|focus| (focus.id, focus.place))
         {
             self.mirror_focus();
         }
+    }
+
+    /// Moves the focus to the target of the latest frame that `pick` chooses from the list of
+    /// targets and the focused one (`kit_scene::focus_search`), and shows the highlight. With
+    /// nothing focused `pick` is given `None`; when it chooses nothing a move key starts the
+    /// focus on the first pressable hand card, else the main action button, if `start`.
+    /// Returns whether the focus is now on something and shown.
+    pub(super) fn focus_by(
+        &mut self,
+        start: bool,
+        pick: impl FnOnce(&[Target], Option<&Target>) -> Option<usize>,
+    ) -> bool {
+        let open = self.features.layer_open;
+        let scope = Scope::of(&self.layer, open);
+        let nav = &mut self.features.navigation;
+        // The list may be from an older frame.
+        nav.listed = None;
+        let focus = nav.focus;
+        let targets = nav.targets(&self.frame, scope);
+        let listed = focus.and_then(|focus| {
+            (targets.iter()).find(|target| target.id == focus.id && target.place == focus.place)
+        });
+        // A focus the list does not hold, such as a control the layer focused by itself, is
+        // moved from where it was drawn.
+        let from = listed.copied().or_else(|| {
+            focus.map(|focus| Target {
+                id: focus.id,
+                place: focus.place,
+                index: u32::MAX,
+                rect: focus.rect,
+                press: focus.press,
+                group: focus.group.unwrap_or(match scope {
+                    Scope::Screen => Group::Edge,
+                    Scope::Within(_) => Group::Sheet,
+                }),
+            })
+        });
+        let mut chosen = pick(targets, from.as_ref());
+        if chosen.is_none() && start && focus.is_none() {
+            let primary = primary_button(&self.layer, &self.features.prompts);
+            let primary = targets
+                .iter()
+                .find(|target| primary(target))
+                .map(|target| target.id);
+            chosen = focus_search::initial(targets, HAND, |_| true, primary);
+        }
+        let Some(index) = chosen else {
+            return false;
+        };
+        nav.focus = Some(Focus::of(&targets[index]));
+        nav.shown = true;
+        self.mirror_focus();
+        true
     }
 
     /// Copies the focus into the flat layer and the table while the highlight shows, and takes
@@ -338,6 +383,27 @@ impl Client {
             self.wake = Wake::Now;
         }
         self.follow_focus();
+    }
+}
+
+/// The table group of the viewer's hand, where a move key starts the focus.
+const HAND: Group = Group::Table(1);
+
+/// Whether a target is the open prompt's main action button: the one whose press is that of
+/// the prompt's primary button.
+fn primary_button<'a>(
+    layer: &'a kit_ui::layout::Layer,
+    prompts: &game_hud::prompts::router::Router,
+) -> impl Fn(&Target) -> bool + 'a {
+    let primary = (prompts.current())
+        .and_then(|prompt| prompt.buttons.iter().find(|button| button.primary))
+        .map(|button| button.id);
+    move |target: &Target| {
+        primary.is_some_and(|primary| {
+            (layer.press_of(target.id))
+                .and_then(|action| action.downcast_ref::<bar::Message>())
+                .is_some_and(|message| *message == bar::Message::Button(primary))
+        })
     }
 }
 

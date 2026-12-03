@@ -275,9 +275,9 @@ fn a_focused_slider_moves_by_5_under_the_arrow_keys_and_is_drawn_held_while_pres
             modifiers: Modifiers::default(),
         }))
     };
-    // At 100 the right key has nowhere to go; the left key takes the level down a step.
-    client.handle(arrow(KeyCode::ArrowRight));
-    assert_eq!(client.next_request(), None);
+    // The left key takes the level down a step. The slider shown here stays at 100, where the
+    // right key has nowhere to go on it: it saves nothing, and goes on to move the focus to
+    // the nearest target, so it is pressed last.
     client.handle(arrow(KeyCode::ArrowLeft));
     assert_eq!(
         client.next_request(),
@@ -286,6 +286,9 @@ fn a_focused_slider_moves_by_5_under_the_arrow_keys_and_is_drawn_held_while_pres
             ..app_client::settings::Settings::default()
         }))
     );
+    while client.next_request().is_some() {}
+    client.handle(arrow(KeyCode::ArrowRight));
+    assert_eq!(client.next_request(), None);
 }
 
 #[derive(Clone, Debug, PartialEq)]

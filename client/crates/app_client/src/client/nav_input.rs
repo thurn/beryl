@@ -1,17 +1,73 @@
-//! Navigation actions and controller events (`Input::Nav` and `Input::Pad`). The client keeps
-//! the last one it was handed, so that a test can see an event a host or the driver gave
-//! reached it. Nothing acts on them yet: the bindings will map controller buttons to navigation
-//! actions, and focus movement will act on those.
+//! Navigation actions: what a key or a controller button means once the player's bindings
+//! (`kit_scene::rebinds::Rebinds`, over the defaults of `data/client/input.json`) have mapped
+//! it, or what a host or test hands over directly (`Input::Nav`). The key router gives a key to
+//! this stage after the open overlays and the edited text field and before the flat layer's
+//! focused control (`Client::focused_key`).
+//!
+//! What wins when two things want the same key:
+//!
+//! - A focused control with its own use for a move key keeps it: a list or menu moves its
+//!   highlight, a slider takes left and right, and the scroll area that holds the focus
+//!   scrolls (`Client::control_key`). Once it is at its end that way, the move goes on to the
+//!   nearest target (`focus_search::nearest`). With nothing focused, the first move focuses the
+//!   first pressable hand card, else the orange button.
+//! - Confirm (Return) presses the focused table object as a click on it does
+//!   (`Client::confirm`) while the focus highlight shows. A focused flat control, or nothing
+//!   shown focused, leaves Return to its meaning before navigation: the focused control's
+//!   press, else the orange button (`features::keys::PROMPT_BAR`).
+//! - Primary (Space) always presses the orange button, whatever is focused.
+//! - Cancel (Escape) closes what is open, in this order: an object picked up by a press goes
+//!   back, the text field being edited (which takes every other key) is left, the enlarged
+//!   card closes, the open sheet or menu closes, the manual table's pending
+//!   selection or command target clears, and then the focus highlight hides. When none of
+//!   those applies, Escape goes on to what it did before.
+//! - Next and previous group (Tab and Shift+Tab) and the numbered groups walk the groups of
+//!   targets on the game screen and the manual table when no sheet or menu is open. Inside a
+//!   sheet or menu, on every other screen, and where all the targets are in one group, Tab
+//!   walks the controls in tree order as before.
+//! - On the manual table, a key one of its table commands is bound to keeps that command, as
+//!   Tab, Shift+Tab and Space are to change the phase, until those commands are rows of the
+//!   input table.
+//!
+//! An action that applies to nothing here leaves its key to the steps after this one.
 
-use kit_ui::input::Input as DeviceInput;
+use app_screens::screens::Screen;
+use game_hud::hud::inspector::Message as InspectorMessage;
+use game_manual::features::table;
+use kit_frame::frame::{Place, Wake};
+use kit_scene::focus_search::{self, Direction};
+use kit_scene::input::KeyResponse;
+use kit_scene::rebinds::Rebinds;
+use kit_scene::targets::Scope;
+use kit_ui::element::{Action, Chord};
+use kit_ui::input::{
+    Input as DeviceInput, Key, KeyCode, KeyPhase, Modifiers, Nav, NavEvent, NavPhase, PadDirection,
+    PadEvent,
+};
 
 use super::Client;
 
 impl Client {
-    /// Takes a navigation action or a controller event.
+    /// Takes a navigation action or a controller event from the host and acts on it. An action
+    /// that applies to nothing on the navigation stage gets the meaning its usual key would
+    /// have: Confirm presses the focused control or the orange button, and the group actions
+    /// walk the open sheet's controls.
     pub(super) fn nav_input(&mut self, event: DeviceInput) {
-        debug_assert!(matches!(event, DeviceInput::Nav(_) | DeviceInput::Pad(_)));
+        let nav = match event {
+            DeviceInput::Nav(NavEvent { action, phase }) => {
+                (phase != NavPhase::Up).then_some(action)
+            }
+            DeviceInput::Pad(pad) => self.pad_action(pad),
+            _ => None,
+        };
         self.features.navigation.carried = Some(event);
+        let Some(nav) = nav else {
+            return;
+        };
+        let response = self.nav_action(nav).or_else(|| self.nav_fallback(nav));
+        if let Some(KeyResponse::Action(action)) = response {
+            self.dispatch(&action);
+        }
     }
 
     /// The last navigation action or controller event the client was handed, if any.
@@ -19,4 +75,238 @@ impl Client {
     pub fn last_nav_input(&self) -> Option<&DeviceInput> {
         self.features.navigation.carried.as_ref()
     }
+
+    /// The navigation stage of the key router: the action the bindings give `key` in the
+    /// current context, acted on. `None` leaves the key to the flat layer and the shortcuts.
+    pub(super) fn nav_key(&mut self, key: Key) -> Option<KeyResponse<Action>> {
+        if key.phase == KeyPhase::Up {
+            return None;
+        }
+        let first = key.phase == KeyPhase::Down;
+        let nav = {
+            let rebinds = self.rebinds();
+            nav_of(rebinds.action_for_key(self.nav_context(), &key, self.mac())?)?
+        };
+        // The manual table's own commands keep their keys, Escape aside, whose order Cancel
+        // keeps.
+        let chord = Chord::of(&key);
+        if nav != Nav::Cancel
+            && self.screen_shown(Screen::Table)
+            && table::shortcut(&self.settings.bindings, chord, self.mac()).is_some()
+        {
+            return None;
+        }
+        // Only a move repeats while its key is held.
+        if !first && !is_move(nav) {
+            return None;
+        }
+        self.nav_action(nav)
+    }
+
+    /// The player's bindings over the defaults of the input table.
+    fn rebinds(&self) -> Rebinds {
+        Rebinds::from_overrides(&self.data().input.actions, self.settings.input.clone())
+    }
+
+    /// The context whose bindings apply now (`kit_base::data::input::CONTEXTS`).
+    fn nav_context(&self) -> &'static str {
+        let open = self.features.layer_open;
+        if self.features.sheet.is_some() || Scope::of(&self.layer, open) != Scope::Screen {
+            return "sheet";
+        }
+        match self.features.screen {
+            Screen::Game => "game",
+            Screen::Table => "manual",
+            _ => "lobby",
+        }
+    }
+
+    /// The navigation action a controller event gives: a direction moves, and a button gives
+    /// the action the bindings put on it.
+    fn pad_action(&self, pad: PadEvent) -> Option<Nav> {
+        match pad {
+            PadEvent::Down(button) => {
+                let rebinds = self.rebinds();
+                nav_of(rebinds.action_for_button(self.nav_context(), button.name())?)
+            }
+            PadEvent::Move(moved) => {
+                (moved.phase != NavPhase::Up).then_some(match moved.direction {
+                    PadDirection::Up => Nav::Up,
+                    PadDirection::Down => Nav::Down,
+                    PadDirection::Left => Nav::Left,
+                    PadDirection::Right => Nav::Right,
+                })
+            }
+            PadEvent::Up(_)
+            | PadEvent::Scroll(_)
+            | PadEvent::Connected
+            | PadEvent::Disconnected => None,
+        }
+    }
+
+    /// Acts on `nav` as the navigation stage does, or returns `None` where it applies to
+    /// nothing.
+    fn nav_action(&mut self, nav: Nav) -> Option<KeyResponse<Action>> {
+        let handled = |done: bool| done.then_some(KeyResponse::Handled);
+        match nav {
+            Nav::Up | Nav::Down | Nav::Left | Nav::Right => {
+                let (code, direction) = match nav {
+                    Nav::Up => (KeyCode::ArrowUp, Direction::Up),
+                    Nav::Down => (KeyCode::ArrowDown, Direction::Down),
+                    Nav::Left => (KeyCode::ArrowLeft, Direction::Left),
+                    _ => (KeyCode::ArrowRight, Direction::Right),
+                };
+                let arrow = Key {
+                    code,
+                    phase: KeyPhase::Down,
+                    modifiers: Modifiers::default(),
+                };
+                if let Some(response) = self.control_key(arrow) {
+                    return Some(response);
+                }
+                self.routes.row_focus = None;
+                handled(self.focus_by(true, |targets, from| {
+                    focus_search::nearest(targets, from, direction)
+                }))
+            }
+            Nav::NextGroup | Nav::PreviousGroup => {
+                let forward = nav == Nav::NextGroup;
+                let walks = self.walks_groups();
+                // With one group of targets, as while table objects are not listed, Tab walks
+                // that group's controls in tree order instead.
+                handled(
+                    walks
+                        && self.focus_by(false, |targets, from| {
+                            let first = targets.first().map(|target| target.group);
+                            (targets.iter().any(|target| Some(target.group) != first))
+                                .then(|| focus_search::next_group(targets, from, forward))
+                                .flatten()
+                        }),
+                )
+            }
+            Nav::Group(number) => {
+                let walks = self.walks_groups();
+                handled(
+                    walks
+                        && self.focus_by(false, |targets, from| {
+                            focus_search::jump_group(targets, from, number)
+                        }),
+                )
+            }
+            Nav::Confirm => {
+                let focus = self.focus().filter(|_| self.focus_shown())?;
+                if focus.place == Place::Layer {
+                    return None;
+                }
+                self.confirm();
+                Some(KeyResponse::Handled)
+            }
+            Nav::Primary => self.primary_press().map(KeyResponse::Action),
+            Nav::Inspect => {
+                if !self.focus_shown() || self.focus().is_none() {
+                    return None;
+                }
+                self.inspect_focused();
+                Some(KeyResponse::Handled)
+            }
+            Nav::Cancel => self.cancel(),
+            // Scrolling the area that holds the focus is not routed here yet: Page Up and Page
+            // Down scroll the focused scroll area through the flat layer, as before.
+            Nav::ScrollUp | Nav::ScrollDown => None,
+        }
+    }
+
+    /// What a controller action that the navigation stage left does, as its usual key would.
+    fn nav_fallback(&mut self, nav: Nav) -> Option<KeyResponse<Action>> {
+        let open = self.features.layer_open;
+        match nav {
+            Nav::Confirm => (self.layer.focused_press(open))
+                .or_else(|| self.primary_press())
+                .map(KeyResponse::Action),
+            Nav::NextGroup | Nav::PreviousGroup => {
+                self.routes.row_focus = None;
+                self.layer.move_focus(nav == Nav::NextGroup, open);
+                Some(KeyResponse::Handled)
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether the group actions walk the groups of targets: on the game screen and the manual
+    /// table, with no sheet or menu open.
+    fn walks_groups(&self) -> bool {
+        (self.screen_shown(Screen::Game) || self.screen_shown(Screen::Table))
+            && self.features.sheet.is_none()
+            && Scope::of(&self.layer, self.features.layer_open) == Scope::Screen
+    }
+
+    /// Cancel: closes the first open thing of the order in the module's documentation, or
+    /// hides the focus highlight; `None` when there is nothing to close or hide. A sheet or
+    /// menu is closed here only when one is open, so that on a screen without one Escape
+    /// keeps its own meaning, such as Back.
+    fn cancel(&mut self) -> Option<KeyResponse<Action>> {
+        if self.put_back() {
+            return Some(KeyResponse::Handled);
+        }
+        // The text field being edited takes every key but this one, which leaves it.
+        if self.layer.edited_id().is_some() {
+            self.layer.focus(None);
+            return Some(KeyResponse::Handled);
+        }
+        if self.features.inspector().pinned_slot().is_some()
+            || self.routes.held_protection.is_some()
+        {
+            self.features.inspect(&InspectorMessage::Pin(None));
+            self.routes.held_protection = None;
+            self.wake = Wake::Now;
+            return Some(KeyResponse::Handled);
+        }
+        let open = self.features.layer_open;
+        if (self.features.sheet.is_some() || Scope::of(&self.layer, open) != Scope::Screen)
+            && let Some(action) = self.layer.close_press(open)
+        {
+            return Some(KeyResponse::Action(action));
+        }
+        if self.table_escape() {
+            return Some(KeyResponse::Handled);
+        }
+        if self.focus_shown() {
+            self.hide_focus();
+            return Some(KeyResponse::Handled);
+        }
+        None
+    }
+
+    /// Puts back an object picked up by a press, as a drag let go of over nowhere does.
+    /// Returns whether one was held. Nothing can be picked up by a press yet, so nothing is.
+    #[expect(
+        clippy::unused_self,
+        reason = "the pick-up mode for presses fills this in"
+    )]
+    const fn put_back(&self) -> bool {
+        false
+    }
+}
+
+/// The navigation action an input table action id names, if it names one.
+fn nav_of(id: &str) -> Option<Nav> {
+    Some(match id {
+        "move_up" => Nav::Up,
+        "move_down" => Nav::Down,
+        "move_left" => Nav::Left,
+        "move_right" => Nav::Right,
+        "confirm" => Nav::Confirm,
+        "cancel" => Nav::Cancel,
+        "inspect" => Nav::Inspect,
+        "primary" => Nav::Primary,
+        "next_group" => Nav::NextGroup,
+        "previous_group" => Nav::PreviousGroup,
+        "scroll_up" => Nav::ScrollUp,
+        "scroll_down" => Nav::ScrollDown,
+        _ => return id.strip_prefix("group_")?.parse().ok().map(Nav::Group),
+    })
+}
+
+const fn is_move(nav: Nav) -> bool {
+    matches!(nav, Nav::Up | Nav::Down | Nav::Left | Nav::Right)
 }

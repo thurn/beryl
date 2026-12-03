@@ -27,7 +27,9 @@ impl Client {
         }
     }
 
-    /// Navigation, scrolling and editing can consume a key without returning an action.
+    /// Navigation, scrolling and editing can consume a key without returning an action. The
+    /// open overlays and the edited text field take a key first, then the navigation action the
+    /// bindings give it (`nav_key`), and then the flat layer's focused control.
     fn focused_key(&mut self, key: Key) -> Option<KeyResponse<Action>> {
         if self.bug_key(key)
             || (self.features.sheet.is_none() && self.table_overlay_key(key))
@@ -36,12 +38,36 @@ impl Client {
         {
             return Some(KeyResponse::Handled);
         }
+        self.nav_key(key).or_else(|| self.layer_key(key))
+    }
+
+    /// The flat layer's keys: Tab walks its controls in tree order, the focused list or menu,
+    /// slider or scroll area takes the arrows (`control_key`), and Return presses the focused
+    /// control.
+    pub(in crate::client) fn layer_key(&mut self, key: Key) -> Option<KeyResponse<Action>> {
         if key.code == KeyCode::Tab {
             self.routes.row_focus = None;
             self.layer
                 .move_focus(!key.modifiers.shift, self.features.layer_open);
             return Some(KeyResponse::Handled);
         }
+        if let Some(response) = self.control_key(key) {
+            return Some(response);
+        }
+        if key.phase == KeyPhase::Down && key.code == KeyCode::Enter {
+            return self
+                .layer
+                .focused_press(self.features.layer_open)
+                .map(KeyResponse::Action);
+        }
+        None
+    }
+
+    /// The use the focused control has for a move or scroll key: the focused list or menu moves
+    /// its highlight (`Layer::navigate`), a slider takes the left and right keys, and the scroll
+    /// area that holds the focus scrolls. A slider or scroll area already at its end in that
+    /// direction leaves the key, so that a move key goes on to the nearest target.
+    pub(in crate::client) fn control_key(&mut self, key: Key) -> Option<KeyResponse<Action>> {
         match self.layer.navigate(&key, self.features.layer_open) {
             Navigation::Press(action) => return Some(KeyResponse::Action(action)),
             Navigation::Moved => return Some(KeyResponse::Handled),
@@ -58,21 +84,9 @@ impl Client {
                 .focused_slider(self.features.layer_open)
                 .is_some()
         {
-            return Some(
-                self.nudge(up)
-                    .map_or(KeyResponse::Handled, KeyResponse::Action),
-            );
+            return self.nudge(up).map(KeyResponse::Action);
         }
-        if self.scroll_key(key) {
-            return Some(KeyResponse::Handled);
-        }
-        if key.phase == KeyPhase::Down && key.code == KeyCode::Enter {
-            return self
-                .layer
-                .focused_press(self.features.layer_open)
-                .map(KeyResponse::Action);
-        }
-        None
+        self.scroll_key(key).then_some(KeyResponse::Handled)
     }
 
     /// Up, Down and Return while a searchable catalog prompt (card name or creature type) is
