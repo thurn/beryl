@@ -4025,12 +4025,12 @@ setup script, can download them.
   (`tools/cloud/r2_put.sh {file} {name}`, resolved against the hub's repository
   checkout). After an upload is stored, and at every upkeep pass for each
   artifact with no marker file `artifacts/.mirrored-<name>`, the hub runs the
-  command in the background, one artifact at a time. Exit 0 writes the marker.
-  A failure is logged and retried at the next pass. Replacing an artifact
-  deletes its marker, and deleting an artifact deletes its marker too. The
-  script stores the artifact in the R2 bucket as parts `<name>.part-00`,
-  `<name>.part-01`, ... of 256 MiB, then an index `<name>.parts` with one line
-  per part, `<part object name> <bytes>`, written last. A reader fetches
+  command in the background, one artifact at a time. Exit 0 writes the marker. A
+  failure is logged and retried at the next pass. Replacing an artifact deletes
+  its marker, and deleting an artifact deletes its marker too. The script stores
+  the artifact in the R2 bucket as parts `<name>.part-00`, `<name>.part-01`, ...
+  of 256 MiB, then an index `<name>.parts` with one line per part,
+  `<part object name> <bytes>`, written last. A reader fetches
   `<url>/<name>.parts`, downloads the parts in parallel and joins them in order;
   a missing index means the artifact is not mirrored. R2's lifecycle rule
   deletes the R2 copies.
