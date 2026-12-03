@@ -26,13 +26,15 @@
 # `counts:rollouts`, and each family's present cost against its ratio there, as
 # `counts:family/<name>` on both platforms. Each verifier uses its own calibrated limits
 # and trend. Missing or incompatible calibration makes the check incomplete.
-# Not on Linux: its instruction counts are calibrated per verifier (`counts:family/<name>`).
+# On Linux it counts on the host with no VM. Cygnus judges against the calibration it made in
+# WSL before it moved to Ubuntu, as a sharer with the same package versions (count-gate.toml).
+# Linux is deferred like cygnus's other Linux families, and Windows because no machine runs it.
 [family.counts]
 kind = "regression"
 adapter = "jsonl"
 machine_relative = true
-platforms = ["macos", "windows"]
-defer_platforms = ["windows"]
+platforms = ["macos", "windows", "linux"]
+defer_platforms = ["windows", "linux"]
 # Only a machine with a calibrated count guest runs these checks, and tip verification runs them
 # for every change to the inputs. A worker therefore needs this family only when its ticket edits
 # the benchmarks, the gate's limits or the counting tools. Without this list, every ticket that

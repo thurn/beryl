@@ -4926,27 +4926,27 @@ stays on the fleet.
 **Which families a container runs.** A container runs every check family whose
 `platforms` include Linux, so a family added later is checked in the cloud
 unless something says why it cannot be. A family that cannot run in a container
-leaves Linux out of its `platforms`, as the native app and phone smoke tests,
-the frame families calibrated per GPU and the count gate do. A family that runs
-on Linux but not in a container goes in `[pool.cloud] skips` with the reason,
-and `ignite manifest lint` refuses a skip with no reason, one that names no
-family, and one for a family that does not run on Linux anyway. A family the
-container does not run is left to tip verification after the landing, so a bug
-it would catch reaches `staging` first: that is why the cloud no longer lists
-the families it runs. For the same reason, dispatch offers the cloud a ticket
-whose files feed families a container does not run, except a regression ticket,
-which must run the family that regressed. The native app's families, which run
-only on macOS and Windows, take every engine file as input, so until 2026-12-02,
-when dispatch asked the cloud to run every family a ticket's files feed, no
-ticket that named an engine file was offered to it. That list held the families
-a research spike happened to run, and it left out the commit subject, Markdown
-and generated-file checks, the card text check and Pyre, all of which run on
-Linux. `defer_platforms = ["linux"]` on a family does not keep it out of a
-container's landing gate: it only means tip verification does not wait for the
-Linux fleet machine, cygnus. The client families that need the client built are
-skipped in the cloud for that reason together with the container's size: their
-Linux results are deferred, and building the client took a container 20 minutes
-and 14 GB of its disk, beside the engine's 17 GB.
+leaves Linux out of its `platforms`, as the native app and phone smoke tests and
+the frame families calibrated per GPU do. A family that runs on Linux but not in
+a container goes in `[pool.cloud] skips` with the reason, and
+`ignite manifest lint` refuses a skip with no reason, one that names no family,
+and one for a family that does not run on Linux anyway. A family the container
+does not run is left to tip verification after the landing, so a bug it would
+catch reaches `staging` first: that is why the cloud no longer lists the
+families it runs. For the same reason, dispatch offers the cloud a ticket whose
+files feed families a container does not run, except a regression ticket, which
+must run the family that regressed. The native app's families, which run only on
+macOS and Windows, take every engine file as input, so until 2026-12-02, when
+dispatch asked the cloud to run every family a ticket's files feed, no ticket
+that named an engine file was offered to it. That list held the families a
+research spike happened to run, and it left out the commit subject, Markdown and
+generated-file checks, the card text check and Pyre, all of which run on Linux.
+`defer_platforms = ["linux"]` on a family does not keep it out of a container's
+landing gate: it only means tip verification does not wait for the Linux fleet
+machine, cygnus. The client families that need the client built are skipped in
+the cloud for that reason together with the container's size: their Linux
+results are deferred, and building the client took a container 20 minutes and 14
+GB of its disk, beside the engine's 17 GB.
 
 **Delegated commands.** Some commands only read files that exist on fleet
 machines, such as an index of recordings. `[pool.cloud.delegates.<name>]` lists
@@ -5743,11 +5743,13 @@ a family it cannot build is not tried again on every tip round.
 ### Qualifying cygnus's checks
 
 Cygnus runs every family whose `platforms` are `"any"` or name `linux`: the
-engine, client, Python, Ignite and oracle families. The count gate, the frame
-families calibrated per verifier, and the native desktop and Android smoke tests
-do not list Linux yet, and the iOS Simulator build remains on macOS. The retired
-browser families `ui-test`, `ui-smoke`, `shots`, `motion`, `ui-counts`, and
-`b3d-web-drift` stay excluded in case one returns.
+engine, client, Python, Ignite and oracle families, and the count gate, which it
+runs natively against the calibration it made in WSL, as a sharer with the same
+package versions. The frame families calibrated per verifier and the native
+desktop and Android smoke tests do not list Linux yet, and the iOS Simulator
+build remains on macOS. The retired browser families `ui-test`, `ui-smoke`,
+`shots`, `motion`, `ui-counts`, and `b3d-web-drift` stay excluded in case one
+returns.
 
 Install the packages and tools that README.md lists for Ubuntu with the account
 that runs the daemon, then run `just oracle-setup` for XMage and Forge.

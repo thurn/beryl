@@ -403,6 +403,7 @@ skips.client-test = "its Linux results are deferred, and in a 4-core container w
 skips.client-interface = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
 skips.client-corpus = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
 skips.client-gate = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
+skips.counts = "its Linux results are deferred, and the container declares no `bench-vm` resource to serialize its counts; a cloud worker whose ticket touches the benchmarks runs `just count-gate` itself"
 # `arena` through the `video` delegate below: a fleet machine with the recordings runs `just video`
 # for the session. Only jarvis has them, so multivac and cygnus list `arena` in `lacks`.
 # `oracle` through the prebuilt XMage and Forge that `tools/cloud/setup.sh` downloads from
@@ -546,8 +547,9 @@ oracle = 1
 #
 # `families` lists the checks Cygnus can run, and the landing gate runs all of them for a
 # ticket landed from Cygnus: every family whose `platforms` are "any" or name `linux`. The
-# count gate, the frame families calibrated per verifier, and the native desktop and Android
-# smoke tests do not list Linux yet.
+# frame families calibrated per verifier and the native desktop and Android smoke tests do not
+# list Linux yet. The count gate runs natively, and `bench-vm` serializes its counts as the VM
+# lock did.
 #
 # `tip_families` lists the families Cygnus lists, builds and runs in tip rounds: those whose
 # `platforms` in ignite/checks/*.toml name `linux` (each `needs` names a product, never
@@ -565,18 +567,19 @@ tip_build_cores = 6
 families = [
   "rust", "doctests", "clippy", "rust-format", "ignite", "ignite-lint", "source", "markdown",
   "repository", "commit", "black", "pytest", "pyre", "client-format", "client-source", "ignite-platform",
-  "allocations", "card-text", "script", "scale", "iroh", "fuzz", "exhaust",
+  "counts", "allocations", "card-text", "script", "scale", "iroh", "fuzz", "exhaust",
   "oracle", "oracle-generated",
   "client-clippy", "client-validation", "client-test", "client-interface", "client-corpus",
   "client-gate",
 ]
 tip_families = [
-  "ignite-platform", "pyre",
+  "counts", "ignite-platform", "pyre",
   "client-clippy", "client-validation", "client-test", "client-interface", "client-corpus",
   "client-gate",
 ]
 
 [machine.cygnus.resources]
+bench-vm = 1
 oracle = 1
 
 [[rebuild]]

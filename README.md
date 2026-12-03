@@ -52,7 +52,7 @@ and `BERYL_CACHE` on one Dev Drive (ReFS): copies there are block clones, as
 APFS clones are on macOS, and Defender's scans slow builds less.
 
 On Ubuntu 24.04 (x86-64), which runs the tests and the agents but not the native
-desktop and Android smoke tests, the frame gates or the calibrated count gate:
+desktop and Android smoke tests or the frame gates:
 
 | Tool                | Install                                                                      |
 | ------------------- | ---------------------------------------------------------------------------- |
@@ -66,7 +66,7 @@ desktop and Android smoke tests, the frame gates or the calibrated count gate:
 
 `libssl-dev` is for the system TLS that downloads use, `libasound2-dev` for
 audio playback, Vulkan for the client's headless rendering, and Valgrind for
-`just count-gate --relative`.
+`just count-gate`, which counts on the host with no VM.
 
 Run `just dev` to build and open the native desktop app or `just bundle` to
 package a release. On macOS the bundle is `Beryl.app`. On Windows keep
