@@ -11,8 +11,10 @@ use kit_ui::input::{Rect, Size};
 use kit_ui::layout::{Layer, PointerTarget};
 
 mod margin;
+mod shear;
 use margin::near_card;
 pub use margin::{PRESS_MARGIN, press_area};
+use shear::Shear;
 
 /// The index of the element a press at `point` (in logical points) reaches, if any.
 #[must_use]
@@ -119,7 +121,34 @@ pub fn painted_over(frame: &Frame, index: u32, point: Vec2) -> Option<u32> {
 /// or one of its descendants. `None` when no part of it can be pressed.
 #[must_use]
 pub fn uncovered(frame: &Frame, index: u32) -> Option<Rect> {
-    free_rect(frame, index, Size::default())
+    uncovered_in(frame, index, &mut Scratch::default())
+}
+
+/// `uncovered`, measured in `scratch`'s buffers, so that a caller that asks it of many
+/// elements, as focus listing does of every control when a prompt opens, allocates only while
+/// the buffers grow.
+pub fn uncovered_in(frame: &Frame, index: u32, scratch: &mut Scratch) -> Option<Rect> {
+    let Scratch {
+        grid,
+        near,
+        overlapping,
+        free,
+        open,
+    } = scratch;
+    everything_into(frame, near);
+    grid.build(frame, index, near, Shear::NONE, overlapping);
+    grid.free_cells(frame, index, true, free);
+    grid.search(free, Size::default(), false, open)
+}
+
+/// The buffers `uncovered_in` measures an element in, kept between calls.
+#[derive(Default)]
+pub struct Scratch {
+    grid: Grid,
+    near: Vec<u32>,
+    overlapping: Vec<(u32, bool)>,
+    free: Vec<bool>,
+    open: Vec<bool>,
 }
 
 /// The largest rectangle, by area, at least `min` large, inside element `index` where a press
@@ -133,9 +162,10 @@ pub fn uncovered(frame: &Frame, index: u32) -> Option<Rect> {
 /// slightly too large.
 #[must_use]
 pub fn free_rect(frame: &Frame, index: u32, min: Size) -> Option<Rect> {
-    let grid = Grid::new(frame, index, everything(frame), Shear::NONE);
-    let free = grid.free_cells(frame, index, true);
-    grid.search(&free, min, false)
+    let grid = Grid::new(frame, index, &everything(frame), Shear::NONE);
+    let free = &mut Vec::new();
+    grid.free_cells(frame, index, true, free);
+    grid.search(free, min, false, &mut Vec::new())
 }
 
 /// Whether element `index` has a rectangle at least `min` large where a press reaches it or one
@@ -154,14 +184,15 @@ pub fn has_free_rect(frame: &Frame, overlaps: &Overlaps, index: u32, min: Size) 
     let grid = Grid::new(
         frame,
         index,
-        overlaps.near(grid_area(frame, index)),
+        &overlaps.near(grid_area(frame, index)),
         Shear::NONE,
     );
     if grid.clear_square(frame, index, min) {
         return true;
     }
-    let free = grid.free_cells(frame, index, true);
-    if grid.search(&free, min, true).is_some() {
+    let (free, open) = (&mut Vec::new(), &mut Vec::new());
+    grid.free_cells(frame, index, true, free);
+    if grid.search(free, min, true, open).is_some() {
         return true;
     }
     let shear = Shear::of(frame.resolved[index as usize].corners);
@@ -169,89 +200,9 @@ pub fn has_free_rect(frame: &Frame, overlaps: &Overlaps, index: u32, min: Size) 
         return false;
     }
     let area = shear.screen_bounds(shear.bounds(&frame.resolved[index as usize]));
-    let grid = Grid::new(frame, index, overlaps.near(area), shear);
-    let free = grid.free_cells(frame, index, true);
-    grid.search(&free, min, true).is_some()
-}
-
-/// A horizontal shear that maps a point on screen at `(x, y)` to `(x - lean * y, y)`: the frame
-/// in which an element whose sides lean by `lean` points across for each point down stands
-/// upright. `Grid` measures in it, and maps each point back to the screen to test a press.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Shear {
-    lean: f32,
-}
-
-/// The least lean, in points across for each point down, that `Shear::of` counts: below it a
-/// card's sides are upright to within a hundredth of a point over its height.
-const LEAST_LEAN: f32 = 1e-4;
-
-impl Shear {
-    const NONE: Self = Self { lean: 0.0 };
-
-    /// The shear that makes the sides of the quadrilateral `corners` upright: of its two pairs
-    /// of opposite sides, the pair that runs nearer to straight down, averaged. A card drawn
-    /// in perspective leans each side a little differently, so the frame stands both nearly
-    /// upright. `NONE` when they are upright already or the quadrilateral has no height.
-    fn of(corners: [Vec2; 4]) -> Self {
-        let across = (corners[1] - corners[0]) + (corners[2] - corners[3]);
-        let down = (corners[3] - corners[0]) + (corners[2] - corners[1]);
-        let side = if across.y.abs() * down.x.abs() > down.y.abs() * across.x.abs() {
-            across
-        } else {
-            down
-        };
-        if side.y.abs() <= f32::EPSILON {
-            return Self::NONE;
-        }
-        let lean = side.x / side.y;
-        if lean.abs() < LEAST_LEAN {
-            Self::NONE
-        } else {
-            Self { lean }
-        }
-    }
-
-    /// The point on screen at `point` in the sheared frame.
-    fn to_screen(self, point: Vec2) -> Vec2 {
-        Vec2::new(point.x + self.lean * point.y, point.y)
-    }
-
-    /// The box, in the sheared frame, of an element's corners.
-    fn bounds(self, element: &Resolved) -> Rect {
-        let mut sheared = *element;
-        for corner in &mut sheared.corners {
-            *corner = Vec2::new(corner.x - self.lean * corner.y, corner.y);
-        }
-        bounds(&sheared)
-    }
-
-    /// The box on screen of `rect` in the sheared frame.
-    fn screen_bounds(self, rect: Rect) -> Rect {
-        let mut element_box = [
-            Vec2::new(rect.x, rect.y),
-            Vec2::new(rect.x + rect.width, rect.y),
-            Vec2::new(rect.x + rect.width, rect.y + rect.height),
-            Vec2::new(rect.x, rect.y + rect.height),
-        ];
-        for corner in &mut element_box {
-            *corner = self.to_screen(*corner);
-        }
-        let min = element_box
-            .into_iter()
-            .reduce(Vec2::min)
-            .unwrap_or_default();
-        let max = element_box
-            .into_iter()
-            .reduce(Vec2::max)
-            .unwrap_or_default();
-        Rect {
-            x: min.x,
-            y: min.y,
-            width: max.x - min.x,
-            height: max.y - min.y,
-        }
-    }
+    let grid = Grid::new(frame, index, &overlaps.near(area), shear);
+    grid.free_cells(frame, index, true, free);
+    grid.search(free, min, true, open).is_some()
 }
 
 /// The elements of a frame filed by the squares of the screen their boxes touch, so that finding
@@ -358,14 +309,15 @@ pub fn covering(frame: &Frame, overlaps: &Overlaps, index: u32) -> Vec<u32> {
 /// the same cells as `free_rect`, each counted by its centre.
 #[must_use]
 pub fn covered(frame: &Frame, index: u32) -> f32 {
-    let grid = Grid::new(frame, index, everything(frame), Shear::NONE);
+    let grid = Grid::new(frame, index, &everything(frame), Shear::NONE);
     let element = &frame.resolved[index as usize];
     if grid.alone && catches_anywhere(element) {
         // Nothing but the element and its descendants overlaps it, and the element catches a
         // press anywhere inside it, so a press inside it always reaches it or a descendant.
         return 0.0;
     }
-    let free = grid.free_cells(frame, index, false);
+    let free = &mut Vec::new();
+    grid.free_cells(frame, index, false, free);
     let columns = grid.xs.len() - 1;
     let (mut inside, mut open) = (0.0, 0.0);
     for (row, pair) in grid.ys.windows(2).enumerate() {
@@ -472,9 +424,18 @@ pub fn within(element: &Resolved, point: Vec2) -> bool {
 
 /// Every element of `frame` other than those that never catch a press, in index order.
 fn everything(frame: &Frame) -> Vec<u32> {
-    (0..frame.resolved.len() as u32)
-        .filter(|&index| !never_catches(frame.resolved[index as usize].role))
-        .collect()
+    let mut all = Vec::new();
+    everything_into(frame, &mut all);
+    all
+}
+
+/// `everything`, written into `all` in place of what it held.
+fn everything_into(frame: &Frame, all: &mut Vec<u32>) {
+    all.clear();
+    all.extend(
+        (0..frame.resolved.len() as u32)
+            .filter(|&index| !never_catches(frame.resolved[index as usize].role)),
+    );
 }
 
 /// The part of an element's box a press can land on: its box cut to its clip, or `None` when
@@ -506,6 +467,7 @@ fn grid_area(frame: &Frame, index: u32) -> Rect {
 /// every box that overlaps it and can decide what a press reaches there, and then into cells no
 /// larger than `CELL` points, so that the cells along a slanted edge of a card drawn in
 /// perspective are small.
+#[derive(Default)]
 struct Grid {
     xs: Vec<f32>,
     ys: Vec<f32>,
@@ -539,26 +501,48 @@ impl Grid {
     /// The grid is measured in the frame `shear` maps the screen to. With a shear, its area is
     /// the element's whole box in that frame: its clip, a rectangle on screen, is a
     /// parallelogram there, and a press tested outside it reaches nothing anyway.
-    fn new(frame: &Frame, index: u32, near: Vec<u32>, shear: Shear) -> Self {
+    fn new(frame: &Frame, index: u32, near: &[u32], shear: Shear) -> Self {
+        let mut grid = Self::default();
+        grid.build(frame, index, near, shear, &mut Vec::new());
+        grid
+    }
+
+    /// `new`, built in this grid's buffers in place of what they held, with `overlapping` as
+    /// a buffer for the elements whose boxes overlap the element's.
+    fn build(
+        &mut self,
+        frame: &Frame,
+        index: u32,
+        near: &[u32],
+        shear: Shear,
+        overlapping: &mut Vec<(u32, bool)>,
+    ) {
         let area = if shear == Shear::NONE {
             grid_area(frame, index)
         } else {
             shear.bounds(&frame.resolved[index as usize])
         };
         let box_of = |other: u32| shear.bounds(&frame.resolved[other as usize]);
-        let (mut xs, mut ys) = (Vec::new(), Vec::new());
+        // Room for the even cuts, two edges for each overlapping box and four leaning corners,
+        // so that the edges are gathered without growing the vectors.
+        let room = MOST_CUTS as usize + 1 + 2 * near.len() + 4;
+        let Self {
+            xs, ys, candidates, ..
+        } = self;
         let mut cell = Vec2::ZERO;
         for (edges, start, length, side) in [
-            (&mut xs, area.x, area.width, &mut cell.x),
-            (&mut ys, area.y, area.height, &mut cell.y),
+            (&mut *xs, area.x, area.width, &mut cell.x),
+            (&mut *ys, area.y, area.height, &mut cell.y),
         ] {
+            edges.clear();
+            edges.reserve(room);
             let cuts = (length / CELL).ceil().clamp(1.0, MOST_CUTS) as u32;
             edges.extend((0..=cuts).map(|cut| start + length * cut as f32 / cuts as f32));
             *side = length / cuts as f32;
         }
-        let mut overlapping = Vec::with_capacity(near.len());
+        overlapping.clear();
         let mut lowest = index;
-        for other in near {
+        for &other in near {
             if other != index && intersection(area, box_of(other)).is_none() {
                 continue;
             }
@@ -568,9 +552,10 @@ impl Grid {
             }
             overlapping.push((other, inside));
         }
-        let mut candidates = Vec::with_capacity(overlapping.len());
+        candidates.clear();
+        candidates.reserve(overlapping.len() + 1);
         let mut alone = true;
-        for (other, inside) in overlapping {
+        for &(other, inside) in &*overlapping {
             if !inside && !frame.may_paint_over(other, lowest) {
                 continue;
             }
@@ -599,19 +584,12 @@ impl Grid {
             candidates.push(index);
             candidates.sort_unstable();
         }
-        for edges in [&mut xs, &mut ys] {
+        for edges in [xs, ys] {
             edges.sort_by(f32::total_cmp);
             edges.dedup_by(|a, b| (*a - *b).abs() < 0.001);
         }
         candidates.sort_unstable_by(|&a, &b| frame.compare_paint(b, a));
-        Self {
-            xs,
-            ys,
-            candidates,
-            alone,
-            cell,
-            shear,
-        }
+        (self.alone, self.cell, self.shear) = (alone, cell, shear);
     }
 
     /// Whether a square centred on element `index`, larger than `min` by two cells on each
@@ -649,13 +627,17 @@ impl Grid {
     }
 
     /// The largest rectangle of free cells at least `min` large, by area, or with `first` the
-    /// first one found.
-    fn search(&self, free: &[bool], min: Size, first: bool) -> Option<Rect> {
+    /// first one found. `open` is a buffer for the search.
+    fn search(&self, free: &[bool], min: Size, first: bool, open: &mut Vec<bool>) -> Option<Rect> {
         let (columns, rows) = (self.xs.len() - 1, self.ys.len() - 1);
         let mut best: Option<(f32, Rect)> = None;
+        // `open[row]` is whether every cell from `left` to `right` in that row is free. One
+        // buffer serves every `left`, so a search allocates once, not once per column: focus
+        // listing searches every interactive element's grid when a prompt opens.
+        open.clear();
+        open.resize(rows, true);
         for left in 0..columns {
-            // `open[row]` is whether every cell from `left` to `right` in that row is free.
-            let mut open = vec![true; rows];
+            open.fill(true);
             for right in left..columns {
                 let width = self.xs[right + 1] - self.xs[left];
                 let mut any = false;
@@ -712,8 +694,10 @@ impl Grid {
 
     /// Whether each cell is free, row by row. With `whole`, a press at the cell's centre and
     /// just inside each of its corners must reach the element; otherwise only at its centre.
-    fn free_cells(&self, frame: &Frame, index: u32, whole: bool) -> Vec<bool> {
-        let mut free = Vec::with_capacity((self.xs.len() - 1) * (self.ys.len() - 1));
+    /// Written into `free` in place of what it held.
+    fn free_cells(&self, frame: &Frame, index: u32, whole: bool, free: &mut Vec<bool>) {
+        free.clear();
+        free.reserve((self.xs.len() - 1) * (self.ys.len() - 1));
         for ys in self.ys.windows(2) {
             for xs in self.xs.windows(2) {
                 let center = Vec2::new(f32::midpoint(xs[0], xs[1]), f32::midpoint(ys[0], ys[1]));
@@ -740,6 +724,5 @@ impl Grid {
                 );
             }
         }
-        free
     }
 }

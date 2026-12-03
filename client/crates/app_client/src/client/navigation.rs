@@ -27,6 +27,7 @@ use glam::Vec2;
 use kit_base::geometry::Rect;
 use kit_frame::frame::{ABILITY_IDS, ElementId, Frame, Place, REVEALED_FACE, Wake};
 use kit_scene::focus_search;
+use kit_scene::hit::Scratch;
 use kit_scene::hit::{bounds, uncovered, visible_bounds};
 use kit_scene::targets::{Group, Scope, Target, focus_targets_into};
 use kit_ui::input::{Pointer, PointerKind, PointerPhase};
@@ -91,6 +92,8 @@ pub(super) struct Navigation {
     due: bool,
     /// The targets of the latest frame in the scope `listed` names, if it names one.
     targets: Vec<Target>,
+    /// The buffers each listing measures a control's press point in, kept between listings.
+    scratch: Scratch,
     listed: Option<Scope>,
     /// The last navigation or controller event the client was handed (`nav_input`).
     pub(super) carried: Option<kit_ui::input::Input>,
@@ -110,7 +113,7 @@ impl Navigation {
     /// The targets of `frame` in `scope`, listed once a frame.
     fn targets(&mut self, frame: &Frame, scope: Scope) -> &[Target] {
         if self.listed != Some(scope) {
-            focus_targets_into(frame, scope, &mut self.targets);
+            focus_targets_into(frame, scope, &mut self.targets, &mut self.scratch);
             self.listed = Some(scope);
         }
         &self.targets

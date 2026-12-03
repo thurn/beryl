@@ -8,7 +8,7 @@ use kit_base::geometry::Rect;
 use kit_frame::frame::{ElementId, Frame, Place, StateBits};
 use kit_ui::layout::Layer;
 
-use crate::hit::{bounds, is_within, uncovered, visible_bounds};
+use crate::hit::{Scratch, bounds, is_within, uncovered_in, visible_bounds};
 
 /// One thing focus can land on.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -69,13 +69,19 @@ impl Scope {
 #[must_use]
 pub fn focus_targets(frame: &Frame, scope: Scope) -> Vec<Target> {
     let mut targets = Vec::new();
-    focus_targets_into(frame, scope, &mut targets);
+    focus_targets_into(frame, scope, &mut targets, &mut Scratch::default());
     targets
 }
 
-/// `focus_targets`, written into `targets` in place of what it held, so that a caller that
-/// lists the targets every frame reuses one buffer.
-pub fn focus_targets_into(frame: &Frame, scope: Scope, targets: &mut Vec<Target>) {
+/// `focus_targets`, written into `targets` in place of what it held, with each control's press
+/// point measured in `scratch`, so that a caller that keeps both buffers between listings
+/// allocates only while they grow.
+pub fn focus_targets_into(
+    frame: &Frame,
+    scope: Scope,
+    targets: &mut Vec<Target>,
+    scratch: &mut Scratch,
+) {
     targets.clear();
     let root = match scope {
         Scope::Screen => None,
@@ -102,7 +108,7 @@ pub fn focus_targets_into(frame: &Frame, scope: Scope, targets: &mut Vec<Target>
         {
             continue;
         }
-        let Some(free) = uncovered(frame, index) else {
+        let Some(free) = uncovered_in(frame, index, scratch) else {
             continue;
         };
         targets.push(Target {
