@@ -178,7 +178,7 @@ impl Options {
                 "--fixed-hz" if tools => options.fixed_hz = Some(rate(&value()?)?),
                 "--write-fixture" if tools => options.write_fixture = Some(value()?),
                 "--freeze-install" if tools => {
-                    options.freeze_install = Some(PathBuf::from(value()?))
+                    options.freeze_install = Some(PathBuf::from(value()?));
                 }
                 "--agent" if tools => options.agent = Some(value()?),
                 "--opponent" if tools => options.opponent = value()?,
@@ -190,26 +190,14 @@ impl Options {
                         format!("--search-class {word}: a class is utility, default, initiated or interactive")
                     })?;
                 }
-                "--offer" if tools => {
-                    let name = value()?;
-                    if beryl_search::agent(&name).is_none() {
-                        return Err(format!("--offer {name}: no agent has that name"));
-                    }
-                    options.offer.push(name);
-                }
+                "--offer" if tools => options.offer.push(offered(value()?)?),
                 "--tier" if tools => {
                     let word = value()?;
                     options.graphics = Some(crate::tier::graphics(&word).ok_or_else(|| {
                         format!("--tier {word}: a tier is automatic, baseline or enhanced")
                     })?);
                 }
-                "--probe" if tools => {
-                    options.probe = Some(match value()?.as_str() {
-                        "pass" => Verdict::Pass,
-                        "fail" => Verdict::Fail,
-                        word => return Err(format!("--probe {word}: a verdict is pass or fail")),
-                    });
-                }
+                "--probe" if tools => options.probe = Some(verdict(&value()?)?),
                 "--images" if tools => images = Some(value()?),
                 "--for" => {
                     let text = value()?;
@@ -253,6 +241,23 @@ impl Options {
         }
         Ok(())
     }
+}
+
+/// The startup measurement's verdict (`--probe`).
+fn verdict(word: &str) -> Result<Verdict, String> {
+    match word {
+        "pass" => Ok(Verdict::Pass),
+        "fail" => Ok(Verdict::Fail),
+        word => Err(format!("--probe {word}: a verdict is pass or fail")),
+    }
+}
+
+/// An agent the start screen offers (`--offer`): one that has a name.
+fn offered(name: String) -> Result<String, String> {
+    if beryl_search::agent(&name).is_none() {
+        return Err(format!("--offer {name}: no agent has that name"));
+    }
+    Ok(name)
 }
 
 fn existing_file(flag: &str, value: &str) -> Result<PathBuf, String> {
