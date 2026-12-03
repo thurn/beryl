@@ -10,9 +10,9 @@ import pytest
 from beryl_tools import secrets
 from beryl_tools.publish import symbols
 
-COMMIT = "a" * 40
-TOKEN = "tok-SECRET-123"
-HAVE = secrets.fake(
+COMMIT: str = "a" * 40
+TOKEN: str = "tok-SECRET-123"
+HAVE: secrets.Secrets = secrets.fake(
     {"sentry_org": "acme", "sentry_project": "beryl", "sentry_token": TOKEN}
 )
 
