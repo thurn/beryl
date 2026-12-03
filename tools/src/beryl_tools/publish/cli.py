@@ -11,7 +11,13 @@ from pathlib import Path
 from typing import Callable
 
 from .. import secrets
-from . import minisign, promote, retention as retention_module, sentry
+from . import (
+    minisign,
+    promote,
+    retention as retention_module,
+    sentry,
+    symbols as symbols_module,
+)
 from .rollback import rollback as rollback_to
 from .state import ChannelState
 from .store import Store
@@ -266,6 +272,25 @@ def retention(args: argparse.Namespace) -> int:
     return _with_store(run)
 
 
+def symbols(args: argparse.Namespace) -> int:
+    """Uploads the debug files under `dir` for `commit`. Not configured exits 0; a failed upload
+    exits 1."""
+    root = Path(args.dir)
+    found = sorted(
+        p
+        for p in root.rglob("*")
+        if p.suffix in (".dSYM", ".pdb") or p.name.endswith(".dSYM")
+    )
+    # A `.dSYM` is a folder, so its contents are not listed separately.
+    found = [p for p in found if not any(q != p and q in p.parents for q in found)]
+    try:
+        symbols_module.upload_symbols(args.commit, found or [root])
+    except (symbols_module.SymbolsError, secrets.SecretsError) as e:
+        print(f"publish symbols: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def not_implemented(args: argparse.Namespace) -> int:
     print(f"publish {args.verb}: not implemented")
     return 1
@@ -279,6 +304,7 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "status": status,
     "rollback": rollback,
     "retention": retention,
+    "symbols": symbols,
 }
 
 
@@ -321,6 +347,10 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
             [("--verify-key", {"action": "store_true"})],
         ),
     ]
+    v = verbs.add_parser("symbols", help="upload a commit's debug files to Sentry")
+    v.add_argument("commit")
+    v.add_argument("dir")
+    v.set_defaults(func=symbols)
     v = verbs.add_parser("keygen", help="make the manifest signing key")
     v.set_defaults(func=keygen)
     v = verbs.add_parser("sign", help="write <file>.sig for a file")
