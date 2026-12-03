@@ -207,7 +207,8 @@ fn configure(conn: &Connection) -> Result<()> {
 
 /// The reason a statement of `sql` is not additive, if any. Comments are ignored; a statement
 /// is additive when it creates a table, index or view, or adds a column that is nullable or has
-/// a default.
+/// a default. Dropping a view that the same migration creates again is additive too: an older
+/// build still finds the view under its name.
 #[cfg(test)]
 pub(crate) fn non_additive_statement(sql: &str) -> Option<String> {
     let code: String = sql
@@ -215,14 +216,25 @@ pub(crate) fn non_additive_statement(sql: &str) -> Option<String> {
         .map(|line| line.split("--").next().unwrap_or(""))
         .collect::<Vec<_>>()
         .join("\n");
-    for statement in code.split(';') {
-        let words: Vec<String> = statement
-            .split_whitespace()
-            .map(str::to_ascii_uppercase)
-            .collect();
+    let statements: Vec<Vec<String>> = code
+        .split(';')
+        .map(|statement| {
+            statement
+                .split_whitespace()
+                .map(str::to_ascii_uppercase)
+                .collect()
+        })
+        .collect();
+    let recreates = |view: &str| {
+        statements
+            .iter()
+            .any(|words| words.len() > 2 && words[..2] == ["CREATE", "VIEW"] && words[2] == view)
+    };
+    for (statement, words) in code.split(';').zip(&statements) {
         let text = words.join(" ");
         let additive = match words.first().map(String::as_str) {
             None => true,
+            Some("DROP") => words.len() == 3 && words[1] == "VIEW" && recreates(&words[2]),
             Some("CREATE") => {
                 text.starts_with("CREATE TABLE ")
                     || text.starts_with("CREATE INDEX ")
@@ -383,6 +395,7 @@ mod tests {
             "CREATE TABLE t (x INTEGER); CREATE INDEX i ON t (x);",
             "ALTER TABLE t ADD COLUMN y TEXT; -- DROP TABLE t;",
             "ALTER TABLE t ADD COLUMN y TEXT NOT NULL DEFAULT '';",
+            "DROP VIEW v; CREATE VIEW v AS SELECT x FROM t;",
         ] {
             assert_eq!(non_additive_statement(sql), None, "{sql}");
         }
@@ -393,6 +406,7 @@ mod tests {
             "UPDATE t SET x = 1;",
             "INSERT INTO t (x) VALUES (1);",
             "CREATE TABLE u (x INTEGER); DROP INDEX i;",
+            "DROP VIEW v; CREATE VIEW w AS SELECT x FROM t;",
         ] {
             assert!(non_additive_statement(sql).is_some(), "{sql}");
         }

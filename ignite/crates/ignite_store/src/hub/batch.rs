@@ -735,7 +735,15 @@ impl<'a> Run<'a> {
         }
         let change: Map<String, Value> = patch
             .iter()
-            .map(|(k, v)| (k.clone(), json!([old.get(k).unwrap_or(&Value::Null), v])))
+            .map(|(k, v)| {
+                let before = old.get(k).unwrap_or(&Value::Null);
+                let pair = if k == "metadata" {
+                    fields::metadata_change(before, v)
+                } else {
+                    json!([before, v])
+                };
+                (k.clone(), pair)
+            })
             .collect();
         self.history(before.id.as_str(), &change)?;
         self.changed.insert(before.id.to_string());

@@ -11,6 +11,8 @@ use ignite_hub::dashboard::serve::{Site, alias_redirect, serve, serve_with, stat
 use ignite_hub::routes::{Request, Response};
 use ignite_store::hub::{self, batch};
 
+#[path = "dashboard_pages/history.rs"]
+mod history;
 #[path = "dashboard_pages/work_estimates.rs"]
 mod work_estimates;
 

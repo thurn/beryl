@@ -168,3 +168,25 @@ impl Run<'_> {
         }
     }
 }
+
+/// The history entry for a change of a ticket's metadata from `before` to `after`: the keys
+/// whose values differ, as `[{key: old, ...}, {key: new, ...}]`. A removed key has `null` on
+/// the new side, and an added key `null` on the old side. Recording both whole maps copied
+/// every unchanged key into the history on each change, so a ticket with one large key grew by
+/// twice its size on every metadata write. Rows written before this keep both whole maps,
+/// which is the same form with every key on both sides, so readers handle both.
+pub(super) fn metadata_change(before: &Value, after: &Value) -> Value {
+    let empty = Map::new();
+    let before = before.as_object().unwrap_or(&empty);
+    let after = after.as_object().unwrap_or(&empty);
+    let mut old = Map::new();
+    let mut new = Map::new();
+    for key in before.keys().chain(after.keys()) {
+        let (was, is) = (before.get(key), after.get(key));
+        if was != is && !new.contains_key(key) {
+            old.insert(key.clone(), was.cloned().unwrap_or(Value::Null));
+            new.insert(key.clone(), is.cloned().unwrap_or(Value::Null));
+        }
+    }
+    json!([old, new])
+}

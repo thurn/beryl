@@ -88,7 +88,8 @@ struct Change {
 
 /// The numbers of the comments that `ignite tell` marked for delivery: every value the
 /// ticket's metadata key `tell` has held. The history records each metadata change as
-/// `{"metadata": [before, after]}`.
+/// `{"metadata": [before, after]}`, where `before` and `after` hold the keys that changed
+/// (older rows hold both whole maps), so a row that sets `tell` names it in `after`.
 fn tell_comments(detail: &TicketDetail) -> BTreeSet<u64> {
     let tell = |metadata: &Value| metadata.get("tell").and_then(Value::as_u64);
     let mut numbers: BTreeSet<u64> = detail

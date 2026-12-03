@@ -96,6 +96,20 @@ fn replay_regression_stalls() {
     );
 }
 
+/// A ticket's metadata as the history up to the replay clock left it. A metadata change records
+/// only the keys that differ, with `null` for a removed key, and older rows copied both whole
+/// maps, where a removed key is missing from the new side. So each key takes its value from the
+/// newest change that names it on either side, and is left out when that change removes it.
+const HISTORICAL_METADATA: &str = "(SELECT json_group_object(j.key, j.value)
+     FROM history h, json_each(h.change, '$.metadata[1]') j
+     WHERE h.ticket = t.id AND j.type != 'null'
+       AND h.seq = (SELECT max(n.seq) FROM history n
+                    WHERE n.ticket = h.ticket
+                      AND (json_type(n.change, '$.metadata[0].\"' || j.key || '\"') IS NOT NULL
+                           OR json_type(n.change, '$.metadata[1].\"' || j.key || '\"')
+                              IS NOT NULL))
+    ) AS metadata";
+
 /// Shadows the live tables with the facts that were visible at the replay clock. The source
 /// keeps current check ownership but does not keep all of its history. Tickets whose checks
 /// later moved still take part in the replay of claims, inactivity and lifetime. Old snapshots
@@ -138,22 +152,17 @@ fn history_views(conn: &Connection) {
     };
     let failure = optional_column("tips", "failure");
     let platform = optional_column("regressions", "platform");
-    let historical_columns = [
-        "status",
-        "session",
-        "assignee",
-        "claimed_at",
-        "closed_at",
-        "metadata",
-    ]
-    .map(|field| {
-        format!(
-            "(SELECT json_extract(change, '$.{field}[1]') FROM history
+    let historical_columns = ["status", "session", "assignee", "claimed_at", "closed_at"]
+        .map(|field| {
+            format!(
+                "(SELECT json_extract(change, '$.{field}[1]') FROM history
                   WHERE ticket = t.id AND json_type(change, '$.{field}') IS NOT NULL
                   ORDER BY seq DESC LIMIT 1) AS {field}"
-        )
-    })
-    .join(", ");
+            )
+        })
+        .join(", ")
+        + ", "
+        + HISTORICAL_METADATA;
     conn.execute_batch(&format!(
         "CREATE TEMP VIEW regressions AS
              SELECT ticket, check_name, 'open' AS state, {platform} FROM main.regressions
@@ -180,4 +189,33 @@ fn history_views(conn: &Connection) {
              ) WHERE newest = 1;"
     ))
     .unwrap();
+}
+
+#[test]
+fn historical_metadata_folds_rows_of_either_form() {
+    let conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch(
+        r#"CREATE TABLE history (ticket TEXT, seq INTEGER, change TEXT);
+           CREATE TABLE tickets (id TEXT);
+           INSERT INTO tickets VALUES ('A'), ('B');
+           INSERT INTO history VALUES
+             ('A', 1, '{"metadata": [{}, {"big": [1, 2], "gone": "x", "tell": 1}]}'),
+             ('A', 2, '{"metadata": [{"big": [1, 2], "gone": "x", "tell": 1},
+                                     {"big": [1, 2], "tell": 1}]}'),
+             ('A', 3, '{"metadata": [{"tell": 1, "new": null}, {"tell": 2, "new": {"k": 1}}]}'),
+             ('A', 4, '{"metadata": [{"big": [1, 2]}, {"big": null}]}'),
+             ('B', 1, '{"title": ["a", "b"]}');"#,
+    )
+    .unwrap();
+    let metadata = |id: &str| -> String {
+        conn.query_row(
+            &format!("SELECT {HISTORICAL_METADATA} FROM tickets t WHERE id = ?1"),
+            [id],
+            |row| row.get(0),
+        )
+        .unwrap()
+    };
+    let a: serde_json::Value = serde_json::from_str(&metadata("A")).unwrap();
+    assert_eq!(a, serde_json::json!({"new": {"k": 1}, "tell": 2}));
+    assert_eq!(metadata("B"), "{}");
 }

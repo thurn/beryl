@@ -68,9 +68,10 @@ pub const RESTART_WINDOW: Duration = Duration::from_secs(15);
 const MAX_RETRY_PAUSE: Duration = Duration::from_secs(2);
 
 /// The largest `GET /export` reply the ticket mirror reads. A page holds about 4 MiB of
-/// tickets plus the whole of its last one, and one ticket can be over 10 MiB: a fault ticket
-/// whose metadata names thousands of checks keeps that metadata twice in each history entry.
-/// The mirror must copy every ticket, so this is a bound on memory, not on ticket size.
+/// tickets plus the whole of its last one, and one ticket can be over 10 MiB: history rows
+/// written before metadata changes recorded only the keys that differ copied a fault ticket's
+/// whole metadata, which could name thousands of checks, twice per row. The mirror must copy
+/// every ticket, so this is a bound on memory, not on ticket size.
 const MAX_EXPORT_BYTES: u64 = 256 * 1024 * 1024;
 
 /// The hub at `base` (`<url>/<project>/api`), writing as `actor` with the machine's token.

@@ -30,6 +30,8 @@ pub mod machine_replacement;
 pub mod machine_snapshots;
 pub mod machine_speeds;
 pub mod meta;
+#[cfg(test)]
+mod metadata_history_tests;
 pub mod metrics;
 pub mod pins;
 pub mod placement_deferrals;
@@ -423,6 +425,11 @@ pub const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 71,
         sql: include_str!("flaky_unfiled.sql"),
+        code: None,
+    },
+    Migration {
+        version: 72,
+        sql: include_str!("landing_freeze_retries_keys.sql"),
         code: None,
     },
 ];
