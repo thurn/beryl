@@ -468,6 +468,11 @@ impl<T: Ticks> FrameLoop<T> {
         &mut self.client
     }
 
+    /// The app's feed.
+    pub fn feed(&mut self) -> &mut dyn Feed {
+        &mut *self.feed
+    }
+
     pub fn ticks(&mut self) -> &mut T {
         &mut self.ticks
     }

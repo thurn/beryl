@@ -35,6 +35,7 @@ pub(crate) fn surface_fixture_feed(
         log_dir,
         display_hz,
         (Finish::AtFixtureEnd, bugs, telemetry::Hooks::off()),
+        None,
     )
 }
 
@@ -47,6 +48,7 @@ pub(crate) fn surface_live_feed(
     data_dir: PathBuf,
     stand_in: Option<StandIn>,
     display_hz: f32,
+    resume: Option<crate::audio::Position>,
     inbox: Inbox,
 ) -> Box<dyn Feed> {
     let dirs = beryl_shell::Dirs::new(
@@ -95,12 +97,14 @@ pub(crate) fn surface_live_feed(
         data_dir,
         display_hz,
         (Finish::AtSuspend, bugs, telemetry),
+        resume,
     )
 }
 
 /// A phone's app feed of `source`, writing its frame log in `log_dir` against `display_hz`,
 /// finishing it as `finish` says, writing bug reports with `bugs`, which the host uploads, and
-/// holding `telemetry`.
+/// holding `telemetry`. Music it plays starts from `resume` when that is the music the previous
+/// version of the library was playing.
 fn surface_app_feed(
     source: Source,
     fixture: Option<String>,
@@ -108,6 +112,7 @@ fn surface_app_feed(
     log_dir: PathBuf,
     display_hz: f32,
     (finish, bugs, telemetry): (Finish, Bugs, telemetry::Hooks),
+    resume: Option<crate::audio::Position>,
 ) -> Box<dyn Feed> {
     let (fixture_is_none, game_is_none) = (fixture.is_none(), game.is_none());
     Box::new(AppFeed {
@@ -137,7 +142,13 @@ fn surface_app_feed(
         // A person's live game plays sound, at the default levels until the settings screen
         // sends others. A replayed recording and an agent's stand-in game stay silent, so that
         // smoke runs make no noise, as `Audio::start_with` does for a desktop run with no window.
-        audio: (fixture_is_none && game_is_none).then(|| Audio::start_with(false, None)),
+        audio: (fixture_is_none && game_is_none).then(|| {
+            let audio = Audio::start_with(false, None);
+            if let Some(position) = resume {
+                audio.resume(position);
+            }
+            audio
+        }),
         saver: None,
         bugs: bugs.uploading(),
         telemetry,

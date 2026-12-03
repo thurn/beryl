@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use game_hud::navigation::{Screen, Sheet};
-use game_probe::driver::{FAILURE, OPEN, RECORDINGS};
+use game_probe::driver::{FAILURE, HANDOFF, OPEN, RECORDINGS};
 
 /// One recording's messages for one seat: the session's views, as `game-update` events, and
 /// its responses to commands. Other events are ignored.
@@ -129,6 +129,15 @@ impl Recording {
                 _ => None,
             })
             .collect()
+    }
+
+    /// The state its `HANDOFF` event hands over, if it has one.
+    #[must_use]
+    pub fn handoff(&self) -> Option<&Value> {
+        self.0.iter().find_map(|message| match message {
+            FixtureMessage::Event { event, payload } if event == HANDOFF => Some(payload),
+            _ => None,
+        })
     }
 
     /// The failures its `FAILURE` events name, in order.

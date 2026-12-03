@@ -17,6 +17,11 @@ pub const RECORDINGS: &str = "beryl-client-recordings";
 /// screen is shown. Its payload is the failure's name (`Failure::name`).
 pub const FAILURE: &str = "beryl-client-failure";
 
+/// The event that a story holds to start the client from the state a previous version of the
+/// library handed over when the app updated itself while it ran (`Client::apply_handoff`). Its
+/// payload is the handoff's JSON object.
+pub const HANDOFF: &str = "beryl-client-handoff";
+
 /// Whether the session follows `update` with its next view unasked, because the game plays on
 /// without the viewer, as the fixture transport's `playsOn` says.
 #[must_use]

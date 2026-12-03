@@ -16,6 +16,7 @@ pub use failure::Failure;
 mod card_input;
 mod drawing;
 mod features;
+mod handoff;
 pub use features::{FeatureInfo, composed_features, registered_features};
 
 use kit_ui::input::Input as DeviceInput;

@@ -77,6 +77,22 @@ pub enum Message {
     Deck(usize),
     FairDeal,
     Seed(String),
+    /// Set every control of the new-game form at once, as when a new version of the library
+    /// takes over the form the previous version showed.
+    Restore(Form),
+}
+
+/// The new-game form's values: what a player set on the start screen before starting a game.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Form {
+    /// The chosen deck's key (`DeckChoice::key`), which stays the same when `DECKS` is
+    /// reordered.
+    pub deck: String,
+    /// The effort slider's level.
+    pub effort: u8,
+    pub fair: bool,
+    /// What the seed field holds.
+    pub seed: String,
 }
 
 pub enum Command {
@@ -203,6 +219,15 @@ impl Feature for StartScreen {
             }
             Message::FairDeal => state.fair = !state.fair,
             Message::Seed(text) => state.seed.clone_from(text),
+            Message::Restore(form) => {
+                // A deck this version does not offer keeps the deck chosen now.
+                if let Some(at) = DECKS.iter().position(|deck| deck.key == form.deck) {
+                    state.deck = at;
+                }
+                state.effort = form.effort.clamp(LEAST_EFFORT, 100);
+                state.fair = form.fair;
+                state.seed.clone_from(&form.seed);
+            }
         }
         true
     }
@@ -242,6 +267,17 @@ impl Default for State {
 }
 
 impl State {
+    /// The new-game form's values as the player has set them.
+    #[must_use]
+    pub fn form(&self) -> Form {
+        Form {
+            deck: self.deck().key.to_owned(),
+            effort: self.effort,
+            fair: self.fair,
+            seed: self.seed.clone(),
+        }
+    }
+
     /// The chosen deck.
     fn deck(&self) -> beryl_protocol::DeckChoice {
         DECKS[self.deck.min(DECKS.len() - 1)]

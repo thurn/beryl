@@ -14,10 +14,11 @@ use beryl_client::ffi::{
     BERYL_MODE_COMPUTER, BERYL_MODE_MOBILE, BERYL_PHASE_WHEEL, BERYL_POINTER_MOUSE,
     BERYL_REQUEST_BEGIN_TEXT_ENTRY, BERYL_STATUS_FAILED, BERYL_STATUS_OK, BERYL_SUSPENDED,
     BERYL_WAKE_NEVER, BERYL_WHEEL_LINES, BerylClient, BerylConfig, BerylKey, BerylPointer,
-    BerylRequest, KEY_CODES, beryl_client_close, beryl_client_frame, beryl_client_key,
-    beryl_client_lifecycle, beryl_client_new, beryl_client_next_request, beryl_client_offscreen,
-    beryl_client_paste, beryl_client_pointer_wheel, beryl_client_status, beryl_client_text_insert,
-    beryl_client_text_preedit, beryl_interface_version, field, panic_on_next_call,
+    BerylRequest, KEY_CODES, beryl_client_close, beryl_client_frame, beryl_client_handoff,
+    beryl_client_key, beryl_client_lifecycle, beryl_client_new, beryl_client_next_request,
+    beryl_client_offscreen, beryl_client_paste, beryl_client_pointer_wheel, beryl_client_status,
+    beryl_client_text_insert, beryl_client_text_preedit, beryl_interface_version, field,
+    panic_on_next_call,
 };
 use beryl_client::fixture;
 use beryl_client::frame_log::{self, InputLine};
@@ -220,6 +221,68 @@ fn a_panic_in_a_call_fails_the_client_instead_of_reaching_the_host() {
             "a failed client wants no frame"
         );
         beryl_client_close(app);
+    }
+}
+
+/// What `app`'s `beryl_client_handoff` gives, read as JSON, after checking that a call with no
+/// buffer gives the same length and writes nothing.
+///
+/// # Safety
+///
+/// `app` must come from `beryl_client_new` and be used on this thread only.
+#[allow(unsafe_code)]
+unsafe fn handoff_of(app: *mut BerylClient) -> Vec<u8> {
+    // SAFETY: the caller's promise; no buffer is passed, so nothing is written.
+    let length = unsafe { beryl_client_handoff(app, std::ptr::null_mut(), 0) };
+    let mut bytes = vec![0_u8; length as usize];
+    // SAFETY: as above, with a buffer of `length` writable bytes.
+    let written = unsafe { beryl_client_handoff(app, bytes.as_mut_ptr().cast(), length) };
+    assert_eq!(written, length, "the length is the same with a buffer");
+    assert!(!bytes.contains(&0), "the handoff has no NUL");
+    bytes
+}
+
+#[test]
+#[allow(unsafe_code)]
+fn a_second_client_started_with_the_first_ones_handoff_hands_off_the_same_form() {
+    let dir = folder("ffi-handoff");
+    fixture::write("verbs-zones", &dir.join("verbs-zones.json")).expect("the recording writes");
+    let path = CString::new(dir.to_string_lossy().as_bytes()).expect("no NUL in the path");
+    // A handoff from some later version, with a field this one does not know.
+    let given = serde_json::json!({
+        "start": {"deck": "forgetful-fish", "effort": 40, "fair": false, "seed": "1234"},
+        "from_a_later_version": {"anything": [1, 2, 3]},
+    })
+    .to_string();
+    let mut config = replay_config(&path);
+    config.handoff = given.as_ptr();
+    config.handoff_len = u32::try_from(given.len()).expect("the handoff is small");
+    // SAFETY: the config's strings and handoff live for the call.
+    let first = unsafe { beryl_client_new(&raw const config) };
+    assert!(!first.is_null(), "the first app starts");
+    // SAFETY: `first` came from `beryl_client_new` and is used on this thread only.
+    let handed = unsafe { handoff_of(first) };
+    let read: serde_json::Value = serde_json::from_slice(&handed).expect("the handoff is JSON");
+    assert_eq!(
+        read["start"],
+        serde_json::json!({"deck": "forgetful-fish", "effort": 40, "fair": false, "seed": "1234"}),
+        "the first app took the given form over"
+    );
+    assert_eq!(read["tier"], "baseline", "the feed's tier is added");
+    config.handoff = handed.as_ptr();
+    config.handoff_len = u32::try_from(handed.len()).expect("the handoff is small");
+    // SAFETY: as above.
+    let second = unsafe { beryl_client_new(&raw const config) };
+    assert!(!second.is_null(), "the second app starts");
+    // SAFETY: both came from `beryl_client_new` and are used on this thread only.
+    unsafe {
+        assert_eq!(
+            handoff_of(second),
+            handed,
+            "the second app hands off the same"
+        );
+        beryl_client_close(first);
+        beryl_client_close(second);
     }
 }
 

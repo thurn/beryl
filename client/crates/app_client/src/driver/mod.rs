@@ -618,6 +618,9 @@ impl Page {
         for press in self.recording.opens() {
             self.client.dispatch(&press);
         }
+        if let Some(handoff) = self.recording.handoff() {
+            self.client.apply_handoff(handoff);
+        }
         for lobby in self.recording.lobbies() {
             self.give(Input::Lobby(Box::new(lobby)));
         }

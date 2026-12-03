@@ -256,6 +256,7 @@ pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_create(
         stand_in,
         display_hz,
         wake,
+        handoff: None,
     }) as jlong
 }
 

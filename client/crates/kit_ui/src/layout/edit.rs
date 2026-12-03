@@ -219,7 +219,7 @@ impl Layer {
 
     /// The name of the screen's element `id`, if it is on the screen.
     #[must_use]
-    fn name_of(&self, id: ElementId) -> Option<&str> {
+    pub fn name_of(&self, id: ElementId) -> Option<&str> {
         self.find(id).map(|node| node.element.name.as_str())
     }
 

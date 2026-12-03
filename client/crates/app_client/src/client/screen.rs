@@ -131,9 +131,7 @@ impl Client {
                     .screen_element(game_hud::screens::opening::coin::NAME)
             })
             .flatten();
-        if let Some(field) = self.features.focus_after_show.take() {
-            self.layer.focus_field(field);
-        }
+        self.focus_waiting();
         self.layer.scroll_to_end(game_hud::hud::log::LIST);
         self.place_shown();
         let read_whole = read_whole

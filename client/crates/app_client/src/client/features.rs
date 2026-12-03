@@ -226,6 +226,9 @@ pub(super) struct Features {
     frame_times: BTreeSet<u64>,
     /// A field to focus once an update's new layout exists.
     pub focus_after_show: Option<&'static str>,
+    /// The name of an element to focus once the screen next shows it: where focus was in the
+    /// previous version of the library (`Client::apply_handoff`).
+    pub handoff_focus: Option<String>,
     /// The decision whose searchable catalog filter field has already been focused.
     pub catalog_focused: Option<beryl_protocol::DecisionId>,
     /// The card under the pointer when the bug report opened, which the inspector keeps
@@ -254,6 +257,7 @@ impl Default for Features {
             log_history: Logged::default(),
             frame_times: BTreeSet::new(),
             focus_after_show: None,
+            handoff_focus: None,
             catalog_focused: None,
             bug_inspected: None,
         }
@@ -274,6 +278,11 @@ impl Features {
 
     fn state_of<F: SlotOwner>(&self) -> &F::State {
         F::slot(&self.slots).state()
+    }
+
+    /// The start screen's new-game form as the player has set it.
+    pub fn start_form(&self) -> start::Form {
+        self.state_of::<StartScreen>().form()
     }
 
     pub fn steps(&self) -> &steps::State {

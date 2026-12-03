@@ -101,9 +101,12 @@ static int test_start(const char *short_dir) {
     if (app == NULL) {
         return 25; /* a short config leaves mode unread */
     }
+    handoff[0] = '\0';
     if (beryl_client_status(app) != BERYL_STATUS_OK ||
-        beryl_client_handoff(app, handoff, sizeof handoff) != 0) {
-        return 26;
+        beryl_client_handoff(app, NULL, 0) <= sizeof handoff ||
+        beryl_client_handoff(app, handoff, sizeof handoff) <= sizeof handoff ||
+        handoff[0] != '\0') {
+        return 26; /* the handoff is a JSON object too long for the buffer, so none is written */
     }
     beryl_client_close(app);
     return 0;

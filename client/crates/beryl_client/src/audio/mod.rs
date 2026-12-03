@@ -9,8 +9,10 @@
 //! whole would take about half a gigabyte.
 
 pub mod files;
+pub mod handoff;
 
 use std::sync::Arc;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
@@ -51,11 +53,26 @@ pub enum Output {
 pub struct Audio {
     sender: Sender<Message>,
     thread: Option<JoinHandle<usize>>,
+    /// Where the track playing is, which the audio thread updates as it plays.
+    position: Arc<Mutex<Option<Position>>>,
+}
+
+/// Where in which track the music is: the music, the variant of its rotation, and how far
+/// into that variant it has played.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Position {
+    pub music: Music,
+    /// The index of the variant among the music's files.
+    pub variant: usize,
+    /// How far into the variant it has played.
+    pub at: Duration,
 }
 
 enum Message {
     Play(Sound),
     Music(Option<Music>),
+    /// Play this variant of this music from this point, the next time it starts.
+    Resume(Position),
     Levels(Levels),
     /// The worker has decoded the effects.
     Effects(Result<Vec<Vec<Clip>>, String>),
@@ -63,6 +80,7 @@ enum Message {
     Track {
         ticket: u64,
         use_for: Use,
+        variant: usize,
         clip: Result<Clip, String>,
     },
     Stop,
@@ -112,11 +130,13 @@ impl Audio {
     #[must_use]
     pub fn start(output: Output) -> Self {
         let (sender, receiver) = mpsc::channel();
+        let position = Arc::new(Mutex::new(None));
         let thread = {
             let sender = sender.clone();
+            let position = Arc::clone(&position);
             std::thread::Builder::new()
                 .name("audio".to_owned())
-                .spawn(move || run(output, &sender, &receiver))
+                .spawn(move || run(output, &sender, &receiver, position))
         };
         let thread = match thread {
             Ok(thread) => Some(thread),
@@ -125,7 +145,28 @@ impl Audio {
                 None
             }
         };
-        Self { sender, thread }
+        Self {
+            sender,
+            thread,
+            position,
+        }
+    }
+
+    /// Where the track playing is, if one plays: what a new version of the library resumes
+    /// the music from.
+    #[must_use]
+    pub fn position(&self) -> Option<Position> {
+        *self
+            .position
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// The next time `position.music` starts, plays its variant `position.variant` from
+    /// `position.at`, rather than the next variant of its rotation from the beginning: the
+    /// music the previous version of the library was playing, so that it plays on.
+    pub fn resume(&self, position: Position) {
+        self.send(Message::Resume(position));
     }
 
     /// Plays a sound effect.
@@ -202,8 +243,11 @@ fn open() -> Result<Device, String> {
 struct Playing {
     player: Player,
     music: Music,
+    variant: usize,
     clip: Clip,
     started: Instant,
+    /// How far into the clip it started.
+    offset: Duration,
     fade_in: Duration,
 }
 
@@ -231,16 +275,25 @@ struct Thread {
     /// The variant of each music that plays next, as `MUSIC` orders them.
     rotation: [Option<usize>; files::MUSIC.len()],
     playing: Option<Playing>,
-    /// The next variant of the looping track playing, decoded ahead.
-    next: Option<Clip>,
+    /// The next variant of the looping track playing, decoded ahead, and its index.
+    next: Option<(Clip, usize)>,
     fading: Vec<Fading>,
+    /// Where to start the music the previous version of the library played (`Audio::resume`).
+    resume: Option<Position>,
+    /// Where the track playing is, for `Audio::position`.
+    position: Arc<Mutex<Option<Position>>>,
     random: u64,
     dropped: usize,
 }
 
 /// The audio thread's body: handles messages until told to stop, and returns how many requests
 /// to play it dropped for having no output.
-fn run(output: Output, sender: &Sender<Message>, receiver: &Receiver<Message>) -> usize {
+fn run(
+    output: Output,
+    sender: &Sender<Message>,
+    receiver: &Receiver<Message>,
+    position: Arc<Mutex<Option<Position>>>,
+) -> usize {
     let manifest = match Manifest::read() {
         Ok(manifest) => manifest,
         Err(error) => {
@@ -288,6 +341,8 @@ fn run(output: Output, sender: &Sender<Message>, receiver: &Receiver<Message>) -
         playing: None,
         next: None,
         fading: Vec::new(),
+        resume: None,
+        position,
         random: seed(),
         dropped: 0,
     };
@@ -303,6 +358,7 @@ fn run(output: Output, sender: &Sender<Message>, receiver: &Receiver<Message>) -
         match message {
             Message::Play(sound) => thread.play(sound),
             Message::Music(music) => thread.music(music),
+            Message::Resume(position) => thread.resume = Some(position),
             Message::Levels(levels) => {
                 thread.levels = levels;
                 thread.poll();
@@ -317,13 +373,14 @@ fn run(output: Output, sender: &Sender<Message>, receiver: &Receiver<Message>) -
             Message::Track {
                 ticket,
                 use_for,
+                variant,
                 clip,
             } => match clip {
                 Err(error) => println!("beryl: a track could not be decoded: {error}"),
                 Ok(_) if ticket != thread.ticket => {}
                 Ok(clip) => match use_for {
-                    Use::Start => thread.start(clip),
-                    Use::Next => thread.next = Some(clip),
+                    Use::Start => thread.start(clip, variant),
+                    Use::Next => thread.next = Some((clip, variant)),
                 },
             },
             Message::Stop => break,
@@ -424,10 +481,24 @@ impl Thread {
         match music {
             None => self.fade_out(),
             Some(music) => {
-                let n = self.rotate(music);
+                let n = self.resumed(music).unwrap_or_else(|| self.rotate(music));
                 self.decode(music, n, Use::Start);
             }
         }
+    }
+
+    /// The variant of `music` to resume, if the previous version of the library was playing
+    /// one this version has: its rotation then goes on from it.
+    fn resumed(&mut self, music: Music) -> Option<usize> {
+        let resume = self.resume.filter(|resume| resume.music == music)?;
+        let count = self.manifest.track(music).variants;
+        if resume.variant >= count {
+            self.resume = None;
+            return None;
+        }
+        let at = files::MUSIC.iter().position(|other| *other == music)?;
+        self.rotation[at] = Some((resume.variant + 1) % count);
+        Some(resume.variant)
     }
 
     /// Which variant of `music` plays next: each in turn, from one chosen at random.
@@ -457,6 +528,7 @@ impl Thread {
                 let _ = sender.send(Message::Track {
                     ticket,
                     use_for,
+                    variant: n,
                     clip,
                 });
             });
@@ -467,6 +539,7 @@ impl Thread {
 
     /// Moves the track playing to the ones fading out.
     fn fade_out(&mut self) {
+        self.publish(None);
         if let Some(playing) = self.playing.take() {
             let from = playing.player.volume();
             self.fading.push(Fading {
@@ -479,8 +552,9 @@ impl Thread {
 
     /// Crossfades to `clip`, a variant of the music wanted. A loop plays twice before the next
     /// variant in its rotation takes over (`PLAYS_PER_TRACK` in `sound.ts`), or for ever when
-    /// it has only one.
-    fn start(&mut self, clip: Clip) {
+    /// it has only one. The variant the previous version of the library was playing starts
+    /// where it had got to, and at once rather than fading in, since it plays on.
+    fn start(&mut self, clip: Clip, variant: usize) {
         let (Some(device), Some(music)) = (&self.device, self.wanted) else {
             return;
         };
@@ -489,17 +563,29 @@ impl Thread {
         let track = self.manifest.track(music);
         let looped = track.looped();
         let rotates = looped && track.variants > 1;
-        player.append(clip.buffer.clone());
+        let resumed = self
+            .resume
+            .take_if(|resume| resume.music == music && resume.variant == variant)
+            .map(|resume| resume_offset(resume.at, clip.seconds()));
+        let offset = resumed.unwrap_or_default();
+        player.append(clip.buffer.clone().skip_duration(offset));
         if looped {
             player.append(clip.buffer.clone());
         }
         self.fade_out();
+        let fade_in = if looped && resumed.is_none() {
+            CROSSFADE
+        } else {
+            STING_FADE
+        };
         self.playing = Some(Playing {
             player,
             music,
+            variant,
             clip,
             started: Instant::now(),
-            fade_in: if looped { CROSSFADE } else { STING_FADE },
+            offset,
+            fade_in,
         });
         if rotates {
             let n = self.rotate(music);
@@ -526,6 +612,12 @@ impl Thread {
             / playing.fade_in.as_secs_f32())
         .min(1.0);
         playing.player.set_volume(self.levels.music * faded);
+        let played = playing.offset + now.duration_since(playing.started);
+        self.publish(Some(Position {
+            music: playing.music,
+            variant: playing.variant,
+            at: resume_offset(played, playing.clip.seconds()),
+        }));
         let track = self.manifest.track(playing.music);
         if !track.looped() || playing.player.len() > 1 {
             return;
@@ -539,9 +631,27 @@ impl Thread {
         }
         let left = playing.clip.seconds() - playing.player.get_pos().as_secs_f64();
         if left <= CROSSFADE.as_secs_f64()
-            && let Some(next) = self.next.take()
+            && let Some((next, variant)) = self.next.take()
         {
-            self.start(next);
+            self.start(next, variant);
         }
     }
+
+    /// Writes where the track playing is for `Audio::position`, or that none plays.
+    fn publish(&self, position: Option<Position>) {
+        *self
+            .position
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = position;
+    }
+}
+
+/// Where in a clip of `seconds` to start a variant the previous version of the library had
+/// played `at` of: as far, or round again from the start when `at` is past its end (a looped
+/// variant had played more than once), or the start for a clip of no length.
+fn resume_offset(at: Duration, seconds: f64) -> Duration {
+    if seconds <= 0.0 {
+        return Duration::ZERO;
+    }
+    Duration::from_secs_f64(at.as_secs_f64() % seconds)
 }

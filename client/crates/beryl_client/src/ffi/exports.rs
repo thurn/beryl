@@ -454,21 +454,37 @@ pub unsafe extern "C" fn beryl_client_next_request(
 }
 
 /// The bytes this client hands to the next version of the library, which a host passes as the
-/// next `BerylConfig`'s `handoff`. Returns how many there are, and writes them to `buffer` only
-/// when `capacity` holds them all. The client hands nothing over yet, so this returns 0.
+/// next `BerylConfig`'s `handoff`: a JSON object in UTF-8, with no NUL at its end, of the screen,
+/// the start screen's form, the focused element, the graphics tier and the music playing
+/// (`NativeSurface::handoff`). Returns how many bytes there are, and writes them to `buffer`
+/// only when `capacity` holds them all, so a host calls it with no buffer to learn the length.
 ///
 /// # Safety
 ///
-/// `app` must come from `beryl_client_new`, and `buffer` have `capacity` writable bytes.
+/// `app` must come from `beryl_client_new`, and `buffer` be NULL or have `capacity` writable
+/// bytes.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn beryl_client_handoff(
     app: *mut BerylClient,
-    _buffer: *mut c_char,
-    _capacity: u32,
+    buffer: *mut c_char,
+    capacity: u32,
 ) -> u32 {
     // SAFETY: `app` is the host's pointer from `beryl_client_new`, used on one thread.
-    unsafe { with_client(app, 0, |_| 0) }
+    unsafe {
+        with_client(app, 0, |app| {
+            let bytes = app.surface_host.handoff().to_string().into_bytes();
+            let Ok(length) = u32::try_from(bytes.len()) else {
+                report("beryl_client_handoff: the handoff is larger than 4 GB");
+                return 0;
+            };
+            if !buffer.is_null() && length <= capacity {
+                // SAFETY: the host's buffer has `capacity` writable bytes, at least `length`.
+                std::ptr::copy_nonoverlapping(bytes.as_ptr(), buffer.cast::<u8>(), bytes.len());
+            }
+            length
+        })
+    }
 }
 
 /// Writes a bundle of the one bug report in the folder `report_folder` to the file

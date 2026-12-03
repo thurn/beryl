@@ -45,6 +45,9 @@ pub struct NativeSurface {
     /// came by this process's clock, from which a pointer event between ticks is timed
     /// (`pointer`).
     ticked: Option<(u64, Instant)>,
+    /// The tier Automatic graphics start in: Baseline, since phones skip the startup probe, or
+    /// the tier the previous version of the library drew in (`resume_tier`).
+    automatic: Tier,
 }
 
 enum State {
@@ -88,7 +91,33 @@ impl NativeSurface {
             last_drawn: None,
             started: None,
             ticked: None,
+            automatic: Tier::Baseline,
         }
+    }
+
+    /// Starts Automatic graphics in `tier`, the tier the previous version of the library chose,
+    /// rather than in Baseline. Takes effect at the first surface.
+    pub fn resume_tier(&mut self, tier: Tier) {
+        self.automatic = tier;
+    }
+
+    /// The state handed to the next version of the library: the client's (`Client::handoff`),
+    /// the tier frames are drawn in, and what the feed adds (`Feed::handoff`).
+    pub fn handoff(&mut self) -> serde_json::Value {
+        let (client, feed) = match &mut self.state {
+            State::Waiting(waiting) => {
+                let (client, feed) = &mut **waiting;
+                (&*client, &mut **feed)
+            }
+            State::Running(running) => {
+                let frames = &mut running.frames;
+                let handoff = frames.client().handoff();
+                let tier = frames.client().tier();
+                return finish_handoff(handoff, tier, frames.feed());
+            }
+            State::Moving => unreachable!("a phone host is never left moving"),
+        };
+        finish_handoff(client.handoff(), client.tier(), feed)
     }
 
     /// The rate the platform should ask its display for from now on: the rate rule's choice
@@ -212,11 +241,12 @@ impl NativeSurface {
             adapter: renderer.adapter().to_owned(),
         });
         crate::threads::interactive_thread();
-        // Phones skip the startup probe, so Automatic starts in Baseline.
+        // Phones skip the startup probe, so Automatic starts in Baseline, or in the tier the
+        // previous version of the library drew in.
         let chosen = Chosen::new(
             client.graphics_setting(),
             renderer.enhanced_available(),
-            Tier::Baseline,
+            self.automatic,
         );
         let mut frames = FrameLoop::new(client, Platform::default())
             .with_feed(feed)
@@ -376,6 +406,27 @@ impl NativeSurface {
             wake => wake,
         }
     }
+}
+
+/// `handoff`, the client's, with the tier `tier` and what `feed` adds.
+fn finish_handoff(
+    mut handoff: serde_json::Value,
+    tier: Tier,
+    feed: &mut dyn Feed,
+) -> serde_json::Value {
+    if let Some(object) = handoff.as_object_mut() {
+        let name = match tier {
+            Tier::Baseline => "baseline",
+            Tier::Enhanced => "enhanced",
+        };
+        object.insert("tier".to_owned(), serde_json::Value::from(name));
+        let mut added = serde_json::Map::new();
+        feed.handoff(&mut added);
+        for (key, value) in added {
+            object.entry(key).or_insert(value);
+        }
+    }
+    handoff
 }
 
 /// Whether a tick of the display at `now` should draw, when the last tick that drew was at

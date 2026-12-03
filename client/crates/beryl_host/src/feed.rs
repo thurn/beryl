@@ -83,6 +83,11 @@ pub trait Feed {
         false
     }
 
+    /// Adds what the feed holds to the state handed to the next version of the library when
+    /// the app updates itself while it runs (`Client::handoff`), such as the music track and its
+    /// position. A key the client core wrote is the core's.
+    fn handoff(&mut self, _handoff: &mut serde_json::Map<String, serde_json::Value>) {}
+
     /// Called once when the host's run is ending, after its last frame. On macOS a desktop host
     /// calls this from winit's `exiting`, which Cmd+Q reaches through
     /// `applicationWillTerminate:`, and the process then ends without returning from the event

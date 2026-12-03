@@ -359,8 +359,9 @@ BerylWake beryl_client_frame(BerylClient *app, uint64_t now_nanoseconds);
  * or returns false when there is none. Call after each frame until false. */
 bool beryl_client_next_request(BerylClient *app, BerylRequest *out);
 
-/* The bytes to pass as the next version's BerylConfig handoff. Returns how many
- * there are, and writes them into buffer only when capacity holds them all. */
+/* The bytes to pass as the next version's BerylConfig handoff: a UTF-8 JSON object
+ * with no NUL at its end. Returns how many there are, and writes them into buffer
+ * only when buffer is not NULL and capacity holds them all. */
 uint32_t beryl_client_handoff(BerylClient *app, char *buffer, uint32_t capacity);
 
 /* Ends the app; its frame log is written before this returns. A failed client is

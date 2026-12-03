@@ -25,6 +25,8 @@ pub(super) struct Start {
     pub(super) stand_in: Option<StandIn>,
     pub(super) display_hz: f32,
     pub(super) wake: Option<Wakeup>,
+    /// The state the previous version of the library handed over (`beryl_client_handoff`).
+    pub(super) handoff: Option<serde_json::Value>,
 }
 
 /// The host's wake callback, its context and the generation it is called with.
@@ -59,6 +61,7 @@ impl BerylClient {
             stand_in,
             display_hz,
             wake,
+            handoff,
         } = start;
         log_errors_in(&data_dir);
         // An agent stands in for the person only in a debug build.
@@ -70,7 +73,10 @@ impl BerylClient {
         let mut client = Client::new(crate::data::embedded()?, Config::LARGEST);
         client.set_build_commit(env!("BERYL_COMMIT"));
         client.handle(app_client::Input::Stories(app_client::stories::embedded()));
-        let surface_host = match fixture {
+        let handoff = handoff.unwrap_or(serde_json::Value::Null);
+        client.apply_handoff(&handoff);
+        let resume = crate::audio::handoff::read(&handoff);
+        let mut surface_host = match fixture {
             Some(name) => {
                 let replay = Fixture::read(&data_dir, &name)?;
                 NativeSurface::new(client, display_hz, wake, |inbox| {
@@ -78,9 +84,12 @@ impl BerylClient {
                 })
             }
             None => NativeSurface::new(client, display_hz, wake, |inbox| {
-                surface_live_feed(data_dir, stand_in, display_hz, inbox)
+                surface_live_feed(data_dir, stand_in, display_hz, resume, inbox)
             }),
         };
+        if let Some(tier) = handed_off_tier(&handoff) {
+            surface_host.resume_tier(tier);
+        }
         Ok(Self {
             surface_host,
             request_text: CString::default(),
@@ -92,6 +101,44 @@ impl BerylClient {
             #[cfg(target_os = "android")]
             window: None,
         })
+    }
+}
+
+/// The graphics tier the previous version of the library drew in, if its handoff says.
+fn handed_off_tier(handoff: &serde_json::Value) -> Option<kit_ui::input::Tier> {
+    match handoff.get("tier")?.as_str()? {
+        "baseline" => Some(kit_ui::input::Tier::Baseline),
+        "enhanced" => Some(kit_ui::input::Tier::Enhanced),
+        _ => None,
+    }
+}
+
+/// The handoff in the `len` bytes at `bytes`, or `None` when there are none. Bytes that are not
+/// a JSON object are reported and ignored, so that a handoff no version can read starts the
+/// client fresh rather than not at all.
+///
+/// # Safety
+///
+/// `bytes` must be NULL or point to `len` readable bytes.
+#[allow(unsafe_code)]
+unsafe fn read_handoff(bytes: *const u8, len: u32) -> Option<serde_json::Value> {
+    if bytes.is_null() || len == 0 {
+        return None;
+    }
+    // SAFETY: the host's handoff has `len` readable bytes.
+    let bytes = unsafe { std::slice::from_raw_parts(bytes, len as usize) };
+    match serde_json::from_slice::<serde_json::Value>(bytes) {
+        Ok(handoff) if handoff.is_object() => Some(handoff),
+        Ok(_) => {
+            report("beryl_client_new: the handoff is not a JSON object, so it is ignored");
+            None
+        }
+        Err(error) => {
+            report(&format!(
+                "beryl_client_new: the handoff is ignored: {error}"
+            ));
+            None
+        }
     }
 }
 
@@ -126,8 +173,8 @@ unsafe fn read_config(config: *const BerylConfig) -> Option<BerylConfig> {
 /// after writing why to the error log, when the config is NULL, its mode names nothing, the
 /// recording cannot be read, or starting panics.
 ///
-/// The client does not use `version_dir` or `handoff` yet: its card store and audio are built
-/// into the library, and it has no state to take over.
+/// The state in `config->handoff` is taken over before the first frame. The client does not use
+/// `version_dir` yet: its card store and audio are built into the library.
 ///
 /// # Safety
 ///
@@ -172,12 +219,15 @@ pub unsafe extern "C" fn beryl_client_new(config: *const BerylConfig) -> *mut Be
             opponent: stand_in_opponent,
             seed: (config.stand_in_seed != 0).then_some(config.stand_in_seed),
         });
+        // SAFETY: the host's handoff has `handoff_len` readable bytes, as documented.
+        let handoff = unsafe { read_handoff(config.handoff, config.handoff_len) };
         start_client(Start {
             fixture,
             data_dir: PathBuf::from(data_dir),
             stand_in,
             display_hz: config.display_hz,
             wake,
+            handoff,
         })
     })
 }
