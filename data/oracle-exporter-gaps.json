@@ -1000,5 +1000,35 @@
     "card": "Cabal Therapy",
     "scenario": "Cabal Therapy flashed back by sacrificing a creature is exiled",
     "gap": "XMage's test command \"Cast <card>\" finds no ability to activate for a card in the graveyard whose flashback cost is sacrificing creatures, so the exporter cannot cast it."
+  },
+  {
+    "oracle": "xmage",
+    "card": "The Tabernacle at Pendrell Vale",
+    "scenario": "declining the payment destroys the creature but not the lands",
+    "gap": "XMage asks whether to pay the granted upkeep trigger's cost as a choice that its test commands cannot script at the upkeep step, which the exporter does not answer."
+  },
+  {
+    "oracle": "xmage",
+    "card": "The Tabernacle at Pendrell Vale",
+    "scenario": "an opponent's creature is checked at its controller's upkeep",
+    "gap": "XMage asks whether to pay the granted upkeep trigger's cost as a choice that its test commands cannot script at the upkeep step, which the exporter does not answer."
+  },
+  {
+    "oracle": "xmage",
+    "card": "The Tabernacle at Pendrell Vale",
+    "scenario": "three different creatures: paying for two destroys the third",
+    "gap": "XMage asks whether to pay the granted upkeep trigger's cost as a choice that its test commands cannot script at the upkeep step, which the exporter does not answer."
+  },
+  {
+    "oracle": "xmage",
+    "card": "The Tabernacle at Pendrell Vale",
+    "scenario": "a regeneration shield saves the creature from the destruction",
+    "gap": "XMage asks whether to pay the granted upkeep trigger's cost as a choice that its test commands cannot script at the upkeep step, which the exporter does not answer."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Generated",
+    "scenario": "Generated 15",
+    "gap": "The random scenario starts with Glacial Chasm on the battlefield, and XMage asks its controller to pay the cumulative upkeep in turn 1, which Beryl's scenario start has already passed; the exporter has no answer to that choice."
   }
 ]
