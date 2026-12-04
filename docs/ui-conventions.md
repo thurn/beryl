@@ -362,12 +362,13 @@ restore the old behavior.
   card you exile from your graveyard pays for {1}" under it, and with "Submit"
   and "Cancel"; a sacrifice cost is chosen after the lands tap, as "Sacrifice a
   land." over Cancel and Submit 0 (Crop Rotation) (by-jqd). Treasure Cruise's
-  Delve chooser opens before any land taps; Natural Order's lands send their
-  mana, then "Sacrifice a green creature." opens. Uro sends mana before the
-  five-card escape chooser; Psychic Frog puts its ability on the stack before
-  its three-card graveyard chooser (5UHzpVvUkfI 47:31.0, RwKoGGUmw2k 39:26.0,
-  RwKoGGUmw2k 1:07:02.25, T83EnnSBzLA 8:57.7, 9-iWvWANENU 34:25.7, s8bAMcK1U9c
-  7:32.0).
+  Delve chooser opens before any land taps and lays out the whole graveyard face
+  up under its "Delve" title and subtitle, with a dim "Submit 0" and "Cancel";
+  Natural Order's lands send their mana, then "Sacrifice a green creature."
+  opens. Uro sends mana before the five-card escape chooser; Psychic Frog puts
+  its ability on the stack before its three-card graveyard chooser (5UHzpVvUkfI
+  47:31.0, RwKoGGUmw2k 39:26.0, RwKoGGUmw2k 1:07:02.25, T83EnnSBzLA 8:57.7,
+  9-iWvWANENU 34:25.7, s8bAMcK1U9c 7:32.0, y1U1ASq94mY 17:45.0).
 - **An ability word's progress.** Inspecting a permanent shows its ability word,
   when it has one, with the current count and the threshold. A count of distinct
   card types also lists the types, using the graveyard the ability refers to.
@@ -642,11 +643,13 @@ restore the old behavior.
 - **Milled cards.** Each card turns face up as it leaves the library, arcs
   inward over that pile, and drops onto the graveyard. Each flight lasts about
   0.5 s, with starts about 0.4 s apart. The library glows through the group and
-  flashes when the last card lands. The card rises into the table toward the
-  land row and grows by about a fifth before it settles. The effect stays on the
-  milling player's library from the first card to the last, even when the
-  opponent mills (6aai5sMxV1o 4:28.07, EyXrltZ1IBE 3:03.13, tovCPHl-gOM
-  14:55.15).
+  flashes when the last card lands. A mill of many cards, such as a whole
+  library, keeps that rhythm only up to 1.5 s from first start to last, so the
+  starts come closer together as the cards grow in number. The card rises into
+  the table toward the land row and grows by about a fifth before it settles.
+  The effect stays on the milling player's library from the first card to the
+  last, even when the opponent mills (6aai5sMxV1o 4:28.07, EyXrltZ1IBE 3:03.13,
+  tovCPHl-gOM 14:55.15, tovCPHl-gOM 26:20.0).
 - **Opening hand actions.** After the mulligans, a player whose opening hand
   holds cards that can act from it, such as Gemstone Caverns, Devourer of
   Destiny and Leyline of the Void, sees "Opening Hand Actions" over "You will
@@ -837,7 +840,7 @@ restore the old behavior.
   centered viewer to the same pile. A card the opponent puts onto the
   battlefield from their hand with Show and Tell also appears in the pile
   (krskVfn2v5Q 22:36.75, IHPV6yRaFlk 20:23.0, IHPV6yRaFlk 20:25.5, I3Te0m1bBFw
-  22:08.8, I3Te0m1bBFw 29:45.5, AhTcvQ-lQQQ 29:11.4).
+  22:08.8, I3Te0m1bBFw 29:45.5, tovCPHl-gOM 26:30.0, AhTcvQ-lQQQ 29:11.4).
 - **The table's ambient light.** In the Enhanced tier the table always has slow
   ambient motion under the cards. Three soft warm light shafts fan in from past
   the window's top left corner, each swaying and brightening and dimming on its
@@ -1149,6 +1152,18 @@ recordings do not show them.
 - **A mulligan's hand.** It goes from sight where it lies, every card of it, as
   a permanent that leaves does; then the next hand is dealt as an opening hand
   is. No mulligan is filmed.
+- **A payment for each creature at upkeep.** Where a permanent grants every
+  creature "At the beginning of your upkeep, destroy this creature unless you
+  pay {1}.", each creature's trigger goes on the stack; the controller's
+  triggers that are alike still ask "Order Triggers" as Arena does for alike
+  Necropotence triggers. As each resolves, "Pay {1}." answered "Pay {1}" or
+  "Decline" is asked with the creature it is for shown in the tray, as other
+  questions about a card show it. A creature whose payment is declined or cannot
+  be made is destroyed, and the other seat watches the payments and the
+  destroyed creatures without being asked. Each creature's inspector adds the
+  granted ability's words under its face. Arena's recordings of Static Prison
+  ("sacrifice this enchantment unless you pay {E}") show only the opponent's
+  trigger resolving, so how Arena asks its controller is not seen.
 - **A payment owed at upkeep.** A delayed trigger created as a spell resolves
   waits as its own ability on the stack at the beginning of its controller's
   next upkeep. Its controller is asked "Pay {cost}." with Pay and Decline, and
@@ -1203,6 +1218,20 @@ recordings do not show them.
   and nothing appears on the table; Gideon's emblem shows only in the creatures'
   raised power and toughness (0VsYGs88NXA 57:06.5, UrGalw_f35w 29:49.5,
   SN9QFe2kM4Y 1:06:00.5).
+- **An exile cost counted by card types.** A cost that exiles any number of
+  cards from a graveyard with a number of card types among them, as Nethergoyf's
+  escape, opens the graveyard chooser that Uro's escape opens, titled "Choose
+  Cards", with the types counted so far as the line under it, "Card types 3/4",
+  as the inspector counts Delirium. "Submit" stays dim until the cards picked
+  have the types asked for. Until then a card that adds no type the picked cards
+  lack is outlined as one that cannot be picked, because the engine takes the
+  cards from the bottom up and offers a card that adds no type only after the
+  types are met. Once they are met, any other card above may still be picked,
+  and "Cancel" takes the cost back. No recording shows a cost counted by card
+  types. Uro's escape opens a chooser of graveyard cards with "Choose 5" and a
+  count on Submit, which this one is built from, and Delirium's count in the
+  card preview is the model for the line (krskVfn2v5Q 40:37.0, 3SEgIYXJgdQ
+  36:25.5).
 - **An independent non-targeted choice mark.** The open sacrifice prompt in
   SswBO8aOOgc 46:22–46:37 shows eligibility outlines, but does not distinguish
   an independent looping choice mark from ordinary selection feedback. Beryl
@@ -1310,6 +1339,13 @@ recordings do not show them.
   really is. Reflection of Kiki-Jiki copies a Goblin Shaman token. The new token
   is drawn like the original; the dark overlay and curved arrow icon are on the
   tapped Reflection (Jid9FrYiQSs 12:39.5).
+- **Cumulative upkeep.** At the controller's upkeep the permanent gets an age
+  counter, shown by the counter badge with its number, and one question asks for
+  the whole cost: "Pay {count} life?" answered "Pay {count} Life" or "Decline"
+  for a life cost, "Pay {cost}." for mana, with the permanent shown in the tray.
+  The count is the cost multiplied by the age counters, so a second upkeep of
+  Glacial Chasm asks for 4 life. A decline sacrifices the permanent with the
+  sacrifice animation. Arena's recordings have no cumulative upkeep.
 - **Cycling while a land play is available.** A land that can either be played
   or cycled opens "Choose One". In the recordings Triomes cycle straight to the
   stack. Whether the land could still be played is unknown (by-lzl, by-9fb).
@@ -1513,26 +1549,27 @@ recordings do not show them.
   touch on a card shows it whole, and a touch beside it puts it away. A finger
   resting on any card shows it whole until the finger lifts or carries the card
   away. The turn's banner crosses the middle band, a combat step's lies under
-  the opponent's strip, and a scry's pill beside its player's lands, past the
-  end of their row; a coin is tossed just above the middle band. A prompt picked
-  on the table is the desktop's: the button it puts forward stands in the
-  player's strip where the turn button is, with the one that passes on beside
-  it; what it asks is a pill on the middle band's line, as Arena writes it
-  across the middle of the table, or at the nearest height clear of every card
-  where the stack lies on that line, and over the strip while the table is
-  shaded under cards the prompt holds up; its other buttons are stacked over the
-  turn button. A touch on a card the prompt can use uses it, and one it has no
-  use for shows the card whole; a card in your hand is read by a touch and
-  played by carrying it out of the hand. The Revealed Cards lie in the
-  opponent's strip beside their graveyard, at a pile's size with no pill, and a
-  touch opens them as it opens a pile. The bug reporter freezes the whole page
-  and saves both that frame and the region the player selects. On a phone, the
-  reporter opens from the menu, a touch selects the whole screen or a drag
-  selects a region, the description stays above the keyboard, and a saved report
-  offers Share and Done. Android's Back closes the open sheet or bug reporter
-  and otherwise leaves a game in place. The phone keeps dark system chrome in
-  either system appearance. The bottom actions clear the gesture bar, and the
-  seed and game buttons rise above the numeric keyboard.
+  the opponent's strip and stands down while it would cover what a prompt asks,
+  and a scry's pill beside its player's lands, past the end of their row; a coin
+  is tossed just above the middle band. A prompt picked on the table is the
+  desktop's: the button it puts forward stands in the player's strip where the
+  turn button is, with the one that passes on beside it; what it asks is a pill
+  on the middle band's line, as Arena writes it across the middle of the table,
+  or at the nearest height clear of every card where the stack lies on that
+  line, and over the strip while the table is shaded under cards the prompt
+  holds up; its other buttons are stacked over the turn button. A touch on a
+  card the prompt can use uses it, and one it has no use for shows the card
+  whole; a card in your hand is read by a touch and played by carrying it out of
+  the hand. The Revealed Cards lie in the opponent's strip beside their
+  graveyard, at a pile's size with no pill, and a touch opens them as it opens a
+  pile. The bug reporter freezes the whole page and saves both that frame and
+  the region the player selects. On a phone, the reporter opens from the menu, a
+  touch selects the whole screen or a drag selects a region, the description
+  stays above the keyboard, and a saved report offers Share and Done. Android's
+  Back closes the open sheet or bug reporter and otherwise leaves a game in
+  place. The phone keeps dark system chrome in either system appearance. The
+  bottom actions clear the gesture bar, and the seed and game buttons rise above
+  the numeric keyboard.
 - **Why a creature can't attack.** During Choose attackers, clicking or tapping
   a creature you control that cannot attack plays the refusal sound and opens
   the inspector with the reason under its face: "Tapped", "Summoning sickness",
