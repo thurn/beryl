@@ -68,3 +68,9 @@ hud-inspector-refusal-summoning-sickness = Summoning sickness
 hud-inspector-refusal-cant-attack = Can't attack
 # Composed: as `hud-inspector-refusal-timing-by`. `$subtype` is a creature type.
 hud-inspector-refusal-defender-needs = Defender needs { $subtype }
+
+# Arena: yvNZVakbnrQ 34:30.5, 19:37.5 (beside a hovered card of a private look, a heading over a
+# dim line).
+hud-inspector-private = Private Information
+# Arena: as `hud-inspector-private`.
+hud-inspector-private-hidden = Only you can see this card. It's hidden to your opponent.

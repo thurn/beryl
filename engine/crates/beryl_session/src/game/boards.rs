@@ -6,8 +6,8 @@ use beryl_engine::chance::Chance;
 use beryl_engine::event::Tagged;
 use beryl_engine::state::{Pending, StackEntry, Turn};
 use beryl_engine::{
-    Choice, Decision, GameTable, Large, Layout, Opt, Outcome, Profile, Relayout, Replay, Scratch,
-    Small, StallReason, State, Step, Zone, apply, next_in_step,
+    Choice, Decision, GameTable, Large, Layout, Observation, Opt, Outcome, Profile, Relayout,
+    Replay, Scratch, Seat, Small, StallReason, State, Step, Zone, apply, next_in_step,
 };
 
 /// The game's state and the engine's working memory for it, in one layout.
@@ -231,17 +231,21 @@ impl Boards {
         on_board!(self, b => b.state.turn())
     }
 
-    /// Whether `d` offers activating an ability of a card in a hand, such as ninjutsu's.
-    pub(super) fn offers_from_hand(&self, d: &Decision<Large>) -> bool {
-        fn offers<L: Layout>(s: &State<L>, d: &Decision<L>) -> bool {
+    /// Whether `d`, a decision of `seat`'s, offers activating ninjutsu
+    /// ([`beryl_card::Ability::is_ninjutsu`]) of a card in their hand. Another ability
+    /// activated from a hand, such as cycling, does not count: it needs no unblocked attacker.
+    pub(super) fn offers_ninjutsu(&self, t: &GameTable, seat: Seat, d: &Decision<Large>) -> bool {
+        fn offers<L: Layout>(t: &GameTable, s: &State<L>, seat: Seat, d: &Decision<L>) -> bool {
+            let obs = Observation::new(s, seat);
             (0..d.len() as u16).any(|i| {
                 matches!(
                     d.candidates.option(Choice(i)),
-                    Some(Opt::Activate { slot, .. }) if s.object(slot).zone() == Zone::Hand
+                    Some(Opt::Activate { slot, ability }) if s.object(slot).zone() == Zone::Hand
+                        && crate::protocol::activates_ninjutsu(t, obs, slot, ability)
                 )
             })
         }
-        on_board!(self, b => offers(&b.state, &d.relayout()))
+        on_board!(self, b => offers(t, &b.state, seat, &d.relayout()))
     }
 
     /// Whether a creature is blocking.

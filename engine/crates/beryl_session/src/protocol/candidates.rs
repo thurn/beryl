@@ -601,6 +601,18 @@ fn activated_cost<L: Layout>(
     Some(cost_text(t.def(card).face(face).ability(ability).cost()))
 }
 
+/// Whether activating ability `ability` of the object in `slot` is ninjutsu
+/// ([`beryl_card::Ability::is_ninjutsu`]), as far as the viewer of `obs` knows the card.
+pub(crate) fn activates_ninjutsu<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    slot: L::Slot,
+    ability: ObjectAbility,
+) -> bool {
+    face_ability(t, obs, slot, ability)
+        .is_some_and(|(c, face, a)| t.def(c).face(face).ability(a).is_ninjutsu())
+}
+
 /// The label of activating ability `ability` of the object in `slot`, which is named `card`:
 /// the card and the cost as Oracle text writes them, or ninjutsu by its keyword, as Arena names
 /// it over its frame in the card's "Choose One" (`0VsYGs88NXA 27:51.75`), where the frame
@@ -612,9 +624,7 @@ fn activate_label<L: Layout>(
     ability: ObjectAbility,
     card: Arg,
 ) -> Msg {
-    let ninjutsu = face_ability(t, obs, slot, ability)
-        .is_some_and(|(c, face, a)| t.def(c).face(face).ability(a).is_ninjutsu());
-    if ninjutsu {
+    if activates_ninjutsu(t, obs, slot, ability) {
         return Msg::prompt_candidate_ninjutsu();
     }
     match activated_cost(t, obs, slot, ability) {

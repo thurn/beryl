@@ -199,15 +199,12 @@ restore the old behavior.
   the effect starts, with its power and toughness in its lower-right corner and
   no other mark. It taps for mana from there. When the effect ends, as the turn
   ends, it slides back to the lands row and piles with its twins again under
-  exception 5. A land that is always a creature, such as Dryad Arbor, stands in
-  the creatures' row from the moment it is played and shows summoning sickness
-  as any creature does; the recordings show no such land, so its place is
-  composed. The land leaves its land row as its ability resolves and stands in
-  the creature row beside the other creatures, showing its power and toughness
-  at the lower right; it attacks from there. As the turn ends it is back in the
-  land row, before the next turn's banner. The opponent's lands do the same at
-  the top of the table (0VsYGs88NXA 41:22.0, GMOLhMTuijg 16:01.0, GMOLhMTuijg
-  16:06.0).
+  exception 5. The land leaves its land row as its ability resolves and stands
+  in the creature row beside the other creatures, showing its power and
+  toughness at the lower right; it attacks from there. As the turn ends it is
+  back in the land row, before the next turn's banner. The opponent's lands do
+  the same at the top of the table (0VsYGs88NXA 41:22.0, GMOLhMTuijg 16:01.0,
+  GMOLhMTuijg 16:06.0).
 - **A library while its owner scries.** In the Enhanced tier, while a scry or
   surveil prompt holds a library's cards up, a glow lies over that library's
   pile: an eye-shaped symbol breathing over the top card, pale blue ghost-line
@@ -1141,6 +1138,11 @@ recordings do not show them.
   laid in two or more fans, one behind and above the other, in hand order from
   the back fan to the front. Each card keeps a strip to press, and raises under
   the pointer as in one fan. Arena's recordings show no hand that large.
+- **A land that is always a creature.** A land whose printed types include
+  creature, such as Dryad Arbor, stands in the creatures' row from the moment it
+  enters, with its power and toughness in its lower-right corner, and shows
+  summoning sickness as any creature does. It is placed by the rule for an
+  animated land ("A land that is a creature"), with no mark of its own.
 - **A linked exile returning.** The exiled card returns as its source departs,
   moving with it. No exiling permanent is seen leaving with its card returning
   (by-esr2).

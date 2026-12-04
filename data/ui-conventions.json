@@ -531,7 +531,7 @@
     {
       "kind": "settled",
       "name": "A land that is a creature",
-      "rule": "A land that becomes a creature, such as an activated Mutavault, slides from the lands row into the creatures' row when the effect starts, with its power and toughness in its lower-right corner and no other mark. It taps for mana from there. When the effect ends, as the turn ends, it slides back to the lands row and piles with its twins again under exception 5. A land that is always a creature, such as Dryad Arbor, stands in the creatures' row from the moment it is played and shows summoning sickness as any creature does; the recordings show no such land, so its place is composed.",
+      "rule": "A land that becomes a creature, such as an activated Mutavault, slides from the lands row into the creatures' row when the effect starts, with its power and toughness in its lower-right corner and no other mark. It taps for mana from there. When the effect ends, as the turn ends, it slides back to the lands row and piles with its twins again under exception 5.",
       "arena": {
         "does": "The land leaves its land row as its ability resolves and stands in the creature row beside the other creatures, showing its power and toughness at the lower right; it attacks from there. As the turn ends it is back in the land row, before the next turn's banner. The opponent's lands do the same at the top of the table.",
         "evidence": [
@@ -2564,6 +2564,11 @@
       "kind": "not-seen",
       "name": "A hand in two rows",
       "rule": "In the client, a hand with more cards than one fan across the window holds with a strip of each uncovered, such as 60 cards, is laid in two or more fans, one behind and above the other, in hand order from the back fan to the front. Each card keeps a strip to press, and raises under the pointer as in one fan. Arena's recordings show no hand that large."
+    },
+    {
+      "kind": "not-seen",
+      "name": "A land that is always a creature",
+      "rule": "A land whose printed types include creature, such as Dryad Arbor, stands in the creatures' row from the moment it enters, with its power and toughness in its lower-right corner, and shows summoning sickness as any creature does. It is placed by the rule for an animated land (\"A land that is a creature\"), with no mark of its own."
     },
     {
       "kind": "not-seen",

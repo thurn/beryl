@@ -264,16 +264,16 @@ fn face_box(face: FaceId, name: &str, inner: f32, card: Card) -> Element {
 /// The note under a card of the viewer's library that the opponent cannot see
 /// (`ObjectView::private`), in Arena's words beside a hovered card of a private look
 /// (yvNZVakbnrQ 34:30.5, 19:37.5): a heading over a dim line, as a condition's progress is.
-fn private_note(inner: f32) -> Element {
+fn private_note(inner: f32, words: &Words) -> Element {
     column()
         .gap(space::S)
         .child(
-            text("Private Information")
+            text(&words.format(&Msg::hud_inspector_private()))
                 .style(type_style::BODY)
                 .max_width(inner),
         )
         .child(
-            text("Only you can see this card. It's hidden to your opponent.")
+            text(&words.format(&Msg::hud_inspector_private_hidden()))
                 .style(type_style::BODY)
                 .color(color::TEXT_DIM)
                 .max_width(inner),
@@ -333,7 +333,12 @@ pub(super) fn inspector(input: &CardInputs<'_>) -> Element {
         .passes(true)
         .child(face)
         .children(progress)
-        .children(input.object.private.then(|| private_note(inner)))
+        .children(
+            input
+                .object
+                .private
+                .then(|| private_note(inner, input.words)),
+        )
         .children(lines)
         .children(
             inspected

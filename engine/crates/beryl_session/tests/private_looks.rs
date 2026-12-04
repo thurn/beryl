@@ -5,10 +5,11 @@
 
 use beryl_cards::CARDS;
 use beryl_engine::card::{Place, Purpose};
+use beryl_engine::two_player::TwoPlayerSeat as _;
 use beryl_engine::{Observation, Seat};
 use beryl_scenario::Scenario;
 use beryl_session::StopsSetting;
-use beryl_session::protocol::{Moment, ObjectView, ZoneName, player_view};
+use beryl_session::protocol::{Moment, ObjectView, Side, ZoneName, player_view};
 
 /// The card scenario named `name`.
 fn scenario(name: &str) -> &'static Scenario {
@@ -76,15 +77,12 @@ fn sylvan_librarys_payment_is_about_one_card_put_on_top() {
     );
 }
 
-/// While a player searches their opponent's graveyard, hand and library (Surgical Extraction),
-/// the searcher's view names the opponent's library cards, and the opponent's view never names
-/// any card in their own library.
-#[test]
-fn searching_an_opponents_zones_never_names_their_library_to_them() {
-    let search = scenario("Surgical Extraction exiles the cards in all three zones");
+/// Both seats' objects at the first time `searcher` is asked to pick from a search in the
+/// card scenario named `name`: the searcher's first, then the other player's.
+fn objects_at_first_search(name: &str, searcher: Seat) -> [Vec<ObjectView>; 2] {
     let mut seen = None;
-    beryl_scenario::visit(&CARDS, search, |t, s, d| {
-        if d.decider != Seat::P0 || d.prompt.purpose != Purpose::Search || seen.is_some() {
+    beryl_scenario::visit(&CARDS, scenario(name), |t, s, d| {
+        if d.decider != searcher || d.prompt.purpose != Purpose::Search || seen.is_some() {
             return;
         }
         let view = |viewer| {
@@ -95,24 +93,48 @@ fn searching_an_opponents_zones_never_names_their_library_to_them() {
             let obs = Observation::new(s, viewer);
             player_view(t, obs, moment, StopsSetting::SMART, &[]).objects
         };
-        seen = Some([view(Seat::P0), view(Seat::P1)]);
+        seen = Some([view(searcher), view(searcher.opponent())]);
     })
     .unwrap_or_else(|e| panic!("{e}"));
-    let [searcher, searched] = seen.expect("Surgical Extraction's search");
-    let searcher_sees_library = searcher
-        .iter()
-        .filter(|o| o.zone == ZoneName::Library && o.name.is_some())
-        .count();
-    assert!(
-        searcher_sees_library >= 2,
-        "the searcher sees the opponent's library: {searcher_sees_library}"
+    seen.unwrap_or_else(|| panic!("no search in {name:?}"))
+}
+
+/// The cards of the library of the player on `side` that a view tells by name or printing.
+fn library_told(objects: &[ObjectView], side: Side) -> Vec<&ObjectView> {
+    (objects.iter())
+        .filter(|o| o.zone == ZoneName::Library && o.owner == side)
+        .filter(|o| o.name.is_some() || o.printing.is_some())
+        .collect()
+}
+
+/// While a player searches their opponent's graveyard, hand and library (Surgical Extraction),
+/// the searcher's view names the opponent's library cards, and the opponent's view never tells
+/// them any card in their own library.
+#[test]
+fn searching_an_opponents_zones_never_names_their_library_to_them() {
+    let [searcher, owner] = objects_at_first_search(
+        "Surgical Extraction exiles the cards in all three zones",
+        Seat::P0,
     );
-    let opponent_sees_own_library: Vec<_> = searched
-        .iter()
-        .filter(|o| o.zone == ZoneName::Library && o.name.is_some())
-        .collect();
+    let seen = library_told(&searcher, Side::Opponent).len();
     assert!(
-        opponent_sees_own_library.is_empty(),
-        "the searched player is never told cards in their own library: {opponent_sees_own_library:?}"
+        seen >= 2,
+        "the searcher sees the opponent's library: {seen}"
     );
+    let told = library_told(&owner, Side::You);
+    assert!(told.is_empty(), "the searched player is told: {told:?}");
+}
+
+/// While Doomsday's caster picks five cards from their library and graveyard, shown one zone
+/// at a time, their view names their library, and the opponent's view tells them none of it.
+#[test]
+fn a_search_of_ones_own_library_and_graveyard_is_hidden_from_the_opponent() {
+    let [caster, opponent] = objects_at_first_search(
+        "Doomsday keeps five cards from library and graveyard and exiles the rest",
+        Seat::P0,
+    );
+    let seen = library_told(&caster, Side::You).len();
+    assert!(seen >= 5, "the caster sees their library: {seen}");
+    let told = library_told(&opponent, Side::Opponent);
+    assert!(told.is_empty(), "the opponent is told: {told:?}");
 }

@@ -266,8 +266,8 @@ impl Game {
     ///
     /// Unblocked attackers are what ninjutsu needs ([CR 702.49a]: "[Cost], Reveal this card
     /// from your hand, Return an unblocked attacking creature you control to its owner's
-    /// hand"), so after no blocks the session still stops an attacker who can activate an
-    /// ability from their hand, in a game with such a card: Arena stops there with the Ninja
+    /// hand"), so after no blocks the session still stops an attacker who can activate ninjutsu
+    /// from their hand, in a game with such a card: Arena stops there with the Ninja
     /// playable (`0VsYGs88NXA 27:46`).
     ///
     /// [CR 702.49a]: https://yawgatog.com/resources/magic-rules/#R70249a
@@ -282,7 +282,7 @@ impl Game {
             TurnStep::DeclareBlockers => {
                 let ninjutsu = attacker
                     && self.table.can(Capability::Ninjutsu)
-                    && self.board.offers_from_hand(d);
+                    && self.board.offers_ninjutsu(&self.table, self.human, d);
                 !self.any_blocking() && !ninjutsu
             }
             _ => false,

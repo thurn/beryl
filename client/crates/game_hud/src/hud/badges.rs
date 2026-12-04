@@ -25,6 +25,7 @@
 //! recording shows either, so both are built from these pieces ("The initiative" and "A
 //! dungeon" under "Not seen in Arena"). The plate fades out when a completed dungeon leaves.
 
+use beryl_messages::Msg;
 use beryl_protocol::protocol::{DungeonView, PlayerDesignation, PlayerView, Side};
 use glam::Vec2;
 use kit_base::pose::Curve;
@@ -232,7 +233,7 @@ fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Optio
         Shows::Dungeon(dungeon) => {
             plate.style.leave = plate.style.enter;
             plate
-                .child(picture(input, face, area.height, "Dungeon"))
+                .child(picture(input, face, area.height, &Msg::hud_badge_dungeon()))
                 .child(room_mark(dungeon.room, mark))
         }
     };
@@ -264,28 +265,30 @@ fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Optio
 }
 
 /// What an emblem's plate holds: the emblem's card, as tall as the plate less its border, or
-/// the word "Emblem" while the card has no face, and "x2" after it for two of the same name, as
+/// the word "Emblem" (`hud-badge-emblem`) while the card has no face, and "x2" after it for two of the same name, as
 /// a pile of lands counts its cards.
 fn emblem(input: &HudIn<'_>, face: Option<FaceId>, height: f32, count: usize) -> Vec<Element> {
     let count = (count > 1).then(|| {
-        text(&format!("x{count}"))
-            .style(type_style::TIP)
-            .color(color::TEXT)
-            .passes(true)
+        text(&input.words.format(&Msg::hud_badge_count(
+            i64::try_from(count).unwrap_or(i64::MAX),
+        )))
+        .style(type_style::TIP)
+        .color(color::TEXT)
+        .passes(true)
     });
-    std::iter::once(picture(input, face, height, "Emblem"))
+    std::iter::once(picture(input, face, height, &Msg::hud_badge_emblem()))
         .chain(count)
         .collect()
 }
 
 /// The card `face` on a plate `height` points tall, as tall as the plate less its border, or
 /// `fallback` while the card has no face.
-fn picture(input: &HudIn<'_>, face: Option<FaceId>, height: f32, fallback: &str) -> Element {
+fn picture(input: &HudIn<'_>, face: Option<FaceId>, height: f32, fallback: &Msg) -> Element {
     let card = input.profile.card();
     let tall = height - 2.0 * (size::MENU_BORDER + space::S);
     face.map_or_else(
         || {
-            text(fallback)
+            text(&input.words.format(fallback))
                 .style(type_style::TIP)
                 .color(color::TEXT)
                 .passes(true)

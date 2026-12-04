@@ -18,6 +18,11 @@
       "at": "end",
       "shows": "text \"Card types 0/4\""
     },
+    "A land that is always a creature": {
+      "recording": "green-suns-zenith/x-zero-finds-dryad-arbor",
+      "at": "end",
+      "shows": "card \"Dryad Arbor\" battlefield.yours.creatures"
+    },
     "An emblem": {
       "recording": "kaito-emblem",
       "at": "end",

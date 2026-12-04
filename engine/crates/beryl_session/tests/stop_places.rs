@@ -4,8 +4,8 @@
 
 use beryl_cards::CARDS;
 use beryl_cards::names::{
-    COUNTERSPELL, ISLAND, MANA_CRYPT, PLAINS, SNAPCASTER_MAGE, THE_WANDERING_EMPEROR,
-    THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER,
+    COUNTERSPELL, GRIZZLY_BEARS, ISLAND, KAITO_BANE_OF_NIGHTMARES, MANA_CRYPT, PLAINS, REMOTE_ISLE,
+    SNAPCASTER_MAGE, SWAMP, THE_WANDERING_EMPEROR, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER,
 };
 use beryl_engine::TurnStep;
 use beryl_scenario::{P0, P1, Permanent, Scenario};
@@ -89,6 +89,30 @@ const DEFEND_HOLDING_FLASH: Scenario = Scenario::new("defend-holding-flash")
         &[Permanent::new(SNAPCASTER_MAGE), Permanent::new(ISLAND)],
     )
     .library(P1, LANDS);
+
+/// Grizzly Bears to attack, and the lands to pay Kaito, Bane of Nightmares' ninjutsu.
+const BEARS_AND_NINJUTSU_LANDS: &[Permanent] = &[
+    Permanent::new(GRIZZLY_BEARS),
+    Permanent::new(ISLAND),
+    Permanent::new(ISLAND),
+    Permanent::new(SWAMP),
+];
+
+const ONE_ISLAND: &[Permanent] = &[Permanent::new(ISLAND)];
+
+/// The human's turn, with Grizzly Bears to attack an empty board, the lands to pay Kaito,
+/// Bane of Nightmares' ninjutsu, and `hand` in hand. A Kaito in the opponent's graveyard puts
+/// ninjutsu in the game whatever the hand holds.
+const fn attack_holding(hand: &'static [&'static str]) -> Scenario {
+    Scenario::new("attack-holding")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .permanents(P0, BEARS_AND_NINJUTSU_LANDS)
+        .hand(P0, hand)
+        .library(P0, LANDS)
+        .permanents(P1, ONE_ISLAND)
+        .graveyard(P1, &[KAITO_BANE_OF_NIGHTMARES])
+        .library(P1, LANDS)
+}
 
 /// Where the human was asked something: the turn's active player, its step, whether the stack
 /// held anything, and what was asked.
@@ -358,4 +382,23 @@ fn passing_on_goes_through_the_opponents_spells_to_the_end_step() {
     assert_eq!(crypts(&play, ZoneName::Battlefield), 2);
     assert_eq!(crypts(&play, ZoneName::Stack), 0);
     assert_eq!(play.named(COUNTERSPELL, ZoneName::Hand, Side::You).len(), 1);
+}
+
+/// After no blocks, the attacking human is stopped while they hold a Ninja whose ninjutsu
+/// they can pay, and not while they hold only a card they could cycle: cycling needs no
+/// unblocked attacker, so that priority would only be passed.
+#[test]
+fn no_blocks_stops_the_attacker_only_for_ninjutsu() {
+    const NINJA: Scenario = attack_holding(&[KAITO_BANE_OF_NIGHTMARES]);
+    const CYCLER: Scenario = attack_holding(&[REMOTE_ISLE]);
+    let after_blocks = |scenario: &Scenario| {
+        let asked = stops_in(scenario, StopsSetting::SMART);
+        assert!(
+            asked.iter().any(|s| s.kind == Kind::Attacker),
+            "never attacked: {asked:?}"
+        );
+        priority_in(&asked, Side::You, Step::DeclareBlockers)
+    };
+    assert_eq!(after_blocks(&NINJA), 1, "holding a Ninja");
+    assert_eq!(after_blocks(&CYCLER), 0, "holding a card to cycle");
 }

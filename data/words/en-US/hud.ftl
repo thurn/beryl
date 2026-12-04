@@ -18,3 +18,11 @@ hud-library = Library
 
 # Arena: RwKoGGUmw2k 23:00.5, gIhJjyoJ0_M 27:44.0.
 hud-graveyard = Graveyard
+
+# Composed: on a dungeon's plate beside a player's portrait while its card has no face loaded.
+hud-badge-dungeon = Dungeon
+# Composed: as `hud-badge-dungeon`, on an emblem's plate.
+hud-badge-emblem = Emblem
+# Composed: after an emblem's card for two or more of the same name, as a pile of lands counts
+# its cards.
+hud-badge-count = x{ $count }
