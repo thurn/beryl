@@ -36,8 +36,8 @@ game_probe = { workspace = true, features = ["stories"] }
 # The card store's records for the cards a bug report's fixture names, which the report does
 # not hold (`fixture_file`).
 beryl_card_records = { path = "../../../engine/crates/beryl_card_records" }
-# The English formatter and message ids that `relabel` matches recorded text against.
-beryl_messages.workspace = true
+# The English formatter that `relabel` matches recorded text against (message ids come from
+# `beryl_messages` above).
 beryl_words.workspace = true
 # The Fluent files' syntax tree, from which `relabel` learns each message's variables and
 # variants; it replaces a scanner of our own, and `beryl_words` already builds it through
