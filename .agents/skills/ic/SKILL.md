@@ -26,6 +26,14 @@ procedure. If the CLI is down, read
   Check that `ignite ticket show <incident ID>` shows the `incident` label
   and your session as assignee. Comment with the evidence, the operator's
   declaration and your session ID.
+- Creating an incident ticket makes the hub file its P1 postmortem ticket in the
+  same batch. Check it with `ignite ticket list --labels incident`, and
+  record on the incident ticket the evidence the postmortem will need (logs,
+  tickets, times), since its worker accounts for every hour from that record.
+- Once the incident ticket is claimed, run `ignite rush`. The `/ic` invocation
+  is the operator's standing approval, so do not ask. Renew it when it lapses
+  after four hours. If two sessions already rush on the machine, carry on
+  without one and record that on the incident ticket.
 - If an emergency is already in force (`ignite emergency` shows it), such as
   the landings freeze that `ignite-upkeep` declares when `master` stalls, run
   `ignite emergency adopt <incident ID>` instead of ending it and declaring a
@@ -93,9 +101,9 @@ procedure. If the CLI is down, read
 - Follow the guide to confirm recovery, restore fleet settings, resume
   hand-offs with `ignite pool resume --all` if you paused them, and end the
   emergency with `ignite emergency end` (a freeze also ends by itself once
-  `master` catches up). Withdraw outstanding orders and
-  verify every mitigation has its recorded outcome. Once recovery is confirmed,
-  record it and file follow-ups for skipped checks and remaining fixes. If
+  `master` catches up). Withdraw outstanding orders, end your
+  rush with `ignite rush end`, and verify every mitigation has its recorded
+  outcome. Once recovery is confirmed, record it and file follow-ups for skipped checks and remaining fixes. If
   `master` stalled, close the incident ticket once it advances. Title a
   resolved desktop session
   `✅ [<incident ID>] <short emergency> resolved`.
