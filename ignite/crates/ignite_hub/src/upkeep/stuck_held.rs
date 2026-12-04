@@ -144,7 +144,10 @@ fn find_held(conn: &Connection, tickets: Vec<Ticket>, now: Timestamp) -> Result<
                 Some(session) => active(
                     conn,
                     session,
-                    ticket.machine.as_ref().map(ignite_core::ids::MachineId::as_str),
+                    ticket
+                        .machine
+                        .as_ref()
+                        .map(ignite_core::ids::MachineId::as_str),
                     ticket.id.as_str(),
                     claimed,
                     now,
