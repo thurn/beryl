@@ -47,6 +47,34 @@ impl Processes for Native {
     }
 }
 
+/// Reaps every child of this process that has exited, and returns how many there were.
+pub(super) fn reap_exited_children() -> usize {
+    let mut reaped = 0;
+    loop {
+        let mut status = 0;
+        // SAFETY: `waitpid` writes only to `status`, which outlives the call.
+        let pid = unsafe { libc::waitpid(-1, &raw mut status, libc::WNOHANG) };
+        // 0: children remain but none has exited; -1 with ECHILD: no children at all.
+        if pid <= 0 {
+            return reaped;
+        }
+        reaped += 1;
+    }
+}
+
+/// Reaps the child `pid` if it has exited. True once it is gone: reaped now, or no longer a
+/// child of this process.
+pub(super) fn reap_child(pid: u32) -> bool {
+    let Ok(pid) = libc::pid_t::try_from(pid) else {
+        return true;
+    };
+    let mut status = 0;
+    // SAFETY: `waitpid` writes only to `status`, which outlives the call.
+    let reaped = unsafe { libc::waitpid(pid, &raw mut status, libc::WNOHANG) };
+    // 0: still running. -1 is ECHILD (not a child) or EINTR (try again later).
+    reaped == pid || (reaped < 0 && io::Error::last_os_error().raw_os_error() == Some(libc::ECHILD))
+}
+
 /// The file `program` names: itself when it holds a `/`, otherwise the first executable file of
 /// that name in a directory of `PATH`.
 pub(super) fn find_program(program: &str) -> io::Result<PathBuf> {

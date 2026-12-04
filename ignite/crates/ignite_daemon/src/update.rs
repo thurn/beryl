@@ -31,6 +31,7 @@ use serde::{Deserialize, Serialize};
 
 mod build;
 pub mod direct;
+mod inherited;
 mod install;
 mod lastgood;
 pub mod prebuild;
@@ -38,6 +39,7 @@ mod rollback;
 pub mod scope;
 pub mod selftest;
 mod starts;
+pub use inherited::reap_inherited;
 
 pub use build::{CheckoutBuilder, RELEASE_BUILD_HANG_LIMIT_S, ReleaseBuilder, TreeBuilder};
 pub use install::{
@@ -450,7 +452,8 @@ pub trait Restart {
 }
 
 /// Restarts with `exec`: the process keeps its ID, so the login service sees no exit, and
-/// supervisors it started stay its children. The new image keeps only standard input, output
+/// supervisors it started stay its children, which the new image reaps as they exit (see
+/// [`reap_inherited`]). The new image keeps only standard input, output
 /// and error (see `ignite_os::proc::replace_image`), so a client connection that another thread
 /// had just accepted is closed rather than carried into a daemon that never answers it.
 ///

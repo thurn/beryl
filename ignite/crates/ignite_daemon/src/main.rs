@@ -427,6 +427,9 @@ fn running_version() -> String {
 /// main checkout of the repository at `cwd` or, outside one (the login service starts it in
 /// `/`), for the checkout `ignite install` recorded. Returns the exit code.
 pub fn run_daemon(cwd: &Path) -> i32 {
+    // First of all, while this image has started no child of its own: the children it has were
+    // started by the image an `exec` restart replaced, and nothing else would ever reap them.
+    crate::update::reap_inherited();
     raise_open_file_limit();
     raise_process_priority();
     let home = Home::from_env();

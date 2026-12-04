@@ -30,6 +30,29 @@ pub fn raise_normal_priority() -> io::Result<()> {
     return Ok(());
 }
 
+/// Reaps every child of this process that has exited, and returns how many there were. Only a
+/// process that holds no `Child` it still means to wait for may call this: a child it reaps here
+/// is gone when that `Child` waits. Windows keeps no exited children, so there it does nothing.
+pub fn reap_exited_children() -> usize {
+    #[cfg(unix)]
+    return unix::reap_exited_children();
+    #[cfg(windows)]
+    return 0;
+}
+
+/// Reaps this process's child `pid` if it has exited, for a child that no `Child` holds. True
+/// once the child is gone: reaped now, or not a child of this process at all. Windows keeps no
+/// exited children, so there it is always true.
+pub fn reap_child(pid: u32) -> bool {
+    #[cfg(unix)]
+    return unix::reap_child(pid);
+    #[cfg(windows)]
+    {
+        let _ = pid;
+        true
+    }
+}
+
 /// The exit code of every process that Ignite ends on Windows, where a process ended from
 /// outside still exits with a code: `STATUS_CONTROL_C_EXIT`, the code of a console process
 /// ended by Ctrl+C. Ignite reads it as macOS's "ended by a signal", with no exit code.
