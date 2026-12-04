@@ -8,6 +8,7 @@
 
 use app_screens::screens::bug_report::{self, BugStage};
 use app_screens::screens::{Screen, Sheet, start};
+use beryl_messages::MessageId;
 use game_hud::prompts::bar;
 use game_manual::features::{lobby, table};
 use game_manual::manual::commands::COMMANDS;
@@ -34,11 +35,11 @@ pub(super) fn none(_: &mut Client, _: Pressed) -> Option<KeyResponse<Action>> {
 /// moving cards to the bottom of the library uses Cmd+Option+B. The Shift forms open it too.
 /// Cmd+Return saves the report.
 pub(super) const BUG_REPORT_KEYS: [Shortcut; 5] = [
-    Shortcut::binding("Cmd+B", "Report bug").on_every_screen(),
-    Shortcut::binding("Ctrl+B", "Report bug").on_every_screen(),
-    Shortcut::binding("Cmd+Shift+B", "Report bug").on_every_screen(),
-    Shortcut::binding("Ctrl+Shift+B", "Report bug").on_every_screen(),
-    Shortcut::binding("Cmd+Return", "Save report"),
+    Shortcut::binding_said("Cmd+B", MessageId::ScreenReportBug).on_every_screen(),
+    Shortcut::binding_said("Ctrl+B", MessageId::ScreenReportBug).on_every_screen(),
+    Shortcut::binding_said("Cmd+Shift+B", MessageId::ScreenReportBug).on_every_screen(),
+    Shortcut::binding_said("Ctrl+Shift+B", MessageId::ScreenReportBug).on_every_screen(),
+    Shortcut::binding_said("Cmd+Return", MessageId::ScreenShortcutSaveReport),
 ];
 
 /// The index in `BUG_REPORT_KEYS` of the key that saves the description.
@@ -66,9 +67,9 @@ pub(super) fn bug_report(client: &mut Client, pressed: Pressed) -> Option<KeyRes
 /// to the Primary and Confirm navigation actions first (`Client::nav_key`); these rows answer
 /// when no binding does.
 pub(super) const PROMPT_BAR: [Shortcut; 3] = [
-    Shortcut::binding("Cmd+Z", "Undo").on_every_screen(),
-    Shortcut::binding("Space", "Press the orange button"),
-    Shortcut::binding("Return", "Press the orange button"),
+    Shortcut::binding_said("Cmd+Z", MessageId::ScreenUndo).on_every_screen(),
+    Shortcut::binding_said("Space", MessageId::ScreenShortcutPressOrange),
+    Shortcut::binding_said("Return", MessageId::ScreenShortcutPressOrange),
 ];
 
 /// The index in `PROMPT_BAR` of Return.
@@ -130,8 +131,8 @@ impl Client {
 /// The manual table's keys: Escape clears the selection, and the keys of every table command
 /// of `data/table-commands.json` (`table::shortcut`).
 pub(super) const TABLE: [Shortcut; 2] = [
-    Shortcut::binding("Escape", "Clear selection"),
-    Shortcut::commands("table", "Table command"),
+    Shortcut::binding_said("Escape", MessageId::ScreenShortcutClearSelection),
+    Shortcut::commands_said("table", MessageId::ScreenShortcutTableCommand),
 ];
 
 pub(super) fn table(client: &mut Client, pressed: Pressed) -> Option<KeyResponse<Action>> {

@@ -2,7 +2,7 @@
 
 use beryl_protocol::script::Subject;
 
-use super::{Camera, badges::Badges};
+use super::{Camera, PILE_SLOTS, badges::Badges};
 use kit_fx::effects::EffectRun;
 pub use kit_fx::effects::card::Look;
 use kit_fx::effects::shake::Jostle;
@@ -21,6 +21,8 @@ pub struct Dress<'a> {
     /// How hard a shake of the table jolts the cards in the hands, if one plays.
     pub jostle: Option<Jostle>,
     pub now: u64,
+    /// The name of each pile (`pile_names`), which a frame writes as the pile's element name.
+    pub pile_names: &'a [String; PILE_SLOTS],
     /// The image layer chosen for the game, when the host supplies a seed.
     pub tabletop: Option<u16>,
 }

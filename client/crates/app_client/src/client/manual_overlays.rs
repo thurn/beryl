@@ -6,6 +6,7 @@
 //! binding a key to a command from the command list, and the log's undo and rewind. At most one
 //! of these is open at a time; opening one closes the others.
 
+use beryl_messages::Msg;
 use beryl_protocol::ipc::decks::CardSearchHit;
 use beryl_protocol::protocol::table_action::Card;
 use beryl_protocol::protocol::{ObjectId, Side};
@@ -417,10 +418,9 @@ impl Client {
         let label = displaced
             .and_then(commands::command)
             .map(|(_, command)| command.label_text(self.words()));
-        let notice = label.map_or_else(
-            || "Shortcut saved.".to_owned(),
-            |label| format!("{label} lost its shortcut."),
-        );
+        let notice = self
+            .words()
+            .format(&label.map_or_else(Msg::screen_shortcut_saved, Msg::screen_shortcut_lost));
         self.stop_capture(Some(notice));
     }
 

@@ -47,6 +47,7 @@ pub(crate) mod step;
 mod tray;
 mod turn;
 mod wake;
+mod words;
 
 pub use kit_fx::effects::Reach;
 pub(crate) use scene::LightTarget;
@@ -75,7 +76,8 @@ use crate::notice::Announced;
 use crate::pointer::Pointer;
 use game_table::faces::Faces;
 use game_table::table::badges::{BadgeSizes, Badges};
-use game_table::table::{Table, ability_track};
+use game_table::table::{PILE_SLOTS, Table, ability_track, pile_names};
+use game_table::words::Words;
 use kit_base::data::playback::CatchUp;
 use kit_base::pose::Pose;
 use kit_frame::frame::FrameBuilder;
@@ -160,12 +162,19 @@ pub struct Show {
     whole: bool,
     /// Each hand's order of arrival, which every view given is rearranged into.
     hands: HandOrder,
+    /// Turns the messages the table's own labels are into text (`set_words`).
+    words: Words,
+    /// The name of each pile, formatted once so that a frame names its piles without formatting.
+    pile_names: [String; PILE_SLOTS],
 }
 
 impl Show {
     #[must_use]
     pub fn new(table: Table) -> Self {
+        let words = game_art::words::english();
         Self {
+            pile_names: pile_names(&words),
+            words,
             table,
             faces: Faces::default(),
             shown: None,
@@ -348,9 +357,10 @@ impl Show {
             .chain(playing)
             .chain(self.waiting.iter().map(|waiting| &*waiting.update));
         let latest = held.clone().last();
+        let words = &self.words;
         let mut shape = |update: &GameUpdate| {
             self.badges.shape_names(text, wanted, &update.view.objects);
-            self.badges.prepare(&update.view, text, wanted);
+            self.badges.prepare(&update.view, text, wanted, words);
         };
         if resized {
             held.for_each(&mut shape);

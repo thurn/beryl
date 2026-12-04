@@ -13,7 +13,7 @@ mod settings;
 mod summary;
 
 use super::Message;
-use beryl_messages::Msg;
+use beryl_messages::{MessageId, Msg};
 use beryl_protocol::ipc::decks::SavedDeck;
 use beryl_protocol::ipc::{LobbyChange, LobbyView};
 use game_table::words::Words;
@@ -239,12 +239,12 @@ fn sections(holder: Element, input: &LobbyIn, fit: Fit) -> Element {
 /// The commands of `data/table-commands.json` whose keys the lobby answers (`shortcut`), as
 /// its registry entry declares them.
 pub const SHORTCUTS: [Shortcut; 6] = [
-    Shortcut::command("lobby.change_deck", "Change deck"),
-    Shortcut::command("lobby.paste_deck", "Paste decklist"),
-    Shortcut::command("lobby.unload_deck", "Unload deck"),
-    Shortcut::command("lobby.sideboard", "Sideboard"),
-    Shortcut::command("lobby.ready", "Ready"),
-    Shortcut::command("table.leave", "Leave table"),
+    Shortcut::command_said("lobby.change_deck", MessageId::ScreenShortcutChangeDeck),
+    Shortcut::command_said("lobby.paste_deck", MessageId::ScreenShortcutPasteDeck),
+    Shortcut::command_said("lobby.unload_deck", MessageId::ScreenShortcutUnloadDeck),
+    Shortcut::command_said("lobby.sideboard", MessageId::ScreenShortcutSideboard),
+    Shortcut::command_said("lobby.ready", MessageId::ScreenShortcutReady),
+    Shortcut::command_said("table.leave", MessageId::ScreenShortcutLeaveTable),
 ];
 
 /// What a key of the lobby's command `id` (one of `SHORTCUTS`) does, as the web's lobby

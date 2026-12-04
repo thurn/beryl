@@ -16,6 +16,7 @@ use game_art::badges::{GLYPHS, Label, counters, plaque};
 use glam::{Affine3A, Quat, Vec2};
 
 use crate::faces::ListedFace;
+use crate::words::Words;
 use kit_base::data::{BadgeTuning, Card, Data};
 use kit_base::pose::Pose;
 use kit_base::tokens::{badge, color};
@@ -232,12 +233,18 @@ impl Badges {
     /// Shapes the line of text of each permanent in `view` that wears one (`tags`), once for
     /// each text, and asks `wanted` for their glyphs. Called for every view as it arrives,
     /// after `shape`, so that a frame shapes none.
-    pub fn prepare(&mut self, view: &PlayerView, text: &mut Text, wanted: &mut Glyphs) {
+    pub fn prepare(
+        &mut self,
+        view: &PlayerView,
+        text: &mut Text,
+        wanted: &mut Glyphs,
+        words: &Words,
+    ) {
         let Some(sizes) = self.sizes else {
             return;
         };
         self.tags
-            .prepare(view, text, wanted, (self.scale, &sizes.tuning));
+            .prepare(view, text, wanted, (self.scale, &sizes.tuning), words);
     }
 
     /// The shaped label of the named counter called `name`, if it is shaped.

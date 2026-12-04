@@ -2640,6 +2640,7 @@ name = "game_table"
 version = "0.1.0"
 dependencies = [
  "beryl_card_records",
+ "beryl_messages",
  "beryl_protocol",
  "beryl_test_files",
  "game_art",

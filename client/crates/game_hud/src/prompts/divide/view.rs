@@ -14,9 +14,11 @@ use super::Divide;
 use crate::hud::anchors::anchor_target;
 use kit_base::data::profiles::SlotName;
 
+use beryl_messages::Msg;
 use beryl_protocol::prompt::{Click, PromptView, ShapeBody, Share};
 use beryl_protocol::protocol::{ObjectId, Side};
 use beryl_protocol::script::Subject;
+use game_table::words::Words;
 use glam::Vec2;
 
 use crate::hud::HudIn;
@@ -49,7 +51,7 @@ pub(super) fn view(prompt: &PromptView, input: &HudIn, bar: Element) -> Element 
         if let Some(edge) = edge {
             edge_share(share, left, input, (edge, side), &mut steppers)
         } else {
-            share_control(share, left)
+            share_control(share, left, input.words)
         }
     });
     bar.children(controls.flatten())
@@ -58,11 +60,11 @@ pub(super) fn view(prompt: &PromptView, input: &HudIn, bar: Element) -> Element 
 /// The control over a recipient that is an object: a column of the button that gives it one
 /// more, its share, and the button that takes one away. The column sits just right of the
 /// card's centre so that even on a narrow table there is room to press the card on its left.
-fn share_control(share: Share, left: u8) -> Option<Vec<Element>> {
+fn share_control(share: Share, left: u8, words: &Words) -> Option<Vec<Element>> {
     let Subject::Object { slot } = share.on else {
         return None;
     };
-    let (more, less) = steps(share, left, size::SHARE_STEP);
+    let (more, less) = steps(share, left, size::SHARE_STEP, words);
     let mut control = column()
         .name(&format!("share {}", slot.0))
         .align_items(Align::Center)
@@ -98,7 +100,7 @@ fn edge_share(
     };
     let theirs = opponent_controls(input, slot);
     let target = input.profile.data().checks.target_points;
-    let (more, less) = steps(share, left, target);
+    let (more, less) = steps(share, left, target, input.words);
     let name = format!("share {}", slot.0);
     // The share's strip, as high as a desktop step is wide, but short enough that the rest of the
     // card, which the strip stands on, is still a touch target high (the "reachable" check).
@@ -278,7 +280,7 @@ fn occupied() -> Vec<kit_scene::NodeQuery> {
 /// The buttons `side` points across that give the share one more and take one away, each
 /// sending the session `Click::Number` with the share it asks for. One more cannot be given
 /// when nothing is left, nor one taken from nothing, as the web's `Shares` disables them.
-fn steps(Share { on, amount }: Share, left: u8, side: f32) -> (Element, Element) {
+fn steps(Share { on, amount }: Share, left: u8, side: f32, words: &Words) -> (Element, Element) {
     let step = |icon, name: &str, to: Option<u8>| {
         let button = icon_button(icon, name)
             .width(side)
@@ -293,10 +295,14 @@ fn steps(Share { on, amount }: Share, left: u8, side: f32) -> (Element, Element)
     (
         step(
             icons::PLUS,
-            "More",
+            &words.format(&Msg::hud_control_more()),
             (left > 0).then(|| amount.saturating_add(1)),
         ),
-        step(icons::MINUS, "Less", amount.checked_sub(1)),
+        step(
+            icons::MINUS,
+            &words.format(&Msg::hud_control_less()),
+            amount.checked_sub(1),
+        ),
     )
 }
 

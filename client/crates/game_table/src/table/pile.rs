@@ -117,22 +117,6 @@ impl PileShown {
     }
 }
 
-/// What a pile is called: "Your library", "Opponent's graveyard", or "Library" for a shared pile.
-#[must_use]
-pub fn pile_name(side: Option<Side>, zone: ZoneName) -> &'static str {
-    match (side, zone) {
-        (Some(Side::You), ZoneName::Library) => "Your library",
-        (Some(Side::You), ZoneName::Graveyard) => "Your graveyard",
-        (Some(Side::You), _) => "Your exile",
-        (Some(Side::Opponent), ZoneName::Library) => "Opponent's library",
-        (Some(Side::Opponent), ZoneName::Graveyard) => "Opponent's graveyard",
-        (Some(Side::Opponent), _) => "Opponent's exile",
-        (None, ZoneName::Library) => "Library",
-        (None, ZoneName::Graveyard) => "Graveyard",
-        (None, _) => "Exile",
-    }
-}
-
 fn pile_place(side: Option<Side>, zone: ZoneName) -> Place {
     match side {
         Some(side) => Place::Card {
@@ -541,7 +525,12 @@ impl Table {
     /// those are: a script that takes every card of a pile, or the top cards one after another,
     /// would otherwise leave the dark rims of cards already gone with nothing on them, a black
     /// card where the pile's top card should be.
-    pub(super) fn write_piles(&self, now: &PilesNow, at: u64, builder: &mut FrameBuilder) {
+    pub(super) fn write_piles(
+        &self,
+        now: &PilesNow,
+        (at, names): (u64, &[String; PILE_SLOTS]),
+        builder: &mut FrameBuilder,
+    ) {
         for (index, pile) in self.objects.piles.iter().enumerate() {
             let present = PileShown {
                 count: pile.count.saturating_sub(now.left[index]),
@@ -598,7 +587,7 @@ impl Table {
                 continue;
             }
             let element = builder.resolved(
-                pile_name(side, zone),
+                &names[index],
                 Resolved {
                     id: ElementId(PILE_IDS + u32::try_from(index).expect("nine pile slots")),
                     parent: u32::MAX,

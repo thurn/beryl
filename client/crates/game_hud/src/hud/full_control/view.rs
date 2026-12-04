@@ -4,6 +4,8 @@
 //! moved left by the round pass-on button and its gap while the prompt has one. The phone shows
 //! the sign in its middle band instead (`super::phase::middle`).
 
+use beryl_messages::Msg;
+use game_table::words::Words;
 use glam::Vec2;
 
 use kit_base::geometry::Rect;
@@ -13,7 +15,7 @@ use kit_ui::element::{Anchor, Element, Shown};
 use kit_ui::widgets::icons;
 
 /// The dock's sign reads the session setting and makes room for Pass On.
-pub(super) fn dock(dock: Rect, pass_on: bool) -> Element {
+pub(super) fn dock(dock: Rect, pass_on: bool, words: &Words) -> Element {
     let moved = if pass_on {
         size::BUTTON_HEIGHT + space::M
     } else {
@@ -23,7 +25,7 @@ pub(super) fn dock(dock: Rect, pass_on: bool) -> Element {
     // An icon named by its tip, as the web's sign is an `svg` under a `Tip` that says "Full
     // control".
     let mut mark = Element::new(Role::Icon)
-        .name("Full control")
+        .name(&words.format(&Msg::hud_control_full_control()))
         .width(side)
         .height(side)
         .color(color::GOLD)
@@ -41,11 +43,11 @@ pub(super) fn dock(dock: Rect, pass_on: bool) -> Element {
 /// The sign at the end of the middle band across from the phase icon: the right end, or the
 /// left end on a table whose players share their piles (`shared`), where the icon stands at
 /// the right end.
-pub(super) fn middle_band(slot: Rect, shared: bool) -> Element {
+pub(super) fn middle_band(slot: Rect, shared: bool, words: &Words) -> Element {
     let side = f32::from(icons::PHASE_SIDE);
     let line = slot.y + slot.height / 2.0;
     let mut mark = Element::new(Role::Icon)
-        .name("full control")
+        .name(&words.lower(&words.format(&Msg::hud_control_full_control())))
         .width(side)
         .height(side)
         .color(color::GOLD)

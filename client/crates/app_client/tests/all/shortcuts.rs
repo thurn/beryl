@@ -5,6 +5,7 @@ use app_client::Client;
 use game_manual::features::table;
 use game_manual::manual::bindings::Bindings;
 use game_manual::manual::commands::{COMMANDS, Scope};
+use game_table::words::key_part;
 use kit_scene::{Keys, Reach};
 use kit_ui::element::Chord;
 
@@ -82,6 +83,46 @@ fn a_declared_binding_describes_itself_for_menus_and_tooltips() {
     let undo = (Client::shortcuts().iter())
         .find(|shortcut| shortcut.keys == Keys::Binding("Cmd+Z"))
         .expect("undo is declared");
-    assert_eq!(undo.describe(true), "Cmd+Z");
-    assert_eq!(undo.describe(false), "Ctrl+Z");
+    let words = game_table::words::english();
+    assert_eq!(
+        undo.describe(true, &|part| key_part(&words, true, part)),
+        "Cmd+Z"
+    );
+    assert_eq!(
+        undo.describe(false, &|part| key_part(&words, false, part)),
+        "Ctrl+Z"
+    );
+}
+
+#[test]
+fn declared_shortcuts_are_labelled_as_they_were_before_they_were_messages() {
+    let words = game_table::words::english();
+    let labels: Vec<String> = Client::shortcuts()
+        .iter()
+        .map(|shortcut| shortcut.label.text(|id| game_table::words::say(&words, id)))
+        .collect();
+    for old in [
+        "Report bug",
+        "Save report",
+        "Undo",
+        "Press the orange button",
+        "Clear selection",
+        "Table command",
+        "Change deck",
+        "Paste decklist",
+        "Unload deck",
+        "Sideboard",
+        "Ready",
+        "Leave table",
+        "Play",
+        "Gallery",
+        "Testing",
+        "Host a table",
+        "Back",
+        "Next example",
+        "Previous example",
+        "Restart example",
+    ] {
+        assert!(labels.iter().any(|label| label == old), "{old}");
+    }
 }

@@ -5,7 +5,7 @@
 //! shortcut's keys from the same declaration (`Shortcut::describe`).
 
 use beryl_messages::MessageId;
-use kit_ui::element::{Chord, describe};
+use kit_ui::element::{Chord, Part, describe};
 
 /// The words that name what a shortcut does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,6 +113,17 @@ impl Shortcut {
         }
     }
 
+    /// Every command of the group `name`, each on its own keys, while the feature is shown.
+    /// The message `label` names the group's row.
+    #[must_use]
+    pub const fn commands_said(name: &'static str, label: MessageId) -> Self {
+        Self {
+            keys: Keys::Commands(name),
+            label: Label::Message(label),
+            reach: Reach::Shown,
+        }
+    }
+
     /// The same shortcut, answered on every screen (`Reach::App`).
     #[must_use]
     pub const fn on_every_screen(self) -> Self {
@@ -136,9 +147,9 @@ impl Shortcut {
     /// such as `Shift+Cmd+B` (`element::describe`); empty for command keys, whose binding the
     /// app's list of commands holds.
     #[must_use]
-    pub fn describe(&self, mac: bool) -> String {
+    pub fn describe(&self, mac: bool, say: &dyn Fn(Part<'_>) -> String) -> String {
         match self.keys {
-            Keys::Binding(binding) => describe(binding, mac),
+            Keys::Binding(binding) => describe(binding, mac, say),
             Keys::Command(_) | Keys::Commands(_) => String::new(),
         }
     }

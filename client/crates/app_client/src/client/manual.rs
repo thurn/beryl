@@ -287,6 +287,7 @@ impl Client {
         Context {
             mac: self.platform == Platform::Mac,
             bindings: &self.settings.bindings,
+            words: &self.words,
             last_token: self.features.table().last_token.as_ref(),
             selected: &self.features.table().selection,
             viewer_open: self.features.viewer().open().is_some(),

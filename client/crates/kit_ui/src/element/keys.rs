@@ -63,13 +63,26 @@ impl Chord {
     }
 }
 
+/// One word of a key hint: a modifier key, or the key's name as the binding writes it. The
+/// caller says each one in the player's language (`describe`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part<'a> {
+    Control,
+    Option,
+    Shift,
+    Command,
+    /// The key's name: a letter, a digit, a symbol or a word such as `Return`.
+    Key(&'a str),
+}
+
 /// The words that show `binding` beside a command, such as a menu row's key hint, on the Mac
 /// if `mac`, by `describe` in shortcuts.ts: the modifiers in the order Control, Option, Shift,
 /// Command, then the key's name, as `Ctrl+Option+Shift+Cmd+Z` on the Mac and `Ctrl+Shift+Z`
-/// elsewhere. The Mac's key symbols (⌃⌥⇧⌘⌫) are spelled out because no bundled font has them. Empty for
-/// a binding shortcuts.ts cannot read.
+/// elsewhere in English. `say` gives the words of each part, so that the key names are
+/// messages (the Mac's key symbols (⌃⌥⇧⌘⌫) are spelled out because no bundled font has them).
+/// Empty for a binding shortcuts.ts cannot read.
 #[must_use]
-pub fn describe(binding: &str, mac: bool) -> String {
+pub fn describe(binding: &str, mac: bool, say: &dyn Fn(Part<'_>) -> String) -> String {
     let (prefix, name) = split(binding);
     let (mut control, mut option, mut shift, mut meta) = (false, false, false, false);
     for modifier in prefix.split('+').filter(|part| !part.is_empty()) {
@@ -86,17 +99,17 @@ pub fn describe(binding: &str, mac: bool) -> String {
     if name.is_empty() {
         return String::new();
     }
-    let labels = [
-        (control, "Ctrl"),
-        (option, if mac { "Option" } else { "Alt" }),
-        (shift, "Shift"),
-        (meta, if mac { "Cmd" } else { "Meta" }),
-        (true, name),
+    let parts = [
+        (control, Part::Control),
+        (option, Part::Option),
+        (shift, Part::Shift),
+        (meta, Part::Command),
+        (true, Part::Key(name)),
     ];
-    let shown = labels
+    let shown = parts
         .iter()
         .filter(|(held, _)| *held)
-        .map(|(_, label)| *label);
+        .map(|(_, part)| say(*part));
     shown.collect::<Vec<_>>().join("+")
 }
 

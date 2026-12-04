@@ -1,6 +1,6 @@
 //! Every character a key hint can show has a glyph in the interface font.
 
-use crate::element::describe;
+use crate::element::{Part, describe};
 use kit_text::text::fonts::Font;
 use swash::FontRef;
 
@@ -33,9 +33,18 @@ fn key_hints_draw_in_the_interface_font() {
         "ArrowUp",
     ];
     for mac in [true, false] {
+        // The English words of each part, which `game_art::words::key_part` writes from the
+        // messages (its test holds them equal); this crate sits below the formatter.
+        let say = |part: Part<'_>| match part {
+            Part::Control => "Ctrl".to_owned(),
+            Part::Option => (if mac { "Option" } else { "Alt" }).to_owned(),
+            Part::Shift => "Shift".to_owned(),
+            Part::Command => (if mac { "Cmd" } else { "Meta" }).to_owned(),
+            Part::Key(name) => name.to_owned(),
+        };
         for modifier in modifiers {
             for key in keys {
-                let hint = describe(&format!("{modifier}{key}"), mac);
+                let hint = describe(&format!("{modifier}{key}"), mac, &say);
                 for character in hint.chars() {
                     let drawn = font.charmap().map(character) != 0;
                     assert!(

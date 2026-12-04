@@ -10,6 +10,7 @@
 
 use std::collections::BTreeMap;
 
+use beryl_messages::Msg;
 use beryl_protocol::protocol::{ObjectView, PlayerView, ZoneName};
 use glam::{Affine3A, Vec2};
 
@@ -19,6 +20,8 @@ use kit_base::tokens::{badge, color};
 use kit_frame::frame::FrameBuilder;
 use kit_text::text::fonts::Font;
 use kit_text::text::{Block, Glyphs, Text, TypeStyle};
+
+use crate::words::Words;
 
 /// The style a note or a chosen value is shaped in: the interface font's bold
 /// (`.card-note`'s `font`), at `note.points`.
@@ -56,6 +59,9 @@ pub(super) struct Line {
 pub(super) struct Tags {
     /// By the text a permanent says (`said`): its line, cut to a card's width.
     lines: BTreeMap<String, Line>,
+    /// What a permanent shows when an effect changed its text or type line, as the words last
+    /// given to `prepare` write it.
+    changed: String,
     /// "Copy", once some view holds a copy.
     copy: Option<Line>,
     /// The ellipsis a cut line ends with, once some line is cut.
@@ -72,12 +78,16 @@ impl Tags {
         text: &mut Text,
         wanted: &mut Glyphs,
         (scale, tuning): (f32, &BadgeTuning),
+        words: &Words,
     ) {
+        if self.changed.is_empty() {
+            self.changed = words.format(&Msg::hud_control_text_changed());
+        }
         let (note_style, room) = (note_style(tuning), note_room(tuning));
         let permanents =
             (view.objects.iter()).filter(|object| object.zone == ZoneName::Battlefield);
         for object in permanents {
-            if let Some(said) = said(object)
+            if let Some(said) = said(object, &self.changed)
                 && !self.lines.contains_key(said)
             {
                 // A line break would start a second line over the card's art.
@@ -95,7 +105,8 @@ impl Tags {
                 self.lines.insert(said.to_owned(), line);
             }
             if object.really.is_some() && self.copy.is_none() {
-                let block = text.block("Copy", copy_style(tuning), &[], None).clone();
+                let label = words.format(&Msg::hud_control_copy());
+                let block = text.block(&label, copy_style(tuning), &[], None).clone();
                 wanted.want(&block, scale);
                 self.copy = Some(whole(block));
             }
@@ -114,7 +125,7 @@ impl Tags {
 
     /// What `object` says and its shaped line, if it says something and the line is shaped.
     pub fn note(&self, object: &ObjectView) -> Option<(&str, &Line)> {
-        let (said, line) = self.lines.get_key_value(said(object)?)?;
+        let (said, line) = self.lines.get_key_value(said(object, &self.changed)?)?;
         Some((said.as_str(), line))
     }
 
@@ -230,11 +241,11 @@ impl Badges {
 /// The one line a permanent shows near its top: its manual table note, or else the value it
 /// chose as it entered, as the web's `Look` passes `object.note ?? object.chosen`, or a short
 /// tag when a text-changing effect has altered its text or type line.
-fn said(object: &ObjectView) -> Option<&str> {
+fn said<'a>(object: &'a ObjectView, changed: &'a str) -> Option<&'a str> {
     (object.note.as_deref())
         .or(object.chosen.as_deref())
         .filter(|said| !said.is_empty())
-        .or_else(|| (object.text.is_some() || object.type_line.is_some()).then_some("Text changed"))
+        .or_else(|| (object.text.is_some() || object.type_line.is_some()).then_some(changed))
 }
 
 /// The room a note's line has, in points: the card's width less the panel's margins and its
@@ -285,9 +296,12 @@ mod tests {
 
     #[test]
     fn a_note_wins_over_a_chosen_value() {
-        assert_eq!(said(&permanent(Some("Mine"), Some("Red"))), Some("Mine"));
-        assert_eq!(said(&permanent(None, Some("Red"))), Some("Red"));
-        assert_eq!(said(&permanent(Some(""), None)), None);
+        assert_eq!(
+            said(&permanent(Some("Mine"), Some("Red")), ""),
+            Some("Mine")
+        );
+        assert_eq!(said(&permanent(None, Some("Red")), ""), Some("Red"));
+        assert_eq!(said(&permanent(Some(""), None), ""), None);
     }
 
     #[test]

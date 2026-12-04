@@ -43,6 +43,7 @@ use crate::features::table::Message as TableMessage;
 use bindings::Bindings;
 use commands::AppliesTo;
 use game_table::table::Place;
+use game_table::words::{Words, describe_key};
 use kit_frame::frame::{Frame, Role};
 use kit_scene::hit::hit;
 use tokens::TokenChoice;
@@ -55,6 +56,8 @@ use tokens::TokenChoice;
 pub struct Context<'a> {
     pub mac: bool,
     pub bindings: &'a Bindings,
+    /// The formatter that writes the keys' names.
+    pub words: &'a Words,
     pub last_token: Option<&'a TokenChoice>,
     pub selected: &'a [ObjectId],
     /// Whether a pile viewer is open, and whether it shows a search of a whole library its
@@ -64,12 +67,14 @@ pub struct Context<'a> {
 }
 
 impl<'a> Context<'a> {
-    /// The context with the player's `bindings`, on the Mac if `mac`, and no token made yet.
+    /// The context with the player's `bindings`, on the Mac if `mac`, and no token made yet,
+    /// writing keys with `words`.
     #[must_use]
-    pub const fn new(mac: bool, bindings: &'a Bindings) -> Self {
+    pub const fn new(mac: bool, bindings: &'a Bindings, words: &'a Words) -> Self {
         Self {
             mac,
             bindings,
+            words,
             last_token: None,
             selected: &[],
             viewer_open: false,
@@ -81,7 +86,7 @@ impl<'a> Context<'a> {
     #[must_use]
     pub fn key(&self, command: &commands::Command) -> Option<String> {
         let binding = self.bindings.get(command, self.mac)?;
-        Some(kit_ui::element::describe(binding, self.mac))
+        Some(describe_key(self.words, binding, self.mac))
     }
 }
 

@@ -133,6 +133,9 @@ pub(super) fn acts(client: &mut Client) -> Vec<TableAction> {
         .collect()
 }
 
+/// English, which every test of this file reads.
+static WORDS: std::sync::LazyLock<Words> = std::sync::LazyLock::new(game_table::words::english);
+
 #[test]
 fn the_commands_for_each_kind_of_target_are_the_files_in_order() {
     let text = include_str!("../../../../../data/table-commands.json");
@@ -156,7 +159,7 @@ fn the_commands_for_each_kind_of_target_are_the_files_in_order() {
     ];
     let view = table_view();
     let bindings = Bindings::new();
-    let context = Context::new(true, &bindings);
+    let context = Context::new(true, &bindings, &WORDS);
     for (kind, word) in kinds {
         // `commandsFor` in ui/src/table/commands.ts, with every assist off and no card drawn,
         // so that a command of an assist or with a condition is not offered: each command of
@@ -218,7 +221,7 @@ fn right_clicking_a_permanent_opens_its_menu() {
     for entry in commands_for(
         AppliesTo::Permanent,
         &view,
-        &Context::new(true, &Bindings::new()),
+        &Context::new(true, &Bindings::new(), &WORDS),
     ) {
         let Some(placement) = entry.menu else {
             continue;
@@ -410,7 +413,7 @@ fn a_submenu_row_on_the_compact_sheet_shows_its_rows_with_back() {
         let name = commands_for(
             AppliesTo::Library,
             &view,
-            &Context::new(true, &Bindings::new()),
+            &Context::new(true, &Bindings::new(), &WORDS),
         )
         .iter()
         .find_map(|entry| entry.menu.and_then(|placement| placement.submenu))
@@ -419,7 +422,7 @@ fn a_submenu_row_on_the_compact_sheet_shows_its_rows_with_back() {
         let inside = commands_for(
             AppliesTo::Library,
             &view,
-            &Context::new(true, &Bindings::new()),
+            &Context::new(true, &Bindings::new(), &WORDS),
         )
         .iter()
         .filter(|entry| {
@@ -644,7 +647,7 @@ fn a_card_in_the_library_viewer_is_a_viewer_card() {
     view.objects[0].zone = ZoneName::Library;
     assert_eq!(Target::Card(slot).applies_to(&view), AppliesTo::ViewerCard);
     let bindings = Bindings::new();
-    let context = Context::new(true, &bindings);
+    let context = Context::new(true, &bindings, &WORDS);
     let ids = |kind| {
         commands_for(kind, &view, &context)
             .iter()
@@ -1163,7 +1166,7 @@ fn the_graveyard_viewer_lists_its_cards_with_their_commands() {
     for entry in commands_for(
         AppliesTo::PileCard,
         &view,
-        &Context::new(true, &Bindings::new()),
+        &Context::new(true, &Bindings::new(), &WORDS),
     ) {
         let Some(placement) = entry.menu else {
             continue;

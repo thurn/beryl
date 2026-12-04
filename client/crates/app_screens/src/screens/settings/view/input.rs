@@ -5,14 +5,16 @@ use super::super::Inputs;
 use super::small;
 use beryl_messages::Msg;
 use game_manual::manual::commands::COMMANDS;
+use game_table::words::describe_key;
 use kit_base::tokens::space;
 use kit_scene::Keys;
-use kit_ui::element::{Align, Element, Justify, describe, row, text};
+use kit_ui::element::{Align, Element, Justify, row, text};
 
 /// One row for each thing a key does, with every key that does it, in the order the features
 /// declare them.
 pub(super) fn rows(input: &Inputs) -> Vec<Element> {
     let mac = input.mac;
+    let describe = |binding: &str| describe_key(&input.words, binding, mac);
     let mut shortcuts: Vec<(String, Vec<String>)> = Vec::new();
     let mut add = |label: &str, keys: String| {
         if let Some((_, all)) = shortcuts.iter_mut().find(|(seen, _)| seen == label) {
@@ -31,13 +33,13 @@ pub(super) fn rows(input: &Inputs) -> Vec<Element> {
             .label
             .text(|id| input.words.format(&Msg::Id(id, Vec::new())));
         match shortcut.keys {
-            Keys::Binding(binding) => add(&label, describe(binding, mac)),
+            Keys::Binding(binding) => add(&label, describe(binding)),
             Keys::Command(id) => {
                 let keys = COMMANDS
                     .iter()
                     .find(|command| command.id == id)
                     .and_then(|command| command.key)
-                    .map(|key| describe(if mac { key.mac } else { key.other }, mac))
+                    .map(|key| describe(if mac { key.mac } else { key.other }))
                     .unwrap_or_default();
                 add(&label, keys);
             }
@@ -51,7 +53,7 @@ pub(super) fn rows(input: &Inputs) -> Vec<Element> {
                     if let Some(key) = command.key {
                         add(
                             &command.label_text(&input.words),
-                            describe(if mac { key.mac } else { key.other }, mac),
+                            describe(if mac { key.mac } else { key.other }),
                         );
                     }
                 }

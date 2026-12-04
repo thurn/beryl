@@ -450,7 +450,7 @@ impl Table {
                 builder,
             );
         }
-        self.write_piles(&piles, dress.now, builder);
+        self.write_piles(&piles, (dress.now, dress.pile_names), builder);
         self.write_tray_library(back, builder);
         self.write_abilities(view, motion, faces, (back, dress), builder);
         self.write_revealed(faces, (back, dress.now), revealed, builder);

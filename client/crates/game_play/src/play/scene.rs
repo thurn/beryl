@@ -50,6 +50,7 @@ impl Show {
             },
             jostle: shake::jostle(&self.active_effects, now, builder.tier()),
             now,
+            pile_names: &self.pile_names,
             tabletop: self.tabletop,
         };
         let revealed = self.lit.open().iter().filter_map(|open| match open.span {

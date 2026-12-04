@@ -1,0 +1,57 @@
+//! What each pile on the table is called.
+
+use beryl_messages::Msg;
+use beryl_protocol::protocol::{Side, ZoneName};
+
+use super::pile::{PILE_SLOTS, PileShown};
+use crate::words::Words;
+
+/// What a pile is called: "Your library", "Opponent's graveyard", or "Library" for a shared pile.
+#[must_use]
+pub fn pile_name(words: &Words, side: Option<Side>, zone: ZoneName) -> String {
+    let message = match (side, zone) {
+        (Some(Side::You), ZoneName::Library) => Msg::hud_pile_your_library(),
+        (Some(Side::You), ZoneName::Graveyard) => Msg::hud_pile_your_graveyard(),
+        (Some(Side::You), _) => Msg::hud_pile_your_exile(),
+        (Some(Side::Opponent), ZoneName::Library) => Msg::hud_pile_opponent_library(),
+        (Some(Side::Opponent), ZoneName::Graveyard) => Msg::hud_pile_opponent_graveyard(),
+        (Some(Side::Opponent), _) => Msg::hud_pile_opponent_exile(),
+        (None, ZoneName::Library) => Msg::hud_pile_shared_library(),
+        (None, ZoneName::Graveyard) => Msg::hud_pile_shared_graveyard(),
+        (None, _) => Msg::hud_pile_shared_exile(),
+    };
+    words.format(&message)
+}
+
+/// The name of each of the nine piles, in the order of `PileShown::of_index`, so that a frame
+/// names its piles without formatting.
+#[must_use]
+pub fn pile_names(words: &Words) -> [String; PILE_SLOTS] {
+    std::array::from_fn(|index| {
+        let (side, zone) = PileShown::of_index(index);
+        pile_name(words, side, zone)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The pile names read as they did when they were string literals.
+    #[test]
+    fn pile_names_read_as_they_did_before_they_were_messages() {
+        let words = crate::words::english();
+        let old = [
+            "Your library",
+            "Your graveyard",
+            "Your exile",
+            "Opponent's library",
+            "Opponent's graveyard",
+            "Opponent's exile",
+            "Library",
+            "Graveyard",
+            "Exile",
+        ];
+        assert_eq!(pile_names(&words).as_slice(), old.as_slice());
+    }
+}

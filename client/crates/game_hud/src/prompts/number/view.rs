@@ -1,4 +1,5 @@
 use crate::hud::HudIn;
+use beryl_messages::Msg;
 use beryl_protocol::prompt::{Click, CostSymbol, PromptView, ShapeBody};
 use kit_base::tokens::{color, size, space, type_style};
 use kit_text::text::TypeStyle;
@@ -26,7 +27,8 @@ pub(in crate::prompts) fn stepper(prompt: &PromptView, input: &HudIn) -> Option<
     if !symbols.is_empty() {
         return Some(cost_row(symbols));
     }
-    let detail = detail.as_ref().map(|detail| input.words.format(detail));
+    let words = &input.words;
+    let detail = detail.as_ref().map(|detail| words.format(detail));
     let at = values.iter().position(|n| n == value);
     let below = at.and_then(|at| at.checked_sub(1)).map(|at| values[at]);
     let above = at.and_then(|at| values.get(at + 1).copied());
@@ -64,9 +66,15 @@ pub(in crate::prompts) fn stepper(prompt: &PromptView, input: &HudIn) -> Option<
         .gap(space::S)
         .align_items(Align::Center)
         .children(large_steps.then(|| jump("-5", value.checked_sub(5))))
-        .child(step(icon_button(icons::MINUS, "Less"), below))
+        .child(step(
+            icon_button(icons::MINUS, &words.format(&Msg::hud_control_less())),
+            below,
+        ))
         .child(shown)
-        .child(step(icon_button(icons::PLUS, "More"), above))
+        .child(step(
+            icon_button(icons::PLUS, &words.format(&Msg::hud_control_more())),
+            above,
+        ))
         .children(large_steps.then(|| jump("+5", value.checked_add(5))));
     Some(Controls {
         element,

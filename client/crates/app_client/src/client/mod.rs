@@ -155,7 +155,7 @@ impl Client {
             commands: VecDeque::new(),
             tier: Tier::Baseline,
             low_memory: false,
-            words: game_table::words::Words::english(),
+            words: game_table::words::english(),
         }
     }
 
@@ -334,6 +334,7 @@ impl Client {
             layer: &mut self.layer,
             table,
             views: shown.into_iter().chain(coming),
+            words: &self.words,
         });
         self.ask_analytics(new_session);
         self.show_screen();

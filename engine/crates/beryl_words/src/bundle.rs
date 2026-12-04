@@ -53,6 +53,10 @@ pub(crate) const ENGLISH: &[(&str, &str)] = &[
         include_str!("../../../../data/words/en-US/hud-notices.ftl"),
     ),
     (
+        "hud-piles.ftl",
+        include_str!("../../../../data/words/en-US/hud-piles.ftl"),
+    ),
+    (
         "hud-progress.ftl",
         include_str!("../../../../data/words/en-US/hud-progress.ftl"),
     ),
@@ -95,6 +99,10 @@ pub(crate) const ENGLISH: &[(&str, &str)] = &[
     (
         "screens-agents.ftl",
         include_str!("../../../../data/words/en-US/screens-agents.ftl"),
+    ),
+    (
+        "screens-keys.ftl",
+        include_str!("../../../../data/words/en-US/screens-keys.ftl"),
     ),
     (
         "screens-lobby.ftl",

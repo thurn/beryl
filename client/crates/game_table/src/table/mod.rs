@@ -22,6 +22,7 @@ mod location;
 mod look;
 mod own;
 pub(crate) mod pile;
+mod pile_names;
 mod place;
 mod region_fit;
 mod revealed;
@@ -44,7 +45,8 @@ pub use kit_base::data::profiles::TableStyle;
 use kit_base::geometry::Rect;
 pub use kit_space::camera::{Camera, CameraData};
 pub use look::{Dress, Look};
-pub use pile::{PILE_IDS, PILE_SLOTS, PileShown, pile_name};
+pub use pile::{PILE_IDS, PILE_SLOTS, PileShown};
+pub use pile_names::{pile_name, pile_names};
 pub use place::{
     ContainerDecision, Placement, ROWS, Rest, RowDecision, Rows, Scroll, Scroller, place,
 };

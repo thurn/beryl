@@ -12,7 +12,7 @@ mod transition;
 
 use glam::Vec2;
 
-pub use keys::{Chord, describe};
+pub use keys::{Chord, Part, describe};
 pub use paint::{
     Border, DropLayer, DropLayers, Extent, Filter, Gradient, Length, MOST_DROP_SHADOWS, Shadow,
     Shape, Stop,

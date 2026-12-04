@@ -4,6 +4,7 @@ use kit_base::data::profiles::SlotName;
 use std::convert::Infallible;
 
 use beryl_protocol::prompt::ButtonId;
+use game_table::words::Words;
 use kit_base::data::profiles::Piece;
 use kit_base::geometry::Rect;
 use kit_scene::{Context, Feature};
@@ -13,12 +14,13 @@ use super::HudIn;
 
 mod view;
 
-/// The position and style of a visible indicator.
-#[derive(Clone, Copy, PartialEq)]
+/// The position and style of a visible indicator, and the words that name it.
+#[derive(Clone)]
 pub enum Inputs {
     Dock {
         area: Rect,
         pass_on: bool,
+        words: Words,
     },
     /// In the phone's middle band, `area`, at the end across from the phase icon: the right
     /// end, or the left end when the icon stands at the right on a table whose players share
@@ -26,7 +28,15 @@ pub enum Inputs {
     MiddleBand {
         area: Rect,
         shared: bool,
+        words: Words,
     },
+}
+
+/// What decides whether the indicator is drawn again: its inputs but for the formatter.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Key {
+    Dock { area: Rect, pass_on: bool },
+    MiddleBand { area: Rect, shared: bool },
 }
 
 impl Inputs {
@@ -44,7 +54,11 @@ impl Inputs {
                 .iter()
                 .any(|button| button.id == ButtonId::PassOn)
         });
-        Some(Self::Dock { area, pass_on })
+        Some(Self::Dock {
+            area,
+            pass_on,
+            words: input.words.clone(),
+        })
     }
 
     #[must_use]
@@ -57,6 +71,7 @@ impl Inputs {
         Some(Self::MiddleBand {
             area: crate::hud::phase::middle_band(input.profile, view)?,
             shared: view.shared.is_some(),
+            words: input.words.clone(),
         })
     }
 }
@@ -70,7 +85,7 @@ impl Feature for FullControl {
     type State = ();
     type Message = Infallible;
     type Inputs<'a> = Inputs;
-    type ViewKey = Inputs;
+    type ViewKey = Key;
     type Command = Infallible;
     type Request = Infallible;
 
@@ -82,14 +97,25 @@ impl Feature for FullControl {
         match *message {}
     }
 
-    fn view_key((): &(), input: &Inputs) -> Inputs {
-        *input
+    fn view_key((): &(), input: &Inputs) -> Key {
+        match *input {
+            Inputs::Dock { area, pass_on, .. } => Key::Dock { area, pass_on },
+            Inputs::MiddleBand { area, shared, .. } => Key::MiddleBand { area, shared },
+        }
     }
 
     fn view((): &(), input: Inputs) -> Element {
         match input {
-            Inputs::Dock { area, pass_on } => view::dock(area, pass_on),
-            Inputs::MiddleBand { area, shared } => view::middle_band(area, shared),
+            Inputs::Dock {
+                area,
+                pass_on,
+                words,
+            } => view::dock(area, pass_on, &words),
+            Inputs::MiddleBand {
+                area,
+                shared,
+                words,
+            } => view::middle_band(area, shared, &words),
         }
     }
 }

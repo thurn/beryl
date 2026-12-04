@@ -216,6 +216,7 @@ fn update_hud_features(
         hovered: show.pointer().hovered_pile(),
         visible: counted && !covers,
         stack_count: show.counts().stack,
+        words: show.words(),
     });
     features.notices(notices::Draw {
         layer,

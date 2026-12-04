@@ -9,13 +9,14 @@ use app_client::settings::Setting;
 use app_screens::screens::settings::Message as SettingsMessage;
 use game_hud::prompts::bar::Message as BarMessage;
 use game_table::table::Window;
+use game_table::words::{describe_key, english};
 use glam::Vec2;
 use kit_base::tokens::{color, gradient, size, type_style};
 use kit_frame::frame::{Frame, Material, RADIAL, Role, StateBits, Wake};
 use kit_probe::agent::Rule;
 use kit_probe::agent::checks::{anchors_hold, minimum_sizes, on_screen, reachable, text_fits};
 use kit_ui::element::Action;
-use kit_ui::element::{Gradient, describe, row, text};
+use kit_ui::element::{Gradient, row, text};
 use kit_ui::input::Input as DeviceInput;
 use kit_ui::input::{IconCell, Insets, Key, KeyCode, KeyPhase, Modifiers, PointerPhase, Size};
 use kit_ui::layout::{Layer, Navigation};
@@ -517,8 +518,14 @@ fn element_index(frame: &Frame, element: &kit_frame::frame::Resolved) -> usize {
 
 #[test]
 fn a_key_hint_is_written_as_shortcuts_ts_describes_it() {
-    assert_eq!(describe("Cmd+Shift+Z", true), "Shift+Cmd+Z");
-    assert_eq!(describe("Cmd+Shift+Z", false), "Ctrl+Shift+Z");
-    assert_eq!(describe("Ctrl+Option+K", true), "Ctrl+Option+K");
-    assert_eq!(describe("Hyper+K", true), "");
+    assert_eq!(describe_key(&english(), "Cmd+Shift+Z", true), "Shift+Cmd+Z");
+    assert_eq!(
+        describe_key(&english(), "Cmd+Shift+Z", false),
+        "Ctrl+Shift+Z"
+    );
+    assert_eq!(
+        describe_key(&english(), "Ctrl+Option+K", true),
+        "Ctrl+Option+K"
+    );
+    assert_eq!(describe_key(&english(), "Hyper+K", true), "");
 }
