@@ -61,6 +61,23 @@ pub(super) fn start(state: &State, input: &Inputs) -> Element {
         startable,
     } = Chosen::of(state, input);
 
+    let (gap, padding, subtitle_pull) = if input.window.size.height < size::START_COMPACT_HEIGHT {
+        // On a 640-point desktop window the full gaps push the panel past the screen edges and
+        // put the title under the top-edge failure notice.
+        (
+            space::S,
+            [
+                super::super::GEAR_INSET,
+                size::START_PANEL_PADDING_SIDE,
+                super::super::GEAR_INSET,
+                size::START_PANEL_PADDING_SIDE,
+            ],
+            0.0,
+        )
+    } else {
+        (PANEL_GAP, PANEL_PADDING, size::START_SUBTITLE_PULL)
+    };
+
     let words = input.words;
     let heading = [
         text(&words.format(&Msg::screen_new_game()))
@@ -69,7 +86,7 @@ pub(super) fn start(state: &State, input: &Inputs) -> Element {
         text(state.deck().subtitle)
             .style(SUBTITLE)
             .color(color::TEXT_DIM)
-            .margin([-size::START_SUBTITLE_PULL, 0.0, 0.0, 0.0]),
+            .margin([-subtitle_pull, 0.0, 0.0, 0.0]),
     ];
     let decks = decks_list(words, state, None);
     let seed_row = seed_row(words, &seed_state, seed_ok);
@@ -86,7 +103,7 @@ pub(super) fn start(state: &State, input: &Inputs) -> Element {
         .name("start panel")
         .width(PANEL_WIDTH)
         .align_items(Align::Center)
-        .gap(PANEL_GAP);
+        .gap(gap);
     let panel = panel_look(panel)
         .children(heading)
         .child(decks)
@@ -103,7 +120,7 @@ pub(super) fn start(state: &State, input: &Inputs) -> Element {
         .child(export)
         .child(export_tip);
     let mut panel = panel;
-    panel.style.padding = PANEL_PADDING;
+    panel.style.padding = padding;
 
     // The layer draws a screen's top element as a panel unless its style says otherwise; this
     // one fills the window and only holds the panel and the corner, so it is clear.

@@ -1256,6 +1256,10 @@
       "START_PANEL_GAP": {
         "value": 18
       },
+      "START_COMPACT_HEIGHT": {
+        "value": 720,
+        "note": "Desktop window height below which the start panel uses compact vertical spacing so it fits inside 640 points and clears the top-edge failure notice."
+      },
       "START_AROUND_AGENTS": {
         "value": 470
       },
