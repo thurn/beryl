@@ -1,10 +1,11 @@
 //! Pin and model label resolution for dispatch, including the fallback for work holding master
 //! back and for finished work pinned to a machine that cannot land it.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use rusqlite::Connection;
 
+use ignite_core::config::Os;
 use ignite_core::dispatch::SavedWork;
 use ignite_core::fleet::MachineState;
 use ignite_core::machine_speed::LANDING_FASTER_BY;
@@ -140,6 +141,19 @@ fn ready_since(conn: &Connection, ticket: &Ticket) -> Result<Timestamp> {
     Ok(released
         .and_then(|at| at.parse::<Timestamp>().ok())
         .map_or(ticket.created_at, |at| at.max(ticket.created_at)))
+}
+
+/// Each registered machine's operating system, by its name in lower case.
+pub(super) fn machine_os(conn: &Connection) -> Result<HashMap<String, Os>> {
+    Ok(fleet::machines(conn)?
+        .into_iter()
+        .filter_map(|machine| {
+            let os = [Os::Macos, Os::Windows, Os::Linux]
+                .into_iter()
+                .find(|os| os.as_str() == machine.os)?;
+            Some((machine.name.to_ascii_lowercase(), os))
+        })
+        .collect())
 }
 
 /// The names, in lower case, of the machines the hub heard from in the last

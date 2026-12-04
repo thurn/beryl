@@ -1,6 +1,12 @@
 //! Resolves the file paths named by tickets for dispatch and admission.
 
+use rusqlite::Connection;
+
 use ignite_core::admission;
+use ignite_core::ids::TicketId;
+use ignite_store::Result;
+
+use super::landed_files;
 
 /// The paths a ticket names, in order and without repeats:
 ///
@@ -110,3 +116,20 @@ pub(super) fn areas(files: &[String]) -> Vec<String> {
 #[cfg(test)]
 #[path = "dispatch_named_file_tests.rs"]
 mod named_file_tests;
+
+/// The capabilities the ticket `id` needs, each with its source, worked out as dispatch does:
+/// from its labels, its ancestors' labels and the files its body or acceptance names.
+pub fn ticket_needs(conn: &Connection, id: &TicketId) -> Result<Vec<ignite_core::needs::Need>> {
+    let routing = super::super::families::routing::Routing::load(conn)?;
+    if routing.capabilities.names.is_empty() {
+        return Ok(Vec::new());
+    }
+    let text: Option<String> = rusqlite::OptionalExtension::optional(conn.query_row(
+        "SELECT body || char(10) || acceptance FROM tickets WHERE id = ?1",
+        [id.as_str()],
+        |row| row.get(0),
+    ))?;
+    let files = named_files(&text.unwrap_or_default());
+    let resolved = resolved_files(&files, &landed_files(conn)?);
+    routing.needs(conn, id, &resolved)
+}

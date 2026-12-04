@@ -22,6 +22,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use rusqlite::Connection;
 
 use ignite_core::admission::{self, Worked};
+use ignite_core::config::Os;
 use ignite_core::dispatch::{self, ReadyTicket, SavedWork, TicketKind};
 use ignite_core::dispatch_pressure::{Budget, DispatchPressure};
 use ignite_core::fleet::{Allocations, FleetSettings, MachineState};
@@ -55,7 +56,7 @@ use improvements::improvements_due;
 #[path = "dispatch_shed.rs"]
 pub(super) mod shed;
 use files::{areas, resolved_files};
-pub use files::{named_files, resolve_named_file};
+pub use files::{named_files, resolve_named_file, ticket_needs};
 
 #[path = "dispatch_choice.rs"]
 pub mod choice;
@@ -446,6 +447,8 @@ struct Snapshot {
     /// The names, in lower case, of machines that can land finished work pinned to them
     /// ([`pins::landers`]).
     landers: HashSet<String>,
+    /// Each registered machine's operating system, by its name in lower case.
+    machine_os: HashMap<String, Os>,
 }
 
 impl Snapshot {
@@ -515,6 +518,7 @@ impl Snapshot {
             parked_recovery: crate::upkeep::freeze::parked_recovery(conn, now)?,
             heard,
             landers,
+            machine_os: pins::machine_os(conn)?,
         })
     }
 
@@ -625,14 +629,22 @@ impl Snapshot {
     ) -> ReadyTicket {
         let files = named_files(&format!("{}\n{}", ticket.body, ticket.acceptance));
         let resolved = resolved_files(&files, landed);
+        // A ticket pinned to a machine can only run on that machine's operating system, so, as
+        // with `needs_os`, a family that never runs there is left to tip verification rather
+        // than required. Requiring it kept every ticket that named a macOS-only input, such as
+        // the frame calibration, off a Linux machine it was pinned to, and off every other one.
+        let os = ticket.needs_os.or_else(|| {
+            let machine = pins.machine.as_deref()?.to_ascii_lowercase();
+            self.machine_os.get(&machine).copied()
+        });
         let families = self
             .requirements
-            .for_ticket(ticket.id.as_str(), ticket.needs_os, &resolved);
+            .for_ticket(ticket.id.as_str(), os, &resolved);
         let expected_cores = expected_cores(&ticket, &resolved, history, now);
         let needs_build_slot = self.requirements.needs_build_slot(
             ticket.id.as_str(),
             ticket.ticket_type,
-            ticket.needs_os,
+            os,
             expected_cores,
             &resolved,
         );
@@ -690,23 +702,6 @@ pub(super) fn ready_one(
     Ok(snapshot
         .ready_tickets(conn, &history, &landed, now, None)?
         .pop())
-}
-
-/// The capabilities the ticket `id` needs, each with its source, worked out as dispatch does:
-/// from its labels, its ancestors' labels and the files its body or acceptance names.
-pub fn ticket_needs(conn: &Connection, id: &TicketId) -> Result<Vec<ignite_core::needs::Need>> {
-    let routing = super::families::routing::Routing::load(conn)?;
-    if routing.capabilities.names.is_empty() {
-        return Ok(Vec::new());
-    }
-    let text: Option<String> = rusqlite::OptionalExtension::optional(conn.query_row(
-        "SELECT body || char(10) || acceptance FROM tickets WHERE id = ?1",
-        [id.as_str()],
-        |row| row.get(0),
-    ))?;
-    let files = named_files(&text.unwrap_or_default());
-    let resolved = resolved_files(&files, &landed_files(conn)?);
-    routing.needs(conn, id, &resolved)
 }
 
 /// A ticket's expected cores ([`admission::expected_cores`]) from the planner's figure, the

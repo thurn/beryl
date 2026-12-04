@@ -109,6 +109,31 @@ fn a_family_platform_applies_even_on_a_machine_with_an_unrestricted_family_list(
     assert_eq!(mac["ticket"], ticket.as_str(), "{mac}");
 }
 
+/// Cygnus, the Linux machine, sat idle with three tickets pinned to it because each named an
+/// input of a family that runs only on macOS and Windows, so no machine could ever take them.
+#[test]
+fn a_ticket_pinned_to_a_machine_needs_only_the_families_its_system_runs() {
+    for (labels, taken) in [(&[][..], false), (&["machine:m-linux"][..], true)] {
+        let mut conn = open();
+        declare(&conn, "[\"macos\", \"windows\"]");
+        register(&mut conn, "m-linux", "linux", &[]);
+        let ticket = file(&mut conn, &[("calibrate on Linux", labels, &[])]).remove(0);
+        conn.execute(
+            "UPDATE tickets SET acceptance = 'Exercise `engine/src/new.rs`.' WHERE id = ?1",
+            [ticket.as_str()],
+        )
+        .unwrap();
+        let mut linux = free("m-linux", &["local_a"]);
+        linux["os"] = json!("linux");
+        let reply = ask(&mut conn, &linux, at(1.0));
+        if taken {
+            assert_eq!(reply["ticket"], ticket.as_str(), "{reply}");
+        } else {
+            assert_eq!(reply, Value::Null);
+        }
+    }
+}
+
 #[test]
 fn narrow_dispatch_paths_reserve_mac_workers_for_ios_work() {
     let manifest = Manifest::from_files(&[(
