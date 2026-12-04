@@ -189,6 +189,9 @@
       "data/phase-coverage-82bf5613ea79a221.json.gz",
       "data/phase-data.json"
     ],
+    "tools/src/beryl_tools/publish/pack_macos.py": [
+      "client/crates/beryl_client/macos/icon.icns"
+    ],
     "tools/src/beryl_tools/scale_workspace.py": [
       "data/card-store.tsv",
       "data/catalogs.json",

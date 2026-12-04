@@ -44,12 +44,20 @@ class FakeRunner:
             assert env is not None
             self.cargo.append((command, dict(env)))
             self.builds += 1
-            binary = self.tree / "target" / "release" / "beryl"
-            binary.parent.mkdir(parents=True, exist_ok=True)
-            binary.write_bytes(b"binary")
-            dsym = binary.with_name("beryl.dSYM")
-            dsym.mkdir(exist_ok=True)
-            (dsym / "dwarf").write_bytes(b"dwarf")
+            release_dir = self.tree / "target" / "release"
+            release_dir.mkdir(parents=True, exist_ok=True)
+            if "beryl_desktop" in command:
+                host = release_build.HOST_BUILD.artifact(self.tree / "target")
+                host.write_bytes(b"host-binary")
+                dsym = host.with_name(host.name + ".dSYM")
+                dsym.mkdir(exist_ok=True)
+                (dsym / "dwarf").write_bytes(b"host-dwarf")
+            elif "beryl_client" in command:
+                lib = release_build.LIBRARY_BUILD.artifact(self.tree / "target")
+                lib.write_bytes(b"lib-binary")
+                dsym = lib.with_name(lib.name + ".dSYM")
+                dsym.mkdir(exist_ok=True)
+                (dsym / "dwarf").write_bytes(b"lib-dwarf")
             out = ""
         return subprocess.CompletedProcess(command, 0, out, "")
 
@@ -119,20 +127,30 @@ def test_cargo_is_locked_release_and_without_developer_variables(setup: Setup) -
         "BERYL_COMMIT": "unrelated",
     }
     build(setup, runner, environ=environ)
-    ((command, env),) = runner.cargo
-    assert "--locked" in command and "--release" in command
-    assert 'profile.release.strip="symbols"' in command
-    assert not [name for name in env if name.startswith("BERYL_BUNDLE_BUGS_")]
-    assert env["BERYL_COMMIT"] == COMMIT
-    assert env["PATH"] == "/bin"
+    assert len(runner.cargo) == 2
+    host_cmd, host_env = runner.cargo[0]
+    lib_cmd, lib_env = runner.cargo[1]
+    assert "-p" in host_cmd and "beryl_desktop" in host_cmd
+    assert "rustc" in lib_cmd and "--crate-type" in lib_cmd and "cdylib" in lib_cmd
+    assert "--no-default-features" in lib_cmd
+    for command, env in (runner.cargo[0], runner.cargo[1]):
+        assert "--locked" in command and "--release" in command
+        assert 'profile.release.strip="symbols"' in command
+        assert not [name for name in env if name.startswith("BERYL_BUNDLE_BUGS_")]
+        assert env["BERYL_COMMIT"] == COMMIT
+        assert env["PATH"] == "/bin"
 
 
 def test_outputs_and_size_report(setup: Setup) -> None:
     runner = FakeRunner(setup[0])
     report = build(setup, runner)
     out = setup[0] / "out"
-    assert (out / "beryl").read_bytes() == b"binary"
-    assert (out / "beryl.dSYM" / "dwarf").exists()
+    host = release_build.host_name()
+    lib = release_build.library_name()
+    assert (out / host).read_bytes() == b"host-binary"
+    assert (out / f"{host}.dSYM" / "dwarf").exists()
+    assert (out / lib).read_bytes() == b"lib-binary"
+    assert (out / f"{lib}.dSYM" / "dwarf").exists()
     assert report["data/store.tsv"]["raw"] == 5
     assert json.loads((out / "size-report.json").read_text()) == report
 

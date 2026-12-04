@@ -67,7 +67,7 @@ class FakeBuild:
             "data/card-store.tsv": b"cards",
             "data/audio/a.m4a": b"audio a",
             "data/audio/b.m4a": b"audio b",
-            "beryl": b"host",
+            "beryl_desktop": b"host",
             "libberyl_game.dylib.dSYM/Contents/dwarf": b"dwarf",
         }
         for name, data in files.items():

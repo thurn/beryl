@@ -14,6 +14,7 @@ from .. import secrets
 from . import (
     minisign,
     nightly,
+    pack_macos as pack_macos_module,
     promote,
     retention as retention_module,
     sentry,
@@ -292,6 +293,34 @@ def symbols(args: argparse.Namespace) -> int:
     return 0
 
 
+def pack_macos_command(args: argparse.Namespace) -> int:
+    """Packs, signs and verifies `Beryl.app` and its `.dmg` from a release build folder."""
+    have: secrets.Secrets | None = None
+    if args.identity != pack_macos_module.ADHOC_IDENTITY:
+        have = _load_secrets()
+        if have is None:
+            return 1
+    try:
+        package = pack_macos_module.pack(
+            args.commit,
+            Path(args.built),
+            Path(args.manifest).read_bytes(),
+            Path(args.signature).read_bytes(),
+            out_dir=Path(args.out) if args.out else None,
+            identity=args.identity,
+            notary_profile=args.notary_profile,
+            have=have,
+        )
+    except secrets.NotConfigured as e:
+        print(e)
+        return 0
+    except pack_macos_module.PackError as e:
+        print(f"publish pack-macos: {e}", file=sys.stderr)
+        return 1
+    print(f"wrote {package.installer}")
+    return 0
+
+
 def not_implemented(args: argparse.Namespace) -> int:
     print(f"publish {args.verb}: not implemented")
     return 1
@@ -356,6 +385,15 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     v.add_argument("commit")
     v.add_argument("dir")
     v.set_defaults(func=symbols)
+    v = verbs.add_parser("pack-macos", help="build and sign the macOS disk image")
+    v.add_argument("commit")
+    v.add_argument("built")
+    v.add_argument("--manifest", required=True)
+    v.add_argument("--signature", required=True)
+    v.add_argument("--out")
+    v.add_argument("--identity")
+    v.add_argument("--notary-profile")
+    v.set_defaults(func=pack_macos_command)
     v = verbs.add_parser("keygen", help="make the manifest signing key")
     v.set_defaults(func=keygen)
     v = verbs.add_parser("sign", help="write <file>.sig for a file")

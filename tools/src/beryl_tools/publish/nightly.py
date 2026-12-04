@@ -44,7 +44,7 @@ from typing import Any
 
 from .. import audio, card_store, paths, secrets, system
 from ..client import release_build
-from . import manifest, minisign, symbols as symbols_module
+from . import manifest, minisign, pack_macos, symbols as symbols_module
 from .manifest import FileEntry
 from .promote import CANARY, format_time, system_clock
 from .state import ChannelState
@@ -67,8 +67,17 @@ Packer = Callable[[str, Path, bytes, bytes], Path]
 # Uploads a commit's debug files; False when Sentry is not set up on this machine.
 SymbolsUpload = Callable[[str, list[Path], secrets.Secrets], bool]
 
+
+def _default_macos_packer(
+    commit: str, built: Path, body: bytes, signature: bytes
+) -> Path:
+    return pack_macos.pack(commit, built, body, signature).installer
+
+
 # The installer packer of each platform. The packer of a platform is added here when it lands.
-PACKERS: dict[str, Packer] = {}
+PACKERS: dict[str, Packer] = {
+    "macos-arm64": _default_macos_packer,
+}
 
 
 class Stop(Exception):
@@ -355,6 +364,21 @@ def publish(
     signature = signer.sign(body, f"{platform}.json", now)
     n.step(f"manifest written and signed: {len(listed)} files, serial {serial}")
     packer = n.packers.get(platform)
+    if packer is _default_macos_packer:
+        if dry_run:
+            packer = lambda c, b, m, s: pack_macos.pack(
+                c, b, m, s, identity=pack_macos.ADHOC_IDENTITY
+            ).installer
+        else:
+            identity = str(have.get("apple_identity"))
+            if identity == pack_macos.ADHOC_IDENTITY:
+                raise Stop(
+                    "ad-hoc signing identity '-' is not allowed in a real nightly publish"
+                )
+            profile = str(have.get("apple_notary_profile"))
+            packer = lambda c, b, m, s: pack_macos.pack(
+                c, b, m, s, identity=identity, notary_profile=profile
+            ).installer
     installer: Path | None = None
     if packer is not None:
         installer = packer(sha, built, body, signature)
@@ -413,6 +437,11 @@ def command(args: argparse.Namespace, n: Nightly | None = None) -> int:
         try:
             have = secrets.load()
             have.require("manifest_key_path")
+            if (
+                n.platform == "macos-arm64"
+                and n.packers.get(n.platform) is _default_macos_packer
+            ):
+                have.require(*pack_macos.SECRETS_KEYS)
             opened = open_store(have)
             if opened is None:
                 return 1
@@ -433,6 +462,7 @@ def command(args: argparse.Namespace, n: Nightly | None = None) -> int:
         Stop,
         release_build.Refused,
         manifest.ManifestError,
+        pack_macos.PackError,
         symbols_module.SymbolsError,
     ) as e:
         n.step(f"stopped: {e}")

@@ -34,6 +34,17 @@ IMAGE_EXTENSIONS: frozenset[str] = frozenset(
 IMAGE_ALLOWLIST: Path = Path(__file__).with_name("release_images.json")
 
 
+def cdylib_name(stem: str, platform: str | None = None) -> str:
+    """The platform's shared-library file name for `stem` (`lib<stem>.dylib`, `<stem>.dll` or
+    `lib<stem>.so`)."""
+    plat = sys.platform if platform is None else platform
+    if plat == "darwin":
+        return f"lib{stem}.dylib"
+    if plat == "win32":
+        return f"{stem}.dll"
+    return f"lib{stem}.so"
+
+
 @dataclass(frozen=True)
 class Build:
     """One whole cargo invocation and the file it produces."""
@@ -47,9 +58,12 @@ class Build:
     crate_type: str | None
     features: tuple[str, ...]
     no_default_features: bool
-    # The artifact's path under the target directory's `release` folder, without the platform's
-    # executable suffix, which `artifact` adds for a binary.
+    # The artifact's stem under the target directory's `release` folder. `artifact` adds the
+    # platform's executable suffix for a binary, or shared-library prefix and suffix for a cdylib.
     path: str
+    # Output file stem in `out_dir`, when different from `path` (e.g. `beryl_game` for the
+    # `beryl_client` cdylib).
+    output_name: str | None = None
 
     def arguments(self, target_dir: Path) -> list[str]:
         arguments = [self.subcommand, "--release", "--locked"]
@@ -57,21 +71,82 @@ class Build:
         arguments += ["--bin", self.binary] if self.binary else ["--lib"]
         if self.crate_type:
             arguments += ["--crate-type", self.crate_type]
+            arguments += ["--message-format", "json-render-diagnostics"]
         if self.no_default_features:
             arguments.append("--no-default-features")
         if self.features:
             arguments += ["--features", ",".join(self.features)]
         return arguments
 
-    def artifact(self, target_dir: Path) -> Path:
-        path = target_dir / RELEASE_PROFILE / self.path
-        return system.exe(path) if self.binary else path
+    def artifact(self, target_dir: Path, platform: str | None = None) -> Path:
+        if self.binary:
+            plat = sys.platform if platform is None else platform
+            name = f"{self.path}.exe" if plat == "win32" else self.path
+            return target_dir / RELEASE_PROFILE / name
+        if self.crate_type == "cdylib":
+            return target_dir / RELEASE_PROFILE / cdylib_name(self.path, platform)
+        return target_dir / RELEASE_PROFILE / self.path
+
+    def output(self, platform: str | None = None) -> str:
+        """The shipped file name written into `out_dir`."""
+        stem = self.output_name or self.path
+        if self.binary:
+            plat = sys.platform if platform is None else platform
+            return f"{stem}.exe" if plat == "win32" else stem
+        if self.crate_type == "cdylib":
+            return cdylib_name(stem, platform)
+        return stem
 
 
-# What to build. The host and the game library are added here when they land.
-BUILDS: tuple[Build, ...] = (
-    Build("build", "beryl_client", "beryl", None, (), False, "beryl"),
+# The desktop host executable and the game shared library.
+HOST_BUILD: Build = Build(
+    "build", "beryl_desktop", "beryl_desktop", None, (), False, "beryl_desktop"
 )
+LIBRARY_BUILD: Build = Build(
+    "rustc",
+    "beryl_client",
+    None,
+    "cdylib",
+    (),
+    True,
+    "beryl_client",
+    output_name="beryl_game",
+)
+BUILDS: tuple[Build, ...] = (HOST_BUILD, LIBRARY_BUILD)
+
+
+def host_name(platform: str | None = None) -> str:
+    """The release host executable's file name (`beryl_desktop` or `beryl_desktop.exe`)."""
+    return HOST_BUILD.output(platform)
+
+
+def library_name(platform: str | None = None) -> str:
+    """The release game library's file name (`libberyl_game.dylib` or `beryl_game.dll`)."""
+    return LIBRARY_BUILD.output(platform)
+
+
+def _artifact_from_messages(build: Build, stdout: str) -> Path | None:
+    """When `cargo rustc` builds a crate type that Cargo.toml does not declare, Cargo writes it
+    under `deps/` and names its exact path in `compiler-artifact` JSON lines."""
+    if build.crate_type != "cdylib":
+        return None
+    suffix = Path(cdylib_name(build.path)).suffix
+    found: Path | None = None
+    for line in stdout.splitlines():
+        if not line.startswith("{"):
+            continue
+        try:
+            message = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if (
+            message.get("reason") == "compiler-artifact"
+            and message.get("target", {}).get("name") == build.package
+        ):
+            for filename in message.get("filenames", ()):
+                if filename.endswith(suffix):
+                    found = Path(filename)
+    return found
 
 
 class Refused(Exception):
@@ -227,21 +302,28 @@ def build_release_artifacts(
     builds = BUILDS if builds is None else builds
     check_clean(commit, run, root, "before the build")
     env = release_environment(os.environ if environ is None else environ, commit)
-    artifacts: list[Path] = []
+    artifacts: list[tuple[Build, Path]] = []
     for build in builds:
         command = ["cargo", *build.arguments(target_dir), *size_options()]
         with system.file_lock(paths.build_lock()):
             result = run(command, env, workspace)
         if result.returncode != 0:
             raise Refused(f"{' '.join(command)} failed:\n{result.stderr.strip()}")
-        artifacts.append(build.artifact(target_dir))
+        found = _artifact_from_messages(build, result.stdout) or build.artifact(
+            target_dir
+        )
+        artifacts.append((build, found))
     check_clean(commit, run, root, "after the build")
     out_dir.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
-    for artifact in artifacts:
-        written += copy_into(artifact, out_dir / artifact.name)
+    for build, artifact in artifacts:
+        dest_name = build.output()
+        written += copy_into(artifact, out_dir / dest_name)
         for debug in debug_files(artifact):
-            written += copy_into(debug, out_dir / debug.name)
+            debug_name = (
+                f"{dest_name}.dSYM" if debug.name.endswith(".dSYM") else debug.name
+            )
+            written += copy_into(debug, out_dir / debug_name)
     if data_files is None:
         data_files = [
             (card_store.STORE, f"data/{card_store.STORE.name}"),
