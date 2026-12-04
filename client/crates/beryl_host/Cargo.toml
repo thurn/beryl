@@ -60,6 +60,8 @@ swash = "=0.2.10"
 beryl_test_files = { path = "../../../engine/crates/beryl_test_files" }
 # Supplies face records from sample decks to the asset preparation tests.
 beryl_card_records = { path = "../../../engine/crates/beryl_card_records" }
+# Enables the embedded card store for tests that resolve face records.
+beryl_card_store = { path = "../../../engine/crates/beryl_card_store" }
 # Encodes a synthetic JPEG for the asset preparation tests.
 image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
 # Builds synthetic game views for offscreen host tests and supplies empty card records.

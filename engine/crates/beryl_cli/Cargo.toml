@@ -37,6 +37,8 @@ tempfile = "3"
 windows-sys = { version = "0.61.2", features = ["Win32_System_Threading"] }
 
 [dev-dependencies]
+# Enables the embedded card store for CLI tests.
+beryl_card_store = { path = "../beryl_card_store" }
 # The integration tests' catalog (`tests/all/common.rs`): the commands played with every card.
 beryl_cards = { path = "../beryl_cards", features = ["scenarios"] }
 # Records checkout files opened by tests so Ignite's check-input hash covers them.

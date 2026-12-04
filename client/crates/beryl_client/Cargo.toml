@@ -22,7 +22,10 @@ path = "src/main.rs"
 required-features = ["winit-host"]
 
 [features]
-default = ["winit-host"]
+default = ["winit-host", "embedded"]
+# Compiles `data/card-store.tsv` into the library. The desktop library build turns this off
+# (`--no-default-features`) and loads `card-store.tsv` from `version_dir` in `beryl_client_new`.
+embedded = ["beryl_card_store/embedded"]
 # The desktop window, through `beryl_host`'s winit host. The desktop library, which the program
 # that loads it gives a window, is built without it, and then `app::run` supports only
 # `--window none`.
@@ -70,6 +73,9 @@ glam = "0.34.3"
 # The agents `--offer` puts first on the start screen's list, which the session's list leaves
 # out (`expert` is retired from it). It replaces nothing: beryl_session already depends on it.
 beryl_search = { path = "../../../engine/crates/beryl_search" }
+# Loads `version_dir/card-store.tsv` at startup in desktop mode; replaces nothing, since
+# beryl_session already depends on it.
+beryl_card_store = { path = "../../../engine/crates/beryl_card_store", default-features = false }
 # The game the app plays: `Sessions` on the session thread.
 beryl_session = { path = "../../../engine/crates/beryl_session" }
 # The manual table's session, including its encrypted internet and localhost connections.

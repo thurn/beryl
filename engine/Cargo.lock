@@ -180,6 +180,7 @@ dependencies = [
 name = "beryl_bench"
 version = "0.1.0"
 dependencies = [
+ "beryl_card_store",
  "beryl_cards",
  "beryl_engine",
  "beryl_search",
@@ -314,6 +315,7 @@ name = "beryl_cli"
 version = "0.1.0"
 dependencies = [
  "beryl_card_names",
+ "beryl_card_store",
  "beryl_cards",
  "beryl_engine",
  "beryl_scenario",
@@ -335,6 +337,7 @@ dependencies = [
 name = "beryl_cli_main"
 version = "0.1.0"
 dependencies = [
+ "beryl_card_store",
  "beryl_cards",
  "beryl_cli",
  "beryl_search",
@@ -508,6 +511,7 @@ dependencies = [
 name = "beryl_shell"
 version = "0.1.0"
 dependencies = [
+ "beryl_card_store",
  "beryl_cards",
  "beryl_engine",
  "beryl_messages",

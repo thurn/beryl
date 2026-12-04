@@ -14,7 +14,7 @@ workspace = true
 [dependencies]
 # The renderer (`beryl_card::render`) writes an ability's rules text where its card prints none.
 beryl_card = { path = "../beryl_card" }
-beryl_card_store = { path = "../beryl_card_store" }
+beryl_card_store = { path = "../beryl_card_store", default-features = false }
 # The message value that views and errors carry instead of finished wording.
 beryl_messages = { path = "../beryl_messages", features = ["serde"] }
 # The formatter, in English only, for the AI's own reports, which name each candidate of the
@@ -46,6 +46,9 @@ uuid = { version = "1", features = ["v4"] }
 zip = { version = "8.6", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
+# Enables the embedded card store for tests; the library itself leaves the feature off so
+# desktop library builds can load `card-store.tsv` from their version folder.
+beryl_card_store = { path = "../beryl_card_store" }
 # Exercises manual table actions through the shared table schema.
 beryl_table = { path = "../beryl_table" }
 # Opens repository files and records each read, so Ignite reruns the tests when one changes.

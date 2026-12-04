@@ -9,6 +9,12 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+default = ["embedded"]
+# Compiles `data/card-store.tsv` into the crate. The desktop library turns this off and loads
+# `card-store.tsv` from its version folder at startup via `load`.
+embedded = []
+
 [dependencies]
 # Reads a found record's JSON into types, in place of a hand-written JSON parser.
 serde = { version = "1.0.229", features = ["derive"] }

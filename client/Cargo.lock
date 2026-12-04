@@ -159,6 +159,7 @@ dependencies = [
  "app_client",
  "app_screens",
  "beryl_card_records",
+ "beryl_card_store",
  "beryl_messages",
  "beryl_protocol",
  "beryl_test_files",
@@ -504,6 +505,7 @@ dependencies = [
  "app_screens",
  "base64 0.23.1",
  "beryl_assets",
+ "beryl_card_store",
  "beryl_cards",
  "beryl_cli",
  "beryl_client",
@@ -580,6 +582,7 @@ dependencies = [
  "beryl_art",
  "beryl_assets",
  "beryl_card_records",
+ "beryl_card_store",
  "beryl_host",
  "beryl_protocol",
  "beryl_render",
@@ -617,6 +620,7 @@ version = "0.1.0"
 dependencies = [
  "app_client",
  "beryl_card_records",
+ "beryl_card_store",
  "beryl_messages",
  "beryl_protocol",
  "beryl_test_files",
@@ -724,6 +728,7 @@ dependencies = [
 name = "beryl_record"
 version = "0.1.0"
 dependencies = [
+ "beryl_card_store",
  "beryl_cards",
  "beryl_cli",
  "beryl_inspect",
@@ -2722,6 +2727,7 @@ name = "game_probe"
 version = "0.1.0"
 dependencies = [
  "beryl_card_records",
+ "beryl_card_store",
  "beryl_messages",
  "beryl_protocol",
  "beryl_test_files",
@@ -2749,6 +2755,7 @@ name = "game_table"
 version = "0.1.0"
 dependencies = [
  "beryl_card_records",
+ "beryl_card_store",
  "beryl_messages",
  "beryl_protocol",
  "beryl_test_files",

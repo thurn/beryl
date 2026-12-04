@@ -13,7 +13,7 @@ workspace = true
 # The message value that a seat's history lines carry instead of finished wording.
 beryl_messages = { path = "../beryl_messages", features = ["serde"] }
 # Supplies printed card facts from the shared store for host-side actions.
-beryl_card_store = { path = "../beryl_card_store" }
+beryl_card_store = { path = "../beryl_card_store", default-features = false }
 # Derives the action and state wire format in place of handwritten serializers.
 serde = { version = "1.0.229", features = ["derive"] }
 
@@ -21,6 +21,9 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 
 [dev-dependencies]
+# Enables the embedded card store for tests; the library itself leaves the feature off so
+# desktop library builds can load `card-store.tsv` from their version folder.
+beryl_card_store = { path = "../beryl_card_store" }
 # Every shared dependency with the whole workspace's features, so that a build of this
 # package's tests alone builds what the whole workspace's does (beryl_workspace_hack).
 beryl_workspace_hack = { path = "../beryl_workspace_hack" }

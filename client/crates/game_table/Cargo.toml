@@ -33,3 +33,5 @@ beryl_card_records = { path = "../../../engine/crates/beryl_card_records" }
 # Unifies shared dependency features so building this package's tests alone reuses the
 # workspace's build (client_workspace_hack).
 client_workspace_hack.workspace = true
+# Enables the embedded card store for tests that resolve face records.
+beryl_card_store = { path = "../../../engine/crates/beryl_card_store" }

@@ -328,5 +328,5 @@ pub fn tokens_made(record: &Record) -> &[TokenLink] {
     &record.tokens
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "embedded"))]
 mod tests;

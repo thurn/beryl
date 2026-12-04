@@ -14,6 +14,8 @@ name = "record"
 path = "src/main.rs"
 
 [dependencies]
+# Enables the embedded card store for the standalone recorder binary.
+beryl_card_store = { path = "../../../engine/crates/beryl_card_store" }
 # The pack's format, its sources and where it is kept.
 beryl_inspect = { path = "../beryl_inspect" }
 # Records the fixtures and card spec moments the recordings pack holds, with the code the web

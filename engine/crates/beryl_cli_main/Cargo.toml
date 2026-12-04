@@ -18,6 +18,8 @@ path = "src/main.rs"
 # own: an edit to a card file recompiles the set crate and relinks this binary, and recompiles
 # no code of the `beryl_cli` library.
 [dependencies]
+# Enables the embedded card store for the standalone CLI binary.
+beryl_card_store = { path = "../beryl_card_store" }
 # The cards, which the binary hands to the commands as a `beryl_cli::Catalog`.
 beryl_cards = { path = "../beryl_cards", features = ["scenarios"] }
 # The commands.

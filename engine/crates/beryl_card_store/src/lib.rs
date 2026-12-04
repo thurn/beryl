@@ -4,13 +4,16 @@
 //! lines of `<key>\t<json>` sorted by their bytes, keys `card:<name>`, `token:<name>` and `printing:<set>/<number>`, and
 //! alias values (`{"alias", "scryfall_id"}`) that send a face's name to its card's record.
 //!
-//! [`STORE`] embeds the file in the binary, so the desktop app, the phone apps, `beryl_cli`'s
-//! servers and the tests all read it alike, with nothing bundled as a resource and nothing read
-//! or parsed at startup. A lookup binary-searches the bytes: it probes about log2 of the
-//! store's size in lines and parses only the records it returns. Name search uses a separate
-//! lowercase index, built on first use.
+//! [`STORE`] reads either the file loaded once via [`load`] or, when the `embedded` feature is
+//! enabled, the committed `data/card-store.tsv` compiled into the binary. The static desktop app,
+//! the phone apps, `beryl_cli` and the tests enable `embedded`; the desktop library turns it off
+//! and loads `card-store.tsv` from its version folder at startup. A lookup binary-searches the
+//! bytes: it probes about log2 of the store's size in lines and parses only the records it
+//! returns. Name search uses a separate lowercase index, built on first use.
 
-use std::sync::LazyLock;
+use std::ops::Deref;
+use std::path::Path;
+use std::sync::{LazyLock, OnceLock};
 
 use serde::Deserialize;
 
@@ -19,14 +22,69 @@ pub mod facts;
 mod search;
 use search::NameIndex;
 
-const STORE_BYTES: &[u8] = include_bytes!("../../../../data/card-store.tsv");
-static STORE_NAMES: LazyLock<NameIndex<'static>> = LazyLock::new(|| NameIndex::new(STORE_BYTES));
+#[cfg(feature = "embedded")]
+const EMBEDDED_BYTES: &[u8] = include_bytes!("../../../../data/card-store.tsv");
 
-/// The committed card store.
-pub static STORE: Store<'static> = Store {
-    bytes: STORE_BYTES,
+static BYTES: OnceLock<&'static [u8]> = OnceLock::new();
+static STORE_NAMES: LazyLock<NameIndex<'static>> = LazyLock::new(|| NameIndex::new(store_bytes()));
+static GLOBAL_STORE: LazyLock<Store<'static>> = LazyLock::new(|| Store {
+    bytes: store_bytes(),
     names: Some(&STORE_NAMES),
-};
+});
+
+/// Loads the card store from `path` into process memory for [`STORE`].
+///
+/// Must be called at most once, before any thread reads [`STORE`]. Returns an error if the store
+/// has already been initialized or if `path` cannot be read.
+pub fn load(path: impl AsRef<Path>) -> Result<(), String> {
+    let path = path.as_ref();
+    if BYTES.get().is_some() {
+        return Err("the card store is already loaded".to_owned());
+    }
+    let bytes = std::fs::read(path)
+        .map_err(|error| format!("could not read card store {}: {error}", path.display()))?;
+    let leaked: &'static [u8] = Box::leak(bytes.into_boxed_slice());
+    if BYTES.set(leaked).is_err() {
+        return Err("the card store is already loaded".to_owned());
+    }
+    Ok(())
+}
+
+/// Whether the process's card store bytes have already been initialized, either by [`load`] or by
+/// reading [`STORE`] with the `embedded` feature enabled.
+pub fn is_loaded() -> bool {
+    BYTES.get().is_some()
+}
+
+fn store_bytes() -> &'static [u8] {
+    #[cfg(feature = "embedded")]
+    {
+        BYTES.get_or_init(|| EMBEDDED_BYTES)
+    }
+    #[cfg(not(feature = "embedded"))]
+    {
+        BYTES
+            .get()
+            .copied()
+            .expect("the card store has not been loaded; call beryl_card_store::load first")
+    }
+}
+
+/// Handle to the process's card store, dereferencing to [`Store`] over the bytes loaded by
+/// [`load`] or compiled in under the `embedded` feature.
+#[derive(Clone, Copy, Debug)]
+pub struct GlobalStore;
+
+impl Deref for GlobalStore {
+    type Target = Store<'static>;
+
+    fn deref(&self) -> &Self::Target {
+        &GLOBAL_STORE
+    }
+}
+
+/// The process's card store.
+pub static STORE: GlobalStore = GlobalStore;
 
 /// A card store's bytes.
 #[derive(Clone, Copy, Debug)]

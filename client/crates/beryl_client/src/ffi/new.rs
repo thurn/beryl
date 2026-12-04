@@ -3,7 +3,7 @@
 
 use std::ffi::{CString, c_void};
 use std::mem::MaybeUninit;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use app_client::{Client, Config};
@@ -25,8 +25,9 @@ pub(super) struct Start {
     /// The data folder, which a phone's host always names. A desktop's host may leave it out,
     /// and the installed app's folders are used.
     pub(super) data_dir: Option<PathBuf>,
-    /// The folder of the running version's files (`BerylConfig.version_dir`), whose manifest
-    /// gives the updater the running version's serial.
+    /// The folder of the running version's files (`BerylConfig.version_dir`): its manifest
+    /// gives the updater the running version's serial, and in desktop mode its
+    /// `card-store.tsv` is the card store. `None` keeps the embedded card store.
     pub(super) version_dir: Option<PathBuf>,
     /// Whether the host is a desktop's (`BERYL_MODE_COMPUTER`), which runs the whole desktop
     /// app: its saved settings, the tier probe, audio at the saved levels and its folders.
@@ -92,6 +93,7 @@ impl BerylClient {
             }
             None => log_errors_in(&data_dir),
         }
+        load_card_store(computer, version_dir.as_deref())?;
         // An agent stands in for the person only in a debug build.
         #[cfg(not(debug_assertions))]
         let stand_in: Option<StandIn> = stand_in.and(None);
@@ -176,6 +178,24 @@ impl BerylClient {
     }
 }
 
+/// Loads `version_dir/card-store.tsv` before the client or any session thread reads `STORE`.
+///
+/// In desktop mode with `version_dir` set, reads the file once per process. When the library was
+/// built without the `embedded` feature, requires `version_dir/card-store.tsv` to be loaded.
+fn load_card_store(computer: bool, version_dir: Option<&Path>) -> Result<(), String> {
+    if computer && let Some(dir) = version_dir {
+        if !beryl_card_store::is_loaded() {
+            beryl_card_store::load(dir.join("card-store.tsv"))?;
+        }
+    } else if cfg!(not(feature = "embedded")) && !beryl_card_store::is_loaded() {
+        return Err(
+            "this library has no embedded card store and requires version_dir/card-store.tsv"
+                .to_owned(),
+        );
+    }
+    Ok(())
+}
+
 /// The desktop app's folders: those under `data_dir` when the host named one, and otherwise
 /// the installed app's, for the profile `BERYL_PROFILE` names either way.
 fn computer_dirs(data_dir: Option<&std::path::Path>) -> Result<beryl_shell::Dirs, String> {
@@ -257,8 +277,9 @@ unsafe fn read_config(config: *const BerylConfig) -> Option<BerylConfig> {
 /// recording cannot be read, or starting panics.
 ///
 /// With `BERYL_MODE_COMPUTER`, the app is the whole desktop app (`BerylClient::new`). The state
-/// in `config->handoff` is taken over before the first frame. The client does not use
-/// `version_dir` for its card store yet, but finds audio files in `version_dir/audio`.
+/// in `config->handoff` is taken over before the first frame. When `version_dir` is set in
+/// desktop mode, `version_dir/card-store.tsv` is loaded before starting the client (a missing or
+/// unreadable file returns NULL), and audio files are found in `version_dir/audio`.
 ///
 /// # Safety
 ///
@@ -281,21 +302,20 @@ pub unsafe extern "C" fn beryl_client_new(config: *const BerylConfig) -> *mut Be
             return std::ptr::null_mut();
         }
         // SAFETY: the host passes strings that live for the call, as documented.
-        let (fixture, data_dir, stand_in, stand_in_deck, stand_in_opponent) = unsafe {
+        let (fixture, data_dir, version_dir, stand_in, stand_in_deck, stand_in_opponent) = unsafe {
             (
                 optional(config.fixture),
                 optional(config.data_dir),
+                optional(config.version_dir),
                 optional(config.stand_in),
                 optional(config.stand_in_deck),
                 optional(config.stand_in_opponent),
             )
         };
-        // SAFETY: the host passes strings that live for the call, as documented.
-        let version_dir = unsafe { optional(config.version_dir) };
-        if let Some(dir) = &version_dir {
+        if let Some(dir) = version_dir.as_deref() {
             // The audio thread finds its files through this folder, so a missing one is
             // reported once here rather than as a silent app.
-            if let Some(missing) = crate::audio::files::set_version_dir(std::path::Path::new(dir)) {
+            if let Some(missing) = crate::audio::files::set_version_dir(Path::new(dir)) {
                 report(&format!(
                     "beryl_client_new: no audio folder at {}",
                     missing.display()

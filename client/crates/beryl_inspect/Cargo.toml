@@ -36,6 +36,8 @@ game_probe = { workspace = true, features = ["stories"] }
 # The card store's records for the cards a bug report's fixture names, which the report does
 # not hold (`fixture_file`).
 beryl_card_records = { path = "../../../engine/crates/beryl_card_records" }
+# Enables the embedded card store for the standalone inspector binary and its tests.
+beryl_card_store = { path = "../../../engine/crates/beryl_card_store" }
 # The English formatter that `relabel` matches recorded text against (message ids come from
 # `beryl_messages` above), and the `pseudo` test locales for interface checks.
 beryl_words = { workspace = true, features = ["pseudo"] }

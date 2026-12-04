@@ -9,7 +9,7 @@
 //! `LOCALAPPDATA` on Windows), and the commit is recorded once per process, so the app runs in
 //! a child process of this test binary with an environment of its own.
 
-use std::ffi::c_void;
+use std::ffi::{CString, c_void};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::mpsc::{Sender, channel};
@@ -34,6 +34,10 @@ const PROFILE: &str = "ffi-computer";
 #[test]
 fn a_computer_host_runs_the_whole_computer_app_through_the_c_functions() {
     let home = tempfile::tempdir().expect("a temporary home folder");
+    let version_dir = home.path().join("version");
+    std::fs::create_dir_all(&version_dir).expect("the version folder is made");
+    let store = beryl_test_files::read("data/card-store.tsv").expect("the card store reads");
+    std::fs::write(version_dir.join("card-store.tsv"), store).expect("the card store writes");
     // The harness names a test by its module path without the crate's name.
     let module = module_path!().split_once("::").map_or("", |(_, path)| path);
     let name = format!("{module}::computer_app_in_a_child_process");
@@ -44,6 +48,7 @@ fn a_computer_host_runs_the_whole_computer_app_through_the_c_functions() {
         .env("LOCALAPPDATA", home.path().join("local"))
         .env("BERYL_PROFILE", PROFILE)
         .env("BERYL_CACHE", home.path().join("cache"))
+        .env("BERYL_TEST_VERSION_DIR", &version_dir)
         .env_remove("BERYL_BUGS")
         // Under cargo a bug report asks git for the commit; an installed app has no checkout,
         // so the child runs as one and its report must hold the build's commit.
@@ -61,6 +66,60 @@ fn a_computer_host_runs_the_whole_computer_app_through_the_c_functions() {
         String::from_utf8_lossy(&output.stdout).contains("1 passed"),
         "the child ran its test: {}",
         String::from_utf8_lossy(&output.stdout)
+    );
+}
+
+#[test]
+fn a_computer_host_returns_null_when_version_dir_has_no_card_store() {
+    let home = tempfile::tempdir().expect("a temporary home folder");
+    let version_dir = home.path().join("empty-version");
+    std::fs::create_dir_all(&version_dir).expect("the empty version folder is made");
+    let module = module_path!().split_once("::").map_or("", |(_, path)| path);
+    let name = format!("{module}::computer_app_missing_card_store_in_a_child_process");
+    let output = Command::new(std::env::current_exe().expect("the test binary"))
+        .args([name.as_str(), "--exact", "--ignored", "--nocapture"])
+        .env("HOME", home.path())
+        .env("APPDATA", home.path().join("roaming"))
+        .env("LOCALAPPDATA", home.path().join("local"))
+        .env("BERYL_PROFILE", PROFILE)
+        .env("BERYL_CACHE", home.path().join("cache"))
+        .env("BERYL_TEST_VERSION_DIR", &version_dir)
+        .env_remove("BERYL_BUGS")
+        .env_remove("CARGO_MANIFEST_DIR")
+        .output()
+        .expect("the child runs");
+    assert!(
+        output.status.success(),
+        "the child failed.\nstdout:\n{}\nstderr:\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("card-store.tsv"),
+        "expected error mentioning card-store.tsv on stderr, got:\n{stderr}"
+    );
+}
+
+/// Run only by the test above, in an environment whose home folder is temporary.
+#[test]
+#[ignore = "run in a child process with a temporary home folder"]
+#[allow(unsafe_code)]
+fn computer_app_missing_card_store_in_a_child_process() {
+    assert!(
+        std::env::var_os("BERYL_PROFILE").is_some_and(|profile| profile == PROFILE),
+        "run only by its parent test"
+    );
+    let version_dir =
+        CString::new(std::env::var("BERYL_TEST_VERSION_DIR").expect("the version folder is set"))
+            .expect("the path has no NUL byte");
+    let (sender, _woke) = channel::<u64>();
+    let config = computer_config(&sender, version_dir.as_ptr());
+    // SAFETY: the config is whole and `version_dir` lives for the call.
+    let app = unsafe { beryl_client_new(&raw const config) };
+    assert!(
+        app.is_null(),
+        "beryl_client_new returns NULL when version_dir has no card-store.tsv"
     );
 }
 
@@ -85,12 +144,18 @@ fn computer_app_in_a_child_process() {
     let settings_file = dirs.data.join(settings::FILE);
     let written = std::fs::read_to_string(&settings_file).expect("the settings read");
 
+    let version_dir =
+        CString::new(std::env::var("BERYL_TEST_VERSION_DIR").expect("the version folder is set"))
+            .expect("the path has no NUL byte");
     let (sender, woke) = channel::<u64>();
-    let config = computer_config(&sender);
-    // SAFETY: the config is whole, and the callback's sender outlives the app, which is closed
-    // below.
+    let config = computer_config(&sender, version_dir.as_ptr());
+    // SAFETY: the config is whole, `version_dir` lives for the call, and the callback's sender
+    // outlives the app, which is closed below.
     let app = unsafe { beryl_client_new(&raw const config) };
-    assert!(!app.is_null(), "the app starts with no data folder");
+    assert!(
+        !app.is_null(),
+        "the app starts with version_dir/card-store.tsv"
+    );
     // Only a hang reaches this limit: the session's first view comes within a second.
     woke.recv_timeout(Duration::from_secs(120))
         .expect("the start screen's first view wakes the host");
@@ -174,7 +239,7 @@ fn computer_app_in_a_child_process() {
 
 /// A config that starts a live game as a computer's host, with no data folder, whose wake
 /// callback sends on `sender`.
-fn computer_config(sender: &Sender<u64>) -> BerylConfig {
+fn computer_config(sender: &Sender<u64>, version_dir: *const std::ffi::c_char) -> BerylConfig {
     BerylConfig {
         size: u32::try_from(size_of::<BerylConfig>()).expect("the config is small"),
         fixture: std::ptr::null(),
@@ -187,7 +252,7 @@ fn computer_config(sender: &Sender<u64>) -> BerylConfig {
         wake: Some(woken),
         context: std::ptr::from_ref(sender).cast_mut().cast(),
         mode: BERYL_MODE_COMPUTER,
-        version_dir: std::ptr::null(),
+        version_dir,
         handoff: std::ptr::null(),
         handoff_len: 0,
         wake_generation: 0,

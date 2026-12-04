@@ -23,6 +23,8 @@ libc = "0.2.191"
 windows-sys = { version = "0.61.2", features = ["Win32_System_SystemInformation"] }
 
 [dev-dependencies]
+# Enables the embedded card store for shell tests that start sessions.
+beryl_card_store = { path = "../beryl_card_store" }
 # Every shared dependency with the whole workspace's features, so that a build of this
 # package's tests alone builds what the whole workspace's does (beryl_workspace_hack).
 beryl_workspace_hack = { path = "../beryl_workspace_hack" }

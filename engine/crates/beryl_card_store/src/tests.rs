@@ -1,4 +1,6 @@
-use super::{STORE, Side, Store};
+use super::Store;
+#[cfg(feature = "embedded")]
+use super::{STORE, Side};
 
 fn record(name: &str, id: &str) -> String {
     format!(
@@ -90,6 +92,7 @@ fn aliases_prefixes_and_shared_token_names() {
     assert!(store.card("").is_none());
 }
 
+#[cfg(feature = "embedded")]
 #[test]
 fn the_committed_store_answers_by_card_face_and_token_name() {
     let jace = STORE.card("Jace, Vryn's Prodigy").unwrap();
