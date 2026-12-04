@@ -302,11 +302,16 @@ impl Client {
             }
         }
         if nav.sheet_pending {
-            nav.focus = nav
-                .targets(&self.frame, scope, &scene)
-                .first()
+            // Until the sheet is drawn, the list holds the table's targets, which are not
+            // the sheet's first control, so only a target inside a sheet is taken, and the
+            // focus stays where it was until there is one.
+            let first = (nav.targets(&self.frame, scope, &scene).iter())
+                .find(|target| target.group == Group::Sheet)
                 .map(Focus::of);
-            nav.sheet_pending = nav.focus.is_none();
+            nav.sheet_pending = first.is_none();
+            if first.is_some() {
+                nav.focus = first;
+            }
         }
         if nav.prompt_pending.is_some() && open && sheet == (None, None) {
             nav.prompt_pending = None;
