@@ -29,7 +29,7 @@ pub use faults::{FaultKind, GpuFault};
 pub use gpu_timing::{GpuCompletion, GpuTimer};
 pub use mesh::CARD_RADIUS;
 pub use renderer::{Drawn, Limits, Renderer};
-pub use surface::{DrawFailure, Native, Presented, Surface};
+pub use surface::{DrawFailure, Native, Presented, Surface, TEST_LOSE_DEVICE};
 pub use target::{Picture, Readback, Target, read_rgba_png, write_rgba_png};
 
 /// The repository's lighting, `data/client/lighting.json`, for the unit tests.

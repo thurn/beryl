@@ -14,6 +14,33 @@ use crate::renderer::{Drawn, Renderer};
 /// compositor to hand back the previous drawable before it could start.
 const FRAMES_IN_FLIGHT: u32 = 2;
 
+/// Environment variable that makes the first two presents report `DrawFailure::Lost` in a debug
+/// build, so tests can trigger a reload without resetting the real GPU driver.
+pub const TEST_LOSE_DEVICE: &str = "BERYL_TEST_LOSE_DEVICE";
+
+/// How many consecutive lost presents `TEST_LOSE_DEVICE` injects when enabled.
+#[cfg(debug_assertions)]
+const TEST_LOST_PRESENTS: u8 = 2;
+
+/// Reads `TEST_LOSE_DEVICE` once per process in a debug build. Consuming it once prevents an
+/// in-process library reload from losing its device again in a loop.
+#[cfg(debug_assertions)]
+pub(crate) fn initial_test_lost_presents() -> u8 {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static CONSUMED: AtomicBool = AtomicBool::new(false);
+    if test_lose_device_enabled(std::env::var_os(TEST_LOSE_DEVICE).as_deref())
+        && !CONSUMED.swap(true, Ordering::AcqRel)
+    {
+        return TEST_LOST_PRESENTS;
+    }
+    0
+}
+
+#[cfg(debug_assertions)]
+fn test_lose_device_enabled(value: Option<&std::ffi::OsStr>) -> bool {
+    value.is_some_and(|value| !value.is_empty() && value != "0")
+}
+
 /// A window's drawing surface, `width` by `height` physical pixels.
 pub struct Surface {
     surface: wgpu::Surface<'static>,
@@ -232,6 +259,12 @@ impl Renderer {
                 waited: Duration::ZERO,
             };
         }
+        if self.take_test_lost_present() {
+            return Presented::Skipped {
+                reason: DrawFailure::Lost,
+                waited: Duration::ZERO,
+            };
+        }
         // The frame's buffers are written before the drawable is taken: on Metal the write can
         // wait for the GPU to finish the frame three back, and a frame holding a drawable through
         // that wait left the next frame none (docs/beryl-3d.md, "Measurements"). The write counts
@@ -306,6 +339,24 @@ impl Renderer {
             crate::Target::offscreen(self, surface.config.width, surface.config.height);
         self.render(frame, &mut target);
         self.read_back(&target)
+    }
+
+    /// Consumes one simulated `DrawFailure::Lost` present armed by `TEST_LOSE_DEVICE` or
+    /// `lose_next_presents`. Always `false` in release builds.
+    pub fn take_test_lost_present(&mut self) -> bool {
+        #[cfg(debug_assertions)]
+        if self.test_lost_presents > 0 {
+            self.test_lost_presents -= 1;
+            return true;
+        }
+        false
+    }
+
+    /// Makes the next `count` presents report `DrawFailure::Lost`, as `TEST_LOSE_DEVICE` does for
+    /// two presents. Available only in debug builds.
+    #[cfg(debug_assertions)]
+    pub fn lose_next_presents(&mut self, count: u8) {
+        self.test_lost_presents = count;
     }
 
     /// Changes the surface's size to `width` by `height` physical pixels.
@@ -429,5 +480,18 @@ mod tests {
         );
         let floor = wgpu::Limits::downlevel_webgl2_defaults();
         assert_eq!(window_limits(&floor), floor);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn test_lose_device_env_accepts_non_empty_non_zero_values() {
+        use super::test_lose_device_enabled;
+        use std::ffi::OsStr;
+
+        assert!(!test_lose_device_enabled(None));
+        assert!(!test_lose_device_enabled(Some(OsStr::new(""))));
+        assert!(!test_lose_device_enabled(Some(OsStr::new("0"))));
+        assert!(test_lose_device_enabled(Some(OsStr::new("1"))));
+        assert!(test_lose_device_enabled(Some(OsStr::new("true"))));
     }
 }

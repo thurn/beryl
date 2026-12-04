@@ -154,6 +154,7 @@ impl BerylClient {
         }
         Ok(Self {
             surface_host,
+            computer,
             request_text: CString::default(),
             failed: false,
             #[cfg(feature = "tools")]

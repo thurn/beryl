@@ -85,6 +85,9 @@ impl BerylClient {
     /// The next request the platform carries out, skipping those the app keeps.
     pub(super) fn next_request(&mut self) -> Option<BerylRequest> {
         while let Some(request) = self.surface_host.next_request() {
+            if !self.computer && matches!(request, app_client::command::Request::Reload) {
+                continue;
+            }
             if let Some(out) = request_to_c(&request, &mut self.request_text) {
                 return Some(out);
             }

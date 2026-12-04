@@ -14,7 +14,7 @@ use app_client::Client;
 use app_client::Input;
 use app_client::command::Request;
 use beryl_render::Target;
-use beryl_render::{Native, Presented, Readback, Renderer, Surface};
+use beryl_render::{DrawFailure, Native, Presented, Readback, Renderer, Surface};
 use kit_frame::frame::{Frame, Wake};
 use kit_ui::input::{Insets, Key, Lifecycle, Pointer, Size, TextChange, Tier};
 
@@ -217,6 +217,7 @@ impl NativeSurface {
                     }
                 };
                 if attached.is_ok() {
+                    screen.consecutive_lost = 0;
                     frames.set_monitor_visible(true);
                 }
                 frames.handle(size);
@@ -309,7 +310,7 @@ impl NativeSurface {
         frames.handle(size);
         self.state = State::Running(Box::new(Running {
             frames,
-            screen: Screen { renderer, output },
+            screen: Screen::new(renderer, output),
         }));
     }
 
@@ -418,6 +419,9 @@ impl NativeSurface {
         let State::Running(running) = &mut self.state else {
             return None;
         };
+        if running.screen.take_reload() {
+            return Some(Request::Reload);
+        }
         let previous = running.frames.client().tier();
         let request = running.frames.next_request();
         if running.frames.client().tier() != previous {
@@ -442,6 +446,9 @@ impl NativeSurface {
             return Wake::Never;
         };
         let Running { frames, screen } = &mut **running;
+        if screen.reload_requested {
+            return Wake::Never;
+        }
         for input in self.receiver.try_iter() {
             frames.handle(input);
         }
@@ -458,6 +465,12 @@ impl NativeSurface {
         ) {
             if frames.tick(since, screen).is_some() {
                 self.last_drawn = Some(since);
+            }
+            if screen.reload_requested {
+                return Wake::Never;
+            }
+            if screen.needs_retry() {
+                frames.handle(Input::Nudge);
             }
             frames.schedule(since);
         }
@@ -552,10 +565,51 @@ impl Ticks for Platform {
     }
 }
 
+/// How many consecutive lost presents trigger a `Request::Reload`.
+const LOST_PRESENTS_FOR_RELOAD: u8 = 2;
+
 /// The renderer and what it draws in.
 struct Screen {
     renderer: Renderer,
     output: Output,
+    /// Consecutive frames whose present reported `DrawFailure::Lost` or `DrawFailure::DeviceLost`.
+    consecutive_lost: u8,
+    /// Set once two consecutive presents are lost; the screen stops drawing until the host reloads.
+    reload_requested: bool,
+    /// True until `NativeSurface::next_request` hands out the single `Request::Reload`.
+    pending_reload: bool,
+}
+
+impl Screen {
+    fn new(renderer: Renderer, output: Output) -> Self {
+        Self {
+            renderer,
+            output,
+            consecutive_lost: 0,
+            reload_requested: false,
+            pending_reload: false,
+        }
+    }
+
+    fn record_shown(&mut self) {
+        self.consecutive_lost = 0;
+    }
+
+    fn record_loss(&mut self) {
+        self.consecutive_lost = self.consecutive_lost.saturating_add(1);
+        if self.consecutive_lost >= LOST_PRESENTS_FOR_RELOAD && !self.reload_requested {
+            self.reload_requested = true;
+            self.pending_reload = true;
+        }
+    }
+
+    fn needs_retry(&self) -> bool {
+        self.consecutive_lost > 0 && !self.reload_requested
+    }
+
+    fn take_reload(&mut self) -> bool {
+        std::mem::take(&mut self.pending_reload)
+    }
 }
 
 /// What frames are drawn in.
@@ -568,6 +622,9 @@ enum Output {
 
 impl Draw for Screen {
     fn draw(&mut self, frame: &Frame) -> Option<Shown> {
+        if self.reload_requested {
+            return None;
+        }
         let started = Instant::now();
         match &mut self.output {
             Output::Surface(surface) => {
@@ -577,6 +634,7 @@ impl Draw for Screen {
                         present_cpu,
                         ..
                     } => {
+                        self.record_shown();
                         let waited = waited.as_nanos() as u64;
                         let presented = present_cpu.as_nanos() as u64;
                         let total = started.elapsed().as_nanos() as u64;
@@ -586,12 +644,28 @@ impl Draw for Screen {
                             presented,
                         })
                     }
-                    Presented::Skipped { .. } => None,
+                    Presented::Skipped {
+                        reason: DrawFailure::Lost | DrawFailure::DeviceLost,
+                        ..
+                    } => {
+                        self.record_loss();
+                        None
+                    }
+                    Presented::Skipped { .. } => {
+                        self.consecutive_lost = 0;
+                        None
+                    }
                 }
             }
-            Output::Target(_) if self.renderer.fault().is_some() => None,
+            Output::Target(_)
+                if self.renderer.fault().is_some() || self.renderer.take_test_lost_present() =>
+            {
+                self.record_loss();
+                None
+            }
             Output::Target(target) => {
                 self.renderer.render(frame, target);
+                self.record_shown();
                 Some(Shown {
                     waited: 0,
                     encoded: started.elapsed().as_nanos() as u64,

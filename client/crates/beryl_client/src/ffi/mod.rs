@@ -103,6 +103,9 @@ fn log_errors_in(data_dir: &Path) {
 /// The app, as the hosts hold it: an opaque pointer.
 pub struct BerylClient {
     surface_host: NativeSurface,
+    /// Whether this client was started for a desktop host (`BERYL_MODE_COMPUTER`), which handles
+    /// desktop-only requests such as `BERYL_REQUEST_RELOAD`.
+    computer: bool,
     /// The text of the last request `beryl_client_next_request` returned, which its struct points
     /// into until the next call.
     request_text: CString,

@@ -229,3 +229,103 @@ fn a_lost_device_is_told_to_the_feed_once_and_pictures_fail() {
         "{pictures:?}"
     );
 }
+
+#[cfg(debug_assertions)]
+fn drain_reloads(host: &mut NativeSurface) -> usize {
+    use app_client::command::Request;
+    std::iter::from_fn(|| host.next_request())
+        .filter(|request| matches!(request, Request::Reload))
+        .count()
+}
+
+/// One lost present asks for no reload and retries on the next frame; two consecutive lost
+/// presents issue `Request::Reload` once and stop drawing until the host reloads.
+#[cfg(debug_assertions)]
+#[test]
+fn two_consecutive_lost_presents_request_reload_once() {
+    let mut one_loss = NativeSurface::new(
+        Client::new(crate::test_data::data(), Config::LARGEST),
+        60.0,
+        None,
+        |_| Box::new(NoFeed),
+    )
+    .with_setup(|renderer, _| {
+        renderer.lose_next_presents(1);
+        Chosen::BASELINE
+    });
+    one_loss
+        .offscreen(64, 64)
+        .expect("a GPU adapter and device");
+    let wake = one_loss.frame(0);
+    assert_eq!(wake, Wake::Now, "a single lost present schedules a retry");
+    assert_eq!(drain_reloads(&mut one_loss), 0);
+    let _ = one_loss.frame(INTERVAL_120 * 2);
+    assert_eq!(drain_reloads(&mut one_loss), 0);
+
+    let mut two_losses = NativeSurface::new(
+        Client::new(crate::test_data::data(), Config::LARGEST),
+        60.0,
+        None,
+        |_| Box::new(NoFeed),
+    )
+    .with_setup(|renderer, _| {
+        renderer.lose_next_presents(2);
+        Chosen::BASELINE
+    });
+    two_losses
+        .offscreen(64, 64)
+        .expect("a GPU adapter and device");
+    let wake = two_losses.frame(0);
+    assert_eq!(wake, Wake::Now);
+    assert_eq!(
+        drain_reloads(&mut two_losses),
+        0,
+        "no reload after one loss"
+    );
+
+    let wake = two_losses.frame(INTERVAL_120 * 2);
+    assert_eq!(wake, Wake::Never, "stops drawing after requesting reload");
+    assert_eq!(
+        drain_reloads(&mut two_losses),
+        1,
+        "exactly one reload after two consecutive lost presents"
+    );
+
+    two_losses.send(moved(10.0));
+    assert_eq!(two_losses.frame(INTERVAL_120 * 4), Wake::Never);
+    assert_eq!(drain_reloads(&mut two_losses), 0, "no second reload");
+}
+
+#[cfg(all(debug_assertions, target_os = "macos", target_arch = "aarch64"))]
+#[test]
+#[allow(unsafe_code)]
+fn native_metal_two_lost_presents_request_reload_once() {
+    use std::ptr::NonNull;
+
+    use beryl_render::Native;
+    use kit_ui::input::Insets;
+    use objc2::rc::Retained;
+    use objc2_quartz_core::CAMetalLayer;
+
+    let layer = CAMetalLayer::new();
+    let native =
+        Native::MetalLayer(NonNull::new(Retained::as_ptr(&layer).cast_mut().cast()).unwrap());
+    let mut host = NativeSurface::new(
+        Client::new(crate::test_data::data(), Config::LARGEST),
+        60.0,
+        None,
+        |_| Box::new(NoFeed),
+    )
+    .with_setup(|renderer, _| {
+        renderer.lose_next_presents(2);
+        Chosen::BASELINE
+    });
+    // SAFETY: the layer outlives the host and stays valid until its surface is dropped.
+    unsafe { host.surface(native, 64, 64, 1.0, Insets::default()) }.expect("native Metal");
+    assert_eq!(host.frame(0), Wake::Now);
+    assert_eq!(drain_reloads(&mut host), 0);
+    assert_eq!(host.frame(INTERVAL_120 * 2), Wake::Never);
+    assert_eq!(drain_reloads(&mut host), 1);
+    assert_eq!(host.frame(INTERVAL_120 * 4), Wake::Never);
+    assert_eq!(drain_reloads(&mut host), 0);
+}

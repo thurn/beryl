@@ -104,6 +104,9 @@ pub struct Renderer {
     pub(crate) gpu: Option<(wgpu::Instance, wgpu::Adapter)>,
     /// The first fault the device's handlers recorded (`faults::watch`).
     pub(crate) faults: crate::faults::Faults,
+    /// How many upcoming presents report `DrawFailure::Lost` for tests (`BERYL_TEST_LOSE_DEVICE`).
+    #[cfg(debug_assertions)]
+    pub(crate) test_lost_presents: u8,
 }
 
 impl Renderer {
@@ -191,6 +194,8 @@ impl Renderer {
             adapter: "unknown".to_owned(),
             gpu: None,
             faults,
+            #[cfg(debug_assertions)]
+            test_lost_presents: crate::surface::initial_test_lost_presents(),
         }
     }
 
