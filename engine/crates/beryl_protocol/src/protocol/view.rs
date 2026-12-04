@@ -501,6 +501,12 @@ pub struct ObjectView {
     pub text: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub type_line: Option<String>,
+    /// On the battlefield: the rules text of each ability that another object grants it, one
+    /// paragraph each ([CR 113.2c](https://yawgatog.com/resources/magic-rules/#R1132c)), as
+    /// The Tabernacle at Pendrell Vale gives every creature an upkeep trigger. The printed
+    /// text has no paragraph for them, and `text` stays none: nothing changed the text.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub granted: Vec<String>,
     /// A custom token's colors, including an empty list for colorless tokens.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub custom_colors: Option<Box<[String]>>,

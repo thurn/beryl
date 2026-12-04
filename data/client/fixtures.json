@@ -1875,6 +1875,32 @@
       "prop": "surveil",
       "until": "first priority decision for seat 1",
       "after": 1
+    },
+    {
+      "name": "upkeep-tabernacle-order",
+      "board": "upkeep-tabernacle",
+      "stops": { "fullControl": true },
+      "until": "first triggerOrder decision for seat 0"
+    },
+    {
+      "name": "upkeep-tabernacle-pay",
+      "board": "upkeep-tabernacle",
+      "until": "first yesNo decision for seat 0"
+    },
+    {
+      "name": "upkeep-tabernacle-theirs",
+      "board": "upkeep-tabernacle",
+      "until": "first priority decision for seat 1 from turn 3"
+    },
+    {
+      "name": "upkeep-chasm-pay",
+      "board": "upkeep-chasm",
+      "until": "first yesNo decision for seat 0"
+    },
+    {
+      "name": "upkeep-chasm-theirs",
+      "board": "upkeep-chasm",
+      "until": "first priority decision for seat 1 from turn 3"
     }
   ]
 }

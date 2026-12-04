@@ -13,6 +13,7 @@ mod stack;
 mod table;
 mod tables;
 mod targets;
+mod upkeep;
 mod verbs;
 
 use beryl_scenario::Scenario;
@@ -29,6 +30,7 @@ pub const BOARDS: &[&[Scenario]] = &[
     verbs::VERBS,
     shapes::SHAPES,
     shared::SHARED,
+    upkeep::UPKEEP,
 ];
 
 /// The board named `name`.

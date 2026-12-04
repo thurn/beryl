@@ -663,7 +663,7 @@ fn any_player_pays_or_declines_any_mana_cost_an_effect_offers() {
     let may = Prompt::new(Purpose::May);
     let offer = |cost| {
         move |game: &mut Game, resolution: &mut Resolution| {
-            costs::may_pay(game, resolution, payer, cost, may)
+            costs::may_pay(game, resolution, payer, cost, may, Bitboard::EMPTY)
         }
     };
 

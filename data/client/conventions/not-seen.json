@@ -1,5 +1,15 @@
 {
   "entries": {
+    "A payment for each creature at upkeep": {
+      "recording": "upkeep-tabernacle-pay",
+      "at": "end",
+      "shows": "button \"Decline\""
+    },
+    "Cumulative upkeep": {
+      "recording": "upkeep-chasm-pay",
+      "at": "end",
+      "shows": "button \"Pay 4 Life\""
+    },
     "A creature put onto the battlefield until the end step": {
       "open": "The recordings of Sneak Attack end before the end step, so no mark or sacrifice was seen."
     },

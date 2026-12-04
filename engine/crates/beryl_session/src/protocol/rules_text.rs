@@ -241,6 +241,38 @@ pub(super) fn object_rules<L: Layout>(
     (text, type_line)
 }
 
+/// The rules text of the abilities that other objects grant the face-up permanent in `slot`,
+/// one paragraph each, for the inspector to show after its printed text
+/// ([CR 113.2c](https://yawgatog.com/resources/magic-rules/#R1132c)): "An object may also be
+/// granted additional abilities by a spell or ability". The printed text has no paragraph for
+/// them. Empty for a permanent with no granted ability, which costs one lookup.
+pub(super) fn granted_text<L: Layout>(
+    t: &GameTable,
+    obs: Observation<'_, L>,
+    slot: L::Slot,
+) -> Vec<String> {
+    let object = obs.object(slot);
+    if object.zone() != Zone::Battlefield
+        || object.face() == FaceIx::DOWN
+        || obs.granted_ability(slot, 0).is_none()
+    {
+        return Vec::new();
+    }
+    (0..=u8::MAX)
+        .map_while(|k| Some((k, obs.granted_ability(slot, k)?)))
+        .filter_map(|(k, grant)| {
+            let words = obs.ability_words(slot, beryl_card::ObjectAbility::Granted(k));
+            unprinted_read(
+                t,
+                grant.card,
+                FaceIx::FRONT,
+                FaceAbility::Grant(grant.grant),
+                &words,
+            )
+        })
+        .collect()
+}
+
 /// Whether this face reads the total number of spells cast by all players this turn.
 fn reads_turn_spell_count(t: &GameTable, card: impl CardId, face: FaceIx) -> bool {
     t.def(card).face(face).abilities.iter().any(|ability| {

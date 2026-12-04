@@ -442,6 +442,8 @@ fn state(input: &CardInputs<'_>) -> Vec<String> {
     if let Some(rules) = &object.text {
         lines.extend(rules.lines().filter(|l| !l.is_empty()).map(str::to_owned));
     }
+    // The abilities other objects granted, which no paragraph of the printed text says.
+    lines.extend(object.granted.iter().cloned());
     lines.extend(
         (object.really.as_ref())
             .map(|really| words.format(&Msg::hud_inspector_copy(really.as_str()))),

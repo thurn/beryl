@@ -537,6 +537,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         chosen: obs.shown().chosen(slot).map(|value| value.name(t)),
         text,
         type_line,
+        granted: super::rules_text::granted_text(t, obs, slot),
         custom_colors: None,
         token_printing: crate::card_records::shown_token_printing(t, obs, slot, &o),
         combat: match o.combat() {

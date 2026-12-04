@@ -1136,6 +1136,18 @@ recordings do not show them.
 - **A mulligan's hand.** It goes from sight where it lies, every card of it, as
   a permanent that leaves does; then the next hand is dealt as an opening hand
   is. No mulligan is filmed.
+- **A payment for each creature at upkeep.** Where a permanent grants every
+  creature "At the beginning of your upkeep, destroy this creature unless you
+  pay {1}.", each creature's trigger goes on the stack; the controller's
+  triggers that are alike still ask "Order Triggers" as Arena does for alike
+  Necropotence triggers. As each resolves, "Pay {1}." answered "Pay {1}" or
+  "Decline" is asked with the creature it is for shown in the tray, as other
+  questions about a card show it. A creature whose payment is declined or cannot
+  be made is destroyed, and the other seat watches the payments and the
+  destroyed creatures without being asked. Each creature's inspector adds the
+  granted ability's words under its face. Arena's recordings of Static Prison
+  ("sacrifice this enchantment unless you pay {E}") show only the opponent's
+  trigger resolving, so how Arena asks its controller is not seen.
 - **A payment owed at upkeep.** A delayed trigger created as a spell resolves
   waits as its own ability on the stack at the beginning of its controller's
   next upkeep. Its controller is asked "Pay {cost}." with Pay and Decline, and
@@ -1311,6 +1323,13 @@ recordings do not show them.
   really is. Reflection of Kiki-Jiki copies a Goblin Shaman token. The new token
   is drawn like the original; the dark overlay and curved arrow icon are on the
   tapped Reflection (Jid9FrYiQSs 12:39.5).
+- **Cumulative upkeep.** At the controller's upkeep the permanent gets an age
+  counter, shown by the counter badge with its number, and one question asks for
+  the whole cost: "Pay {count} life?" answered "Pay {count} Life" or "Decline"
+  for a life cost, "Pay {cost}." for mana, with the permanent shown in the tray.
+  The count is the cost multiplied by the age counters, so a second upkeep of
+  Glacial Chasm asks for 4 life. A decline sacrifices the permanent with the
+  sacrifice animation. Arena's recordings have no cumulative upkeep.
 - **Cycling while a land play is available.** A land that can either be played
   or cycled opens "Choose One". In the recordings Triomes cycle straight to the
   stack. Whether the land could still be played is unknown (by-lzl, by-9fb).

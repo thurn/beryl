@@ -47,6 +47,7 @@ pub fn may_pay<L: Layout>(
     player: Seat,
     cost: ManaCost,
     prompt: Prompt,
+    about: Bitboard<L::Slot>,
 ) -> Result<bool, Stop> {
     let none = Bitboard::EMPTY;
     if !mana::payable(
@@ -56,7 +57,7 @@ pub fn may_pay<L: Layout>(
         cost,
         none,
         mana::Paying::NOTHING,
-    )? || !choices::yes_no(game, resolution, player, prompt.cost(cost), none)?
+    )? || !choices::yes_no(game, resolution, player, prompt.cost(cost), about)?
     {
         return Ok(false);
     }
@@ -254,8 +255,9 @@ pub(crate) fn unless_instruction<L: Layout>(
     let paid = match (run.one(player), cost.parts()) {
         (None, _) => false,
         (Some(player), []) => {
+            let about = unless_about(run, effect);
             let (game, resolution) = run.resolving();
-            may_pay(game, resolution, player, cost.mana, UNLESS)?
+            may_pay(game, resolution, player, cost.mana, UNLESS, about)?
         }
         (Some(player), [CostPart::Life(n)]) if cost.mana.is_zero() => {
             let (prompt, about) = unless_life_about(run, effect);
@@ -279,6 +281,22 @@ pub(crate) fn unless_instruction<L: Layout>(
         _ => no_primitive(&cost),
     };
     run.carry_out_or_nothing((!paid).then_some(effect))
+}
+
+/// The objects an [`Effect::Unless`] question for mana is about: the permanents that a no would
+/// destroy, sacrifice, exile or return to their owner's hand, as the Tabernacle at Pendrell
+/// Vale's "destroy this creature unless you pay {1}" is about the creature that carries the
+/// ability. The player sees which permanent the payment keeps when several are asked in turn.
+/// Any other effect leaves the question about nothing.
+fn unless_about<L: Layout>(run: &Run<'_, '_, L>, effect: &'static Effect) -> Bitboard<L::Slot> {
+    let (Effect::Destroy { objects, .. }
+    | Effect::Sacrifice(objects)
+    | Effect::Exile(objects)
+    | Effect::ReturnToHand(objects)) = *effect
+    else {
+        return Bitboard::EMPTY;
+    };
+    run.scene().objects(objects)
 }
 
 /// The question of an [`Effect::Unless`] that asks for life, and the objects it is about. Where

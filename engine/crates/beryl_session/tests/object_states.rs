@@ -295,3 +295,43 @@ fn a_view_says_which_permanents_have_a_mana_ability() {
         assert_eq!(play.object(slot).mana_ability, has, "{name}");
     }
 }
+
+#[test]
+fn both_seats_see_the_abilities_a_permanent_is_granted() {
+    // The Tabernacle at Pendrell Vale gives every creature an upkeep trigger, which no
+    // paragraph of the creature's printed text says. The battlefield is public, so each seat
+    // is told it for either side's creature, and a permanent with nothing granted gets none.
+    const GRANTING: Scenario = Scenario::new("the Tabernacle over each side's creature")
+        .battlefield(
+            P0,
+            &[
+                names::THE_TABERNACLE_AT_PENDRELL_VALE,
+                names::HILL_GIANT,
+                names::ISLAND,
+            ],
+        )
+        .battlefield(P1, &[names::GRIZZLY_BEARS]);
+    let (table, mut state) = beryl_scenario::position(&beryl_cards::CARDS, &GRANTING).unwrap();
+    beryl_engine::rederive(&mut state, &table).unwrap();
+    for viewer in [P0, P1] {
+        let view = beryl_session::protocol::player_view(
+            &table,
+            beryl_engine::Observation::new(&state, viewer),
+            beryl_session::protocol::Moment::Playing,
+            beryl_session::StopsSetting::SMART,
+            &[],
+        );
+        for creature in [names::HILL_GIANT, names::GRIZZLY_BEARS] {
+            let [object] = named(&view, creature)[..] else {
+                panic!("one {creature}");
+            };
+            assert_eq!(
+                object.granted,
+                ["At the beginning of your upkeep, destroy this permanent unless you pay {1}."],
+                "{creature} seen by {viewer:?}"
+            );
+            assert_eq!(object.text, None, "nothing changed its text");
+        }
+        assert!(named(&view, names::ISLAND)[0].granted.is_empty());
+    }
+}

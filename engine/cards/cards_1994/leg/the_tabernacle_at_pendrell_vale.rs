@@ -89,6 +89,43 @@ pub mod scenarios {
                 ME.controls(Card::HillGiant, 1),
                 ME.controls(Card::GrizzlyBears, 1),
             ]),
+        Scenario::new("six creatures each ask for a payment, in an order the controller picks")
+            .interaction(&[Card::HillGiant])
+            .at(2, P1, TurnStep::End)
+            .battlefield(
+                P0,
+                &[
+                    VALE,
+                    CREATURE,
+                    CREATURE,
+                    CREATURE,
+                    Card::HillGiant,
+                    Card::HillGiant,
+                    Card::GrizzlyBears,
+                    Card::Island,
+                    Card::Island,
+                ],
+            )
+            .actions(&[
+                ME.chooses(DecisionKind::TriggerOrder, CREATURE),
+                ME.chooses(DecisionKind::TriggerOrder, CREATURE),
+                ME.chooses(DecisionKind::TriggerOrder, CREATURE),
+                ME.chooses(DecisionKind::TriggerOrder, Card::HillGiant),
+                ME.chooses(DecisionKind::TriggerOrder, Card::HillGiant),
+                Resolve,
+                ME.yes(),
+                Resolve,
+                ME.yes(),
+                // Only two lands, so the other four payments are not offered.
+                Resolve,
+                Resolve,
+                Resolve,
+                Resolve,
+                // The first chosen resolve last, with no mana left to pay for them.
+                ME.controls(CREATURE, 0),
+                ME.controls(Card::HillGiant, 1),
+                ME.controls(Card::GrizzlyBears, 1),
+            ]),
         Scenario::new("a regeneration shield saves the creature from the destruction")
             .at(2, P1, TurnStep::End)
             .battlefield(P0, &[VALE, CREATURE, Card::Plains])

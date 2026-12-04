@@ -18,7 +18,6 @@
 use beryl_card::{Amount, CostPart, CounterKind, Effect, Objects};
 use beryl_kernel::Number as _;
 
-use crate::bitboard::Bitboard;
 use crate::card::Flow;
 use crate::casting::payment;
 use crate::continuous::combat_rules;
@@ -58,25 +57,20 @@ pub(crate) fn instruction<L: Layout>(run: &mut Run<'_, '_, L>) -> Flow {
     let ages = run
         .scene()
         .byte_amount(Amount::Counters(Objects::This, CounterKind::Age))?;
+    // The question is about the permanent the payment keeps.
+    let about = run.scene().objects(Objects::This);
     let (game, resolution) = run.resolving();
     let (cost, player) = (resolution.ability.cost(), resolution.controller());
     let paid = match cost.parts() {
         [] => {
             let total = combat_rules::times(cost.mana, u32::from(ages))?;
-            payment::may_pay(game, resolution, player, total, payment::UNLESS)?
+            payment::may_pay(game, resolution, player, total, payment::UNLESS, about)?
         }
         [CostPart::Life(n)] if cost.mana.is_zero() => {
             let total = L::Life::from(*n)
                 .checked_mul(L::Life::from(ages))
                 .ok_or(Full::here())?;
-            payment::may_pay_life(
-                game,
-                resolution,
-                player,
-                total,
-                payment::UNLESS_LIFE,
-                Bitboard::EMPTY,
-            )?
+            payment::may_pay_life(game, resolution, player, total, payment::UNLESS_LIFE, about)?
         }
         _ => no_primitive(&cost),
     };

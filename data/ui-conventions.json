@@ -2558,6 +2558,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "A payment for each creature at upkeep",
+      "rule": "Where a permanent grants every creature \"At the beginning of your upkeep, destroy this creature unless you pay {1}.\", each creature's trigger goes on the stack; the controller's triggers that are alike still ask \"Order Triggers\" as Arena does for alike Necropotence triggers. As each resolves, \"Pay {1}.\" answered \"Pay {1}\" or \"Decline\" is asked with the creature it is for shown in the tray, as other questions about a card show it. A creature whose payment is declined or cannot be made is destroyed, and the other seat watches the payments and the destroyed creatures without being asked. Each creature's inspector adds the granted ability's words under its face. Arena's recordings of Static Prison (\"sacrifice this enchantment unless you pay {E}\") show only the opponent's trigger resolving, so how Arena asks its controller is not seen."
+    },
+    {
+      "kind": "not-seen",
       "name": "A payment owed at upkeep",
       "rule": "A delayed trigger created as a spell resolves waits as its own ability on the stack at the beginning of its controller's next upkeep. Its controller is asked \"Pay {cost}.\" with Pay and Decline, and the opponent sees the ability and then the result. A player who cannot pay is not asked, and the loss shows as any loss does. Arena's recording of an opponent's Pact of Negation shows the trigger on the stack but not the payment question."
     },
@@ -2804,6 +2809,11 @@
           }
         ]
       }
+    },
+    {
+      "kind": "not-seen",
+      "name": "Cumulative upkeep",
+      "rule": "At the controller's upkeep the permanent gets an age counter, shown by the counter badge with its number, and one question asks for the whole cost: \"Pay {count} life?\" answered \"Pay {count} Life\" or \"Decline\" for a life cost, \"Pay {cost}.\" for mana, with the permanent shown in the tray. The count is the cost multiplied by the age counters, so a second upkeep of Glacial Chasm asks for 4 life. A decline sacrifices the permanent with the sacrifice animation. Arena's recordings have no cumulative upkeep."
     },
     {
       "kind": "not-seen",

@@ -1253,6 +1253,9 @@ jace-wielder-of-mysteries/ability-2
 jace-wielder-of-mysteries/bounced
 jace-wielder-of-mysteries/the-draw-steps-draw-from-an-empty-library-wins
 jace-wielder-of-mysteries/the-opponents-draw-from-an-empty-library-still-loses
+kaito-bane-of-nightmares/0-draws-a-card-after-orcish-bowmasters-dealt-1-damage-to-the-opponent
+kaito-bane-of-nightmares/0-draws-a-card-after-orcish-bowmasters-dealt-1-damage-to-the-opponent-next-turn
+kaito-bane-of-nightmares/0-draws-a-card-after-orcish-bowmasters-dealt-1-damage-to-the-opponent-pass
 kaito-bane-of-nightmares/0-draws-a-card-when-an-opponent-lost-life-this-turn
 kaito-bane-of-nightmares/0-draws-a-card-when-an-opponent-lost-life-this-turn-bounced-3
 kaito-bane-of-nightmares/0-draws-no-card-when-only-its-controller-lost-life
@@ -1266,6 +1269,7 @@ kaito-bane-of-nightmares/ability-3
 kaito-bane-of-nightmares/ability-4
 kaito-bane-of-nightmares/bounced
 kaito-bane-of-nightmares/is-a-34-ninja-creature-only-during-his-controllers-turn
+kaito-bane-of-nightmares/is-hexproof-on-his-controllers-turn
 kaito-bane-of-nightmares/ninjutsu-attacks-the-planeswalker-the-returned-creature-attacked
 kaito-bane-of-nightmares/ninjutsu-offers-the-two-unblocked-attackers-and-not-the-blocked-one
 kaito-bane-of-nightmares/ninjutsu-offers-the-two-unblocked-attackers-and-not-the-blocked-one-6
@@ -1273,6 +1277,8 @@ kaito-bane-of-nightmares/ninjutsu-offers-the-two-unblocked-attackers-and-not-the
 kaito-bane-of-nightmares/ninjutsu-returns-the-unblocked-attacker-and-kaito-attacks-in-its-place
 kaito-bane-of-nightmares/ninjutsu-returns-the-unblocked-attacker-and-kaito-attacks-in-its-place-bounced-3
 kaito-bane-of-nightmares/ninjutsu-returns-the-unblocked-attacker-and-kaito-attacks-in-its-place-ways-3
+kaito-bane-of-nightmares/on-the-opponents-turn-is-hit-by-lightning-bolt-and-loses-loyalty
+kaito-bane-of-nightmares/on-the-opponents-turn-is-hit-by-lightning-bolt-and-loses-loyalty-pass
 kaito-emblem
 kaito-emblem-their-turn
 kalonian-hydra/attacking-doubles-11-counters-on-creatures-you-control
@@ -1611,10 +1617,13 @@ mox-diamond/discarding-a-land-puts-mox-diamond-onto-the-battlefield-no-1
 mox-diamond/taps-for-white-mana
 mox-diamond/with-no-land-card-in-hand-mox-diamond-is-put-into-the-graveyard
 mox-opal/cannot-be-activated-with-only-two-artifacts
+mox-opal/two-mox-opals-meet-the-legend-rule-before-either-can-tap
+mox-opal/two-mox-opals-meet-the-legend-rule-before-either-can-tap-0
 murktide-regent/delves-only-five-of-seven-lands
 murktide-regent/delves-the-cards-its-caster-picks-0
 murktide-regent/delves-two-lands-two-instants-and-a-sorcery
 murktide-regent/grows-as-instants-and-sorceries-leave-your-graveyard
+murktide-regent/grows-for-each-instant-and-sorcery-tormods-crypt-exiles
 muscle-sliver/a-damaged-sliver-dies-when-muscle-slivers-bonus-ends
 mutavault/ability-1
 mutavault/animated-attacks-and-is-a-land-again-next-turn
@@ -1676,6 +1685,7 @@ necrotic-sliver/pithing-needle-naming-necrotic-sliver-allows-another-slivers-abi
 necrotic-sliver/stifle-counters-a-granted-ability-after-its-sliver-was-sacrificed
 nest-invader/the-spawn-pays-for-a-spell-on-the-turn-it-enters
 nest-invader/the-spawn-pays-for-a-spell-on-the-turn-it-enters-0
+nethergoyf/and-tarmogoyf-each-count-their-own-graveyards
 nethergoyf/cannot-escape-with-three-card-types
 nethergoyf/escapes-with-five-card-types-and-exiles-only-four
 nethergoyf/escapes-with-five-card-types-and-exiles-only-four-0
@@ -2437,6 +2447,7 @@ tamiyo-inquisitive-student/3-returns-a-card-that-is-not-green-without-adding-man
 tamiyo-inquisitive-student/3-returns-an-instant-or-sorcery-card-and-a-green-one-adds-mana
 tamiyo-inquisitive-student/7-draws-half-the-library-rounded-up-and-removes-the-maximum-hand-size
 tamiyo-inquisitive-student/attacking-makes-a-clue-and-2-and-a-sacrifice-draw-a-card
+tamiyo-inquisitive-student/brainstorm-after-the-draw-step-transforms-her-once-for-the-third-card
 tamiyo-inquisitive-student/the-third-card-drawn-in-a-turn-turns-her-into-a-planeswalker
 tarfire/generated-1-cast-from-hand
 tarfire/generated-1-cast-from-hand-0
@@ -2590,6 +2601,7 @@ the-tabernacle-at-pendrell-vale/declining-the-payment-destroys-the-creature-but-
 the-tabernacle-at-pendrell-vale/declining-the-payment-destroys-the-creature-but-not-the-lands-yes-1
 the-tabernacle-at-pendrell-vale/paying-1-keeps-the-creature
 the-tabernacle-at-pendrell-vale/paying-1-keeps-the-creature-no-1
+the-tabernacle-at-pendrell-vale/six-creatures-each-ask-for-a-payment-in-an-order-the-controller-picks
 the-tabernacle-at-pendrell-vale/three-different-creatures-paying-for-two-destroys-the-third
 the-wandering-emperor/1-grows-a-creature-and-gives-it-first-strike
 the-wandering-emperor/1-grows-a-creature-and-gives-it-first-strike-pass
@@ -2627,6 +2639,7 @@ thirst-for-discovery/discarding-two-cards-with-a-basic-land-in-hand-ask-2
 thirst-for-discovery/discarding-two-cards-with-a-basic-land-in-hand-yes-1
 thought-monitor/costs-one-less-for-each-artifact-its-controller-controls
 thought-monitor/in-hand-costs-less-as-an-artifact-enters
+thought-monitor/with-four-artifacts-under-trinisphere-costs-three
 thoughtseize/an-opponent-casts-thoughtseize
 thoughtseize/an-opponent-casts-thoughtseize-1
 thoughtseize/can-target-its-caster
@@ -2797,6 +2810,11 @@ unsubstantiate/returns-a-noncreature-spell-to-its-owners-hand
 unsubstantiate/returns-a-spell-on-the-stack-to-its-casters-hand
 unsubstantiate/returns-a-stolen-creature-to-the-hand-of-the-player-who-cast-it
 unsubstantiate/returns-an-uncounterable-spell-to-its-owners-hand
+upkeep-chasm-pay
+upkeep-chasm-theirs
+upkeep-tabernacle-order
+upkeep-tabernacle-pay
+upkeep-tabernacle-theirs
 urborg-emissary/kicked-returns-an-opposing-permanent
 urborg-emissary/kicked-returns-an-opposing-permanent-0
 urborg-emissary/kicked-returns-an-opposing-permanent-ways-0
@@ -2825,9 +2843,12 @@ urza-lord-high-artificer/stops-their-end
 urza-lord-high-artificer/urza-creates-a-construct-that-counts-the-artifacts-its-controller-controls
 urza-lord-high-artificer/urza-creates-a-construct-that-counts-the-artifacts-its-controller-controls-next-turn
 urza-lord-high-artificer/urza-creates-a-construct-that-counts-the-artifacts-its-controller-controls-pass
+urza-lord-high-artificer/urza-leaves-an-unplayed-exiled-card-in-exile
+urza-lord-high-artificer/urza-leaves-an-unplayed-exiled-card-in-exile-next-turn
 urza-lord-high-artificer/urza-plays-an-exiled-land
 urza-lord-high-artificer/urza-plays-the-exiled-card-without-paying-its-mana-cost
 urza-lord-high-artificer/urza-plays-the-exiled-card-without-paying-its-mana-cost-bounced-0
+urza-lord-high-artificer/urza-taps-a-springleaf-drum-for-blue-and-the-drum-cannot-tap-for-itself
 urza-lord-high-artificer/urza-taps-an-artifact-for-blue
 urza-lord-high-artificer/urza-taps-an-artifact-for-blue-bounced-0
 urzas-saga/fetches-an-artifact-with-mana-cost-zero-or-one-then-is-sacrificed
@@ -2839,6 +2860,9 @@ urzas-saga/gains-an-ability-that-makes-a-construct-counting-artifacts
 urzas-saga/gains-an-ability-that-makes-a-construct-counting-artifacts-0
 urzas-saga/makes-a-construct-that-grows-and-shrinks-as-artifacts-come-and-go
 urzas-saga/offers-its-construct-ability-after-chapter-ii
+urzas-saga/pithing-needle-naming-urzas-saga-leaves-its-mana-ability
+urzas-saga/pithing-needle-naming-urzas-saga-stops-the-construct-ability
+urzas-saga/under-blood-moon-is-a-mountain-and-is-not-sacrificed
 valakut-awakening/a-destroyed-valakut-stoneforge-is-an-instant-in-the-graveyard
 valakut-awakening/flickerwisp-cannot-return-valakut-awakening-to-the-battlefield
 valakut-awakening/pithing-needle-can-name-valakut-stoneforge-the-back-face

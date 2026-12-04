@@ -124,6 +124,7 @@ impl ObjectView {
             chosen: None,
             text: None,
             type_line: None,
+            granted: Vec::new(),
             custom_colors: None,
             token_printing: None,
             combat: None,
