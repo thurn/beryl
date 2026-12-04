@@ -136,13 +136,20 @@ fn check_arg(arg: &str) -> Result<(), String> {
         || value.starts_with('~')
         || value.contains('\\')
         || value.split('/').any(|part| part == "..")
-        || value.as_bytes().get(1) == Some(&b':');
+        || is_drive(value);
     if leaves {
         return Err(format!(
             "`{arg}` looks like a path outside the checkout, which a cloud session may not name"
         ));
     }
     Ok(())
+}
+
+/// Whether `value` starts with a Windows drive letter and a colon, as `C:x` does. A clock time
+/// such as `8:30` or `1:02:03.5`, which `film` and `measure` take, starts with a digit and is not.
+fn is_drive(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    bytes.first().is_some_and(u8::is_ascii_alphabetic) && bytes.get(1) == Some(&b':')
 }
 
 /// Whether `arg` is a number such as `-3` or `-0.5`, which is a value and not an option.
@@ -276,6 +283,106 @@ mod tests {
         assert!(delegate.check(&args(&["find", &long])).is_err());
         let many = vec!["find"; MAX_DELEGATE_ARGS + 1];
         assert!(delegate.check(&args(&many)).is_err());
+    }
+
+    #[test]
+    fn clock_times_under_ten_minutes_are_values_not_drives() {
+        let delegate = video();
+        for time in ["8:30", "1:02:03.5", "0:07.25"] {
+            assert_eq!(
+                delegate.check(&args(&["film", "abc", time])),
+                Ok(()),
+                "{time}"
+            );
+        }
+        assert!(delegate.check(&args(&["find", "C:x", "y"])).is_err());
+    }
+
+    /// Every `by video` verb and option the `arena-video` skill uses, run against the delegate
+    /// that `ignite.toml` really declares, so a verb or option dropped from its allowlist (or a
+    /// value its arguments' checks refuse) fails here and not in a cloud session.
+    #[test]
+    fn the_declared_video_delegate_allows_every_verb_the_arena_skill_uses() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../ignite.toml");
+        let text = std::fs::read_to_string(&path).unwrap();
+        let config = crate::config::Config::parse("ignite.toml", &text).unwrap();
+        let delegate = config
+            .pool
+            .cloud
+            .unwrap()
+            .delegates
+            .remove("video")
+            .unwrap();
+        for command in [
+            &["list"][..],
+            &["find", "SswBO8aOOgc", "search your library"],
+            &["fetch", "SswBO8aOOgc/timeline.txt"],
+            &["fetch", "SswBO8aOOgc/events.jsonl"],
+            &["fetch", "SswBO8aOOgc/shots/0123.jpg"],
+            &["film", "SswBO8aOOgc", "3:28", "--span", "12", "--fps", "2"],
+            &[
+                "film",
+                "SswBO8aOOgc",
+                "33:28",
+                "--cols",
+                "5",
+                "--width",
+                "640",
+            ],
+            &[
+                "film",
+                "SswBO8aOOgc",
+                "33:32.3",
+                "--crop",
+                "1250,200,670,880",
+            ],
+            &["card", "Teferi, Time Raveler", "--sheet"],
+            &["card", "Fire // Ice"],
+            &["cards"],
+            &["cards", "--top", "40"],
+            &[
+                "measure",
+                "SswBO8aOOgc",
+                "20:29.15",
+                "--span",
+                "1",
+                "--crop",
+                "1250,200,670,880",
+            ],
+            &[
+                "measure",
+                "SswBO8aOOgc",
+                "8:09",
+                "--since",
+                "8:09.5",
+                "--cards",
+                "2",
+                "--json",
+            ],
+            &[
+                "measure",
+                "frames",
+                "--glob",
+                "*-yours.jpg",
+                "--threshold",
+                "12",
+                "--width",
+                "640",
+            ],
+        ] {
+            assert_eq!(delegate.check(&args(command)), Ok(()), "{command:?}");
+        }
+        // The files a verb prints come back when they are of a kind the delegate sends.
+        for name in [
+            "a/timeline.txt",
+            "a/events.jsonl",
+            "a/shots/1.jpg",
+            "a/film/x.png",
+            "a/m.json",
+        ] {
+            assert!(delegate.sends(name), "{name}");
+        }
+        assert!(delegate.check(&args(&["index", "abc"])).is_err());
     }
 
     #[test]
