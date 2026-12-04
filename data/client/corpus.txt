@@ -26,6 +26,7 @@ abhorrent-oculus/manifests-dread-on-each-opponents-upkeep-only-ask-1
 accumulated-knowledge/counts-copies-in-the-shared-graveyard-once
 accumulated-knowledge/draws-a-card-plus-one-for-each-copy-in-every-graveyard
 acidic-sliver/non-sliver-permanent-does-not-gain-the-ability
+ad-nauseam/may-go-on-at-a-life-total-below-zero-and-loses-afterwards
 ad-nauseam/three-reveals-then-the-player-stops
 ad-nauseam/three-reveals-then-the-player-stops-0
 ad-nauseam/three-reveals-then-the-player-stops-no-1
@@ -390,6 +391,8 @@ caves-of-chaos-adventurer/forge-leads-to-arena-which-goads-a-creature
 caves-of-chaos-adventurer/forge-trap-archives-and-the-throne-of-the-dead-three
 caves-of-chaos-adventurer/lost-well-scries-two-cards
 caves-of-chaos-adventurer/lost-well-stash-and-catacombs
+caves-of-chaos-adventurer/mother-of-runes-protecting-the-blocker-leaves-the-initiative-where-it-was
+caves-of-chaos-adventurer/ragavan-dealing-combat-damage-to-the-player-with-the-initiative-takes-it-and-ventures
 caves-of-chaos-adventurer/venturing-for-the-first-time-enters-secret-entrance-and-finds-a-basic-land
 cerebral-vortex/generated-1-cast-from-hand
 cerebral-vortex/generated-1-cast-from-hand-0
@@ -709,6 +712,7 @@ devourer-of-destiny/revealed-on-the-play-puts-one-of-four-back-and-exiles-the-re
 devourer-of-destiny/revealed-on-the-play-puts-one-of-four-back-and-exiles-the-rest-ask-5
 devourer-of-destiny/revealed-on-the-play-puts-one-of-four-back-and-exiles-the-rest-no-4
 devourer-of-destiny/s-cast-trigger-happens-once-not-for-a-spell-cast-in-response-0
+devourer-of-destiny/two-devourers-of-destiny-revealed-look-at-four-cards-twice
 diminish/s-base-11-ends-with-the-turn
 diminish/s-base-11-ends-with-the-turn-0
 dismember/paid-with-mana
@@ -718,8 +722,10 @@ dismember/with-one-symbol-paid-with-2-life
 doomsday/keeps-five-cards-from-library-and-graveyard-and-exiles-the-rest
 doomsday/keeps-five-cards-from-library-and-graveyard-and-exiles-the-rest-0
 doomsday/keeps-five-cards-from-library-and-graveyard-and-exiles-the-rest-ask-6
+doomsday/then-brainstorm-draws-the-top-three-cards-in-the-order-chosen
 doomsday/with-fewer-than-five-cards-keeps-them-all-and-halves-odd-life-up
 doomsday/with-fewer-than-five-cards-keeps-them-all-and-halves-odd-life-up-0
+doomsday/with-the-opponents-leyline-of-the-void-keeps-the-chosen-cards
 doubling-season/an-opponents-doubling-season-does-not-double-your-tokens-or-counters
 doubling-season/and-parallel-lives-make-four-tokens
 doubling-season/applied-before-hardened-scales-makes-one-counter-three
@@ -785,10 +791,15 @@ emergent-growth/forces-a-block-and-its-55-ends-with-the-turn
 emergent-growth/requires-two-blockers-for-menace
 emrakul-the-aeons-torn/annihilator-6-against-eight-permanents-leaves-two
 emrakul-the-aeons-torn/annihilator-6-against-four-permanents-leaves-none
+emrakul-the-aeons-torn/annihilator-6-lets-the-defender-choose-six-of-seven-different-permanents
+emrakul-the-aeons-torn/annihilator-6-lets-the-defender-choose-six-of-seven-different-permanents-ask-2
 emrakul-the-aeons-torn/emrakul-cant-be-countered-and-its-cast-gives-an-extra-turn
 emrakul-the-aeons-torn/emrakul-cant-be-countered-and-its-cast-gives-an-extra-turn-0
 emrakul-the-aeons-torn/emrakul-milled-shuffles-the-graveyard-into-the-library
+emrakul-the-aeons-torn/emrakul-milled-under-rest-in-peace-is-exiled-and-does-not-trigger
 emrakul-the-aeons-torn/emrakul-sacrificed-from-the-battlefield-shuffles-its-owners-graveyard-away
+emrakul-the-aeons-torn/force-of-will-targeting-emrakul-resolves-and-does-not-counter-it
+emrakul-the-aeons-torn/show-and-tell-with-emrakul-gives-no-extra-turn
 enchanted-evening/generated-1-cast-from-hand
 endless-one/cast-for-x2-it-enters-as-a-22
 endless-one/cast-for-x2-it-enters-as-a-22-0
@@ -944,6 +955,9 @@ gemstone-caverns/begins-on-the-battlefield-on-the-draw-and-exiles-a-card-ask-2
 gemstone-caverns/begins-on-the-battlefield-on-the-draw-and-exiles-a-card-ask-3
 gemstone-caverns/can-stay-in-the-opening-hand-on-the-draw
 gemstone-caverns/is-not-offered-to-the-starting-player-2
+gemstone-caverns/two-gemstone-caverns-beginning-on-the-battlefield-leave-one-before-any-mana
+gemstone-caverns/two-gemstone-caverns-beginning-on-the-battlefield-leave-one-before-any-mana-ask-4
+gemstone-caverns/under-blood-moon-taps-for-red-and-keeps-its-luck-counter
 get-lost/a-creature-that-explores-a-nonbasic-land-gets-no-counter
 get-lost/a-map-explores-a-nonland-into-a-counter-left-on-top
 get-lost/a-removal-spell-can-choose-either-players-creature
@@ -1326,6 +1340,7 @@ leonin-scimitar/generated-2-cast-from-hand-with-filter-partners-pass
 leonin-scimitar/generated-3-activate-ability-1-on-the-battlefield-with-filter-partners
 leonin-scimitar/generated-3-activate-ability-1-on-the-battlefield-with-filter-partners-bounced-0
 leonin-scimitar/lands-tapped
+leyline-of-the-void/a-card-discarded-under-leyline-of-the-void-is-exiled-and-still-discarded
 leyline-of-the-void/a-leyline-of-the-void-can-stay-in-the-opening-hand-on-the-draw
 leyline-of-the-void/a-leyline-of-the-void-can-stay-in-the-opening-hand-on-the-play
 leyline-of-the-void/a-leyline-of-the-void-in-the-opening-hand-begins-on-the-battlefield-on-the-draw
@@ -1333,6 +1348,9 @@ leyline-of-the-void/a-leyline-of-the-void-in-the-opening-hand-begins-on-the-batt
 leyline-of-the-void/a-leyline-of-the-void-in-the-opening-hand-begins-on-the-battlefield-on-the-play-ask-1
 leyline-of-the-void/a-leyline-of-the-void-in-the-opponents-opening-hand-begins-on-their-side
 leyline-of-the-void/a-leyline-of-the-void-in-the-opponents-opening-hand-begins-on-their-side-ask-1
+leyline-of-the-void/a-token-still-dies-under-leyline-of-the-void-and-ceases-to-exist
+leyline-of-the-void/and-rest-in-peace-both-exile-and-nothing-is-asked
+leyline-of-the-void/exiles-a-dying-creature-and-leaves-reanimate-no-target
 leyline-of-the-void/exiles-an-opponents-card-but-not-its-controllers
 life-from-the-loam/dredge-a-draw-after-the-same-ability-milled-it
 life-from-the-loam/dredge-each-draw-of-an-ability-on-its-own
@@ -1708,9 +1726,12 @@ oko-thief-of-crowns/ability-1
 oko-thief-of-crowns/bounced
 omniscience/casts-a-creature-spell-from-hand-for-free
 omniscience/casts-a-noncreature-spell-from-hand-for-free
+omniscience/casts-a-spell-that-reads-its-mana-spent-for-free
 omniscience/doesnt-free-a-spell-cast-from-the-graveyard
 omniscience/gives-the-opponent-no-free-cast
 omniscience/leaves-the-paid-way-open
+omniscience/with-thalia-a-free-noncreature-spell-costs-one
+omniscience/with-trinisphere-a-free-spell-costs-three
 opalescence/an-aura-is-not-made-a-creature
 opalescence/an-enchantment-cast-this-turn-cant-attack
 opalescence/an-enchantment-is-no-creature-without-it
@@ -1768,6 +1789,9 @@ overlord-of-the-mistmoors/an-impending-spell-is-offered-when-its-normal-cost-is-
 overlord-of-the-mistmoors/overlord-cast-for-impending
 overlord-of-the-mistmoors/overlord-cast-for-impending-0
 overlord-of-the-mistmoors/your-end-step-excludes-the-opposing-turn
+pact-of-negation/countered-by-force-of-will-has-no-upkeep-trigger
+pact-of-negation/s-upkeep-trigger-countered-by-stifle-loses-nothing
+pact-of-negation/that-cant-counter-still-threatens-the-upkeep-payment
 pact-of-negation/the-upkeep-payment-is-declined-and-the-game-is-lost
 pact-of-negation/the-upkeep-payment-is-declined-and-the-game-is-lost-yes-3
 pact-of-negation/the-upkeep-payment-is-made
@@ -1790,8 +1814,10 @@ palace-guard/blocks-two-attackers-and-its-controller-chooses-which-one-dies-ask-
 palace-guard/can-block-a-single-attacker
 palace-jailer/an-opponents-creature-that-damages-the-jailers-controller-returns-the-exiled-creature
 palace-jailer/an-opponents-creature-that-damages-the-jailers-controller-returns-the-exiled-creature-5
+palace-jailer/blinked-by-flickerwisp-leaves-its-first-creature-exiled-and-exiles-another
 palace-jailer/exiles-a-creature-and-its-controller-draws-at-each-of-their-end-steps
 palace-jailer/exiles-a-creature-and-its-controller-draws-at-each-of-their-end-steps-0
+palace-jailer/exiling-a-token-leaves-nothing-to-return
 panglacial-wurm/cast-the-wurm-then-find-an-artifact
 panglacial-wurm/cast-the-wurm-then-find-nothing
 panglacial-wurm/cast-the-wurm-while-searching-for-an-opponents-spell
@@ -2174,6 +2200,7 @@ sneak-attack/puts-a-creature-onto-the-battlefield-and-sacrifices-it
 sneak-attack/puts-a-creature-onto-the-battlefield-and-sacrifices-it-0
 sneak-attack/puts-a-creature-onto-the-battlefield-and-sacrifices-it-bounced-0
 sneak-attack/puts-a-creature-onto-the-battlefield-and-sacrifices-it-pass
+sneak-attack/puts-griselbrand-seven-cards-for-7-life-sacrificed-at-the-end-step
 snow-covered-island/a-snow-island-pays-for-a-blue-spell
 snow-covered-island/a-snow-island-pays-for-a-blue-spell-0
 solitude/another-creature-entering-does-not-trigger-solitudes-evoke-sacrifice
@@ -2275,6 +2302,9 @@ stoneforge-mystic/may-put-no-equipment-onto-the-battlefield-bounced-0
 stoneforge-mystic/puts-an-equipment-from-hand-onto-the-battlefield
 stoneforge-mystic/puts-an-equipment-from-hand-onto-the-battlefield-0
 stoneforge-mystic/puts-an-equipment-from-hand-onto-the-battlefield-pass
+stoneforge-mystic/puts-batterskull-and-skullclamp-on-the-germ-keep-it-alive-until-batterskull-leaves
+stoneforge-mystic/puts-batterskull-and-skullclamp-on-the-germ-keep-it-alive-until-batterskull-leaves-next-turn
+stoneforge-mystic/puts-batterskull-and-skullclamp-on-the-germ-keep-it-alive-until-batterskull-leaves-pass
 stoneforge-mystic/searches-for-an-equipment
 stoneforge-mystic/searches-for-an-equipment-0
 stoneforge-mystic/searches-for-an-equipment-no-1
@@ -2520,10 +2550,12 @@ thalia-guardian-of-thraben/thalia-and-helm-adjust-force-of-wills-alternative-cos
 thalia-guardian-of-thraben/thalia-increases-the-cost-without-changing-mana-value
 thalia-guardian-of-thraben/thalia-lightning-bolt-costs-one-more
 thassas-oracle/looks-at-two-cards-and-puts-one-back-on-top
+thassas-oracle/whose-devotion-is-zero-as-its-trigger-resolves-looks-at-nothing
 thassas-oracle/wins-when-devotion-reaches-the-library-size
 thassas-oracle/wins-when-devotion-reaches-the-library-size-0
 thassas-oracle/wins-when-devotion-reaches-the-library-size-ask-2
 thassas-oracle/wins-when-devotion-reaches-the-library-size-no-1
+thassas-oracle/with-its-trigger-stifled-wins-nothing
 the-eldest-reborn/an-animated-saga-with-no-abilities-enters-without-lore
 the-eldest-reborn/an-animated-saga-with-no-abilities-keeps-its-lore-and-stays
 the-eldest-reborn/the-saga-is-sacrificed-when-the-third-chapter-has-no-legal-target
@@ -2879,6 +2911,7 @@ waterbend-tap
 ways-class
 ways-daze
 ways-force-of-will
+ways-free
 ways-impending
 ways-improvise
 ways-unavailable-cast

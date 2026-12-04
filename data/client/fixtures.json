@@ -1775,6 +1775,12 @@
       "clicks": ["Overlord of the Mistmoors"]
     },
     {
+      "name": "ways-free",
+      "board": "ways-free",
+      "until": "first priority decision for seat 0",
+      "clicks": ["Prismatic Ending"]
+    },
+    {
       "name": "ways-class",
       "board": "ways-class",
       "until": "first priority decision for seat 0",

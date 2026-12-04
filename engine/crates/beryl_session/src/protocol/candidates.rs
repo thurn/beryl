@@ -513,6 +513,7 @@ fn cast_candidate<L: Layout>(
         },
     ));
     let mut casting_costs = Vec::new();
+    let mut pays_nothing_more = false;
     let options = if face == FaceIx::DOWN {
         casting_costs.push(CastingCost {
             kind: CastingName::Morph,
@@ -549,6 +550,7 @@ fn cast_candidate<L: Layout>(
             options.for_each(drop);
             Some(Msg::prompt_candidate_with_flashback())
         } else if costs.is_free() {
+            pays_nothing_more = !face.reads_mana_spent();
             let others = casting_options(options).unwrap_or_default();
             casting_costs.push(CastingCost {
                 kind: CastingName::WithoutPaying,
@@ -572,6 +574,7 @@ fn cast_candidate<L: Layout>(
             face: face.get(),
             costs: costs.indices().map(CastingIx::get).collect(),
             casting_costs,
+            pays_nothing_more,
         },
     )
 }

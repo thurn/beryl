@@ -205,7 +205,7 @@
     },
     "incoming": {
       "left": 30,
-      "top": 6,
+      "top": -2,
       "opponent_top": 82,
       "min_width": 44,
       "padding_x": 8,

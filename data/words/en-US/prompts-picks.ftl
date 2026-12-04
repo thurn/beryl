@@ -250,13 +250,15 @@ prompt-return-to-hand-cost =
            *[other] Return { prompt-number-word } permanents you control to their owners' hands.
         }
 
-# Arena: IT6nwh6HtYk 14:59.5 ("Sacrifice a nontoken creature."). Composed: the unnamed titles.
+# Arena: IT6nwh6HtYk 14:59.5 ("Sacrifice a nontoken creature."); FGsR_FGChOU 39:33.0
+# ("Sacrifice 6 permanents." for annihilator 6, a digit, not a word). Composed: the single
+# permanent.
 prompt-sacrifice =
     .title = Sacrifice { $what }.
     .unnamed =
         { $most ->
             [1] Sacrifice a permanent.
-           *[other] Sacrifice { prompt-number-word } permanents.
+           *[other] Sacrifice { $most } permanents.
         }
 
 # Arena: TbrYIs2juCw 32:00.5, 3sEoP_s4DQE 58:07.5, rjPyWNcNT_Y 17:28.5 ("Exile a blue card.");

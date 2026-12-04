@@ -11,7 +11,8 @@ use crate::prompt::wording::{PassLeads, pass_words};
 use crate::prompt::{ButtonId, Click, Marked, PromptButton, PromptView, ShapeBody, TapPreview};
 use crate::protocol::ObjectId;
 use crate::protocol::{
-    Candidate, DecisionView, ObjectView, PassTo, Side, hand_face, own_activated,
+    Candidate, CastingCost, CastingName, DecisionView, ObjectView, PassTo, Side, hand_face,
+    own_activated,
 };
 use crate::script::{Mark, Subject};
 
@@ -80,6 +81,42 @@ fn used(option: &Candidate) -> Option<(ObjectId, bool)> {
     }
 }
 
+/// The ways without a cast that pays the mana cost where a free cast of the same face,
+/// options and card is offered whose payment would change nothing
+/// ([`Candidate::Cast::pays_nothing_more`]), so a card whose only other way was that one is
+/// used by a click with no choice, as Omniscience's free cast is.
+fn without_redundant_payment(decision: &DecisionView, ways: &[Way]) -> Vec<Way> {
+    let cast = |way: &Way| match *way {
+        Way::Offered { index, .. } => match &decision.candidates[usize::from(index)].option {
+            Candidate::Cast {
+                slot,
+                face,
+                costs,
+                casting_costs,
+                pays_nothing_more,
+            } => Some((*slot, *face, costs, casting_costs, *pays_nothing_more)),
+            _ => None,
+        },
+        _ => None,
+    };
+    let free = |costs: &[CastingCost]| costs.iter().any(|c| c.kind == CastingName::WithoutPaying);
+    ways.iter()
+        .filter(|way| {
+            let Some((slot, face, costs, casting, _)) = cast(way) else {
+                return true;
+            };
+            free(casting)
+                || !ways
+                    .iter()
+                    .filter_map(cast)
+                    .any(|(s, f, c, other, settled)| {
+                        settled && free(other) && s == slot && f == face && c == costs
+                    })
+        })
+        .cloned()
+        .collect()
+}
+
 impl Priority {
     pub(super) fn open<L: Layout>(table: &Table<'_, L>, decision: &DecisionView) -> Priority {
         let name = |slot: ObjectId| {
@@ -122,6 +159,7 @@ impl Priority {
             }
         }
         for card in &mut cards {
+            card.ways = without_redundant_payment(decision, &card.ways);
             card.ways = in_face_order(table, decision, card.slot, std::mem::take(&mut card.ways));
             card.taps = default_taps(decision, &card.ways);
         }

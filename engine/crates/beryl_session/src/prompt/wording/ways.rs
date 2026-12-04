@@ -15,7 +15,8 @@ fn cast_name(kind: CastingName) -> Option<Msg> {
         CastingName::Dash => Msg::prompt_way_dash(),
         CastingName::Warp => Msg::prompt_way_warp(),
         CastingName::Miracle => Msg::prompt_way_miracle(),
-        CastingName::Alternative => Msg::prompt_way_alternative(),
+        // A cast without paying under a rule is an alternative cost (CR 118.9).
+        CastingName::Alternative | CastingName::WithoutPaying => Msg::prompt_way_alternative(),
         _ => return None,
     })
 }

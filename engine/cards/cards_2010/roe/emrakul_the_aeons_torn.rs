@@ -95,6 +95,36 @@ pub mod scenarios {
                 Resolve,
                 THEM.controls(Card::Plains, 0),
             ]),
+        // The defender chooses which six of seven different permanents to sacrifice: the
+        // permanents are not interchangeable, so the choice is asked, and one is left.
+        ATTACKER
+            .battlefield(
+                P1,
+                &[
+                    Card::Plains,
+                    Card::Island,
+                    Card::Swamp,
+                    Card::Mountain,
+                    Card::Forest,
+                    Prop::Flier,
+                    Prop::Vanilla,
+                ],
+            )
+            .titled("Annihilator 6 lets the defender choose six of seven different permanents")
+            .actions(&[
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(EMRAKUL),
+                Resolve,
+                THEM.picks(Card::Plains),
+                THEM.picks(Card::Island),
+                THEM.picks(Card::Swamp),
+                THEM.picks(Card::Mountain),
+                THEM.picks(Card::Forest),
+                THEM.picks(Prop::Flier),
+                THEM.controls(Prop::Vanilla, 1),
+                THEM.controls(Card::Plains, 0),
+            ]),
         // The defending player's own Emrakul is sacrificed to annihilator. Its owner shuffles
         // their graveyard, the Plains and the Flier in it too, into their library.
         ATTACKER

@@ -6,10 +6,11 @@ use beryl_card_names::names::{
     AANGS_ICEBERG, ABHORRENT_OCULUS, ATRAXA_GRAND_UNIFIER, BEZA_THE_BOUNDING_SPRING, BRAINSTORM,
     COUNTERSPELL, CURRENCY_CONVERTER, DAMN, DAZE, ELITE_SPELLBINDER, FORCE_OF_WILL, FOREST,
     GOLD_MYR, ISLAND, JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, JACE_WIELDER_OF_MYSTERIES,
-    MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN, OUST, OVERLORD_OF_THE_MISTMOORS, PLAINS,
-    REMOTE_ISLE, REPRIEVE, REVERSE_ENGINEER, SINK_INTO_STUPOR, SNAPCASTER_MAGE, STOCK_UP,
-    STORMCHASERS_TALENT, SWAMP, SWIFT_RECONFIGURATION, THE_WANDERING_EMPEROR, THIEVING_SKYDIVER,
-    THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER, TRINKET_MAGE, TROLL_OF_KHAZAD_DUM, TUNDRA,
+    MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN, OMNISCIENCE, OUST,
+    OVERLORD_OF_THE_MISTMOORS, PLAINS, PRISMATIC_ENDING, REMOTE_ISLE, REPRIEVE, REVERSE_ENGINEER,
+    SINK_INTO_STUPOR, SNAPCASTER_MAGE, STOCK_UP, STORMCHASERS_TALENT, SWAMP, SWIFT_RECONFIGURATION,
+    THE_WANDERING_EMPEROR, THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER,
+    TRINKET_MAGE, TROLL_OF_KHAZAD_DUM, TUNDRA,
 };
 use beryl_engine::state::CounterKind;
 use beryl_engine::{DecisionKind, Seat, TurnStep};
@@ -348,6 +349,19 @@ const fn impending() -> Scenario {
         .library(P1, LANDS)
 }
 
+/// Omniscience lets the viewer cast Prismatic Ending without paying, and the three Plains
+/// could pay for it. Prismatic Ending reads the colors of mana spent, so both ways are offered.
+const fn free_cast() -> Scenario {
+    const MINE: &[Permanent] = &[Permanent::new(OMNISCIENCE), PLAINS_, PLAINS_, PLAINS_];
+    Scenario::new("ways-free")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .hand(P0, &[PRISMATIC_ENDING])
+        .permanents(P0, MINE)
+        .permanents(P1, &[ISLAND_, ISLAND_])
+        .library(P0, LANDS)
+        .library(P1, LANDS)
+}
+
 /// The opponent has a spell on the stack, and both ways to cast the counterspell are
 /// affordable. Counterspell in the viewer's hand can pay a cost that exiles a blue card.
 const fn alternate_counterspell(name: &'static str, hand: &'static [&'static str]) -> Scenario {
@@ -495,6 +509,7 @@ pub(super) const SHAPES: &[Scenario] = &[
     cycle("shape-cycle"),
     unavailable_cast(),
     impending(),
+    free_cast(),
     alternate_counterspell("ways-daze", &[DAZE, COUNTERSPELL]),
     alternate_counterspell("ways-force-of-will", &[FORCE_OF_WILL, COUNTERSPELL]),
     class_ways(),

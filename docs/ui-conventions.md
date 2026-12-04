@@ -872,12 +872,19 @@ restore the old behavior.
   opponent's thinking indicator (exception 9) still shows beneath their orb.
   Each glow comes up in 0.18 s and goes in 0.25 s. The Baseline tier keeps the
   orb's own orange flare for the active player and draws a pale gold burst of
-  rays behind the orb of whoever must decide, with no spikes. Arena's avatar
-  frame glows orange for the viewer's turn and blue for the opponent's
-  (`Player_TurnFrame`, `Opponent_TurnFill`), grows spikes in combat
-  (`Player_CombatFrame`), and fans pale gold rays from behind the avatar of the
-  player who must act (`Player_DecisionGlow`, the prefab's `DecisionIndicator`)
-  (UrGalw_f35w 19:24.5, UrGalw_f35w 19:57.5, UrGalw_f35w 20:53.5).
+  rays behind the orb of whoever must decide, with no spikes. An extra turn has
+  no mark of its own: the turn banner is shown again for the same player, as
+  "OPPONENT'S TURN" is when Emrakul, the Aeons Torn's extra turn follows the
+  opponent's turn, with no "YOUR TURN" between them. The white "3 >>" at the top
+  right of those frames stays the same across the extra turn and is not a count
+  of turns to come, so it is not drawn. Arena's avatar frame glows orange for
+  the viewer's turn and blue for the opponent's (`Player_TurnFrame`,
+  `Opponent_TurnFill`), grows spikes in combat (`Player_CombatFrame`), and fans
+  pale gold rays from behind the avatar of the player who must act
+  (`Player_DecisionGlow`, the prefab's `DecisionIndicator`). A second
+  "OPPONENT'S TURN" banner opens an extra turn with no banner for the player in
+  between, and no other mark (UrGalw_f35w 19:24.5, UrGalw_f35w 19:57.5,
+  UrGalw_f35w 20:53.5, FGsR_FGChOU 39:29.5).
 - **Wording.** Arena's exactly, case and punctuation too: "All Attack", "Choose
   attackers." Every prompt's title and buttons are one table in the session
   (`engine/crates/beryl_session/src/prompt/wording.rs`), each entry beside the
@@ -890,7 +897,11 @@ restore the old behavior.
   with "Done" and "Cancel". Numbered targets say "Target a creature. (1 of 2)"
   (iRr-GeSF0lI 1:04:36.83–1:04:38). On the receiving side of the edict,
   "Sacrifice a nontoken creature." appears with a disabled "Submit 0"
-  (IT6nwh6HtYk 14:59.5) (by-u4g, by-a09o).
+  (IT6nwh6HtYk 14:59.5). An annihilator trigger asks the defender "Sacrifice 6
+  permanents." with the digit, not the word, and with no Decline: every
+  permanent is outlined, the button reads "Submit" and the number picked so far,
+  and the permanents picked leave together (FGsR_FGChOU 39:32–39:37) (by-u4g,
+  by-a09o).
 
 ## No Arena equivalent
 
@@ -1218,6 +1229,17 @@ recordings do not show them.
   and Escape puts it back. A change to the prompt puts it back too. On a card in
   your hand, Return plays it as a click does, and on the manual table Return
   keeps its click.
+- **Casting free by a rule.** A spell cast without paying its mana cost because
+  a rule allows it, as Omniscience does for the spells in its controller's hand,
+  is cast from the same click as any other: the click on the card casts it, and
+  the spell goes on the stack with no payment step, where paying could change
+  nothing because its cost has no {X} and it reads nothing about the mana spent
+  on it (converge). Where paying could matter, the card opens the chooser of
+  "Choosing how to cast", and the free way has "Cast With" over "Alternate
+  Cost", as an alternative cost of the card does. The opponent sees an ordinary
+  cast: Arena's recording of Omniscience shows the free spells on the stack like
+  any other (hLEgbzXzmhM 22:13, 22:32), with no prompt and no cost on the card,
+  and does not show the casting player's own prompt.
 - **Casting while searching a library.** When a library search offers a spell to
   cast, the candidate buttons offer the cast alongside the cards the search can
   find and Done. After the cast, the search continues.
@@ -1543,18 +1565,18 @@ recordings do not show them.
   New Word". Waterbend: "Tap permanents to Waterbend". Convoke: "Tap creatures
   to Convoke". Improvise: "Tap artifacts to Improvise". An artifact sacrificed
   for its mana while improvising: "Sacrifice: Add {mana}.". A sacrifice whose
-  filter has no name: "Sacrifice a permanent.", "Sacrifice {most:words}
-  permanents." What a declared creature is aimed at: "Choose attack target",
-  "Choose what to block". Piles of a split: "Hand", "Exile", "Battlefield". The
-  pass button's captions for where Arena shows none: "To Untap", "To Upkeep",
-  "To Main 1", "To Main 2", "To Cleanup", "Nothing to play" under a halt "To
-  Opponent's Turn" under the player's own End Turn, "To My Turn" under their own
-  End Turn before an extra turn of theirs, and "Pass" over "To Opponent's Turn"
-  before an opponent's extra turn. The own-target warning (exception 7) asks
-  Arena's question less its end, "Do you want to target {name}?", and a spell
-  picked on the stack reads "Target {name}", or the warning's question where it
-  is the player's own. Only the opponent's manifest dread, fateseal and put-back
-  are seen, and games begin with the first player chosen (pE4XSNi-nZc 28:43.5,
+  filter has no name: "Sacrifice a permanent.", "Sacrifice {most} permanents."
+  What a declared creature is aimed at: "Choose attack target", "Choose what to
+  block". Piles of a split: "Hand", "Exile", "Battlefield". The pass button's
+  captions for where Arena shows none: "To Untap", "To Upkeep", "To Main 1", "To
+  Main 2", "To Cleanup", "Nothing to play" under a halt "To Opponent's Turn"
+  under the player's own End Turn, "To My Turn" under their own End Turn before
+  an extra turn of theirs, and "Pass" over "To Opponent's Turn" before an
+  opponent's extra turn. The own-target warning (exception 7) asks Arena's
+  question less its end, "Do you want to target {name}?", and a spell picked on
+  the stack reads "Target {name}", or the warning's question where it is the
+  player's own. Only the opponent's manifest dread, fateseal and put-back are
+  seen, and games begin with the first player chosen (pE4XSNi-nZc 28:43.5,
   pE4XSNi-nZc 34:55.0, pE4XSNi-nZc 27:18.0, 0VsYGs88NXA 16:58.0).
 - **Words: what a card's text would say.** Arena words many prompts from the
   text of the card that asks, which a prompt's record does not carry. A look, a

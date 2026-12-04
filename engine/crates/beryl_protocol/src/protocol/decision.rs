@@ -286,6 +286,12 @@ pub enum Candidate {
         /// The chosen casting options, including a permission's flashback cost.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         casting_costs: Vec<CastingCost>,
+        /// For a cast without paying the mana cost that a rule gives: paying the mana cost
+        /// instead could not change what the spell does, because its cost has no {X} and it
+        /// reads nothing about the mana spent on it. The way of the same face that pays is
+        /// then not offered.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        pays_nothing_more: bool,
     },
     /// The ability at index `ability` among the object's own, when `granted` among those
     /// other objects grant it, or, with `merged`, among those of the face of the card at

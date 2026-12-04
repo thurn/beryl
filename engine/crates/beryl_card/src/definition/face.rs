@@ -454,6 +454,19 @@ impl Face {
 }
 
 impl Face {
+    /// Whether any ability of the face reads the mana spent to cast it: the number of colors
+    /// of mana spent ([`Amount::ColorsSpent`], converge) or an {X} in its mana cost, so that
+    /// casting it without paying could give a different result than paying.
+    pub fn reads_mana_spent(&self) -> bool {
+        let mut reads = self.cost.x > 0;
+        for ability in self.abilities {
+            ability.walk(&mut |node| {
+                reads |= matches!(node, crate::Node::Amount(crate::Amount::ColorsSpent));
+            });
+        }
+        reads
+    }
+
     /// A face with no cost, types or abilities: where a card file's face starts.
     pub const EMPTY: Face = Face {
         name: "",

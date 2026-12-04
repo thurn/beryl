@@ -114,5 +114,17 @@ pub mod scenarios {
                 ME.controls(Prop::Artifact, 1),
                 ME.tapped(Card::Plains, 1),
             ]),
+        // Prismatic Ending reads the colors of mana spent to cast it, so paying could change
+        // what it does. Cast free, no color is spent and it exiles a permanent of mana value 0.
+        FREE.titled("Omniscience casts a spell that reads its mana spent for free")
+            .interaction(&[Card::PrismaticEnding])
+            .hand(P0, &[Card::PrismaticEnding])
+            .battlefield(P1, &[Prop::ColorlessCreature])
+            .actions(&[
+                free(Card::PrismaticEnding),
+                ME.targets(Prop::ColorlessCreature),
+                Resolve,
+                THEM.has(Zone::Exile, Prop::ColorlessCreature, 1),
+            ]),
     ];
 }

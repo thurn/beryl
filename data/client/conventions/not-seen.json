@@ -296,6 +296,11 @@
       "at": "step:2.1.0",
       "still": false,
       "shows": "card \"Eldrazi Temple\" #9 battlefield.yours.lands interactive tapped moving"
+    },
+    "Casting free by a rule": {
+      "recording": "ways-free",
+      "at": "end",
+      "shows": "text \"Alternate Cost\""
     }
   }
 }
