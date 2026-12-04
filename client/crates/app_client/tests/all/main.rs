@@ -41,6 +41,7 @@ mod faces;
 mod failure_notice;
 mod flat_layer;
 mod flat_text;
+mod focus_look;
 mod focus_state;
 mod focus_targets;
 mod game_compact;

@@ -23,6 +23,8 @@ pub struct Dress<'a> {
     pub now: u64,
     /// The name of each pile (`pile_names`), which a frame writes as the pile's element name.
     pub pile_names: &'a [String; PILE_SLOTS],
+    /// The pile index (`PileShown`) keyboard focus is on while its highlight shows, if any.
+    pub focused_pile: Option<usize>,
     /// The image layer chosen for the game, when the host supplies a seed.
     pub tabletop: Option<u16>,
 }

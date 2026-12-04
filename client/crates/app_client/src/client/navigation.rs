@@ -22,10 +22,13 @@ use app_screens::screens::Sheet;
 use beryl_protocol::DecisionId;
 use beryl_protocol::protocol::ObjectId;
 use beryl_protocol::script::Subject;
+use game_hud::hud::counts::life_side;
 use game_hud::prompts::bar;
+use game_play::play::Focused;
+use game_table::table::{PILE_IDS, PILE_SLOTS};
 use glam::Vec2;
 use kit_base::geometry::Rect;
-use kit_frame::frame::{ABILITY_IDS, ElementId, Frame, Place, REVEALED_FACE, Wake};
+use kit_frame::frame::{ABILITY_IDS, ElementId, Frame, Place, REVEALED_FACE, Role, Wake};
 use kit_scene::focus_search;
 use kit_scene::hit::{bounds, corner_bounds, uncovered, visible_bounds};
 use kit_scene::targets::{Group, Listing, Scope, Target, focus_targets_into};
@@ -86,8 +89,8 @@ pub(super) struct Navigation {
     /// The layer's focus as this state last saw or set it, so that a change made by the layer
     /// itself is noticed.
     layer_seen: Option<ElementId>,
-    /// The table object last given to the table to draw as focused.
-    drawn: Option<Subject>,
+    /// The table target last given to the table to draw as focused.
+    drawn: Option<Focused>,
     /// Whether focus must move before the next frame (`settle_navigation`).
     due: bool,
     /// The targets of the latest frame in the scope `listed` names, if it names one.
@@ -422,9 +425,7 @@ impl Client {
                 self.wake = Wake::Now;
             }
             nav.layer_seen = layer;
-            if layer.is_none() {
-                drawn = subject_of(focus.id);
-            }
+            drawn = focused_of(&self.frame, focus);
         }
         if drawn != nav.drawn {
             nav.drawn = drawn;
@@ -557,18 +558,34 @@ fn replacement(
         .or_else(|| targets.iter().position(primary))
 }
 
-/// The table object a scene element's id stands for, so that the table can draw it focused:
-/// a card's element id is its slot, and a stack ability's is `ability_element` of its number.
-fn subject_of(id: ElementId) -> Option<Subject> {
-    if id.0 < ABILITY_IDS {
-        u16::try_from(id.0).ok().map(|slot| Subject::Object {
-            slot: ObjectId(slot),
+/// The table target a focused element stands for, so that the table or orb can draw its focus
+/// highlight: a card's element id is its slot, a stack ability's is `ability_element` of its
+/// number, a pile's is `PILE_IDS` plus its slot index, and a player's life total is a `Role::Player`
+/// element in the flat layer.
+fn focused_of(frame: &Frame, focus: Focus) -> Option<Focused> {
+    if focus.place == Place::Layer {
+        let element = (frame.resolved.iter())
+            .find(|element| element.id == focus.id && element.role == Role::Player)?;
+        let player = life_side(frame.name(element.name))?;
+        return Some(Focused::Subject(Subject::Player { player }));
+    }
+    if focus.id.0 < ABILITY_IDS {
+        u16::try_from(focus.id.0).ok().map(|slot| {
+            Focused::Subject(Subject::Object {
+                slot: ObjectId(slot),
+            })
         })
-    } else if id.0 < REVEALED_FACE {
-        Some(Subject::Ability {
-            id: id.0 - ABILITY_IDS,
-        })
+    } else if focus.id.0 < REVEALED_FACE {
+        Some(Focused::Subject(Subject::Ability {
+            id: focus.id.0 - ABILITY_IDS,
+        }))
     } else {
-        None
+        focus
+            .id
+            .0
+            .checked_sub(PILE_IDS)
+            .map(|index| index as usize)
+            .filter(|&index| index < PILE_SLOTS)
+            .map(Focused::Pile)
     }
 }

@@ -164,7 +164,10 @@ pub fn focus_targets_into(
     };
     for (index, element) in frame.resolved.iter().enumerate() {
         let index = index as u32;
-        let object = matches!(element.role, Role::Card | Role::Pile | Role::Player);
+        let object = matches!(
+            element.role,
+            Role::Card | Role::Custom(_) | Role::Pile | Role::Player
+        );
         if root.is_none()
             && object
             && let Some(mapped) = table(element)
@@ -215,7 +218,7 @@ fn table_object(frame: &Frame, index: u32, scratch: &mut Scratch) -> Option<(Rec
         return None;
     }
     let rect = visible_bounds(element)?;
-    if element.role == Role::Card
+    if matches!(element.role, Role::Card | Role::Custom(_))
         && (frame.show_host(element.id).is_some() || covered(frame, index) >= MOSTLY_COVERED)
     {
         return None;

@@ -528,7 +528,7 @@ impl Table {
     pub(super) fn write_piles(
         &self,
         now: &PilesNow,
-        (at, names): (u64, &[String; PILE_SLOTS]),
+        (at, names, focused_pile): (u64, &[String; PILE_SLOTS], Option<usize>),
         builder: &mut FrameBuilder,
     ) {
         for (index, pile) in self.objects.piles.iter().enumerate() {
@@ -600,7 +600,7 @@ impl Table {
                     opacity: 1.0,
                     clip: None,
                     interactive: false,
-                    state: StateBits(0),
+                    state: StateBits(u32::from(focused_pile == Some(index)) * StateBits::FOCUSED),
                     face: None,
                     count: u16::try_from(present.count).unwrap_or(u16::MAX),
                     annotations: Default::default(),

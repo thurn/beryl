@@ -20,7 +20,31 @@ use kit_fx::effects::{Reach, shake};
 use crate::art::orb;
 use crate::light::{Span, marks};
 
+/// The table target keyboard focus is on while its highlight shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Focused {
+    /// A card, stack ability or player.
+    Subject(Subject),
+    /// A pile (`PileShown` index, element id `PILE_IDS + index`).
+    Pile(usize),
+}
+
 impl Show {
+    /// Draws `focused` as focused (`StateBits::FOCUSED` and focus ring) from the next frame, or
+    /// no table target with `None`.
+    pub fn set_focused(&mut self, focused: Option<Focused>) {
+        self.focused = focused;
+    }
+
+    /// The player whose life orb carries keyboard focus, if any.
+    #[must_use]
+    pub fn focused_player(&self) -> Option<Side> {
+        match self.focused {
+            Some(Focused::Subject(Subject::Player { player })) => Some(player),
+            _ => None,
+        }
+    }
+
     /// Draws the table and applies the screen shake before culling its shadows.
     pub(super) fn write_table(
         &self,
@@ -41,7 +65,7 @@ impl Show {
             badges: &self.badges,
             marks: &|on, look| {
                 marks::look(&data.light, &self.lit, on, now, look);
-                if self.focused == Some(on) {
+                if self.focused == Some(Focused::Subject(on)) {
                     look.state |= StateBits::FOCUSED;
                 }
             },
@@ -51,6 +75,10 @@ impl Show {
             jostle: shake::jostle(&self.active_effects, now, builder.tier()),
             now,
             pile_names: &self.pile_names,
+            focused_pile: match self.focused {
+                Some(Focused::Pile(index)) => Some(index),
+                _ => None,
+            },
             tabletop: self.tabletop,
         };
         let revealed = self.lit.open().iter().filter_map(|open| match open.span {

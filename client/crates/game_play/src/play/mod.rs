@@ -40,6 +40,7 @@ pub mod record;
 mod relay;
 mod resize;
 mod scene;
+pub use scene::Focused;
 mod scroll;
 mod seen;
 mod sounds;
@@ -131,8 +132,8 @@ pub struct Show {
     plants: Vec<Plant>,
     /// The spans and streaks the table shows.
     lit: Lit,
-    /// The table object keyboard focus is on while its highlight shows (`set_focused`).
-    focused: Option<Subject>,
+    /// The table target keyboard focus is on while its highlight shows (`set_focused`).
+    focused: Option<Focused>,
     /// The effects playing, in nanoseconds since the client started, until they end.
     effects: Vec<EffectRun>,
     /// The runs under way in the frame. Keeps future effects out of each card's scan.
@@ -234,12 +235,6 @@ impl Show {
     /// itself.
     pub fn lit_mut(&mut self) -> &mut Lit {
         &mut self.lit
-    }
-
-    /// Draws `subject` as focused (`StateBits::FOCUSED`) from the next frame, as a dwell's
-    /// focus is drawn, or no table object with `None`.
-    pub fn set_focused(&mut self, subject: Option<Subject>) {
-        self.focused = subject;
     }
 
     /// Advances the pointer animations to the frame at `now`.
@@ -666,7 +661,7 @@ impl Show {
         let covered = over || self.table.prompt_covers() || self.table.held().is_some();
         light::arrows::write(&self.lit, now, prompt, covered, &scene, builder);
         let hover = self.pointer.hovered_since();
-        light::marks::write(&self.lit, (now, hover), &scene, builder);
+        light::marks::write(&self.lit, self.focused, (now, hover), &scene, builder);
         builder.clear_owner();
         light::streaks::write(&self.lit, now, &scene, builder);
         let camera = self.table.camera();

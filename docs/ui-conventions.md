@@ -1362,6 +1362,10 @@ recordings do not show them.
   cost opens "Sacrifice a creature." or "Sacrifice three creatures." with
   "Cancel" and a counting "Submit". As the spell resolves, it is exiled from the
   stack.
+- **Focus highlight on table targets.** While keyboard or controller navigation
+  is in use, the focused card, stack ability or pile wears the hover-colored
+  outline ring, and a focused player wears the hover-colored highlight on their
+  life orb. Moving the mouse or touching the screen hides the highlight.
 - **FPS monitor.** Settings can show a read-only panel at the top left of the
   native client. It reports current FPS, the lowest frame rate implied by a
   frame gap in the last minute, the app’s target, the display link’s rate when

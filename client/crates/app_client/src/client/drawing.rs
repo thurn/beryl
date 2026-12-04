@@ -105,6 +105,7 @@ impl Client {
                 if visible && !manual {
                     game_hud::hud::orb_marks::write(
                         self.show.lit(),
+                        self.show.focused_player(),
                         table_now,
                         table,
                         &plane,

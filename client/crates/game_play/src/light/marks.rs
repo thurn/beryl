@@ -21,21 +21,25 @@ use beryl_protocol::script::{Mark, Subject};
 use glam::{Affine3A, Quat, Vec2, Vec3};
 
 use super::{Lit, MarkSpan, Open, Span};
-use crate::play::{LightTarget, Scene};
-use game_table::table::Look;
+use crate::play::{Focused, LightTarget, Scene};
 use game_table::table::labels::TAPPED;
+use game_table::table::{Look, PILE_IDS};
 use kit_base::data::light::Light;
 use kit_base::palette::Palette;
 use kit_base::pose::{Curve, Pose};
 use kit_frame::frame::text::faded;
 use kit_frame::frame::vfx::{HighlightStyle, HighlightTint, shadow_opacity};
 use kit_frame::frame::{
-    Band, Draw, ElementId, FrameBuilder, MARK_IDS, NameRef, Place, Resolved, Ring, Role,
-    ShapeAnchor, StateBits, box_shadow_reach, outline_corners, rows, sprites,
+    AnchorBox, Band, Draw, ElementId, FrameBuilder, MARK_IDS, NameRef, NodeRef, Place, Resolved,
+    Ring, Role, ShapeAnchor, StateBits, box_shadow_reach, outline_corners, rows, sprites,
 };
+use kit_fx::effects::Reach;
 use kit_fx::effects::vfx::{HighlightVfx, unit_hash, write_highlight};
 use kit_ui::element::Shadow;
 use kit_ui::layout::shape_radius;
+
+/// The reserved mark element id for keyboard focus, above the indices of open `Lit` spans.
+pub const FOCUS_MARK_ID: ElementId = ElementId(MARK_IDS + (1 << 20));
 
 /// Samples the mark's fade.
 fn shown(open: &Open, now: u64) -> f32 {
@@ -155,6 +159,7 @@ fn lifted_position(pose: &Pose, band: Band, light: &Light, layer: f32) -> Vec3 {
 /// so it follows the object in flight, in a screen preview, or under the pointer.
 pub fn write(
     lit: &Lit,
+    focused: Option<Focused>,
     (now, hover): (u64, Option<(usize, u64)>),
     scene: &Scene<'_>,
     builder: &mut FrameBuilder<'_>,
@@ -258,6 +263,137 @@ pub fn write(
     if let Some((slot, since)) = hover {
         write_hover(lit, (now, slot, since), scene, builder);
     }
+    if let Some(focused) = focused {
+        write_focus(focused, scene, builder);
+    }
+}
+
+/// Resolves the geometry and paint band of the focused table target, or `None` for a player
+/// (drawn on the life orb by `game_hud::hud::orb_marks::write`) or an undrawn target.
+fn focus_target(
+    focused: Focused,
+    scene: &Scene<'_>,
+    builder: &FrameBuilder<'_>,
+) -> Option<(LightTarget, Band)> {
+    let light = &scene.table().data().light;
+    let camera = scene.table().camera();
+    match focused {
+        Focused::Subject(Subject::Player { .. }) => None,
+        Focused::Subject(on) => {
+            let on = pile_top(scene, on);
+            let target = scene.light_target(on, builder)?;
+            let band = target.band.records(band(light, on, &target.reach.pose));
+            Some((target, band))
+        }
+        Focused::Pile(index) => {
+            let offset = u32::try_from(index).ok()?;
+            let id = ElementId(PILE_IDS + offset);
+            let (elem_index, node) = builder.anchor_element(&NodeRef::Id(id))?;
+            let pose = node.pose?;
+            let target = LightTarget {
+                id,
+                bounds: AnchorBox::around(node.corners),
+                reach: Reach::plain(pose, camera.data.card.half() * pose.scale),
+                element: Some((elem_index, node)),
+                band: builder.node_band(elem_index),
+                moving: false,
+            };
+            let resting = if pose.position.z < light.on_table_below {
+                Band::TableMarks
+            } else {
+                Band::RaisedMarks
+            };
+            Some((target, target.band.records(resting)))
+        }
+    }
+}
+
+/// Draws the keyboard focus outline ring on the focused table card, ability plate or pile.
+/// Uses the existing hover highlight color and `LIT` outline shadows in both visual tiers;
+/// player focus is drawn on the life orb by `game_hud::hud::orb_marks::write`.
+fn write_focus(focused: Focused, scene: &Scene<'_>, builder: &mut FrameBuilder<'_>) {
+    let Some((target, band)) = focus_target(focused, scene, builder) else {
+        return;
+    };
+    let light = &scene.table().data().light;
+    let camera = scene.table().camera();
+    let pose = target.reach.pose;
+    let position = lifted_position(&pose, band, light, camera.data.card.layer);
+    let clip = target
+        .element
+        .and_then(|(_, element)| element.clip)
+        .and_then(|rect| {
+            builder.scissor(kit_base::geometry::zoom_rect(
+                rect,
+                (Vec2::ZERO, camera.window.scale),
+            ))
+        })
+        .unwrap_or(0);
+    let outline = Outline {
+        grow: 0.0,
+        radius: 0.05,
+        shadows: &LIT,
+    };
+    let frame = builder.card().x;
+    let scale = pose.scale.max(f32::EPSILON);
+    let size = 2.0 * (target.reach.half / scale + Vec2::splat(outline.grow * frame));
+    let radius = outline.radius * frame;
+    let placed = |quad: Vec2| pose.frame((quad * scale).extend(1.0), position);
+    let model = rows(placed(size));
+    let line = [0.5, 0.5];
+    let element = register_mark(
+        FOCUS_MARK_ID,
+        "focused",
+        (target, 1.0, camera),
+        (model, line),
+        ShapeAnchor::Outline(target.id),
+        builder,
+    );
+    let tint = builder.palette().mark_hover;
+    let mut farthest = 0.0_f32;
+    for inset in [false, true] {
+        for layer in outline
+            .shadows
+            .iter()
+            .rev()
+            .filter(|layer| layer.inset == inset)
+        {
+            let [red, green, blue, _] = tint;
+            let opacity = shadow_opacity(tint[3], layer.color[3]);
+            let shadow = Shadow {
+                blur: layer.blur * frame,
+                spread: layer.spread * frame,
+                color: [red, green, blue, opacity],
+                ..*layer
+            };
+            let reach = box_shadow_reach(&shadow);
+            farthest = farthest.max(reach);
+            let spread = if inset { -shadow.spread } else { shadow.spread };
+            let draw = Draw::box_shadow(
+                placed(size + Vec2::splat(2.0 * reach)),
+                shadow.color,
+                size,
+                radius,
+                &shadow,
+                shape_radius(size, radius, spread),
+            )
+            .with_clip(clip);
+            builder.draw(band, draw);
+        }
+    }
+    let outer = Vec2::splat(0.5) + Vec2::splat(farthest) / size.max(Vec2::splat(f32::EPSILON));
+    builder.ring(Ring {
+        element,
+        name: "focused",
+        model,
+        line,
+        outer: outer.to_array(),
+        tint,
+        animated_tint: None,
+        shadows: outline.shadows,
+        frames: size.x / frame,
+        radius: outline.radius,
+    });
 }
 
 /// Draws the cyan-blue hover highlight over the card in `slot` that the mouse pointer has
@@ -554,58 +690,71 @@ struct MarkNode<'a> {
 
 impl MarkNode<'_> {
     fn register(&self, model: [f32; 12], line: [f32; 2], builder: &mut FrameBuilder<'_>) -> u32 {
-        let pose = self.target.reach.pose;
-        let (parent, place, clip, state) = self
-            .target
-            .element
-            .map_or((u32::MAX, Place::Layer, None, 0), |(index, target)| {
-                (index, target.place, target.clip, target.state.0)
-            });
         #[expect(
             clippy::cast_possible_truncation,
             reason = "active marks fit the mark id range"
         )]
         let id = ElementId(MARK_IDS + self.index as u32);
-        let at = builder.resolved(
-            self.mark.name(),
-            Resolved {
-                id,
-                parent,
-                role: Role::Mark,
-                name: NameRef::default(),
-                place,
-                pose: Some(pose),
-                corners: outline_corners(
-                    model,
-                    line,
-                    self.camera.view_projection,
-                    self.camera.window.size,
-                ),
-                depth: self.camera.depth(pose.position),
-                opacity: self.shown,
-                clip,
-                interactive: false,
-                state: StateBits(
-                    StateBits::PASSES
-                        | state
-                            & (StateBits::MOVING
-                                | StateBits::HELD
-                                | StateBits::SHOWN
-                                | StateBits::RAISED
-                                | StateBits::LAYOUT_MOTION),
-                ),
-                face: None,
-                count: 1,
-                annotations: Default::default(),
-            },
-        );
-        let id = self.target.id;
+        let target_id = self.target.id;
         let anchor = if self.mark == Mark::Paying {
-            ShapeAnchor::Symbol(id)
+            ShapeAnchor::Symbol(target_id)
         } else {
-            ShapeAnchor::Outline(id)
+            ShapeAnchor::Outline(target_id)
         };
-        builder.decorate(at, anchor);
-        at
+        register_mark(
+            id,
+            self.mark.name(),
+            (self.target, self.shown, self.camera),
+            (model, line),
+            anchor,
+            builder,
+        )
     }
+}
+
+/// Registers a `Role::Mark` resolved node decorated onto its target.
+fn register_mark(
+    id: ElementId,
+    name: &'static str,
+    (target, shown, camera): (LightTarget, f32, &game_table::table::Camera),
+    (model, line): ([f32; 12], [f32; 2]),
+    anchor: ShapeAnchor,
+    builder: &mut FrameBuilder<'_>,
+) -> u32 {
+    let pose = target.reach.pose;
+    let (parent, place, clip, state) = target
+        .element
+        .map_or((u32::MAX, Place::Layer, None, 0), |(index, target)| {
+            (index, target.place, target.clip, target.state.0)
+        });
+    let at = builder.resolved(
+        name,
+        Resolved {
+            id,
+            parent,
+            role: Role::Mark,
+            name: NameRef::default(),
+            place,
+            pose: Some(pose),
+            corners: outline_corners(model, line, camera.view_projection, camera.window.size),
+            depth: camera.depth(pose.position),
+            opacity: shown,
+            clip,
+            interactive: false,
+            state: StateBits(
+                StateBits::PASSES
+                    | state
+                        & (StateBits::MOVING
+                            | StateBits::HELD
+                            | StateBits::SHOWN
+                            | StateBits::RAISED
+                            | StateBits::LAYOUT_MOTION),
+            ),
+            face: None,
+            count: 1,
+            annotations: Default::default(),
+        },
+    );
+    builder.decorate(at, anchor);
+    at
 }
