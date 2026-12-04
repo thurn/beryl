@@ -694,3 +694,86 @@ fn landing_under_an_unended_freeze_releases_its_ticket_instead_of_closing_it() {
         .unwrap();
     assert_eq!(closed.status, Status::Closed);
 }
+
+#[test]
+fn landing_under_an_open_master_lag_ticket_releases_it_while_master_lacks_its_landing() {
+    let mut conn = open();
+    register(&mut conn);
+    let (_, ids) = file_under(&mut conn, Parent::Loose, &[("Stuck work", &[], &[])]);
+    let stuck = ids[0].as_str();
+    conn.execute(
+        "UPDATE tickets SET landed_at = ?1 WHERE id = ?2",
+        [at(0.0).to_string(), stuck.to_owned()],
+    )
+    .unwrap();
+
+    let lag_at = crate::upkeep::justiciar::MASTER_LAG_SECONDS + 60.0;
+    let filed = crate::upkeep::justiciar::master_lag(&mut conn, at(lag_at)).unwrap();
+    let ticket = filed[0].ticket.as_str();
+
+    let (status, reply) = post(
+        &mut conn,
+        "/claims",
+        &claim(ticket, "local_j"),
+        at(lag_at + 1.0),
+    );
+    assert_eq!(status, 200, "{reply}");
+    let (status, reply) = post(
+        &mut conn,
+        "/landed",
+        &landed(ticket, "local_j", "fix: unrelated merge gap"),
+        at(lag_at + 2.0),
+    );
+    assert_eq!(status, 200, "{reply}");
+    let after = ignite_store::hub::tickets::load(&conn, ticket)
+        .unwrap()
+        .unwrap();
+    assert_eq!(after.status, Status::Open);
+    assert_eq!(after.assignee, None);
+    assert!(after.landed.is_some());
+    let comments: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM comments WHERE ticket = ?1 AND text LIKE ?2",
+            [
+                ticket,
+                &format!("Landed 3a9e4c1%still lacks landing {stuck}%"),
+            ],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(comments, 1);
+
+    // Repeating the same landing reply stays idempotent while the ticket is open and released.
+    let (status, reply) = post(
+        &mut conn,
+        "/landed",
+        &landed(ticket, "local_j", "fix: unrelated merge gap"),
+        at(lag_at + 2.5),
+    );
+    assert_eq!(status, 200, "{reply}");
+
+    // Once `master` verifies past the named landing, a landing closes the ticket normally.
+    ignite_store::hub::tips::seen(&conn, "aaaa111", at(lag_at + 3.0)).unwrap();
+    conn.execute(
+        "UPDATE tips SET state = 'verified', verified = ?1 WHERE commit_sha = 'aaaa111'",
+        [at(lag_at + 3.0).to_string()],
+    )
+    .unwrap();
+    post(
+        &mut conn,
+        "/claims",
+        &claim(ticket, "local_k"),
+        at(lag_at + 4.0),
+    );
+    let (status, reply) = post(
+        &mut conn,
+        "/landed",
+        &landed(ticket, "local_k", "fix: follow-up"),
+        at(lag_at + 5.0),
+    );
+    assert_eq!(status, 200, "{reply}");
+    let closed = ignite_store::hub::tickets::load(&conn, ticket)
+        .unwrap()
+        .unwrap();
+    assert_eq!(closed.status, Status::Closed);
+}

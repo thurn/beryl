@@ -63,6 +63,7 @@ pub fn close_cleared(conn: &mut Connection, now: Timestamp) -> Result<Vec<String
     backfill(conn, now)?;
     let world = World::load(conn, now)?;
     let mut closed = regressions::settle(conn, now)?;
+    closed.extend(justiciar::close_held_open_caught_up(conn, now)?);
     for id in watched(conn)? {
         let Some(ticket) = tickets::load(conn, &id)? else {
             continue;

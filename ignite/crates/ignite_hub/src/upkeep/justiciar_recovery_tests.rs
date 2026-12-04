@@ -361,12 +361,15 @@ fn a_closed_regression_stall_is_not_refiled_for_the_same_reason() {
 
     // After the grace window the escalation the worker closed already holds this stall
     // reason, so the same report changes nothing instead of filing the same escalation again.
+    // Total lag has now reached six hours (`FREEZE_SECONDS`), so a master-lag ticket is filed.
     clock.advance(10.0);
     let filed = justiciar::master_lag(&mut conn, clock.now()).unwrap();
-    assert_eq!(filed.len(), 1);
+    assert_eq!(filed.len(), 2);
     assert_eq!(filed[0].change, Change::Unchanged);
     assert_eq!(filed[0].ticket, escalation);
     assert_eq!(ticket(&conn, &escalation).status, Status::Closed);
+    assert_eq!(filed[1].change, Change::Created);
+    assert_ne!(filed[1].ticket, escalation);
 }
 
 #[test]

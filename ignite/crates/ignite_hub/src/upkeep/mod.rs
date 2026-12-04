@@ -86,6 +86,7 @@ mod invalid_checks;
 pub mod justiciar;
 pub mod machine_states;
 pub mod machines;
+mod master_lag;
 pub mod missed;
 pub mod offline;
 mod open_holds;
@@ -119,6 +120,8 @@ mod guard_tests;
 mod justiciar_recovery_tests;
 #[cfg(test)]
 mod justiciar_tests;
+#[cfg(test)]
+mod master_lag_tests;
 #[cfg(test)]
 mod missed_tests;
 #[cfg(test)]

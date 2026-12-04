@@ -30,11 +30,11 @@ pub(super) fn closing(ticket: &Ticket, reason: &str) -> Vec<Operation> {
     ops
 }
 
-/// The operations that land `work` under the ticket of a landings freeze whose stall has not
-/// ended (`crate::upkeep::freeze::holds_open`): they forget its saved branch as [`closing`]
-/// does, but release the ticket and say why instead of closing it, so that the pool offers
-/// it again while `master` still does not move.
-pub(super) fn held_open(ticket: &Ticket, work: &LandedWork) -> Vec<Operation> {
+/// The operations that land `work` under a ticket whose stall has not ended
+/// (`crate::upkeep::freeze::holds_open` or `crate::upkeep::justiciar::holds_open`): they forget
+/// its saved branch as [`closing`] does, but release the ticket and say why instead of closing
+/// it, so that the pool offers it again while `master` still does not move.
+pub(super) fn held_open(ticket: &Ticket, work: &LandedWork, reason: &str) -> Vec<Operation> {
     let id = ticket.id.as_str().to_owned();
     let mut ops = forgetting(ticket);
     ops.push(Operation::Update {
@@ -54,9 +54,9 @@ pub(super) fn held_open(ticket: &Ticket, work: &LandedWork) -> Vec<Operation> {
     ops.push(Operation::Comment {
         id,
         text: format!(
-            "Landed {commits}. This ticket stays open, and was released, because `master` \
-             still lacks a landing made before landings froze. Upkeep closes it once `master` \
-             catches up; until then the next worker continues from the mitigations recorded here."
+            "Landed {commits}. This ticket stays open, and was released, because {reason}. \
+             Upkeep closes it once `master` catches up; until then the next worker continues \
+             from the mitigations recorded here."
         ),
     });
     ops
@@ -141,8 +141,8 @@ pub(super) fn repeat(
     Ok(None)
 }
 
-/// Closes the landed ticket, unless it is the ticket of a landings freeze whose stall has not
-/// ended: that one stays open and is released (`closing::held_open`).
+/// Closes the landed ticket, unless it is the ticket of a landings freeze or a master-lag alert
+/// whose stall has not ended: those stay open and are released (`closing::held_open`).
 pub(super) fn settle(
     tx: &mut Transaction,
     landed: &Landed,
@@ -150,8 +150,15 @@ pub(super) fn settle(
     fix: &LandingFix,
 ) -> Result<(), Response> {
     let id = landed.ticket.as_str();
-    if crate::upkeep::freeze::holds_open(tx, id).map_err(|e| store_failure(&e))? {
-        let ops = held_open(&load(tx, id)?, &landed.work);
+    let hold_reason = if crate::upkeep::freeze::holds_open(tx, id).map_err(|e| store_failure(&e))? {
+        Some("`master` still lacks a landing made before landings froze".to_owned())
+    } else {
+        crate::upkeep::justiciar::held_open_landing(tx, id)
+            .map_err(|e| store_failure(&e))?
+            .map(|landing| format!("`master` still lacks landing {landing}"))
+    };
+    if let Some(reason) = hold_reason {
+        let ops = held_open(&load(tx, id)?, &landed.work, &reason);
         apply_in(tx, ops, &landed.session, &landed.machine, now)?;
     } else {
         super::close_after_landing(tx, landed, now, fix)?;
