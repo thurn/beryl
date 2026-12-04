@@ -303,6 +303,18 @@ ref = "master"
 limit_minutes = 10
 command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "beryl_tools.cli", "intake", "reports"]
 
+# Files a ticket for each new crash issue in Sentry under the standing crash epic, which is
+# kept at allocation 0 because the project's DSN is public and anyone can send it events. With
+# the Sentry keys missing from jarvis's secrets file it prints `not configured` and succeeds.
+[[actions.run]]
+id = "intake-crashes"
+label = "Intake: crashes"
+machine = "jarvis"
+every_minutes = 15
+ref = "master"
+limit_minutes = 10
+command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "beryl_tools.cli", "intake", "crashes"]
+
 # The landing gate (docs/ignite.md, "Where regression checks run"). The threshold is from
 # `ignite gate replay` over the 14 days of history before 2026-11-18: it kept 6066 of the 6383
 # catches in that history. `seconds` is the first budget: seconds of running checks chosen by

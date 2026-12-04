@@ -102,7 +102,7 @@ video *args:
 bugs *args:
     {{ by }} bugs "$@"
 
-# File what players send as tickets: reports (new bug reports), own (mark this install)
+# File what players send as tickets: reports (new bug reports), crashes (new Sentry issues), own (mark this install)
 [group('app')]
 intake *args:
     {{ by }} intake "$@"

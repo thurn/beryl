@@ -9,6 +9,7 @@ import re
 import sys
 
 from .. import bugs, secrets
+from .crashes import crashes_cmd
 from .reports import reports_cmd
 
 INSTALL_ID: re.Pattern[str] = re.compile(r"[0-9a-f]{32}")
@@ -52,3 +53,7 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
         help="mark this machine's install as the owner's, so its reports file open",
     )
     v.set_defaults(func=own_cmd)
+    v = verbs.add_parser(
+        "crashes", help="file a ticket for each new crash issue in Sentry"
+    )
+    v.set_defaults(func=crashes_cmd)
