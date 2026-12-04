@@ -407,7 +407,7 @@ skips.client-gate = "its Linux results are deferred, and in a 4-core container w
 skips.native-app = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's build takes 20 minutes and 14 GB beside the engine's 17 GB"
 skips.counts = "its Linux results are deferred, and the container declares no `bench-vm` resource to serialize its counts; a cloud worker whose ticket touches the benchmarks runs `just count-gate` itself"
 # `arena` through the `video` delegate below: a fleet machine with the recordings runs `just video`
-# for the session. Only jarvis has them, so multivac and cygnus list `arena` in `lacks`.
+# for the session. Jarvis and cygnus have them, so only multivac lists `arena` in `lacks`.
 # `oracle` through the prebuilt XMage and Forge that `tools/cloud/setup.sh` downloads from
 # `public_url` as `oracles-<key>.tar.zst`, keyed by the oracles' pins and build arguments: a
 # change to those needs `by oracle-pack` and `ignite artifact put` from a fleet machine before
@@ -466,7 +466,7 @@ and stop before exchanging the code.
 # indexes are only on fleet machines and are never served publicly, so a machine that offers
 # `arena` runs the command and sends back its output and the stills and text files it printed
 # the paths of from `$BERYL_ARENA` (see "Delegated commands" in docs/ignite.md). `index` is left
-# out: it takes every core for minutes and runs only on macOS. `fetch` prints the path of one
+# out: it takes every core for minutes and reads text with Apple's Vision, so it runs only on macOS. `fetch` prints the path of one
 # file under the folder, so a session can read a timeline or a shot.
 [pool.cloud.delegates.video]
 capability = "arena"
@@ -568,7 +568,9 @@ oracle = 1
 # average and tip commands waited up to 1,500 s for cores behind agent work.
 [machine.cygnus]
 os = "linux"
-lacks = ["person", "arena"]  # no Arena recordings, so it runs no `video` delegate
+# The Arena recordings and their indexes are at the same paths as on jarvis (`~/Movies/arena`
+# and `~/arena`), so cygnus runs the `video` delegate for cloud sessions.
+lacks = ["person"]
 tip_build_cores = 6
 families = [
   "rust", "doctests", "clippy", "rust-format", "ignite", "ignite-lint", "source", "markdown",

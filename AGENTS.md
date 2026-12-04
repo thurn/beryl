@@ -219,8 +219,8 @@ each command prints. `ignite guide <topic>` holds the rules for one situation.
 - Outside the repository, `$BERYL_CACHE` holds the oracle builds, the client's
   recording packs and screenshots, and `$BERYL_ARENA` holds the indexes of the
   MTG Arena recordings that the `arena-video` skill reads. Name these by their
-  variables: the agents run on macOS and Windows, so never write a path that
-  exists on only one of them.
+  variables: the agents run on macOS, Linux and Windows, so never write a path
+  that exists on only one of them.
 
 ## Conventions
 

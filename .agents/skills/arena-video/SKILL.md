@@ -11,15 +11,16 @@ play, indexed into `~/arena` (`$BERYL_ARENA`), and `just video` makes them
 answer questions like "how does Arena let you attack a planeswalker?" for the
 price of a few images.
 
-On Windows, `~` is `%USERPROFILE%`: the recordings are in
+On Linux the folders are at the same paths as on macOS. On Windows, `~` is
+`%USERPROFILE%`: the recordings are in
 `%USERPROFILE%\Movies\arena` and the indexes in `%USERPROFILE%\arena`. The
 `~/arena/...` paths below work as written in Git Bash, and `just video` finds
-both folders on either system.
+both folders on every system.
 
 In an Ignite cloud session there are no recordings in the container. Every
-`just video` verb except `index` runs on a fleet Mac instead, and the stills,
-sheets and text files it prints are copied to the same paths under `~/arena`
-here. A file that no command printed is not there: run
+`just video` verb except `index` runs instead on a fleet machine that has the
+recordings, and the stills, sheets and text files it prints are copied to the
+same paths under `~/arena` here. A file that no command printed is not there: run
 `just video fetch <id>/timeline.txt` (or `<id>/events.jsonl`, `<id>/shots/...`)
 before you `grep` or open it.
 
@@ -47,8 +48,8 @@ recording not yet indexed, in turn. It takes about four minutes an hour of video
 and all the machine's cores, so index one recording at a time, and never as part
 of a check. It costs no tokens. Indexing again only derives the events again
 unless `--force` is given. Indexing reads text with Apple's Vision framework,
-so it runs only on macOS. On Windows, `list`, `find`, `film` and `card` work on
-the indexes already copied into `%USERPROFILE%\arena`.
+so it runs only on macOS. On Linux and Windows, `list`, `find`, `film` and
+`card` work on the indexes already in `~/arena`.
 
 ## Starting from a card
 
