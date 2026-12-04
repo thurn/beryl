@@ -65,7 +65,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
         not(any(target_os = "ios", target_os = "android"))
     ))]
     let saver_present = installed.saver.is_some();
-    let mut client = build_client(data, &mut installed)?;
+    let client = build_client(data, &mut installed)?;
     let Installed { saver, bugs, .. } = installed;
     let mut feed = AppFeed {
         source: None,
@@ -92,7 +92,11 @@ pub fn run(options: &Options) -> Result<Finished, String> {
         live: None,
     };
     #[cfg(feature = "tools")]
-    list_recordings(&mut client);
+    let client = {
+        let mut client = client;
+        list_recordings(&mut client);
+        client
+    };
     let hosted = match window {
         Window::None => {
             let host = Windowless::new(WindowlessOptions {
