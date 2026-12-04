@@ -122,6 +122,14 @@ pub struct Options {
     /// Where card images the cache lacks download from (`--images`, or else `BERYL_IMAGES`):
     /// Scryfall unless a tools build names a stub server or nowhere.
     pub images: ImageOrigin,
+    /// Play a game by seeded random input with every interface check on each frame, print the
+    /// result and exit, with this seed (`--autoplay`, `crate::autoplay`). It plays `deck`.
+    pub autoplay: Option<u64>,
+    /// With `autoplay`, the human's seat, 0 or 1 (`--seat`).
+    pub seat: u8,
+    /// With `autoplay`, the window in logical points (`--window <width>x<height>`), in place of
+    /// the desktop's 1440 by 900.
+    pub autoplay_window: Option<(u16, u16)>,
 }
 
 /// The agent across the table in a game `--agent` starts: the searching agent the prototype
@@ -173,6 +181,9 @@ impl Options {
             graphics: None,
             probe: None,
             images: ImageOrigin::Live,
+            autoplay: None,
+            seat: 0,
+            autoplay_window: None,
             #[cfg(feature = "tools")]
             crash_test: None,
         };
@@ -217,6 +228,8 @@ impl Options {
                 }
                 "--probe" if tools => options.probe = Some(verdict(&value()?)?),
                 "--images" if tools => images = Some(value()?),
+                "--autoplay" if tools => options.autoplay = Some(seed(&value()?)?),
+                "--seat" if tools => options.seat = seat(&value()?)?,
                 #[cfg(feature = "tools")]
                 "--crash-test" if tools => {
                     options.crash_test = Some(crate::crash_test::Fault::parse(&value()?)?);
@@ -229,15 +242,7 @@ impl Options {
                     });
                 }
                 "--scale" => options.scale = scale(&value()?)?,
-                "--window" => {
-                    let word = value()?;
-                    options.window = Some(Window::from_word(&word).ok_or_else(|| {
-                        format!(
-                            "--window {word}: a window is none, background, foreground or \
-                             fullscreen"
-                        )
-                    })?);
-                }
+                "--window" => options.set_window(&value()?, tools)?,
                 _ => return Err(format!("{option} is not an option.\n{}", usage(tools))),
             }
         }
@@ -248,7 +253,37 @@ impl Options {
         Ok(options)
     }
 
+    /// Reads `--window`: what to open, or with `tools` an `--autoplay` run's size.
+    fn set_window(&mut self, word: &str, tools: bool) -> Result<(), String> {
+        if tools && let Some(size) = window_size(word) {
+            self.autoplay_window = Some(size);
+            return Ok(());
+        }
+        self.window = Some(Window::from_word(word).ok_or_else(|| {
+            format!(
+                "--window {word}: a window is none, background, foreground or fullscreen, or \
+                 <width>x<height> with --autoplay"
+            )
+        })?);
+        Ok(())
+    }
+
     fn validate(&self) -> Result<(), String> {
+        if self.autoplay.is_some()
+            && (self.fixture.is_some()
+                || self.agent.is_some()
+                || self.replay.is_some()
+                || self.table.is_some())
+        {
+            return Err(
+                "--autoplay plays a game of its own, so it takes no --fixture, --agent, --replay \
+                 or --table"
+                    .to_owned(),
+            );
+        }
+        if self.autoplay.is_none() && self.autoplay_window.is_some() {
+            return Err("--window <width>x<height> sizes an --autoplay run's window".to_owned());
+        }
         if self.replay.is_some()
             && (self.fixture.is_some() || self.agent.is_some() || self.table.is_some())
         {
@@ -355,6 +390,13 @@ pub fn usage(tools: bool) -> String {
             "                                                   (or BERYL_IMAGES; nowhere draws no scans)",
         );
         lines.push(
+            "  --autoplay <seed>                                play --deck by random input, check, exit",
+        );
+        lines.push("  --seat 0|1                                       --autoplay's seat (0)");
+        lines.push(
+            "  --window <width>x<height>                        --autoplay's window (1440x900)",
+        );
+        lines.push(
             "  --crash-test null|abort|stack-overflow           crash once native crashes are watched",
         );
     }
@@ -416,6 +458,22 @@ pub(crate) fn deck(key: &str) -> Result<String, String> {
 fn seed(text: &str) -> Result<u64, String> {
     text.parse()
         .map_err(|_| format!("--seed {text}: a seed is a whole number"))
+}
+
+/// The human's seat in an `--autoplay` run (`--seat`): 0 or 1.
+fn seat(text: &str) -> Result<u8, String> {
+    match text {
+        "0" => Ok(0),
+        "1" => Ok(1),
+        _ => Err(format!("--seat {text}: a seat is 0 or 1")),
+    }
+}
+
+/// A window's size in whole logical points, `<width>x<height>`, if `word` writes one.
+fn window_size(word: &str) -> Option<(u16, u16)> {
+    let (width, height) = word.split_once('x')?;
+    let size = (width.parse().ok()?, height.parse().ok()?);
+    (size.0 > 0 && size.1 > 0).then_some(size)
 }
 
 /// A rate in whole frames a second (`--fixed-hz`).

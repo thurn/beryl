@@ -41,6 +41,10 @@ fn main() -> ExitCode {
         };
     }
     #[cfg(feature = "tools")]
+    if let Some(seed) = options.autoplay {
+        return autoplay(&options, seed);
+    }
+    #[cfg(feature = "tools")]
     if let Some(fault) = options.crash_test {
         return app::telemetry::crash_test(&options, fault);
     }
@@ -69,6 +73,39 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(error) => failed(&error),
+    }
+}
+
+/// Plays the `--autoplay` run the options give and prints its result: 0 when the game ended
+/// with no fault, 1 when it failed.
+#[cfg(feature = "tools")]
+fn autoplay(options: &Options, seed: u64) -> ExitCode {
+    use beryl_client::autoplay::{self, Run};
+    let size = options
+        .autoplay_window
+        .map_or(autoplay::DESKTOP, |(width, height)| kit_ui::input::Size {
+            width: f32::from(width),
+            height: f32::from(height),
+        });
+    let run = Run {
+        seed,
+        deck: options.deck.clone(),
+        seat: if options.seat == 0 {
+            beryl_session::Seat::P0
+        } else {
+            beryl_session::Seat::P1
+        },
+        size,
+    };
+    match autoplay::command(&run) {
+        Ok(report) => {
+            println!("{report}");
+            ExitCode::SUCCESS
+        }
+        Err(report) => {
+            eprintln!("{report}");
+            ExitCode::from(1)
+        }
     }
 }
 

@@ -89,6 +89,9 @@ pub struct Progress {
     /// How many entries the replay's choice log holds: one per answered decision, halt and
     /// change of stops.
     pub decisions: usize,
+    /// How many of the engine's default budgets the game has passed ([`Game::stalls`]): a
+    /// stall the session reported while the game went on under the player's limits.
+    pub stalls: usize,
 }
 
 enum Command {
@@ -256,6 +259,7 @@ impl GameSession {
         Some(Progress {
             state: game.state_hash(),
             decisions: game.replay().log.len(),
+            stalls: game.stalls().len(),
         })
     }
 

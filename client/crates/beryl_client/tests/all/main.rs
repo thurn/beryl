@@ -7,6 +7,7 @@ mod test_data;
 
 mod app;
 mod audio;
+mod autoplay;
 mod bugs;
 mod drive;
 mod ffi;

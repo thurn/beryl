@@ -40,6 +40,7 @@ pub use game_probe::driver::{
     Action, Duration, Element, KeyChord, Moment, Name, OPEN, Offset, ParseError, RECORDINGS,
     REPLY_DELAY, TICK, key_code, plays_on, point,
 };
+pub use glyphs::stub_client_icons;
 pub use kit_probe::agent::Checked;
 pub use recording::{Answer, Recording, Responses};
 pub use story::settings_element;

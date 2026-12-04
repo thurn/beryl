@@ -5,8 +5,9 @@
 
 use std::collections::BTreeSet;
 
-use super::checks::{fault, interactive, subject};
+use super::checks::{fault, subject};
 use super::fault::{Context, Fault, Rule};
+use super::press::pressable;
 use glam::Vec2;
 use kit_frame::frame::{Frame, Place, Role, StateBits};
 use kit_scene::hit::{intersection, is_within, visible_bounds, within};
@@ -40,7 +41,7 @@ pub fn text_overlap(frame: &Frame, context: &Context) -> Vec<Fault> {
             Some((line.element, shrunk(rect)?))
         })
         .collect();
-    let controls: Vec<(u32, Rect)> = interactive(frame)
+    let controls: Vec<(u32, Rect)> = pressable(frame)
         .filter_map(|index| {
             let element = &frame.resolved[index as usize];
             let seen = element.place == Place::Layer

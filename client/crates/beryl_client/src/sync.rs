@@ -17,7 +17,7 @@ use app_client::Input;
 use app_client::command::{Reply, SessionCommand};
 use beryl_host::Inbox;
 use beryl_search::Budget;
-use beryl_session::Progress;
+use beryl_session::{Progress, Seat};
 
 use crate::session::{Live, Session};
 
@@ -49,8 +49,19 @@ impl SyncSession {
     ///
     /// When `deck` is not a known key, naming the valid keys.
     pub fn new(deck: &str, opponent: &str, seed: u64) -> Result<Self, String> {
-        let start =
+        Self::seated(deck, opponent, seed, Seat::P0)
+    }
+
+    /// As `new`, with the client answering for the player in `seat`, who plays first when it
+    /// is `Seat::P0` and the seed gives them the play.
+    ///
+    /// # Errors
+    ///
+    /// When `deck` is not a known key, naming the valid keys.
+    pub fn seated(deck: &str, opponent: &str, seed: u64, seat: Seat) -> Result<Self, String> {
+        let mut start =
             beryl_session::start_game(deck, opponent, seed).map_err(|error| error.to_string())?;
+        start.human = seat;
         let (replies, queued) = channel();
         let live = Live::new(None, Inbox::new(replies.clone(), || true))
             .on_calling_thread(BUDGET)

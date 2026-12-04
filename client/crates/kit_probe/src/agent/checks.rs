@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use glam::{Vec2, Vec4};
 
 use super::fault::{Context, Fault, Rule, Subject};
+use super::press::pressable;
 use super::tree::locator_of;
 use kit_frame::frame::{
     AnchorBox, Draw, Frame, Missing, NodeRef, Place, Ring, Role, ShapeAnchor, StateBits,
@@ -125,7 +126,7 @@ pub fn on_screen(frame: &Frame, context: &Context) -> Vec<Fault> {
         width: context.size.width - inset.left - inset.right,
         height: context.size.height - inset.top - inset.bottom,
     };
-    interactive(frame)
+    pressable(frame)
         .filter(|&index| {
             let element = &frame.resolved[index as usize];
             let rect = visible_bounds(element).unwrap_or_else(|| bounds(element));
@@ -169,7 +170,7 @@ pub fn on_screen(frame: &Frame, context: &Context) -> Vec<Fault> {
 /// (each box cut to its clip), unless one contains the other in the tree. Cards are exempt, because rows and hands overlap them on purpose.
 #[must_use]
 pub fn overlap(frame: &Frame, context: &Context) -> Vec<Fault> {
-    let elements: Vec<u32> = interactive(frame)
+    let elements: Vec<u32> = pressable(frame)
         .filter(|&index| {
             let element = &frame.resolved[index as usize];
             element.place == Place::Layer && element.role != Role::Card
@@ -234,7 +235,7 @@ pub fn reachable(frame: &Frame, context: &Context) -> Vec<Fault> {
         .resolved
         .iter()
         .any(|element| element.state.has(StateBits::MOVING) || element.state.has(StateBits::HELD));
-    for index in interactive(frame) {
+    for index in pressable(frame) {
         let element = &frame.resolved[index as usize];
         if element.role == Role::Card {
             if !still {
@@ -440,7 +441,7 @@ pub fn drawn(frame: &Frame, context: &Context) -> Vec<Fault> {
 /// `Role` has no value for none.)
 #[must_use]
 pub fn named(frame: &Frame, context: &Context) -> Vec<Fault> {
-    interactive(frame)
+    pressable(frame)
         .filter(|&index| frame.name(frame.resolved[index as usize].name).is_empty())
         .map(|index| {
             let subject = subject(frame, index);
@@ -466,7 +467,7 @@ pub fn minimum_sizes(frame: &Frame, context: &Context) -> Vec<Fault> {
     };
     let side = context.checks.target_points;
     let least = side - SIZE_TOLERANCE;
-    let small_targets = interactive(frame).filter_map(|index| {
+    let small_targets = pressable(frame).filter_map(|index| {
         let element = &frame.resolved[index as usize];
         let rect = bounds(element);
         (element.place == Place::Layer
@@ -752,16 +753,6 @@ pub fn lines_hold(before: &[KeptArrow], after: &Frame, context: &Context) -> Vec
         }
     }
     faults
-}
-
-/// The indexes of the interactive elements.
-pub(super) fn interactive(frame: &Frame) -> impl Iterator<Item = u32> + '_ {
-    frame
-        .resolved
-        .iter()
-        .enumerate()
-        .filter(|(_, element)| element.interactive)
-        .map(|(index, _)| index as u32)
 }
 
 pub(super) fn subject(frame: &Frame, index: u32) -> Subject {

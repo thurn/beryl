@@ -4,6 +4,8 @@
 
 pub mod app;
 pub mod audio;
+#[cfg(feature = "tools")]
+pub mod autoplay;
 pub mod bugs;
 pub mod cards;
 #[cfg(feature = "tools")]

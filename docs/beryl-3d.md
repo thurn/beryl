@@ -550,6 +550,16 @@ The runner plays recordings and standalone stories across the window matrix. A
 check can declare its applicable inputs. A stress scene, for example, can supply
 the crowded state a recorded game cannot reliably reach.
 
+The autoplayer (`beryl_client::autoplay`) plays a live game instead. It drives
+the real client against a session that answers on the calling thread, and on
+each tick it presses, drags or types something chosen from a seed among what the
+frame lists as pressable (`kit_probe::agent::pressable`). It runs the frame
+checks on every frame and the motion checks on each finished script. A run stops
+at the first fault, panic, refused command or engine stall, and prints the seed,
+the tick and the command that repeats it, `beryl --autoplay <seed> --deck <key>
+--seat <0|1> --window <width>x<height>`. The same seed always takes the same
+actions to the same position.
+
 ## Test speed
 
 Replaying views with a stub atlas and a controlled clock keeps the renderer,

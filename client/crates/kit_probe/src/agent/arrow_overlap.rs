@@ -7,8 +7,9 @@
 
 use glam::Vec2;
 
-use super::checks::{fault, interactive, subject};
+use super::checks::{fault, subject};
 use super::fault::{Context, Fault, Rule};
+use super::press::pressable;
 use std::cmp::Ordering;
 
 use kit_frame::frame::{Frame, Place, Role, StateBits};
@@ -28,7 +29,7 @@ const SAMPLES: usize = 48;
 /// fault names each pair once.
 #[must_use]
 pub fn arrow_overlap(frame: &Frame, context: &Context) -> Vec<Fault> {
-    let controls: Vec<(u32, Rect)> = interactive(frame)
+    let controls: Vec<(u32, Rect)> = pressable(frame)
         .filter_map(|index| {
             let element = &frame.resolved[index as usize];
             let control = element.place == Place::Layer && element.role != Role::Card;
