@@ -1211,14 +1211,14 @@
     {
       "kind": "settled",
       "name": "Choosing how to cast",
-      "rule": "A card or permanent with more than one way to cast or use it opens \"Choose One\" with one face per option and a Cancel button. Kicker says \"Choose options.\" and the other casting and payment choices shown here say \"Click an option below to select it.\" The alternate casting face has \"Cast With\" over \"Kicker\", \"Dash\", \"Warp\", \"Impending\", \"Evoke\" or \"Alternate Cost\", with mana symbols when the option has a mana cost. The ordinary cast and the two distinct Adventure faces have no such caption. An alternative cost without a keyword appears in the rules text of the copy that pays it. A spell already on the stack stays dimmed beside the chooser, which can be put aside with View Battlefield. An artifact that can pay by improvising or making mana opens the same chooser during payment. The left option reads \"Pay With\" over \"Improvise\", and the right shows the mana the artifact makes. A permanent with two or more non-mana activated abilities shows them in their card's order on every click, with an unusable ability dimmed and unpressable. A level 1 Class shows its two level abilities in order. At level 2, clicking an eligible Class activates its remaining level directly.",
+      "rule": "A card or permanent with more than one way to cast or use it opens \"Choose One\" with one face per option and a Cancel button. Kicker says \"Choose options.\" and the other casting and payment choices shown here say \"Click an option below to select it.\" The alternate casting face has \"Cast With\" over \"Kicker\", \"Dash\", \"Warp\", \"Impending\", \"Evoke\" or \"Alternate Cost\", with mana symbols when the option has a mana cost. The ordinary cast and the two distinct Adventure faces have no such caption. An alternative cost without a keyword appears in the rules text of the copy that pays it. A spell already on the stack stays dimmed beside the chooser, which can be put aside with View Battlefield. An artifact that can pay by improvising or making mana opens the same chooser during payment. The left option reads \"Pay With\" over \"Improvise\", and the right shows the mana the artifact makes. A permanent with two or more activated abilities, a mana ability among them, shows them in their card's order on every click, with an unusable ability dimmed and unpressable. A planeswalker shows each loyalty ability with its cost, the one it cannot pay dimmed. A level 1 Class shows its two level abilities in order. At level 2, clicking an eligible Class activates its remaining level directly.",
       "twice": "mode",
       "reports": [
         "by-lzl",
         "by-9fb"
       ],
       "arena": {
-        "does": "Brazen Borrower, Bonecrusher Giant and Force of Will open it from hand, Wasteland on the battlefield. Liliana of the Veil at 3 loyalty shows its +1 and −2 outlined and its −6 dimmed. Kicker and Warp show the mana symbols beside their keyword. Dash and Impending show the symbols on the modified face instead, and the Evoke example exiles a card. Vault of Whispers offers both Improvise and its mana ability during payment. The opponent sees the resulting cast without being shown the chooser. Stormchaser's Talent at level 1 shows each level as an ability face with the cost and rules of that level. Its level 2 option is outlined and level 3 is dimmed. The same Class at level 2 activates level 3 directly.",
+        "does": "Brazen Borrower, Bonecrusher Giant and Force of Will open it from hand, Wasteland on the battlefield. Liliana of the Veil at 3 loyalty shows its +1 and −2 outlined and its −6 dimmed. Kicker and Warp show the mana symbols beside their keyword. Dash and Impending show the symbols on the modified face instead, and the Evoke example exiles a card. Vault of Whispers offers both Improvise and its mana ability during payment. The opponent sees the resulting cast without being shown the chooser. Stormchaser's Talent at level 1 shows each level as an ability face with the cost and rules of that level. Its level 2 option is outlined and level 3 is dimmed. The same Class at level 2 activates level 3 directly. A land with a mana ability and a second ability (Wasteland, Ugin's Labyrinth) and a creature whose mana ability taps an artifact (Urza, Lord High Artificer) open it with the mana ability as one face. Ugin, Eye of the Storms shows +2, 0 and −11.",
         "evidence": [
           {
             "recording": "SN9QFe2kM4Y",
@@ -1251,6 +1251,22 @@
           {
             "recording": "mO8wiR8IHXU",
             "time": "24:56.66"
+          },
+          {
+            "recording": "jD7VqaT8VC8",
+            "time": "35:23.5"
+          },
+          {
+            "recording": "FHDdnadkX70",
+            "time": "41:38"
+          },
+          {
+            "recording": "RwKoGGUmw2k",
+            "time": "54:21"
+          },
+          {
+            "recording": "3sEoP_s4DQE",
+            "time": "31:59"
           },
           {
             "recording": "EyXrltZ1IBE",

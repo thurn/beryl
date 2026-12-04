@@ -478,28 +478,33 @@ restore the old behavior.
   with View Battlefield. An artifact that can pay by improvising or making mana
   opens the same chooser during payment. The left option reads "Pay With" over
   "Improvise", and the right shows the mana the artifact makes. A permanent with
-  two or more non-mana activated abilities shows them in their card's order on
-  every click, with an unusable ability dimmed and unpressable. A level 1 Class
-  shows its two level abilities in order. At level 2, clicking an eligible Class
-  activates its remaining level directly (by-lzl, by-9fb). Brazen Borrower,
-  Bonecrusher Giant and Force of Will open it from hand, Wasteland on the
-  battlefield. Liliana of the Veil at 3 loyalty shows its +1 and −2 outlined and
-  its −6 dimmed. Kicker and Warp show the mana symbols beside their keyword.
-  Dash and Impending show the symbols on the modified face instead, and the
-  Evoke example exiles a card. Vault of Whispers offers both Improvise and its
-  mana ability during payment. The opponent sees the resulting cast without
-  being shown the chooser. Stormchaser's Talent at level 1 shows each level as
-  an ability face with the cost and rules of that level. Its level 2 option is
-  outlined and level 3 is dimmed. The same Class at level 2 activates level 3
-  directly (SN9QFe2kM4Y 42:44.2, 3sEoP_s4DQE 50:44.3, 3sEoP_s4DQE 46:50.2,
-  MnhyzykajXw 35:43, 2VW6ZzmS8U4 6:24.5, TbrYIs2juCw 1:10:20.5, FHDdnadkX70
-  10:59.0, mO8wiR8IHXU 24:56.66, EyXrltZ1IBE 4:56.0, 6aai5sMxV1o 4:23.9,
-  rjPyWNcNT_Y 17:27.15, 3SEgIYXJgdQ 8:28.0, sybcO8S7x6A 3:45.0, EyXrltZ1IBE
-  15:38.5, hLEgbzXzmhM 9:15.0, MnhyzykajXw 31:19.7, IHPV6yRaFlk 26:50.7,
-  SswBO8aOOgc 22:20.7, FGsR_FGChOU 7:08.2, hLEgbzXzmhM 9:19.4, EyXrltZ1IBE
-  4:05.6, TbrYIs2juCw 55:26.45, 3sEoP_s4DQE 26:32.3). The cards a `mode` prompt
-  is about are the one thing on screen twice: the duplicate audit allows them
-  while it is open.
+  two or more activated abilities, a mana ability among them, shows them in
+  their card's order on every click, with an unusable ability dimmed and
+  unpressable. A planeswalker shows each loyalty ability with its cost, the one
+  it cannot pay dimmed. A level 1 Class shows its two level abilities in order.
+  At level 2, clicking an eligible Class activates its remaining level directly
+  (by-lzl, by-9fb). Brazen Borrower, Bonecrusher Giant and Force of Will open it
+  from hand, Wasteland on the battlefield. Liliana of the Veil at 3 loyalty
+  shows its +1 and −2 outlined and its −6 dimmed. Kicker and Warp show the mana
+  symbols beside their keyword. Dash and Impending show the symbols on the
+  modified face instead, and the Evoke example exiles a card. Vault of Whispers
+  offers both Improvise and its mana ability during payment. The opponent sees
+  the resulting cast without being shown the chooser. Stormchaser's Talent at
+  level 1 shows each level as an ability face with the cost and rules of that
+  level. Its level 2 option is outlined and level 3 is dimmed. The same Class at
+  level 2 activates level 3 directly. A land with a mana ability and a second
+  ability (Wasteland, Ugin's Labyrinth) and a creature whose mana ability taps
+  an artifact (Urza, Lord High Artificer) open it with the mana ability as one
+  face. Ugin, Eye of the Storms shows +2, 0 and −11 (SN9QFe2kM4Y 42:44.2,
+  3sEoP_s4DQE 50:44.3, 3sEoP_s4DQE 46:50.2, MnhyzykajXw 35:43, 2VW6ZzmS8U4
+  6:24.5, TbrYIs2juCw 1:10:20.5, FHDdnadkX70 10:59.0, mO8wiR8IHXU 24:56.66,
+  jD7VqaT8VC8 35:23.5, FHDdnadkX70 41:38, RwKoGGUmw2k 54:21, 3sEoP_s4DQE 31:59,
+  EyXrltZ1IBE 4:56.0, 6aai5sMxV1o 4:23.9, rjPyWNcNT_Y 17:27.15, 3SEgIYXJgdQ
+  8:28.0, sybcO8S7x6A 3:45.0, EyXrltZ1IBE 15:38.5, hLEgbzXzmhM 9:15.0,
+  MnhyzykajXw 31:19.7, IHPV6yRaFlk 26:50.7, SswBO8aOOgc 22:20.7, FGsR_FGChOU
+  7:08.2, hLEgbzXzmhM 9:19.4, EyXrltZ1IBE 4:05.6, TbrYIs2juCw 55:26.45,
+  3sEoP_s4DQE 26:32.3). The cards a `mode` prompt is about are the one thing on
+  screen twice: the duplicate audit allows them while it is open.
 - **Choosing modes.** The caster chooses modes from copies of the spell, each
   showing one mode in printed order. Unavailable modes stay visible and dimmed.
   A chosen mode stays available when repeats are allowed, and the lower-left row

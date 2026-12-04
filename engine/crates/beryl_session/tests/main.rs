@@ -15,6 +15,7 @@ pub(crate) fn saves_dir() -> std::path::PathBuf {
 #[path = "common/play.rs"]
 mod play;
 
+mod ability_choices;
 mod ability_events;
 mod answers;
 mod asks;
