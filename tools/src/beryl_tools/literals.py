@@ -21,20 +21,16 @@ from . import card_names, paths
 
 ALLOWLIST: Path = paths.REPO / "data" / "literals-allowlist.json"
 
-SCOPE = (
-    *(
-        f"engine/crates/{c}"
-        for c in (
-            "beryl_session",
-            "beryl_table",
-            "beryl_table_session",
-            "beryl_protocol",
-        )
-    ),
-    *(
-        f"client/crates/{c}"
-        for c in ("game_hud", "game_manual", "app_screens", "app_client", "game_table")
-    ),
+SCOPE: tuple[str, ...] = (
+    "engine/crates/beryl_session",
+    "engine/crates/beryl_table",
+    "engine/crates/beryl_table_session",
+    "engine/crates/beryl_protocol",
+    "client/crates/game_hud",
+    "client/crates/game_manual",
+    "client/crates/app_screens",
+    "client/crates/app_client",
+    "client/crates/game_table",
 )
 SKIPPED_DIRECTORIES = {"tests", "target"}
 
