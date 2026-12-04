@@ -545,10 +545,8 @@ def build_once() -> str | None:
     except (subprocess.CalledProcessError, OSError, ValueError, KeyError) as e:
         output = getattr(e, "stderr", None) or ""
         raise Failed(f"fetching the green commit: {e}", str(output).splitlines())
-    if not have_ignite:
-        # A failed ignite build must not stop the pack, which is worth more to a container.
-        upload_ignite(CLONE, commit)
     if have_pack:
+        upload_ignite(CLONE, commit)
         return None
     started = time.monotonic()
     run_builds(CLONE)
@@ -567,6 +565,10 @@ def build_once() -> str | None:
     finally:
         out.unlink(missing_ok=True)
         (CLONE / MANIFEST).unlink(missing_ok=True)
+    if not have_ignite:
+        # The pack is uploaded first because a container gains more from it than from the
+        # binary. A failed ignite build must not fail the run, so its result is not checked.
+        upload_ignite(CLONE, commit)
     return name
 
 
