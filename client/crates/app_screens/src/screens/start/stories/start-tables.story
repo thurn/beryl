@@ -3,7 +3,7 @@ feature start
 replay
 placeholder-faces
 
-message {"kind":"response","command":"list_agents","value":[{"description":"Guesses at the cards it cannot see, thinking seconds a move","name":"pimc72-hidden-30m-anchor","title":"Deep Searcher"}]}
+message {"kind":"response","command":"list_agents","value":[{"description":{"id":"agent-pimc72-hidden-30m-anchor-description"},"name":"pimc72-hidden-30m-anchor","title":{"id":"agent-pimc72-hidden-30m-anchor-title"}}]}
 message {"kind":"event","event":"beryl-client-open","payload":"start"}
 message {"kind":"response","command":"table_saved","value":[{"guest":"Alex","host":"Sam","id":"joined"},{"guest":null,"host":"Alex","id":"5f3a9c"}]}
 message {"kind":"response","command":"table_join","value":{"reason":"Both players need the same version of Beryl."}}

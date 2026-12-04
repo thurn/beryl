@@ -81,6 +81,12 @@ impl Words {
         bundle::ENGLISH.iter().map(|(name, _)| *name)
     }
 
+    /// The English files compiled in, each with its text, for a tool that reads the messages'
+    /// patterns rather than formatting them.
+    pub fn english_sources() -> impl Iterator<Item = (&'static str, &'static str)> {
+        bundle::ENGLISH.iter().copied()
+    }
+
     /// English, from the files compiled into this library.
     pub fn english() -> Self {
         Self::new(ENGLISH).expect("the English files are valid Fluent")

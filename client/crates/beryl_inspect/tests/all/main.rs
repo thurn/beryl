@@ -36,6 +36,7 @@ mod prompts_order;
 mod prompts_pick;
 mod prompts_split;
 mod recorded;
+mod relabel;
 mod replay;
 mod runner;
 mod screens;

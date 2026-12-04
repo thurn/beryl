@@ -14,6 +14,7 @@ pub mod gate;
 pub mod pack;
 pub mod pages;
 pub mod recordings;
+pub mod relabel;
 pub mod runner;
 pub mod scene;
 pub mod screens;
