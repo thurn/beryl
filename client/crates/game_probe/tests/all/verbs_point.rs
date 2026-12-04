@@ -26,12 +26,12 @@ use crate::common::{Cards, MS, before, discard, draw, empty_frame, frame, show};
 /// The time between two frames, in nanoseconds.
 const TICK: u64 = 16 * MS;
 
-const fn card(slot: ObjectId) -> Subject {
+pub(super) const fn card(slot: ObjectId) -> Subject {
     Subject::Object { slot }
 }
 
 /// The timing the session sends with a step of `point`'s `case` (data/ui-conventions.json).
-fn point_timing(case: &str) -> StepTiming {
+pub(super) fn point_timing(case: &str) -> StepTiming {
     let (duration, delay) = match case {
         "source line" => (33.0, 450.0),
         "target arrow" | "stack arrow" => (33.0, 0.0),
@@ -47,7 +47,7 @@ fn point_timing(case: &str) -> StepTiming {
     }
 }
 
-fn point(span: Span, arrow: Arrow, from: Subject, to: Subject) -> Act {
+pub(super) fn point(span: Span, arrow: Arrow, from: Subject, to: Subject) -> Act {
     Act::Point {
         span,
         arrow,
@@ -57,7 +57,10 @@ fn point(span: Span, arrow: Arrow, from: Subject, to: Subject) -> Act {
 }
 
 /// `before`'s view with a script of one beat for each act, timed by its timing.
-fn pointed(before: &GameUpdate, acts: Vec<(Act, StepTiming)>) -> (GameUpdate, Vec<StepTiming>) {
+pub(super) fn pointed(
+    before: &GameUpdate,
+    acts: Vec<(Act, StepTiming)>,
+) -> (GameUpdate, Vec<StepTiming>) {
     let mut view = before.view.clone();
     let mut script = ScriptBuilder::default();
     let mut timings = Vec::new();
@@ -76,15 +79,15 @@ fn pointed(before: &GameUpdate, acts: Vec<(Act, StepTiming)>) -> (GameUpdate, Ve
 }
 
 /// A show that keeps a record of its scripts, drawn one tick at a time.
-struct Played {
-    show: Show,
-    drawn: Frame,
-    now: u64,
+pub(super) struct Played {
+    pub(super) show: Show,
+    pub(super) drawn: Frame,
+    pub(super) now: u64,
 }
 
 impl Played {
     /// The sample table of `common::before`, at rest.
-    fn new() -> (Self, GameUpdate, Cards) {
+    pub(super) fn new() -> (Self, GameUpdate, Cards) {
         let (start, cards) = before();
         let mut played = Self {
             show: show(),
@@ -99,7 +102,7 @@ impl Played {
 
     /// Gives the show `update` and draws it tick by tick until it is at rest, calling `each`
     /// with every frame and its time.
-    fn play(
+    pub(super) fn play(
         &mut self,
         (update, timings): (GameUpdate, Vec<StepTiming>),
         each: impl FnMut(&Frame, u64),
@@ -124,7 +127,7 @@ impl Played {
         each(&drawn, self.now);
     }
 
-    fn last_frame(&mut self) -> Frame {
+    pub(super) fn last_frame(&mut self) -> Frame {
         frame(&mut self.show, &mut self.drawn, self.now)
     }
 }
@@ -165,7 +168,7 @@ fn on_edge(point: Vec2, (low, high): (Vec2, Vec2)) -> bool {
     inside && side
 }
 
-fn regular_context() -> Context {
+pub(super) fn regular_context() -> Context {
     Context {
         size_class: SizeClass::Regular,
         audit: crate::test_data::data().audit,
@@ -604,8 +607,9 @@ fn graveyard_target_arrow_spearhead_points_along_last_ribbon_segment() {
 }
 
 /// With Colourblind indicators on, an arrow at a hostile target is drawn in the colourblind
-/// palette's orange in Baseline, and its Enhanced ribbon and head carry the palette bit that has
-/// the line shader do the same. With the setting off it keeps the default red.
+/// palette's orange as a dashed shaft with a double-chevron head in Baseline, and its Enhanced
+/// ribbon and head carry the palette bit that has the line shader do the same. With the setting
+/// off it keeps the default red solid ribbon.
 #[test]
 fn colourblind_setting_recolours_a_hostile_target_arrow() {
     let (mut played, start, cards) = Played::new();
@@ -637,9 +641,9 @@ fn colourblind_setting_recolours_a_hostile_target_arrow() {
     played.drawn.set_colourblind(true);
     let colourblind = played.last_frame();
     assert_eq!(glows(&colourblind, Palette::DEFAULT.hostile_target), 0);
-    assert_eq!(
-        glows(&colourblind, Palette::COLOURBLIND.hostile_target),
-        RIBBON
+    assert!(
+        glows(&colourblind, Palette::COLOURBLIND.hostile_target) >= 6,
+        "dashed shaft plus four double-chevron wings"
     );
 
     let mut enhanced_buf = empty_frame();

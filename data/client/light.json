@@ -47,7 +47,13 @@
     "flare_at": 38,
     "flare_spread": 15,
     "fade": 36,
-    "fade_power": 0.72
+    "fade_power": 0.72,
+    "dash": 1,
+    "gap": 1,
+    "chevron_span": 2.6,
+    "chevron_back": 2.4,
+    "chevron_spacing": 3,
+    "chevron_width": 0.6
   },
   "swell": {
     "peak": 0.6,

@@ -130,6 +130,28 @@ pub struct Arrow {
     pub fade: f32,
     #[serde(deserialize_with = "nonnegative")]
     pub fade_power: f32,
+    /// Length of each dash on a dashed opposing arrow, as a multiple of the ribbon's full width.
+    #[serde(deserialize_with = "positive")]
+    pub dash: f32,
+    /// Length of each gap on a dashed opposing arrow, as a multiple of the ribbon's full width.
+    #[serde(deserialize_with = "positive")]
+    pub gap: f32,
+    /// Sideways reach of each wing of the double-chevron head, as a multiple of the ribbon's
+    /// widest half-width.
+    #[serde(deserialize_with = "positive")]
+    pub chevron_span: f32,
+    /// Backward sweep of each wing of the double-chevron head along the curve, as a multiple of
+    /// the ribbon's widest half-width.
+    #[serde(deserialize_with = "positive")]
+    pub chevron_back: f32,
+    /// Distance along the curve between the two tips of the double-chevron head, as a multiple of
+    /// the ribbon's widest half-width.
+    #[serde(deserialize_with = "positive")]
+    pub chevron_spacing: f32,
+    /// Stroke half-width at the tip of each chevron wing, as a multiple of the ribbon's widest
+    /// half-width.
+    #[serde(deserialize_with = "positive")]
+    pub chevron_width: f32,
 }
 
 /// The `swell` group of `Light`.

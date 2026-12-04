@@ -45,9 +45,10 @@ const FINE: usize = 32;
 /// How a ribbon is cut along its length (`light.ts` `Cut`): an arrow at a target is a thread at
 /// its tail that swells to a spear head; a line of combat a beam that narrows to a dart; the line
 /// to a source a hairline that is widest a little past half way and fades out before its end.
-#[derive(Clone, Copy)]
-enum Cut {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Cut {
     Arrow,
+    DoubleChevron,
     Swell,
     Beam,
 }
@@ -235,6 +236,19 @@ impl Drawn {
             _ => points,
         };
         let band = builder.node_band(index).records(Band::Glows);
+        let ctx = (table.camera(), light, k, scale, aiming);
+        self.write_strip(ctx, ribbon, opacity, band, builder);
+    }
+
+    /// Writes either the Enhanced procedural line or the Baseline glow ribbon for `ribbon`.
+    fn write_strip(
+        &self,
+        (camera, light, k, scale, aiming): (&Camera, &Light, f32, f32, bool),
+        ribbon: [Vec2; 4],
+        opacity: f32,
+        band: Band,
+        builder: &mut FrameBuilder<'_>,
+    ) {
         if builder.tier() == Tier::Enhanced {
             #[expect(
                 clippy::cast_precision_loss,
@@ -242,7 +256,7 @@ impl Drawn {
             )]
             let time_s = (self.now % 1_000_000_000_000) as f32 / 1e9;
             line_vfx::write(
-                table.camera(),
+                camera,
                 &LineDraw {
                     points: ribbon,
                     style: line_style(self.arrow, aiming),
@@ -257,14 +271,19 @@ impl Drawn {
             );
             return;
         }
-        let (cut, wide, shine) =
-            ribbon_style((light, builder.palette()), self.arrow, aiming, opacity);
+        let (cut, wide, shine) = ribbon_style(
+            (light, builder.palette()),
+            self.arrow,
+            aiming,
+            builder.colourblind(),
+            opacity,
+        );
         let lengths = Lengths {
             wide: wide * k * scale,
             scale,
             light,
         };
-        write_ribbon(scene, &ribbon, cut, lengths, (shine, band), builder);
+        write_ribbon(camera, &ribbon, cut, lengths, (shine, band), builder);
     }
 }
 
@@ -291,7 +310,7 @@ fn fade(open: &Open, now: u64) -> f32 {
 }
 
 /// `tone` at `opacity`.
-fn tinted(tone: [u8; 4], opacity: f32) -> [u8; 4] {
+pub(super) fn tinted(tone: [u8; 4], opacity: f32) -> [u8; 4] {
     #[expect(
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss,
@@ -303,19 +322,19 @@ fn tinted(tone: [u8; 4], opacity: f32) -> [u8; 4] {
 
 /// A ribbon's widest half-width and the scale of a reference point, in window points.
 #[derive(Clone, Copy)]
-struct Lengths<'a> {
-    wide: f32,
-    scale: f32,
-    light: &'a Light,
+pub(super) struct Lengths<'a> {
+    pub(super) wide: f32,
+    pub(super) scale: f32,
+    pub(super) light: &'a Light,
 }
 
 /// How a ribbon is lit: the color of its body and halo, the color of its core, and how strongly,
 /// as a share of the light its shapes hold.
 #[derive(Clone, Copy)]
-struct Shine {
-    tone: [u8; 4],
-    core: [u8; 4],
-    strength: f32,
+pub(super) struct Shine {
+    pub(super) tone: [u8; 4],
+    pub(super) core: [u8; 4],
+    pub(super) strength: f32,
 }
 
 /// Maps a protocol arrow and aiming state to its Enhanced procedural line style. All live
@@ -336,11 +355,13 @@ const fn line_style(arrow: Arrow, aiming: bool) -> LineStyle {
 }
 
 /// The cut, reference width and light for a Baseline preview or confirmed arrow, in the colours
-/// of `palette`.
-fn ribbon_style(
+/// of `palette`. When `colourblind` is true, an opposing target arrow uses a dashed shaft and a
+/// double-chevron head (`Cut::DoubleChevron`) while a friendly target arrow stays solid.
+pub(super) fn ribbon_style(
     (light, palette): (&Light, &Palette),
     arrow: Arrow,
     aiming: bool,
+    colourblind: bool,
     opacity: f32,
 ) -> (Cut, f32, Shine) {
     let (cut, wide, tone, core, gain) = match arrow {
@@ -359,7 +380,11 @@ fn ribbon_style(
             light.glow.gains.target,
         ),
         Arrow::HostileTarget => (
-            Cut::Arrow,
+            if colourblind {
+                Cut::DoubleChevron
+            } else {
+                Cut::Arrow
+            },
             light.wide.target,
             palette.hostile_target,
             palette.hostile_target_core,
@@ -404,8 +429,8 @@ fn ribbon_style(
 /// (`Draw::mitred`), so the ribbon has no step in width and no gap where it bends. The core of
 /// an arrow at a target lies a little up the screen from its middle, as the web's does, as if
 /// lit from one side.
-fn write_ribbon(
-    scene: &Scene<'_>,
+pub(super) fn write_ribbon(
+    camera: &Camera,
     points: &[Vec2; 4],
     cut: Cut,
     lengths: Lengths<'_>,
@@ -415,7 +440,10 @@ fn write_ribbon(
     let Some((cuts, whole)) = cut_ribbon(points, cut, lengths) else {
         return;
     };
-    let camera = scene.table().camera();
+    if matches!(cut, Cut::DoubleChevron) {
+        super::dashed::write(camera, &cuts, whole, lengths, (shine, band), builder);
+        return;
+    }
     let light = lengths.light;
     let pixel = lengths.scale;
     // The side the core leans to, as the web's `flip`: up the screen for a ribbon that runs
@@ -427,7 +455,7 @@ fn write_ribbon(
         1.0
     };
     let lean = match cut {
-        Cut::Arrow => light.glow.core_lean,
+        Cut::Arrow | Cut::DoubleChevron => light.glow.core_lean,
         Cut::Swell | Cut::Beam => 0.0,
     };
     let reach_pixels = light.glow.reach_pixels * pixel;
@@ -469,7 +497,7 @@ fn write_ribbon(
     }
 }
 
-fn strip_piece(
+pub(super) fn strip_piece(
     camera: &Camera,
     [from, to]: [Section; 2],
     tint: [u8; 4],
@@ -502,7 +530,7 @@ fn strip_piece(
 }
 
 /// A point of a ribbon: where it is, how far along its curve, and its half-width there.
-type Sample = (Vec2, f32, f32);
+pub(super) type Sample = (Vec2, f32, f32);
 
 /// Where the `RIBBON + 1` cuts between the pieces of a ribbon along the curve `points` lie,
 /// each with how far along the curve it is and the ribbon's half-width there (between those of
@@ -582,7 +610,7 @@ fn cut_ribbon(
 }
 
 /// 0 at `from` and below, 1 at `to` and above, rising smoothly between, as GLSL's `smoothstep`.
-fn smooth(from: f32, to: f32, t: f32) -> f32 {
+pub(super) fn smooth(from: f32, to: f32, t: f32) -> f32 {
     if to <= from {
         return if t >= to { 1.0 } else { 0.0 };
     }
@@ -620,9 +648,7 @@ fn width_of(cut: Cut, lengths: Lengths<'_>, arc: f32, whole: f32) -> f32 {
         Cut::Arrow => {
             let arrow = lengths.light.arrow;
             let scale = lengths.scale;
-            let ramp = (s / arrow.ramp).clamp(0.0, 1.0);
-            let smooth = ramp * ramp * (3.0 - 2.0 * ramp);
-            let tail = arrow.tail + (1.0 - arrow.tail) * smooth.powf(arrow.rise);
+            let tail = arrow_tail(arrow, s);
             let flare = 1.0
                 + arrow.flare
                     * (-((left - arrow.flare_at * scale) / (arrow.flare_spread * scale)).powi(2))
@@ -633,5 +659,13 @@ fn width_of(cut: Cut, lengths: Lengths<'_>, arc: f32, whole: f32) -> f32 {
                     .clamp(0.0, 1.0)
                     .powf(arrow.fade_power)
         }
+        Cut::DoubleChevron => wide * arrow_tail(lengths.light.arrow, s),
     }
+}
+
+/// The shaft's width ramp along an arrow from its narrow tail to full width.
+fn arrow_tail(arrow: kit_base::data::light::Arrow, s: f32) -> f32 {
+    let ramp = (s / arrow.ramp).clamp(0.0, 1.0);
+    let smooth = ramp * ramp * (3.0 - 2.0 * ramp);
+    arrow.tail + (1.0 - arrow.tail) * smooth.powf(arrow.rise)
 }
