@@ -71,6 +71,7 @@ mod saves;
 mod script;
 mod script_build;
 mod script_manual;
+mod write_failures;
 
 mod script_order;
 mod script_piles;

@@ -266,7 +266,7 @@ fn a_newer_file_keeps_the_fields_this_build_does_not_know_when_rewritten() {
 #[test]
 fn the_saver_writes_the_last_change_before_its_drop_returns() {
     let dir = folder("saver-drop");
-    let saver = Saver::start(dir.clone(), Unknown::new());
+    let saver = Saver::start(dir.clone(), Unknown::new(), |_| {});
     let mut changed = Settings::default();
     for music in [10, 20, 30] {
         changed.apply(Setting::Music(music));
@@ -274,5 +274,22 @@ fn the_saver_writes_the_last_change_before_its_drop_returns() {
     }
     drop(saver);
     assert_eq!(settings::load(&dir).settings, Some(changed));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_settings_write_that_fails_calls_the_failure_hook_and_does_not_panic() {
+    let dir = folder("saver-blocked");
+    let file = dir.join("file");
+    std::fs::write(&file, b"not a folder").unwrap();
+    let (sender, failures) = std::sync::mpsc::channel();
+    let saver = Saver::start(file.join("inside"), Unknown::new(), move |error| {
+        let _ = sender.send(error.to_owned());
+    });
+    saver.save(Settings::default());
+    drop(saver);
+    let failures: Vec<String> = failures.try_iter().collect();
+    assert_eq!(failures.len(), 1, "{failures:?}");
+    assert!(failures[0].contains("inside"));
     let _ = std::fs::remove_dir_all(&dir);
 }

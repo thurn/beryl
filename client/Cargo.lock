@@ -837,6 +837,7 @@ dependencies = [
  "beryl_messages",
  "beryl_protocol",
  "beryl_rules",
+ "beryl_session",
  "beryl_table",
  "serde",
  "serde_json",

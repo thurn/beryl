@@ -309,8 +309,21 @@ pub fn write(
 }
 
 /// [`write`], with the `attached` files beside the rest, in the folder before it is published.
-#[allow(clippy::too_many_lines)] // A block per file the report holds.
+/// A failure is reported as a failed write of kind `bug` and returned.
 pub fn write_attached(
+    dir: &Path,
+    report: &BugReport,
+    images: &Images,
+    attached: &[Attached],
+    sessions: &Sessions,
+    environment: &Environment,
+) -> Result<BugSaved, SessionError> {
+    write_report(dir, report, images, attached, sessions, environment)
+        .inspect_err(|error| journal::write_failed("bug", error))
+}
+
+#[allow(clippy::too_many_lines)] // A block per file the report holds.
+fn write_report(
     dir: &Path,
     report: &BugReport,
     images: &Images,
@@ -329,7 +342,12 @@ pub fn write_attached(
     std::fs::create_dir_all(dir).map_err(SessionError::io(dir))?;
     // Publish the folder only when the report is complete, so export and filing never see
     // partially written evidence.
-    let staging = tempfile::tempdir_in(dir).map_err(SessionError::io(dir))?;
+    // The folder is hidden (`.tmp-incomplete-`) until it is renamed into place, which the
+    // archive reader skips, so a crash leaves no half report that looks like a real one.
+    let staging = tempfile::Builder::new()
+        .prefix(".tmp-incomplete-")
+        .tempdir_in(dir)
+        .map_err(SessionError::io(dir))?;
     let folder = staging.path();
     let destination = dir.join(&id);
     let put = |name: &str, bytes: &[u8]| {
@@ -415,8 +433,11 @@ pub fn write_attached(
     );
     let mut lines = String::new();
     for record in journal::recent(JOURNAL_RECORDS) {
-        lines.push_str(&serde_json::to_string(&record).expect("a record serializes"));
-        lines.push('\n');
+        // A record that does not serialize is left out of the copy.
+        if let Ok(line) = serde_json::to_string(&record) {
+            lines.push_str(&line);
+            lines.push('\n');
+        }
     }
     put("journal.jsonl", lines.as_bytes())?;
     files.push((

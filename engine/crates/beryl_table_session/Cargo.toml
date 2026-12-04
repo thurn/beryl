@@ -35,6 +35,10 @@ beryl_table = { path = "../beryl_table" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 
+# Reports every failed write of a table, profile or deck to the journal (`journal::write_failed`),
+# which the app's notice hangs on; also checks that manual and engine sessions share one ID
+# sequence.
+beryl_session = { path = "../beryl_session" }
 # Stages a replacement header beside a save for atomic guest reservation.
 tempfile = "3"
 # Validates the relay setting before writing it, including in builds without iroh.
@@ -47,8 +51,6 @@ beryl_cards = { path = "../beryl_cards", features = ["scenarios"] }
 # Every shared dependency with the whole workspace's features, so that a build of this
 # package's tests alone builds what the whole workspace's does (beryl_workspace_hack).
 beryl_workspace_hack = { path = "../beryl_workspace_hack" }
-# Verifies that manual and engine sessions share one ID sequence.
-beryl_session = { path = "../beryl_session" }
 # Formats the table log's messages in English, so that tests compare lines with the text a
 # player reads.
 beryl_words = { path = "../beryl_words" }

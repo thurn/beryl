@@ -353,7 +353,11 @@ impl Saver {
     /// Starts the thread that writes settings into `dir`, each time with `unknown`, the fields
     /// of the loaded file that this build does not know (`Loaded::unknown`).
     #[must_use]
-    pub fn start(dir: PathBuf, unknown: Unknown) -> Self {
+    ///
+    /// `failed` is called with the error's description each time a write fails, from the writer
+    /// thread. It is a parameter so that this crate does not depend on the session crate's
+    /// journal.
+    pub fn start(dir: PathBuf, unknown: Unknown, failed: impl Fn(&str) + Send + 'static) -> Self {
         let (sender, receiver) = mpsc::channel::<Settings>();
         let thread = beryl_host::spawn_named("settings writer", move || {
             while let Ok(mut settings) = receiver.recv() {
@@ -362,7 +366,7 @@ impl Saver {
                     settings = later;
                 }
                 if let Err(error) = save(&dir, settings, &unknown) {
-                    eprintln!("beryl: the settings could not be saved: {error}");
+                    failed(&error);
                 }
             }
         });

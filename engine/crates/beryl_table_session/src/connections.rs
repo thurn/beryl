@@ -446,10 +446,18 @@ fn validate_relay(text: &str) -> Result<(), TableConnectionError> {
     }
 }
 
+/// Writes a profile file, reporting a failure as a failed write of kind `table` as well as
+/// returning it.
 fn write_profile_json(path: &Path, value: &impl Serialize) -> io::Result<()> {
+    write_profile_file(path, value).inspect_err(|error| {
+        beryl_session::journal::write_failed("table", &format!("{}: {error}", path.display()));
+    })
+}
+
+fn write_profile_file(path: &Path, value: &impl Serialize) -> io::Result<()> {
     let directory = path
         .parent()
-        .expect("profile files are inside the data directory");
+        .ok_or_else(|| io::Error::other("the profile file has no folder"))?;
     fs::create_dir_all(directory)?;
     let mut pending = tempfile::NamedTempFile::new_in(directory)?;
     serde_json::to_writer(&mut pending, value)?;

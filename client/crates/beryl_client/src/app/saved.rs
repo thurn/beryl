@@ -73,7 +73,13 @@ pub(super) fn settings_in(dir: PathBuf) -> (Option<Settings>, Saver, Option<Fail
         };
         beryl_session::journal::warn("settings", what, serde_json::json!({ "error": error }));
     }
-    (loaded.settings, Saver::start(dir, loaded.unknown), failure)
+    (
+        loaded.settings,
+        Saver::start(dir, loaded.unknown, |error| {
+            beryl_session::journal::write_failed("settings", &error);
+        }),
+        failure,
+    )
 }
 
 /// The web app's folders for the profile `BERYL_PROFILE` names, so that the two apps share

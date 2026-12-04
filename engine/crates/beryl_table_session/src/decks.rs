@@ -53,7 +53,10 @@ pub fn import(decks: &Decks, request: DeckImportRequest) -> Result<DeckImportRep
         }
     };
     deck.name = request.name;
-    decks.save(&deck).map_err(error)?;
+    decks.save(&deck).map_err(|failure| {
+        beryl_session::journal::write_failed("deck", &format!("{}: {failure}", deck.name));
+        error(failure)
+    })?;
     Ok(imported(deck))
 }
 

@@ -63,7 +63,13 @@ impl Ledger {
             result: result.to_owned(),
             turns: view.turn.number,
         };
-        let mut line = serde_json::to_vec(&game).expect("a finished game serializes");
+        let mut line = match serde_json::to_vec(&game) {
+            Ok(line) => line,
+            Err(error) => {
+                self.write_failed(&error);
+                return;
+            }
+        };
         line.push(b'\n');
         let _guard = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         if let Err(error) = (|| {
@@ -85,7 +91,7 @@ impl Ledger {
             file.write_all(&line)?;
             file.sync_data()
         })() {
-            self.warn(&error);
+            self.write_failed(&error);
         }
     }
 
@@ -128,7 +134,7 @@ impl Ledger {
             temporary.persist(checkpoint)?;
             Ok(())
         })() {
-            self.warn(&error);
+            self.write_failed(&error);
         }
         Ok(saved)
     }
@@ -156,6 +162,12 @@ impl Ledger {
             .parent()
             .filter(|dir| !dir.as_os_str().is_empty())
             .unwrap_or_else(|| std::path::Path::new("."))
+    }
+
+    /// Reports that the ledger or its checkpoint could not be written. The message names the
+    /// file, which the error alone does not.
+    fn write_failed(&self, error: &dyn std::fmt::Display) {
+        journal::write_failed("ledger", &format!("{}: {error}", self.path.display()));
     }
 
     fn warn(&self, error: &io::Error) {

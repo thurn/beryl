@@ -56,6 +56,20 @@ impl Save {
         table: &Table,
         seed: u64,
     ) -> Result<Self, SaveError> {
+        Self::create_file(directory, settings, table, seed).inspect_err(|error| {
+            beryl_session::journal::write_failed(
+                "table",
+                &format!("{}: {error}", directory.display()),
+            );
+        })
+    }
+
+    fn create_file(
+        directory: &Path,
+        settings: HostSettings,
+        table: &Table,
+        seed: u64,
+    ) -> Result<Self, SaveError> {
         fs::create_dir_all(directory)?;
         let metadata = Metadata {
             settings,
@@ -134,6 +148,10 @@ impl Save {
     }
 
     pub(super) fn append(&mut self, entry: &Entry) -> Result<(), SaveError> {
+        self.append_entry(entry).inspect_err(failed)
+    }
+
+    fn append_entry(&mut self, entry: &Entry) -> Result<(), SaveError> {
         let Some(file) = &mut self.file else {
             return Err(io::Error::other("The table save must be reopened.").into());
         };
@@ -154,6 +172,10 @@ impl Save {
     }
 
     pub(super) fn reserve_guest(&mut self, name: &str) -> Result<(), SaveError> {
+        self.reserve_name(name).inspect_err(failed)
+    }
+
+    fn reserve_name(&mut self, name: &str) -> Result<(), SaveError> {
         if self.file.is_none() {
             return Err(io::Error::other("The table save must be reopened.").into());
         }
@@ -166,7 +188,7 @@ impl Save {
         let directory = self
             .path
             .parent()
-            .expect("save is inside the tables directory");
+            .ok_or_else(|| io::Error::other("the table save has no folder"))?;
         let mut staged = tempfile::NamedTempFile::new_in(directory)?;
         serde_json::to_writer(&mut staged, &header)?;
         staged.write_all(b"\n")?;
@@ -212,6 +234,11 @@ impl Save {
             }
         }
     }
+}
+
+/// Reports a failed write of a table save to the journal, as kind `table`.
+fn failed(error: &SaveError) {
+    beryl_session::journal::write_failed("table", error);
 }
 
 pub(super) fn list(directory: &Path) -> Result<Vec<SavedTable>, SaveError> {
@@ -308,6 +335,65 @@ mod tests {
     use beryl_table::{Action, Seat};
 
     use super::*;
+
+    /// Finds the failed write of kind `table` whose error mentions `needle`, which tests
+    /// running meanwhile cannot have produced.
+    fn reported(needle: &str) -> bool {
+        beryl_session::journal::recent(beryl_session::journal::CAPACITY)
+            .iter()
+            .any(|record| {
+                record.source == "write"
+                    && record.data["kind"] == "table"
+                    && record.data["error"]
+                        .as_str()
+                        .is_some_and(|error| error.contains(needle))
+            })
+    }
+
+    #[test]
+    fn a_save_that_cannot_be_created_is_returned_and_reported() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("create-blocked-by-a-file");
+        fs::write(&file, b"not a folder").unwrap();
+        let result = Save::create(
+            &file,
+            HostSettings::new("Host", "invite", "secret"),
+            &Table::new(2),
+            42,
+        );
+        assert!(result.is_err());
+        assert!(reported("create-blocked-by-a-file"));
+    }
+
+    #[test]
+    fn an_entry_that_cannot_be_appended_is_returned_and_reported() {
+        let directory = tempfile::tempdir().unwrap();
+        let table = Table::new(2);
+        let mut log = Log::new(&table);
+        let mut save = Save::create(
+            directory.path(),
+            HostSettings::new("Host", "invite", "secret-append"),
+            &table,
+            42,
+        )
+        .unwrap();
+        // A save whose file could not be repaired after an earlier failure has none open.
+        save.file = None;
+        let mut table = table;
+        let entry = log
+            .apply(
+                &mut table,
+                Seat(0),
+                &Action::Life {
+                    seat: Seat(0),
+                    adjustment: Adjustment::Add(1),
+                },
+                &mut Chance::fresh(42),
+            )
+            .unwrap();
+        assert!(save.append(entry).is_err());
+        assert!(reported("must be reopened"));
+    }
 
     #[test]
     fn failed_guest_reservation_preserves_the_log_and_allows_retry() {

@@ -11,6 +11,15 @@ use std::time::Instant;
 
 use super::*;
 
+#[test]
+fn a_cache_path_without_a_folder_is_an_error_not_a_panic() {
+    assert!(download::write_atomically(Path::new(""), b"x").is_err());
+    let file = std::env::temp_dir().join(format!("beryl-art-{}", std::process::id()));
+    std::fs::write(&file, b"not a folder").unwrap();
+    assert!(download::write_atomically(&file.join("image.jpg"), b"x").is_err());
+    let _ = std::fs::remove_file(&file);
+}
+
 const ID: &str = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const OTHER: &str = "1a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 
