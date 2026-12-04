@@ -1531,16 +1531,16 @@ recordings do not show them.
   ability chose names one of them as the card does, as Arena does: "Search for
   {what}.", "Search your library for {what}?", where {what} reads, for example,
   an artifact card with mana value 1 or less, or, with X announced, a green
-  creature card with mana value 3 or less for a card that reads "mana value X or
-  less". Otherwise Beryl says what Arena says of any card, or the same sentence
-  less the card's part: "Choose a target.", "Search for a card.", "Search your
-  library?", "Exile a card.", "Exile {most:words} cards.", "Distribute damage.",
-  "Distribute counters.", "Choose One" over a card chosen for an effect, and an
-  optional effect under its asker's name ("{source}", or "Take Action?" with
-  none). Braces are the table's holes. Arena names the card's own: Target a
-  creature., Search for a basic land card., Exile a blue card., Draw a card?
-  (0VsYGs88NXA 25:33.5, I3Te0m1bBFw 36:34.0, TbrYIs2juCw 32:00.5, XYkigNjhINU
-  1:17:11.0, Qrd11-wXZrk 20:44.5).
+  creature card with mana value 3 or less for a card whose filter says mana
+  value X or less. Otherwise Beryl says what Arena says of any card, or the same
+  sentence less the card's part: "Choose a target.", "Search for a card.",
+  "Search your library?", "Exile a card.", "Exile {most:words} cards.",
+  "Distribute damage.", "Distribute counters.", "Choose One" over a card chosen
+  for an effect, and an optional effect under its asker's name ("{source}", or
+  "Take Action?" with none). Braces are the table's holes. Arena names the
+  card's own: Target a creature., Search for a basic land card., Exile a blue
+  card., Draw a card? (0VsYGs88NXA 25:33.5, I3Te0m1bBFw 36:34.0, TbrYIs2juCw
+  32:00.5, XYkigNjhINU 1:17:11.0, Qrd11-wXZrk 20:44.5).
 - **Your own batch of cards discarded at random.** Your cards fly face up from
   your hand to your graveyard at the same interval as the opponent's random
   discard.
