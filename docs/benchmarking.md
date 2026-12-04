@@ -238,7 +238,10 @@ it is in play. The present-cost gate measures what it costs while one is:
   under the same indices, with the capabilities
   (`beryl_engine::table::Capability`) the game would have if no card of the
   family, no stand-in and no token that only they make were in it
-  (`GameTable::without_capabilities_of`). The engine switches a path on for
+  (`GameTable::without_capabilities_of`). A stand-in, or a token only they make,
+  that has a mana or modal ability keeps its capabilities: the control can
+  still use that ability (the control state keeps the tokens already on the
+  battlefield), and the engine needs the capability that selects its path. The engine switches a path on for
   every game whose cards could use it, such as banding's attack options or the
   turn plan, so a control on the present table would pay for every path the
   family switches on. A stand-in counts as out because it keeps its card's spell

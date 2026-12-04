@@ -25,7 +25,7 @@
 //! The control runs on a table of its own ([`control_table`]): the same cards under the same
 //! indices, with the capabilities ([`beryl_engine::table::Capability`]) the game would have if
 //! no card of the family, no stand-in and no token only they make were in it, except that
-//! stand-ins with complex mana abilities retain their capabilities. The engine
+//! stand-ins and tokens with mana or modal abilities retain their capabilities. The engine
 //! switches a path on for every game whose cards can use it (banding's combat, a turn plan, a
 //! split card's characteristics), so a control on the present table would pay for every path
 //! the family switches on, and the ratio would see only what its permanents' abilities do.
@@ -286,27 +286,36 @@ impl InTable {
 /// The control's table: `t` with the capabilities it would have if the cards of `family`,
 /// their stand-ins and every token or emblem that only they make were in no deck. A stand-in
 /// normally counts as out because it keeps its card's spell and activated abilities (Time
-/// Stop's stand-in still ends the turn). A stand-in with a complex mana ability stays in the
-/// capability scan because the control can still activate that ability.
+/// Stop's stand-in still ends the turn).
+///
+/// A stand-in or token that has a mana ability or a modal ability stays in the capability scan,
+/// because the control can still use that ability and the engine needs the capability that
+/// selects its path. A token stays because the control state turns only cards into stand-ins,
+/// so a token the family made before the position is still on the battlefield. Without the
+/// capability the engine's checks disagree with each other: an Eldrazi Spawn that Malevolent
+/// Rumble made sacrifices itself for mana without {T}, which the mana solver plans only under
+/// `Capability::SacrificeAlternative`, and Eldrazi Temple's stand-in makes mana that can be
+/// spent only on colorless Eldrazi spells, so casting a spell with it offers the spell and then
+/// finds no X it can pay. A plain mana ability selects no path, so keeping its card costs the
+/// control nothing.
 pub fn control_table(t: &GameTable, family: &InTable) -> GameTable {
-    // A stand-in keeps its mana and spell abilities. A complex mana ability or a modal spell
-    // still needs the capability that selects its path, even after its original card has been
-    // removed.
+    let needs_capability = |card: CardIx| {
+        t.def(card).faces.iter().any(|face| {
+            face.abilities
+                .iter()
+                .any(|ability| ability.kind() == AbilityKind::Mana || ability.modes().is_some())
+        })
+    };
     let mut without: Vec<CardIx> = family
         .pairs
         .iter()
         .flat_map(|&(card, stand_in)| {
-            let needs_capability = t.def(stand_in).faces.iter().any(|face| {
-                face.abilities.iter().any(|ability| {
-                    (ability.kind() == AbilityKind::Mana
-                        && (beryl_engine::table::is_priced(ability)
-                            || ability.produces() == beryl_engine::card::ManaSet::NONE))
-                        || ability.modes().is_some()
-                })
-            });
-            [Some(card), (!needs_capability).then_some(stand_in)]
-                .into_iter()
-                .flatten()
+            [
+                Some(card),
+                (!needs_capability(stand_in)).then_some(stand_in),
+            ]
+            .into_iter()
+            .flatten()
         })
         .collect();
     let made_by = |cards: &mut dyn Iterator<Item = CardIx>| {
@@ -319,7 +328,11 @@ pub fn control_table(t: &GameTable, family: &InTable) -> GameTable {
     };
     let only_theirs = made_by(&mut without.iter().copied());
     let others = made_by(&mut t.indices::<CardIx>().filter(|c| !without.contains(c)));
-    without.extend(only_theirs.into_iter().filter(|c| !others.contains(c)));
+    without.extend(
+        only_theirs
+            .into_iter()
+            .filter(|&c| !others.contains(&c) && !needs_capability(c)),
+    );
     t.without_capabilities_of(&without)
 }
 
