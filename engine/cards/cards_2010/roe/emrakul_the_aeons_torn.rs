@@ -204,5 +204,52 @@ pub mod scenarios {
                 Resolve,
                 ME.controls(EMRAKUL, 1),
             ]),
+        // Protection from spells that are one or more colors: P0's white sorcery, which targets
+        // a creature, can only be aimed at P1's other creature, and Emrakul stays.
+        Scenario::new("A colored spell can't target Emrakul")
+            .battlefield(P0, &[Card::Plains])
+            .hand(P0, &[Prop::Sorcery])
+            .battlefield(P1, &[EMRAKUL, Prop::Vanilla])
+            .actions(&[
+                ME.casts(Prop::Sorcery),
+                Resolve,
+                THEM.controls(EMRAKUL, 1),
+                THEM.has(Zone::Library, Prop::Vanilla, 1),
+            ]),
+        // A colorless spell isn't a colored spell, so it may target Emrakul.
+        Scenario::new("A colorless spell can target Emrakul")
+            .interaction(&[Card::SpatialContortion, Card::AncientTomb])
+            .battlefield(P0, &[Card::AncientTomb])
+            .hand(P0, &[Card::SpatialContortion])
+            .battlefield(P1, &[EMRAKUL])
+            .actions(&[
+                ME.casts(Card::SpatialContortion),
+                Resolve,
+                THEM.pt(EMRAKUL, 18, 12),
+            ]),
+        // The protection is from spells only: a colored permanent's triggered ability may
+        // target Emrakul.
+        Scenario::new("A colored permanent's triggered ability can target Emrakul")
+            .interaction(&[Card::OrcishBowmasters])
+            .battlefield(P0, &[Card::Swamp, Card::Swamp])
+            .hand(P0, &[Card::OrcishBowmasters])
+            .battlefield(P1, &[EMRAKUL])
+            .actions(&[
+                ME.casts(Card::OrcishBowmasters),
+                Resolve,
+                ME.targets(EMRAKUL),
+                Resolve,
+                THEM.controls(EMRAKUL, 1),
+            ]),
+        // A colored permanent's activated ability may target Emrakul too.
+        Scenario::new("A colored permanent's activated ability can target Emrakul")
+            .interaction(&[Card::MotherOfRunes])
+            .battlefield(P0, &[Card::MotherOfRunes, EMRAKUL])
+            .actions(&[
+                ME.activates(Card::MotherOfRunes, 0),
+                ME.targets(EMRAKUL),
+                ME.chooses_color(Colors::RED),
+                ME.tapped(Card::MotherOfRunes, 1),
+            ]),
     ];
 }
