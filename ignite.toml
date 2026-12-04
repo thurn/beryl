@@ -249,6 +249,47 @@ machine = "jarvis"
 command = ["just", "ios-device", "--user-asked", "--live", "--ipad"]
 steps = ["Building", "Installing", "Launching"]
 
+# The release schedule. Each platform's nightly release builds the newest `master` on a machine
+# of that platform (jarvis is the Mac, cygnus is the Windows machine) at 01:30 in the hub's local
+# time, so it runs after the day's landings and uses the machine while nobody works on it. The
+# time is unverified against the owner's timezone. `class = "batch"` keeps the build from taking
+# cores granted to other work, and the 8-hour limit covers a cold build. `promote` runs every 30
+# minutes: it publishes to the public channel the canary version that has been on canary for
+# twelve hours, when no hold is set and Sentry reports no crash, so it does nothing most runs.
+# The commands use the form of the Python checks in `ignite/checks/python.toml`, which runs the
+# same on Windows, and `beryl_tools.cli` runs `by` when run as a module. Each entry is also a
+# button in the settings menu, and a press runs the same command as the schedule.
+[[actions.run]]
+id = "nightly-macos"
+label = "Nightly release (macOS)"
+machine = "jarvis"
+at = "01:30"
+ref = "master"
+class = "batch"
+limit_minutes = 480
+command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "beryl_tools.cli", "publish", "nightly"]
+steps = ["Candidate", "Building", "Signing", "Uploading", "Publishing"]
+
+[[actions.run]]
+id = "nightly-windows"
+label = "Nightly release (Windows)"
+machine = "cygnus"
+at = "01:30"
+ref = "master"
+class = "batch"
+limit_minutes = 480
+command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "beryl_tools.cli", "publish", "nightly"]
+steps = ["Candidate", "Building", "Signing", "Uploading", "Publishing"]
+
+[[actions.run]]
+id = "promote"
+label = "Promote canary"
+machine = "jarvis"
+every_minutes = 30
+ref = "master"
+limit_minutes = 20
+command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "beryl_tools.cli", "publish", "promote", "--due"]
+
 # The landing gate (docs/ignite.md, "Where regression checks run"). The threshold is from
 # `ignite gate replay` over the 14 days of history before 2026-11-18: it kept 6066 of the 6383
 # catches in that history. `seconds` is the first budget: seconds of running checks chosen by
