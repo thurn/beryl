@@ -17,7 +17,9 @@
 //!   press, else the orange button (`features::keys::PROMPT_BAR`). On a card that a split
 //!   prompt lets the player carry between its piles, Confirm picks the card up instead; while
 //!   it is held, the moves go among the places it can be dropped and Confirm drops it
-//!   (`crate::client::pickup`).
+//!   (`crate::client::pickup`). A card of an order tray and an item of an order prompt's row
+//!   are picked up the same way, and left and right move them one place along the row
+//!   (`crate::client::item_pickup`).
 //! - Primary (Space) always presses the orange button, whatever is focused.
 //! - Cancel (Escape) closes what is open, in this order: an object picked up by a press goes
 //!   back, the text field being edited (which takes every other key) is left, the enlarged
@@ -214,7 +216,7 @@ impl Client {
                 }
                 let focus = self.focus().filter(|_| self.focus_shown())?;
                 if focus.place == Place::Layer {
-                    return None;
+                    return self.pick_up_item(focus.id).then_some(KeyResponse::Handled);
                 }
                 if !self.pick_up(focus.press) {
                     self.confirm();

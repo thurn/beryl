@@ -28,7 +28,12 @@ impl Client {
         self.routes.auto_tap = None;
         match std::mem::take(&mut self.routes.control) {
             Control::Order(carry) if carry.lifted => self.put_item_down(),
-            Control::Held(_) => self.release_card_motion(None),
+            Control::Held(pickup) => {
+                if pickup.in_row() {
+                    self.preview_order(None);
+                }
+                self.release_card_motion(None);
+            }
             Control::Card(_, arrange) => {
                 if arrange.is_some() && self.show.pointer().held().is_some() {
                     self.preview_order(None);

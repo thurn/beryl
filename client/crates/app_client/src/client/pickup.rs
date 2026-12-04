@@ -9,10 +9,16 @@
 //! pointer release uses (`Client::drop_held`), and Cancel puts it back. If the prompt changes
 //! while a card is held, the card goes back, as it does for a drag.
 //!
+//! The cards of an order tray, a prompt with one pile in which the player puts cards in order,
+//! as for the top or bottom of a library (`Client::order_version`), are reordered rather than
+//! carried. Confirm picks one up, left and right move it one place along the row while its
+//! neighbours make room with the sort motion a drag shows (`Client::preview_order`), and
+//! Confirm sets it there with the `Click::Drop` that a drag let go there sends
+//! (`Client::drop_in_order`). Order prompts' items are picked up in `super::item_pickup`.
+//!
 //! Two drags are left to Confirm's click. A hand card that a drag would carry above the fan is
 //! played by Confirm as a click on it. A card on the manual table keeps Confirm's click, which
 //! taps, plays or resolves it; the manual table's own commands move cards between zones.
-//! Reordering the cards of one pile (`Client::order_version`) is not done here.
 
 use app_screens::screens::Screen;
 use beryl_protocol::DecisionId;
@@ -36,6 +42,16 @@ pub(super) struct Pickup {
     at: Vec2,
     /// The box of the tray it is over, from which a move goes to another.
     over: usize,
+    /// For a card of an order tray, its place in the row and the place it has been moved to,
+    /// each counted from the first.
+    row: Option<(usize, usize)>,
+}
+
+impl Pickup {
+    /// Whether the card is being reordered within an order tray's row.
+    pub(super) fn in_row(&self) -> bool {
+        self.row.is_some()
+    }
 }
 
 impl Client {
@@ -49,11 +65,11 @@ impl Client {
 
     /// Where the card picked up by Confirm is held, if one is.
     pub(super) fn pickup_point(&self) -> Option<Vec2> {
-        self.pickup().map(|pickup| pickup.at)
+        (self.pickup().map(|pickup| pickup.at)).or_else(|| self.item_point())
     }
 
     /// The open prompt's decision and revision.
-    fn prompt_version(&self) -> Option<(DecisionId, u32)> {
+    pub(super) fn prompt_version(&self) -> Option<(DecisionId, u32)> {
         let prompt = self.features.prompts.answerable_prompt()?;
         Some((self.features.prompts.decision()?, prompt.revision))
     }
@@ -75,10 +91,11 @@ impl Client {
         else {
             return false;
         };
-        if !self.show.table().in_tray(slot)
-            || self.order_version().is_some()
-            || !self.holdable(slot, place)
-        {
+        if !self.show.table().in_tray(slot) || !self.holdable(slot, place) {
+            return false;
+        }
+        let row = (self.arrange_from(slot)).map(|arrange| (arrange.from, arrange.from));
+        if row.is_none() && self.order_version().is_some() {
             return false;
         }
         let (Some(version), Some(over)) = (
@@ -93,6 +110,7 @@ impl Client {
             version,
             at,
             over,
+            row,
         });
         self.carry_to(slot, at);
         true
@@ -104,8 +122,25 @@ impl Client {
     /// is picked up, so that the move goes nowhere else.
     pub(super) fn move_held(&mut self, direction: Direction) -> bool {
         let Some(mut pickup) = self.pickup() else {
-            return false;
+            return self.move_item_by_key(direction);
         };
+        if let Some((from, to)) = pickup.row {
+            let next = match direction {
+                Direction::Left => to.checked_sub(1),
+                Direction::Right => to.checked_add(1),
+                Direction::Up | Direction::Down => None,
+            };
+            if let Some((to, at)) =
+                next.and_then(|to| Some((to, self.show.table().tray_order_point(to)?)))
+            {
+                pickup.row = Some((from, to));
+                pickup.at = at;
+                self.routes.control = Control::Held(pickup);
+                self.carry_to(pickup.slot, at);
+                self.preview_order(Some((from, to)));
+            }
+            return true;
+        }
         let unit = match direction {
             Direction::Up => Vec2::NEG_Y,
             Direction::Down => Vec2::Y,
@@ -134,11 +169,15 @@ impl Client {
     /// there does. Returns whether a card was picked up.
     pub(super) fn put_down(&mut self) -> bool {
         let Some(pickup) = self.pickup() else {
-            return false;
+            return self.set_item_down();
         };
         self.routes.control = Control::None;
         self.release_card_motion(Some(pickup.at));
-        self.drop_held(pickup.slot, pickup.at);
+        if let Some((from, to)) = pickup.row {
+            self.drop_in_order(pickup.slot, from, to);
+        } else {
+            self.drop_held(pickup.slot, pickup.at);
+        }
         self.wake = Wake::Now;
         true
     }
@@ -147,29 +186,34 @@ impl Client {
     /// whether a card was picked up.
     pub(super) fn put_back(&mut self) -> bool {
         if self.pickup().is_none() {
-            return false;
+            return self.put_item_back();
         }
         self.end_control();
         self.wake = Wake::Now;
         true
     }
 
-    /// Puts back a card picked up in a prompt that has since changed, before a frame is drawn.
+    /// Puts back a card or order item picked up in a prompt that has since changed, before a
+    /// frame is drawn.
     pub(super) fn settle_pickup(&mut self) {
         if let Some(pickup) = self.pickup()
             && self.prompt_version() != Some(pickup.version)
         {
             self.put_back();
         }
+        self.settle_item();
     }
 
-    /// Draws the card in `slot` carried at `at`, as a drag does on each move.
+    /// Draws the card in `slot` carried at `at`, as a drag does on each move. A drag within an
+    /// order tray's row leaves the prompt's view alone, and so does this.
     fn carry_to(&mut self, slot: usize, at: Vec2) {
         let table_now = self.features.bug().table_time(self.now);
         self.show.carry_card(slot, at, table_now);
         self.routes.scrolling.cancel();
         self.layer.point_at(None, None);
-        self.sync_prompt_carry();
+        if !self.pickup().is_some_and(|pickup| pickup.in_row()) {
+            self.sync_prompt_carry();
+        }
         self.wake = Wake::Now;
     }
 

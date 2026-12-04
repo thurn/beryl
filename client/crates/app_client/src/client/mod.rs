@@ -44,6 +44,7 @@ mod actions;
 mod analytics;
 mod input;
 mod inspect;
+mod item_pickup;
 mod lobby;
 mod manual;
 mod manual_overlays;

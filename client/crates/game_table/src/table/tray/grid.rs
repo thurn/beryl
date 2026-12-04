@@ -92,6 +92,19 @@ impl Table {
             .map(|(index, _)| index)
     }
 
+    /// Where the order tray's resting slot `index` is centred: the point that
+    /// `tray_order_slot` takes back to `index`, at which a card moved by keys is held.
+    #[must_use]
+    pub fn tray_order_point(&self, index: usize) -> Option<Vec2> {
+        let grid = self.tray.arrangement.grids.first()?;
+        let &(_, pose) = self.tray.poses.get(grid.cards.clone())?.get(index)?;
+        let area = self.grid_box(grid.view.pose(self.camera(), pose));
+        Some(Vec2::new(
+            area.x + area.width / 2.0,
+            area.y + area.height / 2.0,
+        ))
+    }
+
     /// The grid containing this card in the tray.
     #[must_use]
     pub fn tray_grid_index(&self, slot: usize) -> Option<usize> {

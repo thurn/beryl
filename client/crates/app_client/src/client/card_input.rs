@@ -32,8 +32,16 @@ pub(super) enum Hold {
 
 #[derive(Clone, Copy)]
 pub(super) struct Arrange {
-    version: (DecisionId, u32),
-    from: usize,
+    pub(super) version: (DecisionId, u32),
+    /// The card's place in the row, from the first.
+    pub(super) from: usize,
+}
+
+/// The `at` of a `Click::Drop` that moves an item from place `from` of a row to place `to`.
+/// The protocol counts slots before taking the moving item out of the row, so a move to a
+/// later place is a drop before the item after it.
+pub(super) fn drop_slot(from: usize, to: usize) -> usize {
+    to + usize::from(to > from)
 }
 
 impl Client {
@@ -127,7 +135,7 @@ impl Client {
         Some((self.features.prompts.decision()?, prompt.revision))
     }
 
-    fn arrange_from(&self, slot: usize) -> Option<Arrange> {
+    pub(super) fn arrange_from(&self, slot: usize) -> Option<Arrange> {
         let cards = prompts::ordered_cards(self.features.prompts.answerable_prompt()?)?;
         let from = cards.iter().position(|card| usize::from(card.0) == slot)?;
         Some(Arrange {
@@ -147,10 +155,17 @@ impl Client {
         }
         self.routes.control = Control::None;
         self.release_card_motion(Some(pointer.position));
-        if let Some(to) = target.filter(|&to| to != arrange.from)
-            && let Ok(slot) = u16::try_from(slot)
-            // The protocol counts slots before taking the moving card out of the row.
-            && let Ok(at) = u16::try_from(to + usize::from(to > arrange.from))
+        if let Some(to) = target {
+            self.drop_in_order(slot, arrange.from, to);
+        }
+    }
+
+    /// Sends the drop that moves the card in `slot` from place `from` of the order tray's row
+    /// to place `to`, or nothing when the two are the same.
+    pub(super) fn drop_in_order(&mut self, slot: usize, from: usize, to: usize) {
+        if let Ok(slot) = u16::try_from(slot)
+            && let Ok(at) = u16::try_from(drop_slot(from, to))
+            && to != from
         {
             self.click(Click::Drop {
                 on: Subject::Object {

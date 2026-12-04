@@ -251,9 +251,20 @@ pub fn cell_of(prompt: &PromptView, profile: Profile<'_>, on: Subject) -> Option
         .and_then(|(at, count)| cells(count, (profile.order_tray(), profile.window().size)).nth(at))
 }
 
+/// The cell at `place` of `prompt`'s row, counted from the first to resolve, if the row has
+/// that many items: where an item moved there by keys is drawn.
+#[must_use]
+pub fn cell_at(prompt: &PromptView, profile: Profile<'_>, place: usize) -> Option<Rect> {
+    let ShapeBody::Order { items } = &prompt.body else {
+        return None;
+    };
+    cells(items.len(), (profile.order_tray(), profile.window().size)).nth(place)
+}
+
 /// The place of the item `on` in `prompt`'s row, from the first to resolve, and how many items
 /// the row has.
-fn place_of(prompt: &PromptView, on: Subject) -> Option<(usize, usize)> {
+#[must_use]
+pub fn place_of(prompt: &PromptView, on: Subject) -> Option<(usize, usize)> {
     let ShapeBody::Order { items } = &prompt.body else {
         return None;
     };

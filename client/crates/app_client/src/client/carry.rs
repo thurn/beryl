@@ -5,6 +5,7 @@
 //! begins. Let go, the item is dropped before the item it lands in front of. A press that never
 //! travelled the threshold is a click, which the flat layer presses as usual.
 
+use beryl_protocol::DecisionId;
 use beryl_protocol::prompt::{Click, ShapeBody};
 use beryl_protocol::script::Subject;
 use glam::Vec2;
@@ -12,7 +13,7 @@ use glam::Vec2;
 use super::Client;
 use super::input::{Control, ScenePoint};
 use game_hud::prompts::order;
-use kit_ui::element::floats;
+use kit_ui::element::{Action, floats};
 use kit_ui::input::{Button, PointerPhase};
 use kit_ui::layout::FloatLook;
 
@@ -21,8 +22,20 @@ use kit_ui::layout::FloatLook;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Carry {
     pub(super) on: Subject,
-    start: Vec2,
+    pub(super) start: Vec2,
     pub(super) lifted: bool,
+    /// Where Confirm's pick-up has moved the item, when keys carry it rather than a pointer
+    /// (`super::item_pickup`).
+    pub(super) keyed: Option<Keyed>,
+}
+
+/// An order item picked up by Confirm: the place in the row, counted from the first to
+/// resolve, that the move keys have taken it to, and the decision and revision of the prompt
+/// it was picked up in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Keyed {
+    pub(super) place: usize,
+    pub(super) version: (DecisionId, u32),
 }
 
 impl Client {
@@ -47,6 +60,7 @@ impl Client {
                         on,
                         start: pointer.position,
                         lifted: false,
+                        keyed: None,
                     };
                     self.routes.control = Control::Order(carry);
                 }
@@ -103,7 +117,7 @@ impl Client {
     /// takes presses. A reply or a view that arrives while the item is carried may replace the
     /// prompt; a drop is then not sent, as the web's `OrderRow` takes no carry while a move is
     /// being sent, and the prompt the session opens next is the one to answer.
-    fn still_ordering(&self, carry: Carry) -> bool {
+    pub(super) fn still_ordering(&self, carry: Carry) -> bool {
         (self.features.prompts.current())
             .filter(|_| self.features.layer_open)
             .is_some_and(|prompt| {
@@ -121,13 +135,7 @@ impl Client {
         if !matches!(prompt.body, ShapeBody::Order { .. }) {
             return None;
         }
-        match order::click(point.action()?)? {
-            Click::Drop {
-                on: on @ Subject::Ability { .. },
-                ..
-            } => Some(*on),
-            _ => None,
-        }
+        item_of(point.action()?)
     }
 
     /// Shows the cards Auto Pay would tap while its button is under the pointer.
@@ -149,7 +157,7 @@ impl Client {
 
     /// Takes the item `carry` names out of the row and shows it as the carried float, which
     /// stops the press under it from clicking it.
-    fn lift_item(&mut self, carry: Carry) {
+    pub(super) fn lift_item(&mut self, carry: Carry) {
         self.routes.control = Control::Order(Carry {
             lifted: true,
             ..carry
@@ -186,5 +194,16 @@ impl Client {
     pub(super) fn put_item_down(&mut self) {
         self.layer.float(floats::CARRIED_ITEM, None);
         self.show_screen();
+    }
+}
+
+/// The order item that a press on `action` would put first, if `action` is an order item's.
+pub(super) fn item_of(action: &Action) -> Option<Subject> {
+    match order::click(action)? {
+        Click::Drop {
+            on: on @ Subject::Ability { .. },
+            ..
+        } => Some(*on),
+        _ => None,
     }
 }

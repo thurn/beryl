@@ -3,7 +3,7 @@
 mod view;
 
 use super::{Shown, Steps};
-pub use view::{carried_item, cell_of, slot_at};
+pub use view::{carried_item, cell_at, cell_of, place_of, slot_at};
 
 /// The marks and arrows the client draws itself for an order: none, since a waiting trigger is
 /// not on the table and the session marks nothing.

@@ -22,7 +22,7 @@ const MAGICAL_HACK: u16 = 46;
 const METAMORPHOSE: u16 = 48;
 const MEMORY_LAPSE: u16 = 274;
 
-fn captured_order() -> (Client, DecisionId, PromptView) {
+pub(super) fn captured_order() -> (Client, DecisionId, PromptView) {
     let stories = app_client::stories::embedded();
     let source = stories
         .iter()
@@ -81,7 +81,7 @@ impl TrayCoordinates {
     }
 }
 
-fn card_index(frame: &Frame, id: u16) -> usize {
+pub(super) fn card_index(frame: &Frame, id: u16) -> usize {
     frame
         .resolved
         .iter()
