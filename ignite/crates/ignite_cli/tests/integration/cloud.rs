@@ -254,7 +254,12 @@ impl Container {
         (status, format!("{out}{err}"))
     }
 
+    /// Standard output goes to a file, not a pipe: on Linux a cloud session refuses a long verb
+    /// whose output is a pipe, as it would be under `| tail`, so a test that captured it through
+    /// a pipe failed there while passing on macOS.
     fn ignite_split(&self, args: &[&str]) -> (Option<i32>, String, String) {
+        let out_path = self.checkout.with_extension("stdout");
+        let out_file = std::fs::File::create(&out_path).unwrap();
         let output = Command::new(env!("CARGO_BIN_EXE_ignite"))
             .args(args)
             .current_dir(&self.checkout)
@@ -264,11 +269,13 @@ impl Container {
             .env_remove("CLAUDE_CODE_HOST_SESSION_ID")
             .env_remove("CODEX_THREAD_ID")
             .env_remove("CLAUDE_CODE_SESSION_ID")
+            .stdout(out_file)
             .output()
             .unwrap();
+        let stdout = std::fs::read(&out_path).unwrap_or_default();
         (
             output.status.code(),
-            String::from_utf8_lossy(&output.stdout).into_owned(),
+            String::from_utf8_lossy(&stdout).into_owned(),
             String::from_utf8_lossy(&output.stderr).into_owned(),
         )
     }
