@@ -262,9 +262,9 @@ decision, and says so in the ticket.
 - **Copies on demand.** A scheduled ticket with no interval, and a command that
   files one copy of it now. Worth building when rounds filed as ordinary tickets
   go wrong because their workers misread which ticket's notes to rewrite.
-- **More ledger parts.** Parts of `ignite ledger` for epics' projected
-  finishes, machine and provider capacity, and gate cost against repair cost.
-  Worth building when rounds spend their time writing queries for them.
+- **More ledger parts.** Parts of `ignite ledger` for epics' projected finishes,
+  machine and provider capacity, and gate cost against repair cost. Worth
+  building when rounds spend their time writing queries for them.
 
 ## Left out
 
