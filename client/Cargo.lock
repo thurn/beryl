@@ -609,6 +609,8 @@ dependencies = [
  "beryl_messages",
  "beryl_protocol",
  "beryl_test_files",
+ "beryl_words",
+ "fluent-syntax",
  "game_hud",
  "game_play",
  "game_probe",

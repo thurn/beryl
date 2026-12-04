@@ -15,6 +15,7 @@ mod map;
 mod moment;
 pub mod options;
 mod records;
+mod relabel;
 mod story;
 mod test;
 mod timeline;
@@ -453,6 +454,28 @@ const COMMANDS: &[Command] = &[
         },
         own: &[("--only <recording>", "only that recording, from both seats")],
         run: timeline::export,
+    },
+    Command {
+        name: "relabel",
+        summary: "rewrite the English that stories and fixture files recorded as message ids",
+        argument: " <file>...",
+        examples: [
+            (
+                "just client relabel client/crates/app_client/stories/*.story",
+                "rewrite these stories in place",
+            ),
+            (
+                "just client relabel --dry-run client/crates/beryl_host/tests/fixtures/cycling-plate.json",
+                "report what would change and write nothing",
+            ),
+        ],
+        spec: Spec {
+            recording: false,
+            values: &[],
+            switches: &[relabel::DRY_RUN],
+        },
+        own: &[(relabel::DRY_RUN, "write nothing, only report")],
+        run: relabel::run,
     },
 ];
 
