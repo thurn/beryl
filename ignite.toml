@@ -472,7 +472,6 @@ skips.client-corpus = "its Linux results are deferred, and in a 4-core container
 skips.client-gate = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
 skips.native-app = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's build takes 20 minutes and 14 GB beside the engine's 17 GB"
 skips.native-android = "its Linux results are deferred, and a container has no Android SDK or NDK, whose `just mobile-setup` download is several GB"
-skips.counts = "its Linux results are deferred, and the container declares no `bench-vm` resource to serialize its counts; a cloud worker whose ticket touches the benchmarks runs `just count-gate` itself"
 # `arena` through the `video` delegate below: a fleet machine with the recordings runs `just video`
 # for the session. Every fleet machine has them (jarvis, multivac and cygnus), so none lists
 # `arena` in `lacks`.

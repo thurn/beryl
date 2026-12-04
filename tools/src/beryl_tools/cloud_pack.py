@@ -18,6 +18,13 @@ systemd timer that `install` sets up (`tools/cloud/cloud-pack.timer`) can run it
 minutes. The timer runs this file from that clone, never from a working checkout, so no step
 depends on what `master` or any checkout holds. It needs only the standard library.
 
+The pack also holds the count gate's build (`count-gate/`), so that a container's landing runs
+the `counts` checks without compiling. A cold build of the gate's benchmarks took 7 minutes on
+cygnus on 2026-12-03, and a container has 4 cores to cygnus's 20 threads.
+`cloud-pack.json` says where a container puts it (`$HOME/targets/count-gate`, where
+`bench.count_script` builds) and which owner stamp to write there, so that the gate's script
+does not run `cargo clean` on it.
+
 It also builds the release `ignite` of the green commit and uploads it as
 `ignite-linux-<commit>.tar.zst`, which `tools/cloud/setup.sh` downloads instead of building.
 Every build runs as `ignite run --class batch`, so the daemon accounts for its cores.
@@ -49,12 +56,13 @@ TARGETS: tuple[str, ...] = ("engine/target", "ignite/target")
 # the pack. `ignite/target` is not packed: a change to Ignite needs the `fleet` capability, which
 # the cloud does not offer, so no cloud worker builds Ignite's tests.
 PACKED: str = "engine/target"
-# When the packed folder holds this many times its size after its last clean build, `build`
-# empties it and builds from cold. Cargo never deletes the units of earlier commits, so without
+# When the packed folders hold this many times their size after their last clean build, `build`
+# empties them and builds from cold. Cargo never deletes the units of earlier commits, so without
 # this the pack grew from 3,395 MiB to 4,088 MiB in two hours on 2026-12-03 and passed the hub's
 # artifact budget. The hub keeps two packs (`[hub] artifact_keep`) beside about 1,900 MiB of
 # oracle builds in a 10,240 MiB budget, so a pack must stay under about 4,100 MiB. A clean pack
-# built with `CARGO_ENV` was about 2,100 MiB at zstd level 3, so at this limit two packs fit.
+# built with `CARGO_ENV` was about 2,100 MiB at zstd level 3, and the count gate's build adds
+# about 376 MiB, so at this limit two packs fit.
 # The 4,814 MiB pack that was refused on 2026-12-03 had been built without `CARGO_ENV` (see
 # `batch`), with full debug info.
 GROWTH_LIMIT: float = 1.5
@@ -78,6 +86,26 @@ CARGO_ENV: dict[str, str] = {
     "CARGO_PROFILE_TEST_BUILD_OVERRIDE_DEBUG": "line-tables-only",
 }
 UNITS: tuple[str, ...] = ("cloud-pack.service", "cloud-pack.timer")
+# The count gate's build: its folder in the pack, and where it is built on cygnus. That is not
+# `$HOME/targets/count-gate`, where cygnus's own count gate builds: the gate stamps that folder
+# with the checkout that last used it and runs `cargo clean` on it for any other, so the two
+# would empty each other's build. The unpacking side rewrites this folder's path to the
+# container's.
+GATE_PACKED: str = "count-gate"
+GATE_TARGET: Path = CLONE.parent / GATE_PACKED
+# Where a container's count gate builds, relative to the home directory, and the owner stamp in
+# it whose content must be the container's checkout (`bench.VM_TARGETS`, `bench.GATE_NAME` and
+# `bench.VM_OWNER` for the `bench` profile; tools/tests/test_cloud_pack.py keeps them the same).
+GATE_HOME: str = "targets/count-gate"
+GATE_STAMP: str = ".beryl-checkout.bench"
+# Prints the count gate's build command (`count_gate.prebuild_command`) of the checkout given.
+# It runs in a separate process because this file runs with the standard library alone, as a
+# script, and cannot import its package.
+GATE_COMMAND: str = (
+    "import json, sys; from pathlib import Path; "
+    "from beryl_tools.count_gate import prebuild_command; "
+    "print(json.dumps(prebuild_command(Path(sys.argv[1]))))"
+)
 
 
 @dataclass(frozen=True)
@@ -338,16 +366,54 @@ def needs_clean(size: int, clean: int | None) -> bool:
     return clean is not None and size > clean * GROWTH_LIMIT
 
 
+def packed_bytes(root: Path) -> int:
+    """The bytes of the packed folders, as [`tree_bytes`] counts them."""
+    return sum(tree_bytes(p) for p in (root / PACKED, GATE_TARGET) if p.exists())
+
+
+def gate_command(root: Path) -> list[str]:
+    """The count gate's build command for the checkout at `root`, from its own code, without
+    the JSON message format the gate reads, which would fill the log."""
+    printed = subprocess.run(
+        [sys.executable, "-c", GATE_COMMAND, str(root)],
+        env={**os.environ, "PYTHONPATH": str(root / "tools/src")},
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return [w for w in json.loads(printed) if not w.startswith("--message-format")]
+
+
+def build_gate(root: Path) -> None:
+    """Builds the count gate's benchmarks into [`GATE_TARGET`] as a container's gate would,
+    and stamps the folder with this checkout, as `bench.count_script` does."""
+    command = gate_command(root)
+    env = {**CARGO_ENV, "CARGO_TARGET_DIR": str(GATE_TARGET)}
+    started = time.monotonic()
+    print(f"cloud-pack: count gate: {shlex.join(command)}", flush=True)
+    run("count gate", batch(command, env), root / "engine")
+    GATE_TARGET.mkdir(parents=True, exist_ok=True)
+    (GATE_TARGET / GATE_STAMP).write_text(f"{root}\n")
+    print(
+        f"cloud-pack: count gate built in {time.monotonic() - started:.0f} s",
+        flush=True,
+    )
+
+
 def run_builds(root: Path) -> None:
     target = root / PACKED
     try:
         clean: int | None = int(CLEAN_SIZE.read_text())
     except (OSError, ValueError):
         clean = None
-    cold = not target.exists() or needs_clean(tree_bytes(target), clean)
+    cold = not target.exists() or needs_clean(packed_bytes(root), clean)
     if cold and target.exists():
-        print(f"cloud-pack: {PACKED} has grown past its limit; building from cold")
+        print(
+            "cloud-pack: the packed folders have grown past their limit; building from cold"
+        )
         shutil.rmtree(target)
+    if cold and GATE_TARGET.exists():
+        shutil.rmtree(GATE_TARGET)
     for build in declared_builds(root):
         started = time.monotonic()
         print(f"cloud-pack: {build.product}: {shlex.join(build.command)}", flush=True)
@@ -356,8 +422,9 @@ def run_builds(root: Path) -> None:
             f"cloud-pack: {build.product} built in {time.monotonic() - started:.0f} s",
             flush=True,
         )
+    build_gate(root)
     if cold:
-        CLEAN_SIZE.write_text(str(tree_bytes(target)))
+        CLEAN_SIZE.write_text(str(packed_bytes(root)))
 
 
 def ignite_name(commit: str) -> str:
@@ -394,6 +461,19 @@ def upload_ignite(root: Path, commit: str) -> int:
         out.unlink(missing_ok=True)
 
 
+def outside() -> dict[str, Any]:
+    """The manifest's entry for the count gate's folder, which a container keeps outside its
+    checkout: the folder in the pack, where it goes relative to the home directory, the path
+    it was built at (which the unpacking side rewrites as it does the checkout's), and the
+    stamps whose content it replaces with the container's checkout."""
+    return {
+        "dir": GATE_PACKED,
+        "home": GATE_HOME,
+        "built_at": str(GATE_TARGET),
+        "stamps": [GATE_STAMP],
+    }
+
+
 def write_manifest(root: Path, commit: str) -> None:
     rustc = subprocess.run(
         ["rustc", "-V"], cwd=root / "engine", capture_output=True, text=True, check=True
@@ -406,15 +486,17 @@ def write_manifest(root: Path, commit: str) -> None:
         "cargo_home": cargo_home,
         "rustc": rustc,
         "times": times(root),
+        "outside": [outside()],
     }
     (root / MANIFEST).write_text(json.dumps(manifest))
 
 
 def pack(root: Path, out: Path) -> None:
-    """Packs the engine's target folder, without `incremental/` directories, and the
-    manifest."""
+    """Packs the engine's target folder and the count gate's, without `incremental/`
+    directories, and the manifest."""
     command = ["tar", "--use-compress-program", ZSTD, "-cf", str(out)]
     command += ["--exclude=incremental", "-C", str(root), MANIFEST, PACKED]
+    command += ["-C", str(GATE_TARGET.parent), GATE_PACKED]
     run("packing", command, root)
 
 

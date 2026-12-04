@@ -74,6 +74,9 @@
       "data/ui-conventions.json",
       "docs/ui-conventions.md"
     ],
+    "tools/src/beryl_tools/count_gate.py": [
+      "engine/crates/beryl_bench/count-gate.toml"
+    ],
     "tools/src/beryl_tools/dashboards.py": [
       "data/telemetry/posthog-insights.json"
     ],
@@ -84,9 +87,10 @@
       "tools/src/beryl_tools/disk_usage_apfs.cc"
     ],
     "tools/src/beryl_tools/ignite/client.py": [
+      "client/crates/app_client/Cargo.toml",
       "client/crates/beryl_inspect/Cargo.toml",
       "client/crates/beryl_record/Cargo.toml",
-      "client/crates/app_client/Cargo.toml",
+      "data/pytest-reads.json",
       "engine/cards/cards_1993/Cargo.toml",
       "engine/cards/cards_1994/Cargo.toml",
       "engine/cards/cards_1995/Cargo.toml",
@@ -155,8 +159,7 @@
       "engine/crates/beryl_table_session/Cargo.toml",
       "engine/crates/beryl_threads/Cargo.toml",
       "engine/crates/beryl_words/Cargo.toml",
-      "ignite/checks/client.toml",
-      "data/pytest-reads.json"
+      "ignite/checks/client.toml"
     ],
     "tools/src/beryl_tools/ignite/cygnus_parity.py": [
       "ignite.toml",
@@ -172,6 +175,9 @@
     ],
     "tools/src/beryl_tools/oracle_discovery.py": [
       "data/oracle-candidates.json"
+    ],
+    "tools/src/beryl_tools/oracle_pack.py": [
+      "ignite.toml"
     ],
     "tools/src/beryl_tools/oracle_summary.py": [
       "data/oracle-divergences.json"
@@ -220,8 +226,8 @@
     ],
     "tools/tests/test_bench.py": [
       "engine/crates/beryl_bench/benches/family_counts.rs",
-      "engine/crates/beryl_bench/src/family/list.rs",
-      "engine/crates/beryl_bench/count-gate.toml"
+      "engine/crates/beryl_bench/count-gate.toml",
+      "engine/crates/beryl_bench/src/family/list.rs"
     ],
     "tools/tests/test_card.py": [
       "engine/crates/beryl_card/src/effect/build/zones.rs",
@@ -235,17 +241,14 @@
       "data/card-store.tsv"
     ],
     "tools/tests/test_cli_build.py": [
+      "engine/Cargo.toml",
       "ignite/checks/rust.toml",
-      "justfile",
-      "engine/Cargo.toml"
+      "justfile"
     ],
     "tools/tests/test_client_camera.py": [
       "data/client/profiles/desktop.json"
     ],
     "tools/tests/test_client_new.py": [
-      "data/client/effects/glow.json",
-      "data/client/profiles/landscape.json",
-      "data/ui-conventions.json",
       "client/crates/app_client/src/client/features.rs",
       "client/crates/app_client/src/client/features/prompt.rs",
       "client/crates/app_client/tests/all/main.rs",
@@ -266,6 +269,9 @@
       "client/crates/kit_ui/src/widgets/catalog.rs",
       "client/crates/kit_ui/src/widgets/mod.rs",
       "client/crates/kit_ui/tests/all/main.rs",
+      "data/client/effects/glow.json",
+      "data/client/profiles/landscape.json",
+      "data/ui-conventions.json",
       "engine/crates/beryl_protocol/src/prompt/text.rs",
       "engine/crates/beryl_protocol/src/prompt/view.rs",
       "engine/crates/beryl_protocol/src/script/act.rs",
@@ -278,6 +284,7 @@
       "client/Cargo.toml"
     ],
     "tools/tests/test_cloud_pack.py": [
+      "engine/crates/beryl_bench/count-gate.toml",
       "ignite.toml",
       "tools/cloud/setup.sh"
     ],
@@ -296,9 +303,9 @@
       "tools/tests/fixtures/scenarios-forge.json"
     ],
     "tools/tests/test_ignite_client.py": [
+      "client/crates",
       "ignite.toml",
-      "ignite/checks/client.toml",
-      "client/crates"
+      "ignite/checks/client.toml"
     ],
     "tools/tests/test_ignite_commands.py": [
       "ignite/checks"

@@ -46,11 +46,13 @@ just bench -p beryl_bench --bench example_timing
 
 - `just bench-count [cargo bench flags]` runs the Gungraun benchmarks (default
   `--bench '*_counts'`) in `beryl-bench` under Lima on macOS or WSL on Windows,
-  creating the Linux environment on first use. `just bench --counts` runs the
-  same command. `just bench-count` and `just bench` build `-p beryl_bench`
-  unless the flags name a package: from the whole workspace, Cargo would build
-  in the features other members' tests turn on, such as `coverage`, which no app
-  or search build has.
+  creating the Linux environment on first use, or on a Linux host itself. The
+  benchmarks are built for the generic CPU of their architecture, with no
+  `target-cpu`, so a build from one x86-64 machine runs and counts the same on
+  another. `just bench --counts` runs the same command. `just bench-count` and
+  `just bench` build `-p beryl_bench` unless the flags name a package: from the
+  whole workspace, Cargo would build in the features other members' tests turn
+  on, such as `coverage`, which no app or search build has.
 
 - `just bench [--force] [cargo bench flags] [-- harness flags]` builds, checks
   that the CPU is not slowed (battery, Low Power Mode, throttling), then times
@@ -67,7 +69,8 @@ just bench -p beryl_bench --bench example_timing
   separate trend for each calibration. The file's comments say when a bar may
   rise. `just count-gate --family <name>` gates a family's present cost
   ([The present-cost gate](#the-present-cost-gate)). Ignite runs the family
-  checks against the calibrated ratios on macOS and Windows.
+  checks against the calibrated ratios on macOS and Linux, including in a cloud
+  worker's landing gate.
 
 - A profile can list sharers, `[profile.<verifier>.sharers.<name>]`:
   environments that count exactly what that verifier counts and so judge against
@@ -76,10 +79,13 @@ just bench -p beryl_bench --bench example_timing
   (`dpkg-query` of `libc6`, `valgrind` and `gcc-13`), because a security update
   can change a package without changing its upstream version. Claude Code cloud
   containers are the sharer `cloud` of cygnus's profile: both are Ubuntu 24.04
-  on x86-64, and a container counted cygnus's bar exactly at its recorded
-  revision. A container is named `cloud` when `IGNITE_MACHINE` is
+  on x86-64 with the same packages. Counts on two such machines differ only by a
+  few hundred instructions, which come from the checkout's path and the
+  environment's strings. A container is named `cloud` when `IGNITE_MACHINE` is
   `cloud-<session>` or, run by hand, when `CLAUDE_CODE_REMOTE` is `true`. Its
-  run is one build and one count, against two of each for `--relative`. When
+  run is one count, against two builds and two counts for `--relative`: the
+  cloud pack (`by cloud-pack`) holds the gate's build of a recent green commit,
+  which a container's Ignite daemon unpacks to `$HOME/targets/count-gate`. When
   cygnus's runtime changes, count at its new revision in a container and update
   the sharer's table, or drop it.
 

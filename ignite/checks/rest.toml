@@ -24,11 +24,14 @@
 # The rollout benchmark's instruction count against the bar in
 # engine/crates/beryl_bench/count-gate.toml (that file's comments say when the bar may move), as
 # `counts:rollouts`, and each family's present cost against its ratio there, as
-# `counts:family/<name>` on both platforms. Each verifier uses its own calibrated limits
+# `counts:family/<name>` on each platform. Each verifier uses its own calibrated limits
 # and trend. Missing or incompatible calibration makes the check incomplete.
-# On Linux it counts on the host with no VM. Cygnus judges against the calibration it made in
-# WSL before it moved to Ubuntu, as a sharer with the same package versions (count-gate.toml).
-# Linux is deferred like cygnus's other Linux families, and Windows because no machine runs it.
+# On Linux it counts on the host with no VM, against cygnus's native calibration. A cloud
+# container shares that calibration (count-gate.toml) and runs this family in its landing gate,
+# where `bench-vm`, which a container does not declare, has the scheduler's default capacity of
+# one. The cloud pack holds the gate's build, so a container counts without compiling. Linux is
+# deferred like cygnus's other Linux families until tip rounds on cygnus have passed it, and
+# Windows because no machine runs it.
 [family.counts]
 kind = "regression"
 adapter = "jsonl"

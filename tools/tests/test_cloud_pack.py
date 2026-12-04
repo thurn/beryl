@@ -239,3 +239,42 @@ def test_a_run_that_fails_after_waiting_is_reported(tmp_path: Path) -> None:
         cloud_pack.run("build", ["ignite", "run", "--", "cargo"], tmp_path, env)
     assert "status 2" in failed.value.step
     assert failed.value.output[-1] == "error: it broke"
+
+
+def test_the_count_gate_folder_is_where_a_containers_gate_builds() -> None:
+    """A container's Ignite daemon moves the pack's `count-gate/` to `$HOME/<GATE_HOME>` and
+    writes its checkout into the stamp, which must be the folder and stamp `bench.count_script`
+    uses, or the gate builds elsewhere or runs `cargo clean` on the unpacked build."""
+    from beryl_tools import bench, count_gate
+
+    home = bench.VM_TARGETS.removeprefix("$HOME/")
+    assert cloud_pack.GATE_HOME == f"{home}/{bench.GATE_NAME}"
+    build = count_gate.prebuild_command(REPO)
+    profile = bench.named_profile(build) or "bench"
+    assert cloud_pack.GATE_STAMP == f"{bench.VM_OWNER}.{profile}"
+    assert cloud_pack.outside()["home"] == cloud_pack.GATE_HOME
+    assert cloud_pack.outside()["stamps"] == [cloud_pack.GATE_STAMP]
+
+
+def test_the_count_gate_build_is_the_one_a_landing_runs() -> None:
+    """The pack builds what a run of every `counts` check builds: the rollout, tracked and
+    family benchmarks in one `cargo bench --no-run`, read by the checkout's own code."""
+    from beryl_tools import count_gate
+
+    command = cloud_pack.gate_command(REPO)
+    gate = count_gate.load_families(
+        (REPO / count_gate.GATE_FILE).read_text(encoding="utf-8")
+    )
+    expected = count_gate.parallel_gate_build(
+        count_gate.Gate("rollout_counts::cube_rollout::rollouts::corpus", 0, 0.0),
+        [bar.name for bar in gate],
+    )
+    assert command == [w for w in expected if not w.startswith("--message-format")]
+    assert "--no-run" in command
+    for bench_name in (
+        "rollout_counts",
+        "dandan_counts",
+        "family_counts",
+        "family_steps",
+    ):
+        assert bench_name in command

@@ -170,13 +170,18 @@ ratio = 1.25
 [family.tempo-threats]
 ratio = 1.25
 
-# Cygnus. The rollout bar was measured twice on the recorded revision in WSL.
-[profile.m-1d943bdd]
-revision = "fdeca921562c632c35fba72703aafeb8baf8084e"
+# Cygnus, counting natively on Ubuntu 24.04 with no VM. Two runs at the recorded revision
+# measured 383,468,912 instructions. Until 2026-12 cygnus ran Windows and counted in a WSL guest
+# under the verifier ID m-1d943bdd, whose bar was 436,580,889. Counted natively, that guest's
+# recorded revision (fdeca921) gives 436,580,749: the same tools build the same binary, and the
+# 140 instructions come from the checkout's path and the environment's strings, which the
+# benchmark process reads at startup.
+[profile.m-7502c9a2]
+revision = "d3700cb3ecde5231b6b0b260616b327d4d145508"
 fixture = "wu-control-rollout-and-present-cost/v1"
 
-[profile.m-1d943bdd.runtime]
-backend = "wsl"
+[profile.m-7502c9a2.runtime]
+backend = "native"
 guest = "ubuntu 24.04"
 arch = "x86_64"
 valgrind = "valgrind-3.22.0"
@@ -185,28 +190,24 @@ cc = "13.3.0"
 rustc = "rustc 1.98.1 (48a229cea 2026-09-01)"
 gungraun = "gungraun-runner 0.20.0"
 
-[profile.m-1d943bdd.limits]
-instructions = 436_580_889
+[profile.m-7502c9a2.limits]
+instructions = 383_468_912
 
 # Claude Code cloud containers judge against cygnus's limits (`calibration.CLOUD`). Their image
-# is the same Ubuntu 24.04 on x86-64 as cygnus's WSL guest, and on 2026-12-02 a container with
-# these package versions counted 436,580,889 instructions at the revision above, exactly the
-# bar. A container whose packages differ falls back to `just count-gate --relative`. When
-# cygnus's runtime changes, count at its new revision in a container before keeping this table.
-[profile.m-1d943bdd.sharers.cloud]
+# is the same Ubuntu 24.04 on x86-64 as cygnus, and the count gate's benchmarks are built for
+# generic x86-64 (no `target-cpu`), so a container runs the same instructions. On 2026-12-02 a
+# container with these package versions counted 436,580,889 instructions at fdeca921, the count
+# cygnus's WSL guest gave and 140 more than cygnus gives natively there. Counts on different
+# machines can differ by a few hundred instructions because of path and environment strings,
+# far inside `tolerance_percent`. A container whose packages differ falls back to
+# `just count-gate --relative`. When cygnus's runtime changes, count at its new revision in a
+# container before keeping this table.
+[profile.m-7502c9a2.sharers.cloud]
 libc6 = "2.39-0ubuntu8.12"
 valgrind = "1:3.22.0-0ubuntu3"
 gcc-13 = "13.3.0-6ubuntu2~24.04.1"
 
-# Cygnus itself since it moved from Windows to Ubuntu 24.04 in 2026-12. It counts natively, with
-# no VM, under its new verifier ID and the same package versions as the WSL guest it calibrated
-# in.
-[profile.m-1d943bdd.sharers.m-7502c9a2]
-libc6 = "2.39-0ubuntu8.12"
-valgrind = "1:3.22.0-0ubuntu3"
-gcc-13 = "13.3.0-6ubuntu2~24.04.1"
-
-[profile.m-1d943bdd.limits.family]
+[profile.m-7502c9a2.limits.family]
 exile-casts = 1.25
 evoke = 1.25
 graveyard-picks = 1.25

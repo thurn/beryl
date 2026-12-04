@@ -313,6 +313,16 @@ def parallel_gate_build(rollout: Gate | None, families: list[str]) -> list[str]:
     return bench.cargo_bench([*benches, "--no-run", "--message-format=json"])
 
 
+def prebuild_command(root: Path) -> list[str]:
+    """The build that a landing's run of every `counts` check does: the rollout, tracked and
+    family benchmarks, read from the gate file at `root` with no calibration. `by cloud-pack`
+    runs it so that a cloud container's count gate finds every unit built. A run of fewer
+    checks builds a subset of the same units."""
+    data = tomllib.loads((root / GATE_FILE).read_text(encoding="utf-8"))
+    rollout = Gate(str(data["benchmark"]), 0, 0.0)
+    return parallel_gate_build(rollout, list(data.get("family", {})))
+
+
 def parallel_gate_body(rollout: Gate | None, families: list[str], jobs: int) -> str:
     """Builds the needed benchmark binaries once and runs all requested Callgrind benchmarks
     (and `family_steps`) directly in parallel up to `jobs`, each with its own `GUNGRAUN_HOME`
