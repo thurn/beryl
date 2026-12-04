@@ -83,8 +83,8 @@ fn a_meta_ticket_shows_its_schedule_and_its_copies_link_back() {
     assert!(page(&conn, &format!("/{meta}")).contains("Paused"));
 }
 
-/// The vizier's page finds the meta-ticket labelled `vizier` and shows the operator's latest
-/// comment with its answer, the vizier's open proposal, the running round, what the round's
+/// The vizier's page finds the meta-ticket labelled `vizier` and shows the standing orders from
+/// its body (and none of the rest of the body), the vizier's open proposal, the running round, what the round's
 /// session did to other tickets, and the notes with their section names as headings.
 #[test]
 fn the_vizier_page_shows_rounds_actions_orders_and_notes() {
@@ -97,7 +97,8 @@ fn the_vizier_page_shows_rounds_actions_orders_and_notes() {
         &mut conn,
         &json!({"op": "create", "fields": {"title": "Vizier round", "type": "meta",
                 "every_hours": 2, "labels": ["vizier"],
-                "notes": "Comments read through: none\n\nStanding orders\n- Cloud first"}}),
+                "body": "Each copy is one round.\n\n## Standing orders\n\n- 2026-11-17: Put cloud workers first.\n\n## The goal\n\nShip features.",
+                "notes": "Check-backs\n- Cloud launch time, read 2026-11-18"}}),
     );
     let promoted = apply(
         &mut conn,
@@ -106,10 +107,6 @@ fn the_vizier_page_shows_rounds_actions_orders_and_notes() {
     let stale = apply(
         &mut conn,
         &json!({"op": "create", "fields": {"title": "Stale idea"}}),
-    );
-    apply(
-        &mut conn,
-        &json!({"op": "comment", "id": meta, "text": "Put cloud workers first."}),
     );
     let round = apply(
         &mut conn,
@@ -145,9 +142,9 @@ fn the_vizier_page_shows_rounds_actions_orders_and_notes() {
     );
 
     let vizier = page(&conn, "/vizier");
-    assert!(vizier.contains("Your latest order"), "{vizier}");
-    assert!(vizier.contains("Put cloud workers first."));
-    assert!(vizier.contains("Not answered yet"));
+    assert!(vizier.contains("Standing orders"), "{vizier}");
+    assert!(vizier.contains("2026-11-17: Put cloud workers first."));
+    assert!(!vizier.contains("Ship features"));
     assert!(vizier.contains("Open proposal"));
     assert!(vizier.contains("Raise the General weight"));
     assert!(vizier.contains("Running"));
@@ -158,13 +155,6 @@ fn the_vizier_page_shows_rounds_actions_orders_and_notes() {
     assert!(vizier.contains("Stale idea"));
     assert!(vizier.contains("Closed"));
     assert!(vizier.contains(&format!("href=\"/{filed}\"")));
-    assert!(vizier.contains("<h4>Standing orders</h4>"), "{vizier}");
-    assert!(vizier.contains("Cloud first"));
-
-    apply_as(
-        &mut conn,
-        session,
-        &json!({"op": "comment", "id": meta, "text": "Done: promoted the cloud tickets."}),
-    );
-    assert!(page(&conn, "/vizier").contains("Answered"));
+    assert!(vizier.contains("<h4>Check-backs</h4>"), "{vizier}");
+    assert!(vizier.contains("Cloud launch time"));
 }

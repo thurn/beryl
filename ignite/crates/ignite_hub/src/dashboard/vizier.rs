@@ -2,9 +2,10 @@
 //! that balances the pool's work (`docs/vizier.md`). Each round is a copy of the meta-ticket
 //! labelled `vizier`, and the meta-ticket's notes hold the page the last round wrote.
 //!
-//! The page shows, from the top: the operator's latest comment on the meta-ticket and whether a
-//! round has answered it, and the vizier's open proposal; the schedule's state; one row per
-//! round; every ticket a round filed, re-weighted or closed; and the notes. A round's actions
+//! The page shows, from the top: the operator's standing orders, which are the `## Standing
+//! orders` section of the meta-ticket's body that the `/vizier` skill edits, and the vizier's
+//! open proposal; the schedule's state; one row per round; every ticket a round filed,
+//! re-weighted or closed; and the notes. A round's actions
 //! are the changelog entries its session wrote between claiming and closing the round, so the
 //! vizier reports nothing beyond what it already does.
 // Pages are built from many small fragments; building them with `format!` reads better than
@@ -21,7 +22,7 @@ use ignite_core::time::Timestamp;
 use ignite_store::hub::{schedules, tickets};
 
 use super::attention::{age, frame};
-use super::common::{person, worker};
+use super::common::worker;
 use super::components::{self as c, PageOptions, Tone, esc};
 use super::data::ReadError;
 use super::markdown::{self, Autolink};
@@ -40,8 +41,7 @@ const READ: i64 = 100;
 const SHOWN: usize = 30;
 
 /// The section names of the vizier's page format, which the notes render as headings.
-const NOTE_SECTIONS: [&str; 9] = [
-    "Standing orders",
+const NOTE_SECTIONS: [&str; 8] = [
     "Check-backs",
     "Changes in flight",
     "Last rounds",
@@ -128,7 +128,7 @@ pub(crate) fn options(
         )
     };
 
-    let mut body = for_you(conn, root, &meta_id, &actors, &link_ids, now)?;
+    let mut body = for_you(conn, root, &meta.body, &actors, &link_ids)?;
     let next = schedules::next_copy(conn, &meta, now)?;
     body += &c::section(
         "Status",
@@ -331,57 +331,25 @@ fn verbs(change: &str, filed: bool) -> Vec<String> {
     found
 }
 
-/// The operator's latest comment on the meta-ticket with whether a round has answered it, and
-/// the vizier's open proposals. Empty when there is neither.
+/// The heading of the section of the meta-ticket's body that holds the operator's orders.
+const ORDERS_HEADING: &str = "## Standing orders";
+
+/// The operator's standing orders from the meta-ticket's `body`, and the vizier's open
+/// proposals. Empty when there is neither.
 fn for_you(
     conn: &Connection,
     root: &str,
-    meta: &str,
+    body: &str,
     actors: &HashSet<&str>,
     link_ids: Autolink,
-    now: Timestamp,
 ) -> Result<String, ReadError> {
-    let comments = conn
-        .prepare("SELECT author, at, text FROM comments WHERE ticket = ?1 ORDER BY n")?
-        .query_map(params![meta], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, String>(2)?,
-            ))
-        })?
-        .collect::<Result<Vec<_>, _>>()?;
-    let is_vizier = |author: &str| actors.contains(author) || author.starts_with("ignite-");
     let mut parts = Vec::new();
-    if let Some(at) = comments
-        .iter()
-        .rposition(|(author, _, _)| !is_vizier(author))
-    {
-        let (author, when, text) = &comments[at];
-        let reply = comments[at + 1..]
-            .iter()
-            .find(|(author, _, _)| is_vizier(author));
-        let answer = match reply {
-            Some((_, replied, _)) => c::dot(
-                Tone::Green,
-                &format!("Answered {} ago", age(now, Some(replied))),
-                None,
-            ),
-            None => c::dot(
-                Tone::Amber,
-                "Not answered yet: the next round reads it",
-                None,
-            ),
-        };
-        let body = markdown::render(text, link_ids, &|text: &str| text.to_owned());
+    if let Some(orders) = standing_orders(body) {
         parts.push(c::subsection(
-            "Your latest order",
-            &(c::comment(
-                author,
-                &person(Some(author)),
-                &c::time(Some(when), ""),
-                &body,
-            ) + &format!("<p>{answer}</p>")),
+            "Standing orders",
+            &c::prose(&markdown::render(orders, link_ids, &|text: &str| {
+                text.to_owned()
+            })),
             None,
             4,
         ));
@@ -616,4 +584,17 @@ fn note_headings(notes: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// The text under the `## Standing orders` heading of the meta-ticket's `body`, up to the next
+/// heading of the same level. `None` when the section is missing or empty.
+fn standing_orders(body: &str) -> Option<&str> {
+    let start = body
+        .match_indices(ORDERS_HEADING)
+        .find(|(at, _)| *at == 0 || body[..*at].ends_with('\n'))?
+        .0
+        + ORDERS_HEADING.len();
+    let rest = &body[start..];
+    let end = rest.find("\n## ").unwrap_or(rest.len());
+    Some(rest[..end].trim()).filter(|text| !text.is_empty())
 }
