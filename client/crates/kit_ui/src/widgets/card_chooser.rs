@@ -364,14 +364,45 @@ impl Panel {
                         .map(|(i, choice)| picked_card(choice, wide, tall, i + 1)),
                 )
         });
-        let mut body = column()
-            .gap(gap)
-            .align_items(Align::Center)
-            .child(options)
-            .children(picks)
-            .child(row().gap(gap).children(actions));
+        let stacked = heading
+            + rows as f32 * (height + gap)
+            + picked.map_or(0.0, |_| height * pick_scale + gap)
+            + gap
+            + self.button_height;
+        let mut body = self.arrange(options, picks, actions, stacked);
         body.layer_depth = LayerDepth::AboveCards;
         body
+    }
+}
+
+impl Panel {
+    /// The choices, the thumbnails of earlier picks and the actions, as a column `stacked`
+    /// points high. On a short landscape window, such as a phone held sideways, the actions
+    /// under the choices can push the panel's content past its space, and the heading then
+    /// spills over the opponent's life total above it. There the actions stand beside the
+    /// choices, as the window has width to spare, and the thumbnails under both.
+    fn arrange(
+        self,
+        options: Element,
+        picks: Option<Element>,
+        actions: impl IntoIterator<Item = Element>,
+        stacked: f32,
+    ) -> Element {
+        let gap = self.gap;
+        let actions = row().gap(gap).children(actions);
+        let body = column().gap(gap).align_items(Align::Center);
+        if self.landscape && stacked > self.area.height {
+            body.child(
+                row()
+                    .gap(gap)
+                    .align_items(Align::Center)
+                    .child(options)
+                    .child(actions),
+            )
+            .children(picks)
+        } else {
+            body.child(options).children(picks).child(actions)
+        }
     }
 }
 

@@ -10,6 +10,8 @@
 //! - `Draw` shows in each float the notice under way there that began last, as
 //!   the web's `announced` picks one, and sets its look: it fades in and out over the shares
 //!   of its run its kind gives (`notice::Fade`).
+//! - The turn banner stands down while a line of the screen's text lies under its band
+//!   (`NoticeFloats::turn_hidden`), as the step banner does.
 
 use beryl_protocol::protocol::{PlayerView, Side};
 use beryl_protocol::script::Notice;
@@ -21,6 +23,7 @@ use game_play::notice::{Announced, NoticeRun, Place};
 use game_table::table::{HudAnchor, Table};
 use game_table::words::Words;
 use kit_base::data::profiles::SizeClass;
+use kit_base::geometry::Rect;
 use kit_base::tokens::{ratio, size, space};
 use kit_scene::{Context, Feature, StateUpdate};
 use kit_ui::element::{Element, FloatId, floats};
@@ -234,10 +237,12 @@ impl NoticeFloats {
         visible: bool,
     ) {
         let layout = table.layout();
+        let turn_hidden = self.turn_hidden(layer, table);
         for (at, (id, place)) in FLOATS.into_iter().enumerate() {
             let showing = (notices.iter())
                 .rev()
-                .find(|announced| visible && announced.place == place && announced.under_way(now));
+                .find(|announced| visible && announced.place == place && announced.under_way(now))
+                .filter(|announced| !(announced.turn.is_some() && turn_hidden));
             let want = showing.map(|announced| announced.turn.map_or(announced.key, turn_key));
             if want != self.shown[at] {
                 let shown = layer.show_prepared(id, want);
@@ -318,6 +323,29 @@ impl NoticeFloats {
                 },
             );
         }
+    }
+}
+
+impl NoticeFloats {
+    /// Whether the turn banner stands down because a line of the screen's text lies under its
+    /// band, as the phone's prompt pill does when a prompt opens in the upkeep, such as
+    /// "Pay {U}." for Stasis. The banner only marks the moment, as the step banner does, so
+    /// what the prompt asks matters more, and the phone has no free row to move either into.
+    fn turn_hidden(&self, layer: &Layer, table: &Table) -> bool {
+        let Some(turn) = self.turn else {
+            return false;
+        };
+        let middle = table.middle();
+        let (width, height) = (
+            turn.width * turn.scale,
+            size::TURN_BANNER_BAND_HEIGHT * turn.scale,
+        );
+        layer.screen_text_meets(Rect {
+            x: middle.x + (middle.width - width) / 2.0,
+            y: middle.y + (middle.height - height) / 2.0,
+            width,
+            height,
+        })
     }
 }
 

@@ -146,6 +146,9 @@ pub struct Mounted<F: for<'a> Feature<Inputs<'a> = Inputs<'a>>> {
     slot: FeatureSlot<F>,
     clearances: Vec<Clearance>,
     attempts: Vec<Attempt>,
+    /// Where the view placed the phone's prompt pill, which it passes on to the live scene
+    /// so that the prompt's other features place their controls clear of it.
+    pill: Option<Rect>,
 }
 
 impl<F: for<'a> Feature<Inputs<'a> = Inputs<'a>>> Default for Mounted<F> {
@@ -154,6 +157,7 @@ impl<F: for<'a> Feature<Inputs<'a> = Inputs<'a>>> Default for Mounted<F> {
             slot: FeatureSlot::default(),
             clearances: Vec::new(),
             attempts: Vec::new(),
+            pill: None,
         }
     }
 }
@@ -187,12 +191,16 @@ impl<F: for<'a> Feature<Inputs<'a> = Inputs<'a>>> Mounted<F> {
             self.attempts = placement
                 .as_ref()
                 .map_or_else(Vec::new, PlacementScene::take_attempts);
+            self.pill = placement.as_ref().and_then(PlacementScene::prompt_pill);
             self.clearances = placement.map_or_else(Vec::new, PlacementScene::take_clearances);
             element
         });
         if let Some(scene) = inputs.hud.placement_scene {
             scene.add_clearances(&self.clearances);
             scene.add_attempts(&self.attempts);
+            if let Some(bounds) = self.pill {
+                scene.register_prompt_pill(bounds);
+            }
         }
         element.clone()
     }

@@ -63,6 +63,23 @@ impl Table {
         )
     }
 
+    /// The box banners cross (`HudAnchor::Middle`), in logical points: the band between the
+    /// two players' permanents in a banded layout, and the whole window otherwise.
+    #[must_use]
+    pub fn middle(&self) -> Rect {
+        let window = self.camera().window.size;
+        let mut middle = Rect {
+            width: window.width,
+            height: window.height,
+            ..Rect::default()
+        };
+        if let Some(bands) = self.layout().bands {
+            middle.y = bands.middle.top;
+            middle.height = bands.middle.height;
+        }
+        middle
+    }
+
     /// The point of a pool's box that stands beside its player's life orb.
     #[must_use]
     pub fn pool_align(&self) -> Vec2 {
@@ -85,11 +102,6 @@ impl Table {
         if !floats_visible {
             return;
         }
-        let mut middle = Rect {
-            width: window.width,
-            height: window.height,
-            ..Rect::default()
-        };
         if let Some(bands) = layout.bands {
             for (side, back) in [
                 (Side::You, bands.your_back),
@@ -105,10 +117,8 @@ impl Table {
                     },
                 );
             }
-            middle.y = bands.middle.top;
-            middle.height = bands.middle.height;
         }
-        register(HudAnchor::Middle, middle);
+        register(HudAnchor::Middle, self.middle());
         register(HudAnchor::CombatBanner, point(self.combat_banner_point()));
     }
 }

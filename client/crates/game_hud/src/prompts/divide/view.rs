@@ -227,11 +227,10 @@ fn edge_stepper(
                     .all(|&placed| intersection(placed, bounds).is_none())
         })
         .collect();
-    let (selected, placed) = layout.place(
-        "divide stepper",
-        occupied(),
-        candidates.iter().map(|&(_, bounds)| inset(bounds, overlap)),
-    )?;
+    let boxes = || candidates.iter().map(|&(_, bounds)| inset(bounds, overlap));
+    let (selected, placed) = layout
+        .place("divide stepper", occupied(true), boxes())
+        .or_else(|| layout.place("divide stepper", occupied(false), boxes()))?;
     steppers.push(placed);
     if candidates[selected].0 < vertical.len() {
         Some((None, placed.y < card.y))
@@ -262,19 +261,30 @@ fn beside(
                     .iter()
                     .all(|&placed| intersection(placed, bounds).is_none())
         })
-        .map(Into::into);
-    let (_, bounds) = layout.place("divide stepper", occupied(), candidates)?;
+        .map(Into::into)
+        .collect::<Vec<kit_scene::Candidate>>();
+    let (_, bounds) = layout
+        .place("divide stepper", occupied(true), candidates.clone())
+        .or_else(|| layout.place("divide stepper", occupied(false), candidates))?;
     Some(bounds)
 }
 
-fn occupied() -> Vec<kit_scene::NodeQuery> {
-    vec![
+/// What a division's steppers keep clear of: the cards, the phase icon, the viewer's life orb
+/// and, with `pill`, the prompt's pill. A stepper is tried clear of the pill first, and only
+/// where no place is, over it: a button drawn over the pill's words leaves them readable
+/// around it, where one over the viewer's life total would hide it.
+fn occupied(pill: bool) -> Vec<kit_scene::NodeQuery> {
+    let mut queries = vec![
         Group::YourRows.children(),
         Group::TheirRows.children(),
         Group::Stack.children(),
         PlacementScene::phase_query(),
         PlacementScene::viewer_controls_query(),
-    ]
+    ];
+    if pill {
+        queries.push(PlacementScene::prompt_pill_query());
+    }
+    queries
 }
 
 /// The buttons `side` points across that give the share one more and take one away, each

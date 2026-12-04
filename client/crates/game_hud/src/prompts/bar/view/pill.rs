@@ -139,13 +139,12 @@ pub(super) fn pill(
             )
         }
     };
-    let between = if matches!(place, PillPlace::Over(_)) && below.is_none() {
-        fit_between(slots, asks, line)
-    } else {
-        None
-    };
-    height = between.map_or(height, |(_, tall)| tall);
-    let between = between.map(|(gap, _)| gap);
+    let between = (matches!(place, PillPlace::Over(_)) && below.is_none())
+        .then(|| fit_between(slots, asks, (line, padding)))
+        .flatten();
+    height = between.map_or(height, |(_, tall, _)| tall);
+    let one_line = between.is_some_and(|(_, _, fit)| fit);
+    let between = between.map(|(gap, _, _)| gap);
     let (x, end) = between.map_or((x, end), |gap| (gap.x, gap.x + gap.width));
     let width = end - x;
     let centred = slots.middle.y + (slots.middle.height - height) / 2.0;
@@ -165,7 +164,8 @@ pub(super) fn pill(
             bounds = pill_slot(scene, slots, bounds, needed);
         }
     }
-    let title = text(asks).style(style).text_align(TextAlign::Center);
+    let mut title = text(asks).style(style).text_align(TextAlign::Center);
+    title.style.fit = one_line;
     let mut pill = match below {
         Some(below) => column()
             .align_items(Align::Stretch)
@@ -187,14 +187,37 @@ pub(super) fn pill(
     (pill, bounds)
 }
 
-/// Fit the instruction between vertical piles, clear of their cards and labels.
-fn fit_between(slots: &PromptSlots, asks: &str, line: f32) -> Option<(Rect, f32)> {
+/// Fit the instruction between vertical piles, clear of their cards and labels, and whether
+/// it stays on one line, shrunk to the gap's width (`Style::fit`). The words must fit in the
+/// space between the two piles' boxes, but the pill's padding, which holds no words, may run
+/// over the empty edges of the boxes. On a landscape phone the boxes of a shared library's top
+/// and bottom stand too close for two lines, and anywhere else the pill would cover the label
+/// of the lower pile or the viewer's life total, so there the words stay on one line, shrunk
+/// where they need to be, but never below the least text size the phone allows.
+fn fit_between(
+    slots: &PromptSlots,
+    asks: &str,
+    (line, padding): (f32, f32),
+) -> Option<(Rect, f32, bool)> {
     let gap = slots.split_gap?;
+    // The boxes' own edges stand clear of their cards and labels, so the words may take the
+    // whole height between them.
+    let room = gap.height;
+    if gap.width < slots.word_width(asks) + 2.0 * padding {
+        return None;
+    }
     let lines = (slots.pill_width(asks) / gap.width).ceil().max(1.0);
-    let height = line * lines;
-    (gap.width >= slots.word_width(asks) + 2.0 * slots.metrics.pill_padding
-        && gap.height >= height + 2.0 * slots.metrics.asked_gap)
-        .then_some((gap, height))
+    if line * lines - padding <= room {
+        return Some((gap, line * lines, false));
+    }
+    // A profile that sets no least text size lets the words shrink not at all.
+    let least = if slots.text_points > 0.0 {
+        (slots.text_points / slots.metrics.pill_text).min(1.0)
+    } else {
+        1.0
+    };
+    let shrunk = (slots.pill_width(asks) - 2.0 * padding) * least + 2.0 * padding;
+    (line - padding <= room && shrunk <= gap.width).then_some((gap, line, true))
 }
 
 /// Held cards shade the battlefield. The life total still shows, so a heading that

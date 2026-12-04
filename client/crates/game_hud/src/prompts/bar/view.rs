@@ -299,7 +299,11 @@ fn floating_bar(
     });
     let pill = (!asks.is_empty()).then(|| {
         let place = PillPlace::beside_controls(slots.held, strip_over, beside_left, beside_right);
-        pill(asks, prompt, place, slots)
+        let (pill, bounds) = pill(asks, prompt, place, slots);
+        if let Some(scene) = slots.scene {
+            scene.register_prompt_pill(bounds);
+        }
+        (pill, bounds)
     });
     let phase = slots.phase_icon(pill.as_ref().map(|(_, bounds)| *bounds));
     // The pill comes first, so that the buttons are drawn over it where they meet.

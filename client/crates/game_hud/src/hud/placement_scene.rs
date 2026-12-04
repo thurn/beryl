@@ -17,6 +17,7 @@ const STACK: ElementId = ElementId(u32::MAX - 2);
 const HAND: ElementId = ElementId(u32::MAX - 3);
 const PHASE: ElementId = ElementId(u32::MAX - 4);
 const VIEWER_CONTROLS: ElementId = ElementId(u32::MAX - 5);
+const PROMPT_PILL: ElementId = ElementId(u32::MAX - 6);
 
 /// A group of table nodes whose occupied boxes can be queried by a control.
 #[derive(Clone, Copy)]
@@ -117,6 +118,28 @@ impl PlacementScene {
         self.tree
             .get_mut()
             .push(Node::screen(PHASE, "phase", bounds));
+    }
+
+    /// Registers the box where the phone's prompt pill stands, once it is placed, so that
+    /// the controls a prompt places after it, such as the steppers of a division, can keep
+    /// clear of what it asks. The prompt bar places the pill in a copy of the scene
+    /// (`prompt_scene`), and its `Mounted` registers the box again in the live scene, from
+    /// which the other prompt features copy theirs.
+    pub(crate) fn register_prompt_pill(&self, bounds: Rect) {
+        self.tree
+            .borrow_mut()
+            .push(Node::screen(PROMPT_PILL, "prompt pill", bounds));
+    }
+
+    /// Where the prompt pill stands, once it is placed.
+    #[must_use]
+    pub(crate) fn prompt_pill(&self) -> Option<Rect> {
+        self.bounds(PROMPT_PILL)
+    }
+
+    #[must_use]
+    pub fn prompt_pill_query() -> NodeQuery {
+        NodeQuery::Node(NodeRef::Id(PROMPT_PILL))
     }
 
     #[must_use]
