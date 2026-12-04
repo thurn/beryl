@@ -396,10 +396,6 @@
     "client:revealed-hand/you/1024x640": {
       "overlap": 1
     },
-    "client:screen/start-tables/you/1024x640": {
-      "on-screen": 1,
-      "text-fits": 2
-    },
     "client:screen/table-assists/you/1024x640": {
       "reachable": 1
     },
