@@ -376,9 +376,8 @@ args = ["--dangerously-skip-permissions"]
 # to tip verification after the landing, so bugs it would catch reach `staging`: a skip needs a
 # reason that is about the container, and `ignite manifest lint` refuses one without a reason,
 # one that names no family, and one for a family that does not run on Linux anyway. The
-# families that cannot run in a container (the native app, iOS and Android
-# smoke tests, the frame families whose limits are calibrated per GPU, and the count gate,
-# calibrated per verifier) leave Linux out of their `platforms`. Ignite's own families need no
+# families that cannot run in a container (the iOS and Android smoke tests and the frame
+# families whose limits are calibrated per GPU) leave Linux out of their `platforms`. Ignite's own families need no
 # skip, because a change to Ignite needs `fleet`, which the cloud does not offer. An exploration
 # family, such as `fuzz`, never gates a landing.
 #
@@ -405,6 +404,7 @@ skips.client-test = "its Linux results are deferred, and in a 4-core container w
 skips.client-interface = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
 skips.client-corpus = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
 skips.client-gate = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
+skips.native-app = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's build takes 20 minutes and 14 GB beside the engine's 17 GB"
 skips.counts = "its Linux results are deferred, and the container declares no `bench-vm` resource to serialize its counts; a cloud worker whose ticket touches the benchmarks runs `just count-gate` itself"
 # `arena` through the `video` delegate below: a fleet machine with the recordings runs `just video`
 # for the session. Only jarvis has them, so multivac and cygnus list `arena` in `lacks`.
@@ -554,8 +554,7 @@ oracle = 1
 #
 # `families` lists the checks Cygnus can run, and the landing gate runs all of them for a
 # ticket landed from Cygnus: every family whose `platforms` are "any" or name `linux`. The
-# frame families calibrated per verifier and the native desktop and Android smoke tests do not
-# list Linux yet. The count gate runs natively, and `bench-vm` serializes its counts as the VM
+# frame families calibrated per verifier and the Android smoke test do not list Linux yet. The count gate runs natively, and `bench-vm` serializes its counts as the VM
 # lock did.
 #
 # `tip_families` lists the families Cygnus lists, builds and runs in tip rounds: those whose
@@ -574,13 +573,14 @@ tip_build_cores = 6
 families = [
   "rust", "doctests", "clippy", "rust-format", "ignite", "ignite-lint", "source", "markdown",
   "repository", "commit", "black", "pytest", "pyre", "client-format", "client-source", "ignite-platform",
+  "native-app",
   "counts", "allocations", "card-text", "script", "scale", "iroh", "fuzz", "exhaust",
   "oracle", "oracle-generated",
   "client-clippy", "client-validation", "client-test", "client-interface", "client-corpus",
   "client-gate",
 ]
 tip_families = [
-  "counts", "ignite-platform", "pyre",
+  "counts", "ignite-platform", "native-app", "pyre",
   "client-clippy", "client-validation", "client-test", "client-interface", "client-corpus",
   "client-gate",
 ]

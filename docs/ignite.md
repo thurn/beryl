@@ -4934,9 +4934,9 @@ stays on the fleet.
 **Which families a container runs.** A container runs every check family whose
 `platforms` include Linux, so a family added later is checked in the cloud
 unless something says why it cannot be. A family that cannot run in a container
-leaves Linux out of its `platforms`, as the native app and phone smoke tests and
-the frame families calibrated per GPU do. A family that runs on Linux but not in
-a container goes in `[pool.cloud] skips` with the reason, and
+leaves Linux out of its `platforms`, as the phone smoke tests and the frame
+families calibrated per GPU do. A family that runs on Linux but not in a
+container goes in `[pool.cloud] skips` with the reason, and
 `ignite manifest lint` refuses a skip with no reason, one that names no family,
 and one for a family that does not run on Linux anyway. A family the container
 does not run is left to tip verification after the landing, so a bug it would
@@ -5755,8 +5755,8 @@ a family it cannot build is not tried again on every tip round.
 Cygnus runs every family whose `platforms` are `"any"` or name `linux`: the
 engine, client, Python, Ignite and oracle families, and the count gate, which it
 runs natively against the calibration it made in WSL, as a sharer with the same
-package versions. The frame families calibrated per verifier and the native
-desktop and Android smoke tests do not list Linux yet, and the iOS Simulator
+package versions, and the native desktop smoke. The frame families calibrated
+per verifier and the Android build do not list Linux yet, and the iOS Simulator
 build remains on macOS. The retired browser families `ui-test`, `ui-smoke`,
 `shots`, `motion`, `ui-counts`, and `b3d-web-drift` stay excluded in case one
 returns.

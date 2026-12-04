@@ -63,12 +63,14 @@ inputs = [
 
 # Launch the native desktop executable headlessly and wait for its start screen.
 # The new family name gives it its own result history.
-# Not on Linux: it needs a host that Linux cannot provide.
+# On Linux the desktop host runs headlessly on Vulkan, as `just client` does: cygnus passed it.
+# Windows is deferred because no fleet machine runs Windows, and Linux like cygnus's other
+# Linux families.
 [family.native-app]
 kind = "regression"
 adapter = "jsonl"
-platforms = ["macos", "windows"]
-defer_platforms = ["windows"]
+platforms = ["macos", "windows", "linux"]
+defer_platforms = ["windows", "linux"]
 needs = ["python-env"]
 list = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app list native-app"
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app run native-app {checks}"

@@ -51,8 +51,8 @@ Set `PYTHONUTF8=1`, so Python reads and writes text as UTF-8. Keep the checkout
 and `BERYL_CACHE` on one Dev Drive (ReFS): copies there are block clones, as
 APFS clones are on macOS, and Defender's scans slow builds less.
 
-On Ubuntu 24.04 (x86-64), which runs the tests and the agents but not the native
-desktop and Android smoke tests or the frame gates:
+On Ubuntu 24.04 (x86-64), which runs the tests, the agents and the desktop app
+headlessly, but not the Android build or the frame gates:
 
 | Tool                | Install                                                                      |
 | ------------------- | ---------------------------------------------------------------------------- |
