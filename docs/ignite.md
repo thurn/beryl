@@ -5579,7 +5579,14 @@ The operator sometimes needs one session's work done before the pool's: a fix
 someone is waiting for, while up to 15 workers hold the machine's cores, trees
 and worker room. Typing `/rush` in a desktop session runs the `rush` skill,
 which runs `ignite rush`. The skill sets `disable-model-invocation`, so only the
-operator can start it, and no guide, prime text or other skill names the verb.
+operator can start it. The one other way is an incident commander appointed with
+`/ic`, who rushes under the operator's standing approval once the incident
+ticket is claimed, and renews the rush when it lapses after four hours. The `ic`
+skill and `ignite guide incident`, which only such a commander reads, are the
+only places besides the `rush` skill that name the verb; no other guide and no
+prime text does, so pool workers and justiciars cannot rush. When two sessions
+already rush on the machine, the commander carries on without one and records
+that on the incident ticket: `ignite rush end` ends only the caller's own rush.
 
 - `ignite rush` marks the calling session. It refuses a headless worker (a
   session named `cli-…`) and a request with no session. At most two sessions

@@ -7,7 +7,7 @@ waiting on it accounts for every hour of the incident from that record.
 1. File and claim a root incident ticket (ID starts with I), record the
    declaration, evidence and session ID, and check its postmortem exists.
    ignite ticket create "<fault>" --labels incident --pending --independent
-   ignite start <ticket>
+   ignite start <ticket>, then ignite rush (the operator's standing approval)
    If ignite emergency shows one in force, such as upkeep's landings freeze,
    take it over with ignite emergency adopt <ticket>: it keeps its scope,
    allowances and end (a freeze still ends once master catches up).
