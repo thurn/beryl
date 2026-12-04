@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 import shlex
 
-from .. import bench
+from .. import bench, vm_host
 from . import paths
 from .command import Command
 
@@ -40,17 +40,25 @@ def provision_script(channel: str) -> str:
     """Idempotent: what `beryl-bench` installs except the Gungraun runner, which the client does
     not use, then the graphics packages."""
     packages = " ".join(GRAPHICS)
+    # A Linux host is the machine itself: it must not change how the host updates its packages,
+    # so only a guest turns unattended upgrades off.
+    unattended = (
+        ""
+        if vm_host.NATIVE
+        else "if systemctl is-enabled --quiet unattended-upgrades 2>/dev/null; then\n"
+        "  sudo systemctl disable --now unattended-upgrades\n"
+        "fi\n"
+    )
     return bench.provision_script(channel, None) + (
+        'sudo=sudo; if [ "$(id -u)" = 0 ]; then sudo=; fi\n'
         f"if ! dpkg -s {packages} >/dev/null 2>&1; then\n"
-        "  sudo apt-get update -qq\n"
-        f"  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq {packages}\n"
+        "  $sudo apt-get update -qq\n"
+        f"  $sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq {packages}\n"
         "fi\n"
         # Ubuntu upgrades its packages unattended, and an upgrade of Valgrind or glibc moved
         # every count between two runs of the same commit by more than the tolerance. The
         # machine's packages change only when this script installs them.
-        "if systemctl is-enabled --quiet unattended-upgrades 2>/dev/null; then\n"
-        "  sudo systemctl disable --now unattended-upgrades\n"
-        "fi\n"
+        + unattended
     )
 
 

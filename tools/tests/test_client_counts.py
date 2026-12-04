@@ -1,10 +1,13 @@
 """`just client gate --counts`: reading Callgrind's per-frame counts of a board and holding them to
 their limits."""
 
+import subprocess
+from pathlib import Path
+
 import pytest
 
 from beryl_tools import calibration
-from beryl_tools.client import counts, gate, vm
+from beryl_tools.client import counts, gate, source, vm
 
 RANKED = (1, 2)
 
@@ -174,3 +177,43 @@ def test_an_instruction_override_cannot_borrow_another_verifiers_limits() -> Non
         calibration.SetupError, match="no instruction limits for stress-255"
     ):
         counts.budgets_for(budgets, profile)
+
+
+def test_a_linux_host_counts_in_a_local_shell_as_a_native_backend(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(counts.vm_host, "NATIVE", True)
+    script = counts.runtime_script("1.98.1")
+    assert "runtime backend=native" in script
+    assert "dpkg-query" in script and "libc6 valgrind gcc-13" in script
+    command = counts.bench.vm_command(script, vm.NAME, "/")
+    assert command[:2] == ["bash", "-c"]
+    # The host's package updates are its own: provisioning leaves them alone.
+    assert "unattended-upgrades" not in vm.provision_script("1.98.1")
+    monkeypatch.setattr(counts.vm_host, "NATIVE", False)
+    assert "unattended-upgrades" in vm.provision_script("1.98.1")
+
+
+def test_a_linux_host_needs_neither_a_launcher_nor_a_machine(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(counts.vm_host, "NATIVE", True)
+    monkeypatch.setattr(counts.shutil, "which", lambda _name: None)
+    monkeypatch.setattr(counts.vm_host, "status", lambda _name: None)
+    monkeypatch.setattr(counts.source, "send_pack", lambda _pack=None: True)
+    ran = subprocess.CompletedProcess([], 0, "ok")
+    monkeypatch.setattr(counts.source, "run_with_sources", lambda _script: ran)
+    assert counts.measure(["stress-255"], wait=False) == "ok"
+
+
+def test_a_linux_host_copies_the_pack_into_its_home(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(source.vm_host, "NATIVE", True)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+    pack = tmp_path / "pack-abc"
+    pack.write_bytes(b"pack")
+    assert source.send_pack(pack)
+    copied = tmp_path / "home" / source.VM_CACHE / "b3d" / "pack-abc"
+    assert copied.read_bytes() == b"pack"
+    assert [p.name for p in copied.parent.iterdir()] == ["pack-abc"]

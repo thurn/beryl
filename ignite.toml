@@ -644,12 +644,12 @@ families = [
   "counts", "allocations", "card-text", "script", "scale", "iroh", "fuzz", "exhaust",
   "oracle", "oracle-generated",
   "client-clippy", "client-validation", "client-test", "client-interface", "client-corpus",
-  "client-gate", "client-interface-frame-limits", "client-frame-trend",
+  "client-gate", "client-interface-frame-limits", "client-frame-trend", "client-frame-counts",
 ]
 tip_families = [
   "counts", "ignite-platform", "native-app", "native-android", "pyre",
   "client-clippy", "client-validation", "client-test", "client-interface", "client-corpus",
-  "client-gate", "client-interface-frame-limits", "client-frame-trend",
+  "client-gate", "client-interface-frame-limits", "client-frame-trend", "client-frame-counts",
 ]
 
 [machine.cygnus.resources]

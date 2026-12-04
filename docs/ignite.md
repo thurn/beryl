@@ -5765,11 +5765,12 @@ How the machines divide verification:
 - A check with a platform list needs a pass on each platform that lists it,
   except one in its `defer_platforms`, which tip verification does not wait for.
   The `counts` family checks rollout instructions and present costs in Lima on
-  macOS. The `ignite-platform` family covers Ignite code that behaves
-  differently across operating systems. The Macs verify native desktop startup,
-  Android builds and iOS Simulator builds. Cygnus verifies the families that
-  list Linux. No machine runs Windows since cygnus moved to Ubuntu in 2026-12,
-  and every family that lists `windows` defers it.
+  macOS, and `client-frame-counts` counts frames in the same guest. The
+  `ignite-platform` family covers Ignite code that behaves differently across
+  operating systems. The Macs verify native desktop startup, Android builds and
+  iOS Simulator builds. Cygnus verifies the families that list Linux. No machine
+  runs Windows since cygnus moved to Ubuntu in 2026-12, and every family that
+  lists `windows` defers it.
 - A daemon prefers the checks only it can run, then claims portable ones. Fleet
   policy controls which machines can take tickets and verify tips. See
   [Fleet settings](#fleet-settings).
@@ -5817,9 +5818,11 @@ engine, client, Python, Ignite and oracle families, and the count gate, which it
 runs natively against the calibration it made in WSL, as a sharer with the same
 package versions, the native desktop smoke and the Android build. The native
 frame families run with cygnus's own calibration in
-`data/client/frame-calibration.json`, and the iOS Simulator build remains on
-macOS. The retired browser families `ui-test`, `ui-smoke`, `shots`, `motion`,
-`ui-counts`, and `b3d-web-drift` stay excluded in case one returns.
+`data/client/frame-calibration.json`, and `client-frame-counts` counts on the
+host under Callgrind as a sharer of the WSL profile with the same package
+versions, and the iOS Simulator build remains on macOS. The retired browser
+families `ui-test`, `ui-smoke`, `shots`, `motion`, `ui-counts`, and
+`b3d-web-drift` stay excluded in case one returns.
 
 Install the packages and tools that README.md lists for Ubuntu with the account
 that runs the daemon, then run `just oracle-setup` for XMage and Forge.

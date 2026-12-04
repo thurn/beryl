@@ -7,7 +7,8 @@
 
 # Lessons from the checks Ignite replaces:
 #
-# - The count steps use Lima on macOS and WSL on Windows. Lima receives the sources when the
+# - The count steps use Lima on macOS and WSL on Windows, and a Linux host counts on itself with
+#   no guest. Lima receives the sources when the
 #   build tree is outside its mounts. WSL sees the Windows drives. The `bench-vm` resource
 #   serializes counts that share the same VM lock and build directory.
 # - A count says nothing about speed, so a loaded machine does not change it; the family may

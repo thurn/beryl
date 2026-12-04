@@ -14,18 +14,18 @@ Android. The project is free and open source under the Apache License 2.0.
 
 On an Apple silicon Mac:
 
-| Tool                     | Install                                                                                  |
-| ------------------------ | ---------------------------------------------------------------------------------------- |
-| Xcode Command Line Tools | `xcode-select --install`                                                                 |
-| Rust                     | [rustup](https://rustup.rs); `rust-toolchain.toml` pins it                               |
-| uv                       | `brew install uv`                                                                        |
-| just 1.59+               | `cargo install just --locked`                                                            |
-| cargo-nextest            | `cargo install cargo-nextest --locked`; Ignite runs the Rust tests with it               |
-| Ignite                   | `cargo install --locked --path ignite/crates/ignite_cli`, then `ignite install` here     |
-| Maven, JDK 21            | `just oracle-setup`, with Homebrew; it also builds the XMage and Forge oracles           |
-| Rosetta                  | `softwareupdate --install-rosetta --agree-to-license`; Forge's build runs an x86-64 tool |
-| iOS and Android SDKs     | `just mobile-setup`                                                                      |
-| Lima                     | `brew install lima`, then `just bench-count` once to create the count gate's VM          |
+| Tool                     | Install                                                                                                   |
+| ------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Xcode Command Line Tools | `xcode-select --install`                                                                                  |
+| Rust                     | [rustup](https://rustup.rs); `rust-toolchain.toml` pins it                                                |
+| uv                       | `brew install uv`                                                                                         |
+| just 1.59+               | `cargo install just --locked`                                                                             |
+| cargo-nextest            | `cargo install cargo-nextest --locked`; Ignite runs the Rust tests with it                                |
+| Ignite                   | `cargo install --locked --path ignite/crates/ignite_cli`, then `ignite install` here                      |
+| Maven, JDK 21            | `just oracle-setup`, with Homebrew; it also builds the XMage and Forge oracles                            |
+| Rosetta                  | `softwareupdate --install-rosetta --agree-to-license`; Forge's build runs an x86-64 tool                  |
+| iOS and Android SDKs     | `just mobile-setup`                                                                                       |
+| Lima (macOS)             | `brew install lima`, then `just bench-count` once to create the count gate's VM; Linux counts on the host |
 
 Beryl's tickets are on Ignite's hub, hosted on JARVIS. Connect to the tailnet,
 then `ignite ticket` reads and writes them and `ignite prime` prints the

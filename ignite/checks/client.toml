@@ -774,12 +774,16 @@ inputs = [
 # `stress-255` and `stress-1024` (tools/src/beryl_tools/client/counts.py). Callgrind counts every
 # board in one run. Each verifier uses its own Linux guest profile and takes the `bench-vm`
 # resource. The run builds in the guest and reads the recordings pack from the `client` product.
-# Not on Linux: it already runs in a Linux guest from each verifier, and its limits are calibrated per verifier.
+# On macOS and Windows it runs in a Linux guest (Lima or WSL) and each verifier's limits are
+# calibrated per verifier. A Linux host counts on itself with no guest, as the engine count gate
+# does: cygnus judges against the WSL profile it made before it moved to Ubuntu, as a sharer with
+# the same package versions (`frame-calibration.json`). Linux is deferred like cygnus's other
+# Linux families.
 [family.client-frame-counts]
 kind = "regression"
 adapter = "jsonl"
-platforms = ["macos", "windows"]
-defer_platforms = ["windows"]
+platforms = ["macos", "windows", "linux"]
+defer_platforms = ["windows", "linux"]
 machine_relative = true
 # Only a machine with a calibrated guest runs these checks, and tip verification runs them for
 # every change to the inputs. A worker therefore needs this family only when its ticket edits the

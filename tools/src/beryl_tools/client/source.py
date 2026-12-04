@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -159,6 +160,14 @@ def send_pack(pack: Path | None = None) -> bool:
             return False
         pack = Path(lines[-1])
     directory = f"{VM_CACHE}/b3d"
+    if vm_host.NATIVE:
+        # A Linux host reads the pack from its own home directory, where the script looks.
+        target = Path.home() / directory
+        target.mkdir(parents=True, exist_ok=True)
+        partial = target / f".incoming.{os.getpid()}"
+        shutil.copyfile(pack, partial)
+        partial.replace(target / pack.name)
+        return True
     if system.WINDOWS:
         # The guest receives bytes on stdin just like the source archive. Rename only when the
         # copy is complete, so another checkout using the same pack can never read half of it.

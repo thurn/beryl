@@ -9,7 +9,9 @@ measured when the work was linear, plus headroom.
 The frame with the most instructions must be among the frames `rank` picks from the native work
 counters, so the native gate keeps seeing the work that costs instructions.
 
-The Linux guest gets a copy of the worktree (`source.py`) and the native recordings pack.
+The Linux guest gets a copy of the worktree (`source.py`) and the native recordings pack. A
+Linux host has no guest: it counts on itself ([`vm_host.NATIVE`]), in a local shell, from the
+same copy of the sources in its home directory, and still holds the `bench-vm` resource.
 """
 
 from __future__ import annotations
@@ -23,17 +25,21 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import bench, calibration, system, vm_host
+from .. import bench, calibration, count_gate, system, vm_host
 from . import frame_profiles, gate, source, vm
 
 # In the machine: the build directory the gate keeps warm between runs.
 TARGET = "$HOME/targets/client-gate"
 PROGRAM = "client-frame-counts"
+# The distribution packages the probe reports as `dpkg:<package>`, which a sharer of another
+# verifier's profile must match exactly (`calibration.require_runtime`).
+PROBED_PACKAGES = count_gate.PROBED_PACKAGES
 
 
 def runtime_script(channel: str) -> str:
     """Print the tool versions from the same guest invocation that counts the frames."""
-    backend = "wsl" if system.WINDOWS else "lima"
+    backend = "native" if vm_host.NATIVE else "wsl" if system.WINDOWS else "lima"
+    packages = " ".join(PROBED_PACKAGES)
     return f""". /etc/os-release
 printf 'runtime backend={backend}\\n'
 printf 'runtime guest=%s %s\\n' "$ID" "$VERSION_ID"
@@ -42,6 +48,7 @@ printf 'runtime valgrind=%s\\n' "$(valgrind --version)"
 printf 'runtime libc=%s\\n' "$(getconf GNU_LIBC_VERSION)"
 printf 'runtime cc=%s\\n' "$(cc -dumpfullversion)"
 printf 'runtime rustc=%s\\n' "$(rustc +{shlex.quote(channel)} --version)"
+dpkg-query -W -f='runtime {calibration.PACKAGE_PREFIX}${{Package}}=${{Version}}\\n' {packages} 2>/dev/null || true
 """
 
 
@@ -58,9 +65,10 @@ def runtime(stdout: str) -> dict[str, str]:
 def live_profile() -> calibration.Profile:
     """Validate the listing digest with the live tools before Ignite can reuse a verdict."""
     profile = frame_profiles.registered("instructions")
-    launcher = "wsl" if system.WINDOWS else "limactl"
-    if shutil.which(launcher) is None or vm_host.status(vm.NAME) is None:
-        raise calibration.SetupError(f"set up {vm.NAME} with `just client vm`")
+    if not vm_host.NATIVE:
+        launcher = "wsl" if system.WINDOWS else "limactl"
+        if shutil.which(launcher) is None or vm_host.status(vm.NAME) is None:
+            raise calibration.SetupError(f"set up {vm.NAME} with `just client vm`")
     if vm.start() != 0:
         raise calibration.SetupError(f"could not start {vm.NAME}")
     channel = bench.toolchain()
@@ -264,10 +272,10 @@ def measure(
 ) -> str | None:
     """The machine script's output for `boards`, or `None` when the machine could not count."""
     launcher = "wsl" if system.WINDOWS else "limactl"
-    if shutil.which(launcher) is None:
+    if not vm_host.NATIVE and shutil.which(launcher) is None:
         bench.log(f"{launcher} is missing; install it and run `just client vm`")
         return None
-    if not wait and vm_host.status(vm.NAME) is None:
+    if not wait and not vm_host.NATIVE and vm_host.status(vm.NAME) is None:
         bench.log(f"{vm.NAME} is not configured; skipping optional counts")
         return None
     if vm.start() != 0:

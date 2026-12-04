@@ -710,3 +710,21 @@ def test_native_audio_manifests_are_inputs_to_the_native_build_checks() -> None:
             continue
         if any(str(path).startswith("client/") for path in inputs):
             assert read.issubset(inputs), name
+
+
+def test_cygnus_counts_client_frames_natively_as_a_sharer_of_the_wsl_profile() -> None:
+    family = manifest()["family"]["client-frame-counts"]
+    assert "linux" in family["platforms"] and "linux" in family["defer_platforms"]
+    config = tomllib.loads((paths.REPO / "ignite.toml").read_text())["machine"][
+        "cygnus"
+    ]
+    assert "client-frame-counts" in config["families"]
+    assert "client-frame-counts" in config["tip_families"]
+    profiles = json.loads(
+        (paths.REPO / "data/client/frame-calibration.json").read_text()
+    )["instructions"]
+    assert set(profiles["m-1d943bdd"]["sharers"]["m-7502c9a2"]) == {
+        "libc6",
+        "valgrind",
+        "gcc-13",
+    }
