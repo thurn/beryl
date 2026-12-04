@@ -37,5 +37,43 @@ pub mod scenarios {
                 THEM.plays(Card::Forest),
                 THEM.controls(Card::Forest, 1),
             ]),
+        // Each Exploration adds a land play: one usual play and two more.
+        Scenario::new("two Explorations allow three land plays")
+            .battlefield(P0, &[Card::Exploration, Card::Exploration])
+            .hand(P0, &[Card::Forest; 4])
+            .actions(&[
+                ME.plays(Card::Forest),
+                ME.plays(Card::Forest),
+                ME.plays(Card::Forest),
+                ME.controls(Card::Forest, 3),
+                ME.has(Zone::Hand, Card::Forest, 1),
+            ]),
+        // Life from the Loam returns three lands, and the plays that two Explorations and
+        // the usual one allow put all of them onto the battlefield the same turn.
+        Scenario::new("two Explorations play the lands Life from the Loam returned")
+            .interaction(&[Card::LifeFromTheLoam])
+            .battlefield(
+                P0,
+                &[
+                    Card::Exploration,
+                    Card::Exploration,
+                    Card::Forest,
+                    Card::Forest,
+                ],
+            )
+            .hand(P0, &[Card::LifeFromTheLoam])
+            .graveyard(P0, &[Card::Island, Card::Island, Card::Plains])
+            .actions(&[
+                ME.casts(Card::LifeFromTheLoam),
+                Resolve,
+                ME.answers(DecisionKind::TargetCount, Pick::Number { n: 3 }),
+                ME.targets(Card::Island),
+                ME.targets(Card::Island),
+                ME.plays(Card::Island),
+                ME.plays(Card::Island),
+                ME.plays(Card::Plains),
+                ME.controls(Card::Island, 2),
+                ME.controls(Card::Plains, 1),
+            ]),
     ];
 }

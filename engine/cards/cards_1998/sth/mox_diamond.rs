@@ -62,5 +62,19 @@ pub mod scenarios {
                 ME.controls(Prop::Artifact, 1),
                 ME.tapped(MOX, 1),
             ]),
+        // A permanent put onto the battlefield instead of cast still meets the replacement
+        // effect of "If this artifact would enter": the discard is asked, and a land discarded
+        // lets it stay.
+        Scenario::new("Mox Diamond put onto the battlefield by Show and Tell asks for the discard")
+            .interaction(&[Card::ShowAndTell])
+            .hand(P0, &[Card::ShowAndTell, MOX, Card::Forest])
+            .battlefield(P0, &[Card::Island; 3])
+            .actions(&[
+                ME.casts(Card::ShowAndTell),
+                ME.picks_up_to(MOX),
+                ME.yes(),
+                ME.controls(MOX, 1),
+                ME.has(Zone::Graveyard, Card::Forest, 1),
+            ]),
     ];
 }

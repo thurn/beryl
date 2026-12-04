@@ -1216,5 +1216,23 @@
     "card": "Leyline of the Void",
     "scenario": "a token still dies under Leyline of the Void and ceases to exist",
     "gap": "The replay does not offer the Eldrazi Spawn Token seeded in the starting position as a target for Get Lost."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Mox Diamond",
+    "scenario": "Mox Diamond put onto the battlefield by Show and Tell asks for the discard",
+    "gap": "XMage asks which land card to discard as a target when Mox Diamond would enter, and the exporter emits no target for the discard that Mox Diamond's replacement effect asks."
+  },
+  {
+    "oracle": "forge",
+    "card": "Exploration",
+    "scenario": "two Explorations allow three land plays",
+    "gap": "Forge's harness stops at turn 2 without priority after the third land play, where Beryl and XMage let a third land be played under two Explorations."
+  },
+  {
+    "oracle": "forge",
+    "card": "Exploration",
+    "scenario": "two Explorations play the lands Life from the Loam returned",
+    "gap": "Forge's harness has no answer for a count of targets (TargetCount) chosen for Life from the Loam, so the game ends before the lands are returned."
   }
 ]

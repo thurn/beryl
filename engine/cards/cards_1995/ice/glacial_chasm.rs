@@ -117,5 +117,44 @@ pub mod scenarios {
                 advance_to(3, TurnStep::EndOfCombat),
                 THEM.life(20),
             ]),
+        // The Stage copies the land without entering, so the enters trigger never happens and
+        // no land is sacrificed. The copy is a new Glacial Chasm with no age counters: its
+        // first upkeep costs 2 life.
+        Scenario::new("Thespian's Stage as a copy of Glacial Chasm sacrifices no land")
+            .interaction(&[Card::ThespiansStage])
+            .battlefield(P0, &[Card::ThespiansStage, Card::Island, Card::Island])
+            .battlefield(P1, &[CHASM])
+            .library(P0, &[Card::Island; 4])
+            .library(P1, &[Card::Island; 4])
+            .actions(&[
+                ME.activates(Card::ThespiansStage, 1),
+                ME.targets(CHASM),
+                Resolve,
+                ME.controls(Card::Island, 2),
+                // The opponent's own Glacial Chasm asks first, on their upkeep.
+                advance_to(2, TurnStep::Upkeep),
+                Resolve,
+                THEM.yes(),
+                advance_to(3, TurnStep::Upkeep),
+                Resolve,
+                ME.yes(),
+                ME.life(18),
+            ]),
+        // Preventing damage does not stop the life loss that Tendrils of Agony causes.
+        Scenario::new("Glacial Chasm does not prevent Tendrils of Agony's life loss")
+            .interaction(&[Card::TendrilsOfAgony])
+            .at(2, P1, TurnStep::PrecombatMain)
+            .battlefield(P0, &[CHASM, Card::Island])
+            .battlefield(P1, &[Card::Swamp; 4])
+            .hand(P1, &[Card::TendrilsOfAgony])
+            .actions(&[
+                THEM.casts(Card::TendrilsOfAgony),
+                THEM.targets_player(ME),
+                stack(2),
+                Resolve,
+                Resolve,
+                ME.life(18),
+                THEM.life(22),
+            ]),
     ];
 }

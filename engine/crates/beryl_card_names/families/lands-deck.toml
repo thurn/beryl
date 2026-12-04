@@ -1,0 +1,27 @@
+cards = [
+    "Mox Diamond",
+    "Exploration",
+    "Crop Rotation",
+    "Wasteland",
+    "The Tabernacle at Pendrell Vale",
+    "Glacial Chasm",
+    "Life from the Loam",
+    "Dark Depths",
+    "Thespian's Stage",
+    "Strip Mine",
+]
+
+# Upkeep costs on every creature, cumulative upkeep and extra land plays: Mox Diamond,
+# Exploration, Crop Rotation, Wasteland, The Tabernacle at Pendrell Vale and Glacial Chasm.
+# Forests stand in for Islands so Exploration and Crop Rotation can be cast.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Mox Diamond", "Reprieve"],
+    [1, "Exploration", "Oust"],
+    [1, "Crop Rotation", "Portable Hole"],
+    [1, "Wasteland", "Plains"],
+    [1, "The Tabernacle at Pendrell Vale", "Island"],
+    [1, "Glacial Chasm", "Plains"],
+    [2, "Forest", "Island"],
+]

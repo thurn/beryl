@@ -138,5 +138,36 @@ pub mod scenarios {
                 Resolve,
                 ME.controls(CREATURE, 1),
             ]),
+        // Blood Moon makes the Tabernacle a Mountain with no abilities, so no creature is
+        // given the upkeep trigger.
+        Scenario::new("under Blood Moon the Tabernacle is a Mountain and gives no ability")
+            .interaction(&[Card::BloodMoon])
+            .at(2, P1, TurnStep::End)
+            .battlefield(P0, &[VALE, Card::BloodMoon, CREATURE, ISLAND])
+            .actions(&[
+                ME.has_subtype(VALE, Subtype::Mountain, true),
+                advance_to(3, TurnStep::Upkeep),
+                stack(0),
+                ME.controls(CREATURE, 1),
+            ]),
+        // The triggers already on the stack are independent of the land that gave the
+        // ability, so they resolve after the Tabernacle is destroyed.
+        Scenario::new("a destroyed Tabernacle's triggers still resolve")
+            .interaction(&[Card::StripMine])
+            .at(2, P1, TurnStep::End)
+            .battlefield(P0, &[VALE, CREATURE, ISLAND])
+            .battlefield(P1, &[Card::StripMine])
+            .actions(&[
+                advance_to(3, TurnStep::Upkeep),
+                stack(1),
+                ME.passes(),
+                THEM.activates(Card::StripMine, 1),
+                THEM.targets(VALE),
+                Resolve,
+                ME.has(Zone::Graveyard, VALE, 1),
+                Resolve,
+                ME.no(),
+                ME.has(Zone::Graveyard, CREATURE, 1),
+            ]),
     ];
 }

@@ -1177,6 +1177,15 @@
       ]
     }
   ],
+  "Crop Rotation": [
+    {
+      "published_at": "2022-12-08",
+      "hash": "b4cafb609d53",
+      "scenario": [
+        "sacrificing a land fetches a land onto the battlefield"
+      ]
+    }
+  ],
   "Cryptolith Rite": [
     {
       "published_at": "2016-04-08",
@@ -1605,6 +1614,15 @@
       ]
     }
   ],
+  "Exploration": [
+    {
+      "published_at": "2022-12-08",
+      "hash": "c4bce91b93e3",
+      "scenario": [
+        "two Explorations allow three land plays"
+      ]
+    }
+  ],
   "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki": [
     {
       "published_at": "2022-02-18",
@@ -1993,6 +2011,15 @@
       "published_at": "2016-07-13",
       "hash": "95e644799fa5",
       "untestable": "Commander is not built: Beryl plays two-player constructed games, which have no commander or command zone."
+    }
+  ],
+  "Glacial Chasm": [
+    {
+      "published_at": "2008-08-01",
+      "hash": "4c04c29147c8",
+      "scenario": [
+        "with no other land, entering sacrifices itself"
+      ]
     }
   ],
   "Glaring Fleshraker": [
@@ -3354,6 +3381,15 @@
     }
   ],
   "Mother of Runes": [],
+  "Mox Diamond": [
+    {
+      "published_at": "2008-05-01",
+      "hash": "41e01d60d725",
+      "scenario": [
+        "declining the discard puts Mox Diamond into the graveyard"
+      ]
+    }
+  ],
   "Mox Opal": [
     {
       "published_at": "2020-08-07",
@@ -5506,6 +5542,7 @@
       "covered": "PlayerRules::PROTECTION_FROM_EVERYTHING"
     }
   ],
+  "The Tabernacle at Pendrell Vale": [],
   "Thespian's Stage": [
     {
       "published_at": "2018-12-07",
@@ -6079,6 +6116,7 @@
     }
   ],
   "Vigilance": [],
+  "Wasteland": [],
   "Wear // Tear": [
     {
       "published_at": "2013-04-15",

@@ -45,5 +45,20 @@ pub mod scenarios {
                 ME.controls(Card::Forest, 1),
                 ME.controls(Card::Island, 1),
             ]),
+        // The sacrifice is a cost, paid as the spell is cast, so a countered Crop Rotation
+        // has still cost its land and fetches nothing.
+        Scenario::new("a countered Crop Rotation has still sacrificed its land")
+            .battlefield(P0, &[Card::Forest])
+            .hand(P0, &[Card::CropRotation])
+            .library(P0, &[Card::Island])
+            .battlefield(P1, &[Card::Island, Card::Island])
+            .hand(P1, &[Card::Counterspell])
+            .actions(&[
+                ME.casts(Card::CropRotation),
+                THEM.casts(Card::Counterspell),
+                ME.has(Zone::Graveyard, Card::Forest, 1),
+                ME.has(Zone::Graveyard, Card::CropRotation, 1),
+                ME.controls(Card::Island, 0),
+            ]),
     ];
 }
