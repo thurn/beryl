@@ -41,6 +41,7 @@ use beryl_engine::card::{
     Ability, AbilityIx, AbilityKind, CardDef, CastingOption, Face, Keywords, ObjectAbility,
 };
 use beryl_engine::state::{Affects, Payload};
+use beryl_engine::table::Capability;
 use beryl_engine::{
     CardId, CardIx, Choice, Decision, DecisionKind, Format, GameTable, Layout, Observation,
     Outcome, Profile, Replay, Scratch, StallReason, State, Step, Stops, Zone, apply, apply_decided,
@@ -549,6 +550,15 @@ fn match_control_choice<L: Layout>(
     // A spell already being cast may have been offered using a mana change that the
     // control removed. Its later target or mode decision cannot safely finish that cast.
     if s.has_mana_changes() && matches!(s.pending(), beryl_engine::state::Pending::Casting(_)) {
+        return None;
+    }
+    // A spell being paid for through an outlet (a mana ability that taps other permanents)
+    // is mid-payment on a permanent whose stand-in has no such ability, so the control has no
+    // outlet to finish the payment with.
+    if w.table.can(Capability::PricedMana)
+        && !w.control_table.can(Capability::PricedMana)
+        && matches!(s.pending(), beryl_engine::state::Pending::Casting(_))
+    {
         return None;
     }
     // An in-progress cast or activation targeting a permanent whose types changed in the
