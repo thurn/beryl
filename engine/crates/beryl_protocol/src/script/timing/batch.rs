@@ -17,6 +17,18 @@ pub(super) fn batched(stagger: f64, count: usize) -> f64 {
     }
 }
 
+/// `stagger`, shortened so that the starts of `count` milled cards, first to last, span no more
+/// than `BATCH_STAGGER`.
+pub(super) fn milled(stagger: f64, count: usize) -> f64 {
+    if count > 2 && stagger > 0.0 {
+        #[allow(clippy::cast_precision_loss)]
+        let capped = BATCH_STAGGER / (count - 1) as f64;
+        stagger.min(capped)
+    } else {
+        stagger
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::tests::{card, fly};
@@ -69,6 +81,6 @@ mod tests {
         let three = milled(3);
         let refs: Vec<&Act> = three.iter().collect();
         let one = timing_of(&three[0], &main, None, &[&three[0]]).stagger;
-        assert_eq!(timing_of(&three[0], &main, None, &refs).stagger, one);
+        assert!((timing_of(&three[0], &main, None, &refs).stagger - one).abs() < f64::EPSILON);
     }
 }

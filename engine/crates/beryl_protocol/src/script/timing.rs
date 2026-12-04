@@ -578,10 +578,21 @@ fn motion(
     let from_pile = |act: &Act| {
         matches!(act, Act::Fly { from, object, .. }
             if matches!(from, ZoneName::Graveyard | ZoneName::Exile)
-                || (*from == ZoneName::Library
-                    && matches!(object.zone, ZoneName::Exile | ZoneName::Graveyard)))
+                || (*from == ZoneName::Library && object.zone == ZoneName::Exile))
     };
-    let own = if from_pile(act) {
+    // The first start to the last of a mill is capped, not the share of each card, so a few
+    // milled cards keep Arena's 0.4 s stagger (`tovCPHl-gOM 14:55.15`).
+    let milled = |act: &Act| {
+        matches!(act, Act::Fly { from, object, .. }
+            if *from == ZoneName::Library && object.zone == ZoneName::Graveyard)
+    };
+    let own = if milled(act) {
+        let count = beside.iter().filter(|other| milled(other)).count();
+        StepTiming {
+            stagger: batch::milled(own.stagger, count),
+            ..own
+        }
+    } else if from_pile(act) {
         let count = beside.iter().filter(|other| from_pile(other)).count();
         StepTiming {
             stagger: batched(own.stagger, count),
