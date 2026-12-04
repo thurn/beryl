@@ -127,9 +127,6 @@ pub struct Client {
     /// Whether the host has said memory is low (`Lifecycle::LowMemory`), which fixes the tier at
     /// Baseline.
     low_memory: bool,
-    /// Whether the host's window has focus (`Lifecycle::Focused`). It starts true: a phone
-    /// never says otherwise.
-    focused: bool,
     words: game_table::words::Words,
 }
 
@@ -161,7 +158,6 @@ impl Client {
             commands: VecDeque::new(),
             tier: Tier::Baseline,
             low_memory: false,
-            focused: true,
             words: game_table::words::english(),
         }
     }

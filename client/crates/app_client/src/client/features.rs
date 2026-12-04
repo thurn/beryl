@@ -240,6 +240,8 @@ pub(super) struct Features {
     pub bug_inspected: Option<beryl_protocol::protocol::ObjectId>,
     /// The operating system's motion preference and whether frames reduce motion now.
     pub motion: super::motion::Motion,
+    /// Whether the host's window has lost focus.
+    pub background: super::background::Background,
 }
 
 impl Default for Features {
@@ -268,6 +270,7 @@ impl Default for Features {
             catalog_focused: None,
             bug_inspected: None,
             motion: super::motion::Motion::default(),
+            background: super::background::Background::default(),
         }
     }
 }
