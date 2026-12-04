@@ -291,6 +291,41 @@ fn a_hold_the_next_probe_ends_is_never_reported() {
     rig.tick();
     assert!(rig.health.hold("fake").is_none());
     assert!(rig.hub.justiciar_reports().is_empty());
+    assert!(rig.hub.justiciar_recoveries().is_empty());
+}
+
+/// A reported hold that a probe ends, as when a machine's network returns, tells the hub so it
+/// closes the hold's ticket; an end the hub does not take is sent again at the next round.
+#[test]
+fn the_end_of_a_reported_hold_reaches_the_hub() {
+    let rig = rig("cleared");
+    rig.hold_now();
+    rig.advance(PROBE_EVERY_S);
+    rig.failing_probe();
+    rig.tick();
+    let reports = rig.hub.justiciar_reports();
+    assert_eq!(reports.len(), 1);
+
+    rig.hub.set_unreachable(true);
+    rig.advance(PROBE_EVERY_S);
+    rig.passing_probe();
+    rig.tick();
+    assert!(rig.health.hold("fake").is_none());
+    assert!(rig.hub.justiciar_recoveries().is_empty());
+
+    rig.hub.set_unreachable(false);
+    rig.tick();
+    rig.tick();
+    let ended = rig.hub.justiciar_recoveries();
+    assert_eq!(
+        ended,
+        [JusticiarCleared {
+            subject: "cli-hold:fake".to_owned(),
+            recovery: JusticiarRecovery::Sighting {
+                evidence: reports[0].evidence.clone(),
+            },
+        }]
+    );
 }
 
 #[test]

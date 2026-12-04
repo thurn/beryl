@@ -133,7 +133,11 @@ pub(super) fn watches(subject: &str) -> bool {
         || subject.starts_with("idle:")
         || subject.starts_with("release-selftest:")
         || subject == "crash:startup:"
+        || subject.starts_with(CLI_HOLD_PREFIX)
 }
+
+/// The start of the subject of a daemon's report that an app's CLI turns fail on its machine.
+const CLI_HOLD_PREFIX: &str = "cli-hold:";
 
 const RECOVERED_SIGHTING_KEY: &str = "ignite_justiciar_recovered_sighting";
 
@@ -187,6 +191,10 @@ pub fn cleared(
         let set = BTreeMap::from([(RECOVERED_SIGHTING_KEY, recovered)]);
         let operation = clearing::meta(&id, set, &[]);
         if clearing::apply(conn, &ticket, vec![operation], now)? {
+            // The hold's app may claim the ticket before the next upkeep pass closes it.
+            if report.subject.starts_with(CLI_HOLD_PREFIX) {
+                clearing::settle_one(conn, &id, now)?;
+            }
             return Ok(());
         }
     }
@@ -205,6 +213,13 @@ pub(super) fn daemon_verdict(subject: &str, machine: &str, ticket: &Ticket) -> V
         .and_then(Value::as_str);
     if recovered.is_none() || recovered != latest_sighting(ticket).as_deref() {
         return Verdict::Present;
+    }
+    // A passing probe ended the hold and let its parked slots run, so nothing is left to wait
+    // for. If the hold returns, its new report reopens the ticket.
+    if subject.starts_with(CLI_HOLD_PREFIX) {
+        return Verdict::ConfirmedClear(format!(
+            "daemon {machine} ran a probe turn that passed and ended the CLI hold."
+        ));
     }
     let reason = if subject.starts_with("release-selftest:") || subject == "crash:startup:" {
         format!("daemon {machine} recorded three clean starts on newer releases.")

@@ -84,6 +84,25 @@ pub fn close_cleared(conn: &mut Connection, now: Timestamp) -> Result<Vec<String
     Ok(closed)
 }
 
+/// Acts on one daemon-reported ticket's verdict at once, as [`close_cleared`] would at its next
+/// pass, for a fault whose recovery lets a worker claim the ticket within that minute.
+pub(super) fn settle_one(conn: &mut Connection, id: &str, now: Timestamp) -> Result<()> {
+    let Some(ticket) = tickets::load(conn, id)? else {
+        return Ok(());
+    };
+    let Some(fault) = Fault::of(&ticket.metadata) else {
+        return Ok(());
+    };
+    let Some((name, machine)) = fault.subject.rsplit_once('@') else {
+        return Ok(());
+    };
+    let verdict = justiciar::daemon_verdict(name, machine, &ticket);
+    if ticket.status == Status::InProgress || !touched(conn, &ticket)? {
+        act(conn, &ticket, verdict, now)?;
+    }
+    Ok(())
+}
+
 /// Every open ticket that records a fault upkeep watches.
 fn watched(conn: &Connection) -> Result<Vec<String>> {
     let mut select = conn.prepare(

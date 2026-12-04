@@ -6,7 +6,9 @@
 //!   A hold blocks new turns ([`Health::may_start`]) and hand-offs ([`Health::offers`]). Slots
 //!   blocked from starting their next turn are parked with their tickets held.
 //! - Each hold posts one desktop notification when it starts and sends one justiciar report,
-//!   tried again each [`Health::tick`] until the hub takes it.
+//!   tried again each [`Health::tick`] until the hub takes it. When a probe ends a reported
+//!   hold, the daemon tells the hub before it offers the app's slots again, and the hub closes
+//!   the ticket if no worker has claimed it.
 //! - A probe turn is a one-word turn on the cheapest tier of `[pool.models.<app>]`, run in the
 //!   Ignite home and never in the checkout. One runs for every app in CLI mode when the daemon
 //!   starts, before the app's slots are first offered, and one every [`PROBE_EVERY_S`] while the
@@ -29,7 +31,7 @@ use ignite_core::cli::{
 use ignite_core::config::Config;
 use ignite_core::plan_usage::parse_resets_at;
 use ignite_core::protocol::Class;
-use ignite_core::protocol::hub::JusticiarReport;
+use ignite_core::protocol::hub::{JusticiarCleared, JusticiarRecovery, JusticiarReport};
 use ignite_core::time::Timestamp;
 use ignite_core::traits::{CommandSpec, Error, Result};
 use ignite_store::local::rows::{CliHold, PlanUsage};
@@ -258,6 +260,9 @@ pub struct Health {
     notify: Notify,
     /// The apps a probe has passed for since the daemon started. Only these are offered.
     probed: Mutex<BTreeSet<String>>,
+    /// Each reported hold that a probe ended and whose end the hub has not yet taken, as its
+    /// app and its report's evidence (see [`Health::send_cleared`]).
+    cleared: Mutex<BTreeSet<(String, String)>>,
 }
 
 impl Health {
@@ -268,6 +273,7 @@ impl Health {
             host,
             notify: Box::new(ignite_os::notify::post),
             probed: Mutex::new(BTreeSet::new()),
+            cleared: Mutex::new(BTreeSet::new()),
         }
     }
 
@@ -470,7 +476,10 @@ impl Health {
         let outcome = self.probe(ctx, name, app);
         let now = ctx.clock.now();
         match &outcome {
-            Probe::Passed => match self.end_hold(name, now) {
+            Probe::Passed => match self
+                .clear_reported(ctx, name)
+                .and_then(|()| self.end_hold(name, now))
+            {
                 Ok(resumed) if resumed > 0 => {
                     eprintln!("ignite: a {name} probe passed; {resumed} parked slots queued");
                 }
@@ -518,6 +527,55 @@ impl Health {
         }
         let names: Vec<&str> = apps.iter().map(|&(name, _)| name).collect();
         self.report_holds(ctx, &names);
+        self.send_cleared(ctx);
+    }
+
+    /// Queues the end of `app`'s hold for the hub if its justiciar report was sent, and sends
+    /// it at once, before [`Health::end_hold`] lets the app's slots be offered again.
+    ///
+    /// A hold is often a machine's network outage or sleep rather than a CLI fault: the
+    /// claude CLI meets ECONNREFUSED or prints nothing, and agy cannot refresh its login. The
+    /// report reaches the hub while the outage lasts, and the ticket waits, pinned to this
+    /// machine, until the machine is back. Then a probe passes and ends the hold, and the
+    /// first slot it frees used to claim the ticket and find nothing to do. Telling the hub
+    /// first lets it close the ticket before any slot is offered.
+    fn clear_reported(&self, ctx: &Context, app: &str) -> Result<()> {
+        let rows = self
+            .pool
+            .with_database(|conn| cli_slots::holds(conn))
+            .map_err(|e| store_error(&e))?;
+        if let Some(row) = rows.iter().find(|row| row.app == app && row.reported != 0) {
+            let evidence = hold_of(row, Timestamp::EPOCH).since.to_string();
+            self.cleared_queue().insert((app.to_owned(), evidence));
+        }
+        self.send_cleared(ctx);
+        Ok(())
+    }
+
+    fn cleared_queue(&self) -> std::sync::MutexGuard<'_, BTreeSet<(String, String)>> {
+        self.cleared.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Tells the hub that each queued hold has ended, so it closes the hold's justiciar
+    /// ticket. A queued end the hub does not take is tried again at the next
+    /// [`Health::tick`]; one still queued when the daemon stops is lost, and the ticket's
+    /// worker then finds the hold gone and closes it.
+    fn send_cleared(&self, ctx: &Context) {
+        let pending: Vec<(String, String)> = self.cleared_queue().iter().cloned().collect();
+        for (app, evidence) in pending {
+            let report = JusticiarCleared {
+                subject: format!("cli-hold:{app}"),
+                recovery: JusticiarRecovery::Sighting {
+                    evidence: evidence.clone(),
+                },
+            };
+            match ctx.hub.justiciar_cleared(&report) {
+                Ok(()) => {
+                    self.cleared_queue().remove(&(app, evidence));
+                }
+                Err(error) => eprintln!("ignite: the end of the {app} CLI hold not sent: {error}"),
+            }
+        }
     }
 
     /// Sends the justiciar report of every hold not yet reported that a later probe confirmed,
@@ -537,6 +595,11 @@ impl Health {
     /// Only the holds of `apps`, the apps in CLI mode now, are reported. A hold an earlier
     /// daemon recorded for an app whose program has since gone from the PATH stays in the
     /// database, but no probe will confirm or end it, so it is not a fault to report.
+    ///
+    /// The report is still right while the hold lasts: no turn of the app can start on this
+    /// machine. But most holds have ended by themselves, when a network outage or a sleep ended,
+    /// before a worker could claim the ticket, and three tickets in a row closed with nothing
+    /// done. So the end of a reported hold is sent too ([`Health::clear_reported`]).
     fn report_holds(&self, ctx: &Context, apps: &[&str]) {
         let rows = self
             .pool

@@ -613,3 +613,62 @@ fn a_progressing_tip_round_delays_master_lag_until_stall_or_cap() {
     assert_eq!(filed.len(), 1);
     assert_eq!(filed[0].change, Change::Created);
 }
+
+/// A CLI hold reported during a machine's network outage ends when the network returns. The
+/// daemon sends the end before it offers the held app's slots, so the ticket closes at once,
+/// before one of those slots can claim it and find nothing to do. A worker who already claimed
+/// it is told instead.
+#[test]
+fn a_cli_holds_end_closes_its_unclaimed_ticket_at_once() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let hold = report("cli-hold:claude", "2026-11-17T09:02:50.487Z".to_owned());
+    let open = justiciar::report(&mut conn, UPKEEP, &hold, clock.now())
+        .unwrap()
+        .ticket;
+    let claimed_hold = report("cli-hold:codex", "2026-11-17T09:03:00.000Z".to_owned());
+    let claimed = justiciar::report(&mut conn, UPKEEP, &claimed_hold, clock.now())
+        .unwrap()
+        .ticket;
+    apply(
+        &mut conn,
+        vec![Operation::Claim {
+            id: claimed.clone(),
+        }],
+        clock.now(),
+    );
+    clock.advance(6.0 * 3600.0);
+
+    let end = |hold: &JusticiarReport, evidence: &str| JusticiarCleared {
+        subject: hold.subject.clone(),
+        recovery: JusticiarRecovery::Sighting {
+            evidence: evidence.to_owned(),
+        },
+    };
+    // The end of an earlier hold changes nothing.
+    let stale = end(&hold, "2026-11-16T00:00:00.000Z");
+    justiciar::cleared(&mut conn, &hold.machine, &stale, clock.now()).unwrap();
+    assert_eq!(ticket(&conn, &open).status, Status::Open);
+
+    justiciar::cleared(
+        &mut conn,
+        &hold.machine,
+        &end(&hold, &hold.evidence),
+        clock.now(),
+    )
+    .unwrap();
+    let closed = ticket(&conn, &open);
+    assert_eq!(closed.status, Status::Closed);
+    assert!(
+        closed
+            .close_reason
+            .as_deref()
+            .is_some_and(|reason| reason.contains("probe turn")),
+        "{closed:?}"
+    );
+
+    let ended = end(&claimed_hold, &claimed_hold.evidence);
+    justiciar::cleared(&mut conn, &claimed_hold.machine, &ended, clock.now()).unwrap();
+    assert_eq!(ticket(&conn, &claimed).status, Status::InProgress);
+    assert_eq!(comment_count(&conn, &claimed), 1);
+}
