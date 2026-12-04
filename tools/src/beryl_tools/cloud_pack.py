@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -35,7 +36,7 @@ import sys
 import time
 import tomllib
 from collections import deque
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -252,12 +253,26 @@ class Failed(Exception):
         self.output = output
 
 
-def run(
-    step: str, command: list[str], cwd: Path, env: dict[str, str] | None = None
-) -> None:
-    """Runs `command`, printing its output and keeping the last lines for a failure report.
-    Raises [`Failed`] when it exits nonzero."""
-    tail: deque[str] = deque(maxlen=OUTPUT_LINES)
+# `ignite`'s exit status for a command it has handed to the daemon that is still running; its
+# last line names the handle, as `ignite wait <handle>`.
+STILL_RUNNING: int = 5
+WAIT_LINE: re.Pattern[str] = re.compile(r"ignite wait (\S+)")
+
+
+def waiting_handle(lines: Iterable[str]) -> str | None:
+    """The handle the last `ignite wait <handle>` line among `lines` names, if any."""
+    found = None
+    for line in lines:
+        match = WAIT_LINE.search(line)
+        if match:
+            found = match.group(1)
+    return found
+
+
+def stream(
+    command: list[str], cwd: Path, env: dict[str, str] | None, tail: deque[str]
+) -> int:
+    """Runs `command`, printing its output and appending it to `tail`. Returns its status."""
     with subprocess.Popen(
         command,
         cwd=cwd,
@@ -272,8 +287,35 @@ def run(
         for line in output:
             print(line, end="", flush=True)
             tail.append(line.rstrip("\n"))
-    if process.returncode != 0:
-        raise Failed(f"{step} exited with status {process.returncode}", list(tail))
+    return process.returncode
+
+
+def run_waiting(
+    command: list[str], cwd: Path, env: dict[str, str] | None, tail: deque[str]
+) -> int:
+    """Runs `command` and, while it exits [`STILL_RUNNING`], waits on the handle it names
+    with `ignite wait`, which also returns [`STILL_RUNNING`] when its own wait runs out. On
+    2026-12-03 `ignite run` stopped waiting on a cold build of the command-line tool after
+    about nine minutes, while the daemon went on building it, and the pack's run counted that
+    as a failure. Returns the command's final status."""
+    code = stream(command, cwd, env, tail)
+    while code == STILL_RUNNING:
+        handle = waiting_handle(tail)
+        if handle is None:
+            break
+        code = stream(["ignite", "wait", handle], cwd, env, tail)
+    return code
+
+
+def run(
+    step: str, command: list[str], cwd: Path, env: dict[str, str] | None = None
+) -> None:
+    """Runs `command` to its end, printing its output and keeping the last lines for a
+    failure report. Raises [`Failed`] when it exits nonzero."""
+    tail: deque[str] = deque(maxlen=OUTPUT_LINES)
+    code = run_waiting(command, cwd, env, tail)
+    if code != 0:
+        raise Failed(f"{step} exited with status {code}", list(tail))
 
 
 def tree_bytes(path: Path) -> int:
@@ -329,7 +371,9 @@ def upload_ignite(root: Path, commit: str) -> int:
     target = CLONE.parent / "ignite-release-target"
     command = ["cargo", "build", "--release", "-p", "ignite_cli"]
     command += ["--target-dir", str(target)]
-    code = subprocess.run(batch(command), cwd=root / "ignite").returncode
+    code = run_waiting(
+        batch(command), root / "ignite", None, deque(maxlen=OUTPUT_LINES)
+    )
     if code != 0:
         print(f"cloud-pack: the ignite build failed ({code})", file=sys.stderr)
         return code

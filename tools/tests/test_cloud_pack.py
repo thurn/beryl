@@ -5,6 +5,8 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from beryl_tools import cloud_pack
 
 REPO: Path = Path(__file__).resolve().parents[2]
@@ -204,3 +206,36 @@ def test_tree_bytes_leave_out_incremental(tmp_path: Path) -> None:
     (tmp_path / "debug/deps/lib.rlib").write_bytes(b"12345")
     (tmp_path / "debug/incremental/x/big").write_bytes(b"0" * 100)
     assert cloud_pack.tree_bytes(tmp_path) == 5
+
+
+def test_a_run_waits_on_the_handle_until_the_command_ends(tmp_path: Path) -> None:
+    """`ignite run` and `ignite wait` exit 5 while the daemon still runs the command; the
+    producer waits again instead of counting the build as failed."""
+    fake = tmp_path / "ignite"
+    fake.write_text(
+        "#!/bin/sh\n"
+        f'n=$(cat "{tmp_path}/n" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "{tmp_path}/n"\n'
+        'echo "$@" >> "' + str(tmp_path) + '/calls"\n'
+        'if [ $n -lt 3 ]; then echo "next     ignite wait R-7"; exit 5; fi\n'
+        "exit 0\n"
+    )
+    fake.chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"}
+    cloud_pack.run("build", ["ignite", "run", "--", "cargo", "build"], tmp_path, env)
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert calls == ["run -- cargo build", "wait R-7", "wait R-7"]
+
+
+def test_a_run_that_fails_after_waiting_is_reported(tmp_path: Path) -> None:
+    fake = tmp_path / "ignite"
+    fake.write_text(
+        "#!/bin/sh\n"
+        'if [ "$1" = run ]; then echo "next     ignite wait R-8"; exit 5; fi\n'
+        "echo error: it broke; exit 2\n"
+    )
+    fake.chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"}
+    with pytest.raises(cloud_pack.Failed) as failed:
+        cloud_pack.run("build", ["ignite", "run", "--", "cargo"], tmp_path, env)
+    assert "status 2" in failed.value.step
+    assert failed.value.output[-1] == "error: it broke"
