@@ -381,6 +381,14 @@ fn long_held_items(
         .collect())
 }
 
+/// Tip coverage gaps that only wait for tip rounds, shown as status on the home page.
+pub(super) fn owed_lines(conn: &Connection, now: Timestamp) -> Result<Vec<String>, ReadError> {
+    Ok(tip_coverage::get(conn, now)?
+        .owed_warnings(now)
+        .map(|line| esc(&line))
+        .collect())
+}
+
 /// Warnings that need a person, each with the tone it is shown in.
 fn warning_items(
     conn: &Connection,
@@ -389,7 +397,7 @@ fn warning_items(
 ) -> Result<Vec<(Tone, String)>, ReadError> {
     let settings = fleet_settings::settings(conn)?;
     let mut found: Vec<_> = tip_coverage::get(conn, now)?
-        .warnings(now)
+        .machine_warnings(now)
         .map(|line| (Tone::Amber, esc(&line)))
         .collect();
     found.extend(machine_items(conn, &settings, now)?);

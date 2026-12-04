@@ -94,6 +94,7 @@ mod tests {
             .into(),
             off_machines: [(Os::Windows, vec!["cygnus".to_owned()])].into(),
             unavailable_machines: [(Os::Windows, vec!["cygnus".to_owned()])].into(),
+            ..TipCoverage::default()
         });
         assert_eq!(
             TipRoundSection {
@@ -178,6 +179,17 @@ mod tests {
               (jarvis: off, silent for 30 minutes or stuck)"
             ]
         );
+    }
+
+    #[test]
+    fn a_platform_with_no_registered_machine_has_no_warning() {
+        use ignite_core::config::Os;
+        use ignite_core::time::Timestamp;
+        let mut coverage = gap(&[("counts", None)]);
+        coverage.unregistered.insert(Os::Macos);
+        assert_eq!(coverage.warnings(Timestamp::EPOCH).count(), 0);
+        coverage.unregistered.clear();
+        assert_eq!(coverage.warnings(Timestamp::EPOCH).count(), 1);
     }
 
     #[test]

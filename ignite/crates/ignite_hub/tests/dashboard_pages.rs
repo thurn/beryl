@@ -808,3 +808,57 @@ fn attention_names_the_first_tip_with_deferred_platform_checks() {
     assert!(!tip_coverage::update(&mut dashboard.conn, &defer, now).unwrap());
     assert!(!dashboard.text("/?fragment=all").contains(unverified));
 }
+
+#[test]
+fn owed_families_are_status_and_a_platform_without_machines_says_nothing() {
+    use ignite_core::config::Os;
+    use ignite_core::ids::Commit;
+    use ignite_core::tipround::{DeferredPlatform, PlatformVerification, TipCoverageUpdate};
+    use ignite_store::hub::tip_coverage;
+
+    let mut dashboard = Hub {
+        conn: hub::open_in_memory().unwrap(),
+    };
+    dashboard
+        .conn
+        .execute(
+            "INSERT INTO machines (id, name, os, cores, memory_mb, families, version, last_seen)
+         VALUES ('m-j', 'jarvis', 'macos', 4, 4096, '[]', 'abc1234', ?1)",
+            [NOW],
+        )
+        .unwrap();
+    let now = Timestamp::parse(NOW).unwrap();
+    for (platform, since, family) in [
+        (Os::Macos, "bbb1234", "native-app"),
+        (Os::Windows, "ddd1234", "counts"),
+    ] {
+        let replacement = PlatformVerification {
+            through: Commit::new("ccc1234").unwrap(),
+            deferred: Some(DeferredPlatform {
+                since: Commit::new(since).unwrap(),
+                last_good: Commit::new("aaa1234").unwrap(),
+                families: std::collections::BTreeSet::from([family.to_owned()]),
+                owed_since: std::collections::BTreeMap::new(),
+            }),
+        };
+        let update = TipCoverageUpdate {
+            platform,
+            checks_deferred: true,
+            expected: None,
+            replacement,
+        };
+        assert!(tip_coverage::update(&mut dashboard.conn, &update, now).unwrap());
+    }
+    let page = dashboard.text("/");
+    // No windows machine is registered, so nothing can close that gap.
+    assert!(!page.contains("windows checks"), "{page}");
+    // The macos families are owed to tip rounds: shown, but not as something a person acts on.
+    let line = page
+        .find("macos checks have been unverified since bbb1234")
+        .unwrap();
+    if let Some(attention) = page.find("Needs a person") {
+        let status = page.find("Tip coverage").unwrap();
+        assert!(attention < status && status < line, "{page}");
+    }
+    assert!(page.find("Tip coverage").unwrap() < line);
+}

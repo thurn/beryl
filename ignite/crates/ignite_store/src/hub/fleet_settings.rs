@@ -52,6 +52,19 @@ pub fn off_machines(
     Ok(platforms)
 }
 
+/// The platforms that tips are verified on and that have no registered machine.
+pub fn unregistered_platforms(conn: &Connection) -> Result<BTreeSet<Os>> {
+    let mut missing = BTreeSet::from([Os::Macos, Os::Windows]);
+    for machine in fleet::machines(conn)? {
+        match machine.os.as_str() {
+            "macos" => missing.remove(&Os::Macos),
+            "windows" => missing.remove(&Os::Windows),
+            _ => false,
+        };
+    }
+    Ok(missing)
+}
+
 /// A machine with no heartbeat for half an hour is also unavailable for dispatch fallback.
 pub const ONLINE_SECONDS: f64 = 30.0 * 60.0;
 

@@ -29,6 +29,7 @@ pub fn get(conn: &Connection, now: Timestamp) -> Result<TipCoverage> {
         platforms: platforms(conn)?,
         off_machines: fleet_settings::off_machines(conn, &settings)?,
         unavailable_machines: fleet_settings::unavailable_machines(conn, &settings, now)?,
+        unregistered: fleet_settings::unregistered_platforms(conn)?,
     })
 }
 

@@ -252,14 +252,36 @@ pub struct TipCoverage {
     /// Machines on platforms where no registered machine can verify tips: each is off, has sent
     /// no heartbeat for half an hour, or has a stuck trees drive. Includes `off_machines`.
     pub unavailable_machines: BTreeMap<Os, Vec<String>>,
+    /// Platforms the fleet verifies tips on that have no registered machine. Nothing can close
+    /// their gap, so `warnings` says nothing about them until a machine registers.
+    pub unregistered: std::collections::BTreeSet<Os>,
 }
 
 impl TipCoverage {
     /// One line per platform with a gap, naming what keeps it open: the machines that cannot
     /// run, or the families still owed and for how long.
     pub fn warnings(&self, now: Timestamp) -> impl Iterator<Item = String> + '_ {
+        self.lines(now).map(|(_, line)| line)
+    }
+
+    /// The lines of `warnings` that name a machine a person can turn on or fix.
+    pub fn machine_warnings(&self, now: Timestamp) -> impl Iterator<Item = String> + '_ {
+        self.lines(now)
+            .filter_map(|(machine, line)| machine.then_some(line))
+    }
+
+    /// The lines of `warnings` that only report families still owed, which tip rounds and the
+    /// tip budget work off without a person.
+    pub fn owed_warnings(&self, now: Timestamp) -> impl Iterator<Item = String> + '_ {
+        self.lines(now)
+            .filter_map(|(machine, line)| (!machine).then_some(line))
+    }
+
+    /// Each warning, with whether it names machines.
+    fn lines(&self, now: Timestamp) -> impl Iterator<Item = (bool, String)> + '_ {
         self.platforms
             .iter()
+            .filter(|(platform, _)| !self.unregistered.contains(platform))
             .filter_map(move |(platform, verification)| {
                 let gap = verification.deferred.as_ref()?;
                 let since = &gap.since;
@@ -269,20 +291,27 @@ impl TipCoverage {
                 };
                 Some(if let Some(machines) = self.off_machines.get(platform) {
                     let (names, verb) = names(machines);
-                    format!("{platform} checks have not run since {since}: {names} {verb} off")
+                    let line =
+                        format!("{platform} checks have not run since {since}: {names} {verb} off");
+                    (true, line)
                 } else if let Some(machines) = self.unavailable_machines.get(platform) {
                     let (names, _) = names(machines);
-                    format!(
+                    let line = format!(
                         "{platform} checks have not run since {since}: no {platform} machine \
                          can verify tips ({names}: off, silent for 30 minutes or stuck)"
-                    )
+                    );
+                    (true, line)
                 } else if gap.families.is_empty() {
-                    format!("{platform} checks have been unverified since {since}")
+                    (
+                        false,
+                        format!("{platform} checks have been unverified since {since}"),
+                    )
                 } else {
-                    format!(
+                    let line = format!(
                         "{platform} checks have been unverified since {since}: owed by {}",
                         gap.owed_list(now)
-                    )
+                    );
+                    (false, line)
                 })
             })
     }
