@@ -249,8 +249,8 @@ machine = "jarvis"
 command = ["just", "ios-device", "--user-asked", "--live", "--ipad"]
 steps = ["Building", "Installing", "Launching"]
 
-# The release schedule. Each platform's nightly release builds the newest `master` on a machine
-# of that platform (jarvis is the Mac, cygnus is the Windows machine) at 01:30 in the hub's local
+# The release schedule. The nightly release builds the newest `master` on jarvis (the Mac; Windows
+# is no longer part of the fleet) at 01:30 in the hub's local
 # time, so it runs after the day's landings and uses the machine while nobody works on it. The
 # time is unverified against the owner's timezone. `class = "batch"` keeps the build from taking
 # cores granted to other work, and the 8-hour limit covers a cold build. `promote` runs every 30
@@ -263,17 +263,6 @@ steps = ["Building", "Installing", "Launching"]
 id = "nightly-macos"
 label = "Nightly release (macOS)"
 machine = "jarvis"
-at = "01:30"
-ref = "master"
-class = "batch"
-limit_minutes = 480
-command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "beryl_tools.cli", "publish", "nightly"]
-steps = ["Candidate", "Building", "Signing", "Uploading", "Publishing"]
-
-[[actions.run]]
-id = "nightly-windows"
-label = "Nightly release (Windows)"
-machine = "cygnus"
 at = "01:30"
 ref = "master"
 class = "batch"
