@@ -85,14 +85,7 @@ impl BerylClient {
             .transpose()?;
         let log_dir = data_dir.clone().unwrap_or_else(crate::places::frames_dir);
         let data_dir = data_dir.unwrap_or_default();
-        match &dirs {
-            Some(dirs) => {
-                // The error log goes in the log folder, which may not exist yet.
-                let _ = std::fs::create_dir_all(&dirs.logs);
-                log_errors_in(&dirs.logs);
-            }
-            None => log_errors_in(&data_dir),
-        }
+        open_error_log(dirs.as_ref(), &data_dir);
         load_card_store(computer, version_dir.as_deref())?;
         // An agent stands in for the person only in a debug build.
         #[cfg(not(debug_assertions))]
@@ -175,6 +168,19 @@ impl BerylClient {
             #[cfg(target_os = "android")]
             window: None,
         })
+    }
+}
+
+/// Sends errors to the desktop app's log folder when it has `dirs`, and otherwise to
+/// `data_dir`.
+fn open_error_log(dirs: Option<&beryl_shell::Dirs>, data_dir: &Path) {
+    match dirs {
+        Some(dirs) => {
+            // The error log goes in the log folder, which may not exist yet.
+            let _ = std::fs::create_dir_all(&dirs.logs);
+            log_errors_in(&dirs.logs);
+        }
+        None => log_errors_in(data_dir),
     }
 }
 
