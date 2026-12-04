@@ -162,6 +162,8 @@ ratio = 1.25
 ratio = 1.25
 
 [family.put-into-play]
+ratio = 1.25
+
 [family.artifact-engines]
 ratio = 1.25
 

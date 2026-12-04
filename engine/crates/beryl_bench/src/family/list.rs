@@ -687,6 +687,8 @@ pub const FAMILIES: &[Family] = &[
             (1, names::STONEFORGE_MYSTIC, names::PORTABLE_HOLE),
             (1, names::BATTERSKULL, names::STAFF_OF_THE_STORYTELLER),
             (1, names::MOUNTAIN, names::PLAINS),
+        ],
+    },
     // A land that is a Saga, every artifact a mana source and a cost that falls with a count:
     // Urza's Saga, Mox Opal, Urza, Lord High Artificer and Thought Monitor.
     Family {
