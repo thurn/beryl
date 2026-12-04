@@ -1,5 +1,8 @@
 {
   "entries": {
+    "A creature put onto the battlefield until the end step": {
+      "open": "The recordings of Sneak Attack end before the end step, so no mark or sacrifice was seen."
+    },
     "An emblem": {
       "recording": "kaito-emblem",
       "at": "end",

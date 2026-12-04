@@ -563,7 +563,8 @@ restore the old behavior.
   visible when the host turns. Animate Dead settles behind the left edge of the
   creature it returned, both on the streamer's side (Fallen Shinobi) and on the
   opponent's (Atraxa, Grand Unifier) (Qrd11-wXZrk 16:00.80, krskVfn2v5Q
-  45:41.84, IHPV6yRaFlk 37:43.70, WCknTZNbraE 29:26.00, krskVfn2v5Q 24:58.00).
+  45:41.84, IHPV6yRaFlk 37:43.70, WCknTZNbraE 29:26.00, krskVfn2v5Q 24:58.00,
+  0VsYGs88NXA 18:31.00).
 - **Exiled and returned transformed.** A permanent that exiles itself and
   returns transformed vanishes from the battlefield when exiled (0.42 s on your
   turn, 0.21 s on the opponent's) and returns to its new battlefield row from
@@ -1061,6 +1062,13 @@ recordings do not show them.
 - **A cost paid as a spell resolves.** Mana streaks from its sources into the
   resolving spell or ability, as into a spell being cast. No such payment is
   seen.
+- **A creature put onto the battlefield until the end step.** A creature that
+  Sneak Attack puts onto the battlefield, and that is sacrificed at the
+  beginning of the next end step, carries no mark of it. It arrives as any
+  creature put onto the battlefield from the hand does, and the sacrifice shows
+  as any other sacrifice. Living weapon is the same: the Germ arrives and the
+  Equipment attaches as "Equipment" says. In the recordings both Sneak Attack
+  games ended in concessions before an end step.
 - **A crowded row on the landscape layout.** On the landscape layout, a
   battlefield row whose cards do not fit at its smallest size stands as one pile
   where its first card would stand, with its stacked edge, no count, and the

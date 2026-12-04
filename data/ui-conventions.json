@@ -1487,6 +1487,10 @@
           {
             "recording": "krskVfn2v5Q",
             "time": "24:58.00"
+          },
+          {
+            "recording": "0VsYGs88NXA",
+            "time": "18:31.00"
           }
         ]
       }
@@ -2476,6 +2480,11 @@
       "kind": "not-seen",
       "name": "A cost paid as a spell resolves",
       "rule": "Mana streaks from its sources into the resolving spell or ability, as into a spell being cast. No such payment is seen."
+    },
+    {
+      "kind": "not-seen",
+      "name": "A creature put onto the battlefield until the end step",
+      "rule": "A creature that Sneak Attack puts onto the battlefield, and that is sacrificed at the beginning of the next end step, carries no mark of it. It arrives as any creature put onto the battlefield from the hand does, and the sacrifice shows as any other sacrifice. Living weapon is the same: the Germ arrives and the Equipment attaches as \"Equipment\" says. In the recordings both Sneak Attack games ended in concessions before an end step."
     },
     {
       "kind": "not-seen",
