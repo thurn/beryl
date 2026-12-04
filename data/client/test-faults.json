@@ -123,6 +123,9 @@
     "client:malevolent-rumble/takes-a-permanent-0/you/1024x640": {
       "text-overlap": 6
     },
+    "client:murktide-regent/delves-the-cards-its-caster-picks-0/you/1024x640": {
+      "overlap": 1
+    },
     "client:mystic-confluence/counter-a-spell-return-a-creature-and-draw-2/opponent/1024x640": {
       "overlap": 5
     },
@@ -142,6 +145,9 @@
       "reachable": 1
     },
     "client:oko-thief-of-crowns/1s-elk-under-an-earlier-humility-is-33/you/1024x640": {
+      "reachable": 1
+    },
+    "client:omniscience/with-thalia-a-free-noncreature-spell-costs-one/you/1024x640": {
       "reachable": 1
     },
     "client:opponent-turn/you/1024x640": {
