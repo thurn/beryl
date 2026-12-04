@@ -25,7 +25,11 @@ def test_provisioning_adds_the_vulkan_drivers_to_the_engine_machine_s() -> None:
     assert "gungraun-runner" in bench.provision_script("1.0.0", "0.20.0")
 
 
-def test_the_machine_s_packages_change_only_when_provisioning_installs_them() -> None:
+def test_the_machine_s_packages_change_only_when_provisioning_installs_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A Linux host is the machine itself and keeps its own upgrade settings.
+    monkeypatch.setattr(vm.vm_host, "NATIVE", False)
     assert "systemctl disable --now unattended-upgrades" in vm.provision_script("1.0.0")
 
 
