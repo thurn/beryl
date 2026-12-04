@@ -381,6 +381,7 @@ def test_a_new_green_commit_that_changes_the_script_runs_the_new_script(
     assert done.stdout.count("NEW SCRIPT RUNS") == 1
     assert "the hub has" in done.stdout
 
+
 def test_clearing_incremental_keeps_the_rest_of_the_target(tmp_path: Path) -> None:
     (tmp_path / "debug/incremental/x").mkdir(parents=True)
     (tmp_path / "debug/incremental/x/big").write_bytes(b"0" * 100)

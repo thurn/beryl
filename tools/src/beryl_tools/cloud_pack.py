@@ -422,7 +422,9 @@ def clear_incremental(path: Path) -> None:
 def is_link_failure(failed: Failed) -> bool:
     """Whether the last lines a failed build printed show the linker failing."""
     return any(
-        "error: linking with" in line or "rust-lld: error" in line or "ld: error" in line
+        "error: linking with" in line
+        or "rust-lld: error" in line
+        or "ld: error" in line
         for line in failed.output
     )
 
