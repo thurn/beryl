@@ -6240,6 +6240,35 @@ a change, as the dashboard does. It assigns no ticket to a setting at random.
 Settings, model tier included, change only by a commit that a person or a ticket
 asked for.
 
+## The ledger
+
+`ignite ledger [--hours <n>]` prints the fleet's accounts over the last `n`
+hours (24 by default), which the hub computes from its tickets and the spend
+windows machines post (`GET /ledger`). It works on any machine, and `--json`
+prints the hub's reply. It has five parts, in this order:
+
+- **mix**: worker-hours, dollars, tickets landed and tickets closed with nothing
+  landed, by class of ticket.
+- **standalone**: every open ticket with no parent that nobody holds, oldest
+  first, with whether it is ready, blocked, pending approval or needs a person,
+  its allocation and its machine and provider pins.
+- **filers**: for each kind of automatic ticket (its fault category and the
+  start of its subject), how many were filed and how many closed with nothing
+  landed.
+- **costly**: the ten tickets that cost the most, with their worker-hours and
+  how often each was released.
+- **quality**: landings, repairs per 100 landings, reverts, and what repairs
+  cost.
+
+A ticket's class is the first that applies: a **round** when its parent is a
+meta-ticket (a copy of a scheduled ticket); a **fault** when it is labelled
+`justiciar`, `incident` or `hub`; a **repair** when it is labelled `regression`,
+`flaky`, `test-only-regression` or `count-creep`; **epic work** when it has a
+parent; otherwise **sustaining**. Epics and meta-tickets have no class. Dollars
+and worker-hours count the spend windows that started in the period, as far as
+machines have posted them; `just efficiency` has fuller figures. A part whose
+queries fail prints `unavailable:` and the error, and the others still print.
+
 ## Improvement tickets
 
 Improvement tickets are how the workflow gets better without a separate role. A

@@ -13,6 +13,7 @@ pub mod dispatch;
 pub mod efficiency;
 pub mod feed;
 pub mod fleet;
+pub mod ledger;
 pub mod listings;
 pub mod tickets;
 pub mod tip_rounds;

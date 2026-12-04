@@ -250,6 +250,14 @@ pub enum Command {
         #[command(subcommand)]
         command: GateCommand,
     },
+    /// Print the fleet's accounts from the hub: spend by class of ticket, the standalone
+    /// tickets nobody holds, automatic tickets by kind, the costliest tickets and repairs per
+    /// 100 landings.
+    Ledger {
+        /// How many hours back to count.
+        #[arg(long, default_value_t = 24.0)]
+        hours: f64,
+    },
     /// List flaky checks, or switch a check on or off by hand.
     Flaky {
         #[command(subcommand)]
@@ -765,6 +773,7 @@ impl Command {
             Command::Plan { .. } => "plan",
             Command::Gate { .. } => "gate",
             Command::Flaky { .. } => "flaky",
+            Command::Ledger { .. } => "ledger",
             Command::Candidate(_) => "candidate",
             Command::Rebuild { .. } => "rebuild",
             Command::Audit { .. } => "audit",

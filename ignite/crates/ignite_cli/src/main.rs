@@ -12,6 +12,7 @@ mod emergency;
 mod flaky;
 mod fleet;
 mod import;
+mod ledger;
 mod manifest;
 mod plan;
 mod pool_watch;
@@ -121,6 +122,7 @@ fn answer(cli: &Cli, raw: &[String]) -> Reply {
         Command::Gate { command } => replay::run(command, &current_dir()),
         // Answered here from the hub, like the ticket verbs.
         Command::Flaky { command } => flaky::run(command),
+        Command::Ledger { hours } => ledger::run(*hours),
         // Answered here from the hub; `ignite candidate <commit>` goes to the daemon.
         Command::Candidate(candidate::CandidateArgs {
             command: Some(command),

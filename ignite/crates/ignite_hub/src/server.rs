@@ -718,6 +718,7 @@ fn api_route(
         .or_else(|| routes::fleet::handle(conn, request, now))
         .or_else(|| routes::checks::handle(conn, request, now))
         .or_else(|| routes::efficiency::handle(conn, request, private))
+        .or_else(|| routes::ledger::handle(conn, request, now))
         .or_else(|| routes::listings::handle(conn, request, now))
         .or_else(|| routes::verdicts::handle(conn, request, now))
         .or_else(|| routes::tip_rounds::handle(conn, request, now))
