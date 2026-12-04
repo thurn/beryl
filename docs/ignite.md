@@ -1969,8 +1969,9 @@ Some runs produce no verdict, and Ignite never guesses one:
   minutes for a command with no pass on record. Time spent waiting for cores
   does not count, and neither does time whose last output line is Cargo's
   "Blocking waiting for file lock", since the lock's holder has a limit of its
-  own: such a wait ends at two hours after the last output. Each machine keeps the pass times of its own commands, a
-  family's `list` and `run` apart, so the limit fits that machine's speed.
+  own: such a wait ends at two hours after the last output. Each machine keeps
+  the pass times of its own commands, a family's `list` and `run` apart, so the
+  limit fits that machine's speed.
 - A failure to file a ticket or to reach the hub never changes a check's
   outcome.
 

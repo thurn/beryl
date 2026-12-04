@@ -147,7 +147,10 @@ fn waits_on_cargo_lock(path: &Path) -> bool {
         return false;
     };
     let len = file.metadata().map_or(0, |metadata| metadata.len());
-    if file.seek(SeekFrom::Start(len.saturating_sub(TAIL))).is_err() {
+    if file
+        .seek(SeekFrom::Start(len.saturating_sub(TAIL)))
+        .is_err()
+    {
         return false;
     }
     let mut tail = Vec::new();
@@ -281,17 +284,29 @@ mod tests {
         let cap = CARGO_LOCK_WAIT_LIMIT.as_secs();
         let (hung, at) = observe_waiting(&[4], cap * 2, true);
         assert!(hung);
-        assert!(at >= Duration::from_secs(4 + cap) && at <= Duration::from_secs(4 + cap + 2), "{at:?}");
+        assert!(
+            at >= Duration::from_secs(4 + cap) && at <= Duration::from_secs(4 + cap + 2),
+            "{at:?}"
+        );
     }
 
     #[test]
     fn only_a_log_ending_in_the_lock_line_waits_for_a_lock() {
-        let dir = ignite_core::test_files::temp_dir().join(format!("ignite-hang-{}", std::process::id()));
+        let dir =
+            ignite_core::test_files::temp_dir().join(format!("ignite-hang-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let log = dir.join("output.log");
-        std::fs::write(&log, "   Compiling a\n    Blocking waiting for file lock on build directory\n").unwrap();
+        std::fs::write(
+            &log,
+            "   Compiling a\n    Blocking waiting for file lock on build directory\n",
+        )
+        .unwrap();
         assert!(waits_on_cargo_lock(&log));
-        std::fs::write(&log, "    Blocking waiting for file lock on build directory\n   Compiling a\n").unwrap();
+        std::fs::write(
+            &log,
+            "    Blocking waiting for file lock on build directory\n   Compiling a\n",
+        )
+        .unwrap();
         assert!(!waits_on_cargo_lock(&log));
         assert!(!waits_on_cargo_lock(&dir.join("missing.log")));
         let _ = std::fs::remove_dir_all(&dir);
