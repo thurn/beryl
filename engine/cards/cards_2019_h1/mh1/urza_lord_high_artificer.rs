@@ -129,7 +129,7 @@ pub mod scenarios {
                 ME.tapped(URZA, 0),
                 ME.mana(ManaColor::Blue, 1),
             ]),
-    Scenario::new("Urza leaves an unplayed exiled card in exile")
+        Scenario::new("Urza leaves an unplayed exiled card in exile")
             .battlefield(
                 P0,
                 &[
