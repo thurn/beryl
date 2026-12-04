@@ -52,14 +52,14 @@ pub const TICK: u64 = 16_666_667;
 /// client and its checks.
 pub const OPPONENT: &str = "greedy";
 
-/// The desktop window the runs use.
-pub const DESKTOP: Size = Size {
+/// The window of the regular size class (the desktop layout) that the runs use.
+pub const REGULAR_WINDOW: Size = Size {
     width: 1440.0,
     height: 900.0,
 };
 
-/// The phone window the runs use.
-pub const PHONE: Size = Size {
+/// The window of the compact size class (the phone layout) that the runs use.
+pub const COMPACT_WINDOW: Size = Size {
     width: 393.0,
     height: 759.0,
 };

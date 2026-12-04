@@ -83,9 +83,11 @@ fn autoplay(options: &Options, seed: u64) -> ExitCode {
     use beryl_client::autoplay::{self, Run};
     let size = options
         .autoplay_window
-        .map_or(autoplay::DESKTOP, |(width, height)| kit_ui::input::Size {
-            width: f32::from(width),
-            height: f32::from(height),
+        .map_or(autoplay::REGULAR_WINDOW, |(width, height)| {
+            kit_ui::input::Size {
+                width: f32::from(width),
+                height: f32::from(height),
+            }
         });
     let run = Run {
         seed,
