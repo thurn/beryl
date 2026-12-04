@@ -89,6 +89,9 @@ pub struct Progress {
     /// How many entries the replay's choice log holds: one per answered decision, halt and
     /// change of stops.
     pub decisions: usize,
+    /// The first default budget of the engine the game passed, if it has passed one
+    /// ([`Game::stalls`]): a bug in the engine or a card, or a long but legal turn.
+    pub stall: Option<crate::replay::StallReport>,
 }
 
 enum Command {
@@ -256,6 +259,7 @@ impl GameSession {
         Some(Progress {
             state: game.state_hash(),
             decisions: game.replay().log.len(),
+            stall: game.stalls().first().copied(),
         })
     }
 

@@ -458,6 +458,16 @@ place of the session thread. It handles every session command as the app does,
 but plays the game and runs each agent's search serially on the calling thread,
 so a game is a function of its seed and the client's commands.
 
+The autoplayer (`beryl_client::autoplay`) plays a whole game through the client
+on a `SyncSession` with seeded random input: presses on what the last frame let
+a player press (`kit_probe::agent::pressable`, the list the reachability check
+judges), double presses, drags of cards, keys and the settings sheet, with the
+primary button pressed most. It runs every generic interface check on every
+frame and fails on the first fault, a panic, a command the session refuses or a
+stall, printing the seed, the tick and the command that repeats the run,
+`just client app --autoplay <seed> --deck <key> --seat <0|1> --size <w>x<h>`.
+It never sends a concession, so every game is played to its end.
+
 No core is reserved. On a two-core floor device, reserving one would leave only
 one core for search even while the table is idle.
 

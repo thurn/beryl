@@ -16,10 +16,11 @@ use kit_base::atlas::{AssetReady, FaceId, GlyphCell, GlyphKey};
 use kit_probe::driver::atlas::{STUB_PAGE, stub_glyph, stub_icons};
 use kit_ui::input::Input as DeviceInput;
 
-pub(super) fn stub_client_icons(
-    scale: f32,
-    profiles: &kit_base::data::profiles::Profiles,
-) -> AssetReady {
+/// Every icon the client draws, at the one size the atlas holds each, with the blurred copies its
+/// drop shadows need, each at a made-up place on the stub page: what a stub atlas gives a client
+/// once, at its start.
+#[must_use]
+pub fn stub_client_icons(scale: f32, profiles: &kit_base::data::profiles::Profiles) -> AssetReady {
     stub_icons(scale, art::atlas_cells(profiles))
 }
 

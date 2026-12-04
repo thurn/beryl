@@ -234,7 +234,7 @@ pub fn reachable(frame: &Frame, context: &Context) -> Vec<Fault> {
         .resolved
         .iter()
         .any(|element| element.state.has(StateBits::MOVING) || element.state.has(StateBits::HELD));
-    for index in interactive(frame) {
+    for super::Pressable { index, at, .. } in super::pressable(frame) {
         let element = &frame.resolved[index as usize];
         if element.role == Role::Card {
             if !still {
@@ -279,9 +279,7 @@ pub fn reachable(frame: &Frame, context: &Context) -> Vec<Fault> {
         if element.place != Place::Layer {
             continue;
         }
-        // A row scrolled half out of its list is pressed on the part the list still shows.
-        let rect = visible_bounds(element).unwrap_or_else(|| bounds(element));
-        let center = Vec2::new(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
+        let center = at;
         let reached = hit(frame, center);
         if reached.is_some_and(|at| is_within(frame, at, index)) {
             if let Some(over) = painted_over(frame, index, center) {

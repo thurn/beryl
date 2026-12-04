@@ -122,6 +122,19 @@ pub struct Options {
     /// Where card images the cache lacks download from (`--images`, or else `BERYL_IMAGES`):
     /// Scryfall unless a tools build names a stub server or nowhere.
     pub images: ImageOrigin,
+    /// Play a whole game of `deck` with seeded random input through the client, with no window,
+    /// checking every frame, and print how it ended (`--autoplay`, `crate::autoplay`): the
+    /// seed.
+    pub autoplay: Option<u64>,
+    /// With `autoplay`, the seat whose decisions the client answers (`--seat`, 0 or 1).
+    pub seat: beryl_session::Seat,
+    /// With `autoplay`, the window in logical points (`--size <width>x<height>`): the desktop's
+    /// usual window unless given.
+    pub size: (u16, u16),
+    /// With `autoplay`, whether the interface checks run (`--checks all|none`): none for a run
+    /// that fails only when the client or the session does, such as a panic that a fault on an
+    /// earlier frame would otherwise hide.
+    pub check: bool,
 }
 
 /// The agent across the table in a game `--agent` starts: the searching agent the prototype
@@ -132,12 +145,16 @@ pub const DECK: &str = beryl_protocol::DECKS[0].key;
 /// The seed of a game `--agent` starts, unless `--seed` gives another: the prototype's.
 pub const SEED: u64 = 20_261_114;
 
+/// The window of an `--autoplay` run unless `--size` gives another: the desktop's usual window.
+pub const AUTOPLAY_SIZE: (u16, u16) = (1440, 900);
+
 /// The scale of a run with no window unless `--scale` gives another.
 pub const WINDOWLESS_SCALE: u8 = if cfg!(target_os = "macos") { 2 } else { 1 };
 
 /// Whether this build has the options only a debug build has (`--fixture`, `--replay`,
 /// `--pause-at`, `--drive`, `--watch`, `--load`, `--slow-gpu`, `--fixed-hz`, `--agent`, `--opponent`, `--deck`, `--seed`,
-/// `--search-class`, `--offer`, `--tier`, `--probe`, `--images` and `--crash-test`, and the
+/// `--search-class`, `--offer`, `--tier`, `--probe`, `--images`, `--crash-test`, `--autoplay`,
+/// `--seat`, `--size` and `--checks`, and the
 /// `BERYL_IMAGES` and `BERYL_SENTRY_DSN` environment variables).
 pub const TOOLS: bool = cfg!(feature = "tools");
 
@@ -149,33 +166,7 @@ impl Options {
     ///
     /// When an argument is not an option, or an option's value is missing or malformed.
     pub fn parse(arguments: &[String], tools: bool) -> Result<Self, String> {
-        let mut options = Self {
-            fixture: None,
-            replay: None,
-            table: None,
-            pause_at: None,
-            run_for: None,
-            window: None,
-            scale: WINDOWLESS_SCALE,
-            drive: None,
-            watch: false,
-            load: None,
-            slow_gpu: None,
-            fixed_hz: None,
-            write_fixture: None,
-            freeze_install: None,
-            agent: None,
-            opponent: OPPONENT.to_owned(),
-            deck: DECK.to_owned(),
-            seed: SEED,
-            search_class: Class::Default,
-            offer: Vec::new(),
-            graphics: None,
-            probe: None,
-            images: ImageOrigin::Live,
-            #[cfg(feature = "tools")]
-            crash_test: None,
-        };
+        let mut options = Self::defaults();
         let mut images = None;
         let mut rest = arguments.iter();
         while let Some(option) = rest.next() {
@@ -217,6 +208,9 @@ impl Options {
                 }
                 "--probe" if tools => options.probe = Some(verdict(&value()?)?),
                 "--images" if tools => images = Some(value()?),
+                "--autoplay" | "--seat" | "--size" | "--checks" if tools => {
+                    options.autoplay(option, &value()?)?;
+                }
                 #[cfg(feature = "tools")]
                 "--crash-test" if tools => {
                     options.crash_test = Some(crate::crash_test::Fault::parse(&value()?)?);
@@ -246,6 +240,62 @@ impl Options {
         }
         options.validate()?;
         Ok(options)
+    }
+
+    /// The options of a run with none given.
+    fn defaults() -> Self {
+        Self {
+            fixture: None,
+            replay: None,
+            table: None,
+            pause_at: None,
+            run_for: None,
+            window: None,
+            scale: WINDOWLESS_SCALE,
+            drive: None,
+            watch: false,
+            load: None,
+            slow_gpu: None,
+            fixed_hz: None,
+            write_fixture: None,
+            freeze_install: None,
+            agent: None,
+            opponent: OPPONENT.to_owned(),
+            deck: DECK.to_owned(),
+            seed: SEED,
+            search_class: Class::Default,
+            offer: Vec::new(),
+            graphics: None,
+            probe: None,
+            images: ImageOrigin::Live,
+            autoplay: None,
+            seat: beryl_session::Seat::P0,
+            size: AUTOPLAY_SIZE,
+            check: true,
+            #[cfg(feature = "tools")]
+            crash_test: None,
+        }
+    }
+
+    /// Reads `value` as the value of `option`, one of the options of an `--autoplay` run.
+    fn autoplay(&mut self, option: &str, value: &str) -> Result<(), String> {
+        match option {
+            "--autoplay" => self.autoplay = Some(seed(value)?),
+            "--seat" => {
+                self.seat = (value.parse().ok())
+                    .and_then(beryl_session::Seat::try_new)
+                    .ok_or_else(|| format!("--seat {value}: a seat is 0 or 1"))?;
+            }
+            "--size" => self.size = size(value)?,
+            _ => {
+                self.check = match value {
+                    "all" => true,
+                    "none" => false,
+                    _ => return Err(format!("--checks {value}: the checks are all or none")),
+                };
+            }
+        }
+        Ok(())
     }
 
     fn validate(&self) -> Result<(), String> {
@@ -357,6 +407,16 @@ pub fn usage(tools: bool) -> String {
         lines.push(
             "  --crash-test null|abort|stack-overflow           crash once native crashes are watched",
         );
+        lines.push(
+            "  --autoplay <seed>                                play --deck with random input, check frames",
+        );
+        lines.push("  --seat 0|1                                       --autoplay's seat (0)");
+        lines.push(
+            "  --size <width>x<height>                          --autoplay's window (1440x900)",
+        );
+        lines.push(
+            "  --checks all|none                                --autoplay's interface checks (all)",
+        );
     }
     lines.join("\n")
 }
@@ -410,6 +470,14 @@ pub(crate) fn deck(key: &str) -> Result<String, String> {
         .map(|choice| choice.key)
         .collect();
     Err(format!("--deck {key}: a deck is {}", keys.join(", ")))
+}
+
+/// A window in whole logical points (`--size`), written `<width>x<height>`.
+fn size(text: &str) -> Result<(u16, u16), String> {
+    text.split_once('x')
+        .and_then(|(width, height)| Some((width.parse().ok()?, height.parse().ok()?)))
+        .filter(|&(width, height): &(u16, u16)| width > 0 && height > 0)
+        .ok_or_else(|| format!("--size {text}: a size is <width>x<height> in points, as 393x759"))
 }
 
 /// A game's seed (`--seed`).

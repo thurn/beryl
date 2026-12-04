@@ -11,10 +11,12 @@ pub mod judged;
 pub mod line;
 pub mod locate;
 pub mod motion;
+pub mod pressable;
 pub mod text_overlap;
 pub mod tree;
 
 pub use fault::{Context, Fault, Rule, Subject};
 pub use judged::{Checked, Count, Judged};
 pub use locate::{LocateError, locate};
+pub use pressable::{Pressable, pressable};
 pub use tree::{TreeOptions, tree};

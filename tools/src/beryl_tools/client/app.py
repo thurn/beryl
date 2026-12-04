@@ -5,8 +5,8 @@ window, and `just client frames` prints a frame log's summary and its worst fram
 The app is built with cargo's `test` profile, as the workspace's tests are: optimized enough to
 measure frames, it shares the dependencies `just client cargo-test` built, and the `tools` feature
 gives it `--fixture`, `--pause-at`, `--drive`, `--watch`, `--load`, `--slow-gpu`, `--fixed-hz`, `--offer`, `--tier`,
-`--probe` and `--agent` with its `--opponent`, `--deck`, `--seed` and `--search-class`, which a release
-build leaves off.
+`--probe`, `--agent` with its `--opponent`, `--deck`, `--seed` and `--search-class`, and
+`--autoplay` with its `--seat`, `--size` and `--checks`, which a release build leaves off.
 """
 
 from __future__ import annotations
@@ -227,6 +227,17 @@ def app_arguments(parser: argparse.ArgumentParser) -> None:
         help="where card images download from: live, nowhere or a stub server's URL (live)",
     )
     parser.add_argument(
+        "--autoplay",
+        help="play --deck with seeded random input through the client, checking every frame",
+    )
+    parser.add_argument("--seat", choices=("0", "1"), help="--autoplay's seat (0)")
+    parser.add_argument(
+        "--size", help="--autoplay's window as <width>x<height> (1440x900)"
+    )
+    parser.add_argument(
+        "--checks", choices=("all", "none"), help="--autoplay's interface checks (all)"
+    )
+    parser.add_argument(
         "--window",
         choices=WINDOWS,
         help="none for an agent and fullscreen for a person, unless given",
@@ -265,6 +276,10 @@ def run_app(args: argparse.Namespace) -> int:
         ("--tier", args.tier),
         ("--probe", args.probe),
         ("--images", args.images),
+        ("--autoplay", args.autoplay),
+        ("--seat", args.seat),
+        ("--size", args.size),
+        ("--checks", args.checks),
     ):
         if value is not None:
             command += [option, value]

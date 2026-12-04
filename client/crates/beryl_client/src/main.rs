@@ -41,6 +41,10 @@ fn main() -> ExitCode {
         };
     }
     #[cfg(feature = "tools")]
+    if let Some(seed) = options.autoplay {
+        return autoplay(&options, seed);
+    }
+    #[cfg(feature = "tools")]
     if let Some(fault) = options.crash_test {
         return app::telemetry::crash_test(&options, fault);
     }
@@ -69,6 +73,50 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(error) => failed(&error),
+    }
+}
+
+/// Plays the `--autoplay` run `options` describe, with the seed `seed`, and prints how it
+/// ended: the turn and the hash of the game's end, or why and when it failed and the command
+/// that repeats it.
+#[cfg(feature = "tools")]
+fn autoplay(options: &Options, seed: u64) -> ExitCode {
+    use beryl_client::autoplay::{Checks, NoVerdict, Setup, embedded_data, run};
+
+    let data = match embedded_data() {
+        Ok(data) => data,
+        Err(error) => return failed(&error),
+    };
+    let (width, height) = options.size;
+    let setup = Setup {
+        seed,
+        deck: options.deck.clone(),
+        seat: options.seat,
+        size: kit_ui::input::Size {
+            width: f32::from(width),
+            height: f32::from(height),
+        },
+    };
+    let checks = if options.check {
+        Checks::ALL
+    } else {
+        Checks::NONE
+    };
+    match run(&setup, data, checks, &mut NoVerdict) {
+        Ok(played) => {
+            println!(
+                "autoplay of seed {seed} ended on turn {} after {} ticks ({}); hash {:016x}",
+                played.turn,
+                played.actions.len(),
+                played.outcome,
+                played.hash
+            );
+            ExitCode::SUCCESS
+        }
+        Err(failure) => {
+            eprintln!("{failure}");
+            ExitCode::from(1)
+        }
     }
 }
 

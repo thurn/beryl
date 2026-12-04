@@ -51,6 +51,13 @@ impl SyncSession {
     pub fn new(deck: &str, opponent: &str, seed: u64) -> Result<Self, String> {
         let start =
             beryl_session::start_game(deck, opponent, seed).map_err(|error| error.to_string())?;
+        Ok(Self::start(start))
+    }
+
+    /// A session that starts the game `start`, with the client answering the decisions of
+    /// `start.human`, as `new` starts its game.
+    #[must_use]
+    pub fn start(start: beryl_session::StartGame) -> Self {
         let (replies, queued) = channel();
         let live = Live::new(None, Inbox::new(replies.clone(), || true))
             .on_calling_thread(BUDGET)
@@ -61,7 +68,7 @@ impl SyncSession {
             queued,
         };
         session.live.begin();
-        Ok(session)
+        session
     }
 
     /// Runs `command` as the session thread would, and queues its reply after the views it
