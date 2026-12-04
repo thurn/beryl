@@ -1,9 +1,11 @@
 """Ticket windows: which ticket each request and tool call of a session belongs to
 (docs/efficiency-dashboard.md, "Attributing sessions to tickets").
 
-A window opens at a session's `enact start <bead>` or `enact claim <bead>`, and at the result
-of `enact close --continue` for the ticket it claimed. It closes at the result of `enact close
-<bead>`, at the opening of another ticket's window, or at the end of the transcript. When the
+A window opens at a session's `ignite start <ticket>` (earlier: `enact start` or `enact claim`),
+and at the result of `enact close --continue` for the ticket it claimed. A session that the
+daemon handed its ticket, such as a justiciar or fault session, runs no such command, so a
+window also opens at the start of the first Ignite command the hub recorded for the session
+with a ticket (`ignite_records`). It closes at the result of `enact close <bead>`, at the opening of another ticket's window, or at the end of the transcript. When the
 result of `enact close --continue` names no ticket (its output was cut short), the next ticket the
 session closes or creates a worktree for opens at that close. Rows before the first window
 belong to it. Stretches outside every ticket window are windows of kind `none`, so a top-level
@@ -21,7 +23,10 @@ import sqlite3
 from collections import Counter
 from dataclasses import dataclass
 
+from datetime import timedelta
+
 from . import ticket_ids
+from .cilog import iso, utc
 
 Connection = sqlite3.Connection
 
@@ -200,6 +205,21 @@ def windows_of(
         owner = ticket_ids.stored(db, str(ticket))
         if (str(verb), owner) not in seen:
             events.append(Event(str(time), f"ticket:{seq}", str(verb), owner))
+    # A session the daemon handed its ticket runs no `ignite start`. The hub's records of its
+    # Ignite commands name the ticket, so the first one opens that ticket's window.
+    seen = {(e.verb, e.bead) for e in events}
+    first_records: dict[str, str] = {}
+    for ticket, at, wall in db.execute(
+        """SELECT ticket, at, wall_seconds FROM ignite_records
+        WHERE session IN (?, ?) AND ticket IS NOT NULL ORDER BY at""",
+        (session, transcript),
+    ):
+        opened = iso(utc(at) - timedelta(seconds=float(wall)))
+        owner = ticket_ids.stored(db, str(ticket))
+        first_records[owner] = min(opened, first_records.get(owner, opened))
+    for owner, opened in first_records.items():
+        if ("open", owner) not in seen:
+            events.append(Event(max(opened, first), f"record:{owner}", "open", owner))
     spans, stray = bead_spans(events, last)
     epic = None if spans else orchestrated_epic(db, transcript, session)
     whole = (

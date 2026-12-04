@@ -83,6 +83,39 @@ def test_a_window_becomes_time_and_dollar_segments_in_order(tmp_path: Path) -> N
     assert sum(int(s["r"]) for s in dollars) == 4
 
 
+def test_a_session_handed_its_ticket_is_credited_without_ignite_start(
+    tmp_path: Path,
+) -> None:
+    """A justiciar session never runs `ignite start`; the hub's record of its first Ignite
+    command names the ticket, and that opens the window."""
+    (
+        Transcript(tmp_path / "projects" / PROJECT / "t1.jsonl")
+        .request(at(0), "m1", usage=(10, 90, 1000, 50), model=OPUS)
+        .request(at(20), "m2", usage=(10, 90, 2000, 400), model=OPUS)
+        .request(at(40), "m3", usage=(10, 90, 2000, 100), model=OPUS)
+        .save()
+    )
+    db = store.open_store(tmp_path / "store.sqlite")
+    db.execute(
+        "INSERT INTO ignite_records (host, machine, id, ticket, session, verb, class, "
+        "queued_seconds, wall_seconds, cpu_seconds, peak_mb, at) VALUES "
+        "(?, 'm', 1, 'TA', 't1', 'check', 'land', 0, 5, 1, 1, ?)",
+        (HOST, at(30)),
+    )
+    sources: list[ingest.Source] = [
+        Beads(lambda: listing(bead_record("by-a"))),
+        claude.Sessions(tmp_path / "sessions", CHECKOUT, HOST),
+        claude.Transcripts(tmp_path / "projects", CHECKOUT, HOST),
+    ]
+    ingest.ingest(db, sources, HOST)
+    [window] = spend.windows(db, HOST, None)
+    assert window["ticket"] == "A"
+    dollars = window["dollars"]
+    assert isinstance(dollars, list)
+    assert sum(float(s["d"]) for s in dollars) > 0
+    assert sum(int(s["r"]) for s in dollars) == 3
+
+
 def test_windows_that_ended_before_since_are_left_out(tmp_path: Path) -> None:
     one_ticket(tmp_path)
     db = ingested(tmp_path)
