@@ -551,6 +551,7 @@ version = "0.1.0"
 dependencies = [
  "arboard",
  "beryl_update",
+ "cc",
  "client_workspace_hack",
  "libloading",
  "objc2 0.6.5",
