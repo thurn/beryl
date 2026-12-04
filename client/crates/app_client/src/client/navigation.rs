@@ -27,7 +27,7 @@ use glam::Vec2;
 use kit_base::geometry::Rect;
 use kit_frame::frame::{ABILITY_IDS, ElementId, Frame, Place, REVEALED_FACE, Wake};
 use kit_scene::focus_search;
-use kit_scene::hit::{bounds, uncovered, visible_bounds};
+use kit_scene::hit::{bounds, corner_bounds, uncovered, visible_bounds};
 use kit_scene::targets::{Group, Listing, Scope, Target, focus_targets_into};
 use kit_ui::input::{Pointer, PointerKind, PointerPhase};
 
@@ -246,11 +246,21 @@ impl Client {
         }
         let mut lost = false;
         if let Some(focus) = &mut nav.focus {
-            match (self.frame.resolved.iter())
-                .find(|element| element.id == focus.id && element.place == focus.place)
+            match (self.frame.resolved.iter().enumerate())
+                .find(|(_, element)| element.id == focus.id && element.place == focus.place)
             {
-                Some(element) => {
-                    let rect = visible_bounds(element).unwrap_or_else(|| bounds(element));
+                Some((index, element)) => {
+                    // A hand card the pointer holds up, as it does the focused card while the
+                    // highlight shows, is measured where it rests in the fan, as the list of
+                    // targets measures it: a press point that rose with the card would leave
+                    // the part of the fan that holds it up, and the card would fall and rise
+                    // again every frame.
+                    let resting = (self.frame.lifted.iter())
+                        .find(|lifted| lifted.element as usize == index)
+                        .map(|lifted| corner_bounds(lifted.corners));
+                    let rect = resting
+                        .or_else(|| visible_bounds(element))
+                        .unwrap_or_else(|| bounds(element));
                     focus.press = moved_with(focus.press, focus.rect, rect);
                     focus.rect = rect;
                 }
