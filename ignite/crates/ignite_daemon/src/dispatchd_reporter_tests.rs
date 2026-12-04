@@ -2,7 +2,7 @@
 //! prompt handed to a local worker while the hub is down, and `ignite justiciar`.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use ignite_core::fakes::FakeClock;
@@ -38,6 +38,7 @@ fn reporter_with_health(rig: &Rig, home: &Path, health: LoopHealth) -> Reporter 
         health,
         rig.headless_dispatch.clone(),
     )
+    .with_notify(Box::new(|_, _| {}))
 }
 
 fn panic_record() -> CrashRecord {
@@ -351,6 +352,38 @@ fn a_hub_down_for_fifteen_minutes_gets_one_local_justiciar() {
     reporter.tick(&rig.ctx, false);
     assert_eq!(fake.justiciars().len(), 1);
     assert!(fake.justiciars()[0].prompt.contains("has not answered"));
+    std::fs::remove_dir_all(home).unwrap();
+}
+
+#[test]
+fn a_hub_outage_posts_one_notification_and_the_next_outage_another() {
+    let rig = rig(&[]);
+    let _fake = super::cli_tests::cli(&rig, 1);
+    let home = home("hub-down-notify");
+    let posted = Arc::new(Mutex::new(Vec::<String>::new()));
+    let sink = posted.clone();
+    let (reporter, _) = reporter(&rig, &home);
+    let reporter = reporter.with_notify(Box::new(move |title, text| {
+        sink.lock().unwrap().push(format!("{title}: {text}"));
+    }));
+    reporter.tick(&rig.ctx, false);
+    rig.clock.advance(HUB_DOWN_S - 1.0);
+    reporter.tick(&rig.ctx, false);
+    assert!(posted.lock().unwrap().is_empty());
+    rig.clock.advance(1.0);
+    reporter.tick(&rig.ctx, false);
+    rig.clock.advance(HUB_DOWN_S);
+    reporter.tick(&rig.ctx, false);
+    {
+        let posted = posted.lock().unwrap();
+        assert_eq!(posted.len(), 1, "{posted:?}");
+        assert!(posted[0].starts_with("Ignite hub unreachable: jarvis has not reached the hub"));
+    }
+    reporter.tick(&rig.ctx, true);
+    reporter.tick(&rig.ctx, false);
+    rig.clock.advance(HUB_DOWN_S);
+    reporter.tick(&rig.ctx, false);
+    assert_eq!(posted.lock().unwrap().len(), 2);
     std::fs::remove_dir_all(home).unwrap();
 }
 

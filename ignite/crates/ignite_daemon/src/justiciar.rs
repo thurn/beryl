@@ -20,7 +20,12 @@
 //! - A shared failure, one check failing the same way for several workers here, is reported
 //!   once, unless an open regression ticket already names the check (see `dispatchd_shared.rs`).
 //! - A request `ignite justiciar` made while the hub was down is sent once it answers again.
-//! - When the hub is unreachable for [`HUB_DOWN_S`], the daemon starts a local CLI justiciar.
+//! - When the hub is unreachable for [`HUB_DOWN_S`], the daemon starts a local CLI justiciar
+//!   and posts one desktop notification for the outage. A hub outage is often something only
+//!   the person can fix, and with the hub down no ticket can tell them. On 2026-12-04 the site
+//!   that holds the hub lost its internet connection overnight. Multivac's local justiciar
+//!   found that within minutes, but its conclusion stayed in its transcript, and `master` did
+//!   not move for six more hours until someone happened to look at the hub's machine.
 //!
 //! The `justiciar` verb is how a session asks for a justiciar.
 
@@ -59,9 +64,14 @@ struct LocalRequest {
     on_machine: bool,
 }
 
+/// Posts a desktop notification with a title and a text.
+pub type Notify = Box<dyn Fn(&str, &str) + Send + Sync>;
+
 #[derive(Debug, Default)]
 struct ReporterState {
     hub_down_since: Option<Timestamp>,
+    /// Whether this outage of the hub has been announced with a desktop notification.
+    hub_down_notified: bool,
     /// When an unhealthy loop was first reported, and whether the hub acknowledged it.
     failed_loops: BTreeMap<String, (Timestamp, bool)>,
     /// Loops for which we sent a successful round since starting or last seeing a fault.
@@ -75,6 +85,7 @@ pub struct Reporter {
     pub version: String,
     pub loops: LoopHealth,
     pub headless_dispatch: Arc<HeadlessDispatch>,
+    notify: Notify,
     state: Mutex<ReporterState>,
 }
 
@@ -154,8 +165,16 @@ impl Reporter {
             version,
             loops,
             headless_dispatch,
+            notify: Box::new(ignite_os::notify::post),
             state: Mutex::new(ReporterState::default()),
         }
+    }
+
+    /// Posts notifications through `notify` instead of the system's.
+    #[must_use]
+    pub fn with_notify(mut self, notify: Notify) -> Reporter {
+        self.notify = notify;
+        self
     }
 
     fn state(&self) -> std::sync::MutexGuard<'_, ReporterState> {
@@ -168,6 +187,7 @@ impl Reporter {
         if !hub_answered {
             let since = *self.state().hub_down_since.get_or_insert(now);
             if now.seconds_since(since) >= HUB_DOWN_S {
+                self.notify_hub_down(ctx, since);
                 let prompt = self.hub_down_prompt(ctx, since);
                 if let Some(worker) = self.headless_dispatch.hand_off_justiciar(ctx, &prompt) {
                     eprintln!("ignite: the hub is down; gave {worker} a justiciar prompt");
@@ -175,7 +195,11 @@ impl Reporter {
             }
             return;
         }
-        self.state().hub_down_since = None;
+        {
+            let mut state = self.state();
+            state.hub_down_since = None;
+            state.hub_down_notified = false;
+        }
         self.send_crashes(ctx);
         self.send_loops(ctx, now);
         release_recovery::send_cleared(
@@ -189,13 +213,37 @@ impl Reporter {
         self.send_local_request(ctx);
     }
 
+    /// Posts one desktop notification per outage, so that a person at any machine of the fleet
+    /// learns that the hub is down even though no ticket can be filed to tell them.
+    fn notify_hub_down(&self, ctx: &Context, since: Timestamp) {
+        {
+            let mut state = self.state();
+            if state.hub_down_notified {
+                return;
+            }
+            state.hub_down_notified = true;
+        }
+        (self.notify)(
+            "Ignite hub unreachable",
+            &format!(
+                "{} has not reached the hub at {} since {since}. Nothing lands and `master` does \
+                 not move until it answers. Check the hub machine's power, network and sleep.",
+                self.host, ctx.config.hub.url
+            ),
+        );
+    }
+
     fn hub_down_prompt(&self, ctx: &Context, since: Timestamp) -> String {
         format!(
             "You are this machine's justiciar ({}). The Ignite hub at {} has not answered since \
              {since}, so no tickets can be claimed, landed or filed anywhere. Read `ignite guide \
              justiciar`, find out why (the hub runs inside the daemon on its machine; look at that \
-             daemon's log, `ignite doctor`, the network) and repair it. You hold no ticket: once \
-             the hub answers, record what you did with `ignite ticket create` and close it.",
+             daemon's log, `ignite doctor`, the network) and repair it. This machine has posted a \
+             desktop notification about the outage. Nobody answers a question in this turn, so \
+             if only the person can fix the cause (power, the network of the hub's site, a \
+             sleeping machine), state the exact need in your last message and end the turn. You \
+             hold no ticket: once the hub answers, record what you did with `ignite ticket \
+             create` and close it.",
             self.host, ctx.config.hub.url
         )
     }
