@@ -1,6 +1,7 @@
 use super::*;
 use crate::characteristics::Keywords;
 use crate::continuous::Modification;
+use crate::effect::Objects;
 
 /// "As long as you do" is no static ability: nothing was done before it. In a card's
 /// `static` the same assertion stops the build.

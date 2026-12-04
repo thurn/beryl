@@ -31,6 +31,7 @@ mod amount;
 mod asks;
 pub mod build;
 mod condition;
+mod draws;
 mod enters;
 mod instruction;
 mod operands;
@@ -41,6 +42,7 @@ mod traversal;
 
 pub use amount::Amount;
 pub use condition::{Comparison, Condition};
+pub use draws::Drawers;
 pub use instruction::Effect;
 pub use operands::Operands;
 pub use reference::{Objects, Players, Recipients};

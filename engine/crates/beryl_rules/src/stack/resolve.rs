@@ -164,30 +164,32 @@ fn resolve_on_copy<L: Layout>(
 ) -> Result<(), Full> {
     let inline = a.inline();
     loop {
+        // The body runs on the state itself, with the scratch copy kept to go back to: a run
+        // that finishes stays as it is, so it costs one copy of the state, and a run that
+        // stops at a question or fails is undone from the copy (§7.3).
         let (spare, sink) = x.copy_to_spare(s);
-        rewind(spare, sink);
-        // Events of a run that ends paused are discarded with the copy (§7.3).
+        rewind(s, sink);
+        // Events of a run that ends paused are discarded with it.
         let mark = sink.len();
         let answers = (!inline).then_some(&mut *a as &mut dyn Answers<L>);
         let open = Run {
             record: record.as_slice(),
             open: true,
         };
-        let paused = run(spare, t, sink, answers, open, ability);
+        let paused = run(s, t, sink, answers, open, ability);
         unwind(sink);
         let question = match paused {
-            Ok(None) => {
-                s.clone_from(spare);
-                x.counts.copied();
-                return Ok(());
-            }
+            Ok(None) => return Ok(()),
             Ok(Some(question)) => question,
             Err(full) => {
                 sink.truncate(mark);
+                s.clone_from(spare);
                 return Err(full);
             }
         };
         sink.truncate(mark);
+        // The spare takes the position at the question, and the state goes back to the copy.
+        std::mem::swap(s, spare);
         let hidden = sink.asking.take_hidden();
         // Only an instruction that plays a subgame pauses with an engine-only question.
         if State::<L>::SUPPORTS_SUBGAMES && question.is_empty() {

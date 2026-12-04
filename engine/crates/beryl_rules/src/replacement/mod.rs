@@ -18,7 +18,7 @@
 //! [CR 614.1]: https://yawgatog.com/resources/magic-rules/#R6141
 //! [CR 614.6]: https://yawgatog.com/resources/magic-rules/#R6146
 
-use crate::card::{Ability, AbilityKind, ObjectAbility, Replaced, Replacement, Rewrite};
+use crate::card::{Ability, AbilityKind, Drawers, ObjectAbility, Replaced, Replacement, Rewrite};
 use crate::decision::{Choice, Decision};
 use crate::filter::Evaluate;
 use crate::fixed::{Fixed, Full};
@@ -26,8 +26,9 @@ use crate::interpret;
 use crate::layout::{Layout, Queue};
 use crate::profile::Stops;
 use crate::replacement::event::{Entry, ReplacementKind, Sink};
-use crate::state::{MoveReplacement, StackEntry, State, Zone};
+use crate::state::{Count, MoveReplacement, StackEntry, State, TurnStep, Zone};
 use crate::table::{Capability, GameTable};
+use beryl_kernel::Number as _;
 use beryl_kernel::reference::Spell;
 
 mod counters;
@@ -352,6 +353,18 @@ pub(crate) fn exiled_instead<L: Layout>(s: &State<L>, spell: Spell<L>, to: Zone)
 /// on the copy cannot pause, and takes the first candidate of any choice it meets ([`answer`]),
 /// which declines an optional replacement.
 ///
+/// This is the game-wide answer, which the engine reads before a step ends. Which step or
+/// resolution may really ask is narrower for a card with miracle ([`step_may_ask`],
+/// [`resolution_may_ask`]).
+///
+/// [CR 616.1]: https://yawgatog.com/resources/magic-rules/#R6161
+#[inline]
+pub(crate) fn may_ask(t: &GameTable) -> bool {
+    t.can(Capability::Miracle) || may_ask_besides_miracle(t)
+}
+
+/// [`may_ask`] for every cause but miracle, each of which can come up in any run.
+///
 /// It holds in every game with a card that has dredge, wherever that card is. Dredge works
 /// from the graveyard as the draw happens
 /// (see [CR 702.52a]), and the same run can put a dredge card there before it draws, as an
@@ -363,28 +376,70 @@ pub(crate) fn exiled_instead<L: Layout>(s: &State<L>, spell: Spell<L>, to: Zone)
 /// ([`ReplacementKind::Damage`]), token creation ([`ReplacementKind::Tokens`]) or counters
 /// being put ([`ReplacementKind::Counters`]): the affected player chooses the order of
 /// replacements when different orders change the result ([`damage`], [`tokens`],
-/// [`counters`]). A game with a card with miracle asks too: the first card a player draws
-/// each turn may be revealed as it is drawn ([`crate::keywords::miracle::as_drawn`]), in any
-/// run that draws. A game whose cards have none of these pays two
+/// [`counters`]). A game whose cards have none of these pays two
 /// ANDs. Two replacements of a move that send an object to different zones would be a choice
 /// too, but every card with such a replacement sends it to exile. Two replacements of the
 /// same draw that give different players the win would also differ. With the current card
 /// pool this cannot happen, and the engine takes the first candidate if it does.
 ///
-/// [CR 616.1]: https://yawgatog.com/resources/magic-rules/#R6161
 /// [CR 702.52a]: https://yawgatog.com/resources/magic-rules/#R70252a
 #[inline]
-pub(crate) fn may_ask(t: &GameTable) -> bool {
+fn may_ask_besides_miracle(t: &GameTable) -> bool {
     let replaces = t.replaces_any();
-    t.can_either(Capability::Dredge, Capability::Miracle)
+    t.can(Capability::Dredge)
         || replaces.replaces(ReplacementKind::DrawInstructions)
         || replaces.replaces(ReplacementKind::Damage)
         || replaces.replaces(ReplacementKind::Tokens)
         || replaces.replaces(ReplacementKind::Counters)
 }
 
+/// Whether the turn-based actions of the step that has just begun in `s` may meet a
+/// replacement effect's choice ([`may_ask`]). `sink` is the sink they will run with.
+///
+/// A card with miracle asks only as it is drawn ([`crate::keywords::miracle::as_drawn`]), and
+/// the only turn-based action that draws is the draw step's (see CR 504.1: "First, the active
+/// player draws a card."). That draw asks only when the card on top of the active player's
+/// library has miracle and is the first card they draw this turn
+/// ([`crate::keywords::miracle::may_ask_on_next_draw`]). A replacement of draws whose
+/// instructions may draw another card ([`ReplacementKind::DrawInstructions`]) makes every step
+/// run on the copy already, and one that has a player win or lose instead draws no card. While
+/// a replacement may change how many cards are drawn, or a replay of a save may bind another
+/// card to the slot drawn, any draw step may ask. The untap step may ask too, because the engine begins the steps after it in the
+/// same run when no player receives priority there (see CR 502.4). Every other step of a game
+/// whose only such card has miracle runs on the state itself, as in a game with none.
+#[inline]
+pub(crate) fn step_may_ask<L: Layout>(s: &State<L>, t: &GameTable, sink: &Sink<L>) -> bool {
+    may_ask_besides_miracle(t)
+        || (t.can(Capability::Miracle) && miracle_may_ask_in_step(s, t, sink))
+}
+
+/// [`step_may_ask`] for a card with miracle.
+#[cold]
+#[inline(never)]
+fn miracle_may_ask_in_step<L: Layout>(s: &State<L>, t: &GameTable, sink: &Sink<L>) -> bool {
+    match s.turn().step() {
+        TurnStep::Untap => true,
+        TurnStep::Draw => {
+            t.replaces_any().replaces(ReplacementKind::DrawCount)
+                || crate::chance::replaying(sink)
+                || crate::keywords::miracle::may_ask_on_next_draw(s, t, s.turn().active())
+        }
+        TurnStep::Upkeep
+        | TurnStep::PrecombatMain
+        | TurnStep::BeginningOfCombat
+        | TurnStep::DeclareAttackers
+        | TurnStep::DeclareBlockers
+        | TurnStep::FirstStrikeDamage
+        | TurnStep::CombatDamage
+        | TurnStep::EndOfCombat
+        | TurnStep::PostcombatMain
+        | TurnStep::End
+        | TurnStep::Cleanup => false,
+    }
+}
+
 /// Whether the resolution of `entry` may meet a choice it did not declare it asks: a
-/// replacement effect's ([`may_ask`]), a mana ability's choice while a spell is being cast in
+/// replacement effect's ([`may_ask`]; for a card with miracle, [`miracle_may_ask`]), a mana ability's choice while a spell is being cast in
 /// the resolution ([`Capability::ManaAbilityChoices`]), or a choice a permanent makes as it
 /// enters.
 ///
@@ -407,7 +462,8 @@ pub(crate) fn resolution_may_ask<L: Layout>(
     entry: &StackEntry<L>,
     ability: Option<&Ability>,
 ) -> bool {
-    may_ask(t)
+    may_ask_besides_miracle(t)
+        || (t.can(Capability::Miracle) && miracle_may_ask(s, entry, ability))
         || t.can(Capability::ManaAbilityChoices)
         || (t.can(Capability::ChoosesAsEnters)
             && ability.is_some_and(|a| {
@@ -416,6 +472,28 @@ pub(crate) fn resolution_may_ask<L: Layout>(
         || (t.can(Capability::ChoosesAsSpellResolves)
             && ability.is_none()
             && enters_choosing(s, t, entry))
+}
+
+/// Whether resolving `entry`, whose body is `ability`, may ask whether to reveal a card with
+/// miracle as it is drawn ([`crate::keywords::miracle::as_drawn`]). That is asked only of a
+/// player drawing the first card they draw this turn (see CR 702.94a: "if it's the first card
+/// you've drawn this turn"). So a body that makes no player draw cannot ask, and neither can
+/// one in which only its controller draws ("you draw") once that player has drawn this turn.
+/// A replacement of draws whose instructions may make another player draw
+/// ([`ReplacementKind::DrawInstructions`]) makes every resolution run on the copy already, and
+/// one that has a player win or lose instead draws no card. A permanent
+/// spell (`ability` is `None`) draws nothing as it resolves.
+#[inline]
+fn miracle_may_ask<L: Layout>(
+    s: &State<L>,
+    entry: &StackEntry<L>,
+    ability: Option<&Ability>,
+) -> bool {
+    match ability.map_or(Drawers::Nobody, Ability::drawers) {
+        Drawers::Nobody => false,
+        Drawers::Controller => s.counted(Count::CardsDrawn, entry.controller()).to_i64() == 0,
+        Drawers::Anyone => true,
+    }
 }
 
 /// Whether a printed face is an Aura or has an entering replacement that asks its controller.

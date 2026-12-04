@@ -96,6 +96,23 @@ pub(crate) fn as_drawn<L: Layout>(
     s.queue_trigger(trigger)
 }
 
+/// Whether `player`'s next draw may ask whether to reveal a card with miracle ([`as_drawn`]):
+/// they have drawn no card this turn and the top card of their library, the card a draw takes
+/// (see CR 121.1: "A player draws a card by putting the top card of their library into their
+/// hand."), has miracle.
+///
+/// This reads which card is on top, which no player knows. The answer only chooses whether a
+/// run is made on a copy of the state, and a run that meets no question does the same on
+/// either, so nothing a player could not know changes what happens. It holds only while that
+/// card stays the one drawn: the caller makes sure nothing replaces the draw and no replay of
+/// a save binds another card to the slot as it is drawn ([`crate::chance::replaying`]).
+pub(crate) fn may_ask_on_next_draw<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> bool {
+    s.counted(Count::CardsDrawn, player).to_i64() == 0
+        && s.library_cards_from_top(player)
+            .next()
+            .is_some_and(|slot| miracle_ability(s, t, slot).is_some())
+}
+
 /// The index of the miracle triggered ability of the card in `slot`, if its face has one
 /// ([`beryl_card::Ability::miracle`]). A card in a hand has its printed characteristics.
 #[allow(

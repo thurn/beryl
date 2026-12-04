@@ -11,11 +11,7 @@ cards = [
 # Which cards were drawn this turn and a draw that may not happen: Terminus, Sylvan Library and
 # Narset, Parter of Veils. Forests pay for the Library.
 [present-cost]
-# Measured 3.892 (219,708,649 against 56,450,508 instructions): 74% of the present side is
-# `memcpy`, called from `turn::paused_step::step_actions` (49%) and
-# `stack::resolve::resolve_on_copy` (23%), which copy the whole state at each draw-step or
-# resolution question of Sylvan Library and Terminus's miracle.
-ratio = 3.95
+ratio = 1.25
 swaps = [
     [1, "Terminus", "Reprieve"],
     [1, "Sylvan Library", "Oust"],
