@@ -4877,14 +4877,21 @@ recorded time, and every other file is touched now. A directory takes the
 recorded time unless an entry directly in it was added or deleted since. Two
 path pairs are rewritten in Cargo's dependency files and build scripts' output,
 as a seed from another tree does: the pack's `root` becomes the checkout, and
-its `CARGO_HOME` becomes this machine's (`$HOME/.cargo` when unset). Only then
-are the checkout's target directories swapped for the unpacked ones by renames.
-The unpack runs before `ignite start` returns, about a minute, because the
-session's daemon ends with the command that started it, and builds in that
-daemon wait for it. It changes nothing, and leaves a normal cold build, when no
-pack is found, when the checkout's recorded build is as new as the pack, when
-the pack's `rustc` differs from the checkout's, and on any failure. Each outcome
-is a line on the command's output that starts with `ignite: checkout`.
+its `CARGO_HOME` becomes this machine's (`$HOME/.cargo` when unset). The
+manifest's `outside` list names folders that go under the home directory instead
+of into the checkout, such as the count gate's build, which Beryl keeps at
+`$HOME/targets/count-gate`. Each entry gives the folder in the pack, its path
+under the home directory, the path it was built at, which is rewritten to that
+path as well, and its `stamps`: files whose whole content names the checkout
+that built it, which are rewritten to name this checkout. Each such folder
+replaces what is at its path. Only then are the checkout's target directories
+swapped for the unpacked ones by renames. The unpack runs before `ignite start`
+returns, about a minute, because the session's daemon ends with the command that
+started it, and builds in that daemon wait for it. It changes nothing, and
+leaves a normal cold build, when no pack is found, when the checkout's recorded
+build is as new as the pack, when the pack's `rustc` differs from the
+checkout's, and on any failure. Each outcome is a line on the command's output
+that starts with `ignite: checkout`.
 
 **Tokens and routes.** The first command is
 `ignite start <ticket> --cloud-code <code> --cloud-hub <listener>`. It trades

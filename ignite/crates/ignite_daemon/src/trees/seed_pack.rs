@@ -24,6 +24,13 @@
 //! - The machine's checkout and `CARGO_HOME` in Cargo's dependency files and build scripts'
 //!   output are rewritten to this checkout and this machine's `CARGO_HOME`.
 //!
+//! The manifest may also list folders that go outside the checkout (`outside`), each at a path
+//! under the home directory: a build that a tool keeps there, such as one in a target directory
+//! of its own. Each is rewritten the same way, plus the path it was built at to the path it goes
+//! to, and each of its `stamps` (a file whose whole content names the checkout that built the
+//! folder) is rewritten to name this checkout. Such a folder replaces what is at its path before
+//! the checkout's own directories are swapped.
+//!
 //! Only then are the checkout's target directories swapped for the unpacked ones, by renames, so
 //! a failure or a killed process before the swap leaves the checkout's own build as it was. A
 //! pack built by another `rustc` is never swapped in, since Cargo would rebuild all of it.
@@ -31,7 +38,7 @@
 use std::collections::HashSet;
 use std::fs;
 use std::io::Read as _;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -64,6 +71,23 @@ struct Manifest {
     /// Each path relative to the root, with its modification time in nanoseconds since the
     /// epoch.
     times: Vec<(String, u64)>,
+    /// The folders that go outside the checkout. A pack from before they existed has none.
+    #[serde(default)]
+    outside: Vec<Outside>,
+}
+
+/// A folder of the pack that goes under the home directory rather than into the checkout.
+#[derive(Deserialize)]
+struct Outside {
+    /// The folder at the pack's root.
+    dir: String,
+    /// Where it goes, relative to the home directory.
+    home: String,
+    /// The absolute path it was built at, rewritten to where it goes.
+    built_at: String,
+    /// Files in it, relative to it, whose whole content is the checkout that built it.
+    #[serde(default)]
+    stamps: Vec<String>,
 }
 
 /// What a pack seed did.
@@ -79,6 +103,8 @@ pub enum Outcome {
         dirs: Vec<String>,
         /// How many files git lists that were touched now rather than given the pack's time.
         touched: usize,
+        /// The folders placed outside the checkout, as absolute paths.
+        outside: Vec<PathBuf>,
     },
     /// Nothing was changed, for the reason given.
     Skipped(String),
@@ -96,6 +122,8 @@ pub struct Pack<'a> {
     pub rustc: &'a str,
     /// This machine's `CARGO_HOME`.
     pub cargo_home: &'a Path,
+    /// The home directory, under which the pack's `outside` folders go.
+    pub home: &'a Path,
     /// The commit the checkout's build was recorded at, if any.
     pub built: Option<&'a Commit>,
 }
@@ -123,6 +151,7 @@ impl Trees {
             dirs: &self.inner.config.keep.get(),
             rustc: &rustc,
             cargo_home: &cargo_home()?,
+            home: &home()?,
             built: built.as_ref(),
         })?;
         if let Outcome::Unpacked { commit, .. } = &outcome {
@@ -210,6 +239,7 @@ fn unpack_in(pack: &Pack, found: &Found, staging: &Path) -> Result<Outcome, Stri
     }
     // Everything git says is read before the checkout is touched.
     let times = times(checkout, &found.commit, &manifest)?;
+    let outside = place_outside(pack, &manifest, &new, staging, &pairs)?;
     let old = staging.join("old");
     for dir in &dirs {
         let (from, aside) = (checkout.join(dir), old.join(dir));
@@ -238,7 +268,76 @@ fn unpack_in(pack: &Pack, found: &Found, staging: &Path) -> Result<Outcome, Stri
         bytes,
         dirs,
         touched,
+        outside,
     })
+}
+
+/// Rewrites each of the manifest's `outside` folders that the pack unpacked into `new`, and
+/// moves it to its path under the home directory, moving what was there into `staging`. Returns
+/// the paths it filled.
+fn place_outside(
+    pack: &Pack,
+    manifest: &Manifest,
+    new: &Path,
+    staging: &Path,
+    pairs: &[(Vec<u8>, Vec<u8>)],
+) -> Result<Vec<PathBuf>, String> {
+    let checkout = ignite_os::paths::canonicalize(pack.checkout)
+        .unwrap_or_else(|_| pack.checkout.to_path_buf());
+    let mut placed = Vec::new();
+    for entry in &manifest.outside {
+        let paths = [&entry.dir, &entry.home].into_iter().chain(&entry.stamps);
+        if let Some(bad) = paths.into_iter().find(|path| !relative_inside(path)) {
+            return Err(format!(
+                "the pack's {MANIFEST} names {bad:?} for {:?}, which is not a relative path \
+                 inside its folder",
+                entry.dir
+            ));
+        }
+        let from = new.join(&entry.dir);
+        if !from.is_dir() {
+            continue;
+        }
+        let to = pack.home.join(&entry.home);
+        let mut pairs = pairs.to_vec();
+        pairs.push(path_pair(
+            Path::new(entry.built_at.trim_end_matches('/')),
+            &to,
+        ));
+        rewrite_target(&from, &pairs).map_err(|e| format!("rewriting {}: {e}", entry.dir))?;
+        for stamp in &entry.stamps {
+            fs::write(from.join(stamp), format!("{}\n", checkout.display()))
+                .map_err(|e| format!("writing {stamp} in {}: {e}", entry.dir))?;
+        }
+        let aside = staging.join("old-outside").join(&entry.dir);
+        if to.exists() {
+            fs::create_dir_all(aside.parent().unwrap_or(staging))
+                .and_then(|()| fs::rename(&to, &aside))
+                .map_err(|e| format!("moving {} aside: {e}", to.display()))?;
+        }
+        if let Some(parent) = to.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        if let Err(error) = fs::rename(&from, &to) {
+            let _ = fs::rename(&aside, &to);
+            return Err(format!(
+                "moving the pack's {} to {}: {error}",
+                entry.dir,
+                to.display()
+            ));
+        }
+        placed.push(to);
+    }
+    Ok(placed)
+}
+
+/// Whether `path` is a non-empty relative path with no `..`, so that it stays inside the
+/// directory it is joined to.
+fn relative_inside(path: &str) -> bool {
+    !path.is_empty()
+        && Path::new(path)
+            .components()
+            .all(|component| matches!(component, Component::Normal(_)))
 }
 
 /// A pack the mirror holds.
@@ -533,10 +632,16 @@ fn cargo_home() -> Result<PathBuf, String> {
     if let Some(home) = std::env::var_os("CARGO_HOME").filter(|h| !h.is_empty()) {
         return Ok(PathBuf::from(home));
     }
+    Ok(home()?.join(".cargo"))
+}
+
+/// The home directory: `HOME`, or `USERPROFILE` on Windows.
+fn home() -> Result<PathBuf, String> {
     std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(|home| PathBuf::from(home).join(".cargo"))
-        .ok_or_else(|| "neither CARGO_HOME nor HOME is set".to_owned())
+        .filter(|home| !home.is_empty())
+        .map(PathBuf::from)
+        .ok_or_else(|| "neither HOME nor USERPROFILE is set".to_owned())
 }
 
 #[cfg(test)]

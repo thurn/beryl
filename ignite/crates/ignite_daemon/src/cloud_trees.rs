@@ -121,12 +121,17 @@ impl CloudTreeDesk {
                 bytes,
                 dirs,
                 touched,
+                outside,
             }) => eprintln!(
                 "ignite: {tree} starts from the cloud build pack of {commit} ({behind} commits \
                  behind, {:.0} MB): replaced {}, and {touched} files differ from the pack's, in \
                  {:.1} s",
                 bytes as f64 / 1e6,
-                dirs.join(", "),
+                dirs.iter()
+                    .cloned()
+                    .chain(outside.iter().map(|p| p.display().to_string()))
+                    .collect::<Vec<_>>()
+                    .join(", "),
                 started.elapsed().as_secs_f64(),
             ),
             Ok(trees::PackOutcome::Skipped(reason)) => {

@@ -67,6 +67,9 @@ struct Fixture {
     packed: Commit,
     leased: Commit,
     cargo_home: PathBuf,
+    home: PathBuf,
+    /// Where the donor built the pack's `outside` folder.
+    built_at: PathBuf,
 }
 
 impl Fixture {
@@ -101,6 +104,8 @@ impl Fixture {
         );
         Fixture {
             cargo_home: dir.join("cargo-home"),
+            home: dir.join("home"),
+            built_at: dir.join("donor-gate"),
             mirror,
             clone,
             packed,
@@ -117,6 +122,7 @@ impl Fixture {
             dirs: &dirs,
             rustc: RUSTC,
             cargo_home: &self.cargo_home,
+            home: &self.home,
             built,
         })
     }
@@ -131,7 +137,10 @@ impl Fixture {
 
 /// Packs the donor's target directories, which hold a dependency file naming the donor's
 /// checkout and its `CARGO_HOME`, with every path git lists and every directory at
-/// [`RECORDED`], and serves the pack from `mirror` in two parts.
+/// [`RECORDED`], and serves the pack from `mirror` in two parts. The pack also holds `gate/`,
+/// a target directory built at `donor-gate` beside the donor and placed at `targets/gate` under
+/// the home directory, with a build script's output naming that path and an owner stamp naming
+/// the donor.
 fn make_pack(donor: &Path, dir: &Path, mirror: &Path, packed: &Commit, rustc: &str) {
     let donor_home = dir.join("donor-cargo-home");
     let fingerprint = donor.join("engine/target/debug/.fingerprint/kept-0123");
@@ -145,6 +154,16 @@ fn make_pack(donor: &Path, dir: &Path, mirror: &Path, packed: &Commit, rustc: &s
     .unwrap();
     write(&donor.join("engine/target/debug/libkept.rlib"), "lib");
     write(&donor.join("ignite/target/debug/ignite"), "binary");
+    let built_at = dir.join("donor-gate");
+    let gate = donor.join("gate");
+    let gate_fingerprint = gate.join("release/.fingerprint/kept-4567");
+    fs::create_dir_all(&gate_fingerprint).unwrap();
+    fs::write(gate_fingerprint.join("dep-lib-kept"), dep_info(&[&kept])).unwrap();
+    write(
+        &gate.join("release/build/kept-89ab/root-output"),
+        &format!("{}/release/build/kept-89ab/out", built_at.display()),
+    );
+    write(&gate.join(".owner"), &format!("{}\n", donor.display()));
     let mut paths: Vec<String> = git(donor, &["ls-files"])
         .lines()
         .map(str::to_owned)
@@ -159,18 +178,25 @@ fn make_pack(donor: &Path, dir: &Path, mirror: &Path, packed: &Commit, rustc: &s
         "cargo_home": donor_home.display().to_string(),
         "rustc": rustc,
         "times": times,
+        "outside": [{
+            "dir": "gate",
+            "home": "targets/gate",
+            "built_at": built_at.display().to_string(),
+            "stamps": [".owner"],
+        }],
     });
     fs::write(donor.join(MANIFEST), manifest.to_string()).unwrap();
     let out = Command::new("sh")
         .current_dir(donor)
         .args([
             "-c",
-            "tar -c -f - engine/target ignite/target cloud-pack.json | zstd -3 -q -c",
+            "tar -c -f - engine/target ignite/target gate cloud-pack.json | zstd -3 -q -c",
         ])
         .output()
         .unwrap();
     assert!(out.status.success(), "{out:?}");
     fs::remove_file(donor.join(MANIFEST)).unwrap();
+    fs::remove_dir_all(&gate).unwrap();
     let name = name(packed);
     let half = out.stdout.len() / 2;
     let mut index = String::new();
@@ -216,6 +242,32 @@ fn the_unpacked_dependency_files_name_this_checkout_and_cargo_home() {
     );
     assert!(!f.clone.join(MANIFEST).exists());
     assert!(!staging(&f.clone).exists());
+}
+
+#[test]
+fn an_outside_folder_replaces_the_one_under_home_and_names_this_checkout() {
+    let f = Fixture::new("outside", true, RUSTC);
+    let gate = f.home.join("targets/gate");
+    write(&gate.join("release/stale.txt"), "stale");
+    let outcome = f.unpack(None).unwrap();
+    let Outcome::Unpacked { outside, .. } = outcome else {
+        panic!("not unpacked: {outcome:?}");
+    };
+    assert_eq!(outside, vec![gate.clone()]);
+    assert!(!gate.join("release/stale.txt").exists());
+    let checkout = ignite_os::paths::canonicalize(&f.clone).unwrap();
+    assert_eq!(
+        fs::read_to_string(gate.join(".owner")).unwrap(),
+        format!("{}\n", checkout.display())
+    );
+    let data = fs::read(gate.join("release/.fingerprint/kept-4567/dep-lib-kept")).unwrap();
+    let kept = format!("{}/src/kept.rs", f.clone.display());
+    assert_eq!(data, dep_info(&[&kept]));
+    assert_eq!(
+        fs::read_to_string(gate.join("release/build/kept-89ab/root-output")).unwrap(),
+        format!("{}/release/build/kept-89ab/out", gate.display())
+    );
+    assert!(!f.built_at.exists());
 }
 
 #[test]
