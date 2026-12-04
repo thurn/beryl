@@ -184,8 +184,8 @@ def test_setup_downloads_the_name_the_producer_uploads() -> None:
 
 def test_a_packed_folder_is_cleaned_once_it_grows_past_the_limit() -> None:
     assert not cloud_pack.needs_clean(10**9, None)
-    assert not cloud_pack.needs_clean(1_400, 1_000)
-    assert cloud_pack.needs_clean(1_600, 1_000)
+    assert not cloud_pack.needs_clean(1_050, 1_000)
+    assert cloud_pack.needs_clean(1_200, 1_000)
 
 
 def test_tree_bytes_leave_out_incremental(tmp_path: Path) -> None:

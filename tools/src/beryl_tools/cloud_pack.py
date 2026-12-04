@@ -51,8 +51,13 @@ PACKED: str = "engine/target"
 # When the packed folder holds this many times its size after its last clean build, `build`
 # empties it and builds from cold. Cargo never deletes the units of earlier commits, so without
 # this the pack grew from 3,395 MiB to 4,088 MiB in two hours on 2026-12-03 and passed the hub's
-# artifact budget.
-GROWTH_LIMIT: float = 1.5
+# artifact budget. The hub keeps two packs (`[hub] artifact_keep`) beside about 1,900 MiB of
+# oracle builds in a 10,240 MiB budget, so a pack must stay under about 4,100 MiB. A clean pack
+# is about 3,600 MiB at `ZSTD`, and a run that packed 4,814 MiB was refused as over the budget.
+GROWTH_LIMIT: float = 1.1
+# The compressor for the pack. On a sample of 1.5 GB of `deps`, level 9 took 6.4 s against
+# 1.3 s for level 3 and made 12% less; level 15 took 28 s for only 3% more.
+ZSTD: str = "zstd -9 -T0"
 CLEAN_SIZE: Path = CLONE.parent / "clean-bytes"
 # The ticket a failed run files, or comments on while it is open, so that a stale pack does not
 # go unseen.
@@ -356,7 +361,7 @@ def write_manifest(root: Path, commit: str) -> None:
 def pack(root: Path, out: Path) -> None:
     """Packs the engine's target folder, without `incremental/` directories, and the
     manifest."""
-    command = ["tar", "--use-compress-program", "zstd -3 -T0", "-cf", str(out)]
+    command = ["tar", "--use-compress-program", ZSTD, "-cf", str(out)]
     command += ["--exclude=incremental", "-C", str(root), MANIFEST, PACKED]
     run("packing", command, root)
 
