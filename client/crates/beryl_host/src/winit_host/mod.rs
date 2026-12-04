@@ -31,6 +31,7 @@ use crate::winit_screen::Screen;
 mod platform;
 mod request;
 mod saved_mode;
+mod windowed;
 
 use platform::{event_stamp, is_fullscreen, sample_pointer, set_fullscreen};
 use request::carry_out;
@@ -60,6 +61,9 @@ pub struct Options {
     pub title: String,
     /// The window's size in logical points when it is not fullscreen.
     pub size: (f64, f64),
+    /// The saved windowed size in logical points, which the window opens in when it follows the
+    /// saved settings (`follow_saved_mode`), cut down to the display.
+    pub saved_size: (u32, u32),
     /// Where the client's clock stops, in nanoseconds since it started.
     pub pause_at: Option<u64>,
     /// How long the host runs before it ends by itself, if it does.
@@ -211,6 +215,9 @@ struct Running {
     /// The mode the window was last put in, when it follows the saved setting
     /// (`Options::follow_saved_mode`).
     applied_mode: Option<app_client::settings::WindowMode>,
+    /// The window's size, and a size the player is dragging it to, when it follows the saved
+    /// windowed size (same condition as `applied_mode`).
+    sizing: Option<windowed::Sizing>,
 }
 
 /// Where ticks come from.
@@ -252,11 +259,14 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
     }
 
     fn open(&mut self, event_loop: &ActiveEventLoop) -> Result<Running, String> {
-        let attributes = crate::window_attributes::attributes(
-            &self.options.title,
-            self.options.size,
-            self.options.mode,
-        );
+        let follows = self.options.follow_saved_mode && self.options.mode != WindowMode::Background;
+        let opening = if follows {
+            windowed::opening(event_loop, self.options.saved_size)
+        } else {
+            self.options.size
+        };
+        let attributes =
+            crate::window_attributes::attributes(&self.options.title, opening, self.options.mode);
         let window = Arc::new(
             event_loop
                 .create_window(attributes)
@@ -347,6 +357,7 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
             applied_mode: (self.options.follow_saved_mode
                 && self.options.mode != WindowMode::Background)
                 .then(|| saved_mode::of_window(&window)),
+            sizing: follows.then(|| windowed::Sizing::new(opening)),
             window,
         })
     }
@@ -390,6 +401,9 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
             while let Some(request) = running.frames.next_request() {
                 if let Request::SaveSettings(settings) = &request {
                     saved_mode::follow(&running.window, &mut running.applied_mode, settings);
+                    if let Some(sizing) = &mut running.sizing {
+                        windowed::follow(&running.window, sizing, settings);
+                    }
                     running.fullscreen = is_fullscreen(&running.window);
                 }
                 if let Some(answer) = carry_out(&running.window, &mut running.clipboard, request) {
@@ -554,6 +568,18 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
         if let Some(watch) = &mut running.display {
             watch.follow(&event, &*running.window, &mut running.frames);
         }
+        if let (WindowEvent::Resized(_), Some(sizing)) = (&event, &mut running.sizing) {
+            if !is_fullscreen(&running.window) {
+                let size = running
+                    .translator
+                    .size()
+                    .to_logical::<f64>(running.window.scale_factor());
+                sizing.resized(
+                    (size.width, size.height),
+                    self.started.elapsed().as_nanos() as u64,
+                );
+            }
+        }
         if let Some(input) = running.translator.window_event(
             &event,
             running.frames.client().data().pointer.wheel_notch_points,
@@ -600,9 +626,22 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
             Pacer::Link(link) => Some(link.state(now).running),
             Pacer::Redraw(_) => None,
         };
+        if let Some(size) = running
+            .sizing
+            .as_mut()
+            .and_then(|sizing| sizing.settled(now))
+        {
+            running.frames.handle(windowed::told(size));
+        }
+        let settle = running.sizing.and_then(|sizing| sizing.due());
         let wait = match running.frames.schedule(now) {
             Sleep::UntilEvent => None,
             Sleep::Until(at) => Some(self.started + Duration::from_nanos(at)),
+        };
+        let wait = match (wait, settle) {
+            (wait, None) => wait,
+            (None, Some(at)) => Some(self.started + Duration::from_nanos(at)),
+            (Some(wait), Some(at)) => Some(wait.min(self.started + Duration::from_nanos(at))),
         };
         #[cfg(target_os = "macos")]
         if let Pacer::Link(link) = running.frames.ticks_ref() {

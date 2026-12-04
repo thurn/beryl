@@ -370,6 +370,12 @@ pub enum Input {
     /// The desktop host's window went to full screen (`true`) or to a window (`false`) by a
     /// key, not by the settings sheet: the client changes the Full Screen setting to follow.
     Fullscreen(bool),
+    /// The player resized the desktop window by hand and stopped: its inner size in logical
+    /// points. The client saves it as the windowed size.
+    WindowSize {
+        width: u32,
+        height: u32,
+    },
     /// The visual tier to draw in.
     Tier(Tier),
     /// Whether the operating system's accessibility settings prefer reduced motion. Hosts send

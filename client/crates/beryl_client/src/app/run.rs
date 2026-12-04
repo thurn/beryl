@@ -131,7 +131,14 @@ pub fn run(options: &Options) -> Result<Finished, String> {
             not(any(target_os = "ios", target_os = "android"))
         ))]
         _ => {
-            let host = winit_host(options, window, saver_present, pause_at, slow_gpu)?;
+            let host = winit_host(
+                options,
+                window,
+                saver_present,
+                settings.as_ref(),
+                pause_at,
+                slow_gpu,
+            )?;
             #[cfg(feature = "tools")]
             let host = host.driven(drive);
             feed.attach(options, host.inbox())?;
@@ -155,6 +162,7 @@ fn winit_host(
     options: &Options,
     window: Window,
     follow_saved_mode: bool,
+    settings: Option<&app_client::settings::Settings>,
     pause_at: Option<u64>,
     slow_gpu: std::time::Duration,
 ) -> Result<WinitHost, String> {
@@ -168,6 +176,10 @@ fn winit_host(
         follow_saved_mode,
         title: "Beryl".to_owned(),
         size: (f64::from(SIZE.width), f64::from(SIZE.height)),
+        saved_size: settings
+            .map_or_else(Default::default, Clone::clone)
+            .window_size
+            .size(),
         pause_at,
         end_after: options.run_for,
         slow_gpu,

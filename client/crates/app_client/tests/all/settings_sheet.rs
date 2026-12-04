@@ -503,3 +503,19 @@ fn a_key_that_changes_the_window_saves_the_new_mode() {
     client.handle(Input::Device(DeviceInput::Fullscreen(true)));
     assert!(saved(&mut client).is_none());
 }
+
+#[test]
+fn a_window_the_player_resized_is_saved_as_the_current_size() {
+    use app_client::settings::WindowSize;
+    let mut client = in_game();
+    let resized = |width, height| Input::Device(DeviceInput::WindowSize { width, height });
+    client.handle(resized(1333, 777));
+    let settings = saved(&mut client).expect("a save");
+    assert_eq!(settings.window_size, WindowSize::Custom(1333, 777));
+    // The same size asks for no save, and a listed size is that choice, not a custom one.
+    client.handle(resized(1333, 777));
+    assert!(saved(&mut client).is_none());
+    client.handle(resized(1600, 900));
+    let settings = saved(&mut client).expect("a save");
+    assert_eq!(settings.window_size, WindowSize::Hd900);
+}
