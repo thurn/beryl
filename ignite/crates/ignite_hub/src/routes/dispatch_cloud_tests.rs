@@ -81,6 +81,7 @@ inputs = ["bench/**"]
             offers: Vec::new(),
             cores: 4,
             tree_ceiling_gb: None,
+            repack_paths: Vec::new(),
             launch_tier: "haiku".to_owned(),
             program: "claude".to_owned(),
             listener: Some("https://hub.example:8444".to_owned()),

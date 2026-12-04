@@ -1445,5 +1445,10 @@
     "label": "Split client test binaries into `[product.client-tests]` with `{packages}` and `client_workspace_hack`, and drop `--tests`, `--examples` and unused binaries from `[product.client]`. Replay over 24 h saves 26.0 CPU-hours/day (182 core-hours/week) and 8.6 wall-hours/day across agent, landing and tip builds",
     "metric": "bead.lead-minutes",
     "expect": "down"
+  },
+  {
+    "label": "A cloud tree takes a nearer build pack from the mirror before a build that compiles when engine/crates changed since its pack, so a landing's gate after a rebase does not compile every commit since the lease (over 1,400 s on 4 cores)",
+    "metric": "bead.lead-minutes",
+    "expect": "down"
   }
 ]

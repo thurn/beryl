@@ -116,6 +116,12 @@ pub struct CloudPool {
     /// container's disk has beside its tree.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tree_ceiling_gb: Option<u32>,
+    /// Path patterns, as in a family's `inputs`. Before a build that compiles, a session's tree
+    /// takes a newer build pack from `[hub.mirror]` only when a file that one of them names
+    /// changed between the pack it holds and the newer one, since the download costs a minute
+    /// and a change elsewhere costs the build little. None takes a newer pack after any change.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub repack_paths: Vec<String>,
     /// The model tier of the short turn that starts a session.
     pub launch_tier: String,
     /// The program the launcher runs to start sessions and send them messages.

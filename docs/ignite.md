@@ -4911,6 +4911,20 @@ build is as new as the pack, when the pack's `rustc` differs from the
 checkout's, and on any failure. Each outcome is a line on the command's output
 that starts with `ignite: checkout`.
 
+The lease's pack can fall far behind before the worker's first build, and more
+so after `ignite land` or `ignite sync` rebases the tree onto a tip that has
+moved on: the gate's build then compiles every commit in between. So the lease
+writes the pack's commit to `.<checkout>.cloud-pack-commit` beside the checkout,
+and before a build that compiles, the first time in a command for each commit
+the tree has checked out, the tree looks for a better pack. It takes the newest
+pack the mirror holds among the checked-out commit and its 30 first-parent
+ancestors that is newer than the recorded pack, when a file that
+`[pool.cloud] repack_paths` names changed between the two (Beryl names the
+engine's crates). It unpacks it as the lease does, which touches every file that
+differs from the pack's commit, including the worker's own changes, and builds
+in the tree wait for it. A failure leaves the tree's build as it was and says
+why on the command's output.
+
 **Tokens and routes.** The first command is
 `ignite start <ticket> --cloud-code <code> --cloud-hub <listener>`. It trades
 the one-time code at `POST /cloud/v1/exchange` and saves the two tokens it gets

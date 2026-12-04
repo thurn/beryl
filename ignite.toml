@@ -449,6 +449,12 @@ args = ["--dangerously-skip-permissions"]
 launcher = "jarvis"
 environment = "env_01BNDA6KVSYScBMMp3PUB5rn"
 repository = "https://github.com/thurn/beryl"
+# Before a build that compiles, a session's tree takes a nearer build pack from the mirror when
+# one of these paths changed since the pack it holds (docs/ignite.md, "Cloud workers"). A change
+# to a crate here rebuilds most of the engine's tests, which took more than 1,400 s on a
+# container's 4 cores; a change to a card file or elsewhere rebuilds little, and the download
+# costs about a minute.
+repack_paths = ["engine/crates/**"]
 # The client families whose Linux results tip verification does not wait for. On 2026-12-03 a
 # container's landing built the client for them: 20 minutes for the build, 14 GB that filled the
 # disk, and a silent listing of client-interface that ran past its 30-minute hang limit, so the

@@ -220,6 +220,7 @@ fn a_cloud_session_release_closes_the_ticket_as_landed_when_staging_has_its_comm
             offers: Vec::new(),
             cores: 4,
             tree_ceiling_gb: None,
+            repack_paths: Vec::new(),
             launch_tier: "haiku".to_owned(),
             program: "claude".to_owned(),
             listener: None,

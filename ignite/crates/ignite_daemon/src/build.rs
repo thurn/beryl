@@ -56,6 +56,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
+mod before;
 mod cargo;
 mod execute;
 mod flight;
@@ -196,6 +197,7 @@ pub struct BuildManager {
     /// The disk whose free space a build waits for (see `room`); `None` never waits.
     room: Option<Arc<dyn DiskRoom>>,
     tree_control: std::sync::OnceLock<crate::trees::TreeBuildControl>,
+    before_compiling: std::sync::OnceLock<before::BeforeCompiling>,
     state: Mutex<State>,
     /// The local database that keeps `held` and `failed` across restarts; `None` keeps them in
     /// memory only.
@@ -271,6 +273,7 @@ impl BuildManager {
             trees,
             room: None,
             tree_control: std::sync::OnceLock::new(),
+            before_compiling: std::sync::OnceLock::new(),
             state: Mutex::default(),
             store: Mutex::new(None),
             ended: Condvar::new(),
@@ -666,6 +669,7 @@ impl BuildManager {
         reserve: Option<Reserve>,
     ) -> BuildResult {
         // A tree whose lease is copying another tree's build has its target directories replaced.
+        self.run_before_compiling(tree, product);
         let path = self.trees.path(tree);
         if let Err(stopped) = path.map_or(Ok(()), |p| crate::trees::wait_until_seeded(&p)) {
             return self.failure(product, &stopped);

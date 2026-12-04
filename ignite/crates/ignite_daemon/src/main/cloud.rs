@@ -32,7 +32,7 @@ use crate::checks::verbs::WhyVerb;
 use crate::claim::{BriefVerb, ClaimHook, Claims, CloseVerb, ReleaseVerb, StartVerb, TreeDesk};
 use crate::cloud_hub::{CloudHub, CloudTellVerb};
 use crate::cloud_save::{CloudSaver, SavingVerb};
-use crate::cloud_trees::{CloudLandTrees, CloudTreeDesk};
+use crate::cloud_trees::{CloudLandTrees, CloudTreeDesk, Repack};
 use crate::doctor::{self, NativeHost};
 use crate::hubclient::HubClient;
 use crate::land::SyncVerb;
@@ -202,6 +202,20 @@ fn machinery(base: &Base) -> Result<Machinery> {
     builds.attach_trees(&trees);
     supervised.attach_trees(&trees);
     trees.adopt_checkout()?;
+    if let Some(mirror) = &base.config.hub.mirror {
+        let paths = base
+            .config
+            .pool
+            .cloud
+            .as_ref()
+            .map(|cloud| cloud.repack_paths.clone());
+        Repack::attach(
+            &builds,
+            &trees,
+            mirror.url.clone(),
+            paths.unwrap_or_default(),
+        );
+    }
     Ok((scheduler, launcher, builds, trees))
 }
 

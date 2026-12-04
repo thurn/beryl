@@ -110,6 +110,7 @@ fn a_routine_starts_sessions_on_its_tiers_model_without_the_extra_tools() {
         offers: Vec::new(),
         cores: 4,
         tree_ceiling_gb: None,
+        repack_paths: Vec::new(),
         launch_tier: "haiku".to_owned(),
         program: "claude".to_owned(),
         listener: None,

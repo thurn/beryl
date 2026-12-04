@@ -154,13 +154,45 @@ impl Trees {
             home: &home()?,
             built: built.as_ref(),
         })?;
-        if let Outcome::Unpacked { commit, .. } = &outcome {
+        self.took(tree, &checkout, &outcome)?;
+        Ok(outcome)
+    }
+
+    /// After an unpack, records the pack's commit as the tree's build and in the file beside
+    /// the checkout that [`recorded`] reads, and forgets what the build manager believed the
+    /// tree held.
+    pub(super) fn took(
+        &self,
+        tree: &TreeId,
+        checkout: &Path,
+        outcome: &Outcome,
+    ) -> Result<(), String> {
+        if let Outcome::Unpacked { commit, .. } = outcome {
             self.inner.builds.forget(tree);
             self.record_build(tree, commit)
                 .map_err(|error| error.to_string())?;
+            let file = record_file(checkout);
+            fs::write(&file, format!("{commit}\n"))
+                .map_err(|e| format!("{}: {e}", file.display()))?;
         }
-        Ok(outcome)
+        Ok(())
     }
+}
+
+/// The file beside the checkout that names the commit of the last pack unpacked into it. The
+/// tree's recorded build (`built_commit`) moves on with each build, so it cannot say which
+/// pack the target directories came from.
+fn record_file(checkout: &Path) -> PathBuf {
+    let name = checkout
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    checkout.with_file_name(format!(".{name}.cloud-pack-commit"))
+}
+
+/// The commit of the last pack unpacked into `checkout`, if one was.
+pub(super) fn recorded(checkout: &Path) -> Option<Commit> {
+    let text = fs::read_to_string(record_file(checkout)).ok()?;
+    Commit::new(text.trim()).ok()
 }
 
 /// Finds, checks and unpacks the pack for `pack.checkout`'s commit. See the module
@@ -168,7 +200,7 @@ impl Trees {
 pub fn unpack(pack: &Pack) -> Result<Outcome, String> {
     let checkout = pack.checkout;
     let leased = refs::head(checkout).map_err(|e| e.to_string())?;
-    let Some(found) = find(pack.url, checkout, &leased)? else {
+    let Some(found) = find(pack.url, checkout, &leased, None, &fetch)? else {
         return Ok(Outcome::Skipped(format!(
             "the mirror has no pack of {leased} or of its {ANCESTORS} first-parent ancestors"
         )));
@@ -189,7 +221,7 @@ pub fn unpack(pack: &Pack) -> Result<Outcome, String> {
 }
 
 /// [`unpack`] once a pack is found, using `staging` beside the checkout.
-fn unpack_in(pack: &Pack, found: &Found, staging: &Path) -> Result<Outcome, String> {
+pub(super) fn unpack_in(pack: &Pack, found: &Found, staging: &Path) -> Result<Outcome, String> {
     let checkout = pack.checkout;
     let file = staging.join("pack.tar.zst");
     let bytes = download(pack.url, &found.parts, &file)?;
@@ -341,9 +373,11 @@ fn relative_inside(path: &str) -> bool {
 }
 
 /// A pack the mirror holds.
-struct Found {
-    commit: Commit,
-    behind: usize,
+#[derive(Debug)]
+pub(super) struct Found {
+    pub(super) commit: Commit,
+    /// How many first-parent commits before the commit searched from it is.
+    pub(super) behind: usize,
     /// Each part's object name and size, in order.
     parts: Vec<(String, u64)>,
 }
@@ -353,11 +387,24 @@ fn name(commit: &Commit) -> String {
     format!("cloud-target-{commit}.tar.zst")
 }
 
-/// The pack of `leased` or of its nearest first-parent ancestor that the mirror at `url` holds.
-fn find(url: &str, checkout: &Path, leased: &Commit) -> Result<Option<Found>, String> {
-    let commits =
-        refs::first_parents(checkout, leased, ANCESTORS + 1).map_err(|e| e.to_string())?;
+/// Reads one address of the mirror, `None` when it has nothing there: [`fetch`] in the daemon,
+/// a fake mirror in a test.
+pub(super) type Fetch<'a> = dyn Fn(&str) -> Option<String> + 'a;
+
+/// The pack of `from` or of its nearest first-parent ancestor, at most [`ANCESTORS`] back, that
+/// the mirror at `url` holds. The search stops before `until`, so a pack found is newer than it.
+pub(super) fn find(
+    url: &str,
+    checkout: &Path,
+    from: &Commit,
+    until: Option<&Commit>,
+    fetch: &Fetch<'_>,
+) -> Result<Option<Found>, String> {
+    let commits = refs::first_parents(checkout, from, ANCESTORS + 1).map_err(|e| e.to_string())?;
     for (behind, commit) in commits.into_iter().enumerate() {
+        if Some(&commit) == until {
+            break;
+        }
         let name = name(&commit);
         let Some(index) = fetch(&format!("{url}/{name}.parts")) else {
             continue;
@@ -373,7 +420,7 @@ fn find(url: &str, checkout: &Path, leased: &Commit) -> Result<Option<Found>, St
 }
 
 /// The text at `url`, or `None` when `curl` cannot fetch it.
-fn fetch(url: &str) -> Option<String> {
+pub fn fetch(url: &str) -> Option<String> {
     let out = Command::new("curl")
         .args(["-fsS", "--retry", "2", url])
         .stderr(Stdio::null())
@@ -593,7 +640,7 @@ fn outermost(dirs: &[String]) -> Vec<String> {
 
 /// The directory beside the checkout where a pack is downloaded and unpacked: on the same
 /// volume, so the unpacked directories move in by rename, and outside the worktree.
-fn staging(checkout: &Path) -> PathBuf {
+pub(super) fn staging(checkout: &Path) -> PathBuf {
     let name = checkout
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
@@ -601,7 +648,7 @@ fn staging(checkout: &Path) -> PathBuf {
 }
 
 /// Empties `staging`, which a process killed during an earlier unpack may have left full.
-fn clear(staging: &Path) -> Result<(), String> {
+pub(super) fn clear(staging: &Path) -> Result<(), String> {
     match fs::remove_dir_all(staging) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
             return Err(format!("{}: {error}", staging.display()));
@@ -612,7 +659,7 @@ fn clear(staging: &Path) -> Result<(), String> {
 }
 
 /// `rustc -V` in the checkout, whose toolchain file may choose the compiler.
-fn rustc_version(checkout: &Path) -> Result<String, String> {
+pub(super) fn rustc_version(checkout: &Path) -> Result<String, String> {
     let out = Command::new("rustc")
         .arg("-V")
         .current_dir(checkout)
@@ -628,7 +675,7 @@ fn rustc_version(checkout: &Path) -> Result<String, String> {
 }
 
 /// This machine's `CARGO_HOME`: the variable, or `.cargo` in the home directory.
-fn cargo_home() -> Result<PathBuf, String> {
+pub(super) fn cargo_home() -> Result<PathBuf, String> {
     if let Some(home) = std::env::var_os("CARGO_HOME").filter(|h| !h.is_empty()) {
         return Ok(PathBuf::from(home));
     }
@@ -636,13 +683,16 @@ fn cargo_home() -> Result<PathBuf, String> {
 }
 
 /// The home directory: `HOME`, or `USERPROFILE` on Windows.
-fn home() -> Result<PathBuf, String> {
+pub(super) fn home() -> Result<PathBuf, String> {
     std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
         .filter(|home| !home.is_empty())
         .map(PathBuf::from)
         .ok_or_else(|| "neither HOME nor USERPROFILE is set".to_owned())
 }
+
+#[path = "seed_repack.rs"]
+mod repack;
 
 #[cfg(test)]
 #[path = "seed_pack_tests.rs"]

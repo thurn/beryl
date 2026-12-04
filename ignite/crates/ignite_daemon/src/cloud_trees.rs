@@ -13,9 +13,14 @@
 //! It does so before the lease returns, not on a thread of its own as a tree seed does, because
 //! the session's daemon ends with the command that started it: a thread still unpacking when
 //! `ignite start` exited would be killed with it.
+//!
+//! After that, before each build that compiles, the tree takes a nearer pack if the mirror holds
+//! one ([`Repack`]), so a gate after `ignite land` or `ignite sync` rebases the tree does not
+//! compile every commit between the lease's pack and the new base.
 
+use std::collections::HashMap;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use ignite_core::ids::{Commit, SessionId, TicketId, TreeId};
 use ignite_core::protocol::client::Request;
@@ -117,34 +122,105 @@ impl CloudTreeDesk {
     /// output. A failure leaves the tree to build from what it holds.
     fn unpack(&self, tree: &TreeId, url: &str) {
         let started = std::time::Instant::now();
-        match self.trees.unpack_cloud_pack(tree, url) {
-            Ok(trees::PackOutcome::Unpacked {
-                commit,
-                behind,
-                bytes,
-                dirs,
-                touched,
-                outside,
-            }) => eprintln!(
-                "ignite: {tree} starts from the cloud build pack of {commit} ({behind} commits \
-                 behind, {:.0} MB): replaced {}, and {touched} files differ from the pack's, in \
-                 {:.1} s",
-                bytes as f64 / 1e6,
-                dirs.iter()
-                    .cloned()
-                    .chain(outside.iter().map(|p| p.display().to_string()))
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                started.elapsed().as_secs_f64(),
-            ),
-            Ok(trees::PackOutcome::Skipped(reason)) => {
-                eprintln!("ignite: {tree} did not unpack a cloud build pack: {reason}");
-            }
-            Err(error) => eprintln!(
-                "ignite: {tree} did not unpack a cloud build pack, so it builds from what it \
-                 holds: {error}"
-            ),
+        report(
+            tree,
+            &self.trees.unpack_cloud_pack(tree, url),
+            started,
+            "starts from",
+        );
+    }
+}
+
+/// Says on the session's output what an unpack of a cloud build pack into `tree` did. `took`
+/// says what the tree did with a pack it unpacked.
+fn report(
+    tree: &TreeId,
+    result: &std::result::Result<trees::PackOutcome, String>,
+    started: std::time::Instant,
+    took: &str,
+) {
+    match result {
+        Ok(trees::PackOutcome::Unpacked {
+            commit,
+            behind,
+            bytes,
+            dirs,
+            touched,
+            outside,
+        }) => eprintln!(
+            "ignite: {tree} {took} the cloud build pack of {commit} ({behind} commits behind, \
+             {:.0} MB): replaced {}, and {touched} files differ from the pack's, in {:.1} s",
+            *bytes as f64 / 1e6,
+            dirs.iter()
+                .cloned()
+                .chain(outside.iter().map(|p| p.display().to_string()))
+                .collect::<Vec<_>>()
+                .join(", "),
+            started.elapsed().as_secs_f64(),
+        ),
+        Ok(trees::PackOutcome::Skipped(reason)) => {
+            eprintln!("ignite: {tree} did not unpack a cloud build pack: {reason}");
         }
+        Err(error) => eprintln!(
+            "ignite: {tree} did not unpack a cloud build pack, so it builds from what it holds: \
+             {error}"
+        ),
+    }
+}
+
+/// Takes a nearer build pack into a cloud tree before a build that compiles
+/// ([`Trees::refresh_cloud_pack`]), once for each commit the tree has checked out: the first
+/// build of a command, and the first after `ignite land` or `ignite sync` rebases the tree.
+/// Builds that start meanwhile wait for the look, and for the unpack if there is one.
+pub struct Repack {
+    trees: crate::trees::TreeBuildControl,
+    /// The mirror's address (`[hub.mirror] url`).
+    url: String,
+    /// `[pool.cloud] repack_paths`.
+    paths: Vec<String>,
+    /// The commit each tree had checked out when it last looked.
+    looked: Mutex<HashMap<TreeId, Commit>>,
+}
+
+impl Repack {
+    /// Runs before each build of `builds` that compiles, in the trees of `trees`.
+    pub fn attach(
+        builds: &crate::build::BuildManager,
+        trees: &Trees,
+        url: String,
+        paths: Vec<String>,
+    ) {
+        let repack = Repack {
+            trees: trees.build_control(),
+            url,
+            paths,
+            looked: Mutex::new(HashMap::new()),
+        };
+        builds.before_compiling(Box::new(move |tree| repack.before_build(tree)));
+    }
+
+    fn before_build(&self, tree: &TreeId) {
+        let Some(trees) = self.trees.trees() else {
+            return;
+        };
+        let Some(head) = trees
+            .path(tree)
+            .and_then(|path| ignite_git::refs::head(&path).ok())
+        else {
+            return;
+        };
+        let mut looked = self.looked.lock().unwrap_or_else(PoisonError::into_inner);
+        if looked.get(tree) == Some(&head) {
+            return;
+        }
+        let started = std::time::Instant::now();
+        let result =
+            trees.refresh_cloud_pack(tree, &self.url, &self.paths, &trees::fetch_from_mirror);
+        // A pack the mirror holds but this tree cannot take says nothing new on every build.
+        if !matches!(result, Ok(trees::PackOutcome::Skipped(_))) {
+            report(tree, &result, started, "now builds from");
+        }
+        looked.insert(tree.clone(), head);
     }
 }
 
