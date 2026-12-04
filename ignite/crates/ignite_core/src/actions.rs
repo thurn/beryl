@@ -5,12 +5,12 @@
 //! A person presses a button on the private dashboard, and the hub records a run. The named
 //! machine's next heartbeat reply carries an [`ActionOrder`] with the run's number. That
 //! machine's daemon looks the action up in its own `ignite.toml`, so the hub can only ask for
-//! a command the machine already lists. It checks out the newest commit of the integration
-//! branch in a worktree of its own and runs the command there. The command marks where each
-//! step starts by printing a line that begins with [`STEP_PREFIX`]. The daemon reports each
-//! step, and at the end the outcome and the end of the log, as an [`ActionProgress`]. The hub
-//! keeps every run's step times, so the dashboard can estimate how far along a running one is
-//! from the last run of the same action that succeeded.
+//! a command the machine already lists. It checks out the newest commit of the branch the
+//! action's `ref` names in a worktree kept for that action and runs the command there. The
+//! command marks where each step starts by printing a line that begins with [`STEP_PREFIX`].
+//! The daemon reports each step, and at the end the outcome and the end of the log, as an
+//! [`ActionProgress`]. The hub keeps every run's step times, so the dashboard can estimate how
+//! far along a running one is from the last run of the same action that succeeded.
 //!
 //! An action may also run on a schedule, every so many minutes or once a day at a local time
 //! (`every_minutes`, `at`). The hub's upkeep requests those runs as a button press would, with
@@ -28,6 +28,16 @@ pub const STEP_PREFIX: &str = "ignite-step: ";
 /// The environment variable the daemon sets to the action's ID while it runs the command, so
 /// that a program prints step markers only when someone reads them.
 pub const ACTION_ENV: &str = "IGNITE_ACTION";
+
+/// The environment variable that holds the full commit the action's tree is checked out at.
+pub const ACTION_COMMIT_ENV: &str = "IGNITE_ACTION_COMMIT";
+
+/// The environment variable that holds the branch the action's `ref` names, by its name in
+/// `[repository]` (the value of `staging` or `master`).
+pub const ACTION_REF_ENV: &str = "IGNITE_ACTION_REF";
+
+/// The step a run of a `batch` action reports while its command waits for cores.
+pub const WAITING_STEP: &str = "Waiting for cores";
 
 /// The most log text a finished run keeps: its last 64 KiB.
 pub const LOG_LIMIT: usize = 64 * 1024;

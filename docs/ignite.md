@@ -4073,10 +4073,18 @@ It never requests a run while that action's last run is still open.
   buttons while it runs one.
 - The named machine's next heartbeat reply carries the run. The daemon looks the
   action up in its own `ignite.toml`, so the hub can only ask for a command the
-  machine already lists. It fetches the integration branch and checks out its
-  newest commit in a worktree it keeps for actions (`actions/tree` in Ignite's
-  home folder), whose build directories survive between runs, and runs the
-  command there with `IGNITE_ACTION` set to the action's ID.
+  machine already lists. It fetches the branch that the action's `ref` names and
+  checks out its newest commit in a worktree it keeps for that action
+  (`actions/<id>/tree` in Ignite's home folder), whose build directories survive
+  between runs. It runs the command there with `IGNITE_ACTION` set to the
+  action's ID, `IGNITE_ACTION_COMMIT` to the full commit and `IGNITE_ACTION_REF`
+  to the branch's name. Runs of different actions go on at once, each in its own
+  worktree; the daemon refuses a second run of an action that is running.
+- A `batch` action's run reads "Waiting for cores" until the scheduler grants
+  them, and its command gets `IGNITE_CORES` like any `ignite run` command.
+- When the command has run for `limit_minutes` (60 unless set), the daemon ends
+  it with every process it started and reports the run as failed with "stopped
+  after N minutes". Time spent waiting for cores does not count.
 - A line of output that starts with `ignite-step: ` starts the step it names.
   The first configured step starts with the run. The daemon reports each step as
   it starts, and once a minute while the command runs. At the end it reports the

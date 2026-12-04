@@ -1,36 +1,47 @@
 //! Runs the dashboard's action buttons on this machine (see `ignite_core::actions`).
 //!
 //! The hub hands this machine a run in a heartbeat's reply. The runner looks the action up in
-//! this machine's own `ignite.toml`, fetches the newest commit of the integration branch,
-//! checks it out in a worktree the daemon keeps for actions (`actions/tree` in its home
-//! folder) and runs the action's command there. That worktree is not a build tree: no ticket
-//! leases it, and its build directories survive from one run to the next, so a later run's
-//! build is incremental.
+//! this machine's own `ignite.toml`, fetches the newest commit of the branch the action's `ref`
+//! names (the integration branch unless it says `master`), checks it out in a worktree the
+//! daemon keeps for that action (`actions/<id>/tree` in its home folder) and runs the action's
+//! command there. That worktree is not a build tree: no ticket leases it, and its build
+//! directories survive from one run to the next, so a later run's build is incremental. Each
+//! action has a worktree of its own, so two actions at different commits never share files.
 //!
 //! The command's output goes to `actions/logs/run-<id>.log`. A line that starts with
 //! `ignite_core::actions::STEP_PREFIX` starts a step, which is reported to the hub at once. The
 //! runner also reports once a minute while the command runs, so the hub can tell a long step
 //! from a machine that stopped. When the command ends, the runner reports the outcome and the
-//! end of the log. One run goes at a time: the hub refuses a second run of an action while
-//! one is in progress, but may hand out runs of two different actions together, and the runner
-//! refuses the second of those with a failed report.
+//! end of the log.
+//!
+//! Runs of different actions go on at once. The hub refuses a second run of an action while one
+//! is in progress, and the runner refuses one too, with a failed report, should one reach it.
+//!
+//! An action of the `default` class starts its command at once. One of the `batch` class asks
+//! the daemon's scheduler for cores through the same launcher as `ignite run --class batch`, so
+//! it does not compete with granted work; while it waits, its step is
+//! `ignite_core::actions::WAITING_STEP`. Either way the command is ended, with every process it
+//! started, once it has run for `limit_minutes`, and the run is reported as failed. Time spent
+//! waiting for cores does not count.
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::fs;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use ignite_core::actions::{
-    ACTION_ENV, Action, ActionOrder, ActionProgress, Actions, LOG_LIMIT, RunState, step_marker,
+    ACTION_COMMIT_ENV, ACTION_ENV, ACTION_REF_ENV, Action, ActionClass, ActionOrder,
+    ActionProgress, ActionRef, Actions, LOG_LIMIT, RunState, WAITING_STEP, step_marker,
 };
 use ignite_core::config::Config;
 use ignite_core::ids::Commit;
-use ignite_core::traits::{Error, Result};
+use ignite_core::protocol::Class;
+use ignite_core::traits::{CommandSpec, Error, Launcher, Result, RunResult};
 use ignite_git::{refs, worktree};
+use ignite_os::proc::Processes;
 
 /// Where the runner sends its reports: the hub, or a test's recorder.
 pub trait ActionReports: Send + Sync {
@@ -47,11 +58,15 @@ impl ActionReports for crate::hubclient::HubClient {
 /// How often the runner reports while a step goes on.
 const KEEPALIVE: Duration = Duration::from_mins(1);
 
+/// How often the runner looks for new output and checks the time.
+const LOOK_EVERY: Duration = Duration::from_secs(1);
+
 /// How many run logs the runner keeps.
 const KEPT_LOGS: usize = 20;
 
-/// The local branch the actions worktree is created on. Later runs detach `HEAD` from it.
-const BRANCH: &str = "ignite-actions";
+/// The start of the local branch each action's worktree is created on, followed by the action's
+/// ID. Later runs detach `HEAD` from it.
+const BRANCH_PREFIX: &str = "ignite-actions-";
 
 /// Runs actions for this machine.
 #[derive(Clone)]
@@ -59,36 +74,75 @@ pub struct ActionRunner {
     actions: Actions,
     repo: PathBuf,
     remote: String,
-    /// The branch whose newest commit each run builds: the integration branch.
-    branch: String,
-    /// The folder that holds the worktree and the logs.
+    /// The integration branch, which `ref = "staging"` names.
+    staging: String,
+    /// The branch of verified commits, which `ref = "master"` names.
+    master: String,
+    /// The folder that holds the worktrees and the logs.
     dir: PathBuf,
     reports: Arc<dyn ActionReports>,
-    busy: Arc<AtomicBool>,
+    /// Starts the commands of `batch` actions with cores from the scheduler.
+    launcher: Arc<dyn Launcher>,
+    /// The IDs of the actions with a run going on.
+    running: Arc<Mutex<HashSet<String>>>,
+    /// Held while a run fetches and checks out its commit, so that two runs starting together
+    /// do not change the repository's worktree list at once.
+    checkouts: Arc<Mutex<()>>,
+}
+
+/// An action's place in [`ActionRunner::running`], given up when dropped.
+struct Claim {
+    running: Arc<Mutex<HashSet<String>>>,
+    action: String,
+}
+
+impl Drop for Claim {
+    fn drop(&mut self) {
+        lock(&self.running).remove(&self.action);
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 impl ActionRunner {
-    /// A runner for the actions in `config`, keeping its worktree and logs under `dir`.
+    /// A runner for the actions in `config`, keeping its worktrees and logs under `dir`, that
+    /// starts `batch` commands with `launcher`.
     pub fn new(
         config: &Config,
         repo: &Path,
         dir: PathBuf,
         reports: Arc<dyn ActionReports>,
+        launcher: Arc<dyn Launcher>,
     ) -> ActionRunner {
         ActionRunner {
             actions: config.actions.clone(),
             repo: repo.to_owned(),
             remote: config.repository.remote.clone(),
-            branch: config.repository.staging.clone(),
+            staging: config.repository.staging.clone(),
+            master: config.repository.master.clone(),
             dir,
             reports,
-            busy: Arc::new(AtomicBool::new(false)),
+            launcher,
+            running: Arc::new(Mutex::new(HashSet::new())),
+            checkouts: Arc::new(Mutex::new(())),
         }
     }
 
-    /// The worktree that actions run in.
-    pub fn tree(&self) -> PathBuf {
-        self.dir.join("tree")
+    /// The worktree that the action with ID `action` runs in.
+    pub fn tree(&self, action: &str) -> PathBuf {
+        self.dir.join(action).join("tree")
+    }
+
+    /// The branch that `reference` names.
+    fn branch(&self, reference: ActionRef) -> &str {
+        match reference {
+            ActionRef::Staging => &self.staging,
+            ActionRef::Master => &self.master,
+        }
     }
 
     /// Starts each run in `orders` on a thread of its own, and returns those threads.
@@ -104,28 +158,32 @@ impl ActionRunner {
                 ));
                 continue;
             };
-            if self.busy.swap(true, Ordering::SeqCst) {
+            if !lock(&self.running).insert(action.id.clone()) {
                 self.send(&finished(
                     order.run,
                     RunState::Failed,
-                    "this machine is already running an action".to_owned(),
+                    format!("this machine is already running {}", action.id),
                     String::new(),
                 ));
                 continue;
             }
+            let claim = Claim {
+                running: self.running.clone(),
+                action: action.id.clone(),
+            };
             let runner = self.clone();
             let run = order.run;
             let spawned = std::thread::Builder::new()
                 .name(format!("ignite-action-{run}"))
                 .spawn(move || {
                     let report = runner.run(run, &action);
-                    runner.busy.store(false, Ordering::SeqCst);
+                    drop(claim);
                     runner.send(&report);
                 });
             match spawned {
                 Ok(handle) => started.push(handle),
                 Err(error) => {
-                    self.busy.store(false, Ordering::SeqCst);
+                    // The closure, and the claim in it, were dropped with the failed spawn.
                     self.send(&finished(
                         run,
                         RunState::Failed,
@@ -145,32 +203,26 @@ impl ActionRunner {
             .first()
             .cloned()
             .unwrap_or_else(|| "Running".to_owned());
-        self.send(&ActionProgress {
-            run,
-            state: RunState::Running,
-            step: Some(first.clone()),
-            commit: None,
-            message: None,
-            log: None,
-        });
-        let commit = match self.checkout() {
+        self.send(&running(run, &first));
+        let branch = self.branch(action.reference).to_owned();
+        let commit = match self.checkout(action, &branch) {
             Ok(commit) => commit,
             Err(error) => {
                 return finished(
                     run,
                     RunState::Failed,
-                    format!("could not check out {}: {error}", self.branch),
+                    format!("could not check out {branch}: {error}"),
                     String::new(),
                 );
             }
         };
+        let step = match action.class {
+            ActionClass::Default => first.clone(),
+            ActionClass::Batch => WAITING_STEP.to_owned(),
+        };
         self.send(&ActionProgress {
-            run,
-            state: RunState::Running,
-            step: Some(first.clone()),
-            commit: Some(commit),
-            message: None,
-            log: None,
+            commit: Some(commit.clone()),
+            ..running(run, &step)
         });
         let logs = self.dir.join("logs");
         let file = fs::create_dir_all(&logs)
@@ -181,41 +233,60 @@ impl ActionRunner {
             tail: VecDeque::new(),
             bytes: 0,
         };
-        let (state, message) = self.command(run, action, first, &mut output);
+        let env = vec![
+            (ACTION_ENV.to_owned(), action.id.clone()),
+            (ACTION_COMMIT_ENV.to_owned(), commit.to_string()),
+            (ACTION_REF_ENV.to_owned(), branch),
+        ];
+        let mut steps = Steps {
+            runner: self,
+            run,
+            step,
+            reported: Instant::now(),
+        };
+        let (state, message) = match action.class {
+            ActionClass::Default => self.command(action, &env, &mut steps, &mut output),
+            ActionClass::Batch => self.batch(action, env, &first, &mut steps, &mut output),
+        };
         finished(run, state, message, output.text())
     }
 
-    /// Fetches the integration branch and checks out its newest commit in the worktree.
-    fn checkout(&self) -> Result<Commit> {
-        let tip = refs::remote_tip(&self.repo, &self.remote, &self.branch)?;
-        let tree = self.tree();
+    /// Fetches `branch` and checks out its newest commit in `action`'s worktree.
+    fn checkout(&self, action: &Action, branch: &str) -> Result<Commit> {
+        let _held = lock(&self.checkouts);
+        let tip = refs::remote_tip(&self.repo, &self.remote, branch)?;
+        let tree = self.tree(&action.id);
         if tree.join(".git").exists() {
             worktree::checkout_detached(&tree, &tip)?;
         } else {
-            fs::create_dir_all(&self.dir).map_err(|e| Error::Io(e.to_string()))?;
-            worktree::add(&self.repo, &tree, BRANCH, &tip)?;
+            let parent = tree.parent().unwrap_or(&self.dir);
+            fs::create_dir_all(parent).map_err(|e| Error::Io(e.to_string()))?;
+            let local = format!("{BRANCH_PREFIX}{}", action.id);
+            worktree::add(&self.repo, &tree, &local, &tip)?;
         }
         Ok(tip)
     }
 
-    /// Runs the command, reporting each step it marks, until it exits or runs out of time.
+    /// Runs a `default` command at once as the leader of a process group, reporting each step
+    /// it marks, until it exits or runs out of time.
     fn command(
         &self,
-        run: i64,
         action: &Action,
-        first: String,
+        env: &[(String, String)],
+        steps: &mut Steps<'_>,
         output: &mut Output,
     ) -> (RunState, String) {
         let mut command = Command::new(&action.command[0]);
         command
             .args(&action.command[1..])
-            .current_dir(self.tree())
-            .env(ACTION_ENV, &action.id)
+            .current_dir(self.tree(&action.id))
+            .envs(env.iter().map(|(name, value)| (name, value)))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        let mut child = match command.spawn() {
-            Ok(child) => child,
+        let native = ignite_os::Native;
+        let mut group = match native.spawn_group(&mut command) {
+            Ok(group) => group,
             Err(error) => {
                 return (
                     RunState::Failed,
@@ -225,11 +296,13 @@ impl ActionRunner {
         };
         let (lines, received) = mpsc::channel();
         let readers: Vec<_> = [
-            child
+            group
+                .child
                 .stdout
                 .take()
                 .map(|out| Box::new(out) as Box<dyn Read + Send>),
-            child
+            group
+                .child
                 .stderr
                 .take()
                 .map(|err| Box::new(err) as Box<dyn Read + Send>),
@@ -249,55 +322,125 @@ impl ActionRunner {
         })
         .collect();
         drop(lines);
-        let limit = Duration::from_secs_f64(action.limit_minutes * 60.0);
+        let limit = limit(action);
         let started = Instant::now();
-        let mut step = first;
-        let mut reported = Instant::now();
         let mut timed_out = false;
         loop {
-            match received.recv_timeout(Duration::from_secs(1)) {
-                Ok(line) => {
-                    if let Some(name) = step_marker(&line) {
-                        name.clone_into(&mut step);
-                        reported = Instant::now();
-                        self.send(&running(run, &step));
-                    }
-                    output.push(line);
-                }
+            match received.recv_timeout(LOOK_EVERY) {
+                Ok(line) => steps.line(line, output),
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
             }
-            if reported.elapsed() >= KEEPALIVE {
-                reported = Instant::now();
-                self.send(&running(run, &step));
-            }
+            steps.keep_alive();
             if started.elapsed() >= limit {
                 timed_out = true;
-                let _ = child.kill();
+                // The command's whole group: a build tool it started would otherwise run on.
+                let _ = native.end_group(&mut group);
                 break;
             }
         }
-        let status = child.wait();
-        // A program the command started may still hold the pipes open; the readers end when
-        // it does, so they are not waited for after a timeout.
+        let status = group.child.wait();
+        // A program that left the group may still hold the pipes open; the readers end when it
+        // does, so they are not waited for after a timeout.
         if !timed_out {
             for reader in readers {
                 let _ = reader.join();
             }
         }
         match status {
-            _ if timed_out => (
-                RunState::Failed,
-                format!("{step} ran past the {} minute limit", action.limit_minutes),
-            ),
+            _ if timed_out => (RunState::Failed, stopped(action)),
             Ok(status) if status.success() => (RunState::Succeeded, String::new()),
             Ok(status) => (
                 RunState::Failed,
-                format!("{step} failed: {}", exit_text(status)),
+                format!("{} failed: {}", steps.step, exit_text(status.code())),
             ),
             Err(error) => (
                 RunState::Failed,
                 format!("could not wait for the command: {error}"),
+            ),
+        }
+    }
+
+    /// Runs a `batch` command through the launcher, which waits for the scheduler to grant
+    /// cores and then runs it under a supervisor that ends it, with everything it started, at
+    /// its hang limit. The output the supervisor writes is read as it grows.
+    fn batch(
+        &self,
+        action: &Action,
+        env: Vec<(String, String)>,
+        first: &str,
+        steps: &mut Steps<'_>,
+        output: &mut Output,
+    ) -> (RunState, String) {
+        // The scheduler holds a command to its share of the machine, so asking for every core
+        // means "as many as I may have", as for `ignite run`.
+        let cores =
+            std::thread::available_parallelism().map_or(1, |n| u32::try_from(n.get()).unwrap_or(1));
+        let spec = CommandSpec {
+            args: action.command.clone(),
+            cwd: self.tree(&action.id),
+            env,
+            class: Class::Batch,
+            cores,
+            resources: Vec::new(),
+            grows: false,
+            tree: None,
+            ticket: None,
+            // The supervisor counts its hang limit from the command's start, not from the
+            // request for cores.
+            hang_limit_s: Some(limit(action).as_secs().max(1)),
+            reserve: None,
+        };
+        let (events, heard) = mpsc::channel();
+        let launcher = self.launcher.clone();
+        let result = std::thread::scope(|scope| {
+            let spec = &spec;
+            scope.spawn(move || {
+                let started = events.clone();
+                let report = move |path: &Path| {
+                    let _ = started.send(Event::Started(path.to_owned()));
+                };
+                let result = launcher.run_with_output(spec, &report);
+                let _ = events.send(Event::Done(result));
+            });
+            let mut file: Option<Tail> = None;
+            loop {
+                match heard.recv_timeout(LOOK_EVERY) {
+                    Ok(Event::Started(path)) => {
+                        file = Some(Tail::new(path));
+                        steps.set(first);
+                    }
+                    Ok(Event::Done(result)) => break Some((result, file)),
+                    Err(mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(mpsc::RecvTimeoutError::Disconnected) => break None,
+                }
+                if let Some(file) = &mut file {
+                    for line in file.lines() {
+                        steps.line(line, output);
+                    }
+                }
+                steps.keep_alive();
+            }
+        });
+        let Some((result, file)) = result else {
+            return (
+                RunState::Failed,
+                "the launcher stopped without a result".to_owned(),
+            );
+        };
+        // A launcher that never named the output while the command ran names it now.
+        let mut file = file.unwrap_or_else(|| Tail::new(result.output.clone()));
+        for line in file.lines().into_iter().chain(file.rest()) {
+            steps.line(line, output);
+        }
+        if result.hung {
+            return (RunState::Failed, stopped(action));
+        }
+        match result.exit {
+            Some(0) => (RunState::Succeeded, String::new()),
+            code => (
+                RunState::Failed,
+                format!("{} failed: {}", steps.step, exit_text(code)),
             ),
         }
     }
@@ -310,6 +453,104 @@ impl ActionRunner {
             );
         }
     }
+}
+
+/// What the thread that runs a `batch` command tells the runner.
+enum Event {
+    /// The command started, writing its output to this file.
+    Started(PathBuf),
+    Done(RunResult),
+}
+
+/// The step a run is in, and when it was last reported.
+struct Steps<'a> {
+    runner: &'a ActionRunner,
+    run: i64,
+    step: String,
+    reported: Instant,
+}
+
+impl Steps<'_> {
+    /// Starts `step` and reports it.
+    fn set(&mut self, step: &str) {
+        step.clone_into(&mut self.step);
+        self.reported = Instant::now();
+        self.runner.send(&running(self.run, &self.step));
+    }
+
+    /// Keeps a line of output, starting the step it marks if it is a step marker.
+    fn line(&mut self, line: String, output: &mut Output) {
+        if let Some(name) = step_marker(&line) {
+            let name = name.to_owned();
+            self.set(&name);
+        }
+        output.push(line);
+    }
+
+    /// Reports the step again when a minute has passed since the last report.
+    fn keep_alive(&mut self) {
+        if self.reported.elapsed() >= KEEPALIVE {
+            self.reported = Instant::now();
+            self.runner.send(&running(self.run, &self.step));
+        }
+    }
+}
+
+/// A file another process writes, read a whole line at a time as it grows.
+struct Tail {
+    path: PathBuf,
+    offset: u64,
+    partial: Vec<u8>,
+}
+
+impl Tail {
+    fn new(path: PathBuf) -> Tail {
+        Tail {
+            path,
+            offset: 0,
+            partial: Vec::new(),
+        }
+    }
+
+    /// The whole lines written since the last call.
+    fn lines(&mut self) -> Vec<String> {
+        let Ok(mut file) = fs::File::open(&self.path) else {
+            return Vec::new();
+        };
+        if file.seek(SeekFrom::Start(self.offset)).is_err() {
+            return Vec::new();
+        }
+        let mut bytes = Vec::new();
+        let Ok(read) = file.read_to_end(&mut bytes) else {
+            return Vec::new();
+        };
+        self.offset += read as u64;
+        self.partial.extend_from_slice(&bytes);
+        let Some(end) = self.partial.iter().rposition(|&b| b == b'\n') else {
+            return Vec::new();
+        };
+        let complete: Vec<u8> = self.partial.drain(..=end).collect();
+        String::from_utf8_lossy(&complete)
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// The last line, when the file does not end with a line break.
+    fn rest(&mut self) -> Option<String> {
+        let rest = std::mem::take(&mut self.partial);
+        (!rest.is_empty()).then(|| String::from_utf8_lossy(&rest).into_owned())
+    }
+}
+
+/// How long `action`'s command may run.
+fn limit(action: &Action) -> Duration {
+    Duration::from_secs_f64(action.limit_minutes * 60.0)
+}
+
+/// The message of a run whose command was ended at its limit.
+fn stopped(action: &Action) -> String {
+    format!("stopped after {} minutes", action.limit_minutes)
 }
 
 /// The command's output: written to the run's log file as it comes, and its end kept for the
@@ -366,8 +607,8 @@ fn finished(run: i64, state: RunState, message: String, log: String) -> ActionPr
     }
 }
 
-fn exit_text(status: std::process::ExitStatus) -> String {
-    status.code().map_or_else(
+fn exit_text(code: Option<i32>) -> String {
+    code.map_or_else(
         || "ended by a signal".to_owned(),
         |code| format!("exit code {code}"),
     )

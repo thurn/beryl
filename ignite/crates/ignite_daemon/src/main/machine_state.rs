@@ -114,6 +114,7 @@ impl Parts {
             &self.ctx.repo,
             self.home.actions_dir(),
             self.client.clone(),
+            self.ctx.launcher.clone(),
         )
     }
 
