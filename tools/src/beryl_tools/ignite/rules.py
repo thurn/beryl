@@ -48,6 +48,7 @@ from .. import (
     discarded_push,
     file_length,
     justfile_format,
+    literals,
     paths,
     plan_references,
     rule_ownership,
@@ -303,6 +304,10 @@ def file_length_check(root: Path) -> list[str]:
     return file_length.check(root, root / "data" / "file-length-allowlist.json")
 
 
+def literals_check(root: Path) -> list[str]:
+    return literals.check(root, root / "data" / "literals-allowlist.json")
+
+
 def thread_starts_check(root: Path) -> list[str]:
     return thread_starts.check(root)
 
@@ -368,6 +373,17 @@ CHECKS: tuple[Check, ...] = (
             *tree(file_length.SCOPE),
             allowlist("file-length"),
             module("file_length"),
+        ),
+    ),
+    Check(
+        "literals",
+        "source",
+        literals_check,
+        (
+            *tree(literals.SCOPE),
+            allowlist("literals"),
+            module("literals"),
+            module("card_names"),
         ),
     ),
     Check(

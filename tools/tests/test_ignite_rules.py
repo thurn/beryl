@@ -443,3 +443,27 @@ def test_no_listed_input_matches_nothing() -> None:
                         f":(glob){pattern}",
                     )
                     assert found, f"{line['check']}: {pattern} matches no tracked file"
+
+
+def test_literals_may_not_grow_past_the_allowlist(tmp_path: Path) -> None:
+    root = repository(tmp_path)
+    crate = "client/crates/game_hud/src"
+    write(root, "data/literals-allowlist.json", '{"files": {}}')
+    write(root, f"{crate}/a.rs", "fn f() { let _ = Msg::id(1); }\n")
+    assert passes("literals", root)
+    write(root, f"{crate}/b.rs", 'fn f() { let _ = Msg::Literal("x".into()); }\n')
+    assert outcome("literals", root)["message"].startswith(f"{crate}/b.rs")
+    write(
+        root, f"{crate}/b.rs", "#[cfg(test)]\nmod t { fn f() { Msg::Literal(1); } }\n"
+    )
+    assert passes("literals", root)
+    write(root, f"{crate}/c.rs", 'fn f(b: B) { b.name(format!("a {}", 1)); }\n')
+    assert outcome("literals", root)["outcome"] == "fail"
+    write(
+        root,
+        "data/literals-allowlist.json",
+        json.dumps({"files": {f"{crate}/c.rs": {"count": 1, "reason": "card name"}}}),
+    )
+    assert passes("literals", root)
+    write(root, f"{crate}/c.rs", "fn f() {}\n")
+    assert outcome("literals", root)["outcome"] == "fail"

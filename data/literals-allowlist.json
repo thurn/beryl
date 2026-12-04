@@ -1,0 +1,141 @@
+{
+  "comment": "Files that still build player-visible text as Msg::Literal or a format! fed to a label, outside tests. Every remaining entry is text that is data (a card, player or deck name, or a view recorded before message ids), not wording. Counts may only go down; `python -m beryl_tools.literals --shrink` lowers them.",
+  "files": {
+    "client/crates/app_screens/src/screens/settings/view/mod.rs": {
+      "count": 1,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "client/crates/game_hud/src/hud/badges.rs": {
+      "count": 1,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "client/crates/game_hud/src/hud/counts/counters.rs": {
+      "count": 2,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "client/crates/game_hud/src/hud/counts/players.rs": {
+      "count": 1,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "client/crates/game_hud/src/hud/counts/view.rs": {
+      "count": 2,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "client/crates/game_hud/src/hud/inspector/view.rs": {
+      "count": 3,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "client/crates/game_hud/src/hud/log/lines.rs": {
+      "count": 2,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "client/crates/game_hud/src/hud/piles/view.rs": {
+      "count": 1,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "client/crates/game_hud/src/hud/steps/view.rs": {
+      "count": 1,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "client/crates/game_hud/src/hud/viewer/view.rs": {
+      "count": 2,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "client/crates/game_hud/src/prompts/catalog/wheel.rs": {
+      "count": 1,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "client/crates/game_hud/src/prompts/divide/view.rs": {
+      "count": 2,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "client/crates/game_hud/src/prompts/number/view.rs": {
+      "count": 1,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "client/crates/game_hud/src/prompts/order/view.rs": {
+      "count": 1,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "client/crates/game_hud/src/screens/opening.rs": {
+      "count": 3,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "client/crates/game_manual/src/manual/log.rs": {
+      "count": 1,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "engine/crates/beryl_protocol/src/prompt/text.rs": {
+      "count": 1,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "engine/crates/beryl_protocol/src/testing.rs": {
+      "count": 1,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "engine/crates/beryl_session/src/lib.rs": {
+      "count": 1,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "engine/crates/beryl_session/src/prompt/held.rs": {
+      "count": 1,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "engine/crates/beryl_session/src/prompt/number.rs": {
+      "count": 3,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "engine/crates/beryl_session/src/prompt/open.rs": {
+      "count": 2,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "engine/crates/beryl_session/src/prompt/pay.rs": {
+      "count": 2,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "engine/crates/beryl_session/src/prompt/pick.rs": {
+      "count": 3,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "engine/crates/beryl_session/src/prompt/pick/tabs.rs": {
+      "count": 4,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "engine/crates/beryl_session/src/prompt/wording/said.rs": {
+      "count": 2,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "engine/crates/beryl_session/src/protocol/candidates.rs": {
+      "count": 1,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "engine/crates/beryl_session/src/protocol/costs.rs": {
+      "count": 7,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "engine/crates/beryl_session/src/protocol/decide.rs": {
+      "count": 1,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "engine/crates/beryl_session/src/protocol/progress.rs": {
+      "count": 3,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "engine/crates/beryl_table/src/redact.rs": {
+      "count": 1,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "engine/crates/beryl_table_session/src/guest.rs": {
+      "count": 2,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "engine/crates/beryl_table_session/src/host.rs": {
+      "count": 1,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    },
+    "engine/crates/beryl_table_session/src/sessions.rs": {
+      "count": 1,
+      "reason": "text that is data: names or recorded views passed through as final text"
+    }
+  }
+}

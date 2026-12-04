@@ -100,6 +100,10 @@ This adds to the root `AGENTS.md`, whose rules all apply here.
   `python -m beryl_tools.card_names --shrink` (from `tools/`) lowers them after
   you remove some.
 - `file-length-allowlist.json`: source files allowed to be over 800 lines.
+- `literals-allowlist.json`: files that still build player-visible text as
+  `Msg::Literal` or a `format!` fed to a label, each with its count and why the
+  text is data (a card or player name). Counts may only go down;
+  `python -m beryl_tools.literals --shrink` (from `tools/`) lowers them.
 - `blunders.json`: the blunder suite, positions from recorded games where the AI
   made a play no strong player would. Each entry names the incident, the board
   in `blunders/`, the play that was made and the plays that are forbidden there.
