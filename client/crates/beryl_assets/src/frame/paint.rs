@@ -278,7 +278,14 @@ impl Canvas {
 
 /// The glyph's coverage, unhinted, with the variable font's weight axis set.
 fn rasterize(context: &mut ScaleContext, glyph: &SetGlyph) -> Option<Mask> {
-    let font = FontRef::from_index(ALL.get(usize::from(glyph.font))?.data, 0)?;
+    let extra;
+    let data: &[u8] = if let Some(file) = ALL.get(usize::from(glyph.font)) {
+        file.data
+    } else {
+        extra = super::layout::extra_font_bytes(glyph.font)?;
+        extra.as_slice()
+    };
+    let font = FontRef::from_index(data, 0)?;
     let mut scaler = context
         .builder(font)
         .size(glyph.size)

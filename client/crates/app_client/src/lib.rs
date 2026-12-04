@@ -10,3 +10,4 @@ pub use app_screens::performance::FrameRates;
 pub use client::{
     Client, Config, Failure, FeatureInfo, Focus, Input, composed_features, registered_features,
 };
+pub use kit_text::text::FontError;

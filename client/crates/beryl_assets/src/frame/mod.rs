@@ -36,6 +36,7 @@ use kit_text::text::fonts::Font;
 use tiny_skia::{Pixmap, Point, Shader};
 
 pub use back::card_back;
+pub use layout::{register_font, register_font_bytes};
 
 use crate::encode::dimensions;
 use crate::faces::{AdventureFace, FaceText, MatchFace};
@@ -312,7 +313,9 @@ fn draw_scan_art(canvas: &mut Canvas, art: Box2, scan: &Pixmap) {
 fn with_typesetter<T>(draw: impl FnOnce(&mut Typesetter) -> T) -> T {
     TYPESETTER.with(|cell| {
         let mut cell = cell.borrow_mut();
-        draw(cell.get_or_insert_with(Typesetter::new))
+        let typesetter = cell.get_or_insert_with(Typesetter::new);
+        typesetter.sync_registered_fonts();
+        draw(typesetter)
     })
 }
 

@@ -3,13 +3,13 @@
 //! Live hosts advance the service around each frame. Pictures wait for the same deliveries.
 
 use kit_ui::input::Input as DeviceInput;
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
-use app_client::Client;
-use app_client::Input;
+use app_client::{Client, FontError, Input};
 use beryl_art::{ArtCache, Origins};
 use beryl_assets::glyphs::{GlyphWorker, IconSet, prepare_latin};
 use beryl_assets::{
@@ -193,6 +193,8 @@ pub struct Assets {
     /// The wake before a nudge or another input sets the client's wake to `Now`.
     after_frame: Wake,
     wake: Arc<dyn Fn() + Send + Sync>,
+    /// Whether startup has already scanned the checkout's `data/fonts/ja/` directory.
+    checkout_fonts_loaded: bool,
 }
 
 impl Assets {
@@ -231,7 +233,74 @@ impl Assets {
             full: [None; FULL_LAYERS],
             after_frame: Wake::Never,
             wake,
+            checkout_fonts_loaded: false,
         }
+    }
+
+    /// Registers a script font file at run time in the client's text shaper, the glyph worker,
+    /// and the card-frame typesetters, returning the file index assigned to it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FontError`] if `bytes` holds no font or all 255 font file indices are in use.
+    pub fn register_font(&mut self, client: &mut Client, bytes: Vec<u8>) -> Result<u8, FontError> {
+        let bytes = Arc::new(bytes);
+        let index = client.register_font_bytes(Arc::clone(&bytes))?;
+        self.glyphs.register_font(index, Arc::clone(&bytes));
+        let _ = beryl_assets::register_font_bytes(bytes);
+        Ok(index)
+    }
+
+    /// Registers every `.ttf` and `.otf` font file in `dir`, sorted by file name. Does nothing
+    /// if `dir` is absent or unreadable.
+    pub fn register_fonts_from_dir(&mut self, client: &mut Client, dir: &Path) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        let mut paths: Vec<PathBuf> = entries
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .filter(|path| {
+                path.is_file()
+                    && path
+                        .extension()
+                        .and_then(|ext| ext.to_str())
+                        .is_some_and(|ext| {
+                            ext.eq_ignore_ascii_case("ttf") || ext.eq_ignore_ascii_case("otf")
+                        })
+            })
+            .collect();
+        paths.sort();
+        for path in paths {
+            match fs::read(&path) {
+                Ok(bytes) => {
+                    if let Err(error) = self.register_font(client, bytes) {
+                        eprintln!("beryl_host: ignoring font {}: {error}", path.display());
+                    }
+                }
+                Err(error) => {
+                    eprintln!(
+                        "beryl_host: could not read font {}: {error}",
+                        path.display()
+                    );
+                }
+            }
+        }
+    }
+
+    /// Loads any script fonts present in the checkout's `data/fonts/ja/` directory once at
+    /// startup.
+    fn register_checkout_fonts(&mut self, client: &mut Client) {
+        if self.checkout_fonts_loaded {
+            return;
+        }
+        self.checkout_fonts_loaded = true;
+        // In the static developer binary, startup loads any Japanese font files placed under
+        // `data/fonts/ja/` (with `BERYL_CLIENT_DATA` overriding the data root). Where the update
+        // manifest exists, the optional-group downloader fetches the `font-ja` group into the
+        // cache folder and calls `Assets::register_font` directly.
+        let dir = checkout_fonts_dir();
+        self.register_fonts_from_dir(client, &dir);
     }
 
     pub(crate) fn live(wake: impl Fn() + Send + Sync + 'static) -> Self {
@@ -256,6 +325,7 @@ impl Assets {
             self.after_frame = client.wake();
         }
         self.sync_light(renderer, client.data());
+        self.register_checkout_fonts(client);
         self.request_text(client);
         self.prepare_faces(client, renderer, None);
         // A face the workers do not know yet would be dropped, so the client's requests wait
@@ -298,6 +368,7 @@ impl Assets {
         mut remember_atlas: impl FnMut(AssetReady),
     ) {
         self.sync_light(renderer, client.data());
+        self.register_checkout_fonts(client);
         self.request_text(client);
         self.glyphs.flush();
         self.upload_text(client, renderer, |ready| remember_atlas(ready.clone()));
@@ -550,4 +621,18 @@ impl Assets {
             client.handle(Input::Device(DeviceInput::Assets(ready)));
         }
     }
+}
+
+/// Where the static developer binary looks for optional Japanese font files: under
+/// `BERYL_CLIENT_DATA` when set, otherwise in the checkout's `data/fonts/ja/`.
+fn checkout_fonts_dir() -> PathBuf {
+    if let Some(override_dir) = std::env::var_os("BERYL_CLIENT_DATA") {
+        let base = PathBuf::from(override_dir);
+        let inside = base.join("fonts/ja");
+        if inside.is_dir() {
+            return inside;
+        }
+        return base.join("../fonts/ja");
+    }
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../data/fonts/ja")
 }

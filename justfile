@@ -201,6 +201,11 @@ conventions *args:
 audio *args:
     {{ by }} audio "$@"
 
+# Download an optional script font group into $BERYL_CACHE/fonts and data/fonts/ (e.g. ja)
+[group('data')]
+fonts *args:
+    {{ by }} fonts "$@"
+
 # Install Maven and JDK 21, fetch XMage and Forge at their pins and build them, in the cache
 [group('oracles')]
 oracle-setup:

@@ -4,12 +4,33 @@
 //! chain, and every glyph names the file parley took it from (`Faces::file`).
 
 use std::borrow::Cow;
+use std::fmt;
 use std::sync::Arc;
 
 use parley::fontique::{Blob, Collection, CollectionOptions, SourceCache};
 use parley::{FontContext, FontData, FontFamily, FontFamilyName};
 
 use super::fonts::{self, ALL, FONTS, Font};
+
+/// Why a font file could not be registered at run time.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FontError {
+    /// The bytes do not hold a font parley can register.
+    InvalidFont,
+    /// All 255 font file indices are already in use.
+    TooManyFonts,
+}
+
+impl fmt::Display for FontError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidFont => f.write_str("font bytes hold no registrable font"),
+            Self::TooManyFonts => f.write_str("maximum number of font files reached"),
+        }
+    }
+}
+
+impl std::error::Error for FontError {}
 
 /// The bundled fonts as parley knows them: each [`Font`]'s chain of family names, and which
 /// file each registered blob is.
@@ -21,14 +42,15 @@ pub struct Faces {
     /// Each registered blob's id and the index of its file: in [`ALL`], or past its end for
     /// a script font.
     files: Vec<(u64, u8)>,
+    /// The file index the next script font registered at run time receives.
+    next_file: usize,
 }
 
 impl Faces {
     /// A font context that holds the bundled files and, after them, each of `scripts` as a
     /// script font, with system fonts switched off, and the faces that shape with it.
     ///
-    /// A script font's file index is past the end of [`ALL`], in the order of `scripts`. Only
-    /// shaping knows it: the rasterizer draws a glyph of a file outside [`ALL`] as nothing.
+    /// A script font's file index is past the end of [`ALL`], in the order of `scripts`.
     ///
     /// # Panics
     ///
@@ -75,8 +97,48 @@ impl Faces {
             collection,
             source_cache: SourceCache::default(),
         };
-        let faces = Self { chains, files };
+        let faces = Self {
+            chains,
+            files,
+            next_file: ALL.len() + scripts.len(),
+        };
         (fonts, faces)
+    }
+
+    /// Registers a script font file at run time in `fonts`, appends its family after the symbols
+    /// font in every [`Font`]'s chain, and returns the file index placed glyphs name it by.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FontError::TooManyFonts`] if 255 files are already registered, or
+    /// [`FontError::InvalidFont`] if `bytes` does not hold a font parley can register.
+    pub fn register_font(
+        &mut self,
+        fonts: &mut FontContext,
+        bytes: Arc<Vec<u8>>,
+    ) -> Result<u8, FontError> {
+        if self.next_file >= usize::from(u8::MAX) {
+            return Err(FontError::TooManyFonts);
+        }
+        let blob = Blob::new(bytes as Arc<dyn AsRef<[u8]> + Send + Sync>);
+        let id = blob.id();
+        let registered = fonts.collection.register_fonts(blob, None);
+        let Some((family, _)) = registered.first() else {
+            return Err(FontError::InvalidFont);
+        };
+        let family_name = fonts
+            .collection
+            .family_name(*family)
+            .ok_or(FontError::InvalidFont)?
+            .to_owned();
+        let index = u8::try_from(self.next_file).map_err(|_| FontError::TooManyFonts)?;
+        self.next_file += 1;
+        self.files.push((id, index));
+        let name = FontFamilyName::Named(family_name.into());
+        for chain in &mut self.chains {
+            chain.push(name.clone());
+        }
+        Ok(index)
     }
 
     /// The families a run in `font` is shaped with, in the order parley tries them.

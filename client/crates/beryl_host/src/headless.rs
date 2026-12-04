@@ -162,4 +162,22 @@ impl Headless<Page> {
     pub fn seek(&mut self, moment: &Moment) -> Result<(), DriverError> {
         self.page.seek(moment)
     }
+
+    /// Registers a script font file at run time in the client, glyph worker, and card-frame
+    /// typesetters.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`app_client::FontError`] if `bytes` holds no font or all 255 font file indices
+    /// are in use.
+    pub fn register_font(&mut self, bytes: Vec<u8>) -> Result<u8, app_client::FontError> {
+        let (client, _) = self.page.host_assets();
+        self.assets.register_font(client, bytes)
+    }
+
+    /// Registers every `.ttf` and `.otf` font file in `dir`, as startup does for `data/fonts/ja/`.
+    pub fn register_fonts_from_dir(&mut self, dir: &Path) {
+        let (client, _) = self.page.host_assets();
+        self.assets.register_fonts_from_dir(client, dir);
+    }
 }

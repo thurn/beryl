@@ -2,7 +2,7 @@
 //! that has it (`Font::chain`), and each placed glyph names the file it came from.
 
 use kit_text::text::fonts::{ALL, Font};
-use kit_text::text::{Block, Glyphs, Run, Text, TypeStyle};
+use kit_text::text::{Block, FontError, Glyphs, Run, Text, TypeStyle};
 
 /// A test font whose only character is U+3042 (HIRAGANA LETTER A), which no bundled font has.
 /// `TestScript-OFL.txt` beside it says how it was made, and holds its licence.
@@ -94,5 +94,47 @@ fn a_text_field_falls_back_as_other_text_does() {
             Font::Symbols as u8,
             script_file(),
         ]
+    );
+}
+
+#[test]
+fn registering_a_font_at_run_time_replaces_missing_glyphs_without_restarting() {
+    let mut text = Text::new();
+    let before = fonts(text.block(MIXED, BODY, &[], None));
+    assert_eq!(before[2].0, Font::Symbols as u8, "{before:?}");
+    assert_eq!(
+        before[3].1, 0,
+        "before registration, U+3042 is missing: {before:?}"
+    );
+
+    let index = text
+        .register_font(SCRIPT.to_vec())
+        .expect("valid script font registers");
+    assert_eq!(index, script_file());
+
+    let after = fonts(text.block(MIXED, BODY, &[], None));
+    let files: Vec<u8> = after.iter().map(|(file, _)| *file).collect();
+    assert_eq!(
+        files,
+        [
+            Font::OpenSans as u8,
+            Font::OpenSans as u8,
+            Font::Symbols as u8,
+            script_file(),
+        ],
+        "{after:?}"
+    );
+    assert!(
+        after.iter().all(|(_, glyph)| *glyph != 0),
+        "after registration, every glyph is present: {after:?}"
+    );
+}
+
+#[test]
+fn registering_invalid_font_bytes_returns_an_error() {
+    let mut text = Text::new();
+    assert_eq!(
+        text.register_font(b"not a font".to_vec()),
+        Err(FontError::InvalidFont)
     );
 }

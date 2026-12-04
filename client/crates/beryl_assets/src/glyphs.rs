@@ -7,7 +7,8 @@
 //! cells their drop shadows are drawn from.
 
 use std::cell::Cell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
 
 use beryl_threads::{Handle, spawn_named};
@@ -162,6 +163,17 @@ impl GlyphWorker {
         }
     }
 
+    /// Registers a script font file at run time under `index`, the file index shaping gave it,
+    /// so later glyph requests for that index rasterize from `bytes`.
+    pub fn register_font(&self, index: u8, bytes: impl Into<Arc<Vec<u8>>>) {
+        if let Some(requests) = &self.requests {
+            let _ = requests.send(Message::Font {
+                index,
+                bytes: bytes.into(),
+            });
+        }
+    }
+
     /// Waits until every glyph and icon asked for so far has been rasterized and its page sent, so
     /// that a host drawing a picture of one moment, such as the headless host, can take every
     /// page it needs before it draws. A host drawing frames as they come never calls it.
@@ -187,6 +199,11 @@ enum Message {
     /// Every icon, at this scale.
     Icons(f32),
     Layers(f32, Vec<CoverageLayer>),
+    /// A script font file registered at run time, under the index shaping assigned it.
+    Font {
+        index: u8,
+        bytes: Arc<Vec<u8>>,
+    },
     /// Answer once every glyph asked for before this has been sent.
     Flush(SyncSender<()>),
 }
@@ -220,6 +237,7 @@ fn run(inbox: &Receiver<Message>, out: &Sender<Prepared>, wake: &dyn Fn(), mut i
                     icons.layers = layers;
                     scale = Some(asked);
                 }
+                Message::Font { index, bytes } => atlas.add_font(index, bytes),
                 Message::Flush(done) => flushes.push(done),
             }
         }
@@ -255,6 +273,8 @@ struct Atlas {
     /// The scale the icons were last rasterized at.
     icon_scale: Option<f32>,
     coverage_cells: BTreeSet<(kit_base::atlas::IconId, u16)>,
+    /// Script font files registered at run time, keyed by their shaping file index.
+    extra_fonts: BTreeMap<u8, Arc<Vec<u8>>>,
 }
 
 impl Atlas {
@@ -267,7 +287,13 @@ impl Atlas {
             shelves: Shelves::new(PAGE_SIZE),
             icon_scale: None,
             coverage_cells: BTreeSet::new(),
+            extra_fonts: BTreeMap::new(),
         }
+    }
+
+    fn add_font(&mut self, index: u8, bytes: Arc<Vec<u8>>) {
+        self.extra_fonts.insert(index, bytes);
+        self.done.retain(|key| key.font != index);
     }
 
     /// Rasterizes each glyph of `keys` not rasterized before, on pages up to `last`, and returns
@@ -447,8 +473,12 @@ impl Atlas {
             return (!too_large(blurred.width) && !too_large(blurred.height)).then_some(blurred);
         }
         GLYPHS_RASTERIZED.with(|count| count.set(count.get() + 1));
-        let file = ALL.get(usize::from(key.font))?;
-        let font = FontRef::from_index(file.data, 0)?;
+        let data: &[u8] = if let Some(file) = ALL.get(usize::from(key.font)) {
+            file.data
+        } else {
+            self.extra_fonts.get(&key.font)?.as_slice()
+        };
+        let font = FontRef::from_index(data, 0)?;
         let mut scaler = self
             .context
             .builder(font)

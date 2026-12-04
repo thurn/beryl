@@ -13,6 +13,7 @@ mod dialog;
 mod display;
 mod events;
 mod faces;
+mod fonts;
 mod frames;
 mod icons;
 mod native_surface;

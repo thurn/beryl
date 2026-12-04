@@ -1,0 +1,17 @@
+{
+  "groups": {
+    "ja": {
+      "update_group": "font-ja",
+      "release": "https://github.com/notofonts/noto-cjk/releases/tag/Sans2.004",
+      "license": "SIL Open Font License 1.1",
+      "license_file": "data/fonts/NotoSansJP-OFL.txt",
+      "files": [
+        {
+          "name": "NotoSansJP-VF.ttf",
+          "url": "https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/Sans/Variable/TTF/Subset/NotoSansJP-VF.ttf",
+          "sha256": "f4b373b226668ee33a6e54b02823dcd2d1209f17159f777421ae8c2275160369"
+        }
+      ]
+    }
+  }
+}

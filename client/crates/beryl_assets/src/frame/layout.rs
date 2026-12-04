@@ -11,14 +11,16 @@
 //! `{...}` notation, which are set in the Mana font on a colored disc.
 
 use std::ops::Range;
+use std::sync::{Arc, RwLock};
 
 use kit_base::atlas::FaceSize;
-use kit_text::text::Faces;
-use kit_text::text::fonts::Font;
+use kit_text::text::fonts::{ALL, Font};
+use kit_text::text::{Faces, FontError};
 use parley::{
     Alignment, AlignmentOptions, FontContext, FontWeight, Layout, LayoutContext, LineHeight,
     PositionedLayoutItem, StyleProperty,
 };
+use swash::FontRef;
 
 use crate::encode::dimensions;
 
@@ -312,11 +314,63 @@ pub(crate) const SYMBOL_SCALE: f32 = 0.82;
 /// element whose font is `0.82em`.
 pub(crate) const DISC_SCALE: f32 = 1.25 / SYMBOL_SCALE;
 
-/// Shapes and sets text in the bundled fonts.
+/// Script font files registered at run time for drawn card frames, shared across face workers.
+static EXTRA_FONTS: RwLock<Vec<Arc<Vec<u8>>>> = RwLock::new(Vec::new());
+
+/// Registers a script font file at run time for every card-frame [`Typesetter`], returning the
+/// file index placed glyphs name it by. Registering bytes already registered returns their
+/// existing index.
+///
+/// # Errors
+///
+/// Returns [`FontError`] if `bytes` holds no font or all 255 font file indices are in use.
+pub fn register_font(bytes: Vec<u8>) -> Result<u8, FontError> {
+    register_font_bytes(Arc::new(bytes))
+}
+
+/// Like [`register_font`], sharing an existing allocation of the font file's bytes.
+///
+/// # Errors
+///
+/// Returns [`FontError`] if `bytes` holds no font or all 255 font file indices are in use.
+pub fn register_font_bytes(bytes: Arc<Vec<u8>>) -> Result<u8, FontError> {
+    if FontRef::from_index(bytes.as_slice(), 0).is_none() {
+        return Err(FontError::InvalidFont);
+    }
+    let mut fonts = EXTRA_FONTS
+        .write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(pos) = fonts
+        .iter()
+        .position(|existing| existing.as_slice() == bytes.as_slice())
+    {
+        return u8::try_from(ALL.len() + pos).map_err(|_| FontError::TooManyFonts);
+    }
+    let next = ALL.len() + fonts.len();
+    if next >= usize::from(u8::MAX) {
+        return Err(FontError::TooManyFonts);
+    }
+    let index = u8::try_from(next).map_err(|_| FontError::TooManyFonts)?;
+    fonts.push(bytes);
+    Ok(index)
+}
+
+/// The bytes of a script font registered for card frames, by its file index past [`ALL`].
+pub(super) fn extra_font_bytes(index: u8) -> Option<Arc<Vec<u8>>> {
+    let offset = usize::from(index).checked_sub(ALL.len())?;
+    let fonts = EXTRA_FONTS
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    fonts.get(offset).cloned()
+}
+
+/// Shapes and sets text in the bundled fonts and any script fonts registered at run time.
 pub(crate) struct Typesetter {
     fonts: FontContext,
     layouts: LayoutContext<Ink>,
     faces: Faces,
+    /// How many entries of [`EXTRA_FONTS`] this thread-local typesetter has already registered.
+    synced_extra: usize,
 }
 
 impl Typesetter {
@@ -327,7 +381,45 @@ impl Typesetter {
             fonts,
             layouts: LayoutContext::new(),
             faces,
+            synced_extra: 0,
         }
+    }
+
+    /// Registers any script fonts added to [`EXTRA_FONTS`] since this typesetter last synced.
+    pub(crate) fn sync_registered_fonts(&mut self) {
+        let pending: Vec<Arc<Vec<u8>>> = {
+            let fonts = EXTRA_FONTS
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if self.synced_extra >= fonts.len() {
+                return;
+            }
+            fonts[self.synced_extra..].to_vec()
+        };
+        for bytes in pending {
+            let _ = self.register_font_bytes(bytes);
+            self.synced_extra += 1;
+        }
+    }
+
+    /// Registers a script font file directly on this typesetter, appending it after the symbols
+    /// font in every family's fallback chain.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FontError`] if `bytes` holds no font or all 255 font file indices are in use.
+    #[allow(dead_code, reason = "used by sync_registered_fonts and direct tests")]
+    pub(crate) fn register_font(&mut self, bytes: Vec<u8>) -> Result<u8, FontError> {
+        self.register_font_bytes(Arc::new(bytes))
+    }
+
+    /// Like [`Typesetter::register_font`], sharing an existing allocation of the font file's bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FontError`] if `bytes` holds no font or all 255 font file indices are in use.
+    pub(crate) fn register_font_bytes(&mut self, bytes: Arc<Vec<u8>>) -> Result<u8, FontError> {
+        self.faces.register_font(&mut self.fonts, bytes)
     }
 
     /// `text` in `style`, broken into lines at `max_width` (on one line with `None`), with its

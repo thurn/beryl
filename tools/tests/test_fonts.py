@@ -1,0 +1,102 @@
+"""Tests for `beryl_tools.fonts` using local file:// URLs."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+
+from beryl_tools import fonts
+
+
+def _write_manifest(
+    tmp_path: Path, payload: bytes, sha256: str | None = None
+) -> tuple[Path, Path]:
+    source = tmp_path / "upstream" / "Sample-VF.otf"
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_bytes(payload)
+    digest = sha256 if sha256 is not None else hashlib.sha256(payload).hexdigest()
+    manifest = tmp_path / "fonts.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "groups": {
+                    "ja": {
+                        "update_group": "font-ja",
+                        "files": [
+                            {
+                                "name": "Sample-VF.otf",
+                                "url": source.as_uri(),
+                                "sha256": digest,
+                            }
+                        ],
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    return source, manifest
+
+
+def test_install_group_downloads_verifies_and_copies(tmp_path: Path) -> None:
+    payload = b"OTTO-sample-font-bytes"
+    source, manifest = _write_manifest(tmp_path, payload)
+    cache = tmp_path / "cache"
+    target = tmp_path / "data-fonts"
+
+    installed = fonts.install_group(
+        "ja",
+        manifest_path=manifest,
+        target_root=target,
+        cache_root=cache,
+    )
+
+    expected_target = target / "ja" / "Sample-VF.otf"
+    expected_cache = cache / "ja" / "Sample-VF.otf"
+    assert installed == [expected_target]
+    assert expected_cache.read_bytes() == payload
+    assert expected_target.read_bytes() == payload
+
+    # Once cached with a matching SHA-256, removing the upstream file still succeeds from cache.
+    source.unlink()
+    expected_target.unlink()
+    reinstalled = fonts.install_group(
+        "ja",
+        manifest_path=manifest,
+        target_root=target,
+        cache_root=cache,
+    )
+    assert reinstalled == [expected_target]
+    assert expected_target.read_bytes() == payload
+
+
+def test_install_group_rejects_sha256_mismatch(tmp_path: Path) -> None:
+    payload = b"OTTO-sample-font-bytes"
+    _, manifest = _write_manifest(tmp_path, payload, sha256="0" * 64)
+    cache = tmp_path / "cache"
+    target = tmp_path / "data-fonts"
+
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        fonts.install_group(
+            "ja",
+            manifest_path=manifest,
+            target_root=target,
+            cache_root=cache,
+        )
+
+    assert not (cache / "ja" / "Sample-VF.otf").exists()
+    assert not (target / "ja" / "Sample-VF.otf").exists()
+
+
+def test_install_group_rejects_unknown_group(tmp_path: Path) -> None:
+    _, manifest = _write_manifest(tmp_path, b"font")
+    with pytest.raises(KeyError, match="unknown font group"):
+        fonts.install_group(
+            "zz",
+            manifest_path=manifest,
+            target_root=tmp_path / "target",
+            cache_root=tmp_path / "cache",
+        )

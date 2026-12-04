@@ -13,13 +13,14 @@ pub mod glyphs;
 mod symbols;
 mod truncate;
 
-pub use faces::Faces;
+pub use faces::{Faces, FontError};
 pub use symbols::{IconResolver, InlineIcon};
 pub use truncate::Truncate;
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ops::Range;
+use std::sync::Arc;
 
 use parley::{
     FontContext, FontStyle, FontWeight, InlineBox, Layout, LayoutContext, LineHeight, PlainEditor,
@@ -237,6 +238,28 @@ impl Text {
             shaped: BTreeMap::new(),
             runs: 0,
         }
+    }
+
+    /// Registers a script font file at run time, appends it after the symbols font in every
+    /// family's fallback chain, clears the shaped-text cache so later layout uses it, and returns
+    /// its file index.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FontError`] if `bytes` holds no font or all 255 font file indices are in use.
+    pub fn register_font(&mut self, bytes: Vec<u8>) -> Result<u8, FontError> {
+        self.register_font_bytes(Arc::new(bytes))
+    }
+
+    /// Like [`Text::register_font`], sharing an existing allocation of the font file's bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FontError`] if `bytes` holds no font or all 255 font file indices are in use.
+    pub fn register_font_bytes(&mut self, bytes: Arc<Vec<u8>>) -> Result<u8, FontError> {
+        let index = self.faces.register_font(&mut self.fonts, bytes)?;
+        self.shaped.clear();
+        Ok(index)
     }
 
     /// How large `text` in `style`, with `spans` styled apart, is when broken at `max_width`,

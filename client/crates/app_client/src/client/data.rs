@@ -8,10 +8,36 @@ use super::Client;
 use app_screens::screens;
 use kit_base::data::Data;
 use kit_base::tokens::{color, size, type_style};
+use kit_frame::frame::Wake;
+use kit_text::text::FontError;
 use kit_ui::element::{floats, row, text};
 use kit_ui::layout::FloatLook;
 
 impl Client {
+    /// Registers a script font file at run time, clears cached text shaping, and lays out
+    /// visible text and badges again so they use the new fallback chain.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FontError`] if `bytes` holds no font or all 255 font file indices are in use.
+    pub fn register_font(&mut self, bytes: Vec<u8>) -> Result<u8, FontError> {
+        self.register_font_bytes(Arc::new(bytes))
+    }
+
+    /// Like [`Client::register_font`], sharing an existing allocation of the font file's bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FontError`] if `bytes` holds no font or all 255 font file indices are in use.
+    pub fn register_font_bytes(&mut self, bytes: Arc<Vec<u8>>) -> Result<u8, FontError> {
+        let index = self.layer.register_font_bytes(bytes)?;
+        if self.show.badges_mut().shaped() {
+            let (text, glyphs) = self.layer.text_and_glyphs();
+            self.show.shape_badges(text, glyphs, self.window.scale);
+        }
+        self.wake = Wake::Now;
+        Ok(index)
+    }
     pub(super) fn set_data(&mut self, data: Arc<Data>) {
         self.layer.float(floats::DATA_ERROR, None);
         if self.data() != &data {

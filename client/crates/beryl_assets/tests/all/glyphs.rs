@@ -268,3 +268,30 @@ fn a_mana_symbol_is_inked() {
         cells[0]
     );
 }
+
+#[test]
+fn a_runtime_registered_font_is_rasterized() {
+    const SCRIPT: &[u8] = include_bytes!("../../../kit_text/tests/fonts/TestScript.ttf");
+    let (out, results) = mpsc::channel();
+    let worker = GlyphWorker::spawn(out, || {}, || {}, IconSet::default());
+    let index = u8::try_from(kit_text::text::fonts::ALL.len()).expect("bundled count fits in u8");
+    worker.register_font(index, SCRIPT.to_vec());
+    let font = FontRef::from_index(SCRIPT, 0).expect("test script font parses");
+    let glyph = font.charmap().map('\u{3042}');
+    assert_ne!(glyph, 0, "test script font has U+3042");
+    let key = GlyphKey {
+        blur: 0,
+        font: index,
+        weight: 400,
+        glyph,
+        size: 32,
+    };
+    worker.request([key]);
+    let (_, cells) = next(&results);
+    assert_eq!(cells[0].key, key);
+    assert!(
+        cells[0].rect[2] > 0 && cells[0].rect[3] > 0,
+        "{:?}",
+        cells[0]
+    );
+}

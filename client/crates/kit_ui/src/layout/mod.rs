@@ -12,6 +12,7 @@ mod edit;
 mod fit;
 mod float;
 mod focus;
+mod fonts;
 mod geometry;
 mod menu;
 mod motion;
