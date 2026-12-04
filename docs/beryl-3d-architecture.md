@@ -295,6 +295,17 @@ to the feature that built the element. `app_client` holds the registry, the one
 list of features, and routes. `Client` holds no feature's state by name and no
 `Press` enum.
 
+### What a player's marks come from
+
+A feature that draws what a player has beside life and mana reads it from the
+player's view, and keys on a kind the protocol names: `designations` (the
+monarch and the initiative), `emblems` (their names), `dungeon` (the card and
+the room of the venture marker) and `completed_dungeons`. The badge feature
+(`game_hud/src/hud/badges.rs`) keeps one element for each designation as its
+holder changes, so the layer can glide it between the holders' slots. It reads
+the view at rest, after the last script to end, and a script step moves a badge
+as the ability that moves it resolves.
+
 ## Data and reload
 
 Values that are tuned are data: the camera, regions, sizes, durations, curves

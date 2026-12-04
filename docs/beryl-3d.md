@@ -250,6 +250,13 @@ shared solver. These are the visible conventions the arrangement serves.
   items shows a count of them. A selection tray holds cards a prompt offers from
   another zone, grouped when the prompt names groups. Cards the opponent is
   looking at from their library lie face down beside it.
+- A permanent that is both a land and a creature, always (Dryad Arbor) or for a
+  turn (an animated Mutavault), is placed in the creatures' row for as long as
+  it is a creature, and moves back to the lands' row, piled with its identical
+  lands, when it stops. The row comes from the permanent's current types, so the
+  move needs no event of its own.
+- A stunned permanent shows a lock at its corner, and a planeswalker that is
+  also a creature shows its loyalty on a grey counter disc.
 - A table toggle ("View Battlefield") lets a player who is choosing from a
   chooser of cards look at the battlefield behind it. A companion is shown as a
   line by the hand with the button that pays for it.
@@ -258,6 +265,31 @@ shared solver. These are the visible conventions the arrangement serves.
 - Marks sit on or near their subjects. Prompt marks show which cards can be
   picked, which are selected and what a spell or ability targets. The mark is
   derived from the view or script that owns it.
+
+### Prompts for the new rules
+
+The prompts the Legacy keystones added reuse the shapes of the existing ones,
+chosen by a prompt's `Purpose` and never by a card.
+
+- **The opening hand.** Before the first turn, each player in turn order sees
+  their hand over the dimmed table and picks the cards whose abilities may be
+  taken from an opening hand (`Purpose::OpeningHand`).
+- **A chooser over two or three zones.** A search or an exile cost that names
+  several zones (a graveyard, a hand and a library) lays out every card it can
+  find in one tray, with a tab for each zone (`ButtonId::ShowZone`), headed
+  "Exile" with "Done". A cost counted by card types shows the count it still
+  needs ("Card types 3/4") and refuses a card that adds no type until it is met.
+- **The cost toggle.** A cost with Phyrexian symbols is drawn symbol by symbol
+  as "Select Cost". A click flips one symbol between its color's mana and 2
+  life, and a symbol the player's life cannot pay is disabled
+  (`ShapeBody::Number`'s `symbols`, `Purpose::PhyrexianCost`).
+- **A way to cast that does not matter.** When paying could not change the
+  result (no {X} in the cost, nothing that reads the mana spent), the way that
+  pays is not offered and one click casts the card free; the protocol says so.
+- **An ability with no source object.** A triggered ability of an emblem, a
+  designation or a dungeon room has no object on the table. Its stack item
+  carries its rules text (`StackItem::Ability::text`) and the card of its
+  definition, so the stack and the inspector draw the card that says it.
 
 ### Verbs
 
@@ -304,12 +336,33 @@ shared style and input vocabulary.
 ### Player marks
 
 Each player's life orb carries the marks of what the player has besides life and
-mana: a badge for each counter kind they hold (energy), a badge for each
-designation with rules of its own (the monarch), and a protection frame while
-they are protected. All come from the player's `PlayerView` in the protocol
-(`named_counters`, designations), so the client keys on kinds and never on a
-card. Each is a slot in the layout profile and keeps the phone's 40-point press
-target.
+mana: a badge for each counter kind they hold (energy), a protection frame while
+they are protected, and the count of dungeons they have completed in the orb's
+inspection. All come from the player's `PlayerView` in the protocol
+(`named_counters`, `completed_dungeons`), so the client keys on kinds and never
+on a card. Each is a slot in the layout profile and keeps the phone's 40-point
+press target.
+
+Three more marks are plates at the table's left edge in their holder's half
+(`game_hud/src/hud/badges.rs`), drawn from `PlayerView::designations`, `emblems`
+and `dungeon`:
+
+- A designation with rules of its own, the monarch or the initiative, has one
+  badge. When it changes hands the badge glides to the new holder's half as the
+  ability that moves it resolves, as Arena moves the monarch's. The initiative's
+  badge carries a banner and stands after the monarch's when one player holds
+  both.
+- An emblem has a plate after the designations, one for each emblem name, with a
+  count when the player has more than one of that name. Its tip shows the card
+  at full size, which prints the emblem's text.
+- A dungeon in its holder's command zone has a plate after the emblems, with the
+  number of the room the venture marker is on in the gold plate a Saga's current
+  chapter wears; its tip names the room. The plate fades out when the dungeon is
+  completed.
+
+Arena's recordings show only the monarch's badge. The emblem, the initiative and
+the dungeon are built from the same pieces and listed under "Not seen in Arena"
+in [UI Conventions](ui-conventions.md).
 
 A prompt that asks for a mana colour shows a wheel of choices (`prompt.wheel`),
 one round control for each colour the source can make, placed by the profile.
