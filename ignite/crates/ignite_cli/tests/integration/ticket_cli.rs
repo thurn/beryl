@@ -2,13 +2,21 @@
 //! like agents run them: the hub comes from `ignite.toml` above the working directory and the
 //! token from `IGNITE_TOKEN`.
 
+use std::io::ErrorKind;
+use std::net::TcpListener;
 use std::path::Path;
 use std::process::{Command, Output};
 
 use ignite_core::config::Config;
+use ignite_core::ids::CloudSessionId;
+use ignite_core::protocol::cloud::{CLOUD_DIR_VARIABLE, CloudSessionFile, ExchangeReply};
+use ignite_core::time::Timestamp;
+use ignite_daemon::cloud::CloudDir;
 use ignite_hub::server::HubServer;
 use ignite_store::hub;
 use serde_json::Value;
+
+use super::bin::ignite_bin;
 
 fn config(address: std::net::SocketAddr) -> String {
     format!(
@@ -34,17 +42,8 @@ os = "macos"
     )
 }
 
-/// The `ignite` executable, run as on a fleet machine even inside a cloud container, whose
-/// session folder would otherwise make the ticket verbs answer that they are not available in
-/// a cloud session.
-fn outside_cloud() -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_ignite"));
-    command.env("IGNITE_CLOUD_DIR", "/nonexistent-ignite-cloud-folder");
-    command
-}
-
 fn ignite(dir: &Path, token: &str, args: &[&str]) -> Command {
-    let mut command = outside_cloud();
+    let mut command = ignite_bin();
     command
         .current_dir(dir)
         .env("IGNITE_TOKEN", token)
@@ -80,6 +79,75 @@ fn hub_in_dir(name: &str) -> (std::path::PathBuf, String, ignite_hub::server::Ru
     .unwrap();
     std::fs::write(dir.join("ignite.toml"), config(running.address())).unwrap();
     (dir, token, running)
+}
+
+#[test]
+fn a_ticket_write_ignores_the_test_runners_cloud_session() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let cloud = CloudDir {
+        path: ignite_core::test_files::temp_dir().join("runners-cloud-session"),
+    };
+    let session = CloudSessionId::new("cse_01AbCdEfGhIjKlMnOpQrStUv").unwrap();
+    cloud
+        .save(&CloudSessionFile {
+            listener: format!("http://{}", listener.local_addr().unwrap()),
+            tokens: ExchangeReply {
+                machine: format!("cloud-{session}"),
+                session,
+                ticket: "T1.2".parse().unwrap(),
+                work_token: "fake-work-token".to_owned(),
+                work_expires_at: Timestamp::EPOCH,
+                report_token: "fake-report-token".to_owned(),
+                report_expires_at: Timestamp::EPOCH,
+            },
+        })
+        .unwrap();
+
+    // Give just this child test an inherited session. The other tests run in parallel.
+    let output = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "ticket_cli::write_a_ticket_in_a_test_hub",
+            "--ignored",
+            "--nocapture",
+        ])
+        .env(CLOUD_DIR_VARIABLE, &cloud.path)
+        .env("IGNITE_SESSION", "s-runner")
+        .env("CLAUDE_CODE_HOST_SESSION_ID", "s-host")
+        .env("CLAUDE_CODE_SESSION_ID", "s-claude")
+        .env("CODEX_THREAD_ID", "s-codex")
+        .env("ANTIGRAVITY_CONVERSATION_ID", "s-antigravity")
+        .output()
+        .unwrap();
+    let connection = listener.accept();
+    assert!(
+        matches!(&connection, Err(error) if error.kind() == ErrorKind::WouldBlock),
+        "the CLI connected to the inherited cloud listener: {connection:?}"
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert!(
+        String::from_utf8_lossy(&output.stdout).contains("wrote the test ticket"),
+        "{output:?}"
+    );
+}
+
+#[test]
+#[ignore = "run in a child test process with an inherited cloud session"]
+fn write_a_ticket_in_a_test_hub() {
+    let (dir, token, running) = hub_in_dir("ignite-cli-isolated");
+    let created = json(
+        &ignite(&dir, &token, &["create", "Isolated"])
+            .output()
+            .unwrap(),
+    );
+    let id = created["results"][0]["id"].as_str().unwrap();
+    let shown = json(&ignite(&dir, &token, &["show", id]).output().unwrap());
+    assert_eq!(shown["title"], "Isolated");
+    assert_eq!(shown["created_by"], "ignite");
+    running.stop();
+    std::fs::remove_dir_all(dir).unwrap();
+    println!("wrote the test ticket");
 }
 
 #[test]
@@ -128,9 +196,7 @@ fn a_follow_up_depends_on_the_filers_unlanded_ticket_unless_independent_or_autom
     let (dir, token, running) = hub_in_dir("ignite-cli-follow-up");
     let as_session = |args: &[&str]| {
         let mut command = ignite(&dir, &token, args);
-        command
-            .env_remove("CLAUDE_CODE_HOST_SESSION_ID")
-            .env("IGNITE_SESSION", "s-filer");
+        command.env("IGNITE_SESSION", "s-filer");
         command.output().unwrap()
     };
     let held = json(&as_session(&["create", "Held"]))["results"][0]["id"]
@@ -155,12 +221,11 @@ fn a_follow_up_depends_on_the_filers_unlanded_ticket_unless_independent_or_autom
 
 /// The text reply of `ignite ticket <args>` as the session that holds the ticket.
 fn ignite_cli_text(dir: &Path, token: &str, args: &[&str]) -> String {
-    let mut command = outside_cloud();
+    let mut command = ignite_bin();
     command
         .current_dir(dir)
         .env("IGNITE_TOKEN", token)
         .env("IGNITE_RETRY_FOR_S", "0")
-        .env_remove("CLAUDE_CODE_HOST_SESSION_ID")
         .env("IGNITE_SESSION", "s-filer")
         .arg("ticket")
         .args(args);
@@ -173,7 +238,7 @@ fn ignite_cli_text(dir: &Path, token: &str, args: &[&str]) -> String {
 fn fleet_edits_are_visible_in_the_cli_and_preserve_other_fields() {
     let (dir, token, running) = hub_in_dir("ignite-cli-fleet");
     let fleet = |args: &[&str]| {
-        outside_cloud()
+        ignite_bin()
             .current_dir(&dir)
             .env("IGNITE_TOKEN", &token)
             .env("IGNITE_RETRY_FOR_S", "0")
@@ -257,7 +322,7 @@ fn fleet_edits_are_visible_in_the_cli_and_preserve_other_fields() {
 fn artifact_put_streams_a_file_to_the_hub_and_list_shows_it() {
     let (dir, token, running) = hub_in_dir("ignite-cli-artifact");
     let artifact = |args: &[&str]| {
-        outside_cloud()
+        ignite_bin()
             .current_dir(&dir)
             .env("IGNITE_TOKEN", &token)
             .env("IGNITE_RETRY_FOR_S", "0")

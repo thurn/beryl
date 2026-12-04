@@ -3,7 +3,6 @@
 
 mod world;
 
-use std::process::Command;
 use std::sync::Arc;
 
 use ignite_core::capacity::{MachineFacts, derive};
@@ -49,14 +48,12 @@ fn a_ticket_lands_and_master_moves_once_the_tip_is_verified() {
     let ticket = ticket(&daemon, "Alpha learns to add three numbers");
     let home = daemon.options.home.root.clone();
     let ignite = |cwd: &std::path::Path, args: &[&str]| {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_ignite"));
+        let mut command = crate::bin::ignite_bin();
         command
             .args(args)
             .current_dir(cwd)
             .env("IGNITE_HOME", &home)
-            .env("CODEX_THREAD_ID", "0196857d-2f65-709b-b98e-bf84c11aa637")
-            .env_remove("IGNITE_SESSION")
-            .env_remove("CLAUDE_CODE_HOST_SESSION_ID");
+            .env("CODEX_THREAD_ID", "0196857d-2f65-709b-b98e-bf84c11aa637");
         let output = command.output().unwrap();
         (
             output.status.code(),

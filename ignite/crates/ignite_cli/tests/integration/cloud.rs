@@ -5,7 +5,7 @@
 //! The repository's `ignite.toml` names a hub address where a listener only counts
 //! connections, so any request the session sent to the hub's private API would be counted.
 //! The bare remote's `update` hook logs every ref a push changes, marked with whether the
-//! pushing process was the session's (it carries `IGNITE_CLOUD_DIR`) or the hub's machine's.
+//! pushing process came from the test container or the hub running in the test process.
 
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
@@ -24,6 +24,8 @@ use ignite_store::hub::{self, cloud_tokens, tickets};
 
 const SESSION: &str = "cse_0123456789abcdefghijKLMN";
 const OTHER_SESSION: &str = "cse_9876543210abcdefghijKLMN";
+// The test runner may already have its own IGNITE_CLOUD_DIR, so only mark the test container.
+const CONTAINER_MARKER: &str = "IGNITE_TEST_CLOUD_CLIENT";
 
 /// Two families check `alpha`; the cloud runs only `core`.
 const MANIFEST: &str = r#"[family.core]
@@ -114,7 +116,7 @@ impl Cloud {
         std::fs::write(
             &hook,
             format!(
-                "#!/bin/sh\necho \"$1 $2 $3 ${{IGNITE_CLOUD_DIR:+session}}\" >> '{}'\n",
+                "#!/bin/sh\necho \"$1 $2 $3 ${{{CONTAINER_MARKER}:+session}}\" >> '{}'\n",
                 log.display()
             ),
         )
@@ -260,15 +262,12 @@ impl Container {
     fn ignite_split(&self, args: &[&str]) -> (Option<i32>, String, String) {
         let out_path = self.checkout.with_extension("stdout");
         let out_file = std::fs::File::create(&out_path).unwrap();
-        let output = Command::new(env!("CARGO_BIN_EXE_ignite"))
+        let output = crate::bin::ignite_bin()
             .args(args)
             .current_dir(&self.checkout)
             .env("IGNITE_HOME", &self.home)
             .env("IGNITE_CLOUD_DIR", &self.cloud_dir)
-            .env_remove("IGNITE_SESSION")
-            .env_remove("CLAUDE_CODE_HOST_SESSION_ID")
-            .env_remove("CODEX_THREAD_ID")
-            .env_remove("CLAUDE_CODE_SESSION_ID")
+            .env(CONTAINER_MARKER, "1")
             .stdout(out_file)
             .output()
             .unwrap();

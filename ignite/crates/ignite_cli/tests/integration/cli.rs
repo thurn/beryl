@@ -2,14 +2,15 @@
 
 use std::process::Command;
 
+use super::bin::ignite_bin;
+
 /// Runs the built `ignite` in the temporary directory, outside any repository. Run from a build
 /// tree, `ignite land` with no arguments started a real landing of that tree through the
 /// machine's daemon, and the test hung until nextest ended it at 120 s.
 fn ignite(args: &[&str]) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_ignite"))
+    ignite_bin()
         .current_dir(ignite_core::test_files::temp_dir())
         .args(args)
-        .env_remove("IGNITE_SESSION")
         .output()
         .unwrap()
 }
@@ -75,7 +76,7 @@ fn lint_repository(name: &str, inputs: &str) -> std::path::PathBuf {
 }
 
 fn lint_in(dir: &std::path::Path) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_ignite"))
+    ignite_bin()
         .args(["manifest", "lint"])
         .current_dir(dir)
         .output()
@@ -116,7 +117,7 @@ fn an_unknown_subcommand_prints_the_parsers_error_when_the_hub_is_down() {
          landing_trees = 1\nfloor = { batch = 1, tip = 1 }\n",
     )
     .unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_ignite"))
+    let output = ignite_bin()
         .args(["ticket", "dep", "frob", "Ta.1"])
         .current_dir(&dir)
         .env("IGNITE_TOKEN", "token")

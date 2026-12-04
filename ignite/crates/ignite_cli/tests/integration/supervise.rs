@@ -7,8 +7,9 @@ use std::path::{Path, PathBuf};
 
 use ignite_core::protocol::Class;
 use ignite_core::traits::{CommandSpec, Launcher};
-use ignite_daemon::supervise::{ResultFile, SupervisedLauncher};
+use ignite_daemon::supervise::ResultFile;
 
+use super::bin::supervisor as launcher;
 use super::fixture;
 
 fn scratch(name: &str) -> PathBuf {
@@ -17,10 +18,6 @@ fn scratch(name: &str) -> PathBuf {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     dir
-}
-
-fn launcher(root: &Path) -> SupervisedLauncher {
-    SupervisedLauncher::new(Path::new(env!("CARGO_BIN_EXE_ignite")), root.join("runs"))
 }
 
 fn shell(cwd: &Path, script: &str) -> CommandSpec {

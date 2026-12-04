@@ -210,17 +210,13 @@ impl Drill {
 
     /// `ignite` with this drill's home, as `session` (none for `None`).
     fn ignite(&self, cwd: &Path, session: Option<&str>, args: &[&str]) -> Command {
-        let mut command = Command::new(&self.executable);
+        let mut command = crate::bin::isolated_command(&self.executable);
         command
             .args(args)
             .current_dir(cwd)
             .env("IGNITE_HOME", &self.home)
             .env("FIXTURE_GATE", &self.gate)
             .env("FIXTURE_RUNS", &self.runs)
-            .env_remove("IGNITE_SESSION")
-            .env_remove("CLAUDE_CODE_HOST_SESSION_ID")
-            .env_remove("CODEX_THREAD_ID")
-            .env_remove("CLAUDE_CODE_SESSION_ID")
             .env_remove("IGNITE_HUB_LISTEN")
             .env_remove("IGNITE_HUB_PUBLIC_LISTEN")
             .env_remove("IGNITE_RESTART_FROM");
@@ -315,7 +311,7 @@ fn text(output: &Output) -> String {
 
 /// Give the drill a stable executable for every launch, including the daemon's restart.
 fn copy_executable(dir: &Path) -> PathBuf {
-    let source = Path::new(env!("CARGO_BIN_EXE_ignite"));
+    let source = crate::bin::ignite_path();
     let executable = dir.join(source.file_name().unwrap());
     fs::copy(source, &executable).unwrap();
     executable
@@ -451,7 +447,7 @@ fn a_fault_file_makes_the_daemon_exit_at_start() {
     fs::create_dir_all(&root).unwrap();
     // An empty file names every build, including this one, which is in no store.
     fs::write(root.join("fault-start"), "").unwrap();
-    let output = Command::new(copy_executable(&root))
+    let output = crate::bin::isolated_command(copy_executable(&root))
         .arg("daemon")
         .current_dir(&root)
         .env("IGNITE_HOME", &root)

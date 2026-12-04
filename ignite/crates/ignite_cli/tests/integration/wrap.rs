@@ -3,7 +3,6 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use ignite_core::protocol::hub::CompileUnit;
 use ignite_daemon::wrap::{RUN_MODE, cargo_env, write_shims};
@@ -43,7 +42,7 @@ fn fixture(root: &Path) -> PathBuf {
 }
 
 fn cargo(workspace: &Path, shims: &Path, units: &Path, args: &[&str]) {
-    let mut command = Command::new(env!("CARGO"));
+    let mut command = crate::bin::isolated_command(env!("CARGO"));
     command
         .args(args)
         .arg("--quiet")
@@ -82,7 +81,7 @@ fn a_build_through_the_wrapper_records_each_unit_and_only_the_touched_one_again(
     let root = scratch("build");
     let workspace = fixture(&root);
     let shims = root.join("shims");
-    write_shims(&shims, Path::new(env!("CARGO_BIN_EXE_ignite"))).unwrap();
+    write_shims(&shims, crate::bin::ignite_path()).unwrap();
     let units = root.join("units.jsonl");
 
     cargo(&workspace, &shims, &units, &["build"]);
@@ -168,7 +167,7 @@ fn a_test_sees_cargo_variables_whose_names_are_not_shell_names() {
     // The shell-script shims an earlier release wrote, which the new shims replace.
     let shims = root.join("shims");
     fs::create_dir_all(&shims).unwrap();
-    let ignite = Path::new(env!("CARGO_BIN_EXE_ignite"));
+    let ignite = crate::bin::ignite_path();
     for (name, verb) in [
         (ignite_daemon::wrap::RUSTC_WRAP_SHIM, "rustc-wrap"),
         (ignite_daemon::wrap::RUNNER_SHIM, "runner"),

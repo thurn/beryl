@@ -160,7 +160,7 @@ impl World {
             repo,
             home,
             hostname: machine.to_owned(),
-            ignite: PathBuf::from(env!("CARGO_BIN_EXE_ignite")),
+            ignite: crate::bin::ignite_path().to_path_buf(),
             version: "e2e".to_owned(),
             feed_wait_s: 0,
         })

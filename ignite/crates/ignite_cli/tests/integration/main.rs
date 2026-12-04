@@ -8,6 +8,7 @@
 //! binary is checked once.
 
 mod adopt;
+mod bin;
 mod cli;
 mod cloud;
 mod end_to_end;

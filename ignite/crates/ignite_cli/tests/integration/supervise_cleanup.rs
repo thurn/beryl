@@ -16,10 +16,11 @@ use ignite_core::protocol::Class;
 use ignite_core::time::Timestamp;
 use ignite_core::traits::Launcher;
 use ignite_daemon::sched::{Limits, Scheduler};
-use ignite_daemon::supervise::{GrantFile, SpecFile, SupervisedLauncher};
+use ignite_daemon::supervise::{GrantFile, SpecFile};
 use ignite_os::hostcpu::HostCpu;
 use ignite_os::proc::Processes;
 
+use super::bin::supervisor as launcher;
 use super::fixture;
 
 fn scratch(name: &str) -> PathBuf {
@@ -28,10 +29,6 @@ fn scratch(name: &str) -> PathBuf {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     dir
-}
-
-fn launcher(root: &Path) -> SupervisedLauncher {
-    SupervisedLauncher::new(Path::new(env!("CARGO_BIN_EXE_ignite")), root.join("runs"))
 }
 
 #[test]

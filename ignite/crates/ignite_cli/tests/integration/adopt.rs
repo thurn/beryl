@@ -11,7 +11,8 @@ use ignite_core::time::SystemClock;
 use ignite_core::traits::Launcher;
 use ignite_daemon::adopt::{AdoptingLauncher, HANDLE_VARIABLE};
 use ignite_daemon::steps::{Kind, Steps, Work};
-use ignite_daemon::supervise::SupervisedLauncher;
+
+use super::bin::supervisor as launcher;
 
 fn scratch(name: &str) -> PathBuf {
     let dir = ignite_core::test_files::temp_dir()
@@ -19,10 +20,6 @@ fn scratch(name: &str) -> PathBuf {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     dir
-}
-
-fn launcher(root: &Path) -> SupervisedLauncher {
-    SupervisedLauncher::new(Path::new(env!("CARGO_BIN_EXE_ignite")), root.join("runs"))
 }
 
 fn runs(root: &Path) -> usize {
