@@ -509,6 +509,7 @@ combat-declare
 combat-double-block
 companion-into-hand
 companion-into-hand-other
+companion-monarch
 companion-pay
 companion-table
 companion-table-other

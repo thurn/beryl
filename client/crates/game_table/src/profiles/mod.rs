@@ -349,6 +349,15 @@ impl<'a> Profile<'a> {
                 };
                 centred(bounds, self.player_centre(side))
             }
+            Region::BelowPlayerOpponent => {
+                let bottom = bounds.y + bounds.height;
+                let top = self.player_centre(Side::Opponent).y.clamp(bounds.y, bottom);
+                Rect {
+                    y: top,
+                    height: bottom - top,
+                    ..bounds
+                }
+            }
             Region::YourStrip | Region::OpponentStrip => {
                 let sizes = self.data.table.bands.expect("validated slot region");
                 let side = if spec.region == Region::YourStrip {

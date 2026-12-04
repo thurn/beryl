@@ -38,6 +38,11 @@
       "where": ["known card in the opponent's hand"]
     },
     {
+      "name": "companion-monarch",
+      "board": "companion-monarch",
+      "until": "first priority decision for seat 0 from turn 5"
+    },
+    {
       "name": "player-counters",
       "board": "player-counters",
       "until": "first priority decision for seat 0"

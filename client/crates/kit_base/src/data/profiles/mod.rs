@@ -309,6 +309,12 @@ pub enum Region {
     Window,
     PlayerYou,
     PlayerOpponent,
+    /// The safe area's full width from the opponent's life total down to the safe area's
+    /// bottom, so a slot's top inset is its distance below the opponent's portrait whatever the
+    /// window's height. `player_opponent` cannot hold such a slot on the desktop, because the
+    /// opponent's portrait sits near the top edge and the box centred on it is only twice the
+    /// portrait's distance from that edge.
+    BelowPlayerOpponent,
     OpponentStrip,
     YourStrip,
     Middle,
@@ -600,7 +606,11 @@ impl ProfileData {
         for (name, slot) in &self.slots {
             if !matches!(
                 slot.region,
-                Region::SafeArea | Region::Window | Region::PlayerYou | Region::PlayerOpponent
+                Region::SafeArea
+                    | Region::Window
+                    | Region::PlayerYou
+                    | Region::PlayerOpponent
+                    | Region::BelowPlayerOpponent
             ) && self.table.bands.is_none()
             {
                 return Err(format!("slots.{name} requires table.bands"));

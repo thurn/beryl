@@ -5,7 +5,7 @@ use beryl_card_names::names::{
     DAMN, ELITE_SPELLBINDER, FIEND_HUNTER, FRACTURED_IDENTITY, GET_LOST, ISLAND,
     JACE_THE_MIND_SCULPTOR, JACE_VRYNS_PRODIGY, KAITO_BANE_OF_NIGHTMARES, LEONIN_SCIMITAR,
     LIGHTNING_GREAVES, LURRUS_OF_THE_DREAM_DEN, MALCOLM_ALLURING_SCOUNDREL, MANA_CRYPT, MANA_DRAIN,
-    NO_MORE_LIES, OUST, OVERLORD_OF_THE_MISTMOORS, PLAINS, PORTABLE_HOLE, REPRIEVE,
+    NO_MORE_LIES, OUST, OVERLORD_OF_THE_MISTMOORS, PALACE_JAILER, PLAINS, PORTABLE_HOLE, REPRIEVE,
     SEACHROME_COAST, SKULLCLAMP, SNAPCASTER_MAGE, SPARAS_HEADQUARTERS, STAFF_OF_THE_STORYTELLER,
     STOCK_UP, STRIP_MINE, SUBTLETY, SWIFT_RECONFIGURATION, TEFERI_HERO_OF_DOMINARIA,
     TEFERI_TIME_RAVELER, THE_WANDERING_EMPEROR, THIEVING_SKYDIVER, THIRST_FOR_DISCOVERY,
@@ -57,6 +57,26 @@ pub(super) const TABLE: &[Scenario] = &[
         Action::Companion { player: P0 },
         Action::Companion { player: P1 },
     ]),
+    // The human casts Palace Jailer, becomes the monarch and exiles Jace, Vryn's Prodigy. In
+    // their turn the opponent, who has Lurrus of the Dream-Den as their companion, attacks with
+    // Snapcaster Mage and takes the monarchy, so the human sees the opponent's companion and
+    // their designation badge together. The opponent can't be the one to cast the Jailer,
+    // because Lurrus allows no permanent card above mana value 2 in its owner's deck.
+    Scenario::new("companion-monarch")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .battlefield(P0, &[PLAINS, PLAINS, PLAINS, PLAINS])
+        .hand(P0, &[PALACE_JAILER])
+        .library(P0, LANDS)
+        .battlefield(P1, &[SNAPCASTER_MAGE, JACE_VRYNS_PRODIGY, ISLAND, ISLAND])
+        .library(P1, LANDS)
+        .sideboard(P1, &[LURRUS_OF_THE_DREAM_DEN])
+        .companion(P1, LURRUS_OF_THE_DREAM_DEN)
+        .actions(&[
+            Action::cast(P0, PALACE_JAILER),
+            choose(P0, DecisionKind::Target, JACE_VRYNS_PRODIGY),
+            choose(P1, DecisionKind::Attacker, SNAPCASTER_MAGE),
+            Action::answer(P0, DecisionKind::Blocker, Pick::Done),
+        ]),
     Scenario::new("player-counters")
         .at(3, P0, TurnStep::PrecombatMain)
         .battlefield(P0, &[PLAINS])
