@@ -594,7 +594,13 @@ fn supervise_run(spec_file: &Path) -> io::Result<()> {
     let watchdog = match (&group, spec.hang_limit_s) {
         (Ok(group), Some(limit)) => {
             match output.try_clone().or_else(|_| append_to(&output_path)) {
-                Ok(copy) => Some(Watchdog::start(group.id, limit, copy, output_idle)),
+                Ok(copy) => Some(Watchdog::start(
+                    group.id,
+                    limit,
+                    copy,
+                    output_path.clone(),
+                    output_idle,
+                )),
                 Err(error) => {
                     // Not worth giving up the command's result for: it runs without a limit.
                     let _ = writeln!(

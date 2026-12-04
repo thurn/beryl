@@ -1967,7 +1967,9 @@ Some runs produce no verdict, and Ignite never guesses one:
   again, and its output lists the processes it left. The limit is four times the
   command's slowest pass in 30 days, at least 15 minutes and at most 40, and 30
   minutes for a command with no pass on record. Time spent waiting for cores
-  does not count. Each machine keeps the pass times of its own commands, a
+  does not count, and neither does time whose last output line is Cargo's
+  "Blocking waiting for file lock", since the lock's holder has a limit of its
+  own: such a wait ends at two hours after the last output. Each machine keeps the pass times of its own commands, a
   family's `list` and `run` apart, so the limit fits that machine's speed.
 - A failure to file a ticket or to reach the hub never changes a check's
   outcome.
