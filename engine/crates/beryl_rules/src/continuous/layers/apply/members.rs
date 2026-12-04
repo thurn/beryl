@@ -256,6 +256,10 @@ impl<L: Layout> LayerResults for SoFar<'_, '_, L> {
         self.s.hand_size(self.by.you)
     }
 
+    fn you(&self) -> Seat {
+        self.by.you
+    }
+
     fn graveyard_types(&self, scope: GraveyardScope) -> usize {
         self.s
             .card_types_in_graveyard_scope(self.t, scope, Some(self.by.you))

@@ -30,9 +30,11 @@ mod emblems;
 mod graveyards;
 mod inputs;
 mod refusals;
+mod results;
 pub(crate) use emblems::{check_emblem, has_static as emblem_has_static};
 pub use graveyards::GraveyardScope;
 pub use inputs::Inputs;
+pub use results::{LayerResults, NoResults};
 
 use crate::layout::Layout;
 use crate::state::State;
@@ -548,18 +550,28 @@ fn reads(condition: &Condition) -> bool {
 }
 
 /// Whether `condition` reads the layers' own results: whether the permanent with the ability
-/// passes a filter, how many permanents do, or what its controller has in hand or in their
-/// graveyard. Such a condition is read as its effect's layer applies, after the preceding
-/// layers have settled the characteristics it needs.
+/// passes a filter, how many permanents do, what its controller has in hand or in their
+/// graveyard, or who its controller is ("during your turn", "your life total"). Such a
+/// condition is read as its effect's layer applies, after the preceding layers have settled
+/// the characteristics it needs. "You" is the permanent's controller after layer 2
+/// applies, so a permanent another player gained control of reads its new controller's
+/// turn and life.
 pub fn reads_results(condition: &Condition) -> bool {
     match condition {
-        Condition::Is(..) => true,
+        Condition::Is(..) | Condition::TurnOf(_) => true,
         Condition::Compare(left, _, right) => [left, right].into_iter().any(|amount| {
-            matches!(amount, Amount::Count(_) | Amount::CardTypesAmong(_))
-                && matches!(
-                    counted(amount),
-                    Some(Counted::Permanents(_) | Counted::Hand | Counted::GraveyardTypes(_))
+            matches!(
+                amount,
+                Amount::Count(_) | Amount::CardTypesAmong(_) | Amount::Life(_)
+            ) && matches!(
+                counted(amount),
+                Some(
+                    Counted::Permanents(_)
+                        | Counted::Hand
+                        | Counted::GraveyardTypes(_)
+                        | Counted::Life(_)
                 )
+            )
         }),
         Condition::Not(condition) => reads_results(condition),
         Condition::All(conditions) | Condition::Any(conditions) => {
@@ -574,7 +586,6 @@ pub fn reads_results(condition: &Condition) -> bool {
         | Condition::HasChosenName(_)
         | Condition::DrewInDrawStep(_)
         | Condition::StartingPlayer(_)
-        | Condition::TurnOf(_)
         | Condition::Holds(..)
         | Condition::CompletedDungeon(_)
         | Condition::AttackedThisTurn(_)
@@ -644,48 +655,6 @@ fn counted(amount: &Amount) -> Option<Counted> {
     }
 }
 
-/// What the layers have made of the permanents so far, for a condition that reads it
-/// ([`reads_results`]): the rules implement it over the results of the layers before the
-/// one the condition's effect applies in.
-pub trait LayerResults {
-    /// Whether the permanent with the ability passes `filter`.
-    fn is(&self, filter: Filter) -> bool;
-    /// Whether any permanent passes `filter` for the controller of the permanent with the ability.
-    fn any(&self, filter: Filter) -> bool {
-        self.count(filter) != 0
-    }
-
-    /// The number of permanents that pass `filter`, read for the controller of the
-    /// permanent with the ability.
-    fn count(&self, filter: Filter) -> usize;
-    fn own_hand(&self) -> u32;
-
-    /// The number of distinct card types in the named graveyards.
-    fn graveyard_types(&self, scope: GraveyardScope) -> usize;
-}
-
-/// No layer results, for a condition that reads none: what a caller passes [`holds`] for a
-/// condition [`reads_results`] says no to.
-pub struct NoResults;
-
-impl LayerResults for NoResults {
-    fn is(&self, _: Filter) -> bool {
-        unreachable!("a condition that reads the layer results is read as they apply")
-    }
-
-    fn own_hand(&self) -> u32 {
-        unreachable!("the controller is known when the layer applies")
-    }
-
-    fn graveyard_types(&self, _: GraveyardScope) -> usize {
-        unreachable!("graveyard types are counted as the layer applies")
-    }
-
-    fn count(&self, _: Filter) -> usize {
-        unreachable!("a condition that reads the layer results is read as they apply")
-    }
-}
-
 /// Whether a static ability's "as long as" holds for the permanent at battlefield position
 /// `at`. The state gives the base values. The layer results so far determine which
 /// permanents pass a filter and how many do.
@@ -715,10 +684,9 @@ pub fn holds<L: Layout>(
         }
         // See CR 119.1: a player's life total, read from the state as the layers apply.
         Some(Counted::Life(players)) => {
-            // The layers have not run yet, so this is the controller before layer 2: a
-            // permanent whose control another effect changes reads its "you" as its owner's
-            // side until then.
-            let controller = s.base_controller_at(at);
+            // Read as the layer applies ([`reads_results`]), so this is the controller after
+            // layer 2: a permanent another player gained control of reads that player's life.
+            let controller = results.you();
             let who = match players {
                 Players::You => PlayerSet::only(controller),
                 Players::EachOpponent
@@ -765,9 +733,9 @@ pub fn holds<L: Layout>(
         Condition::All(conditions) => conditions.iter().all(|c| holds(s, at, c, results)),
         Condition::Any(conditions) => conditions.iter().any(|c| holds(s, at, c, results)),
         // See CR 102.1: "The active player is the player whose turn it is." Read of the
-        // controller before layer 2, as a life total is above.
+        // controller after layer 2, as a life total is above.
         Condition::TurnOf(players) => {
-            let yours = s.turn().active() == s.base_controller_at(at);
+            let yours = s.turn().active() == results.you();
             yours == matches!(turn_of(*players), Some(Players::You))
         }
         Condition::Did

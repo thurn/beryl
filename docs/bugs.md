@@ -6,6 +6,25 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A planeswalker that becomes a creature "during your turn" followed its
+  owner's turns after another player gained control of it.** With Kaito, Bane of
+  Nightmares under an opponent's control, Kaito was a creature on his owner's
+  turn and a planeswalker on his controller's. A static ability whose condition
+  compares "your" life total read its owner's life the same way.
+  `beryl_kernel`'s `static_ability::holds` read "you" as `base_controller_at`,
+  the controller before layer 2 (control-changing effects), because a condition
+  on its own permanent that reads nothing of the layer results was settled
+  before the layers ran. `reads_results` now says yes to `Condition::TurnOf` and
+  to a comparison of `Amount::Life`, so such a condition is read as its effect's
+  layer applies, and `holds` takes "you" from the new `LayerResults::you`, the
+  controller after layer 2. The guard is the pair of tests
+  `under_another_players_control_it_is_a_creature_on_that_players_turn` and
+  `under_another_players_control_it_reads_that_players_life`, and the
+  `LayerResults` trait itself: `NoResults`, passed for a condition settled
+  before the layers, has no controller to give, so a new condition arm that
+  reads "you" and is not routed to the layers panics in any test that reaches
+  it.
+
 - **A `PutIntoGraveyard` trigger did not fire in shared-deck games when a card
   entered the graveyard without a named taker.** In the shared-deck format,
   destroying or sacrificing a permanent, putting one into the graveyard as a

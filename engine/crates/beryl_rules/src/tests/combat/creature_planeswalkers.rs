@@ -10,9 +10,11 @@
 //! [CR 120.3]: https://yawgatog.com/resources/magic-rules/#R1203
 
 use beryl_card::effect::build::{
-    deal_damage_to_any_target, destroy as destroy_it, gain_life, target, you,
+    deal_damage_to_any_target, destroy as destroy_it, gain_life, modify, target, you,
 };
-use beryl_card::{Amount, Comparison, Condition, CounterKind, LayerSpec, Modification, TargetSpec};
+use beryl_card::{
+    Amount, Comparison, Condition, CounterKind, Duration, LayerSpec, Modification, TargetSpec,
+};
 use beryl_kernel::format::Format;
 
 use super::{BEAR, Game, options, stop_at_turn};
@@ -112,13 +114,60 @@ static BANE: CardDef = CardDef {
     tokens: &[],
 };
 
-static CARDS: CardTable = CardTable::new(&[&SHIFTER, &AVATAR, &BOLT, &BANE, &BEAR]);
+/// "Gain control of target permanent", for no mana.
+static STEAL: CardDef = CardDef {
+    name: "Steal",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::INSTANT,
+        abilities: &[Ability::spell()
+            .targeting(&[TargetSpec::permanent(Filter::Any)])
+            .effect(&modify(
+                target(),
+                &[Modification::Control],
+                Duration::Indefinite,
+            ))],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+/// "As long as you have 21 or more life, this is a 1/1 artifact creature": a condition on
+/// "your" life total.
+static WHILE_HEALTHY: LayerSpec = LayerSpec {
+    affected: Objects::This,
+    condition: Some(Condition::Compare(
+        Amount::Life(Players::You),
+        Comparison::AtLeast,
+        Amount::Fixed(21),
+    )),
+    modifications: &[
+        Modification::AddTypes(Types::CREATURE),
+        Modification::SetBasePt(&Amount::Fixed(1), &Amount::Fixed(1)),
+    ],
+};
+
+/// An artifact that is a 1/1 creature while its controller has 21 or more life.
+static IDOL: CardDef = CardDef {
+    name: "Idol",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::ARTIFACT,
+        abilities: &[Ability::static_ability(&WHILE_HEALTHY)],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+static CARDS: CardTable = CardTable::new(&[&SHIFTER, &AVATAR, &BOLT, &BANE, &BEAR, &STEAL, &IDOL]);
 const DECK: &Decklist = &[
     (4, "Shifter"),
     (4, "Avatar"),
     (12, "Bolt"),
     (8, "Bane"),
     (12, "Bear"),
+    (4, "Steal"),
+    (4, "Idol"),
 ];
 
 /// A game at the attacking player's first precombat main phase, with empty hands, so that
@@ -193,6 +242,21 @@ fn bolt(g: &mut Game, caster: Seat, at: Slot) {
     while g.s.object(bolt).zone() == Zone::Stack {
         g.pick(DecisionKind::Priority, Opt::Pass);
     }
+}
+
+/// The player with priority casts a Steal from their hand at `at`, and both pass until it has
+/// resolved: the caster controls `at` from then on.
+fn steal(g: &mut Game, caster: Seat, at: Slot) {
+    let steal = to_hand(g, caster, "Steal");
+    g.pick(DecisionKind::Priority, cast(steal));
+    // With one permanent on the battlefield, the only legal target is chosen with no decision.
+    if g.decide().kind == DecisionKind::Target {
+        g.pick(DecisionKind::Target, Opt::Object(at));
+    }
+    while g.s.object(steal).zone() == Zone::Stack {
+        g.pick(DecisionKind::Priority, Opt::Pass);
+    }
+    assert_eq!(g.s.controller(at), caster);
 }
 
 /// The player with priority activates loyalty ability `index` of `walker`, and both pass until
@@ -334,4 +398,36 @@ fn a_planeswalker_that_is_also_a_creature_takes_damage_both_ways() {
     // a planeswalker, so a permanent that is both takes both.
     bolt(&mut g, a, avatar);
     assert_eq!((g.s.object(avatar).damage(), loyalty(&g, avatar)), (2, 2));
+}
+
+/// "During your turn" reads the permanent's controller after layer 2, the player who gained
+/// control of it, not its owner (see CR 109.5): "For a static ability, this is the current
+/// controller of the object it's on."
+#[test]
+fn under_another_players_control_it_is_a_creature_on_that_players_turn() {
+    let (mut g, shifter) = shifting();
+    let (a, d) = (g.attacker, g.defender());
+    let next = g.s.turn().number() + 1;
+    to_main(&mut g, next);
+    assert_eq!(types(&g, shifter), Types::PLANESWALKER);
+    steal(&mut g, d, shifter);
+    assert_eq!(types(&g, shifter), Types::CREATURE);
+    // On its owner's turn it is a planeswalker again.
+    to_main(&mut g, next + 1);
+    assert_eq!(g.s.turn().active(), a);
+    assert_eq!(types(&g, shifter), Types::PLANESWALKER);
+}
+
+/// "Your" life total is that of the permanent's controller after layer 2.
+#[test]
+fn under_another_players_control_it_reads_that_players_life() {
+    let (mut g, idol) = game_with("Idol");
+    let (a, d) = (g.attacker, g.defender());
+    g.s.board().set_life(a, 25);
+    let next = g.s.turn().number() + 1;
+    to_main(&mut g, next);
+    assert_eq!(types(&g, idol), Types::ARTIFACT.union(Types::CREATURE));
+    // Its new controller has 20 life, which is less than 21.
+    steal(&mut g, d, idol);
+    assert_eq!(types(&g, idol), Types::ARTIFACT);
 }
