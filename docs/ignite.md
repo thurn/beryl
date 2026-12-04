@@ -4931,8 +4931,8 @@ before it builds and uploads the release `ignite` binary, so the pack of a green
 commit is not delayed by the 1 to 10 minute `ignite` build. On 2026-12-04 the
 pack of `8555f9a` took 68 minutes to reach the hub: about 8 minutes waiting for
 the timer, 10 for the `ignite` build, 47 for the builds (the count gate's alone
-took 20), 2 for packing and the upload to the hub. The mirror's share is
-not in the machine's journal.
+took 20), 2 for packing and the upload to the hub. The mirror's share is not in
+the machine's journal.
 
 **Tokens and routes.** The first command is
 `ignite start <ticket> --cloud-code <code> --cloud-hub <listener>`. It trades
