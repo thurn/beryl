@@ -1567,6 +1567,8 @@ public final class BerylForgeHarness {
         private final Run run;
         // What the script picked since this player's last priority, in its order.
         private final List<Object> lastPicks = new ArrayList<>();
+        // Whether the last `pickMany` ended because the script had no further answer, not Done.
+        private boolean scriptRanOut;
 
         ScriptedController(Game game, Player player, LobbyPlayerAi lobby, Run run) {
             super(game, player, lobby);
@@ -2265,8 +2267,21 @@ public final class BerylForgeHarness {
                 }
                 return picked;
             }
+            scriptRanOut = false;
             List<Card> picked = pickMany(List.copyOf(grave), 0, genericAmount, "delve");
-            return picked != null ? new CardCollection(picked) : super.chooseCardsToDelve(genericAmount, grave);
+            if (picked == null) {
+                return super.chooseCardsToDelve(genericAmount, grave);
+            }
+            // When the script's picks end without a Done and the cards left are all one name,
+            // Beryl exiled as many of them as the generic mana still needed without asking
+            // (CR 702.66a: each exiled card pays for {1}), so the harness does the same.
+            // Forge would otherwise pay for the missing mana with nothing and not cast.
+            List<Card> remaining = new ArrayList<>(grave);
+            remaining.removeAll(picked);
+            if (scriptRanOut && !picked.isEmpty() && alike(remaining)) {
+                picked.addAll(remaining.subList(0, Math.min(genericAmount - picked.size(), remaining.size())));
+            }
+            return new CardCollection(picked);
         }
 
         /** Card picks until Done or `max`, or null if the script has none here. */
@@ -2314,6 +2329,7 @@ public final class BerylForgeHarness {
             // The picks short of `min` that Beryl made unasked, its choice settled: as many
             // options left as picks, or all of them alike, as the second of Thirst for
             // Discovery's two discards from a hand of identical basic lands.
+            scriptRanOut = pick == null;
             int missing = min - picked.size();
             if (pick == null && missing > 0 && (remaining.size() == missing || alike(remaining))) {
                 List<T> settled = remaining.subList(0, Math.min(missing, remaining.size()));
