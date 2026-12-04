@@ -1,7 +1,8 @@
 //! Building the open decision, its refusals and what passing leads to.
 
 use beryl_card::render::{
-    render_card_filter, render_card_filter_with_x, render_cast_choice, render_cost_permanents, render_divided_recipients,
+    render_card_filter, render_card_filter_with_x, render_cast_choice, render_cost_permanents,
+    render_divided_recipients,
 };
 use beryl_engine::card::{CostAction, Measure, Purpose};
 use beryl_engine::layout::Queue;
