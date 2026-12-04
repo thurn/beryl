@@ -267,6 +267,20 @@ fn wake_notice_warns_cloud_sessions_before_long_verbs_block() {
     assert!(super::wake_notice("start").is_none());
 }
 
+#[test]
+fn a_long_verb_piped_through_a_filter_is_refused_with_what_to_run() {
+    for verb in ["check", "land", "test"] {
+        let refused = super::piped_refusal(verb, true, false).unwrap();
+        assert_eq!(refused.exit, Exit::Usage);
+        assert!(refused.text.contains("| tail"), "{}", refused.text);
+        assert!(refused.text.contains("no pipe"), "{}", refused.text);
+        // Written to a file or a terminal, or as JSON for another program, it runs.
+        assert!(super::piped_refusal(verb, false, false).is_none());
+        assert!(super::piped_refusal(verb, true, true).is_none());
+    }
+    assert!(super::piped_refusal("status", true, false).is_none());
+}
+
 fn read(path: &Path) -> String {
     std::fs::read_to_string(path).unwrap()
 }

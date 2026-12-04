@@ -65,6 +65,45 @@ pub(crate) fn wake_notice(verb: &str) -> Option<String> {
     })
 }
 
+/// Why a long verb whose output goes to a pipe is refused in a cloud session, or `None` to run
+/// it. A cloud worker on 2026-12-04 ran `ignite land ... 2>&1 | tail -15`, and `tail` held back
+/// every step for the hour the landing ran, so the worker saw an empty output file and could not
+/// tell a working landing from a stuck one. The cloud-worker guide already said never to pipe
+/// these verbs. Refused at once, the verb ends before the filter waits on it, so the refusal
+/// itself reaches the worker. `--json` output is meant for another program and is left alone.
+pub(crate) fn piped_refusal(verb: &str, piped: bool, json: bool) -> Option<Reply> {
+    (piped && !json && wake_notice(verb).is_some()).then(|| {
+        Reply::text(
+            Exit::Usage,
+            format!(
+                "refused  ignite {verb} in a cloud session prints each step as it happens, and a \
+                 pipe (such as `| tail` or `| head`) holds them all back until it ends\n\
+                 next     run `ignite {verb}` with no pipe, as a background command, and end your \
+                 turn: the result wakes you"
+            ),
+        )
+    })
+}
+
+/// Whether this process's standard output is a pipe rather than a file or a terminal.
+#[cfg(target_os = "linux")]
+fn stdout_is_pipe() -> bool {
+    use std::os::fd::AsFd as _;
+    use std::os::unix::fs::FileTypeExt as _;
+    std::io::stdout()
+        .as_fd()
+        .try_clone_to_owned()
+        .map(std::fs::File::from)
+        .and_then(|file| file.metadata())
+        .is_ok_and(|metadata| metadata.file_type().is_fifo())
+}
+
+/// Cloud sessions run on Linux only; elsewhere nothing is refused.
+#[cfg(not(target_os = "linux"))]
+fn stdout_is_pipe() -> bool {
+    false
+}
+
 /// Sends `request` to the session's daemon: the one another command in the container serves,
 /// or else one started in this process for as long as the verb runs. The request is sent as
 /// the session, except for a verb in [`crate::client::UNRECORDED_VERBS`], which names the
@@ -76,6 +115,9 @@ pub fn send(
     show_steps: bool,
     json: bool,
 ) -> Reply {
+    if let Some(refused) = piped_refusal(&request.verb, stdout_is_pipe(), json) {
+        return refused;
+    }
     let socket = ignite_daemon::server::default_socket();
     let listener = match ignite_os::Native.listen(&socket.to_string_lossy()) {
         Ok(listener) => Some(listener),

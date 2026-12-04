@@ -4949,8 +4949,10 @@ and kills every detached process, so nothing may outlive the turn. A worker runs
 Bash command with `run_in_background: true` and ends its turn, and the harness
 wakes it when the command ends. It never uses `nohup`, `&` or a sleep loop, and
 never pipes such a command through `tail` or `head`, which hold back every line
-until the command ends: the step a stalled command waits on is its last line. It
-gives each such command the Bash tool's timeout of 7200000 ms (2 hours, the most
+until the command ends: the step a stalled command waits on is its last line.
+`ignite check`, `land` and `test` refuse to start in a cloud session when their
+output goes to a pipe (unless `--json`), because a worker that piped a landing
+through `tail` saw nothing for the hour it ran. It gives each such command the Bash tool's timeout of 7200000 ms (2 hours, the most
 allowed), because the harness otherwise stops a background command after 30
 minutes, and in a container the count gate and a cold build of the engine's
 tests take longer. It passes `ignite check` before `ignite land`: the
