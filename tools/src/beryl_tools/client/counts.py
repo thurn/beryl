@@ -33,7 +33,7 @@ TARGET = "$HOME/targets/client-gate"
 PROGRAM = "client-frame-counts"
 # The distribution packages the probe reports as `dpkg:<package>`, which a sharer of another
 # verifier's profile must match exactly (`calibration.require_runtime`).
-PROBED_PACKAGES = count_gate.PROBED_PACKAGES
+PROBED_PACKAGES: tuple[str, ...] = count_gate.PROBED_PACKAGES
 
 
 def runtime_script(channel: str) -> str:
