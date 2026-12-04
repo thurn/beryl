@@ -33,6 +33,11 @@ class Store(Protocol):
 
     def exists(self, key: str) -> bool: ...
 
+    def head_meta(self, key: str) -> dict[str, str] | None:
+        """The custom metadata of `key` (`x-amz-meta-<name>` headers, by `<name>`), or None
+        when it is absent."""
+        ...
+
     def list(self, prefix: str) -> list[str]: ...
 
     def delete(self, key: str) -> None: ...
@@ -43,6 +48,8 @@ class MemoryStore:
 
     def __init__(self) -> None:
         self.objects: dict[str, tuple[bytes, str, str, str]] = {}
+        # Custom metadata by key, which tests set directly.
+        self.metadata: dict[str, dict[str, str]] = {}
 
     def get(self, key: str) -> tuple[bytes, str] | None:
         found = self.objects.get(key)
@@ -68,8 +75,14 @@ class MemoryStore:
     def exists(self, key: str) -> bool:
         return key in self.objects
 
+    def head_meta(self, key: str) -> dict[str, str] | None:
+        if key not in self.objects:
+            return None
+        return dict(self.metadata.get(key, {}))
+
     def list(self, prefix: str) -> list[str]:
         return sorted(k for k in self.objects if k.startswith(prefix))
 
     def delete(self, key: str) -> None:
         self.objects.pop(key, None)
+        self.metadata.pop(key, None)

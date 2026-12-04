@@ -102,6 +102,11 @@ video *args:
 bugs *args:
     {{ by }} bugs "$@"
 
+# File what players send as tickets: reports (new bug reports), own (mark this install)
+[group('app')]
+intake *args:
+    {{ by }} intake "$@"
+
 # Deploy the intake Worker and its bucket to Cloudflare: deploy [--dry-run], status
 [group('app')]
 worker *args:

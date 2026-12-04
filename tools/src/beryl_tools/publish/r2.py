@@ -227,6 +227,17 @@ class R2Store:
     def exists(self, key: str) -> bool:
         return self._request("HEAD", key, ok=(404,))[0] == 200  # type: ignore[index]
 
+    def head_meta(self, key: str) -> dict[str, str] | None:
+        status, headers, _ = self._request("HEAD", key, ok=(404,))  # type: ignore[misc]
+        if status != 200:
+            return None
+        prefix = "x-amz-meta-"
+        return {
+            name.lower().removeprefix(prefix): value
+            for name, value in headers.items()
+            if name.lower().startswith(prefix)
+        }
+
     def list(self, prefix: str) -> list[str]:
         keys: list[str] = []
         token: str | None = None
