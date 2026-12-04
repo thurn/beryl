@@ -634,3 +634,36 @@ fn a_new_claim_gets_its_own_stop() {
     assert_quiet(&upkeep.pass(&mut conn, clock.now()).unwrap());
     assert_eq!(stops(&conn).len(), 1);
 }
+
+/// A cloud session has no worker row: it is active while it sends command records or
+/// transcript lines, so its landing gate is not stopped at six hours.
+#[test]
+fn a_cloud_session_sending_records_or_transcript_lines_is_active_past_six_hours() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let mut upkeep = Upkeep::new(None).unwrap();
+    let held = held_by_s1(&mut conn, clock.now());
+    conn.execute("UPDATE tickets SET machine = 'cloud-s-1' WHERE id = ?1", [&held])
+        .unwrap();
+    clock.advance(6.0 * 3_600.0 + 60.0);
+    record_command(&conn, clock.now().plus_seconds(-600.0));
+    assert_quiet(&upkeep.pass(&mut conn, clock.now()).unwrap());
+    assert!(hub::shed::take_stops(&conn, "cloud-s-1").unwrap().is_empty());
+
+    clock.advance(25.0 * 60.0);
+    conn.execute(
+        "INSERT INTO transcript_lines (machine, session, ticket, turn, line_index, kind, text,
+                                       at, stored_at)
+         VALUES ('cloud-s-1', 's-1', ?1, 1, 0, 'assistant', 'still landing', ?2, ?2)",
+        rusqlite::params![held, clock.now().plus_seconds(-60.0).to_string()],
+    )
+    .unwrap();
+    assert_quiet(&upkeep.pass(&mut conn, clock.now()).unwrap());
+    assert!(hub::shed::take_stops(&conn, "cloud-s-1").unwrap().is_empty());
+
+    // Silent for over 30 minutes, it is asked to stop.
+    clock.advance(31.0 * 60.0);
+    assert_quiet(&upkeep.pass(&mut conn, clock.now()).unwrap());
+    let ordered = hub::shed::take_stops(&conn, "cloud-s-1").unwrap();
+    assert_eq!(ordered.len(), 1, "{ordered:?}");
+}

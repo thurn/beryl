@@ -15,7 +15,9 @@
 //! not move. Releasing the claim ends the condition instead of describing it.
 //!
 //! A session is active when its worker is `working` and the hub saw it running a command or
-//! received a command record within the last 30 minutes. On a slow machine a card's landing
+//! received a command record within the last 30 minutes. A cloud session, which has no worker
+//! row, is active when the hub received a command record or a transcript line from it within
+//! the last 30 minutes. On a slow machine a card's landing
 //! gate alone can run for hours, so an active session is never stopped. After a day it appears
 //! as one card in the dashboard's attention section ([`active_held`]) until the claim ends,
 //! which still shows a session that loops.
@@ -32,6 +34,7 @@ use ignite_store::Result;
 use ignite_store::hub::shed::{self, UpkeepStop};
 use ignite_store::hub::{fleet, session_titles, tickets};
 
+use crate::routes::dispatch::CLOUD_MACHINE_PREFIX;
 use crate::upkeep::offline::{self, Claim};
 use crate::upkeep::parse_time;
 
@@ -138,7 +141,14 @@ fn find_held(conn: &Connection, tickets: Vec<Ticket>, now: Timestamp) -> Result<
             Some(reason)
         } else if held > HELD_SECONDS {
             let active = match &session {
-                Some(session) => active(conn, session, ticket.id.as_str(), claimed, now)?,
+                Some(session) => active(
+                    conn,
+                    session,
+                    ticket.machine.as_ref().map(ignite_core::ids::MachineId::as_str),
+                    ticket.id.as_str(),
+                    claimed,
+                    now,
+                )?,
                 None => false,
             };
             if active {
@@ -283,11 +293,25 @@ fn release_at_hub(
 fn active(
     conn: &Connection,
     session: &str,
+    machine: Option<&str>,
     ticket: &str,
     claimed: Timestamp,
     now: Timestamp,
 ) -> Result<bool> {
     let cutoff = now.plus_seconds(-STOPPED_SECONDS).max(claimed);
+    if machine.is_some_and(|machine| machine.starts_with(CLOUD_MACHINE_PREFIX)) {
+        // A cloud session has no worker row, because no daemon sends heartbeats for it. It is
+        // active while it sends command records or transcript lines. On 2026-12-04 a cloud
+        // landing still running its gate after six hours was stopped as inactive, and its work
+        // was lost, though the hub had a record from it minutes before.
+        return Ok(conn.query_row(
+            "SELECT EXISTS (SELECT 1 FROM records WHERE session = ?1 AND at >= ?2)
+                 OR EXISTS (SELECT 1 FROM transcript_lines
+                            WHERE session = ?1 AND COALESCE(at, stored_at) >= ?2)",
+            params![session, cutoff.to_string()],
+            |row| row.get(0),
+        )?);
+    }
     Ok(conn.query_row(
         "SELECT EXISTS (SELECT 1 FROM workers
          WHERE session = ?1 AND ticket = ?2 AND state = 'working'
