@@ -180,6 +180,16 @@ impl Client {
         self.tier
     }
 
+    /// The active language: the player's saved choice, or the host's system language if it is
+    /// one of the six, else English.
+    #[must_use]
+    pub fn locale(&self) -> crate::settings::Locale {
+        self.settings
+            .locale
+            .or(self.features.system_locale)
+            .unwrap_or_default()
+    }
+
     /// Takes a session update, a pointer or key event, a new surface or another input. An
     /// input has no time of its own: what it starts begins at the `now` of the next `frame`.
     /// This is where screens are rebuilt and laid out, and where text is shaped.
@@ -280,6 +290,13 @@ impl Client {
             DeviceInput::Lifecycle(Lifecycle::Focused(focused)) => self.window_focused(focused),
             DeviceInput::Lifecycle(_) => {}
             DeviceInput::ReduceMotion(reduced) => self.system_motion(reduced),
+            DeviceInput::Language(tag) => {
+                let before = self.locale();
+                self.features.system_locale = crate::settings::Locale::from_language_tag(&tag);
+                if self.locale() != before {
+                    self.show_screen();
+                }
+            }
         }
     }
 

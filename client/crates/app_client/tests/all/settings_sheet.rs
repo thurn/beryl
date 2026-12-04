@@ -199,7 +199,10 @@ fn choosing_a_language_saves_it_and_closes_the_list() {
     assert!(!controls(&mut client).contains(&"Language: Deutsch".to_owned()));
     click(&mut client, Role::Button, "Language");
     click(&mut client, Role::Button, "Language: Deutsch");
-    assert_eq!(saved(&mut client).map(|s| s.locale), Some(Locale::German));
+    assert_eq!(
+        saved(&mut client).map(|s| s.locale),
+        Some(Some(Locale::German))
+    );
     assert!(!controls(&mut client).contains(&"Language: Deutsch".to_owned()));
 }
 

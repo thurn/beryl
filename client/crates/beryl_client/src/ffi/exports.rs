@@ -427,6 +427,26 @@ pub unsafe extern "C" fn beryl_client_paste(app: *mut BerylClient, utf8: *const 
     }
 }
 
+/// The operating system's preferred language as a BCP 47 language tag (such as `"fr-CA"` or
+/// `"ja"`), UTF-8. May be called before or after the first surface; NULL is ignored.
+///
+/// # Safety
+///
+/// As for `beryl_client_text`.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_language(app: *mut BerylClient, tag: *const c_char) -> u32 {
+    // SAFETY: the caller's promises.
+    unsafe {
+        with_client(app, BERYL_STATUS_FAILED, |app| {
+            if let Some(tag) = optional(tag) {
+                app.surface_host.language(tag);
+            }
+            BERYL_STATUS_OK
+        })
+    }
+}
+
 /// Writes the next thing the client asks of the platform into `out` and returns true, or
 /// returns false when there is none. The request's text stays valid until the next call of
 /// this function or of `beryl_client_frame`.

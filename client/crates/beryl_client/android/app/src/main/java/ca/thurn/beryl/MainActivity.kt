@@ -84,6 +84,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback, Choreographer.FrameCall
                 fixture, filesDir.path, standIn, standInDeck, standInOpponent, standInSeed,
                 displayHz, Library.waker,
             )
+            if (Library.app != 0L) {
+                Native.language(Library.app, java.util.Locale.getDefault().toLanguageTag())
+            }
         }
 
         if (Build.VERSION.SDK_INT >= 30) {
@@ -121,6 +124,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback, Choreographer.FrameCall
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (app != 0L) {
+            Native.language(app, java.util.Locale.getDefault().toLanguageTag())
+        }
         updateSurface()
     }
 

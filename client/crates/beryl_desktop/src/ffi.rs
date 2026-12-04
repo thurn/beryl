@@ -281,7 +281,9 @@ api! {
         beryl_client_close(*mut BerylClient);
         beryl_bug_archive(*const c_char, *const c_char) -> bool;
     }
-    optional {}
+    optional {
+        beryl_client_language(*mut BerylClient, *const c_char) -> u32;
+    }
 }
 
 impl Api {
@@ -397,7 +399,7 @@ mod tests {
         assert_eq!(define("BERYL_INTERFACE_MAJOR"), INTERFACE_MAJOR);
         assert_eq!(
             define("BERYL_INTERFACE_MINOR"),
-            0,
+            1,
             "add the new functions as optional"
         );
     }

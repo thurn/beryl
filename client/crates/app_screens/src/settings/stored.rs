@@ -37,8 +37,9 @@ pub struct Settings {
     /// The keys and controller buttons the player bound to the actions of
     /// `data/client/input.json`, by action id and device.
     pub input: Overrides,
-    /// The language of the app's text.
-    pub locale: Locale,
+    /// The language of the app's text, or `None` until the player picks one (so the host's
+    /// system language chooses the default).
+    pub locale: Option<Locale>,
     /// Whether a crash report is sent when the app crashes.
     pub collect_crash_reports: bool,
     /// Whether the log of each game is sent when it ends.
@@ -93,7 +94,7 @@ impl Default for Settings {
             stops: StopsSetting::SMART,
             bindings: Bindings::new(),
             input: Overrides::default(),
-            locale: Locale::default(),
+            locale: None,
             collect_crash_reports: false,
             collect_gameplay_logs: false,
             analytics_answered: false,
@@ -128,7 +129,7 @@ impl Settings {
             auto_tap: self.stops.auto_tap,
             auto_order: self.stops.auto_order,
             auto_replacement: self.stops.auto_replacement,
-            locale: self.locale,
+            locale: self.locale.unwrap_or_default(),
             collect_crash_reports: self.collect_crash_reports,
             collect_gameplay_logs: self.collect_gameplay_logs,
             graphics: self.graphics,
@@ -168,7 +169,7 @@ impl Settings {
             Setting::AutoTap(on) => self.stops.auto_tap = on,
             Setting::AutoOrder(on) => self.stops.auto_order = on,
             Setting::AutoReplacement(on) => self.stops.auto_replacement = on,
-            Setting::Locale(locale) => self.locale = locale,
+            Setting::Locale(locale) => self.locale = Some(locale),
             Setting::CollectCrashReports(on) => self.collect_crash_reports = on,
             Setting::CollectGameplayLogs(on) => self.collect_gameplay_logs = on,
             Setting::Graphics(graphics) => self.graphics = graphics,

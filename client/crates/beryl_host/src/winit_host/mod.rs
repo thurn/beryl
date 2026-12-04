@@ -322,11 +322,7 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
         #[cfg(feature = "drive")]
         let frames = frames.driven(self.drive.take());
         let mut frames = frames;
-        // Whether `Cmd` in a shortcut is the Command key or Control.
-        frames.handle(Input::Device(DeviceInput::Platform {
-            mac: cfg!(target_os = "macos"),
-        }));
-        frames.handle(translator.surface());
+        send_startup_inputs(&mut frames, &translator);
         let timing = (!fixed).then_some(self.started);
         if let Some(epoch) = timing {
             frames.start_timing(epoch);
@@ -623,4 +619,16 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
         };
         event_loop.set_control_flow(flow);
     }
+}
+
+/// Sends the host facts the client needs before its first frame: the platform's shortcut
+/// modifier, the operating system's preferred language, and the initial surface.
+fn send_startup_inputs(frames: &mut FrameLoop<Pacer>, translator: &Translator) {
+    frames.handle(Input::Device(DeviceInput::Platform {
+        mac: cfg!(target_os = "macos"),
+    }));
+    if let Some(tag) = crate::language::system_language() {
+        frames.handle(Input::Device(DeviceInput::Language(tag)));
+    }
+    frames.handle(translator.surface());
 }

@@ -102,7 +102,7 @@ fn legacy_settings_take_every_later_default() {
     assert!(loaded.stops.auto_tap && loaded.stops.auto_order && loaded.stops.auto_replacement);
     assert_eq!(loaded.master, 100);
     assert!(loaded.mute_in_background);
-    assert_eq!(loaded.locale, Locale::English);
+    assert_eq!(loaded.locale, None);
     assert!(!loaded.collect_crash_reports && !loaded.collect_gameplay_logs);
     assert!(!loaded.analytics_answered);
     assert_eq!(loaded.fps_limit, FpsLimit::Display);

@@ -89,6 +89,9 @@ final class TableController: UIViewController {
                 }
             }
         }
+        if let app, let language = Locale.preferredLanguages.first {
+            language.withCString { _ = beryl_client_language(app, $0) }
+        }
         let link = CADisplayLink(target: self, selector: #selector(tick))
         active = UIApplication.shared.applicationState == .active
         link.isPaused = !active

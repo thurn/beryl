@@ -75,14 +75,15 @@ arboard = { version = "3.4.1", default-features = false, optional = true }
 
 # The display link that asks macOS for the display's highest refresh rate (src/macos.rs): winit
 # and wgpu offer none, and without one the prototype's window ran at 60 Hz on a 120 Hz display.
-# The same crates read each mouse event's time stamp, which winit drops, and the pointer's current
-# position during a drag (`NSWindow`'s `mouseLocationOutsideOfEventStream`). These replace
+# The same crates read each mouse event's time stamp, which winit drops, the pointer's current
+# position during a drag (`NSWindow`'s `mouseLocationOutsideOfEventStream`), and the system's
+# preferred language (`NSLocale::preferredLanguages` in src/language.rs). These replace
 # hand-written Objective-C message sends. They also show the alert for an error that stops the app
 # before it has a window (src/dialog.rs), in place of printing it to a stream nobody sees.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { version = "0.6.5", optional = true }
 objc2-app-kit = { version = "0.3.2", default-features = false, optional = true, features = ["std", "NSAlert", "NSApplication", "NSButton", "NSControl", "NSEvent", "NSResponder", "NSRunningApplication", "NSView", "NSWindow", "objc2-quartz-core"] }
-objc2-foundation = { version = "0.3.2", default-features = false, optional = true, features = ["std", "NSObject", "NSRunLoop", "NSString"] }
+objc2-foundation = { version = "0.3.2", default-features = false, optional = true, features = ["std", "NSArray", "NSLocale", "NSObject", "NSRunLoop", "NSString"] }
 objc2-quartz-core = { version = "0.3.2", default-features = false, optional = true, features = ["std", "CABase", "CADisplayLink", "CAFrameRateRange"] }
 
 # Exercises the phone host's Metal surface on Apple silicon without opening a window.
@@ -102,5 +103,8 @@ libc = "0.2.191"
 libc = "0.2.191"
 ndk-sys = "0.6.0"
 
+# Thread priorities (SetThreadPriority in src/threads.rs) and the system's preferred language
+# (GetUserDefaultLocaleName in src/language.rs, via Win32_Globalization), in place of hand-written
+# declarations of the Win32 functions.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Threading"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Globalization", "Win32_System_Threading"] }

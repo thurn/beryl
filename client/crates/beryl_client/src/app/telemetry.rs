@@ -271,7 +271,7 @@ impl Hooks {
             facts.set_build(commit, CHANNEL);
             facts.set_input_kind("mouse");
             if let Some(settings) = settings {
-                facts.set_locale(settings.locale.word());
+                facts.set_locale(settings.locale.unwrap_or_default().word());
             }
         });
         let writes = Writes::default();
@@ -396,7 +396,8 @@ impl Hooks {
         let (Some(telemetry), Request::SaveSettings(settings)) = (&self.telemetry, request) else {
             return;
         };
-        telemetry.update_facts(|facts| facts.set_locale(settings.locale.word()));
+        telemetry
+            .update_facts(|facts| facts.set_locale(settings.locale.unwrap_or_default().word()));
         let consent = consent(settings);
         if consent != self.consent {
             let answered_yes = !self.consent.asked && consent.asked && consent.gameplay_logs;

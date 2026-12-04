@@ -51,6 +51,7 @@ object Native {
     )
     external fun key(app: Long, code: Int, phase: Int, modifiers: Int)
     external fun text(app: Long, text: String)
+    external fun language(app: Long, tag: String)
     external fun lifecycle(app: Long, event: Int)
     /**
      * Returns [wake, hzBits]. Wake is 0 for now, -1 for never, or a System.nanoTime() deadline.

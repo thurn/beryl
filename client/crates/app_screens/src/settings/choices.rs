@@ -78,6 +78,30 @@ choice! {
     }
 }
 
+impl Locale {
+    /// The supported language whose BCP 47 primary language subtag matches `tag` (such as
+    /// `"fr-CA"` or `"ja"`), or `None` when `tag` names another language.
+    #[must_use]
+    pub fn from_language_tag(tag: &str) -> Option<Self> {
+        let primary = tag.trim().split(['-', '_']).next()?;
+        if primary.eq_ignore_ascii_case("en") {
+            Some(Self::English)
+        } else if primary.eq_ignore_ascii_case("ja") {
+            Some(Self::Japanese)
+        } else if primary.eq_ignore_ascii_case("fr") {
+            Some(Self::French)
+        } else if primary.eq_ignore_ascii_case("it") {
+            Some(Self::Italian)
+        } else if primary.eq_ignore_ascii_case("de") {
+            Some(Self::German)
+        } else if primary.eq_ignore_ascii_case("es") {
+            Some(Self::Spanish)
+        } else {
+            None
+        }
+    }
+}
+
 choice! {
     /// The most frames drawn each second.
     pub enum FpsLimit {
@@ -205,5 +229,36 @@ impl Named for WindowSize {
         let width: u32 = width.parse().ok().filter(|&n| n > 0)?;
         let height: u32 = height.parse().ok().filter(|&n| n > 0)?;
         Some(Self::of(width, height))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Locale;
+
+    #[test]
+    fn language_tags_map_to_the_six_supported_locales() {
+        for (tag, expected) in [
+            ("en", Some(Locale::English)),
+            ("en-US", Some(Locale::English)),
+            ("EN_gb", Some(Locale::English)),
+            ("ja", Some(Locale::Japanese)),
+            ("ja-JP", Some(Locale::Japanese)),
+            ("fr", Some(Locale::French)),
+            ("fr-CA", Some(Locale::French)),
+            ("fr_CH", Some(Locale::French)),
+            ("fr-Latn-CA", Some(Locale::French)),
+            ("it-IT", Some(Locale::Italian)),
+            ("de-DE", Some(Locale::German)),
+            ("es-419", Some(Locale::Spanish)),
+            ("pt-BR", None),
+            ("zh-Hans", None),
+            ("ko-KR", None),
+            ("", None),
+            ("   ", None),
+            ("french", None),
+        ] {
+            assert_eq!(Locale::from_language_tag(tag), expected, "tag {tag:?}");
+        }
     }
 }

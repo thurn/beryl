@@ -30,7 +30,7 @@
 #include <stdint.h>
 
 #define BERYL_INTERFACE_MAJOR 1
-#define BERYL_INTERFACE_MINOR 0
+#define BERYL_INTERFACE_MINOR 1
 
 enum {
     BERYL_STATUS_OK = 0,
@@ -377,5 +377,11 @@ void beryl_client_close(BerylClient *app);
  * Returns false, after printing why, when either path is NULL or the bundle cannot
  * be written. Takes no app, so it may be called on any thread. */
 bool beryl_bug_archive(const char *report_folder, const char *destination);
+
+/* The operating system's preferred language as a BCP 47 language tag (such as
+ * "fr-CA" or "ja"), UTF-8. May be called before or after the first surface; NULL
+ * is ignored. When the player has no saved Locale, the client picks the matching
+ * language if it is one of the six, else English. */
+uint32_t beryl_client_language(BerylClient *app, const char *tag);
 
 #endif

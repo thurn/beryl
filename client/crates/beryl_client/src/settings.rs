@@ -64,8 +64,12 @@ struct Saved {
     bindings: BTreeMap<String, Option<String>>,
     /// The keys and controller buttons the player bound to actions (`Settings::input`).
     input: SavedInput,
-    #[serde(with = "named")]
-    locale: Locale,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "named_option"
+    )]
+    locale: Option<Locale>,
     collect_crash_reports: bool,
     collect_gameplay_logs: bool,
     analytics_answered: bool,
@@ -123,6 +127,37 @@ mod named {
     ) -> Result<T, D::Error> {
         let name = String::deserialize(deserializer)?;
         T::from_name(&name).ok_or_else(|| D::Error::custom(format!("unknown value {name:?}")))
+    }
+}
+
+/// Writes and reads an optional `Named` value as its name when present.
+mod named_option {
+    use app_client::settings::Named;
+    use serde::{Deserialize, Deserializer, Serializer, de::Error};
+
+    #[expect(
+        clippy::ref_option,
+        reason = "serde's `with` serialize signature passes `&Option<T>`"
+    )]
+    pub fn serialize<T: Named + Copy, S: Serializer>(
+        value: &Option<T>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        match value {
+            Some(value) => serializer.serialize_str(&value.name()),
+            None => serializer.serialize_none(),
+        }
+    }
+
+    pub fn deserialize<'de, T: Named, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<T>, D::Error> {
+        let Some(name) = Option::<String>::deserialize(deserializer)? else {
+            return Ok(None);
+        };
+        T::from_name(&name)
+            .map(Some)
+            .ok_or_else(|| D::Error::custom(format!("unknown value {name:?}")))
     }
 }
 

@@ -379,6 +379,17 @@ impl NativeSurface {
         self.give(Input::Device(DeviceInput::Paste(text)));
     }
 
+    /// The operating system's preferred language as a BCP 47 language tag (such as `"fr-CA"`).
+    /// May be called before or after the first surface.
+    pub fn language(&mut self, tag: String) {
+        let input = Input::Device(DeviceInput::Language(tag));
+        match &mut self.state {
+            State::Waiting(waiting) => waiting.0.handle(input),
+            State::Running(running) => running.frames.handle(input),
+            State::Moving => unreachable!("a phone host is never left moving"),
+        }
+    }
+
     /// How many points one line of a wheel scrolls, from the client's data, for a host whose
     /// system reports wheel movement in lines.
     #[must_use]

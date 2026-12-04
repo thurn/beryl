@@ -263,11 +263,19 @@ impl Client {
         })
     }
 
+    /// The settings shown on the settings sheet, with the active language resolved from the
+    /// saved choice or the host's system language.
+    fn screen_settings(&self) -> app_screens::settings::ScreenSettings {
+        let mut screen = self.settings.screen();
+        screen.locale = self.locale();
+        screen
+    }
+
     #[cfg(feature = "stories")]
     pub(crate) fn settings_story(&self) -> game_probe::story::SettingsStory {
         use crate::settings::Named;
 
-        let settings = self.settings.screen();
+        let settings = self.screen_settings();
         let sheet = self.features.settings_state();
         let choices = [
             ("locale", settings.locale.name()),
@@ -365,7 +373,7 @@ impl Client {
             bindings: &self.settings.bindings,
             faces: self.show.faces().list(),
             game_over: view.is_some_and(|view| matches!(view.status, Status::Over { .. })),
-            settings: self.settings.screen(),
+            settings: self.screen_settings(),
             start: None,
             link_error: None,
         };

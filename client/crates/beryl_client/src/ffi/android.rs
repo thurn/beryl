@@ -460,6 +460,28 @@ pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_text(
     }
 }
 
+/// `beryl_client_language`, with the system's preferred language as a BCP 47 tag.
+///
+/// # Safety
+///
+/// Called by the JVM with its environment, an app from `create` and a live string.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_language(
+    env: *mut JNIEnv,
+    _this: jobject,
+    app: jlong,
+    tag: jstring,
+) {
+    // SAFETY: the JVM's call, as documented.
+    unsafe {
+        let tag = utf16(env, tag);
+        with_client(app as *mut BerylClient, (), |app| {
+            app.surface_host.language(tag);
+        });
+    }
+}
+
 /// `beryl_client_next_request`. Returns the request's kind, or -1 for none, and writes its
 /// rectangle into `rect` (x, y, width, height), or for a haptic its strength into `rect[0]`.
 /// `requestText` then gives its text.

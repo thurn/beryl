@@ -132,6 +132,10 @@ int beryl_client_header_test(const char *data_dir, const char *short_dir) {
     if (beryl_client_next_request(app, &request)) {
         return 2; /* no surface yet, so nothing to ask */
     }
+    if (beryl_client_language(app, "fr-CA") != BERYL_STATUS_OK ||
+        beryl_client_language(app, NULL) != BERYL_STATUS_OK) {
+        return 17; /* language may be passed before the first surface */
+    }
     insets.top = 0.0f;
     insets.right = 0.0f;
     insets.bottom = 0.0f;
@@ -163,7 +167,8 @@ int beryl_client_header_test(const char *data_dir, const char *short_dir) {
     if (beryl_client_text(app, "h\xc3\xa9llo") != BERYL_STATUS_OK ||
         beryl_client_text_insert(app, "ab") != BERYL_STATUS_OK ||
         beryl_client_text_preedit(app, "") != BERYL_STATUS_OK ||
-        beryl_client_paste(app, "pasted") != BERYL_STATUS_OK) {
+        beryl_client_paste(app, "pasted") != BERYL_STATUS_OK ||
+        beryl_client_language(app, "ja") != BERYL_STATUS_OK) {
         return 12;
     }
     if (beryl_client_lifecycle(app, BERYL_LOW_MEMORY) != BERYL_STATUS_OK) {

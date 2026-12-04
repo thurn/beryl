@@ -51,6 +51,7 @@ mod handoff;
 mod hud;
 mod inspect;
 mod lobby;
+mod locale;
 mod manual;
 mod manual_assists;
 mod manual_auto_tap;

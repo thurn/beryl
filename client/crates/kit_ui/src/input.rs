@@ -376,4 +376,8 @@ pub enum Input {
     /// it at startup and whenever the system setting changes. Until it arrives the client takes
     /// full motion. It decides reduced motion only while the Reduce Motion setting is System.
     ReduceMotion(bool),
+    /// The operating system's preferred language as a BCP 47 language tag (such as `"fr-CA"`
+    /// or `"ja"`). Hosts send it at startup. When the player has no saved Locale, the client
+    /// uses the matching language if it is one of the six, else English.
+    Language(String),
 }
