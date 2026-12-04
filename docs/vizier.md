@@ -60,11 +60,8 @@ numbers.
 A round does these steps in order:
 
 1. **Read.** The page the last round left (the scheduled ticket's notes), the
-   operator's comments on the scheduled ticket since then, and the fleet's
-   accounts.
-2. **Take orders.** Fold each new comment into the page's standing orders, act
-   on any comment that reverses an earlier action, and reply to it with what
-   changed.
+   operator's standing orders, and the fleet's accounts.
+2. **Follow the standing orders.** They outrank the vizier's own judgement.
 3. **Run the check-backs that are due.** Each earlier decision that predicted a
    result names a date and a measure. The round reads the measure from the
    accounts and keeps, reverts or extends the decision.
@@ -78,8 +75,11 @@ Rounds run on different models, so a round does not reverse the previous round's
 decision unless it has evidence the previous round lacked, and it records that
 evidence beside the reversal.
 
-The scheduled ticket's body is the vizier's whole instruction. The operator
-edits it on the dashboard, and an edit applies from the next round.
+The scheduled ticket's body is the vizier's whole instruction, its policy. The
+operator changes it with the `/vizier` skill, and a change applies from the next
+round with nothing to land. Where this document and the body disagree, the body
+wins: this document says why the role exists and why it is shaped this way, and
+the body says what a round does.
 
 ## Authority
 
@@ -199,17 +199,22 @@ one dial one step, in either direction.
 ## The page, the operator's orders and proposals
 
 The scheduled ticket's notes are the vizier's **page**, rewritten every round
-and kept under 80 lines. It has fixed sections: standing orders, check-backs,
-changes in flight, the last eight rounds in a line each, tickets closed for age
-in the last day, tickets waiting outside the 12-hour rule, playbooks, the
-proposal, and "Outside my authority".
+and kept under 80 lines: check-backs, changes in flight, the last rounds,
+tickets closed for age, tickets waiting outside the 12-hour rule, playbooks, the
+proposal, and "Outside my authority". Only rounds write it.
 
-- The operator steers by commenting on the scheduled ticket. A comment is an
-  order that stands until a later comment withdraws it, and it outranks the
-  vizier's judgement. The next round restates it under standing orders, so the
-  operator can see how it was understood.
-- A comment that reverses an action, such as reopening a closed ticket, is
-  carried out first.
+The operator steers through the `/vizier` skill, an interactive session in which
+he asks questions, gives and withdraws orders, edits the policy and answers the
+proposal. Comments on the scheduled ticket are not read.
+
+- An order is one line, with its date, in the `## Standing orders` section of
+  the scheduled ticket's body. It stands until he removes it, and it outranks
+  the vizier's judgement. Orders live in the body rather than on the page so
+  that a round rewriting its page never races the operator writing an order.
+- The `/vizier` session acts on an order at once, inside the vizier's
+  authority, instead of leaving it for a round up to two hours later. It marks
+  each such action `Operator via /vizier:`, and rounds never reverse one.
+- The session answers questions itself from the same accounts a round reads.
 - The vizier keeps at most one **proposal** open: a ticket labelled
   `needs:person` and `proposal` that describes one larger restructuring, with
   the observation in numbers, the change, its cost, and what the vizier does
@@ -222,9 +227,8 @@ proposal, and "Outside my authority".
 Nothing else is sent to the operator.
 
 The dashboard's Vizier page (`/vizier`, linked from every page's navigation)
-shows all of this in one place. At the top it shows the operator's latest
-comment on the scheduled ticket, with whether a round has answered it, and the
-open proposal. Below that it shows whether a round is running and when the next
+shows all of this in one place. At the top it shows the standing orders and the open
+proposal. Below that it shows whether a round is running and when the next
 is due, one row per round with its model, length, cost and close note, every
 ticket a round filed, re-weighted or closed with what that ticket became, and
 the page itself. A round's actions are the changelog entries its session wrote
@@ -235,7 +239,8 @@ between claiming and closing the round, so the vizier reports nothing extra.
 - **The vizier is down or out of quota.** Nothing depends on a round. Tickets
   keep their order and the pools keep their weights.
 - **A ticket that mattered is closed.** The page lists every close for age, and
-  a comment reopens it.
+  the operator reopens it from `/vizier`, with an order if the reason would
+  recur.
 - **Stale tickets are hidden instead of judged.** Parking is not a verdict.
 - **The vizier becomes a filer of noise.** Its tickets are standalone, so its
   own 12-hour rule applies to them, and the accounts show what they cost.
@@ -270,7 +275,5 @@ decision, and says so in the ticket.
 
 - The vizier does not change epic weights. It reports on them.
 - Provider shares and the cloud policy stay with the operator.
-- There is no dashboard page for the vizier. The scheduled ticket's page shows
-  its notes.
 - No new rule for repeated automatic tickets. The filing rule, the filing-loop
   detector and the filing limit exist, and the vizier monitors what they miss.
