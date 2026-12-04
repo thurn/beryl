@@ -33,7 +33,7 @@ pub trait Ticks {
     /// of events, so a source may ask again on each call while running.
     fn set_running(&mut self, running: bool);
 
-    /// Asks the display for `hz` frames a second, a rate that divides its highest
+    /// Asks the display for `hz` frames a second, a rate that divides its own
     /// (`crate::rate`). A source that cannot change its rate ignores it, and its host counts
     /// frames against a fixed rate instead (`FrameLoop::fixed_at`).
     fn set_rate(&mut self, _hz: f32) {}
@@ -91,7 +91,8 @@ pub struct Ticked {
 /// What the host found when it opened its window or target, for the app's log.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Opened {
-    /// The display's highest refresh rate, in frames a second: the rate of the ticks.
+    /// The display's refresh rate when the window opened, in frames a second: the rate of the
+    /// ticks.
     pub display_hz: f32,
     /// The GPU adapter's name.
     pub adapter: String,
@@ -105,7 +106,7 @@ pub struct Opening {
     pub height: u32,
     /// Physical pixels per logical point.
     pub scale: f32,
-    /// The display's highest refresh rate, in frames a second.
+    /// The display's refresh rate, in frames a second.
     pub display_hz: f32,
 }
 

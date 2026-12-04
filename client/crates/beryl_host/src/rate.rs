@@ -127,6 +127,8 @@ pub struct RateRule {
     display_hz: f32,
     /// The display's rate is divided by this to give the chosen rate.
     divisor: usize,
+    /// The player's limit, in frames a second (`f32::INFINITY` for none).
+    max_hz: f32,
     /// The smallest divisor whose rate is not above the player's limit (`max_hz`).
     least_divisor: usize,
     /// How many more frames are not counted while the window settles.
@@ -159,6 +161,7 @@ impl RateRule {
             thresholds,
             display_hz,
             divisor: least_divisor,
+            max_hz,
             least_divisor,
             settling: thresholds.settle_frames,
             tier_can_drop,
@@ -186,6 +189,7 @@ impl RateRule {
     pub fn set_limit(&mut self, max_hz: f32) -> Option<Step> {
         let least = least_divisor(self.display_hz, max_hz);
         let held = self.divisor == self.least_divisor;
+        self.max_hz = max_hz;
         self.least_divisor = least;
         let divisor = if held || self.divisor < least {
             least
@@ -201,13 +205,32 @@ impl RateRule {
         Some(Step::Rate(self.hz()))
     }
 
+    /// Starts again for a display of `display_hz`, after the window moved to another display or
+    /// the display's mode changed, and returns the rate to ask for, in frames a second. The rule goes back to the
+    /// highest rate not above the player's limit, settles again, and forgets its late frames
+    /// and failed step ups, which were measured on the old display. A rule that could not step
+    /// below the display's rate (`FrameLoop::fixed_at`) still cannot.
+    pub fn set_display_hz(&mut self, display_hz: f32) -> f32 {
+        if self.thresholds.lowest_hz as f32 >= self.display_hz - 0.5 {
+            self.thresholds.lowest_hz = display_hz.round() as usize;
+        }
+        self.display_hz = display_hz;
+        self.least_divisor = least_divisor(display_hz, self.max_hz);
+        self.divisor = self.least_divisor;
+        self.settling = self.thresholds.settle_frames;
+        self.up_frames = self.thresholds.up_frames;
+        self.since_up = None;
+        self.restart();
+        self.hz()
+    }
+
     /// The rate chosen, in frames a second.
     #[must_use]
     pub fn hz(&self) -> f32 {
         self.display_hz / self.divisor as f32
     }
 
-    /// The display's highest rate, in frames a second.
+    /// The display's rate, in frames a second: the most the rule asks for.
     #[must_use]
     pub fn display_hz(&self) -> f32 {
         self.display_hz

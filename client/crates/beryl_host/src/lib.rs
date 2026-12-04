@@ -1,7 +1,8 @@
 //! The client's host: the window and event loop that drive the client and render its frames
 //! (docs/beryl-3d.md, "Hosts"). `frames` is the loop every host runs, apart from any window;
 //! `winit_host` (behind the `winit` feature, which the desktop library leaves out) uses winit
-//! for macOS and Windows, and `windowless` draws into an offscreen
+//! for macOS and Windows, `display` follows the rate and scale of the display its window is on,
+//! and `windowless` draws into an offscreen
 //! target on a timer, for runs with no window, `images` says where card images download from, and `headless` (behind its feature) draws the
 //! frames of a recording at moments an agent asks for. `drive` (behind its feature) plays a
 //! script of actions on the display's clock. The Swift and Kotlin apps use `native_surface`
@@ -13,6 +14,8 @@ mod assets;
 mod clipboard;
 mod data_watch;
 pub mod dialog;
+#[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]
+mod display;
 #[cfg(feature = "drive")]
 mod drive;
 #[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]
@@ -39,6 +42,8 @@ mod winit_host;
 
 pub use assets::{Assets, Scans, match_faces, spawn_glyph_worker};
 pub use data_watch::{DataWatch, WatchingData};
+#[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]
+pub use display::{Display, DisplayWatch, ReadDisplay, changed};
 #[cfg(feature = "drive")]
 pub use drive::Drive;
 #[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]

@@ -62,7 +62,7 @@ fn may_drop_tier(graphics: Graphics, tier: Tier) -> bool {
 }
 
 impl<T: Ticks> FrameLoop<T> {
-    /// Starts the loop with `chosen` at `display_hz`, the display's highest rate. The rate
+    /// Starts the loop with `chosen` at `display_hz`, the display's rate. The rate
     /// rule may step down and back up, and drops an automatically chosen Enhanced tier first.
     #[must_use]
     pub fn paced(self, display_hz: f32, chosen: Chosen) -> Self {
@@ -99,6 +99,33 @@ impl<T: Ticks> FrameLoop<T> {
         self.client
             .handle(Input::Device(DeviceInput::Tier(chosen.tier)));
         self
+    }
+
+    /// Carries out a move of the window to a display of `display_hz`, or a change of the
+    /// display's mode: the rate rule starts again at the new display's rate, and the ticks
+    /// are asked for the rate it chooses. A loop with no rate rule ignores it.
+    pub fn set_display_hz(&mut self, display_hz: f32) {
+        let Some(rule) = &mut self.rate else {
+            return;
+        };
+        let previous = self.hz;
+        self.hz = rule.set_display_hz(display_hz);
+        self.ticks.set_rate(self.hz);
+        // Not the rule's own step, so it carries no measurements.
+        self.note_change(previous, self.client.tier(), None);
+    }
+
+    /// The display's rate the rate rule counts against: the most it asks the ticks for.
+    /// `None` before the loop is paced.
+    #[must_use]
+    pub fn display_hz(&self) -> Option<f32> {
+        self.rate.as_ref().map(RateRule::display_hz)
+    }
+
+    /// The rate the loop asks the ticks for now, in frames a second.
+    #[must_use]
+    pub fn hz(&self) -> f32 {
+        self.hz
     }
 
     /// Carries out a change of how the tier is chosen during play, with no new measurement

@@ -1,5 +1,5 @@
 //! The macOS calls the desktop host makes that winit does not: a display link that paces frames
-//! at the display's highest rate, the time macOS stamped each mouse and key event, and where
+//! at the display's rate, the time macOS stamped each mouse and key event, and where
 //! the pointer is now. Each `unsafe` block here is the one platform call that needs it.
 
 use std::cell::Cell;
@@ -91,9 +91,14 @@ impl Ticker {
 }
 
 /// A display link on the window's view: a timer macOS fires once per display refresh, asking
-/// for the display's highest rate. Without one, winit's on-demand redraws and wgpu's FIFO
+/// for the display's rate. Without one, winit's on-demand redraws and wgpu's FIFO
 /// presentation never ask for more than macOS chooses, and the prototype's window ran at
 /// 60 Hz on a 120 Hz display. Each tick sends `UserEvent::Tick` to the event loop.
+///
+/// The link comes from `NSView`'s `displayLinkWithTarget:selector:`, which Apple documents as
+/// tracking the display the view is on, so a window moved to another display keeps its link,
+/// which ticks at the new display's refresh. Only the rate asked for has to follow: the frame
+/// loop's `set_display_hz` gives it the new rate through `set_rate`.
 pub struct DisplayLink {
     link: Retained<CADisplayLink>,
     ticker: Retained<Ticker>,

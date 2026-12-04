@@ -21,6 +21,7 @@ use winit::window::{Window, WindowId};
 
 use crate::assets::{Assets, Scans};
 use crate::clipboard::Clipboard;
+use crate::display::{Display, DisplayWatch};
 use crate::events::Translator;
 use crate::frames::{Chosen, Feed, FrameLoop, Opened, Opening, Sleep, Ticks};
 use crate::inbox::Inbox;
@@ -203,6 +204,8 @@ struct Running {
     frames: FrameLoop<Pacer>,
     screen: Screen,
     translator: Translator,
+    /// The display the window is on, followed unless the run asked for a fixed rate.
+    display: Option<DisplayWatch>,
     clipboard: Clipboard,
     fullscreen: bool,
     /// The mode the window was last put in, when it follows the saved setting
@@ -274,7 +277,7 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
                 wake.send(Input::Nudge);
             }
         });
-        let display_hz = self.display_hz(&window);
+        let display = Display::read(&window);
         let chosen = self.setup.take().map_or(Chosen::BASELINE, |setup| {
             setup(
                 &mut renderer,
@@ -282,7 +285,7 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
                     width: size.width,
                     height: size.height,
                     scale: window.scale_factor() as f32,
-                    display_hz,
+                    display_hz: display.hz,
                 },
             )
         });
@@ -298,10 +301,10 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
         }
         crate::threads::interactive_thread();
         feed.opened(&Opened {
-            display_hz,
+            display_hz: display.hz,
             adapter: renderer.adapter().to_owned(),
         });
-        let pacer = self.pacer(&window, display_hz);
+        let pacer = self.pacer(&window, display.hz);
         // winit's redraw requests cannot ask for a lower rate, so only a display link steps.
         let fixed = matches!(pacer, Pacer::Redraw(_));
         let frames = FrameLoop::new(client, pacer)
@@ -309,12 +312,12 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
             .with_assets(assets)
             .paused_at(self.options.pause_at);
         let frames = if fixed {
-            frames.fixed_at(display_hz, chosen)
+            frames.fixed_at(display.hz, chosen)
         } else if let Some(hz) = self.options.fixed_hz {
             // `fixed_at` asks the link for `hz` and never steps away from it.
             frames.fixed_at(hz, chosen)
         } else {
-            frames.paced(display_hz, chosen)
+            frames.paced(display.hz, chosen)
         };
         #[cfg(feature = "drive")]
         let frames = frames.driven(self.drive.take());
@@ -338,6 +341,11 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
                 timing,
             ),
             translator,
+            display: self
+                .options
+                .fixed_hz
+                .is_none()
+                .then(|| DisplayWatch::new(display)),
             clipboard: Clipboard::default(),
             fullscreen: is_fullscreen(&window),
             applied_mode: (self.options.follow_saved_mode
@@ -358,19 +366,6 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
         #[cfg(not(target_os = "macos"))]
         let _ = display_hz;
         Pacer::Redraw(Arc::clone(window))
-    }
-
-    /// The display's highest refresh rate in frames a second, or 60 where it is unknown.
-    #[expect(clippy::unused_self)]
-    fn display_hz(&self, window: &Window) -> f32 {
-        let millihertz = window.current_monitor().and_then(|monitor| {
-            monitor
-                .video_modes()
-                .map(|mode| mode.refresh_rate_millihertz())
-                .max()
-                .or_else(|| monitor.refresh_rate_millihertz())
-        });
-        millihertz.unwrap_or(60_000) as f32 / 1000.0
     }
 
     /// Whether the run has lasted `Options::end_after`.
@@ -559,6 +554,9 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
                 return;
             }
             _ => {}
+        }
+        if let Some(watch) = &mut running.display {
+            watch.follow(&event, &*running.window, &mut running.frames);
         }
         if let Some(input) = running.translator.window_event(
             &event,

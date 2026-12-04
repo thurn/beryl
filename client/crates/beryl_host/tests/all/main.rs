@@ -10,6 +10,7 @@ mod test_scans;
 mod data_watch;
 #[cfg(target_os = "macos")]
 mod dialog;
+mod display;
 mod events;
 mod faces;
 mod frames;
