@@ -412,6 +412,11 @@ skips.counts = "its Linux results are deferred, and the container declares no `b
 # cloud workers have the oracles again (engine/AGENTS.md).
 offers = ["arena", "oracle"]
 cores = 4
+# A container has about 70 GB of disk and its one tree's outputs reach about 31 GB. With the fleet
+# default ceiling of 60 GB a build waits until 30 GB is free, so on 2026-12-03 a container's build
+# waited at 28 GB free and the worker deleted Cargo's incremental cache mid-build to get going.
+# At 40 GB a build waits below 20 GB free, and the tree is cleaned only past 40 GB of outputs.
+tree_ceiling_gb = 40
 launch_tier = "haiku"
 # The public address of the hub's cloud listener (`IGNITE_HUB_CLOUD_LISTEN`, 127.0.0.1:7347 on
 # jarvis), which each session's prompt names. Unset, the hub starts no cloud session. A

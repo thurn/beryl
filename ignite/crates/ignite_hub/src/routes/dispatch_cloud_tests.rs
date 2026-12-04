@@ -80,6 +80,7 @@ inputs = ["bench/**"]
             skips: BTreeMap::from([("bench".to_owned(), "needs stable timing".to_owned())]),
             offers: Vec::new(),
             cores: 4,
+            tree_ceiling_gb: None,
             launch_tier: "haiku".to_owned(),
             program: "claude".to_owned(),
             listener: Some("https://hub.example:8444".to_owned()),

@@ -579,6 +579,15 @@ fn capabilities_and_the_cloud_pool_parse_with_their_defaults() {
         (4, "claude", 0)
     );
     assert_eq!(cloud.skips["native"], "needs a macOS host");
+    // Unset, a container keeps the fleet's default tree ceiling; set, it has its own.
+    assert_eq!(cloud.tree_ceiling_gb, None);
+    let sized = text.replace(
+        "launch_tier = \"haiku\"\n",
+        "launch_tier = \"haiku\"\ntree_ceiling_gb = 40\n",
+    );
+    let (sized, unknown) = Config::parse_with_unknown("ignite.toml", &sized).unwrap();
+    assert!(unknown.is_empty(), "{unknown:?}");
+    assert_eq!(sized.pool.cloud.unwrap().tree_ceiling_gb, Some(40));
     assert_eq!(config.machine("cygnus").unwrap().lacks, ["gpu"]);
     assert_eq!(
         config

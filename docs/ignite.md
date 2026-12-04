@@ -4987,7 +4987,9 @@ the `ignite` command starts in its own process and stops when the verb ends:
 there is no login service and nothing is registered. That daemon is the machine
 `cloud-<session>`, running Linux and every family that runs there except those
 `[pool.cloud] skips` names. Its one tree is the container's checkout, which is also where a
-landing gates. When a landing needs a second tree for a moment, to run the
+landing gates. Its tree ceiling is `[pool.cloud] tree_ceiling_gb`, because a
+container hears no fleet notice and the fleet default would make a build wait
+for more free disk than a container has beside its tree. When a landing needs a second tree for a moment, to run the
 `[land] recheck_on_overlap` checks on a replay onto a tip that moved or to rerun
 a failing check at the tip, the clean checkout is lent: it is detached at that
 commit and put back on its branch afterward. Without that, on 2026-12-03 a

@@ -174,6 +174,20 @@ fn machinery(base: &Base) -> Result<Machinery> {
         )
         .with_store(base.open()?),
     );
+    if let Some(ceiling) = base
+        .config
+        .pool
+        .cloud
+        .as_ref()
+        .and_then(|cloud| cloud.tree_ceiling_gb)
+    {
+        // A container hears no fleet notice from the hub, so the ceiling the build waits and
+        // cleans by comes from `[pool.cloud]` (see `CloudPool::tree_ceiling_gb`).
+        let mut notice = crate::fleet_notice::read(&base.open()?).unwrap_or_default();
+        notice.trees.tree_ceiling_gb = ceiling;
+        crate::fleet_notice::write(&base.open()?, &notice)
+            .map_err(|error| Error::Io(format!("the cloud tree ceiling: {error}")))?;
+    }
     let config = TreeConfig::checkout_only(&base.options.repo, &base.config, &base.manifest);
     let trees = Trees::new(config, base.open()?, base.clock.clone(), builds.clone());
     builds.attach_trees(&trees);

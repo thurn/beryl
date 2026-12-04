@@ -110,6 +110,12 @@ pub struct CloudPool {
     /// The cores a container has, for dispatch's `cores` check.
     #[serde(default = "default_cloud_cores")]
     pub cores: u32,
+    /// The tree ceiling of a container's one tree, in GB. A fleet machine hears its ceiling
+    /// from the hub, but a container hears no fleet notice, so without this it uses the
+    /// fleet default, whose half (the free space a build waits for) can be more than a
+    /// container's disk has beside its tree.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tree_ceiling_gb: Option<u32>,
     /// The model tier of the short turn that starts a session.
     pub launch_tier: String,
     /// The program the launcher runs to start sessions and send them messages.
