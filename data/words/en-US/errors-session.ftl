@@ -63,6 +63,9 @@ error-deck-subtypes = the decks name { $count } subtypes, more than a game can n
 error-deck-mana-change = { $card } has a mana change the engine does not support yet
 
 # Composed.
+error-deck-mana-value = { $card } uses a mana-value amount filter outside a cast trigger
+
+# Composed.
 error-deck-unknown-deck = no deck is named { $deck }; the decks are { $decks }
 
 # Composed.

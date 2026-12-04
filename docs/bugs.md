@@ -6,6 +6,20 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **`Filter::ManaValueIs` in a target, effect or condition filter silently
+  compared mana value against X (usually 0).** Only the cast-trigger matcher
+  (`matches_cast` in `beryl_rules`' `stack/trigger/subject.rs`) evaluates the
+  `Amount` inside `Filter::ManaValueIs`. Non-cast triggers, static `LayerSpec`s
+  and `RuleChange`s already refused it, but nothing refused it in a
+  `TargetSpec`, `Effect` or `Condition`, where `Evaluate::matches_x` read `x`
+  instead of the amount. `CardDef::check` (`beryl_card`'s `check.rs`) now
+  refuses `Filter::ManaValueIs` with `Malformed::ManaValueIs` (including in
+  `TargetSpec` filters), and `GameTable` construction (`reads_mana_value_of` in
+  `beryl_kernel`'s `filter.rs`) refuses any `Filter::ManaValueIs` that is not a
+  single direct term of a cast trigger's subject with `TableError::ManaValue`.
+  The guard is the refusal itself, tested by
+  `mana_value_is_is_refused_outside_cast_trigger_subjects`.
+
 - **A planeswalker that becomes a creature "during your turn" followed its
   owner's turns after another player gained control of it.** With Kaito, Bane of
   Nightmares under an opponent's control, Kaito was a creature on his owner's
@@ -41,7 +55,6 @@ fixed in the same session. Newest first.
   type can enforce that every zone-change entry point preserves a player for
   shared-graveyard triggers, so routing centrally in `move_batch_with_reasons`
   covers all untaken callers at once.
-
 - **Nobody became the monarch when the creature that dealt the monarch combat
   damage died before the trigger resolved.** The monarch's ability "Whenever a
   creature deals combat damage to the monarch, its controller becomes the

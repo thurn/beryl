@@ -117,6 +117,8 @@ pub enum TableError {
     /// A card of the game, or a token or emblem one makes, has a mana change
     /// ([`beryl_card::ManaChange`]) that the engine does not support yet.
     ManaChange { card: &'static str },
+    /// A card uses [`beryl_card::Filter::ManaValueIs`] outside a cast trigger's subject.
+    ManaValue { card: &'static str },
 }
 
 /// The format and card indices for a game. Search threads share the table read-only.
@@ -364,6 +366,9 @@ impl GameTable {
                 return Err(TableError::Players { card: def.name });
             }
             replaces.push(replaced(def, &mut rule_changes)?);
+            if !crate::filter::reads_mana_value_of(def) {
+                return Err(TableError::ManaValue { card: def.name });
+            }
             here.push(of.iter().filter(|l| l.zones.contains(Zone::Battlefield)));
             away.push(
                 of.iter()

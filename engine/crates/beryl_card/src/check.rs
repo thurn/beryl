@@ -277,6 +277,9 @@ impl Scope<'_> {
             {
                 return Err(Malformed::Target);
             }
+            if let Err(malformed) = self.filter(&targets[i].filter) {
+                return Err(malformed);
+            }
             i += 1;
         }
         Ok(())
@@ -687,7 +690,7 @@ impl Scope<'_> {
             Filter::Whose(players) | Filter::Owned(players) => self.players(players),
             Filter::Not(filter) => self.filter(filter),
             Filter::All(filters) | Filter::AnyOf(filters) => self.filters(filters),
-            Filter::ManaValueIs(amount) => self.amount(amount),
+            Filter::ManaValueIs(_) => Err(Malformed::ManaValueIs),
             Filter::SameNameAs(objects) => self.objects(objects),
             Filter::Any
             | Filter::Types(_)

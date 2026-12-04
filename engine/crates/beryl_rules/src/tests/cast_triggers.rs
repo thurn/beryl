@@ -275,3 +275,72 @@ fn a_spell_that_cant_be_countered_stays_when_targeted_by_a_counterspell() {
     g.pass_both();
     assert_eq!(g.s.object(creature).zone(), Zone::Battlefield);
 }
+
+/// Only a cast trigger's subject evaluates [`Filter::ManaValueIs`]. Using it in a target,
+/// effect or condition filter is refused both by [`CardDef::check`] and when building a
+/// [`crate::GameTable`], rather than silently comparing mana value against X (usually 0).
+#[test]
+fn mana_value_is_is_refused_outside_cast_trigger_subjects() {
+    use beryl_card::{Condition, Malformed};
+    use beryl_kernel::format::Format;
+    use beryl_kernel::table::{GameTable, TableError};
+
+    static BAD_TARGET: CardDef = CardDef {
+        name: "Test Bad Target",
+        shape: beryl_card::definition::Shape::Single,
+        faces: &[Face {
+            cost: ManaCost::new(1, [0; 6]),
+            types: Types::INSTANT,
+            abilities: &[Ability::spell()
+                .target(&TargetSpec::permanent(Filter::ManaValueIs(&CHARGE)))
+                .effect(&exile(target()))],
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    static BAD_EFFECT: CardDef = CardDef {
+        name: "Test Bad Effect",
+        shape: beryl_card::definition::Shape::Single,
+        faces: &[Face {
+            cost: ManaCost::new(1, [0; 6]),
+            types: Types::INSTANT,
+            abilities: &[Ability::spell().effect(&exile(Objects::All {
+                zone: Zone::Battlefield,
+                filter: Filter::ManaValueIs(&CHARGE),
+            }))],
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    static BAD_CONDITION: CardDef = CardDef {
+        name: "Test Bad Condition",
+        shape: beryl_card::definition::Shape::Single,
+        faces: &[Face {
+            cost: ManaCost::new(1, [0; 6]),
+            types: Types::ARTIFACT,
+            abilities: &[Ability::triggered(&Trigger::ENTERS)
+                .only_if(&Condition::Is(Objects::This, Filter::ManaValueIs(&CHARGE)))
+                .effect(&gain_life(you(), 1))],
+            ..Face::EMPTY
+        }],
+        tokens: &[],
+    };
+    static BAD_CARDS: CardTable =
+        CardTable::new(&[&LAND, &BAD_TARGET, &BAD_EFFECT, &BAD_CONDITION]);
+
+    assert_eq!(CHALICE.check(), Ok(()));
+    for card in [&BAD_TARGET, &BAD_EFFECT, &BAD_CONDITION] {
+        assert_eq!(card.check(), Err(Malformed::ManaValueIs), "{}", card.name);
+        let built = GameTable::new(
+            Format::CONSTRUCTED,
+            &BAD_CARDS,
+            [&[(1, card.name)], &[(1, LAND.name)]],
+        );
+        assert_eq!(
+            built.err(),
+            Some(TableError::ManaValue { card: card.name }),
+            "{}",
+            card.name
+        );
+    }
+}

@@ -136,6 +136,9 @@ pub enum Malformed {
     /// count of the cards exiled with the permanent (those exiled to pay its spell's cost),
     /// which is all the engine reads as a permanent enters.
     EntersWith,
+    /// [`Filter::ManaValueIs`] anywhere outside a cast trigger's subject (`Trigger::casts`):
+    /// only the cast-trigger matcher evaluates its [`Amount`].
+    ManaValueIs,
 }
 
 impl Malformed {
@@ -255,6 +258,9 @@ impl Malformed {
             }
             Malformed::Everywhere => {
                 "`Objects::Everywhere` works only as what a static ability's `LayerSpec` affects, with no condition and with modifications that change only types, subtypes or colors, or grant escape: elsewhere, use `Objects::All` with a zone"
+            }
+            Malformed::ManaValueIs => {
+                "`Filter::ManaValueIs` works only as the subject filter of a cast trigger (`Trigger::casts`): elsewhere, use `Filter::ManaValueAtMost` or `Filter::ManaValueAtMostX`, or escalate the card in `data/card-escalations.json`"
             }
         }
     }

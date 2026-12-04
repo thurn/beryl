@@ -311,6 +311,9 @@ impl ReplayFile {
             TableError::ManaChange { card } => SessionError::Deck {
                 reason: Msg::error_deck_mana_change(card),
             },
+            TableError::ManaValue { card } => SessionError::Deck {
+                reason: Msg::error_deck_mana_value(card),
+            },
         })?;
         let profile = with_stops(
             beryl_engine::Profile::SMART,

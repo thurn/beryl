@@ -477,6 +477,82 @@ pub(crate) fn reads_players_of(def: &CardDef) -> bool {
     read
 }
 
+/// How many [`Filter::ManaValueIs`] terms appear directly in `filter`'s boolean structure,
+/// without descending into an amount or object expression inside it.
+fn direct_mana_value_is(filter: &Filter) -> usize {
+    match filter {
+        Filter::ManaValueIs(_) => 1,
+        Filter::Not(inner) => direct_mana_value_is(inner),
+        Filter::All(filters) | Filter::AnyOf(filters) => {
+            filters.iter().map(direct_mana_value_is).sum()
+        }
+        Filter::Any
+        | Filter::Types(_)
+        | Filter::Supertypes(_)
+        | Filter::SubtypeWord(_)
+        | Filter::ColorWords(_)
+        | Filter::Colorless
+        | Filter::Colored
+        | Filter::Whose(_)
+        | Filter::Owned(_)
+        | Filter::Tapped
+        | Filter::Attacking
+        | Filter::Unblocked
+        | Filter::AttackedThisTurn
+        | Filter::WithCounter(_)
+        | Filter::Token
+        | Filter::HasChosenName
+        | Filter::Named(_)
+        | Filter::SameNameAs(_)
+        | Filter::ManaValueAtMost(_)
+        | Filter::ManaCostIs(_)
+        | Filter::PowerAtMost(_)
+        | Filter::ManaValueAtMostX
+        | Filter::Keywords(_)
+        | Filter::ManaValueAtMostPower
+        | Filter::InZone(_) => 0,
+    }
+}
+
+/// Whether every [`Filter::ManaValueIs`] on `def` appears as a single direct term of a cast
+/// trigger's subject filter. Only the cast-trigger matcher evaluates its amount; everywhere
+/// else [`Evaluate::matches_x`] would silently compare against `x` (usually 0).
+pub(crate) fn reads_mana_value_of(def: &CardDef) -> bool {
+    let mut total = 0usize;
+    def.filters(&mut |filter| {
+        if matches!(filter, Filter::ManaValueIs(_)) {
+            total += 1;
+        }
+    });
+    if total == 0 {
+        return true;
+    }
+    let mut allowed = 0usize;
+    for face in def.faces {
+        for ability in face.abilities.iter().chain(face.grants) {
+            let Some(trigger) = ability.trigger() else {
+                continue;
+            };
+            if !matches!(
+                trigger.event,
+                beryl_card::TriggerEvent::Casts | beryl_card::TriggerEvent::CastsFrom(_)
+            ) {
+                continue;
+            }
+            if let beryl_card::Subject::A(filter) | beryl_card::Subject::Another(filter) =
+                trigger.subject
+            {
+                let count = direct_mana_value_is(&filter);
+                if count > 1 {
+                    return false;
+                }
+                allowed += count;
+            }
+        }
+    }
+    allowed == total
+}
+
 /// [`Players::EachOpponent`]: whether `player` is one of `you`'s opponents ([CR 102.2]): "In a
 /// two-player game, a player's opponent is the other player."
 ///
