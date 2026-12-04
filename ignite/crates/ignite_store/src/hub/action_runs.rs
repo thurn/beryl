@@ -188,7 +188,8 @@ pub fn estimate(conn: &Connection, action: &str) -> Result<Vec<(String, f64)>> {
     }))
 }
 
-/// The newest run of `action` that has finished.
+/// The newest run of `action` that ran its command to an end. A skipped run, which ran
+/// nothing, says nothing about whether the action works, so it is passed over.
 pub fn latest_finished(conn: &Connection, action: &str) -> Result<Option<ActionRun>> {
     conn.query_row(
         &format!(
@@ -209,7 +210,7 @@ pub fn unreported(conn: &Connection, now: Timestamp) -> Result<Vec<ActionRun>> {
     expire(conn, now)?;
     let mut statement = conn.prepare(&format!(
         "SELECT {COLUMNS} FROM action_runs WHERE reported = 0 \
-         AND state IN ('succeeded', 'failed') ORDER BY id"
+         AND state IN ('succeeded', 'failed', 'skipped') ORDER BY id"
     ))?;
     let runs = statement
         .query_map([], read)?

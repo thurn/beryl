@@ -80,8 +80,8 @@ impl Launcher for GateLauncher {
     }
 }
 
-/// A remote whose `staging` and `master` hold `script.sh`, a clone of it, and a runner for the
-/// actions in `actions` (`[[actions.run]]` tables).
+/// A remote whose `staging` and `master` hold `script.sh` and an `ignite.toml` with the actions
+/// in `actions` (`[[actions.run]]` tables), a clone of it, and a runner for those actions.
 struct Rig {
     root: PathBuf,
     seed: PathBuf,
@@ -129,6 +129,9 @@ limit_minutes = {limit_minutes}
             &seed,
             &["remote", "add", "origin", remote.to_str().unwrap()],
         );
+        // The commits the runs check out list the same actions, as they do once the branch an
+        // action runs at has caught up with the change that added it.
+        fs::write(seed.join("ignite.toml"), actions).unwrap();
         let config = Config::parse(
             "ignite.toml",
             &format!(
@@ -451,4 +454,29 @@ fn an_action_this_machine_does_not_list_fails_without_running() {
     assert_eq!(reports[0].state, RunState::Failed);
     assert!(!rig.runner.tree("toaster").exists());
     assert!(!rig.runner.dir.join("app").exists());
+}
+
+/// An action declared with `ref = "master"` on the integration branch runs `master`'s code,
+/// which may predate the action. Its run is skipped, so that it files no failure ticket, until
+/// `master` lists the action with the same command.
+#[test]
+fn an_action_the_checked_out_commit_does_not_list_is_skipped_without_running() {
+    let rig = Rig::new("touch ran\n", 60.0);
+    fs::write(rig.seed.join("ignite.toml"), "").unwrap();
+    rig.commit("staging", "touch ran\n");
+    let reports = rig.run(1, "app");
+    let last = reports.last().unwrap();
+    assert_eq!(last.state, RunState::Skipped, "{reports:?}");
+    assert!(last.commit.is_some());
+    let message = last.message.clone().unwrap();
+    assert!(message.contains("does not list this action"), "{message}");
+    assert!(!rig.runner.tree("app").join("ran").exists());
+
+    let changed = "[[actions.run]]\nid = \"app\"\ncommand = [\"sh\", \"other.sh\"]\n";
+    fs::write(rig.seed.join("ignite.toml"), changed).unwrap();
+    rig.commit("staging", "touch ran\n");
+    let reports = rig.run(2, "app");
+    let last = reports.last().unwrap();
+    assert_eq!(last.state, RunState::Skipped, "{reports:?}");
+    assert!(!rig.runner.tree("app").join("ran").exists());
 }

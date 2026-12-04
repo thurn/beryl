@@ -78,6 +78,7 @@ fn last_run(run: &ActionRun, now: Timestamp) -> String {
         RunState::Running => (Tone::Blue, "Running"),
         RunState::Succeeded => (Tone::Green, "Succeeded"),
         RunState::Failed => (Tone::Red, "Failed"),
+        RunState::Skipped => (Tone::Neutral, "Skipped"),
     };
     let commit = run.commit.as_ref().map_or_else(String::new, |commit| {
         let text = commit.to_string();

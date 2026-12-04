@@ -4,7 +4,9 @@
 //! this machine's own `ignite.toml`, fetches the newest commit of the branch the action's `ref`
 //! names (the integration branch unless it says `master`), checks it out in a worktree the
 //! daemon keeps for that action (`actions/<id>/tree` in its home folder) and runs the action's
-//! command there. That worktree is not a build tree: no ticket leases it, and its build
+//! command there, unless that commit's own `ignite.toml` does not list the action with the same
+//! command, in which case the run is reported as skipped (see `ActionRunner::not_listed`).
+//! That worktree is not a build tree: no ticket leases it, and its build
 //! directories survive from one run to the next, so a later run's build is incremental. Each
 //! action has a worktree of its own, so two actions at different commits never share files.
 //!
@@ -216,6 +218,12 @@ impl ActionRunner {
                 );
             }
         };
+        if let Some(message) = self.not_listed(action, &branch, &commit) {
+            return ActionProgress {
+                commit: Some(commit),
+                ..finished(run, RunState::Skipped, message, String::new())
+            };
+        }
         let step = match action.class {
             ActionClass::Default => first.clone(),
             ActionClass::Batch => WAITING_STEP.to_owned(),
@@ -249,6 +257,33 @@ impl ActionRunner {
             ActionClass::Batch => self.batch(action, env, &first, &mut steps, &mut output),
         };
         finished(run, state, message, output.text())
+    }
+
+    /// Why `action` is not run at `commit`, or `None` when it is.
+    ///
+    /// This machine takes the action from the `ignite.toml` of its main checkout, which follows
+    /// the integration branch, but an action with `ref = "master"` runs at the newest `master`,
+    /// which can be hours behind. An action added or changed on the integration branch then
+    /// runs code that predates it: in the first nightly runs, `master` had no such command at
+    /// all, or only an earlier stub of it, and each run failed and filed a ticket that the
+    /// change already on the integration branch had fixed. So the command runs only when the
+    /// checked-out commit's own `ignite.toml` lists the action with the same command; otherwise
+    /// the run is reported as skipped, which files nothing, until that branch catches up.
+    fn not_listed(&self, action: &Action, branch: &str, commit: &Commit) -> Option<String> {
+        let text =
+            fs::read_to_string(self.tree(&action.id).join("ignite.toml")).unwrap_or_default();
+        let listed = ignite_core::actions::command_in(&text, &action.id);
+        if listed.as_ref() == Some(&action.command) {
+            return None;
+        }
+        let short = commit.to_string();
+        let short = &short[..short.len().min(9)];
+        Some(match listed {
+            None => format!("not run: {branch} at {short} does not list this action yet"),
+            Some(_) => {
+                format!("not run: {branch} at {short} lists another command for this action")
+            }
+        })
     }
 
     /// Fetches `branch` and checks out its newest commit in `action`'s worktree.

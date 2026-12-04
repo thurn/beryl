@@ -256,6 +256,11 @@ a.c-crumb:hover,
   background: var(--tone-red);
 }
 
+/* Ended without running: the branch it runs at does not list the action yet. */
+.c-actions-bar-skipped > span {
+  background: var(--tone-muted);
+}
+
 /* No estimate yet: a band that sweeps across the track. */
 .c-actions-bar-waiting > span {
   width: 30%;

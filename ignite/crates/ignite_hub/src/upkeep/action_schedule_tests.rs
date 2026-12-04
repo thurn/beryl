@@ -194,3 +194,31 @@ fn a_run_nobody_takes_counts_as_a_failure() {
         .unwrap();
     assert!(ticket.body.contains("m1 did not start the run"));
 }
+
+/// A run that the daemon skipped, because the commit it checked out does not list the action
+/// yet, files no ticket, and does not count as the success that would close an open one.
+#[test]
+fn a_skipped_scheduled_run_files_nothing_and_keeps_a_ticket_open() {
+    let mut conn = hub::open_in_memory().unwrap();
+    let t0 = start().now();
+    let mut upkeep = upkeep(vec![action("nightly", Some(60), None)]);
+    let first = pass(&mut upkeep, &mut conn, t0);
+    end(&conn, first[0], RunState::Skipped, t0.plus_seconds(10.0));
+    let report = upkeep.pass(&mut conn, t0.plus_seconds(20.0)).unwrap();
+    assert!(report.tickets_filed.is_empty(), "{report:?}");
+    // A real failure an hour later files a ticket; a skipped run after it leaves it open.
+    let hour = t0.plus_seconds(3_600.0);
+    let second = pass(&mut upkeep, &mut conn, hour);
+    end(&conn, second[0], RunState::Failed, hour.plus_seconds(10.0));
+    let report = upkeep.pass(&mut conn, hour.plus_seconds(20.0)).unwrap();
+    assert_eq!(report.tickets_filed.len(), 1, "{report:?}");
+    let id = report.tickets_filed[0].clone();
+    let two = t0.plus_seconds(2.0 * 3_600.0);
+    let third = pass(&mut upkeep, &mut conn, two);
+    end(&conn, third[0], RunState::Skipped, two.plus_seconds(10.0));
+    let report = upkeep.pass(&mut conn, two.plus_seconds(3_700.0)).unwrap();
+    assert!(report.tickets_filed.is_empty(), "{report:?}");
+    assert!(report.tickets_closed.is_empty(), "{report:?}");
+    let ticket = tickets::load(&conn, &id).unwrap().unwrap();
+    assert_eq!(ticket.status, Status::Open);
+}

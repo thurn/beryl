@@ -13,6 +13,14 @@
 //! open each later failure of the action adds a comment to it instead of filing another (see
 //! `filing`). Upkeep closes the ticket by itself once a later run of the action has succeeded
 //! and no run has failed for an hour ([`verdict`], called from `clearing_kinds`).
+//!
+//! The ticket's alert was right in its first weeks, but nobody could act on it: every action
+//! ran with `ref = "master"`, and the actions, or the commands they ran, had been added on the
+//! integration branch, which `master` trails by hours. Each run executed `master`'s older code,
+//! failed, and filed a ticket that the worker closed with nothing to do because the fix was
+//! already on its way. The daemon now reports such a run as skipped instead of running it
+//! (`RunState::Skipped`, decided in the daemon's `ActionRunner::not_listed`), and a skipped run
+//! files nothing here, so a ticket means the action failed at code that lists it.
 
 use rusqlite::Connection;
 
@@ -70,7 +78,8 @@ pub fn request_due(
 
 /// Looks at every finished run that upkeep has not yet looked at, and files or adds to the
 /// action's failure ticket for each scheduled run that failed. A run that a person requested,
-/// or that succeeded, files nothing. Each run is looked at once.
+/// that succeeded, or that was skipped because its commit does not list the action yet, files
+/// nothing. Each run is looked at once.
 pub fn report_failures(
     conn: &mut Connection,
     actions: &Actions,

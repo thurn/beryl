@@ -4080,6 +4080,11 @@ It never requests a run while that action's last run is still open.
   action's ID, `IGNITE_ACTION_COMMIT` to the full commit and `IGNITE_ACTION_REF`
   to the branch's name. Runs of different actions go on at once, each in its own
   worktree; the daemon refuses a second run of an action that is running.
+- The daemon runs the command only when the checked-out commit's own
+  `ignite.toml` lists the action with the same command. Otherwise the code at
+  that commit predates the action, as when an action with `ref = "master"` was
+  added on `staging` and `master` has not caught up, so the run ends as
+  "Skipped" with the reason and files no ticket.
 - A `batch` action's run reads "Waiting for cores" until the scheduler grants
   them, and its command gets `IGNITE_CORES` like any `ignite run` command.
 - When the command has run for `limit_minutes` (60 unless set), the daemon ends

@@ -144,6 +144,28 @@ pub fn minute_of_day(at: &str) -> Option<u32> {
     Some(part(hour, 23)? * 60 + part(minute, 59)?)
 }
 
+/// The command that the `ignite.toml` text `text` lists for the action with ID `id`, or `None`
+/// when it lists no such action or is not valid TOML.
+///
+/// The daemon reads this from the tree it checked out for a run, which may be an older commit
+/// than the `ignite.toml` it took the action from (an action with `ref = "master"` runs the
+/// newest `master` while the action itself may exist only on `staging`). It reads only
+/// `actions.run[].id` and `command`, so that an older file whose other sections no longer
+/// parse as a [`crate::config::Config`] still answers.
+pub fn command_in(text: &str, id: &str) -> Option<Vec<String>> {
+    let table: toml::Table = text.parse().ok()?;
+    let runs = table.get("actions")?.get("run")?.as_array()?;
+    let action = runs
+        .iter()
+        .find(|run| run.get("id").and_then(toml::Value::as_str) == Some(id))?;
+    action
+        .get("command")?
+        .as_array()?
+        .iter()
+        .map(|arg| arg.as_str().map(str::to_owned))
+        .collect()
+}
+
 fn default_limit_minutes() -> f64 {
     60.0
 }
@@ -221,6 +243,11 @@ pub enum RunState {
     Running,
     Succeeded,
     Failed,
+    /// Ended without running the command, because the commit the action's tree was checked
+    /// out at does not list the action with the same command in its `ignite.toml` (see
+    /// [`command_in`]). That commit's code predates the action, so a failure there would say
+    /// nothing about the action. It is no failure and files no ticket.
+    Skipped,
 }
 
 impl RunState {
@@ -230,6 +257,7 @@ impl RunState {
             RunState::Running => "running",
             RunState::Succeeded => "succeeded",
             RunState::Failed => "failed",
+            RunState::Skipped => "skipped",
         }
     }
 
@@ -239,6 +267,7 @@ impl RunState {
             RunState::Running,
             RunState::Succeeded,
             RunState::Failed,
+            RunState::Skipped,
         ]
         .into_iter()
         .find(|state| state.as_str() == text)
@@ -246,7 +275,10 @@ impl RunState {
 
     /// Whether the run has ended.
     pub fn finished(self) -> bool {
-        matches!(self, RunState::Succeeded | RunState::Failed)
+        matches!(
+            self,
+            RunState::Succeeded | RunState::Failed | RunState::Skipped
+        )
     }
 }
 
@@ -422,5 +454,24 @@ mod tests {
         assert_eq!(set.run[0].reference, ActionRef::Master);
         assert_eq!(set.run[0].class, ActionClass::Batch);
         assert_eq!(set.run[0].at.as_deref(), Some("02:00"));
+    }
+
+    #[test]
+    fn command_in_reads_one_action_of_an_older_file() {
+        let text =
+            "[hub]\nretired_key = 1\n\n[[actions.run]]\nid = \"a\"\ncommand = [\"x\", \"y\"]\n";
+        assert_eq!(
+            command_in(text, "a"),
+            Some(vec!["x".to_owned(), "y".to_owned()])
+        );
+        assert_eq!(command_in(text, "b"), None);
+        assert_eq!(command_in("[hub]\n", "a"), None);
+        assert_eq!(command_in("not toml [", "a"), None);
+    }
+
+    #[test]
+    fn skipped_is_finished_and_round_trips() {
+        assert!(RunState::Skipped.finished());
+        assert_eq!(RunState::parse("skipped"), Some(RunState::Skipped));
     }
 }

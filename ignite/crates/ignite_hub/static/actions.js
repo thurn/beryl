@@ -130,10 +130,12 @@
             const ago = run.finished_at
                 ? `${minutes((at - Date.parse(run.finished_at)) / 1000)} ago`
                 : "";
-            title = `${esc(button.label)} · ${ok ? "Done" : "Failed"}`;
+            const skipped = run.state === "skipped";
+            title = `${esc(button.label)} · ${ok ? "Done" : skipped ? "Skipped" : "Failed"}`;
             const log = `<a href="${esc(root())}api/actions/runs/${run.id}/log" target="_blank" rel="noopener">Log</a>`;
             meta = [took, ago].filter(Boolean).map(esc).join(" · ") + commit + ` · ${log}`;
-            bar = `<div class="c-actions-bar ${ok ? "c-actions-bar-done" : "c-actions-bar-failed"}"><span style="width:100%"></span></div>`;
+            const tone = ok ? "c-actions-bar-done" : skipped ? "c-actions-bar-skipped" : "c-actions-bar-failed";
+            bar = `<div class="c-actions-bar ${tone}"><span style="width:100%"></span></div>`;
             if (!ok && run.message) {
                 meta = `<span class="c-actions-error">${esc(run.message)}</span><br>${meta}`;
             }

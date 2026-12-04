@@ -85,3 +85,31 @@ fn the_private_fleet_page_lists_each_scheduled_action() {
     // The public listener does not list them.
     assert!(!fleet(&conn, &actions, false).contains("Scheduled commands"));
 }
+
+#[test]
+fn a_skipped_last_run_reads_skipped_with_its_reason() {
+    let conn = seeded();
+    conn.execute_batch(
+        "INSERT INTO action_runs (action, machine, requested_by, requested_at, state, delivered_at,
+                                  updated_at, commit_sha, finished_at, message, reported) VALUES
+           ('nightly', 'jarvis', 'ignite-schedule', '2026-11-17T02:00:00.000Z', 'skipped',
+            '2026-11-17T02:00:05.000Z', '2026-11-17T02:00:06.000Z',
+            '0123456789abcdef0123456789abcdef01234567', '2026-11-17T02:00:06.000Z',
+            'not run: master at 012345678 does not list this action yet', 1);",
+    )
+    .unwrap();
+    let actions = Actions {
+        heading: "Actions".to_owned(),
+        run: vec![action("nightly", None, Some("02:00"))],
+    };
+    let page = fleet(&conn, &actions, true);
+    let section = &page[page.find("Scheduled commands").unwrap()..];
+    let nightly = &section[section.find("nightly").unwrap()..];
+    let nightly = &nightly[..nightly.find("</li>").unwrap()];
+    assert!(nightly.contains("Skipped"), "{nightly}");
+    assert!(
+        nightly.contains("does not list this action yet"),
+        "{nightly}"
+    );
+    assert!(!nightly.contains("Failed"), "{nightly}");
+}
