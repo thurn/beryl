@@ -76,6 +76,7 @@ impl Client {
         let (layout_nodes, text_runs) = self.layer.take_work();
         builder.layout_work(layout_nodes, text_runs);
         builder.placement_work(self.show.table().take_placed(), self.show.take_compiled());
+        builder.focus_work(self.features.navigation.take_probes());
         // The bug report is drawn whether or not the table has settled (`bug`).
         let settled = self.show.settled();
         self.features.layer_open = reporting || settled || seen_cards;

@@ -121,6 +121,7 @@ fn measure(name: &str) -> Option<Value> {
             "text_runs": work.text_runs,
             "placed": work.placed,
             "steps": work.steps,
+            "focus_probes": work.focus_probes,
             "draw_calls": load.draw_calls,
             "instances": load.instances,
             "upload_bytes": load.upload_bytes,

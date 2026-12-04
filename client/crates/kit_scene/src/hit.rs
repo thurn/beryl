@@ -134,21 +134,32 @@ pub fn uncovered_in(frame: &Frame, index: u32, scratch: &mut Scratch) -> Option<
         overlapping,
         free,
         open,
+        probes: scratch_probes,
     } = scratch;
     everything_into(frame, near);
     grid.build(frame, index, near, Shear::NONE, overlapping);
-    grid.free_cells(frame, index, true, free);
+    *scratch_probes += grid.free_cells(frame, index, true, free);
     grid.search(free, Size::default(), false, open)
 }
 
 /// The buffers `uncovered_in` measures an element in, kept between calls.
 #[derive(Default)]
 pub struct Scratch {
+    /// The points tested for a press since `take_probes`, the work of measuring elements.
+    probes: u64,
     grid: Grid,
     near: Vec<u32>,
     overlapping: Vec<(u32, bool)>,
     free: Vec<bool>,
     open: Vec<bool>,
+}
+
+impl Scratch {
+    /// The points tested for a press by `uncovered_in` since the last call, which is counted
+    /// as the work of the frame the listing was made for.
+    pub fn take_probes(&mut self) -> u64 {
+        std::mem::take(&mut self.probes)
+    }
 }
 
 /// The largest rectangle, by area, at least `min` large, inside element `index` where a press
@@ -695,13 +706,17 @@ impl Grid {
     /// Whether each cell is free, row by row. With `whole`, a press at the cell's centre and
     /// just inside each of its corners must reach the element; otherwise only at its centre.
     /// Written into `free` in place of what it held.
-    fn free_cells(&self, frame: &Frame, index: u32, whole: bool, free: &mut Vec<bool>) {
+    ///
+    /// Returns how many points it tested for a press, which is what the work costs.
+    fn free_cells(&self, frame: &Frame, index: u32, whole: bool, free: &mut Vec<bool>) -> u64 {
+        let mut probes = 0;
         free.clear();
         free.reserve((self.xs.len() - 1) * (self.ys.len() - 1));
         for ys in self.ys.windows(2) {
             for xs in self.xs.windows(2) {
                 let center = Vec2::new(f32::midpoint(xs[0], xs[1]), f32::midpoint(ys[0], ys[1]));
                 if !whole {
+                    probes += 1;
                     free.push(self.reaches(frame, index, center));
                     continue;
                 }
@@ -717,12 +732,16 @@ impl Grid {
                     Vec2::new(right, bottom),
                     Vec2::new(left, bottom),
                 ];
-                free.push(
-                    points
-                        .into_iter()
-                        .all(|point| self.reaches(frame, index, point)),
-                );
+                // A cell stops being tested at its first point a press does not reach.
+                let mut tested = 0;
+                let reached = points.into_iter().all(|point| {
+                    tested += 1;
+                    self.reaches(frame, index, point)
+                });
+                probes += tested;
+                free.push(reached);
             }
         }
+        probes
     }
 }

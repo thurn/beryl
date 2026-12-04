@@ -357,6 +357,12 @@ impl<'a> FrameBuilder<'a> {
         self.frame.work.steps += steps;
     }
 
+    /// Records the points tested for a press while the focus listing measured the controls
+    /// and table objects since the last frame.
+    pub fn focus_work(&mut self, probes: u32) {
+        self.frame.work.focus_probes += probes;
+    }
+
     /// Adds a clip rectangle in physical pixels and returns its entry, for `Draw::with_clip`.
     /// Returns `None` once all 15 entries are taken, and sets `Frame::clips_full`, which the
     /// checks report as a fault.

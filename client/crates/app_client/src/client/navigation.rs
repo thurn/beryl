@@ -110,6 +110,11 @@ impl Navigation {
         std::mem::replace(&mut self.shown, false)
     }
 
+    /// The points tested for a press by listings since the last call, as a work count.
+    pub(super) fn take_probes(&mut self) -> u32 {
+        u32::try_from(self.listing.take_probes()).unwrap_or(u32::MAX)
+    }
+
     /// The targets of `frame` in `scope`, listed once a frame, with the table's objects
     /// grouped and merged as `scene` says (`TableScene::focus_target`).
     fn targets(&mut self, frame: &Frame, scope: Scope, scene: &TableScene) -> &[Target] {

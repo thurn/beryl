@@ -366,7 +366,8 @@ pub fn rank(name: &str) -> Option<[usize; RANKED]> {
 /// only draw a thousand stack records, though it cost more. The weights are a fit of every
 /// frame's Callgrind count to its counters over the gated boards, rounded. A layout node and a
 /// text run always come together in `handle`, so the fit cannot tell them apart and they share
-/// its weight.
+/// its weight. A focus listing's tests for a press, which cost 1,500 to 1,950 instructions each in
+/// the frames that list, are counted apart from the rest.
 fn total(work: Work) -> u64 {
     [
         (work.elements, 200),
@@ -376,6 +377,7 @@ fn total(work: Work) -> u64 {
         (work.text_runs, 30_000),
         (work.placed, 700),
         (work.steps, 10_000),
+        (work.focus_probes, 1_800),
     ]
     .into_iter()
     .map(|(count, weight)| u64::from(count) * weight)

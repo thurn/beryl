@@ -103,6 +103,13 @@ pub struct Listing {
     shared: Vec<Option<u64>>,
 }
 
+impl Listing {
+    /// The points tested for a press while listing since the last call (`Scratch::take_probes`).
+    pub fn take_probes(&mut self) -> u64 {
+        self.scratch.take_probes()
+    }
+}
+
 /// Every target of `frame` inside `scope`, in tree order. A control that is disabled, or that
 /// something covers wholly, is left out. Inside a sheet or menu that the frame does not draw,
 /// there is nothing to focus. Outside a sheet or menu, the table objects `table` maps are

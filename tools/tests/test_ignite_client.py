@@ -713,7 +713,7 @@ def test_native_audio_manifests_are_inputs_to_the_native_build_checks() -> None:
             assert read.issubset(inputs), name
 
 
-def test_cygnus_counts_client_frames_natively_as_a_sharer_of_the_wsl_profile() -> None:
+def test_cygnus_counts_client_frames_natively_with_its_own_profile() -> None:
     family = cast(dict[str, list[str]], manifest()["family"]["client-frame-counts"])
     assert "linux" in family["platforms"] and "linux" in family["defer_platforms"]
     machines = cast(
@@ -728,8 +728,6 @@ def test_cygnus_counts_client_frames_natively_as_a_sharer_of_the_wsl_profile() -
             "instructions"
         ],
     )
-    assert set(profiles["m-1d943bdd"]["sharers"]["m-7502c9a2"]) == {
-        "libc6",
-        "valgrind",
-        "gcc-13",
-    }
+    own = profiles["m-7502c9a2"]
+    assert own["runtime"]["backend"] == "native"
+    assert "sharers" not in profiles["m-1d943bdd"]

@@ -50,4 +50,8 @@ pub struct Work {
     /// was given or compiled again. A step costs work even where it places nothing and writes
     /// no segment, such as an arrow that opens.
     pub steps: u32,
+    /// Points tested for a press while the focus listing measured which part of each control
+    /// and table object a press reaches, in `handle`. A listing is made once for each scope
+    /// the navigation keys move in, and costs a test for every cell of every element.
+    pub focus_probes: u32,
 }
