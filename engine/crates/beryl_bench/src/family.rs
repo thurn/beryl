@@ -564,14 +564,10 @@ fn match_control_choice<L: Layout>(
     if s.has_mana_changes() && matches!(s.pending(), beryl_engine::state::Pending::Casting(_)) {
         return None;
     }
-    // A payment in progress through an outlet (a mana ability that taps other permanents) on
-    // a permanent whose stand-in in the control has no such ability: the control has no outlet
-    // to finish the payment with.
-    if let Some((slot, ability)) = outlet_in_progress(s)
-        && !sc
-            .abilities(&w.control_table, slot)
-            .any(|(other, _)| other == ability)
-    {
+    // A payment in progress through an outlet (a mana ability that taps other permanents): the
+    // control's stand-ins change which permanents the outlet could take, so the control may
+    // have no outlet to finish the payment with.
+    if outlet_in_progress(s).is_some() {
         return None;
     }
     // An in-progress cast or activation targeting a permanent whose types changed in the
