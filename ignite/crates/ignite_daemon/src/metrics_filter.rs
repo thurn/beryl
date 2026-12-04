@@ -17,7 +17,7 @@ pub(super) fn hub_keeps(kind: Option<&str>, on_hub_machine: bool) -> bool {
 
 /// The host name of the hub's machine as an export names hosts: the first label of the host in
 /// the hub's address, in lower case (`https://alpha.example.ts.net:8443` gives `alpha`).
-pub(super) fn hub_host(url: &str) -> Option<String> {
+pub(crate) fn hub_host(url: &str) -> Option<String> {
     let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
     let host = rest.split(['/', ':']).next()?;
     let label = host.split('.').next()?;

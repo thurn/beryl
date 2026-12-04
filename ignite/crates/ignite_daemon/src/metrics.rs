@@ -41,7 +41,8 @@ use crate::server::Context;
 
 #[path = "metrics_filter.rs"]
 mod filter;
-use filter::{hub_host, hub_keeps};
+pub(crate) use filter::hub_host;
+use filter::hub_keeps;
 
 /// The most bytes of export lines one `POST /metrics/import` carries. The hub reads bodies up
 /// to 100 MB, and the client gives a request 30 seconds; a few megabytes stay far inside both.

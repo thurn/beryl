@@ -29,6 +29,7 @@ mod host;
 pub mod listener;
 mod loops;
 mod mirror;
+mod power;
 mod running;
 mod scanning;
 mod tip_round;
@@ -717,7 +718,24 @@ impl Verb for DoctorVerb {
                 .ok()
                 .map(fseventsd::finding),
         );
+        findings.extend(Self::power_finding(ctx));
         report(&findings)
+    }
+}
+
+impl DoctorVerb {
+    /// The sleep warning, on the macOS machine that serves the hub only.
+    fn power_finding(ctx: &Context) -> Option<Finding> {
+        if !cfg!(target_os = "macos") {
+            return None;
+        }
+        let hub = crate::metrics::hub_host(&ctx.config.hub.url)?;
+        if hub != NativeHost.hostname() {
+            return None;
+        }
+        let batt = command_output("pmset", &["-g", "batt"])?;
+        let custom = command_output("pmset", &["-g", "custom"])?;
+        Some(power::finding(&power::parse(&batt, &custom)))
     }
 }
 

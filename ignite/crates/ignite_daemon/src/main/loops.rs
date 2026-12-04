@@ -598,6 +598,7 @@ pub fn serve_hub_at(
     bind_for: Duration,
 ) -> Result<()> {
     std::fs::create_dir_all(dir)?;
+    hold_awake();
     let config = super::read_config(repo)?;
     let database = dir.join("hub.db");
     let store = |e: ignite_store::StoreError| Error::Io(e.to_string());
@@ -679,6 +680,27 @@ pub fn serve_hub_at(
         });
     crash::spawn_loop("ignite-hub-upkeep", move || upkeep.run(conn, &SystemClock));
     Ok(())
+}
+
+/// On macOS, keeps the system from sleeping for as long as this process serves the hub, by
+/// running `caffeinate -s -w <pid>`, which holds a `PreventSystemSleep` assertion until the
+/// process ends. On the charger this keeps the Mac awake with its lid closed; on battery macOS
+/// sleeps it anyway, which `ignite doctor` warns about. A failure to start it is logged and the
+/// hub still serves.
+fn hold_awake() {
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    let pid = std::process::id().to_string();
+    if let Err(error) = std::process::Command::new("caffeinate")
+        .args(["-s", "-w", &pid])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    {
+        eprintln!("ignite hub: cannot keep the machine awake: {error}");
+    }
 }
 
 /// The file `[hub] wordmark` names, read from the repository. A file that cannot be read is
