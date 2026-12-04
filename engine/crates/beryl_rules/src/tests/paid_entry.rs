@@ -241,8 +241,13 @@ fn a_played_land_sacrifices_two_lands_to_enter() {
     assert_eq!(g.s.object(vale).zone(), Zone::Hand, "not yet entered");
     let d = g.current();
     assert_eq!(
-        (d.kind, d.prompt.purpose, d.len()),
-        (DecisionKind::ChooseObject, Purpose::Choose, 2)
+        (d.kind, d.prompt.purpose, d.prompt.part, d.len()),
+        (
+            DecisionKind::ChooseObject,
+            Purpose::Sacrifice,
+            Part::Pick,
+            2
+        )
     );
     g.pick_object(lands[1]);
     for land in lands {

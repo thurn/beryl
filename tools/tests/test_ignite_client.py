@@ -71,6 +71,14 @@ def test_the_programs_that_reread_their_grant_ask_for_one_that_grows() -> None:
     }
 
 
+def test_profile_changes_require_the_interface_and_native_tests_in_the_gate() -> None:
+    families = manifest()["family"]
+    for name in ("client-interface", "client-test"):
+        family = families[name]
+        assert family["always"] is True
+        assert family["always_when"] == ["data/client/profiles/*.json"]
+
+
 def test_the_validations_use_the_shared_build_and_source_checks_run_anywhere() -> None:
     loaded = manifest()
     families = loaded["family"]

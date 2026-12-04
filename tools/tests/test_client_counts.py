@@ -200,6 +200,13 @@ def test_a_linux_host_needs_neither_a_launcher_nor_a_machine(
     monkeypatch.setattr(counts.vm_host, "NATIVE", True)
     monkeypatch.setattr(counts.shutil, "which", lambda _name: None)
     monkeypatch.setattr(counts.vm_host, "status", lambda _name: None)
+
+    # Model the lock being available without running flock on the test machine.
+    def run_shell(script: str, machine: str, workdir: str) -> int:
+        assert counts.bench.vm_command(script, machine, workdir)[:2] == ["bash", "-c"]
+        return 0
+
+    monkeypatch.setattr(counts.bench, "vm_shell", run_shell)
     monkeypatch.setattr(counts.source, "send_pack", lambda _pack=None: True)
     ran = subprocess.CompletedProcess([], 0, "ok")
     monkeypatch.setattr(counts.source, "run_with_sources", lambda _script: ran)

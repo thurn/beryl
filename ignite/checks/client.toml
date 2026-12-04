@@ -337,6 +337,9 @@ platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]
 needs = ["client", "client-tests"]
 list_needs = ["client-tests"]
+# The native tests also assert which windows the profiles name and replay at those sizes.
+always = true
+always_when = ["data/client/profiles/*.json"]
 # The differential replay and full-pack tests use the inspector runner's growing grant.
 grows = true
 list = "cargo nextest list --locked --cargo-quiet {packages} --message-format json"
@@ -373,7 +376,7 @@ inputs = [
 
 # Every interface test (`just client test`): each recording from each seat in each desktop and phone
 # window, `client-interface:<recording>/<seat>/<window>`, plus the doubled-length locale variant on
-# the narrowest desktop (1440x900) and phone (375x647) windows,
+# the locale's designated desktop (1440x900) and phone (375x647) windows,
 # `client-interface:<recording>/<seat>/<window>/doubled`, with the checks applied at the check times
 # (docs/beryl-3d.md, "Test speed"), held to data/client/test-faults.json. Each check reads the
 # card files its recording plays.
@@ -387,6 +390,10 @@ adapter = "jsonl"
 platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]
 needs = ["python-env", "client"]
+# Adding a window adds a check for every scene. Require the matrix before landing profile
+# changes, since checks at the new size have no history to earn a place in the scored gate.
+always = true
+always_when = ["data/client/profiles/*.json"]
 grows = true
 list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-interface list"
 # The listing comes from what a built program does, which comments cannot change, so a change
