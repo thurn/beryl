@@ -31,6 +31,12 @@ impl Table {
         )
     }
 
+    /// The rectangle on the window that a tray grid's cards are clipped to, if it scrolls.
+    #[must_use]
+    pub fn tray_clip_rect(&self, index: usize) -> Option<Rect> {
+        self.tray.arrangement.grids.get(index)?.view.clip()
+    }
+
     /// Sets the grid's offset. The clipping rectangle stays in place.
     pub fn scroll_tray(&mut self, index: usize, offset: f32) {
         if let Some(grid) = self.tray.arrangement.grids.get_mut(index) {

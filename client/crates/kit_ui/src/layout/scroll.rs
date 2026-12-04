@@ -109,6 +109,78 @@ impl Layer {
         self.set_scroll_offset(id, from + delta)
     }
 
+    /// The innermost element at or around `id` that scrolls, with its viewport: the scroll
+    /// area that holds `id`.
+    #[must_use]
+    pub fn scroll_area(&self, id: ElementId) -> Option<(ElementId, Viewport)> {
+        let mut path = Vec::new();
+        self.path_to(id, &mut path);
+        path.iter()
+            .rev()
+            .find_map(|node| node.viewport().map(|view| (node.id, view)))
+    }
+
+    /// Scrolls each scroll area that holds `id` as little as shows the whole of it, innermost
+    /// first, as the web's `scrollIntoView({ block: "nearest" })` does. An area too small for
+    /// it shows its start. Returns whether any offset changed.
+    pub fn reveal(&mut self, id: ElementId) -> bool {
+        let mut path = Vec::new();
+        self.path_to(id, &mut path);
+        let Some(target) = path.last() else {
+            return false;
+        };
+        // Each node's `rect` is where layout put it, before any scroll: a box inside a scroll
+        // area is at `rect - area.rect` in the area's content.
+        let mut shown = target.rect;
+        let mut offsets = Vec::new();
+        for area in path.iter().rev().skip(1) {
+            let limit = area.most_scroll();
+            if limit == Vec2::ZERO {
+                continue;
+            }
+            let start = Vec2::new(shown.x - area.rect.x, shown.y - area.rect.y);
+            let end = start + Vec2::new(shown.width, shown.height);
+            let size = Vec2::new(area.rect.width, area.rect.height);
+            let nearest = |start: f32, end: f32, size: f32, scroll: f32| {
+                if start < scroll || end - start > size {
+                    start
+                } else if end > scroll + size {
+                    end - size
+                } else {
+                    scroll
+                }
+            };
+            let offset = Vec2::new(
+                nearest(start.x, end.x, size.x, area.scroll.x),
+                nearest(start.y, end.y, size.y, area.scroll.y),
+            )
+            .clamp(Vec2::ZERO, limit);
+            offsets.push((area.id, offset));
+            shown = area.rect;
+        }
+        let mut changed = false;
+        for (area, offset) in offsets {
+            changed |= self.set_scroll_offset(area, offset);
+        }
+        changed
+    }
+
+    /// The nodes from a root down to `id`, if the screen or a float holds it.
+    fn path_to<'a>(&'a self, id: ElementId, path: &mut Vec<&'a Node>) {
+        fn visit<'a>(node: &'a Node, id: ElementId, path: &mut Vec<&'a Node>) -> bool {
+            path.push(node);
+            if node.id == id || node.children.iter().any(|child| visit(child, id, path)) {
+                return true;
+            }
+            path.pop();
+            false
+        }
+        let mut roots = (self.screen.iter()).chain(self.floats.iter().map(|float| &float.node));
+        if !roots.any(|root| visit(root, id, path)) {
+            path.clear();
+        }
+    }
+
     /// Scrolls the screen's element named `name` to the end of its content.
     pub fn scroll_to_end(&mut self, name: &str) {
         fn find<'a>(node: &'a mut Node, name: &str) -> Option<&'a mut Node> {

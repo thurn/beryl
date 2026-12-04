@@ -32,6 +32,11 @@
 //!   Tab, Shift+Tab and Space are to change the phase, until those commands are rows of the
 //!   input table.
 //!
+//! - Scroll up and down (Page Up and Page Down) scroll the scroll area that holds the focus a
+//!   page, or the one under the pointer while no focus is shown; the controller's right stick
+//!   scrolls the same area (`crate::client::scrolling`). Moving the focus to a target near the
+//!   edge of its scroll area scrolls the area so that the target and the next one are in view.
+//!
 //! An action that applies to nothing here leaves its key to the steps after this one.
 
 use app_screens::screens::Screen;
@@ -59,6 +64,10 @@ impl Client {
         let nav = match event {
             DeviceInput::Nav(NavEvent { action, phase }) => {
                 (phase != NavPhase::Up).then_some(action)
+            }
+            DeviceInput::Pad(PadEvent::Scroll(points)) => {
+                self.scroll_stick(points);
+                None
             }
             DeviceInput::Pad(pad) => self.pad_action(pad),
             _ => None,
@@ -221,9 +230,7 @@ impl Client {
                 Some(KeyResponse::Handled)
             }
             Nav::Cancel => self.cancel(),
-            // Scrolling the area that holds the focus is not routed here yet: Page Up and Page
-            // Down scroll the focused scroll area through the flat layer, as before.
-            Nav::ScrollUp | Nav::ScrollDown => None,
+            Nav::ScrollUp | Nav::ScrollDown => handled(self.scroll_page(nav == Nav::ScrollDown)),
         }
     }
 
@@ -237,6 +244,7 @@ impl Client {
             Nav::NextGroup | Nav::PreviousGroup => {
                 self.routes.row_focus = None;
                 self.layer.move_focus(nav == Nav::NextGroup, open);
+                self.reveal_layer_focus();
                 Some(KeyResponse::Handled)
             }
             _ => None,

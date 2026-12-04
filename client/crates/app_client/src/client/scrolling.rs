@@ -19,6 +19,8 @@ use kit_ui::input::{Button, Key, PointerKind, PointerPhase};
 use kit_ui::layout::Layer;
 use kit_ui::scroll::Viewport;
 
+mod reveal;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Target {
     Element(ElementId),
@@ -135,7 +137,9 @@ impl Client {
     }
 
     /// Scrolls the scroll area that holds the focus, or the table row last pressed, by a
-    /// scrolling key. Returns whether it scrolled: an area already at its end that way leaves
+    /// scrolling key. The row last pressed takes the arrows only while the focus highlight is
+    /// hidden: while it shows, the arrows move the focus, and a row scrolls to follow it
+    /// (`reveal_focus`). Returns whether it scrolled: an area already at its end that way leaves
     /// the key to what comes after it, such as a move to the nearest focus target.
     pub(super) fn scroll_key(&mut self, key: Key) -> bool {
         let step = self.data().pointer.scroll.key_step_points;
@@ -148,7 +152,7 @@ impl Client {
                 let row = self
                     .routes
                     .row_focus
-                    .filter(|_| self.layer.focused().is_none() && rows)?;
+                    .filter(|_| self.layer.focused().is_none() && rows && !self.focus_shown())?;
                 let offset = row_viewport(self.show.table(), row)?.key(key, step)?;
                 Some((Target::Row(row), offset))
             });
