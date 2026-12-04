@@ -163,7 +163,7 @@ impl Parts {
                         version,
                         workers: headless_dispatch.view().unwrap_or_default(),
                         cli_apps: headless_dispatch.cli_apps().map(str::to_owned).collect(),
-                        families: current_families(&ctx.repo, &hostname),
+                        families: current_families(&ctx.repo, &ctx.config.repository, &hostname),
                     },
                     || {
                         let (mut sample, mut capacity) =
@@ -268,10 +268,16 @@ fn busy(steps: &crate::steps::Steps) -> Busy {
 
 /// The families the main checkout's `ignite.toml` lists for this machine now, empty for every
 /// family, for the heartbeat to report: the hub otherwise holds the list the machine registered
-/// with, however its `ignite.toml` changed since. `None`, which leaves the hub's list, when the
+/// with, however its `ignite.toml` changed since. The list is read at the commit the hub reads
+/// family declarations from (cached staging tip), so the two agree while `master` lags; the main
+/// checkout is the fallback. `None`, which leaves the hub's list, when the
 /// file cannot be read or parsed (such as halfway through a merge).
-fn current_families(repo: &std::path::Path, hostname: &str) -> Option<Vec<String>> {
-    crate::manifests::machine_families(repo, hostname)
+fn current_families(
+    repo: &std::path::Path,
+    repository: &ignite_core::config::Repository,
+    hostname: &str,
+) -> Option<Vec<String>> {
+    crate::manifests::dispatch_machine_families(repo, repository, hostname)
         .ok()
         .flatten()
         .map(Option::unwrap_or_default)

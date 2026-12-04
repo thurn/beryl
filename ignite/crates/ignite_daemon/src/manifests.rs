@@ -203,6 +203,44 @@ impl Reload {
     }
 }
 
+/// The commit dispatch reads declarations from: the cached staging tip, or the cached master
+/// tip when staging was never fetched.
+fn dispatch_commit(repo: &Path, repository: &Repository) -> Result<Commit, String> {
+    ignite_git::refs::cached_tip(repo, &repository.remote, &repository.staging)
+        .or_else(|error| match error {
+            ignite_core::traits::Error::NotFound(_) => {
+                ignite_git::refs::cached_tip(repo, &repository.remote, &repository.master)
+            }
+            other => Err(other),
+        })
+        .map_err(|error| error.to_string())
+}
+
+/// [`machine_families`] for the `ignite.toml` of the commit [`DispatchManifest::refresh`] reads,
+/// so the heartbeat reports the family list of the commit whose family declarations the hub
+/// publishes. Falls back to the main checkout at `repo` when that commit cannot be read.
+pub fn dispatch_machine_families(
+    repo: &Path,
+    repository: &Repository,
+    hostname: &str,
+) -> Result<Option<Option<Vec<String>>>, String> {
+    let committed = dispatch_commit(repo, repository).and_then(|commit| {
+        let files = ignite_git::committed::text_files(repo, &commit, Path::new("."), "toml")
+            .map_err(|error| error.to_string())?;
+        let (path, text) = files
+            .into_iter()
+            .find(|(path, _)| path.file_name().is_some_and(|name| name == "ignite.toml"))
+            .ok_or("the commit has no ignite.toml")?;
+        let (config, _) = Config::parse_with_unknown(&path.to_string_lossy(), &text)
+            .map_err(|error| error.to_string())?;
+        Ok(config.machine(hostname).and_then(|m| m.families.clone()))
+    });
+    match committed {
+        Ok(families) => Ok(Some(families)),
+        Err(_) => machine_families(repo, hostname),
+    }
+}
+
 /// Publishes the latest reviewed check declarations for dispatch. The hub runs in a separate
 /// process from the daemon that fetches staging, so this reads the locally fetched commit.
 pub struct DispatchManifest {
@@ -214,14 +252,7 @@ pub struct DispatchManifest {
 impl DispatchManifest {
     pub fn refresh(&mut self, conn: &rusqlite::Connection) -> Result<(), String> {
         let config = &self.repository;
-        let commit = ignite_git::refs::cached_tip(&self.repo, &config.remote, &config.staging)
-            .or_else(|error| match error {
-                ignite_core::traits::Error::NotFound(_) => {
-                    ignite_git::refs::cached_tip(&self.repo, &config.remote, &config.master)
-                }
-                other => Err(other),
-            })
-            .map_err(|error| error.to_string())?;
+        let commit = dispatch_commit(&self.repo, config)?;
         if self.published.as_ref() == Some(&commit) {
             return Ok(());
         }

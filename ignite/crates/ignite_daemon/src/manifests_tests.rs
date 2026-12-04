@@ -125,3 +125,49 @@ fn manifests_that_do_not_parse_leave_the_held_ones() {
     assert_eq!(*tree_config.keep.get(), ["first/target"]);
     let _ = std::fs::remove_dir_all(&repo);
 }
+
+fn git(repo: &Path, args: &[&str]) {
+    let out = std::process::Command::new("git")
+        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+        .args(args)
+        .current_dir(repo)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+/// When the cached staging commit lists other families for the machine than the main checkout
+/// does, the heartbeat reports staging's, the commit the hub reads declarations from.
+#[test]
+fn machine_families_come_from_the_staging_commit_not_the_checkout() {
+    let repo = scratch("families");
+    let config = |families: &str| format!("{CONFIG}families = [{families}]\n");
+    git(&repo, &["init", "-q"]);
+    std::fs::write(repo.join("ignite.toml"), config("\"native-app\"")).unwrap();
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "-q", "-m", "staging"]);
+    git(
+        &repo,
+        &["update-ref", "refs/remotes/origin/staging", "HEAD"],
+    );
+    // The checkout (master) is behind: it lacks the family.
+    std::fs::write(repo.join("ignite.toml"), config("")).unwrap();
+    let parsed = Config::parse("ignite.toml", CONFIG).unwrap();
+
+    assert_eq!(machine_families(&repo, "local"), Ok(Some(Some(Vec::new()))));
+    assert_eq!(
+        dispatch_machine_families(&repo, &parsed.repository, "local"),
+        Ok(Some(Some(vec!["native-app".to_owned()])))
+    );
+    // With no cached tip at all, the checkout answers.
+    git(&repo, &["update-ref", "-d", "refs/remotes/origin/staging"]);
+    assert_eq!(
+        dispatch_machine_families(&repo, &parsed.repository, "local"),
+        Ok(Some(Some(Vec::new())))
+    );
+    let _ = std::fs::remove_dir_all(&repo);
+}
