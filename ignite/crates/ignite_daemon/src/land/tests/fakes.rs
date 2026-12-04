@@ -631,12 +631,14 @@ impl CacheGate {
             .iter()
             .any(|(check, file, text)| {
                 *check == name
-                    && ctx
+                    && (ctx
                         .git
                         .object_ids(path, &[(*file).to_owned()])
                         .unwrap()
                         .iter()
                         .any(|(_, oid)| oid.as_str() == hex(text))
+                        // A tree on disk, as a landing over real git has, holds the text itself.
+                        || std::fs::read_to_string(path.join(file)).is_ok_and(|held| held == *text))
             })
     }
 

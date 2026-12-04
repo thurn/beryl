@@ -25,6 +25,7 @@ mod retire;
 mod seed;
 mod setup;
 mod slots;
+mod staging;
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
@@ -90,6 +91,20 @@ impl Fixture {
     }
 
     pub(crate) fn with_landing(ticket_trees: u32, landing_trees: u32, commits: usize) -> Fixture {
+        Fixture::build(ticket_trees, landing_trees, commits, false)
+    }
+
+    /// The trees of a cloud container: the clone is the one ticket tree, with no other tree.
+    pub(crate) fn checkout_only(commits: usize) -> Fixture {
+        Fixture::build(0, 0, commits, true)
+    }
+
+    fn build(
+        ticket_trees: u32,
+        landing_trees: u32,
+        commits: usize,
+        checkout_only: bool,
+    ) -> Fixture {
         let root = ignite_core::test_files::temp_dir().join(format!(
             "ignite-trees-{}-{}",
             std::process::id(),
@@ -126,13 +141,18 @@ impl Fixture {
 
         let config = TreeConfig {
             repo: repo.clone(),
-            dir: repo.join(".worktrees"),
+            // A cloud container's trees folder is the checkout's parent (see `checkout_only.rs`).
+            dir: if checkout_only {
+                scratch.0.clone()
+            } else {
+                repo.join(".worktrees")
+            },
             remote: "origin".to_owned(),
             saved: "ignite/".to_owned(),
             branches: vec!["main".to_owned()],
             ticket_tree_ceiling: ticket_trees,
             landing_trees,
-            checkout_only: false,
+            checkout_only,
             keep: vec!["out".to_owned()].into(),
             prebuild: vec!["bin".to_owned()].into(),
             compiled_outputs: BTreeSet::from(["out".to_owned()]).into(),
@@ -148,7 +168,16 @@ impl Fixture {
             clock.clone(),
             builds.clone(),
         );
-        trees.setup(&made[0]).unwrap();
+        if checkout_only {
+            // The verified branch a landing's baseline starts from, at the first commit.
+            git(
+                &repo,
+                &["push", "--quiet", "origin", "main:refs/heads/master"],
+            );
+            trees.adopt_checkout().unwrap();
+        } else {
+            trees.setup(&made[0]).unwrap();
+        }
         for _ in 0..ticket_trees {
             let locked = trees.lock();
             let rows = store::all(&locked.db).unwrap();
