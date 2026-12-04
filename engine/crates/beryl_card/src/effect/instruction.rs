@@ -687,10 +687,8 @@ pub enum Effect {
     },
     /// "Until [duration], whenever [event], [effect]": a delayed triggered ability with a
     /// stated duration, which triggers every time its event happens until that ends (CR 603.7b).
-    /// Its controller and source are an [`Effect::Delay`]'s. The ability is one of its face's,
-    /// written with [`crate::Trigger::until`] and named by its place, as for [`Effect::Delay`].
-    /// Jace, Architect of Thought's first ability is one: "Until your next turn, whenever a
-    /// creature an opponent controls attacks, it gets -1/-0 until end of turn."
+    /// Its controller and source are an [`Effect::Delay`]'s, and the ability is one of its
+    /// face's, written with [`crate::Trigger::until`], as Jace, Architect of Thought's +1 is.
     GrantTrigger { ability: AbilityIx },
     /// "When [condition], [effect]", said in the middle of an effect: a reflexive triggered
     /// ability ([CR 603.12](https://yawgatog.com/resources/magic-rules/#R60312)): "A resolving

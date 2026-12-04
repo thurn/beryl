@@ -71,7 +71,7 @@ pub(crate) fn check_emblem(emblem: &CardDef) -> Result<(), Unapplied> {
         if !crate::rule_changes::RuleKind::of(rule)
             .is_ok_and(crate::rule_changes::RuleKind::of_players)
         {
-            return Err(Unapplied::EmblemRule);
+            return Err(Unapplied::EmblemAbility);
         }
     }
     Ok(())
