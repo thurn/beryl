@@ -27,6 +27,9 @@ mod library;
 #[cfg(target_os = "macos")]
 mod macos;
 mod requests;
+#[cfg(test)]
+#[path = "stub_tests.rs"]
+mod stub_tests;
 mod swap;
 mod wake;
 mod window;
