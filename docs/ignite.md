@@ -5020,6 +5020,22 @@ together with the container's size: their Linux results are deferred, and
 building the client took a container 20 minutes and 14 GB of its disk, beside
 the engine's 17 GB.
 
+**Which tickets the cloud is refused.** Deferring the client families is safe
+for an engine change, whose client results tip verification still checks. It is
+not safe for a change to the client itself: those families exist to check it, so
+a cloud landing of client code would reach `staging` with no client test run on
+it, and macOS tip verification would find any breakage only after the landing.
+`[pool.cloud] refuse_paths` lists the paths that this applies to (`client/**` and
+`data/client/**`). Dispatch offers the cloud no ticket that names a matching
+file, except a regression ticket, which keeps its own rule, and
+`ignite fleet cloud launch` refuses one and names the file. A ticket can name no
+client file and still need client edits, so a cloud session's `ignite check` and
+`ignite land` also refuse, with exit 1, a change that touches a matching file:
+they list the files and tell the worker to commit and run
+`ignite release --needs macos`, so that a Mac lands it with the client families
+in its gate. `ignite manifest lint` refuses a pattern that matches no file. Once
+a container can run the client families, those paths come out of the list.
+
 **Delegated commands.** Some commands only read files that exist on fleet
 machines, such as an index of recordings. `[pool.cloud.delegates.<name>]` lists
 each such command: the capability a machine needs to run it, its program, the

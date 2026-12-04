@@ -467,6 +467,12 @@ skips.client-corpus = "its Linux results are deferred, and in a 4-core container
 skips.client-gate = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
 skips.native-app = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's build takes 20 minutes and 14 GB beside the engine's 17 GB"
 skips.native-android = "its Linux results are deferred, and a container has no Android SDK or NDK, whose `just mobile-setup` download is several GB"
+# The cloud is not offered a ticket that names a file under these paths, and a session's
+# `ignite check` and `ignite land` refuse a change that touches one, telling the worker to release
+# the ticket with `--needs macos`. Every family these paths feed is in `skips` above, and these are
+# the paths whose changes those families exist to check, so a cloud landing of them would reach
+# `staging` with no client test run on it. Remove them once a container runs the client families.
+refuse_paths = ["client/**", "data/client/**"]
 # `arena` through the `video` delegate below: a fleet machine with the recordings runs `just video`
 # for the session. Every fleet machine has them (jarvis, multivac and cygnus), so none lists
 # `arena` in `lacks`.

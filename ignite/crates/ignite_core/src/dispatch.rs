@@ -195,9 +195,18 @@ pub fn platform_fits(free: &MachineFree, ticket: &ReadyTicket) -> bool {
 /// regressed, needs the cloud to run its families. Asking every ticket to fit kept off the cloud
 /// any ticket that named an engine or client file, since the native app's families, which run
 /// only on macOS and Windows, take every engine file as input.
+///
+/// The cloud is still refused a ticket that names a file matching `[pool.cloud] refuse_paths`
+/// ([`MachineFree::refuse_paths`]): those are the paths whose changes the skipped families exist
+/// to check, so a cloud landing of them would reach staging with none of those checks run.
 pub fn os_and_families_fit(free: &MachineFree, ticket: &ReadyTicket) -> bool {
     if free.cloud && ticket.kind != TicketKind::Regression {
-        return ticket.needs_os.is_none_or(|needed| needed == free.os);
+        let refused = ticket.files.iter().any(|file| {
+            free.refuse_paths
+                .iter()
+                .any(|pattern| crate::inputs::path_matches(pattern, file))
+        });
+        return !refused && ticket.needs_os.is_none_or(|needed| needed == free.os);
     }
     ticket.platform_fits(free.os, &free.families)
 }

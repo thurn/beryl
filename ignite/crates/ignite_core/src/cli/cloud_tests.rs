@@ -107,6 +107,7 @@ fn a_routine_starts_sessions_on_its_tiers_model_without_the_extra_tools() {
         environment: "env_1".to_owned(),
         repository: "https://example.com/repository".to_owned(),
         skips: std::collections::BTreeMap::new(),
+        refuse_paths: Vec::new(),
         offers: Vec::new(),
         cores: 4,
         tree_ceiling_gb: None,

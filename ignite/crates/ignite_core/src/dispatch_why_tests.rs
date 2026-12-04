@@ -30,6 +30,7 @@ fn machine() -> MachineFree {
         explain: true,
         offers: None,
         cloud: false,
+        refuse_paths: Vec::new(),
     }
 }
 

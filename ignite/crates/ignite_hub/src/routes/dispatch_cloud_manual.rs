@@ -8,8 +8,9 @@
 //! The ticket must be one dispatch could send to the cloud: open and ready, neither claimed nor
 //! reserved, needing no capability that `[pool.cloud] offers` lacks, and changing no file whose
 //! check families the cloud does not run: those that do not run on Linux and those that
-//! `[pool.cloud] skips` names. Only the operator, an incident commander or a
-//! justiciar may ask, as for the cloud policy itself.
+//! `[pool.cloud] skips` names. A ticket that names a file matching `[pool.cloud] refuse_paths`
+//! is refused, with the file. Only the operator, an incident commander or a justiciar may ask,
+//! as for the cloud policy itself.
 //!
 //! The request may name the provider to start the session with ([`CloudProvider`], Claude when
 //! it names none). For Codex, `[pool.cloud.codex]` must name a driver this Ignite can run, or
@@ -171,6 +172,16 @@ fn refusal(
     if let Some(capability) = ready.unmet_need(routing.offers(CLOUD_MACHINE).as_deref()) {
         return Ok(Some(format!(
             "{ticket} needs {capability}, which [pool.cloud] does not offer"
+        )));
+    }
+    // The paths whose checking families the cloud skips are refused it outright, as dispatch
+    // refuses them (`ignite_core::dispatch::os_and_families_fit`).
+    if ready.kind != TicketKind::Regression
+        && let Some(file) = cloud.refused(&ready.files).first()
+    {
+        return Ok(Some(format!(
+            "{ticket} names {file}, which matches [pool.cloud] refuse_paths: the cloud skips the \
+             families that check it"
         )));
     }
     let platforms = super::families::platforms(conn)?;

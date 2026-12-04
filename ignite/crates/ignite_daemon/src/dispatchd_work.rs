@@ -274,6 +274,7 @@ impl HeadlessDispatch {
                 explain: false,
                 offers: None,
                 cloud: false,
+                refuse_paths: Vec::new(),
             };
             let reservation = match ctx.hub.next_explained(&free) {
                 Ok(NextReply::Reserved(reservation)) => reservation,

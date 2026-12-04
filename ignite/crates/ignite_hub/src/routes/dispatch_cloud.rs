@@ -113,6 +113,7 @@ pub(in crate::routes::dispatch) fn ask(
         room: claude_room(free),
         offers: routing.offers(CLOUD_MACHINE),
         cloud: true,
+        refuse_paths: cloud.refuse_paths.clone(),
     };
     Ok(Ok(match refusal {
         Some(reason) => Ask::Refused {

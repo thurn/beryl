@@ -97,6 +97,7 @@ mod tests {
             room: None,
             offers: None,
             cloud: false,
+            refuse_paths: Vec::new(),
         };
         let first = Timestamp::from_millis(1_000);
         record(&conn, &free, Ok("TA"), first).unwrap();

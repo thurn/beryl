@@ -172,6 +172,7 @@ pub(super) fn free(machine: &str, sessions: &[&str]) -> Value {
         room: None,
         offers: None,
         cloud: false,
+        refuse_paths: Vec::new(),
         machine: machine.parse().unwrap(),
         os: Os::Macos,
         idle_workers: sessions

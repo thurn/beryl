@@ -205,6 +205,11 @@ pub struct MachineFree {
     /// answers as for the machine `cloud`, under the fleet's cloud policy.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cloud: bool,
+    /// For the cloud pseudo-machine, `[pool.cloud] refuse_paths`: path patterns, as in a family's
+    /// `inputs`, such that a ticket naming a matching file is not offered. The hub fills it; a
+    /// daemon sends none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refuse_paths: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

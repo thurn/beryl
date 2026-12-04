@@ -141,6 +141,7 @@ fn fleet_greys_stale_capacity_and_shows_the_last_dispatch_reason() {
         room: None,
         offers: None,
         cloud: false,
+        refuse_paths: Vec::new(),
     };
     let request = Request {
         method: "POST".into(),

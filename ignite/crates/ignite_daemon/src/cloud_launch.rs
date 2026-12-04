@@ -317,6 +317,7 @@ impl CloudLauncher {
             }),
             offers: None,
             cloud: true,
+            refuse_paths: Vec::new(),
         }
     }
 

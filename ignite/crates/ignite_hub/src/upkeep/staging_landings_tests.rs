@@ -217,6 +217,7 @@ fn a_cloud_session_release_closes_the_ticket_as_landed_when_staging_has_its_comm
             environment: "env_test".to_owned(),
             repository: "https://example.com/repository".to_owned(),
             skips: BTreeMap::new(),
+            refuse_paths: Vec::new(),
             offers: Vec::new(),
             cores: 4,
             tree_ceiling_gb: None,

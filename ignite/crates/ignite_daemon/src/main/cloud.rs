@@ -11,7 +11,8 @@
 //! the end of each turn (`cloud_turn`).
 //! The long verbs run inside the daemon rather than in verb processes, since the daemon lasts
 //! only as long as the command that started it. `check`, and a `land` that did not land, send
-//! the ticket's committed work to the hub when they end (`crate::cloud_save`).
+//! the ticket's committed work to the hub when they end (`crate::cloud_save`). Both refuse a
+//! change that touches a path `[pool.cloud] refuse_paths` names (`crate::checks::deferred`).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -28,6 +29,7 @@ use ignite_git::GitCli;
 use super::assemble::{self, Base};
 use super::{Daemon, DaemonOptions, desk};
 use crate::build::{BuildManager, BuildSettings};
+use crate::checks::deferred::RefusedPathsVerb;
 use crate::checks::verbs::WhyVerb;
 use crate::claim::{BriefVerb, ClaimHook, Claims, CloseVerb, ReleaseVerb, StartVerb, TreeDesk};
 use crate::cloud_hub::{CloudHub, CloudTellVerb};
@@ -127,6 +129,7 @@ impl Daemon {
         registry.register(Box::new(CloseVerb(claims.clone())));
         registry.register(Box::new(tell));
         for (verb, _) in assemble::long_verbs(&checks, &landing, &idle) {
+            let verb = RefusedPathsVerb::wrap(verb, &checks);
             registry.register(SavingVerb::wrap(verb, &saver));
         }
         registry.register(Box::new(WhyVerb { checks }));

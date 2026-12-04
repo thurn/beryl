@@ -441,6 +441,7 @@ fn next_reads_nothing_as_no_reservation() {
         explain: false,
         offers: None,
         cloud: false,
+        refuse_paths: Vec::new(),
     };
     assert_eq!(hub.client().next(&free).unwrap(), None);
     // An older hub answers `null` to a request for the reason, too.
@@ -480,6 +481,7 @@ fn an_explained_ask_carries_the_machines_room() {
         explain: false,
         offers: None,
         cloud: false,
+        refuse_paths: Vec::new(),
     };
     hub.client().next_explained(&free).unwrap();
     let sent: MachineFree = serde_json::from_str(&hub.seen()[0].body).unwrap();

@@ -41,6 +41,7 @@ fn machine(workers: Vec<IdleWorker>) -> MachineFree {
         explain: false,
         offers: None,
         cloud: false,
+        refuse_paths: Vec::new(),
     }
 }
 
@@ -504,4 +505,34 @@ fn the_cloud_takes_a_ticket_whose_families_it_does_not_run_unless_it_is_a_regres
     work.kind = TicketKind::Ordinary;
     work.needs_os = Some(Os::Macos);
     assert!(!super::platform_fits(&cloud, &work));
+}
+
+#[test]
+fn the_cloud_is_not_offered_a_ticket_that_names_a_refused_path() {
+    let mut cloud = machine(Vec::new());
+    cloud.os = Os::Linux;
+    cloud.cloud = true;
+    cloud.families = vec!["rust".to_owned()];
+    cloud.refuse_paths = vec!["client/**".to_owned(), "data/client/**".to_owned()];
+    let mut client = ticket("client", None);
+    client.files = vec![
+        "engine/crates/a/src/lib.rs".to_owned(),
+        "client/app/src/x.rs".to_owned(),
+    ];
+    assert!(!super::platform_fits(&cloud, &client));
+    let mut engine = ticket("engine", None);
+    engine.files = vec!["engine/crates/a/src/lib.rs".to_owned()];
+    assert!(super::platform_fits(&cloud, &engine));
+    // A regression ticket keeps its rule: it fits when the cloud runs the family that regressed.
+    let mut regression = client.clone();
+    regression.kind = TicketKind::Regression;
+    regression.families = vec![super::RequiredFamily {
+        name: "rust".to_owned(),
+        platforms: crate::manifest::Platforms::Each(vec![Os::Linux]),
+    }];
+    assert!(super::platform_fits(&cloud, &regression));
+    // A fleet machine is never refused by the cloud's paths.
+    let mut linux = cloud.clone();
+    linux.cloud = false;
+    assert!(super::platform_fits(&linux, &client));
 }

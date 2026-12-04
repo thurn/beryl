@@ -23,6 +23,8 @@
 //! # The families a container cannot run, each with the reason. It runs every other family
 //! # whose platforms include Linux.
 //! skips = { native = "needs a macOS host" }
+//! # Paths whose change the cloud may not land, because the families that check them are skipped.
+//! refuse_paths = ["app/**"]
 //! offers = []
 //! cores = 4
 //! launch_tier = "haiku"
@@ -103,6 +105,13 @@ pub struct CloudPool {
     /// family added later runs in the cloud unless someone says here why it cannot.
     #[serde(default)]
     pub skips: BTreeMap<String, String>,
+    /// Path patterns, as in a family's `inputs`, whose change the cloud may not land: dispatch
+    /// offers the cloud no ticket that names a matching file, and a session's `check` and
+    /// `land` refuse a tree whose change touches one (see [`CloudPool::refused`]). They are the
+    /// paths whose changes the families in `skips` exist to check, so a landing of them in the
+    /// cloud would reach staging without one run of those families.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refuse_paths: Vec<String>,
     /// The capabilities the cloud offers, exactly; a capability added to `[capabilities]`
     /// later is not offered until it is added here.
     #[serde(default)]
@@ -202,6 +211,19 @@ impl CloudPool {
 }
 
 impl CloudPool {
+    /// The files of `files` that match a pattern of `refuse_paths`, in their order.
+    pub fn refused<'a>(&self, files: &'a [String]) -> Vec<&'a str> {
+        files
+            .iter()
+            .filter(|file| {
+                self.refuse_paths
+                    .iter()
+                    .any(|pattern| crate::inputs::path_matches(pattern, file))
+            })
+            .map(String::as_str)
+            .collect()
+    }
+
     /// The families a container runs, by name, from `declared` (each family's name and
     /// platforms): those whose platforms include Linux, except the ones `skips` names.
     pub fn families<'a>(
@@ -275,6 +297,25 @@ impl super::Config {
                 };
                 Some((name.clone(), problem))
             })
+            .collect()
+    }
+
+    /// Each pattern of `[pool.cloud] refuse_paths` that matches none of `tracked`, the files in
+    /// the repository: a typo there would refuse nothing and let the changes it was meant to
+    /// keep off the cloud land without their checks.
+    pub fn unmatched_cloud_refusals<'a>(&'a self, tracked: &[String]) -> Vec<&'a str> {
+        let Some(cloud) = &self.pool.cloud else {
+            return Vec::new();
+        };
+        cloud
+            .refuse_paths
+            .iter()
+            .filter(|pattern| {
+                !tracked
+                    .iter()
+                    .any(|file| crate::inputs::path_matches(pattern, file))
+            })
+            .map(String::as_str)
             .collect()
     }
 

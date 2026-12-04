@@ -99,6 +99,7 @@ fn project_next_start(
         room: None,
         offers: None,
         cloud: false,
+        refuse_paths: Vec::new(),
     };
     let queue = Snapshot::load(conn, now)?;
     free.offers = queue

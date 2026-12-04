@@ -626,6 +626,7 @@ fn asks(
                         room: None,
                         offers: None,
                         cloud: false,
+                        refuse_paths: Vec::new(),
                     };
                     (None, free)
                 })

@@ -58,6 +58,12 @@ fn lint(dir: &Path) -> Result<Reply, String> {
             .into_iter()
             .map(|(family, problem)| format!("[pool.cloud] skips: {family} {problem}")),
     );
+    lines.extend(
+        config
+            .unmatched_cloud_refusals(&tracked)
+            .into_iter()
+            .map(|pattern| format!("[pool.cloud] refuse_paths: {pattern} matches no file")),
+    );
     let json = serde_json::json!({ "findings": lines });
     let (exit, text) = if lines.is_empty() {
         (

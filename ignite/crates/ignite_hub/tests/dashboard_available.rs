@@ -36,6 +36,7 @@ fn free(machine: &str, idle: &[&str], trees: u32) -> MachineFree {
     MachineFree {
         offers: None,
         cloud: false,
+        refuse_paths: Vec::new(),
         machine: MachineId::new(machine).unwrap(),
         os: Os::Macos,
         idle_workers: idle

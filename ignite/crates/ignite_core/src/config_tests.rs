@@ -409,6 +409,20 @@ fn the_cloud_runs_every_linux_family_but_its_skips_and_each_skip_has_a_reason() 
 }
 
 #[test]
+fn a_cloud_refusal_that_matches_no_file_is_reported() {
+    let text = format!(
+        "{DOCUMENT_EXAMPLES}\n[pool.cloud]\nlauncher = \"jarvis\"\nenvironment = \"env_1\"\n\
+         repository = \"https://example.com/repo\"\nlaunch_tier = \"haiku\"\n\
+         refuse_paths = [\"client/**\", \"clinet/**\"]\n"
+    );
+    let config = Config::parse("ignite.toml", &text).unwrap();
+    let tracked = ["client/app/src/x.rs".to_owned(), "engine/a.rs".to_owned()];
+    assert_eq!(config.unmatched_cloud_refusals(&tracked), ["clinet/**"]);
+    let refused = config.pool.cloud.as_ref().unwrap().refused(&tracked);
+    assert_eq!(refused, ["client/app/src/x.rs"]);
+}
+
+#[test]
 fn a_family_no_machine_of_its_platform_runs_is_unrunnable() {
     // The only Windows machine lists its families and leaves out `platform`, which must pass
     // on Windows, so tip verification would wait for it forever.
