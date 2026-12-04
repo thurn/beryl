@@ -145,7 +145,8 @@ fn space_presses_the_orange_button_of_every_prompt_story_as_a_click_does() {
         let button = primary.filter(|button| button.enabled).and_then(|button| {
             (frame.resolved.iter())
                 .rposition(|element| {
-                    element.role == Role::Button && button.label == frame.name(element.name)
+                    element.role == Role::Button
+                        && Words::english().format(&button.label) == frame.name(element.name)
                 })
                 .map(|index| centre(frame, index))
         });
@@ -242,7 +243,8 @@ fn space_presses_the_orange_button_after_a_press_on_a_catalog_entry() {
         let frame = client.frame(20_000 * MS + MS);
         let button = (frame.resolved.iter())
             .rposition(|element| {
-                element.role == Role::Button && primary.label == frame.name(element.name)
+                element.role == Role::Button
+                    && Words::english().format(&primary.label) == frame.name(element.name)
             })
             .unwrap_or_else(|| panic!("{name}: the orange button {:?} is shown", primary.label));
         let at = centre(frame, button);
