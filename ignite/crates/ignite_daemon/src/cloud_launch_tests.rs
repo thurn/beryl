@@ -561,6 +561,11 @@ fn cloud_launch_e2e_a_stalled_session_is_woken_once_then_its_ticket_taken_back()
     let released = rig.released();
     assert_eq!(released.len(), 1);
     assert_eq!(released[0].session, Some(Rig::session()));
+    // The give-back names the ticket's saved-work ref, which the hub records when the session
+    // sent its committed work there.
+    let prefix = Config::parse("ignite.toml", CONFIG).unwrap();
+    let saved = format!("{}{TICKET}", prefix.repository.saved_prefix());
+    assert_eq!(released[0].saved.as_deref(), Some(saved.as_str()));
     assert!(
         released[0].reason.contains("wake"),
         "{}",

@@ -3,7 +3,8 @@
 //!
 //! The container may push no ref but a branch, and may delete none, because the provider's git
 //! proxy refuses both. So a release sends the ticket's saved work to the hub as a git bundle,
-//! which the hub's own machine pushes to the ticket's saved-work ref, and nothing here deletes
+//! which the hub's own machine pushes to the ticket's saved-work ref (as `crate::cloud_save`
+//! does with the committed work after each check and each refused landing), and nothing here deletes
 //! the saved-work ref after a landing or a close: the hub's machine does that. Freeing the
 //! checkout leaves its files and processes alone, since the session itself works there.
 //!
@@ -92,7 +93,9 @@ impl TreeDesk for CloudTreeDesk {
         _still_orphaned: &dyn Fn() -> Result<bool>,
     ) -> Result<Option<Saved>> {
         Err(Error::Invalid(
-            "a cloud session saves its work only when it releases its ticket".to_owned(),
+            "a cloud session saves its work when it releases its ticket, and its committed work \
+             after each check and each refused landing"
+                .to_owned(),
         ))
     }
 

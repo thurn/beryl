@@ -1337,6 +1337,10 @@ work lost at release has to be done again from nothing.
   says so in the brief: how many commits it holds, who made them, and whether
   the last one is unfinished work saved at release.
 - The saved ref is deleted when the ticket lands or closes.
+- A cloud session's container keeps nothing once it stops, so a cloud session
+  also sends its committed work to the saved ref as it goes: after each
+  `ignite check`, whatever its result, and after each `ignite land` that did not
+  land. Edits that are not committed are saved only by a release.
 - `ignite release --needs <what>` also records why the ticket was given back.
   `--needs <machine>` sets the ticket's machine pin, and `--needs macos` records
   the operating system the work needs (see
@@ -4796,7 +4800,10 @@ session-start hook, and may build `ignite`, before its `ignite start` trades the
 code, and 15 minutes proved too short for that. It sends a new `ignite tell` on
 the ticket to the session, after the fixed paragraph `Message from Ignite:`. A
 session that posts nothing for 30 minutes gets one wake message, and its ticket
-is taken back after 30 more silent minutes. The sessions it follows are kept in
+is taken back after 30 more silent minutes. When the session sent its committed
+work to the ticket's saved-work ref before it went silent (see below), the
+give-back records that ref as the ticket's saved work and its note names it, so
+the next `ignite start` resumes from it. The sessions it follows are kept in
 `cloud-launches.json` in the Ignite home, so a restarted daemon goes on
 following them.
 
@@ -5030,7 +5037,12 @@ not run on a `deferred` line, and tip verification runs them on the machines
 that can. `land` pushes `staging` as any landing does. `release` sends the
 ticket's saved work to the hub as a git bundle, and the hub's machine pushes it
 to the ticket's saved-work ref, because the container may push no ref but a
-branch and may delete none. Before it trades the code, `ignite start` fetches
+branch and may delete none. A session that never releases, because it stalled,
+crashed or was frozen, would lose its work with its container, so after each
+`ignite check` and each `ignite land` that did not land the session also sends
+the ticket's committed work (its `HEAD`, without uncommitted edits) the same
+way. It skips the bundle when the hub already has that `HEAD`, since every
+bundle counts against the session's quota of saved work. Before it trades the code, `ignite start` fetches
 the release ref, which a clone lacks, and builds the release branch's `ignite` and runs again with it when the release branch has
 changed Ignite's source since the commit the container's `ignite` was built
 from.

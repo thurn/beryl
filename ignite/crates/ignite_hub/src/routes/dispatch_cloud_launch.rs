@@ -173,6 +173,11 @@ fn launched_session<'a>(
 
 /// `POST /cloud/sessions/release`: drops the cloud's reservation of the ticket, or releases the
 /// claim of the session's machine with the launcher's reason, as Ignite taking the ticket back.
+///
+/// A session sends its committed work to the ticket's saved-work ref as it goes, so one that
+/// went silent may have left work there. When its work token pushed a bundle, the release
+/// records the ref the launcher names as the ticket's saved work, as the session's own release
+/// would, and the note says where the work is, so the next worker resumes from it.
 fn release(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
     launcher(conn, request)?;
     let body: CloudSessionRelease = super::body(request)?;
@@ -197,13 +202,30 @@ fn release(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
             .flatten();
         if let Some(assignee) = assignee {
             let invalid = |e: &dyn std::fmt::Display| failure(500, &e.to_string());
+            let saved = match body.saved {
+                Some(saved)
+                    if cloud_tokens::session_bundle_pushed(conn, &ticket, session)
+                        .map_err(|e| store_failure(&e))? =>
+                {
+                    Some(saved)
+                }
+                _ => None,
+            };
+            let reason = match &saved {
+                Some(saved) => format!(
+                    "{} Its last committed work, sent after an `ignite check` or a refused \
+                     landing, is saved in {saved}, and `ignite start` resumes from it.",
+                    body.reason.trim_end()
+                ),
+                None => body.reason,
+            };
             let release = Release {
                 ticket,
                 machine: MachineId::new(&machine).map_err(|e| invalid(&e))?,
                 session: SessionId::new(&assignee).map_err(|e| invalid(&e))?,
-                reason: body.reason,
+                reason,
                 needs: None,
-                branch: None,
+                branch: saved,
                 cause: ReleaseCause::TakenBack,
                 recovery: None,
             };

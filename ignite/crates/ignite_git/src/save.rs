@@ -74,7 +74,29 @@ pub fn bundle(
     base: &str,
     file: &Path,
 ) -> Result<Option<(Saved, u32)>> {
-    let saved = snapshot(tree, branch, message)?;
+    write_bundle(tree, snapshot(tree, branch, message)?, base, file)
+}
+
+/// Saves the tree's committed work, its `HEAD`, into the git bundle `file` as [`bundle`] does,
+/// leaving out edits that are not committed: for saving work while its session goes on editing
+/// the tree. The `uncommitted` of what is returned is always empty.
+pub fn bundle_committed(
+    tree: &Path,
+    branch: &str,
+    base: &str,
+    file: &Path,
+) -> Result<Option<(Saved, u32)>> {
+    let saved = Saved {
+        commit: head(tree)?,
+        branch: branch.to_owned(),
+        uncommitted: Vec::new(),
+    };
+    write_bundle(tree, saved, base, file)
+}
+
+/// Writes `saved.commit`, less every commit `base` has, into the bundle `file` (see [`bundle`]).
+fn write_bundle(tree: &Path, saved: Saved, base: &str, file: &Path) -> Result<Option<(Saved, u32)>> {
+    let branch = &saved.branch;
     let range = format!("{base}..{}", saved.commit);
     let count: u32 = cmd::run(tree, ["rev-list", "--count", &range])?
         .trim()
@@ -83,12 +105,12 @@ pub fn bundle(
     if count == 0 {
         return Ok(None);
     }
-    let head = format!("refs/ignite-bundle/{}", branch.trim_start_matches("refs/"));
-    cmd::run(tree, ["update-ref", &head, saved.commit.as_str()])?;
+    let named = format!("refs/ignite-bundle/{}", branch.trim_start_matches("refs/"));
+    cmd::run(tree, ["update-ref", &named, saved.commit.as_str()])?;
     let mut create = cmd::git(tree, ["bundle", "create", "--quiet"]);
-    create.arg(file).arg(&head).arg(format!("^{base}"));
+    create.arg(file).arg(&named).arg(format!("^{base}"));
     let created = cmd::checked(&mut create);
-    let _ = cmd::run(tree, ["update-ref", "-d", &head]);
+    let _ = cmd::run(tree, ["update-ref", "-d", &named]);
     created?;
     Ok(Some((saved, count)))
 }
@@ -116,7 +138,7 @@ pub fn save_if(
 }
 
 fn snapshot(tree: &Path, branch: &str, message: &str) -> Result<Saved> {
-    let head = cmd::commit(&cmd::run(tree, ["rev-parse", "--verify", "HEAD^{commit}"])?)?;
+    let head = head(tree)?;
     let uncommitted = uncommitted(tree)?;
     let commit = if uncommitted.is_empty() {
         head
@@ -128,6 +150,11 @@ fn snapshot(tree: &Path, branch: &str, message: &str) -> Result<Saved> {
         branch: branch.to_owned(),
         uncommitted,
     })
+}
+
+/// The commit at the tree's `HEAD`.
+fn head(tree: &Path) -> Result<Commit> {
+    cmd::commit(&cmd::run(tree, ["rev-parse", "--verify", "HEAD^{commit}"])?)
 }
 
 /// The paths `git status` lists, untracked files included and ignored ones left out.

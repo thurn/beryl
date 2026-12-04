@@ -345,11 +345,15 @@ fn a_cloud_session_starts_checks_and_lands_its_ticket() {
 
     let pushes = cloud.pushes();
     assert!(!pushes.is_empty(), "the landing pushed staging");
+    // The session pushed only `staging`. The check before the landing sent the committed work
+    // to the hub, whose machine pushed it to the ticket's saved-work ref.
+    let saved = format!("refs/ignite/tickets/{id}");
     for (name, new, by_session) in &pushes {
-        assert!(*by_session, "only the session pushed: {pushes:?}");
-        assert_eq!(name, "refs/heads/staging", "{pushes:?}");
+        let expected = if *by_session { "refs/heads/staging" } else { saved.as_str() };
+        assert_eq!(name, expected, "{pushes:?}");
         assert!(!new.chars().all(|c| c == '0'), "a deletion: {pushes:?}");
     }
+    assert!(pushes.iter().any(|(_, _, by_session)| *by_session), "{pushes:?}");
     assert_eq!(cloud.private_calls.load(Ordering::SeqCst), 0);
 }
 
@@ -480,6 +484,48 @@ fn a_cloud_session_releases_its_ticket_with_its_work_saved_by_the_hub() {
         !by_session,
         "the hub's machine pushed the saved work: {pushes:?}"
     );
+    assert_eq!(cloud.private_calls.load(Ordering::SeqCst), 0);
+}
+
+/// A session that never releases, as one that stalls or is frozen, still leaves its committed
+/// work in the ticket's saved-work ref: each `ignite check` sends the committed work to the
+/// hub, once for each distinct `HEAD`, and leaves uncommitted edits in the container.
+#[test]
+fn a_cloud_session_that_never_releases_leaves_its_committed_work_saved() {
+    let cloud = Cloud::new("dropped");
+    let (id, code) = cloud.reserved("Alpha learns to square", OTHER_SESSION);
+    let session = cloud.container("box");
+    let (status, text) = session.ignite(&[
+        "start",
+        id.as_str(),
+        "--cloud-code",
+        &code,
+        "--cloud-hub",
+        &cloud.listener(),
+    ]);
+    assert_eq!(status, Some(0), "{text}");
+    session.commit(
+        "\npub fn square(a: u32) -> u32 {\n    a * a\n}\n",
+        "feat: square",
+    );
+    std::fs::write(session.checkout.join("notes.txt"), "half done\n").unwrap();
+
+    let (status, text) = session.ignite(&["check"]);
+    assert_eq!(status, Some(0), "{text}");
+    let saved = format!("refs/ignite/tickets/{id}");
+    let head = stdout(&git(&session.checkout, &["rev-parse", "HEAD"]));
+    assert_eq!(cloud.remote_rev(&saved), head, "the saved ref holds the commit");
+    let pushes = cloud.pushes();
+    assert_eq!(pushes.len(), 1, "{pushes:?}");
+    assert_eq!((&pushes[0].0, pushes[0].2), (&saved, false), "{pushes:?}");
+
+    // The same HEAD is not sent again.
+    let (status, text) = session.ignite(&["check"]);
+    assert_eq!(status, Some(0), "{text}");
+    assert_eq!(cloud.pushes().len(), 1, "{:?}", cloud.pushes());
+    // The session is dropped here without a release; the ticket is still held, and the work
+    // the next worker resumes from is in the saved ref.
+    assert_eq!(cloud.ticket(&id)["status"], "in_progress");
     assert_eq!(cloud.private_calls.load(Ordering::SeqCst), 0);
 }
 

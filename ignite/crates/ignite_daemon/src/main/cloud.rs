@@ -10,7 +10,8 @@
 //! and the rest), `why`, `sync` and `turn-ended`, which the repository's `Stop` hook calls at
 //! the end of each turn (`cloud_turn`).
 //! The long verbs run inside the daemon rather than in verb processes, since the daemon lasts
-//! only as long as the command that started it.
+//! only as long as the command that started it. `check`, and a `land` that did not land, send
+//! the ticket's committed work to the hub when they end (`crate::cloud_save`).
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -30,6 +31,7 @@ use crate::build::{BuildManager, BuildSettings};
 use crate::checks::verbs::WhyVerb;
 use crate::claim::{BriefVerb, ClaimHook, Claims, CloseVerb, ReleaseVerb, StartVerb, TreeDesk};
 use crate::cloud_hub::{CloudHub, CloudTellVerb};
+use crate::cloud_save::{CloudSaver, SavingVerb};
 use crate::cloud_trees::{CloudLandTrees, CloudTreeDesk};
 use crate::doctor::{self, NativeHost};
 use crate::hubclient::HubClient;
@@ -86,6 +88,13 @@ impl Daemon {
         let tree_desk = Arc::new(desk::TreeDeskOver::new(trees.clone(), &staging));
         let inner: Arc<dyn TreeDesk> = tree_desk.clone();
         let tell = CloudTellVerb(cloud.clone());
+        let scratch = base.options.home.root.join("bundles");
+        let saver = Arc::new(CloudSaver {
+            trees: trees.clone(),
+            hub: cloud.clone(),
+            staging: staging.clone(),
+            scratch: scratch.clone(),
+        });
         let claims = Claims::new(
             base.clock.clone(),
             cloud.clone(),
@@ -94,7 +103,7 @@ impl Daemon {
                 trees: trees.clone(),
                 hub: cloud,
                 staging,
-                scratch: base.options.home.root.join("bundles"),
+                scratch,
                 packs: base.config.hub.mirror.as_ref().map(|m| m.url.clone()),
             }),
             base.open()?,
@@ -106,7 +115,7 @@ impl Daemon {
         registry.register(Box::new(CloseVerb(claims.clone())));
         registry.register(Box::new(tell));
         for (verb, _) in assemble::long_verbs(&checks, &landing, &idle) {
-            registry.register(verb);
+            registry.register(SavingVerb::wrap(verb, &saver));
         }
         registry.register(Box::new(WhyVerb { checks }));
         registry.register(Box::new(SyncVerb { landing }));

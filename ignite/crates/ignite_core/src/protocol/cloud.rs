@@ -417,6 +417,13 @@ pub struct CloudSessionRelease {
     pub reservation_only: bool,
     /// Why, which becomes the release's note on the ticket.
     pub reason: String,
+    /// The ticket's saved-work ref as the launcher's `ignite.toml` names it, such as
+    /// `refs/ignite/tickets/T1`. A session sends its committed work there as it goes (after each
+    /// `ignite check` and each refused landing), so when the session's work token pushed a
+    /// bundle the hub records this ref as the ticket's saved work and names it in the note, and
+    /// the next worker resumes from it. `None` from a launcher that predates it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saved: Option<String>,
 }
 
 /// The reply to [`RELEASE_ROUTE`].
