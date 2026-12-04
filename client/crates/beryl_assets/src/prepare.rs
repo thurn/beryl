@@ -127,10 +127,17 @@ struct Match {
 /// Where the download queue answers with a scan's file, or the failure.
 type Download = Receiver<Result<PathBuf, ArtError>>;
 
+/// A scan download queued by `build` and handed to the late-scan thread.
+struct PendingDownload {
+    answer: Download,
+    /// Whether `answer` is for the face's English fallback scan rather than its primary scan.
+    fallback: bool,
+}
+
 /// A face drawn as Beryl's frame, waiting for its scan's download.
 struct Late {
     job: Job,
-    answer: Download,
+    download: PendingDownload,
 }
 
 /// What a worker is asked to do.
@@ -475,13 +482,13 @@ fn work(shared: &Shared, late: &Sender<Late>) {
         if !shared.wanted(&job) {
             continue;
         }
-        let Some((layer, source, answer)) = build(shared, &job) else {
+        let Some((layer, source, download)) = build(shared, &job) else {
             continue;
         };
         deliver(shared, &job, layer, source);
-        if let Some(answer) = answer {
+        if let Some(download) = download {
             // The late thread ends only after every worker, so a send cannot fail.
-            let _ = late.send(Late { job, answer });
+            let _ = late.send(Late { job, download });
             // The late thread waits on the art cache's signal, so it sees the new face.
             shared.art.answered().raise();
         }
@@ -534,8 +541,13 @@ fn watch(shared: &Shared, waiting: &Receiver<Late>) {
         }
         let mut still = Vec::with_capacity(pending.len());
         for late in pending.drain(..) {
-            match late.answer.try_recv() {
-                Ok(Ok(path)) => from_landed_scan(shared, &late.job, path),
+            match late.download.answer.try_recv() {
+                Ok(Ok(path)) => from_landed_scan(shared, &late.job, path, late.download.fallback),
+                Ok(Err(ArtError::Missing)) if !late.download.fallback => {
+                    if let Some(next) = fallback_after_missing(shared, late.job) {
+                        still.push(next);
+                    }
+                }
                 Ok(Err(_)) => {
                     FAILED_IMAGES.fetch_add(1, Ordering::Relaxed);
                 }
@@ -552,7 +564,7 @@ fn watch(shared: &Shared, waiting: &Receiver<Late>) {
 }
 
 /// Sends the face of `job` again, made from its scan at `path`, if it is still wanted.
-fn from_landed_scan(shared: &Shared, job: &Job, path: PathBuf) {
+fn from_landed_scan(shared: &Shared, job: &Job, path: PathBuf, fallback: bool) {
     if !shared.wanted(job) {
         return;
     }
@@ -566,16 +578,55 @@ fn from_landed_scan(shared: &Shared, job: &Job, path: PathBuf) {
     else {
         return;
     };
-    let file = cache_file(shared, job, face);
+    let key = if fallback {
+        face.fallback
+            .as_ref()
+            .map_or(face.key.as_str(), |f| f.key.as_str())
+    } else {
+        face.key.as_str()
+    };
+    let file = cache_file(shared, job, key);
     if let Some(layer) = compress(&pixels, job, face, Some(&file)) {
         deliver(shared, job, layer, Source::Encoded);
     }
 }
 
-/// Where the face of `job` is kept in the compressed cache.
-fn cache_file(shared: &Shared, job: &Job, face: &MatchFace) -> PathBuf {
+/// Falls back to a face's English scan when its localized scan was missing on the server (404/410).
+/// Returns a new [`Late`] if the English scan was queued for download; otherwise delivers
+/// immediately from cache or counts the failure.
+fn fallback_after_missing(shared: &Shared, job: Job) -> Option<Late> {
+    if !shared.wanted(&job) {
+        return None;
+    }
+    let face = job.game.faces.get(job.face)?;
+    let Some(fallback) = &face.fallback else {
+        FAILED_IMAGES.fetch_add(1, Ordering::Relaxed);
+        return None;
+    };
+    FACES_BUILT.with(|built| built.set(built.get() + 1));
+    match try_scan(shared, &job, face, &fallback.scan, &fallback.key) {
+        ScanState::Ready(layer, source) => {
+            deliver(shared, &job, layer, source);
+            None
+        }
+        ScanState::Queued(answer) => Some(Late {
+            job,
+            download: PendingDownload {
+                answer,
+                fallback: true,
+            },
+        }),
+        ScanState::Missing | ScanState::Failed => {
+            FAILED_IMAGES.fetch_add(1, Ordering::Relaxed);
+            None
+        }
+    }
+}
+
+/// Where the face of `job` is kept in the compressed cache under `key`.
+fn cache_file(shared: &Shared, job: &Job, key: &str) -> PathBuf {
     CacheKey {
-        image: &face.key,
+        image: key,
         size: job.size,
         format: job.game.format,
         encoder: ENCODER_VERSION,
@@ -584,8 +635,9 @@ fn cache_file(shared: &Shared, job: &Job, face: &MatchFace) -> PathBuf {
 }
 
 /// The face's pixels from its scan's bytes: the scan scaled to the face's size, and for a face
-/// that shows an ability on the stack, its plate drawn over it. A face whose words were
-/// changed is Beryl's frame around the scan's art instead.
+/// that shows an ability on the stack, its plate drawn over it (a plate's English text stays
+/// English over a localized scan). A face whose words were changed is Beryl's frame around the
+/// scan's art instead.
 fn from_scan(bytes: &[u8], face: &MatchFace, size: FaceSize) -> Option<Vec<u8>> {
     let pixels = decode(bytes, size).ok()?;
     if face.art_only {
@@ -613,27 +665,67 @@ fn compress(pixels: &[u8], job: &Job, face: &MatchFace, file: Option<&PathBuf>) 
     Some(layer)
 }
 
+/// The result of checking the compressed cache and scan cache for one scan address and key.
+enum ScanState {
+    Ready(Layer, Source),
+    Queued(Download),
+    Missing,
+    Failed,
+}
+
+fn try_scan(shared: &Shared, job: &Job, face: &MatchFace, scan: &str, key: &str) -> ScanState {
+    let file = cache_file(shared, job, key);
+    if let Some(layer) = cache::read(&file, job.game.format) {
+        return ScanState::Ready(layer, Source::Cache);
+    }
+    match shared.art.request(scan) {
+        Ok(Fetch::Cached(path)) => {
+            let Some(pixels) = fs::read(path)
+                .ok()
+                .and_then(|bytes| from_scan(&bytes, face, job.size))
+            else {
+                return ScanState::Failed;
+            };
+            match compress(&pixels, job, face, Some(&file)) {
+                Some(layer) => ScanState::Ready(layer, Source::Encoded),
+                None => ScanState::Failed,
+            }
+        }
+        Ok(Fetch::Queued(answer)) => ScanState::Queued(answer),
+        Err(ArtError::Missing) => ScanState::Missing,
+        Err(_) => ScanState::Failed,
+    }
+}
+
 /// The face's layer from the compressed cache, or else made from its scan and cached, or else
 /// drawn as Beryl's frame (the card back as the web's plain back), with the receiver of its
 /// scan's download when one was queued.
 /// `None`, with a log line, when the encoder fails.
-fn build(shared: &Shared, job: &Job) -> Option<(Layer, Source, Option<Download>)> {
+fn build(shared: &Shared, job: &Job) -> Option<(Layer, Source, Option<PendingDownload>)> {
     FACES_BUILT.with(|built| built.set(built.get() + 1));
     let face = job.game.faces.get(job.face)?;
-    let format = job.game.format;
-    let file = cache_file(shared, job, face);
-    if let Some(layer) = cache::read(&file, format) {
-        return Some((layer, Source::Cache, None));
-    }
-    let (scan, answer) = match shared.art.request(&face.scan) {
-        Ok(Fetch::Cached(path)) => (fs::read(path).ok(), None),
-        Ok(Fetch::Queued(answer)) => (None, Some(answer)),
-        Err(_) => (None, None),
+    let answer = match try_scan(shared, job, face, &face.scan, &face.key) {
+        ScanState::Ready(layer, source) => return Some((layer, source, None)),
+        ScanState::Queued(answer) => Some(PendingDownload {
+            answer,
+            fallback: false,
+        }),
+        ScanState::Missing => {
+            if let Some(fallback) = &face.fallback {
+                match try_scan(shared, job, face, &fallback.scan, &fallback.key) {
+                    ScanState::Ready(layer, source) => return Some((layer, source, None)),
+                    ScanState::Queued(answer) => Some(PendingDownload {
+                        answer,
+                        fallback: true,
+                    }),
+                    ScanState::Missing | ScanState::Failed => None,
+                }
+            } else {
+                None
+            }
+        }
+        ScanState::Failed => None,
     };
-    if let Some(pixels) = scan.and_then(|bytes| from_scan(&bytes, face, job.size)) {
-        let layer = compress(&pixels, job, face, Some(&file))?;
-        return Some((layer, Source::Encoded, None));
-    }
     let drawn = if job.face == CARD_BACK {
         card_back(job.size)
     } else {

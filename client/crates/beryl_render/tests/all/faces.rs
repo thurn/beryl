@@ -197,6 +197,7 @@ fn a_drawn_island_shows_its_blue_frame_s_pale_name_bar() {
     let island = MatchFace {
         scan: String::new(),
         key: String::new(),
+        fallback: None,
         name: "Island".to_owned(),
         colors: Vec::new(),
         text: FaceText {

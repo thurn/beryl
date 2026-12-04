@@ -3,12 +3,14 @@
 //! Live hosts advance the service around each frame. Pictures wait for the same deliveries.
 
 use kit_ui::input::Input as DeviceInput;
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
+use app_client::settings::Locale;
 use app_client::{Client, FontError, Input};
 use beryl_art::{ArtCache, Origins};
 use beryl_assets::glyphs::{GlyphWorker, IconSet, prepare_latin};
@@ -30,6 +32,7 @@ use kit_ui::art::icons as icon_artwork;
 use kit_ui::widgets::icon_shadows;
 
 use crate::frames::When;
+use crate::language_table::{LanguageTable, open_language_table};
 
 /// How long a picture waits for one delivery from the workers before it gives up: long enough
 /// for any face, short enough to detect a hung worker or an encoder that never answered.
@@ -55,9 +58,18 @@ pub fn spawn_glyph_worker(
     )
 }
 
-/// Converts a table's faces into worker inputs in the same [`FaceId`] order.
+/// Converts a table's faces into worker inputs in the same [`FaceId`] order, using English
+/// printings.
 #[must_use]
 pub fn match_faces(list: &FaceList) -> MatchFaces {
+    match_faces_with_table(list, None)
+}
+
+/// Converts a table's faces into worker inputs in the same [`FaceId`] order. When `table` is
+/// present, front faces with a localized printing use that printing's scan and keep the English
+/// printing as a fallback if the server does not have the localized scan.
+#[must_use]
+pub fn match_faces_with_table(list: &FaceList, table: Option<&LanguageTable>) -> MatchFaces {
     let faces = list
         .faces()
         .iter()
@@ -79,20 +91,36 @@ pub fn match_faces(list: &FaceList) -> MatchFaces {
                     ListedAdventureBox::Adventure => AdventureBox::Adventure,
                 },
             });
-            MatchFace::from_image(
-                &face.image,
-                named.names.first().cloned().unwrap_or_default(),
-                face.colors.clone(),
-                text,
-                face.plate.as_ref().map(|plate| Plate {
-                    source: plate.source,
-                    triggered: plate.triggered,
-                    choice: plate.choice,
-                    rules: plate.rules.clone(),
-                }),
-                face.art_only,
-            )
-            .with_adventure(adventure)
+            let plate = face.plate.as_ref().map(|plate| Plate {
+                source: plate.source,
+                triggered: plate.triggered,
+                choice: plate.choice,
+                rules: plate.rules.clone(),
+            });
+            let name = named.names.first().cloned().unwrap_or_default();
+            let built = if let Some(localized) =
+                table.and_then(|table| table.localize_image_url(&face.image))
+            {
+                MatchFace::from_image(
+                    &localized,
+                    name,
+                    face.colors.clone(),
+                    text,
+                    plate,
+                    face.art_only,
+                )
+                .with_fallback(&face.image)
+            } else {
+                MatchFace::from_image(
+                    &face.image,
+                    name,
+                    face.colors.clone(),
+                    text,
+                    plate,
+                    face.art_only,
+                )
+            };
+            built.with_adventure(adventure)
         })
         .collect();
     MatchFaces { faces }
@@ -195,6 +223,13 @@ pub struct Assets {
     wake: Arc<dyn Fn() + Send + Sync>,
     /// Whether startup has already scanned the checkout's `data/fonts/ja/` directory.
     checkout_fonts_loaded: bool,
+    /// Cache folder holding `art/`, `faces/`, and optional downloaded `cards-<lang>.bin` tables.
+    cache_dir: Option<PathBuf>,
+    /// Opened printing tables cached by locale for the run.
+    tables: HashMap<Locale, Arc<LanguageTable>>,
+    /// The printing table captured when the current match's faces were prepared. Switching
+    /// locale mid-match takes effect on the next match without rebuilding current faces.
+    match_table: Option<Arc<LanguageTable>>,
 }
 
 impl Assets {
@@ -234,6 +269,9 @@ impl Assets {
             after_frame: Wake::Never,
             wake,
             checkout_fonts_loaded: false,
+            cache_dir: scans.art.parent().map(Path::to_path_buf),
+            tables: HashMap::new(),
+            match_table: None,
         }
     }
 
@@ -303,6 +341,37 @@ impl Assets {
         self.register_fonts_from_dir(client, &dir);
     }
 
+    /// Registers an opened printing table for `locale`. Takes effect on the next match.
+    pub fn set_language_table(&mut self, locale: Locale, table: LanguageTable) {
+        if locale != Locale::English {
+            self.tables.insert(locale, Arc::new(table));
+        }
+    }
+
+    /// Opens a `cards-<lang>.bin` table at `path` and registers it for `locale`. Returns `true`
+    /// when the file was read and valid. Takes effect on the next match.
+    pub fn load_language_table(&mut self, locale: Locale, path: &Path) -> bool {
+        if locale == Locale::English {
+            return false;
+        }
+        let Some(table) = LanguageTable::open(path) else {
+            return false;
+        };
+        self.tables.insert(locale, Arc::new(table));
+        true
+    }
+
+    fn table_for(&mut self, locale: Locale) -> Option<Arc<LanguageTable>> {
+        if locale == Locale::English {
+            return None;
+        }
+        if let Some(table) = self.tables.get(&locale) {
+            return Some(Arc::clone(table));
+        }
+        let table = open_language_table(locale, self.cache_dir.as_deref()).map(Arc::new)?;
+        self.tables.insert(locale, Arc::clone(&table));
+        Some(table)
+    }
     pub(crate) fn live(wake: impl Fn() + Send + Sync + 'static) -> Self {
         Self::start(&Scans::app(), beryl_art::SCRYFALL, wake)
     }
@@ -539,10 +608,11 @@ impl Assets {
         self.listed = (placeholders.layers.len(), placeholders.format);
         self.added = None;
         renderer.set_faces(&placeholders);
-        self.results = Some(
-            self.faces
-                .prepare_match(match_faces(client.faces()), &[placeholders.format]),
-        );
+        self.match_table = self.table_for(client.locale());
+        self.results = Some(self.faces.prepare_match(
+            match_faces_with_table(client.faces(), self.match_table.as_deref()),
+            &[placeholders.format],
+        ));
         self.full.fill(None);
         client.face_arrays_made();
         self.active = Some(active);
@@ -575,7 +645,7 @@ impl Assets {
         let asked = *asked;
         self.added = None;
         renderer.extend_faces(from as u16, &placeholders);
-        let mut faces = match_faces(list);
+        let mut faces = match_faces_with_table(list, self.match_table.as_deref());
         faces.faces.truncate(asked);
         self.faces.extend_match(faces);
         self.listed.0 = asked;

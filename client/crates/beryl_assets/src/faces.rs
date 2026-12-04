@@ -2,12 +2,24 @@
 //! "Preparation"). The host supplies the faces a match shows in [`FaceId`] order. Each face's
 //! index is also its layer in the board-size texture array.
 
+use std::fmt::Write as _;
+
 use kit_base::atlas::FaceId;
 
 /// Scryfall's card image host, which `card_records::image` puts before a face's path.
 const IMAGES: &str = "https://cards.scryfall.io";
 /// Scryfall's card back host, which `card_records` puts before the card back's path.
 const BACKS: &str = "https://backs.scryfall.io";
+
+/// The English scan path and cache key to use when a localized scan is missing on the server.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FallbackScan {
+    /// The English scan's path for `beryl_art::ArtCache::request`.
+    pub scan: String,
+    /// The English picture's identity in the compressed cache, with the same suffixes as
+    /// [`MatchFace::key`], so English cache keys are unchanged.
+    pub key: String,
+}
 
 /// One face of the match.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,14 +30,18 @@ pub struct MatchFace {
     /// The picture's identity in the compressed cache: the printing's Scryfall id and the side,
     /// or `back-` and the card back's id.
     pub key: String,
-    /// The name Beryl's drawn frame prints.
+    /// When `scan` names a localized printing, the English scan and cache key to use if the
+    /// server does not have the localized image.
+    pub fallback: Option<FallbackScan>,
+    /// The name Beryl's drawn frame prints (always English).
     pub name: String,
     /// The face's colors as the card store gives them (`W`, `U`, `B`, `R`, `G`), which choose
     /// the drawn frame's palette.
     pub colors: Vec<String>,
-    /// The words the drawn frame prints.
+    /// The words the drawn frame prints (always English).
     pub text: FaceText,
-    /// For a face that shows an ability on the stack, the ability its plate says.
+    /// For a face that shows an ability on the stack, the ability its plate says. A plate's
+    /// English text stays English over a localized scan.
     pub plate: Option<Plate>,
     /// Whether the scan gives only the face's art: a text-changing effect altered the card's
     /// words, or a cost reduction its cost in hand, so the face is Beryl's drawn frame with
@@ -48,30 +64,11 @@ impl MatchFace {
         art_only: bool,
     ) -> Self {
         let (scan, mut key) = scan_and_key(image);
-        if art_only {
-            // A frame around the scan's art is a picture of its own for each changed text and
-            // each changed cost.
-            let words = format!(
-                "{}\n{}\n{}",
-                text.mana_cost.as_deref().unwrap_or(""),
-                text.type_line,
-                text.rules.as_deref().unwrap_or("")
-            );
-            key = format!("{key}-text-{:08x}", fnv(&words));
-        }
-        if let Some(plate) = &plate {
-            // A plate face shares its source's scan but is a picture of its own, in the look of
-            // its source's frame family.
-            let kind = if plate.triggered { 't' } else { 'a' };
-            let family = crate::frame::family(&colors, &text);
-            key = format!("{key}-plate-{kind}{family}-{:08x}", fnv(&plate.rules));
-            if plate.choice {
-                key.push_str("-choice-cutout");
-            }
-        }
+        key.push_str(&key_suffix(&colors, &text, plate.as_ref(), art_only));
         Self {
             scan,
             key,
+            fallback: None,
             name,
             colors,
             text,
@@ -79,6 +76,28 @@ impl MatchFace {
             art_only,
             adventure: None,
         }
+    }
+
+    /// Sets the English fallback scan and cache key for a localized face.
+    #[must_use]
+    pub fn with_fallback(mut self, english_image: &str) -> Self {
+        let (scan, mut key) = scan_and_key(english_image);
+        key.push_str(&key_suffix(
+            &self.colors,
+            &self.text,
+            self.plate.as_ref(),
+            self.art_only,
+        ));
+        if self.art_only
+            && self
+                .adventure
+                .as_ref()
+                .is_some_and(|adv| adv.active == AdventureBox::Adventure)
+        {
+            key.push_str("-adv");
+        }
+        self.fallback = Some(FallbackScan { scan, key });
+        self
     }
 
     /// Attaches an Adventure half to this face, updating the cache key when `art_only` renders
@@ -90,6 +109,9 @@ impl MatchFace {
             && adv.active == AdventureBox::Adventure
         {
             self.key.push_str("-adv");
+            if let Some(fallback) = &mut self.fallback {
+                fallback.key.push_str("-adv");
+            }
         }
         self.adventure = adventure;
         self
@@ -187,6 +209,34 @@ fn scan_and_key(image: &str) -> (String, String) {
     let path = image.strip_prefix(IMAGES).unwrap_or(image);
     let side = path.split('/').nth(2).unwrap_or("front");
     (path.to_owned(), format!("{}-{side}", id(path)))
+}
+
+/// Key suffixes shared by a face's primary cache key and its English fallback key.
+fn key_suffix(colors: &[String], text: &FaceText, plate: Option<&Plate>, art_only: bool) -> String {
+    let mut suffix = String::new();
+    if art_only {
+        // A frame around the scan's art is a picture of its own for each changed text and
+        // each changed cost.
+        let words = format!(
+            "{}\n{}\n{}",
+            text.mana_cost.as_deref().unwrap_or(""),
+            text.type_line,
+            text.rules.as_deref().unwrap_or("")
+        );
+        let _ = write!(suffix, "-text-{:08x}", fnv(&words));
+    }
+    if let Some(plate) = plate {
+        // A plate face shares its source's scan but is a picture of its own, in the look of
+        // its source's frame family. A plate (an ability's English text drawn over a scan) stays
+        // English over a localized scan.
+        let kind = if plate.triggered { 't' } else { 'a' };
+        let family = crate::frame::family(colors, text);
+        let _ = write!(suffix, "-plate-{kind}{family}-{:08x}", fnv(&plate.rules));
+        if plate.choice {
+            suffix.push_str("-choice-cutout");
+        }
+    }
+    suffix
 }
 
 /// A 32-bit FNV-1a hash of `text`, which tells plate faces of one scan apart in the compressed

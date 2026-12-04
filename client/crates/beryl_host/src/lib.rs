@@ -28,6 +28,7 @@ mod images;
 mod inbox;
 #[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]
 mod language;
+mod language_table;
 #[cfg(all(feature = "winit", target_os = "macos"))]
 mod macos;
 pub mod native_surface;
@@ -42,7 +43,7 @@ mod windowless;
 #[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]
 mod winit_host;
 
-pub use assets::{Assets, Scans, match_faces, spawn_glyph_worker};
+pub use assets::{Assets, Scans, match_faces, match_faces_with_table, spawn_glyph_worker};
 pub use data_watch::{DataWatch, WatchingData};
 #[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]
 pub use display::{Display, DisplayWatch, ReadDisplay, changed};
@@ -57,6 +58,7 @@ pub use frames::{
 pub use headless::{Headless, HeadlessPage};
 pub use images::ImageOrigin;
 pub use inbox::Inbox;
+pub use language_table::{LanguageTable, open_language_table};
 pub use native_surface::{NativeSurface, Wakeup};
 pub use threads::{
     Class, Handle, asset_thread, current_class, interactive_thread, registry, set_class,

@@ -14,6 +14,7 @@ fn made_up(name: &str, colors: &[&str], text: FaceText) -> MatchFace {
     MatchFace {
         scan: String::new(),
         key: String::new(),
+        fallback: None,
         name: name.to_owned(),
         colors: colors.iter().map(|&c| c.to_owned()).collect(),
         text,

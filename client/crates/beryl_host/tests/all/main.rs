@@ -16,6 +16,7 @@ mod faces;
 mod fonts;
 mod frames;
 mod icons;
+mod localized_faces;
 mod native_surface;
 mod pacing;
 mod pad_math;
