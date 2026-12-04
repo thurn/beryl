@@ -605,11 +605,16 @@ a.c-crumb:hover,
     grid-template-columns: minmax(0, 1fr) 260px;
     gap: var(--space-8);
   }
+  /* The rail sticks beside the page. A rail taller than the window would stay stuck with
+     its bottom out of sight until the page's end, and a wheel over it would move the page
+     instead, so it is no taller than the window and scrolls by itself. */
   .c-layout-aside {
     order: 2;
     position: sticky;
     top: 72px;
     align-self: start;
+    max-height: calc(100vh - 72px - var(--space-4));
+    overflow-y: auto;
   }
 }
 
