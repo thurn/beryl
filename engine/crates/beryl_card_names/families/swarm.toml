@@ -1,0 +1,31 @@
+cards = [
+    "Scute Swarm",
+    "Monastery Mentor",
+    "Monastery Swiftspear",
+    "Young Pyromancer",
+    "Soul Warden",
+    "Blood Artist",
+    "Twisted Image",
+    "Diminish",
+    "Lightning Bolt",
+    "Brainstorm",
+    "Phantasmal Image",
+    "Snapcaster Mage",
+    "Fork",
+]
+
+# Forests and Mountains let the deck cast the green and red creatures.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Scute Swarm", "Jace, Vryn's Prodigy"],
+    [1, "Scute Swarm", "Trinket Mage"],
+    [1, "Scute Swarm", "Abhorrent Oculus"],
+    [1, "Scute Swarm", "Beza, the Bounding Spring"],
+    [1, "Monastery Mentor", "Subtlety"],
+    [1, "Monastery Mentor", "Jace, Wielder of Mysteries"],
+    [1, "Young Pyromancer", "Teferi, Hero of Dominaria"],
+    [1, "Young Pyromancer", "Staff of the Storyteller"],
+    [2, "Forest", "Island"],
+    [2, "Mountain", "Plains"],
+]

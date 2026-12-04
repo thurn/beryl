@@ -55,15 +55,16 @@ use crate::rollout::SEED;
 /// `card` in place of as many of `replaced`, so the deck keeps its size.
 #[derive(Clone, Copy, Debug)]
 pub struct Family {
-    /// The name `just count-gate --family` takes and `count-gate.toml` keys its bar by.
+    /// The name `just count-gate --family` takes: its file's name.
     pub name: &'static str,
     pub swaps: &'static [(u8, &'static str, &'static str)],
     /// Each group must have a permanent controlled by the same player in a position.
     pub board_groups: &'static [&'static [&'static str]],
 }
 
-/// Every family with a corpus. Adding one: an entry here, its id on both benchmarks in
-/// `benches/family_counts.rs`, and its bar in `count-gate.toml` (`docs/benchmarking.md`).
+/// Every family with a corpus: each family file in `beryl_card_names/families` with a
+/// `[present-cost]` table, which holds the family's swaps and its bar. Adding a family is
+/// adding its file (`docs/benchmarking.md`).
 pub use list::FAMILIES;
 
 /// The family called `name`.

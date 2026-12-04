@@ -135,12 +135,12 @@ def repository(root: Path) -> None:
     cards.mkdir(parents=True)
     (cards / "alpha.rs").write_text(card("Alpha"))
     (cards / "beta_gamma.rs").write_text(card("Beta Gamma"))
-    gate = root / adapter.GATE_FILE
-    gate.parent.mkdir(parents=True)
-    gate.write_text(
-        'benchmark = "b"\ninstructions = 1\n[family.blank]\nratio = 1.25\n'
-        "[family.layers]\nratio = 1.25\n"
-    )
+    families = root / adapter.FAMILY_DIR
+    families.mkdir(parents=True)
+    for name in ("layers", "blank"):
+        (families / f"{name}.toml").write_text("[present-cost]\nratio = 1.25\n")
+    # A family with no present-cost benchmark has no check.
+    (families / "meld.toml").write_text('cards = ["Alpha"]\n')
 
 
 def test_counts_lists_local_digests_or_reports_missing_calibration(

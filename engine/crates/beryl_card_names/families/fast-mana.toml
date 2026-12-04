@@ -1,0 +1,20 @@
+cards = [
+    "Ancient Tomb",
+    "City of Traitors",
+    "Chalice of the Void",
+    "Simian Spirit Guide",
+    "Trinisphere",
+    "Blood Moon",
+    "Chrome Mox",
+    "Fury",
+]
+
+# Fast mana: Ancient Tomb, City of Traitors, Chalice of the Void and Simian Spirit Guide.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Ancient Tomb", "Plains"],
+    [1, "City of Traitors", "Island"],
+    [1, "Chalice of the Void", "Reprieve"],
+    [1, "Simian Spirit Guide", "Oust"],
+]

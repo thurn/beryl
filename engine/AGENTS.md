@@ -170,6 +170,12 @@ Each of these checks explains itself when it fails.
   at a time and from the pool of all of them (`decks::keystone_pool`), and
   `just exhaust --pool` searches from positions cut from pool games. A new
   keystone joins a family in the same change.
+- A family is one file, `engine/crates/beryl_card_names/families/<name>.toml`,
+  and every list of families is generated from that directory: the families'
+  cards (`cards`), their fuzz tests in `beryl_search`'s `families` module and
+  the present-cost benchmarks (`[present-cost]`). The module comment of
+  `beryl_card_build::families` lists a file's keys. To add a family, add its
+  file and change nothing else.
 - Two checks hold a definition to its card. The `card-text` step of the rust
   lane renders every card file and fails on any difference from its Oracle text
   that `data/card-text-allowlist.json` doesn't pin exactly. The mutation check
@@ -222,10 +228,8 @@ this checkout on the host itself, and judges the change between them
 positions with a family of cards in play and counts every step on that state and
 on the same state with the family's cards replaced by stand-ins without their
 abilities. The family's steps may cost at most 1.25 times the controls'. To add
-a family, add it to `beryl_bench::family::FAMILIES`, add its name on both
-benchmarks in `benches/family_counts.rs`, give it `[family.<name>]` and a limit
-for each verifier in `count-gate.toml`, and pin its corpus in `family/tests.rs`
-(`docs/benchmarking.md`, "The present-cost gate").
+a family to it, give the family's file a `[present-cost]` table with its swaps
+and its `ratio` (`docs/benchmarking.md`, "The present-cost gate").
 
 ## Tournaments
 

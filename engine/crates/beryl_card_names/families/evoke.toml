@@ -1,0 +1,35 @@
+cards = [
+    "Fury",
+    "Grief",
+    "Solitude",
+    "Daze",
+    "Troll of Khazad-dûm",
+    "Subtlety",
+    "Force of Will",
+    "Lonely Sandbar",
+    "Flickerwisp",
+    "Stifle",
+    "Phantasmal Image",
+    "Chord of Calling",
+    "Jace, the Mind Sculptor",
+    "Thalia, Guardian of Thraben",
+    "Trinisphere",
+    "Palace Guard",
+]
+
+# Evoke creatures and Troll exercise their triggered and combat abilities; Daze is a counterspell
+# with an alternative cost. Mountains and Swamps pay creature mana costs.
+[present-cost]
+ratio = 1.25
+board-groups = [
+    ["Fury", "Grief", "Solitude"],
+]
+swaps = [
+    [1, "Fury", "Beza, the Bounding Spring"],
+    [1, "Grief", "Abhorrent Oculus"],
+    [1, "Solitude", "Trinket Mage"],
+    [1, "Troll of Khazad-dûm", "Jace, Vryn's Prodigy"],
+    [1, "Daze", "Counterspell"],
+    [2, "Mountain", "Plains"],
+    [2, "Swamp", "Island"],
+]

@@ -1,0 +1,9 @@
+# The outside-the-game family: Burning Wish (a sideboard card to hand) and Lurrus of the Dream-Den
+# (a companion with a graveyard permission).
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Burning Wish", "Staff of the Storyteller"],
+    [1, "Lurrus of the Dream-Den", "Thirst for Discovery"],
+    [2, "Mountain", "Plains"],
+]

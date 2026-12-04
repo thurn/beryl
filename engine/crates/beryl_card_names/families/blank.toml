@@ -1,0 +1,7 @@
+# The control of the method: Tundra has no static or triggered ability, so its stand-in is the same
+# card under another index and the family must measure 1.00.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Tundra", "Plains"],
+]

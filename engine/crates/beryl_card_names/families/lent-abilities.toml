@@ -1,0 +1,39 @@
+cards = [
+    "Agatha's Soul Cauldron",
+    "Necrotic Ooze",
+    "Mother of Runes",
+    "Griselbrand",
+    "Gold Myr",
+    "Student of Warfare",
+    "Drudge Skeletons",
+    "Rest in Peace",
+    "Humility",
+    "Pithing Needle",
+    "Phantasmal Image",
+    "Vampire Hexmage",
+    "Flickerwisp",
+    "Bojuka Bog",
+]
+
+# The Cauldron and Ooze lend abilities from creatures in exile and graveyards.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Agatha's Soul Cauldron", "Currency Converter"],
+    [1, "Agatha's Soul Cauldron", "Staff of the Storyteller"],
+    [1, "Agatha's Soul Cauldron", "Portable Hole"],
+    [1, "Agatha's Soul Cauldron", "Fractured Identity"],
+    [1, "Necrotic Ooze", "Reprieve"],
+    [1, "Necrotic Ooze", "Oust"],
+    [1, "Necrotic Ooze", "Counterspell"],
+    [1, "Necrotic Ooze", "No More Lies"],
+    [1, "Drudge Skeletons", "Thirst for Discovery"],
+    [1, "Drudge Skeletons", "Stock Up"],
+    [1, "Drudge Skeletons", "Damn"],
+    [1, "Drudge Skeletons", "Winds of Abandon"],
+    [1, "Gold Myr", "Jace, Wielder of Mysteries"],
+    [1, "Gold Myr", "Teferi, Hero of Dominaria"],
+    [1, "Mother of Runes", "Jace, the Mind Sculptor"],
+    [1, "Student of Warfare", "Teferi, Time Raveler"],
+    [6, "Swamp", "Island"],
+]

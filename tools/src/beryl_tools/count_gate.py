@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import sys
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from . import bench, calibration, paths, system, vm_host
@@ -25,6 +25,9 @@ from .deps import CANNOT_RUN
 # GATE_FILE's comments.
 
 GATE_FILE = Path("engine/crates/beryl_bench/count-gate.toml")
+# One file per keystone family. A file with a `[present-cost]` table holds the family's bar:
+# `ratio`, and under `limits` a lower ratio for a verifier by its ID.
+FAMILY_DIR = Path("engine/crates/beryl_card_names/families")
 
 
 @dataclass
@@ -52,16 +55,22 @@ def load_gate(root: Path) -> CalibratedGate:
         instructions = profile.limits.get("instructions")
         if type(instructions) is not int or instructions <= 0:
             raise ValueError("expected positive rollout instructions")
-        ratios = profile.limits.get("family")
-        ceilings = {bar.name: bar.ratio for bar in load_families(text)}
-        if not isinstance(ratios, dict) or ratios.keys() != ceilings.keys():
-            raise ValueError("expected a ratio for each present-cost family")
+        if "family" in data or "family" in profile.limits:
+            raise ValueError(
+                f"family bars are in {FAMILY_DIR}/<name>.toml, not in {GATE_FILE.name}"
+            )
         families = {}
-        for name, ceiling in ceilings.items():
-            ratio = float(ratios[name])
-            if not math.isfinite(ratio) or not 0 < ratio <= ceiling:
-                raise ValueError(f"{name} ratio must be positive and at most {ceiling}")
-            families[name] = FamilyBar(name, ratio)
+        for bar in load_families(root):
+            ratio = bar.limits.get(profile.verifier, bar.ratio)
+            if not math.isfinite(ratio) or not 0 < ratio <= bar.ratio:
+                raise ValueError(
+                    f"{bar.name} ratio must be positive and at most {bar.ratio}"
+                )
+            families[bar.name] = FamilyBar(bar.name, ratio)
+        # The digest partitions measurement history by the limits, family bars among them, as
+        # when they were in the gate file.
+        ratios = {name: bar.ratio for name, bar in families.items()}
+        profile = replace(profile, limits={**profile.limits, "family": ratios})
         tolerance = float(data["tolerance_percent"])
         if not math.isfinite(tolerance) or tolerance < 0:
             raise ValueError("expected a nonnegative rollout tolerance")
@@ -143,6 +152,8 @@ SKIPPED_LIMIT = 0.1
 class FamilyBar:
     name: str
     ratio: float  # the most the present side may count over the control's
+    # A lower ratio for a verifier, by its ID; the verifier's own bar where it has one.
+    limits: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass
@@ -151,11 +162,17 @@ class Pairing:
     skipped: int
 
 
-def load_families(text: str) -> list[FamilyBar]:
-    """The families with a bar, `[family.<name>] ratio = 1.25`, in the file's order."""
-    data = tomllib.loads(text)
-    families = data.get("family", {})
-    return [FamilyBar(name, float(bar["ratio"])) for name, bar in families.items()]
+def load_families(root: Path) -> list[FamilyBar]:
+    """The families with a bar, each a file of `FAMILY_DIR` with a `[present-cost]` table
+    (`ratio = 1.25`), sorted by name."""
+    bars = []
+    for path in sorted((root / FAMILY_DIR).glob("*.toml")):
+        table = tomllib.loads(path.read_text(encoding="utf-8")).get("present-cost")
+        if table is None:
+            continue
+        limits = {verifier: float(r) for verifier, r in table.get("limits", {}).items()}
+        bars.append(FamilyBar(path.stem, float(table["ratio"]), limits))
+    return bars
 
 
 def family_benchmark(side: str, name: str) -> str:
@@ -315,12 +332,12 @@ def parallel_gate_build(rollout: Gate | None, families: list[str]) -> list[str]:
 
 def prebuild_command(root: Path) -> list[str]:
     """The build that a landing's run of every `counts` check does: the rollout, tracked and
-    family benchmarks, read from the gate file at `root` with no calibration. `by cloud-pack`
-    runs it so that a cloud container's count gate finds every unit built. A run of fewer
-    checks builds a subset of the same units."""
+    family benchmarks, read from the gate file and family files at `root` with no calibration.
+    `by cloud-pack` runs it so that a cloud container's count gate finds every unit built. A
+    run of fewer checks builds a subset of the same units."""
     data = tomllib.loads((root / GATE_FILE).read_text(encoding="utf-8"))
     rollout = Gate(str(data["benchmark"]), 0, 0.0)
-    return parallel_gate_build(rollout, list(data.get("family", {})))
+    return parallel_gate_build(rollout, [bar.name for bar in load_families(root)])
 
 
 def parallel_gate_body(rollout: Gate | None, families: list[str], jobs: int) -> str:
@@ -449,9 +466,7 @@ def family_gate(names: list[str], bars: dict[str, FamilyBar]) -> int:
     unknown = [name for name in names if name not in bars]
     if unknown:
         known = ", ".join(bars) or "none"
-        bench.log(
-            f"no bar in {GATE_FILE.name} for {', '.join(unknown)}; families: {known}"
-        )
+        bench.log(f"no bar in {FAMILY_DIR} for {', '.join(unknown)}; families: {known}")
         return 2
     build = parallel_gate_build(None, names)
     body = parallel_gate_body(None, names, bench.count_jobs())
@@ -547,7 +562,7 @@ def count_gate(args: argparse.Namespace) -> int:
         if unknown:
             known = ", ".join(setup.families) or "none"
             bench.log(
-                f"no bar in {GATE_FILE.name} for {', '.join(unknown)}; families: {known}"
+                f"no bar in {FAMILY_DIR} for {', '.join(unknown)}; families: {known}"
             )
             return 2
     gate = setup.rollout
@@ -606,8 +621,8 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     p.add_argument(
         "--family",
         action="append",
-        help="gate this family's present cost instead (`[family.<name>]` in count-gate.toml);"
-        " repeat for several",
+        help="gate this family's present cost instead (its `[present-cost]` table in"
+        f" {FAMILY_DIR}/<name>.toml); repeat for several",
     )
     p.add_argument(
         "--subgame",

@@ -206,13 +206,11 @@ SHARED_GATE = """
 fixture = "wu-control/v1"
 benchmark = "rollout_counts::cube_rollout::rollouts::corpus"
 tolerance_percent = 1.0
-[family.blank]
-ratio = 1.25
 [profile.cygnus]
 revision = "ffffffffffffffffffffffffffffffffffffffff"
 fixture = "wu-control/v1"
 runtime = { backend = "wsl", guest = "ubuntu 24.04", rustc = "1" }
-limits = { instructions = 100, family = { blank = 1.20 } }
+limits = { instructions = 100 }
 [profile.cygnus.sharers.cloud]
 libc6 = "2.39-0ubuntu8.12"
 valgrind = "1:3.22.0-0ubuntu3"
@@ -234,6 +232,11 @@ def test_a_cloud_container_judges_against_the_profile_it_shares(
     gate = tmp_path / count_gate.GATE_FILE
     gate.parent.mkdir(parents=True)
     gate.write_text(SHARED_GATE)
+    family = tmp_path / count_gate.FAMILY_DIR / "blank.toml"
+    family.parent.mkdir(parents=True)
+    family.write_text(
+        "[present-cost]\nratio = 1.25\n[present-cost.limits]\ncygnus = 1.20\n"
+    )
     monkeypatch.setattr(count_gate, "observe_runtime", lambda root: CLOUD_RUNTIME)
 
     # Ignite names a container's pseudo-machine `cloud-<session>`.

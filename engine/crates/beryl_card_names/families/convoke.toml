@@ -1,0 +1,39 @@
+cards = [
+    "Chord of Calling",
+    "Stoke the Flames",
+    "Venerated Loxodon",
+    "Reverse Engineer",
+    "Thalia, Guardian of Thraben",
+    "Trinisphere",
+    "Helm of Awakening",
+    "Mana Tithe",
+    "No More Lies",
+    "Gold Myr",
+    "Painter's Servant",
+    "Fork",
+    "Flickerwisp",
+    "Monastery Swiftspear",
+    "Adeline, Resplendent Cathar",
+    "Bruna, the Fading Light",
+    "Snapcaster Mage",
+    "Mana Crypt",
+    "Mana Drain",
+]
+
+# Cheap creatures give convoke spells bodies to tap. Forests and Mountains let the green and red
+# spells be cast alongside the white and blue cards in the deck.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Chord of Calling", "Counterspell"],
+    [1, "Stoke the Flames", "Reprieve"],
+    [1, "Venerated Loxodon", "Fractured Identity"],
+    [1, "Monastery Swiftspear", "Stock Up"],
+    [1, "Gold Myr", "Currency Converter"],
+    [1, "Thalia, Guardian of Thraben", "Oust"],
+    [1, "Monastery Swiftspear", "Portable Hole"],
+    [1, "Wild Nacatl", "Damn"],
+    [1, "Wild Nacatl", "Winds of Abandon"],
+    [2, "Forest", "Island"],
+    [2, "Mountain", "Plains"],
+]

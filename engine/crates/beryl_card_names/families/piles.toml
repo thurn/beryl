@@ -1,0 +1,22 @@
+cards = [
+    "Doomsday",
+    "Thassa's Oracle",
+    "Ad Nauseam",
+    "Pact of Negation",
+    "Brainstorm",
+    "Lion's Eye Diamond",
+    "Dark Ritual",
+    "Force of Will",
+]
+
+# A library rebuilt by hand, a loop the player stops and winning or losing by an effect: Doomsday,
+# Thassa's Oracle, Ad Nauseam and Pact of Negation. Swamps pay for the first and the third.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Doomsday", "Reprieve"],
+    [1, "Thassa's Oracle", "Oust"],
+    [1, "Ad Nauseam", "Portable Hole"],
+    [1, "Pact of Negation", "No More Lies"],
+    [3, "Swamp", "Plains"],
+]

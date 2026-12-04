@@ -1,0 +1,7 @@
+cards = [
+    "Burning Wish",
+    "Lurrus of the Dream-Den",
+]
+
+# Each deck of the fuzz test has a Burning Wish in its sideboard for its Burning Wish to fetch.
+fuzz-sideboard = ["Burning Wish"]

@@ -1,0 +1,20 @@
+cards = [
+    "Mystic Confluence",
+    "Sheoldred's Edict",
+    "Lightning Bolt",
+    "Fork",
+    "Young Pyromancer",
+    "Phantasmal Image",
+]
+
+# Mystic Confluence and Sheoldred's Edict are modal spells; Swamps let the deck cast Sheoldred's
+# Edict.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Mystic Confluence", "Reprieve"],
+    [1, "Mystic Confluence", "Oust"],
+    [1, "Sheoldred's Edict", "Portable Hole"],
+    [1, "Sheoldred's Edict", "Currency Converter"],
+    [3, "Swamp", "Plains"],
+]

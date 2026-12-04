@@ -1,0 +1,21 @@
+cards = [
+    "Urza's Saga",
+    "Mox Opal",
+    "Urza, Lord High Artificer",
+    "Thought Monitor",
+    "Blood Moon",
+    "Springleaf Drum",
+    "Krark-Clan Ironworks",
+    "Pithing Needle",
+]
+
+# A land that is a Saga, every artifact a mana source and a cost that falls with a count: Urza's
+# Saga, Mox Opal, Urza, Lord High Artificer and Thought Monitor.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Urza's Saga", "Reprieve"],
+    [1, "Mox Opal", "Oust"],
+    [1, "Urza, Lord High Artificer", "Portable Hole"],
+    [1, "Thought Monitor", "No More Lies"],
+]

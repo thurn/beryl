@@ -1,0 +1,14 @@
+# The cast-in-resolution family: Bloodbraid Elf (cascade, a cast made inside a resolution),
+# Knowledge Pool (a cast trigger that exiles the spell and offers another card) and Panglacial Wurm
+# (cast from the library during a search, which Trinket Mage and Sylvan Scrying give it).
+# Mountains, Forests and Islands stand in for Plains so the red and green cards can be cast.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Bloodbraid Elf", "Reprieve"],
+    [1, "Knowledge Pool", "Oust"],
+    [1, "Panglacial Wurm", "Portable Hole"],
+    [1, "Sylvan Scrying", "No More Lies"],
+    [2, "Mountain", "Plains"],
+    [2, "Forest", "Island"],
+]

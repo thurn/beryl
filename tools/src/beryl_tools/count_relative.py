@@ -23,6 +23,7 @@ from pathlib import Path
 
 from . import bench, paths, vm_host
 from .count_gate import (
+    FAMILY_DIR,
     FAMILY_STEPS,
     GATE_FILE,
     TRACKED,
@@ -191,16 +192,14 @@ def relative_gate(base: str | None, families: list[str]) -> int:
         text = (paths.REPO / GATE_FILE).read_text(encoding="utf-8")
         data = tomllib.loads(text)
         gate = Gate(str(data["benchmark"]), 0, float(data["tolerance_percent"]))
-        bars = {bar.name: bar for bar in load_families(text)}
+        bars = {bar.name: bar for bar in load_families(paths.REPO)}
     except (OSError, ValueError, KeyError, TypeError) as error:
-        bench.log(f"invalid {GATE_FILE.name}: {error}")
+        bench.log(f"invalid {GATE_FILE.name} or family file: {error}")
         return 2
     unknown = [name for name in families if name not in bars]
     if unknown:
         known = ", ".join(bars) or "none"
-        bench.log(
-            f"no bar in {GATE_FILE.name} for {', '.join(unknown)}; families: {known}"
-        )
+        bench.log(f"no bar in {FAMILY_DIR} for {', '.join(unknown)}; families: {known}")
         return 2
     build = parallel_gate_build(gate, families)
     body = parallel_gate_body(gate, families, bench.count_jobs())

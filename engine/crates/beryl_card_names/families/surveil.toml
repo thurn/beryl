@@ -1,0 +1,21 @@
+cards = [
+    "Undercity Sewers",
+    "Hedge Maze",
+    "Dragon's Rage Channeler",
+    "Tarmogoyf",
+    "Rest in Peace",
+    "Propaganda",
+    "Tormod's Crypt",
+    "Fire // Ice",
+]
+
+# Mountains let Channeler cast alongside the surveil lands.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Undercity Sewers", "Seachrome Coast"],
+    [1, "Hedge Maze", "Floodfarm Verge"],
+    [1, "Dragon's Rage Channeler", "Trinket Mage"],
+    [1, "Dragon's Rage Channeler", "Snapcaster Mage"],
+    [2, "Mountain", "Plains"],
+]

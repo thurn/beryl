@@ -23,8 +23,9 @@
 
 # The rollout benchmark's instruction count against the bar in
 # engine/crates/beryl_bench/count-gate.toml (that file's comments say when the bar may move), as
-# `counts:rollouts`, and each family's present cost against its ratio there, as
-# `counts:family/<name>` on each platform. Each verifier uses its own calibrated limits
+# `counts:rollouts`, and each family's present cost against the ratio in its file under
+# engine/crates/beryl_card_names/families, as `counts:family/<name>` on each platform. Each
+# verifier uses its own calibrated limits
 # and trend. Missing or incompatible calibration makes the check incomplete.
 # On Linux it counts on the host with no VM, against cygnus's native calibration. A cloud
 # container shares that calibration (count-gate.toml) and runs this family in its landing gate,
@@ -40,10 +41,12 @@ platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]
 # Only a machine with a calibrated count guest runs these checks, and tip verification runs them
 # for every change to the inputs. A worker therefore needs this family only when its ticket edits
-# the benchmarks, the gate's limits or the counting tools. Without this list, every ticket that
-# touches the card store or the engine's manifest is kept off machines with no count guest.
+# the benchmarks, the gate's limits (the family files hold the present-cost bars) or the
+# counting tools. Without this list, every ticket that touches the card store or the engine's
+# manifest is kept off machines with no count guest.
 dispatch_paths = [
   "engine/crates/beryl_bench/**",
+  "engine/crates/beryl_card_names/families/**",
   "tools/src/beryl_tools/bench.py",
   "tools/src/beryl_tools/calibration.py",
   "tools/src/beryl_tools/count_gate.py",
@@ -64,6 +67,7 @@ run = "uv run --quiet --project tools python -m beryl_tools.ignite.rest run coun
 inputs = [
   "crate:beryl_bench",
   "engine/crates/beryl_bench/count-gate.toml",
+  "engine/crates/beryl_card_names/families/**",
   "engine/Cargo.toml",
   "engine/crates/beryl_link/src/wire/envelope.rs",
   "engine/Cargo.lock",

@@ -75,7 +75,8 @@
       "docs/ui-conventions.md"
     ],
     "tools/src/beryl_tools/count_gate.py": [
-      "engine/crates/beryl_bench/count-gate.toml"
+      "engine/crates/beryl_bench/count-gate.toml",
+      "engine/crates/beryl_card_names/families"
     ],
     "tools/src/beryl_tools/dashboards.py": [
       "data/telemetry/posthog-insights.json"
@@ -228,9 +229,8 @@
       "tools/src/beryl_tools/BerylScenarioTest.java"
     ],
     "tools/tests/test_bench.py": [
-      "engine/crates/beryl_bench/benches/family_counts.rs",
       "engine/crates/beryl_bench/count-gate.toml",
-      "engine/crates/beryl_bench/src/family/list.rs"
+      "engine/crates/beryl_card_names/families"
     ],
     "tools/tests/test_card.py": [
       "engine/crates/beryl_card/src/effect/build/zones.rs",

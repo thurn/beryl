@@ -1,0 +1,15 @@
+# The card-shape family: cards with more than one face or a copiable shape the engine reads for
+# every card. Fire // Ice (a split card with combined characteristics off the stack), Wear // Tear
+# (a fuse card), Bonecrusher Giant (an Adventure), Valakut Awakening (a modal double-faced card)
+# and Delver of Secrets (a transforming card). Mountains stand in for Plains so the red halves can
+# be cast.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Fire // Ice", "Reprieve"],
+    [1, "Wear // Tear", "Oust"],
+    [1, "Bonecrusher Giant", "Portable Hole"],
+    [1, "Valakut Awakening", "Trinket Mage"],
+    [1, "Delver of Secrets", "No More Lies"],
+    [2, "Mountain", "Plains"],
+]

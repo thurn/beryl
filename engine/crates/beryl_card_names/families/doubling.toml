@@ -1,0 +1,37 @@
+cards = [
+    "Doubling Season",
+    "Parallel Lives",
+    "Hardened Scales",
+    "Kalonian Hydra",
+    "Jace, the Mind Sculptor",
+    "Teferi, Hero of Dominaria",
+    "The Eldest Reborn",
+    "Dark Depths",
+    "Vampire Hexmage",
+    "Student of Warfare",
+    "Scute Swarm",
+    "Monastery Mentor",
+    "Thespian's Stage",
+]
+
+# Green sources let the replacement effects and Hydra be cast; Mentor makes tokens on spells.
+[present-cost]
+ratio = 1.25
+board-groups = [
+    ["Doubling Season", "Hardened Scales"],
+    ["Kalonian Hydra", "Monastery Mentor"],
+]
+swaps = [
+    [1, "Doubling Season", "Counterspell"],
+    [1, "Parallel Lives", "Reprieve"],
+    [1, "Hardened Scales", "Oust"],
+    [1, "Kalonian Hydra", "Fractured Identity"],
+    [1, "Monastery Mentor", "Stock Up"],
+    [1, "Monastery Mentor", "Thirst for Discovery"],
+    [1, "Monastery Mentor", "Winds of Abandon"],
+    [1, "Hardened Scales", "Portable Hole"],
+    [1, "Hardened Scales", "No More Lies"],
+    [1, "Doubling Season", "Damn"],
+    [1, "Doubling Season", "Currency Converter"],
+    [5, "Forest", "Island"],
+]

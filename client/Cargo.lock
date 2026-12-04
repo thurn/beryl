@@ -380,6 +380,7 @@ version = "0.1.0"
 dependencies = [
  "beryl_card_store",
  "serde_json",
+ "toml_edit",
 ]
 
 [[package]]

@@ -1,0 +1,12 @@
+# The level family: The Eldest Reborn (a Saga, with chapters), Wizard Class and Case of the Crimson
+# Pulse (permanents whose abilities appear as a level or solve condition is reached) and Student of
+# Warfare (a creature with level up). Mountains stand in for Plains so the red cards can be cast.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "The Eldest Reborn", "Reprieve"],
+    [1, "Wizard Class", "Oust"],
+    [1, "Case of the Crimson Pulse", "Portable Hole"],
+    [1, "Student of Warfare", "No More Lies"],
+    [2, "Mountain", "Plains"],
+]

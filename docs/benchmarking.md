@@ -95,8 +95,8 @@ just bench -p beryl_bench --bench example_timing
   ratio before and after. With no base it counts the commit the work started
   from: where the branch meets `origin/staging`, or `origin/master` when there
   is no staging. It fails when the rollout rises past the file's
-  `tolerance_percent` or a family's after ratio passes its
-  `[family.<name>] ratio`. It runs only on a Linux host, which counts on itself
+  `tolerance_percent` or a family's after ratio passes the `ratio` in its file's
+  `[present-cost]` table. It runs only on a Linux host, which counts on itself
   instead of in a VM, and builds the base in a temporary worktree. It needs no
   calibration. A plain `just count-gate` on a Linux host whose tools match no
   calibration, such as a cloud container after an Ubuntu update to one of the
@@ -160,54 +160,57 @@ it is in play. The present-cost gate measures what it costs while one is:
 `benches/family_counts.rs`).
 
 - **A family** is a name and a list of swaps into `decks::WU_CONTROL`: how many
-  of which card replace as many of which card, so the deck keeps its size
-  (`family::FAMILIES`). `blank` swaps in a Tundra, which has no static or
-  triggered ability, and checks the method: it must measure 1.00. `attachments`
-  swaps in Swift Reconfiguration and Leonin Scimitar, the cards whose static
-  abilities the layers apply. `layers` swaps in Blood Moon, Humility, Glorious
-  Anthem and Tarmogoyf (and Mountains and Forests, so the first and last can be
-  cast), one effect in each layer the engine has. `replacement` swaps in Rest in
-  Peace, Chains of Mephistopheles, Containment Priest and Furnace of Rath, the
-  replacement pipeline's cards. `costs` swaps in Trinisphere, Thalia, Pithing
-  Needle and Cavern of Souls, the cost rules read at every priority for every
-  card in hand. `zones-and-text` swaps in Painter's Servant, Mind Bend, Crystal
-  Spray and Underworld Breach (and Mountains, so Breach can be cast): a color
-  added in every zone, text-changing effects and casting from the graveyard.
-  Gungraun ids cannot hold hyphens, so its benchmarks are `zones_and_text`.
-  `copies` swaps in Phantasmal Image, Quicksilver Gargantuan, Thespian's Stage
-  and Fork. In its control a permanent that was a copy by a card of the family
-  is the card it really is again, then its stand-in; a step at a legend-rule
-  question is left out when such a copy was in the group. `identity` swaps in
-  Animate Dead, Gemrazer, Teferi's Protection and Stifle (and Swamps and
-  Forests, so the first two can be cast). Its positions also count a merged
-  permanent or a phased-out permanent as the family being in play. Its control
-  swaps cards for their stand-ins and cannot un-merge or phase in, so it leaves
-  a phased-out permanent as it is, and a step while a card of the family is
-  merged with a permanent is left out: ending Gemrazer's merge would leave the
-  cards under the permanent behind in the merged zone once it left the
-  battlefield. `two-faced` swaps in Fire // Ice, Wear // Tear, Bonecrusher
-  Giant, Valakut Awakening and Delver of Secrets (and Mountains, so the red
-  halves can be cast), `levels` The Eldest Reborn, Wizard Class, Case of the
-  Crimson Pulse and Student of Warfare, `face-down` Exalted Angel and Gathan
-  Raiders, and `outside` Burning Wish and Lurrus of the Dream-Den,
-  `turn-structure` Time Stop, Paradox Haze, Relentless Assault and Time Vault
-  (ending the turn, additional upkeep, combat phases and an extra turn), and
-  `restart` Karn Liberated, three copies, `cast-in-resolution` Bloodbraid Elf,
-  Knowledge Pool and Panglacial Wurm with Sylvan Scrying to search for it (and
-  Mountains and Forests, so they can be cast), and `combat-assignment` Benalish
-  Hero, Palace Guard, Fencing Ace and Master of the Hunt (and Forests, so the
-  last can be cast), and `mana-changes` High Tide, Mana Flare, Wild Growth, Mana
-  Reflection and Reflecting Pool (and Mountains and Forests, so the first four
-  can be cast). The `mana-changes` family includes sources that make more of one
-  kind and sources that can add mana of several kinds. The `priced-mana`,
-  `grants`, `lent-abilities`, `convoke`, `combat-requirements` and `doubling`
-  families measure their namesake mechanisms; `exile-casts` includes Ragavan,
-  Quantum Riddler, Brazen Borrower and Sowing Mycospawn, with Mountains and
-  Forests to cast them; the `evoke` family includes Fury, Grief, Solitude, Daze
-  and Troll of Khazad-dûm. Their swaps are in `family::FAMILIES`. A stand-in
-  drops abilities and keywords, not a card's shape, so these families measure
-  what the cards' abilities cost in play; the cost of the shape itself, which
-  every card pays through `State::copiable`, is in the absent-cost count.
+  of which card replace as many of which card, so the deck keeps its size. Each
+  is the `[present-cost]` table of a family's file,
+  `engine/crates/beryl_card_names/families/<name>.toml`, from which
+  `family::FAMILIES` and both benchmarks are generated. `blank` swaps in a
+  Tundra, which has no static or triggered ability, and checks the method: it
+  must measure 1.00. `attachments` swaps in Swift Reconfiguration and Leonin
+  Scimitar, the cards whose static abilities the layers apply. `layers` swaps in
+  Blood Moon, Humility, Glorious Anthem and Tarmogoyf (and Mountains and
+  Forests, so the first and last can be cast), one effect in each layer the
+  engine has. `replacement` swaps in Rest in Peace, Chains of Mephistopheles,
+  Containment Priest and Furnace of Rath, the replacement pipeline's cards.
+  `costs` swaps in Trinisphere, Thalia, Pithing Needle and Cavern of Souls, the
+  cost rules read at every priority for every card in hand. `zones-and-text`
+  swaps in Painter's Servant, Mind Bend, Crystal Spray and Underworld Breach
+  (and Mountains, so Breach can be cast): a color added in every zone,
+  text-changing effects and casting from the graveyard. Gungraun ids cannot hold
+  hyphens, so its benchmarks are `zones_and_text`. `copies` swaps in Phantasmal
+  Image, Quicksilver Gargantuan, Thespian's Stage and Fork. In its control a
+  permanent that was a copy by a card of the family is the card it really is
+  again, then its stand-in; a step at a legend-rule question is left out when
+  such a copy was in the group. `identity` swaps in Animate Dead, Gemrazer,
+  Teferi's Protection and Stifle (and Swamps and Forests, so the first two can
+  be cast). Its positions also count a merged permanent or a phased-out
+  permanent as the family being in play. Its control swaps cards for their
+  stand-ins and cannot un-merge or phase in, so it leaves a phased-out permanent
+  as it is, and a step while a card of the family is merged with a permanent is
+  left out: ending Gemrazer's merge would leave the cards under the permanent
+  behind in the merged zone once it left the battlefield. `two-faced` swaps in
+  Fire // Ice, Wear // Tear, Bonecrusher Giant, Valakut Awakening and Delver of
+  Secrets (and Mountains, so the red halves can be cast), `levels` The Eldest
+  Reborn, Wizard Class, Case of the Crimson Pulse and Student of Warfare,
+  `face-down` Exalted Angel and Gathan Raiders, and `outside` Burning Wish and
+  Lurrus of the Dream-Den, `turn-structure` Time Stop, Paradox Haze, Relentless
+  Assault and Time Vault (ending the turn, additional upkeep, combat phases and
+  an extra turn), and `restart` Karn Liberated, three copies,
+  `cast-in-resolution` Bloodbraid Elf, Knowledge Pool and Panglacial Wurm with
+  Sylvan Scrying to search for it (and Mountains and Forests, so they can be
+  cast), and `combat-assignment` Benalish Hero, Palace Guard, Fencing Ace and
+  Master of the Hunt (and Forests, so the last can be cast), and `mana-changes`
+  High Tide, Mana Flare, Wild Growth, Mana Reflection and Reflecting Pool (and
+  Mountains and Forests, so the first four can be cast). The `mana-changes`
+  family includes sources that make more of one kind and sources that can add
+  mana of several kinds. The `priced-mana`, `grants`, `lent-abilities`,
+  `convoke`, `combat-requirements` and `doubling` families measure their
+  namesake mechanisms; `exile-casts` includes Ragavan, Quantum Riddler, Brazen
+  Borrower and Sowing Mycospawn, with Mountains and Forests to cast them; the
+  `evoke` family includes Fury, Grief, Solitude, Daze and Troll of Khazad-dûm.
+  Their swaps are in their files. A stand-in drops abilities and keywords, not a
+  card's shape, so these families measure what the cards' abilities cost in
+  play; the cost of the shape itself, which every card pays through
+  `State::copiable`, is in the absent-cost count.
 - **Its corpus** is cut from seeded games between greedy agents playing the
   family's deck in both seats: the first decision with a card of the family on
   the battlefield, on the stack or the source of an effect in force, which is
@@ -264,7 +267,7 @@ it is in play. The present-cost gate measures what it costs while one is:
   advancing it to its decision, matching the choice and advancing unpaired steps
   all run with collection off.
 - **The gate** reports both sums, their ratio and the steps paired and skipped.
-  It fails when the ratio passes the verifier's limit in `count-gate.toml`, or
+  It fails when the ratio passes the verifier's limit in the family's file, or
   when more than a tenth of the steps were skipped, since the ratio then
   describes too few of them. The steps come from `benches/family_steps.rs`,
   which runs the same rollouts natively and also reports starts and pairs
@@ -294,13 +297,29 @@ exiled earlier stays exiled on both sides, and the transition that exiled it
 accounts for that work. The control table's capabilities determine which paths
 remain available to the control during the measured step.
 
-To add a family: add it to `family::FAMILIES`, add its name as a
-`#[bench::<name>(FamilyWorkload::new("<name>"))]` on both functions in
-`benches/family_counts.rs`, add `[family.<name>]` with its `ratio` to
-`count-gate.toml`, give each verifier a limit at or below that ratio, and pin
-its corpus and pairing in `family/tests.rs`. Swap out cards the family's
-positions can do without; the count of copies decides how often a card of the
-family is in play.
+To add a family, add its file, or a `[present-cost]` table to the file of a
+keystone family of the same name:
+
+```toml
+[present-cost]
+# The most the family's steps may cost over the controls'.
+ratio = 1.25
+# A position must have one of these on one player's battlefield (optional).
+board-groups = [["Fury", "Grief", "Solitude"]]
+# Each `[count, card, replaced]`: copies of `card` in place of as many of
+# `replaced` in WU Control.
+swaps = [
+    [1, "Fury", "Beza, the Bounding Spring"],
+    [2, "Mountain", "Plains"],
+]
+```
+
+`ratio` is every verifier's limit. `[present-cost.limits]` may give one
+verifier, by its ID, a lower limit (`m-1d943bdd = 1.20`). The build generates
+`family::FAMILIES` and both benchmarks from the files, Ignite lists the new
+`counts:family/<name>`, and the tests in `family/tests.rs` check every family's
+corpus and pairing. Swap out cards the family's positions can do without; the
+count of copies decides how often a card of the family is in play.
 
 ### Calibrating instruction counts
 

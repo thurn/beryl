@@ -1,0 +1,23 @@
+cards = [
+    "Phantasmal Image",
+    "Quicksilver Gargantuan",
+    "Thespian's Stage",
+    "Dark Depths",
+    "Fork",
+    "Tendrils of Agony",
+    "Braingeyser",
+]
+
+# The copies family: Phantasmal Image and Quicksilver Gargantuan (a permanent that enters as a copy
+# of a creature, with a rewrite of entering), Thespian's Stage (a land that becomes a copy of
+# another land) and Fork (a copy of a spell on the stack). Copies are permanents whose
+# characteristics come from another object's through layer 1.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Phantasmal Image", "Reprieve"],
+    [1, "Phantasmal Image", "Oust"],
+    [1, "Quicksilver Gargantuan", "Portable Hole"],
+    [1, "Thespian's Stage", "Trinket Mage"],
+    [1, "Fork", "No More Lies"],
+]

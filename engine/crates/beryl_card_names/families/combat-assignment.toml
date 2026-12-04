@@ -1,0 +1,14 @@
+# The combat-assignment family: Benalish Hero (banding), Palace Guard (blocks any number of
+# creatures), Fencing Ace (double strike) and Master of the Hunt ("bands with other" Wolves).
+# Combat damage is assigned by the player `combat::assigner` names, and a band or a multiple block
+# widens what each assignment can be. Forests stand in for Islands so Master of the Hunt can be
+# cast.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Benalish Hero", "Currency Converter"],
+    [1, "Palace Guard", "Staff of the Storyteller"],
+    [1, "Fencing Ace", "Thirst for Discovery"],
+    [1, "Master of the Hunt", "Winds of Abandon"],
+    [2, "Forest", "Island"],
+]

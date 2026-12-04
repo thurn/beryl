@@ -18,8 +18,9 @@ Run from the repository's root as `python -m beryl_tools.ignite.rest <verb> <fam
 The families:
 
 - `counts`: `counts:rollouts` is the rollout benchmark's instruction count against its bar, and
-  `counts:family/<name>` a family's present cost against its ratio, both in
-  `engine/crates/beryl_bench/count-gate.toml`. The count runs in the `beryl-bench` virtual machine
+  `counts:family/<name>` a family's present cost against its ratio. The bar is in
+  `engine/crates/beryl_bench/count-gate.toml` and each ratio in the family's file under
+  `engine/crates/beryl_card_names/families`. The count runs in the `beryl-bench` virtual machine
   under Lima or WSL. After `counts:rollouts` a run in the `tip` class (`IGNITE_CLASS`)
   stores the verified count for its verifier and calibration and files `count-creep` and
   `count-lower` tickets through `ignite ticket`. It also closes untouched tickets when the
@@ -71,7 +72,8 @@ CANNOT_RUN = 125
 # The ticket client. `IGNITE_BIN` names it when it is not on the path.
 IGNITE_ENV = "IGNITE_BIN"
 
-GATE_FILE = Path("engine/crates/beryl_bench/count-gate.toml")
+# The family files, which hold the present-cost bars (`count_gate.FAMILY_DIR`).
+FAMILY_DIR = Path("engine/crates/beryl_card_names/families")
 ROLLOUTS = "counts:rollouts"
 FAMILY_PREFIX = "counts:family/"
 
@@ -157,8 +159,12 @@ LEGACY_IGNITE_COMMANDS: dict[str, list[str]] = {
 
 
 def gate_families(root: Path) -> list[str]:
-    """The families with a bar in the count gate's file, in its order."""
-    return list(tomllib.loads((root / GATE_FILE).read_text()).get("family", {}))
+    """The families with a bar, each a family file with a `[present-cost]` table, by name."""
+    return [
+        path.stem
+        for path in sorted((root / FAMILY_DIR).glob("*.toml"))
+        if "present-cost" in tomllib.loads(path.read_text())
+    ]
 
 
 def list_counts(root: Path) -> list[dict[str, Any]]:

@@ -1,0 +1,7 @@
+cards = [
+    "The Eldest Reborn",
+]
+
+# `beryl_session`'s fuzz decks (`tests/fuzz.rs`) play this family's cards, so `beryl_search` has no
+# fuzz test of it alone.
+fuzz-alone = false

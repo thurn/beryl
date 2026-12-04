@@ -1,0 +1,27 @@
+cards = [
+    "Stifle",
+    "Animate Dead",
+    "Worldgorger Dragon",
+    "Gemrazer",
+    "Teferi's Protection",
+]
+
+# The stack and identity family: Animate Dead (an Aura that enters from a graveyard and
+# reanimates), Gemrazer (a creature that mutates onto another, making a merged permanent, CR 729
+# and 730), Teferi's Protection (phases out every permanent its controller has, CR 702.26) and
+# Stifle (a counterspell for an ability on the stack, an object that is not a spell). Swamps and
+# Forests stand in for basics so Animate Dead and Gemrazer can be cast. Its positions also keep a
+# merged permanent or a phased-out permanent (`in_play`). The control leaves a phased-out permanent
+# as it is, and makes no step while a card of the family is merged with a permanent, since it
+# cannot undo a merge (`control`).
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Animate Dead", "Reprieve"],
+    [1, "Animate Dead", "Oust"],
+    [1, "Gemrazer", "Portable Hole"],
+    [1, "Teferi's Protection", "Currency Converter"],
+    [1, "Stifle", "No More Lies"],
+    [2, "Swamp", "Plains"],
+    [2, "Forest", "Island"],
+]

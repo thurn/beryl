@@ -1,0 +1,10 @@
+# The restart family: Karn Liberated, whose -14 restarts the game from the cards in it (CR 727).
+# Three copies, so a game reaches one. A rollout step with Karn in play is a step before the
+# restart; a step after it is in a game with no card of the family.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Karn Liberated", "Currency Converter"],
+    [1, "Karn Liberated", "Staff of the Storyteller"],
+    [1, "Karn Liberated", "Trinket Mage"],
+]

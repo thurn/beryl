@@ -19,6 +19,8 @@ beryl_card_store = { path = "../beryl_card_store" }
 # Reads `data/catalogs.json`, in place of a hand-written JSON parser; the store's reader
 # already builds it.
 serde_json = "1.0.154"
+# Reads the keystone families' files (`families.rs`), in place of a hand-written TOML parser.
+toml_edit = { version = "0.25.18", default-features = false, features = ["parse"] }
 
 [dev-dependencies]
 # Opens repository files and records each read, so Ignite reruns the tests when one changes.

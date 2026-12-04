@@ -207,6 +207,7 @@ dependencies = [
  "beryl_test_files",
  "beryl_workspace_hack",
  "serde_json",
+ "toml_edit",
 ]
 
 [[package]]

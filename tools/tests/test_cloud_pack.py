@@ -262,9 +262,7 @@ def test_the_count_gate_build_is_the_one_a_landing_runs() -> None:
     from beryl_tools import count_gate
 
     command = cloud_pack.gate_command(REPO)
-    gate = count_gate.load_families(
-        (REPO / count_gate.GATE_FILE).read_text(encoding="utf-8")
-    )
+    gate = count_gate.load_families(REPO)
     expected = count_gate.parallel_gate_build(
         count_gate.Gate("rollout_counts::cube_rollout::rollouts::corpus", 0, 0.0),
         [bar.name for bar in gate],

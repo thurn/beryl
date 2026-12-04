@@ -1,0 +1,26 @@
+cards = [
+    "Ponder",
+    "Vampiric Tutor",
+    "Mishra's Bauble",
+    "Polluted Delta",
+    "Demonic Tutor",
+    "Sylvan Scrying",
+    "Notion Thief",
+    "Predict",
+    "Blood Moon",
+    "Lightning Bolt",
+    "Stifle",
+    "Pithing Needle",
+    "Jace, the Mind Sculptor",
+]
+
+# Swamps let the deck cast the black library searches.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Ponder", "Stock Up"],
+    [1, "Vampiric Tutor", "Counterspell"],
+    [1, "Mishra's Bauble", "Currency Converter"],
+    [1, "Polluted Delta", "Seachrome Coast"],
+    [2, "Swamp", "Plains"],
+]

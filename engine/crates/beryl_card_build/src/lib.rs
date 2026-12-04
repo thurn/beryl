@@ -21,6 +21,7 @@
 
 pub mod catalogs;
 pub mod complete;
+pub mod families;
 pub mod files;
 mod generate;
 pub mod names;

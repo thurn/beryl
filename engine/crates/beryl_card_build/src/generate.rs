@@ -688,13 +688,26 @@ pub fn registry() {
     write_out("tables.rs", Ok(registry_source(&cards_dir)));
 }
 
-/// `beryl_card_names`' whole build script: writes `OUT_DIR/names.rs` ([`names_source`]), and
-/// runs again only when the card store changes.
+/// `beryl_card_names`' whole build script: writes `OUT_DIR/names.rs` ([`names_source`]) and
+/// `OUT_DIR/families.rs` from the crate's `families` directory
+/// ([`families_source`](crate::families::families_source)), and runs again only when the card
+/// store or a family's file changes.
 ///
 /// # Panics
 ///
-/// When the store cannot be read.
+/// When the store or a family's file cannot be read, or a family names a card with no constant.
 pub fn card_names() {
-    let (_, store) = repository(&env_path("CARGO_MANIFEST_DIR"));
-    write_out("names.rs", store.map(|store| names_source(&store)));
+    let crate_dir = env_path("CARGO_MANIFEST_DIR");
+    let (_, store) = repository(&crate_dir);
+    let store = store.unwrap_or_else(|error| panic!("{error}"));
+    write_out("names.rs", Ok(names_source(&store)));
+    // Cargo scans a watched directory for any change, so a new family's file reruns this.
+    println!("cargo:rerun-if-changed=families");
+    let constants: BTreeMap<&str, String> = store
+        .unambiguous()
+        .map(|(module, name)| (name, module.to_ascii_uppercase()))
+        .collect();
+    let families = crate::families::read(&crate_dir.join("families"))
+        .and_then(|families| crate::families::families_source(&families, &constants));
+    write_out("families.rs", families);
 }

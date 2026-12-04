@@ -1,0 +1,29 @@
+cards = [
+    "Blood Moon",
+    "Urborg, Tomb of Yawgmoth",
+    "Dryad Arbor",
+    "Glorious Anthem",
+    "Humility",
+    "Tarmogoyf",
+    "Dress Down",
+    "Opalescence",
+    "Oko, Thief of Crowns",
+    "Leonin Scimitar",
+]
+
+# The cards whose effects need every layer: Blood Moon (type changing, layer 4), Humility
+# (abilities and power and toughness, layers 6 and 7b), Glorious Anthem (layer 7c) and Tarmogoyf (a
+# characteristic-defining ability reading graveyards, layer 7a). Mountains and Forests stand in for
+# basics so Blood Moon and Tarmogoyf can be cast.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Blood Moon", "Reprieve"],
+    [1, "Humility", "Oust"],
+    [1, "Glorious Anthem", "Portable Hole"],
+    [1, "Glorious Anthem", "No More Lies"],
+    [1, "Tarmogoyf", "Counterspell"],
+    [1, "Tarmogoyf", "Damn"],
+    [2, "Mountain", "Plains"],
+    [2, "Forest", "Island"],
+]

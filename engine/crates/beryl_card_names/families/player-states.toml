@@ -1,0 +1,26 @@
+cards = [
+    "The One Ring",
+    "Guide of Souls",
+    "Teferi's Protection",
+    "Clever Impersonator",
+    "Lightning Bolt",
+    "Night's Whisper",
+    "Stifle",
+    "Vampire Hexmage",
+    "Doubling Season",
+    "Hardened Scales",
+    "Mother of Runes",
+    "Savannah Lions",
+    "Suntail Hawk",
+]
+
+# The One Ring, Guide of Souls and Teferi's Protection exercise player-level states (protection
+# from everything, energy counters and phasing out) with WU Control's own Plains and Islands.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "The One Ring", "Currency Converter"],
+    [1, "The One Ring", "Staff of the Storyteller"],
+    [1, "Guide of Souls", "Reprieve"],
+    [1, "Teferi's Protection", "Fractured Identity"],
+]

@@ -1,10 +1,8 @@
 import argparse
 import base64
 import json
-import re
 import subprocess
 import tarfile
-from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -200,20 +198,23 @@ def test_the_local_gate_uses_only_its_calibration(
 fixture = "wu-control/v1"
 benchmark = "rollouts_counts::group::rollouts::corpus"
 tolerance_percent = 1.0
-[family.blank]
-ratio = 1.25
 [profile.windows]
 revision = "ffffffffffffffffffffffffffffffffffffffff"
 fixture = "wu-control/v1"
 runtime = { backend = "wsl", rustc = "1" }
-limits = { instructions = 100, family = { blank = 1.20 } }
+limits = { instructions = 100 }
 [profile.mac]
 revision = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 fixture = "wu-control/v1"
 runtime = { backend = "lima", rustc = "1" }
-limits = { instructions = 110, family = { blank = 1.25 } }
+limits = { instructions = 110 }
 """
     gate.write_text(profile)
+    # The family's file gives windows a lower bar; mac has the family's own.
+    family = tmp_path / count_gate.FAMILY_DIR / "blank.toml"
+    family.parent.mkdir(parents=True)
+    family_bar = "[present-cost]\nratio = 1.25\n[present-cost.limits]\nwindows = 1.20\n"
+    family.write_text(family_bar)
     digests: set[str] = set()
     for verifier, backend, bar, ratio in [
         ("windows", "wsl", 100, 1.20),
@@ -255,10 +256,17 @@ limits = { instructions = 110, family = { blank = 1.25 } }
     monkeypatch.setattr(
         count_gate, "observe_runtime", lambda root: {"backend": "wsl", "rustc": "1"}
     )
-    gate.write_text(profile.replace("blank = 1.20", "blank = 1.30"))
+    family.write_text(family_bar.replace("windows = 1.20", "windows = 1.30"))
     with pytest.raises(
         calibration.SetupError, match="blank ratio must be .* at most 1.25"
     ):
+        count_gate.load_gate(tmp_path)
+    # A bar left in the gate file is an error rather than one silently ignored.
+    family.write_text(family_bar)
+    gate.write_text(
+        profile.replace("{ instructions = 100 }", "{ instructions = 100, family = {} }")
+    )
+    with pytest.raises(calibration.SetupError, match="family bars are in"):
         count_gate.load_gate(tmp_path)
 
 
@@ -312,33 +320,19 @@ def test_a_rise_past_the_tolerance_fails_and_a_drop_asks_for_a_lower_bar() -> No
     assert ok and "lower" not in message
 
 
-def test_the_gate_file_gives_each_family_a_bar() -> None:
-    bars = count_gate.load_families(
-        (bench.paths.REPO / count_gate.GATE_FILE).read_text()
-    )
-    family_dir = bench.paths.REPO / "engine/crates/beryl_bench"
-    families = re.findall(
-        r'^\s*name: "([\w-]+)",',
-        (family_dir / "src/family/list.rs").read_text(),
-        re.MULTILINE,
-    )
-    names = {b.name for b in bars}
-    assert names and names == set(families) and len(families) == len(names)
-    present, rest = (
-        (family_dir / "benches/family_counts.rs").read_text().split("fn present(", 1)
-    )
-    control, _ = rest.split("fn control(", 1)
-    expected = Counter((name.replace("-", "_"), name) for name in names)
-    for side in (present, control):
-        assert (
-            Counter(
-                re.findall(
-                    r'#\[bench::(\w+)\(FamilyWorkload::new\("([\w-]+)"\)\)\]', side
-                )
-            )
-            == expected
-        )
+def test_each_present_cost_family_file_gives_a_bar() -> None:
+    """The Rust side builds the same list from the same files (`present_cost_families!`), so
+    this checks only that the checked-in bars read and are sane."""
+    bars = count_gate.load_families(bench.paths.REPO)
+    family_dir = bench.paths.REPO / count_gate.FAMILY_DIR
+    with_bench = [
+        p.stem
+        for p in sorted(family_dir.glob("*.toml"))
+        if "[present-cost]" in p.read_text()
+    ]
+    assert bars and [b.name for b in bars] == with_bench
     assert all(1.0 <= b.ratio < float("inf") for b in bars)
+    assert all(0 < r <= b.ratio for b in bars for r in b.limits.values())
 
 
 def test_count_jobs_uses_grant_on_windows_and_caps_lima(

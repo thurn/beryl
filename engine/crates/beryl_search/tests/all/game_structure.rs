@@ -8,7 +8,7 @@
 //! is also the searching agents' rollout policy, the expert system, and MCTS. No agent may
 //! choose outside a decision's candidates, and no game may stall except on the turn limit.
 //!
-//! This plays only as many games as take a few seconds; the `turn_structure` and `subgames`
+//! This plays only as many games as take a few seconds; the `turn` and `subgames`
 //! tests of `families.rs` play many more with random agents under `just fuzz`.
 
 use std::collections::{BTreeMap, HashMap};

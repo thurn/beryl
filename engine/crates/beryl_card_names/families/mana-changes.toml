@@ -1,0 +1,30 @@
+cards = [
+    "High Tide",
+    "Mana Flare",
+    "Wild Growth",
+    "Mana Reflection",
+    "Reflecting Pool",
+    "Tundra",
+    "Magical Hack",
+    "Blood Moon",
+    "Time Spiral",
+    "Urborg, Tomb of Yawgmoth",
+    "Stifle",
+    "Mana Crypt",
+    "Humility",
+]
+
+# High Tide and Mana Flare change mana production during payment; the other cards exercise an Aura,
+# a multiplier, and a land that reads other lands' mana types.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "High Tide", "Reprieve"],
+    [1, "High Tide", "Oust"],
+    [1, "Mana Flare", "Portable Hole"],
+    [1, "Wild Growth", "No More Lies"],
+    [1, "Mana Reflection", "Currency Converter"],
+    [1, "Reflecting Pool", "Plains"],
+    [2, "Mountain", "Plains"],
+    [2, "Forest", "Plains"],
+]

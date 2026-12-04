@@ -1,0 +1,23 @@
+cards = [
+    "Kaito, Bane of Nightmares",
+    "Tamiyo, Inquisitive Student",
+    "Murktide Regent",
+    "Nethergoyf",
+    "Brainstorm",
+    "Orcish Bowmasters",
+    "Tarmogoyf",
+    "Jace, Vryn's Prodigy",
+]
+
+# Ninjutsu, a planeswalker that is a creature on its controller's turn, the third draw and costs
+# paid from a graveyard: Kaito, Bane of Nightmares, Tamiyo, Inquisitive Student, Murktide Regent
+# and Nethergoyf. Swamps pay for Kaito and Nethergoyf.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Kaito, Bane of Nightmares", "Reprieve"],
+    [1, "Tamiyo, Inquisitive Student", "Oust"],
+    [1, "Murktide Regent", "Portable Hole"],
+    [1, "Nethergoyf", "No More Lies"],
+    [2, "Swamp", "Island"],
+]

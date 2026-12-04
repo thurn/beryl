@@ -18,61 +18,27 @@ use beryl_cards::decks::{
 use beryl_engine::card::Supertypes;
 use beryl_engine::{Decklist, Format, GameTable, Outcome, Profile, StallReason, State};
 
-/// Plays a family's games: two fuzz decks per game from its cards, a quarter as many games as
-/// the whole fuzzer plays. No game may panic, break an invariant or stall for a reason other
-/// than a budget; a game that leaves `Small` is reported, with the list that filled.
-fn family(name: &str) {
-    family_with_sideboard(name, &[]);
+/// A fuzz test of each keystone family a test plays alone (`keystone_family_tests!`, from
+/// the family files in `beryl_card_names/families`), each deck with the family's
+/// `fuzz-sideboard`. A family whose file is added gets its test with it.
+macro_rules! family_tests {
+    ($(($test:ident, $name:literal, [$($sideboard:expr),*])),* $(,)?) => {
+        $(
+            #[test]
+            #[ignore = "random games of one family: `just fuzz` plays them"]
+            fn $test() {
+                family_with_sideboard($name, &[$((1, $sideboard)),*]);
+            }
+        )*
+    };
 }
 
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn exile_casts() {
-    family("exile-casts");
-}
+beryl_card_names::keystone_family_tests!(family_tests);
 
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn graveyard_picks() {
-    family("graveyard-picks");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn colorless() {
-    family("colorless");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn fast_mana() {
-    family("fast-mana");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn piles() {
-    family("piles");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn opening_hand() {
-    family("opening-hand");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn artifact_engines() {
-    family("artifact-engines");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn tempo_threats() {
-    family("tempo-threats");
-}
-
+/// Plays a family's games: two fuzz decks per game from its cards, each with `sideboard`, a
+/// quarter as many games as the whole fuzzer plays. No game may panic, break an invariant or
+/// stall for a reason other than a budget; a game that leaves `Small` is reported, with the
+/// list that filled.
 fn family_with_sideboard(name: &str, sideboard: &Decklist) {
     let cards = keystone_family(name).expect("a keystone family");
     let n = games(8).div_ceil(4).max(2);
@@ -277,138 +243,6 @@ fn every_family_together() {
     }
 }
 
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn evoke() {
-    family("evoke");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn priced_mana() {
-    family("priced-mana");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn doubling() {
-    family("doubling");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn convoke() {
-    family("convoke");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn combat_requirements() {
-    family("combat-requirements");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn mana_changes() {
-    family("mana-changes");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn library_moves() {
-    family("library-moves");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn surveil() {
-    family("surveil");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn swarm() {
-    family("swarm");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn attachments() {
-    family("attachments");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn layers() {
-    family("layers");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn replacement() {
-    family("replacement");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn zones_and_text() {
-    family("zones-and-text");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn copies() {
-    family("copies");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn costs() {
-    family("costs");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn identity() {
-    family("identity");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn decisions() {
-    family("decisions");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn turn_structure() {
-    family("turn");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn outside_the_game() {
-    family_with_sideboard("outside-the-game", &[(1, beryl_cards::names::BURNING_WISH)]);
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn subgames() {
-    family("subgames");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn reveals() {
-    family("reveals");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn modes() {
-    family("modes");
-}
-
 /// The keystone families whose shared-deck games are not played, each with why. Every family
 /// of [`KEYSTONE_FAMILIES`] not named here is played by [`shared_games_of_every_family`].
 const SHARED_LEFT_OUT: &[(&str, &str)] = &[];
@@ -528,64 +362,4 @@ fn a_dragon_exiling_more_than_small_holds_plays_on_in_large() {
     let played = play_widening(&t, s, 0, &mut HashMap::new(), true, &mut agents(0));
     assert_ne!(played.outcome, Outcome::Stalled(StallReason::Capacity));
     assert_eq!(played.filled, Some("the memos"), "{:?}", played.outcome);
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn lent_abilities() {
-    family("lent-abilities");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn grants() {
-    family("grants");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn hand_attack() {
-    family("hand-attack");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn mana_choices() {
-    family("mana-choices");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn player_states() {
-    family("player-states");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn amass() {
-    family("amass");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn sagas_and_classes() {
-    family("sagas-and-classes");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn equipment_and_vehicles() {
-    family("equipment-and-vehicles");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn player_designations() {
-    family("player-designations");
-}
-
-#[test]
-#[ignore = "random games of one family: `just fuzz` plays them"]
-fn put_into_play() {
-    family("put-into-play");
 }
