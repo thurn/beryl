@@ -536,7 +536,7 @@ restore the old behavior.
   Twist's X stands under the spell between -5, - and +, +5, on a button that
   reads Pay over X = 0, with Cancel (0VsYGs88NXA 55:32.0, WQiYBv23buw 1:03:49.0,
   3sEoP_s4DQE 25:01.0, FHDdnadkX70 6:47.0, GMOLhMTuijg 10:08.5, Qrd11-wXZrk
-  20:44.5).
+  20:44.5, SN9QFe2kM4Y 22:49.0, 0VsYGs88NXA 20:39.0).
 - **Counters and their names.** A permanent's counters appear as round discs
   down the card's right edge just below the name bar, green for +1/+1, red for
   -1/-1, and neutral grey for every other kind. Hovering the permanent lists
@@ -612,8 +612,12 @@ restore the old behavior.
 - **Mana into what it pays for.** Each tapped land bursts in the color of its
   mana ("mana-birth") and sends one streak of that color straight to the spell
   on the stack, which flares as they land ("mana-hit"), in about 0.3 s. Mana
-  does not stop at a pool (by-p1j). Seen for casts paid with lands (TbrYIs2juCw
-  33:32.45, 3sEoP_s4DQE 45:30.85, GMOLhMTuijg 10:13.0, FHDdnadkX70 19:33).
+  does not stop at a pool. A spell that counts the colors spent (Prismatic
+  Ending) shows no count of them: the player chooses the colors by which lands
+  they tap, and Auto Pay proposes the plan that spends the most colors (by-p1j).
+  Seen for casts paid with lands (TbrYIs2juCw 33:32.45, 3sEoP_s4DQE 45:30.85,
+  GMOLhMTuijg 10:13.0, FHDdnadkX70 19:33, SN9QFe2kM4Y 22:53.0, 0VsYGs88NXA
+  20:43.0).
 - **Mana spent from a pool.** Mana added to a pool streaks from its source to
   the pool. Mana spent from a pool streaks from beside its player's life total
   to the spell or ability it pays for. The source flashes and the destination

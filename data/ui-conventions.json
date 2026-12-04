@@ -1413,6 +1413,14 @@
           {
             "recording": "Qrd11-wXZrk",
             "time": "20:44.5"
+          },
+          {
+            "recording": "SN9QFe2kM4Y",
+            "time": "22:49.0"
+          },
+          {
+            "recording": "0VsYGs88NXA",
+            "time": "20:39.0"
           }
         ]
       }
@@ -1604,7 +1612,7 @@
     {
       "kind": "settled",
       "name": "Mana into what it pays for",
-      "rule": "Each tapped land bursts in the color of its mana (\"mana-birth\") and sends one streak of that color straight to the spell on the stack, which flares as they land (\"mana-hit\"), in about 0.3 s. Mana does not stop at a pool.",
+      "rule": "Each tapped land bursts in the color of its mana (\"mana-birth\") and sends one streak of that color straight to the spell on the stack, which flares as they land (\"mana-hit\"), in about 0.3 s. Mana does not stop at a pool. A spell that counts the colors spent (Prismatic Ending) shows no count of them: the player chooses the colors by which lands they tap, and Auto Pay proposes the plan that spends the most colors.",
       "reports": [
         "by-p1j"
       ],
@@ -1626,6 +1634,14 @@
           {
             "recording": "FHDdnadkX70",
             "time": "19:33"
+          },
+          {
+            "recording": "SN9QFe2kM4Y",
+            "time": "22:53.0"
+          },
+          {
+            "recording": "0VsYGs88NXA",
+            "time": "20:43.0"
           }
         ]
       }
