@@ -400,6 +400,14 @@ pub fn state_actor(conn: &Connection, name: &str) -> Result<Option<String>> {
     ).optional()?)
 }
 
+/// Whether `actor` is an automated worker or service session rather than a person's session.
+fn is_worker_actor(actor: &str) -> bool {
+    actor.starts_with("cli-")
+        || actor.starts_with("cloud-")
+        || actor == "ignite-upkeep"
+        || actor == "daemon"
+}
+
 fn write(
     conn: &Connection,
     before: &FleetSettings,
@@ -414,6 +422,14 @@ fn write(
     }
     if proposed.cloud.is_none() {
         proposed.cloud = before.cloud;
+    }
+    if proposed.freeze_landings.is_none() {
+        proposed.freeze_landings = before.freeze_landings;
+    }
+    if before.freeze_landings() != proposed.freeze_landings() && is_worker_actor(actor) {
+        return Err(StoreError::Rejected(format!(
+            "{actor} is a worker session; only a person's session may switch the landings freeze on or off"
+        )));
     }
     proposed.version = before.version;
     if before.version != 0 && *before == proposed {

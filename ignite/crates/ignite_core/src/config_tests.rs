@@ -186,7 +186,7 @@ fn the_repository_configuration_parses() {
     assert_eq!(
         config.rules,
         Rules {
-            freeze_landings: true,
+            freeze_after_hours: DEFAULT_FREEZE_AFTER_HOURS,
             protected: [
                 "native-app",
                 "native-ios",
@@ -250,7 +250,7 @@ fn default_effort_is_configured_per_app() {
 #[test]
 fn a_check_is_protected_by_its_own_name_or_its_family() {
     let rules = Rules {
-        freeze_landings: true,
+        freeze_after_hours: DEFAULT_FREEZE_AFTER_HOURS,
         report_only: Vec::new(),
         protected: vec!["lint".to_owned(), "tests:boots".to_owned()],
         budgets: vec!["counts".to_owned()],
@@ -262,6 +262,25 @@ fn a_check_is_protected_by_its_own_name_or_its_family() {
     assert!(!rules.is_protected("linter:workspace"));
     assert!(rules.is_budget("counts:rollouts"));
     assert!(!rules.is_budget("client-counts:boards"));
+}
+
+#[test]
+fn freeze_after_hours_rejects_zero_negative_and_above_ceiling() {
+    for bad in ["0", "-1", "24.1", "25", "inf", "nan"] {
+        let text = format!(
+            "{DOCUMENT_EXAMPLES}\n[rules]\nreport_only = []\nprotected = []\nfreeze_after_hours = {bad}\n"
+        );
+        let error = Config::parse("ignite.toml", &text).unwrap_err();
+        assert_eq!(error.key, "rules.freeze_after_hours", "value {bad}");
+    }
+    for good in ["0.5", "6", "24"] {
+        let text = format!(
+            "{DOCUMENT_EXAMPLES}\n[rules]\nreport_only = []\nprotected = []\nfreeze_after_hours = {good}\n"
+        );
+        let config = Config::parse("ignite.toml", &text).unwrap();
+        let expected: f64 = good.parse().unwrap();
+        assert!((config.rules.freeze_after_hours - expected).abs() < f64::EPSILON);
+    }
 }
 
 #[test]

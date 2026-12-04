@@ -430,8 +430,15 @@ impl Default for Tip {
     }
 }
 
+/// Default delay before upkeep freezes ordinary landings when `master` falls behind `staging`.
+pub const DEFAULT_FREEZE_AFTER_HOURS: f64 = 6.0;
+
+/// Hard ceiling on `[rules] freeze_after_hours`, so a repository edit cannot disable the freeze
+/// by setting an unbounded delay.
+pub const MAX_FREEZE_AFTER_HOURS: f64 = 24.0;
+
 /// How the improvement rules file tickets.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Rules {
     /// Rules whose findings show on the dashboard and file no ticket, such as one that
     /// compares model tiers, because that choice stays with people.
@@ -439,11 +446,12 @@ pub struct Rules {
     /// Checks that stay on when upkeep files a remedy, each a family (`clippy`) or a whole
     /// check name (`family:name`). The `never-caught` rule also skips these checks.
     pub protected: Vec<String>,
-    /// Whether upkeep refuses ordinary landings across the fleet once `master` is six hours
-    /// behind `staging` (the hub's `upkeep::freeze`). When false, upkeep still files the stall's
-    /// postmortem, and the master-lag justiciar ticket keeps owning the recovery.
-    #[serde(default = "default_freeze_landings")]
-    pub freeze_landings: bool,
+    /// How many hours the oldest landing on `staging` that `master` lacks may wait before upkeep
+    /// freezes ordinary landings across the fleet (the hub's `upkeep::freeze`). Must be above
+    /// zero and at most [`MAX_FREEZE_AFTER_HOURS`]; switching the freeze off altogether is an
+    /// operator-only fleet setting (`ignite fleet freeze --off`), never a repository setting.
+    #[serde(default = "default_freeze_after_hours")]
+    pub freeze_after_hours: f64,
     /// Families whose checks hold a measured cost under a limit, such as instruction counts.
     /// A fix that brings one back under its limit is a performance fix, not a defect caught,
     /// so the rule that switches off unproven checks holding `master` back does not count it.
@@ -460,7 +468,7 @@ impl Default for Rules {
     fn default() -> Self {
         let names = |list: &[&str]| list.iter().map(|&name| name.to_owned()).collect();
         Self {
-            freeze_landings: default_freeze_landings(),
+            freeze_after_hours: default_freeze_after_hours(),
             report_only: names(&["tier-gap"]),
             protected: names(&["app", "ui-smoke", "clippy", "pyre", "ui-types", "source"]),
             budgets: Vec::new(),
@@ -469,12 +477,16 @@ impl Default for Rules {
     }
 }
 
-/// Upkeep freezes landings unless a configuration says not to.
-const fn default_freeze_landings() -> bool {
-    true
+/// Upkeep freezes landings after six hours unless a configuration tunes the delay.
+const fn default_freeze_after_hours() -> f64 {
+    DEFAULT_FREEZE_AFTER_HOURS
 }
 
 impl Rules {
+    /// [`Rules::freeze_after_hours`] in seconds.
+    pub fn freeze_after_seconds(&self) -> f64 {
+        self.freeze_after_hours * 3600.0
+    }
     /// Whether `check`, named `family:name`, is protected by its own name or its family's.
     pub fn is_protected(&self, check: &str) -> bool {
         let family = check.split_once(':').map_or(check, |(family, _)| family);
@@ -717,6 +729,19 @@ impl Config {
         Ok(())
     }
 
+    fn validate_rules(&self) -> Result<(), (String, String)> {
+        if !self.rules.freeze_after_hours.is_finite()
+            || !positive(self.rules.freeze_after_hours)
+            || self.rules.freeze_after_hours > MAX_FREEZE_AFTER_HOURS
+        {
+            return Err((
+                "rules.freeze_after_hours".to_owned(),
+                "must be above zero and at most 24".to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
     fn validate(&self) -> Result<(), (String, String)> {
         let fail = |key: &str, message: &str| Err((key.to_owned(), message.to_owned()));
         for (key, value) in [
@@ -762,6 +787,7 @@ impl Config {
         if !positive(self.tip.claim_seconds) {
             return fail("tip.claim_seconds", "must be above zero");
         }
+        self.validate_rules()?;
         if let Some(metrics) = &self.metrics {
             if metrics.ingest.is_empty() {
                 return fail("metrics.ingest", "must name a program");

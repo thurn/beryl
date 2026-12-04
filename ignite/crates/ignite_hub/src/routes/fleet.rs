@@ -137,3 +137,82 @@ fn invalid(error: impl std::fmt::Display) -> StoreError {
 fn failure(status: u16, message: &str) -> Response {
     Response::json(status, &json!({"error": message}))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::auth::Writer;
+    use ignite_core::ids::MachineId;
+    use ignite_store::hub;
+
+    fn put_freeze(conn: &mut Connection, actor: &str, enabled: bool) -> Response {
+        let mut settings = fleet_settings::settings(conn).unwrap();
+        let version = settings.version;
+        settings.freeze_landings = Some(enabled);
+        let request = Request {
+            method: "PUT".into(),
+            path: "/fleet".into(),
+            query: Vec::new(),
+            headers: Vec::new(),
+            body: serde_json::to_vec(&FleetUpdate { version, settings }).unwrap(),
+            writer: Some(Writer {
+                machine: MachineId::new("m-1").unwrap(),
+                actor: actor.into(),
+            }),
+        };
+        handle(conn, &request, Timestamp::EPOCH).unwrap()
+    }
+
+    #[test]
+    fn only_a_person_may_switch_the_landings_freeze_on_or_off() {
+        let mut conn = hub::open_in_memory().unwrap();
+        for worker in [
+            "cli-claude-1234",
+            "cli-codex-5678",
+            "cloud-1",
+            "ignite-upkeep",
+        ] {
+            let reply = put_freeze(&mut conn, worker, false);
+            assert_eq!(reply.status, 400, "worker {worker} should be refused");
+            assert!(fleet_settings::settings(&conn).unwrap().freeze_landings());
+        }
+        let reply = put_freeze(&mut conn, "thurn", false);
+        assert_eq!(reply.status, 200);
+        assert!(!fleet_settings::settings(&conn).unwrap().freeze_landings());
+        let changes = fleet_settings::changes(&conn, 5).unwrap();
+        assert_eq!(changes[0].actor, "thurn");
+        assert_eq!(changes[0].summary, "landings freeze: off");
+
+        // A worker editing another setting keeps the stored freeze_landings value intact.
+        let mut other = fleet_settings::settings(&conn).unwrap();
+        let version = other.version;
+        other.freeze_landings = None;
+        other.providers.entry("codex".into()).or_default().share = 10;
+        let reply = handle(
+            &mut conn,
+            &Request {
+                method: "PUT".into(),
+                path: "/fleet".into(),
+                query: Vec::new(),
+                headers: Vec::new(),
+                body: serde_json::to_vec(&FleetUpdate {
+                    version,
+                    settings: other,
+                })
+                .unwrap(),
+                writer: Some(Writer {
+                    machine: MachineId::new("m-1").unwrap(),
+                    actor: "cli-claude-1234".into(),
+                }),
+            },
+            Timestamp::EPOCH,
+        )
+        .unwrap();
+        assert_eq!(reply.status, 200);
+        assert!(!fleet_settings::settings(&conn).unwrap().freeze_landings());
+
+        let reply = put_freeze(&mut conn, "thurn", true);
+        assert_eq!(reply.status, 200);
+        assert!(fleet_settings::settings(&conn).unwrap().freeze_landings());
+    }
+}

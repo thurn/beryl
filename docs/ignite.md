@@ -5680,20 +5680,24 @@ behind:
   until `master` has caught up with the landings that were waiting when it
   froze.
 
-`[rules] freeze_landings` in `ignite.toml` switches the freeze on or off, and it
-is on. With it off, a six-hour stall gets only its postmortem ticket, with no
-ticket to wait on, and a freeze already in force is lifted at the next upkeep
-pass. It was off from 2026-12-03 to 2026-12-04, to save the landing time the
-freezes cost: in the seven days before, eight freezes of 47 to 181 minutes
-overlapped 114 of the 385 hours that finished product tickets spent between
-their first landing gate and landing. The reasoning was that tip rounds no
-longer give way to newer landings, so landings no longer keep `master` from
-moving. On 2026-12-04 `master` stalled for more than 16 hours anyway. Each new
-landing brought a new regression before the previous fix was verified, so every
-tip failed on a different check, and nothing stopped the landings. Releases are
-cut from `master`, so it has to catch up. Tune the freeze, such as how long it
-waits before it starts, rather than switching it off. Only the operator decides
-to switch it off.
+`[rules] freeze_after_hours` in `ignite.toml` tunes how long `master` may lag
+behind `staging` before upkeep freezes landings, from above zero up to a hard
+ceiling of 24 hours (default 6). Config parsing rejects zero, negative values,
+and values above 24. Switching the freeze off altogether is an operator-only
+fleet setting (`ignite fleet freeze --off`, on by default) that refuses `cli-*`
+worker sessions and records who changed it in the fleet change log. With it off,
+a stall gets only its postmortem ticket, with no ticket to wait on, and a freeze
+already in force is lifted at the next upkeep pass. The freeze was off from
+2026-12-03 to 2026-12-04, to save the landing time the freezes cost: in the
+seven days before, eight freezes of 47 to 181 minutes overlapped 114 of the 385
+hours that finished product tickets spent between their first landing gate and
+landing. The reasoning was that tip rounds no longer give way to newer landings,
+so landings no longer keep `master` from moving. On 2026-12-04 `master` stalled
+for more than 16 hours anyway. Each new landing brought a new regression before
+the previous fix was verified, so every tip failed on a different check, and
+nothing stopped the landings. Releases are cut from `master`, so it has to catch
+up. Tune the freeze, such as how long it waits before it starts, rather than
+switching it off. Only the operator decides to switch it off.
 
 ### Planning
 

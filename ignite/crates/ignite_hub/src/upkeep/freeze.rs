@@ -44,13 +44,14 @@
 //!   anyway: a stall of six hours needs one whether or not landings froze.
 //! - Once a session ends or replaces the freeze, upkeep does not declare it again until
 //!   `master` has caught up with the landings that were waiting when it froze.
-//! - `[rules] freeze_landings = false` switches the freeze off: upkeep files only the
-//!   postmortem, and a freeze in force when the setting goes off is lifted at the next pass.
-//!   It was off from 2026-12-03, on the theory that landings no longer stop `master` from
-//!   moving because tip rounds no longer give way to newer landings. On 2026-12-04 `master`
-//!   then stalled for over 16 hours: each landing brought a new regression before the last
-//!   fix was verified, so every round failed on a different check. Releases are cut from
-//!   `master`, so it has to catch up: tune the freeze rather than switching it off.
+//! - `ignite fleet freeze --off` (an operator-only fleet setting, never a repository setting)
+//!   switches the freeze off: upkeep files only the postmortem, and a freeze in force when the
+//!   setting goes off is lifted at the next pass. `[rules] freeze_after_hours` in `ignite.toml`
+//!   tunes the delay up to [`ignite_core::config::MAX_FREEZE_AFTER_HOURS`] without allowing a
+//!   landing to disable the freeze. On 2026-12-04 `master` stalled for over 16 hours while the
+//!   freeze was off: each landing brought a new regression before the last fix was verified, so
+//!   every round failed on a different check. Releases are cut from `master`, so it has to catch
+//!   up: tune the freeze rather than switching it off.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -81,11 +82,11 @@ mod wait;
 pub(super) use wait::candidate_has_active_round;
 pub(crate) use wait::{parked_recovery, release_recovery};
 
-/// How long the oldest landing on `staging` that `master` lacks may wait before landings
-/// freeze: six hours. Of the five stalls past six hours in November 2026, two cleared by
-/// themselves within 20 minutes and three lasted 15 hours or more, so a freeze at six hours
-/// costs little when the stall was about to clear and saves most of a long one.
-pub const FREEZE_SECONDS: f64 = 6.0 * 3600.0;
+/// Default delay before landings freeze: six hours. Of the five stalls past six hours in
+/// November 2026, two cleared by themselves within 20 minutes and three lasted 15 hours or more,
+/// so a freeze at six hours costs little when the stall was about to clear and saves most of a
+/// long one. `[rules] freeze_after_hours` tunes this delay up to 24 hours.
+pub const FREEZE_SECONDS: f64 = ignite_core::config::DEFAULT_FREEZE_AFTER_HOURS * 3600.0;
 
 /// The session named as the freeze's declarer.
 pub const FREEZE_SESSION: &str = "ignite-upkeep";
@@ -126,10 +127,11 @@ pub struct FreezeReport {
     pub lifted: bool,
 }
 
-/// One pass: declares, renews or ends the landings freeze, as `rules` allow.
+/// One pass: declares, renews or ends the landings freeze, as `rules` and fleet settings allow.
 pub fn pass(conn: &mut Connection, rules: &Rules, now: Timestamp) -> Result<FreezeReport> {
     let mut report = FreezeReport::default();
     let session = session();
+    let freeze_enabled = ignite_store::hub::fleet_settings::settings(conn)?.freeze_landings();
     let in_force = emergency::in_force(conn, now)?;
     if let Some(freeze) = state(conn)? {
         // The freeze, whether upkeep still holds it or a session adopted it. A record written
@@ -142,7 +144,7 @@ pub fn pass(conn: &mut Connection, rules: &Rules, now: Timestamp) -> Result<Free
             }
             caught_up_comment(conn, &freeze, ours.is_some(), now)?;
             set_state(conn, None)?;
-        } else if !rules.freeze_landings {
+        } else if !freeze_enabled {
             if ours.is_some() {
                 emergency::clear(conn)?;
                 report.lifted = true;
@@ -158,7 +160,7 @@ pub fn pass(conn: &mut Connection, rules: &Rules, now: Timestamp) -> Result<Free
         return Ok(report);
     };
     let waited = now.seconds_since(landed_at);
-    if waited < FREEZE_SECONDS {
+    if waited < rules.freeze_after_seconds() {
         return Ok(report);
     }
     let stall = Stall {
@@ -166,8 +168,8 @@ pub fn pass(conn: &mut Connection, rules: &Rules, now: Timestamp) -> Result<Free
         landed_at,
         waited,
     };
-    let skipped = if !rules.freeze_landings {
-        Some("the landings freeze is switched off (`[rules] freeze_landings` in ignite.toml)")
+    let skipped = if !freeze_enabled {
+        Some("the landings freeze is switched off in fleet settings (`ignite fleet freeze`)")
     } else if in_force.is_some() {
         Some("another emergency was already in force")
     } else if waiting_on_silent_machine(conn, now)? {
@@ -556,8 +558,8 @@ fn switched_off_comment(conn: &mut Connection, freeze: &Freeze, now: Timestamp) 
         preconditions: Vec::new(),
         ops: vec![Operation::Comment {
             id: freeze.ticket.to_string(),
-            text: "Landings resumed: `[rules] freeze_landings` in ignite.toml switched the \
-                   landings freeze off. `master` is still behind, so the master-lag justiciar \
+            text: "Landings resumed: the landings freeze was switched off in fleet settings \
+                   (`ignite fleet freeze`). `master` is still behind, so the master-lag justiciar \
                    ticket goes on with the recovery. Close this ticket once its mitigations are \
                    recorded."
                 .to_owned(),

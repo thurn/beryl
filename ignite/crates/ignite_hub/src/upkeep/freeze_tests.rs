@@ -368,31 +368,53 @@ fn a_tip_waiting_on_a_silent_machine_does_not_freeze_landings() {
     assert_postmortem_without_freeze(&mut conn, &Rules::default(), &clock, &report.filed);
 }
 
-fn unfrozen() -> Rules {
-    Rules {
-        freeze_landings: false,
-        ..Rules::default()
-    }
+fn switch_freeze_off(conn: &mut Connection, now: ignite_core::time::Timestamp) {
+    let mut settings = hub::fleet_settings::settings(conn).unwrap();
+    let version = settings.version;
+    settings.freeze_landings = Some(false);
+    hub::fleet_settings::put(conn, version, settings, "operator", now).unwrap();
 }
 
-/// With `[rules] freeze_landings = false`, a six-hour stall files only its postmortem, landings
-/// go on, and the master-lag justiciar ticket keeps the recovery.
+/// Upkeep freezes at the configured `[rules] freeze_after_hours` delay rather than only at six
+/// hours.
+#[test]
+fn upkeep_freezes_at_the_configured_delay() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let rules = Rules {
+        freeze_after_hours: 10.0,
+        ..Rules::default()
+    };
+    landing(&mut conn, &clock);
+    clock.advance(FREEZE_SECONDS);
+    assert!(!freeze::pass(&mut conn, &rules, clock.now()).unwrap().frozen);
+    clock.advance(4.0 * 3600.0 - 60.0);
+    assert!(!freeze::pass(&mut conn, &rules, clock.now()).unwrap().frozen);
+    clock.advance(60.0);
+    let report = freeze::pass(&mut conn, &rules, clock.now()).unwrap();
+    assert!(report.frozen);
+    assert!(in_force(&conn, &clock).is_some());
+}
+
+/// With the landings freeze switched off in fleet settings, a stall files only its postmortem,
+/// landings go on, and the master-lag justiciar ticket keeps the recovery.
 #[test]
 fn a_switched_off_freeze_files_the_postmortem_and_leaves_landings_open() {
     let clock = start();
     let mut conn = hub::open_in_memory().unwrap();
+    switch_freeze_off(&mut conn, clock.now());
     landing(&mut conn, &clock);
     clock.advance(FREEZE_SECONDS);
-    let report = freeze::pass(&mut conn, &unfrozen(), clock.now()).unwrap();
+    let report = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     assert!(!report.frozen);
     assert_eq!(in_force(&conn, &clock), None);
     let postmortem = ticket(&conn, &report.filed[0].ticket);
     assert!(
-        postmortem.body.contains("freeze_landings"),
+        postmortem.body.contains("ignite fleet freeze"),
         "{}",
         postmortem.body
     );
-    assert_postmortem_without_freeze(&mut conn, &unfrozen(), &clock, &report.filed);
+    assert_postmortem_without_freeze(&mut conn, &Rules::default(), &clock, &report.filed);
     assert_eq!(
         super::justiciar::master_lag(&mut conn, clock.now())
             .unwrap()
@@ -401,8 +423,8 @@ fn a_switched_off_freeze_files_the_postmortem_and_leaves_landings_open() {
     );
 }
 
-/// A freeze in force when the setting goes off is lifted at the next pass, with a comment on its
-/// ticket, and the master-lag justiciar ticket takes over the recovery.
+/// A freeze in force when the operator switches it off in fleet settings is lifted at the next
+/// pass, with a comment on its ticket, and the master-lag justiciar ticket takes over recovery.
 #[test]
 fn switching_the_freeze_off_lifts_a_freeze_in_force() {
     let clock = start();
@@ -415,7 +437,8 @@ fn switching_the_freeze_off_lifts_a_freeze_in_force() {
     let comments = comment_count(&conn, &ticket);
 
     clock.advance(60.0);
-    let report = freeze::pass(&mut conn, &unfrozen(), clock.now()).unwrap();
+    switch_freeze_off(&mut conn, clock.now());
+    let report = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     assert!(report.lifted);
     assert_eq!(in_force(&conn, &clock), None);
     assert_eq!(comment_count(&conn, &ticket), comments + 1);
@@ -428,7 +451,7 @@ fn switching_the_freeze_off_lifts_a_freeze_in_force() {
     );
 
     clock.advance(60.0);
-    let again = freeze::pass(&mut conn, &unfrozen(), clock.now()).unwrap();
+    let again = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     assert!(!again.frozen && !again.lifted);
     assert_eq!(comment_count(&conn, &ticket), comments + 1);
 }
@@ -441,10 +464,11 @@ fn switching_the_freeze_off_lifts_a_freeze_in_force() {
 fn a_stall_whose_postmortem_closed_while_master_lacked_its_landing_files_a_new_one() {
     let clock = start();
     let mut conn = hub::open_in_memory().unwrap();
+    switch_freeze_off(&mut conn, clock.now());
     // The first stall's postmortem is filed and left open after `master` moves.
     landing(&mut conn, &clock);
     clock.advance(FREEZE_SECONDS);
-    let first = freeze::pass(&mut conn, &unfrozen(), clock.now()).unwrap();
+    let first = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     let earlier = first.filed[0].ticket.clone();
     clock.advance(60.0);
     verify(&conn, &clock, "c1");
@@ -453,7 +477,7 @@ fn a_stall_whose_postmortem_closed_while_master_lacked_its_landing_files_a_new_o
     clock.advance(60.0);
     let stuck = landing(&mut conn, &clock);
     clock.advance(FREEZE_SECONDS);
-    let second = freeze::pass(&mut conn, &unfrozen(), clock.now()).unwrap();
+    let second = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     assert_eq!(second.filed[0].ticket, earlier);
     assert_eq!(second.filed[0].change, Change::Commented);
 
@@ -465,7 +489,7 @@ fn a_stall_whose_postmortem_closed_while_master_lacked_its_landing_files_a_new_o
     };
     apply(&mut conn, vec![close], clock.now());
     clock.advance(600.0);
-    let third = freeze::pass(&mut conn, &unfrozen(), clock.now()).unwrap();
+    let third = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     assert_eq!(third.filed[0].change, Change::Created);
     let new = ticket(&conn, &third.filed[0].ticket);
     assert_ne!(new.id.as_str(), earlier);
@@ -475,7 +499,7 @@ fn a_stall_whose_postmortem_closed_while_master_lacked_its_landing_files_a_new_o
 
     // Later passes of the same stall leave the new postmortem be.
     clock.advance(600.0);
-    let fourth = freeze::pass(&mut conn, &unfrozen(), clock.now()).unwrap();
+    let fourth = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     assert_eq!(fourth.filed[0].ticket, new.id.to_string());
     assert_eq!(fourth.filed[0].change, Change::Unchanged);
 }

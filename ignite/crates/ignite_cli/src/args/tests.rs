@@ -472,3 +472,29 @@ fn fleet_pool_takes_a_general_weight() {
         }
     ));
 }
+
+#[test]
+fn fleet_freeze_switches_on_or_off_but_not_both() {
+    use crate::fleet::FleetCommand;
+    let off = Cli::try_parse_from(["ignite", "fleet", "freeze", "--off"]).unwrap();
+    assert!(matches!(
+        off.command,
+        Command::Fleet {
+            command: Some(FleetCommand::Freeze {
+                on: false,
+                off: true
+            })
+        }
+    ));
+    let on = Cli::try_parse_from(["ignite", "fleet", "freeze", "--on"]).unwrap();
+    assert!(matches!(
+        on.command,
+        Command::Fleet {
+            command: Some(FleetCommand::Freeze {
+                on: true,
+                off: false
+            })
+        }
+    ));
+    assert!(Cli::try_parse_from(["ignite", "fleet", "freeze", "--on", "--off"]).is_err());
+}

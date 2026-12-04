@@ -25,6 +25,11 @@ pub struct FleetSettings {
     /// the stored policy in place.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloud: Option<CloudPolicy>,
+    /// Whether hub upkeep freezes ordinary landings when `master` falls behind `staging`.
+    /// Omitted by older fleet clients and in rows stored before it existed; defaults to true.
+    /// Only a person's session (never a `cli-*` worker) may change this setting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub freeze_landings: Option<bool>,
 }
 
 /// Whether dispatch starts cloud sessions, and the most that may be open at once. A session is
@@ -371,6 +376,12 @@ impl FleetSettings {
         self.cloud.unwrap_or_default()
     }
 
+    /// Whether hub upkeep freezes ordinary landings when `master` falls behind `staging`.
+    /// Defaults to true when not stored.
+    pub fn freeze_landings(&self) -> bool {
+        self.freeze_landings.unwrap_or(true)
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         for (name, machine) in &self.machines {
             let trees = &machine.trees;
@@ -522,6 +533,10 @@ pub fn summary(before: &FleetSettings, after: &FleetSettings) -> String {
             "cloud: {state}, at most {} sessions",
             cloud.max_sessions
         ));
+    }
+    if before.freeze_landings() != after.freeze_landings() {
+        let state = if after.freeze_landings() { "on" } else { "off" };
+        changes.push(format!("landings freeze: {state}"));
     }
     if changes.is_empty() {
         "No fleet settings changed".to_owned()

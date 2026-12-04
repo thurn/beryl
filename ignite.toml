@@ -323,14 +323,14 @@ seconds = 60        # of running checks per landing
 # and for a budget family a fix that brought the cost back under the limit does not count.
 [rules]
 report_only = ["tier-gap"]
-# `freeze_landings` lets upkeep refuse every ordinary landing once master is six hours behind
-# staging, until master catches up. Releases are cut from master, so master has to catch up. The
-# setting was off from 2026-12-03 to save landing time, on the theory that landings no longer kept
-# master from moving. On 2026-12-04 master then stalled for over 16 hours: each landing brought a
-# new regression before the last fix was verified, and nothing stopped the landings. Tune the
-# freeze (how long it waits, what it allows) rather than switching it off; switching it off is the
-# operator's decision alone.
-freeze_landings = true
+# `freeze_after_hours` sets how long master may lag behind staging before upkeep refuses every
+# ordinary landing until master catches up (default 6, ceiling 24). Releases are cut from master,
+# so master has to catch up. The freeze was switched off from 2026-12-03 to save landing time, on
+# the theory that landings no longer kept master from moving. On 2026-12-04 master then stalled
+# for over 16 hours: each landing brought a new regression before the last fix was verified, and
+# nothing stopped the landings. Tune the delay rather than switching the freeze off; switching it
+# off is an operator-only fleet setting (`ignite fleet freeze --off`) that workers cannot change.
+freeze_after_hours = 6
 protected = [
   "native-app",
   "native-ios",
