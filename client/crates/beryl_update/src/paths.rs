@@ -26,6 +26,11 @@ impl Layout {
         self.root.join("current.json")
     }
 
+    /// `update/launches.json`, the host's log of its recent launches ([`crate::Launches`]).
+    pub fn launches_file(&self) -> PathBuf {
+        self.root.join("launches.json")
+    }
+
     /// `update/versions/`, which holds one folder per version.
     pub fn versions(&self) -> PathBuf {
         self.root.join("versions")

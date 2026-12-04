@@ -33,6 +33,9 @@ pub enum Reason {
     Missing,
     /// The version `current.json` names cannot run with this host.
     Incompatible,
+    /// The version `current.json` names is in its `bad` list: it crashed or failed to start
+    /// before, and is never run again.
+    Bad,
     /// The seed's serial is higher than the current version's: the app was reinstalled with a
     /// newer release than the last update.
     SeedNewer,
@@ -50,7 +53,7 @@ pub enum Choice {
 /// Chooses the version to run from `read`, the result of [`Current::read`], and the installed
 /// `seed`. `version` says whether a version named in `current.json` is on disk and runs with
 /// this host. The seed runs when the file is missing or unreadable, when the version it names
-/// is missing or incompatible, or when the seed's serial is higher.
+/// is in its `bad` list, missing or incompatible, or when the seed's serial is higher.
 pub fn select(
     read: Result<Option<Current>, String>,
     seed: &Seed,
@@ -63,6 +66,9 @@ pub fn select(
     };
     if !is_name(&current.current) {
         return Choice::Seed(Reason::Missing);
+    }
+    if current.is_bad(&current.current) {
+        return Choice::Seed(Reason::Bad);
     }
     match version(&current.current) {
         Version::Missing => Choice::Seed(Reason::Missing),
@@ -130,6 +136,12 @@ mod tests {
         assert_eq!(
             select(Ok(Some(outside)), &SEED, ready),
             Choice::Seed(Reason::Missing)
+        );
+        let mut bad = current(41);
+        bad.bad.push("aaa".into());
+        assert_eq!(
+            select(Ok(Some(bad)), &SEED, ready),
+            Choice::Seed(Reason::Bad)
         );
     }
 }

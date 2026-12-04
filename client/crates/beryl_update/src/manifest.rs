@@ -86,6 +86,8 @@ pub enum Refusal {
     Platform(String),
     /// The library's interface major differs from the host's.
     Interface { manifest: u32, host: u32 },
+    /// The manifest's version is in the local `bad` list of `current.json`.
+    Bad(String),
 }
 
 impl fmt::Display for Refusal {
@@ -118,6 +120,7 @@ impl fmt::Display for Refusal {
             Refusal::Interface { manifest, host } => {
                 write!(f, "interface major {manifest} is not the host's {host}")
             }
+            Refusal::Bad(sha) => write!(f, "version {sha} failed on this install before"),
         }
     }
 }
@@ -259,6 +262,22 @@ pub fn check_interface(manifest: &Manifest, host_major: u32) -> Result<(), Refus
             manifest: manifest.interface[0],
             host: host_major,
         })
+    }
+}
+
+/// Checks that the version `manifest` describes is not in `bad`, the local list of versions
+/// that crashed or failed to start on this install (`current.json`'s `bad`). The updater
+/// skips such a manifest, so a bad version is never downloaded again; a fixed release has
+/// another commit.
+///
+/// # Errors
+///
+/// When the manifest's commit is in `bad`.
+pub fn check_not_bad(manifest: &Manifest, bad: &[String]) -> Result<(), Refusal> {
+    if bad.contains(&manifest.sha) {
+        Err(Refusal::Bad(manifest.sha.clone()))
+    } else {
+        Ok(())
     }
 }
 
@@ -486,6 +505,16 @@ mod tests {
             parse(b"{\"format\": 1}"),
             Err(Refusal::Malformed(_))
         ));
+    }
+
+    #[test]
+    fn a_version_in_the_local_bad_list_is_refused() {
+        let manifest = sample();
+        assert_eq!(check_not_bad(&manifest, &["0ther".into()]), Ok(()));
+        assert_eq!(
+            check_not_bad(&manifest, &["0ther".into(), manifest.sha.clone()]),
+            Err(Refusal::Bad(manifest.sha.clone()))
+        );
     }
 
     #[test]

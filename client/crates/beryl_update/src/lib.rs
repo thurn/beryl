@@ -7,6 +7,7 @@
 //! ```text
 //! update/
 //!   current.json     which version runs (`Current`)
+//!   launches.json    the host's recent launches, to notice a version that crashes (`Launches`)
 //!   versions/<sha>/  one folder per version: manifest.json, manifest.sig and the files it lists
 //!   store/<sha256>   downloaded files by content hash; version folders link or copy from here
 //!   staging/         downloads in progress, named <sha256>.part
@@ -27,6 +28,7 @@ mod download;
 #[cfg(feature = "updater")]
 pub mod fetch;
 pub mod key;
+pub mod launches;
 pub mod manifest;
 pub mod paths;
 pub mod select;
@@ -38,6 +40,7 @@ pub use crate::atomic::write_atomic;
 pub use crate::cleanup::{Cleanup, cleanup};
 pub use crate::current::{Current, FORMAT};
 pub use crate::key::{Keys, PublicKey, RELEASE_PUBLIC_KEY};
+pub use crate::launches::{Launch, Launches};
 pub use crate::manifest::{MANIFEST_FORMAT, Manifest, Refusal};
 pub use crate::paths::{Layout, installed_base, is_name};
 pub use crate::select::{Choice, Reason, Seed, Version, select};

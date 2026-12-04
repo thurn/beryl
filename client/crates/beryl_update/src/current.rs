@@ -51,6 +51,18 @@ impl Current {
         }
     }
 
+    /// Whether `sha` is in the `bad` list, so that it is never run or downloaded again.
+    pub fn is_bad(&self, sha: &str) -> bool {
+        self.bad.iter().any(|bad| bad == sha)
+    }
+
+    /// Adds `sha` to the `bad` list, once.
+    pub fn mark_bad(&mut self, sha: &str) {
+        if !self.is_bad(sha) {
+            self.bad.push(sha.to_owned());
+        }
+    }
+
     /// The `current.json` at `path`: `Ok(None)` when there is none.
     ///
     /// # Errors

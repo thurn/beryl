@@ -73,11 +73,8 @@ fn unreadable_saves_are_moved_aside_and_an_older_unfinished_game_resumes() {
     let version = format!("\"formatVersion\":{FORMAT_VERSION}");
     assert!(unfinished.contains(&version), "{version}");
     let newer = format!("\"formatVersion\":{}", FORMAT_VERSION + 1);
-    std::fs::write(
-        dir.join("5000-5.json"),
-        unfinished.replace(&version, &newer),
-    )
-    .unwrap();
+    let newer_file = unfinished.replace(&version, &newer);
+    std::fs::write(dir.join("5000-5.json"), &newer_file).unwrap();
     fault::panic_on_replay(&dir.join("4000-4.json"));
 
     let (sent, views) = channel();
@@ -102,6 +99,13 @@ fn unreadable_saves_are_moved_aside_and_an_older_unfinished_game_resumes() {
         ]
         .map(PathBuf::from),
         "the truncated and panicking files are moved aside, the newer one left, none deleted"
+    );
+    // An older build refuses a save a newer one wrote and leaves it as it was, so that the
+    // game resumes once a build that reads its format runs again.
+    assert_eq!(
+        std::fs::read_to_string(dir.join("5000-5.json")).unwrap(),
+        newer_file,
+        "the newer save's bytes are unchanged"
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }

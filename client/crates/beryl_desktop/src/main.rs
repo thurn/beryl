@@ -2,6 +2,10 @@
 //! `beryl_client` library, through its C interface (`beryl_client/include/beryl_client.h`).
 //! Keeping the game in a library lets the app replace it with a newer version while it runs.
 //!
+//! Before it loads a version, the host's launch guard (`guard`) chooses it, so that a version
+//! that crashes the process is not loaded again. `--channel public` or `--channel canary`
+//! puts the install on that release channel.
+//!
 //! The host links no Beryl crate but `beryl_update`, which says where versions are on disk. The
 //! developer's static `beryl` binary keeps its own host (`beryl_host`'s winit host), from which
 //! this one was ported.
@@ -18,6 +22,7 @@ mod client;
 mod events;
 mod ffi;
 mod frames;
+mod guard;
 mod library;
 #[cfg(target_os = "macos")]
 mod macos;
@@ -31,11 +36,13 @@ mod windows;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use beryl_update::Layout;
 use beryl_update::manifest::parse;
 
 use crate::client::library_commit;
 use crate::ffi::Api;
-use crate::library::{Located, locate, seed};
+use crate::guard::Files;
+use crate::library::{Located, locate, seed, seed_facts};
 use crate::swap::Version;
 
 /// What the command line asked for.
@@ -48,55 +55,79 @@ struct Options {
     for_ms: Option<u64>,
     swap_to: Option<String>,
     after_frames: Option<u64>,
+    /// The release channel to write into `current.json`.
+    channel: Option<String>,
 }
 
-/// Reads the command line. A release build takes no flags and ignores any it is given, as the
-/// system may pass some of its own (macOS's `-psn_` for a launch from the Finder).
+/// Reads the command line. A release build takes only `--channel public` or
+/// `--channel canary`, which puts the install on that release channel, and ignores any other
+/// flag, as the system may pass some of its own (macOS's `-psn_` for a launch from the Finder).
+/// A test build also takes the test flags, and refuses any other.
+fn options(arguments: impl IntoIterator<Item = String>) -> Result<Options, String> {
+    let mut options = Options::default();
+    let mut arguments = arguments.into_iter();
+    while let Some(flag) = arguments.next() {
+        if flag == "--channel" {
+            let value = arguments.next().ok_or("--channel needs a value")?;
+            if !CHANNELS.contains(&value.as_str()) {
+                return Err(format!("--channel takes public or canary, not {value}"));
+            }
+            options.channel = Some(value);
+            continue;
+        }
+        test_flag(&mut options, &flag, &mut arguments)?;
+    }
+    Ok(options)
+}
+
+/// The release channels an install can follow.
+const CHANNELS: [&str; 2] = ["public", "canary"];
+
+/// A release build ignores flags it does not know.
 #[cfg(not(feature = "test-hooks"))]
 #[expect(
     clippy::unnecessary_wraps,
     reason = "the same signature as the test build's"
 )]
-fn options(arguments: impl IntoIterator<Item = String>) -> Result<Options, String> {
-    drop(arguments.into_iter());
-    Ok(Options::default())
+fn test_flag(_: &mut Options, _: &str, _: &mut impl Iterator<Item = String>) -> Result<(), String> {
+    Ok(())
 }
 
-/// Reads the command line, with the test flags.
+/// Reads one of the test flags.
 #[cfg(feature = "test-hooks")]
-fn options(arguments: impl IntoIterator<Item = String>) -> Result<Options, String> {
-    let mut options = Options::default();
-    let mut arguments = arguments.into_iter();
-    while let Some(flag) = arguments.next() {
-        let mut value = || {
-            arguments
-                .next()
-                .ok_or_else(|| format!("{flag} needs a value"))
-        };
-        match flag.as_str() {
-            "--library" => options.library = Some(PathBuf::from(value()?)),
-            "--data-dir" => options.data_dir = Some(PathBuf::from(value()?)),
-            "--fixture" => options.fixture = Some(value()?),
-            "--offscreen" => options.offscreen = true,
-            "--for" => {
-                let text = value()?;
-                let ms = text
-                    .parse()
-                    .map_err(|_| format!("--for takes milliseconds, not {text}"))?;
-                options.for_ms = Some(ms);
-            }
-            "--swap-to" => options.swap_to = Some(value()?),
-            "--after-frames" => {
-                let text = value()?;
-                let frames = text
-                    .parse()
-                    .map_err(|_| format!("--after-frames takes a number, not {text}"))?;
-                options.after_frames = Some(frames);
-            }
-            _ => return Err(format!("unknown argument {flag}")),
+fn test_flag(
+    options: &mut Options,
+    flag: &str,
+    arguments: &mut impl Iterator<Item = String>,
+) -> Result<(), String> {
+    let mut value = || {
+        arguments
+            .next()
+            .ok_or_else(|| format!("{flag} needs a value"))
+    };
+    match flag {
+        "--library" => options.library = Some(PathBuf::from(value()?)),
+        "--data-dir" => options.data_dir = Some(PathBuf::from(value()?)),
+        "--fixture" => options.fixture = Some(value()?),
+        "--offscreen" => options.offscreen = true,
+        "--for" => {
+            let text = value()?;
+            let ms = text
+                .parse()
+                .map_err(|_| format!("--for takes milliseconds, not {text}"))?;
+            options.for_ms = Some(ms);
         }
+        "--swap-to" => options.swap_to = Some(value()?),
+        "--after-frames" => {
+            let text = value()?;
+            let frames = text
+                .parse()
+                .map_err(|_| format!("--after-frames takes a number, not {text}"))?;
+            options.after_frames = Some(frames);
+        }
+        _ => return Err(format!("unknown argument {flag}")),
     }
-    Ok(options)
+    Ok(())
 }
 
 fn main() -> ExitCode {
@@ -115,6 +146,8 @@ fn run() -> Result<(), String> {
         Some(dir) => dir,
         None => beryl_update::installed_base().ok_or("no home folder")?,
     };
+    // The launch to mark in the launch log once it has run, when the guard chose the version.
+    let mut guarded = None;
     let located = if let Some(library) = options.library {
         Located {
             library,
@@ -122,15 +155,30 @@ fn run() -> Result<(), String> {
         }
     } else {
         let exe = std::env::current_exe().map_err(|error| format!("no executable: {error}"))?;
-        locate(&data_dir, seed(&exe))
+        let seed = seed(&exe);
+        let mut files = Files {
+            layout: Layout::new(&data_dir),
+        };
+        let chosen = guard::guard(
+            &mut files,
+            &seed_facts(&seed),
+            options.channel.as_deref(),
+            guard::now_ms(),
+        );
+        for note in &chosen.notes {
+            eprintln!("guard: {note}");
+        }
+        mark_after(files.clone(), chosen.started_ms);
+        guarded = Some((files, chosen.started_ms));
+        locate(&data_dir, &chosen.run, seed)
     };
     let api = Api::load(&located.library)?;
     let version = Version {
         commit: commit(&located, &api),
         located,
     };
-    if options.offscreen {
-        return offscreen::run(
+    let result = if options.offscreen {
+        offscreen::run(
             api,
             &data_dir,
             version,
@@ -140,14 +188,35 @@ fn run() -> Result<(), String> {
                 swap_to: options.swap_to,
                 after_frames: options.after_frames.unwrap_or(60),
             },
-        );
+        )
+    } else {
+        window::run(window::Launch {
+            api,
+            data_dir,
+            version,
+            fixture: options.fixture,
+        })
+    };
+    // A clean end before ten seconds, such as the player quitting at once, is not a crash.
+    if result.is_ok()
+        && let Some((mut files, started_ms)) = guarded
+        && let Err(error) = guard::mark_ran(&mut files, started_ms)
+    {
+        eprintln!("guard: launches.json could not be written: {error}");
     }
-    window::run(window::Launch {
-        api,
-        data_dir,
-        version,
-        fixture: options.fixture,
-    })
+    result
+}
+
+/// Marks the launch started at `started_ms` as having run once [`guard::RAN_MS`] has passed,
+/// from a thread of its own, so that the window's loop is not involved. If the process dies
+/// first, the entry stays unmarked and counts as a crash.
+fn mark_after(mut files: Files, started_ms: u64) {
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(guard::RAN_MS));
+        if let Err(error) = guard::mark_ran(&mut files, started_ms) {
+            eprintln!("guard: launches.json could not be written: {error}");
+        }
+    });
 }
 
 /// The commit the version `located` was built from: the one its manifest names, else the one
@@ -306,5 +375,8 @@ mod tests {
         assert_eq!(swap.swap_to.as_deref(), Some("abc123"));
         assert_eq!(swap.after_frames, Some(30));
         assert!(parse(&["--after-frames", "many"]).is_err());
+        let channel = parse(&["--channel", "canary", "--offscreen"]).unwrap();
+        assert_eq!(channel.channel.as_deref(), Some("canary"));
+        assert!(parse(&["--channel", "beta"]).is_err());
     }
 }
