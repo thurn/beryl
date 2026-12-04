@@ -121,7 +121,7 @@ pub mod scenarios {
             .battlefield(P0, &[Card::Swamp])
             .graveyard(P0, &[Prop::Instant])
             .graveyard(P1, &[Prop::Sorcery])
-            .actions(&[ME.casts(GOYF), Resolve, ME.pt(GOYF, 1, 2)]),
+            .actions(&[ME.casts(GOYF), ME.pt_in(Zone::Stack, GOYF, 1, 2)]),
         // Nethergoyf counts the instant of its controller's graveyard only. Tarmogoyf counts
         // every graveyard: the instant, the sorcery and the creature.
         Scenario::new("Nethergoyf and Tarmogoyf each count their own graveyards")

@@ -109,7 +109,9 @@ pub enum Amount {
     /// turn": how many of the players the condition holds for, each read in the place of
     /// "you", as [`Amount::Most`] reads its amount. Kaito, Bane of Nightmares draws a card for
     /// each opponent who lost life this turn
-    /// ([`crate::Condition::LostLifeThisTurn`] of [`Players::You`]).
+    /// ([`crate::Condition::LostLifeThisTurn`] of [`Players::You`]). Tymna the Weaver reads
+    /// the same count with another condition: "the number of opponents that were dealt combat
+    /// damage this turn".
     PlayersWho(Players, &'static crate::Condition),
     /// "Your devotion to [color]" ([CR 700.5]): "A player's devotion to [color] is equal to the
     /// number of mana symbols of that color among the mana costs of permanents that player

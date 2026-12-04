@@ -6,6 +6,31 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A permanent put onto the battlefield with a stun counter untapped as usual.**
+  A card whose effect puts a permanent onto the battlefield "with a stun counter
+  on it" (`PutOnto::counters` of `CounterKind::Stun`) did not set
+  `Capability::Stun`, which `body_capabilities` (`beryl_kernel`'s
+  `table/capability/body.rs`) set only for `Effect::AddCounters` and a granted
+  keyword. In a game with no other stun card, the untap step never looked for
+  the counter, so the permanent untapped on its controller's next turn. The
+  capability now also follows the counters of `Effect::PutOntoBattlefield`. The
+  guard is the test
+  `putting_a_permanent_onto_the_battlefield_with_a_stun_counter_enables_stun`.
+  The class is any counter kind that turns on a rule: `counter_capabilities`
+  holds the mapping in one place, but each instruction that places counters has
+  to consult it, and no type forces that.
+
+- **An emblem with a replacement effect, or with a rule that is not a player's,
+  did nothing.** The card table checked an emblem's static layer effects
+  (`check_emblem` in `beryl_kernel`'s `static_ability/emblems.rs`), but the
+  game reads only an emblem's triggered abilities, layer effects and rules for
+  players. A replacement effect on an emblem was never applied, and a combat
+  rule such as "creatures you control can't attack" was added to the holder's
+  player rules, where nothing reads it. The card table now refuses both, with
+  `Unapplied::EmblemAbility` and `Unapplied::EmblemRule`, so a card writer
+  learns at once instead of seeing an emblem that does nothing. The guard is
+  the refusal itself, tested by
+  `a_table_refuses_an_emblem_static_the_layers_cannot_apply`.
 - **A card chosen from a library to go on top in any order stayed where it
   was.** An effect that puts cards on top of (or on the bottom of) a library "in
   any order" (`LibraryPosition::TopAnyOrder`, used by Doomsday and Terminus)

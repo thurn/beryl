@@ -21,6 +21,16 @@ use super::Unapplied;
 /// [CR 114.4]: https://yawgatog.com/resources/magic-rules/#R1144
 pub(crate) fn check_emblem(emblem: &CardDef) -> Result<(), Unapplied> {
     let abilities = emblem.faces.iter().flat_map(|face| face.abilities);
+    // Only an emblem's triggered abilities (`beryl_rules`' trigger matching), its layer
+    // effects and its rules for players are read from the command zone: anything else, such
+    // as a replacement effect, would do nothing, so it is refused.
+    if abilities.clone().any(|ability| match ability.kind() {
+        AbilityKind::Triggered => false,
+        AbilityKind::Static => ability.layer().is_none() && ability.rule().is_none(),
+        _ => true,
+    }) {
+        return Err(Unapplied::EmblemAbility);
+    }
     for spec in abilities
         .filter(|ability| ability.kind() == AbilityKind::Static)
         .filter_map(beryl_card::Ability::layer)
@@ -49,6 +59,19 @@ pub(crate) fn check_emblem(emblem: &CardDef) -> Result<(), Unapplied> {
             )
         }) {
             return Err(Unapplied::EmblemModification);
+        }
+    }
+    for rule in emblem
+        .faces
+        .iter()
+        .flat_map(|face| face.abilities)
+        .filter(|ability| ability.kind() == AbilityKind::Static)
+        .filter_map(beryl_card::Ability::rule)
+    {
+        if !crate::rule_changes::RuleKind::of(rule)
+            .is_ok_and(crate::rule_changes::RuleKind::of_players)
+        {
+            return Err(Unapplied::EmblemRule);
         }
     }
     Ok(())

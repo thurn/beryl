@@ -1,10 +1,10 @@
 //! Hexproof (CR 702.11b), which only an opponent's spells and abilities respect, and stun
 //! counters (CR 122.1d), each of which keeps its permanent tapped through one untap.
 
-use beryl_card::effect::build::{add_counters, modify, target};
+use beryl_card::effect::build::{add_counters, modify, put_onto_battlefield, target};
 use beryl_card::{
     Ability, CardDef, Cost, Duration, Effect, Face, Keywords, Modification, ObjectAbility, Objects,
-    TargetKind, TargetSpec, Types,
+    PutOnto, TargetKind, TargetSpec, Types,
 };
 
 use super::LAND;
@@ -283,4 +283,38 @@ fn an_untapped_permanent_keeps_its_stun_counters_when_an_effect_would_untap_it()
     g.pass_both();
     assert!(!g.s.object(creature).is_tapped());
     assert_eq!(g.s.counters_of(creature, CounterKind::Stun), 2);
+}
+
+/// A free sorcery that puts itself onto the battlefield with a stun counter, the way a
+/// reanimation spell returns a creature "with a stun counter on it".
+static STUNNED_ARRIVAL: CardDef = CardDef {
+    name: "Test Stunned Arrival",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::SORCERY,
+        abilities: &[Ability::spell().effect(&put_onto_battlefield(&PutOnto {
+            objects: Objects::This,
+            under: None,
+            tapped: false,
+            linked: false,
+            attacking: None,
+            counters: Some((CounterKind::Stun, 1)),
+        }))],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+static ARRIVAL_CARDS: CardTable = CardTable::new(&[&LAND, &STUNNED_ARRIVAL]);
+
+/// A permanent that arrives with a stun counter needs the stun rules as much as one that is
+/// given the counter later: without the capability its untap step would ignore the counter.
+#[test]
+fn putting_a_permanent_onto_the_battlefield_with_a_stun_counter_enables_stun() {
+    let g = Game::with(
+        &ARRIVAL_CARDS,
+        &[(19, LAND.name), (1, STUNNED_ARRIVAL.name)],
+        Profile::EXACT,
+    );
+    assert!(g.t.can(Capability::Stun));
 }

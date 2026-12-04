@@ -95,6 +95,10 @@ pub(super) fn body_capabilities(body: Behavior) -> Capabilities {
                         if keyword_grants(modifications).contains(capability))
                         || matches!(instruction, Effect::AddCounters { kind, .. }
                             if counter_capabilities(*kind).contains(capability))
+                        || matches!(instruction, Effect::PutOntoBattlefield(put)
+                            if put.counters.is_some_and(|(kind, _)| {
+                                counter_capabilities(kind).contains(capability)
+                            }))
                 }) {
                     found |= capability.bit();
                 }

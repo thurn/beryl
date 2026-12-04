@@ -262,6 +262,13 @@ pub enum Unapplied {
     /// An emblem's static ability has parts in several layers, which would have to carry
     /// the set they began on from one to the next ([`check_emblem`]).
     EmblemParts,
+    /// An emblem's static ability changes a rule that does not apply to players
+    /// ([`check_emblem`]). Only player rules are read from emblems.
+    EmblemRule,
+    /// An emblem has an ability that is neither triggered nor a static layer effect or rule
+    /// change, such as a replacement effect, which nothing reads from the command zone
+    /// ([`check_emblem`]).
+    EmblemAbility,
     /// Protection from a class of source, such as from creatures, given by anything but a
     /// static ability of the face of the permanent it protects ([`refusals::class_protection`]).
     ClassProtection,

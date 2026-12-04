@@ -1,8 +1,10 @@
 //! The static abilities of emblems: continuous effects on the permanents of the emblem's
 //! holder, and rule changes for players, read from the command zone.
 
-use beryl_card::effect::build::{get_emblem, you};
-use beryl_card::{Amount, Governed, PlayerRules, RuleChange, SubtypeWord, SubtypeWords, When};
+use beryl_card::effect::build::{gain_life, get_emblem, you};
+use beryl_card::{
+    Amount, Governed, PlayerRules, Replacement, RuleChange, SubtypeWord, SubtypeWords, When,
+};
 use beryl_kernel::static_ability::Unapplied;
 use beryl_kernel::table::TableError;
 
@@ -97,6 +99,27 @@ static SET_EMBLEM: CardDef = CardDef {
     tokens: &[],
 };
 
+/// An emblem with "Creatures you control can't attack.", which is a non-player rule change.
+static RULE_EMBLEM: CardDef = CardDef {
+    name: "Test Rule Emblem",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        abilities: &[Ability::rule_change(&RuleChange {
+            players: Players::You,
+            what: Governed::Attack {
+                attackers: Objects::All {
+                    zone: Zone::Battlefield,
+                    filter: Filter::Types(Types::CREATURE),
+                },
+                unless_defender_controls: None,
+            },
+            when: When::Never,
+        })],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
 /// A land with "When this land enters, you get" the emblem `NINJA_EMBLEM`.
 static NINJA_LAND: CardDef = CardDef {
     name: "Test Ninja Land",
@@ -145,6 +168,47 @@ static SET_LAND: CardDef = CardDef {
     tokens: &[&SET_EMBLEM],
 };
 
+/// An emblem with "If an opponent would draw a card, you gain 1 life instead.", a
+/// replacement effect, which nothing reads from the command zone.
+static REPLACING_EMBLEM: CardDef = CardDef {
+    name: "Test Replacing Emblem",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        abilities: &[
+            Ability::replacing(&Replacement::draws(Players::EachOpponent))
+                .effect(&gain_life(you(), 1)),
+        ],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+/// A land with "When this land enters, you get" the emblem `REPLACING_EMBLEM`.
+static REPLACING_LAND: CardDef = CardDef {
+    name: "Test Replacing Land",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::LAND,
+        abilities: &[
+            Ability::triggered(&Trigger::ENTERS).effect(&get_emblem(you(), &REPLACING_EMBLEM))
+        ],
+        ..Face::EMPTY
+    }],
+    tokens: &[&REPLACING_EMBLEM],
+};
+
+/// A land with "When this land enters, you get" the emblem `RULE_EMBLEM`.
+static RULE_LAND: CardDef = CardDef {
+    name: "Test Rule Land",
+    shape: beryl_card::definition::Shape::Single,
+    faces: &[Face {
+        types: Types::LAND,
+        abilities: &[Ability::triggered(&Trigger::ENTERS).effect(&get_emblem(you(), &RULE_EMBLEM))],
+        ..Face::EMPTY
+    }],
+    tokens: &[&RULE_EMBLEM],
+};
+
 /// A 1/1 Ninja creature.
 static NINJA: CardDef = CardDef {
     name: "Test Ninja",
@@ -165,6 +229,8 @@ static CARDS: CardTable = CardTable::new(&[
     &HAND_LAND,
     &THIS_LAND,
     &SET_LAND,
+    &RULE_LAND,
+    &REPLACING_LAND,
     &NINJA,
 ]);
 
@@ -286,7 +352,9 @@ fn an_emblem_with_no_maximum_hand_size_spares_only_its_holder_at_cleanup() {
 }
 
 /// The card table refuses an emblem whose static ability names the emblem itself, which is
-/// no object, or sets a value, whose result would depend on the order the layers apply it.
+/// no object, sets a value, whose result would depend on the order the layers apply it,
+/// changes a rule that is not for players, or whose ability nothing reads from the command
+/// zone, such as a replacement effect.
 #[test]
 fn a_table_refuses_an_emblem_static_the_layers_cannot_apply() {
     for (land, card, unapplied) in [
@@ -299,6 +367,12 @@ fn a_table_refuses_an_emblem_static_the_layers_cannot_apply() {
             "Test Set Land",
             "Test Set Emblem",
             Unapplied::EmblemModification,
+        ),
+        ("Test Rule Land", "Test Rule Emblem", Unapplied::EmblemRule),
+        (
+            "Test Replacing Land",
+            "Test Replacing Emblem",
+            Unapplied::EmblemAbility,
         ),
     ] {
         let table = GameTable::new(

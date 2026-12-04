@@ -384,7 +384,9 @@ pub enum Subject {
     AttachedTo,
     /// A creature that attacks the ability's controller or a planeswalker they control:
     /// "whenever a creature attacks you or a planeswalker you control". Each such attacker
-    /// is its own event, so the ability triggers once for each.
+    /// is its own event, so the ability triggers once for each. Revenge of Ravens has it as
+    /// an enchantment's triggered ability, and a delayed trigger can have it for a time
+    /// ([`Trigger::until`]).
     AttackingYouOrYourPlaneswalkers,
 }
 
