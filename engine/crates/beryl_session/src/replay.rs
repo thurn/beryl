@@ -8,6 +8,7 @@
 //! upgrades it to the format this build writes first ([`crate::migrate`]).
 
 use beryl_messages::Msg;
+use std::io::Write;
 use std::path::Path;
 
 use beryl_engine::chance::Random;
@@ -329,12 +330,34 @@ impl ReplayFile {
         migrate::to_current(file, cards)
     }
 
-    /// Writes the file whole: to a sibling first, then renamed over `path`, so a reader never
-    /// sees half of it.
-    pub fn save(&self, path: &Path) -> Result<(), SessionError> {
-        let json = serde_json::to_string(self).expect("a replay serializes");
-        let partial = path.with_extension("partial");
-        std::fs::write(&partial, json).map_err(SessionError::io(&partial))?;
-        std::fs::rename(&partial, path).map_err(SessionError::io(path))
+    /// The file as it is written to disk.
+    pub fn to_bytes(&self) -> Result<Vec<u8>, SessionError> {
+        serde_json::to_vec(self).map_err(|e| SessionError::BadReplay {
+            reason: Msg::error_cause(e.to_string()),
+        })
     }
+
+    /// Writes the file whole at `path` ([`write_atomic`]). A game in progress writes its file
+    /// on a thread of its own instead (`ReplayWriter`); this is for tools and tests.
+    pub fn save(&self, path: &Path) -> Result<(), SessionError> {
+        write_atomic(path, &self.to_bytes()?).map_err(SessionError::io(path))
+    }
+}
+
+/// Writes `bytes` to `path` so that a reader, or the next run after a crash or a power loss,
+/// sees either the old file or the new one whole: to `<name>.partial` beside it first, synced to
+/// disk, then renamed over `path`, and on Unix the folder synced so that the rename is on disk
+/// too. A leftover `.partial` file is never taken for a replay, which ends in `.json`.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let partial = path.with_extension("partial");
+    let mut file = std::fs::File::create(&partial)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    drop(file);
+    std::fs::rename(&partial, path)?;
+    #[cfg(unix)]
+    if let Some(folder) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::File::open(folder)?.sync_all()?;
+    }
+    Ok(())
 }

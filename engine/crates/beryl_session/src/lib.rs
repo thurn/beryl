@@ -27,6 +27,7 @@ pub mod save;
 pub mod script;
 mod session;
 mod sessions;
+mod writer;
 
 pub use beryl_engine::{Format, Seat};
 use beryl_engine::{GameTable, State};

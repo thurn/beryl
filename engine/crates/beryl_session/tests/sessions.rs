@@ -510,7 +510,9 @@ fn a_game_resumed_from_its_save_plays_on_as_if_it_never_stopped() {
     played.extend(answer(&second, &views, resumed, 15));
     assert_eq!(played, expected);
 
-    // The resumed game keeps saving to its file.
+    // The resumed game keeps saving to its file, which is written as of the newest decision
+    // once the sessions drop.
+    drop(second);
     assert_eq!(only_replay(&dir), path);
     let saved = ReplayFile::load(&path, &CARDS).unwrap();
     assert_eq!(saved.log, game.replay().log);

@@ -23,6 +23,7 @@ use crate::ledger::Ledger;
 use crate::prompt::{ClickReply, ClickRequest};
 use crate::protocol::{DecisionId, PlayerView, SessionId, Status, StopsSetting};
 use crate::sessions::LatestReplay;
+use crate::writer::ReplayWriter;
 use crate::{SessionError, fault, journal};
 
 /// A game against an agent, running on its own thread or on the caller's. Dropping it detaches
@@ -39,6 +40,8 @@ pub(crate) struct GameSession {
     conceded: Arc<AtomicBool>,
     /// The game's thread, if it plays on one.
     thread: Option<Handle<()>>,
+    /// The writer of the game's replay file, if it has one, which dropping the session flushes.
+    writer: Option<ReplayWriter>,
 }
 
 /// The thread of a game that no longer has a screen ([`GameSession::retire`]), which may still
@@ -124,7 +127,8 @@ impl GameSession {
     /// Starts `game`. `emit` receives every view of the human's as the game plays
     /// ([`Game::next_view`]), beginning with `first`, the view where the game already stands,
     /// if given (a resumed game's); the replay file at `replay`, if any, is rewritten before
-    /// each view at which the human decides or the game ends, and so is `latest`, if given.
+    /// each view at which the human decides or the game ends (on a writer thread of the game's
+    /// own, see [`crate::writer`]), and so is `latest`, if given.
     /// `finished`, if given, is called with that file's path once the game is over and the
     /// file holds its end.
     /// The game plays on a thread of its own, or with `inline` on the calling thread, which
@@ -145,7 +149,11 @@ impl GameSession {
         let open = Arc::new(Mutex::new(None));
         let conceded = Arc::new(AtomicBool::new(false));
         let detached = Arc::new(AtomicBool::new(false));
+        // Each game has its own writer: a conceded game can still be saving its end after the
+        // next game starts.
+        let writer = replay.as_ref().map(|_| ReplayWriter::start());
         let shared = Shared {
+            writer: writer.clone(),
             open: Arc::clone(&open),
             conceded: Arc::clone(&conceded),
             detached: Arc::clone(&detached),
@@ -208,6 +216,7 @@ impl GameSession {
             detached,
             conceded,
             thread,
+            writer,
         }
     }
 
@@ -348,6 +357,8 @@ struct Shared {
     detached: Arc<AtomicBool>,
     latest: Option<LatestReplay>,
     ledger: Option<Arc<Ledger>>,
+    /// Writes the replay file, if the game has one.
+    writer: Option<ReplayWriter>,
     /// Taken at the first view of the game's end, so that it is called once.
     finished: Cell<Option<Finished>>,
 }
@@ -359,6 +370,11 @@ impl Drop for GameSession {
         // Let the thread save that game's result even after its UI has moved on.
         if !self.conceded.load(Ordering::Relaxed) {
             self.stop.store(true, Ordering::Relaxed);
+        }
+        // A caller that drops the session and then reads the replay folder finds the file as
+        // of the newest decision the game showed.
+        if let Some(writer) = &self.writer {
+            writer.flush();
         }
     }
 }
@@ -391,6 +407,16 @@ struct Play<E> {
     shared: Shared,
     replay: Option<PathBuf>,
     emit: E,
+}
+
+impl<E> Drop for Play<E> {
+    /// However the game stops playing (it is over, conceded, replaced, detached, stopped or
+    /// panicked), its newest replay is written before its thread ends.
+    fn drop(&mut self) {
+        if let Some(writer) = &self.shared.writer {
+            writer.flush();
+        }
+    }
 }
 
 impl<E: FnMut(PlayerView)> Play<E> {
@@ -512,17 +538,28 @@ fn publish_view(
     let open = game.open();
     let decides = open.is_some() || matches!(view.status, Status::Over { .. });
     if let Some(path) = replay
+        && let Some(writer) = &shared.writer
         && decides
     {
-        match game.replay().save(path) {
-            Ok(()) => {
-                if matches!(view.status, Status::Over { .. })
-                    && let Some(finished) = shared.finished.take()
-                {
-                    finished(path);
-                }
+        // The writer thread writes the file while the view goes out, so the file on disk can
+        // be a decision behind until the next flush (see `crate::writer`).
+        let submitted = match game.replay().to_bytes() {
+            Ok(bytes) => {
+                writer.submit(path, bytes);
+                true
             }
-            Err(e) => journal::error("session", format!("replay not saved: {e}"), json!(null)),
+            Err(e) => {
+                journal::write_failed("replay", &e);
+                false
+            }
+        };
+        // The game's end is written before anyone hears that it is over.
+        if submitted
+            && matches!(view.status, Status::Over { .. })
+            && writer.flush()
+            && let Some(finished) = shared.finished.take()
+        {
+            finished(path);
         }
     }
     if let Some(latest) = &shared.latest
