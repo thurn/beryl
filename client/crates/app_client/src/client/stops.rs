@@ -6,7 +6,7 @@ use game_hud::hud::steps;
 
 use super::Client;
 use crate::command::{Request, SessionCommand};
-use crate::settings::{Setting, WindowMode};
+use crate::settings::{Setting, WindowMode, WindowSize};
 
 impl Client {
     /// Changes a setting, asks the host to save the settings, and tells it the sound levels
@@ -64,6 +64,15 @@ impl Client {
         };
         if self.settings.window_mode != mode {
             self.set(Setting::WindowMode(mode));
+        }
+    }
+
+    /// The player resized the host's window by hand to `width` by `height` points: that size
+    /// becomes the current size choice, saved as for any other change.
+    pub(super) fn window_size_followed(&mut self, width: u32, height: u32) {
+        let size = WindowSize::of(width, height);
+        if self.settings.window_size != size {
+            self.set(Setting::WindowSize(size));
         }
     }
 

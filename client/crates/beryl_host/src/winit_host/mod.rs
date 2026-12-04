@@ -31,6 +31,7 @@ use crate::winit_screen::Screen;
 mod platform;
 mod request;
 mod saved_mode;
+mod window_size;
 
 use platform::{event_stamp, is_fullscreen, sample_pointer, set_fullscreen};
 use request::carry_out;
@@ -209,6 +210,9 @@ struct Running {
     /// The mode the window was last put in, when it follows the saved setting
     /// (`Options::follow_saved_mode`).
     applied_mode: Option<app_client::settings::WindowMode>,
+    /// The window's size and the saved size, kept the same when the window follows the saved
+    /// settings.
+    sizing: window_size::Sizing,
 }
 
 /// Where ticks come from.
@@ -331,6 +335,12 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
         if let Some(epoch) = timing {
             frames.start_timing(epoch);
         }
+        let follows = self.options.follow_saved_mode && self.options.mode == WindowMode::Foreground;
+        let sizing = if follows {
+            window_size::Sizing::opened(&window)
+        } else {
+            window_size::Sizing::default()
+        };
         Ok(Running {
             frames,
             screen: Screen::new(
@@ -346,6 +356,7 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
             applied_mode: (self.options.follow_saved_mode
                 && self.options.mode != WindowMode::Background)
                 .then(|| saved_mode::of_window(&window)),
+            sizing,
             window,
         })
     }
@@ -402,6 +413,9 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
             while let Some(request) = running.frames.next_request() {
                 if let Request::SaveSettings(settings) = &request {
                     saved_mode::follow(&running.window, &mut running.applied_mode, settings);
+                    if running.applied_mode.is_some() {
+                        running.sizing.follow(&running.window, settings);
+                    }
                     running.fullscreen = is_fullscreen(&running.window);
                 }
                 if let Some(answer) = carry_out(&running.window, &mut running.clipboard, request) {
@@ -513,9 +527,15 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
             return;
         }
         let mode = self.options.mode;
+        let now = self.now();
         let Some(running) = &mut self.running else {
             return;
         };
+        if matches!(event, WindowEvent::Resized(_)) && running.applied_mode.is_some() {
+            running
+                .sizing
+                .resized(&running.window, is_fullscreen(&running.window), now);
+        }
         match &event {
             WindowEvent::Occluded(occluded) => running.frames.set_monitor_visible(!occluded),
             WindowEvent::CloseRequested => {
@@ -614,6 +634,14 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
             }
         }
         running.screen.drain(&mut running.frames);
+        if let Some(told) = running.sizing.settled(now) {
+            running.frames.handle(told);
+        }
+        let wait = match (wait, running.sizing.deadline()) {
+            (Some(at), Some(settle)) => Some(at.min(self.started + Duration::from_nanos(settle))),
+            (None, Some(settle)) => Some(self.started + Duration::from_nanos(settle)),
+            (wait, None) => wait,
+        };
         let flow = match (wait, end) {
             (Some(wait), Some(end)) => ControlFlow::WaitUntil(wait.min(end)),
             (Some(at), None) | (None, Some(at)) => ControlFlow::WaitUntil(at),

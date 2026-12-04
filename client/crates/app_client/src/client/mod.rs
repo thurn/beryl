@@ -259,6 +259,7 @@ impl Client {
                 self.platform = if mac { Platform::Mac } else { Platform::Other };
             }
             DeviceInput::Fullscreen(on) => self.window_mode_followed(on),
+            DeviceInput::WindowSized(width, height) => self.window_size_followed(width, height),
             DeviceInput::Assets(asset) => self.asset_ready(asset),
             DeviceInput::Surface {
                 size,

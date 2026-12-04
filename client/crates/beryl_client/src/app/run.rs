@@ -65,6 +65,11 @@ pub fn run(options: &Options) -> Result<Finished, String> {
         not(any(target_os = "ios", target_os = "android"))
     ))]
     let saver_present = installed.saver.is_some();
+    #[cfg(all(
+        feature = "winit-host",
+        not(any(target_os = "ios", target_os = "android"))
+    ))]
+    let saved_size = settings.as_ref().map(|settings| settings.window_size);
     let mut client = Client::new(data, Config::LARGEST);
     client.set_build_commit(env!("BERYL_COMMIT"));
     client.handle(Input::Stories(story_sources()));
@@ -131,7 +136,14 @@ pub fn run(options: &Options) -> Result<Finished, String> {
             not(any(target_os = "ios", target_os = "android"))
         ))]
         _ => {
-            let host = winit_host(options, window, saver_present, pause_at, slow_gpu)?;
+            let host = winit_host(
+                options,
+                window,
+                saver_present,
+                saved_size,
+                pause_at,
+                slow_gpu,
+            )?;
             #[cfg(feature = "tools")]
             let host = host.driven(drive);
             feed.attach(options, host.inbox())?;
@@ -155,6 +167,7 @@ fn winit_host(
     options: &Options,
     window: Window,
     follow_saved_mode: bool,
+    saved_size: Option<app_client::settings::WindowSize>,
     pause_at: Option<u64>,
     slow_gpu: std::time::Duration,
 ) -> Result<WinitHost, String> {
@@ -163,11 +176,16 @@ fn winit_host(
         Window::Foreground => WindowMode::Foreground,
         _ => WindowMode::Fullscreen,
     };
+    // A run that follows the saved settings opens at the saved window size.
+    let (width, height) = saved_size.map_or((SIZE.width, SIZE.height), |size| {
+        let (width, height) = size.size();
+        (width as _, height as _)
+    });
     WinitHost::new(beryl_host::Options {
         mode,
         follow_saved_mode,
         title: "Beryl".to_owned(),
-        size: (f64::from(SIZE.width), f64::from(SIZE.height)),
+        size: (f64::from(width), f64::from(height)),
         pause_at,
         end_after: options.run_for,
         slow_gpu,
