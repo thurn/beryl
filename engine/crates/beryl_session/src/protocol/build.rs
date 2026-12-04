@@ -7,7 +7,7 @@ use beryl_engine::card::{
 use beryl_engine::event::{Event, LossCause};
 use beryl_engine::layout::Queue;
 use beryl_engine::state::{
-    AttackTarget, CombatRole, CounterKind, Duration, Memo, ObjectRef, Pending, StackEntry,
+    AttackTarget, CombatRole, CounterKind, Duration, Memo, Object, ObjectRef, Pending, StackEntry,
 };
 use beryl_engine::two_player::TwoPlayerSeat as _;
 use beryl_engine::{
@@ -466,6 +466,27 @@ fn cost_in_hand<L: Layout>(
     ))
 }
 
+/// How the permanent `o` takes part in combat, if it does: which planeswalker an attacker
+/// attacks, whether that target has left, and what a blocker blocks.
+fn combat_view<L: Layout>(o: &Object<L>) -> Option<Combat> {
+    match o.combat() {
+        CombatRole::Attacking {
+            target, blocked, ..
+        } => Some(Combat::Attacking {
+            planeswalker: match target {
+                AttackTarget::Planeswalker(walker) => Some(ObjectId(walker.num())),
+                AttackTarget::Player(_) | AttackTarget::Removed => None,
+            },
+            target_departed: (*target == AttackTarget::Removed).then_some(true),
+            blocked: *blocked,
+        }),
+        CombatRole::Blocking { attackers, .. } => Some(Combat::Blocking {
+            attacker: attackers.first().map(ObjectId::of),
+        }),
+        CombatRole::None => None,
+    }
+}
+
 fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot) -> ObjectView {
     let o = obs.object(slot);
     let on_battlefield = o.zone() == Zone::Battlefield;
@@ -540,22 +561,7 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
         granted: super::rules_text::granted_text(t, obs, slot),
         custom_colors: None,
         token_printing: crate::card_records::shown_token_printing(t, obs, slot, &o),
-        combat: match o.combat() {
-            CombatRole::Attacking {
-                target, blocked, ..
-            } => Some(Combat::Attacking {
-                planeswalker: match target {
-                    AttackTarget::Planeswalker(walker) => Some(ObjectId(walker.num())),
-                    AttackTarget::Player(_) | AttackTarget::Removed => None,
-                },
-                target_departed: (*target == AttackTarget::Removed).then_some(true),
-                blocked: *blocked,
-            }),
-            CombatRole::Blocking { attackers, .. } => Some(Combat::Blocking {
-                attacker: attackers.first().map(ObjectId::of),
-            }),
-            CombatRole::None => None,
-        },
+        combat: combat_view(&o),
         note: None,
         pinned: None,
         face: super::FaceName::Front,
