@@ -30,6 +30,12 @@ const LIBRARY_AND_GRAVEYARD: Objects = Objects::CardsIn {
     zones: &[Zone::Library, Zone::Graveyard],
 };
 
+/// "Your library", for a pick of one card already in it.
+const LIBRARY: Objects = Objects::CardsIn {
+    players: &Players::You,
+    zones: &[Zone::Library],
+};
+
 /// Doomsday's first two sentences, with the cards put on top before the rest are exiled, so
 /// that "the rest" is what the instruction before did not act on.
 static DOOM: CardDef = CardDef {
@@ -47,6 +53,10 @@ static DOOM: CardDef = CardDef {
                 permanents(Filter::Types(Types::CREATURE)),
                 LibraryPosition::BottomAnyOrder,
             )),
+            Ability::activated(Cost::NONE).effect(&sequence(&[
+                choose_cards(Players::You, LIBRARY, 1),
+                put_into_library(those(), LibraryPosition::TopAnyOrder),
+            ])),
         ],
         ..Face::EMPTY
     }],
@@ -298,6 +308,18 @@ fn identical_cards_and_a_lone_card_are_put_on_the_bottom_without_a_question() {
     assert_eq!(game.current().kind, DecisionKind::Priority);
     assert_eq!(bottom_up(&game, me)[..2], ["Test Bear", "Test Bear"]);
     assert_eq!(bottom_up(&game, them)[0], "Test Wolf");
+}
+
+#[test]
+fn a_lone_card_chosen_from_deep_in_the_library_goes_on_top() {
+    let (mut game, device) = game();
+    let me = game.me;
+    let bottom = game.s.library(me)[0];
+    activate(&mut game, device, 2);
+    game.pick_object(bottom);
+
+    assert_eq!(game.current().kind, DecisionKind::Priority);
+    assert_eq!(game.s.library(me).last(), Some(&bottom));
 }
 
 #[test]

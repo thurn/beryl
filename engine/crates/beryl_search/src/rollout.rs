@@ -379,7 +379,7 @@ impl RolloutPolicy {
                     ))
                 }),
             // A search of more than a library, as Doomsday's of "your library and graveyard":
-            // the first card in library order, with nothing scored, so that a pick among sixty
+            // the first library card the decision lists, with nothing scored, so that a pick among sixty
             // or more cards costs one pass over them.
             DecisionKind::ChooseObject
                 if d.prompt.purpose == Purpose::Search
@@ -569,31 +569,25 @@ fn search_cast<L: Layout>(
     if v > 0 { 1000 + v } else { 0 }
 }
 
-/// Of a search whose candidates are not all in a library, the candidate nearest the top of
-/// its library, or the first candidate when none is in one. `None` for a search of a library
-/// alone, which the policy scores as any other. It reads only where each candidate is, which
-/// the deciding player sees.
+/// Of a search whose candidates are not all in a library, the first candidate in a library in
+/// the decision's order, or the first candidate when none is in one. `None` for a search of a
+/// library alone, which the policy scores as any other. It reads only which zone each candidate
+/// is in, which the deciding player sees. A candidate's depth in its library would tell the
+/// library's hidden order, which matters when this policy plays the true game (`GreedyAgent`).
 fn beyond_library<L: Layout>(obs: Observation<'_, L>, d: &Decision<L>) -> Option<Choice> {
     let mut beyond = false;
-    let mut first: Option<(usize, usize)> = None;
+    let mut first: Option<usize> = None;
     for_each(d, |i, c| {
         let Some(slot) = c.object() else {
             return;
         };
-        let o = obs.object(slot);
-        if o.zone() != Zone::Library {
+        if obs.object(slot).zone() != Zone::Library {
             beyond = true;
-            return;
-        }
-        let library = obs.library(o.owner().unwrap_or(d.player));
-        let depth = library.iter().rev().position(|&s| s == slot);
-        if let Some(depth) = depth
-            && first.is_none_or(|(_, best)| depth < best)
-        {
-            first = Some((i, depth));
+        } else if first.is_none() {
+            first = Some(i);
         }
     });
-    beyond.then(|| Choice(first.map_or(0, |(i, _)| i) as u16))
+    beyond.then(|| Choice(first.unwrap_or(0) as u16))
 }
 
 /// A [`DecisionKind::ChooseUpTo`] candidate's score, or none when it is not worth taking.

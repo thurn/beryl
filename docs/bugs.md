@@ -6,6 +6,20 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A card chosen from a library to go on top in any order stayed where it
+  was.** An effect that puts cards on top of (or on the bottom of) a library "in
+  any order" (`LibraryPosition::TopAnyOrder`, used by Doomsday and Terminus)
+  moves the cards that are elsewhere in one batch and leaves the owner to
+  arrange the cards already in the library (`arrange_in_place`, `beryl_rules`'
+  `zones/library.rs`). When those cards were one card or all alike, the function
+  returned before moving anything, so a lone card chosen from deep in the
+  library stayed at its depth. Doomsday hid this, because it exiles every other
+  card afterwards. The function now asks nothing for such cards but still puts
+  them at the top or bottom. The guard is the engine test
+  `a_lone_card_chosen_from_deep_in_the_library_goes_on_top`. No type can catch
+  the class, an early return that skips the move along with the question, so the
+  guard is a test of the position the card ends at.
+
 - **Leyline of the Void exiled an opponent's token instead of letting it die.**
   The Leyline's replacement filter was "owned by an opponent", which matches a
   token as well as a card, so a token destroyed under the Leyline never reached
