@@ -743,6 +743,11 @@ impl Hub for FakeHub {
         Ok(current.clone())
     }
 
+    fn emergency_in_force(&self) -> Result<Option<crate::protocol::emergency::Emergency>> {
+        self.reachable()?;
+        Ok(lock(&self.emergency).clone())
+    }
+
     fn audit(&self, report: &AuditReport) -> Result<ReportFiled> {
         self.reachable()?;
         let mut audits = lock(&self.audits);

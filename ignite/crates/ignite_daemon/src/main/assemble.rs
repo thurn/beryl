@@ -339,6 +339,7 @@ pub fn checking_with(
         ),
         format: MachineFormat::for_config(&base.config),
         pause: Arc::new(|seconds| std::thread::sleep(std::time::Duration::from_secs_f64(seconds))),
+        emergency_db: Some(Arc::new(Mutex::new(base.open()?))),
     });
     let idle = Arc::new(Idle::new(
         IdleSettings {

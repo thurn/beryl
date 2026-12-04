@@ -34,6 +34,7 @@ fn release_world(
         express: None,
         format: None,
         pause: Arc::new(move |seconds| pause_clock.advance(seconds)),
+        emergency_db: None,
     });
     world
 }

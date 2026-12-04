@@ -728,6 +728,12 @@ impl Hub for HubClient {
         Ok(reply.emergency)
     }
 
+    fn emergency_in_force(&self) -> Result<Option<ignite_core::protocol::emergency::Emergency>> {
+        let reply: ignite_core::protocol::emergency::EmergencyReply =
+            self.get("/emergency", &[])?;
+        Ok(reply.emergency)
+    }
+
     fn landed_commits(&self, commits: &[Commit]) -> Result<Vec<LandedCommit>> {
         let request = LandingsRequest {
             commits: commits.to_vec(),

@@ -11,6 +11,7 @@ pub mod cloud;
 pub mod commands;
 pub mod dispatch;
 pub mod efficiency;
+pub mod emergency_now;
 pub mod feed;
 pub mod fleet;
 pub mod ledger;

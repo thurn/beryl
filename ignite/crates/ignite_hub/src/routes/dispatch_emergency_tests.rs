@@ -56,6 +56,11 @@ fn a_declared_emergency_rides_every_heartbeat_until_it_is_ended() {
     assert_eq!(during["emergency"]["ticket"], ticket, "{during}");
     assert_eq!(during["emergency"]["scope"], "all", "{during}");
     assert_eq!(during["paused_everywhere"], true, "{during}");
+    // A landing about to push reads it too, from the private and the cloud listener alike.
+    let read = super::super::emergency_now::reply(&conn, at(3.0));
+    assert_eq!(read.status, 200);
+    let read: Value = serde_json::from_slice(&read.body).unwrap();
+    assert_eq!(read["emergency"]["ticket"], ticket, "{read}");
 
     let (status, ended) = post(
         &mut conn,
@@ -68,6 +73,9 @@ fn a_declared_emergency_rides_every_heartbeat_until_it_is_ended() {
     let (_, after) = post(&mut conn, "/machines/heartbeat", &beat(), at(6.0));
     assert!(after.get("emergency").is_none(), "{after}");
     assert!(after.get("paused_everywhere").is_none(), "{after}");
+    let read = super::super::emergency_now::reply(&conn, at(6.0));
+    let read: Value = serde_json::from_slice(&read.body).unwrap();
+    assert!(read["emergency"].is_null(), "{read}");
 }
 
 /// In November 2026 an incident commander resumed hand-offs with `ignite pool resume --all`

@@ -72,6 +72,18 @@ impl Daemon {
             Arc::new(crate::land::express::SchedulerLender(scheduler.clone())),
             |live| Box::new(live),
         )?;
+        // The timing of each verb, and the waits of a landing, go to the hub as records, as a
+        // fleet daemon's do. Without them the hub had no record of when a cloud landing's gate
+        // started, as with one that reached `staging` during the emergency of 2026-12-04.
+        crate::steps::waited::send_to(
+            crate::cache::ResultCache::new(
+                base.open()?,
+                base.hub.clone(),
+                base.machine.clone(),
+                base.clock.clone(),
+            )
+            .verb_records(base.options.version.clone()),
+        );
         let ctx = Context {
             config: base.config.clone(),
             repo: base.options.repo.clone(),

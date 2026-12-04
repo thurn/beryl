@@ -5,6 +5,7 @@ mod cloud;
 mod express;
 mod fakes;
 mod format;
+mod frozen;
 mod more;
 mod moving;
 mod races;
@@ -135,6 +136,7 @@ fn world_with(
         express: None,
         format: None,
         pause: Arc::new(move |seconds| pause_clock.advance(seconds)),
+        emergency_db: None,
     });
     let ctx = Context {
         config,

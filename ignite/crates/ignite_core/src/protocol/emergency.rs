@@ -91,6 +91,12 @@ impl Emergency {
         now < self.expires_at()
     }
 
+    /// Whether the emergency refuses a landing of `ticket` by `session`. Both scopes pause
+    /// landings; the declaring session and the tickets the emergency allows to land may.
+    pub fn refuses_landing(&self, session: Option<&SessionId>, ticket: Option<&TicketId>) -> bool {
+        session != Some(&self.session) && !ticket.is_some_and(|t| self.allows(t, "land"))
+    }
+
     /// Whether the emergency ticket or one of its allowances lets `ticket` run `verb`.
     pub fn allows(&self, ticket: &TicketId, verb: &str) -> bool {
         &self.ticket == ticket

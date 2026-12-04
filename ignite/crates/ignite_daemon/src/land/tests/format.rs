@@ -46,6 +46,7 @@ fn format_world(fixes: Vec<(&'static str, &'static str)>) -> (World, Arc<FakeFor
         express: None,
         format: Some(format.clone()),
         pause: Arc::new(move |seconds| pause_clock.advance(seconds)),
+        emergency_db: None,
     });
     (world, format)
 }

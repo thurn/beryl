@@ -186,4 +186,8 @@ impl Hub for SpyHub {
         self.gate("emergency")?;
         self.inner.emergency(change)
     }
+    fn emergency_in_force(&self) -> Result<Option<ignite_core::protocol::emergency::Emergency>> {
+        self.gate("emergency_in_force")?;
+        self.inner.emergency_in_force()
+    }
 }

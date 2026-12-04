@@ -344,6 +344,13 @@ impl Hub for CloudHub {
         self.post("/landed", landed)
     }
 
+    /// The emergency in force (`GET /cloud/v1/emergency`). A cloud session sends no heartbeat,
+    /// so this is the only way its landings learn of an emergency.
+    fn emergency_in_force(&self) -> Result<Option<ignite_core::protocol::emergency::Emergency>> {
+        let reply: ignite_core::protocol::emergency::EmergencyReply = self.get("/emergency")?;
+        Ok(reply.emergency)
+    }
+
     fn lease(&self, name: &str, op: LeaseOp) -> Result<LeaseReply> {
         let (holder, ttl_s, payload) = match op {
             LeaseOp::Acquire {

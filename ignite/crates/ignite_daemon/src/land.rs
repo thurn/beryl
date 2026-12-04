@@ -25,7 +25,8 @@
 //!    landing goes back to step 2. A lease held through a gate once made every other landing
 //!    wait for that gate, 15 minutes and more under load, even those that only needed to push.
 //!    The lease is renewed once more just before the push; if the hub says another landing
-//!    holds it now, the landing starts over.
+//!    holds it now, the landing starts over. An emergency in force that does not allow the
+//!    ticket then refuses the push with exit code 6, keeping the gate's results ([`frozen`]).
 //! 6. A record of the landing is written to disk, and the rebased commit is pushed from the
 //!    gate's tree. A push the remote refuses because the tip moved deletes the record and goes
 //!    back to step 2. A remote that cannot be reached exits with code 4 and keeps the record,
@@ -59,6 +60,7 @@ pub(crate) mod by_verdict;
 pub mod env;
 pub mod express;
 pub mod format;
+mod frozen;
 pub(crate) mod lease;
 mod moving;
 mod passes;
@@ -111,6 +113,8 @@ pub struct Landing {
     /// Waits this many seconds before trying a busy lease again: a sleep in the daemon, a move
     /// of the fake clock in tests.
     pub pause: Arc<dyn Fn(f64) + Send + Sync>,
+    /// The daemon's database, where it keeps the emergency it last heard (see [`frozen`]).
+    pub emergency_db: Option<Arc<std::sync::Mutex<rusqlite::Connection>>>,
 }
 
 /// `ignite land [-m "<note>"] [--fresh]`: rebases, runs the gate and lands the commits. Without
@@ -367,6 +371,7 @@ impl Landing {
             None => {}
         }
 
+        self.refuse_if_frozen(ctx, &held, &session, &ticket, false)?;
         let mut lease: Option<HeldLease> = None;
         let mut home = GateHome::new(self.trees.clone(), ignite_git::refs::head(&held.path).ok());
         let mut last_passed: Option<Passed> = None;
@@ -587,6 +592,7 @@ impl Landing {
                 lease = None;
                 continue;
             }
+            self.refuse_if_frozen(ctx, &held, &session, &ticket, true)?;
 
             let note = match &args.note {
                 Some(note) => note.clone(),

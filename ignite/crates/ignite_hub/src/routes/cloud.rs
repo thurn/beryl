@@ -188,6 +188,7 @@ pub fn handle(
         ("POST", "/digest") => cloud_report::digest(conn, grant, call.body, now),
         ("POST", "/usage") => cloud_report::usage(conn, grant, call.body, now),
         ("POST", "/records") => cloud_work::records(conn, grant, call.body),
+        ("GET", "/emergency") => super::emergency_now::reply(conn, now),
         ("POST", "/results/lookup") => {
             let Ok(request) = serde_json::from_slice(call.body) else {
                 return failure(400, "the body must be a lookup request");

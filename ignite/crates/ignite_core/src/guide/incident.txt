@@ -1,11 +1,11 @@
 INCIDENT: command the fleet during an operator-declared emergency
 
 The operator appoints one incident commander. Record the timeline and one
-outcome per mitigation on the incident ticket. Link a root-cause ticket with
-evidence of why the normal handler failed, or explain why no fix is needed.
+outcome per mitigation on the incident ticket: the postmortem the hub files
+waiting on it accounts for every hour of the incident from that record.
 
-1. File and claim a root incident ticket (ID starts with I), and record the
-   operator's declaration, the evidence and your session ID.
+1. File and claim a root incident ticket (ID starts with I), record the
+   declaration, evidence and session ID, and check its postmortem exists.
    ignite ticket create "<fault>" --labels incident --pending --independent
    ignite start <ticket>
    If ignite emergency shows one in force, such as upkeep's landings freeze,
@@ -45,5 +45,5 @@ evidence of why the normal handler failed, or explain why no fix is needed.
 5. Verify with ignite status and ignite doctor; if master stalled, confirm it
    advanced before restoring fleet settings. Run ignite pool resume --all if
    you paused, and ignite emergency end unless a freeze ends by itself.
-   Withdraw orders, close the incident ticket once master advances, and file
-   follow-ups. If you stop early, record what fails and the next action.
+   Withdraw orders, record the postmortem's evidence (logs, tickets, times),
+   close the incident ticket once master advances; if stopping, note why.

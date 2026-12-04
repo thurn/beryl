@@ -743,6 +743,12 @@ pub trait Hub: Send + Sync {
         Err(not_supported("change the emergency"))
     }
 
+    /// The emergency in force at the hub (`GET /emergency`), which a landing asks for just
+    /// before it pushes.
+    fn emergency_in_force(&self) -> Result<Option<crate::protocol::emergency::Emergency>> {
+        Err(not_supported("give the emergency in force"))
+    }
+
     /// The Ignite commit the hub and each registered machine runs (`GET /machines/versions`).
     fn fleet_versions(&self) -> Result<crate::protocol::fleet::FleetVersions> {
         Err(not_supported("give the fleet's versions"))

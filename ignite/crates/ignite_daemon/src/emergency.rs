@@ -21,7 +21,7 @@ use std::time::Duration;
 
 use rusqlite::Connection;
 
-use ignite_core::ids::{SessionId, TicketId};
+use ignite_core::ids::{SessionId, TicketId, TreeId};
 use ignite_core::protocol::client::{Exit, Reply, Request};
 use ignite_core::protocol::emergency::{
     Allowance, Emergency, EmergencyChange, EmergencyScope, ending_refusal,
@@ -265,7 +265,7 @@ impl Emergencies {
     }
 }
 
-fn refusal_reply(emergency: &Emergency) -> Reply {
+pub(crate) fn refusal_reply(emergency: &Emergency) -> Reply {
     Reply::text(
         Exit::Paused,
         format!(
@@ -315,6 +315,65 @@ fn caller_ticket(
     }
     let tree = trees::get(&lock(db?), ctx.tree.as_ref()?.as_str()).ok()??;
     TicketId::new(tree.ticket?).ok()
+}
+
+/// The emergency that refuses a landing of `ticket` by `session` just before it pushes, if any.
+///
+/// The emergency is checked when `ignite land` starts (see [`Emergencies::before_verb`]), but a
+/// gate can run for an hour after that. On 2026-12-04 four landings that a landings-only
+/// emergency did not allow reached `staging` after it was declared, one of them from a gate
+/// that had started an hour and a half before. So the landing asks again once it holds the
+/// staging lease. It asks the hub, because the landing runs in a verb process that hears no
+/// heartbeat, and a cloud session hears none at all. When the hub cannot answer, it uses the
+/// emergency the daemon last heard, kept in `db`. An emergency lifted on this machine with
+/// `ignite emergency clear --local` refuses nothing here either.
+///
+/// A refused landing is recorded on the ticket tree's lease as a refusal at the start is, so a
+/// release of the ticket during a landings freeze keeps its saved branch for a retry.
+pub(crate) fn refusing_landing(
+    ctx: &Context,
+    db: Option<&Mutex<Connection>>,
+    tree: &TreeId,
+    session: &SessionId,
+    ticket: &TicketId,
+) -> Option<Emergency> {
+    let heard = match ctx.hub.emergency_in_force() {
+        Ok(emergency) => emergency,
+        Err(error) => {
+            eprintln!("ignite: the hub did not say whether an emergency is in force: {error}");
+            db.and_then(|db| {
+                let conn = lock(db);
+                settings::setting(&conn, HEARD)
+                    .ok()
+                    .flatten()
+                    .and_then(|json| serde_json::from_str(&json).ok())
+            })
+        }
+    };
+    let emergency = heard.filter(|e| e.active(ctx.clock.now()))?;
+    let cleared = db.and_then(|db| {
+        settings::setting(&lock(db), CLEARED)
+            .ok()
+            .flatten()
+            .and_then(|at| Timestamp::parse(&at).ok())
+    });
+    if cleared == Some(emergency.declared_at)
+        || !emergency.refuses_landing(Some(session), Some(ticket))
+    {
+        return None;
+    }
+    if let Some(db) = db
+        && let Err(error) = trees::set_landing_refused_by_freeze(
+            &lock(db),
+            tree.as_str(),
+            session.as_str(),
+            ticket.as_str(),
+            emergency.scope == EmergencyScope::Landings,
+        )
+    {
+        eprintln!("ignite: the refused landing of {ticket} was not recorded: {error}");
+    }
+    Some(emergency)
 }
 
 /// The emergency section of `ignite status`.

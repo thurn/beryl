@@ -5509,6 +5509,15 @@ the checks to rerun. If a known culprit still blocks promotion, revert it. Once
 `master` advances, record the recovery and close the incident ticket. Reserve a
 full pause for a broken build, hub or daemon fault, or resource exhaustion.
 
+Every incident gets a postmortem. When a batch creates a ticket labelled
+`incident`, the hub creates in the same batch a P1 postmortem ticket, labelled
+`incident` and `tier:high`, that waits on it. Its worker accounts for each hour
+of the incident from the incident ticket's record, names the root causes and
+lands a guard for each. Reopening the incident, or repeating its create with
+the same request key, files no second postmortem, and the postmortem has none of
+its own. The commander checks that the postmortem exists and records on the
+incident ticket the evidence it will need.
+
 ### The emergency pause
 
 - `ignite emergency declare <ticket>`, run by the holder of an incident or
@@ -5519,7 +5528,14 @@ full pause for a broken build, hub or daemon fault, or resource exhaustion.
 - A full pause refuses new heavy verbs (`start`, `test`, `check`, `land`, `run`,
   `rebuild` and `audit`) and stops worker hand-offs. With `--landings-only`,
   only `land` refuses and hand-offs continue. Refused verbs exit with code 6 and
-  name the emergency. Read-only verbs keep working. To end a command that is
+  name the emergency. A landing checks again once it holds the staging lease,
+  just before it pushes, by asking the hub (`GET /emergency`, or
+  `GET /cloud/v1/emergency` from a cloud session, which hears no heartbeat). An
+  emergency declared while its gate ran refuses the push with exit code 6; the
+  gate's results stay in the result cache, so landing again after the emergency
+  runs nothing the commits landed meanwhile do not touch. Before this, the
+  check ran only when `ignite land` started, and on 2026-12-04 four landings
+  reached `staging` during a landings-only emergency that did not allow them. Read-only verbs keep working. To end a command that is
   already running, use `ignite stop --force`. Use `--landings-only` once the hub
   and daemons support it. Older daemons enforce the landings-only scope as a
   full pause.
@@ -5612,6 +5628,12 @@ behind:
   fixes the workflow or infrastructure that let `master` fall behind, with a
   test. A low-value test or check that held `master` back is deleted rather than
   repaired. Upkeep files it even when it does not freeze landings (see below).
+  When the newest stall postmortem is closed and holds the landing `master`
+  still lacks, it was closed while that stall went on, so upkeep files a new
+  postmortem under a signature of its own that names the closed one. On
+  2026-12-04 the previous day's postmortem took that day's stuck landing as a
+  sighting and was then closed as a different cause, and since a closed ticket
+  that holds a sighting stops every later report of it, nothing filed one.
   The freeze's ticket used to carry this work as a second task, so it depended
   on that worker choosing to do it after `master` moved; as its own ticket it
   always happens, and starts from the mitigation record.

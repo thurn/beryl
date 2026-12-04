@@ -740,6 +740,7 @@ fn api_route(
         .or_else(|| routes::tip_rounds::handle(conn, request, now))
         .or_else(|| routes::candidates::handle(conn, request))
         .or_else(|| routes::versions::handle(conn, request, now))
+        .or_else(|| routes::emergency_now::handle(conn, request, now))
         .or_else(|| routes::check_state::handle(conn, request, now))
         .or_else(|| routes::dispatch::handle(conn, request, now, &shared.test_paths))
         .or_else(|| routes::commands::handle(conn, request, now))

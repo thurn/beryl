@@ -83,6 +83,15 @@ impl LeaseHub {
 }
 
 impl Hub for LeaseHub {
+    fn emergency(
+        &self,
+        change: &ignite_core::protocol::emergency::EmergencyChange,
+    ) -> Result<Option<ignite_core::protocol::emergency::Emergency>> {
+        self.hub.emergency(change)
+    }
+    fn emergency_in_force(&self) -> Result<Option<ignite_core::protocol::emergency::Emergency>> {
+        self.hub.emergency_in_force()
+    }
     fn landing_move(
         &self,
         _ask: &ignite_core::protocol::hub::landing_move::LandingMove,

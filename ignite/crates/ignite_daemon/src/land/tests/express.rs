@@ -89,6 +89,7 @@ pub(super) fn express_world(lane: &Arc<FakeExpress>) -> World {
         express: Some(lane.clone()),
         format: None,
         pause: Arc::new(move |seconds| pause_clock.advance(seconds)),
+        emergency_db: None,
     });
     world
 }

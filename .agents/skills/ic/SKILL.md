@@ -90,6 +90,13 @@ procedure. If the CLI is down, read
 - Record each mitigation on the incident ticket with exactly one outcome.
   Link a filed root-cause ticket with evidence of why the normal handler
   failed, or write one sentence explaining why nothing needs fixing.
+- When the incident ticket is created, the hub files a P1 postmortem ticket
+  that waits on it. Check with `ignite ticket show <incident>` that it exists,
+  and file one by hand if it does not. Its worker accounts for every hour of
+  the incident from the incident ticket's record alone, so before you close
+  the incident, put on it the evidence they will need: the times of each
+  escalation and mitigation, the commits and tickets involved, and the daemon
+  log lines and machines you looked at.
 - Follow the guide to confirm recovery, restore fleet settings, resume
   hand-offs with `ignite pool resume --all` if you paused them, and end the
   emergency with `ignite emergency end` (a freeze also ends by itself once
