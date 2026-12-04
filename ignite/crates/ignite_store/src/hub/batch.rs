@@ -36,6 +36,7 @@ pub mod automatic;
 mod epic_dependencies;
 mod fields;
 mod moves;
+pub mod postmortem;
 pub(crate) mod roots;
 
 use roots::Filer;
@@ -576,7 +577,20 @@ impl<'a> Run<'a> {
                 params![key, json!({"id": id, "at": self.at}).to_string()],
             )?;
         }
+        if postmortem::needed(fields) {
+            self.file_postmortem(&id, &ticket.title)?;
+        }
         Ok(id)
+    }
+
+    /// Creates the postmortem of the incident ticket `incident` (see [`postmortem`]). Upkeep's
+    /// refusals of automatic filings do not apply to it, because the incident is already filed.
+    fn file_postmortem(&mut self, incident: &str, title: &str) -> Step<()> {
+        let (fields, wait) = postmortem::ticket(incident, title);
+        let filer = std::mem::replace(&mut self.filer, Filer::Person);
+        let created = self.create(&fields, None, &[wait], None);
+        self.filer = filer;
+        created.map(drop)
     }
 
     /// The ticket an earlier create with this request key made, if it was less than a day ago.
