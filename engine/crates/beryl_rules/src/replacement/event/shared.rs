@@ -86,11 +86,11 @@ pub(crate) fn move_batch_to_by<L: Layout>(
 /// The shared-deck format gives such a card to the player who takes it: "The 'owner' of a card
 /// on the stack or permanent on the battlefield is considered to be the person who cast it."
 ///
-/// Only these moves run the pipeline's shared steps ([`super::move_ordered`] with `SHARED`): a
-/// test of the format in every batch would cost a game of any other format more than all of
-/// them, so a move that names no taker runs the steps every game runs. Every caller that can
-/// take a card from a library or a graveyard names its taker, and a debug build panics at a
-/// batch that takes one without ([`assert_none_taken`]).
+/// Only taken moves, discards, and untaken moves in a shared-deck game with a
+/// `PutIntoGraveyard` trigger ([`untaken`]) run the pipeline's shared steps
+/// ([`super::move_ordered`] with `SHARED`). Every caller that can take a card from a library or
+/// a graveyard names its taker, and a debug build panics at a batch that takes one without
+/// ([`assert_none_taken`]).
 #[cold]
 #[inline(never)]
 #[allow(clippy::too_many_arguments)]
@@ -113,6 +113,28 @@ fn taken<L: Layout>(
     let result = move_batch_with_reasons::<L, true>(s, t, sink, objects, to, place, reasons, entry);
     sink.taker = before;
     result
+}
+
+/// Moves `objects` in a game whose players share a library and a graveyard when no card leaves
+/// a shared zone, so that cards entering the shared graveyard still carry the player who put
+/// them there for `PutIntoGraveyard` triggers ([`putters`], [`match_shared`]).
+#[cold]
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+pub(super) fn untaken<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    sink: &mut Sink<L>,
+    objects: Bitboard<L::Slot>,
+    to: Zone,
+    place: Place,
+    reasons: MoveReasons<'_, L::Slot>,
+    entry: Entry<L>,
+) -> Result<(), Full> {
+    if cfg!(debug_assertions) {
+        assert_none_taken(s, objects);
+    }
+    move_batch_with_reasons::<L, true>(s, t, sink, objects, to, place, reasons, entry)
 }
 
 /// Panics, in a game whose players share a library and a graveyard, if any of `objects` is in a
@@ -141,12 +163,12 @@ pub(super) fn claim_taken<L: Layout>(
     ordered: &[L::Slot],
     entry: Entry<L>,
 ) {
-    let taker = entry
-        .controller
-        .or(sink.taker)
-        .expect("a batch that names its taker");
     for &slot in ordered {
         if !s.has_owner(slot) {
+            let taker = entry
+                .controller
+                .or(sink.taker)
+                .expect("a batch that names its taker");
             s.claim(slot, taker);
         }
     }
@@ -170,10 +192,11 @@ pub(super) fn disown_unmoved<L: Layout>(
     }
 }
 
-/// The player who puts each card of `moves` into a graveyard: its owner, read before the move,
-/// since a card that enters a shared graveyard has none after it. A card taken from the shared
-/// library, as a milled one is, has the batch's taker as its owner by then ([`claim_taken`]),
-/// and a discarded card its discarder.
+/// The player who puts each card of `moves` into a graveyard: its controller on the battlefield
+/// or stack, or its owner elsewhere, read before the move, since a card that enters a shared
+/// graveyard has none after it. A card taken from the shared library, as a milled one is, has
+/// the batch's taker as its owner by then ([`claim_taken`]), and a discarded card its
+/// discarder.
 #[cold]
 #[inline(never)]
 pub(super) fn putters<L: Layout, const N: usize>(
@@ -183,9 +206,9 @@ pub(super) fn putters<L: Layout, const N: usize>(
     let mut putters: L::Queue<(L::Slot, Seat), N> = Default::default();
     for &(slot, _, dest, _) in moves {
         if dest == Zone::Graveyard
-            && let Some(owner) = s.object(slot).owner()
+            && let Some(player) = s.controller_or_owner(slot)
         {
-            putters.push_bounded((slot, owner));
+            putters.push_bounded((slot, player));
         }
     }
     putters

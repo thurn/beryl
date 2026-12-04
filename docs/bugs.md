@@ -6,6 +6,23 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A `PutIntoGraveyard` trigger did not fire in shared-deck games when a card
+  entered the graveyard without a named taker.** In the shared-deck format,
+  destroying or sacrificing a permanent, putting one into the graveyard as a
+  state-based action, or moving a spell from the stack to the graveyard all ran
+  `move_ordered` (`beryl_rules`' `replacement/event.rs`) with `SHARED = false`.
+  Because `State::move_object` clears the owner of a card entering the shared
+  graveyard before `trigger::match_event` runs, `graveyard::owner` returned
+  `None` and the trigger never matched. `move_batch_with_reasons` now routes
+  untaken moves through `shared::untaken` whenever the game listens for
+  `EventKind::PutIntoGraveyard` and shares zones, and `shared::putters` records
+  each moving object's `controller_or_owner` before the move. The guard is the
+  engine test
+  `in_the_shared_deck_format_non_taken_moves_into_graveyard_trigger_once`. No
+  type can enforce that every zone-change entry point preserves a player for
+  shared-graveyard triggers, so routing centrally in `move_batch_with_reasons`
+  covers all untaken callers at once.
+
 - **Nobody became the monarch when the creature that dealt the monarch combat
   damage died before the trigger resolved.** The monarch's ability "Whenever a
   creature deals combat damage to the monarch, its controller becomes the

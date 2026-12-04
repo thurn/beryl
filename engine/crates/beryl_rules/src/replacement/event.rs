@@ -268,8 +268,10 @@ impl<S: SlotId> MoveReasons<'_, S> {
 }
 
 /// Moves objects together while preserving each object's reason for moving. With `SHARED`, the
-/// batch names its taker, in a game whose players share a library and a graveyard
-/// ([`shared`]); without, a debug build checks that it takes no card from a shared zone.
+/// batch runs the shared-deck steps ([`shared`]); without, a debug build checks that it takes
+/// no card from a shared zone, and a shared-deck game with a `PutIntoGraveyard` trigger enters
+/// [`shared::untaken`] so cards entering the shared graveyard keep the player who put them
+/// there while triggers match.
 #[allow(clippy::too_many_arguments)]
 fn move_batch_with_reasons<L: Layout, const SHARED: bool>(
     s: &mut State<L>,
@@ -281,6 +283,9 @@ fn move_batch_with_reasons<L: Layout, const SHARED: bool>(
     reasons: MoveReasons<'_, L::Slot>,
     entry: Entry<L>,
 ) -> Result<(), Full> {
+    if !SHARED && t.listens_anywhere().hears(EventKind::PutIntoGraveyard) && s.shares_zones() {
+        return shared::untaken(s, t, sink, objects, to, place, reasons, entry);
+    }
     layers::refresh(s, t, sink)?;
     if !SHARED && cfg!(debug_assertions) {
         assert_none_taken(s, objects);

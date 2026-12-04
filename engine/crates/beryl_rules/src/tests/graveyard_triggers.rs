@@ -422,6 +422,108 @@ fn in_the_shared_deck_format_a_milled_card_with_no_owner_triggers_once() {
     assert_eq!(s.triggers()[0].of.controller.seat(), Seat::P1);
 }
 
+/// In the shared-deck format, destroying, sacrificing, state-based actions, and resolving from
+/// the stack all move cards into the shared graveyard without naming a taker, and a
+/// `PutIntoGraveyard` ability still triggers once for the player who controlled the object.
+#[test]
+fn in_the_shared_deck_format_non_taken_moves_into_graveyard_trigger_once() {
+    let t = GameTable::new(Format::SHARED_DECK, &CARDS, [DECK, &[]]).unwrap();
+    let mut s = State::<crate::layout::Small>::deal(&t, 7, Profile::EXACT).unwrap();
+    let titans: Vec<_> =
+        crate::tests::fixture_slots(s.zone(crate::state::ZoneKey::Of(Seat::P0, Zone::Library)))
+            .filter(|&slot| s.definition_name(&t, slot) == "Test Titan")
+            .take(4)
+            .collect();
+    let mut sink = Sink::off();
+    let enter = |s: &mut State, sink: &mut Sink, slot, owner, controller| {
+        let entry = Entry {
+            controller,
+            ..Entry::default()
+        };
+        event::move_batch_by(
+            s,
+            &t,
+            sink,
+            owner,
+            Bitboard::single(slot),
+            Zone::Battlefield,
+            Reason::Effect,
+            entry,
+        )
+        .unwrap();
+    };
+
+    // Destroyed permanent whose owner (P0) differs from its controller (P1): triggers for P1.
+    enter(&mut s, &mut sink, titans[0], Seat::P0, Some(Seat::P1));
+    let destroyed = Bitboard::single(titans[0]);
+    event::move_batch(
+        &mut s,
+        &t,
+        &mut sink,
+        destroyed,
+        Zone::Graveyard,
+        Reason::Destroy,
+        Entry::default(),
+    )
+    .unwrap();
+    assert!(!s.has_owner(titans[0]));
+    assert_eq!(s.triggers().len(), 1, "destroyed permanent");
+    assert_eq!(s.triggers()[0].of.controller.seat(), Seat::P1);
+
+    // Sacrificed permanent controlled by P0: triggers for P0.
+    enter(&mut s, &mut sink, titans[1], Seat::P0, None);
+    event::move_one(
+        &mut s,
+        &t,
+        &mut sink,
+        titans[1],
+        Zone::Graveyard,
+        Reason::Sacrifice,
+    )
+    .unwrap();
+    assert!(!s.has_owner(titans[1]));
+    assert_eq!(s.triggers().len(), 2, "sacrificed permanent");
+    assert_eq!(s.triggers()[1].of.controller.seat(), Seat::P0);
+
+    // State-based action putting a permanent controlled by P1 into the shared graveyard.
+    enter(&mut s, &mut sink, titans[2], Seat::P1, None);
+    event::move_state_based(
+        &mut s,
+        &t,
+        &mut sink,
+        Bitboard::single(titans[2]),
+        Bitboard::EMPTY,
+    )
+    .unwrap();
+    assert!(!s.has_owner(titans[2]));
+    assert_eq!(s.triggers().len(), 3, "state-based action");
+    assert_eq!(s.triggers()[2].of.controller.seat(), Seat::P1);
+
+    // Spell leaving the stack (e.g. resolving or countered) for the shared graveyard.
+    event::move_one_by(
+        &mut s,
+        &t,
+        &mut sink,
+        Seat::P1,
+        titans[3],
+        Zone::Stack,
+        Reason::Cast,
+    )
+    .unwrap();
+    event::move_one(
+        &mut s,
+        &t,
+        &mut sink,
+        titans[3],
+        Zone::Graveyard,
+        Reason::Resolve,
+    )
+    .unwrap();
+    assert!(!s.has_owner(titans[3]));
+    assert_eq!(s.triggers().len(), 4, "resolved from the stack");
+    assert_eq!(s.triggers()[3].of.controller.seat(), Seat::P1);
+}
+
 /// A delayed ability that waits for a creature to enter is offered every event, and a card
 /// discarded or put into a graveyard is no creature entering: the matcher reads the zone the
 /// event moves the object to, not only the kind it was offered as.
