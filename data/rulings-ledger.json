@@ -2006,6 +2006,28 @@
   ],
   "Glorious Anthem": [],
   "Gold Myr": [],
+  "Green Sun's Zenith": [
+    {
+      "published_at": "2011-06-01",
+      "hash": "eac8605c37c0",
+      "untestable": ""
+    },
+    {
+      "published_at": "2016-06-08",
+      "hash": "25692532a360",
+      "untestable": ""
+    },
+    {
+      "published_at": "2016-06-08",
+      "hash": "3cfccc809057",
+      "untestable": ""
+    },
+    {
+      "published_at": "2016-06-08",
+      "hash": "968cb0c33288",
+      "untestable": ""
+    }
+  ],
   "Grief": [
     {
       "published_at": "2021-06-18",
@@ -3410,6 +3432,13 @@
       ]
     }
   ],
+  "Mutavault": [
+    {
+      "published_at": "2025-07-25",
+      "hash": "16a69eccb970",
+      "untestable": ""
+    }
+  ],
   "Myr Retriever": [
     {
       "published_at": "2020-08-07",
@@ -3466,6 +3495,28 @@
       "published_at": "2019-10-04",
       "hash": "c57dcf11bc4a",
       "untestable": "It needs an effect that puts several lands onto the battlefield at once, as Scapeshift does, and no implemented card has one."
+    }
+  ],
+  "Narset, Parter of Veils": [
+    {
+      "published_at": "2019-05-03",
+      "hash": "3cf226cace3b",
+      "untestable": ""
+    },
+    {
+      "published_at": "2019-05-03",
+      "hash": "916d07936227",
+      "untestable": ""
+    },
+    {
+      "published_at": "2019-05-03",
+      "hash": "92fff6160609",
+      "untestable": ""
+    },
+    {
+      "published_at": "2019-05-03",
+      "hash": "dcd1c13ddd4d",
+      "untestable": ""
     }
   ],
   "Necrotic Ooze": [
@@ -5024,6 +5075,43 @@
       "covered": "Effect::EndTurn"
     }
   ],
+  "Sylvan Library": [
+    {
+      "published_at": "2022-12-08",
+      "hash": "422b8d6e45fc",
+      "untestable": ""
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "635906be34ca",
+      "untestable": ""
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "4442f1b6bc47",
+      "untestable": ""
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "b90cb6063788",
+      "untestable": ""
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "02783041fd45",
+      "untestable": ""
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "b3a9e62fa52c",
+      "untestable": ""
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "b0b243948817",
+      "untestable": ""
+    }
+  ],
   "Sylvan Scrying": [],
   "Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar": [
     {
@@ -5341,6 +5429,68 @@
       "scenario": [
         "Tendrils of Agony countered under its storm trigger is still copied"
       ]
+    }
+  ],
+  "Terminus": [
+    {
+      "published_at": "2017-03-14",
+      "hash": "9c799f704496",
+      "untestable": ""
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "df24d4246499",
+      "untestable": ""
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "27c40184cdca",
+      "untestable": ""
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "7b8cf42e9dd5",
+      "untestable": ""
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "37b95988be33",
+      "untestable": ""
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "54bd0da60257",
+      "untestable": ""
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "39cb3f6b7c30",
+      "untestable": ""
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "87aacfa3d6f5",
+      "untestable": ""
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "3212458382c0",
+      "untestable": ""
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "f8377a866a8e",
+      "untestable": ""
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "d3e2753bfa36",
+      "untestable": ""
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "91e887e6ec15",
+      "untestable": ""
     }
   ],
   "Thalia, Guardian of Thraben": [

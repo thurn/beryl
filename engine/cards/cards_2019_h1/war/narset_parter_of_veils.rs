@@ -87,5 +87,59 @@ pub mod scenarios {
                 ME.passes(),
                 THEM.has_cards(Zone::Hand, 1),
             ]),
+        // The opponent's draw step already drew their one card, so Brainstorm draws nothing and
+        // they still put two cards back.
+        Scenario::new("Narset: Brainstorm after the turn's draw draws nothing")
+            .interaction(&[Card::Brainstorm])
+            .at(2, P1, TurnStep::PrecombatMain)
+            .battlefield(P0, &[NARSET])
+            .hand(P1, &[Card::Brainstorm, Card::Plains, Card::Plains])
+            .battlefield(P1, &[Card::Island])
+            .library(P0, &[Card::Plains; 4])
+            .library(P1, &[Card::Island, Card::Swamp, Card::Forest, Card::Mountain])
+            .actions(&[
+                THEM.casts(Card::Brainstorm),
+                Resolve,
+                THEM.picks(Card::Plains),
+                THEM.picks(Card::Plains),
+                THEM.has_cards(Zone::Hand, 1),
+                THEM.library_top(&[Card::Plains, Card::Plains, Card::Swamp]),
+            ]),
+        // A draw Narset disallows is no draw at all, so Hullbreacher has nothing to replace: the
+        // opponent, who drew in their draw step, gets no Treasure for their Brainstorm.
+        Scenario::new("Narset stops a draw before Hullbreacher can replace it")
+            .interaction(&[Card::Hullbreacher, Card::Brainstorm])
+            .at(2, P1, TurnStep::PrecombatMain)
+            .hand(P1, &[Card::Brainstorm, Card::Plains, Card::Plains])
+            .battlefield(P0, &[NARSET, Card::Hullbreacher])
+            .battlefield(P1, &[Card::Island])
+            .library(P0, &[Card::Plains; 4])
+            .library(P1, &[Card::Island, Card::Swamp, Card::Forest, Card::Mountain])
+            .actions(&[
+                THEM.casts(Card::Brainstorm),
+                Resolve,
+                THEM.picks(Card::Plains),
+                THEM.picks(Card::Plains),
+                ME.controls(crate::tokens::TREASURE_TOKEN, 0),
+                THEM.has_cards(Zone::Hand, 1),
+            ]),
+        // The opponent has drawn nothing yet, so Hullbreacher replaces all three draws of their
+        // Brainstorm. A replaced draw draws no card, so it never uses up Narset's one draw.
+        Scenario::new("Narset and Hullbreacher replace all three draws of Brainstorm")
+            .interaction(&[Card::Hullbreacher, Card::Brainstorm])
+            .hand(P1, &[Card::Brainstorm, Card::Plains, Card::Plains])
+            .battlefield(P0, &[NARSET, Card::Hullbreacher])
+            .battlefield(P1, &[Card::Island])
+            .library(P0, &[Card::Plains; 4])
+            .library(P1, &[Card::Plains; 4])
+            .actions(&[
+                ME.passes(),
+                THEM.casts(Card::Brainstorm),
+                ME.passes(),
+                // Their hand is the two Plains, which both go back with no choice to make.
+                ME.controls(crate::tokens::TREASURE_TOKEN, 3),
+                THEM.has_cards(Zone::Hand, 0),
+                THEM.has_cards(Zone::Library, 6),
+            ]),
     ];
 }

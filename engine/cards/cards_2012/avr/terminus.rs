@@ -80,5 +80,111 @@ pub mod scenarios {
                 ME.tapped(Card::Plains, 1),
                 ME.has(Zone::Graveyard, TERMINUS, 1),
             ]),
+        // Brainstorm draws one card at a time, so the first card of the turn is the miracle
+        // card: it is revealed after Brainstorm finishes, and cast for {W}.
+        Scenario::new("Terminus as the first card Brainstorm draws on the opponent's turn")
+            .interaction(&[Card::Brainstorm])
+            .at(2, P1, TurnStep::PrecombatMain)
+            .hand(P0, &[Card::Brainstorm])
+            .battlefield(P0, &[Card::Island, Card::Plains, Prop::Vanilla])
+            .battlefield(P1, &[Prop::Flier])
+            .library(P0, &[TERMINUS, Card::Plains, Card::Plains, Card::Plains])
+            .library(P1, &[Card::Plains, Card::Plains])
+            .actions(&[
+                ME.casts(Card::Brainstorm),
+                Resolve,
+                ME.yes(),
+                ME.picks(Card::Plains),
+                ME.picks(Card::Plains),
+                Resolve,
+                ME.chooses(DecisionKind::CastOffer, TERMINUS),
+                Resolve,
+                ME.controls(Prop::Vanilla, 0),
+                THEM.controls(Prop::Flier, 0),
+                ME.has(Zone::Graveyard, TERMINUS, 1),
+            ]),
+        // The card is drawn either way: declining the reveal keeps it in hand, and it cannot be
+        // cast for its miracle cost afterwards.
+        Scenario::new("Terminus declined as a miracle stays in hand")
+            .at(2, P1, TurnStep::End)
+            .battlefield(P0, &[Card::Plains, Prop::Vanilla])
+            .library(P0, &[TERMINUS, Card::Plains, Card::Plains])
+            .library(P1, &[Card::Plains, Card::Plains])
+            .actions(&[
+                ME.no(),
+                ME.has(Zone::Hand, TERMINUS, 1),
+                ME.controls(Prop::Vanilla, 1),
+                ME.tapped(Card::Plains, 0),
+            ]),
+        // Brainstorm puts the miracle card back before its trigger resolves, so it is no longer
+        // in hand to be cast.
+        Scenario::new("Terminus put back before its miracle trigger resolves is not cast")
+            .interaction(&[Card::Brainstorm])
+            .at(2, P1, TurnStep::PrecombatMain)
+            .hand(P0, &[Card::Brainstorm])
+            .battlefield(P0, &[Card::Island, Card::Plains, Prop::Vanilla])
+            .library(P0, &[TERMINUS, Card::Plains, Card::Plains, Card::Plains])
+            .library(P1, &[Card::Plains, Card::Plains])
+            .actions(&[
+                ME.casts(Card::Brainstorm),
+                Resolve,
+                ME.yes(),
+                ME.picks(TERMINUS),
+                ME.picks(Card::Plains),
+                Resolve,
+                ME.has(Zone::Hand, TERMINUS, 0),
+                ME.controls(Prop::Vanilla, 1),
+                ME.tapped(Card::Plains, 0),
+            ]),
+        // The miracle cost is an alternative cost, and Thalia's increase is added to it.
+        Scenario::new("Thalia adds {1} to Terminus's miracle cost")
+            .interaction(&[Card::ThaliaGuardianOfThraben])
+            .at(2, P1, TurnStep::End)
+            .battlefield(P0, &[Card::Plains, Card::Plains, Prop::Vanilla])
+            .battlefield(P1, &[Card::ThaliaGuardianOfThraben])
+            .library(P0, &[TERMINUS, Card::Plains, Card::Plains])
+            .library(P1, &[Card::Plains, Card::Plains])
+            .actions(&[
+                ME.yes(),
+                Resolve,
+                ME.chooses(DecisionKind::CastOffer, TERMINUS),
+                Resolve,
+                ME.tapped(Card::Plains, 2),
+                ME.controls(Prop::Vanilla, 0),
+                ME.has(Zone::Graveyard, TERMINUS, 1),
+            ]),
+        // Narset's ability puts the card into hand without drawing it, so there is no miracle.
+        Scenario::new("Terminus put into hand by Narset is not a miracle")
+            .interaction(&[Card::NarsetParterOfVeils])
+            .battlefield(P0, &[Card::NarsetParterOfVeils, Card::Plains, Prop::Vanilla])
+            .library(P0, &[TERMINUS, Card::Plains, Card::Plains, Card::Plains])
+            .library(P1, &[Card::Plains])
+            .actions(&[
+                ME.activates(Card::NarsetParterOfVeils, 1),
+                Resolve,
+                ME.yes(),
+                ME.picks(TERMINUS),
+                ME.has(Zone::Hand, TERMINUS, 1),
+                ME.controls(Prop::Vanilla, 1),
+            ]),
+        // As the second card drawn it is not the first card drawn this turn, so there is no
+        // miracle offer and it stays in hand.
+        Scenario::new("Terminus as the second card Brainstorm draws is not offered")
+            .interaction(&[Card::Brainstorm])
+            .at(2, P1, TurnStep::PrecombatMain)
+            .hand(P0, &[Card::Brainstorm])
+            .battlefield(P0, &[Card::Island, Card::Plains, Prop::Vanilla])
+            .battlefield(P1, &[Prop::Flier])
+            .library(P0, &[Card::Plains, TERMINUS, Card::Plains, Card::Plains])
+            .library(P1, &[Card::Plains, Card::Plains])
+            .actions(&[
+                ME.casts(Card::Brainstorm),
+                Resolve,
+                ME.picks(Card::Plains),
+                ME.picks(Card::Plains),
+                ME.has(Zone::Hand, TERMINUS, 1),
+                ME.controls(Prop::Vanilla, 1),
+                THEM.controls(Prop::Flier, 1),
+            ]),
     ];
 }
