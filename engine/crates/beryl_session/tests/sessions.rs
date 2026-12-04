@@ -647,6 +647,9 @@ fn only_an_unfinished_game_that_still_replays_is_resumed() {
         Some(session),
         "a game is in progress"
     );
+    // The game in progress saves its replay on a writer thread. Dropping the sessions waits for
+    // it, so that it cannot create a file while the folder is being removed.
+    drop(sessions);
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
