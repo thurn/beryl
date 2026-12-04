@@ -2,11 +2,11 @@
 //! downloaded scans. Cache misses use loopback origins.
 
 use std::collections::BTreeMap;
-use std::fs;
+use std::fs::{self, File};
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use beryl_art::{ArtCache, Origins};
 use beryl_assets::{
@@ -184,9 +184,18 @@ fn a_second_match_reads_every_face_from_the_cache_on_worker_threads() {
         .unwrap();
     }
     fs::remove_dir_all(scratch.0.join("art")).unwrap();
+    let old = SystemTime::now() - Duration::from_hours(48);
+    let first_file = cache_file(&faces.faces[0]);
+    File::options()
+        .write(true)
+        .open(&first_file)
+        .unwrap()
+        .set_modified(old)
+        .unwrap();
     let mut second = preparer(&scratch.0);
     let results = second.prepare_match(faces.clone(), &formats);
     let warm = receive_board(&results, faces.faces.len(), "warm");
+    assert!(fs::metadata(first_file).unwrap().modified().unwrap() > old + Duration::from_hours(24));
     assert!(warm.len() > 20);
     for index in 0..faces.faces.len() {
         let seed = if index < 3 { index } else { 1 + index % 2 };

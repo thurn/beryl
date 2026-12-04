@@ -40,6 +40,8 @@ beryl_art = { path = "../../../engine/crates/beryl_art" }
 # The shapes of light every host uploads as the atlas's page 0 before its first frame, and the
 # asset workers that prepare every host's card faces. The app links it already, through beryl_client.
 beryl_assets = { path = "../beryl_assets" }
+# Recognizes game-end views so the host can schedule disk cache maintenance.
+beryl_protocol.workspace = true
 beryl_render = { path = "../beryl_render" }
 game_probe = { workspace = true, optional = true }
 # The registry of named threads that `spawn_named` records, which this crate re-exports for the

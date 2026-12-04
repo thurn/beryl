@@ -5,6 +5,7 @@
 #[path = "../../../../test_scans.rs"]
 mod test_scans;
 
+mod cache_cap;
 mod faces;
 mod frame;
 mod glyphs;

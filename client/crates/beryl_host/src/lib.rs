@@ -10,6 +10,7 @@
 //! a window.
 
 mod assets;
+mod cache_maintenance;
 #[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]
 mod clipboard;
 mod data_watch;

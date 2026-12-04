@@ -27,7 +27,8 @@
 
 use std::cell::Cell;
 use std::fs;
-use std::path::PathBuf;
+use std::io;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
@@ -542,7 +543,14 @@ fn watch(shared: &Shared, waiting: &Receiver<Late>) {
         let mut still = Vec::with_capacity(pending.len());
         for late in pending.drain(..) {
             match late.download.answer.try_recv() {
-                Ok(Ok(path)) => from_landed_scan(shared, &late.job, path, late.download.fallback),
+                Ok(Ok(path)) => {
+                    still.extend(from_landed_scan(
+                        shared,
+                        late.job,
+                        path,
+                        late.download.fallback,
+                    ));
+                }
                 Ok(Err(ArtError::Missing)) if !late.download.fallback => {
                     if let Some(next) = fallback_after_missing(shared, late.job) {
                         still.push(next);
@@ -563,32 +571,39 @@ fn watch(shared: &Shared, waiting: &Receiver<Late>) {
     }
 }
 
-/// Sends the face of `job` again, made from its scan at `path`, if it is still wanted.
-fn from_landed_scan(shared: &Shared, job: &Job, path: PathBuf, fallback: bool) {
-    if !shared.wanted(job) {
-        return;
+/// Sends the face of `job` again from `path`, if it is still wanted. Returns a new late scan
+/// to watch if that file was evicted and needs to download again.
+fn from_landed_scan(shared: &Shared, job: Job, path: PathBuf, fallback: bool) -> Option<Late> {
+    if !shared.wanted(&job) {
+        return None;
     }
-    let Some(face) = job.game.faces.get(job.face) else {
-        return;
-    };
+    let face = job.game.faces.get(job.face)?;
     FACES_BUILT.with(|built| built.set(built.get() + 1));
-    let Some(pixels) = fs::read(path)
-        .ok()
-        .and_then(|bytes| from_scan(&bytes, face, job.size))
-    else {
-        return;
-    };
-    let key = if fallback {
-        face.fallback
-            .as_ref()
-            .map_or(face.key.as_str(), |f| f.key.as_str())
+    let (scan, key) = if fallback {
+        let english = face.fallback.as_ref()?;
+        (english.scan.as_str(), english.key.as_str())
     } else {
-        face.key.as_str()
+        (face.scan.as_str(), face.key.as_str())
     };
-    let file = cache_file(shared, job, key);
-    if let Some(layer) = compress(&pixels, job, face, Some(&file)) {
-        deliver(shared, job, layer, Source::Encoded);
+    let state = match fs::read(path) {
+        Ok(bytes) => encode_scan(&bytes, &job, face, &cache_file(shared, &job, key)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            try_scan(shared, &job, face, scan, key)
+        }
+        Err(_) => ScanState::Failed,
+    };
+    match state {
+        ScanState::Ready(layer, source) => deliver(shared, &job, layer, source),
+        ScanState::Queued(answer) => {
+            return Some(Late {
+                job,
+                download: PendingDownload { answer, fallback },
+            });
+        }
+        ScanState::Missing if !fallback => return fallback_after_missing(shared, job),
+        ScanState::Missing | ScanState::Failed => {}
     }
+    None
 }
 
 /// Falls back to a face's English scan when its localized scan was missing on the server (404/410).
@@ -648,7 +663,7 @@ fn from_scan(bytes: &[u8], face: &MatchFace, size: FaceSize) -> Option<Vec<u8>> 
 
 /// The face's pixels compressed with their mipmaps and, when `file` is given, written to the
 /// compressed cache. `None`, with a log line, when the encoder fails.
-fn compress(pixels: &[u8], job: &Job, face: &MatchFace, file: Option<&PathBuf>) -> Option<Layer> {
+fn compress(pixels: &[u8], job: &Job, face: &MatchFace, file: Option<&Path>) -> Option<Layer> {
     let encode_face = if face.plate.as_ref().is_some_and(|plate| plate.choice) {
         encode_cutout
     } else {
@@ -678,22 +693,30 @@ fn try_scan(shared: &Shared, job: &Job, face: &MatchFace, scan: &str, key: &str)
     if let Some(layer) = cache::read(&file, job.game.format) {
         return ScanState::Ready(layer, Source::Cache);
     }
-    match shared.art.request(scan) {
-        Ok(Fetch::Cached(path)) => {
-            let Some(pixels) = fs::read(path)
-                .ok()
-                .and_then(|bytes| from_scan(&bytes, face, job.size))
-            else {
-                return ScanState::Failed;
-            };
-            match compress(&pixels, job, face, Some(&file)) {
-                Some(layer) => ScanState::Ready(layer, Source::Encoded),
-                None => ScanState::Failed,
-            }
+    let mut retried = false;
+    loop {
+        match shared.art.request(scan) {
+            Ok(Fetch::Cached(path)) => match fs::read(path) {
+                Ok(bytes) => return encode_scan(&bytes, job, face, &file),
+                // The cache was trimmed between finding this scan and opening it.
+                Err(error) if !retried && error.kind() == io::ErrorKind::NotFound => {
+                    retried = true;
+                }
+                Err(_) => return ScanState::Failed,
+            },
+            Ok(Fetch::Queued(answer)) => return ScanState::Queued(answer),
+            Err(ArtError::Missing) => return ScanState::Missing,
+            Err(_) => return ScanState::Failed,
         }
-        Ok(Fetch::Queued(answer)) => ScanState::Queued(answer),
-        Err(ArtError::Missing) => ScanState::Missing,
-        Err(_) => ScanState::Failed,
+    }
+}
+
+fn encode_scan(bytes: &[u8], job: &Job, face: &MatchFace, file: &Path) -> ScanState {
+    match from_scan(bytes, face, job.size)
+        .and_then(|pixels| compress(&pixels, job, face, Some(file)))
+    {
+        Some(layer) => ScanState::Ready(layer, Source::Encoded),
+        None => ScanState::Failed,
     }
 }
 

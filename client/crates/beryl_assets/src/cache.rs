@@ -45,7 +45,9 @@ impl CacheKey<'_> {
 /// in `format` (a file cut short, say): then the face is made again.
 pub fn read(file: &Path, format: Format) -> Option<Layer> {
     let bytes = fs::read(file).ok()?;
-    parse(&bytes).filter(|layer| layer.format == format)
+    let layer = parse(&bytes).filter(|layer| layer.format == format)?;
+    crate::cache_cap::touch(file);
+    Some(layer)
 }
 
 /// Files `layer` under `file`, through a temporary file renamed into place, so that a reader

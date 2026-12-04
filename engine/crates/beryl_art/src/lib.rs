@@ -22,6 +22,7 @@
 //! abandoned between two chunks of its body, and each read of the network waits at most
 //! [`READ_TIMEOUT`], so the drop returns within about that long.
 
+mod cache_file;
 mod clock;
 mod download;
 mod missing;
@@ -38,6 +39,7 @@ use std::time::Duration;
 
 use beryl_threads::{Handle, spawn_named};
 
+pub use crate::cache_file::{report_cache_error, set_cache_error_handler, touch};
 use crate::clock::{Clock, System};
 use crate::download::{Downloader, Job};
 use crate::missing::Missing;
@@ -255,19 +257,28 @@ impl ArtCache {
     }
 
     /// The image at `path`, from the cache or, on a miss, downloaded. Blocks until it has it,
-    /// and answers the first failure without trying again.
+    /// and answers the first download failure.
     pub fn get(&self, path: &str) -> Result<Vec<u8>, ArtError> {
-        let file = match self.queue(path, false)? {
-            Fetch::Cached(file) => file,
-            Fetch::Queued(answer) => answer.recv().map_err(|_| stopped())??,
-        };
-        fs::read(file).map_err(ArtError::Io)
+        match fs::read(self.path_for_read(path)?) {
+            // The cache can be trimmed after the queue has returned a path.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                fs::read(self.path_for_read(path)?).map_err(ArtError::Io)
+            }
+            result => result.map_err(ArtError::Io),
+        }
+    }
+
+    fn path_for_read(&self, path: &str) -> Result<PathBuf, ArtError> {
+        match self.queue(path, false)? {
+            Fetch::Cached(file) => Ok(file),
+            Fetch::Queued(answer) => answer.recv().map_err(|_| stopped())?,
+        }
     }
 
     fn queue(&self, path: &str, retry: bool) -> Result<Fetch, ArtError> {
         let image = Image::parse(path).ok_or(ArtError::NotAnImage)?;
         let file = image.file(&self.dir);
-        if file.is_file() {
+        if touch(&file) {
             return Ok(Fetch::Cached(file));
         }
         let unix = self.clock.unix();

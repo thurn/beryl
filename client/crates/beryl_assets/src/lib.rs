@@ -19,6 +19,7 @@
 
 mod blur;
 mod cache;
+pub mod cache_cap;
 mod encode;
 mod faces;
 mod frame;

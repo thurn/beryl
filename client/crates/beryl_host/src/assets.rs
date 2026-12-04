@@ -31,6 +31,7 @@ use kit_frame::frame::Wake;
 use kit_ui::art::icons as icon_artwork;
 use kit_ui::widgets::icon_shadows;
 
+use crate::cache_maintenance::CacheMaintenance;
 use crate::frames::When;
 use crate::language_table::{LanguageTable, open_language_table};
 
@@ -195,6 +196,7 @@ impl Scans {
 
 /// The workers and their deliveries to one renderer and client.
 pub struct Assets {
+    cache_maintenance: CacheMaintenance,
     /// The tuning the atlas's shapes of light were last drawn from, so that an edit of it
     /// draws and uploads the page again.
     light: Option<(Light, Own)>,
@@ -254,6 +256,7 @@ impl Assets {
             start: crate::threads::asset_thread,
         });
         Self {
+            cache_maintenance: CacheMaintenance::start(scans.clone()),
             light: None,
             glyphs,
             pages,
@@ -273,6 +276,10 @@ impl Assets {
             tables: HashMap::new(),
             match_table: None,
         }
+    }
+
+    pub(crate) fn observe(&mut self, input: &Input) {
+        self.cache_maintenance.observe(input);
     }
 
     /// Registers a script font file at run time in the client's text shaper, the glyph worker,

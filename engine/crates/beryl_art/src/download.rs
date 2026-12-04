@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use crate::clock::Clock;
 use crate::missing::{self, Missing};
-use crate::{ArtError, Host, INTERVAL, Image, Origins, READ_TIMEOUT, Signal};
+use crate::{ArtError, Host, INTERVAL, Image, Origins, READ_TIMEOUT, Signal, touch};
 
 /// Scryfall's images are a few hundred kilobytes; anything far larger is not one.
 const MAX_BYTES: u64 = 8 << 20;
@@ -214,7 +214,7 @@ impl Downloader {
     /// host is nowhere.
     fn local(&self, image: &Image) -> Option<Result<PathBuf, ArtError>> {
         let file = image.file(&self.dir);
-        if file.is_file() {
+        if touch(&file) {
             return Some(Ok(file));
         }
         if missing::lock(&self.missing).contains(&image.path, self.clock.unix()) {

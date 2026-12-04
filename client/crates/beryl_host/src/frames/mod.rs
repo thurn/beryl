@@ -300,6 +300,9 @@ impl<T: Ticks> FrameLoop<T> {
         if let Input::Reply(Reply::Done(Err(error))) = &input {
             self.feed.failed(error);
         }
+        if let Some(assets) = &mut self.assets {
+            assets.observe(&input);
+        }
         self.client.handle(input);
         self.cpu.session_input_ns += started.map_or(0, elapsed);
         self.input_since = true;
