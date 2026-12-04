@@ -1,6 +1,7 @@
 import os
 import re
 import subprocess
+import sys
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -276,3 +277,76 @@ def test_the_count_gate_build_is_the_one_a_landing_runs() -> None:
         "family_steps",
     ):
         assert bench_name in command
+
+
+def test_a_new_green_commit_that_changes_the_script_runs_the_new_script(
+    tmp_path: Path,
+) -> None:
+    """The pack's clone holds the previous green commit when the service starts the script. A
+    run that fetches a green commit changing the script must run that commit's version for the
+    build, not the old one. Runs the real script from a clone at an old commit, against an
+    origin whose green commit changes it, with a fake `ignite` whose hub lacks the pack on
+    its first two listings (the pack's and the release `ignite`'s) and has both afterwards.
+    """
+    source = Path(cloud_pack.__file__).read_text()
+    changed = source.replace(
+        "    try:\n        commit = green_commit()",
+        '    print("NEW SCRIPT RUNS", flush=True)\n    try:\n        commit = green_commit()',
+        1,
+    )
+    assert changed != source
+    script = "tools/src/beryl_tools/cloud_pack.py"
+    origin = tmp_path / "origin"
+    (origin / "tools/src/beryl_tools").mkdir(parents=True)
+    git(origin, "init", "-q")
+    git(origin, "config", "user.email", "a@b.c")
+    git(origin, "config", "user.name", "x")
+    (origin / script).write_text(source)
+    git(origin, "add", ".")
+    git(origin, "commit", "-qm", "old")
+    old = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=origin, capture_output=True, text=True
+    ).stdout.strip()
+    (origin / script).write_text(changed)
+    git(origin, "commit", "-qam", "new")
+    green = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=origin, capture_output=True, text=True
+    ).stdout.strip()
+    git(origin, "update-ref", "refs/ignite/green", green)
+
+    home = tmp_path / "home"
+    clone = home / "cloud-pack" / "beryl"
+    clone.parent.mkdir(parents=True)
+    subprocess.run(["git", "clone", "-q", str(origin), str(clone)], check=True)
+    git(clone, "checkout", "-q", "--detach", old)
+
+    bin = tmp_path / "bin"
+    bin.mkdir()
+    fake = bin / "ignite"
+    fake.write_text(
+        "#!/bin/sh\n"
+        f'n=$(cat "{tmp_path}/n" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "{tmp_path}/n"\n'
+        'if [ "$n" -lt 3 ]; then echo \'{"artifacts": []}\'; exit 0; fi\n'
+        f'echo \'{{"artifacts": [{{"name": "cloud-target-{green}.tar.zst"}},'
+        f'{{"name": "ignite-linux-{green}.tar.zst"}}]}}\'\n'
+    )
+    fake.chmod(0o755)
+    env = {
+        **os.environ,
+        "HOME": str(home),
+        "PATH": f"{bin}:{os.environ['PATH']}",
+    }
+    env.pop(cloud_pack.REEXEC_VAR, None)
+    # The old script checks out the new commit, then runs the new script, which finds the hub
+    # holding the pack and stops. Without the re-execution the first run would go on to build.
+    done = subprocess.run(
+        [sys.executable, str(clone / script), "build"],
+        cwd=clone,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.stdout.count("NEW SCRIPT RUNS") == 1
+    assert "the hub has" in done.stdout

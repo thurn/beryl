@@ -33,6 +33,7 @@ Every build runs as `ignite run --class batch`, so the daemon accounts for its c
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -49,6 +50,13 @@ from pathlib import Path
 from typing import Any
 
 REPO: Path = Path(__file__).resolve().parents[3]
+# The hash of this file's content as Python loaded it. `build_once` checks out a new green
+# commit after the script has started, which can replace the file on disk, so the running code
+# must be remembered from the start.
+RUNNING_HASH: str = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+# Set to the commit a process was re-executed for, so that a process never re-executes twice for
+# one commit, whatever the files hold.
+REEXEC_VAR: str = "BERYL_CLOUD_PACK_REEXEC"
 CLONE: Path = Path.home() / "cloud-pack" / "beryl"
 # The target folders a container builds into, which `times` leaves out.
 TARGETS: tuple[str, ...] = ("engine/target", "ignite/target")
@@ -246,6 +254,28 @@ def green_commit() -> str:
         git("remote", "set-url", "origin", repository_url(REPO))
     git("fetch", "--quiet", "origin", "refs/ignite/green")
     return git("rev-parse", "FETCH_HEAD")
+
+
+def reexec_if_changed(commit: str) -> None:
+    """Replaces this process with the checked-out `cloud_pack.py` when it differs from the code
+    that is running. The service starts this file from the pack's clone before `green_commit`
+    moves the clone to the new green commit, so without this a change to the file took effect
+    one green commit late: on 2026-12-04 a build failed with "`ignite run` is still running"
+    because the fix that waits for it was already on green but not in the running code. The
+    new process starts over with the same arguments and finds the clone already at `commit`.
+    It does nothing when this process was already re-executed for `commit`."""
+    checked_out = CLONE / "tools/src/beryl_tools/cloud_pack.py"
+    if os.environ.get(REEXEC_VAR) == commit or not checked_out.exists():
+        return
+    if hashlib.sha256(checked_out.read_bytes()).hexdigest() == RUNNING_HASH:
+        return
+    print(
+        f"cloud-pack: {commit[:10]} changes this script; running the new one",
+        flush=True,
+    )
+    os.environ[REEXEC_VAR] = commit
+    sys.stdout.flush()
+    os.execv(sys.executable, [sys.executable, str(checked_out), *sys.argv[1:]])
 
 
 def hub_has(name: str) -> bool:
@@ -511,6 +541,7 @@ def build_once() -> str | None:
             print(f"cloud-pack: the hub has {name} and {ignite_name(commit)}")
             return None
         git("checkout", "--quiet", "--force", "--detach", commit)
+        reexec_if_changed(commit)
     except (subprocess.CalledProcessError, OSError, ValueError, KeyError) as e:
         output = getattr(e, "stderr", None) or ""
         raise Failed(f"fetching the green commit: {e}", str(output).splitlines())
@@ -610,7 +641,7 @@ def build(_args: argparse.Namespace) -> int:
 def install(_args: argparse.Namespace) -> int:
     """Makes the pack's clone at the green commit, copies the service and timer to
     `~/.config/systemd/user/` and enables the timer. The service runs this file from the
-    clone, so each run uses the code of the green commit the previous run checked out.
+    clone, and re-executes itself when the green commit it checks out changes the file.
     """
     git("checkout", "--quiet", "--force", "--detach", green_commit())
     units = Path.home() / ".config/systemd/user"

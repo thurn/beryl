@@ -2,7 +2,9 @@
 # cloud-target-<commit>.tar.zst for cloud workers (tools/src/beryl_tools/cloud_pack.py).
 # `by cloud-pack install` copies this to ~/.config/systemd/user/. It runs cloud_pack.py from the
 # pack's own clone, which each run leaves at the green commit it built, so it never depends on
-# the main checkout or `master`. It returns at once when the hub already has the pack.
+# the main checkout or `master`. That clone holds the previous green commit's script when the
+# run starts, so the script re-executes itself once after it checks out a new green commit that
+# changes it. It returns at once when the hub already has the pack.
 [Unit]
 Description=Beryl cloud worker build pack
 
