@@ -443,6 +443,11 @@ impl Hub {
         };
         let start = Instant::now();
         let mut delay = Duration::from_millis(200);
+        // The agent reuses idle connections, and a server may close one just as a request is
+        // written on it, which fails with an I/O error such as "Peer disconnected". A request
+        // that can be repeated is sent once more at once on a fresh connection, whatever the
+        // budget, as browsers do, so a zero budget does not turn that race into a failure.
+        let mut resent = false;
         loop {
             let left = budget.saturating_sub(start.elapsed());
             let timeout = hold.map_or_else(
@@ -507,6 +512,10 @@ impl Hub {
                         }
                         Err(error) => transport_failure(&error, replay_safe, url)?,
                     }
+                }
+                Err(error) if replay_safe && !resent && matches!(error, ureq::Error::Io(_)) => {
+                    resent = true;
+                    continue;
                 }
                 Err(error) => transport_failure(&error, replay_safe, url)?,
             };
@@ -622,6 +631,39 @@ fn encode(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A server that closes the first connection without answering, as one closing an idle
+    /// connection does just as a request arrives, and answers the second.
+    fn closes_the_first_connection() -> String {
+        use std::io::{Read as _, Write as _};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        thread::spawn(move || {
+            for (index, stream) in listener.incoming().take(2).enumerate() {
+                let mut stream = stream.unwrap();
+                let mut head = [0; 4096];
+                let _ = stream.read(&mut head);
+                if index == 1 {
+                    let _ = stream.write_all(
+                        b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+                    );
+                }
+            }
+        });
+        format!("http://127.0.0.1:{port}")
+    }
+
+    #[test]
+    fn a_read_on_a_connection_the_server_closed_is_sent_again_with_no_budget() {
+        let hub = Hub::new(
+            &closes_the_first_connection(),
+            "pj",
+            None,
+            "a".into(),
+            Duration::ZERO,
+        );
+        assert_eq!(hub.get_bytes(&["tickets"], &[]).unwrap(), b"ok");
+    }
 
     #[test]
     fn urls_encode_segments_and_query_values() {
