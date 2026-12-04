@@ -62,6 +62,10 @@ pub struct SavedTable {
     pub id: String,
     pub host: String,
     pub guest: Option<String>,
+    /// Why the save cannot be resumed, such as a damaged entry. When even its header cannot be
+    /// read, `host` is the table's id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unreadable: Option<Msg>,
 }
 
 /// Profile settings for linked tables. A null relay selects iroh's public relays.

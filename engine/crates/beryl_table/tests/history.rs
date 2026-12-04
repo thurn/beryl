@@ -617,7 +617,15 @@ fn every_partial_final_line_can_be_reopened_and_appended_to() {
         file.rewind().unwrap();
         file.write_all(&game.file[..end]).unwrap();
         file.set_len(end as u64).unwrap();
-        let (mut table, mut log, mut chance) = save::open_for_append(&mut file).unwrap();
+        let save::Reopened {
+            mut table,
+            mut log,
+            mut chance,
+            migrated: None,
+        } = save::open_for_append(&mut file).unwrap()
+        else {
+            panic!("a current save was migrated");
+        };
         let expected = if end == game.file.len() {
             (&game.table, game.log.entries(), &game.chance)
         } else {
@@ -639,9 +647,9 @@ fn every_partial_final_line_can_be_reopened_and_appended_to() {
             )
             .unwrap();
         save::append(&mut file, entry).unwrap();
-        let (reopened, history, resumed_chance) = save::open_for_append(&mut file).unwrap();
+        let reopened = save::open_for_append(&mut file).unwrap();
         assert_eq!(
-            (reopened, history.entries(), resumed_chance),
+            (reopened.table, reopened.log.entries(), reopened.chance),
             (table, log.entries(), chance)
         );
     }

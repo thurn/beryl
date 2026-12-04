@@ -5,6 +5,7 @@ use std::hash::{BuildHasher, RandomState};
 use std::io::{self, BufRead, BufReader, Seek, Write};
 use std::path::{Path, PathBuf};
 
+use beryl_messages::Msg;
 use beryl_protocol::ipc::SavedTable;
 use beryl_table::save::{self, SaveError};
 use beryl_table::{Chance, Entry, Log, Table};
@@ -80,20 +81,49 @@ impl Save {
         directory: &Path,
         id: &str,
     ) -> Result<(Self, Table, Log, Chance), SaveError> {
+        Self::open_through(directory, id, &save::migrate::CHAIN)
+    }
+
+    /// [`Save::open`] with `chain` in place of the save format's migrations, so that a test
+    /// can reopen a save of a format that does not exist yet. A save of an older format is
+    /// rewritten whole in the current one before anything is appended to it.
+    fn open_through(
+        directory: &Path,
+        id: &str,
+        chain: &[save::migrate::Step],
+    ) -> Result<(Self, Table, Log, Chance), SaveError> {
         let path = path_for(directory, id)?;
         let mut file = OpenOptions::new().read(true).write(true).open(&path)?;
-        let metadata = read_metadata(&file)?;
-        let (table, log, chance) = save::open_for_append(&mut file)?;
-        Ok((
-            Self {
-                path,
-                file: Some(file),
-                metadata,
-            },
-            table,
-            log,
-            chance,
-        ))
+        let mut metadata = read_metadata(&file)?;
+        let reopened = save::open_for_append_through(&mut file, chain)?;
+        if let Some(bytes) = &reopened.migrated {
+            // A migration may change the header, so the settings come from the upgraded one.
+            metadata = read_metadata(&bytes[..])?;
+        }
+        let mut save = Self {
+            path,
+            file: Some(file),
+            metadata,
+        };
+        if let Some(bytes) = reopened.migrated {
+            save.rewrite(&bytes)?;
+        }
+        Ok((save, reopened.table, reopened.log, reopened.chance))
+    }
+
+    /// Replaces the whole save with `bytes` atomically, as after a migration. If that fails,
+    /// the caller must not append: the old file is still in the older format.
+    fn rewrite(&mut self, bytes: &[u8]) -> Result<(), SaveError> {
+        let directory = self
+            .path
+            .parent()
+            .expect("save is inside the tables directory");
+        let mut staged = tempfile::NamedTempFile::new_in(directory)?;
+        staged.write_all(bytes)?;
+        staged.as_file().sync_all()?;
+        self.replace_save(staged, |staged, path| {
+            staged.persist(path).map_err(|error| error.error)
+        })
     }
 
     pub(super) fn id(&self) -> &str {
@@ -201,18 +231,29 @@ pub(super) fn list(directory: &Path) -> Result<Vec<SavedTable>, SaveError> {
                 .and_then(|stem| stem.to_str())
                 .filter(|id| valid_id(id))
         {
-            // An unreadable save should not hide the other tables on the start screen.
-            match File::open(&path)
+            // An unreadable save should not hide the other tables on the start screen, and
+            // it is listed with why it cannot be resumed.
+            let readable = File::open(&path)
                 .map_err(SaveError::from)
-                .and_then(read_metadata)
-            {
-                Ok(metadata) => tables.push(SavedTable {
-                    id: id.to_owned(),
-                    host: metadata.settings.name,
-                    guest: metadata.guest,
-                }),
-                Err(error) => eprintln!("Cannot read table {id}: {error}"),
+                .and_then(read_metadata);
+            let (host, guest, unreadable) = match readable {
+                Ok(metadata) => {
+                    let replayed = File::open(&path)
+                        .map_err(SaveError::from)
+                        .and_then(|file| save::open(BufReader::new(file)));
+                    (metadata.settings.name, metadata.guest, replayed.err())
+                }
+                Err(error) => (id.to_owned(), None, Some(error)),
+            };
+            if let Some(error) = &unreadable {
+                eprintln!("Cannot read table {id}: {error}");
             }
+            tables.push(SavedTable {
+                id: id.to_owned(),
+                host,
+                guest,
+                unreadable: unreadable.map(|error| Msg::error_cause(error.to_string())),
+            });
         }
     }
     tables.sort_unstable_by(|left, right| left.id.cmp(&right.id));
@@ -304,5 +345,123 @@ mod tests {
         let (save, _, replayed, _) = Save::open(directory.path(), &id).unwrap();
         assert_eq!(save.metadata.guest.as_deref(), Some("Guest"));
         assert_eq!(replayed.entries(), log.entries());
+    }
+
+    /// A hosted save with two entries, written and closed. Returns its id.
+    fn saved_with_two_entries(directory: &Path, host: &str) -> String {
+        let mut table = Table::new(2);
+        let mut log = Log::new(&table);
+        let mut chance = Chance::fresh(42);
+        let settings = HostSettings::new(host, "invite", "secret");
+        let mut save = Save::create(directory, settings, &table, 42).unwrap();
+        for _ in 0..2 {
+            let entry = log
+                .apply(&mut table, Seat(0), &life(), &mut chance)
+                .unwrap();
+            save.append(entry).unwrap();
+        }
+        save.id().to_owned()
+    }
+
+    fn life() -> Action {
+        Action::Life {
+            seat: Seat(0),
+            adjustment: Adjustment::Add(1),
+        }
+    }
+
+    fn lines_of(path: &Path) -> Vec<serde_json::Value> {
+        fs::read_to_string(path)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
+    }
+
+    /// A save of an older format is replaced whole by its upgraded lines when it is reopened,
+    /// so the next entry is appended to a file that is all in the current format.
+    #[test]
+    fn a_migrated_save_is_rewritten_whole_before_the_next_append() {
+        // A synthetic format 2, whose entries name their `action`, where format 1 said `act`.
+        const ACT_TO_ACTION: save::migrate::Step = |mut lines| {
+            lines[0]["format"] = 2.into();
+            for entry in &mut lines[1..] {
+                let fields = entry.as_object_mut().unwrap();
+                let action = fields.remove("act").unwrap();
+                fields.insert("action".to_owned(), action);
+            }
+            Ok(lines)
+        };
+        let chain = [ACT_TO_ACTION];
+        let directory = tempfile::tempdir().unwrap();
+        let id = saved_with_two_entries(directory.path(), "Host");
+        let path = path_for(directory.path(), &id).unwrap();
+        let mut old = String::new();
+        for (at, mut line) in lines_of(&path).into_iter().enumerate() {
+            if at > 0 {
+                let fields = line.as_object_mut().unwrap();
+                let action = fields.remove("action").unwrap();
+                fields.insert("act".to_owned(), action);
+            }
+            old.push_str(&line.to_string());
+            old.push('\n');
+        }
+        fs::write(&path, &old).unwrap();
+
+        let (mut save, mut table, mut log, mut chance) =
+            Save::open_through(directory.path(), &id, &chain).unwrap();
+        assert_eq!(save.metadata.settings.name, "Host");
+        assert_eq!(log.entries().len(), 2);
+        let rewritten = lines_of(&path);
+        assert_eq!(rewritten[0]["format"], 2);
+        assert!(
+            rewritten[1..]
+                .iter()
+                .all(|entry| entry.get("act").is_none())
+        );
+
+        let entry = log
+            .apply(&mut table, Seat(0), &life(), &mut chance)
+            .unwrap();
+        save.append(entry).unwrap();
+        drop(save);
+        let lines = lines_of(&path);
+        assert_eq!(lines.len(), 4);
+        assert_eq!(lines[0]["format"], 2);
+        assert!(lines[1..].iter().all(|entry| entry.get("action").is_some()));
+        let mut file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&path)
+            .unwrap();
+        let reopened = save::open_for_append_through(&mut file, &chain).unwrap();
+        assert!(reopened.migrated.is_none());
+        assert_eq!(reopened.log.entries(), log.entries());
+    }
+
+    /// A save damaged before its last line still cannot be opened, but the start screen lists
+    /// it with the reason beside the readable tables.
+    #[test]
+    fn the_list_shows_an_unreadable_save_with_its_reason() {
+        let directory = tempfile::tempdir().unwrap();
+        let good = saved_with_two_entries(directory.path(), "Good");
+        let damaged = saved_with_two_entries(directory.path(), "Damaged");
+        let path = path_for(directory.path(), &damaged).unwrap();
+        let text = fs::read_to_string(&path).unwrap();
+        let mut lines: Vec<&str> = text.lines().collect();
+        lines[1] = "{not json";
+        fs::write(&path, lines.join("\n") + "\n").unwrap();
+        let headless = "0123456789abcdef";
+        fs::write(path_for(directory.path(), headless).unwrap(), "no header\n").unwrap();
+
+        let listed = list(directory.path()).unwrap();
+        let find = |id: &str| listed.iter().find(|table| table.id == id).unwrap();
+        assert_eq!(listed.len(), 3);
+        assert_eq!(find(&good).unreadable, None);
+        assert_eq!(find(&damaged).host, "Damaged");
+        assert!(find(&damaged).unreadable.is_some());
+        assert_eq!(find(headless).host, headless);
+        assert!(find(headless).unreadable.is_some());
+        assert!(Save::open(directory.path(), &damaged).is_err());
     }
 }

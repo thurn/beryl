@@ -2592,6 +2592,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "A saved table that cannot be read",
+      "rule": "Its row on the start screen shows why in dim text where the 'Resume table' button would be."
+    },
+    {
+      "kind": "not-seen",
       "name": "A spell that ends the turn",
       "rule": "When a resolving spell ends the turn, play goes on to the cleanup step with no banner of its own: the turn is cut short as any turn ends, and the spell goes to its owner's pile (a shared-deck game's shared exile pile) in the move it would make at any other time. Arena's recordings show no spell that ends the turn."
     },

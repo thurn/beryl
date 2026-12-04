@@ -368,6 +368,7 @@ impl TableConnections {
                     id: JOINED_TABLE_ID.into(),
                     host: joined.host,
                     guest: Some(joined.request.name),
+                    unreadable: None,
                 },
             ),
             Ok(None) => {}

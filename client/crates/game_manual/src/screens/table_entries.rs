@@ -1,7 +1,8 @@
 //! The start screen's ways onto a manual table, as the web's `TableEntries`
 //! (`ui/src/table/lobby/TableEntries.tsx`) shows them: 'Host a table' (not on a phone, which
 //! cannot host), 'Join a table' and 'Solo table'; the host or join form under them, with the
-//! player's name and, to join, the invite code; each saved table with 'Resume table'; and why
+//! player's name and, to join, the invite code; each saved table with 'Resume table', or why it
+//! cannot be resumed; and why
 //! the last attempt to open a table failed, such as a version mismatch.
 //!
 //! The desktop host form uses internet invites by default and offers a localhost connection
@@ -144,15 +145,20 @@ pub fn entries(
                 )),
                 None => saved.host.clone(),
             };
+            // A save that cannot be replayed shows why in place of its Resume button.
+            let resume = match &saved.unreadable {
+                Some(reason) => text(&words.format(reason))
+                    .style(BODY)
+                    .color(color::TEXT_DIM),
+                None => button(&say(Msg::table_entry_resume()))
+                    .on_press(Message::Entry(EntryMessage::Resume(at))),
+            };
             row()
                 .name(&names)
                 .gap(space::M)
                 .align_items(Align::Center)
                 .child(text(&names).style(BODY).color(color::TYPE).grow(1.0))
-                .child(
-                    button(&say(Msg::table_entry_resume()))
-                        .on_press(Message::Entry(EntryMessage::Resume(at))),
-                )
+                .child(resume)
         });
         shown.push(
             column()
