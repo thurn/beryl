@@ -556,9 +556,9 @@ each tick it presses, drags or types something chosen from a seed among what the
 frame lists as pressable (`kit_probe::agent::pressable`). It runs the frame
 checks on every frame and the motion checks on each finished script. A run stops
 at the first fault, panic, refused command or engine stall, and prints the seed,
-the tick and the command that repeats it, `beryl --autoplay <seed> --deck <key>
---seat <0|1> --window <width>x<height>`. The same seed always takes the same
-actions to the same position.
+the tick and the command that repeats it,
+`beryl --autoplay <seed> --deck <key> --seat <0|1> --window <width>x<height>`.
+The same seed always takes the same actions to the same position.
 
 ## Test speed
 
