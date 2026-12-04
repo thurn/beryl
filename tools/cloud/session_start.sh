@@ -10,8 +10,12 @@
 # `ignite` on PATH and no setup record. `setup.sh` writes the SHA-256 of itself into its record,
 # so a record that is missing or names another hash means the snapshot is stale.
 #
-# What it prints is added to the session's context, so it prints one line only when it ran setup.
-# It always exits 0, so that a failed setup never stops the session; the record says what failed.
+# What it prints is added to the session's context, so it prints one line: the record's steps,
+# each with its outcome and seconds, and whether setup ran again. It prints that line even when
+# the snapshot's record is current, because a cloud trial's results (such as how long the `oracles`
+# step took to download) are read from the session's transcript, and a session that ran no setup
+# printed nothing. It always exits 0, so that a failed setup never stops the session; the record
+# says what failed.
 set -u -o pipefail
 
 [ "${CLAUDE_CODE_REMOTE:-}" = "true" ] || exit 0
@@ -26,7 +30,12 @@ have=$(sed -n 's/.*"script":"\([0-9a-f]*\)".*/\1/p' "$record" 2> /dev/null)
 # build did when it needed a few seconds more than the snapshot's budget. Each step skips work
 # already done, so running the script again costs only what is left.
 unfinished=$(grep -cE '"outcome":"(failed|skipped)"' "$record" 2> /dev/null || true)
-[ "$want" = "$have" ] && [ "${unfinished:-0}" -eq 0 ] && exit 0
+steps() { sed -n 's/.*"steps":\(.*\)}$/\1/p' "$record" 2> /dev/null; }
+if [ "$want" = "$have" ] && [ "${unfinished:-0}" -eq 0 ]; then
+  echo "The container's setup snapshot is current, so tools/cloud/setup.sh did not run again" \
+    "(record $record): $(steps)"
+  exit 0
+fi
 
 # The hook's timeout in `.claude/settings.json` is 420 s. The session waits for the hook before
 # its first message, so `SETUP_SESSION_START=1` tells `setup.sh` to skip `build_ignite`'s ~200 s
@@ -38,5 +47,5 @@ log=/tmp/beryl-session-setup.log
 SETUP_SESSION_START=1 SETUP_BUDGET_SECONDS=${SETUP_BUDGET_SECONDS:-300} bash "$script" > "$log" 2>&1
 echo "The container's setup snapshot was stale or unfinished, so tools/cloud/setup.sh ran at" \
   "session start" \
-  "(log $log, record $record): $(sed -n 's/.*"steps":\(.*\)}$/\1/p' "$record" 2> /dev/null)"
+  "(log $log, record $record): $(steps)"
 exit 0

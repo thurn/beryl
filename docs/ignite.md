@@ -4859,7 +4859,9 @@ seven days, not when `setup.sh` changes in the repository. So the record also
 holds the SHA-256 of the script that wrote it, and the repository's SessionStart
 hook, `tools/cloud/session_start.sh`, runs `setup.sh` again with a budget of 300
 seconds when the record is missing, names another version, or has a step that
-failed or was skipped. The `ignite` build takes about 200 seconds on a
+failed or was skipped. Either way the hook prints the record's steps, so the
+session's transcript shows each step's outcome and seconds, such as how long the
+`oracles` download took. The `ignite` build takes about 200 seconds on a
 container's 4 cores, as long as the whole snapshot budget, so it builds into a
 fixed target folder that keeps the finished crates for that run. `just` comes
 from its release archive on github.com, because its install script asks
