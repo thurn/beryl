@@ -56,3 +56,19 @@ fn agent_replay_and_table_runs_get_no_folders() {
         assert!(folders_for(&options(arguments), stand_in_folders).is_none());
     }
 }
+
+#[test]
+fn a_start_on_a_locked_data_folder_is_already_running_without_a_window() {
+    use beryl_client::app::journal::{AlreadyRunning, claim_data_folder};
+    let base = tempfile::tempdir().expect("a temporary folder");
+    let dirs = Dirs::new(base.path(), base.path().join("logs"), Profile::current());
+    let _held = beryl_shell::InstanceLock::acquire(&dirs.data).expect("the folder locks");
+    let found = dirs.clone();
+    let outcome = claim_data_folder(&options(&[]), move || Some(found));
+    assert_eq!(outcome, Err(AlreadyRunning));
+    // Runs that use no data folder never look at it.
+    assert_eq!(
+        claim_data_folder(&options(&["--agent", "random"]), stand_in_folders),
+        Ok(())
+    );
+}

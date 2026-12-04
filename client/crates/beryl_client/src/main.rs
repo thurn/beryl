@@ -54,6 +54,14 @@ fn main() -> ExitCode {
             Err(error) => failed(&error),
         };
     }
+    if app::journal::claim_data_folder(&options, || {
+        beryl_shell::Dirs::for_installed_app(beryl_shell::Profile::current())
+    })
+    .is_err()
+    {
+        beryl_host::dialog::error("Beryl", "Beryl is already running.");
+        return ExitCode::SUCCESS;
+    }
     match app::run(&options) {
         Ok(finished) => {
             println!("{}", finished.summary.print(&finished.run));

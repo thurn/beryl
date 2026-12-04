@@ -7,11 +7,13 @@
 //! by either app resumes in the other. Nothing here names a Tauri or windowing type.
 
 mod dirs;
+mod instance;
 mod profile;
 pub mod reports;
 mod scrub;
 
 pub use dirs::{Dirs, desktop_base, desktop_logs};
+pub use instance::{InstanceLock, Taken};
 pub use profile::{InvalidName, Profile};
 pub use scrub::Scrubber;
 

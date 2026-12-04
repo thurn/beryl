@@ -27,6 +27,38 @@ pub fn folders_for(options: &Options, find: impl FnOnce() -> Option<Dirs>) -> Op
     find()
 }
 
+/// The lock on the data folder of this run, held until the process ends.
+static LOCK: std::sync::OnceLock<beryl_shell::InstanceLock> = std::sync::OnceLock::new();
+
+/// Another instance of the app is running on the data folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AlreadyRunning;
+
+/// Takes the exclusive lock on the data folder that `find` gives, for a run of `options` that
+/// keeps its data there. A game an agent plays, a resumed replay or table and a fixture use no
+/// data folder, and a phone has one app, so none of them take it.
+///
+/// # Errors
+/// [`AlreadyRunning`] when another instance holds the folder's lock.
+pub fn claim_data_folder(
+    options: &Options,
+    find: impl FnOnce() -> Option<Dirs>,
+) -> Result<(), AlreadyRunning> {
+    #[cfg(feature = "tools")]
+    if options.fixture.is_some() {
+        return Ok(());
+    }
+    if cfg!(any(target_os = "ios", target_os = "android")) {
+        return Ok(());
+    }
+    let Some(dirs) = folders_for(options, find) else {
+        return Ok(());
+    };
+    let lock = beryl_shell::InstanceLock::acquire(&dirs.data).map_err(|_| AlreadyRunning)?;
+    let _ = LOCK.set(lock);
+    Ok(())
+}
+
 /// Makes every failed write of the player's data (`journal::write_failed`) show the notice that
 /// saving failed, by sending `Input::Failure(Failure::SaveFailed)` to `inbox`. Only the first
 /// failure sends it, so the player sees one notice however many writes fail; the journal still
