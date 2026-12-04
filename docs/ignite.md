@@ -5513,10 +5513,10 @@ Every incident gets a postmortem. When a batch creates a ticket labelled
 `incident`, the hub creates in the same batch a P1 postmortem ticket, labelled
 `incident` and `tier:high`, that waits on it. Its worker accounts for each hour
 of the incident from the incident ticket's record, names the root causes and
-lands a guard for each. Reopening the incident, or repeating its create with
-the same request key, files no second postmortem, and the postmortem has none of
-its own. The commander checks that the postmortem exists and records on the
-incident ticket the evidence it will need.
+lands a guard for each. Reopening the incident, or repeating its create with the
+same request key, files no second postmortem, and the postmortem has none of its
+own. The commander checks that the postmortem exists and records on the incident
+ticket the evidence it will need.
 
 ### The emergency pause
 
@@ -5533,12 +5533,12 @@ incident ticket the evidence it will need.
   `GET /cloud/v1/emergency` from a cloud session, which hears no heartbeat). An
   emergency declared while its gate ran refuses the push with exit code 6; the
   gate's results stay in the result cache, so landing again after the emergency
-  runs nothing the commits landed meanwhile do not touch. Before this, the
-  check ran only when `ignite land` started, and on 2026-12-04 four landings
-  reached `staging` during a landings-only emergency that did not allow them. Read-only verbs keep working. To end a command that is
-  already running, use `ignite stop --force`. Use `--landings-only` once the hub
-  and daemons support it. Older daemons enforce the landings-only scope as a
-  full pause.
+  runs nothing the commits landed meanwhile do not touch. Before this, the check
+  ran only when `ignite land` started, and on 2026-12-04 four landings reached
+  `staging` during a landings-only emergency that did not allow them. Read-only
+  verbs keep working. To end a command that is already running, use
+  `ignite stop --force`. Use `--landings-only` once the hub and daemons support
+  it. Older daemons enforce the landings-only scope as a full pause.
 - The session that declared the emergency, any session working the emergency
   ticket, and tickets allowed with `ignite emergency allow <ticket> [<verb>]`
   can still run those verbs.
@@ -5640,9 +5640,9 @@ behind:
   postmortem under a signature of its own that names the closed one. On
   2026-12-04 the previous day's postmortem took that day's stuck landing as a
   sighting and was then closed as a different cause, and since a closed ticket
-  that holds a sighting stops every later report of it, nothing filed one.
-  The freeze's ticket used to carry this work as a second task, so it depended
-  on that worker choosing to do it after `master` moved; as its own ticket it
+  that holds a sighting stops every later report of it, nothing filed one. The
+  freeze's ticket used to carry this work as a second task, so it depended on
+  that worker choosing to do it after `master` moved; as its own ticket it
   always happens, and starts from the mitigation record.
 - Each upkeep pass renews the emergency, so it does not lapse after two hours,
   and lists every open regression, justiciar and incident ticket as allowed to
