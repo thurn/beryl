@@ -337,3 +337,45 @@ fn asking_for_a_justiciar_files_it_and_keeps_it_while_the_hub_is_down() {
     assert_eq!(rig.hub.justiciar_reports().len(), 2);
     assert!(!home.join("justiciar-request.json").exists());
 }
+
+#[test]
+fn sender_recovery_round_does_not_report_itself_as_stuck() {
+    let rig = rig(&[]);
+    let home = home("sender-recovery");
+    let (reporter, health) = reporter(&rig, &home);
+    let sender = health.register("ignite-sender", Duration::from_mins(10));
+    let mirror = health.register("ignite-mirror", Duration::from_mins(10));
+
+    for _ in 0..crate::loop_health::MAX_CONSECUTIVE_ERRORS {
+        crate::main::machine_state::run_sender_round(&sender, &rig.ctx, &reporter, || {
+            Err("outbox not sent: unreachable".to_owned())
+        });
+        mirror.round(|| Err::<(), _>("mirror failed".to_owned()));
+        rig.clock.advance(10.0);
+    }
+    assert!(rig.hub.justiciar_reports().is_empty());
+
+    // The first round where the hub answers resets ignite-sender's error counter before fault
+    // reporting inspects the loops, so ignite-sender clears itself instead of filing a fault,
+    // while another loop that is still failing is still reported.
+    crate::main::machine_state::run_sender_round(&sender, &rig.ctx, &reporter, || Ok(()));
+    let reports = rig.hub.justiciar_reports();
+    assert_eq!(reports.len(), 1, "{reports:?}");
+    assert_eq!(reports[0].subject, "loop:ignite-mirror");
+    assert_eq!(
+        health
+            .reports()
+            .into_iter()
+            .find(|report| report.name == "ignite-sender")
+            .unwrap()
+            .consecutive_errors,
+        0
+    );
+    assert!(
+        rig.hub
+            .justiciar_recoveries()
+            .iter()
+            .any(|recovery| recovery.subject == "loop:ignite-sender")
+    );
+    std::fs::remove_dir_all(home).unwrap();
+}

@@ -197,7 +197,7 @@ impl Parts {
                 Ok(())
             };
             loop {
-                ticker.round(|| {
+                run_sender_round(&ticker, &ctx, &reporter, || {
                     let sent = crate::outbox::tick(&db, ctx.hub.as_ref(), &beat);
                     titles.report_holders(&ctx, &db);
                     crate::loop_health::phase("landing delivery", || {
@@ -215,9 +215,6 @@ impl Parts {
                         eprintln!("ignite: the release branch was not checked: {error}");
                     }
                     update.after_heartbeat(hub_version.borrow().as_deref(), busy(server.steps()));
-                    crate::loop_health::phase("fault reporting", || {
-                        reporter.tick(&ctx, sent.is_ok());
-                    });
                     sent
                 });
                 // Between rounds, transcript lines go out as soon as they are queued, so someone
@@ -232,6 +229,25 @@ impl Parts {
             }
         });
     }
+}
+
+pub(crate) fn run_sender_round(
+    ticker: &crate::loop_health::LoopTicker,
+    ctx: &crate::server::Context,
+    reporter: &crate::justiciar::Reporter,
+    work: impl FnOnce() -> std::result::Result<(), String>,
+) {
+    let hub_answered = ticker.round(work).is_some();
+    // Fault reporting inspects every loop's health, including `ignite-sender` itself, so it runs
+    // after `ticker.round` has recorded the round's outcome. Running it inside `ticker.round`
+    // meant the first healthy round after a hub outage saw its own pre-recovery error count and
+    // filed a stuck-loop ticket against `ignite-sender` right before resetting the counter.
+    ticker.side_round(|| {
+        crate::loop_health::phase("fault reporting", || {
+            reporter.tick(ctx, hub_answered);
+        });
+        Ok::<_, String>(())
+    });
 }
 
 fn report_usage(pool: &crate::pool::Pool, ctx: &crate::server::Context) {
