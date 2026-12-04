@@ -9,6 +9,8 @@ use std::collections::HashMap;
 use rusqlite::Connection;
 use serde_json::Value;
 
+use ignite_core::ids::CloudSessionId;
+use ignite_core::protocol::cloud::session_url;
 use ignite_core::protocol::tickets::Status;
 use ignite_core::work_estimate::duration;
 
@@ -648,19 +650,35 @@ pub(crate) fn options(
     )))
 }
 
-/// The assignee of a ticket. A CLI worker's links to the ticket's session page, which only the
-/// private listener serves.
+/// The assignee of a ticket. A CLI worker's or a cloud session's links to the ticket's session
+/// page, which only the private listener serves. A cloud session also links to the page where
+/// its provider shows it (claude.ai or chatgpt.com), named by that site's host.
 fn assignee_view(assignee: Option<&str>, ticket: &str, root: &str, private: bool) -> String {
     let view = worker(assignee, ticket);
-    match assignee {
-        Some(session) if private && session.starts_with("cli-") => c::link(
+    let Some(session) = assignee else {
+        return view;
+    };
+    let cloud = CloudSessionId::new(session).is_ok();
+    let view = if private && (session.starts_with("cli-") || cloud) {
+        c::link(
             &super::session::ticket_sessions_url(root, ticket),
             &view,
             None,
             "",
-        ),
-        _ => view,
+        )
+    } else {
+        view
+    };
+    if !cloud {
+        return view;
     }
+    let url = session_url(session);
+    let host = url
+        .trim_start_matches("https://")
+        .split('/')
+        .next()
+        .unwrap_or_default();
+    format!("{view} · {}", c::link(&url, host, None, ""))
 }
 
 /// The sidebar's link to the ticket's session page: "Transcript" for one session, or how many.

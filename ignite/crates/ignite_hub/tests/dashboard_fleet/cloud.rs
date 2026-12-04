@@ -188,14 +188,45 @@ fn the_cloud_section_shows_the_policy_sessions_refusal_and_misroutes_and_edits_t
 }
 
 /// A ticket a cloud session works shows `Cloud` on its home card, where a fleet worker's card
-/// names its machine; a ticket only reserved for the cloud does not.
+/// names its machine, and the card does not name the session.
 #[test]
 fn the_home_page_tags_a_ticket_a_cloud_session_works() {
     let conn = hub::open_in_memory().unwrap();
     seed_cloud(&conn);
+    conn.execute(
+        "UPDATE tickets SET assignee = ?1 WHERE id = 'c2'",
+        [SESSION],
+    )
+    .unwrap();
     let body = page(&conn, "/");
     let tag = r#"data-tip="Running in the cloud" tabindex="0">Cloud</span>"#;
     assert!(body.contains("Worked in the cloud"), "{body}");
     // The in-progress card shows twice, under Active and under All.
     assert_eq!(body.matches(tag).count(), 2, "{body}");
+    assert!(!body.contains(SESSION), "{body}");
+}
+
+/// A cloud session that holds a ticket links, as its assignee, to the ticket's transcript on the
+/// private listener and to its page on claude.ai on both listeners.
+#[test]
+fn a_cloud_assignee_links_to_its_transcript_and_to_claude() {
+    let conn = hub::open_in_memory().unwrap();
+    conn.execute(
+        "INSERT INTO tickets (id, title, type, status, labels, notes, machine, assignee,
+                              created_at, updated_at, created_by, version)
+         VALUES ('TCLD1', 'Worked in the cloud', 'task', 'in_progress', '[]', '', ?1, ?2,
+                 '2026-11-16T00:00:00.000Z', '2026-11-16T00:00:00.000Z', 'x', 1)",
+        [format!("cloud-{SESSION}"), SESSION.to_owned()],
+    )
+    .unwrap();
+    let claude =
+        r#"<a href="https://claude.ai/code/session_01AbCdEfGhIjKlMnOpQrStUv">claude.ai</a>"#;
+    let transcript = format!(r#"<a href="/TCLD1/session">{SESSION}</a>"#);
+    let (status, private) = render(&conn, "/TCLD1", true);
+    assert_eq!(status, 200);
+    assert!(private.contains(&transcript), "{private}");
+    assert!(private.contains(claude), "{private}");
+    let public = page(&conn, "/TCLD1");
+    assert!(!public.contains(&transcript), "{public}");
+    assert!(public.contains(claude), "{public}");
 }

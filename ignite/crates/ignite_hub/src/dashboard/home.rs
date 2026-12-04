@@ -198,10 +198,10 @@ fn page(
             } else {
                 String::new()
             };
-            // A registered worker's machine shows as a tag, so the foot names only a worker
-            // no machine has registered.
+            // A registered worker's machine shows as a tag, and a cloud session as the `Cloud`
+            // tag, so the foot names only a worker no machine has registered.
             let assignee = match (&ticket.machine, card.assignee.as_deref()) {
-                (None, Some(name)) => worker_unlinked(Some(name), &card.id),
+                (None, Some(name)) if !ticket.cloud => worker_unlinked(Some(name), &card.id),
                 _ => String::new(),
             };
             let foot = format!(
