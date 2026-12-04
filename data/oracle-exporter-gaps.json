@@ -1233,8 +1233,11 @@
     "oracle": "forge",
     "card": "Exploration",
     "scenario": "two Explorations play the lands Life from the Loam returned",
-    "gap": "Forge's harness has no answer for a count of targets (TargetCount) chosen for Life from the Loam, so the game ends before the lands are returned.",
-"card": "Sylvan Library",
+    "gap": "Forge's harness has no answer for a count of targets (TargetCount) chosen for Life from the Loam, so the game ends before the lands are returned."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sylvan Library",
     "scenario": "two Sylvan Libraries resolve in sequence",
     "gap": "XMage asks its player in which order to put two identical triggered abilities on the stack (chooseTriggeredAbility), where Beryl orders triggers that are the same without asking, and the exporter has no answer to the extra choice."
   },

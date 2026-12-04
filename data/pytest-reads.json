@@ -297,6 +297,9 @@
     "tools/tests/test_count_gate_native.py": [
       "engine/crates/beryl_bench/count-gate.toml"
     ],
+    "tools/tests/test_data_json.py": [
+      "data"
+    ],
     "tools/tests/test_draft.py": [
       "tools/tests/fixtures/phase-draft.json"
     ],
