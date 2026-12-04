@@ -545,6 +545,12 @@ impl BuildManager {
         let mut env = self
             .wrapper_env(&units_file)
             .map_err(|message| self.failure(&plan.request.product, &message))?;
+        if let Some(cargo_home) = crate::trees::pack_cargo_home(&plan.path) {
+            env.push((
+                "CARGO_HOME".to_owned(),
+                cargo_home.to_string_lossy().into_owned(),
+            ));
+        }
         env.push(rejoin::BuildKey::of(plan).variable());
         let trees = self
             .tree_control

@@ -21,8 +21,14 @@
 //!   the pack's list) is touched now, so the units that read it are rebuilt.
 //! - Each directory takes the recorded time unless an entry directly in it was added or deleted
 //!   since (a rename is both), because several build scripts watch a directory.
-//! - The machine's checkout and `CARGO_HOME` in Cargo's dependency files and build scripts'
-//!   output are rewritten to this checkout and this machine's `CARGO_HOME`.
+//! - The machine's checkout in Cargo's dependency files and build scripts' output is rewritten to
+//!   this checkout. For `CARGO_HOME`, Cargo hashes the absolute path of every registry crate's
+//!   source into each unit's fingerprint JSON (`path`), which `rewrite_target` cannot rewrite; so
+//!   unpacking instead points the pack's `CARGO_HOME` path as a symlink to this machine's
+//!   `CARGO_HOME` and records it beside the checkout for builds and checks to pass as
+//!   `CARGO_HOME`. When that symlink cannot be placed (for example on Windows or when the path is
+//!   already a real directory), unpacking falls back to rewriting `CARGO_HOME` in dependency
+//!   files and build script outputs.
 //!
 //! The manifest may also list folders that go outside the checkout (`outside`), each at a path
 //! under the home directory: a build that a tool keeps there, such as one in a target directory
@@ -195,6 +201,83 @@ pub(super) fn recorded(checkout: &Path) -> Option<Commit> {
     Commit::new(text.trim()).ok()
 }
 
+/// The file beside `checkout` that names the `CARGO_HOME` path the last unpacked pack was built
+/// with, when that path is symlinked to this machine's `CARGO_HOME`.
+fn cargo_home_file(checkout: &Path) -> PathBuf {
+    let name = checkout
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    checkout.with_file_name(format!(".{name}.cloud-pack-cargo-home"))
+}
+
+/// The `CARGO_HOME` path builds and checks in `checkout` should pass to Cargo so registry crate
+/// source paths match the unpacked pack's fingerprints, if one was recorded and still exists.
+pub(crate) fn pack_cargo_home(checkout: &Path) -> Option<PathBuf> {
+    let text = fs::read_to_string(cargo_home_file(checkout)).ok()?;
+    let path = PathBuf::from(text.trim());
+    (!path.as_os_str().is_empty() && path.exists()).then_some(path)
+}
+
+/// Points `alias` (the pack's `CARGO_HOME`) at `local` (this machine's `CARGO_HOME`) so Cargo
+/// hashes the exact same registry source paths as the machine that built the pack. Returns `true`
+/// when `alias` now resolves to `local`, or `false` when the alias cannot be placed (for example
+/// when `alias` is already a real directory belonging to something else, or on non-Unix systems).
+fn alias_cargo_home(alias: &Path, local: &Path) -> bool {
+    if alias.as_os_str().is_empty() {
+        return false;
+    }
+    if alias == local {
+        return true;
+    }
+    #[cfg(unix)]
+    {
+        if fs::create_dir_all(local).is_err() {
+            return false;
+        }
+        let target = ignite_os::paths::canonicalize(local).unwrap_or_else(|_| local.to_path_buf());
+        if alias == target {
+            return true;
+        }
+        match fs::symlink_metadata(alias) {
+            Ok(meta) if meta.file_type().is_symlink() => {
+                if fs::read_link(alias).is_ok_and(|existing| existing == target) {
+                    return true;
+                }
+            }
+            Ok(_) => {
+                return ignite_os::paths::canonicalize(alias)
+                    .is_ok_and(|existing| existing == target);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                let Some(parent) = alias.parent() else {
+                    return false;
+                };
+                if fs::create_dir_all(parent).is_err() {
+                    return false;
+                }
+            }
+            Err(_) => return false,
+        }
+        let Some(name) = alias.file_name().and_then(|n| n.to_str()) else {
+            return false;
+        };
+        let partial = alias.with_file_name(format!(".{name}.ignite-{}", std::process::id()));
+        let _ = fs::remove_file(&partial);
+        if std::os::unix::fs::symlink(&target, &partial).is_err() {
+            return false;
+        }
+        if fs::rename(&partial, alias).is_err() {
+            let _ = fs::remove_file(&partial);
+            return false;
+        }
+        true
+    }
+    #[cfg(not(unix))]
+    {
+        false
+    }
+}
+
 /// Finds, checks and unpacks the pack for `pack.checkout`'s commit. See the module
 /// documentation.
 pub fn unpack(pack: &Pack) -> Result<Outcome, String> {
@@ -259,13 +342,15 @@ pub(super) fn unpack_in(pack: &Pack, found: &Found, staging: &Path) -> Result<Ou
     if dirs.is_empty() {
         return Err("the pack holds none of the checkout's target directories".to_owned());
     }
-    let pairs = [
-        path_pair(Path::new(manifest.root.trim_end_matches('/')), checkout),
-        path_pair(
-            Path::new(manifest.cargo_home.trim_end_matches('/')),
-            pack.cargo_home,
-        ),
-    ];
+    let manifest_cargo_home = Path::new(manifest.cargo_home.trim_end_matches('/'));
+    let aliased_cargo_home = alias_cargo_home(manifest_cargo_home, pack.cargo_home);
+    let mut pairs = vec![path_pair(
+        Path::new(manifest.root.trim_end_matches('/')),
+        checkout,
+    )];
+    if !aliased_cargo_home {
+        pairs.push(path_pair(manifest_cargo_home, pack.cargo_home));
+    }
     for dir in &dirs {
         rewrite_target(&new.join(dir), &pairs).map_err(|e| format!("rewriting {dir}: {e}"))?;
     }
@@ -293,6 +378,16 @@ pub(super) fn unpack_in(pack: &Pack, found: &Found, staging: &Path) -> Result<Ou
     for (path, time) in &times {
         set_modified(&checkout.join(path), time.unwrap_or(now))
             .map_err(|e| format!("setting the time of {path}: {e}"))?;
+    }
+    let cargo_home_record = cargo_home_file(checkout);
+    if aliased_cargo_home {
+        fs::write(
+            &cargo_home_record,
+            format!("{}\n", manifest_cargo_home.display()),
+        )
+        .map_err(|e| format!("{}: {e}", cargo_home_record.display()))?;
+    } else {
+        let _ = fs::remove_file(&cargo_home_record);
     }
     Ok(Outcome::Unpacked {
         commit: found.commit.clone(),

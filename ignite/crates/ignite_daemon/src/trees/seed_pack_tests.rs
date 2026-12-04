@@ -66,6 +66,7 @@ struct Fixture {
     clone: PathBuf,
     packed: Commit,
     leased: Commit,
+    donor_cargo_home: PathBuf,
     cargo_home: PathBuf,
     home: PathBuf,
     /// Where the donor built the pack's `outside` folder.
@@ -103,6 +104,7 @@ impl Fixture {
             &["clone", "--quiet", origin.to_str().unwrap(), "checkout"],
         );
         Fixture {
+            donor_cargo_home: dir.join("donor-cargo-home"),
             cargo_home: dir.join("cargo-home"),
             home: dir.join("home"),
             built_at: dir.join("donor-gate"),
@@ -212,7 +214,7 @@ fn make_pack(donor: &Path, dir: &Path, mirror: &Path, packed: &Commit, rustc: &s
 }
 
 #[test]
-fn the_unpacked_dependency_files_name_this_checkout_and_cargo_home() {
+fn unpacking_aliases_the_packs_cargo_home_and_rewrites_the_checkout() {
     let f = Fixture::new("paths", true, RUSTC);
     f.own_build();
     let outcome = f.unpack(None).unwrap();
@@ -233,8 +235,25 @@ fn the_unpacked_dependency_files_name_this_checkout_and_cargo_home() {
     )
     .unwrap();
     let kept = format!("{}/src/kept.rs", f.clone.display());
-    let registry = format!("{}/registry/src/serde-1.0/lib.rs", f.cargo_home.display());
-    assert_eq!(data, dep_info(&[&kept, &registry]));
+    #[cfg(unix)]
+    {
+        assert_eq!(pack_cargo_home(&f.clone), Some(f.donor_cargo_home.clone()));
+        assert_eq!(
+            fs::read_link(&f.donor_cargo_home).unwrap(),
+            ignite_os::paths::canonicalize(&f.cargo_home).unwrap()
+        );
+        let registry = format!(
+            "{}/registry/src/serde-1.0/lib.rs",
+            f.donor_cargo_home.display()
+        );
+        assert_eq!(data, dep_info(&[&kept, &registry]));
+    }
+    #[cfg(not(unix))]
+    {
+        assert_eq!(pack_cargo_home(&f.clone), None);
+        let registry = format!("{}/registry/src/serde-1.0/lib.rs", f.cargo_home.display());
+        assert_eq!(data, dep_info(&[&kept, &registry]));
+    }
     assert!(f.clone.join("ignite/target/debug/ignite").is_file());
     assert!(
         !f.clone.join("engine/target/debug/own.txt").exists(),
@@ -242,6 +261,29 @@ fn the_unpacked_dependency_files_name_this_checkout_and_cargo_home() {
     );
     assert!(!f.clone.join(MANIFEST).exists());
     assert!(!staging(&f.clone).exists());
+}
+
+#[test]
+fn unpacking_falls_back_to_rewriting_cargo_home_when_the_packs_path_is_a_real_directory() {
+    let f = Fixture::new("cargo-home-fallback", true, RUSTC);
+    fs::create_dir_all(&f.donor_cargo_home).unwrap();
+    let outcome = f.unpack(None).unwrap();
+    assert!(matches!(outcome, Outcome::Unpacked { .. }), "{outcome:?}");
+    assert_eq!(pack_cargo_home(&f.clone), None);
+    assert!(
+        !fs::symlink_metadata(&f.donor_cargo_home)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    let data = fs::read(
+        f.clone
+            .join("engine/target/debug/.fingerprint/kept-0123/dep-lib-kept"),
+    )
+    .unwrap();
+    let kept = format!("{}/src/kept.rs", f.clone.display());
+    let registry = format!("{}/registry/src/serde-1.0/lib.rs", f.cargo_home.display());
+    assert_eq!(data, dep_info(&[&kept, &registry]));
 }
 
 #[test]
