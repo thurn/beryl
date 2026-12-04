@@ -349,10 +349,12 @@ pub fn migrate_pauses(conn: &mut Connection, now: Timestamp) -> Result<()> {
     let names = {
         let mut statement = transaction.prepare(
             "SELECT coalesce(m.name, p.machine) FROM pauses p
-             LEFT JOIN machines m ON p.machine = m.id WHERE p.machine != ?1",
+             LEFT JOIN machines m ON p.machine = m.id WHERE p.machine NOT IN (?1, ?2)",
         )?;
+        // The two fleet-wide pauses are not machines: they stay in `pauses`.
+        let fleet_wide = [fleet::ALL_MACHINES, fleet::ALL_BUT_MASTER];
         statement
-            .query_map([fleet::ALL_MACHINES], |row| row.get::<_, String>(0))?
+            .query_map(fleet_wide, |row| row.get::<_, String>(0))?
             .collect::<std::result::Result<Vec<_>, _>>()?
     };
     if !names.is_empty() {
@@ -367,8 +369,8 @@ pub fn migrate_pauses(conn: &mut Connection, now: Timestamp) -> Result<()> {
         }
         write(&transaction, &before, proposed, "legacy pool pause", now)?;
         transaction.execute(
-            "DELETE FROM pauses WHERE machine != ?1",
-            [fleet::ALL_MACHINES],
+            "DELETE FROM pauses WHERE machine NOT IN (?1, ?2)",
+            [fleet::ALL_MACHINES, fleet::ALL_BUT_MASTER],
         )?;
     }
     transaction.commit()?;
@@ -485,13 +487,14 @@ mod tests {
     use ignite_core::fleet::{MachineSetting, MachineState, ProviderSetting, TreeSettings};
 
     #[test]
-    fn legacy_pauses_move_into_settings_and_leave_the_global_pause_in_force() {
+    fn legacy_pauses_move_into_settings_and_leave_the_fleet_wide_pauses_in_force() {
         let mut conn = open_in_memory().unwrap();
         let now = Timestamp::EPOCH;
         conn.execute_batch(
             "INSERT INTO machines (id, name, os, cores, memory_mb, families, version, last_seen)
              VALUES ('m-1', 'host', 'macos', 8, 16000, '[]', 'aaaa000', '2026-11-17T12:00:00.000Z');
-             INSERT INTO pauses (machine, at) VALUES ('m-1', 'now'), ('*', 'now');",
+             INSERT INTO pauses (machine, at)
+             VALUES ('m-1', 'now'), ('*', 'now'), ('*except-holding-master', 'now');",
         )
         .unwrap();
         let mut initial = FleetSettings::default();
@@ -528,10 +531,11 @@ mod tests {
             state_actor(&conn, "host").unwrap().as_deref(),
             Some("legacy pool pause")
         );
-        let pause: String = conn
-            .query_row("SELECT machine FROM pauses", [], |row| row.get(0))
-            .unwrap();
-        assert_eq!(pause, "*");
+        let sql = "SELECT group_concat(machine, ' ')
+                   FROM (SELECT machine FROM pauses ORDER BY machine)";
+        let pauses: String = conn.query_row(sql, [], |row| row.get(0)).unwrap();
+        assert_eq!(pauses, "* *except-holding-master");
+        assert!(!stored.machines.contains_key("*except-holding-master"));
         migrate_pauses(&mut conn, now).unwrap();
         assert_eq!(settings(&conn).unwrap(), stored);
 
