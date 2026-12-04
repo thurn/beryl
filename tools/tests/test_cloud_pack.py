@@ -380,3 +380,42 @@ def test_a_new_green_commit_that_changes_the_script_runs_the_new_script(
     assert done.returncode == 0, done.stdout + done.stderr
     assert done.stdout.count("NEW SCRIPT RUNS") == 1
     assert "the hub has" in done.stdout
+
+def test_clearing_incremental_keeps_the_rest_of_the_target(tmp_path: Path) -> None:
+    (tmp_path / "debug/incremental/x").mkdir(parents=True)
+    (tmp_path / "debug/incremental/x/big").write_bytes(b"0" * 100)
+    (tmp_path / "debug/deps").mkdir(parents=True)
+    (tmp_path / "debug/deps/lib.rlib").write_bytes(b"12345")
+    cloud_pack.clear_incremental(tmp_path)
+    assert not (tmp_path / "debug/incremental").exists()
+    assert (tmp_path / "debug/deps/lib.rlib").read_bytes() == b"12345"
+
+
+def test_a_linker_failure_is_retried_once_after_clearing_incremental(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "debug/incremental").mkdir(parents=True)
+    marker = tmp_path / "ran"
+    script = (
+        "import pathlib, sys; m = pathlib.Path(sys.argv[1]); "
+        "n = int(m.read_text()) if m.exists() else 0; m.write_text(str(n + 1)); "
+        "print('rust-lld: error: undefined hidden symbol' if n == 0 else 'ok'); "
+        "sys.exit(1 if n == 0 else 0)"
+    )
+    command = [sys.executable, "-c", script, str(marker)]
+    cloud_pack.build_retrying_link("t", command, tmp_path, None, tmp_path)
+    assert marker.read_text() == "2"
+    assert not (tmp_path / "debug/incremental").exists()
+
+
+def test_other_build_failures_are_not_retried(tmp_path: Path) -> None:
+    marker = tmp_path / "ran"
+    script = (
+        "import pathlib, sys; m = pathlib.Path(sys.argv[1]); "
+        "m.write_text(m.read_text() + 'x' if m.exists() else 'x'); "
+        "print('error[E0308]: mismatched types'); sys.exit(1)"
+    )
+    command = [sys.executable, "-c", script, str(marker)]
+    with pytest.raises(cloud_pack.Failed):
+        cloud_pack.build_retrying_link("t", command, tmp_path, None, tmp_path)
+    assert marker.read_text() == "x"

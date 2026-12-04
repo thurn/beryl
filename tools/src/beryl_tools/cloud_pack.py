@@ -405,6 +405,44 @@ def tree_bytes(path: Path) -> int:
     return total
 
 
+def clear_incremental(path: Path) -> None:
+    """Deletes every `incremental/` directory under `path`. The pack leaves them out and
+    [`tree_bytes`] does not count them, so nothing else bounds their growth: on 2026-12-04
+    one reached 19 GB, and a build cut off by a restart left one that made the next build
+    fail to link with `undefined hidden symbol`. Building with `CARGO_INCREMENTAL=0` instead
+    would change every fingerprint (checked with a one-crate package: the container's
+    incremental build and a build without it each recompile the other's crate), so a
+    container would not find the packed crates fresh."""
+    for dirpath, dirnames, _ in os.walk(path):
+        for name in [d for d in dirnames if d == "incremental"]:
+            shutil.rmtree(os.path.join(dirpath, name), ignore_errors=True)
+        dirnames[:] = [d for d in dirnames if d != "incremental"]
+
+
+def is_link_failure(failed: Failed) -> bool:
+    """Whether the last lines a failed build printed show the linker failing."""
+    return any(
+        "error: linking with" in line or "rust-lld: error" in line or "ld: error" in line
+        for line in failed.output
+    )
+
+
+def build_retrying_link(
+    step: str, command: list[str], cwd: Path, env: dict[str, str] | None, target: Path
+) -> None:
+    """Runs a build, clearing `target`'s `incremental/` folders first. A build that fails
+    in the linker is run once more after clearing them again, then reported."""
+    clear_incremental(target)
+    try:
+        run(step, command, cwd, env)
+    except Failed as failed:
+        if not is_link_failure(failed):
+            raise
+        print(f"cloud-pack: {step}: link failed; clearing incremental/ and retrying")
+        clear_incremental(target)
+        run(step, command, cwd, env)
+
+
 def needs_clean(size: int, clean: int | None) -> bool:
     """Whether a packed folder of `size` bytes has grown past [`GROWTH_LIMIT`] times its size
     after its last clean build. With no record, it has not."""
@@ -437,7 +475,9 @@ def build_gate(root: Path) -> None:
     env = {**CARGO_ENV, "CARGO_TARGET_DIR": str(GATE_TARGET)}
     started = time.monotonic()
     print(f"cloud-pack: count gate: {shlex.join(command)}", flush=True)
-    run("count gate", batch(command, env), root / "engine")
+    build_retrying_link(
+        "count gate", batch(command, env), root / "engine", None, GATE_TARGET
+    )
     GATE_TARGET.mkdir(parents=True, exist_ok=True)
     (GATE_TARGET / GATE_STAMP).write_text(f"{root}\n")
     print(
@@ -466,7 +506,13 @@ def run_builds(root: Path) -> None:
     for build in declared_builds(root):
         started = time.monotonic()
         print(f"cloud-pack: {build.product}: {shlex.join(build.command)}", flush=True)
-        run(build.product, batch(build.command, CARGO_ENV), root / build.dir)
+        build_retrying_link(
+            build.product,
+            batch(build.command, CARGO_ENV),
+            root / build.dir,
+            None,
+            target,
+        )
         print(
             f"cloud-pack: {build.product} built in {time.monotonic() - started:.0f} s",
             flush=True,
