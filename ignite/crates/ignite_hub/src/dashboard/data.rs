@@ -270,7 +270,8 @@ pub fn home_data(conn: &Connection) -> Result<(Vec<HomeCard>, Forecasts), ReadEr
                 CASE WHEN status = 'in_progress' THEN
                   (SELECT s.model FROM transcript_sessions s
                    WHERE s.session = COALESCE(tickets.session, tickets.assignee)) END,
-                status = 'in_progress' AND substr(machine, 1, {cloud_length}) = '{CLOUD_MACHINE_PREFIX}',
+                COALESCE(status = 'in_progress'
+                  AND substr(machine, 1, {cloud_length}) = '{CLOUD_MACHINE_PREFIX}', 0),
                 {SOURCE_FIELDS}
          FROM tickets
          WHERE status != 'closed'
