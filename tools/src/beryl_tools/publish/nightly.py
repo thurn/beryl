@@ -1,0 +1,439 @@
+"""`by publish nightly`: publishes the newest `master` to this machine's platform's canary channel.
+
+The steps, in the order the release contract requires:
+
+1. Take the newest `master` after a `git fetch` (or `--commit`), and stop with exit 0 when the
+   canary channel of this platform has already published it.
+2. Run `ignite candidate <commit>`, which runs every regression check at the commit, and stop with
+   exit 2 unless it passes. Nothing is built for a commit that did not pass.
+3. Reserve the next canary serial for this platform with a conditional write to
+   `channel/state.json`, before anything is built. A reserved serial that is never published is
+   harmless; a serial is never used for two manifests.
+4. Check the commit out, detached, in a worktree under `$BERYL_CACHE/publish/<platform>/tree`,
+   which is reused between nights so that its build folder stays warm, and run the release build.
+5. Read `interface` and `save_format` from the built library, write the manifest and sign it,
+   then pack the installer, which carries that signed manifest as its seed's.
+6. Upload every version file to `files/<sha256>`, the installer to
+   `installers/<platform>/<sha12>/<name>` and the debug files to Sentry, store the version body
+   under `versions/<platform>/<sha>.json`, and write the canary manifest last. A failure before
+   that last write leaves no published version, because no reader looks at the other keys until
+   a manifest names them.
+7. Send the build's size report to Ignite's hub. A failure to send is only printed.
+
+`--dry-run` does steps 1 to 5 against an empty `MemoryStore` with a key generated for the run,
+needs no secrets file, reserves no serial and uploads nothing. It reads the stored candidate
+verdict with `ignite candidate status` instead of running the checks, and prints that verdict,
+each version file with its sha-256 and size, and the manifest it would sign.
+
+Each step is also written, without any secret, to a log under `$BERYL_CACHE/publish/log/`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from .. import audio, card_store, paths, secrets, system
+from ..client import release_build
+from . import manifest, minisign, symbols as symbols_module
+from .manifest import FileEntry
+from .promote import CANARY, format_time, system_clock
+from .state import ChannelState
+from .store import MUST_NOT_EXIST, MemoryStore, Store
+from .versions import Signer, version_key, write_version
+
+# What `files/` and an installer folder hold never changes, so a client may cache it for a year.
+IMMUTABLE: str = "public, max-age=31536000, immutable"
+SIZE_REPORT_FOR_HUB: str = "size-report-hub.json"
+
+# Runs a command in a folder and returns its result, never raising for a non-zero exit.
+Runner = Callable[[list[str], Path], "subprocess.CompletedProcess[str]"]
+# Runs the release build of a commit from a checkout into a folder and returns the size report.
+Builder = Callable[[str, Path, Path], dict[str, dict[str, int]]]
+# `(interface, save_format)` of the library at a path.
+Facts = Callable[[str], tuple[tuple[int, int], int]]
+# Packs the installer of a commit from the release build's folder, with the signed manifest as
+# its seed's, and returns the installer file: `pack(commit, built, manifest_bytes, signature)`.
+Packer = Callable[[str, Path, bytes, bytes], Path]
+# Uploads a commit's debug files; False when Sentry is not set up on this machine.
+SymbolsUpload = Callable[[str, list[Path], secrets.Secrets], bool]
+
+# The installer packer of each platform. The packer of a platform is added here when it lands.
+PACKERS: dict[str, Packer] = {}
+
+
+class Stop(Exception):
+    """The nightly cannot go on; nothing was published. The message says why."""
+
+
+def this_platform(os_name: str = sys.platform) -> str | None:
+    """The release platform this machine builds, or None for one that ships no release."""
+    return {"darwin": "macos-arm64", "win32": "windows-x64"}.get(os_name)
+
+
+def run_command(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+    try:
+        return subprocess.run(
+            command, cwd=cwd, check=False, capture_output=True, text=True
+        )
+    except FileNotFoundError:
+        return subprocess.CompletedProcess(command, 127, "", f"{command[0]}: not found")
+
+
+def default_build(commit: str, tree: Path, out_dir: Path) -> dict[str, dict[str, int]]:
+    """The release build of the checkout `tree`, with its target folder beside the tree so that
+    cleaning the tree keeps it."""
+    data = [
+        (
+            tree / card_store.STORE.relative_to(paths.REPO),
+            f"data/{card_store.STORE.name}",
+        ),
+        (tree / audio.OUTPUT.relative_to(paths.REPO), "data/audio"),
+    ]
+    return release_build.build_release_artifacts(
+        commit,
+        out_dir,
+        root=tree,
+        workspace=tree / "client",
+        target_dir=tree.parent / "target",
+        data_files=data,
+    )
+
+
+def default_symbols(commit: str, found: list[Path], have: secrets.Secrets) -> bool:
+    return symbols_module.upload_symbols(commit, found, have)
+
+
+@dataclass
+class Nightly:
+    """Everything the nightly reaches outside itself, so that a test can replace each part."""
+
+    platform: str
+    cache: Path
+    runner: Runner = run_command
+    build: Builder = default_build
+    facts: Facts = manifest.read_library_facts
+    packers: Mapping[str, Packer] = field(default_factory=lambda: PACKERS)
+    upload_symbols: SymbolsUpload = default_symbols
+    clock: Callable[[], datetime] = system_clock
+    repo: Path = paths.REPO
+    out: Callable[[str], None] = print
+    log_lines: list[str] = field(default_factory=list)
+
+    @property
+    def root(self) -> Path:
+        return self.cache / "publish" / self.platform
+
+    def step(self, line: str) -> None:
+        """Prints one step and appends it to the publish log. Never pass a secret."""
+        self.out(line)
+        log = (
+            self.cache
+            / "publish"
+            / "log"
+            / f"{self.clock():%Y-%m-%d}-{self.platform}.log"
+        )
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open("a", encoding="utf-8") as handle:
+            handle.write(f"{format_time(self.clock())} {line}\n")
+
+    def git(self, *args: str, cwd: Path | None = None) -> str:
+        result = self.runner(["git", *args], cwd or self.repo)
+        if result.returncode != 0:
+            raise Stop(f"git {' '.join(args)} failed: {result.stderr.strip()}")
+        return result.stdout.strip()
+
+
+def resolve_commit(n: Nightly, commit: str | None) -> str:
+    """The full hash of `commit`, or of the remote's newest `master` after fetching it."""
+    if commit is None:
+        n.git("fetch", "origin", "master")
+        commit = "origin/master"
+    return n.git("rev-parse", "--verify", f"{commit}^{{commit}}")
+
+
+def already_published(
+    store: Store, state: dict[str, Any], platform: str, sha: str
+) -> bool:
+    history = state["history"].get(CANARY, {}).get(platform, [])
+    return any(e["sha"] == sha for e in history) or store.exists(
+        version_key(platform, sha)
+    )
+
+
+def run_candidate(n: Nightly, sha: str) -> bool:
+    """Runs every regression check at `sha` through Ignite and prints the verdict. True when it
+    passed. Raises `Stop` when this Ignite has no `candidate` verb."""
+    result = n.runner(["ignite", "candidate", sha], n.repo)
+    output = (result.stdout + result.stderr).strip()
+    if result.returncode != 0 and (
+        "unrecognized subcommand" in output or result.returncode == 127
+    ):
+        raise Stop(f"this Ignite cannot run a release candidate: {output[-300:]}")
+    if output:
+        n.out(output)
+    return result.returncode == 0
+
+
+def stored_verdict(n: Nightly, sha: str) -> None:
+    """Prints the stored candidate verdict of `sha`, without running anything."""
+    result = n.runner(["ignite", "candidate", "status", sha], n.repo)
+    output = (result.stdout + result.stderr).strip()
+    n.out(output or f"no stored candidate verdict for {sha[:12]}")
+    n.step(
+        f"candidate verdict read (exit {result.returncode}"
+        f"{'' if result.returncode == 0 else ': not passed or not stored'})"
+    )
+
+
+def prepare_tree(n: Nightly, sha: str) -> Path:
+    """A clean detached checkout of `sha` at the platform's reused tree."""
+    tree = n.root / "tree"
+    if (tree / ".git").exists():
+        n.git("checkout", "--detach", "--force", sha, cwd=tree)
+        n.git("clean", "-ffdx", cwd=tree)
+    else:
+        if tree.exists():
+            shutil.rmtree(tree)
+        tree.parent.mkdir(parents=True, exist_ok=True)
+        n.git("worktree", "prune")
+        n.git("worktree", "add", "--detach", str(tree), sha)
+    return tree
+
+
+def _debug(path: Path, built: Path) -> bool:
+    parts = path.relative_to(built).parts
+    return path.suffix == ".pdb" or any(p.endswith(".dSYM") for p in parts)
+
+
+def host_names() -> set[str]:
+    """The executables the release build makes. The host is installed once and is not part of a
+    version, so none of these is a version file."""
+    return {system.exe(Path(b.path)).name for b in release_build.BUILDS if b.binary}
+
+
+def version_files(built: Path) -> list[Path]:
+    """Every file of the version in the release build's folder: not a debug file, not the size
+    report and not the host executable."""
+    hosts = host_names()
+    return sorted(
+        p
+        for p in built.rglob("*")
+        if p.is_file()
+        and not _debug(p, built)
+        and p.relative_to(built).as_posix() not in hosts
+        and p.name not in (release_build.SIZE_REPORT, SIZE_REPORT_FOR_HUB)
+    )
+
+
+def debug_paths(built: Path) -> list[Path]:
+    """The `.dSYM` folders and `.pdb` files of the release build, outermost only."""
+    found = sorted(p for p in built.rglob("*") if p.name.endswith((".dSYM", ".pdb")))
+    return [p for p in found if not any(q != p and q in p.parents for q in found)]
+
+
+def entries(built: Path, files: list[Path]) -> list[FileEntry]:
+    out = []
+    for path in files:
+        data = path.read_bytes()
+        out.append(
+            FileEntry(
+                path.relative_to(built).as_posix(),
+                hashlib.sha256(data).hexdigest(),
+                len(data),
+            )
+        )
+    return out
+
+
+def reserve(state: ChannelState, platform: str, dry_run: bool) -> tuple[int, list[str]]:
+    """The canary serial for this publish and the `bad` list as it stands, read in one
+    compare-and-swap. A dry run reads the next serial without reserving it."""
+    if dry_run:
+        s = state.read()
+        return s["serials"].get(CANARY, {}).get(platform, 0) + 1, list(s["bad"])
+    got: dict[str, Any] = {}
+
+    def change(s: dict[str, Any]) -> None:
+        serials = s["serials"].setdefault(CANARY, {})
+        serials[platform] = serials.get(platform, 0) + 1
+        got.update(serial=serials[platform], bad=list(s["bad"]))
+
+    state.update(change)
+    return got["serial"], got["bad"]
+
+
+def put_absent(store: Store, key: str, data: bytes) -> bool:
+    """Uploads `data` to a content-addressed key unless it is there. True when uploaded."""
+    if store.exists(key):
+        return False
+    store.put(key, data, "application/octet-stream", IMMUTABLE, if_match=MUST_NOT_EXIST)
+    return True
+
+
+def hub_size_report(report: dict[str, dict[str, int]]) -> dict[str, Any]:
+    """The release build's size report in the shape `ignite candidate size` reads."""
+    return {
+        "files": [
+            {"path": path, "raw": sizes["raw"], "compressed": sizes["gzip"]}
+            for path, sizes in sorted(report.items())
+        ]
+    }
+
+
+def post_size(
+    n: Nightly, sha: str, built: Path, report: dict[str, dict[str, int]]
+) -> None:
+    path = built / SIZE_REPORT_FOR_HUB
+    path.write_text(json.dumps(hub_size_report(report), indent=2) + "\n")
+    command = ["ignite", "candidate", "size", sha, "--platform", n.platform, str(path)]
+    result = n.runner(command, n.repo)
+    if result.returncode == 0:
+        n.step("size report sent")
+    else:
+        n.step(f"size report not sent (exit {result.returncode}); going on")
+
+
+def publish(
+    n: Nightly,
+    store: Store,
+    signer: Signer,
+    have: secrets.Secrets,
+    commit: str | None,
+    dry_run: bool,
+) -> int:
+    """Runs the nightly against `store`. Returns the exit status; raises `Stop`."""
+    platform = n.platform
+    state = ChannelState(store)
+    sha = resolve_commit(n, commit)
+    n.step(f"{platform}: commit {sha}")
+    if already_published(store, state.read(), platform, sha):
+        n.step(f"{sha[:12]} already published to {CANARY} on {platform}")
+        return 0
+    if dry_run:
+        stored_verdict(n, sha)
+    elif not run_candidate(n, sha):
+        n.step(f"candidate did not pass at {sha[:12]}; nothing built")
+        return 2
+    else:
+        n.step("candidate passed")
+    serial, bad = reserve(state, platform, dry_run)
+    n.step(f"serial {serial} {'would be used' if dry_run else 'reserved'}")
+    tree = prepare_tree(n, sha)
+    built = n.root / "out" / sha[:12]
+    if built.exists():
+        shutil.rmtree(built)
+    report = n.build(sha, tree, built)
+    n.step(f"built {len(report)} files into {built}")
+    library = built / manifest.LIBRARY_NAMES[platform]
+    if not library.exists():
+        raise Stop(f"the release build has no {library.name}")
+    interface, save_format = n.facts(str(library))
+    files = version_files(built)
+    listed = entries(built, files)
+    now = n.clock()
+    m = manifest.build(
+        serial=serial,
+        sha=sha,
+        built_at=format_time(now),
+        platform=platform,
+        interface=interface,
+        save_format=save_format,
+        files=listed,
+        bad=bad,
+    )
+    body = manifest.to_bytes(m)
+    signature = signer.sign(body, f"{platform}.json", now)
+    n.step(f"manifest written and signed: {len(listed)} files, serial {serial}")
+    packer = n.packers.get(platform)
+    installer: Path | None = None
+    if packer is not None:
+        installer = packer(sha, built, body, signature)
+        n.step(f"packed {installer.name}")
+    elif dry_run:
+        n.step(f"no installer packer for {platform} yet; a publish would stop here")
+    else:
+        raise Stop(f"no installer packer for {platform}")
+    if dry_run:
+        n.out("files:")
+        for e in listed:
+            n.out(f"  {e.sha256}  {e.size:>12}  {e.path}")
+        n.out("manifest:")
+        n.out(body.decode().rstrip())
+        n.step("dry run: nothing uploaded")
+        return 0
+    assert installer is not None
+    by_path = {f.relative_to(built).as_posix(): f for f in files}
+    uploaded = sum(
+        put_absent(store, f"files/{e.sha256}", by_path[e.path].read_bytes())
+        for e in listed
+    )
+    n.step(f"uploaded {uploaded} of {len(listed)} files (the rest were there)")
+    key = f"installers/{platform}/{sha[:12]}/{installer.name}"
+    put_absent(store, key, installer.read_bytes())
+    n.step(f"installer at {key}")
+    if not have.missing(symbols_module.KEYS):
+        n.upload_symbols(sha, debug_paths(built), have)
+        n.step("symbols uploaded")
+    else:
+        n.step("symbols skipped: Sentry is not configured")
+    write_version(store, signer, m, now)
+    manifest.publish_to_channel(store, state, CANARY, platform, body, signature)
+    n.step(f"published {sha[:12]} to {CANARY} on {platform} as serial {serial}")
+    post_size(n, sha, built, report)
+    return 0
+
+
+def command(args: argparse.Namespace, n: Nightly | None = None) -> int:
+    """`by publish nightly`. Not configured exits 0, a candidate that did not pass exits 2 and
+    any other stop exits 1."""
+    platform = this_platform()
+    if n is None:
+        if platform is None:
+            print(f"publish nightly: {sys.platform} has no release platform")
+            return 1
+        n = Nightly(platform, paths.cache_root())
+    signer: Signer
+    if args.dry_run:
+        store: Store = MemoryStore()
+        signer = Signer(minisign.generate())
+        have = secrets.fake({})
+    else:
+        from .cli import open_store
+
+        try:
+            have = secrets.load()
+            have.require("manifest_key_path")
+            opened = open_store(have)
+            if opened is None:
+                return 1
+            store = opened
+            key = Path(have.get("manifest_key_path"))
+            signer = Signer(minisign.parse_secret_key(key.read_text()))
+        except secrets.NotConfigured as e:
+            print(e)
+            return 0
+        except secrets.SecretsError as e:
+            print(f"publish nightly: {e}", file=sys.stderr)
+            return 1
+    n.root.mkdir(parents=True, exist_ok=True)
+    try:
+        with system.file_lock(n.root / "nightly.lock"):
+            return publish(n, store, signer, have, args.commit, args.dry_run)
+    except (
+        Stop,
+        release_build.Refused,
+        manifest.ManifestError,
+        symbols_module.SymbolsError,
+    ) as e:
+        n.step(f"stopped: {e}")
+        return 1

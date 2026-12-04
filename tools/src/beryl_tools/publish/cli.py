@@ -1,4 +1,4 @@
-"""`by publish`: the subcommands. `nightly` is not implemented yet."""
+"""`by publish`: the subcommands."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from typing import Callable
 from .. import secrets
 from . import (
     minisign,
+    nightly,
     promote,
     retention as retention_module,
     sentry,
@@ -297,6 +298,7 @@ def not_implemented(args: argparse.Namespace) -> int:
 
 
 COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
+    "nightly": nightly.command,
     "promote": promote_command,
     "hold": hold,
     "unhold": unhold,
@@ -317,7 +319,10 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
         (
             "nightly",
             "publish the newest master to canary",
-            [("--dry-run", {"action": "store_true"})],
+            [
+                ("--dry-run", {"action": "store_true"}),
+                ("--commit", {"metavar": "SHA"}),
+            ],
         ),
         (
             "promote",

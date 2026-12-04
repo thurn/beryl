@@ -208,6 +208,7 @@ def build_release_artifacts(
     environ: Mapping[str, str] | None = None,
     builds: tuple[Build, ...] | None = None,
     root: Path | None = None,
+    workspace: Path | None = None,
     target_dir: Path | None = None,
     data_files: list[tuple[Path, str]] | None = None,
     allowlist: Path = IMAGE_ALLOWLIST,
@@ -215,11 +216,14 @@ def build_release_artifacts(
     """Builds the release of `commit` into `out_dir` and returns the size report, also written to
     `out_dir/size-report.json`. Raises `Refused` for a dirty tree, a `HEAD` other than `commit`
     (checked before and after the build), a failed build or an image off the allowlist.
+    `root` is the checkout and `workspace` its client workspace, where cargo runs; both default
+    to this checkout's.
     """
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise Refused(f"{commit!r} is not a full commit hash")
     root = root or repo_paths.REPO
-    target_dir = target_dir or paths.WORKSPACE / "target"
+    workspace = workspace or paths.WORKSPACE
+    target_dir = target_dir or workspace / "target"
     builds = BUILDS if builds is None else builds
     check_clean(commit, run, root, "before the build")
     env = release_environment(os.environ if environ is None else environ, commit)
@@ -227,7 +231,7 @@ def build_release_artifacts(
     for build in builds:
         command = ["cargo", *build.arguments(target_dir), *size_options()]
         with system.file_lock(paths.build_lock()):
-            result = run(command, env, paths.WORKSPACE)
+            result = run(command, env, workspace)
         if result.returncode != 0:
             raise Refused(f"{' '.join(command)} failed:\n{result.stderr.strip()}")
         artifacts.append(build.artifact(target_dir))

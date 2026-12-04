@@ -1,0 +1,232 @@
+"""Tests for `publish nightly`: the order of its steps, what stops it, and the dry run. Git,
+Ignite, the release build, the packer and the store are fakes."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+
+from beryl_tools import secrets
+from beryl_tools.publish import manifest, minisign, nightly
+from beryl_tools.publish.state import ChannelState
+from beryl_tools.publish.store import MemoryStore
+from beryl_tools.publish.versions import Signer
+
+MAC = "macos-arm64"
+SHA = "c" * 40
+SHA_2 = "d" * 40
+NOW = datetime(2026, 12, 3, 2, 0, tzinfo=timezone.utc)
+KEY = minisign.SecretKey(b"\x01" * 8, b"\x02" * 32)
+
+
+class FakeRunner:
+    """Answers git and Ignite. `head` is what `origin/master` resolves to."""
+
+    def __init__(self, head: str = SHA, candidate: int = 0, status: int = 0) -> None:
+        self.head = head
+        self.candidate = candidate
+        self.status = status
+        self.commands: list[list[str]] = []
+
+    def __call__(
+        self, command: list[str], cwd: Path
+    ) -> subprocess.CompletedProcess[str]:
+        self.commands.append(command)
+        code, out = 0, ""
+        if command[:2] == ["git", "rev-parse"]:
+            ref = command[-1].removesuffix("^{commit}")
+            out = self.head if ref == "origin/master" else ref
+        elif command[:3] == ["ignite", "candidate", "status"]:
+            code = self.status
+            out = "macos  passed" if self.status == 0 else "no verdict stored"
+        elif command[:3] == ["ignite", "candidate", "size"]:
+            code = 1
+        elif command[:2] == ["ignite", "candidate"]:
+            code = self.candidate
+            out = "verdict: passed" if code == 0 else "verdict: failed engine-tests"
+        return subprocess.CompletedProcess(command, code, out, "")
+
+    def ran(self, *prefix: str) -> bool:
+        return any(c[: len(prefix)] == list(prefix) for c in self.commands)
+
+
+class FakeBuild:
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def __call__(self, commit: str, tree: Path, out: Path) -> dict[str, dict[str, int]]:
+        self.calls.append(commit)
+        files = {
+            "libberyl_game.dylib": b"library " + commit.encode(),
+            "data/card-store.tsv": b"cards",
+            "data/audio/a.m4a": b"audio a",
+            "data/audio/b.m4a": b"audio b",
+            "beryl": b"host",
+            "libberyl_game.dylib.dSYM/Contents/dwarf": b"dwarf",
+        }
+        for name, data in files.items():
+            (out / name).parent.mkdir(parents=True, exist_ok=True)
+            (out / name).write_bytes(data)
+        return {name: {"raw": len(d), "gzip": len(d)} for name, d in files.items()}
+
+
+def fake_pack(commit: str, built: Path, body: bytes, signature: bytes) -> Path:
+    installer = built.parent / f"Beryl-{commit[:12]}.dmg"
+    installer.write_bytes(b"dmg" + body + signature)
+    return installer
+
+
+class RecordingStore(MemoryStore):
+    """Records each written key in order, and fails the `fail_at`th upload under `files/`."""
+
+    def __init__(self, fail_at: int | None = None) -> None:
+        super().__init__()
+        self.writes: list[str] = []
+        self.fail_at = fail_at
+        self.file_puts = 0
+
+    def put(self, key: str, data: bytes, content_type: str, cache_control: str, if_match: str | None = None) -> str:  # fmt: skip
+        if key.startswith("files/"):
+            self.file_puts += 1
+            if self.file_puts == self.fail_at:
+                raise OSError("connection reset")
+        self.writes.append(key)
+        return super().put(key, data, content_type, cache_control, if_match)
+
+
+def make(
+    tmp_path: Path, runner: FakeRunner
+) -> tuple[nightly.Nightly, FakeBuild, list[str]]:
+    build = FakeBuild()
+    out: list[str] = []
+    n = nightly.Nightly(
+        MAC,
+        tmp_path / "cache",
+        runner=runner,
+        build=build,
+        facts=lambda path: ((3, 1), 16),
+        packers={MAC: fake_pack},
+        clock=lambda: NOW,
+        repo=tmp_path,
+        out=out.append,
+    )
+    return n, build, out
+
+
+def run(n: nightly.Nightly, store: MemoryStore, commit: str | None = None) -> int:
+    return nightly.publish(n, store, Signer(KEY), secrets.fake({}), commit, False)
+
+
+def test_publish_uploads_files_then_writes_the_canary_manifest_last(
+    tmp_path: Path,
+) -> None:
+    runner = FakeRunner()
+    n, build, _ = make(tmp_path, runner)
+    store = RecordingStore()
+    assert run(n, store) == 0
+    channel = manifest.channel_key("canary", MAC)
+    others = [k for k in store.writes if not k.startswith("channel/")]
+    assert store.writes.index(channel) > max(store.writes.index(k) for k in others)
+    m = manifest.parse(store.get(channel)[0])  # type: ignore[index]
+    assert (m.sha, m.serial, m.interface, m.save_format) == (SHA, 1, (3, 1), 16)
+    # The host executable, the debug files and the size report are not version files.
+    assert [f.path for f in m.files] == [
+        "data/audio/a.m4a",
+        "data/audio/b.m4a",
+        "data/card-store.tsv",
+        "libberyl_game.dylib",
+    ]
+    for f in m.files:
+        assert store.exists(f"files/{f.sha256}")
+    assert store.list(f"installers/{MAC}/{SHA[:12]}/") == [
+        f"installers/{MAC}/{SHA[:12]}/Beryl-{SHA[:12]}.dmg"
+    ]
+    assert store.exists(f"versions/{MAC}/{SHA}.json")
+    minisign.verify(KEY.public(), store.get(channel)[0], store.get(channel + ".sig")[0])  # type: ignore[index]
+    history = ChannelState(store).read()["history"]["canary"][MAC]
+    assert [e["sha"] for e in history] == [SHA]
+    assert runner.ran("ignite", "candidate", "size", SHA)
+    log = next((tmp_path / "cache" / "publish" / "log").iterdir()).read_text()
+    assert "published" in log
+
+
+def test_already_published_commit_stops_before_the_candidate(tmp_path: Path) -> None:
+    runner = FakeRunner()
+    n, build, out = make(tmp_path, runner)
+    store = MemoryStore()
+    assert run(n, store) == 0
+    runner.commands.clear()
+    build.calls.clear()
+    assert run(n, store) == 0
+    assert any("already published" in line for line in out)
+    assert not runner.ran("ignite")
+    assert build.calls == []
+    assert ChannelState(store).read()["serials"]["canary"][MAC] == 1
+
+
+def test_failed_candidate_builds_nothing(tmp_path: Path) -> None:
+    runner = FakeRunner(candidate=1)
+    n, build, out = make(tmp_path, runner)
+    store = MemoryStore()
+    assert run(n, store) == 2
+    assert build.calls == []
+    assert "verdict: failed engine-tests" in out
+    assert store.list("") == []
+
+
+def test_failure_at_the_third_file_leaves_no_canary_manifest(tmp_path: Path) -> None:
+    n, _, _ = make(tmp_path, FakeRunner())
+    store = RecordingStore(fail_at=3)
+    with pytest.raises(OSError):
+        run(n, store)
+    assert store.list("channel/canary/") == []
+    assert store.list("versions/") == []
+    assert ChannelState(store).read()["history"] == {}
+
+
+def test_serial_rises_on_a_second_publish(tmp_path: Path) -> None:
+    runner = FakeRunner()
+    n, _, _ = make(tmp_path, runner)
+    store = MemoryStore()
+    assert run(n, store) == 0
+    runner.head = SHA_2
+    assert run(n, store) == 0
+    m = manifest.parse(store.get(manifest.channel_key("canary", MAC))[0])  # type: ignore[index]
+    assert (m.sha, m.serial) == (SHA_2, 2)
+
+
+def test_missing_packer_stops_before_any_upload(tmp_path: Path) -> None:
+    n, _, _ = make(tmp_path, FakeRunner())
+    n.packers = {}
+    store = RecordingStore()
+    with pytest.raises(nightly.Stop, match=MAC):
+        run(n, store)
+    assert [k for k in store.writes if k != "channel/state.json"] == []
+
+
+@pytest.mark.parametrize("status", [0, 2])
+def test_dry_run_uploads_nothing_and_prints_verdict_files_and_manifest(
+    tmp_path: Path, status: int
+) -> None:
+    runner = FakeRunner(status=status)
+    n, build, out = make(tmp_path, runner)
+    args = argparse.Namespace(dry_run=True, commit=SHA)
+    assert nightly.command(args, n) == 0
+    text = "\n".join(out)
+    assert ("macos  passed" if status == 0 else "no verdict stored") in text
+    assert not runner.ran("ignite", "candidate", SHA)
+    assert not runner.ran("ignite", "candidate", "size")
+    library = b"library " + SHA.encode()
+    assert (
+        f"{hashlib.sha256(library).hexdigest()}  {len(library):>12}  libberyl_game.dylib"
+        in text
+    )
+    printed = text.split("manifest:\n", 1)[1]
+    assert json.loads(printed[: printed.rindex("}") + 1])["sha"] == SHA
+    assert build.calls == [SHA]
