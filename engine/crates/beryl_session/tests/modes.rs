@@ -554,9 +554,14 @@ fn flashback_with_sacrifice_cost_captions_and_prompts() {
             .collect();
         assert_eq!(buttons, vec!["Cancel", "Submit 0"]);
     }
+}
 
-    // Cabal Therapy flashed back from the graveyard asks "Sacrifice a creature." with Cancel
-    // and Submit 0 after its target is chosen.
+/// Cabal Therapy flashed back from the graveyard asks "Sacrifice a creature." with Cancel and
+/// Submit 0 after its target is chosen.
+#[test]
+fn flashback_therapy_asks_for_a_sacrifice_after_its_target() {
+    use beryl_cards::names::{CABAL_THERAPY, GRIZZLY_BEARS};
+
     const THERAPY_FLASHBACK: Scenario = Scenario::new("therapy flashback")
         .at(3, P0, TurnStep::PrecombatMain)
         .permanents(
