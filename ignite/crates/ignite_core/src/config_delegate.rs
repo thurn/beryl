@@ -303,8 +303,7 @@ mod tests {
     /// value its arguments' checks refuse) fails here and not in a cloud session.
     #[test]
     fn the_declared_video_delegate_allows_every_verb_the_arena_skill_uses() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../ignite.toml");
-        let text = std::fs::read_to_string(&path).unwrap();
+        let text = crate::test_files::read_to_string("ignite.toml").unwrap();
         let config = crate::config::Config::parse("ignite.toml", &text).unwrap();
         let delegate = config
             .pool
