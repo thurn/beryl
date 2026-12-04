@@ -6033,14 +6033,13 @@ regression check family required when it matches a path in the family's
 product inputs and paths discovered while running checks are resolved by the
 landing gate. A regression ticket requires the families of its recorded failing
 checks. A ticket's explicit `needs_os` still constrains dispatch independently
-and limits path-based requirements to families that run on that system. A
-ticket with no `needs_os` that is pinned to a machine (`machine:<name>`) is
-limited the same way by the pinned machine's system, and tip verification runs
-the other families after it lands. Until 2026-12-04 such a ticket required them
-too, so cygnus, the Linux machine, sat idle for hours while three tickets pinned
-to it waited: each named the frame calibration or the desktop app's launcher,
-inputs of families that run only on macOS and Windows, and no machine could take
-them.
+and limits path-based requirements to families that run on that system. A ticket
+with no `needs_os` that is pinned to a machine (`machine:<name>`) is limited the
+same way by the pinned machine's system, and tip verification runs the other
+families after it lands. Until 2026-12-04 such a ticket required them too, so
+cygnus, the Linux machine, sat idle for hours while three tickets pinned to it
+waited: each named the frame calibration or the desktop app's launcher, inputs
+of families that run only on macOS and Windows, and no machine could take them.
 
 For each required family, the machine must support one of its declared platforms
 and include the family in its latest reported list. An empty list means every
