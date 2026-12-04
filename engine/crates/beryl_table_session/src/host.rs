@@ -2,10 +2,9 @@
 
 use std::io::{self, Write};
 use std::sync::{
-    Arc,
+    Arc, Mutex, PoisonError,
     mpsc::{Receiver, RecvTimeoutError},
 };
-use std::thread;
 use std::time::Duration;
 
 use beryl_link::host::{self, Host, Hosted, Sender, TableQueue};
@@ -16,6 +15,7 @@ use beryl_protocol::ipc::{LobbyUpdate, TableRequest};
 use beryl_protocol::protocol::{LinkState, TableAction};
 use beryl_protocol::{GameUpdate, SessionId, WIRE_HASH};
 use beryl_table::{Action, Entry, Refusal, Seat, Table};
+use beryl_threads::{Handle, spawn_named};
 use serde_json::Value;
 
 use crate::lobby;
@@ -29,7 +29,7 @@ const LOCAL: Seat = Seat(0);
 const GUEST: Seat = Seat(1);
 const ACCEPT_POLL: Duration = Duration::from_millis(100);
 
-pub(super) struct HostSession(Arc<TableQueue<HostedTable>>);
+pub(super) struct HostSession(Arc<TableQueue<HostedTable>>, Mutex<Option<Handle<()>>>);
 
 impl HostSession {
     pub(super) fn new(
@@ -46,17 +46,20 @@ impl HostSession {
         } else {
             LinkState::Alone
         };
-        Ok(Self(Arc::new(TableQueue::new(HostedTable {
-            session,
-            table,
-            save,
-            emit,
-            emit_event,
-            link,
-            sender: None,
-            stopped: false,
-            show_script: true,
-        }))))
+        Ok(Self(
+            Arc::new(TableQueue::new(HostedTable {
+                session,
+                table,
+                save,
+                emit,
+                emit_event,
+                link,
+                sender: None,
+                stopped: false,
+                show_script: true,
+            })),
+            Mutex::new(None),
+        ))
     }
 
     /// Accept links in order so the handshake retains one guest reservation.
@@ -72,7 +75,7 @@ impl HostSession {
             }
             host
         };
-        thread::spawn(move || {
+        let worker = spawn_named("beryl-table-host", move || {
             loop {
                 if hosted.lock().stopped {
                     break;
@@ -89,6 +92,7 @@ impl HostSession {
                 }
             }
         });
+        *self.1.lock().unwrap_or_else(PoisonError::into_inner) = Some(worker);
     }
 
     pub(super) fn is_table(&self, id: &str) -> bool {
@@ -172,6 +176,14 @@ impl Drop for HostSession {
         // the explicit Leave command sends a deliberate departure.
         if let Some(sender) = self.stop() {
             sender.disconnect();
+        }
+        if let Some(worker) = self
+            .1
+            .get_mut()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+        {
+            let _ = worker.join();
         }
     }
 }

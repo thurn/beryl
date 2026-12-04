@@ -5,7 +5,6 @@ use std::sync::{
     Arc, Mutex, MutexGuard, PoisonError,
     mpsc::{Receiver, Sender, channel},
 };
-use std::thread;
 
 use beryl_link::LinkError;
 use beryl_link::guest::{Event, Guest};
@@ -14,12 +13,13 @@ use beryl_protocol::ipc::{LobbyUpdate, TableRequest};
 use beryl_protocol::protocol::LinkState;
 use beryl_protocol::{GameUpdate, SessionId};
 use beryl_table::Refusal;
+use beryl_threads::{Handle, spawn_named};
 use serde_json::Value;
 
 use crate::refusal::from_wire;
 use crate::sessions::{Emit, EmitEvent, TableEvent};
 
-pub(super) struct GuestSession(Arc<Shared>);
+pub(super) struct GuestSession(Arc<Shared>, Mutex<Option<Handle<()>>>);
 
 struct Shared {
     session: SessionId,
@@ -39,24 +39,27 @@ struct State {
 
 impl GuestSession {
     pub(super) fn new(session: SessionId, guest: Guest, emit: Emit, emit_event: EmitEvent) -> Self {
-        Self(Arc::new(Shared {
-            session,
-            emit,
-            emit_event,
-            state: Mutex::new(State {
-                guest: Some(guest),
-                current: None,
-                lobby: None,
-                link: None,
-                connection: 0,
-                pending: HashMap::new(),
+        Self(
+            Arc::new(Shared {
+                session,
+                emit,
+                emit_event,
+                state: Mutex::new(State {
+                    guest: Some(guest),
+                    current: None,
+                    lobby: None,
+                    link: None,
+                    connection: 0,
+                    pending: HashMap::new(),
+                }),
             }),
-        }))
+            Mutex::new(None),
+        )
     }
 
     pub(super) fn listen(&self, first: Option<Event>, events: Receiver<Event>) {
         let shared = Arc::clone(&self.0);
-        thread::spawn(move || {
+        let worker = spawn_named("beryl-table-guest", move || {
             let mut error = None;
             for event in first.into_iter().chain(events) {
                 let mut state = shared.lock();
@@ -112,6 +115,7 @@ impl GuestSession {
             };
             drop(guest);
         });
+        *self.1.lock().unwrap_or_else(PoisonError::into_inner) = Some(worker);
     }
 
     pub(super) fn lobby(&self) -> Option<LobbyUpdate> {
@@ -149,6 +153,14 @@ impl Drop for GuestSession {
     fn drop(&mut self) {
         if let Some(guest) = self.stop() {
             guest.disconnect();
+        }
+        if let Some(worker) = self
+            .1
+            .get_mut()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+        {
+            let _ = worker.join();
         }
     }
 }

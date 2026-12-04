@@ -8,7 +8,7 @@ use iroh::{
 use tokio::sync::{Mutex, watch};
 
 use crate::{
-    ALPN, CONNECT_TIMEOUT, Identity, RelayChoice, RemoteInvite, bind, io_error, runtime, wait,
+    ALPN, CONNECT_TIMEOUT, Identity, OwnedRuntime, RelayChoice, RemoteInvite, bind, io_error, wait,
 };
 
 // QUIC only makes a newly opened stream visible when its first bytes are sent.
@@ -18,9 +18,13 @@ const DRAIN_TIMEOUT: Duration = Duration::from_secs(15);
 pub struct IrohLink {
     receive: RecvStream,
     shared: Arc<Shared>,
+    runtime: Arc<OwnedRuntime>,
 }
 
-struct Sender(Arc<Shared>);
+struct Sender {
+    shared: Arc<Shared>,
+    runtime: Arc<OwnedRuntime>,
+}
 
 struct Shared {
     connection: Connection,
@@ -43,7 +47,9 @@ impl IrohLink {
                 "The invite does not match the relay setting.".into(),
             ));
         }
-        wait(async move {
+        let runtime = OwnedRuntime::acquire()?;
+        let link_runtime = Arc::clone(&runtime);
+        wait(&runtime, async move {
             let endpoint = bind(identity, relay, 0).await?;
             tokio::time::timeout(CONNECT_TIMEOUT, async {
                 let connection = endpoint
@@ -52,7 +58,7 @@ impl IrohLink {
                     .map_err(io_error)?;
                 let (mut send, receive) = connection.open_bi().await.map_err(io_error)?;
                 send.write_all(&STREAM_MARKER).await.map_err(io_error)?;
-                Ok(Self::new(endpoint, connection, send, receive))
+                Ok(Self::new(link_runtime, endpoint, connection, send, receive))
             })
             .await
             .map_err(|_| LinkError::Io("The Beryl host did not answer.".into()))?
@@ -60,6 +66,7 @@ impl IrohLink {
     }
 
     pub(crate) async fn accept_stream(
+        runtime: Arc<OwnedRuntime>,
         endpoint: Endpoint,
         connection: Connection,
         send: SendStream,
@@ -72,10 +79,11 @@ impl IrohLink {
                 "The guest opened an invalid Beryl stream.".into(),
             ));
         }
-        Ok(Self::new(endpoint, connection, send, receive))
+        Ok(Self::new(runtime, endpoint, connection, send, receive))
     }
 
     fn new(
+        runtime: Arc<OwnedRuntime>,
         endpoint: Endpoint,
         connection: Connection,
         send: SendStream,
@@ -87,23 +95,27 @@ impl IrohLink {
             closed: watch::Sender::new(false),
             _endpoint: endpoint,
         });
-        Self { receive, shared }
+        Self {
+            receive,
+            shared,
+            runtime,
+        }
     }
 }
 
 impl Drop for IrohLink {
     fn drop(&mut self) {
-        let _ = self.shared.close();
+        let _ = self.shared.close(&self.runtime);
     }
 }
 
 impl Link for IrohLink {
     fn send(&mut self, frame: &[u8]) -> Result<(), LinkError> {
-        self.shared.send(frame)
+        self.shared.send(&self.runtime, frame)
     }
 
     fn receive(&mut self) -> Result<Vec<u8>, LinkError> {
-        let result = wait(async {
+        let result = wait(&self.runtime, async {
             let mut closed = self.shared.closed.subscribe();
             tokio::select! {
                 biased;
@@ -135,14 +147,17 @@ impl Link for IrohLink {
     }
 
     fn try_clone_sender(&self) -> Result<Box<dyn LinkSender>, LinkError> {
-        Ok(Box::new(Sender(Arc::clone(&self.shared))))
+        Ok(Box::new(Sender {
+            shared: Arc::clone(&self.shared),
+            runtime: Arc::clone(&self.runtime),
+        }))
     }
 }
 
 impl Shared {
-    fn send(self: &Arc<Self>, frame: &[u8]) -> Result<(), LinkError> {
+    fn send(self: &Arc<Self>, runtime: &OwnedRuntime, frame: &[u8]) -> Result<(), LinkError> {
         let header = checked_length(frame.len())?.to_be_bytes();
-        let result = wait(async {
+        let result = wait(runtime, async {
             let mut closed = self.closed.subscribe();
             tokio::select! {
                 biased;
@@ -171,10 +186,10 @@ impl Shared {
         }
     }
 
-    fn close(self: &Arc<Self>) -> Result<(), LinkError> {
+    fn close(self: &Arc<Self>, runtime: &OwnedRuntime) -> Result<(), LinkError> {
         if self.mark_closed() {
             let shared = Arc::clone(self);
-            runtime()?.spawn(async move {
+            runtime.runtime().spawn(async move {
                 // Close with a stream FIN so queued frames, including the last
                 // table message, can reach the peer before the connection closes.
                 let mut send = shared.send.lock().await;
@@ -190,11 +205,11 @@ impl Shared {
 
 impl LinkSender for Sender {
     fn send(&mut self, frame: &[u8]) -> Result<(), LinkError> {
-        self.0.send(frame)
+        self.shared.send(&self.runtime, frame)
     }
 
     fn close(&self) -> Result<(), LinkError> {
-        self.0.close()
+        self.shared.close(&self.runtime)
     }
 }
 

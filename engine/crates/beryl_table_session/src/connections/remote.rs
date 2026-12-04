@@ -2,10 +2,10 @@
 
 use std::path::Path;
 use std::sync::mpsc::{TrySendError, sync_channel};
-use std::thread;
 
 use beryl_link::{Invite, Link, LinkError};
 use beryl_link_iroh::{Identity, IrohHost, IrohLink, RelayChoice, RemoteInvite};
+use beryl_threads::spawn_named;
 
 use super::incoming::{Incoming, Links};
 
@@ -42,7 +42,7 @@ pub(super) fn connector(
 pub(super) fn incoming(host: IrohHost) -> (Incoming, Links) {
     let (send, links) = sync_channel::<Box<dyn Link>>(1);
     let accepting = host.clone();
-    let worker = thread::spawn(move || {
+    let worker = spawn_named("beryl-table-iroh", move || {
         loop {
             match accepting.accept() {
                 Ok(link) => {

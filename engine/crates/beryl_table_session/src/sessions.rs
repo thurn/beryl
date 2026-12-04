@@ -79,6 +79,11 @@ enum Departure {
     Guest(Guest),
 }
 
+struct Stopped {
+    departure: Option<Departure>,
+    session: Option<Current>,
+}
+
 impl Current {
     fn stop(&self) -> Option<Departure> {
         match self {
@@ -564,11 +569,16 @@ impl TableSessions {
 
     #[cfg(debug_assertions)]
     pub(super) fn cut_host_for_test(&self) {
-        let mut current = self.lock();
-        if let Some(Current::Hosted(host)) = current.as_ref() {
-            host.cut_link_for_test();
-            current.take();
-        }
+        let old = {
+            let mut current = self.lock();
+            if let Some(Current::Hosted(host)) = current.as_ref() {
+                host.cut_link_for_test();
+                current.take()
+            } else {
+                None
+            }
+        };
+        drop(old);
     }
 
     pub(super) fn is_joined(&self) -> bool {
@@ -582,7 +592,7 @@ impl TableSessions {
     }
 
     pub fn leave(&self) {
-        let sender = {
+        let stopped = {
             let mut current = self.lock();
             let old = current.take();
             let departure = old.as_ref().and_then(Current::stop);
@@ -591,9 +601,12 @@ impl TableSessions {
             {
                 (self.emit_event)(TableEvent::Link(LinkState::Left));
             }
-            departure
+            Stopped {
+                departure,
+                session: old,
+            }
         };
-        leave_link(sender);
+        leave_link(stopped);
     }
 
     fn lock(&self) -> MutexGuard<'_, Option<Current>> {
@@ -617,16 +630,23 @@ fn dial_guest<L: Link + 'static>(
     (guest, events)
 }
 
-fn replace(current: &mut Option<Current>, next: Current) -> Option<Departure> {
-    current.replace(next).and_then(|old| old.stop())
+fn replace(current: &mut Option<Current>, next: Current) -> Stopped {
+    let old = current.replace(next);
+    let departure = old.as_ref().and_then(Current::stop);
+    Stopped {
+        departure,
+        session: old,
+    }
 }
 
-fn leave_link(departure: Option<Departure>) {
-    match departure {
+fn leave_link(stopped: Stopped) {
+    match stopped.departure {
         Some(Departure::Host(sender)) => {
             let _ = sender.leave();
         }
         Some(Departure::Guest(guest)) => drop(guest),
         None => {}
     }
+    // Drop the old session only after its link has closed so joining its worker cannot deadlock.
+    drop(stopped.session);
 }

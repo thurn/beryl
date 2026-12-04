@@ -1,0 +1,214 @@
+//! Closing a desktop-mode client leaves no registered thread running and sends no wake after
+//! `beryl_client_close` returns. A second client in the same process starts, draws and closes
+//! cleanly, including a fresh loopback manual table runtime.
+
+use std::ffi::{CString, c_void};
+use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::time::Duration;
+
+use beryl_client::ffi::{
+    BERYL_MODE_COMPUTER, BERYL_STATUS_OK, BerylConfig, beryl_client_close, beryl_client_frame,
+    beryl_client_new, beryl_client_offscreen, beryl_client_status, beryl_threads_running,
+};
+use beryl_protocol::SessionIds;
+use beryl_protocol::ipc::{
+    Platform, TableHostRequest, TableHostSettings, TableJoinRequest, TableLink,
+};
+use beryl_table_session::TableEvent;
+use beryl_table_session::connections::TableConnections;
+
+struct WakeRecorder {
+    calls: AtomicUsize,
+    expected_generation: u64,
+    wrong_generation: AtomicUsize,
+    first: Sender<u64>,
+}
+
+#[allow(unsafe_code)]
+unsafe extern "C" fn record_wake(context: *mut c_void, generation: u64) {
+    // SAFETY: `context` points to a `WakeRecorder` that outlives `beryl_client_close`.
+    let recorder = unsafe { &*context.cast::<WakeRecorder>() };
+    recorder.calls.fetch_add(1, Ordering::SeqCst);
+    if generation != recorder.expected_generation {
+        recorder.wrong_generation.fetch_add(1, Ordering::SeqCst);
+    }
+    let _ = recorder.first.send(generation);
+}
+
+fn wait_for_joined_lobby(events: &Receiver<TableEvent>) {
+    loop {
+        match events
+            .recv_timeout(Duration::from_secs(30))
+            .expect("both seats receive the joined lobby")
+        {
+            TableEvent::Lobby(update) => {
+                if let Some(view) = update.view
+                    && view.seats.iter().all(|seat| seat.name.is_some())
+                {
+                    return;
+                }
+            }
+            TableEvent::Error(reason) => panic!("manual table failed: {reason:?}"),
+            TableEvent::Link(_) => {}
+        }
+    }
+}
+
+fn open_loopback_table(
+    dir: &Path,
+    link: TableLink,
+) -> (
+    TableConnections,
+    TableConnections,
+    Receiver<TableEvent>,
+    Receiver<TableEvent>,
+) {
+    let (host_tx, host_rx) = channel();
+    let (guest_tx, guest_rx) = channel();
+    let host = TableConnections::new(
+        SessionIds::default(),
+        dir.join("host"),
+        |_| {},
+        move |event| {
+            let _ = host_tx.send(event);
+        },
+    )
+    .with_iroh_loopback();
+    let guest = TableConnections::new(
+        SessionIds::default(),
+        dir.join("guest"),
+        |_| {},
+        move |event| {
+            let _ = guest_tx.send(event);
+        },
+    );
+    let reply = host
+        .host(
+            Platform::current(),
+            TableHostRequest {
+                settings: TableHostSettings {
+                    name: "Host".into(),
+                    starting_life: None,
+                    starting_hand_size: None,
+                },
+                link,
+            },
+        )
+        .expect("hosting a loopback manual table succeeds");
+    guest
+        .join(TableJoinRequest {
+            invite: reply.invite,
+            name: "Guest".into(),
+        })
+        .expect("joining the loopback manual table succeeds");
+    wait_for_joined_lobby(&host_rx);
+    wait_for_joined_lobby(&guest_rx);
+    (host, guest, host_rx, guest_rx)
+}
+
+#[allow(unsafe_code)]
+fn run_client_cycle(dir: &Path, generation: u64) {
+    let app_dir = dir.join("app");
+    std::fs::create_dir_all(&app_dir).expect("app data dir is created");
+    let path = CString::new(app_dir.to_string_lossy().as_bytes()).expect("no NUL in path");
+    let (first_tx, first_rx) = channel();
+    let recorder = WakeRecorder {
+        calls: AtomicUsize::new(0),
+        expected_generation: generation,
+        wrong_generation: AtomicUsize::new(0),
+        first: first_tx,
+    };
+    let config = BerylConfig {
+        size: u32::try_from(size_of::<BerylConfig>()).expect("config size fits in u32"),
+        fixture: std::ptr::null(),
+        data_dir: path.as_ptr(),
+        stand_in: c"random".as_ptr(),
+        stand_in_deck: std::ptr::null(),
+        stand_in_opponent: c"random".as_ptr(),
+        stand_in_seed: generation,
+        display_hz: 60.0,
+        wake: Some(record_wake),
+        context: std::ptr::from_ref(&recorder).cast_mut().cast(),
+        mode: BERYL_MODE_COMPUTER,
+        version_dir: std::ptr::null(),
+        handoff: std::ptr::null(),
+        handoff_len: 0,
+        wake_generation: generation,
+    };
+    // SAFETY: `config` and its strings live for the call, and `recorder` outlives `close`.
+    let app = unsafe { beryl_client_new(&raw const config) };
+    assert!(!app.is_null(), "desktop client starts (cycle {generation})");
+    // Only a hang reaches this limit: the stand-in game's first view arrives within a second.
+    let first_gen = first_rx
+        .recv_timeout(Duration::from_secs(120))
+        .expect("the stand-in game wakes the host");
+    assert_eq!(first_gen, generation);
+
+    // SAFETY: `app` came from `beryl_client_new` and is used on this thread only.
+    unsafe {
+        assert_eq!(beryl_client_offscreen(app, 1280, 720), BERYL_STATUS_OK);
+    }
+    let mut now = 0u64;
+    for _ in 0..8 {
+        now += 16_666_667;
+        // SAFETY: as above.
+        unsafe { beryl_client_frame(app, now) };
+    }
+
+    // Open both an iroh loopback manual table and a TCP local manual table while the client
+    // is running, so every table, link and network runtime thread is active before close.
+    let iroh_table = open_loopback_table(&dir.join("iroh"), TableLink::Iroh);
+    let tcp_table = open_loopback_table(&dir.join("tcp"), TableLink::Local);
+
+    for _ in 0..4 {
+        now += 16_666_667;
+        // SAFETY: as above.
+        unsafe { beryl_client_frame(app, now) };
+    }
+
+    drop(iroh_table);
+    drop(tcp_table);
+
+    // SAFETY: `app` came from `beryl_client_new` and is not used after `beryl_client_close`.
+    unsafe {
+        assert_eq!(beryl_client_status(app), BERYL_STATUS_OK);
+        beryl_client_close(app);
+    }
+    let wakes_at_close = recorder.calls.load(Ordering::SeqCst);
+    assert!(
+        wakes_at_close > 0,
+        "at least one wake arrived before close (cycle {generation})"
+    );
+    assert_eq!(
+        recorder.wrong_generation.load(Ordering::SeqCst),
+        0,
+        "every wake carried generation {generation}"
+    );
+    let left = beryl_host::registry::running();
+    assert!(
+        left.is_empty(),
+        "registered threads were still running after close (cycle {generation}): {left:?}"
+    );
+    assert_eq!(
+        beryl_threads_running(),
+        0,
+        "beryl_threads_running reports zero after close (cycle {generation})"
+    );
+    // Confirm no stray thread wakes the host after `beryl_client_close` returned.
+    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(
+        recorder.calls.load(Ordering::SeqCst),
+        wakes_at_close,
+        "no wake call may arrive after beryl_client_close returns (cycle {generation})"
+    );
+}
+
+#[test]
+fn close_leaves_no_threads_and_a_second_client_starts_cleanly() {
+    let _hook = super::write_failures::hook_lock();
+    let root = tempfile::tempdir().expect("temp dir for close test");
+    run_client_cycle(&root.path().join("first"), 1);
+    run_client_cycle(&root.path().join("second"), 2);
+}

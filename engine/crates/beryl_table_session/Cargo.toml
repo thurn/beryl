@@ -31,6 +31,8 @@ beryl_link_iroh = { path = "../beryl_link_iroh", optional = true }
 beryl_protocol = { path = "../beryl_protocol" }
 # Supplies host-side state, action permissions and per-seat redaction.
 beryl_table = { path = "../beryl_table" }
+# Records manual-table host, guest and listener threads in the process thread registry.
+beryl_threads = { path = "../beryl_threads" }
 # Encodes session messages using the same format as the game protocol.
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

@@ -3,10 +3,10 @@
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, SyncSender, channel, sync_channel};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::thread;
 use std::time::Duration;
 
 use beryl_link::{Link, LinkError, TcpHost, memory, secret};
+use beryl_threads::spawn_named;
 
 type IncomingLink = Box<dyn Link>;
 pub(super) type Links = Receiver<IncomingLink>;
@@ -23,7 +23,7 @@ impl Incoming {
         host.set_nonblocking()?;
         let (send, links) = sync_channel::<IncomingLink>(1);
         let (stop, stopped) = channel::<()>();
-        let worker = thread::spawn(move || {
+        let worker = spawn_named("beryl-table-tcp", move || {
             loop {
                 match host.try_accept() {
                     Ok(Some(link)) => {

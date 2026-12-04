@@ -2,9 +2,10 @@
 
 use std::{
     sync::{Arc, Mutex, mpsc},
-    thread,
     time::Duration,
 };
+
+use beryl_threads::{Handle, spawn_named};
 
 use serde_json::Value;
 
@@ -44,6 +45,7 @@ pub struct Guest {
     state: Arc<Mutex<State>>,
     events: Option<mpsc::Receiver<Event>>,
     wake: mpsc::Sender<()>,
+    worker: Option<Handle<()>>,
 }
 
 impl Guest {
@@ -131,6 +133,11 @@ impl Guest {
 impl Drop for Guest {
     fn drop(&mut self) {
         self.leave();
+        // Drop the event receiver if still held here so the worker cannot block on send.
+        self.events.take();
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
     }
 }
 
@@ -152,7 +159,7 @@ pub fn join<L: Link + 'static>(
     let (event_sender, events) = mpsc::sync_channel(EVENT_CAPACITY);
     let (wake, cancellation) = mpsc::channel();
     let worker_state = Arc::clone(&state);
-    thread::spawn(move || {
+    let worker = spawn_named("beryl-link-guest", move || {
         let session = Session {
             state: &worker_state,
             events: &event_sender,
@@ -169,6 +176,7 @@ pub fn join<L: Link + 'static>(
         state,
         events: Some(events),
         wake,
+        worker: Some(worker),
     }
 }
 

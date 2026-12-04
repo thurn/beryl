@@ -220,3 +220,25 @@ fn concurrent_opens_share_one_private_identity() {
     std::fs::write(&path, [0; 33]).unwrap();
     assert!(matches!(Identity::open(&path), Err(LinkError::Io(_))));
 }
+
+#[test]
+fn dropping_the_last_endpoint_shuts_down_and_restarts_the_runtime_cleanly() {
+    let directory = tempfile::tempdir().unwrap();
+    let host_key = Identity::open(directory.path().join("host")).unwrap();
+    let guest_key = Identity::open(directory.path().join("guest")).unwrap();
+    for round in 0..2 {
+        let (host, invite) = IrohHost::open(host_key.clone(), RelayChoice::Disabled).unwrap();
+        let (mut guest, mut link) = thread::scope(|scope| {
+            let accepting = scope.spawn(|| host.accept().unwrap());
+            let guest =
+                IrohLink::connect(guest_key.clone(), &invite, RelayChoice::Disabled).unwrap();
+            (guest, accepting.join().unwrap())
+        });
+        let payload = format!("round-{round}");
+        guest.send(payload.as_bytes()).unwrap();
+        assert_eq!(link.receive().unwrap(), payload.as_bytes());
+        drop(guest);
+        drop(link);
+        host.close().unwrap();
+    }
+}

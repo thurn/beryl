@@ -372,6 +372,7 @@ dependencies = [
 name = "beryl_link"
 version = "0.1.0"
 dependencies = [
+ "beryl_threads",
  "beryl_workspace_hack",
  "flate2",
  "parking_lot",
@@ -545,6 +546,7 @@ dependencies = [
  "beryl_rules",
  "beryl_session",
  "beryl_table",
+ "beryl_threads",
  "beryl_words",
  "beryl_workspace_hack",
  "serde",

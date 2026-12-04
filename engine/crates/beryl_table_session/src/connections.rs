@@ -38,14 +38,15 @@ struct JoinedTable {
 }
 
 pub struct TableConnections {
+    // Drop the listener before the session so HostSession's accept loop wakes at once.
+    // Serialize changing the current table with replacing its listener. Table
+    // actions and views use the session's own locks.
+    listener: Mutex<Option<Incoming>>,
     tables: TableSessions,
     data_dir: PathBuf,
     memory: Option<MemoryInvites>,
     #[cfg(feature = "iroh")]
     iroh_loopback: bool,
-    // Serialize changing the current table with replacing its listener. Table
-    // actions and views use the session's own locks.
-    listener: Mutex<Option<Incoming>>,
 }
 
 impl TableConnections {

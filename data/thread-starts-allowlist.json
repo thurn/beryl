@@ -15,34 +15,6 @@
     "client/crates/beryl_host/src/winit_host/request.rs": {
       "count": 1,
       "reason": "desktop only: a detached thread that runs the system's open command for a link"
-    },
-    "engine/crates/beryl_link/src/connection.rs": {
-      "count": 2,
-      "reason": "a connection's reader and writer threads"
-    },
-    "engine/crates/beryl_link/src/guest.rs": {
-      "count": 1,
-      "reason": "a guest link's thread"
-    },
-    "engine/crates/beryl_link_iroh/src/lib.rs": {
-      "count": 1,
-      "reason": "the network runtime's thread for manual tables, started inside a thread scope"
-    },
-    "engine/crates/beryl_table_session/src/connections/incoming.rs": {
-      "count": 1,
-      "reason": "a manual table's incoming-connection worker"
-    },
-    "engine/crates/beryl_table_session/src/connections/remote.rs": {
-      "count": 1,
-      "reason": "a manual table's remote-connection worker"
-    },
-    "engine/crates/beryl_table_session/src/guest.rs": {
-      "count": 1,
-      "reason": "a manual table guest's reader thread"
-    },
-    "engine/crates/beryl_table_session/src/host.rs": {
-      "count": 1,
-      "reason": "a manual table host's thread"
     }
   }
 }

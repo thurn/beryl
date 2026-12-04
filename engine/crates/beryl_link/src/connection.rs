@@ -5,9 +5,10 @@ use std::{
         atomic::{AtomicBool, Ordering},
         mpsc,
     },
-    thread,
     time::{Duration, Instant},
 };
+
+use beryl_threads::{Handle, spawn_named};
 
 use crate::{
     Link, LinkError, LinkSender, PeerInfo,
@@ -124,7 +125,9 @@ fn close(closer: &Closer) {
 
 pub(crate) struct Connection {
     pub(crate) outbox: Outbox,
-    inbox: mpsc::Receiver<Incoming>,
+    inbox: Option<mpsc::Receiver<Incoming>>,
+    writer: Option<Handle<()>>,
+    reader: Option<Handle<()>>,
 }
 
 impl Connection {
@@ -137,7 +140,7 @@ impl Connection {
         // A separate writer lets the protocol close a transport that has
         // stopped reading while a write is blocked.
         let writer_closer = Arc::clone(&closer);
-        thread::spawn(move || {
+        let writer_thread = spawn_named("beryl-link-writer", move || {
             for next in outgoing {
                 let result = if let Some(trace) = next.welcome {
                     trace.progress("Welcome queued. Sending Welcome.");
@@ -157,7 +160,7 @@ impl Connection {
             }
             close(&writer_closer);
         });
-        thread::spawn(move || {
+        let reader_thread = spawn_named("beryl-link-reader", move || {
             loop {
                 let result = link.receive().map(|frame| (frame, link.peer()));
                 let failed = result.is_err();
@@ -173,7 +176,9 @@ impl Connection {
                 peer,
                 finishing: Arc::new(AtomicBool::new(false)),
             },
-            inbox,
+            inbox: Some(inbox),
+            writer: Some(writer_thread),
+            reader: Some(reader_thread),
         })
     }
 
@@ -190,7 +195,8 @@ impl Connection {
     }
 
     fn read(&self, timeout: Duration) -> Result<Option<Message>, LinkError> {
-        let (frame, peer) = match self.inbox.recv_timeout(timeout) {
+        let inbox = self.inbox.as_ref().ok_or(LinkError::Closed)?;
+        let (frame, peer) = match inbox.recv_timeout(timeout) {
             Ok(result) => result?,
             Err(mpsc::RecvTimeoutError::Timeout) => return Ok(None),
             Err(mpsc::RecvTimeoutError::Disconnected) => return Err(LinkError::Closed),
@@ -247,10 +253,19 @@ impl Connection {
 
 impl Drop for Connection {
     fn drop(&mut self) {
+        // Drop the inbox before joining so the reader cannot block on a full channel.
+        self.inbox.take();
         // When another thread is sending a final frame, that writer owns
         // closure. The final send also closes the transport on timeout.
         if !self.outbox.is_finishing() {
             self.outbox.close();
+        }
+        // Join the writer first so any final-frame close has woken the reader.
+        if let Some(writer) = self.writer.take() {
+            let _ = writer.join();
+        }
+        if let Some(reader) = self.reader.take() {
+            let _ = reader.join();
         }
     }
 }
@@ -308,7 +323,7 @@ mod tests {
         let (link, _peer) = memory::pair();
         let mut connection = Connection::new(link).unwrap();
         let (incoming, inbox) = mpsc::sync_channel(1);
-        connection.inbox = inbox;
+        connection.inbox = Some(inbox);
         let (trace, diagnostics) = Trace::capture(Side::Guest);
 
         assert_eq!(

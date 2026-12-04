@@ -126,12 +126,13 @@ pub extern "C" fn beryl_build_info() -> *const c_char {
 }
 
 /// The number of threads this library started that are still running. Threads the system's
-/// audio and graphics frameworks start are not counted. The library keeps no list of its
-/// threads yet, so this is always 0.
+/// audio and graphics frameworks start are not counted.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn beryl_threads_running() -> u32 {
-    0
+    shielded(0, || {
+        u32::try_from(beryl_host::registry::running().len()).unwrap_or(u32::MAX)
+    })
 }
 
 /// `BERYL_STATUS_FAILED` once a call with `app` has panicked, or when `app` is NULL, else

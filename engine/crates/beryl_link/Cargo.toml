@@ -8,6 +8,8 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+# Records connection and guest threads in the process thread registry instead of raw std::thread::spawn.
+beryl_threads = { path = "../beryl_threads" }
 # Use the same DEFLATE codec as beryl_session instead of implementing compression.
 flate2 = "1.1.10"
 # Derive the wire envelope and keep table values opaque instead of hand-parsing JSON.
