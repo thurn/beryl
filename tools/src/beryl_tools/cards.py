@@ -46,7 +46,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
-from . import card_store, catalogs, paths, scryfall, set_groups
+from . import card_images, card_store, catalogs, paths, scryfall, set_groups
 from .deck_printings import DeckPrinting, deck_printings
 
 # Scryfall's card back images: /<size>/<id[0]>/<id[1]>/<card_back_id>.jpg.
@@ -737,6 +737,10 @@ def report(pool: Pool, built: Built) -> None:
 
 
 def cards(args: argparse.Namespace) -> int:
+    store = Path(args.store)
+    if args.languages:
+        card_images.build_from_cli(store, args.all_bulk, args.refresh)
+        return 0
     bulk = (
         Path(args.bulk)
         if args.bulk
@@ -754,47 +758,39 @@ def cards(args: argparse.Namespace) -> int:
         sample(Path(args.sample), bulk, built, pool, args.names)
         print(f"cards: wrote {args.sample}", file=sys.stderr)
         return 0
-    store = Path(args.store)
     card_store.write(store, built.lines)
     groups = set_groups.update(store.parent / set_groups.GROUPS.name, built.records)
-    texts = [
-        str(f.get("oracle_text", ""))
-        for r in built.records
-        for f in cast(list[Json], r["faces"])
-    ]
-    type_lines = [
-        str(f.get("type_line", ""))
-        for r in built.records + built.tokens
-        for f in cast(list[Json], r["faces"])
-    ]
+    card_faces = [f for r in built.records for f in cast(list[Json], r["faces"])]
+    token_faces = [f for r in built.tokens for f in cast(list[Json], r["faces"])]
+    texts = [str(f.get("oracle_text", "")) for f in card_faces]
+    type_lines = [str(f.get("type_line", "")) for f in card_faces + token_faces]
     found = catalogs.fetch(args.refresh)
     catalogs.write(store.parent / catalogs.CATALOGS.name, found, texts, type_lines)
-    print(
-        f"cards: wrote {store} and, beside it, {len(groups)} set groups",
-        file=sys.stderr,
-    )
+    msg = f"cards: wrote {store} and, beside it, {len(groups)} set groups"
+    print(msg, file=sys.stderr)
+    if args.all_bulk or not args.bulk:
+        card_images.build_from_cli(store, args.all_bulk, args.refresh)
     return 0
 
 
 def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    p = sub.add_parser(
-        "cards",
-        help="build the card store from Scryfall's bulk data",
-    )
+    p = sub.add_parser("cards", help="build the card store from Scryfall's bulk data")
     p.add_argument(
         "--store",
         default=str(card_store.STORE),
-        help="the card store; set-groups.json and catalogs.json are written beside it",
+        help="the card store; set-groups.json, catalogs.json and cards-<lang>.bin go beside it",
     )
     source = p.add_mutually_exclusive_group()
     source.add_argument(
-        "--refresh", action="store_true", help="download a new bulk file"
+        "--refresh", action="store_true", help="download new bulk files"
     )
     source.add_argument("--bulk", metavar="FILE", help="read this bulk file instead")
     p.add_argument(
-        "--sample",
-        metavar="FILE",
-        help="write the tests' fixture instead: the decks' cards' printings and NAMES'",
+        "--all-bulk", metavar="FILE", help="read this all_cards file instead"
     )
+    p.add_argument(
+        "--languages", action="store_true", help="rebuild only language tables"
+    )
+    p.add_argument("--sample", metavar="FILE", help="write the tests' fixture instead")
     p.add_argument("names", nargs="*", metavar="NAME")
     p.set_defaults(func=cards)

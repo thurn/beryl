@@ -202,6 +202,7 @@
       "engine/crates/beryl_card/src/characteristics.rs"
     ],
     "tools/src/beryl_tools/scryfall.py": [
+      "tools/tests/fixtures/scryfall-all-sample.jsonl",
       "tools/tests/fixtures/scryfall-sample.jsonl"
     ],
     "tools/src/beryl_tools/set_groups.py": [

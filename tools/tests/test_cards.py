@@ -10,11 +10,12 @@ from typing import cast
 
 import pytest
 
-from beryl_tools import card_store, cards, catalogs, scryfall, set_groups
+from beryl_tools import card_images, card_store, cards, catalogs, scryfall, set_groups
 from beryl_tools.cli import main
 
 FIXTURES: Path = Path(__file__).parent / "fixtures"
 SAMPLE: Path = FIXTURES / "scryfall-sample.jsonl"
+ALL_SAMPLE: Path = FIXTURES / "scryfall-all-sample.jsonl"
 
 
 def sample_pool() -> cards.Pool:
@@ -440,3 +441,91 @@ def test_a_dungeon_stays_in_the_pool_though_no_format_holds_it() -> None:
     assert cards.drop_reason(undercity, {}) is None
     assert cards.drop_reason(mine, {}) is None
     assert cards.drop_reason(treasure, {}) == cards.NOT_LEGAL
+
+
+def test_language_tables_build_from_sample_and_support_binary_search(
+    tmp_path: Path,
+) -> None:
+    store = tmp_path / "store.tsv"
+    assert (
+        main(
+            [
+                "cards",
+                "--bulk",
+                str(SAMPLE),
+                "--all-bulk",
+                str(ALL_SAMPLE),
+                "--store",
+                str(store),
+            ]
+        )
+        == 0
+    )
+    ja = tmp_path / "cards-ja.bin"
+    assert ja.stat().st_size == 4 * card_images.RECORD_SIZE
+    # Sorted by big-endian English UUID: Island (105b), Dandân (1a05), Counterspell (1b73), Treasure (ff03).
+    raw = ja.read_bytes()
+    keys = [raw[i : i + 16] for i in range(0, len(raw), card_images.RECORD_SIZE)]
+    assert keys == sorted(keys)
+    # Card, token, and printing records are all mapped; missing/placeholder are excluded.
+    assert (
+        card_images.lookup(ja, "1b73577a-8ca1-41d7-9b2b-7300286fde43")
+        == "11111111-1111-4111-8111-111111111101"
+    )
+    assert (
+        card_images.lookup(ja, "105b2118-b22c-4ef5-bac7-836db4b8b9ee")
+        == "22222222-2222-4222-8222-222222222201"
+    )
+    assert (
+        card_images.lookup(ja, "ff0357fb-d90c-49c7-b16a-8b52ac686c3b")
+        == "33333333-3333-4333-8333-333333333301"
+    )
+    assert (
+        card_images.lookup(ja, "1a056620-f9a3-4643-bf4a-1b7cfe2fcb63")
+        == "44444444-4444-4444-8444-444444444401"
+    )
+    assert card_images.lookup(ja, "00000000-0000-0000-0000-000000000000") is None
+    # Fr and it exclude missing/placeholder Island, keeping only Counterspell.
+    for lang, expected in (
+        ("fr", "11111111-1111-4111-8111-111111111102"),
+        ("it", "11111111-1111-4111-8111-111111111103"),
+        ("de", "11111111-1111-4111-8111-111111111104"),
+        ("es", "11111111-1111-4111-8111-111111111105"),
+    ):
+        table = tmp_path / f"cards-{lang}.bin"
+        assert table.stat().st_size == card_images.RECORD_SIZE
+        assert (
+            card_images.lookup(table, "1b73577a-8ca1-41d7-9b2b-7300286fde43")
+            == expected
+        )
+    assert not (tmp_path / "cards-pt.bin").exists()
+
+
+def test_cards_languages_rebuilds_only_language_tables(tmp_path: Path) -> None:
+    store = run(tmp_path)
+    sentinel = b"sentinel"
+    store_bytes = store.read_bytes()
+    assert not (tmp_path / "cards-ja.bin").exists()
+    # --languages leaves the existing store untouched and writes all five tables.
+    (tmp_path / "set-groups.json").write_bytes(sentinel)
+    assert (
+        main(
+            [
+                "cards",
+                "--languages",
+                "--all-bulk",
+                str(ALL_SAMPLE),
+                "--store",
+                str(store),
+            ]
+        )
+        == 0
+    )
+    assert store.read_bytes() == store_bytes
+    assert (tmp_path / "set-groups.json").read_bytes() == sentinel
+    assert (
+        card_images.lookup(
+            tmp_path / "cards-ja.bin", "1b73577a-8ca1-41d7-9b2b-7300286fde43"
+        )
+        == "11111111-1111-4111-8111-111111111101"
+    )

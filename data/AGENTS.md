@@ -197,6 +197,17 @@ reruns only the efficiency project's checks and the repository checks.
 
 The app downloads card images on demand and caches them through `beryl_art`.
 
+- `cards-<lang>.bin` (`ja`, `fr`, `it`, `de`, `es`), written by `just cards` (or
+  `just cards --languages` to rebuild only these tables) from Scryfall's
+  `all_cards` bulk file (`tools/src/beryl_tools/card_images.py`): packed 32-byte
+  records with no header, sorted in ascending big-endian (bytewise) order of the
+  first 16 bytes so a reader can binary-search. Each record is
+  `(english_id, localized_id)`, two 16-byte raw UUIDs, mapping an English
+  printing id used by a `card:`, `token:` or `printing:` record in
+  `card-store.tsv` to the printing with the same `(set, collector_number)` in
+  `<lang>` whose `image_status` is `highres_scan` or `lowres`. Kept in `data/`
+  and not embedded in the app.
+
 ## Native client assets
 
 `audio/manifest.json` and `audio/loops.json` describe the files under

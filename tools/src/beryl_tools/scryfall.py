@@ -1,10 +1,10 @@
 """Scryfall's bulk data files, downloaded into $BERYL_CACHE/scryfall and read a card at a time.
 
-https://api.scryfall.com/bulk-data lists the files by type (`default_cards`, `oracle_cards`,
-`rulings`, ...). Each is gzipped JSON Lines: one object per line, so a reader holds one card at
-a time rather than the whole file (`default_cards` is about 500 MB unpacked). A downloaded file
-is reused until it is a week old or `refresh` asks for a new one; Scryfall regenerates them
-daily.
+https://api.scryfall.com/bulk-data lists the files by type (`default_cards`, `all_cards`,
+`oracle_cards`, `rulings`, ...). Each is gzipped JSON Lines: one object per line, so a reader
+holds one card at a time rather than the whole file (`default_cards` is about 500 MB unpacked;
+`all_cards` is several GB gzipped). A downloaded file is reused until it is a week old or
+`refresh` asks for a new one; Scryfall regenerates them daily.
 
 Scryfall's API guidelines, followed here: https://scryfall.com/docs/api
 """
