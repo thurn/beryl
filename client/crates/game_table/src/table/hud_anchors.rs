@@ -53,6 +53,16 @@ impl Table {
             .screen(self.layout().players[side_index(side)].life)
     }
 
+    /// The point the step banner hangs from (`HudAnchor::CombatBanner`): the middle of the
+    /// window's width, at the height of the opponent's player.
+    #[must_use]
+    pub fn combat_banner_point(&self) -> Vec2 {
+        Vec2::new(
+            self.camera().window.size.width / 2.0,
+            self.profile().player_centre(Side::Opponent).y,
+        )
+    }
+
     /// The point of a pool's box that stands beside its player's life orb.
     #[must_use]
     pub fn pool_align(&self) -> Vec2 {
@@ -99,13 +109,7 @@ impl Table {
             middle.height = bands.middle.height;
         }
         register(HudAnchor::Middle, middle);
-        register(
-            HudAnchor::CombatBanner,
-            point(Vec2::new(
-                window.width / 2.0,
-                self.profile().player_centre(Side::Opponent).y,
-            )),
-        );
+        register(HudAnchor::CombatBanner, point(self.combat_banner_point()));
     }
 }
 

@@ -236,5 +236,6 @@ fn update_hud_features(
         allow_thinking: !opening && !manual,
         orb_scale: table.layout().play.life.orb_scale,
         tuning: table.data().hud,
+        hangs_from: table.combat_banner_point(),
     });
 }

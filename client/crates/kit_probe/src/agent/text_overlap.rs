@@ -7,8 +7,9 @@ use std::collections::BTreeSet;
 
 use super::checks::{fault, interactive, subject};
 use super::fault::{Context, Fault, Rule};
-use kit_frame::frame::{Frame, Place, Role};
-use kit_scene::hit::{intersection, is_within, painted_over, visible_bounds};
+use glam::Vec2;
+use kit_frame::frame::{Frame, Place, Role, StateBits};
+use kit_scene::hit::{intersection, is_within, visible_bounds, within};
 use kit_ui::input::Rect;
 
 /// How far two boxes may reach into each other and not count as overlapping, in logical
@@ -50,13 +51,16 @@ pub fn text_overlap(frame: &Frame, context: &Context) -> Vec<Fault> {
         .collect();
     let mut pairs = BTreeSet::new();
     for (at, &(first, a)) in lines.iter().enumerate() {
-        let others = lines[at + 1..].iter().chain(&controls);
-        for &(second, b) in others {
+        let others = (lines[at + 1..]
+            .iter()
+            .map(|&(index, rect)| (index, rect, true)))
+        .chain(controls.iter().map(|&(index, rect)| (index, rect, false)));
+        for (second, b, line) in others {
             let related = is_within(frame, first, second) || is_within(frame, second, first);
             let Some(shared) = intersection(a, b) else {
                 continue;
             };
-            if related || hidden(frame, first, second, shared) {
+            if related || hidden(frame, (first, a, true), (second, b, line), shared) {
                 continue;
             }
             pairs.insert((first.min(second), first.max(second)));
@@ -76,20 +80,62 @@ pub fn text_overlap(frame: &Frame, context: &Context) -> Vec<Fault> {
         .collect()
 }
 
-/// Whether a panel drawn after one of the two elements covers the middle of the part where their
-/// boxes meet, as an open menu covers the prompt under it: the lower element's text is not seen
-/// there, so it overlaps nothing.
-fn hidden(frame: &Frame, first: u32, second: u32, shared: Rect) -> bool {
-    let middle = glam::Vec2::new(
+/// Whether the lower of the two elements, each given with its box and whether that box is a
+/// line of text, is hidden where their boxes meet, so that it is not seen and overlaps nothing. A third panel drawn over both that
+/// covers the middle of the shared part hides it, as an open menu covers the prompt under it.
+/// Where the upper element is a label, not a control, its own panel or a panel holding it hides
+/// a line of text only when it covers the line whole: a label that covers part of a line leaves
+/// the rest of it showing beside it, as a phone's prompt pill over the lower half of the step
+/// banner's words cuts them in two. A control is drawn over what lies under it on purpose, as a
+/// prompt's button stands over a fading notice, and a control under a panel is hidden by a
+/// panel over the middle of the shared part, as a tooltip over the edge of the toggle beside
+/// the one it names covers that edge.
+fn hidden(
+    frame: &Frame,
+    first: (u32, Rect, bool),
+    second: (u32, Rect, bool),
+    shared: Rect,
+) -> bool {
+    let middle = Vec2::new(
         shared.x + shared.width / 2.0,
         shared.y + shared.height / 2.0,
     );
-    let behind = if frame.compare_paint(first, second).is_le() {
-        first
+    let ((behind, under, line), (front, _, _)) = if frame.compare_paint(first.0, second.0).is_le() {
+        (first, second)
     } else {
-        second
+        (second, first)
     };
-    painted_over(frame, behind, middle).is_some()
+    let corners = [
+        Vec2::new(under.x, under.y),
+        Vec2::new(under.x + under.width, under.y),
+        Vec2::new(under.x, under.y + under.height),
+        Vec2::new(under.x + under.width, under.y + under.height),
+    ];
+    frame
+        .paint_order()
+        .skip_while(|&other| other != behind)
+        .skip(1)
+        .filter(|&other| covers(frame, behind, other))
+        .any(|other| {
+            let element = &frame.resolved[other as usize];
+            if line && !frame.resolved[front as usize].interactive && is_within(frame, front, other)
+            {
+                corners.iter().all(|&corner| within(element, corner))
+            } else {
+                within(element, middle)
+            }
+        })
+}
+
+/// Whether element `other`, drawn after element `behind`, can cover it: a panel of the flat
+/// layer outside `behind`, as `hit::painted_over` counts one.
+fn covers(frame: &Frame, behind: u32, other: u32) -> bool {
+    let element = &frame.resolved[other as usize];
+    element.place == Place::Layer
+        && element.state.has(StateBits::PAINTED)
+        && !element.state.has(StateBits::DIMMING | StateBits::PASSES)
+        && element.opacity > 0.0
+        && !is_within(frame, other, behind)
 }
 
 /// `rect` less `SLACK` on each side, or `None` when nothing is left.

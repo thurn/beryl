@@ -1,3 +1,76 @@
 {
-  "tests": {}
+  "tests": {
+    "client:companion-pay/opponent/375x647": {
+      "text-overlap": 2
+    },
+    "client:companion-pay/opponent/393x759": {
+      "text-overlap": 2
+    },
+    "client:companion-table-other/you/375x647": {
+      "text-overlap": 2
+    },
+    "client:companion-table-other/you/393x759": {
+      "text-overlap": 2
+    },
+    "client:companion-table/opponent/375x647": {
+      "text-overlap": 2
+    },
+    "client:companion-table/opponent/393x759": {
+      "text-overlap": 2
+    },
+    "client:kozileks-command/for-x2-makes-two-spawn-scries-two-and-draws-0/you/667x375@2": {
+      "text-overlap": 1
+    },
+    "client:kozileks-command/for-x2-makes-two-spawn-scries-two-and-draws-0/you/852x393@3": {
+      "text-overlap": 1
+    },
+    "client:mystic-confluence/counter-a-spell-return-a-creature-and-draw-2/opponent/667x375@2": {
+      "text-overlap": 1
+    },
+    "client:mystic-confluence/counter-a-spell-return-a-creature-and-draw-2/opponent/852x393@3": {
+      "text-overlap": 1
+    },
+    "client:mystic-confluence/return-two-creatures-and-draw-0/you/667x375@2": {
+      "text-overlap": 1
+    },
+    "client:mystic-confluence/return-two-creatures-and-draw-0/you/852x393@3": {
+      "text-overlap": 1
+    },
+    "client:pact-of-negation/the-upkeep-payment-is-made-1/opponent/667x375@2": {
+      "text-overlap": 1
+    },
+    "client:pact-of-negation/the-upkeep-payment-is-made-1/opponent/852x393@3": {
+      "text-overlap": 1
+    },
+    "client:shape-divide/you/667x375@2": {
+      "text-overlap": 1
+    },
+    "client:stasis/a-skipped-untap-leaves-phased-out-permanents-phased-out-ask-2/opponent/852x393@3": {
+      "text-overlap": 1
+    },
+    "client:stasis/paying-blue-keeps-stasis-ask-1/you/667x375@2": {
+      "text-overlap": 1
+    },
+    "client:stasis/paying-blue-keeps-stasis-ask-1/you/852x393@3": {
+      "text-overlap": 1
+    },
+    "client:stasis/the-skipped-untap-leaves-lands-tapped-but-a-delayed-ability-untaps-them-0/you/667x375@2": {
+      "text-overlap": 1
+    },
+    "client:stasis/the-skipped-untap-leaves-lands-tapped-but-a-delayed-ability-untaps-them-0/you/852x393@3": {
+      "text-overlap": 1
+    },
+    "client:stasis/the-skipped-untap-leaves-lands-tapped-but-a-delayed-ability-untaps-them-ask-4/you/667x375@2": {
+      "text-overlap": 1
+    },
+    "client:stasis/the-skipped-untap-leaves-lands-tapped-but-a-delayed-ability-untaps-them-ask-4/you/852x393@3": {
+      "text-overlap": 1
+    },
+    "client:telling-time/in-a-shared-game-leaves-a-card-on-top-that-the-opponent-draws-ask-2/you/667x375@2": {
+      "text-overlap": 1
+    },
+    "client:telling-time/in-a-shared-game-leaves-a-card-on-top-that-the-opponent-draws-ask-2/you/852x393@3": {
+      "text-overlap": 1
+    }
+  }
 }

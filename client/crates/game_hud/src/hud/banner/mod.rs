@@ -8,6 +8,10 @@
 //!   as in the web's `useBannerUp`.
 //! - The banner is a float (`floats::STEP_BANNER`), laid out ahead (`Prepare`), so that
 //!   the frame that shows or hides it lays nothing out and allocates nothing.
+//! - The banner stands down while it would cover a line of the screen's text, such as the
+//!   phone's prompt pill, which the phone lays out in the same band between the opponent's
+//!   permanents and the player's. What the prompt asks matters more than the step it is asked
+//!   in, and the phone has no free row to move either into.
 //! - The thinking indicator beneath the opponent's orb lies in the banner's space, so it hides
 //!   while the banner is up, during the opening, and at a manual table. The prepared float
 //!   supplies the Baseline spinner. Enhanced draws orbiting comets at the same anchor.
@@ -130,6 +134,8 @@ pub struct Draw<'a> {
     pub allow_thinking: bool,
     pub orb_scale: f32,
     pub tuning: Hud,
+    /// The point the banner hangs from (`Table::combat_banner_point`), in logical points.
+    pub hangs_from: Vec2,
 }
 
 impl StateUpdate<Banner> for Draw<'_> {
@@ -145,6 +151,7 @@ impl StateUpdate<Banner> for Draw<'_> {
             self.allow_thinking,
             self.orb_scale,
             self.tuning,
+            self.hangs_from,
         );
         (false, state.shown.is_some())
     }
@@ -254,6 +261,7 @@ impl Banner {
         allow_thinking: bool,
         orb_scale: f32,
         tuning: Hud,
+        hangs_from: Vec2,
     ) {
         let wants = view.and_then(combat_banner);
         match (wants, self.wanted) {
@@ -262,9 +270,16 @@ impl Banner {
             (None, _) => self.wanted = None,
         }
         let up = self.up(now, tuning.banner_ns());
+        let drop = size::ORB_HEIGHT / 2.0 + size::ORB_BEZEL + tuning.banner_gap;
+        let place = Rect {
+            x: hangs_from.x - size::BANNER_WIDTH / 2.0,
+            y: hangs_from.y + drop,
+            width: size::BANNER_WIDTH,
+            height: size::BANNER_HEIGHT,
+        };
         let show = self
             .wanted
-            .filter(|_| visible && up)
+            .filter(|_| visible && up && !layer.screen_text_meets(place))
             .map(|(detail, _)| detail);
         if show != self.shown {
             layer.show_prepared(floats::STEP_BANNER, show.map(|detail| detail as u64));
@@ -273,11 +288,7 @@ impl Banner {
         if show.is_some() {
             layer.anchor_float(
                 floats::STEP_BANNER,
-                HudAnchor::CombatBanner.at(
-                    Vec2::ZERO,
-                    Vec2::new(0.5, 0.0),
-                    Vec2::Y * (size::ORB_HEIGHT / 2.0 + size::ORB_BEZEL + tuning.banner_gap),
-                ),
+                HudAnchor::CombatBanner.at(Vec2::ZERO, Vec2::new(0.5, 0.0), Vec2::Y * drop),
                 FloatLook::default(),
             );
         }

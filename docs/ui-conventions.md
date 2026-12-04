@@ -1489,26 +1489,27 @@ recordings do not show them.
   touch on a card shows it whole, and a touch beside it puts it away. A finger
   resting on any card shows it whole until the finger lifts or carries the card
   away. The turn's banner crosses the middle band, a combat step's lies under
-  the opponent's strip, and a scry's pill beside its player's lands, past the
-  end of their row; a coin is tossed just above the middle band. A prompt picked
-  on the table is the desktop's: the button it puts forward stands in the
-  player's strip where the turn button is, with the one that passes on beside
-  it; what it asks is a pill on the middle band's line, as Arena writes it
-  across the middle of the table, or at the nearest height clear of every card
-  where the stack lies on that line, and over the strip while the table is
-  shaded under cards the prompt holds up; its other buttons are stacked over the
-  turn button. A touch on a card the prompt can use uses it, and one it has no
-  use for shows the card whole; a card in your hand is read by a touch and
-  played by carrying it out of the hand. The Revealed Cards lie in the
-  opponent's strip beside their graveyard, at a pile's size with no pill, and a
-  touch opens them as it opens a pile. The bug reporter freezes the whole page
-  and saves both that frame and the region the player selects. On a phone, the
-  reporter opens from the menu, a touch selects the whole screen or a drag
-  selects a region, the description stays above the keyboard, and a saved report
-  offers Share and Done. Android's Back closes the open sheet or bug reporter
-  and otherwise leaves a game in place. The phone keeps dark system chrome in
-  either system appearance. The bottom actions clear the gesture bar, and the
-  seed and game buttons rise above the numeric keyboard.
+  the opponent's strip and stands down while it would cover what a prompt asks,
+  and a scry's pill beside its player's lands, past the end of their row; a coin
+  is tossed just above the middle band. A prompt picked on the table is the
+  desktop's: the button it puts forward stands in the player's strip where the
+  turn button is, with the one that passes on beside it; what it asks is a pill
+  on the middle band's line, as Arena writes it across the middle of the table,
+  or at the nearest height clear of every card where the stack lies on that
+  line, and over the strip while the table is shaded under cards the prompt
+  holds up; its other buttons are stacked over the turn button. A touch on a
+  card the prompt can use uses it, and one it has no use for shows the card
+  whole; a card in your hand is read by a touch and played by carrying it out of
+  the hand. The Revealed Cards lie in the opponent's strip beside their
+  graveyard, at a pile's size with no pill, and a touch opens them as it opens a
+  pile. The bug reporter freezes the whole page and saves both that frame and
+  the region the player selects. On a phone, the reporter opens from the menu, a
+  touch selects the whole screen or a drag selects a region, the description
+  stays above the keyboard, and a saved report offers Share and Done. Android's
+  Back closes the open sheet or bug reporter and otherwise leaves a game in
+  place. The phone keeps dark system chrome in either system appearance. The
+  bottom actions clear the gesture bar, and the seed and game buttons rise above
+  the numeric keyboard.
 - **Why a creature can't attack.** During Choose attackers, clicking or tapping
   a creature you control that cannot attack plays the refusal sound and opens
   the inspector with the reason under its face: "Tapped", "Summoning sickness",

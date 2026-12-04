@@ -10,6 +10,7 @@ use kit_frame::frame::Anchor;
 
 use super::{CONTENT, Layer, Node, compute, compute_anchored, want_node};
 use crate::element::{Element, FloatId};
+use crate::input::Rect;
 
 /// Where a float stands and how it is drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -187,6 +188,35 @@ impl Layer {
             float.binding = Some(anchor);
             float.look = look;
         }
+    }
+
+    /// Whether a line of the shown screen's text stands in `rect`, in logical points: the box
+    /// its text is laid out in meets `rect`. A float that only marks the moment, such as the
+    /// step banner, asks this so that it can stand down rather than cover the words of a prompt.
+    /// Lays out nothing and allocates nothing.
+    #[must_use]
+    pub fn screen_text_meets(&self, rect: Rect) -> bool {
+        // An anchored node and what it holds are laid out as a tree of their own, from the
+        // window's corner, and drawn moved to the anchored node's corner.
+        fn meets(node: &Node, rect: Rect, shift: Vec2) -> bool {
+            let shift = match node.element.anchor {
+                Some(_) => match node.corner() {
+                    Some(corner) => corner - Vec2::new(node.rect.x, node.rect.y),
+                    None => return false,
+                },
+                None => shift,
+            };
+            let (x, y) = (node.content.x + shift.x, node.content.y + shift.y);
+            let text = node.block.is_some()
+                && node.content.width > 0.0
+                && node.content.height > 0.0
+                && x < rect.x + rect.width
+                && rect.x < x + node.content.width
+                && y < rect.y + rect.height
+                && rect.y < y + node.content.height;
+            text || node.children.iter().any(|child| meets(child, rect, shift))
+        }
+        (self.screen.as_ref()).is_some_and(|node| meets(node, rect, Vec2::ZERO))
     }
 
     /// Updates the prepared floats from the scene's anchor pass. A float
