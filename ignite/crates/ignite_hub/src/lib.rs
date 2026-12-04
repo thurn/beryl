@@ -17,4 +17,5 @@ pub mod delegations;
 pub mod routes;
 pub mod rules;
 pub mod server;
+pub mod staging_landings;
 pub mod upkeep;

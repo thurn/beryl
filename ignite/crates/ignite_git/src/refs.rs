@@ -185,6 +185,38 @@ pub fn subjects_between(repo: &Path, from: &Commit, to: &Commit) -> Result<Vec<S
         .collect())
 }
 
+/// The commits among `tip` and its last `limit` ancestors whose message contains `needle`,
+/// oldest first, each with its subject line.
+pub fn commits_matching(
+    repo: &Path,
+    tip: &Commit,
+    limit: usize,
+    needle: &str,
+) -> Result<Vec<(Commit, String)>> {
+    let max_count = format!("--max-count={limit}");
+    let grep = format!("--grep={needle}");
+    let out = cmd::run(
+        repo,
+        [
+            "log",
+            "--reverse",
+            &max_count,
+            "--fixed-strings",
+            &grep,
+            "--format=%H%x00%s",
+            tip.as_str(),
+        ],
+    )?;
+    let mut commits = Vec::new();
+    for line in out.lines() {
+        let Some((hash, subject)) = line.split_once('\0') else {
+            continue;
+        };
+        commits.push((cmd::commit(hash)?, subject.to_owned()));
+    }
+    Ok(commits)
+}
+
 /// The first line of `commit`'s message.
 pub fn subject(repo: &Path, commit: &Commit) -> Result<String> {
     Ok(
@@ -276,6 +308,27 @@ mod tests {
         assert_eq!(
             branch_upstream(&dir, "main").unwrap(),
             Some(("origin".to_owned(), "refs/heads/main".to_owned()))
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn commits_matching_returns_matched_commits_oldest_first() {
+        let dir = ignite_core::test_files::temp_dir()
+            .join(format!("ignite-git-matching-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        git(&dir, &["init", "--quiet", "-b", "main"]);
+        git(&dir, &["commit", "--quiet", "--allow-empty", "-m", "first\n\nTrailer: a"]);
+        let first = Commit::new(git(&dir, &["rev-parse", "HEAD"])).unwrap();
+        git(&dir, &["commit", "--quiet", "--allow-empty", "-m", "other\n\nTrailer: b"]);
+        git(&dir, &["commit", "--quiet", "--allow-empty", "-m", "second\n\nTrailer: a"]);
+        let second = Commit::new(git(&dir, &["rev-parse", "HEAD"])).unwrap();
+
+        let matched = commits_matching(&dir, &second, 10, "Trailer: a").unwrap();
+        assert_eq!(
+            matched,
+            vec![(first, "first".to_owned()), (second, "second".to_owned())]
         );
         let _ = fs::remove_dir_all(&dir);
     }

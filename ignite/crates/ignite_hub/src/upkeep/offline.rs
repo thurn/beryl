@@ -17,7 +17,7 @@
 use rusqlite::{Connection, Transaction, TransactionBehavior};
 use serde_json::Value;
 
-use ignite_core::ids::{MachineId, SessionId, TreeId};
+use ignite_core::ids::{MachineId, SessionId, TicketId, TreeId};
 use ignite_core::protocol::returning::{RELEASED_OFFLINE_KEY, ReleasedOffline};
 use ignite_core::protocol::tickets::{BatchRequest, Operation, Precondition, Status, TicketFields};
 use ignite_core::time::Timestamp;
@@ -26,6 +26,7 @@ use ignite_store::{Result, StoreError};
 
 use super::parse_time;
 use crate::routes::dispatch::set_columns;
+use crate::staging_landings::{StagingCheck, close_if_landed};
 
 /// How long a machine may go without a heartbeat before its claims are released: 2 hours.
 pub const OFFLINE_SECONDS: f64 = 7_200.0;
@@ -35,10 +36,19 @@ const ACTOR: &str = super::filing::UPKEEP.actor;
 
 /// Releases the claims of machines silent for [`OFFLINE_SECONDS`]. Returns the tickets released.
 pub fn release_claims(conn: &mut Connection, now: Timestamp) -> Result<Vec<String>> {
-    // Keep the heartbeat and claim generation we read current until the releases commit.
-    let mut tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    release_claims_checking(conn, now, None, &mut Vec::new())
+}
+
+/// Releases the claims of machines silent for [`OFFLINE_SECONDS`], closing any whose landing
+/// commit already reached `staging` instead of releasing them.
+pub(super) fn release_claims_checking(
+    conn: &mut Connection,
+    now: Timestamp,
+    mut staging: Option<&mut StagingCheck<'_>>,
+    landed: &mut Vec<String>,
+) -> Result<Vec<String>> {
     let held = {
-        let mut select = tx.prepare(
+        let mut select = conn.prepare(
             "SELECT t.id, t.assignee, t.tree, m.id, m.name, m.last_seen, t.session, t.provider
              FROM tickets t JOIN machines m ON m.id = t.machine
              WHERE t.status != 'closed' AND t.assignee IS NOT NULL ORDER BY t.id",
@@ -59,10 +69,32 @@ pub fn release_claims(conn: &mut Connection, now: Timestamp) -> Result<Vec<Strin
             .collect::<rusqlite::Result<Vec<_>>>()?
     };
     let mut released = Vec::new();
+    let mut first_err = None;
     for (id, assignee, tree, machine, name, last_seen, session, provider) in held {
         let silent = parse_time(&last_seen)?;
         if now.seconds_since(silent) < OFFLINE_SECONDS {
             continue;
+        }
+        if let (Some(check), Some(session_str)) = (staging.as_deref_mut(), session.as_deref())
+            && let (Ok(ticket_id), Ok(machine_id), Ok(session_id)) = (
+                id.parse::<TicketId>(),
+                MachineId::new(&machine),
+                SessionId::new(session_str),
+            )
+        {
+            match close_if_landed(conn, check, &ticket_id, &machine_id, &session_id, now) {
+                Ok(true) => {
+                    landed.push(id);
+                    continue;
+                }
+                Ok(false) => {}
+                Err(error) => {
+                    if first_err.is_none() {
+                        first_err = Some(error);
+                    }
+                    continue;
+                }
+            }
         }
         let record = released_record(&machine, session.as_deref(), tree.as_deref(), provider, now);
         let tree = tree.map_or(String::new(), |tree| format!(" ({tree})"));
@@ -78,11 +110,15 @@ pub fn release_claims(conn: &mut Connection, now: Timestamp) -> Result<Vec<Strin
             record,
             text,
         };
+        let mut tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
         if give_back(&mut tx, claim, now)? {
+            tx.commit()?;
             released.push(id);
         }
     }
-    tx.commit()?;
+    if let Some(error) = first_err {
+        return Err(error);
+    }
     Ok(released)
 }
 

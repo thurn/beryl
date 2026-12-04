@@ -45,6 +45,7 @@ mod held;
 mod incomplete;
 
 pub use held::{ACTIVE_HELD_SECONDS, HELD_SECONDS, STOPPED_SECONDS, active_held, release_held};
+pub(in crate::upkeep) use held::release_held_checking;
 
 pub use incomplete::{ROUND_LIMIT, incomplete};
 

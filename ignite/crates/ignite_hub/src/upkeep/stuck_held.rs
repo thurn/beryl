@@ -35,6 +35,7 @@ use ignite_store::hub::shed::{self, UpkeepStop};
 use ignite_store::hub::{fleet, session_titles, tickets};
 
 use crate::routes::dispatch::CLOUD_MACHINE_PREFIX;
+use crate::staging_landings::{StagingCheck, close_if_landed};
 use crate::upkeep::offline::{self, Claim};
 use crate::upkeep::parse_time;
 
@@ -197,12 +198,42 @@ pub fn active_held(conn: &Connection, now: Timestamp) -> Result<Vec<(String, u64
 /// the hub when there is no session and machine to ask or the daemon has not released it
 /// [`STOPPED_SECONDS`] after the request. Returns the tickets released at the hub.
 pub fn release_held(conn: &mut Connection, now: Timestamp) -> Result<Vec<String>> {
+    release_held_checking(conn, now, None, &mut Vec::new())
+}
+
+/// Gives back every stale claim, closing any whose landing commit already reached `staging`
+/// instead of stopping or releasing them.
+pub(in crate::upkeep) fn release_held_checking(
+    conn: &mut Connection,
+    now: Timestamp,
+    mut staging: Option<&mut StagingCheck<'_>>,
+    landed: &mut Vec<String>,
+) -> Result<Vec<String>> {
     let held = find_held(conn, in_progress(conn, now)?, now)?;
     let mut asked = BTreeSet::new();
     let mut released = Vec::new();
+    let mut first_err = None;
     for held in held.iter().filter(|held| held.stale()) {
         let ticket = &held.ticket;
         let id = ticket.id.to_string();
+        if let (Some(check), Some(session), Some(machine)) =
+            (staging.as_deref_mut(), &ticket.session, &ticket.machine)
+        {
+            match close_if_landed(conn, check, &ticket.id, machine, session, now) {
+                Ok(true) => {
+                    landed.push(id);
+                    continue;
+                }
+                Ok(false) => {}
+                Err(error) => {
+                    if first_err.is_none() {
+                        first_err = Some(error);
+                    }
+                    asked.insert(id);
+                    continue;
+                }
+            }
+        }
         let earlier = shed::upkeep_stop(conn, &id)?.filter(|stop| stop.claimed_at == held.claimed);
         let text = match (&ticket.session, &ticket.machine, earlier) {
             (Some(session), Some(machine), None) => {
@@ -252,6 +283,9 @@ pub fn release_held(conn: &mut Connection, now: Timestamp) -> Result<Vec<String>
         }
     }
     shed::forget_upkeep_stops(conn, &asked)?;
+    if let Some(error) = first_err {
+        return Err(error);
+    }
     Ok(released)
 }
 

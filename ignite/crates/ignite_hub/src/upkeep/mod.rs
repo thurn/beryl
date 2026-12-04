@@ -138,6 +138,8 @@ mod schedules_tests;
 #[cfg(test)]
 mod source_release_tests;
 #[cfg(test)]
+mod staging_landings_tests;
+#[cfg(test)]
 mod stuck_tests;
 #[cfg(test)]
 mod tests;
@@ -176,6 +178,8 @@ pub struct UpkeepReport {
     /// machine held them, or their session stopped or went idle and its daemon did not release
     /// them when asked.
     pub released_claims: Vec<String>,
+    /// Lapsed claims closed as landed after their commits were found on `staging`.
+    pub landed_claims: Vec<String>,
     /// Tickets created or commented on.
     pub tickets_filed: Vec<String>,
     pub regressions_fixed: Vec<String>,
@@ -220,6 +224,8 @@ pub struct Upkeep {
     local_offset: fn() -> i32,
     /// The hub's directory, where [`adopt_version::FILE`] is read; `None` reads none.
     hub_dir: Option<PathBuf>,
+    /// The repository checked for landed commits before releasing a lapsed claim.
+    staging: Option<crate::staging_landings::StagingRepo>,
 }
 
 impl Upkeep {
@@ -243,6 +249,7 @@ impl Upkeep {
             actions: Actions::default(),
             local_offset: ignite_os::system::local_offset_minutes,
             hub_dir: None,
+            staging: None,
         })
     }
 
@@ -287,6 +294,14 @@ impl Upkeep {
     #[must_use]
     pub fn with_artifacts(mut self, files: crate::artifacts::ArtifactFiles) -> Self {
         self.artifacts = Some(files);
+        self
+    }
+
+    /// The same upkeep, also checking `staging` for already-landed commits before releasing
+    /// lapsed claims.
+    #[must_use]
+    pub fn with_staging(mut self, staging: crate::staging_landings::StagingRepo) -> Self {
+        self.staging = Some(staging);
         self
     }
 
@@ -344,7 +359,11 @@ impl Upkeep {
                 adopt_version::adopt(conn, dir).map(|adopted| report.adopted_version = adopted),
             );
         }
-        lapse_and_release(conn, now, &mut steps, &mut report);
+        let mut staging = self
+            .staging
+            .as_ref()
+            .map(crate::staging_landings::StagingCheck::new);
+        lapse_and_release(conn, now, staging.as_mut(), &mut steps, &mut report);
         self.check_remedies(conn, now, &mut steps, &mut report);
         steps.keep(
             "silent::machines_silent",
@@ -356,9 +375,10 @@ impl Upkeep {
         );
         steps.keep(
             "stuck::release_held",
-            stuck::release_held(conn, now).map(|released| {
-                report.released_claims.extend(released);
-            }),
+            stuck::release_held_checking(conn, now, staging.as_mut(), &mut report.landed_claims)
+                .map(|released| {
+                    report.released_claims.extend(released);
+                }),
         );
         steps.keep(
             "freeze::pass",
@@ -529,6 +549,7 @@ impl Upkeep {
 fn lapse_and_release(
     conn: &mut Connection,
     now: Timestamp,
+    staging: Option<&mut crate::staging_landings::StagingCheck<'_>>,
     steps: &mut Steps,
     report: &mut UpkeepReport,
 ) {
@@ -548,7 +569,8 @@ fn lapse_and_release(
     );
     steps.keep(
         "offline::release_claims",
-        offline::release_claims(conn, now).map(|released| report.released_claims = released),
+        offline::release_claims_checking(conn, now, staging, &mut report.landed_claims)
+            .map(|released| report.released_claims = released),
     );
     steps.keep(
         "offline::release_unheld",

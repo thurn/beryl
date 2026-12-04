@@ -155,6 +155,18 @@ impl HubServer {
         self.start_as(Listener::Private)
     }
 
+    /// Like [`HubServer::start`], also checking `staging` in `repo` before releasing a lapsed
+    /// cloud claim.
+    pub fn start_with_repo(&self, repo: PathBuf) -> io::Result<RunningHub> {
+        let staging = crate::staging_landings::StagingRepo {
+            repo,
+            remote: self.config.repository.remote.clone(),
+            staging: self.config.repository.staging.clone(),
+            test_paths: self.config.repository.test_paths.clone(),
+        };
+        self.start_with(Listener::Private, None, Some(staging))
+    }
+
     /// Like [`HubServer::start`], but the server answers only `GET` and `HEAD` requests and
     /// serves only the API routes in [`PUBLIC_API`], so it is safe to publish beyond the private
     /// network (Tailscale Funnel).
@@ -167,7 +179,7 @@ impl HubServer {
     /// (`routes::dispatch::Routing`). A cloud listener started this way has no checkout to
     /// push a session's saved work from, and answers 503 to it; see [`HubServer::start_cloud`].
     pub fn start_as(&self, listener: Listener) -> io::Result<RunningHub> {
-        self.start_with(listener, None)
+        self.start_with(listener, None, None)
     }
 
     /// Starts the cloud listener, which pushes the bundles of saved work that cloud sessions
@@ -178,13 +190,14 @@ impl HubServer {
             remote: self.config.repository.remote.clone(),
             saved_prefix: self.config.repository.saved_prefix().to_owned(),
         };
-        self.start_with(Listener::Cloud, Some(target))
+        self.start_with(Listener::Cloud, Some(target), None)
     }
 
     fn start_with(
         &self,
         listener: Listener,
         bundles: Option<routes::cloud::BundleTarget>,
+        staging: Option<crate::staging_landings::StagingRepo>,
     ) -> io::Result<RunningHub> {
         let mut first = hub::open(&self.database).map_err(io::Error::other)?;
         if listener == Listener::Private {
@@ -236,6 +249,7 @@ impl HubServer {
             listener,
             evaluations: EvaluationGate::default(),
             cloud: cloud::CloudState::beside(&self.database, bundles),
+            staging,
             delegations: crate::delegations::Delegations::for_database(&self.database),
         });
         let accepting = Arc::clone(&server);
@@ -345,6 +359,8 @@ struct Shared {
     actions: Actions,
     /// The cloud listener's rate limits and files.
     cloud: cloud::CloudState,
+    /// The checkout checked for already-landed commits before releasing a lapsed cloud claim.
+    staging: Option<crate::staging_landings::StagingRepo>,
     /// The delegated commands in flight, shared with the other listeners of this database.
     delegations: Arc<crate::delegations::Delegations>,
 }
@@ -729,7 +745,9 @@ fn api_route(
         .or_else(|| routes::commands::handle(conn, request, now))
         .or_else(|| routes::actions::handle(conn, request, &shared.actions, now))
         .or_else(|| routes::transcripts::handle(conn, request, private, now))
-        .or_else(|| routes::cloud::handle_private(conn, request, now))
+        .or_else(|| {
+            routes::cloud::handle_private_with_staging(conn, request, shared.staging.as_ref(), now)
+        })
         .or_else(|| {
             private
                 .then(|| {

@@ -30,15 +30,27 @@ use ignite_store::hub::{cloud_launches, cloud_tokens, fleet, pins};
 use super::families::routing::{CLOUD_MACHINE, Routing};
 use super::machines::cloud::CLOUD_MACHINE_PREFIX;
 use super::{Answer, Request, Response, failure, sql_failure, store_failure};
+use crate::staging_landings::{StagingCheck, StagingRepo, close_if_landed};
 
 /// Answers a launcher route, or `None` for any other path.
 pub fn handle(conn: &mut Connection, request: &Request, now: Timestamp) -> Option<Response> {
+    handle_with_staging(conn, request, None, now)
+}
+
+/// Like [`handle`], also checking `staging` for already-landed commits before releasing a
+/// claimed ticket.
+pub fn handle_with_staging(
+    conn: &mut Connection,
+    request: &Request,
+    staging: Option<&StagingRepo>,
+    now: Timestamp,
+) -> Option<Response> {
     let method = request.method.as_str();
     let path = request.path.as_str();
     let answer = if path == LAUNCHES_ROUTE {
         only(method, "POST").and_then(|()| launch(conn, request, now))
     } else if path == RELEASE_ROUTE {
-        only(method, "POST").and_then(|()| release(conn, request, now))
+        only(method, "POST").and_then(|()| release(conn, request, staging, now))
     } else {
         let tier = path
             .strip_prefix(ROUTINES_ROUTE)
@@ -178,7 +190,12 @@ fn launched_session<'a>(
 /// went silent may have left work there. When its work token pushed a bundle, the release
 /// records the ref the launcher names as the ticket's saved work, as the session's own release
 /// would, and the note says where the work is, so the next worker resumes from it.
-fn release(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
+fn release(
+    conn: &mut Connection,
+    request: &Request,
+    staging: Option<&StagingRepo>,
+    now: Timestamp,
+) -> Answer {
     launcher(conn, request)?;
     let body: CloudSessionRelease = super::body(request)?;
     let ticket = super::canonical(conn, &body.ticket)?;
@@ -202,6 +219,16 @@ fn release(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
             .flatten();
         if let Some(assignee) = assignee {
             let invalid = |e: &dyn std::fmt::Display| failure(500, &e.to_string());
+            let machine_id = MachineId::new(&machine).map_err(|e| invalid(&e))?;
+            let session_id = SessionId::new(&assignee).map_err(|e| invalid(&e))?;
+            if let Some(repo) = staging {
+                let mut check = StagingCheck::new(repo);
+                if close_if_landed(conn, &mut check, &ticket, &machine_id, &session_id, now)
+                    .map_err(|e| failure(502, &e.to_string()))?
+                {
+                    return Ok(released(false));
+                }
+            }
             let saved = match body.saved {
                 Some(saved)
                     if cloud_tokens::session_bundle_pushed(conn, &ticket, session)
@@ -221,8 +248,8 @@ fn release(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
             };
             let release = Release {
                 ticket,
-                machine: MachineId::new(&machine).map_err(|e| invalid(&e))?,
-                session: SessionId::new(&assignee).map_err(|e| invalid(&e))?,
+                machine: machine_id,
+                session: session_id,
                 reason,
                 needs: None,
                 branch: saved,

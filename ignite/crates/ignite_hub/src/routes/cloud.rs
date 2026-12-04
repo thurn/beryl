@@ -282,6 +282,17 @@ pub fn handle_private(
     request: &Request,
     now: Timestamp,
 ) -> Option<Response> {
+    handle_private_with_staging(conn, request, None, now)
+}
+
+/// Like [`handle_private`], also checking `staging` for already-landed commits before releasing
+/// a claimed ticket.
+pub fn handle_private_with_staging(
+    conn: &mut Connection,
+    request: &Request,
+    staging: Option<&crate::staging_landings::StagingRepo>,
+    now: Timestamp,
+) -> Option<Response> {
     if request.path == SESSIONS_ROUTE {
         return Some(if request.method == "POST" {
             register(conn, request, now)
@@ -290,7 +301,7 @@ pub fn handle_private(
         });
     }
     super::dispatch::cloud_manual::handle(conn, request, now)
-        .or_else(|| super::dispatch::cloud_launch::handle(conn, request, now))
+        .or_else(|| super::dispatch::cloud_launch::handle_with_staging(conn, request, staging, now))
 }
 
 /// `POST /cloud/sessions`: binds the session the launcher started to the ticket's live code, so

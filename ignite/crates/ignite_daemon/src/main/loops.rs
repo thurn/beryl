@@ -632,7 +632,9 @@ pub fn serve_hub_at(
         database: database.clone(),
         wordmark: wordmark.clone(),
     };
-    let running = retry_bind(bind_for, || server(&addresses.listen).start())?;
+    let running = retry_bind(bind_for, || {
+        server(&addresses.listen).start_with_repo(repo.to_owned())
+    })?;
     // Served until the process ends. The accept loop ends only when `tiny_http` has failed to
     // accept for good, so its end stops the process and the login service restarts it.
     crash::spawn_loop("ignite-hub-accept", move || running.wait());
@@ -663,6 +665,12 @@ pub fn serve_hub_at(
         .with_hub_dir(dir.to_owned())
         .with_rules(config.rules.clone())
         .with_actions(config.actions.clone())
+        .with_staging(ignite_hub::staging_landings::StagingRepo {
+            repo: repo.to_owned(),
+            remote: config.repository.remote.clone(),
+            staging: config.repository.staging.clone(),
+            test_paths: config.repository.test_paths.clone(),
+        })
         .with_attachments(ignite_hub::attachments::AttachmentFiles::beside(
             &database,
             config.hub.attachment_budget_bytes(),
