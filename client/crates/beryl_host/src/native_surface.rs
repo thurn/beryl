@@ -578,6 +578,7 @@ impl Draw for Screen {
                     Presented::Skipped { .. } => None,
                 }
             }
+            Output::Target(_) if self.renderer.fault().is_some() => None,
             Output::Target(target) => {
                 self.renderer.render(frame, target);
                 Some(Shown {
@@ -589,7 +590,7 @@ impl Draw for Screen {
         }
     }
 
-    fn capture(&mut self, frame: &Frame) -> Option<Readback> {
+    fn capture(&mut self, frame: &Frame) -> Option<Result<Readback, String>> {
         match &self.output {
             Output::Surface(surface) => {
                 Some(self.renderer.read_back_frame(frame, surface.as_ref()?))

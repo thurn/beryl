@@ -5,7 +5,7 @@ use std::time::Instant;
 use app_client::Client;
 use app_client::Input;
 use app_client::command::{Request, SessionError};
-use beryl_render::Picture;
+use beryl_render::{GpuFault, Picture};
 use kit_frame::frame::Wake;
 
 use crate::frames::{Opened, Ticked};
@@ -59,8 +59,14 @@ pub trait Feed {
     }
 
     /// A picture the feed asked for, once the GPU has finished it: some frames after the one it
-    /// shows.
-    fn captured(&mut self, _picture: Picture) {}
+    /// shows. An error when it could not be read back, as when the GPU device was lost; every
+    /// picture asked for gets one call, so a feed can match them to what it asked.
+    fn captured(&mut self, _picture: Result<Picture, String>) {}
+
+    /// The GPU device failed (`beryl_render::Renderer::fault`), and nothing more will be drawn.
+    /// Called once, after the first frame the renderer refused. The host then closes the app,
+    /// or on a phone keeps it alive without drawing; this is where an app writes it down.
+    fn gpu_fault(&mut self, _fault: &GpuFault) {}
 
     /// Scripts of actions to play now, each with an id, on the display's clock from this tick.
     /// Unlike the run's own script, a finished one does not end the run.

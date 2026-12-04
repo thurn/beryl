@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use beryl_render::{GpuTimer, Presented, Renderer, Surface};
+use beryl_render::{DrawFailure, GpuTimer, Presented, Renderer, Surface};
 use kit_frame::frame::Frame;
 use winit::window::Window;
 
@@ -33,6 +33,9 @@ pub(super) struct Screen {
     epoch: Option<Instant>,
     tick: Option<DisplayTick>,
     timing: DrawTiming,
+    /// Set by the first frame the renderer refused because the GPU device failed, and taken by
+    /// the host, which then closes the app (`take_device_lost`).
+    device_lost: bool,
 }
 
 impl Screen {
@@ -53,6 +56,7 @@ impl Screen {
             epoch,
             tick: None,
             timing: DrawTiming::default(),
+            device_lost: false,
         }
     }
 
@@ -63,6 +67,12 @@ impl Screen {
 
     pub fn size(&self) -> [u32; 2] {
         self.surface.size()
+    }
+
+    /// Whether a frame was refused because the GPU device failed since the last call. Nothing
+    /// recovers the device, so the host closes the app when this is true.
+    pub fn take_device_lost(&mut self) -> bool {
+        std::mem::take(&mut self.device_lost)
     }
 
     pub fn timing(&self) -> DrawTiming {
@@ -126,6 +136,7 @@ impl Draw for Screen {
                 })
             }
             Presented::Skipped { reason, waited } => {
+                self.device_lost |= reason == DrawFailure::DeviceLost;
                 self.timing.outcome = Some(reason.into());
                 self.timing.wait_ns = Some(waited.as_nanos() as u64);
                 None
@@ -133,7 +144,7 @@ impl Draw for Screen {
         }
     }
 
-    fn capture(&mut self, frame: &Frame) -> Option<beryl_render::Readback> {
+    fn capture(&mut self, frame: &Frame) -> Option<Result<beryl_render::Readback, String>> {
         Some(self.renderer.read_back_frame(frame, &self.surface))
     }
 

@@ -258,7 +258,7 @@ impl Draw for Offscreen {
         })
     }
 
-    fn capture(&mut self, _frame: &Frame) -> Option<beryl_render::Readback> {
+    fn capture(&mut self, _frame: &Frame) -> Option<Result<beryl_render::Readback, String>> {
         Some(self.renderer.read_back(&self.target))
     }
 

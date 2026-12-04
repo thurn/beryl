@@ -1429,6 +1429,11 @@ recordings do not show them.
   it. On a phone it takes a band of its own above the screen, so it covers no
   control. It is built from the panel of the word that refuses a click at
   sorcery speed.
+- **The graphics device lost on the desktop.** When the GPU device is lost or
+  fails, the desktop app stops drawing, shows the system's alert titled "Beryl"
+  with "The graphics device was lost. Beryl will close; your game is saved." and
+  one OK button, and closes. The game resumes from its save at the next start. A
+  phone app stays open without drawing.
 - **The initiative.** The player who has the initiative gets a badge of the
   monarch's kind, with a gold banner on it, in the place of their designation
   badges, after the monarch's when they hold both. It glides to the other

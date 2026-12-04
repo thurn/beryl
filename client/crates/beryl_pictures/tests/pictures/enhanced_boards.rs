@@ -1,6 +1,6 @@
 //! Every gated board draws in the Enhanced tier, multisampled and with bloom, on a device with
-//! wgpu's default limits. wgpu panics on a validation error nobody captures, so a pass, target
-//! or pipeline the Enhanced tier gets wrong on a real board fails the test.
+//! wgpu's default limits. The renderer records a validation error nobody captures (`fault`), so
+//! a pass, target or pipeline the Enhanced tier gets wrong on a real board fails the test.
 
 use beryl_inspect::gate::{BOARDS, Playback, TARGET, rank};
 use beryl_render::{Limits, Renderer, Target};
@@ -35,6 +35,7 @@ fn every_gated_board_draws_in_enhanced_on_a_full_device() {
             }
         }
         renderer.finish();
+        assert_eq!(renderer.fault(), None, "{name}: the GPU reported a fault");
         assert_eq!(drawn, ranked.len(), "{name}: every ranked frame was drawn");
     }
 }

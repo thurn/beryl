@@ -418,7 +418,11 @@ impl Feed for AppFeed {
         self.bugs.capture_wanted(live)
     }
 
-    fn captured(&mut self, picture: beryl_render::Picture) {
+    fn gpu_fault(&mut self, fault: &beryl_render::GpuFault) {
+        failures::gpu_fault(fault);
+    }
+
+    fn captured(&mut self, picture: Result<beryl_render::Picture, String>) {
         let picture = self.bugs.captured(picture);
         #[cfg(all(feature = "tools", any(unix, windows)))]
         if let (Some(live), Some(picture)) = (&mut self.live, picture) {

@@ -23,6 +23,7 @@ use beryl_session::bugs::{
     self, Attached, BugReport, Environment, Images, ManualDeck, ManualTable, PageInfo,
     PlaygroundExample, Region,
 };
+use beryl_session::journal;
 use beryl_table_session::TableReportSnapshot;
 use kit_probe::agent::{TreeOptions, tree};
 use kit_ui::input::{Rect, Size};
@@ -176,9 +177,22 @@ impl Bugs {
         live || report
     }
 
-    /// Takes a picture the host read back, and returns it if the live socket asked for it.
-    pub fn captured(&mut self, picture: Picture) -> Option<Picture> {
+    /// Takes a picture the host read back, and returns it if the live socket asked for it. A
+    /// picture that could not be read back, as when the GPU device was lost, is written to the
+    /// journal, and the report is saved without one.
+    pub fn captured(&mut self, picture: Result<Picture, String>) -> Option<Picture> {
         let (live, report) = self.takers.pop_front()?;
+        let picture = match picture {
+            Ok(picture) => picture,
+            Err(error) => {
+                journal::warn(
+                    "bugs",
+                    "the frame could not be read back for a picture",
+                    json!({ "error": error, "report": report }),
+                );
+                return None;
+            }
+        };
         match (live, report) {
             (true, true) => {
                 self.picture = Some(Picture {

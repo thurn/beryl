@@ -2987,6 +2987,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "The graphics device lost on the desktop",
+      "rule": "When the GPU device is lost or fails, the desktop app stops drawing, shows the system's alert titled \"Beryl\" with \"The graphics device was lost. Beryl will close; your game is saved.\" and one OK button, and closes. The game resumes from its save at the next start. A phone app stays open without drawing."
+    },
+    {
+      "kind": "not-seen",
       "name": "The initiative",
       "rule": "The player who has the initiative gets a badge of the monarch's kind, with a gold banner on it, in the place of their designation badges, after the monarch's when they hold both. It glides to the other player's half when the initiative changes hands, and its tip shows the card \"The Initiative\" at full size. No recording shows the initiative."
     },

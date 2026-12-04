@@ -16,6 +16,20 @@ pub(super) fn refused(error: &SessionError) {
     );
 }
 
+/// Writes the GPU device's first fault to the journal. The renderer draws nothing after it: the
+/// desktop app closes, and a phone app stays open without drawing.
+pub(super) fn gpu_fault(fault: &beryl_render::GpuFault) {
+    let kind = match fault.kind {
+        beryl_render::FaultKind::Lost => "lost",
+        beryl_render::FaultKind::Error => "error",
+    };
+    journal::error(
+        "render",
+        "the GPU device failed",
+        serde_json::json!({ "kind": kind, "message": fault.message }),
+    );
+}
+
 /// Hands the client the player's saved settings, and the notice for any failure found while
 /// reading them.
 pub(super) fn hand_over(client: &mut Client, settings: Option<Settings>, failure: Option<Failure>) {

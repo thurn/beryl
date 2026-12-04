@@ -37,13 +37,18 @@ pub enum Presented {
     },
 }
 
+/// Why a frame was not shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DrawFailure {
     Timeout,
     Occluded,
     Outdated,
+    /// The surface was lost. The renderer configures it again, and a later frame is shown.
     Lost,
     Validation,
+    /// The GPU device was lost or reported an error (`Renderer::fault`). Nothing recovers the
+    /// device: this renderer draws no frame again, and the host closes or makes a new one.
+    DeviceLost,
 }
 
 /// A native drawing surface, as a host that loads the library passes it: raw pointers the host
@@ -221,6 +226,12 @@ impl Renderer {
         timing: Option<(&crate::GpuTimer, u64)>,
     ) -> Presented {
         use wgpu::CurrentSurfaceTexture as Texture;
+        if self.faulted() {
+            return Presented::Skipped {
+                reason: DrawFailure::DeviceLost,
+                waited: Duration::ZERO,
+            };
+        }
         // The frame's buffers are written before the drawable is taken: on Metal the write can
         // wait for the GPU to finish the frame three back, and a frame holding a drawable through
         // that wait left the next frame none (docs/beryl-3d.md, "Measurements"). The write counts
@@ -281,7 +292,16 @@ impl Renderer {
     /// Draws `frame` again, as `present` just did, into a texture the size of `surface` and
     /// starts reading it back. The window's own drawable is gone by then, so a picture of what
     /// the window shows is a second drawing of the same frame.
-    pub fn read_back_frame(&mut self, frame: &Frame, surface: &Surface) -> crate::Readback {
+    ///
+    /// # Errors
+    ///
+    /// When the GPU device has failed (`Renderer::fault`).
+    pub fn read_back_frame(
+        &mut self,
+        frame: &Frame,
+        surface: &Surface,
+    ) -> Result<crate::Readback, String> {
+        self.refuse_read()?;
         let mut target =
             crate::Target::offscreen(self, surface.config.width, surface.config.height);
         self.render(frame, &mut target);

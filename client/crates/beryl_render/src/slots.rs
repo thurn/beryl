@@ -204,16 +204,19 @@ mod tests {
     use super::{SLOTS, Slots, mapped_features};
 
     /// A device with the mapped buffers where the adapter has them (Metal), as a window's has.
-    fn device() -> (wgpu::Device, wgpu::Queue) {
+    fn device() -> (wgpu::Device, wgpu::Queue, crate::faults::Faults) {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let adapter =
             pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
                 .expect("a GPU adapter");
-        pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             required_features: mapped_features(&adapter),
             ..wgpu::DeviceDescriptor::default()
         }))
-        .expect("a GPU device")
+        .expect("a GPU device");
+        // As a renderer's device does, so that an error is reported rather than a panic.
+        let faults = crate::faults::watch(&device);
+        (device, queue, faults)
     }
 
     /// A frame that gets no drawable writes its slot and gives it back with `skip`. The next
@@ -221,7 +224,7 @@ mod tests {
     /// mapping after the submissions that read it.
     #[test]
     fn a_skipped_frame_leaves_the_next_write_able_to_map_its_slot() {
-        let (device, queue) = device();
+        let (device, queue, faults) = device();
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
             entries: &[],
@@ -251,5 +254,7 @@ mod tests {
             slots.take();
             slots.submitted(queue.submit([]));
         }
+        let _ = device.poll(wgpu::PollType::wait_indefinitely());
+        assert_eq!(*faults.lock().unwrap(), None, "the device reported a fault");
     }
 }

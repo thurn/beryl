@@ -1,7 +1,7 @@
 //! The renderer drawing known scenes offscreen, checked by sampling single pixels. Every test
 //! runs twice: on a device with wgpu's default limits and on one with its downlevel limits,
-//! the floor's feature set. wgpu's default handler for an uncaptured error panics, so a
-//! validation error fails the test.
+//! the floor's feature set. The renderer records a validation error that nothing captures, and
+//! `Renderer::read` then panics with it, so a validation error fails the test.
 
 use beryl_assets::Format;
 use beryl_assets::light;

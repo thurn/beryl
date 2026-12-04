@@ -46,8 +46,9 @@ pub trait Draw {
     fn draw(&mut self, frame: &Frame) -> Option<Shown>;
 
     /// Starts reading back what drawing `frame` showed, for a feed that asked for a picture
-    /// (`Feed::capture_wanted`). A host that cannot returns `None`.
-    fn capture(&mut self, _frame: &Frame) -> Option<Readback> {
+    /// (`Feed::capture_wanted`). A host that cannot returns `None`, and one whose GPU device
+    /// has failed returns the error.
+    fn capture(&mut self, _frame: &Frame) -> Option<Result<Readback, String>> {
         None
     }
 
@@ -160,6 +161,8 @@ pub struct FrameLoop<T> {
     live: Vec<(u64, crate::drive::Drive)>,
     /// Pictures the GPU has not finished yet.
     readbacks: Vec<Readback>,
+    /// The GPU device's fault, once the feed has been told of it (`Feed::gpu_fault`).
+    gpu_fault: Option<beryl_render::GpuFault>,
 }
 
 impl<T: Ticks> FrameLoop<T> {
@@ -191,6 +194,7 @@ impl<T: Ticks> FrameLoop<T> {
             #[cfg(feature = "drive")]
             live: Vec::new(),
             readbacks: Vec::new(),
+            gpu_fault: None,
         }
     }
 
@@ -390,10 +394,21 @@ impl<T: Ticks> FrameLoop<T> {
         {
             monitor.shown(now);
         }
+        // Only the first fault is told: the renderer refuses every frame after it.
+        if shown.is_none()
+            && self.gpu_fault.is_none()
+            && let Some(fault) = draw.renderer().and_then(|renderer| renderer.fault())
+        {
+            self.feed.gpu_fault(&fault);
+            self.gpu_fault = Some(fault);
+        }
         if self.feed.capture_wanted()
             && let Some(readback) = draw.capture(frame)
         {
-            self.readbacks.push(readback);
+            match readback {
+                Ok(readback) => self.readbacks.push(readback),
+                Err(error) => self.feed.captured(Err(error)),
+            }
         }
         self.deliver_assets(draw, When::AfterFrame);
         let since_last = self.last.map(|last| now.saturating_sub(last));

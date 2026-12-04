@@ -3,7 +3,7 @@
 
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicU8, Ordering};
 
 use crate::renderer::Renderer;
 
@@ -45,9 +45,25 @@ impl Target {
 
 impl Renderer {
     /// Waits for the GPU and returns `target`'s pixels, row by row from the top, four bytes
-    /// each: red, green, blue and opacity.
+    /// each: red, green, blue and opacity. For tests and tools, which have no use for a frame
+    /// they could not read.
+    ///
+    /// # Panics
+    ///
+    /// When the pixels cannot be read, as [`Renderer::try_read`] says.
     #[must_use]
     pub fn read(&self, target: &Target) -> Vec<u8> {
+        self.try_read(target)
+            .unwrap_or_else(|error| panic!("the frame could not be read back: {error}"))
+    }
+
+    /// Waits for the GPU and returns `target`'s pixels, as [`Renderer::read`] does.
+    ///
+    /// # Errors
+    ///
+    /// When the GPU device has failed (`Renderer::fault`), or the copy could not be mapped.
+    pub fn try_read(&self, target: &Target) -> Result<Vec<u8>, String> {
+        self.refuse_read()?;
         let (width, height) = (target.width, target.height);
         // A copy's rows must start at multiples of 256 bytes.
         let row = (width * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
@@ -82,21 +98,27 @@ impl Renderer {
         slice.map_async(wgpu::MapMode::Read, |_| {});
         self.device
             .poll(wgpu::PollType::wait_indefinitely())
-            .expect("the GPU finishes the copy");
-        let mapped = slice.get_mapped_range().expect("the readback buffer maps");
+            .map_err(|error| format!("the GPU did not finish the copy: {error}"))?;
+        let mapped = slice
+            .get_mapped_range()
+            .map_err(|error| format!("the readback buffer did not map: {error}"))?;
         let mut pixels = Vec::with_capacity((width * height * 4) as usize);
         for y in 0..height {
             let start = (y * row) as usize;
             pixels.extend_from_slice(&mapped[start..start + (width * 4) as usize]);
         }
-        pixels
+        Ok(pixels)
     }
 
     /// Starts copying `target`'s pixels to a buffer the CPU can map, and returns at once. The
     /// returned [`Readback`] gives the picture once the GPU has finished the copy, which a
     /// caller finds out by polling on a later frame, so that the frame thread never waits.
-    #[must_use]
-    pub fn read_back(&self, target: &Target) -> Readback {
+    ///
+    /// # Errors
+    ///
+    /// When the GPU device has failed (`Renderer::fault`).
+    pub fn read_back(&self, target: &Target) -> Result<Readback, String> {
+        self.refuse_read()?;
         let (width, height) = (target.width, target.height);
         let row = (width * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
             * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
@@ -126,14 +148,17 @@ impl Renderer {
             },
         );
         self.queue.submit([encoder.finish()]);
-        let mapped = Arc::new(AtomicBool::new(false));
+        let mapped = Arc::new(AtomicU8::new(PENDING));
         let flag = Arc::clone(&mapped);
         buffer
             .slice(..)
             .map_async(wgpu::MapMode::Read, move |result| {
-                flag.store(result.is_ok(), Ordering::Release);
+                flag.store(
+                    if result.is_ok() { MAPPED } else { FAILED },
+                    Ordering::Release,
+                );
             });
-        Readback {
+        Ok(Readback {
             device: self.device.clone(),
             buffer,
             row,
@@ -144,12 +169,12 @@ impl Renderer {
                 wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb
             ),
             mapped,
-        }
+        })
     }
 
     /// Writes `target`'s pixels to a PNG file at `path`.
     pub fn write_png(&self, target: &Target, path: &Path) -> Result<(), String> {
-        write_rgba_png(path, &self.read(target), target.width, target.height)
+        write_rgba_png(path, &self.try_read(target)?, target.width, target.height)
     }
 }
 
@@ -250,23 +275,35 @@ pub struct Readback {
     height: u32,
     /// Whether the target stores blue first, as a window's surface may.
     bgra: bool,
-    mapped: Arc<AtomicBool>,
+    /// The state of the buffer's mapping: `PENDING`, `MAPPED` or `FAILED`, as the mapping's
+    /// callback sets it on whatever thread wgpu calls it on.
+    mapped: Arc<AtomicU8>,
 }
+
+/// The states of a `Readback`'s mapping.
+const PENDING: u8 = 0;
+const MAPPED: u8 = 1;
+const FAILED: u8 = 2;
 
 impl Readback {
     /// The picture, once the GPU has finished the copy, and `None` before. It never waits.
-    #[must_use]
-    pub fn poll(&self) -> Option<Picture> {
+    ///
+    /// # Errors
+    ///
+    /// When the copy could not be mapped, as when the GPU device was lost on the way: then a
+    /// bug report is saved without a picture.
+    pub fn poll(&self) -> Option<Result<Picture, String>> {
         // Lets wgpu run the mapping's callback if the copy has finished.
         let _ = self.device.poll(wgpu::PollType::Poll);
-        if !self.mapped.load(Ordering::Acquire) {
-            return None;
+        match self.mapped.load(Ordering::Acquire) {
+            PENDING => return None,
+            FAILED => return Some(Err("the readback buffer did not map".to_owned())),
+            _ => {}
         }
-        let range = self
-            .buffer
-            .slice(..)
-            .get_mapped_range()
-            .expect("the readback buffer is mapped");
+        let range = match self.buffer.slice(..).get_mapped_range() {
+            Ok(range) => range,
+            Err(error) => return Some(Err(format!("the readback buffer did not map: {error}"))),
+        };
         let mut pixels = Vec::with_capacity((self.width * self.height * 4) as usize);
         for y in 0..self.height {
             let start = (y * self.row) as usize;
@@ -277,10 +314,10 @@ impl Readback {
                 pixel.swap(0, 2);
             }
         }
-        Some(Picture {
+        Some(Ok(Picture {
             pixels,
             width: self.width,
             height: self.height,
-        })
+        }))
     }
 }

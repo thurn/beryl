@@ -56,6 +56,7 @@ pub enum Outcome {
     Outdated,
     Lost,
     Validation,
+    DeviceLost,
 }
 
 impl From<DrawFailure> for Outcome {
@@ -66,6 +67,7 @@ impl From<DrawFailure> for Outcome {
             DrawFailure::Outdated => Self::Outdated,
             DrawFailure::Lost => Self::Lost,
             DrawFailure::Validation => Self::Validation,
+            DrawFailure::DeviceLost => Self::DeviceLost,
         }
     }
 }

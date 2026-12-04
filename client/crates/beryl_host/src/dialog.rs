@@ -10,6 +10,9 @@
 /// agent's run never waits on a modal nobody can dismiss. Tests and `just smoke` set it.
 pub const NO_DIALOG: &str = "BERYL_NO_DIALOG";
 
+/// What the desktop app says before it closes because the GPU device was lost or failed.
+pub const DEVICE_LOST: &str = "The graphics device was lost. Beryl will close; your game is saved.";
+
 /// Shows `text` in a native modal alert titled `title` and returns when the player dismisses
 /// it. Prints `title: text` to standard error instead when `NO_DIALOG` is set, when this is
 /// not the main thread (`AppKit` allows windows only there), or on a platform with no dialog.
@@ -85,6 +88,14 @@ mod windows {
 #[cfg(test)]
 mod tests {
     use super::friendly;
+
+    #[test]
+    fn a_lost_device_says_the_app_closes_and_the_game_is_saved() {
+        assert_eq!(
+            super::DEVICE_LOST,
+            "The graphics device was lost. Beryl will close; your game is saved."
+        );
+    }
 
     #[test]
     fn each_start_error_has_its_own_sentence() {

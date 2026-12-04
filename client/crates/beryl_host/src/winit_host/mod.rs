@@ -585,6 +585,13 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
         let Some(running) = &mut self.running else {
             return;
         };
+        // Nothing recovers a lost device, so the app closes. Its game is saved as it goes, and
+        // resumes at the next start.
+        if running.screen.take_device_lost() {
+            crate::dialog::error("Beryl", crate::dialog::DEVICE_LOST);
+            event_loop.exit();
+            return;
+        }
         if let Some(driven) = running.frames.at_end() {
             self.error = driven.err();
             event_loop.exit();

@@ -1,7 +1,7 @@
 //! Every gated board draws on a device with wgpu's downlevel limits, the OpenGL ES 3.0 and WebGL
 //! 2 feature set of the floor (docs/beryl-3d.md, "The Baseline tier": clamped limits in the
-//! automated checks). wgpu panics on a validation error nobody captures, so a buffer, texture or
-//! shader the floor could not take fails the test.
+//! automated checks). The renderer records a validation error nobody captures (`fault`), so a
+//! buffer, texture or shader the floor could not take fails the test.
 
 use beryl_inspect::gate::{BOARDS, Playback, rank};
 use beryl_render::{Limits, Renderer, Target};
@@ -34,6 +34,7 @@ fn every_gated_board_draws_within_the_floors_limits() {
             }
         }
         renderer.finish();
+        assert_eq!(renderer.fault(), None, "{name}: the GPU reported a fault");
         assert_eq!(drawn, ranked.len(), "{name}: every ranked frame was drawn");
     }
 }

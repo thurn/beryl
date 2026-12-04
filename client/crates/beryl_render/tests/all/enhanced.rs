@@ -1,7 +1,8 @@
 //! The Enhanced tier's renderer drawing known scenes offscreen, against the same scenes drawn in
 //! Baseline. A test fails when the adapter has no Enhanced support, rather than passing without
-//! drawing; this Mac's Metal adapter has it. wgpu's default handler for an uncaptured error
-//! panics, so a validation error fails the test.
+//! drawing; this Mac's Metal adapter has it. The renderer records a validation error that
+//! nothing captures, and `Renderer::read` then panics with it, so a validation error fails the
+//! test.
 
 use beryl_render::{Limits, Renderer};
 use glam::{Affine3A, Quat, Vec2, Vec3};

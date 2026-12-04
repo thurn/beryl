@@ -102,6 +102,8 @@ pub struct Renderer {
     /// The instance and adapter of a renderer that draws to a surface, for the surfaces a phone
     /// host supplies after losing one.
     pub(crate) gpu: Option<(wgpu::Instance, wgpu::Adapter)>,
+    /// The first fault the device's handlers recorded (`faults::watch`).
+    pub(crate) faults: crate::faults::Faults,
 }
 
 impl Renderer {
@@ -115,6 +117,7 @@ impl Renderer {
         target_format: wgpu::TextureFormat,
         lighting: Lighting,
     ) -> Self {
+        let faults = crate::faults::watch(&device);
         let layout = bind_group_layout(&device);
         let pipelines = pipelines(&device, &layout, target_format);
         // Card faces are drawn smaller than their largest mipmap level almost everywhere, so
@@ -187,6 +190,7 @@ impl Renderer {
             counter: None,
             adapter: "unknown".to_owned(),
             gpu: None,
+            faults,
         }
     }
 
@@ -289,11 +293,10 @@ impl Renderer {
 
     /// Blocks until the GPU has finished every frame submitted so far, for timing a frame from
     /// its submission to its end with the wall clock (docs/beryl-3d.md, "Measurements": GPU
-    /// timestamps do not work on the Mac). The app never calls it.
+    /// timestamps do not work on the Mac). The app calls it only in the tier probe at startup.
+    /// It returns at once on a device that has failed, whose fault `fault` gives.
     pub fn finish(&self) {
-        self.device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .expect("the GPU finishes the frame");
+        let _ = self.device.poll(wgpu::PollType::wait_indefinitely());
     }
 
     /// The compressed formats the device samples, in the order they are preferred. The face
@@ -320,6 +323,9 @@ impl Renderer {
 
     /// Draws `frame` into `target`, cleared to black first.
     pub fn render(&mut self, frame: &Frame, target: &mut Target) -> Drawn {
+        if self.faulted() {
+            return Drawn::default();
+        }
         self.fit_card_mesh(frame.card);
         let kept = self.write_scene(frame, target.width, target.height);
         self.render_view(frame, kept, &target.view, target.width, target.height, None)

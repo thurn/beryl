@@ -174,3 +174,58 @@ fn native_metal_honors_explicit_graphics_settings() {
         ],
     );
 }
+
+/// Asks for a picture of every frame and keeps what the host gives the feed.
+#[derive(Clone, Default)]
+struct FaultFeed {
+    faults: std::rc::Rc<std::cell::RefCell<Vec<beryl_render::GpuFault>>>,
+    pictures: std::rc::Rc<std::cell::RefCell<Vec<Result<(), String>>>>,
+}
+
+impl beryl_host::Feed for FaultFeed {
+    fn capture_wanted(&mut self) -> bool {
+        true
+    }
+
+    fn captured(&mut self, picture: Result<beryl_render::Picture, String>) {
+        self.pictures.borrow_mut().push(picture.map(|_| ()));
+    }
+
+    fn gpu_fault(&mut self, fault: &beryl_render::GpuFault) {
+        self.faults.borrow_mut().push(fault.clone());
+    }
+}
+
+/// A phone whose GPU device is lost keeps running without drawing: the feed hears of the fault
+/// once, to write it to the journal, and a picture asked for after it (a bug report's) is an
+/// error the report is saved without, rather than a panic.
+#[test]
+fn a_lost_device_is_told_to_the_feed_once_and_pictures_fail() {
+    let feed = FaultFeed::default();
+    let mut host = NativeSurface::new(
+        Client::new(crate::test_data::data(), Config::LARGEST),
+        60.0,
+        None,
+        {
+            let feed = feed.clone();
+            move |_| Box::new(feed)
+        },
+    )
+    .with_setup(|renderer, _| {
+        renderer.lose_device();
+        Chosen::BASELINE
+    });
+    host.offscreen(64, 64).expect("a GPU adapter and device");
+    for tick in 0..3 {
+        host.send(moved(tick as f32));
+        let _ = host.frame(tick * INTERVAL_120 * 2);
+    }
+    let faults = feed.faults.borrow();
+    assert_eq!(faults.len(), 1, "{faults:?}");
+    assert_eq!(faults[0].kind, beryl_render::FaultKind::Lost);
+    let pictures = feed.pictures.borrow();
+    assert!(
+        !pictures.is_empty() && pictures.iter().all(Result::is_err),
+        "{pictures:?}"
+    );
+}
