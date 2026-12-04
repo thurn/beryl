@@ -217,7 +217,7 @@ pub struct Section {
 }
 
 /// The viewer's cards as it lists them, as the web's `sections` does: `cards` (listed bottom
-/// first, as a pile lists them) top first, only those whose name holds `query` (in lower case),
+/// first, as a pile lists them) top first, only those whose name holds `query` (in `Words::lower` case),
 /// sorted by `sort` (by name, or by mana value and then name), and with `grouped`, in a section
 /// for each card type line's types, the sections in order of their labels.
 #[must_use]
@@ -237,16 +237,17 @@ pub fn sections(
             .unwrap_or("")
     };
     let mut visible: Vec<ObjectId> = (cards.iter().rev())
-        .filter(|slot| query.is_empty() || name(slot).to_lowercase().contains(query))
+        .filter(|slot| query.is_empty() || words.lower(name(slot)).contains(query))
         .copied()
         .collect();
     let mana = |slot: &ObjectId| faces.and_then(|faces| faces.mana_value(name(slot)));
     match sort {
         Sort::Pile => {}
-        Sort::Name => visible.sort_by(|a, b| name(a).cmp(name(b))),
+        Sort::Name => visible.sort_by(|a, b| words.compare(name(a), name(b))),
         Sort::ManaValue => {
             visible.sort_by(|a, b| {
-                (mana(a).unwrap_or(0), name(a)).cmp(&(mana(b).unwrap_or(0), name(b)))
+                (mana(a).unwrap_or(0).cmp(&mana(b).unwrap_or(0)))
+                    .then_with(|| words.compare(name(a), name(b)))
             });
         }
     }
@@ -270,7 +271,12 @@ pub fn sections(
             }),
         }
     }
-    groups.sort_by(|a, b| a.label.cmp(&b.label));
+    groups.sort_by(|a, b| {
+        words.compare(
+            a.label.as_deref().unwrap_or(""),
+            b.label.as_deref().unwrap_or(""),
+        )
+    });
     groups
 }
 
@@ -301,7 +307,7 @@ fn type_group(
         .and_then(|name| faces?.type_line(name))
         .map(|line| line.split('—').next().unwrap_or(line));
     let mut kinds: Vec<String> = (printed.into_iter().flat_map(str::split_whitespace))
-        .filter(|word| TYPES.contains(&word.to_lowercase().as_str()))
+        .filter(|word| TYPES.iter().any(|kind| word.eq_ignore_ascii_case(kind)))
         .map(str::to_owned)
         .collect();
     if kinds.is_empty() {

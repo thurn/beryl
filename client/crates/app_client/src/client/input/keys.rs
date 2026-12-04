@@ -115,7 +115,7 @@ impl Client {
             return false;
         };
         let query = self.layer.fields().get(catalog::FIELD).text;
-        let matched = catalog::matching(&query, &self.format_all(entries));
+        let matched = catalog::matching(&query, &self.format_all(entries), self.words());
         match key.code {
             KeyCode::ArrowUp | KeyCode::ArrowDown => {
                 let down = key.code == KeyCode::ArrowDown;

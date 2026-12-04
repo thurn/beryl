@@ -1,0 +1,10 @@
+{
+  "note": "Files in client/crates/game_* and client/crates/app_screens that may still call to_lowercase or to_uppercase, or .cmp( on a name, with how many lines do. Measured when the client's sorting and case changes moved to the formatter (Words::compare, lower, upper); every entry was then a use no player reads: lookup tables of names kept in hash and byte order for binary search, and the verb in a fault's name. Counts may only go down (tools/tests/test_words_ops.py).",
+  "files": {
+    "client/crates/game_art/src/faces/adventure.rs": 1,
+    "client/crates/game_art/src/faces/mod.rs": 2,
+    "client/crates/game_play/src/play/record.rs": 1,
+    "client/crates/game_table/src/table/badges.rs": 2,
+    "client/crates/game_table/src/table/rows/names.rs": 2
+  }
+}

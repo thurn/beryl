@@ -190,7 +190,12 @@ impl Client {
                     let count = open.matched(&self.palette_query(), self.words()).len();
                     self.update_palette(&PaletteMessage::Highlight { down, count });
                 } else if let Some(view) = view {
-                    self.features.highlight_token(Highlight { down, view });
+                    let words = self.words().clone();
+                    (self.features).highlight_token(Highlight {
+                        down,
+                        view,
+                        words: &words,
+                    });
                 }
                 self.show_screen();
             }
@@ -316,7 +321,7 @@ impl Client {
             return;
         };
         let face_down = shift || open.face_down;
-        match open.choices(view).get(at) {
+        match open.choices(view, self.words()).get(at) {
             Some(Choice::Token { token, .. }) => {
                 let card = Card::Token {
                     name: token.name.clone(),

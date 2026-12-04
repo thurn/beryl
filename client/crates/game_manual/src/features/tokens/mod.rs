@@ -5,6 +5,7 @@ pub use view::{Inputs, ViewKey};
 
 use crate::manual::tokens::{CustomToken, TokenSearch as Search};
 use beryl_protocol::{PlayerView, ipc::decks::CardSearchHit};
+use game_table::words::Words;
 use kit_scene::{Context, Feature, StateUpdate};
 use kit_ui::element::Element;
 
@@ -33,6 +34,8 @@ pub struct TokenSearch;
 pub struct Highlight<'a> {
     pub down: bool,
     pub view: &'a PlayerView,
+    /// The player's language, whose lower case the search matches names in.
+    pub words: &'a Words,
 }
 
 impl StateUpdate<TokenSearch> for Highlight<'_> {
@@ -43,7 +46,7 @@ impl StateUpdate<TokenSearch> for Highlight<'_> {
             return (false, ());
         };
         let previous = search.highlight;
-        search.move_highlight(self.down, self.view);
+        search.move_highlight(self.down, self.view, self.words);
         (search.highlight != previous, ())
     }
 }

@@ -1,9 +1,10 @@
 //! Counts lines with the bundled fonts at the widths used by the window profiles.
 
-use game_hud::hud::log::{Layout, LogKind, LogLine};
+use game_hud::hud::log::{Layout, LogKind, LogLine, shown};
 use game_table::profiles::Profile;
 use game_table::table::Window;
 use game_table::table::badges::counter_label;
+use game_table::words::Words as Formatter;
 use kit_base::data::profiles::Profiles;
 use kit_base::data::profiles::SlotName;
 use kit_base::tokens::{size, space, type_style};
@@ -131,17 +132,12 @@ impl Words {
         counts
     }
 
-    pub(super) fn log(&mut self, line: &LogLine) -> Vec<usize> {
-        let (style, words) = match line.kind {
-            LogKind::Turn => (
-                type_style::LOG_TURN,
-                std::borrow::Cow::Owned(line.text.to_uppercase()),
-            ),
-            LogKind::Counter | LogKind::Action => (
-                type_style::LOG,
-                std::borrow::Cow::Borrowed(line.text.as_str()),
-            ),
+    pub(super) fn log(&mut self, line: &LogLine, english: &Formatter) -> Vec<usize> {
+        let style = match line.kind {
+            LogKind::Turn => type_style::LOG_TURN,
+            LogKind::Counter | LogKind::Action => type_style::LOG,
         };
+        let words = shown(line, english);
         lines(&mut self.text, &words, style, &self.widths.log).collect()
     }
 

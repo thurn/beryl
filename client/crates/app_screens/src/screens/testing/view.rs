@@ -35,12 +35,12 @@ pub(super) fn testing(testing: &State, input: &Inputs) -> Element {
         .words
         .format(&Msg::screen_find_a_card())
         .clone_into(&mut state.placeholder);
-    let query = testing.filter.to_lowercase();
+    let query = input.words.lower(&testing.filter);
     let layout = input.column;
     let filter = field(FILTER, &state).grow(1.0);
     let rows = (testing.recordings.iter())
         .enumerate()
-        .filter(|(_, name)| name.to_lowercase().contains(&query))
+        .filter(|(_, name)| input.words.lower(name).contains(&query))
         .filter_map(|(index, name)| {
             Some(list_row(
                 Message::Replay {
@@ -53,7 +53,7 @@ pub(super) fn testing(testing: &State, input: &Inputs) -> Element {
     let stories = testing
         .stories
         .iter()
-        .filter(|name| name.to_lowercase().contains(&query))
+        .filter(|name| input.words.lower(name).contains(&query))
         .map(|name| {
             list_row(
                 Message::Story(name.clone()),

@@ -8,10 +8,12 @@ pub use history::{LogEntry, Logged};
 pub use lines::{LogKind, LogLine, Names, counter_name, learn_names, log_lines};
 
 use kit_base::data::profiles::SlotName;
+use std::borrow::Cow;
 use std::convert::Infallible;
 
 use game_table::profiles::Profile;
 use game_table::table::Window;
+use game_table::words::Words;
 use kit_base::data::profiles::Piece;
 use kit_base::geometry::Rect;
 use kit_base::tokens::space;
@@ -81,6 +83,18 @@ impl Layout {
 pub struct Inputs<'a> {
     pub layout: Layout,
     pub history: &'a Logged,
+    /// The player's language, for the case of a turn's heading.
+    pub words: &'a Words,
+}
+
+/// The text a log row shows for `line`: a turn's heading in capitals, in a language that has
+/// them, and any other line as it is.
+#[must_use]
+pub fn shown<'a>(line: &'a LogLine, words: &Words) -> Cow<'a, str> {
+    match line.kind {
+        LogKind::Turn => Cow::Owned(words.upper(&line.text)),
+        LogKind::Counter | LogKind::Action => Cow::Borrowed(&line.text),
+    }
 }
 
 impl Feature for GameLog {
@@ -89,7 +103,7 @@ impl Feature for GameLog {
     type State = State;
     type Message = Message;
     type Inputs<'a> = Inputs<'a>;
-    type ViewKey = (Layout, Option<(u32, u32)>);
+    type ViewKey = (Layout, Option<(u32, u32)>, Words);
     type Command = Infallible;
     type Request = Request;
 
@@ -119,16 +133,16 @@ impl Feature for GameLog {
         } else {
             None
         };
-        (inputs.layout, lines)
+        (inputs.layout, lines, inputs.words.clone())
     }
 
     fn view(state: &State, inputs: Inputs<'_>) -> Element {
         let entries = inputs.history.entries();
         match inputs.layout {
             Layout::Column { toggle, panel } => {
-                view::log_column(state.open, entries, toggle, panel)
+                view::log_column(state.open, entries, toggle, panel, inputs.words)
             }
-            Layout::Sheet(area) => view::sheet(entries, area),
+            Layout::Sheet(area) => view::sheet(entries, area, inputs.words),
         }
     }
 }

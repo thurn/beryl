@@ -163,8 +163,8 @@ impl TokenSearch {
     }
 
     /// Moves the highlight one row down, or up if not `down`, going round at the ends.
-    pub fn move_highlight(&mut self, down: bool, view: &PlayerView) {
-        let count = self.choices(view).len();
+    pub fn move_highlight(&mut self, down: bool, view: &PlayerView, words: &Words) {
+        let count = self.choices(view, words).len();
         self.highlight = if down {
             (self.highlight + 1) % count
         } else {
@@ -173,12 +173,13 @@ impl TokenSearch {
     }
 
     /// The rows for the query kept, at `view`: the deck's tokens whose name holds it, then the
-    /// store's answer for it, each token once, then the custom token.
+    /// store's answer for it, each token once, then the custom token. Names are compared in
+    /// the player's language's lower case.
     #[must_use]
-    pub fn choices(&self, view: &PlayerView) -> Vec<Choice> {
-        let text = self.query.trim().to_lowercase();
+    pub fn choices(&self, view: &PlayerView, words: &Words) -> Vec<Choice> {
+        let text = words.lower(self.query.trim());
         let hits: &[CardSearchHit] = match &self.answer {
-            Some((asked, hits)) if asked.to_lowercase() == text => hits,
+            Some((asked, hits)) if words.lower(asked) == text => hits,
             _ => &[],
         };
         let detail = |hit: &CardSearchHit| Detail {
@@ -203,7 +204,7 @@ impl TokenSearch {
             }
         };
         let deck = view.table.iter().flat_map(|table| &table.deck_tokens);
-        for token in deck.filter(|token| token.name.to_lowercase().contains(&text)) {
+        for token in deck.filter(|token| words.lower(&token.name).contains(&text)) {
             let hit = hits.iter().find(|hit| hit.scryfall_id == token.scryfall_id);
             add(token.clone(), Group::Related, hit.map(detail));
         }
@@ -234,7 +235,7 @@ pub fn panel(
     let field_name = search_field(words);
     let mut state = fields.get(&field_name);
     field_name.clone_into(&mut state.placeholder);
-    let choices = search.choices(view);
+    let choices = search.choices(view, words);
     let mut rows: Vec<Element> = Vec::new();
     let mut group: Option<Option<Group>> = None;
     for (at, choice) in choices.iter().enumerate() {

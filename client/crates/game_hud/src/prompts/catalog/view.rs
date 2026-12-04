@@ -112,7 +112,7 @@ fn searchable_panel(
     FIELD.clone_into(&mut field_state.placeholder);
     let query = field_state.text.clone();
 
-    let matched = matching(&query, entries);
+    let matched = matching(&query, entries, input.words);
     let highlight = if matched.is_empty() {
         0
     } else {

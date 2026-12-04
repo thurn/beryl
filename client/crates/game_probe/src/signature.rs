@@ -157,7 +157,7 @@ impl Measure {
         let log_lines: Vec<_> = log
             .entries()
             .iter()
-            .map(|entry| self.words.log(&entry.line))
+            .map(|entry| self.words.log(&entry.line, &self.english))
             .collect();
         let manual_log: Vec<_> = view
             .table

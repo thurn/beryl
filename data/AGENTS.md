@@ -104,6 +104,10 @@ This adds to the root `AGENTS.md`, whose rules all apply here.
   `Msg::Literal` or a `format!` fed to a label, each with its count and why the
   text is data (a card or player name). Counts may only go down;
   `python -m beryl_tools.literals --shrink` (from `tools/`) lowers them.
+- `words-ops-allowlist.json`: client game and screen source files that may still
+  change case with `to_lowercase` or `to_uppercase`, or compare names with
+  `.cmp(`, instead of through the formatter (`Words`), with a count per file.
+  Its counts may only go down (`tools/tests/test_words_ops.py`).
 - `blunders.json`: the blunder suite, positions from recorded games where the AI
   made a play no strong player would. Each entry names the incident, the board
   in `blunders/`, the play that was made and the plays that are forbidden there.

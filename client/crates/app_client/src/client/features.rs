@@ -525,6 +525,7 @@ impl Mounted for GameLog {
         Some(slot.view(log::Inputs {
             layout,
             history: &features.log_history,
+            words: inputs.hud.words,
         }))
     }
 

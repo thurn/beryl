@@ -10,6 +10,8 @@ mod wheel;
 
 use std::convert::Infallible;
 
+use game_table::words::Words;
+
 use beryl_protocol::prompt::{Click, PromptView, Purpose, ShapeBody};
 use kit_scene::{Context, Feature};
 use kit_ui::element::Element;
@@ -164,26 +166,26 @@ impl Feature for Catalog {
 /// The indices into `entries` that `query` matches, in display order: entries where a word starts
 /// with a query word first, then substring matches, keeping the session's order within each group.
 ///
-/// Matching is case-insensitive and folds common Latin diacritics so typing `dandan` matches
-/// `Dandân`. When `query` is non-empty and matches no entry, any generic fallback entry such as
+/// Matching compares both sides in the player's language's lower case (`Words::lower`) and
+/// folds common Latin diacritics so typing `dandan` matches `Dandân`. When `query` is non-empty and matches no entry, any generic fallback entry such as
 /// `"Another card"` is returned so a player can still name a card not in the game.
 #[must_use]
-pub fn matching(query: &str, entries: &[String]) -> Vec<usize> {
-    let normalized = fold_diacritics(query);
-    let words: Vec<&str> = normalized.split_whitespace().collect();
-    if words.is_empty() {
+pub fn matching(query: &str, entries: &[String], words: &Words) -> Vec<usize> {
+    let normalized = fold_diacritics(&words.lower(query));
+    let words_asked: Vec<&str> = normalized.split_whitespace().collect();
+    if words_asked.is_empty() {
         return (0..entries.len()).collect();
     }
     let mut prefixes = Vec::new();
     let mut substrings = Vec::new();
     for (index, entry) in entries.iter().enumerate() {
-        let label = fold_diacritics(entry);
-        if !words.iter().all(|word| label.contains(word)) {
+        let label = fold_diacritics(&words.lower(entry));
+        if !words_asked.iter().all(|word| label.contains(word)) {
             continue;
         }
         let prefix = label
             .split(|c: char| !c.is_alphanumeric())
-            .any(|label_word| words.iter().any(|word| label_word.starts_with(word)));
+            .any(|label_word| words_asked.iter().any(|word| label_word.starts_with(word)));
         if prefix {
             prefixes.push(index);
         } else {
@@ -201,11 +203,11 @@ pub fn matching(query: &str, entries: &[String]) -> Vec<usize> {
     prefixes
 }
 
-/// Lowercases `text` and folds common Latin diacritics to ASCII so keyboard search matches card
+/// Folds common Latin diacritics in lower-case `text` to ASCII so keyboard search matches card
 /// names like `Dandân` or `Lim-Dûl` without requiring accented characters.
 fn fold_diacritics(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
-    for ch in text.chars().flat_map(char::to_lowercase) {
+    for ch in text.chars() {
         match ch {
             'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' => out.push('a'),
             'ç' => out.push('c'),
@@ -226,6 +228,7 @@ fn fold_diacritics(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::matching;
+    use game_table::words::Words;
 
     fn entries() -> Vec<String> {
         [
@@ -243,21 +246,24 @@ mod tests {
     #[test]
     fn empty_query_returns_all_entries_in_order() {
         let list = entries();
-        assert_eq!(matching("   ", &list), vec![0, 1, 2, 3, 4, 5]);
+        assert_eq!(
+            matching("   ", &list, &Words::english()),
+            vec![0, 1, 2, 3, 4, 5]
+        );
     }
 
     #[test]
     fn folds_diacritics_and_prefers_word_prefixes() {
         let list = entries();
-        assert_eq!(matching("dandan", &list), vec![0]);
-        assert_eq!(matching("br", &list), vec![3]);
+        assert_eq!(matching("dandan", &list, &Words::english()), vec![0]);
+        assert_eq!(matching("br", &list, &Words::english()), vec![3]);
         // "la" starts "Lapse" (prefix) and is inside "Island" (substring).
-        assert_eq!(matching("la", &list), vec![2, 1]);
+        assert_eq!(matching("la", &list, &Words::english()), vec![2, 1]);
     }
 
     #[test]
     fn falls_back_to_another_card_when_nothing_matches() {
         let list = entries();
-        assert_eq!(matching("Black Lotus", &list), vec![5]);
+        assert_eq!(matching("Black Lotus", &list, &Words::english()), vec![5]);
     }
 }

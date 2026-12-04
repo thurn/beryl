@@ -33,8 +33,8 @@ pub(crate) fn table_viewer(input: &HudIn, fields: &Fields, state: &PileViewer) -
         Some(look) if zone == ZoneName::Library => look.cards(view),
         _ => pile_cards(view, side, zone),
     };
-    let query = fields.get(SEARCH).text.trim().to_lowercase();
     let words = input.words;
+    let query = words.lower(fields.get(SEARCH).text.trim());
     let sections = sections(
         view,
         input.faces,
