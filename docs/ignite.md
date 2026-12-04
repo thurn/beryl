@@ -5777,10 +5777,9 @@ engine, client, Python, Ignite and oracle families, and the count gate, which it
 runs natively against the calibration it made in WSL, as a sharer with the same
 package versions, the native desktop smoke and the Android build. The native
 frame families run with cygnus's own calibration in
-`data/client/frame-calibration.json`, and the iOS Simulator
-build remains on macOS. The retired browser families `ui-test`, `ui-smoke`,
-`shots`, `motion`, `ui-counts`, and `b3d-web-drift` stay excluded in case one
-returns.
+`data/client/frame-calibration.json`, and the iOS Simulator build remains on
+macOS. The retired browser families `ui-test`, `ui-smoke`, `shots`, `motion`,
+`ui-counts`, and `b3d-web-drift` stay excluded in case one returns.
 
 Install the packages and tools that README.md lists for Ubuntu with the account
 that runs the daemon, then run `just oracle-setup` for XMage and Forge.
