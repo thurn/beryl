@@ -95,7 +95,12 @@ pub fn bundle_committed(
 }
 
 /// Writes `saved.commit`, less every commit `base` has, into the bundle `file` (see [`bundle`]).
-fn write_bundle(tree: &Path, saved: Saved, base: &str, file: &Path) -> Result<Option<(Saved, u32)>> {
+fn write_bundle(
+    tree: &Path,
+    saved: Saved,
+    base: &str,
+    file: &Path,
+) -> Result<Option<(Saved, u32)>> {
     let branch = &saved.branch;
     let range = format!("{base}..{}", saved.commit);
     let count: u32 = cmd::run(tree, ["rev-list", "--count", &range])?

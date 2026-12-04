@@ -349,11 +349,18 @@ fn a_cloud_session_starts_checks_and_lands_its_ticket() {
     // to the hub, whose machine pushed it to the ticket's saved-work ref.
     let saved = format!("refs/ignite/tickets/{id}");
     for (name, new, by_session) in &pushes {
-        let expected = if *by_session { "refs/heads/staging" } else { saved.as_str() };
+        let expected = if *by_session {
+            "refs/heads/staging"
+        } else {
+            saved.as_str()
+        };
         assert_eq!(name, expected, "{pushes:?}");
         assert!(!new.chars().all(|c| c == '0'), "a deletion: {pushes:?}");
     }
-    assert!(pushes.iter().any(|(_, _, by_session)| *by_session), "{pushes:?}");
+    assert!(
+        pushes.iter().any(|(_, _, by_session)| *by_session),
+        "{pushes:?}"
+    );
     assert_eq!(cloud.private_calls.load(Ordering::SeqCst), 0);
 }
 
@@ -514,7 +521,11 @@ fn a_cloud_session_that_never_releases_leaves_its_committed_work_saved() {
     assert_eq!(status, Some(0), "{text}");
     let saved = format!("refs/ignite/tickets/{id}");
     let head = stdout(&git(&session.checkout, &["rev-parse", "HEAD"]));
-    assert_eq!(cloud.remote_rev(&saved), head, "the saved ref holds the commit");
+    assert_eq!(
+        cloud.remote_rev(&saved),
+        head,
+        "the saved ref holds the commit"
+    );
     let pushes = cloud.pushes();
     assert_eq!(pushes.len(), 1, "{pushes:?}");
     assert_eq!((&pushes[0].0, pushes[0].2), (&saved, false), "{pushes:?}");

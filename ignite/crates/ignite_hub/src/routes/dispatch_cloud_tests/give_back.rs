@@ -51,10 +51,17 @@ fn a_give_back_names_the_work_a_silent_session_saved() {
                          "reason": "silent for 60 minutes.", "saved": saved});
     let path = "/cloud/sessions/release";
     let (status, reply) = launcher_call(&mut conn, "m-1", "POST", path, &release, at(1.0));
-    assert_eq!((status, &reply), (200, &json!({"released": true})), "{reply}");
+    assert_eq!(
+        (status, &reply),
+        (200, &json!({"released": true})),
+        "{reply}"
+    );
     let (recorded, note) = saved_and_note(&conn, &engine);
     assert_eq!(recorded, Some(json!(saved)));
-    assert!(note.starts_with("Released: silent for 60 minutes. "), "{note}");
+    assert!(
+        note.starts_with("Released: silent for 60 minutes. "),
+        "{note}"
+    );
     assert!(note.contains(&saved), "{note}");
 }
 

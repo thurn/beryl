@@ -56,9 +56,10 @@ impl CloudSaver {
         if let Err(error) = std::fs::create_dir_all(&self.scratch) {
             return Some(format!("{}: {error}", self.scratch.display()));
         }
-        let file = self
-            .scratch
-            .join(format!("ignite-{ticket}-{}-committed.bundle", std::process::id()));
+        let file = self.scratch.join(format!(
+            "ignite-{ticket}-{}-committed.bundle",
+            std::process::id()
+        ));
         let line = self.send(&path, &config.save_branch(ticket), &base, &file);
         let _ = std::fs::remove_file(&file);
         line
