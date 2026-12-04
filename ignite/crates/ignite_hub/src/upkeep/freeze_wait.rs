@@ -96,15 +96,13 @@ fn unavailable(conn: &Connection, now: Timestamp) -> Result<BTreeSet<Os>> {
     Ok(platforms)
 }
 
-fn progressing(conn: &Connection, now: Timestamp) -> Result<bool> {
-    let Some(tip) =
-        tips::candidate(conn)?.filter(|tip| !tip.retry_on_new_tip && tip.fallback.is_none())
-    else {
-        return Ok(false);
-    };
-    if !pending_without_failure(conn, &tip.commit)? {
-        return Ok(false);
-    }
+/// Whether an online, active machine is currently reporting non-stalled tip-round activity on
+/// `commit`.
+pub(crate) fn candidate_has_active_round(
+    conn: &Connection,
+    commit: &Commit,
+    now: Timestamp,
+) -> Result<bool> {
     let settings = fleet_settings::settings(conn)?;
     let stuck = fleet_settings::storage_stuck_map(conn)?;
     let cutoff = now.plus_seconds(-ROUND_REPORT_SECONDS).to_string();
@@ -115,13 +113,27 @@ fn progressing(conn: &Connection, now: Timestamp) -> Result<bool> {
             continue;
         }
         if let Some(activity) = tip_rounds::activity(conn, &machine.id)?
-            && activity.commit == tip.commit
+            && &activity.commit == commit
             && now.seconds_since(activity.progress_at) < TIP_STALL_SECONDS as f64
         {
-            return Ok(regression_stalls::open(conn, now)?.is_empty());
+            return Ok(true);
         }
     }
     Ok(false)
+}
+
+fn progressing(conn: &Connection, now: Timestamp) -> Result<bool> {
+    let Some(tip) =
+        tips::candidate(conn)?.filter(|tip| !tip.retry_on_new_tip && tip.fallback.is_none())
+    else {
+        return Ok(false);
+    };
+    if !pending_without_failure(conn, &tip.commit)?
+        || !candidate_has_active_round(conn, &tip.commit, now)?
+    {
+        return Ok(false);
+    }
+    Ok(regression_stalls::open(conn, now)?.is_empty())
 }
 
 fn pending_without_failure(conn: &Connection, commit: &Commit) -> Result<bool> {

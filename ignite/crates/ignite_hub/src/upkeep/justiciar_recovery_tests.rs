@@ -1,9 +1,14 @@
 use ignite_core::fakes::FakeClock;
-use ignite_core::protocol::hub::{JusticiarCleared, JusticiarRecovery, JusticiarReport};
+use ignite_core::ids::{CheckName, Commit, Handle, InputHash, MachineId};
+use ignite_core::protocol::hub::{
+    CheckState, Heartbeat, JusticiarCleared, JusticiarRecovery, JusticiarReport, ResultKey,
+    TipCheckFailures,
+};
 use ignite_core::protocol::tickets::{Operation, Status, TicketType};
 use ignite_core::time::Timestamp;
+use ignite_core::tipround::{TIP_STALL_SECONDS, TipActivity, TipCandidate, TipCandidateUpdate};
 use ignite_core::traits::Clock;
-use ignite_store::hub;
+use ignite_store::hub::{self, check_state, fleet, tips};
 use rusqlite::{Connection, params};
 
 use super::clearing::{HOLD_SECONDS, RETURNED_HOLD_SECONDS, close_cleared};
@@ -394,4 +399,217 @@ fn a_failed_tip_after_a_closed_master_lag_ticket_ends_its_grace_window() {
     assert_eq!(second.len(), 1);
     assert_eq!(second[0].change, Change::Reopened);
     assert_eq!(second[0].ticket, first[0].ticket);
+}
+
+#[test]
+fn a_regression_closed_without_a_landing_waits_for_verification() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let landed = apply(
+        &mut conn,
+        vec![create("work", TicketType::Task, None, &[])],
+        clock.now(),
+    );
+    conn.execute(
+        "UPDATE tickets SET landed_at = ?1 WHERE id = ?2",
+        params![clock.now().to_string(), landed[0]],
+    )
+    .unwrap();
+    clock.advance(MASTER_LAG_SECONDS + 60.0);
+
+    let reg = apply(
+        &mut conn,
+        vec![create("pytest fails", TicketType::Bug, None, &[])],
+        clock.now(),
+    );
+    conn.execute(
+        "INSERT INTO regressions (check_name, ticket, first_bad, last_good, state)
+         VALUES ('pytest:manifest', ?1, 'aaaa111', '0000000', 'open')",
+        [&reg[0]],
+    )
+    .unwrap();
+    // Closed as already fixed on staging, with no landed_at on the regression ticket.
+    conn.execute(
+        "UPDATE tickets SET status = 'closed', closed_at = ?1 WHERE id = ?2",
+        params![clock.now().to_string(), reg[0]],
+    )
+    .unwrap();
+
+    clock.advance(30.0 * 60.0);
+    assert!(
+        justiciar::master_lag(&mut conn, clock.now())
+            .unwrap()
+            .is_empty()
+    );
+
+    // A later failed tip ends the wait immediately.
+    conn.execute(
+        "INSERT INTO tips (commit_sha, seen, verified, state) VALUES ('bbbb222', ?1, ?1, 'failed')",
+        [clock.now().to_string()],
+    )
+    .unwrap();
+    let filed = justiciar::master_lag(&mut conn, clock.now()).unwrap();
+    assert_eq!(filed.len(), 1);
+    assert_eq!(filed[0].change, Change::Created);
+}
+
+#[test]
+fn switching_off_a_regression_check_waits_for_verification() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let landed = apply(
+        &mut conn,
+        vec![create("work", TicketType::Task, None, &[])],
+        clock.now(),
+    );
+    conn.execute(
+        "UPDATE tickets SET landed_at = ?1 WHERE id = ?2",
+        params![clock.now().to_string(), landed[0]],
+    )
+    .unwrap();
+    clock.advance(MASTER_LAG_SECONDS + 60.0);
+
+    let reg = apply(
+        &mut conn,
+        vec![create("interface fails", TicketType::Bug, None, &[])],
+        clock.now(),
+    );
+    conn.execute(
+        "INSERT INTO checks (name, family, kind, state, check_group)
+         VALUES ('client-interface:walkers', 'client-interface', 'regression', 'on', 'g')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO regressions (check_name, ticket, first_bad, last_good, state)
+         VALUES ('client-interface:walkers', ?1, 'aaaa111', '0000000', 'open')",
+        [&reg[0]],
+    )
+    .unwrap();
+    check_state::switch(
+        &conn,
+        &check_state::Switch {
+            check: "client-interface:walkers",
+            state: CheckState::Off,
+            actor: UPKEEP.actor,
+            machine: UPKEEP.machine,
+            note: "unproven check switched off",
+            ticket: Some(&reg[0]),
+            at: clock.now(),
+        },
+    )
+    .unwrap();
+
+    // Seconds after switching the check off, tip verification has not finished its next round.
+    clock.advance(30.0);
+    assert!(
+        justiciar::master_lag(&mut conn, clock.now())
+            .unwrap()
+            .is_empty()
+    );
+
+    // Once the verification wait expires without master moving, master_lag files.
+    clock.advance(MASTER_LAG_SECONDS);
+    let filed = justiciar::master_lag(&mut conn, clock.now()).unwrap();
+    assert_eq!(filed.len(), 1);
+    assert_eq!(filed[0].change, Change::Created);
+}
+
+#[test]
+fn a_progressing_tip_round_delays_master_lag_until_stall_or_cap() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    let landed = apply(
+        &mut conn,
+        vec![create("work", TicketType::Task, None, &[])],
+        clock.now(),
+    );
+    conn.execute(
+        "UPDATE tickets SET landed_at = ?1 WHERE id = ?2",
+        params![clock.now().to_string(), landed[0]],
+    )
+    .unwrap();
+    conn.execute(
+        "INSERT INTO machines (id, name, os, cores, memory_mb, last_seen, version)
+         VALUES ('m-1', 'one', 'macos', 8, 16384, ?1, 'v1')",
+        [clock.now().to_string()],
+    )
+    .unwrap();
+
+    clock.advance(MASTER_LAG_SECONDS + 60.0);
+    let commit = Commit::new("cccc000").unwrap();
+    assert!(
+        tips::update_candidate(
+            &mut conn,
+            &TipCandidateUpdate {
+                expected: None,
+                replacement: TipCandidate {
+                    commit: commit.clone(),
+                    retry_on_new_tip: false,
+                    fallback: None,
+                },
+            },
+            clock.now(),
+        )
+        .unwrap()
+    );
+    let beat = |conn: &mut Connection, progress_at: Timestamp, now: Timestamp| {
+        fleet::heartbeat(
+            conn,
+            &Heartbeat {
+                machine: MachineId::new("m-1").unwrap(),
+                version: "v1".to_owned(),
+                workers: Vec::new(),
+                cli_apps: Vec::new(),
+                families: None,
+                capacity: None,
+                sample: None,
+                tree_volumes: None,
+                tip_activity: Some(TipActivity {
+                    commit: commit.clone(),
+                    handle: Handle::new("T-1").unwrap(),
+                    progress_at,
+                }),
+            },
+            now,
+        )
+        .unwrap();
+    };
+
+    // Clean progressing round delays master_lag.
+    beat(&mut conn, clock.now(), clock.now());
+    assert!(
+        justiciar::master_lag(&mut conn, clock.now())
+            .unwrap()
+            .is_empty()
+    );
+
+    // Fresh candidate with an observed check failure still waits for the round to finish.
+    tips::note_check_failures(
+        &mut conn,
+        &TipCheckFailures {
+            commit: commit.clone(),
+            checks: vec![ResultKey {
+                check: CheckName::new("clippy:session").unwrap(),
+                hash: InputHash::new("a".repeat(64)).unwrap(),
+                platform: None,
+            }],
+        },
+    )
+    .unwrap();
+    clock.advance(60.0);
+    beat(&mut conn, clock.now(), clock.now());
+    assert!(
+        justiciar::master_lag(&mut conn, clock.now())
+            .unwrap()
+            .is_empty()
+    );
+
+    // If the round stalls without progress, master_lag fires immediately.
+    let stalled_at = clock.now();
+    clock.advance(TIP_STALL_SECONDS as f64);
+    beat(&mut conn, stalled_at, clock.now());
+    let filed = justiciar::master_lag(&mut conn, clock.now()).unwrap();
+    assert_eq!(filed.len(), 1);
+    assert_eq!(filed[0].change, Change::Created);
 }

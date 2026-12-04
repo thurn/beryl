@@ -412,28 +412,60 @@ fn recently_closed_for(conn: &Connection, landing: &str, now: Timestamp) -> Resu
         .any(|seen| seen.lines().next() == Some(landing)))
 }
 
-/// Whether a regression ticket closed less than [`MASTER_LAG_SECONDS`] before `now` with a
-/// landed fix that tip verification has not already rejected. While the regression was open it
-/// held `master` back and explained the stall. Its fix needs a tip verification round to reach
-/// `master`, so filing a master-lag ticket in the moments after it closes would report a stall
-/// the fix is about to end. Once a tip seen at or after `landed_at` has failed, or the stall
-/// outlasts [`MASTER_LAG_SECONDS`], the fix did not end the stall and a ticket is filed.
-fn regression_fix_awaiting_verification(conn: &Connection, now: Timestamp) -> Result<bool> {
-    let mut statement = conn.prepare_cached(
-        "SELECT DISTINCT t.landed_at, t.closed_at
-         FROM regressions r JOIN tickets t ON t.id = r.ticket
-         WHERE t.status = 'closed' AND t.landed_at IS NOT NULL AND t.closed_at IS NOT NULL",
-    )?;
+/// Maximum total lag during which an actively progressing tip round delays a `master-lag` alert:
+/// four hours (still well before the six-hour landings freeze), bounding repeated restarts that
+/// never promote `master`.
+const PROGRESSING_LAG_CAP_SECONDS: f64 = 2.0 * MASTER_LAG_SECONDS;
+
+/// Maximum age of a candidate with observed check failures before `master_lag` stops waiting for
+/// its round to record a verdict and file a regression ticket: one hour.
+const CANDIDATE_FAILURE_GRACE_SECONDS: f64 = 3600.0;
+
+/// Whether a regression closed or had a failing check switched off less than
+/// [`MASTER_LAG_SECONDS`] before `now` during this lag episode, and no tip seen at or after that
+/// unblock has failed yet.
+///
+/// A regression ticket can close with a landed fix or without one (when another landing already
+/// fixed the check, or a culprit revert removed the bad commit), and upkeep can switch off an
+/// unproven check immediately after filing its regression. Each unblocks `master`, but the next
+/// tip verification round still needs time to run and promote `master`. Once a tip seen at or
+/// after the unblock fails, or [`MASTER_LAG_SECONDS`] elapses, the wait ends.
+fn regression_fix_awaiting_verification(
+    conn: &Connection,
+    lag_since: Timestamp,
+    now: Timestamp,
+) -> Result<bool> {
+    let since_text = lag_since.to_string();
     let mut failed_after =
         conn.prepare_cached("SELECT 1 FROM tips WHERE state = 'failed' AND seen >= ?1 LIMIT 1")?;
-    let closed = statement.query_map([], |row| {
+    let mut closed_regressions = conn.prepare_cached(
+        "SELECT DISTINCT coalesce(t.landed_at, t.closed_at), t.closed_at
+         FROM regressions r JOIN tickets t ON t.id = r.ticket
+         WHERE t.status = 'closed' AND t.closed_at IS NOT NULL AND t.closed_at >= ?1",
+    )?;
+    for row in closed_regressions.query_map([&since_text], |row| {
         Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-    })?;
-    for row in closed {
-        let (landed_at, closed_at) = row?;
+    })? {
+        let (unblocked_at, closed_at) = row?;
         if now.seconds_since(parse_time(&closed_at)?) < MASTER_LAG_SECONDS
             && failed_after
-                .query_row([&landed_at], |_| Ok(()))
+                .query_row([&unblocked_at], |_| Ok(()))
+                .optional()?
+                .is_none()
+        {
+            return Ok(true);
+        }
+    }
+    let mut switched_off = conn.prepare_cached(
+        "SELECT DISTINCT at FROM check_state_changes
+         WHERE state = 'off' AND previous = 'on' AND at >= ?1
+           AND (ticket IS NOT NULL OR check_name IN (SELECT check_name FROM regressions))",
+    )?;
+    for row in switched_off.query_map([&since_text], |row| row.get::<_, String>(0))? {
+        let switched_at = row?;
+        if now.seconds_since(parse_time(&switched_at)?) < MASTER_LAG_SECONDS
+            && failed_after
+                .query_row([&switched_at], |_| Ok(()))
                 .optional()?
                 .is_none()
         {
@@ -441,6 +473,37 @@ fn regression_fix_awaiting_verification(conn: &Connection, now: Timestamp) -> Re
         }
     }
     Ok(false)
+}
+
+/// Whether an online, active machine is making progress on the selected tip candidate, so the
+/// round should be allowed to finish and either promote `master` or file its regression ticket.
+fn tip_round_progressing(conn: &Connection, waited: f64, now: Timestamp) -> Result<bool> {
+    if waited >= PROGRESSING_LAG_CAP_SECONDS {
+        return Ok(false);
+    }
+    let Some(tip) = tips::candidate(conn)? else {
+        return Ok(false);
+    };
+    let row: Option<(String, String, bool, bool)> = conn
+        .query_row(
+            "SELECT state, seen, observed_failures IS NOT NULL, failure IS NOT NULL
+             FROM tips WHERE commit_sha = ?1",
+            [tip.commit.as_str()],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .optional()?;
+    let Some((state, seen, has_observed_failures, has_failure)) = row else {
+        return Ok(false);
+    };
+    if !matches!(state.as_str(), "seen" | "verifying") || has_failure {
+        return Ok(false);
+    }
+    if has_observed_failures
+        && now.seconds_since(parse_time(&seen)?) >= CANDIDATE_FAILURE_GRACE_SECONDS
+    {
+        return Ok(false);
+    }
+    super::freeze::candidate_has_active_round(conn, &tip.commit, now)
 }
 
 fn tip_failure_note(conn: &Connection, landed_at: Timestamp) -> Result<String> {
@@ -504,7 +567,8 @@ pub fn master_lag(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
     }
     if super::freeze::covers_master_lag(conn, now)?
         || recently_closed_for(conn, &ticket, now)?
-        || regression_fix_awaiting_verification(conn, now)?
+        || regression_fix_awaiting_verification(conn, landed_at, now)?
+        || tip_round_progressing(conn, waited, now)?
     {
         return Ok(Vec::new());
     }

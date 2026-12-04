@@ -303,8 +303,9 @@ fn an_open_regression_ticket_is_told_once_per_stuck_landing_instead_of_a_new_tic
     assert_eq!(again[0].change, Change::Unchanged);
     assert_eq!(comment_count(&conn, &regression), 1);
 
-    // Once the regression ticket is closed, a lag that remains is no longer explained.
+    // Once the regression closes and its wait passes, a lag that remains files a ticket.
     close(&mut conn, &regression, &clock.now().to_string());
+    clock.advance(MASTER_LAG_SECONDS);
     let filed = justiciar::master_lag(&mut conn, clock.now()).unwrap();
     assert_eq!(filed[0].change, Change::Created);
     assert_eq!(lag_tickets(&conn, &clock), 1);

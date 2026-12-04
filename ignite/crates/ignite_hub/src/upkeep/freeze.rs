@@ -75,6 +75,7 @@ use super::stuck::TIP_WAIT_SECONDS;
 
 #[path = "freeze_wait.rs"]
 mod wait;
+pub(super) use wait::candidate_has_active_round;
 pub(crate) use wait::{parked_recovery, release_recovery};
 
 /// How long the oldest landing on `staging` that `master` lacks may wait before landings
