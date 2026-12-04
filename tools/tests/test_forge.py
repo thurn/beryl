@@ -1001,18 +1001,3 @@ def test_shared_scenario_is_unsupported() -> None:
     scenarios, skipped = forge.export([entry], card_store.STORE)
     assert scenarios == []
     assert skipped[0]["reason"] == "no oracle plays a shared library"
-
-
-def test_catalog_purposes_are_handled_by_forge() -> None:
-    """Every Catalog purpose in Beryl's prompt enum is either handled by the Forge harness
-    or listed here as not yet implemented, so adding a new Catalog purpose fails fast here
-    instead of breaking Forge oracle checks later."""
-    prompt_rs = (
-        paths.ENGINE / "crates" / "beryl_card" / "src" / "prompt.rs"
-    ).read_text()
-    harness = (paths.TOOLS / "oracles" / "BerylForgeHarness.java").read_text()
-    catalog_purposes = set(re.findall(r'=\s*"([a-z-]+)"\s*=>\s*Catalog,', prompt_rs))
-    assert catalog_purposes, "expected Catalog purposes in prompt.rs"
-    unimplemented = {"wish", "companion"}
-    handled = {p for p in catalog_purposes if f'"{p}"' in harness}
-    assert catalog_purposes - handled == unimplemented

@@ -203,6 +203,16 @@ public final class BerylForgeHarness {
 
     /** One scenario: its game, its script and what happened. */
     static final class Run {
+        // Purposes of Beryl's choices that Forge is known not to ask in some scenarios: it
+        // declares no attack when nothing can attack, decides replacement order itself, and so
+        // on. An answer with one of these purposes that is still next at priority is skipped
+        // over by the next step's handler. Any other purpose left over at priority is a choice
+        // that no handler took, so the scenario fails instead of Forge's AI answering it.
+        private static final Set<String> UNASKED_PURPOSES = Set.of(
+                "attack", "block", "replace", "look", "unless-pays", "color", "choose", "trigger-order",
+                "arrange", "may", "sacrifice", "surveil", "retarget", "target", "scry", "fateseal",
+                "search", "miracle", "pile-order", "explore", "resolving-mana-color", "combat-damage");
+
         // A scenario that has not finished after this many steps of Forge's game loop is stuck.
         private static final int MAX_LOOP_STEPS = 20000;
 
@@ -519,6 +529,15 @@ public final class BerylForgeHarness {
             // a pass in it, and at a breakpoint the next step sets: the active player's next
             // priority before a Resolve, the target of an AdvanceTo.
             JsonObject head = peekPastAsserts();
+            if (head != null && op(head).equals("answer") && !head.get("kind").getAsString().equals("Priority")) {
+                // Forge is at priority, so no handler is left to take this answer.
+                String purpose = head.has("purpose") && !head.get("purpose").isJsonNull()
+                        ? head.get("purpose").getAsString() : head.get("kind").getAsString();
+                if (!UNASKED_PURPOSES.contains(purpose)) {
+                    throw new StepFailed("Beryl answered a \"" + purpose + "\" choice for p" + head.get("player").getAsInt()
+                            + " that Forge never asked for; the harness may not handle this purpose");
+                }
+            }
             boolean mine = head != null && isPriorityStep(head, player);
             boolean stop;
             if (stopped || (mine && op(head).equals("answer"))) {
