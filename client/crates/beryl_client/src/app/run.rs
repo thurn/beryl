@@ -91,6 +91,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
         #[cfg(all(feature = "tools", any(unix, windows)))]
         live: None,
     };
+    // Only a tools build lists the recordings, so only it needs `client` mutable.
     #[cfg(feature = "tools")]
     let client = {
         let mut client = client;
