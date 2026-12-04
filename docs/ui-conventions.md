@@ -606,7 +606,7 @@ restore the old behavior.
   mana ("mana-birth") and sends one streak of that color straight to the spell
   on the stack, which flares as they land ("mana-hit"), in about 0.3 s. Mana
   does not stop at a pool (by-p1j). Seen for casts paid with lands (TbrYIs2juCw
-  33:32.45, 3sEoP_s4DQE 45:30.85).
+  33:32.45, 3sEoP_s4DQE 45:30.85, GMOLhMTuijg 10:13.0, FHDdnadkX70 19:33).
 - **Mana spent from a pool.** Mana added to a pool streaks from its source to
   the pool. Mana spent from a pool streaks from beside its player's life total
   to the spell or ability it pays for. The source flashes and the destination
@@ -1286,6 +1286,11 @@ recordings do not show them.
   desktop recordings do not show where the phone puts it or how a browser's
   existing picks look on the exposed table. Beryl keeps the picks in the
   browser.
+- **Mana from a card in hand.** A card in hand that can be exiled for mana, such
+  as Simian Spirit Guide, is a payment source marked as Auto Pay marks any
+  source. As its mana pays, the card flies to exile as a card exiled from hand
+  as a cost does, and the mana streaks to the spell as a land's does. No
+  recording shows a card paying mana from hand.
 - **Miracle.** The first card a player draws in a turn, if it has miracle, is
   held up in the tray as it is drawn, over the yes-or-no "Reveal for miracle?"
   answered "Take Action" or "Decline". On yes it is revealed to both seats, as
@@ -1334,6 +1339,11 @@ recordings do not show them.
 - **Phased-out permanents.** A phased-out permanent stays where it lay, faded.
   It is never offered as a candidate, and its inspection panel says "Phased
   out".
+- **Restricted mana.** Mana that may be spent only on some things, such as
+  Eldrazi Temple's second ability, shows nothing apart from other mana: the land
+  bursts and streaks as any land does, and Auto Pay and the payment never offer
+  it for a spell it may not pay for. No recording shows restricted mana in a
+  pool or a payment.
 - **Shared piles.** A shared-deck table draws one shared library, one shared
   graveyard and one shared exile pile with the same card look, tilt and scale as
   per-player piles, placed from each profile's `shared_piles` data in one column

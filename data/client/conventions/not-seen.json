@@ -281,6 +281,18 @@
       "at": "end",
       "seat": "opponent",
       "shows": "button \"Decline\""
+    },
+    "Mana from a card in hand": {
+      "recording": "simian-spirit-guide/exiling-it-from-hand-pays-the-red-for-a-spell",
+      "at": "step:3.0.0",
+      "still": false,
+      "shows": "card \"Simian Spirit Guide\" #6 exile.yours moving"
+    },
+    "Restricted mana": {
+      "recording": "eldrazi-temple/s-two-mana-pays-for-sowing-mycospawn-and-its-kicker",
+      "at": "step:2.1.0",
+      "still": false,
+      "shows": "card \"Eldrazi Temple\" #9 battlefield.yours.lands interactive tapped moving"
     }
   }
 }

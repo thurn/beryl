@@ -1594,6 +1594,14 @@
           {
             "recording": "3sEoP_s4DQE",
             "time": "45:30.85"
+          },
+          {
+            "recording": "GMOLhMTuijg",
+            "time": "10:13.0"
+          },
+          {
+            "recording": "FHDdnadkX70",
+            "time": "19:33"
           }
         ]
       }
@@ -2801,6 +2809,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "Mana from a card in hand",
+      "rule": "A card in hand that can be exiled for mana, such as Simian Spirit Guide, is a payment source marked as Auto Pay marks any source. As its mana pays, the card flies to exile as a card exiled from hand as a cost does, and the mana streaks to the spell as a land's does. No recording shows a card paying mana from hand."
+    },
+    {
+      "kind": "not-seen",
       "name": "Miracle",
       "rule": "The first card a player draws in a turn, if it has miracle, is held up in the tray as it is drawn, over the yes-or-no \"Reveal for miracle?\" answered \"Take Action\" or \"Decline\". On yes it is revealed to both seats, as \"The Revealed Cards between reveals\" shows a revealed card, and its trigger goes on the stack. As the trigger resolves, \"Cast that card?\" shows the card as the ways chooser does, with \"Cast With\" over \"Miracle\" and its cost, and \"Decline\" in the bar. On no it joins the hand as any drawn card does, and the opponent sees an ordinary draw."
     },
@@ -2856,6 +2869,11 @@
       "kind": "not-seen",
       "name": "Phased-out permanents",
       "rule": "A phased-out permanent stays where it lay, faded. It is never offered as a candidate, and its inspection panel says \"Phased out\"."
+    },
+    {
+      "kind": "not-seen",
+      "name": "Restricted mana",
+      "rule": "Mana that may be spent only on some things, such as Eldrazi Temple's second ability, shows nothing apart from other mana: the land bursts and streaks as any land does, and Auto Pay and the payment never offer it for a spell it may not pay for. No recording shows restricted mana in a pool or a payment."
     },
     {
       "kind": "not-seen",
