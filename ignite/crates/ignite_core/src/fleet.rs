@@ -391,12 +391,47 @@ impl FleetSettings {
                 ));
             }
         }
+        if self
+            .allocations
+            .as_ref()
+            .and_then(|allocations| allocations.general)
+            .is_some_and(|weight| weight > 100_000)
+        {
+            return Err("General pool weight must be at most 100,000".to_owned());
+        }
         if self.cloud().max_sessions > MAX_CLOUD_SESSIONS {
             return Err(format!(
                 "cloud: at most {MAX_CLOUD_SESSIONS} sessions may be open at once"
             ));
         }
         Ok(())
+    }
+}
+
+/// Adds the changes to the General pool's weight and the sources' allocations to `changes`.
+fn allocation_changes(before: &FleetSettings, after: &FleetSettings, changes: &mut Vec<String>) {
+    let default = Allocations::default();
+    let old = before.allocations.as_ref().unwrap_or(&default);
+    let new = after.allocations.as_ref().unwrap_or(&default);
+    let describe =
+        |weight: Option<u32>| weight.map_or_else(|| "inherited".to_owned(), |n| n.to_string());
+    if old.general != new.general {
+        let weight =
+            |general: Option<u32>| general.unwrap_or(crate::shares::DEFAULT_GENERAL_ALLOCATION);
+        changes.push(format!(
+            "general pool weight {} -> {}",
+            weight(old.general),
+            weight(new.general)
+        ));
+    }
+    for source in Source::ALL {
+        if old.sources.get(&source) != new.sources.get(&source) {
+            changes.push(format!(
+                "{} allocation {}",
+                source.label(),
+                describe(new.sources.get(&source).copied())
+            ));
+        }
     }
 }
 
@@ -469,23 +504,7 @@ pub fn summary(before: &FleetSettings, after: &FleetSettings) -> String {
             Some(_) => {}
         }
     }
-    let default = Allocations::default();
-    let old = before.allocations.as_ref().unwrap_or(&default);
-    let new = after.allocations.as_ref().unwrap_or(&default);
-    let describe =
-        |weight: Option<u32>| weight.map_or_else(|| "inherited".to_owned(), |n| n.to_string());
-    if old.general != new.general {
-        changes.push(format!("General pool allocation {}", describe(new.general)));
-    }
-    for source in Source::ALL {
-        if old.sources.get(&source) != new.sources.get(&source) {
-            changes.push(format!(
-                "{} allocation {}",
-                source.label(),
-                describe(new.sources.get(&source).copied())
-            ));
-        }
-    }
+    allocation_changes(before, after, &mut changes);
     if before.cloud() != after.cloud() {
         let cloud = after.cloud();
         let state = if cloud.enabled { "on" } else { "off" };

@@ -5851,6 +5851,10 @@ Its edit commands are:
   whether cloud sessions start, and the most open at once, from 0 to 100.
   `ignite fleet` shows the policy, the open sessions, the latest refusal and the
   misroute rate.
+- `ignite fleet pool [--general <n>]` sets the General pool's weight, from 0 to
+  100,000, keeping the source weights, and with no flag prints the current
+  weight. The settings log records the change as
+  `general pool weight <old> -> <new>`.
 - `ignite fleet provider <name> [--on|--off] [--share <n>] [--stop-percent <n>] [--five-hour-stop-percent <n>]`
   edits provider policy. A share is a weight from 0 to 1,000. A share of zero
   keeps the provider out of the mix: it takes only tickets whose `provider:`

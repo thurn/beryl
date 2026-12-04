@@ -17,6 +17,7 @@ use ignite_core::protocol::cloud::{
     CloudManualLaunched, CloudProvider, CloudStatus, MANUAL_LAUNCH_ROUTE, MISROUTE_DAYS,
     session_url,
 };
+use ignite_core::shares::DEFAULT_GENERAL_ALLOCATION;
 use ignite_core::time::Timestamp;
 
 use crate::client::session_from_env;
@@ -75,6 +76,13 @@ pub enum FleetCommand {
         /// Continue past the usage threshold and let the provider enforce its limits.
         #[arg(long, action = clap::ArgAction::Set)]
         ignore_usage_threshold: Option<bool>,
+    },
+    /// Show or set the General pool's weight, the share of workers for tickets under no epic
+    /// relative to the epics' weights.
+    Pool {
+        /// Relative weight, from 0 to 100,000. Zero parks the General pool.
+        #[arg(long)]
+        general: Option<u32>,
     },
     /// Turn cloud sessions on or off, change how many may be open at once, or launch one
     /// named ticket in the cloud.
@@ -230,6 +238,13 @@ impl FleetCommand {
                 }
                 settings.providers.insert(name.clone(), provider);
             }
+            Self::Pool { general } => {
+                if let Some(general) = general {
+                    let mut allocations = settings.allocations.take().unwrap_or_default();
+                    allocations.general = Some(*general);
+                    settings.allocations = Some(allocations);
+                }
+            }
             Self::Cloud {
                 on,
                 off,
@@ -277,6 +292,10 @@ pub(crate) fn execute(hub: &Hub, command: Option<&FleetCommand>, editor: Editor)
     let Some(command) = command else {
         return Ok(reply(render(&view), json!(view)));
     };
+    if let FleetCommand::Pool { general: None } = command {
+        let line = pool_line(&view.settings);
+        return Ok(reply(line, json!(view.settings.allocations)));
+    }
     edit(command, view.settings, editor, |update| {
         serde_json::from_str(&hub.put_versioned(&["fleet"], &json!(update))?.body).map_err(usage)
     })
@@ -425,6 +444,7 @@ fn render(view: &FleetView) -> String {
             let _ = writeln!(text, "    Held: {}", hold.describe());
         }
     }
+    let _ = writeln!(text, "{}", pool_line(&view.settings));
     if let Some(status) = &view.cloud {
         cloud_lines(&mut text, view.settings.cloud(), status);
     }
@@ -435,6 +455,14 @@ fn render(view: &FleetView) -> String {
         }
     }
     text
+}
+
+/// The General pool's weight, with `(default)` when no weight has been set.
+fn pool_line(settings: &FleetSettings) -> String {
+    match settings.allocations.as_ref().and_then(|a| a.general) {
+        Some(weight) => format!("pool         general weight {weight}"),
+        None => format!("pool         general weight {DEFAULT_GENERAL_ALLOCATION} (default)"),
+    }
 }
 
 fn cloud_lines(text: &mut String, policy: CloudPolicy, status: &CloudStatus) {
@@ -600,5 +628,44 @@ mod tests {
         assert!(!calls[1].settings.provider("agent").enabled);
         assert_eq!(calls[1].settings.provider("agent").share, 50);
         assert!(result.text.contains("off, share 50"));
+    }
+
+    #[test]
+    fn pool_general_keeps_sources_and_reapplies_after_a_conflict() {
+        let command = FleetCommand::Pool { general: Some(400) };
+        let mut sources = std::collections::BTreeMap::new();
+        sources.insert(ignite_core::shares::Source::ALL[0], 7);
+        let mut current = FleetSettings {
+            version: 2,
+            ..FleetSettings::default()
+        };
+        current.allocations = Some(ignite_core::fleet::Allocations {
+            general: Some(5),
+            sources: sources.clone(),
+        });
+
+        let mut calls = Vec::new();
+        let result = edit(&command, FleetSettings::default(), operator(), |update| {
+            calls.push(update.clone());
+            if calls.len() == 1 {
+                return Err(Failure {
+                    exit: Exit::Conflict,
+                    message: "conflict".to_owned(),
+                    body: Some(json!(current)),
+                });
+            }
+            Ok(update.settings.clone())
+        })
+        .unwrap();
+        assert_eq!(calls.len(), 2);
+        assert_eq!(
+            calls[0].settings.allocations.as_ref().unwrap().general,
+            Some(400)
+        );
+        assert_eq!(calls[1].version, 2);
+        let sent = calls[1].settings.allocations.as_ref().unwrap();
+        assert_eq!(sent.general, Some(400));
+        assert_eq!(sent.sources, sources);
+        assert!(result.text.contains("general pool weight 5 -> 400"));
     }
 }

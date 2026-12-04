@@ -460,3 +460,15 @@ fn fleet_cloud_launches_one_ticket_or_edits_the_policy_but_not_both() {
     );
     assert!(Cli::try_parse_from(["ignite", "fleet", "cloud", "launch"]).is_err());
 }
+
+#[test]
+fn fleet_pool_takes_a_general_weight() {
+    use crate::fleet::FleetCommand;
+    let cli = Cli::try_parse_from(["ignite", "fleet", "pool", "--general", "400"]).unwrap();
+    assert!(matches!(
+        cli.command,
+        Command::Fleet {
+            command: Some(FleetCommand::Pool { general: Some(400) })
+        }
+    ));
+}
