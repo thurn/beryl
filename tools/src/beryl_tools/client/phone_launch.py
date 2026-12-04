@@ -35,10 +35,10 @@ def android_build(_args: argparse.Namespace) -> int:
 
 
 def setup(_args: argparse.Namespace) -> int:
-    if system.WINDOWS:
+    if system.WINDOWS or sys.platform.startswith("linux"):
         return mobile_sdk.android_setup()
     if sys.platform != "darwin":
-        raise SystemExit("mobile-setup: supported on macOS and Windows")
+        raise SystemExit("mobile-setup: supported on macOS, Windows and Linux")
     return mobile_sdk.ios_setup(("xcodegen",), phone_build.simulator_ready) or (
         mobile_sdk.android_setup()
     )

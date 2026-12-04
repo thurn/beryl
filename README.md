@@ -51,8 +51,8 @@ Set `PYTHONUTF8=1`, so Python reads and writes text as UTF-8. Keep the checkout
 and `BERYL_CACHE` on one Dev Drive (ReFS): copies there are block clones, as
 APFS clones are on macOS, and Defender's scans slow builds less.
 
-On Ubuntu 24.04 (x86-64), which runs the tests, the agents and the desktop app
-headlessly, but not the Android build or the frame gates:
+On Ubuntu 24.04 (x86-64), which runs the tests, the agents, the desktop app
+headlessly and the Android build, but not the frame gates:
 
 | Tool                | Install                                                                      |
 | ------------------- | ---------------------------------------------------------------------------- |
@@ -63,6 +63,8 @@ headlessly, but not the Android build or the frame gates:
 | just, cargo-nextest | Their prebuilt binaries, or `cargo install` as above                         |
 | Ignite              | As on macOS. `ignite install` writes systemd user units for the daemon and   |
 |                     | the monitor, and enables lingering so they start at boot                     |
+| Android SDK and NDK | `just mobile-setup`, which downloads Google's command-line tools into        |
+|                     | `~/Android/Sdk` (or `ANDROID_HOME`) and installs the pinned packages         |
 
 `libssl-dev` is for the system TLS that downloads use, `libasound2-dev` for
 audio playback, Vulkan for the client's headless rendering, and Valgrind for

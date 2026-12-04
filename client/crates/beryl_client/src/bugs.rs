@@ -288,6 +288,8 @@ impl Drop for Writers {
             // A panic in a writer has been printed, and the report it wrote is incomplete.
             let _ = writer.join();
         }
+        // Phone builds have no filing queue (`filing` is desktop-only), so nothing to wait for.
+        #[cfg(not(any(target_os = "ios", target_os = "android")))]
         bugs::filing::wait();
     }
 }

@@ -202,6 +202,13 @@ pub struct Hooks {
     /// Held, never read: panics are reported while it lives.
     _reporter: Option<Reporter>,
     /// The native crash handler, on a desktop run.
+    #[cfg_attr(
+        all(any(target_os = "ios", target_os = "android"), not(feature = "tools")),
+        expect(
+            dead_code,
+            reason = "only the desktop monitor and `--crash-test` read it"
+        )
+    )]
     native: Option<Native>,
     consent: Consent,
     told: bool,

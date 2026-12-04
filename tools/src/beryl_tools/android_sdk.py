@@ -35,19 +35,32 @@ def build_abis() -> tuple[str, ...]:
 
 
 def sdk_root() -> Path:
-    """Use the SDK configured for Windows, or the default SDK of the host."""
-    if sys.platform == "win32":
+    """Use the SDK configured for Windows or Linux, or the default SDK of the host: where
+    Android Studio puts it."""
+    if sys.platform == "win32" or sys.platform.startswith("linux"):
         configured = os.environ.get("ANDROID_HOME") or os.environ.get(
             "ANDROID_SDK_ROOT"
         )
         if configured:
             return Path(configured)
+    if sys.platform == "win32":
         return Path(os.environ["LOCALAPPDATA"]) / "Android" / "sdk"
+    if sys.platform.startswith("linux"):
+        return Path.home() / "Android" / "Sdk"
     return Path.home() / "Library" / "Android" / "sdk"
 
 
+def ndk_host() -> str:
+    """The NDK's folder of prebuilt tools for this host. macOS has one for both CPUs."""
+    if sys.platform == "win32":
+        return "windows-x86_64"
+    if sys.platform.startswith("linux"):
+        return "linux-x86_64"
+    return "darwin-x86_64"
+
+
 def ndk_tools() -> Path:
-    host = "windows-x86_64" if sys.platform == "win32" else "darwin-x86_64"
+    host = ndk_host()
     return (
         sdk_root()
         / "ndk"

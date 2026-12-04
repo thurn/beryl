@@ -173,12 +173,13 @@ inputs = [
 ]
 
 # Build the native arm64 debug APK with Gradle and the pinned Android NDK.
-# Not on Linux: it needs a host that Linux cannot provide.
+# On Linux `just mobile-setup` installs the SDK and NDK from Google's archives. Windows is
+# deferred because no fleet machine runs Windows, and Linux like cygnus's other Linux families.
 [family.native-android]
 kind = "regression"
 adapter = "jsonl"
-platforms = ["macos", "windows"]
-defer_platforms = ["windows"]
+platforms = ["macos", "windows", "linux"]
+defer_platforms = ["windows", "linux"]
 needs = ["python-env"]
 list = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app list native-android"
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app run native-android {checks}"

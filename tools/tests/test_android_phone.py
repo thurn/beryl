@@ -1,6 +1,9 @@
 """The Android SDK tools and native targets selected by the phone commands."""
 
+import hashlib
+import shutil
 import subprocess
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -188,3 +191,56 @@ def test_crash_reports_keep_only_the_app() -> None:
     assert "SIGSEGV" in reports[0]
     assert reports[1].endswith("#00 pc 00000000001234ab")
     assert "earchbox" not in "\n".join(reports)
+
+
+def test_linux_native_toolchain_uses_the_linux_ndk_tools(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("ANDROID_HOME", str(tmp_path))
+    monkeypatch.setattr(android_sdk, "sys", SimpleNamespace(platform="linux"))
+    env = android_sdk.native_env("x86_64-linux-android")
+    tools = (
+        tmp_path
+        / f"ndk/{android_sdk.NDK_VERSION}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+    )
+    assert (
+        Path(env["CC_x86_64_linux_android"]) == tools / "x86_64-linux-android24-clang"
+    )
+    assert Path(env["AR_x86_64_linux_android"]) == tools / "llvm-ar"
+
+
+def test_the_linux_bootstrap_checks_the_archive_and_keeps_executable_modes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    archive: Path = tmp_path / "tools.zip"
+    with zipfile.ZipFile(archive, "w") as tools:
+        entry = zipfile.ZipInfo("cmdline-tools/bin/sdkmanager")
+        entry.external_attr = 0o755 << 16
+        tools.writestr(entry, "#!/bin/sh\n")
+        tools.writestr("cmdline-tools/lib/a.jar", "jar")
+    sdk = tmp_path / "sdk"
+    monkeypatch.setattr(mobile_sdk, "ANDROID_HOME", sdk)
+    fetched: list[str] = []
+
+    def download(url: str, path: Path) -> None:
+        fetched.append(url)
+        shutil.copy(archive, path)
+
+    monkeypatch.setattr(mobile_sdk.urllib.request, "urlretrieve", download)
+
+    monkeypatch.setattr(mobile_sdk, "LINUX_COMMAND_TOOLS_SHA1", "0" * 40)
+    with pytest.raises(SystemExit, match="SHA-1"):
+        mobile_sdk.linux_bootstrap()
+    assert not (sdk / "cmdline-tools").exists()
+
+    digest = hashlib.sha1(archive.read_bytes(), usedforsecurity=False).hexdigest()
+    monkeypatch.setattr(mobile_sdk, "LINUX_COMMAND_TOOLS_SHA1", digest)
+    manager = mobile_sdk.linux_bootstrap()
+    assert manager == sdk / "cmdline-tools/bootstrap/bin/sdkmanager"
+    assert manager.stat().st_mode & 0o111
+    assert fetched[-1].endswith(mobile_sdk.LINUX_COMMAND_TOOLS)
+
+    # Once unpacked, it is not downloaded again.
+    fetched.clear()
+    assert mobile_sdk.linux_bootstrap() == manager
+    assert not fetched

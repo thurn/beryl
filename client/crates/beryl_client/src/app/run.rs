@@ -59,6 +59,11 @@ pub fn run(options: &Options) -> Result<Finished, String> {
     let (setup, tier) = crate::tier::setup(settings.as_ref(), options.probe, Arc::clone(&data));
     let audio = installed.audio(window == Window::None);
     let log = Rc::new(RefCell::new(None));
+    // Only the winit host draws the screen saver's controls.
+    #[cfg(all(
+        feature = "winit-host",
+        not(any(target_os = "ios", target_os = "android"))
+    ))]
     let saver_present = installed.saver.is_some();
     let mut client = Client::new(data, Config::LARGEST);
     client.set_build_commit(env!("BERYL_COMMIT"));

@@ -44,9 +44,9 @@ def test_the_manifest_declares_the_families_and_their_products() -> None:
             f"beryl_tools.ignite.{module} run {name} {{checks}}"
         )
         assert family["inputs"]
-    assert families["native-app"]["platforms"] == ["macos", "windows"]
+    assert families["native-app"]["platforms"] == ["macos", "windows", "linux"]
     assert families["native-ios"]["platforms"] == ["macos"]
-    assert families["native-android"]["platforms"] == ["macos", "windows"]
+    assert families["native-android"]["platforms"] == ["macos", "windows", "linux"]
     # A card is its own check's input, so the family must not read every card's file.
     assert not any(
         p.startswith("engine/cards/") and p.count("/") >= 4 for p in script["inputs"]

@@ -670,6 +670,8 @@ impl Session for Live {
     fn end(&mut self) {
         self.tables.shutdown();
         self.sessions.close();
+        // Phone builds have no filing queue (`filing` is desktop-only), so nothing to wait for.
+        #[cfg(not(any(target_os = "ios", target_os = "android")))]
         beryl_session::bugs::filing::wait();
         if !matches!(self.played_by, Some((_, Some(_)))) {
             return;

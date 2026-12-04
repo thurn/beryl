@@ -2,17 +2,28 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
+import urllib.request
+import zipfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
-from . import android_sdk, paths, system
+from . import android_sdk, oracle_linux, paths, system
 from .android_sdk import NDK_VERSION as NDK_VERSION
+
+# Linux has no package of the SDK's command-line tools, so setup downloads Google's archive,
+# which then installs `cmdline-tools;latest` and the rest. The name and SHA-1 are from Google's
+# SDK repository manifest (repository2-3.xml), revision 24.0.
+LINUX_COMMAND_TOOLS = "commandlinetools-linux-17093898_latest.zip"
+LINUX_COMMAND_TOOLS_SHA1 = "004febf4fc1c08a429c3a8bb9811ce5b48c69652"
+ANDROID_REPOSITORY = "https://dl.google.com/android/repository/"
 
 # The simulator the recipes create and use, so they never disturb one of the user's.
 SIMULATOR = "Beryl iPhone"
@@ -125,6 +136,9 @@ def can_build_for_simulator(project: Path, scheme: str) -> bool:
 def java_home() -> Path:
     if system.WINDOWS:
         return Path(os.environ.get("JAVA_HOME", ""))
+    if sys.platform.startswith("linux"):
+        # The apt package `openjdk-21-jdk-headless`, as for the oracles.
+        return oracle_linux.linux_jdk() or Path("/usr/lib/jvm/java-21-openjdk-amd64")
     prefix = run("brew", "--prefix", JDK_FORMULA).stdout.strip()
     return Path(prefix) / "libexec" / "openjdk.jdk" / "Contents" / "Home"
 
@@ -158,6 +172,13 @@ def android_setup() -> int:
         if not java or not system.exe(Path(java) / "bin" / "java").is_file():
             print("mobile-setup: set JAVA_HOME to your JDK 21", file=sys.stderr)
             return 2
+    elif sys.platform.startswith("linux"):
+        if not (java_home() / "bin" / "java").exists():
+            print(
+                "mobile-setup: sudo apt-get install openjdk-21-jdk-headless",
+                file=sys.stderr,
+            )
+            return 2
     elif not (java_home() / "bin" / "java").exists():
         print(f"mobile-setup: brew install {JDK_FORMULA}")
         code = subprocess.run(["brew", "install", JDK_FORMULA], check=False).returncode
@@ -182,8 +203,10 @@ def android_setup() -> int:
                     file=sys.stderr,
                 )
                 return 2
+            if sys.platform.startswith("linux"):
+                sdkmanager = linux_bootstrap()
             # Homebrew's command-line tools bootstrap the SDK's own.
-            if shutil.which("sdkmanager") is None:
+            elif shutil.which("sdkmanager") is None:
                 print("mobile-setup: brew install --cask android-commandlinetools")
                 code = subprocess.run(
                     ["brew", "install", "--cask", "android-commandlinetools"],
@@ -191,7 +214,8 @@ def android_setup() -> int:
                 ).returncode
                 if code != 0:
                     return code
-            sdkmanager = Path(shutil.which("sdkmanager") or "sdkmanager")
+            if not sys.platform.startswith("linux"):
+                sdkmanager = Path(shutil.which("sdkmanager") or "sdkmanager")
         command = [str(sdkmanager), f"--sdk_root={ANDROID_HOME}"]
         env = None if system.WINDOWS else {**os.environ, "JAVA_HOME": str(java_home())}
         print(f"mobile-setup: sdkmanager {' '.join(missing)}")
@@ -208,6 +232,36 @@ def android_setup() -> int:
             return code
     print("mobile-setup: Android ready")
     return 0
+
+
+def linux_bootstrap() -> Path:
+    """Unpacks Google's command-line tools into the SDK's `cmdline-tools/bootstrap`, after
+    checking the archive's SHA-1, and gives their `sdkmanager`. They then install
+    `cmdline-tools;latest` like any other package. A zip keeps each file's Unix mode in the
+    top half of its external attributes, which `zipfile` does not apply, so this does.
+    """
+    folder = ANDROID_HOME / "cmdline-tools" / "bootstrap"
+    sdkmanager = folder / "bin" / "sdkmanager"
+    if sdkmanager.is_file():
+        return sdkmanager
+    print(f"mobile-setup: downloading {LINUX_COMMAND_TOOLS}")
+    with tempfile.TemporaryDirectory() as scratch:
+        archive = Path(scratch) / LINUX_COMMAND_TOOLS
+        urllib.request.urlretrieve(ANDROID_REPOSITORY + LINUX_COMMAND_TOOLS, archive)
+        digest = hashlib.sha1(archive.read_bytes(), usedforsecurity=False).hexdigest()
+        if digest != LINUX_COMMAND_TOOLS_SHA1:
+            raise SystemExit(f"mobile-setup: {LINUX_COMMAND_TOOLS} has SHA-1 {digest}")
+        unpacked = Path(scratch) / "unpacked"
+        with zipfile.ZipFile(archive) as tools:
+            for entry in tools.infolist():
+                path = Path(tools.extract(entry, unpacked))
+                mode = entry.external_attr >> 16
+                if mode and not entry.is_dir():
+                    path.chmod(mode & 0o777)
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        # The archive holds one folder, `cmdline-tools`.
+        shutil.move(unpacked / "cmdline-tools", folder)
+    return sdkmanager
 
 
 def formula_command(formula: str) -> str:
