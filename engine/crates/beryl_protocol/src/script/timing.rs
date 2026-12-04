@@ -580,8 +580,7 @@ fn motion(
             if matches!(from, ZoneName::Graveyard | ZoneName::Exile)
                 || (*from == ZoneName::Library && object.zone == ZoneName::Exile))
     };
-    // The first start to the last of a mill is capped, not the share of each card, so a few
-    // milled cards keep Arena's 0.4 s stagger (`tovCPHl-gOM 14:55.15`).
+    // A mill's first-to-last span is capped, so a few cards keep 0.4 s (`tovCPHl-gOM 14:55.15`).
     let milled = |act: &Act| {
         matches!(act, Act::Fly { from, object, .. }
             if *from == ZoneName::Library && object.zone == ZoneName::Graveyard)
