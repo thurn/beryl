@@ -84,6 +84,9 @@ pub enum UserEvent {
     /// The display link fired: the display is ready for a frame.
     #[cfg(target_os = "macos")]
     Tick(DisplayTick),
+    /// The system's reduce-motion accessibility preference changed.
+    #[cfg(target_os = "macos")]
+    ReduceMotion(bool),
     /// Inputs are waiting in the inbox.
     Inbox,
 }
@@ -202,6 +205,12 @@ struct App<S> {
     error: Option<String>,
 }
 
+/// The window `App::open` created, with the opening size when it follows the saved settings.
+struct CreatedWindow {
+    window: Arc<Window>,
+    followed_opening: Option<(f64, f64)>,
+}
+
 /// The host once its window is open.
 struct Running {
     window: Arc<Window>,
@@ -218,6 +227,8 @@ struct Running {
     /// The window's size, and a size the player is dragging it to, when it follows the saved
     /// windowed size (same condition as `applied_mode`).
     sizing: Option<windowed::Sizing>,
+    /// Observes OS reduce-motion changes while the window is open.
+    _motion_observer: crate::motion::MotionObserver,
 }
 
 /// Where ticks come from.
@@ -258,7 +269,7 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
         self.started.elapsed().as_nanos() as u64
     }
 
-    fn open(&mut self, event_loop: &ActiveEventLoop) -> Result<Running, String> {
+    fn create_window(&self, event_loop: &ActiveEventLoop) -> Result<CreatedWindow, String> {
         let follows = self.options.follow_saved_mode && self.options.mode != WindowMode::Background;
         let opening = if follows {
             windowed::opening(event_loop, self.options.saved_size)
@@ -275,6 +286,17 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
         if self.options.mode == WindowMode::Fullscreen {
             set_fullscreen(&window, true);
         }
+        Ok(CreatedWindow {
+            window,
+            followed_opening: follows.then_some(opening),
+        })
+    }
+
+    fn open(&mut self, event_loop: &ActiveEventLoop) -> Result<Running, String> {
+        let CreatedWindow {
+            window,
+            followed_opening,
+        } = self.create_window(event_loop)?;
         let size = window.inner_size();
         let lighting = (self.client.as_ref())
             .map(|(client, _)| client.data().lighting)
@@ -330,7 +352,8 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
             frames.paced(display.hz, chosen)
         };
         #[cfg(feature = "drive")]
-        let frames = frames.driven(self.drive.take());
+        let mut frames = frames.driven(self.drive.take());
+        #[cfg(not(feature = "drive"))]
         let mut frames = frames;
         send_startup_inputs(&mut frames, &translator);
         let timing = (!fixed).then_some(self.started);
@@ -354,10 +377,9 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
                 .then(|| DisplayWatch::new(display)),
             clipboard: Clipboard::default(),
             fullscreen: is_fullscreen(&window),
-            applied_mode: (self.options.follow_saved_mode
-                && self.options.mode != WindowMode::Background)
-                .then(|| saved_mode::of_window(&window)),
-            sizing: follows.then(|| windowed::Sizing::new(opening)),
+            applied_mode: followed_opening.map(|_| saved_mode::of_window(&window)),
+            sizing: followed_opening.map(windowed::Sizing::new),
+            _motion_observer: crate::motion::observe_motion(&self.proxy),
             window,
         })
     }
@@ -493,6 +515,14 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
         match event {
             #[cfg(target_os = "macos")]
             UserEvent::Tick(tick) => self.tick(Some(tick)),
+            #[cfg(target_os = "macos")]
+            UserEvent::ReduceMotion(reduced) => {
+                if let Some(running) = &mut self.running {
+                    running
+                        .frames
+                        .handle(crate::motion::reduce_motion_input(reduced));
+                }
+            }
             UserEvent::Inbox => {
                 if let Some(running) = &mut self.running {
                     for input in self.inbox.try_iter() {
@@ -666,5 +696,6 @@ fn send_startup_inputs(frames: &mut FrameLoop<Pacer>, translator: &Translator) {
     if let Some(tag) = crate::language::system_language() {
         frames.handle(Input::Device(DeviceInput::Language(tag)));
     }
+    crate::motion::send_startup_motion(frames, &crate::motion::SystemMotion);
     frames.handle(translator.surface());
 }

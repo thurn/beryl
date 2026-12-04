@@ -31,6 +31,9 @@ mod language;
 mod language_table;
 #[cfg(all(feature = "winit", target_os = "macos"))]
 mod macos;
+#[cfg(all(feature = "winit", target_os = "macos"))]
+mod macos_motion;
+mod motion;
 pub mod native_surface;
 pub mod pad_math;
 mod performance;
@@ -59,6 +62,7 @@ pub use headless::{Headless, HeadlessPage};
 pub use images::ImageOrigin;
 pub use inbox::Inbox;
 pub use language_table::{LanguageTable, open_language_table};
+pub use motion::{ReadReduceMotion, SystemMotion, reduce_motion_input, send_startup_motion};
 pub use native_surface::{NativeSurface, Wakeup};
 pub use threads::{
     Class, Handle, asset_thread, current_class, interactive_thread, registry, set_class,
