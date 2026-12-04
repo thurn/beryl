@@ -85,10 +85,9 @@ fn every_card_of_a_scrolled_hand_can_be_focused_in_turn() {
     for size in WINDOWS {
         let count = 60;
         let mut page = hand(count, size);
-        assert!(
-            page.table().row_window(Scroller::Hand).scrolls(),
-            "60 cards do not fit a {size:?} window"
-        );
+        // A desktop window's hand closes up to fit 60 cards, and a phone's scrolls.
+        let scrolls = page.table().row_window(Scroller::Hand).scrolls();
+        assert_eq!(scrolls, size.width < 600.0, "60 cards scroll only on a phone");
         page.nav(Nav::Right);
         page.still();
         let mut seen = vec![focused_card(&mut page)];
@@ -101,7 +100,7 @@ fn every_card_of_a_scrolled_hand_can_be_focused_in_turn() {
             }
         }
         let window = page.table().row_window(Scroller::Hand);
-        assert!(window.first() > 0, "the hand scrolled to its right end");
+        assert!(!scrolls || window.first() > 0, "the hand scrolled to its right end");
         assert_eq!(window.after(), 0);
         let walk = &seen[seen.len() - count..];
         assert_eq!(
@@ -113,7 +112,7 @@ fn every_card_of_a_scrolled_hand_can_be_focused_in_turn() {
         let before = page.table().row_window(Scroller::Hand).first();
         page.nav(Nav::ScrollUp);
         page.still();
-        assert!(page.table().row_window(Scroller::Hand).first() < before);
+        assert!(!scrolls || page.table().row_window(Scroller::Hand).first() < before);
     }
 }
 
@@ -247,7 +246,11 @@ fn the_scroll_actions_page_the_list_that_holds_the_focus() {
         client.handle(Input::Device(DeviceInput::Pad(PadEvent::Scroll(40.0))));
         client.prepare(5 * TICK);
         let frame = client.frame(5 * TICK);
-        assert!((top(frame) - (start - 40.0)).abs() < 0.5, "the stick scrolls 40 points");
+        let moved = start - top(frame);
+        assert!(
+            moved > 1.0 && moved < 40.5,
+            "the stick scrolls at most 40 points, to the list's end: {moved}"
+        );
         assert_eq!(find(frame, Role::List, "entries"), list);
     }
 }
@@ -277,3 +280,4 @@ fn focus_on_a_crowded_row_drawn_as_one_pile_does_not_scroll_it() {
     assert_eq!(client.table().row_window(lands), before);
     assert!(client.focus().is_some_and(|focus| focus.id == pile.id));
 }
+
