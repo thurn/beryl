@@ -19,6 +19,7 @@ def record_payment_pick(
         "exile-cost",
         "exile-other-cost",
         "return-to-hand-cost",
+        "sacrifice",
     ):
         return False
     if paying is None or paying.get("mana") or answer["player"] != paying["player"]:
@@ -33,7 +34,12 @@ def record_payment_pick(
     if exile and paying.get("cost") not in ("Escape", "Evoke"):
         return False
     pick = cast(JsonObject, answer["pick"])
-    key = "exile-cost" if exile else str(purpose)
+    if exile:
+        key = "exile-cost"
+    elif purpose == "sacrifice":
+        key = "sacrifice-cost"
+    else:
+        key = str(purpose)
     if pick["pick"] == "Card":
         picks = cast(list[JsonObject], paying.setdefault(key, []))
         picks.append(pick)

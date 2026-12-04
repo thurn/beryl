@@ -579,6 +579,73 @@ def test_return_to_hand_pick_is_attached_to_the_alternate_cast(forced: bool) -> 
     ]
 
 
+@pytest.mark.parametrize("forced", [False, True])
+def test_sacrifice_pick_is_attached_to_the_cast(forced: bool) -> None:
+    entry = dumped()[0]
+    entry["cards"] = {
+        "Cabal Therapy": {
+            "faces": [
+                {
+                    "name": "Cabal Therapy",
+                    "casting": [{"bit": 0, "keyword": "Flashback"}],
+                }
+            ]
+        }
+    }
+    spell: Json = {
+        "action": "Cast",
+        "player": 0,
+        "card": "Cabal Therapy",
+        "face": 0,
+        "costs": 1,
+    }
+    target: Json = {
+        "action": "Answer",
+        "player": 0,
+        "kind": "Target",
+        "pick": {"pick": "Player", "player": 1},
+    }
+    pick = {"pick": "Card", "card": "Wetland Sambar"}
+    answer: Json = {
+        "action": "Answer",
+        "player": 0,
+        "kind": "ChooseObject",
+        "pick": pick,
+    }
+    actions: list[Json] = [spell, target]
+    trace: list[Json] = [{"kind": "Priority"}, {"kind": "Target"}]
+    priority: Json = {"kind": "Priority"}
+    if forced:
+        priority["forced"] = [{**answer, "purpose": "sacrifice"}]
+    else:
+        actions.append(answer)
+        trace.append(
+            {"kind": "ChooseObject", "purpose": "sacrifice", "paying_objects": True}
+        )
+    entry["actions"] = [*actions, {"action": "Resolve"}]
+    entry["trace"] = [{"flips": [], **position} for position in [*trace, priority]]
+
+    scenarios, skipped = forge.export([entry], card_store.STORE)
+    assert skipped == []
+    assert steps(scenarios[0]) == [
+        {
+            "op": "cast",
+            "player": 0,
+            "card": "Cabal Therapy",
+            "cost": "Flashback",
+            "sacrifice-cost": [pick],
+        },
+        {
+            "op": "answer",
+            "player": 0,
+            "kind": "Target",
+            "purpose": None,
+            "pick": target["pick"],
+        },
+        {"op": "resolve"},
+    ]
+
+
 def test_convoke_does_not_float_the_chosen_mana_source() -> None:
     entry = dumped()[0]
     cards = Cards(cast(Json, entry["cards"]))

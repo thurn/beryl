@@ -248,6 +248,7 @@ public final class BerylForgeHarness {
         JsonArray taps;
         ExilePayment exilePayment;
         ArrayDeque<JsonObject> returnPayment;
+        ArrayDeque<JsonObject> sacrificePayment;
         TypeSelection typeSelection;
 
         record ExilePayment(JsonArray delve, ArrayDeque<JsonObject> exile) {}
@@ -595,7 +596,7 @@ public final class BerylForgeHarness {
                 case "play_land" -> List.of(landPlay(player, step));
                 case "cast" -> {
                     taps = step.getAsJsonArray("taps");
-                    yield List.of(withReturnPayment(cast(player, step), step));
+                    yield List.of(withCostPayments(cast(player, step), step));
                 }
                 case "activate" -> {
                     if (step.has("mana") && step.get("mana").getAsBoolean()) {
@@ -606,7 +607,7 @@ public final class BerylForgeHarness {
                         yield priority(player);
                     }
                     taps = step.getAsJsonArray("taps");
-                    yield List.of(withReturnPayment(activate(player, step), step));
+                    yield List.of(withCostPayments(activate(player, step), step));
                 }
                 default -> throw new StepFailed("unknown step " + step);
             };
@@ -883,17 +884,32 @@ public final class BerylForgeHarness {
             }
         }
 
-        SpellAbility withReturnPayment(SpellAbility ability, JsonObject step) {
-            if (!step.has("return-to-hand-cost")) {
+        static ArrayDeque<JsonObject> costPicks(JsonObject step, String key) {
+            ArrayDeque<JsonObject> picks = new ArrayDeque<>();
+            step.getAsJsonArray(key).forEach(pick -> picks.add(pick.getAsJsonObject()));
+            return picks;
+        }
+
+        SpellAbility withCostPayments(SpellAbility ability, JsonObject step) {
+            boolean hasReturn = step.has("return-to-hand-cost");
+            boolean hasSacrifice = step.has("sacrifice-cost");
+            if (!hasReturn && !hasSacrifice) {
                 return ability;
             }
-            ArrayDeque<JsonObject> picks = new ArrayDeque<>();
-            step.getAsJsonArray("return-to-hand-cost").forEach(pick -> picks.add(pick.getAsJsonObject()));
             Cost payment = ability.getPayCosts().copy();
-            payment.getCostParts().replaceAll(part -> part instanceof CostReturn returning && !returning.payCostFromSource()
-                    ? new ScriptedReturn(returning, picks) : part);
+            if (hasReturn) {
+                ArrayDeque<JsonObject> picks = costPicks(step, "return-to-hand-cost");
+                payment.getCostParts().replaceAll(part -> part instanceof CostReturn returning && !returning.payCostFromSource()
+                        ? new ScriptedReturn(returning, picks) : part);
+                returnPayment = picks;
+            }
+            if (hasSacrifice) {
+                ArrayDeque<JsonObject> picks = costPicks(step, "sacrifice-cost");
+                payment.getCostParts().replaceAll(part -> part instanceof CostSacrifice sac && !sac.payCostFromSource()
+                        ? new ScriptedSacrifice(sac, picks) : part);
+                sacrificePayment = picks;
+            }
             ability.setPayCosts(payment);
-            returnPayment = picks;
             return ability;
         }
 
@@ -910,6 +926,24 @@ public final class BerylForgeHarness {
             public boolean payAsDecided(Player payer, PaymentDecision decision, SpellAbility ability, boolean effect) {
                 CardCollection candidates = CardLists.getValidCards(payer.getCardsIn(ZoneType.Battlefield),
                         getType().split(";"), payer, ability.getHostCard(), ability);
+                return super.payAsDecided(payer, scriptedCostCards(this, ability, candidates, picks), ability, effect);
+            }
+        }
+
+        /** The AI chooses what to sacrifice internally. Use the script's choice when Forge pays. */
+        private final class ScriptedSacrifice extends CostSacrifice {
+            private final ArrayDeque<JsonObject> picks;
+
+            ScriptedSacrifice(CostSacrifice cost, ArrayDeque<JsonObject> picks) {
+                super(cost.getAmount(), cost.getType(), cost.getTypeDescription());
+                this.picks = picks;
+            }
+
+            @Override
+            public boolean payAsDecided(Player payer, PaymentDecision decision, SpellAbility ability, boolean effect) {
+                CardCollection candidates = CardLists.getValidCards(payer.getCardsIn(ZoneType.Battlefield),
+                        getType().split(";"), payer, ability.getHostCard(), ability);
+                candidates = CardLists.filter(candidates, CardPredicates.canBeSacrificedBy(ability, effect));
                 return super.payAsDecided(payer, scriptedCostCards(this, ability, candidates, picks), ability, effect);
             }
         }
@@ -1569,9 +1603,13 @@ public final class BerylForgeHarness {
                 if (played && run.returnPayment != null && !run.returnPayment.isEmpty()) {
                     throw new StepFailed("unused return-to-hand picks for " + sa);
                 }
+                if (played && run.sacrificePayment != null && !run.sacrificePayment.isEmpty()) {
+                    throw new StepFailed("unused sacrifice picks for " + sa);
+                }
             } finally {
                 run.exilePayment = null;
                 run.returnPayment = null;
+                run.sacrificePayment = null;
             }
             if (!played) {
                 throw new StepFailed("Forge did not play " + sa + " (stack " + before + ")");

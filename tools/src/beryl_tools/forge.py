@@ -598,7 +598,7 @@ def export(
                 if (
                     action["action"] == "Answer"
                     and position.get("paying_objects")
-                    and purpose in ("discard", "choose")
+                    and purpose in ("discard", "choose", "sacrifice")
                 ):
                     # AiCostDecision pays these costs without asking the harness controller.
                     raise Unsupported(
