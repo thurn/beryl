@@ -144,18 +144,17 @@ impl Client {
     pub(super) fn scroll_key(&mut self, key: Key) -> bool {
         let step = self.data().pointer.scroll.key_step_points;
         let rows = self.rows_scroll();
-        let update = self
-            .layer
-            .scroll_key(key, self.features.layer_open, step)
-            .map(|(id, offset)| (Target::Element(id), offset))
-            .or_else(|| {
-                let row = self
-                    .routes
-                    .row_focus
-                    .filter(|_| self.layer.focused().is_none() && rows && !self.focus_shown())?;
-                let offset = row_viewport(self.show.table(), row)?.key(key, step)?;
-                Some((Target::Row(row), offset))
-            });
+        let update =
+            self.layer
+                .scroll_key(key, self.features.layer_open, step)
+                .map(|(id, offset)| (Target::Element(id), offset))
+                .or_else(|| {
+                    let row = self.routes.row_focus.filter(|_| {
+                        self.layer.focused().is_none() && rows && !self.focus_shown()
+                    })?;
+                    let offset = row_viewport(self.show.table(), row)?.key(key, step)?;
+                    Some((Target::Row(row), offset))
+                });
         let Some((target, offset)) = update else {
             return false;
         };

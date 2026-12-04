@@ -68,7 +68,11 @@ impl Client {
         let table = self.show.table();
         let view = table.tray_viewport(grid)?;
         let clip = table.tray_clip_rect(grid)?;
-        let along = if view.axes().x > 0.0 { Vec2::X } else { Vec2::Y };
+        let along = if view.axes().x > 0.0 {
+            Vec2::X
+        } else {
+            Vec2::Y
+        };
         let span = |x: f32, y: f32, width: f32, height: f32| {
             let start = Vec2::new(x, y).dot(along);
             (start, start + Vec2::new(width, height).dot(along))
@@ -76,7 +80,11 @@ impl Client {
         let (start, end) = span(rect.x, rect.y, rect.width, rect.height);
         let (low, high) = span(clip.x, clip.y, clip.width, clip.height);
         let length = end - start;
-        let room = if high - low >= 3.0 * length { length } else { 0.0 };
+        let room = if high - low >= 3.0 * length {
+            length
+        } else {
+            0.0
+        };
         let (start, end) = (start - room, end + room);
         let delta = if start < low {
             start - low
@@ -192,7 +200,11 @@ impl Client {
         let step = self.data().pointer.scroll.key_step_points;
         let mut carried = self.features.navigation.stick;
         let scrolled = self.scroll_area_to(|view| {
-            let along = if view.axes().y > 0.0 { Vec2::Y } else { Vec2::X };
+            let along = if view.axes().y > 0.0 {
+                Vec2::Y
+            } else {
+                Vec2::X
+            };
             let travel = if view.is_grouped() {
                 carried += points / step;
                 let groups = carried.trunc();
@@ -231,5 +243,7 @@ impl Client {
 
 /// The table slot a scene element's id stands for: a card's element id is its slot.
 fn slot_of(id: ElementId) -> Option<usize> {
-    (id.0 < ABILITY_IDS).then(|| usize::try_from(id.0).ok()).flatten()
+    (id.0 < ABILITY_IDS)
+        .then(|| usize::try_from(id.0).ok())
+        .flatten()
 }
