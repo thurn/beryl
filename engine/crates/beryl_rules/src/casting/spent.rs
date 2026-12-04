@@ -53,7 +53,10 @@ pub(crate) fn reads_colors_spent(t: &GameTable, card: impl CardId, face: FaceIx)
 /// those its cost's colored symbols require, which is how many more colors a larger X could
 /// count. X is chosen before the mana is paid (see CR 601.2b and see CR 601.2g), so Prismatic
 /// Ending's {X}{W} is worth no more X than colors besides white. `None` for any other spell,
-/// and in a game whose cards never read the colors spent.
+/// in a game whose cards never read the colors spent, or when inspecting a `Small` state's
+/// mana sources exceeds `Small`'s class table: a rollout policy is an infallible heuristic over
+/// already-legal options and cannot promote `Small` to `Large`, so falling back to `None` picks
+/// the largest legal X without dropping any rule or legal choice.
 #[allow(
     clippy::disallowed_methods,
     reason = "reads the printed mana cost of the spell being cast"
@@ -69,6 +72,9 @@ pub fn converge_x<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Optio
     if entry.controller() != player || !reads_colors_spent(t, card, face) {
         return None;
     }
+    // Rollout policies are infallible heuristics and do not promote `Small` to `Large`. If
+    // `Small`'s mana-source class table is full, returning `None` falls back to picking the
+    // largest legal X offered by the decision.
     let available = crate::mana::colors_available(s, t, player).ok()?;
     let symbols = t.def(card).face(face).cost.symbols;
     let required = (0..5)

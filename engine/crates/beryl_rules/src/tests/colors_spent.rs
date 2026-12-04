@@ -91,15 +91,76 @@ static WASTES: CardDef = CardDef {
     tokens: &[],
 };
 
+/// {6}{W}: "You gain life equal to the number of colors of mana spent to cast this spell."
+static CONVERGE_SEVEN: CardDef = CardDef {
+    name: "Test Converging Seven",
+    shape: Shape::Single,
+    faces: &[Face {
+        types: Types::INSTANT,
+        cost: beryl_card::mana("{6}{W}"),
+        abilities: CONVERGE.faces[0].abilities,
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+/// "{T}: Add {W} or {B}."
+static WB_LAND: CardDef = CardDef {
+    name: "Test WB Land",
+    shape: Shape::Single,
+    faces: &[Face {
+        types: Types::LAND,
+        abilities: &[
+            Ability::tap_for_mana(ManaSet::one(ManaColor::White)),
+            Ability::tap_for_mana(ManaSet::one(ManaColor::Black)),
+        ],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+/// "{T}: Add {W}, {U}, {R}, or {G}."
+static WURG_LAND: CardDef = CardDef {
+    name: "Test WURG Land",
+    shape: Shape::Single,
+    faces: &[Face {
+        types: Types::LAND,
+        abilities: &[
+            Ability::tap_for_mana(ManaSet::one(ManaColor::White)),
+            Ability::tap_for_mana(ManaSet::one(ManaColor::Blue)),
+            Ability::tap_for_mana(ManaSet::one(ManaColor::Red)),
+            Ability::tap_for_mana(ManaSet::one(ManaColor::Green)),
+        ],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
+/// "{T}: Add one mana of any color."
+static ANY_COLOR_LAND: CardDef = CardDef {
+    name: "Test Any Color Land",
+    shape: Shape::Single,
+    faces: &[Face {
+        types: Types::LAND,
+        abilities: &[Ability::tap_for_mana(ManaSet::any_color(1))],
+        ..Face::EMPTY
+    }],
+    tokens: &[],
+};
+
 static CARDS: CardTable = CardTable::new(&[
     &CONVERGE,
     &CONVERGE_X,
+    &CONVERGE_SEVEN,
     &PLAIN,
     &COPY,
     &LAND,
     &ISLAND,
     &DUAL,
     &WASTES,
+    &WB_LAND,
+    &WURG_LAND,
+    &ANY_COLOR_LAND,
 ]);
 static WITHOUT: CardTable = CardTable::new(&[&PLAIN, &COPY, &LAND, &ISLAND, &DUAL, &WASTES]);
 
@@ -120,6 +181,13 @@ const DECK_WITHOUT: &[(u8, &str)] = &[
     (8, "Test Island"),
     (6, "Test Dual"),
     (6, "Test Colorless Land"),
+];
+
+const DECK_MANY: &[(u8, &str)] = &[
+    (10, "Test Converging Seven"),
+    (10, "Test WB Land"),
+    (14, "Test WURG Land"),
+    (14, "Test Any Color Land"),
 ];
 
 fn game(payment: Payment) -> Game {
@@ -273,4 +341,135 @@ fn the_x_worth_choosing_counts_the_colors_beyond_those_the_cost_requires() {
     g.pick(cast(spell));
     assert_eq!(g.current().kind, DecisionKind::X);
     assert_eq!(crate::converge_x(&g.s, &g.t, g.me), Some(1));
+}
+
+/// One source that makes W or B followed by six sources that each make W, U, R or G has 4^6
+/// leaves under unit-by-unit search with unit 0 as W, so a fixed leaf cutoff misses B and
+/// WUBRG. The grouped memoized search offers the five-color plan and spends all five colors.
+#[test]
+fn five_color_plan_is_offered_with_many_multicolor_sources() {
+    const WB: u8 = (1 << 0) | (1 << 2);
+    const WURG: u8 = (1 << 0) | (1 << 1) | (1 << 3) | (1 << 4);
+    const WUBRG: u8 = (1 << 5) - 1;
+
+    let cost = CONVERGE_SEVEN.faces[0].cost;
+    let units = [
+        (WB, 1),
+        (WURG, 1),
+        (WURG, 1),
+        (WURG, 1),
+        (WURG, 1),
+        (WURG, 1),
+        (WURG, 1),
+    ];
+    let (choices, _) = mana::color_choices_with_stats(cost, &units);
+    assert_ne!(choices & (1 << WUBRG), 0, "WUBRG must be offered");
+    let picks = mana::color_assign(cost, &units, WUBRG).expect("WUBRG must be assignable");
+    assert_eq!(picks.len(), units.len());
+    let mut amounts = [0_u32; 6];
+    let mut mask = 0_u8;
+    for (&(allowed, n), &kind) in units.iter().zip(picks.iter()) {
+        assert_ne!(allowed & (1 << kind), 0);
+        amounts[kind] += n;
+        if kind < 5 {
+            mask |= 1 << kind;
+        }
+    }
+    assert_eq!(mask, WUBRG);
+    assert!(mana::amounts_pay(amounts, cost));
+
+    let mut g = Game::with(
+        &CARDS,
+        DECK_MANY,
+        Profile {
+            payment: Payment::KeepMostPayable,
+            ..Profile::EXACT
+        },
+    );
+    let spell = board(
+        &mut g,
+        &[
+            &WB_LAND, &WURG_LAND, &WURG_LAND, &WURG_LAND, &WURG_LAND, &WURG_LAND, &WURG_LAND,
+        ],
+        &CONVERGE_SEVEN,
+    );
+    let before = life(&g);
+    g.pick(cast(spell));
+    assert_eq!(g.current().kind, DecisionKind::PaymentPlan);
+    // Plans are ordered with more colors first, so plan 0 spends all five colors.
+    g.pick(Opt::Plan(0));
+    g.pass_both();
+    assert_eq!(life(&g) - before, 5);
+}
+
+/// Seven sources that each make any color reach every non-empty color mask compatible with the
+/// cost, and grouping identical units keeps the search bounded by multiset splits (C(11, 4) =
+/// 330 leaves and 1 memo entry) instead of 5^7 = 78,125 unit-by-unit leaves.
+#[test]
+fn seven_any_color_sources_list_every_reachable_mask_in_few_steps() {
+    const ALL_FIVE: u8 = (1 << 5) - 1;
+    let units = [(ALL_FIVE, 1); 7];
+
+    // Cost {6}{W}: every 5-bit mask containing W (bit 0) is reachable (16 masks).
+    let cost_w = CONVERGE_SEVEN.faces[0].cost;
+    let expected_w: u32 = (1_u8..32)
+        .filter(|m| m & 1 != 0)
+        .fold(0, |acc, m| acc | (1 << m));
+    let (choices_w, stats_w) = mana::color_choices_with_stats(cost_w, &units);
+    assert_eq!(choices_w, expected_w);
+    assert_eq!(stats_w.memo_entries, 1);
+    assert_eq!(stats_w.leaves, 330);
+
+    // Cost {7}: every non-empty 5-bit mask is reachable (31 masks).
+    let cost_generic = beryl_card::mana("{7}");
+    let expected_generic: u32 = u32::MAX ^ 1;
+    let (choices_generic, stats_generic) = mana::color_choices_with_stats(cost_generic, &units);
+    assert_eq!(choices_generic, expected_generic);
+    assert_eq!(stats_generic.memo_entries, 1);
+    assert_eq!(stats_generic.leaves, 330);
+
+    for mask in 1_u8..32 {
+        let picks = mana::color_assign(cost_generic, &units, mask)
+            .expect("every non-empty mask must be assignable");
+        assert_eq!(picks.len(), 7);
+        let mut amounts = [0_u32; 6];
+        let mut got_mask = 0_u8;
+        for &kind in &picks {
+            assert!(kind < 5);
+            amounts[kind] += 1;
+            got_mask |= 1 << kind;
+        }
+        assert_eq!(got_mask, mask);
+        assert!(mana::amounts_pay(amounts, cost_generic));
+    }
+
+    let mut g = Game::with(
+        &CARDS,
+        DECK_MANY,
+        Profile {
+            payment: Payment::KeepMostPayable,
+            ..Profile::EXACT
+        },
+    );
+    let spell = board(
+        &mut g,
+        &[
+            &ANY_COLOR_LAND,
+            &ANY_COLOR_LAND,
+            &ANY_COLOR_LAND,
+            &ANY_COLOR_LAND,
+            &ANY_COLOR_LAND,
+            &ANY_COLOR_LAND,
+            &ANY_COLOR_LAND,
+        ],
+        &CONVERGE_SEVEN,
+    );
+    let before = life(&g);
+    g.pick(cast(spell));
+    let d = g.current();
+    assert_eq!(d.kind, DecisionKind::PaymentPlan);
+    assert_eq!(d.len(), 16, "all 16 masks containing white must be offered");
+    g.pick(Opt::Plan(0));
+    g.pass_both();
+    assert_eq!(life(&g) - before, 5);
 }

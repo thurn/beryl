@@ -11,6 +11,8 @@
 //! could pay the cost with ([`choices`]), and the payment spends each source's mana as one such
 //! set says ([`assign`]).
 
+use std::collections::BTreeMap;
+
 use beryl_kernel::UnsignedNumber;
 
 use crate::card::ManaCost;
@@ -24,86 +26,280 @@ pub(super) const CHOSEN: u8 = 1 << 7;
 /// The bits of `Plan::colors` that name colors, one per color in W, U, B, R, G order.
 pub(super) const COLORS: u8 = (1 << 5) - 1;
 
-/// The most ways to spend a plan's mana that one search tries. A plan whose sources make
-/// several colors each can be spent in exponentially many ways; past this, the colors left
-/// untried are not offered.
-const TRIES: u32 = 4096;
-
-/// Calls `f` with each way to spend `units`, each `(kinds, n)`: `n` mana all of one kind among
-/// the bits of `kinds` (W, U, B, R, G and C, as `ManaColor` indices), that pays `cost`, as the
-/// kind each unit is spent as. `f` returns false to stop.
-fn each(
-    cost: ManaCost<impl UnsignedNumber>,
-    units: &[(u8, u32)],
-    f: &mut dyn FnMut(&[usize]) -> bool,
-) {
-    let mut amounts = [0_u32; KINDS];
-    let mut picks = vec![0; units.len()];
-    let mut tries = TRIES;
-    walk(cost, units, 0, &mut amounts, &mut picks, &mut tries, f);
+/// Identical units of a payment: `count` units that each produce `n` mana of one kind chosen
+/// from `kinds[..kind_count]` (`ManaColor` indices in ascending order).
+#[derive(Clone, Copy)]
+struct GroupSpec {
+    kinds: [usize; KINDS],
+    kind_count: usize,
+    n: u32,
+    count: usize,
 }
 
-/// [`each`] from unit `i`, with `amounts` spent by the units before it as `picks` says.
-fn walk(
-    cost: ManaCost<impl UnsignedNumber>,
-    units: &[(u8, u32)],
-    i: usize,
+/// Groups `units` with equal `(kinds, n)` so each group's count is distributed across its kinds
+/// as a multiset rather than unit by unit, keeping each group's original unit indices.
+fn group_units(units: &[(u8, u32)]) -> Vec<(GroupSpec, Vec<usize>)> {
+    let mut by_key: BTreeMap<(u8, u32), Vec<usize>> = BTreeMap::new();
+    for (i, &(kinds, n)) in units.iter().enumerate() {
+        by_key.entry((kinds, n)).or_default().push(i);
+    }
+    let mut groups: Vec<(GroupSpec, Vec<usize>)> = by_key
+        .into_iter()
+        .map(|((mask, n), members)| {
+            let mut kinds = [0; KINDS];
+            let mut kind_count = 0;
+            for k in 0..KINDS {
+                if mask & (1 << k) != 0 {
+                    kinds[kind_count] = k;
+                    kind_count += 1;
+                }
+            }
+            let spec = GroupSpec {
+                kinds,
+                kind_count,
+                n,
+                count: members.len(),
+            };
+            (spec, members)
+        })
+        .collect();
+    // Single-kind groups have one split and add fixed amounts before any branching group runs.
+    groups.sort_by_key(|(spec, _)| spec.kind_count);
+    groups
+}
+
+/// Calls `f` for each way to distribute `remaining` units of `spec` across
+/// `spec.kinds[slot..spec.kind_count]`, updating `amounts` and `split` in place and passing the
+/// 5-bit color mask of the kinds that received at least one unit. `f` returns `false` to stop.
+fn visit_splits(
+    spec: &GroupSpec,
+    slot: usize,
+    remaining: usize,
+    colors: u8,
     amounts: &mut [u32; KINDS],
-    picks: &mut [usize],
-    tries: &mut u32,
-    f: &mut dyn FnMut(&[usize]) -> bool,
+    split: &mut [usize; KINDS],
+    f: &mut impl FnMut(u8, &[u32; KINDS], &[usize; KINDS]) -> bool,
 ) -> bool {
-    let Some(&(kinds, n)) = units.get(i) else {
-        *tries -= 1;
-        return !super::amounts_pay(*amounts, cost) || f(picks);
-    };
-    for kind in (0..KINDS).filter(|k| kinds & (1 << k) != 0) {
-        if *tries == 0 {
-            return false;
-        }
-        amounts[kind] += n;
-        picks[i] = kind;
-        let more = walk(cost, units, i + 1, amounts, picks, tries, f);
-        amounts[kind] -= n;
-        if !more {
+    if spec.kind_count == 0 {
+        return true;
+    }
+    let kind = spec.kinds[slot];
+    let prev = amounts[kind];
+    if slot + 1 == spec.kind_count {
+        let added = spec
+            .n
+            .saturating_mul(u32::try_from(remaining).unwrap_or(u32::MAX));
+        amounts[kind] = prev.saturating_add(added);
+        split[slot] = remaining;
+        let next_colors = if remaining > 0 && kind < 5 {
+            colors | (1 << kind)
+        } else {
+            colors
+        };
+        let more = f(next_colors, amounts, split);
+        amounts[kind] = prev;
+        split[slot] = 0;
+        return more;
+    }
+    for take in 0..=remaining {
+        let added = spec
+            .n
+            .saturating_mul(u32::try_from(take).unwrap_or(u32::MAX));
+        amounts[kind] = prev.saturating_add(added);
+        split[slot] = take;
+        let next_colors = if take > 0 && kind < 5 {
+            colors | (1 << kind)
+        } else {
+            colors
+        };
+        if !visit_splits(
+            spec,
+            slot + 1,
+            remaining - take,
+            next_colors,
+            amounts,
+            split,
+            f,
+        ) {
+            amounts[kind] = prev;
+            split[slot] = 0;
             return false;
         }
     }
+    amounts[kind] = prev;
+    split[slot] = 0;
     true
 }
 
-/// The colors among `picks`, a bit per color: colorless is none.
-fn colors_of(picks: &[usize]) -> u8 {
-    picks
-        .iter()
-        .filter(|&&kind| kind < 5)
-        .fold(0, |colors, &kind| colors | 1 << kind)
+/// Shifts every 5-bit color mask present in `masks` (bit `m` set for mask `m`) to `m | add`.
+fn add_colors(mut masks: u32, add: u8) -> u32 {
+    const LOW: [u32; 5] = [
+        0x5555_5555,
+        0x3333_3333,
+        0x0F0F_0F0F,
+        0x00FF_00FF,
+        0x0000_FFFF,
+    ];
+    for (bit, &low) in LOW.iter().enumerate() {
+        if add & (1 << bit) != 0 {
+            masks = ((masks & low) << (1 << bit)) | (masks & !low);
+        }
+    }
+    masks
+}
+
+/// Counts recorded by [`choices_with_stats`] for tests that bound the search work.
+#[cfg(test)]
+pub(crate) struct SearchStats {
+    pub(crate) memo_entries: usize,
+    pub(crate) leaves: usize,
+}
+
+/// Exact memoized search over grouped payment units.
+///
+/// `memo` maps `(group_index, amounts)` — the amounts already committed by `groups[..group_index]`
+/// — to the 32-bit set of 5-bit color masks that `groups[group_index..]` can add while reaching
+/// total amounts that pay `cost`.
+struct Search<N: UnsignedNumber> {
+    cost: ManaCost<N>,
+    groups: Vec<(GroupSpec, Vec<usize>)>,
+    memo: BTreeMap<(usize, [u32; KINDS]), u32>,
+    #[cfg(test)]
+    leaves: usize,
+}
+
+impl<N: UnsignedNumber> Search<N> {
+    fn new(cost: ManaCost<N>, units: &[(u8, u32)]) -> Self {
+        Self {
+            cost,
+            groups: group_units(units),
+            memo: BTreeMap::new(),
+            #[cfg(test)]
+            leaves: 0,
+        }
+    }
+
+    fn solve(&mut self, index: usize, amounts: [u32; KINDS]) -> u32 {
+        if index == self.groups.len() {
+            #[cfg(test)]
+            {
+                self.leaves += 1;
+            }
+            return u32::from(super::amounts_pay(amounts, self.cost));
+        }
+        if let Some(&cached) = self.memo.get(&(index, amounts)) {
+            return cached;
+        }
+        let spec = self.groups[index].0;
+        let mut found = 0_u32;
+        let mut cur = amounts;
+        let mut split = [0_usize; KINDS];
+        visit_splits(
+            &spec,
+            0,
+            spec.count,
+            0,
+            &mut cur,
+            &mut split,
+            &mut |split_colors, next, _| {
+                let sub = self.solve(index + 1, *next);
+                found |= add_colors(sub, split_colors);
+                true
+            },
+        );
+        self.memo.insert((index, amounts), found);
+        found
+    }
+
+    fn assign(&mut self, unit_count: usize, colors: u8) -> Option<Vec<usize>> {
+        if colors >= 32 {
+            return None;
+        }
+        let target = 1_u32 << colors;
+        let root = self.solve(0, [0; KINDS]);
+        if root & target == 0 {
+            return None;
+        }
+        let mut picks = vec![0; unit_count];
+        let mut amounts = [0_u32; KINDS];
+        let mut have = 0_u8;
+        for index in 0..self.groups.len() {
+            let spec = self.groups[index].0;
+            let mut cur = amounts;
+            let mut split = [0_usize; KINDS];
+            let mut chosen: Option<(u8, [u32; KINDS], [usize; KINDS])> = None;
+            visit_splits(
+                &spec,
+                0,
+                spec.count,
+                0,
+                &mut cur,
+                &mut split,
+                &mut |split_colors, next, s| {
+                    if split_colors & !colors != 0 {
+                        return true;
+                    }
+                    let next_have = have | split_colors;
+                    let sub = if index + 1 == self.groups.len() {
+                        u32::from(super::amounts_pay(*next, self.cost))
+                    } else {
+                        self.memo[&(index + 1, *next)]
+                    };
+                    if add_colors(sub, next_have) & target != 0 {
+                        chosen = Some((next_have, *next, *s));
+                        return false;
+                    }
+                    true
+                },
+            );
+            let (next_have, next_amounts, chosen_split) =
+                chosen.expect("memo guaranteed a split reaching the target colors");
+            let mut members = self.groups[index].1.iter().copied();
+            for (&kind, &count) in spec.kinds[..spec.kind_count]
+                .iter()
+                .zip(chosen_split.iter())
+            {
+                for _ in 0..count {
+                    let unit_index = members
+                        .next()
+                        .expect("split counts sum to the group's size");
+                    picks[unit_index] = kind;
+                }
+            }
+            have = next_have;
+            amounts = next_amounts;
+        }
+        Some(picks)
+    }
 }
 
 /// Each set of colors `units` can pay `cost` with, as a bit per set: bit `c` for the colors
 /// `c`, a bit per color.
 pub(super) fn choices(cost: ManaCost<impl UnsignedNumber>, units: &[(u8, u32)]) -> u32 {
-    let mut found = 0_u32;
-    each(cost, units, &mut |picks| {
-        found |= 1 << colors_of(picks);
-        true
-    });
-    found
+    Search::new(cost, units).solve(0, [0; KINDS])
+}
+
+/// [`choices`] together with the memo and leaf counts from the search, for tests.
+#[cfg(test)]
+pub(crate) fn choices_with_stats(
+    cost: ManaCost<impl UnsignedNumber>,
+    units: &[(u8, u32)],
+) -> (u32, SearchStats) {
+    let mut search = Search::new(cost, units);
+    let found = search.solve(0, [0; KINDS]);
+    let stats = SearchStats {
+        memo_entries: search.memo.len(),
+        leaves: search.leaves,
+    };
+    (found, stats)
 }
 
 /// The kind each of `units` is spent as to pay `cost` with exactly the colors `colors`, if
 /// they can be.
-pub(super) fn assign(
+pub(crate) fn assign(
     cost: ManaCost<impl UnsignedNumber>,
     units: &[(u8, u32)],
     colors: u8,
 ) -> Option<Vec<usize>> {
-    let mut found = None;
-    each(cost, units, &mut |picks| {
-        if colors_of(picks) == colors {
-            found = Some(picks.to_vec());
-        }
-        found.is_none()
-    });
-    found
+    Search::new(cost, units).assign(units.len(), colors)
 }
