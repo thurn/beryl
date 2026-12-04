@@ -4,11 +4,14 @@
 
 use std::path::PathBuf;
 
-use app_client::command::Request;
+use app_client::command::{Request, SessionCommand};
 use app_client::settings::Settings;
 use app_client::{Failure, Input};
 use beryl_client::app::telemetry::{Hooks, Kind, marker, write_failed};
-use beryl_session::protocol::{OutcomeView, Stall};
+use beryl_client::field::{GameMeasures, Percentiles};
+use beryl_protocol::StartRequest;
+use beryl_session::SessionId;
+use beryl_session::protocol::{LossReason, OutcomeView, Side, Stall};
 use beryl_telemetry::{Urls, identity};
 use serde_json::json;
 
@@ -114,18 +117,24 @@ fn with_both_switches_off_no_marker_is_written() {
     assert!(!data.0.join("telemetry").exists());
 }
 
-/// Every event named `error` that the run's spool holds after a flush, as the properties the
-/// event carries.
-fn error_events(hooks: &Hooks) -> Vec<serde_json::Map<String, serde_json::Value>> {
-    fn collect(value: &serde_json::Value, found: &mut Vec<serde_json::Value>) {
+/// Every event named `event_name` that the run's spool holds after a flush, as the properties
+/// the event carries.
+fn events_named(
+    hooks: &Hooks,
+    event_name: &str,
+) -> Vec<serde_json::Map<String, serde_json::Value>> {
+    fn collect(value: &serde_json::Value, event_name: &str, found: &mut Vec<serde_json::Value>) {
         match value {
             serde_json::Value::Object(map) => {
-                if map.get("event").is_some_and(|name| name == "error") {
+                if map.get("event").is_some_and(|name| name == event_name) {
                     found.push(value.clone());
                 }
-                map.values().for_each(|inner| collect(inner, found));
+                map.values()
+                    .for_each(|inner| collect(inner, event_name, found));
             }
-            serde_json::Value::Array(items) => items.iter().for_each(|inner| collect(inner, found)),
+            serde_json::Value::Array(items) => items
+                .iter()
+                .for_each(|inner| collect(inner, event_name, found)),
             _ => {}
         }
     }
@@ -134,12 +143,22 @@ fn error_events(hooks: &Hooks) -> Vec<serde_json::Map<String, serde_json::Value>
     let mut found = Vec::new();
     for entry in folder.entries() {
         let item = folder.read(&entry).unwrap();
-        collect(&serde_json::from_slice(&item.body).unwrap(), &mut found);
+        collect(
+            &serde_json::from_slice(&item.body).unwrap(),
+            event_name,
+            &mut found,
+        );
     }
     found
         .iter()
         .map(|event| event["properties"].as_object().unwrap().clone())
         .collect()
+}
+
+/// Every event named `error` that the run's spool holds after a flush, as the properties the
+/// event carries.
+fn error_events(hooks: &Hooks) -> Vec<serde_json::Map<String, serde_json::Value>> {
+    events_named(hooks, "error")
 }
 
 #[test]
@@ -179,9 +198,12 @@ fn fifty_failed_images_send_one_image_failed_and_a_stall_sends_one_stall() {
     let settings = logs_on();
     let mut hooks = Hooks::start(data.0.clone(), Some(&settings), unreachable());
     hooks.game_over(
+        SessionId(1),
         &OutcomeView::Stalled {
             reason: Stall::Turns,
         },
+        12,
+        None,
         50,
     );
     let events = error_events(&hooks);
@@ -204,9 +226,12 @@ fn error_events_carry_only_a_kind_and_a_code_beside_the_common_properties() {
     write_failed("deck");
     hooks.input(&Input::Failure(Failure::SaveNotRestored));
     hooks.game_over(
+        SessionId(1),
         &OutcomeView::Stalled {
             reason: Stall::Capacity,
         },
+        4,
+        None,
         3,
     );
     let events = error_events(&hooks);
@@ -227,4 +252,204 @@ fn error_events_carry_only_a_kind_and_a_code_beside_the_common_properties() {
         );
         assert!(!event.contains_key("path") && !event.contains_key("message"));
     }
+}
+
+#[test]
+fn match_started_sends_built_in_decks_or_custom_effort_and_game_id_and_skips_resumed() {
+    let data = data_dir("match-started");
+    let settings = logs_on();
+    let mut hooks = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+
+    hooks.command(&SessionCommand::Start(StartRequest {
+        agent: beryl_search::CHAMPION.to_owned(),
+        seed: Some(1),
+        fair: false,
+        deck: "forgetful-fish".to_owned(),
+        work: Some(20_000_000),
+    }));
+    hooks.input(&Input::GameStarted {
+        session: SessionId(1),
+        game: Some("100.000000001-1".to_owned()),
+        resumed: false,
+    });
+
+    // A player's own deck name is never sent: unknown keys become "custom".
+    hooks.command(&SessionCommand::Start(StartRequest {
+        agent: beryl_search::CHAMPION.to_owned(),
+        seed: Some(2),
+        fair: false,
+        deck: "my-secret-brew".to_owned(),
+        work: None,
+    }));
+    hooks.input(&Input::GameStarted {
+        session: SessionId(2),
+        game: None,
+        resumed: false,
+    });
+
+    // A resumed game never sends `match_started`.
+    hooks.input(&Input::GameStarted {
+        session: SessionId(3),
+        game: Some("100.000000003-3".to_owned()),
+        resumed: true,
+    });
+
+    let started = events_named(&hooks, "match_started");
+    assert_eq!(started.len(), 2);
+    assert_eq!(
+        started[0]["decks"],
+        json!(["forgetful-fish", "forgetful-fish"])
+    );
+    assert_eq!(started[0]["effort"], "50");
+    assert_eq!(started[0]["game"], "100.000000001-1");
+    assert_eq!(started[1]["decks"], json!(["custom", "custom"]));
+    assert_eq!(started[1]["effort"], "75");
+    assert!(!started[1].contains_key("game"));
+}
+
+#[test]
+fn game_finished_sends_measures_errors_and_game_id() {
+    let data = data_dir("game-finished");
+    let settings = logs_on();
+    let mut hooks = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+
+    hooks.input(&Input::GameStarted {
+        session: SessionId(1),
+        game: Some("200.000000001-7".to_owned()),
+        resumed: false,
+    });
+    let measures = GameMeasures {
+        frame_ms: Some(Percentiles {
+            p50: 4.1,
+            p95: 8.2,
+            p99: 12.3,
+            max: 16.0,
+        }),
+        late_frames: 3,
+        ai_think_ms: Some(Percentiles {
+            p50: 100.0,
+            p95: 250.0,
+            p99: 400.0,
+            max: 500.0,
+        }),
+        ai_wall_ms: Some(Percentiles {
+            p50: 110.0,
+            p95: 260.0,
+            p99: 410.0,
+            max: 520.0,
+        }),
+        peak_memory_bytes: Some(256 * 1024 * 1024),
+        first_frame_ms: Some(300.0),
+    };
+    hooks.game_over(
+        SessionId(1),
+        &OutcomeView::Win {
+            winner: Side::You,
+            reason: LossReason::Life,
+            by: None,
+        },
+        9,
+        Some(&measures),
+        2,
+    );
+
+    let finished = events_named(&hooks, "game_finished");
+    assert_eq!(finished.len(), 1);
+    assert_eq!(finished[0]["result"], "win");
+    assert_eq!(finished[0]["turns"], 9);
+    assert!(finished[0]["duration_s"].as_f64().is_some());
+    assert_eq!(finished[0]["frame_ms"], json!([4.1, 8.2, 12.3]));
+    assert_eq!(finished[0]["late_frames"], 3);
+    assert_eq!(
+        finished[0]["decision_thinking_ms"],
+        json!([100.0, 250.0, 400.0, 500.0])
+    );
+    assert_eq!(
+        finished[0]["decision_wall_ms"],
+        json!([110.0, 260.0, 410.0, 520.0])
+    );
+    assert_eq!(finished[0]["peak_memory_mb"], 256);
+    assert_eq!(finished[0]["errors"], json!({ "image_failed": 2 }));
+    assert_eq!(finished[0]["game"], "200.000000001-7");
+}
+
+#[test]
+fn game_finished_omits_missing_fields_and_reports_outcomes() {
+    let data = data_dir("game-finished-sparse");
+    let settings = logs_on();
+    let mut hooks = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+
+    let sparse = GameMeasures {
+        frame_ms: None,
+        late_frames: 0,
+        ai_think_ms: None,
+        ai_wall_ms: None,
+        peak_memory_bytes: None,
+        first_frame_ms: None,
+    };
+    hooks.game_over(
+        SessionId(2),
+        &OutcomeView::Win {
+            winner: Side::Opponent,
+            reason: LossReason::Concede,
+            by: None,
+        },
+        3,
+        Some(&sparse),
+        0,
+    );
+    hooks.game_over(SessionId(3), &OutcomeView::Draw, 15, None, 0);
+    hooks.game_over(
+        SessionId(4),
+        &OutcomeView::Stalled {
+            reason: Stall::Turns,
+        },
+        40,
+        None,
+        0,
+    );
+
+    let finished = events_named(&hooks, "game_finished");
+    assert_eq!(finished.len(), 3);
+    assert_eq!(finished[0]["result"], "concession");
+    assert_eq!(finished[0]["late_frames"], 0);
+    assert_eq!(finished[0]["errors"], json!({}));
+    for absent in [
+        "frame_ms",
+        "decision_thinking_ms",
+        "decision_wall_ms",
+        "peak_memory_mb",
+        "game",
+    ] {
+        assert!(
+            !finished[0].contains_key(absent),
+            "{absent} should be absent"
+        );
+    }
+
+    assert_eq!(finished[1]["result"], "draw");
+    assert!(!finished[1].contains_key("late_frames"));
+    assert_eq!(finished[2]["result"], "stalled");
+    assert_eq!(finished[2]["errors"], json!({ "stall": 1 }));
+}
+
+#[test]
+fn match_and_game_events_are_not_sent_when_switches_are_off() {
+    let data = data_dir("match-off");
+    let mut hooks = Hooks::start(data.0.clone(), Some(&Settings::default()), unreachable());
+    hooks.command(&SessionCommand::Start(StartRequest {
+        agent: beryl_search::CHAMPION.to_owned(),
+        seed: Some(1),
+        fair: false,
+        deck: "wu-control".to_owned(),
+        work: None,
+    }));
+    hooks.input(&Input::GameStarted {
+        session: SessionId(1),
+        game: Some("100-1".to_owned()),
+        resumed: false,
+    });
+    hooks.game_over(SessionId(1), &OutcomeView::Draw, 5, None, 0);
+    hooks.flush();
+    assert!(!data.0.join("telemetry").exists());
 }

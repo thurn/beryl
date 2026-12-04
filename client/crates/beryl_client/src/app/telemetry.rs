@@ -35,11 +35,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Instant;
 
-use app_client::command::Request;
+use app_client::command::{Reply, Request, SessionCommand};
 use app_client::settings::Settings;
 use app_client::{Client, Failure, Input};
 use beryl_host::rate::Step;
 use beryl_host::{Opened, Ticked};
+use beryl_session::SessionId;
 use beryl_session::protocol::{OutcomeView, Stall};
 use beryl_telemetry::constants::EXIT_FLUSH;
 use beryl_telemetry::crash::JOURNAL_RECORDS;
@@ -47,8 +48,12 @@ use beryl_telemetry::facts::Facts;
 use beryl_telemetry::{Consent, CrashReports, Event, Reporter, Telemetry, Urls};
 use kit_ui::input::{Input as DeviceInput, Lifecycle, PointerKind, Tier};
 
+use crate::field::GameMeasures;
 use crate::options::Options;
 use crate::tier::Tiered;
+
+mod matches;
+use matches::{PendingMatch, StartedGame, game_finished_event};
 
 /// The update channel crash reports name as their environment and analytics events carry. The
 /// release pipeline sets `BERYL_CHANNEL`; a build made any other way is `development`.
@@ -223,7 +228,10 @@ pub struct Hooks {
     /// The display's refresh rate, once the host has opened.
     display_hz: f32,
     errors: Errors,
+    game_errors: ErrorCounts,
     writes: Writes,
+    pending_start: Option<PendingMatch>,
+    games: Vec<StartedGame>,
 }
 
 impl Hooks {
@@ -242,7 +250,10 @@ impl Hooks {
             low_memory: false,
             display_hz: 0.0,
             errors: Errors::default(),
+            game_errors: ErrorCounts::default(),
             writes: Writes::default(),
+            pending_start: None,
+            games: Vec::new(),
         }
     }
 
@@ -411,14 +422,47 @@ impl Hooks {
         }
     }
 
+    /// Notes a command sent to the live session: remembers `Start` requests so `match_started`
+    /// can name the built-in deck keys and AI effort once the session starts.
+    pub fn command(&mut self, command: &SessionCommand) {
+        if self.telemetry.is_none() {
+            return;
+        }
+        if let SessionCommand::Start(request) = command {
+            self.pending_start = Some(PendingMatch::from_request(request));
+        }
+    }
+
     /// Notes what an input says about the run: the kind of device the player last used, the
-    /// display's size, low memory, and a phone's suspension, after which the system may end the
-    /// app without a word, so that the run counts as ended cleanly until it resumes.
+    /// display's size, low memory, a session starting (`match_started`), and a phone's
+    /// suspension, after which the system may end the app without a word, so that the run counts
+    /// as ended cleanly until it resumes.
     pub fn input(&mut self, input: &Input) {
         self.send_write_failures();
-        if matches!(input, Input::Failure(Failure::SaveNotRestored)) {
-            self.note(Kind::ResumeFailed, 1, 1);
-            self.note(Kind::SaveMovedAside, 1, 1);
+        match input {
+            Input::Failure(Failure::SaveNotRestored) => {
+                self.note(Kind::ResumeFailed, 1, 1);
+                self.note(Kind::SaveMovedAside, 1, 1);
+            }
+            Input::Reply(Reply::Done(Err(_))) => self.pending_start = None,
+            Input::GameStarted {
+                session,
+                game,
+                resumed,
+            } => {
+                self.remember_game(*session, game.clone());
+                if !*resumed
+                    && let Some(pending) = self.pending_start.take()
+                    && let Some(telemetry) = &self.telemetry
+                {
+                    telemetry.record(&Event::MatchStarted {
+                        decks: pending.decks,
+                        effort: pending.effort,
+                        game: game.clone(),
+                    });
+                }
+            }
+            _ => {}
         }
         let Some(telemetry) = &self.telemetry else {
             return;
@@ -524,10 +568,17 @@ impl Hooks {
         self.errors.counts
     }
 
-    /// The game ended with `outcome`, and the asset workers have counted `images_failed`
-    /// failed downloads since the last game: sends `image_failed` for a bad network and
-    /// `stall` for a stalled game.
-    pub fn game_over(&mut self, outcome: &OutcomeView, images_failed: u64) {
+    /// The game ended with `outcome` on `turns` with `measures`, and the asset workers have
+    /// counted `images_failed` failed downloads since the last game: sends `image_failed` for a
+    /// bad network, `stall` for a stalled game, and `game_finished`.
+    pub fn game_over(
+        &mut self,
+        session: SessionId,
+        outcome: &OutcomeView,
+        turns: u32,
+        measures: Option<&GameMeasures>,
+        images_failed: u64,
+    ) {
         self.send_write_failures();
         if images_failed > 0 {
             self.note(
@@ -540,6 +591,38 @@ impl Hooks {
             self.note(Kind::Stall, stall_code(*reason), 1);
             report_stall(*reason);
         }
+        let game_errors = std::mem::take(&mut self.game_errors);
+        let (game, duration_s) = self.take_game(session);
+        let Some(telemetry) = &self.telemetry else {
+            return;
+        };
+        telemetry.record(&game_finished_event(
+            outcome,
+            turns,
+            duration_s,
+            measures,
+            game_errors,
+            game,
+        ));
+    }
+
+    fn remember_game(&mut self, session: SessionId, game: Option<String>) {
+        self.games.push(StartedGame {
+            session,
+            game,
+            started_at: Instant::now(),
+        });
+        if self.games.len() > 4 {
+            self.games.remove(0);
+        }
+    }
+
+    fn take_game(&mut self, session: SessionId) -> (Option<String>, f64) {
+        let Some(pos) = self.games.iter().position(|g| g.session == session) else {
+            return (None, 0.0);
+        };
+        let started = self.games.remove(pos);
+        (started.game, started.started_at.elapsed().as_secs_f64())
     }
 
     /// Sends the events for writes that failed since the last call.
@@ -556,6 +639,8 @@ impl Hooks {
         let index = kind.index();
         let count = &mut self.errors.counts.0[index];
         *count = count.saturating_add(times);
+        let game_count = &mut self.game_errors.0[index];
+        *game_count = game_count.saturating_add(times);
         if std::mem::replace(&mut self.errors.sent[index], true) {
             return;
         }

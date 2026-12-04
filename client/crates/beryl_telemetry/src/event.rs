@@ -62,25 +62,36 @@ pub enum Event {
         decks: Vec<String>,
         /// The AI's effort.
         effort: String,
+        /// The replay file's name without extension, when available.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        game: Option<String>,
     },
     /// A game ended.
     GameFinished {
-        /// `win`, `loss` or `draw`, for the player.
+        /// `win`, `loss`, `draw`, `concession` or `stalled`, for the player.
         result: String,
         turns: u32,
         duration_s: f64,
         /// Frame times' 50th, 95th and 99th percentiles, in milliseconds.
-        frame_ms: [f64; 3],
-        late_frames: u64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        frame_ms: Option<[f64; 3]>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        late_frames: Option<u64>,
         /// The AI's thinking time per decision: 50th, 95th and 99th percentiles and the slowest,
         /// in milliseconds.
-        decision_thinking_ms: [f64; 4],
+        #[serde(skip_serializing_if = "Option::is_none")]
+        decision_thinking_ms: Option<[f64; 4]>,
         /// The same of the wall time per decision.
-        decision_wall_ms: [f64; 4],
+        #[serde(skip_serializing_if = "Option::is_none")]
+        decision_wall_ms: Option<[f64; 4]>,
         /// The most memory the process held, in megabytes, where the platform says.
+        #[serde(skip_serializing_if = "Option::is_none")]
         peak_memory_mb: Option<u64>,
         /// How many errors of each kind the game had.
         errors: BTreeMap<String, u32>,
+        /// The replay file's name without extension, when available.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        game: Option<String>,
     },
     /// A prompt was answered, in the first hour only.
     PromptAnswered {

@@ -227,7 +227,7 @@ impl Live {
             |dirs| dirs.data.clone(),
         );
         let decks = Decks::new(data.join("decks"));
-        let (stops, moves) = (inbox.clone(), inbox.clone());
+        let (stops, moves, started) = (inbox.clone(), inbox.clone(), inbox.clone());
         let sessions = match dirs {
             Some(dirs) => beryl_shell::sessions(&beryl_cards::CARDS, &dirs, emit),
             None => Sessions::new(&beryl_cards::CARDS, None, emit),
@@ -242,6 +242,19 @@ impl Live {
                 session,
                 think_ms: m.ms,
                 wall_ms: m.wall_ms,
+            });
+        })
+        // Telemetry uses the replay's file stem as the game id and skips `match_started` for
+        // resumed games.
+        .with_started(move |session, replay, resumed| {
+            let game = replay
+                .and_then(|path| path.file_stem())
+                .and_then(|stem| stem.to_str())
+                .map(str::to_owned);
+            started.send(Input::GameStarted {
+                session,
+                game,
+                resumed,
             });
         });
         let table_views = inbox.clone();

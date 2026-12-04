@@ -255,7 +255,11 @@ impl Client {
             }
             // A refusal raises no notice: the host journals it (`Feed::failed`). The client
             // does not yet react to a game that stopped.
-            Input::Reply(_) | Input::Nudge | Input::GameStopped(_) | Input::AiMove { .. } => {}
+            Input::Reply(_)
+            | Input::Nudge
+            | Input::GameStopped(_)
+            | Input::GameStarted { .. }
+            | Input::AiMove { .. } => {}
         }
         self.follow_entry();
         self.wake = Wake::Now;

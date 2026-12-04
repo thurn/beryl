@@ -53,6 +53,14 @@ pub enum Input {
     BugSaved(Result<(), String>),
     /// The game of this session stopped because its thread panicked, and the session forgot it.
     GameStopped(SessionId),
+    /// A session started in the session thread, before its first view is emitted: `game` is the
+    /// replay file's stem when the session writes one, and `resumed` is true when an existing
+    /// game was resumed rather than started fresh.
+    GameStarted {
+        session: SessionId,
+        game: Option<String>,
+        resumed: bool,
+    },
     /// The AI made a decision in the game of `session`, thinking for `think_ms` milliseconds
     /// with the time the animation throttle was on taken out, and answering `wall_ms` after the
     /// decision opened (`beryl_session::ai::AgentMove`). The app measures these per game; the

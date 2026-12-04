@@ -144,3 +144,44 @@ fn just_under_the_first_hour_every_event_passes() {
     let request = requests.recv_timeout(PATIENCE).unwrap();
     assert_eq!(names(&request.json()), ["tier_changed"]);
 }
+
+#[test]
+fn match_started_and_game_finished_omit_none_properties() {
+    let data = data_dir();
+    let (origin, requests) = stub(vec![answer(200, "{}")]);
+    let (telemetry, _clock) = start(&data.0, Consent::YES, &origin);
+    telemetry.record(&Event::MatchStarted {
+        decks: vec!["wu-control".to_owned(), "wu-control".to_owned()],
+        effort: "75".to_owned(),
+        game: None,
+    });
+    telemetry.record(&Event::GameFinished {
+        result: "win".to_owned(),
+        turns: 8,
+        duration_s: 12.5,
+        frame_ms: None,
+        late_frames: Some(0),
+        decision_thinking_ms: None,
+        decision_wall_ms: None,
+        peak_memory_mb: None,
+        errors: std::collections::BTreeMap::new(),
+        game: Some("100-1".to_owned()),
+    });
+    settle(&telemetry);
+
+    let request = requests.recv_timeout(PATIENCE).unwrap();
+    let batch = request.json();
+    let started = &batch["batch"][0]["properties"];
+    assert!(!started.as_object().unwrap().contains_key("game"));
+    let finished = &batch["batch"][1]["properties"];
+    assert_eq!(finished["game"], "100-1");
+    assert_eq!(finished["late_frames"], 0);
+    for absent in [
+        "frame_ms",
+        "decision_thinking_ms",
+        "decision_wall_ms",
+        "peak_memory_mb",
+    ] {
+        assert!(!finished.as_object().unwrap().contains_key(absent));
+    }
+}

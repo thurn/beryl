@@ -94,6 +94,9 @@ type OnMoves = dyn Fn(SessionId, &AgentMove) + Send + Sync;
 /// What [`Sessions::with_finished`] registers.
 type OnFinished = dyn Fn(&Path) + Send + Sync;
 
+/// What [`Sessions::with_started`] registers.
+type OnStarted = dyn Fn(SessionId, Option<&Path>, bool) + Send + Sync;
+
 /// The game in progress, if any, and every view it emits, sent to one callback.
 pub struct Sessions {
     /// The cards every game in these sessions is played with.
@@ -114,6 +117,9 @@ pub struct Sessions {
     on_moves: Option<Arc<OnMoves>>,
     /// Called with a game's replay file once the game is over ([`Sessions::with_finished`]).
     finished: Option<Arc<OnFinished>>,
+    /// Called with a game's session, replay path and whether it was resumed
+    /// ([`Sessions::with_started`]).
+    on_started: Option<Arc<OnStarted>>,
     /// The latest view emitted, of whichever game emitted last.
     latest: Arc<Mutex<Option<GameUpdate>>>,
     budget: Budget,
@@ -180,6 +186,7 @@ impl Sessions {
             stopped: None,
             on_moves: None,
             finished: None,
+            on_started: None,
             latest: Arc::default(),
             budget: Budget::DEFAULT,
             inline: false,
@@ -278,6 +285,19 @@ impl Sessions {
     #[must_use]
     pub fn with_finished(mut self, finished: impl Fn(&Path) + Send + Sync + 'static) -> Self {
         self.finished = Some(Arc::new(finished));
+        self
+    }
+
+    /// Calls `started` with a game's session, the path of its replay file (if it writes one),
+    /// and whether it was resumed (`true` for [`Sessions::resume_latest`] or
+    /// [`Sessions::resume_replay`], `false` for a new game) right before its thread starts
+    /// emitting views.
+    #[must_use]
+    pub fn with_started(
+        mut self,
+        started: impl Fn(SessionId, Option<&Path>, bool) + Send + Sync + 'static,
+    ) -> Self {
+        self.on_started = Some(Arc::new(started));
         self
     }
 
@@ -493,6 +513,9 @@ impl Sessions {
             }
             _ => None,
         };
+        if let Some(on_started) = &self.on_started {
+            on_started(session, replay.as_deref(), first.is_some());
+        }
         let game = GameSession::start(
             game,
             first,

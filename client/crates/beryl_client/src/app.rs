@@ -187,6 +187,11 @@ impl AppFeed {
         self.bugs.seen(input);
         self.telemetry.input(input);
         self.measures.input(input);
+        if matches!(input, Input::GameStarted { .. })
+            && matches!(self.source, Some(Source::Live(_)))
+        {
+            self.ended = false;
+        }
         let mut summarize = false;
         if let Input::Update(update) = input {
             self.searching = matches!(update.view.status, Status::Thinking);
@@ -205,8 +210,13 @@ impl AppFeed {
                     );
                 }
                 timing::game_over(&mut self.measures);
-                self.telemetry
-                    .game_over(outcome, beryl_assets::take_failed_images());
+                self.telemetry.game_over(
+                    update.session,
+                    outcome,
+                    u32::from(update.view.turn.number),
+                    self.measures.finished(),
+                    beryl_assets::take_failed_images(),
+                );
                 println!("{GAME_OVER}");
             }
         }
@@ -306,7 +316,10 @@ impl Feed for AppFeed {
         }
         while let Some(command) = client.next_command() {
             match &mut self.source {
-                Some(Source::Live(commands)) => commands.send(command),
+                Some(Source::Live(commands)) => {
+                    self.telemetry.command(&command);
+                    commands.send(command);
+                }
                 Some(Source::Fixture(fixture)) => match fixture.answer(&command) {
                     Ok((reply, views)) => {
                         client.handle(Input::Reply(reply));
