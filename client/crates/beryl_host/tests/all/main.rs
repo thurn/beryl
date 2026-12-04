@@ -16,6 +16,7 @@ mod frames;
 mod icons;
 mod native_surface;
 mod pacing;
+mod pad_math;
 mod paints;
 mod threads;
 mod tier;

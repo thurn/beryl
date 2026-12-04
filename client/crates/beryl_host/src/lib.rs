@@ -26,6 +26,7 @@ mod inbox;
 #[cfg(all(feature = "winit", target_os = "macos"))]
 mod macos;
 pub mod native_surface;
+pub mod pad_math;
 mod performance;
 pub mod rate;
 mod threads;
