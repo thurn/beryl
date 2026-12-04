@@ -206,6 +206,11 @@ public_url = "https://jarvis.tail4b0774.ts.net"
 # The same holds for the release `ignite` binaries (`ignite-linux-<commit>.tar.zst`) of the pack
 # producer, which `tools/cloud/setup.sh` downloads.
 artifact_keep = { cloud-target = 2, ignite-linux = 2 }
+# The hub keeps two packs beside about 1,900 MiB of oracles. A pack is about 2,100 MiB of engine
+# build, 376 MiB of count gate build and, measured on cygnus on 2026-12-04, 4,608 MiB of client
+# build, all compressed: about 6,700 MiB, so two packs and the oracles are about 15,300 MiB. The
+# default budget of 10 GB is too small, and jarvis had 42 GiB free, so the budget is 16 GB.
+artifact_budget_gb = 16
 
 # A copy of every build artifact in R2, which a cloud container downloads faster and more
 # reliably than from the hub's Funnel. `url` is the bucket's public address (no token); `command`

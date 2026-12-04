@@ -59,18 +59,31 @@ RUNNING_HASH: str = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 REEXEC_VAR: str = "BERYL_CLOUD_PACK_REEXEC"
 CLONE: Path = Path.home() / "cloud-pack" / "beryl"
 # The target folders a container builds into, which `times` leaves out.
-TARGETS: tuple[str, ...] = ("engine/target", "ignite/target")
-# The target folder the pack holds. Each `[product.*]` whose outputs are under it is built for
-# the pack. `ignite/target` is not packed: a change to Ignite needs the `fleet` capability, which
-# the cloud does not offer, so no cloud worker builds Ignite's tests.
-PACKED: str = "engine/target"
+TARGETS: tuple[str, ...] = ("engine/target", "client/target", "ignite/target")
+# The target folders the pack holds. Each `[product.*]` whose outputs are all under one of them is
+# built for the pack. `ignite/target` is not packed: a change to Ignite needs the `fleet`
+# capability, which the cloud does not offer, so no cloud worker builds Ignite's tests.
+PACKED: tuple[str, ...] = ("engine/target", "client/target")
+# Client families whose products are built into the pack before those families leave
+# `[pool.cloud] skips`, so that the pack already holds the client build when they do. The ticket
+# that removes them from `skips` deletes this constant.
+PACK_AHEAD: tuple[str, ...] = (
+    "client-validation",
+    "client-test",
+    "client-interface",
+    "client-gate",
+    "client-corpus",
+)
 # When the packed folders hold this many times their size after their last clean build, `build`
 # empties them and builds from cold. Cargo never deletes the units of earlier commits, so without
 # this the pack grew from 3,395 MiB to 4,088 MiB in two hours on 2026-12-03 and passed the hub's
 # artifact budget. The hub keeps two packs (`[hub] artifact_keep`) beside about 1,900 MiB of
-# oracle builds in a 10,240 MiB budget, so a pack must stay under about 4,100 MiB. A clean pack
-# built with `CARGO_ENV` was about 2,100 MiB at zstd level 3, and the count gate's build adds
-# about 376 MiB, so at this limit two packs fit.
+# oracle builds in a 16,384 MiB budget. A clean pack built with `CARGO_ENV` was about 2,100 MiB
+# at zstd level 3 for the engine, and the count gate's build adds about 376 MiB. On cygnus on
+# 2026-12-04 the `client` and `client-tests` builds made a `client/target` of 25.3 GB without
+# `incremental/` (4,608 MiB at zstd level 9), so a clean pack is about 6,700 MiB, two packs and
+# the oracles are about 15,300 MiB, and there is little room for growth: the hub's limit, not
+# this one, is what a pack must stay under.
 # The 4,814 MiB pack that was refused on 2026-12-03 had been built without `CARGO_ENV` (see
 # `batch`), with full debug info.
 GROWTH_LIMIT: float = 1.5
@@ -131,7 +144,7 @@ def pack_name(commit: str) -> str:
 
 
 def under_packed(output: str) -> bool:
-    return output == PACKED or output.startswith(PACKED + "/")
+    return any(output == p or output.startswith(p + "/") for p in PACKED)
 
 
 def builds(
@@ -141,8 +154,9 @@ def builds(
 ) -> list[Build]:
     """The builds a container would run, from the `[product.*]` and `[family.*]` tables of
     `ignite/checks/*.toml` and `[pool.cloud] skips` of `ignite.toml`: every product whose
-    outputs are under `engine/target` and that a regression family needs whose platforms
-    include Linux and that `skips` does not name. An exploration family, such as `fuzz`, runs
+    outputs are all under a packed folder (`PACKED`) and that a regression family needs whose
+    platforms include Linux and that `skips` does not name, or that a family in `PACK_AHEAD`
+    needs. An exploration family, such as `fuzz`, runs
     only on idle cores and never in a landing gate, so its optimized builds would only make
     the pack larger.
 
@@ -153,7 +167,8 @@ def builds(
     for name, family in families.items():
         platforms = family.get("platforms", "any")
         linux = platforms == "any" or "linux" in platforms
-        if linux and family.get("kind") == "regression" and name not in skips:
+        regression = linux and family.get("kind") == "regression" and name not in skips
+        if regression or name in PACK_AHEAD:
             needed.update(family.get("needs", []))
     out = []
     for name in sorted(needed):
@@ -398,7 +413,8 @@ def needs_clean(size: int, clean: int | None) -> bool:
 
 def packed_bytes(root: Path) -> int:
     """The bytes of the packed folders, as [`tree_bytes`] counts them."""
-    return sum(tree_bytes(p) for p in (root / PACKED, GATE_TARGET) if p.exists())
+    folders = [root / p for p in PACKED] + [GATE_TARGET]
+    return sum(tree_bytes(p) for p in folders if p.exists())
 
 
 def gate_command(root: Path) -> list[str]:
@@ -431,17 +447,20 @@ def build_gate(root: Path) -> None:
 
 
 def run_builds(root: Path) -> None:
-    target = root / PACKED
+    targets = [root / p for p in PACKED]
     try:
         clean: int | None = int(CLEAN_SIZE.read_text())
     except (OSError, ValueError):
         clean = None
-    cold = not target.exists() or needs_clean(packed_bytes(root), clean)
-    if cold and target.exists():
+    cold = not all(t.exists() for t in targets) or needs_clean(
+        packed_bytes(root), clean
+    )
+    if cold and any(t.exists() for t in targets):
         print(
             "cloud-pack: the packed folders have grown past their limit; building from cold"
         )
-        shutil.rmtree(target)
+        for target in targets:
+            shutil.rmtree(target, ignore_errors=True)
     if cold and GATE_TARGET.exists():
         shutil.rmtree(GATE_TARGET)
     for build in declared_builds(root):
@@ -522,10 +541,10 @@ def write_manifest(root: Path, commit: str) -> None:
 
 
 def pack(root: Path, out: Path) -> None:
-    """Packs the engine's target folder and the count gate's, without `incremental/`
+    """Packs the packed target folders and the count gate's, without `incremental/`
     directories, and the manifest."""
     command = ["tar", "--use-compress-program", ZSTD, "-cf", str(out)]
-    command += ["--exclude=incremental", "-C", str(root), MANIFEST, PACKED]
+    command += ["--exclude=incremental", "-C", str(root), MANIFEST, *PACKED]
     command += ["-C", str(GATE_TARGET.parent), GATE_PACKED]
     run("packing", command, root)
 
