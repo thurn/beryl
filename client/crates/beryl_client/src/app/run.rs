@@ -94,12 +94,8 @@ pub fn run(options: &Options) -> Result<Finished, String> {
         #[cfg(all(feature = "tools", any(unix, windows)))]
         live: None,
     };
-    // A tools build lists the recordings, so its start screen offers the testing screen.
     #[cfg(feature = "tools")]
-    match beryl_inspect::recordings::listed() {
-        Ok(names) => client.handle(Input::Recordings(names)),
-        Err(error) => eprintln!("beryl: the testing screen has no recordings: {error}"),
-    }
+    list_recordings(&mut client);
     let hosted = match window {
         Window::None => {
             let host = Windowless::new(WindowlessOptions {
@@ -131,14 +127,8 @@ pub fn run(options: &Options) -> Result<Finished, String> {
             not(any(target_os = "ios", target_os = "android"))
         ))]
         _ => {
-            let host = winit_host(
-                options,
-                window,
-                saver_present,
-                settings.as_ref(),
-                pause_at,
-                slow_gpu,
-            )?;
+            let saved = settings.as_ref();
+            let host = winit_host(options, window, saver_present, saved, pause_at, slow_gpu)?;
             #[cfg(feature = "tools")]
             let host = host.driven(drive);
             feed.attach(options, host.inbox())?;
@@ -186,6 +176,15 @@ fn winit_host(
         fixed_hz: options.fixed_hz.map(f32::from),
         images: options.images,
     })
+}
+
+/// A tools build lists the recordings, so its start screen offers the testing screen.
+#[cfg(feature = "tools")]
+fn list_recordings(client: &mut Client) {
+    match beryl_inspect::recordings::listed() {
+        Ok(names) => client.handle(Input::Recordings(names)),
+        Err(error) => eprintln!("beryl: the testing screen has no recordings: {error}"),
+    }
 }
 
 #[cfg(feature = "tools")]
