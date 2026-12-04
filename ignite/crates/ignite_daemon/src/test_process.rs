@@ -42,17 +42,41 @@ pub(crate) fn block_deletion(file: &Path) -> RestorePermissions {
     let dir = file.parent().unwrap();
     let permissions = std::fs::metadata(dir).unwrap().permissions();
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o555)).unwrap();
-    RestorePermissions(dir.to_owned(), permissions)
+    // Root ignores directory permissions, so in a container that runs as root, such as a cloud
+    // worker's, the folder is made immutable as well, which root cannot get around.
+    let immutable = running_as_root() && chattr("+i", dir);
+    RestorePermissions(dir.to_owned(), permissions, immutable)
 }
 
-// Holds the original POSIX directory permissions until a deletion attempt finishes.
+/// Whether this process runs as root, on Linux, where `/proc/self` belongs to its user.
 #[cfg(unix)]
-pub(crate) struct RestorePermissions(std::path::PathBuf, std::fs::Permissions);
+fn running_as_root() -> bool {
+    use std::os::unix::fs::MetadataExt as _;
+    cfg!(target_os = "linux") && std::fs::metadata("/proc/self").is_ok_and(|m| m.uid() == 0)
+}
+
+/// Sets or clears the immutable attribute of `dir` with `chattr`. Returns whether it did.
+#[cfg(unix)]
+fn chattr(change: &str, dir: &Path) -> bool {
+    std::process::Command::new("chattr")
+        .arg(change)
+        .arg(dir)
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+// Holds the original POSIX directory permissions, and whether the folder was made immutable,
+// until a deletion attempt finishes.
+#[cfg(unix)]
+pub(crate) struct RestorePermissions(std::path::PathBuf, std::fs::Permissions, bool);
 
 // Restores the original POSIX directory permissions.
 #[cfg(unix)]
 impl Drop for RestorePermissions {
     fn drop(&mut self) {
+        if self.2 {
+            chattr("-i", &self.0);
+        }
         let _ = std::fs::set_permissions(&self.0, self.1.clone());
     }
 }

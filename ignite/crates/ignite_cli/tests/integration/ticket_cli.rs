@@ -34,8 +34,17 @@ os = "macos"
     )
 }
 
-fn ignite(dir: &Path, token: &str, args: &[&str]) -> Command {
+/// The `ignite` executable, run as on a fleet machine even inside a cloud container, whose
+/// session folder would otherwise make the ticket verbs answer that they are not available in
+/// a cloud session.
+fn outside_cloud() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_ignite"));
+    command.env("IGNITE_CLOUD_DIR", "/nonexistent-ignite-cloud-folder");
+    command
+}
+
+fn ignite(dir: &Path, token: &str, args: &[&str]) -> Command {
+    let mut command = outside_cloud();
     command
         .current_dir(dir)
         .env("IGNITE_TOKEN", token)
@@ -146,7 +155,7 @@ fn a_follow_up_depends_on_the_filers_unlanded_ticket_unless_independent_or_autom
 
 /// The text reply of `ignite ticket <args>` as the session that holds the ticket.
 fn ignite_cli_text(dir: &Path, token: &str, args: &[&str]) -> String {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_ignite"));
+    let mut command = outside_cloud();
     command
         .current_dir(dir)
         .env("IGNITE_TOKEN", token)
@@ -164,7 +173,7 @@ fn ignite_cli_text(dir: &Path, token: &str, args: &[&str]) -> String {
 fn fleet_edits_are_visible_in_the_cli_and_preserve_other_fields() {
     let (dir, token, running) = hub_in_dir("ignite-cli-fleet");
     let fleet = |args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_ignite"))
+        outside_cloud()
             .current_dir(&dir)
             .env("IGNITE_TOKEN", &token)
             .env("IGNITE_RETRY_FOR_S", "0")
@@ -248,7 +257,7 @@ fn fleet_edits_are_visible_in_the_cli_and_preserve_other_fields() {
 fn artifact_put_streams_a_file_to_the_hub_and_list_shows_it() {
     let (dir, token, running) = hub_in_dir("ignite-cli-artifact");
     let artifact = |args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_ignite"))
+        outside_cloud()
             .current_dir(&dir)
             .env("IGNITE_TOKEN", &token)
             .env("IGNITE_RETRY_FOR_S", "0")
