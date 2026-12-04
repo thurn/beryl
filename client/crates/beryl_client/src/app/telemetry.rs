@@ -208,10 +208,10 @@ pub struct Hooks {
     _reporter: Option<Reporter>,
     /// The native crash handler, on a desktop run.
     #[cfg_attr(
-        all(any(target_os = "ios", target_os = "android"), not(feature = "tools")),
+        all(not(any(target_os = "macos", windows)), not(feature = "tools")),
         expect(
             dead_code,
-            reason = "only the desktop monitor and `--crash-test` read it"
+            reason = "only the macOS and Windows monitor and `--crash-test` read it"
         )
     )]
     native: Option<Native>,
