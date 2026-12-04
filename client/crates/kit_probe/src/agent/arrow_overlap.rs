@@ -59,7 +59,7 @@ pub fn arrow_overlap(frame: &Frame, context: &Context) -> Vec<Fault> {
             if !crosses {
                 continue;
             }
-            let Some(sheet) = sheet_under(frame, control, [start, end], context) else {
+            let Some(sheet) = sheet_under(frame, control, rect, [start, end], context) else {
                 continue;
             };
             #[expect(
@@ -87,9 +87,19 @@ pub fn arrow_overlap(frame: &Frame, context: &Context) -> Vec<Fault> {
     faults
 }
 
-/// A panel of the flat layer painted under `control` that covers both `ends`, such as a prompt's
-/// shade, if there is one.
-fn sheet_under(frame: &Frame, control: u32, ends: [Vec2; 2], context: &Context) -> Option<u32> {
+/// A panel of the flat layer painted under `control` that covers `control` and both `ends`, such
+/// as a prompt's shade, if there is one.
+fn sheet_under(
+    frame: &Frame,
+    control: u32,
+    control_rect: Rect,
+    ends: [Vec2; 2],
+    context: &Context,
+) -> Option<u32> {
+    let center = Vec2::new(
+        control_rect.x + control_rect.width * 0.5,
+        control_rect.y + control_rect.height * 0.5,
+    );
     (0..frame.resolved.len()).find_map(|index| {
         #[expect(
             clippy::cast_possible_truncation,
@@ -101,6 +111,7 @@ fn sheet_under(frame: &Frame, control: u32, ends: [Vec2; 2], context: &Context) 
             && element.place == Place::Layer
             && element.state.has(StateBits::PAINTED)
             && element.opacity > context.audit.transparent
+            && within(element, center)
             && ends.iter().all(|&end| within(element, end))
             && frame.compare_paint(index, control) == Ordering::Less;
         sheet.then_some(index)
