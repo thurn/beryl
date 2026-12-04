@@ -411,7 +411,12 @@ fn brief(conn: &Connection, id: &str) -> Result<TicketBrief, Response> {
 /// its chain for the same session, all in one `IMMEDIATE` transaction, so an interruption
 /// leaves nothing half done. A repeat returns the same reservation while it can still be used.
 /// It leaves the worker alone because the worker may already be working on another ticket.
-pub(crate) fn landed(conn: &mut Connection, landed: &Landed, now: Timestamp, test_paths: &[String]) -> Answer {
+pub(crate) fn landed(
+    conn: &mut Connection,
+    landed: &Landed,
+    now: Timestamp,
+    test_paths: &[String],
+) -> Answer {
     let id = landed.ticket.as_str();
     let mut tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)

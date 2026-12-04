@@ -44,8 +44,8 @@ mod held;
 #[path = "stuck_incomplete.rs"]
 mod incomplete;
 
-pub use held::{ACTIVE_HELD_SECONDS, HELD_SECONDS, STOPPED_SECONDS, active_held, release_held};
 pub(in crate::upkeep) use held::release_held_checking;
+pub use held::{ACTIVE_HELD_SECONDS, HELD_SECONDS, STOPPED_SECONDS, active_held, release_held};
 
 pub use incomplete::{ROUND_LIMIT, incomplete};
 

@@ -319,10 +319,37 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         git(&dir, &["init", "--quiet", "-b", "main"]);
-        git(&dir, &["commit", "--quiet", "--allow-empty", "-m", "first\n\nTrailer: a"]);
+        git(
+            &dir,
+            &[
+                "commit",
+                "--quiet",
+                "--allow-empty",
+                "-m",
+                "first\n\nTrailer: a",
+            ],
+        );
         let first = Commit::new(git(&dir, &["rev-parse", "HEAD"])).unwrap();
-        git(&dir, &["commit", "--quiet", "--allow-empty", "-m", "other\n\nTrailer: b"]);
-        git(&dir, &["commit", "--quiet", "--allow-empty", "-m", "second\n\nTrailer: a"]);
+        git(
+            &dir,
+            &[
+                "commit",
+                "--quiet",
+                "--allow-empty",
+                "-m",
+                "other\n\nTrailer: b",
+            ],
+        );
+        git(
+            &dir,
+            &[
+                "commit",
+                "--quiet",
+                "--allow-empty",
+                "-m",
+                "second\n\nTrailer: a",
+            ],
+        );
         let second = Commit::new(git(&dir, &["rev-parse", "HEAD"])).unwrap();
 
         let matched = commits_matching(&dir, &second, 10, "Trailer: a").unwrap();
