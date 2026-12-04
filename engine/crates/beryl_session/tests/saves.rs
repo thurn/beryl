@@ -3,7 +3,7 @@
 //! game part, replay goes on only where the rules leave nothing to choose. A version 1 save
 //! upgrades by replaying.
 
-use crate::common::english;
+use crate::common::{before_v16, english};
 use beryl_cards::CARDS;
 use beryl_cards::decks::{VINTAGE_WU_CONTROL, WU_CONTROL};
 use beryl_session::migrate;
@@ -202,7 +202,7 @@ fn a_loaded_version_1_save_is_in_the_format_of_today() {
         loaded.log,
         before_v5(&only(game.replay(), |e| !matches!(e, Entry::Checkpoint(_))))
     );
-    assert_eq!(replayed(&loaded).unwrap(), view);
+    assert_eq!(replayed(&loaded).unwrap(), before_v16(view));
 }
 
 /// `log` with each object its answers name marked as named before versions 5, 6, 13 and 14
@@ -266,7 +266,7 @@ fn a_version_14_save_orders_its_answers_by_turn_number() {
             .unwrap()
             .contains("\"beforeV15\":true")
     );
-    assert_eq!(replayed(&loaded).unwrap(), view);
+    assert_eq!(replayed(&loaded).unwrap(), before_v16(view));
 }
 
 #[test]

@@ -37,7 +37,7 @@ pub type Step = fn(Value, &'static CardTable) -> Result<Value, SessionError>;
 /// [`FORMAT_VERSION`] less one.
 pub const CHAIN: [Step; FORMAT_VERSION as usize - 1] = [
     v1_to_v2, v2_to_v3, v3_to_v4, v4_to_v5, v5_to_v6, v6_to_v7, v7_to_v8, v8_to_v9, v9_to_v10,
-    v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15,
+    v10_to_v11, v11_to_v12, v12_to_v13, v13_to_v14, v14_to_v15, v15_to_v16,
 ];
 
 /// `file`, a replay file of any version this build knows, in the format it writes. `cards`
@@ -335,6 +335,41 @@ fn v14_to_v15(mut file: Value, _: &'static CardTable) -> Result<Value, SessionEr
     }
     set_version(&mut file, 15)?;
     Ok(file)
+}
+
+/// Version 15 to 16: from version 16 the session's automatic answers each follow a switch of
+/// the stops (`autoTap`, `autoOrder`, `autoReplacement`), which a file without them reads as
+/// on. Before, the session paid and ordered triggers for the human exactly when full control
+/// was off, and never chose among replacement effects for them. So each stops value of the
+/// file, the one the game began with and each change, gets those two switches as "not full
+/// control" and the replacement switch off: replay then makes the answers the old game made.
+fn v15_to_v16(mut file: Value, _: &'static CardTable) -> Result<Value, SessionError> {
+    switches_before_v16(&mut file);
+    set_version(&mut file, 16)?;
+    Ok(file)
+}
+
+/// Gives each stops value of `file`, a file before version 16, the automatic-answer switches
+/// that say what the session did then ([`v15_to_v16`]).
+fn switches_before_v16(file: &mut Value) {
+    fn set(stops: &mut Value) {
+        if let Some(fields) = stops.as_object_mut() {
+            let full = fields.get("fullControl").and_then(Value::as_bool) == Some(true);
+            fields.insert("autoTap".to_owned(), (!full).into());
+            fields.insert("autoOrder".to_owned(), (!full).into());
+            fields.insert("autoReplacement".to_owned(), false.into());
+        }
+    }
+    if let Some(stops) = file.get_mut("stops") {
+        set(stops);
+    }
+    if let Some(log) = file.get_mut("log").and_then(Value::as_array_mut) {
+        for entry in log.iter_mut() {
+            if let Some(stops) = entry.get_mut("stops") {
+                set(stops);
+            }
+        }
+    }
 }
 
 /// Marks each object `file`'s answers name, what has a zone and a controller, with `field`.
@@ -678,6 +713,29 @@ mod tests {
             board(permanent(json!({}))),
         ] });
         assert_eq!(v11, expected);
+    }
+
+    /// A version 15 file played under full control has every automatic answer off once
+    /// migrated, and one played under the smart stops pays and orders automatically but never
+    /// chooses a replacement effect, in the stops it began with and in each change of them.
+    #[test]
+    fn version_15_to_16_gives_old_stops_the_switches_full_control_meant() {
+        use crate::protocol::StopsSetting;
+        let v15 = json!({ "formatVersion": 15, "seed": 1,
+            "stops": { "fullControl": true, "yours": [], "theirs": [] },
+            "log": [{ "stops": { "fullControl": false, "yours": [], "theirs": [] } }, "halt"] });
+        let v16 = v15_to_v16(v15, &CARDS).unwrap();
+        assert_eq!(v16["formatVersion"], 16);
+        let switches = |stops: &Value| {
+            let s: StopsSetting = serde_json::from_value(stops.clone()).unwrap();
+            (s.full_control, s.auto_tap, s.auto_order, s.auto_replacement)
+        };
+        assert_eq!(switches(&v16["stops"]), (true, false, false, false));
+        assert_eq!(
+            switches(&v16["log"][0]["stops"]),
+            (false, true, true, false)
+        );
+        assert_eq!(v16["log"][1], "halt");
     }
 
     #[test]

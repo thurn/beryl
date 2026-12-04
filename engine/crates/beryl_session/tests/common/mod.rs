@@ -16,6 +16,20 @@ use beryl_session::script::{Heard, Names, Screen};
 
 pub mod fixtures;
 
+/// `view` as a game loaded from a file before save format 16 shows it: its stops have the
+/// automatic-answer switches the migration gives an old file, paying and ordering triggers
+/// automatically outside full control and never choosing a replacement effect.
+pub fn before_v16(mut view: PlayerView) -> PlayerView {
+    let automatic = !view.stops.full_control;
+    view.stops = StopsSetting {
+        auto_tap: automatic,
+        auto_order: automatic,
+        auto_replacement: false,
+        ..view.stops
+    };
+    view
+}
+
 static ENGLISH: LazyLock<Words> = LazyLock::new(Words::english);
 
 /// A prompt's state as text with its wording in English, as the client words it: the title,

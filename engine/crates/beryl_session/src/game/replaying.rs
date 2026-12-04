@@ -683,11 +683,17 @@ impl Game {
 }
 
 /// Whether `entry` is an answer the session took for the human that replay plays as recorded
-/// rather than finding again: a damage assignment, a target or a payment plan. Replaying them
-/// preserves the manual choices of records made before the session took them.
+/// rather than finding again: a damage assignment, a target, a payment plan, or an object
+/// chosen, which the session chooses only for the replacement effect to apply first
+/// (`autoReplacement` of the stops). Replaying them preserves the manual choices of records
+/// made before the session took them, and keeps a save playing when the answer the session
+/// would choose changes.
 fn replays_as_recorded(entry: &Entry) -> bool {
     matches!(entry, Entry::Auto(c) if c.what.as_ref().is_some_and(|w| matches!(
         w.kind,
-        save::Kind::DamageDivision | save::Kind::Target | save::Kind::PaymentPlan
+        save::Kind::DamageDivision
+            | save::Kind::Target
+            | save::Kind::PaymentPlan
+            | save::Kind::ChooseObject
     )))
 }

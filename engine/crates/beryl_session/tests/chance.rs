@@ -2,7 +2,7 @@
 //! first learns it and each coin flip. A save replays the same under another seed, so it does
 //! not depend on the seed, and a record chance cannot reproduce stops the replay.
 
-use crate::common::english;
+use crate::common::{before_v16, english};
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
@@ -362,7 +362,7 @@ fn a_version_4_save_replays_without_owners_or_cards_shown() {
     let v5 = migrate::to_current(old, &CARDS).unwrap();
     assert_eq!(v5.format_version, FORMAT_VERSION);
     let (_, replayed) = Game::from_replay(&CARDS, &v5, SESSION).unwrap();
-    assert_eq!(replayed, view);
+    assert_eq!(replayed, before_v16(view));
 }
 
 /// Removes each object's `owner` and `shown` under `value`, counting them in `n`.
