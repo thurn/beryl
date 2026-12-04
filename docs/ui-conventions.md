@@ -576,7 +576,8 @@ restore the old behavior.
   flare. Fable of the Mirror-Breaker dissolves in golden pixels and Reflection
   of Kiki-Jiki appears in the creature row about 0.4 s later. Hovering
   Reflection of Kiki-Jiki shows a second panel headed "Transformed From" with
-  the Saga (FGsR_FGChOU 33:52.2, GMOLhMTuijg 7:27.8, Jid9FrYiQSs 12:33.5).
+  the Saga (FGsR_FGChOU 33:52.2, GMOLhMTuijg 7:27.8, Jid9FrYiQSs 12:33.5,
+  SN9QFe2kM4Y 37:19.0).
 - **Hover inspection.** A hovered card in hand rises upright and grows in place,
   with no inspector beside it: about 0.3 of the table's height wide, its foot on
   the bottom edge, less where it would cover a card a prompt asks you to pick.
@@ -841,7 +842,7 @@ restore the old behavior.
 - **Tokens.** They appear at their slot; they do not fly out of their source
   (by-kgc, by-81h). Arena's appears whole with a short glow, about 0.1 s after
   its ability leaves the stack; a batch appears as one group (UrGalw_f35w
-  17:38.4, WQiYBv23buw 23:57.0, iRr-GeSF0lI 21:58.3).
+  17:38.4, WQiYBv23buw 23:57.0, iRr-GeSF0lI 21:58.3, SN9QFe2kM4Y 14:15.0).
 - **Two items on the stack.** Only the top item draws its target arrows. Each
   item beneath peeks out to the left of the one over it, and slightly above it,
   by a third of a card's width while the stack is short. All the items beneath
