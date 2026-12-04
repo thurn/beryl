@@ -186,3 +186,16 @@ fn the_cloud_section_shows_the_policy_sessions_refusal_and_misroutes_and_edits_t
     public.stop();
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A ticket a cloud session works shows `Cloud` on its home card, where a fleet worker's card
+/// names its machine; a ticket only reserved for the cloud does not.
+#[test]
+fn the_home_page_tags_a_ticket_a_cloud_session_works() {
+    let conn = hub::open_in_memory().unwrap();
+    seed_cloud(&conn);
+    let body = page(&conn, "/");
+    let tag = r#"data-tip="Running in the cloud" tabindex="0">Cloud</span>"#;
+    assert!(body.contains("Worked in the cloud"), "{body}");
+    // The in-progress card shows twice, under Active and under All.
+    assert_eq!(body.matches(tag).count(), 2, "{body}");
+}

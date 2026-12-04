@@ -67,8 +67,8 @@ fn machine_label(hostname: &str) -> String {
     })
 }
 
-/// A card's tags: its allocation, the machine that runs it or else the one it is pinned to, and
-/// the model it runs on or is assigned to. Each shows once, in the allocation chip's tone.
+/// A card's tags: its allocation, the machine that runs it (`Cloud` for a cloud session) or else
+/// the one it is pinned to, and the model it runs on or is assigned to. Each shows once, in the allocation chip's tone.
 fn card_tags(ticket: &HomeCard, pool: Option<&PoolConfig>) -> String {
     let card = &ticket.card;
     let allocation = if card.status == Status::PendingApproval {
@@ -84,6 +84,7 @@ fn card_tags(ticket: &HomeCard, pool: Option<&PoolConfig>) -> String {
     };
     let tag = |name: &str, tip: &str| c::chip(name, Tone::Neutral, Some(tip));
     let machine = match (&ticket.machine, &card.pins.machine) {
+        _ if ticket.cloud => tag("Cloud", "Running in the cloud"),
         (Some(name), _) => tag(&machine_label(name), "Running on this machine"),
         (None, Some(name)) => tag(&machine_label(name), "Pinned to this machine"),
         (None, None) => String::new(),

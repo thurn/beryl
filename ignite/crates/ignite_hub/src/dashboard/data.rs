@@ -17,6 +17,7 @@ use ignite_store::hub::{edges, schedules, tickets};
 
 use super::references::{mentions, ticket_paths};
 use crate::upkeep::filing::{SOURCE_FIELDS, allocation_source};
+use ignite_core::config::CLOUD_MACHINE_PREFIX;
 
 /// Why a page's data could not be read.
 #[derive(Debug)]
@@ -70,6 +71,10 @@ pub struct HomeCard {
     /// The model ID the session working the ticket reports, while it is in progress. Only the
     /// daemons' CLI workers report one.
     pub model: Option<String>,
+    /// Whether a cloud session is working the ticket: it is in progress under a machine named
+    /// [`CLOUD_MACHINE_PREFIX`] and the session ID. That name is no registered machine, so
+    /// `machine` is `None` for it.
+    pub cloud: bool,
     /// The allocation the ticket takes when it has none of its own.
     pub inherited_allocation: Option<u32>,
 }
@@ -265,10 +270,12 @@ pub fn home_data(conn: &Connection) -> Result<(Vec<HomeCard>, Forecasts), ReadEr
                 CASE WHEN status = 'in_progress' THEN
                   (SELECT s.model FROM transcript_sessions s
                    WHERE s.session = COALESCE(tickets.session, tickets.assignee)) END,
+                status = 'in_progress' AND substr(machine, 1, {cloud_length}) = '{CLOUD_MACHINE_PREFIX}',
                 {SOURCE_FIELDS}
          FROM tickets
          WHERE status != 'closed'
-           AND (parent IS NULL OR status IN ('in_progress', 'deferred') OR labels != '[]')"
+           AND (parent IS NULL OR status IN ('in_progress', 'deferred') OR labels != '[]')",
+        cloud_length = CLOUD_MACHINE_PREFIX.len(),
     ))?;
     let rows = statement.query_map([], |row| {
         Ok(HomeCard {
@@ -277,7 +284,8 @@ pub fn home_data(conn: &Connection) -> Result<(Vec<HomeCard>, Forecasts), ReadEr
             machine: row.get(10)?,
             provider: row.get(11)?,
             model: row.get(12)?,
-            source: allocation_source(row, 13)?,
+            cloud: row.get(13)?,
+            source: allocation_source(row, 14)?,
             inherited_allocation: None,
         })
     })?;

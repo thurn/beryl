@@ -22,6 +22,7 @@ fn ticket(id: &str, labels: &[&str]) -> HomeCard {
         machine: None,
         provider: None,
         model: None,
+        cloud: false,
         source: None,
         inherited_allocation: None,
     }
@@ -52,13 +53,14 @@ fn a_card_names_the_machine_working_it_not_the_session() {
 /// A card tags its allocation, machine and model once each: what runs it while it is in
 /// progress, else what it is pinned to. A running ticket names the model its session reports;
 /// otherwise the model is the provider's model for the ticket's tier. A ticket with no
-/// allocation of its own shows the one it inherits.
+/// allocation of its own shows the one it inherits. A ticket a cloud session works shows `Cloud`.
 #[test]
 fn a_card_tags_its_allocation_machine_and_model_once() {
     let mut cards = [
         ticket("Tw1", &["tier:opus"]),
         ticket("Tw2", &["tier:opus"]),
         ticket("Tw3", &["tier:opus"]),
+        ticket("Tw4", &[]),
     ];
     cards[0].card.status = Status::InProgress;
     cards[0].card.assignee = Some("local_0123456789abcdef".to_owned());
@@ -70,6 +72,9 @@ fn a_card_tags_its_allocation_machine_and_model_once() {
     cards[1].card.pins.provider = Some("agy-gemini".to_owned());
     cards[2].card.allocation = None;
     cards[2].inherited_allocation = Some(100);
+    cards[3].card.status = Status::InProgress;
+    cards[3].card.pins.machine = Some("cygnus".to_owned());
+    cards[3].cloud = true;
     let mut pool = PoolConfig::default();
     for (provider, id) in [
         ("claude", "claude-opus-5-5"),
@@ -107,10 +112,13 @@ fn a_card_tags_its_allocation_machine_and_model_once() {
         chip("opus", "Assigned to this tier"),
         chip("200", "Allocation"),
         chip("100", "Allocation inherited"),
+        chip("Cloud", "Running in the cloud"),
     ] {
         assert!(body.contains(&expected), "{expected} in {body}");
     }
     assert!(!body.contains("agy-gemini"), "{body}");
+    // A cloud session's card names the cloud, not the machine it is pinned to.
+    assert!(!body.contains("Cygnus"), "{body}");
 }
 
 fn group_of(labels: &[&str]) -> Option<&'static str> {
