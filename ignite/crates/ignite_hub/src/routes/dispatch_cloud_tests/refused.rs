@@ -13,10 +13,7 @@ fn a_ticket_naming_a_refused_path_is_neither_dispatched_nor_launched_in_the_clou
     assert!(reply.get("ticket").is_none(), "{reply}");
     let (status, reply) = manual_launch(&mut conn, "thurn", &refused, at(1.0));
     assert_eq!(status, 409, "{reply}");
-    assert!(
-        reply.to_string().contains("refused/src/view.rs"),
-        "{reply}"
-    );
+    assert!(reply.to_string().contains("refused/src/view.rs"), "{reply}");
     // An engine ticket still reaches the cloud.
     let engine = ticket(&mut conn, "engine work", &[], "engine/src/lib.rs");
     let reply = ask(&mut conn, "m-1", true, at(2.0));

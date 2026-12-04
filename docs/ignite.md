@@ -5025,8 +5025,8 @@ for an engine change, whose client results tip verification still checks. It is
 not safe for a change to the client itself: those families exist to check it, so
 a cloud landing of client code would reach `staging` with no client test run on
 it, and macOS tip verification would find any breakage only after the landing.
-`[pool.cloud] refuse_paths` lists the paths that this applies to (`client/**` and
-`data/client/**`). Dispatch offers the cloud no ticket that names a matching
+`[pool.cloud] refuse_paths` lists the paths that this applies to (`client/**`
+and `data/client/**`). Dispatch offers the cloud no ticket that names a matching
 file, except a regression ticket, which keeps its own rule, and
 `ignite fleet cloud launch` refuses one and names the file. A ticket can name no
 client file and still need client edits, so a cloud session's `ignite check` and
