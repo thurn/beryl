@@ -4,6 +4,7 @@
 use super::super::Client;
 use super::super::card_input::{Arrange, Hold};
 use super::super::carry::Carry;
+use super::super::pickup::Pickup;
 use kit_frame::frame::ElementId;
 use kit_ui::layout::Edit;
 
@@ -16,6 +17,8 @@ pub(in crate::client) enum Control {
     Field(ElementId),
     Card(Hold, Option<Arrange>),
     Order(Carry),
+    /// A card picked up by Confirm, as the press equivalent of a drag (`super::super::pickup`).
+    Held(Pickup),
 }
 
 impl Client {
@@ -25,6 +28,7 @@ impl Client {
         self.routes.auto_tap = None;
         match std::mem::take(&mut self.routes.control) {
             Control::Order(carry) if carry.lifted => self.put_item_down(),
+            Control::Held(_) => self.release_card_motion(None),
             Control::Card(_, arrange) => {
                 if arrange.is_some() && self.show.pointer().held().is_some() {
                     self.preview_order(None);

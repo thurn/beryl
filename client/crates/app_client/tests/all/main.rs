@@ -64,6 +64,7 @@ mod orb;
 mod order_touch;
 mod own;
 mod phase_drawer;
+mod pickup;
 mod piles;
 mod pointer;
 mod pointer_source;

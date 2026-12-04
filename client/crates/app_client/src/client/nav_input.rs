@@ -14,7 +14,10 @@
 //! - Confirm (Return) presses the focused table object as a click on it does
 //!   (`Client::confirm`) while the focus highlight shows. A focused flat control, or nothing
 //!   shown focused, leaves Return to its meaning before navigation: the focused control's
-//!   press, else the orange button (`features::keys::PROMPT_BAR`).
+//!   press, else the orange button (`features::keys::PROMPT_BAR`). On a card that a split
+//!   prompt lets the player carry between its piles, Confirm picks the card up instead; while
+//!   it is held, the moves go among the places it can be dropped and Confirm drops it
+//!   (`crate::client::pickup`).
 //! - Primary (Space) always presses the orange button, whatever is focused.
 //! - Cancel (Escape) closes what is open, in this order: an object picked up by a press goes
 //!   back, the text field being edited (which takes every other key) is left, the enlarged
@@ -161,6 +164,9 @@ impl Client {
                     phase: KeyPhase::Down,
                     modifiers: Modifiers::default(),
                 };
+                if self.move_held(direction) {
+                    return Some(KeyResponse::Handled);
+                }
                 if let Some(response) = self.control_key(arrow) {
                     return Some(response);
                 }
@@ -194,11 +200,16 @@ impl Client {
                 )
             }
             Nav::Confirm => {
+                if self.put_down() {
+                    return Some(KeyResponse::Handled);
+                }
                 let focus = self.focus().filter(|_| self.focus_shown())?;
                 if focus.place == Place::Layer {
                     return None;
                 }
-                self.confirm();
+                if !self.pick_up(focus.press) {
+                    self.confirm();
+                }
                 Some(KeyResponse::Handled)
             }
             Nav::Primary => self.primary_press().map(KeyResponse::Action),
@@ -275,16 +286,6 @@ impl Client {
             return Some(KeyResponse::Handled);
         }
         None
-    }
-
-    /// Puts back an object picked up by a press, as a drag let go of over nowhere does.
-    /// Returns whether one was held. Nothing can be picked up by a press yet, so nothing is.
-    #[expect(
-        clippy::unused_self,
-        reason = "the pick-up mode for presses fills this in"
-    )]
-    const fn put_back(&self) -> bool {
-        false
     }
 }
 

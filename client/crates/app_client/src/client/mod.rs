@@ -52,6 +52,7 @@ mod navigation;
 pub use navigation::Focus;
 mod own;
 mod performance;
+mod pickup;
 mod profiles;
 mod refusal;
 mod result;

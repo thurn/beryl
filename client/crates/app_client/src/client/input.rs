@@ -87,7 +87,7 @@ pub(super) struct Routes {
 }
 
 /// The current screen over the last drawn table.
-struct PointerScene<'a> {
+pub(super) struct PointerScene<'a> {
     layer: &'a Layer,
     frame: &'a Frame,
     table: &'a Table,
@@ -130,7 +130,7 @@ impl PointerScene<'_> {
         }
     }
 
-    fn pick(
+    pub(super) fn pick(
         &self,
         at: Vec2,
         wheel: Option<(Vec2, f32)>,
@@ -230,7 +230,7 @@ impl PointerScene<'_> {
 }
 
 impl Client {
-    fn pointer_scene(&self) -> PointerScene<'_> {
+    pub(super) fn pointer_scene(&self) -> PointerScene<'_> {
         PointerScene {
             layer: &self.layer,
             frame: &self.frame,

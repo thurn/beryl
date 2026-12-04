@@ -2631,6 +2631,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "Carrying a card between piles with the keys",
+      "rule": "In a split of two piles, such as a scry's top and bottom, Return on the focused card picks it up and it lifts as a dragged card does. Left and right carry it to the end of another pile that is not closed, Return drops it there as letting go of a drag does, and Escape puts it back. A change to the prompt puts it back too. On a card in your hand, Return plays it as a click does, and on the manual table Return keeps its click."
+    },
+    {
+      "kind": "not-seen",
       "name": "Casting while searching a library",
       "rule": "When a library search offers a spell to cast, the candidate buttons offer the cast alongside the cards the search can find and Done. After the cast, the search continues."
     },

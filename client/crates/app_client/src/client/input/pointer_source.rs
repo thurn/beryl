@@ -22,11 +22,14 @@ use app_screens::screens::Screen;
 use game_hud::hud::inspector::Message;
 
 impl Client {
-    /// The focused thing's press point, while the focus highlight shows.
+    /// Where a card picked up by Confirm is held (`super::super::pickup`), else the focused
+    /// thing's press point while the focus highlight shows.
     fn focus_point(&self) -> Option<Vec2> {
-        (self.focus())
-            .filter(|_| self.focus_shown())
-            .map(|focus| focus.press)
+        self.pickup_point().or_else(|| {
+            (self.focus())
+                .filter(|_| self.focus_shown())
+                .map(|focus| focus.press)
+        })
     }
 
     /// Where the pointer is for the readers of hover: the focused thing's press point while

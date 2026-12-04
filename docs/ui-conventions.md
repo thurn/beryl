@@ -1197,6 +1197,13 @@ recordings do not show them.
 - **Cards under a merged permanent.** The other cards of a merged permanent
   (mutate) peek out from under it, as cards a permanent holds in exile do.
   Clicking one opens them all to read.
+- **Carrying a card between piles with the keys.** In a split of two piles, such
+  as a scry's top and bottom, Return on the focused card picks it up and it
+  lifts as a dragged card does. Left and right carry it to the end of another
+  pile that is not closed, Return drops it there as letting go of a drag does,
+  and Escape puts it back. A change to the prompt puts it back too. On a card in
+  your hand, Return plays it as a click does, and on the manual table Return
+  keeps its click.
 - **Casting while searching a library.** When a library search offers a spell to
   cast, the candidate buttons offer the cast alongside the cards the search can
   find and Done. After the cast, the search continues.

@@ -190,7 +190,7 @@ impl Client {
         }
     }
 
-    fn sync_prompt_carry(&mut self) {
+    pub(super) fn sync_prompt_carry(&mut self) {
         self.features
             .prompts
             .carry(self.show.pointer().held(), self.views, &self.show);
@@ -333,7 +333,7 @@ impl Client {
     /// Whether a press may pick up the card in `slot`, resting at `place`: a card the open
     /// prompt marks, once the prompt is drawn, in the viewer's hand or held up in a tray of two
     /// piles. This is the web interface's `#lifts` in `ui/src/stage/prompt.ts`.
-    fn holdable(&self, slot: usize, place: FramePlace) -> bool {
+    pub(super) fn holdable(&self, slot: usize, place: FramePlace) -> bool {
         if let Some(holdable) = self.table_holdable(slot, place) {
             return holdable;
         }
@@ -367,7 +367,7 @@ impl Client {
     /// lands in a pile that is not closed, the prompt is told it was dropped there, before the
     /// card it landed in front of (`Table::tray_landing`), as the web's `#dropped` does. Let go
     /// outside every box, or in a closed pile, it goes back where it lay and nothing is sent.
-    fn drop_held(&mut self, slot: usize, at: Vec2) {
+    pub(super) fn drop_held(&mut self, slot: usize, at: Vec2) {
         let Some(prompt) = self
             .features
             .prompts

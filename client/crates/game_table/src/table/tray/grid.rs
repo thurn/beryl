@@ -54,6 +54,20 @@ impl Table {
         self.tray.arrangement.landing(held, point, carried)
     }
 
+    /// The point at which a card let go lands at the end of the cards shown in box `pile` of
+    /// the tray: just inside the right edge of its viewport, halfway down. `None` for a pile
+    /// with no box, or a box with no viewport.
+    #[must_use]
+    pub fn tray_drop_point(&self, pile: usize) -> Option<Vec2> {
+        let region = self.tray.arrangement.grids.get(pile)?.view.region();
+        (region.width > 1.0 && region.height > 0.0).then(|| {
+            Vec2::new(
+                region.x + region.width - 1.0,
+                region.y + region.height / 2.0,
+            )
+        })
+    }
+
     /// The nearest slot in the order tray, measured from its resting positions.
     #[must_use]
     pub fn tray_order_slot(&self, point: Vec2) -> Option<usize> {

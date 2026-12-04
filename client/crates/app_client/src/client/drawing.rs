@@ -27,6 +27,7 @@ impl Client {
         let reporting = self.bug_open();
         self.advance_gesture(now);
         self.advance_prompt(table_now);
+        self.settle_pickup();
         self.table_frame(table_now);
         let seen_cards = self.seen_cards_mounted();
         let covers = self.prompt_covers_table();
