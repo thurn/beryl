@@ -59,11 +59,13 @@ fn a_tests_name_opens_its_recording_in_tree() {
             "client:verbs-zones/you/1920x1080",
             "client:verbs-zones/you/2560x1080",
             "client:verbs-zones/you/1180x820@2",
+            "client:verbs-zones/you/1024x640",
             "client:verbs-zones/opponent/1440x900",
             "client:verbs-zones/opponent/1600x900@2",
             "client:verbs-zones/opponent/1920x1080",
             "client:verbs-zones/opponent/2560x1080",
             "client:verbs-zones/opponent/1180x820@2",
+            "client:verbs-zones/opponent/1024x640",
         ]
     );
     let ran = run(&[
