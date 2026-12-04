@@ -20,6 +20,20 @@ fixed in the same session. Newest first.
   the class, an early return that skips the move along with the question, so the
   guard is a test of the position the card ends at.
 
+- **Sylvan Library did nothing when an opponent's Notion Thief replaced both
+  extra draws.** With Notion Thief on the opponent's side, the Library's
+  controller said yes to "you may draw two additional cards", both draws were
+  replaced, and the rest of the ability was skipped: the one card drawn in the
+  draw step was never chosen to be paid for or put back. "If you do" read
+  `Condition::Did`, which is true only when the draw moved a card, but the
+  ruling says that after a replaced draw "the rest of Sylvan Library's ability
+  still happens". `may_instruction` (`beryl_rules`' `interpret/choices.rs`) now
+  marks a may-draw the player agreed to as done. The scenarios
+  `Sylvan Library under Notion Thief replaces both extra draws` and
+  `Sylvan Library under Notion Thief puts back the one card drawn` guard it, and
+  Forge plays both. No lint or type can state it: whether a replaced instruction
+  counts as done is a rule of each card's wording, so the guard is a scenario.
+
 - **Leyline of the Void exiled an opponent's token instead of letting it die.**
   The Leyline's replacement filter was "owned by an opponent", which matches a
   token as well as a card, so a token destroyed under the Leyline never reached

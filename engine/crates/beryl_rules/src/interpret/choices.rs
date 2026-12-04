@@ -641,7 +641,18 @@ pub(crate) fn may_instruction<L: Layout>(
         yes_no(game, resolution, player, prompt, about)
     })?;
     if agreed {
-        run.carry_out(effect)
+        run.carry_out(effect)?;
+        // The player chose to draw ([CR 608.2d]: "the player announces these while applying
+        // the effect"), so "if you do" is true though an effect replaced every draw: the
+        // ruling for Sylvan Library says "If you choose to draw two cards, then replace one
+        // or more of those draws with some other effect, the rest of Sylvan Library's
+        // ability still happens."
+        //
+        // [CR 608.2d]: https://yawgatog.com/resources/magic-rules/#R6082d
+        if matches!(effect, Effect::Draw { .. }) {
+            run.count_as_done();
+        }
+        Ok(())
     } else {
         run.carry_out_or_nothing(None)
     }

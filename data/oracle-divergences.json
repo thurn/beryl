@@ -411,5 +411,12 @@
     "scenario": "Force of Will targeting Emrakul resolves and does not counter it",
     "cr": "CR 702.16b (https://yawgatog.com/resources/magic-rules/#R70216b): \"A permanent or player with protection can't be targeted by spells with the stated quality and can't be targeted by abilities from a source with the stated quality.\"",
     "reason": "XMage applies protection to a card on the stack (CardImpl.canBeTargetedBy reads its protection abilities in any zone), so the opponent's Force of Will cannot target Emrakul as a spell."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sylvan Library",
+    "scenario": "Sylvan Library can't draw extra cards under Narset",
+    "cr": "CR 101.2 (https://yawgatog.com/resources/magic-rules/#R1012): \"When a rule or effect allows or directs something to happen, and another effect states that it can't happen, the 'can't' effect takes precedence.\"",
+    "reason": "XMage asks whether to draw two additional cards although Narset, Parter of Veils stops the controller from drawing more than one card this turn, so the choice can have no effect; a player can't choose to draw cards they can't draw."
   }
 ]

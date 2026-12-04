@@ -87,5 +87,83 @@ pub mod scenarios {
                 ME.passes(),
                 THEM.has_cards(Zone::Hand, 1),
             ]),
+        // The opponent has already drawn for their turn, so Brainstorm draws nothing, and the
+        // two cards it puts back come from the hand they had.
+        Scenario::new("Narset stops an opponent's Brainstorm after their draw step")
+            .interaction(&[Card::Brainstorm])
+            .at(2, P1, TurnStep::Upkeep)
+            .hand(P1, &[Card::Brainstorm, Card::Plains, Card::Swamp])
+            .battlefield(P0, &[NARSET])
+            .battlefield(P1, &[Card::Island])
+            .library(P0, &[Card::Plains; 4])
+            .library(
+                P1,
+                &[Card::Forest, Card::Plains, Card::Mountain, Card::Island],
+            )
+            .actions(&[
+                THEM.passes(),
+                THEM.has(Zone::Hand, Card::Forest, 1),
+                THEM.casts(Card::Brainstorm),
+                Resolve,
+                THEM.picks(Card::Plains),
+                THEM.picks(Card::Swamp),
+                THEM.has_cards(Zone::Hand, 1),
+                THEM.has(Zone::Hand, Card::Forest, 1),
+                THEM.has_cards(Zone::Library, 5),
+            ]),
+        // Hullbreacher replaces each of the opponent's three draws, outside their draw step, with
+        // a Treasure for its controller. A replaced draw draws no card, so Narset, whose limit is
+        // on cards drawn, never stops the next one: all three are replaced.
+        Scenario::new(
+            "Narset and Hullbreacher replace all three of an opponent's Brainstorm draws",
+        )
+        .interaction(&[Card::Hullbreacher, Card::Brainstorm])
+        .battlefield(P0, &[NARSET, Card::Hullbreacher])
+        .hand(P1, &[Card::Brainstorm, Card::Plains, Card::Swamp])
+        .battlefield(P1, &[Card::Island])
+        .library(P0, &[Card::Plains; 4])
+        .library(
+            P1,
+            &[Card::Forest, Card::Mountain, Card::Island, Card::Plains],
+        )
+        .actions(&[
+            ME.passes(),
+            THEM.casts(Card::Brainstorm),
+            THEM.picks(Card::Plains),
+            ME.controls(crate::tokens::TREASURE_TOKEN, 3),
+            THEM.has_cards(Zone::Hand, 0),
+            THEM.has_cards(Zone::Library, 6),
+        ]),
+        // Narset sees the cards the opponent drew before she entered: the first Brainstorm
+        // drew three, so the second, after she is cast, draws none.
+        Scenario::new("Narset counts cards an opponent drew before she entered")
+            .interaction(&[Card::Brainstorm])
+            .hand(P0, &[NARSET])
+            .battlefield(P0, &[Card::Island, Card::Island, Card::Island])
+            .hand(
+                P1,
+                &[
+                    Card::Brainstorm,
+                    Card::Brainstorm,
+                    Card::Plains,
+                    Card::Plains,
+                ],
+            )
+            .battlefield(P1, &[Card::Island, Card::Island])
+            .library(P0, &[Card::Plains; 4])
+            .library(P1, &[Card::Plains; 8])
+            .actions(&[
+                ME.passes(),
+                THEM.casts(Card::Brainstorm),
+                THEM.passes(),
+                THEM.picks(Card::Plains),
+                THEM.picks(Card::Plains),
+                THEM.has_cards(Zone::Hand, 4),
+                ME.casts(NARSET),
+                Resolve,
+                ME.passes(),
+                THEM.casts(Card::Brainstorm),
+                THEM.has_cards(Zone::Hand, 1),
+            ]),
     ];
 }

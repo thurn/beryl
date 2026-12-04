@@ -52,5 +52,65 @@ pub mod scenarios {
                 ME.creature(VAULT, false),
                 ME.controls(VAULT, 1),
             ]),
+        // Mutavault has every creature type, so Lord of Atlantis's "other Merfolk" includes it:
+        // it is a 3/3 and has islandwalk, so the opponent's Island leaves the flier unable to
+        // block it.
+        Scenario::new("Mutavault animated under Lord of Atlantis is a Merfolk with islandwalk")
+            .interaction(&[Card::LordOfAtlantis])
+            .battlefield(P0, &[VAULT, Card::LordOfAtlantis, Card::Island])
+            .battlefield(P1, &[Card::Island, Prop::Flier])
+            .actions(&[
+                ME.has_subtype(VAULT, Subtype::Merfolk, false),
+                ME.activates(VAULT, 1),
+                Resolve,
+                ME.has_subtype(VAULT, Subtype::Merfolk, true),
+                ME.pt(VAULT, 3, 3),
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.attacks_with(VAULT),
+                ME.done_attacking(),
+                advance_to(1, TurnStep::EndOfCombat),
+                THEM.life(17),
+            ]),
+        // Blood Moon's land type change is applied after the animation (layer 4, by timestamp),
+        // so Mutavault becomes a Mountain, keeps the creature type and the 2/2 body the
+        // animation gave it, and keeps its creature types. It loses its own abilities.
+        Scenario::new("Blood Moon after Mutavault animates leaves a 2/2 creature Mountain")
+            .interaction(&[Card::BloodMoon])
+            .battlefield(
+                P0,
+                &[
+                    VAULT,
+                    Card::Mountain,
+                    Card::Mountain,
+                    Card::Mountain,
+                    Card::Mountain,
+                ],
+            )
+            .hand(P0, &[Card::BloodMoon])
+            .actions(&[
+                ME.activates(VAULT, 1),
+                Resolve,
+                ME.casts(Card::BloodMoon),
+                Resolve,
+                ME.has_subtype(VAULT, Subtype::Mountain, true),
+                ME.creature(VAULT, true),
+                ME.pt(VAULT, 2, 2),
+                ME.has_subtype(VAULT, Subtype::Dryad, true),
+            ]),
+        // The land has been under its controller's control only since this turn, so as a
+        // creature it has summoning sickness: it can't attack, though the flier can.
+        Scenario::new("Mutavault animated the turn it enters can't attack")
+            .hand(P0, &[VAULT])
+            .battlefield(P0, &[Card::Island, Prop::Flier])
+            .actions(&[
+                ME.plays(VAULT),
+                ME.activates(VAULT, 1),
+                Resolve,
+                ME.creature(VAULT, true),
+                advance_to(1, TurnStep::BeginningOfCombat),
+                ME.passes(),
+                ME.deciding(DecisionKind::Attacker, 2),
+            ]),
     ];
 }

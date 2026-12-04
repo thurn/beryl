@@ -2033,6 +2033,34 @@
   ],
   "Glorious Anthem": [],
   "Gold Myr": [],
+  "Green Sun's Zenith": [
+    {
+      "published_at": "2011-06-01",
+      "hash": "eac8605c37c0",
+      "scenario": [
+        "a countered Green Sun's Zenith goes to the graveyard"
+      ]
+    },
+    {
+      "published_at": "2016-06-08",
+      "hash": "25692532a360",
+      "untestable": "It needs a trigger on a player shuffling their library, as Psychogenic Probe has, and the card vocabulary has no such trigger, so one shuffle and two can't be told apart in play."
+    },
+    {
+      "published_at": "2016-06-08",
+      "hash": "3cfccc809057",
+      "scenario": [
+        "a countered Green Sun's Zenith goes to the graveyard"
+      ]
+    },
+    {
+      "published_at": "2016-06-08",
+      "hash": "968cb0c33288",
+      "scenario": [
+        "Green Sun's Zenith cast by another player shuffles into its owner's library"
+      ]
+    }
+  ],
   "Grief": [
     {
       "published_at": "2021-06-18",
@@ -3446,6 +3474,15 @@
       ]
     }
   ],
+  "Mutavault": [
+    {
+      "published_at": "2025-07-25",
+      "hash": "16a69eccb970",
+      "scenario": [
+        "Mutavault animated the turn it enters can't attack"
+      ]
+    }
+  ],
   "Myr Retriever": [
     {
       "published_at": "2020-08-07",
@@ -3502,6 +3539,36 @@
       "published_at": "2019-10-04",
       "hash": "c57dcf11bc4a",
       "untestable": "It needs an effect that puts several lands onto the battlefield at once, as Scapeshift does, and no implemented card has one."
+    }
+  ],
+  "Narset, Parter of Veils": [
+    {
+      "published_at": "2019-05-03",
+      "hash": "3cf226cace3b",
+      "scenario": [
+        "Narset and Hullbreacher replace all three of an opponent's Brainstorm draws"
+      ]
+    },
+    {
+      "published_at": "2019-05-03",
+      "hash": "916d07936227",
+      "scenario": [
+        "Narset limits only the opponents' draws"
+      ]
+    },
+    {
+      "published_at": "2019-05-03",
+      "hash": "92fff6160609",
+      "scenario": [
+        "Narset stops an opponent's Brainstorm after their draw step"
+      ]
+    },
+    {
+      "published_at": "2019-05-03",
+      "hash": "dcd1c13ddd4d",
+      "scenario": [
+        "Narset counts cards an opponent drew before she entered"
+      ]
     }
   ],
   "Necrotic Ooze": [
@@ -5060,6 +5127,56 @@
       "covered": "Effect::EndTurn"
     }
   ],
+  "Sylvan Library": [
+    {
+      "published_at": "2022-12-08",
+      "hash": "422b8d6e45fc",
+      "scenario": [
+        "Sylvan Library can put back a card Brainstorm drew in the upkeep"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "635906be34ca",
+      "scenario": [
+        "Sylvan Library under Notion Thief replaces both extra draws",
+        "Sylvan Library under Notion Thief puts back the one card drawn"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "4442f1b6bc47",
+      "untestable": "It needs a second triggered draw of the same player in their draw step, and no implemented card has one."
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "b90cb6063788",
+      "scenario": [
+        "two Sylvan Libraries resolve in sequence"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "02783041fd45",
+      "scenario": [
+        "Sylvan Library: one card back, one kept for 4 life"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "b3a9e62fa52c",
+      "scenario": [
+        "Sylvan Library: one card back, one kept for 4 life",
+        "Sylvan Library: both cards kept for 8 life",
+        "Sylvan Library can put back a card Brainstorm drew in the upkeep"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "b0b243948817",
+      "untestable": "The draw and the choice are instructions of one resolution, and no player is offered an action between them, so no scenario can show an action that isn't offered."
+    }
+  ],
   "Sylvan Scrying": [],
   "Tamiyo, Inquisitive Student // Tamiyo, Seasoned Scholar": [
     {
@@ -5376,6 +5493,90 @@
       "hash": "98d21bbc0042",
       "scenario": [
         "Tendrils of Agony countered under its storm trigger is still copied"
+      ]
+    }
+  ],
+  "Terminus": [
+    {
+      "published_at": "2017-03-14",
+      "hash": "9c799f704496",
+      "scenario": [
+        "Terminus puts every creature on the bottom of its owner's library"
+      ]
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "df24d4246499",
+      "untestable": "The miracle cost is chosen as the miracle trigger resolves, and no implemented card offers a second alternative cost at that moment, so there is no combination to try."
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "27c40184cdca",
+      "scenario": [
+        "Terminus put back by Brainstorm before the miracle trigger resolves"
+      ]
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "7b8cf42e9dd5",
+      "scenario": [
+        "Terminus drawn first and not revealed stays in hand"
+      ]
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "37b95988be33",
+      "scenario": [
+        "Trinisphere raises Terminus's miracle cost to three"
+      ]
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "54bd0da60257",
+      "untestable": "It is about showing a physical card before it is mixed into the hand. The engine keeps a hand as a set and has no mixing, so no scenario can show it."
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "39cb3f6b7c30",
+      "scenario": [
+        "Terminus put into the hand by Narset's minus two is not drawn"
+      ]
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "87aacfa3d6f5",
+      "scenario": [
+        "Terminus as the first card Brainstorm draws on the opponent's turn"
+      ]
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "3212458382c0",
+      "scenario": [
+        "Terminus drawn first and not revealed stays in hand"
+      ]
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "f8377a866a8e",
+      "scenario": [
+        "Terminus as the first card Brainstorm draws on the opponent's turn",
+        "Terminus as the second card Brainstorm draws is not offered"
+      ]
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "d3e2753bfa36",
+      "scenario": [
+        "Terminus as the first card Brainstorm draws on the opponent's turn",
+        "Terminus cast for its miracle cost as the first draw"
+      ]
+    },
+    {
+      "published_at": "2018-07-13",
+      "hash": "91e887e6ec15",
+      "scenario": [
+        "Terminus drawn first and not revealed stays in hand"
       ]
     }
   ],

@@ -166,6 +166,12 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
         Ok(())
     }
 
+    /// Marks the instruction just carried out as done though it moved nothing, for what the
+    /// player chose to do and an effect then replaced ([`beryl_card::Condition::Did`]).
+    pub(crate) fn count_as_done(&mut self) {
+        self.registers.outcome.did = true;
+    }
+
     /// Carries out the effect an [`Effect::If`], [`Effect::May`] or [`Effect::Unless`] came
     /// to, whose outcome is then its own; one that came to nothing did nothing.
     pub(crate) fn carry_out_or_nothing(&mut self, effect: Option<&'static Effect>) -> Flow {

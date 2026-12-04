@@ -1,0 +1,24 @@
+cards = [
+    "Green Sun's Zenith",
+    "Dryad Arbor",
+    "Mutavault",
+    "Blood Moon",
+    "Chord of Calling",
+    "Lord of Atlantis",
+]
+
+# A permanent that is a land and a creature, always or for a turn: Green Sun's Zenith, Dryad Arbor,
+# Mutavault and Blood Moon. Forests pay for the first, Mountains for Blood Moon.
+[present-cost]
+# Measured 1.381 (83,914,444 against 60,762,884 instructions): the extra steps are spread over the
+# decision listing (`engine::questions::decision`, `casting::legal::activation`) and the state
+# checks, which list and check Mutavault's activated ability and the animated land.
+ratio = 1.40
+swaps = [
+    [1, "Green Sun's Zenith", "Reprieve"],
+    [1, "Dryad Arbor", "Plains"],
+    [1, "Mutavault", "Island"],
+    [1, "Blood Moon", "Oust"],
+    [2, "Forest", "Island"],
+    [2, "Mountain", "Plains"],
+]

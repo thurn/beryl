@@ -1233,6 +1233,45 @@
     "oracle": "forge",
     "card": "Exploration",
     "scenario": "two Explorations play the lands Life from the Loam returned",
-    "gap": "Forge's harness has no answer for a count of targets (TargetCount) chosen for Life from the Loam, so the game ends before the lands are returned."
+    "gap": "Forge's harness has no answer for a count of targets (TargetCount) chosen for Life from the Loam, so the game ends before the lands are returned.",
+"card": "Sylvan Library",
+    "scenario": "two Sylvan Libraries resolve in sequence",
+    "gap": "XMage asks its player in which order to put two identical triggered abilities on the stack (chooseTriggeredAbility), where Beryl orders triggers that are the same without asking, and the exporter has no answer to the extra choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Terminus",
+    "scenario": "Terminus put back by Brainstorm before the miracle trigger resolves",
+    "gap": "XMage asks whether to reveal the miracle card when its trigger resolves, after Brainstorm's put-back has moved the card to the library, where Beryl asks as the card is drawn. The exporter has no answer scripted for that later yes or no."
+  },
+  {
+    "oracle": "forge",
+    "card": "Terminus",
+    "scenario": "Terminus put back by Brainstorm before the miracle trigger resolves",
+    "gap": "Forge does not ask Brainstorm's put-back at the point Beryl does, after the miracle reveal: its game ran to the end before the scripted put-back answer was asked."
+  },
+  {
+    "oracle": "forge",
+    "card": "Terminus",
+    "scenario": "Terminus as the first card Brainstorm draws on the opponent's turn",
+    "gap": "Forge does not ask Brainstorm's put-back at the point Beryl does, after the miracle reveal: its game ran to the end before the scripted put-back answer was asked."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sylvan Library",
+    "scenario": "Sylvan Library can put back a card Brainstorm drew in the upkeep",
+    "gap": "XMage asks for the order of two cards put on top of the library together, where Beryl puts the Library's two cards back one at a time and asks no order. The exporter has no answer to that choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sylvan Library",
+    "scenario": "Sylvan Library under Notion Thief replaces both extra draws",
+    "gap": "XMage asks the player to select the card drawn this turn even when only one was drawn, where Beryl chooses it without asking, and the exporter answers the next yes or no where XMage wants a card."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Sylvan Library",
+    "scenario": "Sylvan Library under Notion Thief puts back the one card drawn",
+    "gap": "XMage asks the player to select the card drawn this turn even when only one was drawn, where Beryl chooses it without asking, and the exporter answers the next yes or no where XMage wants a card."
   }
 ]
