@@ -98,6 +98,13 @@ impl Page {
         self.client.last_nav_input()
     }
 
+    /// The thing keyboard focus is on, if any (`Client::focus`), and whether its highlight
+    /// shows.
+    #[must_use]
+    pub fn focus(&self) -> (Option<crate::Focus>, bool) {
+        (self.client.focus(), self.client.focus_shown())
+    }
+
     /// The focus targets of the frame drawn now (`Client::focus_targets`).
     pub fn focus_targets(&mut self) -> Vec<kit_scene::targets::Target> {
         self.render();

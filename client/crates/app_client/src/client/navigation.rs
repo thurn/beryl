@@ -97,6 +97,9 @@ pub(super) struct Navigation {
     listed: Option<Scope>,
     /// The last navigation or controller event the client was handed (`nav_input`).
     pub(super) carried: Option<kit_ui::input::Input>,
+    /// The right stick's travel toward the next group of a line of cards, in groups
+    /// (`Client::scroll_stick`).
+    pub(super) stick: f32,
 }
 
 impl Navigation {
@@ -414,6 +417,7 @@ impl Client {
             self.wake = Wake::Now;
         }
         self.follow_focus();
+        self.reveal_focus();
     }
 }
 

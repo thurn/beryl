@@ -42,7 +42,7 @@ const LANDS: [&str; 6] = [
 ];
 
 /// The viewer paying a mana cost, with twelve lands it may tap, each marked eligible.
-fn paying_with_lands() -> GameUpdate {
+pub(super) fn paying_with_lands() -> GameUpdate {
     let mut builder = ViewBuilder::new();
     for _ in 0..5 {
         builder.card(ZoneName::Library, Side::You, "Island");
@@ -85,7 +85,7 @@ fn paying_with_lands() -> GameUpdate {
     update
 }
 
-fn client(update: GameUpdate) -> Client {
+pub(super) fn client(update: GameUpdate) -> Client {
     let message = fixture_message(&[FixtureMessage::game_update(&update)], TokenMakers::NONE);
     let records = Recording(vec![message])
         .card_records()
