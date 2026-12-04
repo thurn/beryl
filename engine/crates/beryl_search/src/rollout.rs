@@ -316,11 +316,14 @@ impl RolloutPolicy {
             return self.worst(t, obs, d, expert);
         }
         let p = self.view(t, obs, d.player, expert);
-        // A spell offered both paid and free is cast free.
-        if t.can(beryl_engine::table::Capability::AlternativeCostRule)
-            && matches!(d.kind, DecisionKind::Priority | DecisionKind::CastOffer)
+        // A spell offered both paid and free is cast free, and a priority cast or activation
+        // whose least Phyrexian life payment leaves life at five or less is not taken.
+        if t.can_either(
+            beryl_engine::table::Capability::AlternativeCostRule,
+            beryl_engine::table::Capability::Phyrexian,
+        ) && matches!(d.kind, DecisionKind::Priority | DecisionKind::CastOffer)
         {
-            return pick.choose(d, |c| free_way_first(&p, d, c));
+            return pick.choose(d, |c| priority_with_special_costs(&p, d, c));
         }
         match d.kind {
             DecisionKind::Priority => pick.choose(d, |c| c.option().map(|o| p.action(o))),
@@ -463,11 +466,17 @@ impl RolloutPolicy {
                     _ => None,
                 })
             }
-            // Life pays for a Phyrexian symbol only where mana cannot: the answers are the
-            // numbers of symbols paid with life after which the rest is payable, from none up,
-            // so the first pays the least life.
+            // Life pays for a Phyrexian symbol only where mana cannot and life stays above
+            // five; fall back to the first option when none does because the cast has begun.
             DecisionKind::Mode if d.prompt.purpose == Purpose::PhyrexianCost => {
-                pick.fixed(d, Choice(0))
+                use beryl_engine::Number as _;
+                let life = obs.player(p.me).life().to_i64();
+                pick.choose_fixed(d, |c| match c.option() {
+                    Some(Opt::Number(n)) if n == 0 || life - 2 * i64::from(n) > 5 => {
+                        Some(-i32::from(n))
+                    }
+                    _ => None,
+                })
             }
             DecisionKind::Mode => pick.choose(d, |_| Some(0)),
             // The most X, but for a spell that reads the colors of mana spent to cast it: as
@@ -488,16 +497,20 @@ impl RolloutPolicy {
     }
 }
 
-/// The score of candidate `c` of a priority or a resolution's offer to cast, in a game where a
-/// rule change can let a spell be cast without paying its mana cost
-/// ([`Castings::FREE`](beryl_engine::card::Castings::FREE)): none for a cast that pays its mana
-/// cost where `d` offers the same cast free, so that the policy never pays for what it could
-/// have for free. Out of line: only a game with such a rule comes here.
+/// Scores a priority or cast-offer candidate in a game with an alternative-cost rule or
+/// Phyrexian mana: skips paid casts offered free, and skips priority casts or activations
+/// whose least Phyrexian life payment leaves life at five or less. Out of line.
 #[cold]
 #[inline(never)]
-fn free_way_first<L: Layout>(p: &Policy<'_, L>, d: &Decision<L>, c: Candidate<L>) -> Option<i32> {
+fn priority_with_special_costs<L: Layout>(
+    p: &Policy<'_, L>,
+    d: &Decision<L>,
+    c: Candidate<L>,
+) -> Option<i32> {
     let o = c.option()?;
-    if let Opt::Cast { slot, face, costs } = o
+    if p.t
+        .can(beryl_engine::table::Capability::AlternativeCostRule)
+        && let Opt::Cast { slot, face, costs } = o
         && !costs.is_free()
         && let Candidates::Options(options) = &d.candidates
     {
@@ -509,6 +522,12 @@ fn free_way_first<L: Layout>(p: &Policy<'_, L>, d: &Decision<L>, c: Candidate<L>
         if options.iter().any(|&other| other == free) {
             return None;
         }
+    }
+    if d.kind == DecisionKind::Priority
+        && p.t.can(beryl_engine::table::Capability::Phyrexian)
+        && p.phyrexian_too_costly(o)
+    {
+        return None;
     }
     match (d.kind, o) {
         (DecisionKind::CastOffer, Opt::Cast { slot, face, costs }) => {

@@ -119,6 +119,19 @@ impl<L: Layout> Policy<'_, L> {
         kept.count() <= 5 || (2..=5).contains(&lands)
     }
 
+    /// Whether `o` is a cast or activation whose least Phyrexian life payment would leave
+    /// this seat at five life or less.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn phyrexian_too_costly(&self, o: Opt<L>) -> bool {
+        use beryl_engine::Number as _;
+        if !matches!(o, Opt::Cast { .. } | Opt::Activate { .. }) {
+            return false;
+        }
+        let least = beryl_engine::phyrexian_least_life(self.obs.shown(), self.t, self.me, o);
+        least > 0 && self.obs.player(self.me).life().to_i64() - i64::from(least) <= 5
+    }
+
     /// The score of a priority action or a cast offer; 0 is passing.
     pub(crate) fn action(&self, o: Opt<L>) -> i32 {
         if self.rules.hold && self.held(o) {

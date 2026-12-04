@@ -172,3 +172,215 @@ fn the_rollout_policy_casts_free_where_it_may() {
         );
     }
 }
+
+/// `{B/P}` sorcery: "Draw a card."
+static DRAW_ONE: beryl_engine::card::Effect = beryl_engine::card::Effect::Draw {
+    player: beryl_engine::card::Players::You,
+    count: beryl_engine::card::Amount::Fixed(1),
+};
+
+static PHYREXIAN_DRAW: beryl_engine::card::CardDef = beryl_engine::card::CardDef {
+    name: "Test Phyrexian Draw",
+    shape: beryl_engine::card::CardShape::Single,
+    tokens: &[],
+    faces: &[beryl_engine::card::Face::EMPTY
+        .cost(beryl_engine::card::mana("{B/P}"))
+        .types(beryl_engine::card::Types::SORCERY)
+        .abilities(&[beryl_engine::card::Ability::spell().effect(&DRAW_ONE)])],
+};
+
+/// Artifact with `{B/P}: Draw a card.`
+static PHYREXIAN_ARTIFACT: beryl_engine::card::CardDef = beryl_engine::card::CardDef {
+    name: "Test Phyrexian Artifact",
+    shape: beryl_engine::card::CardShape::Single,
+    tokens: &[],
+    faces: &[beryl_engine::card::Face::EMPTY
+        .types(beryl_engine::card::Types::ARTIFACT)
+        .abilities(&[
+            beryl_engine::card::Ability::activated(beryl_engine::card::Cost::mana(
+                beryl_engine::card::mana("{B/P}"),
+            ))
+            .effect(&DRAW_ONE),
+        ])],
+};
+
+fn phyrexian_setup(
+    life: i16,
+    swamps: usize,
+    hand_card: Option<&'static str>,
+    bf_card: Option<&'static str>,
+) -> (GameTable, State) {
+    use beryl_engine::{CardTable, Seat, TurnStep, Zone};
+    use std::sync::LazyLock;
+    static TEST_CARDS: &[&beryl_engine::card::CardDef] = &[&PHYREXIAN_DRAW, &PHYREXIAN_ARTIFACT];
+    static WITH_PHYREXIAN: LazyLock<CardTable> =
+        LazyLock::new(|| CardTable::overriding(&CARDS, TEST_CARDS));
+    let deck = &[
+        (2, PHYREXIAN_DRAW.name),
+        (2, PHYREXIAN_ARTIFACT.name),
+        (6, names::SWAMP),
+        (10, names::PLAINS),
+    ][..];
+    let t = GameTable::new(Format::CONSTRUCTED, &WITH_PHYREXIAN, [deck, deck]).unwrap();
+    let mut s: State = State::new(&t, 0, Profile::SMART).unwrap();
+    s.board().begin_at(3, Seat::P0, TurnStep::PrecombatMain);
+    s.board().set_life(Seat::P0, life);
+    let (mut placed_swamps, mut placed_hand, mut placed_bf) = (0, false, false);
+    for slot in s.library(Seat::P0).to_vec() {
+        let name = s.definition_name(&t, slot);
+        let zone = if name == names::SWAMP && placed_swamps < swamps {
+            placed_swamps += 1;
+            Zone::Battlefield
+        } else if Some(name) == hand_card && !placed_hand {
+            placed_hand = true;
+            Zone::Hand
+        } else if Some(name) == bf_card && !placed_bf {
+            placed_bf = true;
+            Zone::Battlefield
+        } else {
+            continue;
+        };
+        s.board().place(slot, zone).unwrap();
+    }
+    (t, s)
+}
+
+/// At 2 life (or 7 life, where paying 2 leaves 5) with no mana source, the rollout policy
+/// does not cast a Phyrexian spell, even under a hot softmax.
+#[test]
+fn rollout_policy_holds_phyrexian_cast_at_low_life() {
+    for life in [2, 7] {
+        let (t, mut s) = phyrexian_setup(life, 0, Some(PHYREXIAN_DRAW.name), None);
+        let mut x = Scratch::new();
+        let Step::Decide(d) = next(&mut s, &t, &mut x, &mut Replay) else {
+            panic!("the game ended");
+        };
+        let is_cast = |c: Choice| matches!(d.candidates.option(c), Some(Opt::Cast { .. }));
+        assert!(
+            (0..d.len()).any(|i| is_cast(Choice(i as u16))),
+            "life {life}: cast should be legal"
+        );
+        let policy = RolloutPolicy::new(&t);
+        let obs = observe(&s, &t, &mut x, d.decider);
+        assert_eq!(
+            d.candidates.option(policy.choose(&t, obs, &d)),
+            Some(Opt::Pass),
+            "life {life}: should pass instead of paying life down to five or less"
+        );
+        let mut rng = SplitMix64::new(7);
+        let mut soft = Softmax {
+            rng: &mut rng,
+            temperature: 1e6,
+        };
+        for _ in 0..32 {
+            let obs = observe(&s, &t, &mut x, d.decider);
+            assert!(!is_cast(policy.choose_soft(&t, obs, &d, &mut soft)));
+        }
+    }
+}
+
+/// At 20 life with no mana source, the rollout policy casts the Phyrexian spell and pays 2 life.
+#[test]
+fn rollout_policy_casts_phyrexian_and_pays_life_at_twenty() {
+    use beryl_engine::{Number as _, Seat};
+    let (t, mut s) = phyrexian_setup(20, 0, Some(PHYREXIAN_DRAW.name), None);
+    let policy = RolloutPolicy::new(&t);
+    let mut x = Scratch::new();
+    let Step::Decide(d) = next(&mut s, &t, &mut x, &mut Replay) else {
+        panic!("the game ended");
+    };
+    let obs = observe(&s, &t, &mut x, d.decider);
+    let c = policy.choose(&t, obs, &d);
+    assert!(matches!(d.candidates.option(c), Some(Opt::Cast { .. })));
+    apply(&mut s, &t, &mut x, &mut Replay, c);
+    // Advance through any casting sub-decisions until the spell is on the stack or resolved.
+    while let Step::Decide(d) = next(&mut s, &t, &mut x, &mut Replay) {
+        if d.kind == beryl_engine::DecisionKind::Priority {
+            break;
+        }
+        let obs = observe(&s, &t, &mut x, d.decider);
+        let c = policy.choose(&t, obs, &d);
+        apply(&mut s, &t, &mut x, &mut Replay, c);
+    }
+    assert_eq!(s.player(Seat::P0).life().to_i64(), 18);
+}
+
+/// With the mana available, the rollout policy casts the Phyrexian spell and pays no life,
+/// even at 2 life.
+#[test]
+fn rollout_policy_pays_mana_for_phyrexian_when_available() {
+    use beryl_engine::{Number as _, Seat};
+    for life in [20, 2] {
+        let (t, mut s) = phyrexian_setup(life, 1, Some(PHYREXIAN_DRAW.name), None);
+        let policy = RolloutPolicy::new(&t);
+        let mut x = Scratch::new();
+        let Step::Decide(d) = next(&mut s, &t, &mut x, &mut Replay) else {
+            panic!("the game ended");
+        };
+        let obs = observe(&s, &t, &mut x, d.decider);
+        let c = policy.choose(&t, obs, &d);
+        assert!(
+            matches!(d.candidates.option(c), Some(Opt::Cast { .. })),
+            "life {life}: should cast with mana"
+        );
+        apply(&mut s, &t, &mut x, &mut Replay, c);
+        while let Step::Decide(d) = next(&mut s, &t, &mut x, &mut Replay) {
+            if d.kind == beryl_engine::DecisionKind::Priority {
+                break;
+            }
+            let obs = observe(&s, &t, &mut x, d.decider);
+            let c = policy.choose(&t, obs, &d);
+            apply(&mut s, &t, &mut x, &mut Replay, c);
+        }
+        assert_eq!(
+            s.player(Seat::P0).life().to_i64(),
+            i64::from(life),
+            "life {life}: should pay no life when mana is available"
+        );
+    }
+}
+
+/// At 2 life with no mana source, the rollout policy does not activate a Phyrexian ability;
+/// at 20 life it activates and pays 2 life.
+#[test]
+fn rollout_policy_holds_phyrexian_activation_at_low_life() {
+    use beryl_engine::{Number as _, Seat};
+    let (t, mut s) = phyrexian_setup(2, 0, None, Some(PHYREXIAN_ARTIFACT.name));
+    let policy = RolloutPolicy::new(&t);
+    let mut x = Scratch::new();
+    let Step::Decide(d) = next(&mut s, &t, &mut x, &mut Replay) else {
+        panic!("the game ended");
+    };
+    assert!(
+        (0..d.len()).any(|i| matches!(
+            d.candidates.option(Choice(i as u16)),
+            Some(Opt::Activate { .. })
+        )),
+        "activation should be legal at 2 life"
+    );
+    let obs = observe(&s, &t, &mut x, d.decider);
+    assert_eq!(
+        d.candidates.option(policy.choose(&t, obs, &d)),
+        Some(Opt::Pass)
+    );
+
+    let (t, mut s) = phyrexian_setup(20, 0, None, Some(PHYREXIAN_ARTIFACT.name));
+    let policy = RolloutPolicy::new(&t);
+    let mut x = Scratch::new();
+    let Step::Decide(d) = next(&mut s, &t, &mut x, &mut Replay) else {
+        panic!("the game ended");
+    };
+    let obs = observe(&s, &t, &mut x, d.decider);
+    let c = policy.choose(&t, obs, &d);
+    assert!(matches!(d.candidates.option(c), Some(Opt::Activate { .. })));
+    apply(&mut s, &t, &mut x, &mut Replay, c);
+    while let Step::Decide(d) = next(&mut s, &t, &mut x, &mut Replay) {
+        if d.kind == beryl_engine::DecisionKind::Priority {
+            break;
+        }
+        let obs = observe(&s, &t, &mut x, d.decider);
+        let c = policy.choose(&t, obs, &d);
+        apply(&mut s, &t, &mut x, &mut Replay, c);
+    }
+    assert_eq!(s.player(Seat::P0).life().to_i64(), 18);
+}

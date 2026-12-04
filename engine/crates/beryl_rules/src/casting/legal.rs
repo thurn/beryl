@@ -243,10 +243,6 @@ fn pays_without_itself<L: Layout>(
 #[cold]
 #[inline(never)]
 #[allow(clippy::too_many_arguments)]
-#[allow(
-    clippy::disallowed_methods,
-    reason = "reads the face being cast, as `refused` does (see CR 709.3b)"
-)]
 fn phyrexian_pays<L: Layout, const TARGETS: bool>(
     s: &State<L>,
     t: &GameTable,
@@ -257,14 +253,40 @@ fn phyrexian_pays<L: Layout, const TARGETS: bool>(
     increase: u8,
     free: bool,
 ) -> bool {
+    phyrexian_cast_symbols(s, t, now, slot, face_index, costs, increase, free, 1).is_some()
+}
+
+/// The least number of Phyrexian symbols (at least `start`) `now.player` must pay with 2 life
+/// each to cast `slot`'s `face_index` with `costs`, X at its least and `increase` more generic
+/// mana, or `None` if no such life payment makes it payable (see CR 107.4f).
+#[cold]
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads the face being cast, as `refused` does (see CR 709.3b)"
+)]
+fn phyrexian_cast_symbols<L: Layout, const TARGETS: bool>(
+    s: &State<L>,
+    t: &GameTable,
+    now: &Situation<L, TARGETS>,
+    slot: L::Slot,
+    face_index: FaceIx,
+    costs: Castings,
+    increase: u8,
+    free: bool,
+    start: u8,
+) -> Option<u8> {
     let player = now.player;
     let face = s.copiable(slot).turned(t, face_index).face(t);
-    let Some(funds) = now.funds(s, t) else {
-        return false;
-    };
     let x = x_range_start(face, costs, free).unwrap_or(0);
     let base = base_spell_cost(face, costs, x, increase.into(), free);
-    (1..=mana::life_symbols(s, t, player, base.phyrexian())).any(|life| {
+    let max = base.phyrexian();
+    if max == 0 {
+        return (start == 0).then_some(0);
+    }
+    let funds = now.funds(s, t)?;
+    (start..=mana::life_symbols(s, t, player, max)).find(|&life| {
         let paid = now.apply_spell_cost(s, t, slot, face, base.paying_life(life));
         paid.and_then(super::costs::fit_cost::<L>)
             .is_ok_and(|cost| {
@@ -587,6 +609,62 @@ pub fn miracle_payable<L: Layout>(
     };
     let found = cast_options::<L, false, false>(s, t, &now, Bitboard::single(slot), from, &mut out);
     found.is_err() || now.complete().is_err() || !out.is_empty()
+}
+
+/// The least life `player` must pay for Phyrexian mana symbols to take `option` (a cast or an
+/// activation) with the mana they have now (see CR 107.4f). Reads only `player`'s own mana,
+/// life and the card's cost, which `player` may see.
+#[cold]
+#[inline(never)]
+pub fn phyrexian_least_life<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    option: Opt<L>,
+) -> u8 {
+    if !t.can(Capability::Phyrexian) {
+        return 0;
+    }
+    match option {
+        Opt::Cast { slot, face, costs } => {
+            let mut ways = Ways::of(s, t, player, slot, From::Priority);
+            if ways.on_adventure && face == FaceIx::BACK {
+                ways = ways.back(s, player, slot);
+            }
+            let free = costs.is_free() || ways.free;
+            let now = Situation::<L, false>::of(player);
+            phyrexian_cast_symbols(s, t, &now, slot, face, costs, ways.increase, free, 0)
+                .map_or(0, |symbols| 2 * symbols)
+        }
+        Opt::Activate { slot, ability } => {
+            activation::phyrexian_activation_life(s, t, player, slot, ability)
+        }
+        Opt::Pass
+        | Opt::PlayLand(_)
+        | Opt::Play
+        | Opt::Draw
+        | Opt::Keep
+        | Opt::Mulligan
+        | Opt::Trigger(_)
+        | Opt::Yes
+        | Opt::No
+        | Opt::Done
+        | Opt::Attack { .. }
+        | Opt::AttackAll(_)
+        | Opt::Defender(_)
+        | Opt::Block(_)
+        | Opt::Lethal(_)
+        | Opt::Mana { .. }
+        | Opt::Pool(_)
+        | Opt::Number(_)
+        | Opt::Plan(_)
+        | Opt::Player(_)
+        | Opt::Ability(_)
+        | Opt::Object(_)
+        | Opt::TurnFaceUp(_)
+        | Opt::Companion
+        | Opt::FreeMulligan => 0,
+    }
 }
 
 /// Appends the priority actions casting and activation add: spells and abilities.

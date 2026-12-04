@@ -238,9 +238,23 @@ fn phyrexian_payable<L: Layout>(
     slot: L::Slot,
     a: &Ability,
 ) -> bool {
+    phyrexian_symbols(s, t, player, slot, a).is_some()
+}
+
+/// The least number of Phyrexian symbols (at least 1) `player` must pay with 2 life each to
+/// pay the mana cost of `a` on `slot`, or `None` if no such life payment makes it payable.
+#[cold]
+#[inline(never)]
+fn phyrexian_symbols<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    a: &Ability,
+) -> Option<u8> {
     let cost = a.cost().mana.with_x(0);
     let spent = spent_by_cost(slot, a);
-    (1..=mana::life_symbols(s, t, player, cost.phyrexian())).any(|life| {
+    (1..=mana::life_symbols(s, t, player, cost.phyrexian())).find(|&life| {
         mana::payable(
             s,
             t,
@@ -251,6 +265,35 @@ fn phyrexian_payable<L: Layout>(
         )
         .unwrap_or(false)
     })
+}
+
+/// The least life `player` must pay for Phyrexian symbols in the cost of activating `ability`
+/// on `slot` with the mana they have now (see CR 107.4f).
+#[cold]
+#[inline(never)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads an activated ability by its place on the face `activated` names"
+)]
+pub(super) fn phyrexian_activation_life<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    ability: ObjectAbility,
+) -> u8 {
+    let Some((source, index)) = activated(s, t, slot, ability) else {
+        return 0;
+    };
+    let a = source.face(t).ability(index);
+    if a.cost().mana.phyrexian() == 0 {
+        return 0;
+    }
+    let now = Situation::<L, false>::of(player);
+    if activation_mana_payable(s, t, &now, slot, ability, a) {
+        return 0;
+    }
+    phyrexian_symbols(s, t, player, slot, a).map_or(0, |symbols| 2 * symbols)
 }
 
 /// Whether activating `ability` of the object in `slot` now would do nothing, as its effect
