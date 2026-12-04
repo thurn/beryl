@@ -54,6 +54,7 @@ pub(crate) use entering::{
     pay_life_to_enter,
 };
 use entering::{entering, entering_copy, entering_destinations, entering_values, selected_copy};
+pub use paid_entry::entering_cost;
 pub(crate) use paid_entry::{
     cost_to_enter, enough as enough_to_enter, pay as pay_to_enter, payable_with, paying_to_enter,
     pick as pick_to_enter, whether as whether_to_enter,

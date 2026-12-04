@@ -95,6 +95,8 @@ prompt-discard-up-to =
 
 # Arena: 3sEoP_s4DQE 39:01.5 ("Discard a card.", "Discard two cards."). Composed:
 # `.instead`, which folds Arena's two screens into one (UrGalw_f35w 21:13.5).
+# Arena: bJQDi6NIrZA 23:29.0, 57:20.5 ("(Mox Diamond) Discard a land card?", over Decline and
+# Submit 0): `.whether`, the question a card asks as it enters; `.whether-unnamed` is composed.
 prompt-discard =
     .title =
         { $most ->
@@ -102,6 +104,8 @@ prompt-discard =
            *[other] Discard { prompt-number-word } cards.
         }
     .instead = Discard a basic land card or { prompt-number-word } cards.
+    .whether = ({ $source }) Discard { $what }?
+    .whether-unnamed = Discard a card?
 
 # Composed: no cleanup discard is recorded. Arena uses figures for calculated counts
 # (WCknTZNbraE 24:09.0 "Discard 2 cards.", sMpAJ0HKDdg 36:38.5 "Discard 3 cards."). One card is

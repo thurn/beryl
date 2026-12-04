@@ -405,6 +405,19 @@ fn decision_what<L: Layout>(
             )
         });
     }
+    // The cost a permanent spell asks as it enters, such as "discard a land card", names its
+    // cards by the filter of the cost.
+    if d.prompt.purpose == Purpose::Discard
+        && let Some(e) = resolving
+        && let Some(spell) = e.spell()
+        && let Some((CostAction::Discard, chosen)) =
+            beryl_engine::entering_cost(obs.shown(), t, spell.slot)
+    {
+        return Some(render_card_filter(
+            chosen.filter,
+            &obs.shown().entry_words(e),
+        ));
+    }
     d.filter.zip(resolving).and_then(|(ix, e)| {
         let filter = e.ability_in(t)?.filter_at(ix)?;
         let words = obs.shown().entry_words(e);

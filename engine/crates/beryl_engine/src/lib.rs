@@ -21,6 +21,7 @@ pub use beryl_kernel::{
 // The rules' modules, among them `layout` and `profile`: the kernel's layouts and restriction
 // profiles, with the rules' stops beside the profiles. A card file with a Rust body takes the
 // rules library, `CustomBody` and `custom_body` from `beryl_rules` itself.
+pub use beryl_rules::replacement::entering_cost;
 pub use beryl_rules::replacement::event;
 pub use beryl_rules::{card, coverage, layout, profile};
 

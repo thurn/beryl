@@ -31,5 +31,19 @@ pub mod scenarios {
                 ME.has(Zone::Graveyard, Card::Forest, 1),
                 ME.controls(Card::Island, 1),
             ]),
+        // With two lands to choose from, the caster picks which one is sacrificed as the cost.
+        Scenario::new("the caster picks the land to sacrifice")
+            .battlefield(P0, &[Card::Forest, Card::Forest])
+            .hand(P0, &[Card::CropRotation])
+            .library(P0, &[Card::Island])
+            .actions(&[
+                ME.casts(Card::CropRotation),
+                ME.picks(Card::Forest),
+                Resolve,
+                ME.picks_up_to(Card::Island),
+                ME.has(Zone::Graveyard, Card::Forest, 1),
+                ME.controls(Card::Forest, 1),
+                ME.controls(Card::Island, 1),
+            ]),
     ];
 }

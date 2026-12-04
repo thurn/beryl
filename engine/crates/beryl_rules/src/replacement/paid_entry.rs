@@ -69,6 +69,18 @@ pub(crate) fn cost_to_enter<L: Layout>(
     Ok(paid.then_some((cost, may)))
 }
 
+/// The objects the cost to enter of the permanent spell in `slot` takes, for naming them in
+/// the question that asks it ("Discard a land card?"). `None` when it has no such cost.
+#[must_use]
+pub fn entering_cost<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+) -> Option<(CostAction, &'static Chosen)> {
+    let (cost, _) = cost_to_enter(s, t, slot, Entry::default(), None).ok()??;
+    cost.paid_to_enter()
+}
+
 /// The action and the objects of `cost`, which the card table accepted as one paid as a
 /// permanent enters, and how many objects pay it.
 fn parts_of(cost: &CostPart) -> (CostAction, &Chosen, u8) {

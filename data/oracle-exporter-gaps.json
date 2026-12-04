@@ -1004,6 +1004,12 @@
   {
     "oracle": "xmage",
     "card": "Crop Rotation",
+    "scenario": "the caster picks the land to sacrifice",
+    "gap": "XMage asks which land to sacrifice for the additional cost as a target (\"TargetSacrifice: Select a land\") when the player controls several lands, and the exporter emits no target for a sacrifice cost."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Crop Rotation",
     "scenario": "generated 1: cast from hand",
     "gap": "XMage asks which land to sacrifice for the additional cost as a target (\"TargetSacrifice: Select a land\") when the player controls several lands, and the exporter emits no target for a sacrifice cost."
   },

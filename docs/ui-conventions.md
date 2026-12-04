@@ -169,6 +169,15 @@ restore the old behavior.
   says "Target a player." with Decline and Submit 0. The top copy fades as it
   resolves, exposing the next one (3SEgIYXJgdQ 44:51.5, G-0349Izc0U 10:59.5,
   tovCPHl-gOM 15:54.0).
+- **A cost to enter.** A permanent spell that enters only if its controller pays
+  asks as it resolves: "(Mox Diamond) Discard a land card?" over the hand, with
+  Decline and Submit 0, the lands outlined. Declining, or having no land to
+  discard, puts the card into the graveyard without it entering. Mox Diamond is
+  held at the right, then the heading "(Mox Diamond) Discard a land card?" shows
+  with Decline over Submit 0 and the hand's lands outlined; a picked land turns
+  the button to Submit 1. The Mox then enters, and the land goes to the
+  graveyard. The declined case was not filmed (bJQDi6NIrZA 23:29.0, bJQDi6NIrZA
+  57:20.5).
 - **A countered spell.** It leaves before the spell that countered it (by-kxyq).
   The countered spell crumbles in place under the counterspell, which stays
   until the debris is gone and then fades, 0.5 to 0.9 s later (I3Te0m1bBFw
@@ -352,13 +361,16 @@ restore the old behavior.
   the Vehicle attacks (UrGalw_f35w 57:13.5, UrGalw_f35w 57:14.5, 5UHzpVvUkfI
   17:53.0).
 - **Additional costs.** A chooser that lowers the mana to pay (Delve) opens
-  before mana taps; a sacrifice cost is chosen after the lands tap (by-jqd).
-  Treasure Cruise's Delve chooser opens before any land taps; Natural Order's
-  lands send their mana, then "Sacrifice a green creature." opens. Uro sends
-  mana before the five-card escape chooser; Psychic Frog puts its ability on the
-  stack before its three-card graveyard chooser (5UHzpVvUkfI 47:31.0,
-  RwKoGGUmw2k 39:26.0, RwKoGGUmw2k 1:07:02.25, T83EnnSBzLA 8:57.7, 9-iWvWANENU
-  34:25.7).
+  before mana taps, over every card of the graveyard, titled "Delve" with "Each
+  card you exile from your graveyard pays for {1}" under it, and with "Submit"
+  and "Cancel"; a sacrifice cost is chosen after the lands tap, as "Sacrifice a
+  land." over Cancel and Submit 0 (Crop Rotation) (by-jqd). Treasure Cruise's
+  Delve chooser opens before any land taps; Natural Order's lands send their
+  mana, then "Sacrifice a green creature." opens. Uro sends mana before the
+  five-card escape chooser; Psychic Frog puts its ability on the stack before
+  its three-card graveyard chooser (5UHzpVvUkfI 47:31.0, RwKoGGUmw2k 39:26.0,
+  RwKoGGUmw2k 1:07:02.25, T83EnnSBzLA 8:57.7, 9-iWvWANENU 34:25.7, s8bAMcK1U9c
+  7:32.0).
 - **An ability word's progress.** Inspecting a permanent shows its ability word,
   when it has one, with the current count and the threshold. A count of distinct
   card types also lists the types, using the graveyard the ability refers to.

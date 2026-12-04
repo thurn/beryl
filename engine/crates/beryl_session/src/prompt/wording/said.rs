@@ -242,6 +242,13 @@ impl Holes<'_> {
             Purpose::Discard if count != 0 => {
                 Said::picks(Msg::prompt_discard_up_to_title(most)).declining()
             }
+            // A cost a permanent pays as it enters, asked first (`Part::Whether`) and folded into
+            // the pick: "(Mox Diamond) Discard a land card?" over Decline and Submit 0.
+            Purpose::Discard if part == Part::Whether => Said::picks(match (self.source, what) {
+                (Some(source), Some(what)) => Msg::prompt_discard_whether(source, what),
+                _ => Msg::prompt_discard_whether_unnamed(),
+            })
+            .declining(),
             Purpose::Discard => Said::picks(if part == Part::Instead {
                 Msg::prompt_discard_instead(most)
             } else {

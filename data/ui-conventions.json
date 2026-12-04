@@ -461,6 +461,24 @@
     },
     {
       "kind": "settled",
+      "name": "A cost to enter",
+      "rule": "A permanent spell that enters only if its controller pays asks as it resolves: \"(Mox Diamond) Discard a land card?\" over the hand, with Decline and Submit 0, the lands outlined. Declining, or having no land to discard, puts the card into the graveyard without it entering.",
+      "arena": {
+        "does": "Mox Diamond is held at the right, then the heading \"(Mox Diamond) Discard a land card?\" shows with Decline over Submit 0 and the hand's lands outlined; a picked land turns the button to Submit 1. The Mox then enters, and the land goes to the graveyard. The declined case was not filmed.",
+        "evidence": [
+          {
+            "recording": "bJQDi6NIrZA",
+            "time": "23:29.0"
+          },
+          {
+            "recording": "bJQDi6NIrZA",
+            "time": "57:20.5"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "settled",
       "name": "A countered spell",
       "rule": "It leaves before the spell that countered it.",
       "reports": [
@@ -873,7 +891,7 @@
     {
       "kind": "settled",
       "name": "Additional costs",
-      "rule": "A chooser that lowers the mana to pay (Delve) opens before mana taps; a sacrifice cost is chosen after the lands tap.",
+      "rule": "A chooser that lowers the mana to pay (Delve) opens before mana taps, over every card of the graveyard, titled \"Delve\" with \"Each card you exile from your graveyard pays for {1}\" under it, and with \"Submit\" and \"Cancel\"; a sacrifice cost is chosen after the lands tap, as \"Sacrifice a land.\" over Cancel and Submit 0 (Crop Rotation).",
       "reports": [
         "by-jqd"
       ],
@@ -899,6 +917,10 @@
           {
             "recording": "9-iWvWANENU",
             "time": "34:25.7"
+          },
+          {
+            "recording": "s8bAMcK1U9c",
+            "time": "7:32.0"
           }
         ]
       }

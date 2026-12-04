@@ -1,5 +1,10 @@
 {
   "entries": {
+    "A cost to enter": {
+      "recording": "mox-diamond/discarding-a-land-puts-mox-diamond-onto-the-battlefield-0",
+      "at": "prompt:1",
+      "shows": "text \"(Mox Diamond) Discard a land card?\""
+    },
     "A private look that may reveal a card": {
       "recording": "narset-parter-of-veils/narsets-minus-two-takes-a-noncreature-nonland-card-0",
       "at": "prompt:1",

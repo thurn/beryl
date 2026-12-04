@@ -563,6 +563,8 @@ crackling-triton/generated-9-activate-ability-0-on-the-battlefield-with-filter-p
 crew
 crop-rotation/sacrificing-a-land-fetches-a-land-onto-the-battlefield
 crop-rotation/sacrificing-a-land-fetches-a-land-onto-the-battlefield-0
+crop-rotation/the-caster-picks-the-land-to-sacrifice
+crop-rotation/the-caster-picks-the-land-to-sacrifice-0
 crowded
 crowded-max
 crypt-feaster/seven-cards-in-the-graveyard-make-the-attacking-feaster-54
