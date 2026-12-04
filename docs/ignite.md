@@ -6047,6 +6047,12 @@ families after it lands. Until 2026-12-04 such a ticket required them too, so
 cygnus, the Linux machine, sat idle for hours while three tickets pinned to it
 waited: each named the frame calibration or the desktop app's launcher, inputs
 of families that run only on macOS and Windows, and no machine could take them.
+A pinned ticket other than a regression also drops any family its machine does
+not report, because no other machine may take it. Until 2026-12-04 it did not,
+and TZ4VD, which adds multivac's calibration to the count gate, waited 196
+hours: it names `count-gate.toml`, an input of the `counts` family, which a
+machine reports only once it is calibrated. A regression ticket keeps every
+family it requires, because its fix must pass the checks that failed.
 
 For each required family, the machine must support one of its declared platforms
 and include the family in its latest reported list. An empty list means every

@@ -134,6 +134,30 @@ fn a_ticket_pinned_to_a_machine_needs_only_the_families_its_system_runs() {
     }
 }
 
+/// Multivac never took the ticket that adds its count-gate calibration: the ticket is pinned to
+/// multivac and names an input of the `counts` family, which a machine reports only once it is
+/// calibrated, so the one machine that could take it lacked a family it required.
+#[test]
+fn a_ticket_pinned_to_a_machine_needs_only_the_families_that_machine_reports() {
+    for (labels, taken) in [(&[][..], false), (&["machine:m-mac"][..], true)] {
+        let mut conn = open();
+        declare(&conn, "\"any\"");
+        register(&mut conn, "m-mac", "macos", &["probe"]);
+        let ticket = file(&mut conn, &[("calibrate this machine", labels, &[])]).remove(0);
+        conn.execute(
+            "UPDATE tickets SET acceptance = 'Exercise `engine/src/new.rs`.' WHERE id = ?1",
+            [ticket.as_str()],
+        )
+        .unwrap();
+        let reply = ask(&mut conn, &free("m-mac", &["local_a"]), at(1.0));
+        if taken {
+            assert_eq!(reply["ticket"], ticket.as_str(), "{reply}");
+        } else {
+            assert_eq!(reply, Value::Null);
+        }
+    }
+}
+
 #[test]
 fn narrow_dispatch_paths_reserve_mac_workers_for_ios_work() {
     let manifest = Manifest::from_files(&[(

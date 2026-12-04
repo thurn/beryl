@@ -447,8 +447,9 @@ struct Snapshot {
     /// The names, in lower case, of machines that can land finished work pinned to them
     /// ([`pins::landers`]).
     landers: HashSet<String>,
-    /// Each registered machine's operating system, by its name in lower case.
-    machine_os: HashMap<String, Os>,
+    /// Each registered machine's operating system and check families, by its name in lower
+    /// case ([`pins::machine_capabilities`]).
+    machines: HashMap<String, (Os, Vec<String>)>,
 }
 
 impl Snapshot {
@@ -518,7 +519,7 @@ impl Snapshot {
             parked_recovery: crate::upkeep::freeze::parked_recovery(conn, now)?,
             heard,
             landers,
-            machine_os: pins::machine_os(conn)?,
+            machines: pins::machine_capabilities(conn)?,
         })
     }
 
@@ -629,17 +630,20 @@ impl Snapshot {
     ) -> ReadyTicket {
         let files = named_files(&format!("{}\n{}", ticket.body, ticket.acceptance));
         let resolved = resolved_files(&files, landed);
+        let regression = self.requirements.is_regression(ticket.id.as_str());
         // A ticket pinned to a machine can only run on that machine's operating system, so, as
         // with `needs_os`, a family that never runs there is left to tip verification rather
         // than required. Requiring it kept every ticket that named a macOS-only input, such as
         // the frame calibration, off a Linux machine it was pinned to, and off every other one.
-        let os = ticket.needs_os.or_else(|| {
-            let machine = pins.machine.as_deref()?.to_ascii_lowercase();
-            self.machine_os.get(&machine).copied()
-        });
-        let families = self
+        let pinned = (pins.machine.as_deref())
+            .and_then(|machine| self.machines.get(&machine.to_ascii_lowercase()));
+        let os = ticket.needs_os.or_else(|| pinned.map(|(os, _)| *os));
+        let mut families = self
             .requirements
             .for_ticket(ticket.id.as_str(), os, &resolved);
+        if let Some((_, runs)) = pinned.filter(|_| !regression) {
+            pins::limit_to_pinned_machine(&mut families, runs);
+        }
         let expected_cores = expected_cores(&ticket, &resolved, history, now);
         let needs_build_slot = self.requirements.needs_build_slot(
             ticket.id.as_str(),
@@ -652,7 +656,7 @@ impl Snapshot {
             .saving
             .as_ref()
             .and_then(|Saving { unit, amount, .. }| Unit::parse(unit).map(|unit| (unit, *amount)));
-        let kind = if self.requirements.is_regression(ticket.id.as_str()) {
+        let kind = if regression {
             TicketKind::Regression
         } else if ticket.saving.is_some() {
             TicketKind::Improvement

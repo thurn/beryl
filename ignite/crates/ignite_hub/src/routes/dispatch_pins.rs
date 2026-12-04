@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use rusqlite::Connection;
 
 use ignite_core::config::Os;
-use ignite_core::dispatch::SavedWork;
+use ignite_core::dispatch::{RequiredFamily, SavedWork};
 use ignite_core::fleet::MachineState;
 use ignite_core::machine_speed::LANDING_FASTER_BY;
 use ignite_core::pins::Pins;
@@ -143,17 +143,35 @@ fn ready_since(conn: &Connection, ticket: &Ticket) -> Result<Timestamp> {
         .map_or(ticket.created_at, |at| at.max(ticket.created_at)))
 }
 
-/// Each registered machine's operating system, by its name in lower case.
-pub(super) fn machine_os(conn: &Connection) -> Result<HashMap<String, Os>> {
+/// Each registered machine's operating system and the check families it last reported, by its
+/// name in lower case. An empty family list means every family its system supports.
+pub(super) fn machine_capabilities(
+    conn: &Connection,
+) -> Result<HashMap<String, (Os, Vec<String>)>> {
     Ok(fleet::machines(conn)?
         .into_iter()
         .filter_map(|machine| {
             let os = [Os::Macos, Os::Windows, Os::Linux]
                 .into_iter()
                 .find(|os| os.as_str() == machine.os)?;
-            Some((machine.name.to_ascii_lowercase(), os))
+            let families = serde_json::from_str(&machine.families).unwrap_or_default();
+            Some((machine.name.to_ascii_lowercase(), (os, families)))
         })
         .collect())
+}
+
+/// Seen on 2026-12-04: TZ4VD, which adds multivac's calibration to the count gate, waited ready
+/// for 196 hours while multivac handed off other tickets every hour. It is pinned to multivac
+/// and names `count-gate.toml`, an input of the `counts` family, which only a machine with a
+/// calibration runs and reports. So the ticket required a family its only machine would report
+/// once the ticket landed. A ticket pinned to a machine can run nowhere else, so, like the
+/// families its system never runs, a family the machine does not report (`runs`, empty for
+/// every family) is left to tip verification rather than required. A regression ticket keeps
+/// its families, because its fix has to pass the checks that failed.
+pub(super) fn limit_to_pinned_machine(families: &mut Vec<RequiredFamily>, runs: &[String]) {
+    if !runs.is_empty() {
+        families.retain(|family| runs.contains(&family.name));
+    }
 }
 
 /// The names, in lower case, of the machines the hub heard from in the last
