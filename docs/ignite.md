@@ -5867,7 +5867,7 @@ Its edit commands are:
   100,000, keeping the source weights, and with no flag prints the current
   weight. The settings log records the change as
   `general pool weight <old> -> <new>`.
-- `ignite fleet provider <name> [--on|--off] [--share <n>] [--stop-percent <n>] [--five-hour-stop-percent <n>]`
+- `ignite fleet provider <name> [--on|--off] [--share <n>] [--stop-percent <n>] [--five-hour-stop-percent <n>] [--fallback true|false]`
   edits provider policy. A share is a weight from 0 to 1,000. A share of zero
   keeps the provider out of the mix: it takes only tickets whose `provider:`
   label names it, which routes chosen tickets (a model trial's arm, say) to a
@@ -5878,6 +5878,9 @@ Its edit commands are:
   uses the weekly percentage until it is set. Reaching the 5-hour limit costs a
   few hours at most and a weekly one can cost days, so the 5-hour percentage
   only needs to leave room for the work already running when the hold starts.
+  `--fallback true` makes the provider take work only when no other provider can
+  take the ticket on the asking machine, such as when every plan provider is on
+  a usage hold (see [Usage and failover](#usage-and-failover)).
 
 An **active** machine takes tickets and verifies tips. A **checks only** machine
 verifies tips and can take one regression or justiciar ticket at a time when no
@@ -6026,6 +6029,16 @@ Other eligible providers divide the work while a provider is held. A provider
 with zero share never takes unpinned work, even when every other provider is
 held. When the hold ends, the provider returns to the mix at its configured
 share.
+
+A **fallback** provider takes work only when no provider without the flag can
+take the ticket on the asking machine: every one is held, off, lacks the tier or
+has no CLI there. Fallback providers still need a positive share, which weighs
+them against each other. A ticket pinned to a fallback provider goes to it as
+usual. The flag suits a provider billed per token, such as a second
+`[pool.cli.<name>]` entry whose program runs the Claude CLI with an API key: it
+covers the time while the plans are held and stays idle while they have room. A
+lane successor stays with its session's provider while that provider is
+eligible, so a fallback session can finish its lane after the plans recover.
 
 ### Check families in dispatch
 

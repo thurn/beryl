@@ -51,6 +51,8 @@ pub(super) fn section(
             };
             let share = if setting.enabled && setting.share == 0 {
                 "Off".to_owned()
+            } else if setting.enabled && setting.fallback {
+                "Fallback".to_owned()
             } else {
                 percent(fraction * 100.0)
             };
@@ -69,8 +71,10 @@ pub(super) fn section(
     Ok(c::section("Providers", &body, None, Some("providers"), 2))
 }
 
+/// A fallback provider's share counts only against other fallbacks, so it takes no part of the
+/// mix that the percentages describe.
 fn enabled_share(setting: ProviderSetting) -> f64 {
-    if setting.enabled {
+    if setting.enabled && !setting.fallback {
         f64::from(setting.share)
     } else {
         0.0
@@ -117,6 +121,7 @@ fn settings_fields(
         stop_percent,
         five_hour_stop_percent: _,
         ignore_usage_threshold,
+        fallback: _,
     } = setting;
     let five_hour_stop = setting.five_hour_stop();
     let state = if enabled { "On" } else { "Off" };
@@ -191,15 +196,23 @@ fn hold_rows(
         .collect::<String>();
     let failover = if enabled_share(setting) > 0.0 {
         let whole_provider = holds.iter().any(|hold| hold.family.is_none());
-        let available = providers
-            .iter()
-            .filter(|&(&other, setting)| {
-                other != name
-                    && setting.takes_work()
-                    && can_take_work(view.holds.get(other).map(Vec::as_slice), holds)
-            })
-            .map(|(name, _)| esc(name))
-            .collect::<Vec<_>>();
+        let takers = |fallback: bool| {
+            providers
+                .iter()
+                .filter(|&(&other, setting)| {
+                    other != name
+                        && setting.takes_work()
+                        && setting.fallback == fallback
+                        && can_take_work(view.holds.get(other).map(Vec::as_slice), holds)
+                })
+                .map(|(name, _)| esc(name))
+                .collect::<Vec<_>>()
+        };
+        // Dispatch turns to a fallback provider only when no other provider can take the work.
+        let mut available = takers(false);
+        if available.is_empty() {
+            available = takers(true);
+        }
         let message = if available.is_empty() {
             "No other provider can take the held work.".to_owned()
         } else {

@@ -15,7 +15,8 @@ pub struct ProviderLoad {
 }
 
 /// Pick the least loaded provider per unit of share. A provider with a share of zero takes only
-/// tickets pinned to it.
+/// tickets pinned to it. A fallback provider is chosen only when no provider without the flag
+/// fits, so per-token billing covers the gap while every plan provider is held and nothing else.
 /// If none fits, explain each provider's blocker.
 pub fn choose<'a>(
     loads: &'a [ProviderLoad],
@@ -24,16 +25,23 @@ pub fn choose<'a>(
     pinned: Option<&str>,
 ) -> Result<&'a str, String> {
     let mut best = None;
+    let mut best_fallback = None;
     let mut reasons = Vec::new();
     for load in loads {
         let offer = offered.iter().find(|offer| offer.name == load.name);
+        let slot = if load.setting.fallback {
+            &mut best_fallback
+        } else {
+            &mut best
+        };
         match blocker(load, offer, tier, pinned) {
             Some(reason) => reasons.push(reason),
-            None if best.is_none_or(|other| compare(load, other).is_lt()) => best = Some(load),
+            None if slot.is_none_or(|other| compare(load, other).is_lt()) => *slot = Some(load),
             None => {}
         }
     }
-    best.map(|load: &ProviderLoad| load.name.as_str())
+    best.or(best_fallback)
+        .map(|load: &ProviderLoad| load.name.as_str())
         .ok_or_else(|| {
             if reasons.is_empty() {
                 "no provider has a CLI on this machine".to_owned()
@@ -86,4 +94,62 @@ fn blocker(
             Some(reset) => format!("{name} is held until {reset} ({})", hold.label),
             None => format!("{name} is on a usage hold ({})", hold.describe()),
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn load(name: &str, fallback: bool, held: bool) -> ProviderLoad {
+        ProviderLoad {
+            name: name.to_owned(),
+            setting: ProviderSetting {
+                share: 100,
+                fallback,
+                ..ProviderSetting::default()
+            },
+            in_progress: 0,
+            holds: if held {
+                vec![Hold {
+                    label: "weekly".to_owned(),
+                    percent_used: 100.0,
+                    resets_at: None,
+                    family: None,
+                }]
+            } else {
+                Vec::new()
+            },
+        }
+    }
+
+    fn offer(name: &str) -> ProviderOffer {
+        ProviderOffer {
+            name: name.to_owned(),
+            tiers: vec!["light".to_owned()],
+            model_ids: std::collections::BTreeMap::new(),
+            default_model: None,
+        }
+    }
+
+    #[test]
+    fn a_fallback_provider_takes_work_only_when_every_other_provider_is_blocked() {
+        let offers = [offer("api"), offer("plan")];
+        // The fallback has fewer tickets per share, but a plan provider with room wins.
+        let mut loads = [load("api", true, false), load("plan", false, false)];
+        loads[1].in_progress = 5;
+        assert_eq!(choose(&loads, &offers, Some("light"), None), Ok("plan"));
+
+        let loads = [load("api", true, false), load("plan", false, true)];
+        assert_eq!(choose(&loads, &offers, Some("light"), None), Ok("api"));
+
+        let loads = [load("api", true, true), load("plan", false, true)];
+        assert!(choose(&loads, &offers, Some("light"), None).is_err());
+    }
+
+    #[test]
+    fn a_ticket_pinned_to_a_fallback_provider_goes_to_it() {
+        let offers = [offer("api"), offer("plan")];
+        let loads = [load("api", true, false), load("plan", false, false)];
+        assert_eq!(choose(&loads, &offers, None, Some("api")), Ok("api"));
+    }
 }

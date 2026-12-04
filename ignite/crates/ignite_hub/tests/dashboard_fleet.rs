@@ -278,6 +278,8 @@ fn configure_providers(settings: &mut FleetSettings) {
         ("claude", true, 12, 95, Some(90)),
         ("codex", true, 12, 95, None),
         ("disabled", false, 100, 99, None),
+        // A fallback provider takes no part of the mix, so claude and codex still show 50%.
+        ("api", true, 100, 99, None),
     ] {
         settings.providers.insert(
             name.to_owned(),
@@ -287,6 +289,7 @@ fn configure_providers(settings: &mut FleetSettings) {
                 stop_percent,
                 five_hour_stop_percent,
                 ignore_usage_threshold: name == "codex",
+                fallback: name == "api",
             },
         );
     }
@@ -361,7 +364,7 @@ fn fleet_renders_provider_shares_usage_holds_and_workers() {
     }
 
     let body = page(&conn, "/fleet");
-    assert_eq!(body.matches("data-fleet-provider=").count(), 4);
+    assert_eq!(body.matches("data-fleet-provider=").count(), 5);
     let claude = provider_row(&body, "claude");
     for expected in [
         "50%",
@@ -384,6 +387,7 @@ fn fleet_renders_provider_shares_usage_holds_and_workers() {
     assert!(provider_row(&body, "codex").contains("Continue past threshold"));
     assert!(provider_row(&body, "disabled").contains(">Off<"));
     assert!(provider_row(&body, "unshared").contains(">Off<"));
+    assert!(provider_row(&body, "api").contains(">Fallback<"));
 }
 
 #[test]

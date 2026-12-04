@@ -76,6 +76,10 @@ pub enum FleetCommand {
         /// Continue past the usage threshold and let the provider enforce its limits.
         #[arg(long, action = clap::ArgAction::Set)]
         ignore_usage_threshold: Option<bool>,
+        /// Take work only when no other provider can take the ticket, such as when every plan
+        /// provider is on a usage hold. Use it for a provider billed per token.
+        #[arg(long, action = clap::ArgAction::Set)]
+        fallback: Option<bool>,
     },
     /// Show or set the General pool's weight, the share of workers for tickets under no epic
     /// relative to the epics' weights.
@@ -210,6 +214,7 @@ impl FleetCommand {
                 stop_percent,
                 five_hour_stop_percent,
                 ignore_usage_threshold,
+                fallback,
             } => {
                 if !*on
                     && !*off
@@ -217,6 +222,7 @@ impl FleetCommand {
                     && stop_percent.is_none()
                     && five_hour_stop_percent.is_none()
                     && ignore_usage_threshold.is_none()
+                    && fallback.is_none()
                 {
                     return;
                 }
@@ -224,18 +230,14 @@ impl FleetCommand {
                 if *on || *off {
                     provider.enabled = *on;
                 }
-                if let Some(share) = share {
-                    provider.share = *share;
+                provider.share = share.unwrap_or(provider.share);
+                provider.stop_percent = stop_percent.unwrap_or(provider.stop_percent);
+                if five_hour_stop_percent.is_some() {
+                    provider.five_hour_stop_percent = *five_hour_stop_percent;
                 }
-                if let Some(stop_percent) = stop_percent {
-                    provider.stop_percent = *stop_percent;
-                }
-                if let Some(five_hour) = five_hour_stop_percent {
-                    provider.five_hour_stop_percent = Some(*five_hour);
-                }
-                if let Some(ignore) = ignore_usage_threshold {
-                    provider.ignore_usage_threshold = *ignore;
-                }
+                provider.ignore_usage_threshold =
+                    ignore_usage_threshold.unwrap_or(provider.ignore_usage_threshold);
+                provider.fallback = fallback.unwrap_or(provider.fallback);
                 settings.providers.insert(name.clone(), provider);
             }
             Self::Pool { general } => {
@@ -597,6 +599,7 @@ mod tests {
             stop_percent: None,
             five_hour_stop_percent: None,
             ignore_usage_threshold: None,
+            fallback: None,
         };
         let mut current = FleetSettings {
             version: 2,

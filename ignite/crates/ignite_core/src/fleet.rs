@@ -256,6 +256,13 @@ pub struct ProviderSetting {
     /// Keep offering work when a usage sample reaches the stop percentage.
     #[serde(default)]
     pub ignore_usage_threshold: bool,
+    /// Take work only when no provider without this flag can take the ticket on the asking
+    /// machine, for example because every plan provider is on a usage hold. This suits a
+    /// provider billed per token, such as one that runs the CLI with an API key: it covers the
+    /// gap while plans are held and stays idle while they have room. It still needs a positive
+    /// share, which weighs it against other fallback providers.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fallback: bool,
 }
 
 impl Default for ProviderSetting {
@@ -266,6 +273,7 @@ impl Default for ProviderSetting {
             stop_percent: DEFAULT_HOLD_PERCENT,
             five_hour_stop_percent: None,
             ignore_usage_threshold: false,
+            fallback: false,
         }
     }
 }
@@ -284,11 +292,13 @@ impl ProviderSetting {
         self.enabled && (self.share > 0 || pinned)
     }
 
-    /// `on`, `off`, or `pinned only (share 0)` when the switch is on but the share is zero.
+    /// `on`, `off`, `pinned only (share 0)` when the switch is on but the share is zero, or
+    /// `fallback` for an on provider with a share that takes work only when no other can.
     pub fn state(self) -> &'static str {
         match (self.enabled, self.share) {
             (false, _) => "off",
             (true, 0) => "pinned only (share 0)",
+            (true, _) if self.fallback => "fallback",
             (true, _) => "on",
         }
     }
