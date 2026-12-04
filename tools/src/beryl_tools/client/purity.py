@@ -388,6 +388,24 @@ def wire_words(root: Path) -> list[str]:
     return found
 
 
+# A literal `false` for the reduced-motion field of an effect's inputs.
+LITERAL_REDUCED_MOTION: re.Pattern[str] = re.compile(r"\breduced_motion\s*:\s*false\b")
+
+
+def reduced_motion_literals(root: Path) -> list[str]:
+    """Find client code outside tests that passes a literal `reduced_motion: false`."""
+    found: list[str] = []
+    for path in sorted(crates(root).glob("*/src/**/*.rs")):
+        for number, line, _ in non_test_lines(path):
+            if LITERAL_REDUCED_MOTION.search(line):
+                found.append(
+                    f"{path.relative_to(root).as_posix()}:{number}: passes a literal "
+                    "`reduced_motion: false`, so the effect keeps moving when the player "
+                    "turns reduced motion on; pass `builder.reduced_motion()`"
+                )
+    return found
+
+
 class RustToken(NamedTuple):
     text: str
     offset: int
@@ -532,6 +550,7 @@ SOURCE_RULES: dict[str, Callable[[Path], list[str]]] = {
     "scene-literals": scene_literals,
     "protocol-literals": protocol_literals,
     "wire-words": wire_words,
+    "reduced-motion": reduced_motion_literals,
     "profile-words": profile_words,
     "guides": guides,
 }
@@ -557,6 +576,7 @@ SOURCE_INPUTS: dict[str, list[str]] = {
     "scene-literals": ["client/crates/*/src/**/*.rs"],
     "protocol-literals": [CRATE_RUST],
     "wire-words": ["client/crates/game_*/src/**/*.rs"],
+    "reduced-motion": ["client/crates/*/src/**/*.rs"],
     "profile-words": [CRATE_RUST],
     "guides": [
         LEVELS_FILE,

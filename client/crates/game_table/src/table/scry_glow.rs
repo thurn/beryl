@@ -82,7 +82,7 @@ impl ScryGlow {
                     aspect,
                     tint: tuning.tint,
                     opacity: 1.0,
-                    reduced_motion: false,
+                    reduced_motion: builder.reduced_motion(),
                 };
                 write_state_loop(builder, place(square), &fx);
             }
@@ -134,16 +134,7 @@ mod tests {
 
     /// The kinds of `Vfx` the glow draws in one frame at `tier`.
     fn frame(glow: &ScryGlow, tier: Tier, held: bool, now: u64) -> (Vec<u16>, usize) {
-        let mut frame = Frame::with_capacity(8, 8, 8);
-        let mut builder = FrameBuilder::new(&mut frame, tier, Vec2::new(63.0, 88.0));
-        glow.write(
-            &tuning(),
-            0,
-            (Pose::default(), Vec2::new(63.0, 88.0)),
-            (held, now),
-            &mut builder,
-        );
-        let frame = builder.finish();
+        let frame = frame_with(glow, tier, held, now, false);
         let kinds = (frame.draws.iter())
             .filter(|draw| draw.material == Material::Vfx as u8)
             .map(|draw| draw.uv[0])
@@ -152,6 +143,22 @@ mod tests {
             .filter(|draw| draw.material == Material::Glow as u8)
             .count();
         (kinds, glows)
+    }
+
+    /// The frame the glow writes at `now`, with reduced motion on or off.
+    fn frame_with(glow: &ScryGlow, tier: Tier, held: bool, now: u64, reduced: bool) -> Frame {
+        let mut frame = Frame::with_capacity(8, 8, 8);
+        frame.set_reduced_motion(reduced);
+        let mut builder = FrameBuilder::new(&mut frame, tier, Vec2::new(63.0, 88.0));
+        glow.write(
+            &tuning(),
+            0,
+            (Pose::default(), Vec2::new(63.0, 88.0)),
+            (held, now),
+            &mut builder,
+        );
+        builder.finish();
+        frame
     }
 
     #[test]
@@ -184,5 +191,22 @@ mod tests {
         let glow = ScryGlow::default();
         assert_eq!(frame(&glow, Tier::Baseline, true, 0), (vec![], 1));
         assert_eq!(frame(&glow, Tier::Baseline, false, 100), (vec![], 0));
+    }
+
+    #[test]
+    fn the_loop_holds_still_under_reduced_motion() {
+        let glow = ScryGlow::default();
+        let ms = 1_000_000;
+        let at = |now| {
+            let frame = frame_with(&glow, Tier::Enhanced, true, now, true);
+            assert!(!frame.ambient_motion, "no ambient ticks are requested");
+            (frame.draws.iter())
+                .filter(|draw| draw.material == Material::Vfx as u8)
+                .map(|draw| draw.params.map(f32::to_bits))
+                .collect::<Vec<_>>()
+        };
+        let (first, later) = (at(10 * ms), at(510 * ms));
+        assert_eq!(first.len(), 1);
+        assert_eq!(first, later, "the phase is the same at two times");
     }
 }

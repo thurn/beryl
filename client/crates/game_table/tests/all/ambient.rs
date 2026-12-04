@@ -25,8 +25,14 @@ fn camera() -> Camera {
 
 /// The frame the layer writes at `now` nanoseconds in `tier`.
 fn frame(tier: Tier, now: u64) -> Frame {
+    frame_with(tier, now, false)
+}
+
+/// The frame the layer writes at `now` nanoseconds in `tier`, with reduced motion on or off.
+fn frame_with(tier: Tier, now: u64, reduced: bool) -> Frame {
     let data = crate::test_data::data();
     let mut frame = Frame::with_capacity(64, 8, 8);
+    frame.set_reduced_motion(reduced);
     let mut builder = FrameBuilder::new(&mut frame, tier, data.card.size());
     ambient::write(&camera(), 0.5, &data.own.ambient, now, &mut builder);
     builder.finish();
@@ -113,4 +119,16 @@ fn the_shafts_cover_the_whole_window() {
         assert!(local.x.abs() <= 0.5 + 1e-4, "{corner} at {local}");
         assert!(local.y.abs() <= 0.5 + 1e-4, "{corner} at {local}");
     }
+}
+
+#[test]
+fn the_shafts_hold_a_fixed_phase_under_reduced_motion() {
+    let at = |now| frame_with(Tier::Enhanced, now, true);
+    let (before, after) = (at(3_000_000_000), at(3_500_000_000));
+    assert!(!before.ambient_motion, "no ambient ticks are requested");
+    assert_eq!(
+        shafts(&before).params.map(f32::to_bits),
+        shafts(&after).params.map(f32::to_bits)
+    );
+    assert_eq!(motes(&before), motes(&after), "the motes hold still too");
 }

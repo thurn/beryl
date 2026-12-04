@@ -314,7 +314,7 @@ fn write_hover(
             age_ns: now.saturating_sub(since),
             base_size: size,
             tint: faded(hover, shown),
-            reduced_motion: false,
+            reduced_motion: builder.reduced_motion(),
         },
         |quad: Vec2| pose.frame((quad * scale).extend(1.0), position),
     );
@@ -479,7 +479,7 @@ impl Outline {
                     age_ns,
                     base_size: size,
                     tint,
-                    reduced_motion: false,
+                    reduced_motion: builder.reduced_motion(),
                 },
                 placed,
             )

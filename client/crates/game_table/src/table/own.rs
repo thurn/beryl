@@ -262,8 +262,7 @@ fn mythic_stack(
                 aspect,
                 tint: mythic.tint,
                 opacity,
-                // The client has no reduced-motion setting yet, as for the eligible highlight.
-                reduced_motion: false,
+                reduced_motion: builder.reduced_motion(),
             };
             write_state_loop(builder, transform, &fx);
         } else {
@@ -457,7 +456,7 @@ impl<'b, 'f> Marks<'b, 'f> {
                 aspect: 1.0,
                 tint: color::ORBITING_MIST,
                 opacity: self.opacity,
-                reduced_motion: false,
+                reduced_motion: self.builder.reduced_motion(),
             };
             write_state_loop(self.builder, self.place(at, size, 0.0), &fx);
         } else {

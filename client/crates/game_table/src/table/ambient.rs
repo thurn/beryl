@@ -73,11 +73,16 @@ pub fn write(
         aspect: size.y / size.x,
         tint: tuning.shaft_tint,
         opacity: 1.0,
-        // The client has no reduced-motion setting yet, as for the eligible highlight.
-        reduced_motion: false,
+        reduced_motion: builder.reduced_motion(),
     };
     write_state_loop(builder, quad, &shafts);
-    write_motes(tuning, (low, size, z), loop_time_s(now), builder);
+    // Under reduced motion the motes stand at their first moment instead of drifting.
+    let time_s = if builder.reduced_motion() {
+        0.0
+    } else {
+        loop_time_s(now)
+    };
+    write_motes(tuning, (low, size, z), time_s, builder);
 }
 
 /// Writes the motes over the box from `low` that is `size` large, at height `z`, `time_s`
@@ -128,6 +133,10 @@ fn write_motes(
         );
         let tint = [red, green, blue, alpha];
         let mote = Draw::vfx(transform, tint, Vfx::AmbientMote, [age, 1.0, hash(7), 1.0]);
-        builder.draw(Band::TableMarks, mote);
+        if builder.reduced_motion() {
+            builder.draw_frozen_vfx(Band::TableMarks, mote);
+        } else {
+            builder.draw(Band::TableMarks, mote);
+        }
     }
 }
