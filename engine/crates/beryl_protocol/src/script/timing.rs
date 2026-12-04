@@ -572,11 +572,14 @@ fn motion(
     // a library, which a phone's pile at the window's edge turns over as they leave. Cards
     // exiled from a library are the exception: Doomsday exiles all but five of a library,
     // forty cards late in a game, which at a draw's stagger took over six seconds where Arena
-    // takes the rest away in about half a second (`XQi0k3X_Zu0 6:00.0`).
+    // takes the rest away in about half a second (`XQi0k3X_Zu0 6:00.0`). A whole library milled
+    // (a Balustrade Spy reveals cards until a land) is the same: Arena streams it in small groups
+    // (`tovCPHl-gOM 26:20.0`), so a long mill is compressed to the same total.
     let from_pile = |act: &Act| {
         matches!(act, Act::Fly { from, object, .. }
             if matches!(from, ZoneName::Graveyard | ZoneName::Exile)
-                || (*from == ZoneName::Library && object.zone == ZoneName::Exile))
+                || (*from == ZoneName::Library
+                    && matches!(object.zone, ZoneName::Exile | ZoneName::Graveyard)))
     };
     let own = if from_pile(act) {
         let count = beside.iter().filter(|other| from_pile(other)).count();

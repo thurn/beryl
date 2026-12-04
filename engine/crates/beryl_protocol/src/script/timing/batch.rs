@@ -45,4 +45,30 @@ mod tests {
         assert!(batch < one, "{batch} of {one}");
         assert!(batch * 39.0 <= 1500.0, "{batch}");
     }
+
+    /// Cards milled from a library in one beat stagger no longer than 1.5 s in all, so a
+    /// sixty-card mill does not take twenty-four seconds; three milled cards keep their stagger.
+    #[test]
+    fn a_library_milled_in_one_beat_compresses_its_stagger() {
+        let main = Table::empty(20);
+        let milled = |n: u16| -> Vec<Act> {
+            (1..=n)
+                .map(|slot| {
+                    fly(
+                        ZoneName::Library,
+                        Why::Mill,
+                        card(slot, ZoneName::Graveyard, Side::You),
+                    )
+                })
+                .collect()
+        };
+        let sixty = milled(60);
+        let refs: Vec<&Act> = sixty.iter().collect();
+        let batch = timing_of(&sixty[0], &main, None, &refs).stagger;
+        assert!(batch * 59.0 <= 1500.0, "{batch}");
+        let three = milled(3);
+        let refs: Vec<&Act> = three.iter().collect();
+        let one = timing_of(&three[0], &main, None, &[&three[0]]).stagger;
+        assert_eq!(timing_of(&three[0], &main, None, &refs).stagger, one);
+    }
 }

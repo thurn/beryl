@@ -1679,7 +1679,7 @@
     {
       "kind": "settled",
       "name": "Milled cards",
-      "rule": "Each card turns face up as it leaves the library, arcs inward over that pile, and drops onto the graveyard. Each flight lasts about 0.5 s, with starts about 0.4 s apart. The library glows through the group and flashes when the last card lands.",
+      "rule": "Each card turns face up as it leaves the library, arcs inward over that pile, and drops onto the graveyard. Each flight lasts about 0.5 s, with starts about 0.4 s apart. The library glows through the group and flashes when the last card lands. A mill of many cards, such as a whole library, keeps that rhythm only up to 1.5 s from first start to last, so the starts come closer together as the cards grow in number.",
       "arena": {
         "does": "The card rises into the table toward the land row and grows by about a fifth before it settles. The effect stays on the milling player's library from the first card to the last, even when the opponent mills.",
         "evidence": [
@@ -1694,6 +1694,10 @@
           {
             "recording": "tovCPHl-gOM",
             "time": "14:55.15"
+          },
+          {
+            "recording": "tovCPHl-gOM",
+            "time": "26:20.0"
           }
         ]
       }
@@ -2164,6 +2168,10 @@
           {
             "recording": "I3Te0m1bBFw",
             "time": "29:45.5"
+          },
+          {
+            "recording": "tovCPHl-gOM",
+            "time": "26:30.0"
           },
           {
             "recording": "AhTcvQ-lQQQ",

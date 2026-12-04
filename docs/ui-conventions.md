@@ -634,11 +634,13 @@ restore the old behavior.
 - **Milled cards.** Each card turns face up as it leaves the library, arcs
   inward over that pile, and drops onto the graveyard. Each flight lasts about
   0.5 s, with starts about 0.4 s apart. The library glows through the group and
-  flashes when the last card lands. The card rises into the table toward the
-  land row and grows by about a fifth before it settles. The effect stays on the
-  milling player's library from the first card to the last, even when the
-  opponent mills (6aai5sMxV1o 4:28.07, EyXrltZ1IBE 3:03.13, tovCPHl-gOM
-  14:55.15).
+  flashes when the last card lands. A mill of many cards, such as a whole
+  library, keeps that rhythm only up to 1.5 s from first start to last, so the
+  starts come closer together as the cards grow in number. The card rises into
+  the table toward the land row and grows by about a fifth before it settles.
+  The effect stays on the milling player's library from the first card to the
+  last, even when the opponent mills (6aai5sMxV1o 4:28.07, EyXrltZ1IBE 3:03.13,
+  tovCPHl-gOM 14:55.15, tovCPHl-gOM 26:20.0).
 - **Opening hand actions.** After the mulligans, a player whose opening hand
   holds cards that can act from it, such as Gemstone Caverns, Devourer of
   Destiny and Leyline of the Void, sees "Opening Hand Actions" over "You will
@@ -829,7 +831,7 @@ restore the old behavior.
   centered viewer to the same pile. A card the opponent puts onto the
   battlefield from their hand with Show and Tell also appears in the pile
   (krskVfn2v5Q 22:36.75, IHPV6yRaFlk 20:23.0, IHPV6yRaFlk 20:25.5, I3Te0m1bBFw
-  22:08.8, I3Te0m1bBFw 29:45.5, AhTcvQ-lQQQ 29:11.4).
+  22:08.8, I3Te0m1bBFw 29:45.5, tovCPHl-gOM 26:30.0, AhTcvQ-lQQQ 29:11.4).
 - **The table's ambient light.** In the Enhanced tier the table always has slow
   ambient motion under the cards. Three soft warm light shafts fan in from past
   the window's top left corner, each swaying and brightening and dimming on its
