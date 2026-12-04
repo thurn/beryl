@@ -414,6 +414,9 @@ struct Card {
     power_toughness: Option<PowerToughness>,
     #[cfg(feature = "stories")]
     token: bool,
+    /// The card it is attached to, from `on(#N)`.
+    #[cfg(feature = "stories")]
+    attached: Option<u16>,
     /// The printing the card shows, from `printing(N)`, an index into the printing records.
     #[cfg(feature = "stories")]
     printing: Option<PrintingIx>,
@@ -472,15 +475,14 @@ impl Card {
         } else {
             (None, tail)
         };
-        let (first, rest) = word(tail);
-        let (token, tail) = if first == "token" {
-            (true, rest)
-        } else {
-            (false, tail)
+        let (token, tail) = match word(tail) {
+            ("token", rest) => (true, rest),
+            _ => (false, tail),
         };
+        let (attached, tail) = read_attached(tail)?;
         let (printing, tail) = read_printing(tail)?;
         #[cfg(not(feature = "stories"))]
-        let _ = (side, power_toughness, token, printing);
+        let _ = (side, power_toughness, token, attached, printing);
         let (states, count) = repeat(tail)?;
         let mut card = Self {
             name,
@@ -498,6 +500,8 @@ impl Card {
             power_toughness,
             #[cfg(feature = "stories")]
             token,
+            #[cfg(feature = "stories")]
+            attached,
             #[cfg(feature = "stories")]
             printing,
         };
@@ -540,6 +544,7 @@ impl Card {
             card.note.clone_from(&self.note);
             card.pt = self.power_toughness;
             card.token = self.token;
+            card.attached_to = self.attached.map(ObjectId);
             card.printing = self.printing;
             if self.states.has(StateBits::FACE_DOWN) {
                 card.facing = Facing::Down;
@@ -552,6 +557,17 @@ impl Card {
         }
         Ok(())
     }
+}
+
+/// A leading `on(#N)` word, the slot of the card this one is attached to, and what follows.
+fn read_attached(tail: &str) -> Result<(Option<u16>, &str), String> {
+    let (first, rest) = word(tail);
+    let Some(id) = (first.strip_prefix("on(#")).and_then(|s| s.strip_suffix(')')) else {
+        return Ok((None, tail));
+    };
+    let id = (id.parse())
+        .map_err(|_| "the card an on(#N) names must be between #0 and #65535".to_owned())?;
+    Ok((Some(id), rest))
 }
 
 /// A leading `printing(N)` word, the index of the printing the card shows, and what follows.

@@ -97,4 +97,10 @@ impl Page {
     pub fn last_nav_input(&self) -> Option<&DeviceInput> {
         self.client.last_nav_input()
     }
+
+    /// The focus targets of the frame drawn now (`Client::focus_targets`).
+    pub fn focus_targets(&mut self) -> Vec<kit_scene::targets::Target> {
+        self.render();
+        self.client.focus_targets()
+    }
 }

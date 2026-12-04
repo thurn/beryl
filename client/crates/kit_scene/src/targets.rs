@@ -1,14 +1,15 @@
 //! The things keyboard focus can land on in one frame: the flat layer's controls (buttons,
-//! prompt choices, sheet controls, list rows) and, in time, the objects on the table, each in
-//! a table group its place maps to. The list is a pure function of the frame and the
-//! modal scope, so the host's focus keys and the interface checks read the same list.
+//! prompt choices, sheet controls, list rows) and the objects on the table (cards, piles and
+//! players), each object in the table group the owner of the scene maps its place to. The list
+//! is a pure function of the frame, the modal scope and that mapping, so the host's focus keys
+//! and the interface checks read the same list.
 
 use glam::Vec2;
 use kit_base::geometry::Rect;
-use kit_frame::frame::{ElementId, Frame, Place, StateBits};
+use kit_frame::frame::{ElementId, Frame, Place, Resolved, Role, StateBits};
 use kit_ui::layout::Layer;
 
-use crate::hit::{Scratch, bounds, is_within, uncovered_in, visible_bounds};
+use crate::hit::{Scratch, bounds, covered, is_within, uncovered_in, visible_bounds};
 
 /// One thing focus can land on.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -63,26 +64,72 @@ impl Scope {
     }
 }
 
+/// What the owner of the scene says of one table object (`TableMap`): the table group it is
+/// in, and the press target it shares with other objects, if any.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TableTarget {
+    /// Its group: `Group::Table(group)`.
+    pub group: u8,
+    /// A key that is equal for objects a press treats as one, such as the cards of a crowded
+    /// row drawn as one pile, which a press anywhere on opens, or a pile and its top card.
+    /// Objects with the same key are one target. `None` for an object with a press of its own.
+    pub shared: Option<u64>,
+}
+
+/// The owner of the scene's mapping from a table object to its group and shared press target.
+/// It is asked of every element whose role is that of a table object (`Role::Card`,
+/// `Role::Pile` or `Role::Player`), whether or not it can be pressed now: a card that cannot be
+/// played can still be focused and read. `None` says the element is no table object, and it is
+/// then judged as a flat control.
+pub type TableMap<'a> = &'a dyn Fn(&Resolved) -> Option<TableTarget>;
+
+/// A `TableMap` for a scene with no table, where every element is judged as a flat control.
+#[must_use]
+pub fn no_table(_: &Resolved) -> Option<TableTarget> {
+    None
+}
+
+/// A table card at least this much covered by other elements is not a target: a press can
+/// hardly find it, as a copy under a pile's top card, and the interface checks count it as
+/// hidden for the same reason.
+pub const MOSTLY_COVERED: f32 = 0.9;
+
+/// The buffers a listing of targets measures in, kept between listings
+/// (`focus_targets_into`).
+#[derive(Default)]
+pub struct Listing {
+    scratch: Scratch,
+    /// The shared press key of each target listed so far, by index.
+    shared: Vec<Option<u64>>,
+}
+
 /// Every target of `frame` inside `scope`, in tree order. A control that is disabled, or that
 /// something covers wholly, is left out. Inside a sheet or menu that the frame does not draw,
-/// there is nothing to focus.
+/// there is nothing to focus. Outside a sheet or menu, the table objects `table` maps are
+/// listed too (`TableMap`).
 #[must_use]
-pub fn focus_targets(frame: &Frame, scope: Scope) -> Vec<Target> {
+pub fn focus_targets(frame: &Frame, scope: Scope, table: TableMap) -> Vec<Target> {
     let mut targets = Vec::new();
-    focus_targets_into(frame, scope, &mut targets, &mut Scratch::default());
+    focus_targets_into(frame, scope, table, &mut targets, &mut Listing::default());
     targets
 }
 
-/// `focus_targets`, written into `targets` in place of what it held, with each control's press
-/// point measured in `scratch`, so that a caller that keeps both buffers between listings
-/// allocates only while they grow.
+/// `focus_targets`, written into `targets` in place of what it held, measured in the buffers
+/// of `listing`, so that a caller that keeps both between listings allocates only while they
+/// grow, or while the pointer holds a hand card up out of its place.
+///
+/// A hand card the pointer has up out of the fan is measured where it rests in the fan
+/// (`Frame::lifted`), as the "reachable" check judges it: otherwise its rectangle would follow
+/// the pointer, and the cards it covers while raised would seem covered.
 pub fn focus_targets_into(
     frame: &Frame,
     scope: Scope,
+    table: TableMap,
     targets: &mut Vec<Target>,
-    scratch: &mut Scratch,
+    listing: &mut Listing,
 ) {
     targets.clear();
+    listing.shared.clear();
     let root = match scope {
         Scope::Screen => None,
         Scope::Within(id) => {
@@ -94,6 +141,15 @@ pub fn focus_targets_into(
             Some(root as u32)
         }
     };
+    let resting;
+    let frame = if root.is_none() && !frame.lifted.is_empty() {
+        let mut copy = frame.clone();
+        copy.swap_lifted();
+        resting = copy;
+        &resting
+    } else {
+        frame
+    };
     let group = if root.is_some() {
         Group::Sheet
     } else {
@@ -101,6 +157,24 @@ pub fn focus_targets_into(
     };
     for (index, element) in frame.resolved.iter().enumerate() {
         let index = index as u32;
+        let object = matches!(element.role, Role::Card | Role::Pile | Role::Player);
+        if root.is_none()
+            && object
+            && let Some(mapped) = table(element)
+        {
+            if let Some((rect, press)) = table_object(frame, index, &mut listing.scratch) {
+                let target = Target {
+                    id: element.id,
+                    place: element.place,
+                    index,
+                    rect,
+                    press,
+                    group: Group::Table(mapped.group),
+                };
+                push(targets, listing, target, mapped.shared);
+            }
+            continue;
+        }
         if element.place != Place::Layer
             || !element.interactive
             || element.state.has(StateBits::DISABLED)
@@ -108,18 +182,65 @@ pub fn focus_targets_into(
         {
             continue;
         }
-        let Some(free) = uncovered_in(frame, index, scratch) else {
+        let Some(free) = uncovered_in(frame, index, &mut listing.scratch) else {
             continue;
         };
-        targets.push(Target {
+        let target = Target {
             id: element.id,
             place: element.place,
             index,
             rect: visible_bounds(element).unwrap_or_else(|| bounds(element)),
-            press: Vec2::new(free.x + free.width / 2.0, free.y + free.height / 2.0),
+            press: centre(free),
             group,
-        });
+        };
+        push(targets, listing, target, None);
     }
-    // Table objects join the list here, outside a modal scope only, each in the table group
-    // the scene's owner maps its place to.
+}
+
+/// The rectangle and press point of table object `index`, or `None` when it is no target: it
+/// is not drawn, a card a flat control presents and takes the presses of (a card held in a
+/// tray's box, listed as that control), or a card mostly covered (`MOSTLY_COVERED`). The press
+/// point is the centre of its largest uncovered rectangle, or of its rectangle when a press
+/// goes through it, as through a life total the pointer passes over.
+fn table_object(frame: &Frame, index: u32, scratch: &mut Scratch) -> Option<(Rect, Vec2)> {
+    let element = &frame.resolved[index as usize];
+    if element.opacity <= 0.0 {
+        return None;
+    }
+    let rect = visible_bounds(element)?;
+    if element.role == Role::Card
+        && (frame.show_host(element.id).is_some() || covered(frame, index) >= MOSTLY_COVERED)
+    {
+        return None;
+    }
+    let press = uncovered_in(frame, index, scratch).map_or(centre(rect), centre);
+    Some((rect, press))
+}
+
+/// Adds `target` to the list, or, when an earlier target has the same `shared` press key,
+/// grows that target's rectangle to cover this one's too.
+fn push(targets: &mut Vec<Target>, listing: &mut Listing, target: Target, shared: Option<u64>) {
+    if shared.is_some()
+        && let Some(at) = listing.shared.iter().position(|&key| key == shared)
+    {
+        let first = &mut targets[at];
+        first.rect = union(first.rect, target.rect);
+        return;
+    }
+    targets.push(target);
+    listing.shared.push(shared);
+}
+
+fn union(a: Rect, b: Rect) -> Rect {
+    let (x, y) = (a.x.min(b.x), a.y.min(b.y));
+    Rect {
+        x,
+        y,
+        width: (a.x + a.width).max(b.x + b.width) - x,
+        height: (a.y + a.height).max(b.y + b.height) - y,
+    }
+}
+
+fn centre(rect: Rect) -> Vec2 {
+    Vec2::new(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0)
 }

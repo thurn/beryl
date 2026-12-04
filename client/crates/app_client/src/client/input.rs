@@ -23,6 +23,7 @@ mod control;
 mod keys;
 mod pointer_source;
 mod table;
+pub(super) use table::TableScene;
 
 pub(super) use control::Control;
 

@@ -5,7 +5,7 @@ use glam::Affine3A;
 use kit_base::geometry::{Window, plane::ScreenPlane};
 use kit_frame::frame::{Frame, FrameBuilder};
 use kit_scene::hit::{hit, is_within};
-use kit_scene::targets::{Group, Scope, Target, focus_targets};
+use kit_scene::targets::{Group, Scope, Target, focus_targets, no_table};
 use kit_ui::element::{Element, Position, column, row};
 use kit_ui::input::Tier;
 use kit_ui::layout::Layer;
@@ -65,7 +65,7 @@ fn flat_controls_are_listed_in_tree_order() {
     let frame = write(&mut layer);
     let scope = Scope::of(&layer, true);
     assert_eq!(scope, Scope::Screen);
-    let targets = focus_targets(&frame, scope);
+    let targets = focus_targets(&frame, scope, &no_table);
     assert_eq!(names(&frame, &targets), ["one", "two", "three"]);
     assert!(targets.iter().all(|target| target.group == Group::Edge));
 }
@@ -91,7 +91,7 @@ fn a_covered_control_has_no_target() {
         .child(pressable("shown"));
     layer.show(Some(screen));
     let frame = write(&mut layer);
-    let targets = focus_targets(&frame, Scope::of(&layer, true));
+    let targets = focus_targets(&frame, Scope::of(&layer, true), &no_table);
     assert_eq!(names(&frame, &targets), ["shown"]);
 }
 
@@ -107,11 +107,11 @@ fn a_sheet_scope_lists_only_the_sheets_controls() {
     let frame = write(&mut layer);
     let scope = Scope::of(&layer, true);
     assert!(matches!(scope, Scope::Within(_)));
-    let targets = focus_targets(&frame, scope);
+    let targets = focus_targets(&frame, scope, &no_table);
     assert_eq!(names(&frame, &targets), ["save", "close"]);
     assert!(targets.iter().all(|target| target.group == Group::Sheet));
     // The whole screen still lists every control.
-    let all = focus_targets(&frame, Scope::Screen);
+    let all = focus_targets(&frame, Scope::Screen, &no_table);
     assert_eq!(
         names(&frame, &all),
         ["one", "two", "three", "save", "close"]

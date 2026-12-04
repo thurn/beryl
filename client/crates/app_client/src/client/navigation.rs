@@ -27,12 +27,12 @@ use glam::Vec2;
 use kit_base::geometry::Rect;
 use kit_frame::frame::{ABILITY_IDS, ElementId, Frame, Place, REVEALED_FACE, Wake};
 use kit_scene::focus_search;
-use kit_scene::hit::Scratch;
 use kit_scene::hit::{bounds, uncovered, visible_bounds};
-use kit_scene::targets::{Group, Scope, Target, focus_targets_into};
+use kit_scene::targets::{Group, Listing, Scope, Target, focus_targets_into};
 use kit_ui::input::{Pointer, PointerKind, PointerPhase};
 
 use super::Client;
+use super::input::TableScene;
 
 /// The thing keyboard focus is on.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -92,8 +92,8 @@ pub(super) struct Navigation {
     due: bool,
     /// The targets of the latest frame in the scope `listed` names, if it names one.
     targets: Vec<Target>,
-    /// The buffers each listing measures a control's press point in, kept between listings.
-    scratch: Scratch,
+    /// The buffers each listing measures in, kept between listings.
+    listing: Listing,
     listed: Option<Scope>,
     /// The last navigation or controller event the client was handed (`nav_input`).
     pub(super) carried: Option<kit_ui::input::Input>,
@@ -110,10 +110,12 @@ impl Navigation {
         std::mem::replace(&mut self.shown, false)
     }
 
-    /// The targets of `frame` in `scope`, listed once a frame.
-    fn targets(&mut self, frame: &Frame, scope: Scope) -> &[Target] {
+    /// The targets of `frame` in `scope`, listed once a frame, with the table's objects
+    /// grouped and merged as `scene` says (`TableScene::focus_target`).
+    fn targets(&mut self, frame: &Frame, scope: Scope, scene: &TableScene) -> &[Target] {
         if self.listed != Some(scope) {
-            focus_targets_into(frame, scope, &mut self.targets, &mut self.scratch);
+            let table = |element: &kit_frame::frame::Resolved| scene.focus_target(element);
+            focus_targets_into(frame, scope, &table, &mut self.targets, &mut self.listing);
             self.listed = Some(scope);
         }
         &self.targets
@@ -125,6 +127,17 @@ impl Client {
     #[must_use]
     pub fn focus(&self) -> Option<Focus> {
         self.features.navigation.focus
+    }
+
+    /// The targets the navigation keys move among in the latest frame
+    /// (`kit_scene::targets::focus_targets`), listed afresh.
+    #[must_use]
+    pub fn focus_targets(&self) -> Vec<Target> {
+        let scope = Scope::of(&self.layer, self.features.layer_open);
+        let scene = focus_scene(&self.show, &self.features, self.at_table());
+        kit_scene::targets::focus_targets(&self.frame, scope, &|element| {
+            scene.focus_target(element)
+        })
     }
 
     /// Whether the focus highlight shows.
@@ -142,17 +155,22 @@ impl Client {
             return;
         };
         let rect = visible_bounds(element).unwrap_or_else(|| bounds(element));
-        // A table object is not listed as a target yet, so its press point is found here as
-        // the probe driver finds it: the centre of its largest uncovered rectangle.
+        // An element the list of targets leaves out is pressed where the probe driver presses
+        // it: at the centre of its largest uncovered rectangle.
         let index = (self.frame.resolved.iter())
             .position(|element| element.id == id && element.place == place)
             .and_then(|index| u32::try_from(index).ok());
         let free = index.and_then(|index| uncovered(&self.frame, index));
         let press = centre(free.unwrap_or(rect));
         let scope = Scope::of(&self.layer, self.features.layer_open);
+        let scene = focus_scene(&self.show, &self.features, self.at_table());
         self.features.navigation.listed = None;
-        let listed = (self.features.navigation.targets(&self.frame, scope).iter())
-            .find(|target| target.id == id && target.place == place);
+        let listed = (self
+            .features
+            .navigation
+            .targets(&self.frame, scope, &scene)
+            .iter())
+        .find(|target| target.id == id && target.place == place);
         self.features.navigation.focus = Some(Focus {
             id,
             place,
@@ -262,11 +280,12 @@ impl Client {
     /// Moves the focus where the last frame calls for (`update_navigation`), listing that
     /// frame's targets once. Called by `prepare`, before the next frame.
     pub(super) fn settle_navigation(&mut self) {
-        let open = self.features.layer_open;
-        let nav = &mut self.features.navigation;
-        if !std::mem::take(&mut nav.due) {
+        if !std::mem::take(&mut self.features.navigation.due) {
             return;
         }
+        let open = self.features.layer_open;
+        let scene = focus_scene(&self.show, &self.features, self.at_table());
+        let nav = &mut self.features.navigation;
         nav.listed = None;
         let before = nav.focus;
         let scope = Scope::of(&self.layer, open);
@@ -283,12 +302,15 @@ impl Client {
             }
         }
         if nav.sheet_pending {
-            nav.focus = nav.targets(&self.frame, scope).first().map(Focus::of);
+            nav.focus = nav
+                .targets(&self.frame, scope, &scene)
+                .first()
+                .map(Focus::of);
             nav.sheet_pending = nav.focus.is_none();
         }
         if nav.prompt_pending.is_some() && open && sheet == (None, None) {
             nav.prompt_pending = None;
-            let targets = nav.targets(&self.frame, scope);
+            let targets = nav.targets(&self.frame, scope, &scene);
             if let Some(first) = first_choice(&self.frame, targets) {
                 nav.focus = Some(Focus::of(&targets[first]));
             }
@@ -297,7 +319,7 @@ impl Client {
             && !(self.frame.resolved.iter())
                 .any(|element| element.id == focus.id && element.place == focus.place)
         {
-            let targets = nav.targets(&self.frame, scope);
+            let targets = nav.targets(&self.frame, scope, &scene);
             let primary = primary_button(&self.layer, &self.features.prompts);
             nav.focus =
                 replacement(targets, &focus, primary).map(|index| Focus::of(&targets[index]));
@@ -321,11 +343,12 @@ impl Client {
     ) -> bool {
         let open = self.features.layer_open;
         let scope = Scope::of(&self.layer, open);
+        let scene = focus_scene(&self.show, &self.features, self.at_table());
         let nav = &mut self.features.navigation;
         // The list may be from an older frame.
         nav.listed = None;
         let focus = nav.focus;
-        let targets = nav.targets(&self.frame, scope);
+        let targets = nav.targets(&self.frame, scope, &scene);
         let listed = focus.and_then(|focus| {
             (targets.iter()).find(|target| target.id == focus.id && target.place == focus.place)
         });
@@ -386,6 +409,23 @@ impl Client {
             self.wake = Wake::Now;
         }
         self.follow_focus();
+    }
+}
+
+/// The table as the list of focus targets reads it, borrowing only the client's show, so that
+/// the focus state can change while it is held. `manual_library` is whether the client is at a
+/// manual table (`Client::at_table`), where a press on the library opens it.
+fn focus_scene<'a>(
+    show: &'a game_play::play::Show,
+    features: &super::features::Features,
+    manual_library: bool,
+) -> TableScene<'a> {
+    TableScene {
+        table: show.table(),
+        view: show.shown().map(|update| &update.view),
+        screen: features.screen,
+        sheet: features.sheet.is_some(),
+        manual_library,
     }
 }
 
