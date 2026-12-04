@@ -80,7 +80,7 @@ impl Palette {
     /// The palette with Colourblind indicators on: blue where the default has green and
     /// orange where it has red, after the Okabe-Ito blue `#0072B2` and orange `#E69F00`. The
     /// blue is deeper and the orange redder than those, so that the blue stays clear of the
-    /// eligible cyan and the orange of the picked gold under simulated protanopia,
+    /// eligible cyan and the orange outline of the picked gold under simulated protanopia,
     /// deuteranopia and tritanopia. No other state shares the eligible cyan, the outline of a
     /// card you can play.
     pub const COLOURBLIND: Self = Self {
@@ -89,7 +89,7 @@ impl Palette {
         friendly_target_core: [210, 228, 255, 255],
         hostile_target_core: [255, 226, 190, 255],
         mark_friendly_target: [40, 110, 230, 255],
-        mark_hostile_target: [245, 115, 20, 255],
+        mark_hostile_target: [225, 85, 0, 255],
         ..Self::DEFAULT
     };
 
