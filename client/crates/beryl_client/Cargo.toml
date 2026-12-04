@@ -87,6 +87,10 @@ beryl_words.workspace = true
 # The spool and uploader of crash reports, analytics, replays and bug reports, and the
 # player's consent. It is the workspace's own crate and replaces nothing.
 beryl_telemetry = { path = "../beryl_telemetry" }
+# The updater a desktop host's live app runs: it polls for the next version and downloads it
+# into the update folder the host swaps from. It is the workspace's own crate and replaces
+# nothing; its HTTP client is the `ureq` release beryl_telemetry already links.
+beryl_update = { path = "../beryl_update" }
 # `--freeze-install` stores a data folder as gzipped JSON of base64 file contents, as the replay
 # corpus stores saves. They replace hand-written encoders; both releases are in Cargo.lock
 # already, through beryl_session and the network crates.

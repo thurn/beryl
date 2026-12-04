@@ -1,0 +1,472 @@
+//! The updater: a background thread that polls for a signed manifest, downloads the files of
+//! the version it names by hash, and builds that version's folder.
+//!
+//! The thread polls when it starts and then every [`POLL_INTERVAL`], or sooner when asked
+//! ([`Updater::check_now`]). A poll asks for `<origin>/channel/<channel>/<platform>.json` and the
+//! signature beside it, with `If-None-Match` so that an unchanged manifest costs one empty
+//! answer. A manifest is used only after every check in [`crate::manifest`] passes, so a refused
+//! one writes nothing at all. Each file of group `base` that is not in `update/store/` is then
+//! downloaded into `update/staging/<sha256>.part`, checked against its size and SHA-256, and
+//! renamed into the store. Last, the version's folder is built from the store, with its
+//! manifest written last ([`crate::assemble`]), and [`Updater::ready`] names it.
+//!
+//! The updater never delays a match: the thread runs at the lowest scheduling class the caller
+//! has (`start`), and while a game is in progress ([`Signals::set_playing`]) it pauses between
+//! [`PIECE`]-sized pieces of a download.
+
+use std::fmt;
+use std::io::Read;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use beryl_threads::{Handle, spawn_named};
+
+use crate::current::Current;
+use crate::download::{self, Got};
+use crate::fetch::{Http, Request};
+use crate::key::Keys;
+use crate::manifest::{self, Manifest, Refusal};
+use crate::paths::{Layout, is_name};
+
+/// The update server's host name. Manifests and files are fetched from `https://<host>/`.
+///
+/// It is empty until the owner's domain exists. While it is empty the updater does not start;
+/// a test passes its own origin through [`Config`].
+pub const UPDATE_HOST: &str = "";
+
+/// How long the updater waits between two polls when nothing asks it to check sooner.
+pub const POLL_INTERVAL: Duration = Duration::from_mins(30);
+
+/// The delay before the second try of a download that failed, which doubles with each failure
+/// up to [`MAX_RETRY`].
+pub const FIRST_RETRY: Duration = Duration::from_secs(5);
+
+/// The longest delay between two tries of a download.
+pub const MAX_RETRY: Duration = Duration::from_mins(30);
+
+/// How much of a download is read and written at a time. Between two pieces the thread looks
+/// at the stop flag and, while a game is in progress, pauses for [`PLAYING_PAUSE`].
+pub const PIECE: usize = 256 << 10;
+
+/// The pause between two pieces while a game is in progress, which holds a download to about
+/// 1 MiB a second so that it never competes with the game for the disk.
+pub const PLAYING_PAUSE: Duration = Duration::from_millis(250);
+
+/// The largest manifest or signature the updater reads. A real manifest is a few kilobytes.
+const MAX_MANIFEST_BYTES: u64 = 1 << 20;
+
+/// The platform name of this build in a manifest, or `None` on a platform that has no updates.
+pub fn platform() -> Option<&'static str> {
+    if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        Some("macos-arm64")
+    } else if cfg!(all(windows, target_arch = "x86_64")) {
+        Some("windows-x64")
+    } else {
+        None
+    }
+}
+
+/// What the updater needs to know: where to poll, which key to trust, where versions go, and
+/// which version runs now.
+#[derive(Clone, Debug)]
+pub struct Config {
+    /// The server's origin, such as `https://<host>`, with no `/` at the end.
+    pub origin: String,
+    /// The keys a manifest must be signed by.
+    pub keys: Keys,
+    /// The update folder.
+    pub layout: Layout,
+    /// This build's platform name ([`platform`]).
+    pub platform: String,
+    /// The major version of the host's C interface, which a new library must share.
+    pub interface_major: u32,
+    /// The commit of the running build, for the user agent.
+    pub sha: String,
+    /// The manifest serial of the running version, for when `current.json` names none or a
+    /// lower one (the seed was newer).
+    pub serial: u64,
+}
+
+impl Config {
+    /// The configuration a build has: its [`UPDATE_HOST`] and compiled keys. `None` when either
+    /// is empty or the platform has no updates, and then nothing polls and nothing is
+    /// downloaded.
+    pub fn compiled(
+        layout: Layout,
+        sha: &str,
+        serial: u64,
+        interface_major: u32,
+    ) -> Option<Config> {
+        let keys = Keys::compiled();
+        let platform = platform()?;
+        (!UPDATE_HOST.is_empty() && keys.can_verify()).then(|| Config {
+            origin: format!("https://{UPDATE_HOST}"),
+            keys,
+            layout,
+            platform: platform.to_owned(),
+            interface_major,
+            sha: sha.to_owned(),
+            serial,
+        })
+    }
+}
+
+/// The flags the thread waits on.
+#[derive(Default)]
+struct Flags {
+    /// The updater is closing: the thread ends at its next look.
+    stop: bool,
+    /// Something asked for a poll before the next half hour.
+    check: bool,
+}
+
+/// What the thread and the app share.
+#[derive(Default)]
+pub(crate) struct Shared {
+    flags: Mutex<Flags>,
+    wake: Condvar,
+    playing: AtomicBool,
+    /// The last version this updater built or found complete.
+    ready: Mutex<Option<String>>,
+}
+
+impl Shared {
+    fn flags(&self) -> MutexGuard<'_, Flags> {
+        self.flags.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn stopped(&self) -> bool {
+        self.flags().stop
+    }
+
+    pub(crate) fn playing(&self) -> bool {
+        self.playing.load(Ordering::Relaxed)
+    }
+
+    fn set_ready(&self, sha: &str) {
+        *self.ready.lock().unwrap_or_else(PoisonError::into_inner) = Some(sha.to_owned());
+    }
+}
+
+/// How the thread waits: on the system's clock in a build, not at all in tests.
+pub(crate) trait Clock: Send + Sync {
+    /// Waits `duration`, or less when the updater stops or is asked to check.
+    fn wait(&self, shared: &Shared, duration: Duration);
+}
+
+/// The system's clock.
+struct SystemClock;
+
+impl Clock for SystemClock {
+    fn wait(&self, shared: &Shared, duration: Duration) {
+        let flags = shared.flags();
+        let _ = shared
+            .wake
+            .wait_timeout_while(flags, duration, |flags| !flags.stop && !flags.check);
+    }
+}
+
+/// What the app tells the updater: whether a game is in progress, and when to check now.
+/// Cheap to clone and safe to use from any thread.
+#[derive(Clone)]
+pub struct Signals(Arc<Shared>);
+
+impl Signals {
+    /// Says whether a game is in progress. While one is, downloads pause between pieces.
+    pub fn set_playing(&self, playing: bool) {
+        self.0.playing.store(playing, Ordering::Relaxed);
+    }
+
+    /// Asks for a poll now rather than at the next half hour.
+    pub fn check_now(&self) {
+        self.0.flags().check = true;
+        self.0.wake.notify_all();
+    }
+}
+
+impl fmt::Debug for Signals {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Signals")
+            .field("playing", &self.0.playing())
+            .finish_non_exhaustive()
+    }
+}
+
+/// The running updater. Dropping it stops its thread and waits for it: a download in progress
+/// stops within [`crate::fetch::READ_TIMEOUT`], and its partial file stays for the next start to
+/// resume.
+pub struct Updater {
+    shared: Arc<Shared>,
+    thread: Option<Handle<()>>,
+}
+
+impl Updater {
+    /// Starts the updater thread for `config`, making its requests through `http`. The thread
+    /// calls `start` first, which puts it in the lowest scheduling class the caller has (this
+    /// crate depends on nothing that sets one).
+    pub fn start(config: Config, http: Box<dyn Http>, start: fn()) -> Updater {
+        Updater::start_with(config, http, Arc::new(SystemClock), start)
+    }
+
+    pub(crate) fn start_with(
+        config: Config,
+        http: Box<dyn Http>,
+        clock: Arc<dyn Clock>,
+        start: fn(),
+    ) -> Updater {
+        let shared = Arc::new(Shared::default());
+        let mut poller = Poller::new(config, http, Arc::clone(&clock), Arc::clone(&shared));
+        let thread = spawn_named("beryl-updater", move || {
+            start();
+            while !poller.shared.stopped() {
+                let outcome = poller.poll();
+                if let Outcome::Refused(_) | Outcome::Mismatch(_) = outcome {
+                    eprintln!("updater: {outcome}");
+                }
+                clock.wait(&poller.shared, POLL_INTERVAL);
+            }
+        });
+        Updater {
+            shared,
+            thread: Some(thread),
+        }
+    }
+
+    /// Asks for a poll now rather than at the next half hour, as when the player joins a manual
+    /// table, whose opponent may run a newer version.
+    pub fn check_now(&self) {
+        self.signals().check_now();
+    }
+
+    /// The commit of a complete, verified version that this updater built or found on disk, and
+    /// that is not the running one: the version to swap to.
+    pub fn ready(&self) -> Option<String> {
+        self.shared
+            .ready
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// A handle the app keeps to say when a game is in progress and to ask for a check.
+    pub fn signals(&self) -> Signals {
+        Signals(Arc::clone(&self.shared))
+    }
+}
+
+impl Drop for Updater {
+    fn drop(&mut self) {
+        self.shared.flags().stop = true;
+        self.shared.wake.notify_all();
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+/// How one poll ended.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Outcome {
+    /// The manifest has not changed since the last poll (304).
+    Unchanged,
+    /// The manifest names the running version.
+    Running,
+    /// The manifest's version is already complete on disk.
+    Present(String),
+    /// The version was downloaded and its folder built.
+    Built(String),
+    /// The manifest or its signature was refused, and nothing was written.
+    Refused(Refusal),
+    /// A file's size or hash differs from the manifest: it was deleted, and the version was not
+    /// built.
+    Mismatch(String),
+    /// The server could not be reached or gave an error; the next poll tries again.
+    Failed(String),
+    /// The updater was closed during the poll.
+    Stopped,
+}
+
+impl fmt::Display for Outcome {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Outcome::Unchanged => write!(f, "the manifest is unchanged"),
+            Outcome::Running => write!(f, "the manifest names the running version"),
+            Outcome::Present(sha) => write!(f, "version {sha} is already on disk"),
+            Outcome::Built(sha) => write!(f, "version {sha} is ready"),
+            Outcome::Refused(refusal) => write!(f, "refused a manifest: {refusal}"),
+            Outcome::Mismatch(why) => write!(f, "discarded a download: {why}"),
+            Outcome::Failed(why) => write!(f, "could not poll: {why}"),
+            Outcome::Stopped => write!(f, "stopped"),
+        }
+    }
+}
+
+/// A fetched body and its `ETag`.
+type Fetched = (Vec<u8>, Option<String>);
+
+/// One poll's work, which the thread repeats.
+pub(crate) struct Poller {
+    pub(crate) config: Config,
+    pub(crate) http: Box<dyn Http>,
+    pub(crate) clock: Arc<dyn Clock>,
+    pub(crate) shared: Arc<Shared>,
+    /// The `ETag` of the last manifest this poller finished with.
+    etag: Option<String>,
+}
+
+impl Poller {
+    pub(crate) fn new(
+        config: Config,
+        http: Box<dyn Http>,
+        clock: Arc<dyn Clock>,
+        shared: Arc<Shared>,
+    ) -> Poller {
+        Poller {
+            config,
+            http,
+            clock,
+            shared,
+            etag: None,
+        }
+    }
+
+    /// Polls once: fetches the manifest, and downloads and builds its version when it is
+    /// newer, signed and fits this install.
+    pub(crate) fn poll(&mut self) -> Outcome {
+        self.shared.flags().check = false;
+        let current = Current::read(&self.config.layout.current_file())
+            .ok()
+            .flatten();
+        let channel = match &current {
+            Some(current) if current.channel == "canary" => "canary",
+            _ => "public",
+        };
+        let url = format!(
+            "{}/channel/{channel}/{}.json",
+            self.config.origin, self.config.platform
+        );
+        let (manifest, etag) = match self.fetch(&url, self.etag.as_deref()) {
+            Ok(Some(answer)) => answer,
+            Ok(None) => return Outcome::Unchanged,
+            Err(why) => return Outcome::Failed(why),
+        };
+        let signature = match self.fetch(&format!("{url}.sig"), None) {
+            Ok(Some((signature, _))) => signature,
+            Ok(None) => return Outcome::Failed(format!("{url}.sig: 304 without a condition")),
+            Err(why) => return Outcome::Failed(why),
+        };
+        let serial = current.map_or(0, |current| current.serial);
+        let outcome = self.accept(&manifest, &signature, serial.max(self.config.serial));
+        // The same bytes would end the same way, so the next poll asks only whether they
+        // changed. After a failure or a bad download it fetches them again.
+        if !matches!(
+            outcome,
+            Outcome::Failed(_) | Outcome::Mismatch(_) | Outcome::Stopped
+        ) {
+            self.etag = etag;
+        }
+        outcome
+    }
+
+    /// The body at `url`, and its `ETag`; `None` for a 304.
+    fn fetch(&self, url: &str, etag: Option<&str>) -> Result<Option<Fetched>, String> {
+        let request = Request { url, etag, from: 0 };
+        let response = self
+            .http
+            .get(&request)
+            .map_err(|error| format!("{url}: {error}"))?;
+        match response.status {
+            200 => {}
+            304 if etag.is_some() => return Ok(None),
+            status => return Err(format!("{url}: HTTP {status}")),
+        }
+        let mut body = Vec::new();
+        response
+            .body
+            .take(MAX_MANIFEST_BYTES + 1)
+            .read_to_end(&mut body)
+            .map_err(|error| format!("{url}: {error}"))?;
+        if body.len() as u64 > MAX_MANIFEST_BYTES {
+            return Err(format!("{url}: longer than {MAX_MANIFEST_BYTES} bytes"));
+        }
+        Ok(Some((body, response.etag)))
+    }
+
+    /// Checks the manifest in `bytes` against `signature` and this install, whose version has
+    /// manifest serial `serial`, then downloads its files and builds its folder.
+    fn accept(&self, bytes: &[u8], signature: &[u8], serial: u64) -> Outcome {
+        let manifest = match self.check(bytes, signature, serial) {
+            Ok(manifest) => manifest,
+            Err(refusal) => return Outcome::Refused(refusal),
+        };
+        let layout = &self.config.layout;
+        if manifest.sha == self.config.sha {
+            return Outcome::Running;
+        }
+        if layout.is_complete(&manifest.sha) {
+            self.shared.set_ready(&manifest.sha);
+            return Outcome::Present(manifest.sha);
+        }
+        let base: Vec<_> = manifest
+            .files
+            .iter()
+            .filter(|file| file.group == "base")
+            .collect();
+        // The files this poll put in the store, which a bad download removes again: a version
+        // with one bad file leaves nothing of itself behind.
+        let mut stored = Vec::new();
+        for file in &base {
+            if layout.stored(&file.sha256).is_file() || stored.contains(&file.sha256.as_str()) {
+                continue;
+            }
+            match download::download(self, file) {
+                Got::Stored => stored.push(file.sha256.as_str()),
+                Got::Mismatch(why) => {
+                    for sha256 in stored {
+                        let _ = std::fs::remove_file(layout.stored(sha256));
+                    }
+                    return Outcome::Mismatch(why);
+                }
+                Got::Stopped => return Outcome::Stopped,
+            }
+        }
+        let files: Vec<(&str, &str)> = base
+            .iter()
+            .map(|file| (file.path.as_str(), file.sha256.as_str()))
+            .collect();
+        match crate::assemble(layout, &manifest.sha, &files, bytes, signature) {
+            Ok(()) => {
+                self.shared.set_ready(&manifest.sha);
+                Outcome::Built(manifest.sha)
+            }
+            Err(error) => Outcome::Failed(format!("building version {}: {error}", manifest.sha)),
+        }
+    }
+
+    /// The manifest in `bytes`, once its signature and every check pass.
+    fn check(&self, bytes: &[u8], signature: &[u8], serial: u64) -> Result<Manifest, Refusal> {
+        manifest::verify(bytes, signature, &self.config.keys)?;
+        let manifest = manifest::parse(bytes)?;
+        manifest::check_serial(&manifest, serial)?;
+        manifest::check_platform(&manifest, &self.config.platform)?;
+        manifest::check_interface(&manifest, self.config.interface_major)?;
+        manifest::check_paths(&manifest)?;
+        // The commit and each hash become names in the update folder.
+        if !is_name(&manifest.sha) {
+            return Err(Refusal::Malformed(format!("bad commit {:?}", manifest.sha)));
+        }
+        if let Some(file) = manifest.files.iter().find(|file| !is_sha256(&file.sha256)) {
+            return Err(Refusal::Malformed(format!("bad hash {:?}", file.sha256)));
+        }
+        Ok(manifest)
+    }
+}
+
+/// Whether `text` is a SHA-256 in lowercase hex.
+fn is_sha256(text: &str) -> bool {
+    text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+#[cfg(test)]
+mod tests;

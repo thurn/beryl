@@ -15,15 +15,23 @@
 //! [`manifest`] parses and verifies the signed manifest that describes a version.
 //! [`select`] chooses between the version `current.json` names and the seed version the
 //! installed app carries, and [`cleanup`] deletes versions and stored files nothing needs.
+//! With the `updater` feature, which only the library enables, [`updater`] polls for a new
+//! version and downloads it through [`fetch`].
 
 pub mod assemble;
 pub mod atomic;
 pub mod cleanup;
 pub mod current;
+#[cfg(feature = "updater")]
+mod download;
+#[cfg(feature = "updater")]
+pub mod fetch;
 pub mod key;
 pub mod manifest;
 pub mod paths;
 pub mod select;
+#[cfg(feature = "updater")]
+pub mod updater;
 
 pub use crate::assemble::{assemble, link_or_copy};
 pub use crate::atomic::write_atomic;
@@ -33,3 +41,5 @@ pub use crate::key::{Keys, PublicKey, RELEASE_PUBLIC_KEY};
 pub use crate::manifest::{MANIFEST_FORMAT, Manifest, Refusal};
 pub use crate::paths::{Layout, installed_base, is_name};
 pub use crate::select::{Choice, Reason, Seed, Version, select};
+#[cfg(feature = "updater")]
+pub use crate::updater::{Config, Signals, UPDATE_HOST, Updater};

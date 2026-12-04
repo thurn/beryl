@@ -516,6 +516,7 @@ dependencies = [
  "beryl_table_session",
  "beryl_telemetry",
  "beryl_test_files",
+ "beryl_update",
  "beryl_words",
  "cc",
  "flate2",
@@ -877,10 +878,13 @@ version = "0.1.0"
 dependencies = [
  "beryl_shell",
  "beryl_test_files",
+ "beryl_threads",
  "ed25519-dalek",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
+ "ureq",
 ]
 
 [[package]]
@@ -2039,6 +2043,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2"
 dependencies = [
  "block-buffer",
+ "const-oid",
  "crypto-common 0.2.2",
 ]
 

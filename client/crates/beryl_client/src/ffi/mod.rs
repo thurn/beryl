@@ -112,6 +112,13 @@ pub struct BerylClient {
     /// Whether a call panicked. Every later call does nothing and returns its failure value,
     /// since the client's state may be half changed.
     failed: bool,
+    /// The updater, which a desktop host's live app runs when this build has an update host
+    /// and key. Dropping the client stops its thread and waits for it.
+    #[expect(
+        dead_code,
+        reason = "held only so that dropping the client stops the updater"
+    )]
+    updater: Option<beryl_update::Updater>,
     /// Whether the next call with this client panics, for the test of `with_client`.
     #[cfg(feature = "tools")]
     panic_next: bool,

@@ -9,7 +9,14 @@ publish = false
 [lints]
 workspace = true
 
-# Both the host and the library link this crate, so it depends on no Beryl crate.
+[features]
+default = ["updater"]
+# The updater thread, its downloads and their dependencies, which only the library needs. The
+# host links this crate without it.
+updater = ["dep:beryl_threads", "dep:sha2", "dep:ureq"]
+
+# Both the host and the library link this crate. Without `updater` it depends on no Beryl
+# crate.
 [dependencies]
 # Reads and writes `current.json`, keeping fields a newer build added, in place of hand-written
 # JSON. The versions the workspace already has.
@@ -18,6 +25,21 @@ serde_json.workspace = true
 # Checks the manifest's Ed25519 signature in place of a hand-written verifier. The release iroh
 # already brings into Cargo.lock.
 ed25519-dalek = "3.0.0"
+# Starts the updater thread through the registry of the threads the client starts, so that a
+# host closing the library can see that it has ended. It has no dependencies of its own.
+beryl_threads = { path = "../../../engine/crates/beryl_threads", optional = true }
+# Checks each downloaded file's SHA-256 in place of a hand-written hash. The release
+# ed25519-dalek already brings.
+sha2 = { version = "0.11.1", optional = true }
+
+# The updater's HTTP client. It replaces nothing in this crate: it is the client, release and
+# TLS that `beryl_art` downloads card images with, the system's TLS except on Android, which has
+# none a Rust crate can link.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+ureq = { version = "3", default-features = false, features = ["native-tls"], optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+ureq = { version = "3", default-features = false, features = ["rustls"], optional = true }
 
 [dev-dependencies]
 # Opens the manifest fixture and records the read, so Ignite reruns the tests when it changes.

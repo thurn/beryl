@@ -29,3 +29,4 @@ pub mod session;
 pub mod settings;
 pub mod sync;
 pub mod tier;
+mod updates;

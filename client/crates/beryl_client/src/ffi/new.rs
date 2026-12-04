@@ -25,6 +25,9 @@ pub(super) struct Start {
     /// The data folder, which a phone's host always names. A desktop's host may leave it out,
     /// and the installed app's folders are used.
     pub(super) data_dir: Option<PathBuf>,
+    /// The folder of the running version's files (`BerylConfig.version_dir`), whose manifest
+    /// gives the updater the running version's serial.
+    pub(super) version_dir: Option<PathBuf>,
     /// Whether the host is a desktop's (`BERYL_MODE_COMPUTER`), which runs the whole desktop
     /// app: its saved settings, the tier probe, audio at the saved levels and its folders.
     pub(super) computer: bool,
@@ -65,12 +68,17 @@ impl BerylClient {
         let Start {
             fixture,
             data_dir,
+            version_dir,
             computer,
             stand_in,
             display_hz,
             wake,
             handoff,
         } = start;
+        // A desktop host's live app polls for the next version; a replayed recording does not.
+        let updater = (computer && fixture.is_none())
+            .then(|| crate::updates::start(data_dir.as_deref(), version_dir.as_deref()))
+            .flatten();
         let dirs = computer
             .then(|| computer_dirs(data_dir.as_deref()))
             .transpose()?;
@@ -157,6 +165,7 @@ impl BerylClient {
             computer,
             request_text: CString::default(),
             failed: false,
+            updater,
             #[cfg(feature = "tools")]
             panic_next: false,
             #[cfg(target_os = "android")]
@@ -282,11 +291,11 @@ pub unsafe extern "C" fn beryl_client_new(config: *const BerylConfig) -> *mut Be
             )
         };
         // SAFETY: the host passes strings that live for the call, as documented.
-        if let Some(dir) = unsafe { optional(config.version_dir) } {
+        let version_dir = unsafe { optional(config.version_dir) };
+        if let Some(dir) = &version_dir {
             // The audio thread finds its files through this folder, so a missing one is
             // reported once here rather than as a silent app.
-            if let Some(missing) = crate::audio::files::set_version_dir(std::path::Path::new(&dir))
-            {
+            if let Some(missing) = crate::audio::files::set_version_dir(std::path::Path::new(dir)) {
                 report(&format!(
                     "beryl_client_new: no audio folder at {}",
                     missing.display()
@@ -312,6 +321,7 @@ pub unsafe extern "C" fn beryl_client_new(config: *const BerylConfig) -> *mut Be
         start_client(Start {
             fixture,
             data_dir: data_dir.map(PathBuf::from),
+            version_dir: version_dir.map(PathBuf::from),
             computer: config.mode == BERYL_MODE_COMPUTER,
             stand_in,
             display_hz: config.display_hz,
