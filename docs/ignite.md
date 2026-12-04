@@ -4934,14 +4934,15 @@ route refuses a token of the other scope, and the listener answers 404 to every
 other path.
 
 **Reporting.** The repository's hooks in `.claude/settings.json` run
-`tools/src/beryl_tools/cloud_report.py` after every tool call and at every turn
-end. It posts new transcript digest lines (`POST /cloud/v1/digest`), the token
-use of each finished model request (`POST /cloud/v1/usage`) and, at the turn end
-after `ignite land`, `ignite release` or `ignite close`, the whole transcript
-once (`PUT /cloud/v1/transcript`). It does nothing where there is no report
-token, so a checkout outside the cloud pays nothing, and it always exits 0 so
-that it never fails a turn. `ignite pool watch <ticket>` follows a cloud session
-from the hub's copy of this digest.
+`tools/src/beryl_tools/cloud_report.py` before and after every tool call and at
+every turn end, so a call shows on the session page while it runs. It posts new
+transcript digest lines (`POST /cloud/v1/digest`), the token use of each
+finished model request (`POST /cloud/v1/usage`) and, at the turn end after
+`ignite land`, `ignite release` or `ignite close`, the whole transcript once
+(`PUT /cloud/v1/transcript`). It does nothing where there is no report token, so
+a checkout outside the cloud pays nothing, and it always exits 0 so that it
+never fails a turn. `ignite pool watch <ticket>` follows a cloud session from
+the hub's copy of this digest.
 
 **The turn-end rule.** A container freezes about 4.5 minutes after a turn ends
 and kills every detached process, so nothing may outlive the turn. A worker runs

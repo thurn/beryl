@@ -1,8 +1,11 @@
 """A Claude Code hook that reports a cloud session's transcript to the Ignite hub.
 
 A session in a cloud container has no daemon watching its output, so the hub learns nothing
-about what it does or what it costs. This hook runs after every tool call and at every turn
-end (`.claude/settings.json`, `PostToolUse` and `Stop`). It reads the session's own transcript,
+about what it does or what it costs. This hook runs before and after every tool call and at
+every turn end (`.claude/settings.json`, `PreToolUse`, `PostToolUse` and `Stop`). Running before
+a call puts the call and the text the session wrote before it on the dashboard while the call
+runs, as a CLI worker's digest does, rather than only once a long command has finished. It reads
+the session's own transcript,
 `~/.claude/projects/*/<session>.jsonl`, and posts to the hub's cloud listener with the report
 token:
 
