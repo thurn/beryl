@@ -31,6 +31,7 @@ fixed in the same session. Newest first.
   learns at once instead of seeing an emblem that does nothing. The guard is the
   refusal itself, tested by
   `a_table_refuses_an_emblem_static_the_layers_cannot_apply`.
+
 - **A card chosen from a library to go on top in any order stayed where it
   was.** An effect that puts cards on top of (or on the bottom of) a library "in
   any order" (`LibraryPosition::TopAnyOrder`, used by Doomsday and Terminus)
