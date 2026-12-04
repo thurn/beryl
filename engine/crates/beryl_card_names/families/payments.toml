@@ -1,0 +1,19 @@
+cards = [
+    "Dismember",
+    "Surgical Extraction",
+    "Prismatic Ending",
+    "Thalia, Guardian of Thraben",
+    "Trinisphere",
+    "Snapcaster Mage",
+]
+
+# Mana or life for one symbol, and the colors a spell was paid with: Dismember, Surgical
+# Extraction and Prismatic Ending. Swamps pay for the first two.
+[present-cost]
+ratio = 1.25
+swaps = [
+    [1, "Dismember", "Reprieve"],
+    [1, "Surgical Extraction", "Oust"],
+    [1, "Prismatic Ending", "Portable Hole"],
+    [2, "Swamp", "Island"],
+]

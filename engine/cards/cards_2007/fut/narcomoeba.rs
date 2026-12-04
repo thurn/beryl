@@ -93,5 +93,42 @@ pub mod scenarios {
                 THEM.controls(MOEBA, 0),
                 THEM.has(Zone::Graveyard, MOEBA, 1),
             ]),
+        // The ability is on the stack when the Narcomoeba is exiled from the graveyard, so
+        // there is nothing for it to put onto the battlefield.
+        spy(
+            "Narcomoeba exiled from the graveyard before its ability resolves stays exiled",
+            REVEALED,
+        )
+        .interaction(&[SPY, Card::TormodsCrypt])
+        .battlefield(P1, &[Card::TormodsCrypt])
+        .actions(&[
+            ME.casts(SPY),
+            Resolve,
+            ME.targets_player(THEM),
+            Resolve,
+            ME.passes(),
+            THEM.activates(Card::TormodsCrypt, 0),
+            THEM.targets_player(THEM),
+            Resolve,
+            Resolve,
+            THEM.controls(MOEBA, 0),
+            THEM.has(Zone::Exile, MOEBA, 1),
+        ]),
+        // The dredge replaces the draw by milling three cards, and a Narcomoeba among them
+        // was put into its owner's graveyard from the library.
+        Scenario::new("Narcomoeba milled by a dredge triggers")
+            .interaction(&[Card::LifeFromTheLoam])
+            .at(3, P0, TurnStep::Upkeep)
+            .battlefield(P0, &[Card::Swamp])
+            .graveyard(P0, &[Card::LifeFromTheLoam])
+            .library(P0, &[MOEBA, Card::Plains, Card::Island, Card::Counterspell])
+            .actions(&[
+                ME.picks_up_to(Card::LifeFromTheLoam),
+                Resolve,
+                ME.yes(),
+                ME.controls(MOEBA, 1),
+                ME.has(Zone::Hand, Card::LifeFromTheLoam, 1),
+                ME.has(Zone::Graveyard, Card::Plains, 1),
+            ]),
     ];
 }

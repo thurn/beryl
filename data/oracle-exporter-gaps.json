@@ -1276,5 +1276,29 @@
     "card": "Sylvan Library",
     "scenario": "Sylvan Library under Notion Thief puts back the one card drawn",
     "gap": "XMage asks the player to select the card drawn this turn even when only one was drawn, where Beryl chooses it without asking, and the exporter answers the next yes or no where XMage wants a card."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Dread Return",
+    "scenario": "Dread Return flashed back returns Griselbrand and is exiled",
+    "gap": "XMage's test command \"Cast <card>\" finds no ability to activate for a card in the graveyard whose flashback cost is sacrificing creatures, so the exporter cannot cast it."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Cabal Therapy",
+    "scenario": "Cabal Therapy flashed back by sacrificing Bloodghast, which returns",
+    "gap": "XMage's test command \"Cast <card>\" finds no ability to activate for a card in the graveyard whose flashback cost is sacrificing creatures, so the exporter cannot cast it."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Balustrade Spy",
+    "scenario": "Balustrade Spy on a library with no land and two Narcomoebas triggers both",
+    "gap": "XMage asks the player whose two Narcomoebas triggered a choice at that point of the main phase (the order of the two triggers), where Beryl asks nothing, and the exporter has no answer to the extra choice."
+  },
+  {
+    "oracle": "xmage",
+    "card": "Narcomoeba",
+    "scenario": "Narcomoeba exiled from the graveyard before its ability resolves stays exiled",
+    "gap": "XMage still asks the owner whether to put the Narcomoeba onto the battlefield after it was exiled from the graveyard, where Beryl asks nothing, and the exporter has no answer to the extra question."
   }
 ]

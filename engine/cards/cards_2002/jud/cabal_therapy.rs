@@ -84,5 +84,31 @@ pub mod scenarios {
                 THEM.has(Zone::Hand, Prop::Artifact, 1),
                 ME.has(Zone::Exile, THERAPY, 1),
             ]),
+        // The sacrificed Bloodghast goes to the graveyard, and the land played afterwards
+        // returns it.
+        Scenario::new("Cabal Therapy flashed back by sacrificing Bloodghast, which returns")
+            .interaction(&[Card::Bloodghast])
+            .battlefield(P0, &[Card::Bloodghast])
+            .graveyard(P0, &[THERAPY])
+            .hand(P0, &[Card::Plains])
+            .hand(P1, &[Prop::Instant])
+            .actions(&[
+                Action::Cast {
+                    player: P0,
+                    card: THERAPY,
+                    face: FaceIx::FRONT,
+                    costs: Castings::only(0),
+                },
+                ME.targets_player(THEM),
+                Resolve,
+                ME.names(Prop::Instant),
+                ME.controls(Card::Bloodghast, 0),
+                ME.has(Zone::Graveyard, Card::Bloodghast, 1),
+                THEM.has(Zone::Graveyard, Prop::Instant, 1),
+                ME.plays(Card::Plains),
+                Resolve,
+                ME.yes(),
+                ME.controls(Card::Bloodghast, 1),
+            ]),
     ];
 }

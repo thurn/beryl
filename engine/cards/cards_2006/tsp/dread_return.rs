@@ -65,5 +65,30 @@ pub mod scenarios {
                 ME.has(Zone::Exile, RETURN, 1),
                 ME.has(Zone::Graveyard, RETURN, 0),
             ]),
+        // The target is chosen before the sacrifices, so Griselbrand was already in the
+        // graveyard and is the one that returns.
+        Scenario::new("Dread Return flashed back returns Griselbrand and is exiled")
+            .interaction(&[Card::Griselbrand])
+            .battlefield(
+                P0,
+                &[Prop::Vanilla, Prop::Vanilla, Prop::Vanilla, Prop::Flier],
+            )
+            .graveyard(P0, &[RETURN, Card::Griselbrand])
+            .actions(&[
+                Action::Cast {
+                    player: P0,
+                    card: RETURN,
+                    face: FaceIx::FRONT,
+                    costs: Castings::only(0),
+                },
+                ME.picks(Prop::Vanilla),
+                ME.picks(Prop::Vanilla),
+                ME.picks(Prop::Vanilla),
+                Resolve,
+                ME.controls(Card::Griselbrand, 1),
+                ME.has(Zone::Graveyard, Prop::Vanilla, 3),
+                ME.has(Zone::Exile, RETURN, 1),
+                ME.has(Zone::Graveyard, RETURN, 0),
+            ]),
     ];
 }

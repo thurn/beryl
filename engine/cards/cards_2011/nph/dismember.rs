@@ -78,5 +78,61 @@ pub mod scenarios {
             ME.life(16),
             THEM.pt(DJINN, 0, 1),
         ]),
+        // Thalia taxes the spell's total cost by {1}: {2}{B/P}{B/P}, so four Swamps pay it
+        // with mana for both symbols.
+        with_lands(
+            "Dismember under Thalia costs one more with both symbols paid with mana",
+            &[
+                Card::Swamp,
+                Card::Swamp,
+                Card::Swamp,
+                Card::Swamp,
+                Card::ThaliaGuardianOfThraben,
+            ],
+        )
+        .interaction(&[Card::ThaliaGuardianOfThraben])
+        .actions(&[
+            ME.casts(DISMEMBER),
+            paying_life_for(0),
+            ME.targets(DJINN),
+            ME.tapped(Card::Swamp, 4),
+            Resolve,
+            ME.life(20),
+            THEM.pt(DJINN, 0, 1),
+        ]),
+        // The increase is generic mana, so paying both symbols with life still leaves {2}.
+        with_lands(
+            "Dismember under Thalia costs one more with both symbols paid with life",
+            &[
+                Card::Swamp,
+                Card::Swamp,
+                Card::Swamp,
+                Card::ThaliaGuardianOfThraben,
+            ],
+        )
+        .interaction(&[Card::ThaliaGuardianOfThraben])
+        .actions(&[
+            ME.casts(DISMEMBER),
+            paying_life_for(2),
+            ME.targets(DJINN),
+            ME.tapped(Card::Swamp, 2),
+            Resolve,
+            ME.life(16),
+            THEM.pt(DJINN, 0, 1),
+        ]),
+        // Paid entirely with life the cost is {1}, which Trinisphere raises to three mana.
+        with_lands(
+            "Dismember under Trinisphere with both symbols paid with life costs three mana",
+            &[Card::Swamp, Card::Swamp, Card::Swamp, Card::Trinisphere],
+        )
+        .interaction(&[Card::Trinisphere])
+        .actions(&[
+            ME.casts(DISMEMBER),
+            paying_life_for(2),
+            ME.tapped(Card::Swamp, 3),
+            Resolve,
+            ME.life(16),
+            THEM.pt(DJINN, 0, 1),
+        ]),
     ];
 }

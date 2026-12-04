@@ -71,5 +71,45 @@ pub mod scenarios {
             THEM.has(Zone::Hand, VANILLA, 1),
             THEM.has(Zone::Library, VANILLA, 1),
         ]),
+        // Snapcaster Mage gives flashback with the card's mana cost, {B/P}, and a Phyrexian
+        // symbol of a flashback cost can be paid with life.
+        Scenario::new("Surgical Extraction flashed back by Snapcaster Mage paid with life")
+            .interaction(&[Card::SnapcasterMage])
+            .battlefield(P0, &[Card::Island, Card::Island, Card::Swamp])
+            .hand(P0, &[Card::SnapcasterMage])
+            .graveyard(P0, &[EXTRACTION])
+            .graveyard(P1, &[VANILLA])
+            .hand(P1, &[VANILLA])
+            .actions(&[
+                ME.casts(Card::SnapcasterMage),
+                ME.tapped(Card::Island, 2),
+                Resolve,
+                Resolve,
+                ME.casts(EXTRACTION),
+                // The Swamp could pay the symbol; the player chooses 2 life instead.
+                ME.answers(DecisionKind::Mode, Pick::Number { n: 1 }),
+                ME.tapped(Card::Swamp, 0),
+                Resolve,
+                ME.picks_up_to(VANILLA),
+                ME.picks_up_to(VANILLA),
+                ME.life(18),
+                THEM.has(Zone::Exile, VANILLA, 2),
+                ME.has(Zone::Exile, EXTRACTION, 1),
+            ]),
+        // The target is gone when the spell resolves, so it is countered on resolution and
+        // searches nothing.
+        extracting("Surgical Extraction does nothing when Tormod's Crypt exiles its target")
+            .interaction(&[Card::TormodsCrypt])
+            .battlefield(P1, &[Card::TormodsCrypt])
+            .actions(&[
+                ME.casts(EXTRACTION),
+                ME.answers(DecisionKind::Mode, Pick::Number { n: 0 }),
+                THEM.activates(Card::TormodsCrypt, 0),
+                THEM.targets_player(THEM),
+                Resolve,
+                THEM.has(Zone::Exile, VANILLA, 1),
+                THEM.has(Zone::Hand, VANILLA, 1),
+                THEM.has(Zone::Library, VANILLA, 1),
+            ]),
     ];
 }

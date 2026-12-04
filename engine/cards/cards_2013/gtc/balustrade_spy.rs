@@ -80,5 +80,46 @@ pub mod scenarios {
             ME.has(Zone::Graveyard, Card::Plains, 1),
             THEM.has_cards(Zone::Library, 1),
         ]),
+        // Each Narcomoeba was put into its owner's graveyard from the library, so each
+        // triggers; the two may enter one after the other.
+        spy(
+            "Balustrade Spy on a library with no land and two Narcomoebas triggers both",
+            &[Prop::Vanilla, Card::Narcomoeba, Card::Narcomoeba],
+        )
+        .interaction(&[Card::Narcomoeba])
+        // The Plains keeps P0's main phase a decision, so the game does not go on to
+        // P1's draw from the emptied library.
+        .hand(P0, &[SPY, Card::Plains])
+        .actions(&[
+            ME.casts(SPY),
+            Resolve,
+            ME.targets_player(THEM),
+            Resolve,
+            Resolve,
+            THEM.yes(),
+            THEM.controls(Card::Narcomoeba, 1),
+            stack(1),
+            Resolve,
+            THEM.yes(),
+            THEM.controls(Card::Narcomoeba, 2),
+            THEM.has(Zone::Graveyard, Prop::Vanilla, 1),
+        ]),
+        // Under Rest in Peace the cards are exiled instead, so nothing is put into a graveyard.
+        spy(
+            "Balustrade Spy under Rest in Peace triggers neither Narcomoeba",
+            &[Prop::Vanilla, Card::Narcomoeba, Card::Narcomoeba],
+        )
+        .interaction(&[Card::Narcomoeba, Card::RestInPeace])
+        .battlefield(P1, &[Card::RestInPeace])
+        .actions(&[
+            ME.casts(SPY),
+            Resolve,
+            ME.targets_player(THEM),
+            Resolve,
+            stack(0),
+            THEM.controls(Card::Narcomoeba, 0),
+            THEM.has(Zone::Exile, Card::Narcomoeba, 2),
+            THEM.has(Zone::Exile, Prop::Vanilla, 1),
+        ]),
     ];
 }

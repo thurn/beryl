@@ -298,6 +298,22 @@
     }
   ],
   "Azorius Signet": [],
+  "Balustrade Spy": [
+    {
+      "published_at": "2017-11-17",
+      "hash": "444f74c5d90b",
+      "scenario": [
+        "Balustrade Spy puts a library with no land into the graveyard"
+      ]
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "eb68bf6e115a",
+      "scenario": [
+        "Balustrade Spy puts every card down to the first land into the graveyard"
+      ]
+    }
+  ],
   "Batterskull": [
     {
       "published_at": "2020-08-07",
@@ -770,6 +786,51 @@
       "scenario": [
         "Cabal Coffers counts every land made a Swamp by Urborg"
       ]
+    }
+  ],
+  "Cabal Therapy": [
+    {
+      "published_at": "2016-06-08",
+      "hash": "f7f8944e13f7",
+      "scenario": [
+        "Cabal Therapy discards every card with the chosen name"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "0dd91a5f7e22",
+      "covered": "CastingOption::Flashback"
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "4c299131cda0",
+      "scenario": [
+        "Cabal Therapy flashed back by sacrificing a creature is exiled"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "b0c0a9f0be94",
+      "scenario": [
+        "Cabal Therapy flashed back by sacrificing a creature is exiled"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "4312c755685d",
+      "covered": "CastingOption::Flashback"
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "609c641e0e00",
+      "scenario": [
+        "Cabal Therapy flashed back by sacrificing a creature is exiled"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "4b2c9a3ead35",
+      "covered": "CastingOption::Flashback"
     }
   ],
   "Case of the Crimson Pulse": [
@@ -1389,6 +1450,13 @@
       "covered": "Modification::SetBasePt"
     }
   ],
+  "Dismember": [
+    {
+      "published_at": "2024-06-07",
+      "hash": "936f225a4d13",
+      "untestable": "A Phyrexian symbol counts as 1 toward the mana value, and no scenario command reads the mana value of a spell or a card in hand."
+    }
+  ],
   "Doomsday": [
     {
       "published_at": "2018-03-16",
@@ -1448,6 +1516,51 @@
       "published_at": "2021-06-18",
       "hash": "aa06ef2f930e",
       "covered": "Amount::CardTypesAmong"
+    }
+  ],
+  "Dread Return": [
+    {
+      "published_at": "2021-03-19",
+      "hash": "f1c2ede49ae2",
+      "covered": "CastingOption::Flashback"
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "a94cced1597b",
+      "covered": "CastingOption::Flashback"
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "457684f22299",
+      "scenario": [
+        "Dread Return flashed back by sacrificing three creatures is exiled"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "e0b1ee4c0f6a",
+      "covered": "CastingOption::Flashback"
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "b0c0a9f0be94",
+      "scenario": [
+        "Dread Return flashed back by sacrificing three creatures is exiled"
+      ]
+    },
+    {
+      "published_at": "2021-03-19",
+      "hash": "609c641e0e00",
+      "scenario": [
+        "Dread Return flashed back by sacrificing three creatures is exiled"
+      ]
+    },
+    {
+      "published_at": "2022-12-08",
+      "hash": "6112b395daa6",
+      "scenario": [
+        "Dread Return flashed back returns Griselbrand and is exiled"
+      ]
     }
   ],
   "Dress Down": [
@@ -3541,6 +3654,22 @@
       "untestable": "It needs an effect that puts several lands onto the battlefield at once, as Scapeshift does, and no implemented card has one."
     }
   ],
+  "Narcomoeba": [
+    {
+      "published_at": "2024-01-12",
+      "hash": "53fd204081a1",
+      "scenario": [
+        "Narcomoeba revealed by Balustrade Spy may enter the battlefield"
+      ]
+    },
+    {
+      "published_at": "2024-01-12",
+      "hash": "297bcc1a9e9e",
+      "scenario": [
+        "Narcomoeba exiled from the graveyard before its ability resolves stays exiled"
+      ]
+    }
+  ],
   "Narset, Parter of Veils": [
     {
       "published_at": "2019-05-03",
@@ -4273,6 +4402,47 @@
       "published_at": "2013-04-15",
       "hash": "8a6fc6a32ccd",
       "covered": "Effect::MayCast"
+    }
+  ],
+  "Prismatic Ending": [
+    {
+      "published_at": "2021-06-18",
+      "hash": "e132317e597b",
+      "scenario": [
+        "Prismatic Ending with one color leaves a permanent of mana value 2"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "e79d60cdf89d",
+      "scenario": [
+        "Prismatic Ending with two colors exiles a permanent of mana value 2"
+      ]
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "8da39b548b02",
+      "untestable": "It limits which payments are legal, and no scenario can offer a payment that spends a color the cost does not need."
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "8d844a64061e",
+      "untestable": "It needs sources of five colors, and the scenarios pay with at most two."
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "1519ae085925",
+      "untestable": "Prismatic Ending has no alternative or additional cost, and no cost increase here adds a colored symbol."
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "f83828396d0e",
+      "untestable": "It needs the spell cast without paying its mana cost, and no scenario casts Prismatic Ending that way."
+    },
+    {
+      "published_at": "2021-06-18",
+      "hash": "0ca4874dd570",
+      "untestable": "It needs a copy of a spell on the stack, and no scenario copies Prismatic Ending."
     }
   ],
   "Propaganda": [
@@ -5125,6 +5295,42 @@
       "published_at": "2011-09-22",
       "hash": "893bb121b8a9",
       "covered": "Effect::EndTurn"
+    }
+  ],
+  "Surgical Extraction": [
+    {
+      "published_at": "2011-06-01",
+      "hash": "88b420d44721",
+      "scenario": [
+        "Surgical Extraction flashed back by Snapcaster Mage paid with life"
+      ]
+    },
+    {
+      "published_at": "2011-06-01",
+      "hash": "a2f10b13fd6e",
+      "scenario": [
+        "Surgical Extraction may leave all of the cards, the target too"
+      ]
+    },
+    {
+      "published_at": "2011-06-01",
+      "hash": "10a90439d35a",
+      "untestable": "A Phyrexian symbol counts as 1 toward the mana value, and no scenario command reads the mana value of a spell or a card in hand."
+    },
+    {
+      "published_at": "2011-06-01",
+      "hash": "b081f94c2dfb",
+      "untestable": "It says that Phyrexian mana is not a color and cannot be produced; no scenario can try to produce it, since no card does."
+    },
+    {
+      "published_at": "2011-06-01",
+      "hash": "824c500224f1",
+      "untestable": "It needs a player at 1 life or less to be offered a life payment, and a scenario cannot set a life total below its starting 20 before the cast without another card that costs life."
+    },
+    {
+      "published_at": "2011-06-01",
+      "hash": "94cef7841c87",
+      "untestable": "It is about a card's colors, which a scenario cannot read for a card in the graveyard or on the stack."
     }
   ],
   "Sylvan Library": [
