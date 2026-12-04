@@ -598,7 +598,7 @@ oracle = 1
 bench-vm = 1
 
 # The MacBook Pro has no native frame calibration, benchmark guests or Callgrind
-# calibration. Jarvis and Cygnus run the frame gates with their own profiles.
+# calibration. Jarvis and Cygnus run the native frame families with their own profiles.
 [machine.multivac]
 os = "macos"
 # The Arena recordings and their indexes are at the same paths as on jarvis (`~/Movies/arena`
@@ -624,7 +624,7 @@ oracle = 1
 #
 # `families` lists the checks Cygnus can run, and the landing gate runs all of them for a
 # ticket landed from Cygnus: every family whose `platforms` are "any" or name `linux`. The
-# frame families calibrated per verifier do not list Linux yet. `just mobile-setup` installs the
+# native frame families list Linux with cygnus's own calibration. `just mobile-setup` installs the
 # Android SDK and NDK under ~/Android/Sdk. The count gate runs natively, and `bench-vm` serializes its counts as the VM
 # lock did.
 #
@@ -650,7 +650,7 @@ families = [
   "counts", "allocations", "card-text", "script", "scale", "iroh", "fuzz", "exhaust",
   "oracle", "oracle-generated",
   "client-clippy", "client-validation", "client-test", "client-interface", "client-corpus",
-  "client-gate",
+  "client-gate", "client-interface-frame-limits", "client-frame-trend",
 ]
 tip_families = [
   "counts", "ignite-platform", "native-app", "native-android", "pyre",

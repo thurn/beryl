@@ -52,7 +52,7 @@ and `BERYL_CACHE` on one Dev Drive (ReFS): copies there are block clones, as
 APFS clones are on macOS, and Defender's scans slow builds less.
 
 On Ubuntu 24.04 (x86-64), which runs the tests, the agents, the desktop app
-headlessly and the Android build, but not the frame gates:
+headlessly, the Android build and the native frame gates:
 
 | Tool                | Install                                                                      |
 | ------------------- | ---------------------------------------------------------------------------- |

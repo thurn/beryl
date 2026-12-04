@@ -1,18 +1,5 @@
 {
   "native": {
-    "m-1d943bdd": {
-      "revision": "94f6bed66b0cea2aafabc218bed519950f6fce8c",
-      "fixture": "client-frame-native/v1",
-      "runtime": {
-        "backend": "native",
-        "os": "Windows",
-        "arch": "amd64",
-        "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)"
-      },
-      "limits": {
-        "base": "budgets.json"
-      }
-    },
     "m-cf83bfb6": {
       "revision": "94f6bed66b0cea2aafabc218bed519950f6fce8c",
       "fixture": "client-frame-native/v1",
@@ -20,6 +7,19 @@
         "backend": "native",
         "os": "Darwin",
         "arch": "arm64",
+        "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)"
+      },
+      "limits": {
+        "base": "budgets.json"
+      }
+    },
+    "m-7502c9a2": {
+      "revision": "d3700cb3ecde5231b6b0b260616b327d4d145508",
+      "fixture": "client-frame-native/v1",
+      "runtime": {
+        "backend": "native",
+        "os": "Linux",
+        "arch": "x86_64",
         "rustc": "rustc 1.98.1 (48a229cea 2026-09-01)"
       },
       "limits": {

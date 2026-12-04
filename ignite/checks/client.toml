@@ -439,12 +439,12 @@ inputs = [
 
 # The full native replay matrix measures the corpus limits in data/client/gates.json.
 # Run it on idle cores because expected frame-count changes can exceed those limits.
-# Not on Linux: its frame-count limits are calibrated per GPU (data/client/gates.json).
+# Linux runs it with the native profile registered for cygnus's verifier (data/client/frame-calibration.json).
 [family.client-interface-frame-limits]
 kind = "exploration"
 adapter = "jsonl"
-platforms = ["macos", "windows"]
-defer_platforms = ["windows"]
+platforms = ["macos", "windows", "linux"]
+defer_platforms = ["windows", "linux"]
 needs = ["python-env", "client"]
 grows = true
 list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-interface-frame-limits list"
@@ -847,15 +847,15 @@ inputs = [
 ]
 
 # Frame work trends across verified commits, using the same boards as the native frame gate.
-# Not on Linux: it samples frame work against limits calibrated per GPU and per verifier.
+# Linux samples it with the native profile registered for cygnus's verifier.
 [family.client-frame-trend]
 # Idle work samples verified commits and reports increases without holding a landing.
 kind = "exploration"
 # The Python adapter emits one JSONL result for each sampled commit.
 adapter = "jsonl"
 # Sample each registered verifier's native build and, when free, its Callgrind guest.
-platforms = ["macos", "windows"]
-defer_platforms = ["windows"]
+platforms = ["macos", "windows", "linux"]
+defer_platforms = ["windows", "linux"]
 needs = ["python-env", "client"]
 # Both list and next offer the checkout's commit when its calibration's history lacks it.
 list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-frame-trend list"

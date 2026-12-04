@@ -5775,8 +5775,9 @@ a family it cannot build is not tried again on every tip round.
 Cygnus runs every family whose `platforms` are `"any"` or name `linux`: the
 engine, client, Python, Ignite and oracle families, and the count gate, which it
 runs natively against the calibration it made in WSL, as a sharer with the same
-package versions, the native desktop smoke and the Android build. The frame
-families calibrated per verifier do not list Linux yet, and the iOS Simulator
+package versions, the native desktop smoke and the Android build. The native
+frame families run with cygnus's own calibration in
+`data/client/frame-calibration.json`, and the iOS Simulator
 build remains on macOS. The retired browser families `ui-test`, `ui-smoke`,
 `shots`, `motion`, `ui-counts`, and `b3d-web-drift` stay excluded in case one
 returns.
