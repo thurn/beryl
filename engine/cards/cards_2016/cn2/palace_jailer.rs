@@ -180,5 +180,28 @@ pub mod scenarios {
                 THEM.controls(SPIRIT_TOKEN, 0),
                 THEM.has(Zone::Exile, SPIRIT_TOKEN, 0),
             ]),
+        // Notion Thief replaces the monarch's end-step draw when it stays on the battlefield:
+        // Palace Jailer exiles the opponent's other creature, so Notion Thief is still there
+        // at the end step and its controller draws instead of the monarch.
+        Scenario::new("The monarch's draw is replaced by an opponent's Notion Thief")
+            .interaction(&[Card::NotionThief])
+            .hand(P0, &[JAILER])
+            .battlefield(P0, &[Card::Plains; 4])
+            .battlefield(P1, &[Card::NotionThief, Prop::Vanilla])
+            .library(P0, &[Card::Plains; 4])
+            .library(P1, &[Card::Island; 4])
+            .actions(&[
+                ME.casts(JAILER),
+                Resolve,
+                ME.chooses(DecisionKind::TriggerOrder, JAILER),
+                ME.targets(Prop::Vanilla),
+                Resolve,
+                Resolve,
+                THEM.controls(Card::NotionThief, 1),
+                advance_to(1, TurnStep::End),
+                Resolve,
+                ME.has_cards(Zone::Hand, 0),
+                THEM.has_cards(Zone::Hand, 1),
+            ]),
     ];
 }
