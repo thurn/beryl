@@ -706,6 +706,11 @@ fn agy_probe_and_plan_limit_record_separate_gemini_and_claude_usage() {
 
     rig.health.tick(&rig.ctx, &[("agy-gemini", &Agy)]);
     assert!(rig.health.offers("agy-gemini"));
+    // The probe and the usage poll run with the stand-in `open` first on `PATH`.
+    let stand_ins = rig.dir.join("home/no-browser").display().to_string();
+    for run in rig.launcher.scripted.runs() {
+        assert!(run.env.iter().any(|(k, v)| k == "PATH" && v.starts_with(&stand_ins)));
+    }
     let rows = rig
         .pool
         .with_database(|conn| plan_usage::latest(conn))

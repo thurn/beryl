@@ -419,7 +419,7 @@ impl Health {
         let result = ctx.launcher.run(&CommandSpec {
             args: app.command(&spec),
             cwd,
-            env: Vec::new(),
+            env: crate::clid::browser::no_browser_env(&self.home),
             class: Class::Agent,
             cores: 0,
             resources: Vec::new(),

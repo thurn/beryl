@@ -37,7 +37,7 @@ impl Health {
                 "json".to_owned(),
             ],
             cwd,
-            env: Vec::new(),
+            env: crate::clid::browser::no_browser_env(&self.home),
             class: Class::Agent,
             cores: 0,
             resources: Vec::new(),

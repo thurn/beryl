@@ -50,6 +50,8 @@ use rusqlite::Connection;
 use crate::dispatchd::Host;
 use crate::pool::Pool;
 
+#[path = "clid_browser.rs"]
+pub mod browser;
 #[path = "clid_claim.rs"]
 mod claim;
 #[cfg(test)]

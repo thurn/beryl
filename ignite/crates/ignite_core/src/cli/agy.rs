@@ -341,6 +341,10 @@ fn classify_failure(error: &str) -> TurnEnd {
     ]) {
         TurnEnd::PlanLimit { window: None }
     } else if has(&[
+        // `agy` 1.5 starts a browser sign-in when its saved one fails, and when nobody signs
+        // in within 60 seconds it ends with "authentication failed or timed out". That is a
+        // sign-in failure, not a network one, though it contains "timed out".
+        "authentication failed",
         "authentication required",
         "not authenticated",
         "unauthenticated",
@@ -510,6 +514,13 @@ mod tests {
         };
         assert!(matches!(
             end(&err("authentication required: run agy to sign in"), Some(1)),
+            TurnEnd::Hold {
+                reason: HoldReason::NotLoggedIn,
+                ..
+            }
+        ));
+        assert!(matches!(
+            end(&err("authentication failed or timed out"), Some(1)),
             TurnEnd::Hold {
                 reason: HoldReason::NotLoggedIn,
                 ..

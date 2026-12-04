@@ -4332,6 +4332,12 @@ tiers with the same `[pool.cli]` and `[pool.models]` tables.
   can use it in sequence. If the transcript cannot be resumed, the worker starts
   fresh. `ignite pool list` and the ticket's history show the hand-off and its
   reason.
+- Every turn, probe and usage poll runs with the Ignite home's `no-browser`
+  folder first on `PATH` and `BROWSER` pointing into it. Its `open` and
+  `xdg-open` print a refusal and fail. A CLI whose saved sign-in fails may start
+  a browser sign-in by itself, even in print mode, and without these stand-ins
+  each run opened a new browser tab on the machine. The run instead fails its
+  sign-in and ends in a CLI hold, and no worker ever opens a window.
 - Three loops follow the pool. `ignite-cli` reads running turns and acts on
   their ends about once a second. `ignite-cli-health` runs probe turns and
   reports CLI holds. `ignite-cli-dispatch` asks the hub for tickets every ten

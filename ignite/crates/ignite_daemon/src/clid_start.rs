@@ -300,10 +300,11 @@ impl TurnLauncher {
             hang_limit_s: None,
             reserve: None,
         };
-        let env = vec![
+        let mut env = vec![
             (SESSION_VARIABLE.to_owned(), session.to_string()),
             (TURN_VARIABLE.to_owned(), turn_value(session, turn)),
         ];
+        env.extend(crate::clid::browser::no_browser_env(&self.home));
         let started = self.launcher.start(&spec, env, 0.0)?;
         keep(&started.run().dir().join("output.log"))?;
         Ok(started)
