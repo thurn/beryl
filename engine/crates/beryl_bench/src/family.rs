@@ -556,7 +556,6 @@ fn match_control_choice<L: Layout>(
     // is mid-payment on a permanent whose stand-in has no such ability, so the control has no
     // outlet to finish the payment with.
     if w.table.can(Capability::PricedMana)
-        && !w.control_table.can(Capability::PricedMana)
         && matches!(s.pending(), beryl_engine::state::Pending::Casting(_))
     {
         return None;
