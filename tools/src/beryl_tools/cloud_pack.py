@@ -17,6 +17,10 @@ the public repository, and returns at once when the hub already has that commit'
 systemd timer that `install` sets up (`tools/cloud/cloud-pack.timer`) can run it every 10
 minutes. The timer runs this file from that clone, never from a working checkout, so no step
 depends on what `master` or any checkout holds. It needs only the standard library.
+
+It also builds the release `ignite` of the green commit and uploads it as
+`ignite-linux-<commit>.tar.zst`, which `tools/cloud/setup.sh` downloads instead of building.
+Every build runs as `ignite run --class batch`, so the daemon accounts for its cores.
 """
 
 from __future__ import annotations
@@ -42,7 +46,6 @@ CLONE: Path = Path.home() / "cloud-pack" / "beryl"
 TARGETS: tuple[str, ...] = ("engine/target", "ignite/target")
 MANIFEST: str = "cloud-pack.json"
 VERSION: int = 1
-JOBS: int = 8
 # The profile settings `CARGO_SETTINGS` in tools/cloud/setup.sh writes to a container's Cargo
 # config, as environment variables. Cargo hashes the resulting profile into every fingerprint,
 # so a build with these variables gives the same fingerprints as one with that config file.
@@ -200,13 +203,20 @@ def hub_has(name: str) -> bool:
     return any(a["name"] == name for a in json.loads(listed)["artifacts"])
 
 
+def batch(command: list[str]) -> list[str]:
+    """`command` run through Ignite's scheduler as a batch-class run, which gives it the cores
+    the daemon has free and sets its job count and priority, so a cold rebuild does not take
+    cores that a worker's lease counts on."""
+    return ["ignite", "run", "--class", "batch", "--", *command]
+
+
 def run_builds(root: Path) -> int:
-    env = {**os.environ, **CARGO_ENV, "CARGO_BUILD_JOBS": str(JOBS)}
+    env = {**os.environ, **CARGO_ENV}
     for build in declared_builds(root):
         started = time.monotonic()
         print(f"cloud-pack: {build.product}: {shlex.join(build.command)}", flush=True)
         code = subprocess.run(
-            ["nice", "-n", "19", *build.command], cwd=root / build.dir, env=env
+            batch(build.command), cwd=root / build.dir, env=env
         ).returncode
         if code != 0:
             print(f"cloud-pack: {build.product} failed ({code})", file=sys.stderr)
@@ -216,6 +226,38 @@ def run_builds(root: Path) -> int:
             flush=True,
         )
     return 0
+
+
+def ignite_name(commit: str) -> str:
+    return f"ignite-linux-{commit}.tar.zst"
+
+
+def upload_ignite(root: Path, commit: str) -> int:
+    """Builds the release `ignite` of `commit` into its own target folder (so the pack does not
+    hold it), packs the binary as `ignite-linux-<commit>.tar.zst` and uploads it. A container's
+    `tools/cloud/setup.sh` downloads it instead of the 200 s build."""
+    target = CLONE.parent / "ignite-release-target"
+    command = ["cargo", "build", "--release", "-p", "ignite_cli"]
+    command += ["--target-dir", str(target)]
+    code = subprocess.run(batch(command), cwd=root / "ignite").returncode
+    if code != 0:
+        print(f"cloud-pack: the ignite build failed ({code})", file=sys.stderr)
+        return code
+    name = ignite_name(commit)
+    out = CLONE.parent / f".{name}.part"
+    try:
+        code = subprocess.run(
+            ["tar", "--use-compress-program", "zstd -3 -T0", "-cf", str(out)]
+            + ["-C", str(target / "release"), "ignite"]
+        ).returncode
+        if code != 0:
+            return code
+        print(f"cloud-pack: {name}: {out.stat().st_size / 2**20:.0f} MiB")
+        return subprocess.run(
+            ["ignite", "artifact", "put", str(out), "--name", name]
+        ).returncode
+    finally:
+        out.unlink(missing_ok=True)
 
 
 def write_manifest(root: Path, commit: str) -> None:
@@ -245,10 +287,15 @@ def pack(root: Path, out: Path) -> int:
 def build(_args: argparse.Namespace) -> int:
     commit = green_commit()
     name = pack_name(commit)
-    if hub_has(name):
-        print(f"cloud-pack: the hub has {name}")
+    if hub_has(name) and hub_has(ignite_name(commit)):
+        print(f"cloud-pack: the hub has {name} and {ignite_name(commit)}")
         return 0
     git("checkout", "--quiet", "--force", "--detach", commit)
+    if not hub_has(ignite_name(commit)):
+        # A failed ignite build must not stop the pack, which is worth more to a container.
+        upload_ignite(CLONE, commit)
+    if hub_has(name):
+        return 0
     started = time.monotonic()
     code = run_builds(CLONE)
     if code != 0:

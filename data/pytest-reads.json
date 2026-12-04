@@ -278,6 +278,7 @@
       "client/Cargo.toml"
     ],
     "tools/tests/test_cloud_pack.py": [
+      "ignite.toml",
       "tools/cloud/setup.sh"
     ],
     "tools/tests/test_cloud_report.py": [

@@ -203,7 +203,9 @@ wordmark = "ignite/wordmark.html"
 public_url = "https://jarvis.tail4b0774.ts.net"
 # Cloud packs (`cloud-target-<commit>.tar.zst`) are over a gigabyte each and one is built per
 # green commit, so only the newest two stay on the hub to keep them within the artifact budget.
-artifact_keep = { cloud-target = 2 }
+# The same holds for the release `ignite` binaries (`ignite-linux-<commit>.tar.zst`) of the pack
+# producer, which `tools/cloud/setup.sh` downloads.
+artifact_keep = { cloud-target = 2, ignite-linux = 2 }
 
 # A copy of every build artifact in R2, which a cloud container downloads faster and more
 # reliably than from the hub's Funnel. `url` is the bucket's public address (no token); `command`

@@ -145,3 +145,19 @@ def test_cargo_environment_matches_the_container_config() -> None:
 
     walk(config, "CARGO")
     assert cloud_pack.CARGO_ENV == expected
+
+
+def test_builds_run_as_batch_class_runs() -> None:
+    assert cloud_pack.batch(["cargo", "build"]) == [
+        "ignite", "run", "--class", "batch", "--", "cargo", "build",
+    ]  # fmt: skip
+
+
+def test_setup_downloads_the_name_the_producer_uploads() -> None:
+    """`fetch_ignite` in setup.sh asks the mirror for the artifact `ignite_name` names, and
+    the hub keeps only the newest of them."""
+    assert cloud_pack.ignite_name("abc") == "ignite-linux-abc.tar.zst"
+    setup = (REPO / "tools/cloud/setup.sh").read_text()
+    assert 'fetch_mirrored "ignite-linux-$commit.tar.zst"' in setup
+    config = tomllib.loads((REPO / "ignite.toml").read_text())
+    assert config["hub"]["artifact_keep"]["ignite-linux"] == 2

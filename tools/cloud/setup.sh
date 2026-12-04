@@ -108,9 +108,36 @@ install_nextest() {
 # when this one is behind it (ignite/crates/ignite_daemon/src/cloud_version.rs). Building the
 # release ref here saves that second build of about four minutes.
 #
+# Before building, the step downloads the release `ignite` that the pack producer
+# (`tools/src/beryl_tools/cloud_pack.py`) uploads as `ignite-linux-<commit>.tar.zst`, trying the
+# checkout's HEAD and its first-parent ancestors, up to 30, as the pack lookup does. It keeps a
+# download only if `ignite --version` runs; otherwise it falls back to the build below.
+#
 # The build takes about 200 s on a container's 4 cores, as long as the whole budget, so its
 # target folder is fixed rather than temporary: the crates finished when the budget runs out
 # stay in the snapshot, and the session-start hook's run finishes the build in seconds.
+fetch_ignite() {
+  command -v zstd > /dev/null 2>&1 \
+    || DEBIAN_FRONTEND=noninteractive bounded 40 apt-get install -y -qq zstd > /dev/null 2>&1
+  command -v zstd > /dev/null 2>&1 || return 1
+  local commit dir archive
+  archive=$(mktemp) || return 1
+  for commit in $(git -C "$REPO" rev-list --first-parent --max-count=30 HEAD 2> /dev/null); do
+    fetch_mirrored "ignite-linux-$commit.tar.zst" "$archive" || continue
+    dir="$HOME/.ignite/bin/$commit"
+    mkdir -p "$dir" || continue
+    if tar --use-compress-program zstd -xf "$archive" -C "$dir" ignite 2> /dev/null \
+      && "$dir/ignite" --version > /dev/null 2>&1; then
+      rm -f "$archive"
+      ln -sf "$dir/ignite" "$BIN/ignite"
+      log "ignite $commit downloaded from the mirror"
+      return 0
+    fi
+    rm -rf "$dir"
+  done
+  rm -f "$archive"
+  return 1
+}
 build_ignite() {
   [ -f "$REPO/ignite/Cargo.toml" ] || return 0
   local tree target commit store release base=origin/master
@@ -125,6 +152,7 @@ build_ignite() {
     ln -sf "$store/ignite" "$BIN/ignite"
     return 0
   fi
+  fetch_ignite && return 0
   tree=$(mktemp -d)/ignite
   target="$HOME/.ignite/build-target"
   git -C "$REPO" worktree add --detach "$tree" "$commit" > /dev/null 2>&1 || return 1
