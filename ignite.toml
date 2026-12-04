@@ -474,7 +474,8 @@ skips.native-app = "its Linux results are deferred, and in a 4-core container wi
 skips.native-android = "its Linux results are deferred, and a container has no Android SDK or NDK, whose `just mobile-setup` download is several GB"
 skips.counts = "its Linux results are deferred, and the container declares no `bench-vm` resource to serialize its counts; a cloud worker whose ticket touches the benchmarks runs `just count-gate` itself"
 # `arena` through the `video` delegate below: a fleet machine with the recordings runs `just video`
-# for the session. Jarvis and cygnus have them, so only multivac lists `arena` in `lacks`.
+# for the session. Every fleet machine has them (jarvis, multivac and cygnus), so none lists
+# `arena` in `lacks`.
 # `oracle` through the prebuilt XMage and Forge that `tools/cloud/setup.sh` downloads from
 # `public_url` as `oracles-<key>.tar.zst`, keyed by the oracles' pins and build arguments: a
 # change to those needs `by oracle-pack` and `ignite artifact put` from a fleet machine before
@@ -600,7 +601,9 @@ bench-vm = 1
 # calibration. Jarvis and Cygnus run the frame gates with their own profiles.
 [machine.multivac]
 os = "macos"
-lacks = ["person", "arena"]  # no Arena recordings, so it runs no `video` delegate
+# The Arena recordings and their indexes are at the same paths as on jarvis (`~/Movies/arena`
+# and `~/arena`), so multivac runs the `video` delegate for cloud sessions.
+lacks = ["person"]
 families = [
   "rust", "doctests", "clippy", "rust-format", "ignite", "ignite-lint", "source", "markdown",
   "repository", "commit", "black", "pytest", "pyre", "client-format", "client-source", "ignite-platform",
