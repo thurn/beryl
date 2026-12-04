@@ -52,6 +52,8 @@ glam = "0.34.3"
 serde_json.workspace = true
 
 [dev-dependencies]
+# Matches the workspace's pseudo-locales in standalone tests.
+beryl_words = { workspace = true, features = ["pseudo"] }
 # Finds glyphs the shared atlas must deliver after its icons and preloaded text.
 kit_text.workspace = true
 # Uses the same font mapper as the glyph worker.

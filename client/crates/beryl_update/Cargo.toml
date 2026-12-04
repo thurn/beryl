@@ -42,6 +42,10 @@ ureq = { version = "3", default-features = false, features = ["native-tls"], opt
 ureq = { version = "3", default-features = false, features = ["rustls"], optional = true }
 
 [dev-dependencies]
+# Matches the workspace's embedded card store in standalone tests.
+beryl_card_store = { path = "../../../engine/crates/beryl_card_store" }
+# Matches the workspace's pseudo-locales in standalone tests.
+beryl_words = { workspace = true, features = ["pseudo"] }
 # Opens the manifest fixture and records the read, so Ignite reruns the tests when it changes.
 beryl_test_files = { path = "../../../engine/crates/beryl_test_files" }
 # The data folder the rest of the app uses, which `desktop_base` must equal.

@@ -36,6 +36,8 @@ game_probe.workspace = true
 app_screens.workspace = true
 
 [dev-dependencies]
+# Matches the workspace's pseudo-locales in standalone tests.
+beryl_words = { workspace = true, features = ["pseudo"] }
 # Builds synthetic protocol views and scripts for client tests.
 beryl_protocol = { workspace = true, features = ["testing"] }
 # Reads the tuning fixtures and records their paths for Ignite.
@@ -60,5 +62,9 @@ client_workspace_hack.workspace = true
 beryl_card_store = { path = "../../../engine/crates/beryl_card_store" }
 # Compiles authored table stories to protocol messages for the embedded gallery catalog.
 game_probe = { workspace = true, features = ["stories"] }
+# Matches the workspace's playback driver and pseudo-locales when compiling stories
+# on the build host, so those libraries can also be reused on the target.
+game_play = { workspace = true, features = ["driver"] }
+beryl_words = { workspace = true, features = ["pseudo"] }
 # Names the recorded seat of an authored table at build time.
 beryl_protocol.workspace = true

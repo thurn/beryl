@@ -53,6 +53,10 @@ libc = "0.2.191"
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Registry", "Win32_System_SystemInformation"] }
 
 [dev-dependencies]
+# Matches the workspace's embedded card store in standalone tests.
+beryl_card_store = { path = "../../../engine/crates/beryl_card_store" }
+# Matches the workspace's pseudo-locales in standalone tests.
+beryl_words = { workspace = true, features = ["pseudo"] }
 # The machine's own scrubber, so the crash tests plant this machine's real host name and user
 # name rather than invented ones. The crate the app scrubs with.
 beryl_shell = { path = "../../../engine/crates/beryl_shell" }

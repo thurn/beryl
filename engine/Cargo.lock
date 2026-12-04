@@ -414,6 +414,7 @@ version = "0.1.0"
 dependencies = [
  "beryl_card",
  "beryl_card_build",
+ "beryl_card_store",
  "beryl_kernel",
  "beryl_messages",
  "beryl_table",

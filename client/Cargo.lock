@@ -163,6 +163,7 @@ dependencies = [
  "beryl_messages",
  "beryl_protocol",
  "beryl_test_files",
+ "beryl_words",
  "client_workspace_hack",
  "game_hud",
  "game_manual",
@@ -186,8 +187,10 @@ dependencies = [
 name = "app_screens"
 version = "0.1.0"
 dependencies = [
+ "beryl_card_store",
  "beryl_messages",
  "beryl_protocol",
+ "beryl_words",
  "client_workspace_hack",
  "game_hud",
  "game_manual",
@@ -589,6 +592,7 @@ dependencies = [
  "beryl_render",
  "beryl_test_files",
  "beryl_threads",
+ "beryl_words",
  "client_workspace_hack",
  "game_hud",
  "game_play",
@@ -876,8 +880,10 @@ dependencies = [
 name = "beryl_telemetry"
 version = "0.1.0"
 dependencies = [
+ "beryl_card_store",
  "beryl_protocol",
  "beryl_shell",
+ "beryl_words",
  "client_workspace_hack",
  "crash-handler",
  "flate2",
@@ -903,10 +909,12 @@ version = "0.1.0"
 name = "beryl_update"
 version = "0.1.0"
 dependencies = [
+ "beryl_card_store",
  "beryl_protocol",
  "beryl_shell",
  "beryl_test_files",
  "beryl_threads",
+ "beryl_words",
  "client_workspace_hack",
  "ed25519-dalek",
  "serde",
@@ -1591,7 +1599,6 @@ dependencies = [
  "block2 0.6.2",
  "bytemuck",
  "cc",
- "core-foundation-sys",
  "crc32fast",
  "crypto-common 0.2.2",
  "curve25519-dalek",
@@ -2649,6 +2656,7 @@ dependencies = [
 name = "game_art"
 version = "0.1.0"
 dependencies = [
+ "beryl_card_store",
  "beryl_messages",
  "beryl_protocol",
  "beryl_words",
@@ -2663,8 +2671,10 @@ dependencies = [
 name = "game_hud"
 version = "0.1.0"
 dependencies = [
+ "beryl_card_store",
  "beryl_messages",
  "beryl_protocol",
+ "beryl_words",
  "client_workspace_hack",
  "game_art",
  "game_play",
@@ -2684,8 +2694,10 @@ dependencies = [
 name = "game_manual"
 version = "0.1.0"
 dependencies = [
+ "beryl_card_store",
  "beryl_messages",
  "beryl_protocol",
+ "beryl_words",
  "client_workspace_hack",
  "game_hud",
  "game_play",
@@ -2706,7 +2718,9 @@ dependencies = [
 name = "game_play"
 version = "0.1.0"
 dependencies = [
+ "beryl_card_store",
  "beryl_protocol",
+ "beryl_words",
  "client_workspace_hack",
  "game_art",
  "game_play",
@@ -2733,6 +2747,7 @@ dependencies = [
  "beryl_messages",
  "beryl_protocol",
  "beryl_test_files",
+ "beryl_words",
  "client_workspace_hack",
  "game_hud",
  "game_manual",
@@ -2761,6 +2776,7 @@ dependencies = [
  "beryl_messages",
  "beryl_protocol",
  "beryl_test_files",
+ "beryl_words",
  "client_workspace_hack",
  "game_art",
  "glam",
