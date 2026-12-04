@@ -23,7 +23,9 @@ use crate::assets::{Assets, Scans};
 use crate::clipboard::Clipboard;
 use crate::display::{Display, DisplayWatch};
 use crate::events::Translator;
+use crate::focus::Focus;
 use crate::frames::{Chosen, Feed, FrameLoop, Opened, Opening, Sleep, Ticks};
+use crate::gamepad::Gamepad;
 use crate::inbox::Inbox;
 use crate::timing::{DisplayTick, FrameTiming, Outcome, Timing, elapsed};
 use crate::winit_screen::Screen;
@@ -220,6 +222,8 @@ struct Running {
     /// The display the window is on, followed unless the run asked for a fixed rate.
     display: Option<DisplayWatch>,
     clipboard: Clipboard,
+    focus: Focus,
+    gamepad: Option<Gamepad>,
     fullscreen: bool,
     /// The mode the window was last put in, when it follows the saved setting
     /// (`Options::follow_saved_mode`).
@@ -298,8 +302,8 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
             followed_opening,
         } = self.create_window(event_loop)?;
         let size = window.inner_size();
-        let lighting = (self.client.as_ref())
-            .map(|(client, _)| client.data().lighting)
+        let (lighting, pad_tuning) = (self.client.as_ref())
+            .map(|(client, _)| (client.data().lighting, client.data().input.pad))
             .ok_or("the window opened twice")?;
         let (mut renderer, surface) =
             Renderer::for_window(Arc::clone(&window), size.width, size.height, lighting)?;
@@ -360,6 +364,8 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
         if let Some(epoch) = timing {
             frames.start_timing(epoch);
         }
+        let gamepad = (self.options.mode != WindowMode::Background)
+            .then(|| Gamepad::start(self.wake.clone(), pad_tuning));
         Ok(Running {
             frames,
             screen: Screen::new(
@@ -376,6 +382,8 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
                 .is_none()
                 .then(|| DisplayWatch::new(display)),
             clipboard: Clipboard::default(),
+            focus: Focus::new(self.options.mode != WindowMode::Background),
+            gamepad,
             fullscreen: is_fullscreen(&window),
             applied_mode: followed_opening.map(|_| saved_mode::of_window(&window)),
             sizing: followed_opening.map(windowed::Sizing::new),
@@ -474,7 +482,9 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
             Ok(mut running) => {
                 // Inputs sent before the window opened woke a loop with no client to take them.
                 for input in self.inbox.try_iter() {
-                    running.frames.handle(input);
+                    if let Some(input) = running.focus.accept(input) {
+                        running.frames.handle(input);
+                    }
                 }
                 self.running = Some(running);
             }
@@ -490,6 +500,7 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
     /// ends without `run_app` returning.
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
         if let Some(running) = &mut self.running {
+            running.gamepad.take();
             running.frames.exiting();
         }
     }
@@ -526,7 +537,14 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
             UserEvent::Inbox => {
                 if let Some(running) = &mut self.running {
                     for input in self.inbox.try_iter() {
-                        running.frames.handle(input);
+                        if let Input::Data(data) = &input
+                            && let Some(gamepad) = &running.gamepad
+                        {
+                            gamepad.set_pad(data.input.pad);
+                        }
+                        if let Some(input) = running.focus.accept(input) {
+                            running.frames.handle(input);
+                        }
                     }
                 }
             }
@@ -551,6 +569,12 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
         match &event {
             WindowEvent::Occluded(occluded) => running.frames.set_monitor_visible(!occluded),
             WindowEvent::Focused(focused) => {
+                if let Some(gamepad) = &running.gamepad {
+                    gamepad.set_focused(*focused);
+                }
+                for release in running.focus.set_focused(*focused) {
+                    running.frames.handle(release);
+                }
                 running
                     .frames
                     .handle(Input::Device(DeviceInput::Lifecycle(Lifecycle::Focused(
@@ -586,6 +610,7 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
                 }
                 let stamp = event_stamp(&event);
                 if let Some(input) = running.translator.key(*physical_key, *state, *repeat) {
+                    running.focus.note_key(&input);
                     running.frames.handle_stamped(input, stamp);
                 }
                 if let Some(input) = running.translator.typed(text.as_deref(), *state) {

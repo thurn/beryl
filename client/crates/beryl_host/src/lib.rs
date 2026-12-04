@@ -21,7 +21,11 @@ mod drive;
 #[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]
 mod events;
 mod feed;
+#[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]
+pub mod focus;
 mod frames;
+#[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]
+pub mod gamepad;
 #[cfg(feature = "headless")]
 mod headless;
 mod images;

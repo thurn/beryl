@@ -15,6 +15,8 @@ mod events;
 mod faces;
 mod fonts;
 mod frames;
+#[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]
+mod gamepad;
 mod icons;
 mod localized_faces;
 mod motion;
