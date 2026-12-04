@@ -40,8 +40,7 @@ use beryl_cards::decks::WU_CONTROL;
 use beryl_engine::card::{
     Ability, AbilityIx, AbilityKind, CardDef, CastingOption, Face, Keywords, ObjectAbility,
 };
-use beryl_engine::state::{Affects, Payload};
-use beryl_engine::table::Capability;
+use beryl_engine::state::{Affects, CastStep, Payload, Pending};
 use beryl_engine::{
     CardId, CardIx, Choice, Decision, DecisionKind, Format, GameTable, Layout, Observation,
     Outcome, Profile, Replay, Scratch, StallReason, State, Step, Stops, Zone, apply, apply_decided,
@@ -533,6 +532,19 @@ fn control_step<L: Layout>(
     after
 }
 
+/// The permanent and ability of the outlet a payment is in the middle of, if one is: asked
+/// for by hand or as a step of casting a spell or activating an ability.
+fn outlet_in_progress<L: Layout>(s: &State<L>) -> Option<(L::Slot, ObjectAbility)> {
+    match s.pending() {
+        Pending::Outlet { slot, ability, .. } => Some((*slot, *ability)),
+        Pending::Casting(c) => match c.step {
+            CastStep::Outlet { slot, ability, .. } => Some((slot, ability)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// Advances the control to its decision and matches the rollout's choice there.
 /// Returns `None` when the control cannot make an equivalent choice.
 fn match_control_choice<L: Layout>(
@@ -552,14 +564,13 @@ fn match_control_choice<L: Layout>(
     if s.has_mana_changes() && matches!(s.pending(), beryl_engine::state::Pending::Casting(_)) {
         return None;
     }
-    // A spell being paid for through an outlet (a mana ability that taps other permanents), or
-    // an outlet being activated by hand, is mid-payment on a permanent whose stand-in has no
-    // such ability, so the control has no outlet to finish with.
-    if w.table.can(Capability::PricedMana)
-        && matches!(
-            s.pending(),
-            beryl_engine::state::Pending::Casting(_) | beryl_engine::state::Pending::Outlet { .. }
-        )
+    // A payment in progress through an outlet (a mana ability that taps other permanents) on
+    // a permanent whose stand-in in the control has no such ability: the control has no outlet
+    // to finish the payment with.
+    if let Some((slot, ability)) = outlet_in_progress(s)
+        && !sc
+            .abilities(&w.control_table, slot)
+            .any(|(other, _)| other == ability)
     {
         return None;
     }
