@@ -654,7 +654,7 @@ families = [
 tip_families = [
   "counts", "ignite-platform", "native-app", "native-android", "pyre",
   "client-clippy", "client-validation", "client-test", "client-interface", "client-corpus",
-  "client-gate",
+  "client-gate", "client-interface-frame-limits", "client-frame-trend",
 ]
 
 [machine.cygnus.resources]
