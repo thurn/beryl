@@ -4,13 +4,13 @@ IGNITE_CLOUD_TOKEN is set: you run in an unwatched Linux container, with no
 Arena recordings or iOS Simulator, that freezes 4.5 minutes after a turn ends.
 
 Rules, and why:
-- Run ignite check, land, test and any build over two minutes as a Bash command
-  with run_in_background: true and timeout 7200000 (2 hours), never timeout(1),
-  then end the turn: the result wakes you; the default stops it at 30 minutes.
+- Run ignite check, land, test and any build over two minutes with Bash
+  run_in_background: true and timeout 7200000 (never timeout(1)), then end the
+  turn immediately: the result wakes you. Never load Monitor, sleep, or poll.
 - Never pipe them through tail or head, which hold back all output. A stalled
   command's last line names what it waits for: comment it on your ticket.
-- Never use nohup, setsid, & or a sleep loop, and never poll: the container
-  freezes after the turn ends, killing anything detached.
+- Never use nohup, setsid, & or a sleep loop: the container freezes after the
+  turn ends, killing anything detached.
 - Never ask a person. Decide, act, and record the choice and why on the ticket.
 - Land or release before you stop. A turn that ends idle holding the ticket
   is kept going once; a second releases it with your last message as note.

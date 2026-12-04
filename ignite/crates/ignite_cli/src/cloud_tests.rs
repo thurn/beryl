@@ -254,6 +254,19 @@ fn a_code_for_another_ticket_is_saved_and_named_and_a_retry_reuses_the_tokens() 
     assert!(other.text.contains("refused the code"), "{}", other.text);
 }
 
+#[test]
+fn wake_notice_warns_cloud_sessions_before_long_verbs_block() {
+    for verb in ["check", "land", "test"] {
+        let notice = super::wake_notice(verb).unwrap();
+        assert!(notice.contains(&format!("ignite {verb}")), "{notice}");
+        assert!(notice.contains("wake"), "{notice}");
+        assert!(notice.contains("end your turn now"), "{notice}");
+        assert!(notice.contains("Monitor"), "{notice}");
+    }
+    assert!(super::wake_notice("status").is_none());
+    assert!(super::wake_notice("start").is_none());
+}
+
 fn read(path: &Path) -> String {
     std::fs::read_to_string(path).unwrap()
 }

@@ -52,7 +52,16 @@ pub fn start(ticket: &str, code: &str, listener: &str, cwd: PathBuf) -> Reply {
             wait_s: CLOUD_WAIT_S,
             pid: Some(std::process::id()),
         };
-        send(&session, request, false)
+        send(&session, request, false, false)
+    })
+}
+
+/// Verbs that take minutes or hours in a cloud session and wake the session when they finish.
+pub(crate) fn wake_notice(verb: &str) -> Option<String> {
+    matches!(verb, "check" | "land" | "test").then(|| {
+        format!(
+            "cloud    Running ignite {verb}; the result will wake this session — end your turn now (no Monitor or sleep)."
+        )
     })
 }
 
@@ -61,7 +70,12 @@ pub fn start(ticket: &str, code: &str, listener: &str, cwd: PathBuf) -> Reply {
 /// the session, except for a verb in [`crate::client::UNRECORDED_VERBS`], which names the
 /// session in its arguments so that it never replaces a running command's record, and waits for
 /// the verb to end.
-pub fn send(session: &CloudSessionFile, mut request: Request, show_steps: bool) -> Reply {
+pub fn send(
+    session: &CloudSessionFile,
+    mut request: Request,
+    show_steps: bool,
+    json: bool,
+) -> Reply {
     let socket = ignite_daemon::server::default_socket();
     let listener = match ignite_os::Native.listen(&socket.to_string_lossy()) {
         Ok(listener) => Some(listener),
@@ -92,6 +106,12 @@ pub fn send(session: &CloudSessionFile, mut request: Request, show_steps: bool) 
         Err(error) => return Reply::text(Exit::Usage, format!("failed   {error}")),
     }
     request.wait_s = CLOUD_WAIT_S;
+    if !json && let Some(notice) = wake_notice(&request.verb) {
+        use std::io::Write as _;
+        let mut out = std::io::stdout().lock();
+        let _ = writeln!(out, "{notice}");
+        let _ = out.flush();
+    }
     if show_steps {
         crate::client::send_showing_steps(&request)
     } else {

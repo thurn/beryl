@@ -200,7 +200,7 @@ fn to_daemon(cli: &Cli, raw: &[String], verb: &str) -> Reply {
         }
         Ok(Some(session)) => {
             let steps = !cli.json && client::SHOWS_STEPS.contains(&verb);
-            return cloud::send(&session, request, steps);
+            return cloud::send(&session, request, steps, cli.json);
         }
         Ok(None) => {}
         Err(reply) => return reply,
