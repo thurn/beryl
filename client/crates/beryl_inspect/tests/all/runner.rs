@@ -96,6 +96,7 @@ fn the_window_matrix_includes_tablets_in_the_regular_size_class() {
         "1920x1080",
         "2560x1080",
         "1180x820@2",
+        "1024x640",
         "852x393@3",
         "667x375@2",
         "393x759",
@@ -107,7 +108,7 @@ fn the_window_matrix_includes_tablets_in_the_regular_size_class() {
         .flat_map(|seat| sizes.map(|size| format!("client:pay-default/{seat}/{size}")))
         .collect();
     assert_eq!(names(Windows::All), every);
-    let is_compact = |name: &String| sizes[5..].iter().any(|size| name.ends_with(size));
+    let is_compact = |name: &String| sizes[6..].iter().any(|size| name.ends_with(size));
     let regular: Vec<String> = every.iter().filter(|n| !is_compact(n)).cloned().collect();
     let compact: Vec<String> = every.iter().filter(|n| is_compact(n)).cloned().collect();
     assert_eq!(names(Windows::Class(SizeClass::Regular)), regular);
