@@ -179,6 +179,7 @@ pub fn handle(request: &Request, private: bool, files: &ArtifactFiles) -> Option
             &json!(ArtifactList {
                 artifacts,
                 budget_bytes: files.budget(),
+                keep: files.keep().clone(),
             }),
         ),
         Err(error) => Response::json(500, &json!({ "error": error.to_string() })),

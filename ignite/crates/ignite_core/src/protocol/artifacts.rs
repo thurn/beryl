@@ -71,6 +71,11 @@ pub struct Artifact {
 pub struct ArtifactList {
     pub artifacts: Vec<Artifact>,
     pub budget_bytes: u64,
+    /// `[hub] artifact_keep`: how many artifacts of a kind the hub keeps. An upload of a kind
+    /// named here replaces the oldest ones past `keep - 1`, so the client leaves them out of
+    /// the room it checks for.
+    #[serde(default)]
+    pub keep: std::collections::BTreeMap<String, u32>,
 }
 
 #[cfg(test)]

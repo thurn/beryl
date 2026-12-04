@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use clap::Subcommand;
 use serde_json::json;
 
-use ignite_core::protocol::artifacts::{ArtifactList, artifact_kind};
+use ignite_core::protocol::artifacts::{Artifact, ArtifactList, artifact_kind};
 use ignite_core::protocol::attachments::size_text;
 use ignite_core::protocol::client::{Exit, Reply};
 
@@ -86,12 +86,7 @@ fn check_room(hub: &Hub, name: &str, file: &std::path::Path) -> Result<()> {
         .len();
     let list: ArtifactList =
         serde_json::from_value(hub.get(&["artifacts"], &[])?.json()?).map_err(usage)?;
-    let others: u64 = list
-        .artifacts
-        .iter()
-        .filter(|artifact| artifact.name != name)
-        .map(|artifact| artifact.bytes)
-        .sum();
+    let others = others_total(&list, name);
     if others.saturating_add(bytes) > list.budget_bytes {
         return Err(usage(format!(
             "artifact storage is full: {name} is {}, the other artifacts total {} and the budget \
@@ -102,6 +97,29 @@ fn check_room(hub: &Hub, name: &str, file: &std::path::Path) -> Result<()> {
         )));
     }
     Ok(())
+}
+
+/// What the other stored artifacts count against the budget for an upload of `name`. The hub
+/// deletes the oldest artifacts of the upload's kind past `keep - 1` once it stores the upload
+/// (`[hub] artifact_keep`), so it leaves them out, and so does this.
+fn others_total(list: &ArtifactList, name: &str) -> u64 {
+    let kind = artifact_kind(name);
+    let mut same: Vec<&Artifact> = list
+        .artifacts
+        .iter()
+        .filter(|a| a.name != name && artifact_kind(&a.name) == kind)
+        .collect();
+    same.sort_by(|a, b| (b.modified, &b.name).cmp(&(a.modified, &a.name)));
+    let kept = match kind.and_then(|kind| list.keep.get(kind)) {
+        Some(keep) => (*keep as usize).saturating_sub(1),
+        None => same.len(),
+    };
+    let replaced: Vec<&str> = same.iter().skip(kept).map(|a| a.name.as_str()).collect();
+    list.artifacts
+        .iter()
+        .filter(|a| a.name != name && !replaced.contains(&a.name.as_str()))
+        .map(|a| a.bytes)
+        .sum()
 }
 
 fn list_text(list: &ArtifactList) -> String {
@@ -121,4 +139,35 @@ fn list_text(list: &ArtifactList) -> String {
         ),
     );
     lines.join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    fn artifact(name: &str, bytes: u64, minute: u64) -> Artifact {
+        Artifact {
+            name: name.to_owned(),
+            bytes,
+            modified: ignite_core::time::Timestamp::from_millis(minute as i64 * 60_000),
+        }
+    }
+
+    #[test]
+    fn room_check_leaves_out_what_the_keep_rule_replaces() {
+        let list = ArtifactList {
+            artifacts: vec![
+                artifact("cloud-target-a.tar.zst", 4, 1),
+                artifact("cloud-target-b.tar.zst", 4, 2),
+                artifact("oracles-z.tar.zst", 1, 0),
+            ],
+            budget_bytes: 10,
+            keep: BTreeMap::from([("cloud-target".to_owned(), 2)]),
+        };
+        // `a` goes once `c` is stored, so only `b` and the oracles pack count.
+        assert_eq!(others_total(&list, "cloud-target-c.tar.zst"), 5);
+        // A kind without a keep rule counts every other artifact.
+        assert_eq!(others_total(&list, "oracles-y.tar.zst"), 9);
+    }
 }

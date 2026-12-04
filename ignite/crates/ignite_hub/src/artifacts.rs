@@ -161,6 +161,11 @@ impl ArtifactFiles {
         ArtifactFiles::new(database.with_file_name("artifacts"), budget)
     }
 
+    /// `[hub] artifact_keep`: how many artifacts of each kind the store keeps.
+    pub fn keep(&self) -> &BTreeMap<String, u32> {
+        &self.keep
+    }
+
     /// The most the stored artifacts may total, in bytes.
     pub fn budget(&self) -> u64 {
         self.budget
