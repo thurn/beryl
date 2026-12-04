@@ -27,7 +27,11 @@ pub(crate) fn check_emblem(emblem: &CardDef) -> Result<(), Unapplied> {
     if abilities.clone().any(|ability| match ability.kind() {
         AbilityKind::Triggered => false,
         AbilityKind::Static => ability.layer().is_none() && ability.rule().is_none(),
-        _ => true,
+        AbilityKind::Spell
+        | AbilityKind::Activated
+        | AbilityKind::Mana
+        | AbilityKind::Replacement
+        | AbilityKind::ManaChange => true,
     }) {
         return Err(Unapplied::EmblemAbility);
     }
