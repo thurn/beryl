@@ -90,3 +90,13 @@ fn with_no_output_the_thread_drops_what_it_is_sent() {
     audio.music(None);
     assert_eq!(audio.stop(), 4);
 }
+
+/// A host's version folder is where the sounds are looked for first, and without one the
+/// lookup is the static binary's and the phones'.
+#[test]
+fn folder_prefers_the_version_dir() {
+    let dir = std::path::Path::new("/versions/1");
+    assert_eq!(files::folder_in(Some(dir)), dir.join("audio"));
+    assert_ne!(files::folder_in(None), dir.join("audio"));
+    assert_eq!(files::folder_in(None), files::folder());
+}

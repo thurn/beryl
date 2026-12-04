@@ -248,7 +248,7 @@ unsafe fn read_config(config: *const BerylConfig) -> Option<BerylConfig> {
 ///
 /// With `BERYL_MODE_COMPUTER`, the app is the whole desktop app (`BerylClient::new`). The state
 /// in `config->handoff` is taken over before the first frame. The client does not use
-/// `version_dir` yet: its card store and audio are built into the library.
+/// `version_dir` for its card store yet, but finds audio files in `version_dir/audio`.
 ///
 /// # Safety
 ///
@@ -280,6 +280,18 @@ pub unsafe extern "C" fn beryl_client_new(config: *const BerylConfig) -> *mut Be
                 optional(config.stand_in_opponent),
             )
         };
+        // SAFETY: the host passes strings that live for the call, as documented.
+        if let Some(dir) = unsafe { optional(config.version_dir) } {
+            // The audio thread finds its files through this folder, so a missing one is
+            // reported once here rather than as a silent app.
+            if let Some(missing) = crate::audio::files::set_version_dir(std::path::Path::new(&dir))
+            {
+                report(&format!(
+                    "beryl_client_new: no audio folder at {}",
+                    missing.display()
+                ));
+            }
+        }
         let wake = config.wake.map(|wake| {
             let host = HostWake {
                 wake,

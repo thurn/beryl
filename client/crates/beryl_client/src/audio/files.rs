@@ -6,6 +6,7 @@
 use std::fs::File;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use app_screens::screens::Music;
 use game_play::sound::NAMES;
@@ -23,9 +24,31 @@ const VOICES: usize = 4;
 /// Every music the client asks for, in the order `Manifest::music` holds them.
 pub const MUSIC: [Music; 4] = [Music::Menu, Music::Game, Music::Win, Music::Loss];
 
-/// The audio resources in a desktop release or an iOS app bundle, or the checkout's `data/audio/assets`.
+/// The folder holding this version's files, which a host names in `BerylConfig.version_dir`.
+static VERSION_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+/// Makes `folder()` look in `dir/audio` first. Only the first call has an effect: a process
+/// runs one version of the library. Returns the folder when it is not a directory, so the
+/// caller can report it.
+pub fn set_version_dir(dir: &Path) -> Option<PathBuf> {
+    let _ = VERSION_DIR.set(dir.to_path_buf());
+    let audio = dir.join("audio");
+    (!audio.is_dir()).then_some(audio)
+}
+
+/// The audio resources in the version folder a host named, a desktop release or an iOS app
+/// bundle, or the checkout's `data/audio/assets`.
 #[must_use]
 pub fn folder() -> PathBuf {
+    folder_in(VERSION_DIR.get().map(PathBuf::as_path))
+}
+
+/// `folder()` with the version folder `version_dir`, which comes before every other source.
+#[must_use]
+pub fn folder_in(version_dir: Option<&Path>) -> PathBuf {
+    if let Some(dir) = version_dir {
+        return dir.join("audio");
+    }
     #[cfg(target_os = "macos")]
     if let Ok(executable) = std::env::current_exe()
         && let Some(macos) = executable.parent()
