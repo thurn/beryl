@@ -19,6 +19,21 @@
 set -u -o pipefail
 
 [ "${CLAUDE_CODE_REMOTE:-}" = "true" ] || exit 0
+cargo_alias=/tmp/ignite-cloud-cargo-home
+cargo_home=${CARGO_HOME:-$HOME/.cargo}
+mkdir -p "$cargo_home"
+cargo_home=$(cd "$cargo_home" && pwd -P)
+if [ "$cargo_home" != "$cargo_alias" ]; then
+  if [ ! -e "$cargo_alias" ] || [ -L "$cargo_alias" ]; then
+    temp=$(mktemp -d /tmp/ignite-cloud-cargo-home.XXXXXX)
+    ln -s "$cargo_home" "$temp/link" && mv -Tf "$temp/link" "$cargo_alias"
+    rmdir "$temp"
+  fi
+fi
+if [ "$(cd "$cargo_alias" 2>/dev/null && pwd -P)" = "$cargo_home" ] && [ -n "${CLAUDE_ENV_FILE:-}" ]; then
+  grep -qxF "export CARGO_HOME=$cargo_alias" "$CLAUDE_ENV_FILE" 2>/dev/null || \
+    echo "export CARGO_HOME=$cargo_alias" >> "$CLAUDE_ENV_FILE"
+fi
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 script="$here/setup.sh"
 record=${SETUP_RECORD:-/var/lib/beryl/setup.json}

@@ -1455,5 +1455,10 @@
     "label": "Unpacking a cloud build pack symlinks the pack's recorded CARGO_HOME path to this machine's CARGO_HOME and passes it to daemon builds and checks, so Cargo hashes identical registry source paths and does not recompile unchanged CARGO_HOME crates (such as syn, iroh and netlink_packet_route) with PathToSourceChanged",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Cloud packs use a writable fixed Cargo home alias and cloud setup fetches the engine's locked crates, so containers can reuse registry build artifacts without fetching their sources during the first build.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

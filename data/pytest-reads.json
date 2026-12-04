@@ -293,6 +293,7 @@
     "tools/tests/test_cloud_pack.py": [
       "engine/crates/beryl_bench/count-gate.toml",
       "ignite.toml",
+      "tools/cloud/session_start.sh",
       "tools/cloud/setup.sh"
     ],
     "tools/tests/test_cloud_report.py": [

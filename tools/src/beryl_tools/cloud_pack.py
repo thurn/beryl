@@ -41,6 +41,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import tomllib
 from collections import deque
@@ -96,6 +97,7 @@ CLEAN_SIZE: Path = CLONE.parent / "clean-bytes"
 FAILURE_TITLE: str = "Cygnus cannot build or upload the cloud pack"
 OUTPUT_LINES: int = 60
 MANIFEST: str = "cloud-pack.json"
+PACK_CARGO_HOME: Path = Path("/tmp/ignite-cloud-cargo-home")
 VERSION: int = 1
 # The profile settings `CARGO_SETTINGS` in tools/cloud/setup.sh writes to a container's Cargo
 # config, as environment variables. Cargo hashes the resulting profile into every fingerprint,
@@ -470,11 +472,29 @@ def gate_command(root: Path) -> list[str]:
     return [w for w in json.loads(printed) if not w.startswith("--message-format")]
 
 
-def build_gate(root: Path) -> None:
+def ensure_pack_cargo_home(link: Path = PACK_CARGO_HOME) -> Path:
+    """Give packed builds a portable Cargo source path without moving the registry."""
+    home = Path(os.environ.get("CARGO_HOME") or Path.home() / ".cargo").resolve()
+    if link == home:
+        return link
+    if link.exists() and not link.is_symlink():
+        raise FileExistsError(f"Cargo home alias is not a symlink: {link}")
+    with tempfile.TemporaryDirectory(dir=link.parent, prefix=f".{link.name}.") as temp:
+        replacement = Path(temp) / "link"
+        replacement.symlink_to(home, target_is_directory=True)
+        os.replace(replacement, link)
+    return link
+
+
+def build_gate(root: Path, cargo_home: Path) -> None:
     """Builds the count gate's benchmarks into [`GATE_TARGET`] as a container's gate would,
     and stamps the folder with this checkout, as `bench.count_script` does."""
     command = gate_command(root)
-    env = {**CARGO_ENV, "CARGO_TARGET_DIR": str(GATE_TARGET)}
+    env = {
+        **CARGO_ENV,
+        "CARGO_HOME": str(cargo_home),
+        "CARGO_TARGET_DIR": str(GATE_TARGET),
+    }
     started = time.monotonic()
     print(f"cloud-pack: count gate: {shlex.join(command)}", flush=True)
     build_retrying_link(
@@ -488,7 +508,7 @@ def build_gate(root: Path) -> None:
     )
 
 
-def run_builds(root: Path) -> None:
+def run_builds(root: Path, cargo_home: Path) -> None:
     targets = [root / p for p in PACKED]
     try:
         clean: int | None = int(CLEAN_SIZE.read_text())
@@ -510,16 +530,16 @@ def run_builds(root: Path) -> None:
         print(f"cloud-pack: {build.product}: {shlex.join(build.command)}", flush=True)
         build_retrying_link(
             build.product,
-            batch(build.command, CARGO_ENV),
+            batch(build.command, {**CARGO_ENV, "CARGO_HOME": str(cargo_home)}),
             root / build.dir,
             None,
-            target,
+            root / build.dir / "target",
         )
         print(
             f"cloud-pack: {build.product} built in {time.monotonic() - started:.0f} s",
             flush=True,
         )
-    build_gate(root)
+    build_gate(root, cargo_home)
     if cold:
         CLEAN_SIZE.write_text(str(packed_bytes(root)))
 
@@ -571,16 +591,15 @@ def outside() -> dict[str, Any]:
     }
 
 
-def write_manifest(root: Path, commit: str) -> None:
+def write_manifest(root: Path, commit: str, cargo_home: Path) -> None:
     rustc = subprocess.run(
         ["rustc", "-V"], cwd=root / "engine", capture_output=True, text=True, check=True
     ).stdout.strip()
-    cargo_home = os.environ.get("CARGO_HOME") or str(Path.home() / ".cargo")
     manifest = {
         "version": VERSION,
         "commit": commit,
         "root": str(root),
-        "cargo_home": cargo_home,
+        "cargo_home": str(cargo_home),
         "rustc": rustc,
         "times": times(root),
         "outside": [outside()],
@@ -616,9 +635,10 @@ def build_once() -> str | None:
         upload_ignite(CLONE, commit)
         return None
     started = time.monotonic()
-    run_builds(CLONE)
+    cargo_home = ensure_pack_cargo_home()
+    run_builds(CLONE, cargo_home)
     seconds = time.monotonic() - started
-    write_manifest(CLONE, commit)
+    write_manifest(CLONE, commit, cargo_home)
     out = CLONE.parent / f".{name}.part"
     try:
         pack(CLONE, out)

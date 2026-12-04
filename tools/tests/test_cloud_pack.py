@@ -199,6 +199,40 @@ def test_cargo_environment_matches_the_container_config() -> None:
     assert cloud_pack.CARGO_ENV == expected
 
 
+def test_pack_cargo_home_creates_and_updates_a_symlink(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, second = tmp_path / "first", tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+    link = tmp_path / "cargo-alias"
+    monkeypatch.setenv("CARGO_HOME", str(first))
+    assert cloud_pack.ensure_pack_cargo_home(link) == link
+    assert link.is_symlink() and link.resolve() == first
+    monkeypatch.setenv("CARGO_HOME", str(second))
+    cloud_pack.ensure_pack_cargo_home(link)
+    assert link.is_symlink() and link.resolve() == second
+
+
+def test_pack_cargo_home_preserves_a_real_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home, link = tmp_path / "home", tmp_path / "cargo-alias"
+    home.mkdir()
+    link.mkdir()
+    (link / "keep").write_text("data")
+    monkeypatch.setenv("CARGO_HOME", str(home))
+    with pytest.raises(FileExistsError):
+        cloud_pack.ensure_pack_cargo_home(link)
+    assert (link / "keep").read_text() == "data"
+
+
+def test_session_start_uses_the_pack_cargo_home() -> None:
+    script = (REPO / "tools/cloud/session_start.sh").read_text()
+    assert f"cargo_alias={cloud_pack.PACK_CARGO_HOME}" in script
+    assert 'export CARGO_HOME=$cargo_alias' in script
+
+
 def test_builds_run_as_batch_class_runs() -> None:
     assert cloud_pack.batch(["cargo", "build"]) == [
         "ignite", "run", "--class", "batch", "--", "cargo", "build",

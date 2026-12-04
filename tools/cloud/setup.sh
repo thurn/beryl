@@ -312,6 +312,9 @@ configure_cargo() {
     "$config" && return 0
   mkdir -p "$(dirname "$config")" && printf '\n%s\n' "$CARGO_SETTINGS" >> "$config"
 }
+fetch_cargo() {
+  bounded 60 cargo fetch --quiet --locked --manifest-path "$REPO/engine/Cargo.toml"
+}
 
 step "cargo settings" 1 configure_cargo
 step "just" 10 install_just
@@ -321,5 +324,6 @@ step "ignite" 60 build_ignite
 step "system packages" 30 install_packages
 step "oracles" 20 fetch_oracles
 step "gungraun-runner" 10 install_gungraun
+step "cargo fetch" 15 fetch_cargo
 log "done in $(( $(date +%s) - START )) seconds; record in $RECORD"
 exit 0
