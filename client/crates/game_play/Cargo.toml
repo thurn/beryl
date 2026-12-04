@@ -34,3 +34,8 @@ serde_json.workspace = true
 [dev-dependencies]
 # Builds synthetic protocol views and scripts for client tests.
 beryl_protocol = { workspace = true, features = ["testing"] }
+# Unifies shared dependency features so building this package's tests alone reuses the
+# workspace's build (client_workspace_hack).
+client_workspace_hack.workspace = true
+# Matches the workspace's features so subset test builds reuse client/target.
+game_play = { path = ".", features = ["driver"] }

@@ -31,6 +31,7 @@ members = [
     "crates/game_probe",
     "crates/app_screens",
     "crates/app_client",
+    "crates/client_workspace_hack",
 ]
 
 [workspace.package]
@@ -94,6 +95,8 @@ game_manual = { path = "crates/game_manual" }
 game_probe = { path = "crates/game_probe" }
 # The screens with no game: start, settings, bug report, the story browser, testing.
 app_screens = { path = "crates/app_screens" }
+# Unifies shared dependency features across subset builds so Ignite builds only changed packages.
+client_workspace_hack = { path = "crates/client_workspace_hack" }
 # `Client`: the feature registry, routing, session commands, settings.
 app_client = { path = "crates/app_client" }
 # Fitting rows and piles to the web interface's positions; deleted at the switch.

@@ -56,3 +56,8 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Syste
 # The machine's own scrubber, so the crash tests plant this machine's real host name and user
 # name rather than invented ones. The crate the app scrubs with.
 beryl_shell = { path = "../../../engine/crates/beryl_shell" }
+# Unifies shared dependency features so building this package's tests alone reuses the
+# workspace's build (client_workspace_hack).
+client_workspace_hack.workspace = true
+# Matches the workspace's features so subset test builds reuse client/target.
+beryl_protocol = { workspace = true, features = ["testing"] }

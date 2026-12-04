@@ -76,3 +76,8 @@ beryl_test_files = { path = "../../../engine/crates/beryl_test_files" }
 # The points on screen the pointer tests press and drag to, the vector type the client's
 # input already takes, in place of a point type of the tests' own.
 glam = "0.34.3"
+# Unifies shared dependency features so building this package's tests alone reuses the
+# workspace's build (client_workspace_hack).
+client_workspace_hack.workspace = true
+# Matches the workspace's features so subset test builds reuse client/target.
+game_play = { workspace = true, features = ["driver"] }

@@ -20,3 +20,6 @@ taffy.workspace = true
 [dev-dependencies]
 # Checks that a key hint's characters have glyphs in the UI font.
 swash = "=0.2.10"
+# Unifies shared dependency features so building this package's tests alone reuses the
+# workspace's build (client_workspace_hack).
+client_workspace_hack.workspace = true

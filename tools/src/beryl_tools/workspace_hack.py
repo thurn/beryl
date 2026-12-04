@@ -50,13 +50,16 @@ from . import paths
 
 HACK = "beryl_workspace_hack"
 MANIFEST: Path = paths.ENGINE / "crates" / HACK / "Cargo.toml"
+CLIENT_HACK = "client_workspace_hack"
+CLIENT_DIR: Path = paths.REPO / "client"
+CLIENT_MANIFEST: Path = CLIENT_DIR / "crates" / CLIENT_HACK / "Cargo.toml"
 NATIVE_TARGETS = {"darwin": "macos", "win32": "windows"}
 
-HEADER = """# Written by `just workspace-hack` (tools/src/beryl_tools/workspace_hack.py), which says why
+HEADER_TEMPLATE = """# Written by `just workspace-hack` (tools/src/beryl_tools/workspace_hack.py), which says why
 # this crate exists. Do not edit.
 
 [package]
-name = "beryl_workspace_hack"
+name = "{name}"
 version = "0.1.0"
 description = "Every shared dependency with the whole workspace's features, for builds of a subset"
 edition.workspace = true
@@ -72,6 +75,8 @@ doctest = false
 [lints]
 workspace = true
 """
+HEADER: str = HEADER_TEMPLATE.format(name=HACK)
+CLIENT_HEADER: str = HEADER_TEMPLATE.format(name=CLIENT_HACK)
 
 # A `cargo tree --format '{p}|{f}'` line's package: a name and a version, and a source in
 # parentheses for a workspace or git package.
@@ -84,7 +89,11 @@ Features = dict[PackageSide, str]
 
 
 def feature_tree(
-    selection: list[str], *, tests: bool = True, update_lock: bool = False
+    selection: list[str],
+    *,
+    tests: bool = True,
+    update_lock: bool = False,
+    workspace: Path = paths.ENGINE,
 ) -> Features:
     """Read Cargo's resolved features for each package on each side of a native build."""
     edges = "normal,build,dev" if tests else "normal,build"
@@ -105,7 +114,7 @@ def feature_tree(
             "{p}|{f}",
             *selection,
         ],
-        cwd=paths.ENGINE,
+        cwd=workspace,
         capture_output=True,
         text=True,
         check=True,
@@ -137,18 +146,25 @@ def parse_feature_tree(tree: str) -> Features:
         build_edges[depth] = False
         side = "host" if host[depth] else "target"
         features = features.removesuffix(" (*)").strip()
-        assert found.setdefault((side, package), features) == features, (side, package)
+        existing = found.get((side, package))
+        if existing is None:
+            found[(side, package)] = features
+        elif existing != features:
+            merged = sorted(
+                {f for s in (existing, features) for f in s.split(",") if f}
+            )
+            found[(side, package)] = ",".join(merged)
     return found
 
 
-def members() -> list[str]:
+def members(workspace_dir: Path = paths.ENGINE) -> list[str]:
     """The names of the workspace's packages, read from their manifests. The reads
     are recorded in data/pytest-reads.json so an edit to any manifest reruns the
     feature checks."""
-    workspace = tomllib.loads((paths.ENGINE / "Cargo.toml").read_text())["workspace"]
+    workspace = tomllib.loads((workspace_dir / "Cargo.toml").read_text())["workspace"]
     names: list[str] = []
     for pattern in workspace["members"]:
-        for directory in sorted(paths.ENGINE.glob(pattern)):
+        for directory in sorted(workspace_dir.glob(pattern)):
             manifest_path = directory / "Cargo.toml"
             if manifest_path.is_file():
                 names.append(
@@ -169,18 +185,24 @@ def compare(build: Features, whole: Features) -> Difference:
     }
 
 
-def differences(*, update_lock: bool = False) -> dict[str, Difference]:
+def differences(
+    *, update_lock: bool = False, workspace: Path = paths.ENGINE
+) -> dict[str, Difference]:
     """Compare the resolved features of the workspace, the check's scope, and single-package
     test builds. Include iroh in the reference without making it a regular build root.
     """
-    whole: Features = feature_tree(["--workspace"], update_lock=update_lock)
+    whole: Features = feature_tree(
+        ["--workspace"], update_lock=update_lock, workspace=workspace
+    )
 
     def differ(package: str) -> tuple[str, Difference]:
-        return package, compare(feature_tree(["-p", package]), whole)
+        return package, compare(
+            feature_tree(["-p", package], workspace=workspace), whole
+        )
 
     threads = int(os.environ.get("IGNITE_CORES") or os.cpu_count() or 1)
     with ThreadPoolExecutor(max(1, threads)) as pool:
-        found = dict(pool.map(differ, members()))
+        found = dict(pool.map(differ, members(workspace)))
     found["workspace host vs. target"] = {
         (side, package): (host, target)
         for (side, package), host in whole.items()
@@ -188,10 +210,13 @@ def differences(*, update_lock: bool = False) -> dict[str, Difference]:
         and (target := whole.get(("target", package))) is not None
         and host != target
     }
-    found["workspace without iroh"] = compare(feature_tree(paths.BUILD_SCOPE), whole)
-    found["workspace libraries without iroh"] = compare(
-        feature_tree(paths.BUILD_SCOPE, tests=False), whole
-    )
+    if workspace == paths.ENGINE:
+        found["workspace without iroh"] = compare(
+            feature_tree(paths.BUILD_SCOPE, workspace=workspace), whole
+        )
+        found["workspace libraries without iroh"] = compare(
+            feature_tree(paths.BUILD_SCOPE, tests=False, workspace=workspace), whole
+        )
     return {package: diff for package, diff in found.items() if diff}
 
 
@@ -236,7 +261,11 @@ def dependency_tables(
 
 
 def manifest(
-    previous: str, target_os: str, unions: Mapping[tuple[str, str], set[str]]
+    previous: str,
+    target_os: str,
+    unions: Mapping[tuple[str, str], set[str]],
+    *,
+    header: str = HEADER,
 ) -> str:
     """Replace the native tables and keep the other platform's generated text."""
     macos_header = table_header("macos", "dependencies")
@@ -245,22 +274,30 @@ def manifest(
     _, macos_heading, macos_body = macos.partition(macos_header)
     tables = {"macos": macos_heading + macos_body, "windows": windows_heading + windows}
     tables[target_os] = dependency_tables(target_os, unions)
-    return HEADER + "".join(tables.values())
+    return header + "".join(tables.values())
 
 
-def write(target_os: str) -> dict[str, Difference]:
+def write(
+    target_os: str,
+    *,
+    workspace: Path = paths.ENGINE,
+    manifest_path: Path = MANIFEST,
+    header: str = HEADER,
+) -> dict[str, Difference]:
     """Start with empty native tables, then add differing crates.io features until they
     agree. Features only grow in each round, so the rounds end. Starting with empty tables
     drops packages and versions that no longer differ. Return any differences left."""
-    previous = MANIFEST.read_text(encoding="utf-8")
+    previous = manifest_path.read_text(encoding="utf-8")
     unions: dict[tuple[str, str], set[str]] = {}
     while True:
-        MANIFEST.write_text(
-            manifest(previous, target_os, unions), encoding="utf-8", newline="\n"
+        manifest_path.write_text(
+            manifest(previous, target_os, unions, header=header),
+            encoding="utf-8",
+            newline="\n",
         )
         # Let the first native tree record the manifest's dependencies in Cargo.lock at
         # the versions it already holds. The other trees use that lockfile unchanged.
-        found = differences(update_lock=True)
+        found = differences(update_lock=True, workspace=workspace)
         grown = False
         for diff in found.values():
             for (_, package), (alone, whole) in diff.items():
@@ -293,16 +330,22 @@ def run(args: argparse.Namespace) -> int:
         print("run `just workspace-hack` on macOS or Windows", file=sys.stderr)
         return 1
     left = write(target_os)
-    for line in describe(left):
+    client_left = write(
+        target_os,
+        workspace=CLIENT_DIR,
+        manifest_path=CLIENT_MANIFEST,
+        header=CLIENT_HEADER,
+    )
+    for line in describe(left) + describe(client_left):
         print(line)
-    if left:
+    if left or client_left:
         print(
-            "a package that differs in a crates.io package lacks beryl_workspace_hack among its"
-            " dev-dependencies; for a workspace package's own feature, name that package with"
+            "a package that differs in a crates.io package lacks its workspace hack crate among"
+            " its dev-dependencies; for a workspace package's own feature, name that package with"
             " the feature among the dev-dependencies of the package built alone",
             file=sys.stderr,
         )
-    return 1 if left else 0
+    return 1 if (left or client_left) else 0
 
 
 def register(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:

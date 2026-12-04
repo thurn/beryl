@@ -162,6 +162,7 @@ dependencies = [
  "beryl_messages",
  "beryl_protocol",
  "beryl_test_files",
+ "client_workspace_hack",
  "game_hud",
  "game_manual",
  "game_play",
@@ -186,6 +187,7 @@ version = "0.1.0"
 dependencies = [
  "beryl_messages",
  "beryl_protocol",
+ "client_workspace_hack",
  "game_hud",
  "game_manual",
  "game_play",
@@ -357,6 +359,7 @@ dependencies = [
  "beryl_art",
  "beryl_test_files",
  "beryl_threads",
+ "client_workspace_hack",
  "ctt",
  "image",
  "kit_base",
@@ -519,6 +522,7 @@ dependencies = [
  "beryl_update",
  "beryl_words",
  "cc",
+ "client_workspace_hack",
  "flate2",
  "game_manual",
  "game_play",
@@ -547,6 +551,7 @@ version = "0.1.0"
 dependencies = [
  "arboard",
  "beryl_update",
+ "client_workspace_hack",
  "libloading",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -574,11 +579,14 @@ dependencies = [
  "beryl_art",
  "beryl_assets",
  "beryl_card_records",
+ "beryl_host",
  "beryl_protocol",
  "beryl_render",
  "beryl_test_files",
  "beryl_threads",
+ "client_workspace_hack",
  "game_hud",
+ "game_play",
  "game_probe",
  "game_table",
  "glam",
@@ -612,6 +620,7 @@ dependencies = [
  "beryl_protocol",
  "beryl_test_files",
  "beryl_words",
+ "client_workspace_hack",
  "fluent-syntax",
  "game_hud",
  "game_play",
@@ -680,6 +689,8 @@ dependencies = [
  "beryl_protocol",
  "beryl_render",
  "beryl_test_files",
+ "client_workspace_hack",
+ "game_play",
  "game_probe",
  "game_table",
  "glam",
@@ -715,6 +726,9 @@ dependencies = [
  "beryl_cli",
  "beryl_inspect",
  "beryl_session",
+ "beryl_table_session",
+ "client_workspace_hack",
+ "game_play",
 ]
 
 [[package]]
@@ -725,6 +739,7 @@ dependencies = [
  "beryl_test_files",
  "beryl_threads",
  "bytemuck",
+ "client_workspace_hack",
  "glam",
  "image",
  "kit_base",
@@ -851,7 +866,9 @@ dependencies = [
 name = "beryl_telemetry"
 version = "0.1.0"
 dependencies = [
+ "beryl_protocol",
  "beryl_shell",
+ "client_workspace_hack",
  "crash-handler",
  "flate2",
  "getrandom 0.4.3",
@@ -876,9 +893,11 @@ version = "0.1.0"
 name = "beryl_update"
 version = "0.1.0"
 dependencies = [
+ "beryl_protocol",
  "beryl_shell",
  "beryl_test_files",
  "beryl_threads",
+ "client_workspace_hack",
  "ed25519-dalek",
  "serde",
  "serde_json",
@@ -1549,6 +1568,77 @@ checksum = "773f3b9af64447d2ce9850330c473515014aa235e6a783b02db81ff39e4a3dad"
 dependencies = [
  "crypto-common 0.1.7",
  "inout",
+]
+
+[[package]]
+name = "client_workspace_hack"
+version = "0.1.0"
+dependencies = [
+ "arrayvec",
+ "base64 0.23.1",
+ "bitflags 2.13.2",
+ "block2 0.6.2",
+ "bytemuck",
+ "cc",
+ "core-foundation-sys",
+ "crc32fast",
+ "crypto-common 0.2.2",
+ "curve25519-dalek",
+ "data-encoding",
+ "der",
+ "digest",
+ "dispatch2",
+ "ed25519",
+ "ed25519-dalek",
+ "flate2",
+ "getrandom 0.4.3",
+ "half",
+ "hashbrown 0.17.1",
+ "http",
+ "httparse",
+ "icu_collections",
+ "icu_normalizer",
+ "icu_properties",
+ "icu_provider",
+ "indexmap",
+ "libc",
+ "log",
+ "memchr",
+ "miniz_oxide 0.8.9",
+ "num-traits",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "objc2-metal 0.3.2",
+ "objc2-quartz-core 0.3.2",
+ "once_cell",
+ "postcard",
+ "potential_utf",
+ "proc-macro2",
+ "quote",
+ "regex-automata",
+ "rustix 1.1.6",
+ "rustls-pki-types",
+ "serde",
+ "serde_core",
+ "serde_json",
+ "sha2",
+ "signature",
+ "simd-adler32",
+ "simdutf8",
+ "slotmap",
+ "smallvec",
+ "syn 2.0.119",
+ "syn 3.0.10",
+ "thiserror 2.0.21",
+ "tinystr",
+ "tracing",
+ "tracing-core",
+ "uuid",
+ "yoke",
+ "zeroize",
 ]
 
 [[package]]
@@ -2551,6 +2641,7 @@ dependencies = [
  "beryl_messages",
  "beryl_protocol",
  "beryl_words",
+ "client_workspace_hack",
  "glam",
  "kit_base",
  "kit_frame",
@@ -2563,6 +2654,7 @@ version = "0.1.0"
 dependencies = [
  "beryl_messages",
  "beryl_protocol",
+ "client_workspace_hack",
  "game_art",
  "game_play",
  "game_table",
@@ -2583,6 +2675,7 @@ version = "0.1.0"
 dependencies = [
  "beryl_messages",
  "beryl_protocol",
+ "client_workspace_hack",
  "game_hud",
  "game_play",
  "game_table",
@@ -2603,7 +2696,9 @@ name = "game_play"
 version = "0.1.0"
 dependencies = [
  "beryl_protocol",
+ "client_workspace_hack",
  "game_art",
+ "game_play",
  "game_table",
  "glam",
  "kit_base",
@@ -2626,6 +2721,7 @@ dependencies = [
  "beryl_messages",
  "beryl_protocol",
  "beryl_test_files",
+ "client_workspace_hack",
  "game_hud",
  "game_manual",
  "game_play",
@@ -2652,6 +2748,7 @@ dependencies = [
  "beryl_messages",
  "beryl_protocol",
  "beryl_test_files",
+ "client_workspace_hack",
  "game_art",
  "glam",
  "kit_base",
@@ -3794,6 +3891,7 @@ name = "kit_base"
 version = "0.1.0"
 dependencies = [
  "beryl_test_files",
+ "client_workspace_hack",
  "glam",
  "serde",
  "serde_json",
@@ -3805,6 +3903,7 @@ name = "kit_frame"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "client_workspace_hack",
  "glam",
  "kit_base",
  "kit_text",
@@ -3814,6 +3913,7 @@ dependencies = [
 name = "kit_fx"
 version = "0.1.0"
 dependencies = [
+ "client_workspace_hack",
  "glam",
  "kit_base",
  "kit_frame",
@@ -3827,6 +3927,7 @@ name = "kit_probe"
 version = "0.1.0"
 dependencies = [
  "beryl_test_files",
+ "client_workspace_hack",
  "glam",
  "kit_base",
  "kit_frame",
@@ -3842,6 +3943,7 @@ name = "kit_scene"
 version = "0.1.0"
 dependencies = [
  "beryl_messages",
+ "client_workspace_hack",
  "glam",
  "kit_base",
  "kit_frame",
@@ -3856,6 +3958,7 @@ name = "kit_space"
 version = "0.1.0"
 dependencies = [
  "arrayvec",
+ "client_workspace_hack",
  "glam",
  "kit_base",
 ]
@@ -3864,6 +3967,7 @@ dependencies = [
 name = "kit_text"
 version = "0.1.0"
 dependencies = [
+ "client_workspace_hack",
  "kit_base",
  "parley",
 ]
@@ -3872,6 +3976,7 @@ dependencies = [
 name = "kit_ui"
 version = "0.1.0"
 dependencies = [
+ "client_workspace_hack",
  "glam",
  "kit_base",
  "kit_frame",

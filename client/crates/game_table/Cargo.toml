@@ -30,3 +30,6 @@ beryl_test_files = { path = "../../../engine/crates/beryl_test_files" }
 beryl_protocol = { workspace = true, features = ["testing"] }
 # Supplies face records for those views without linking the engine or cards.
 beryl_card_records = { path = "../../../engine/crates/beryl_card_records" }
+# Unifies shared dependency features so building this package's tests alone reuses the
+# workspace's build (client_workspace_hack).
+client_workspace_hack.workspace = true

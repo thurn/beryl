@@ -1440,5 +1440,10 @@
     "label": "The landing gate runs each random oracle scenario whose drawn card files the change adds or edits (own_inputs_run_in_gate), outside the budget. A card landing changed a few seeds' scenarios, which kept their clean records, scored below the threshold and first failed at the tip: on 2026-12-02 that held master back about 1 h 40 min. A card edit now runs about six oracle checks, roughly 7.5 billion instructions",
     "metric": "bead.lead-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Split client test binaries into `[product.client-tests]` with `{packages}` and `client_workspace_hack`, and drop `--tests`, `--examples` and unused binaries from `[product.client]`. Replay over 24 h saves 26.0 CPU-hours/day (182 core-hours/week) and 8.6 wall-hours/day across agent, landing and tip builds",
+    "metric": "bead.lead-minutes",
+    "expect": "down"
   }
 ]

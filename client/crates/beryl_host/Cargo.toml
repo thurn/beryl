@@ -67,6 +67,17 @@ beryl_protocol = { workspace = true, features = ["testing"] }
 
 # The desktop window and its events, in place of hand-written platform windowing. The phones
 # have native Swift and Kotlin hosts instead (decision C7), which call `native_surface::NativeSurface`.
+# Unifies shared dependency features so building this package's tests alone reuses the
+# workspace's build (client_workspace_hack).
+client_workspace_hack.workspace = true
+# Matches the workspace's features so subset test builds reuse client/target.
+app_client = { workspace = true, features = ["stories"] }
+# Matches the workspace's features so subset test builds reuse client/target.
+beryl_host = { path = ".", features = ["drive", "headless"] }
+# Matches the workspace's features so subset test builds reuse client/target.
+game_play = { workspace = true, features = ["driver"] }
+# Matches the workspace's features so subset test builds reuse client/target.
+game_probe = { workspace = true, features = ["stories"] }
 [target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
 winit = { version = "0.30.13", optional = true }
 # The system clipboard that a text field copies to and pastes from (src/clipboard.rs), in place of

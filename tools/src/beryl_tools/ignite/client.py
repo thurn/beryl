@@ -29,12 +29,13 @@ WORKSPACE: Path = client_paths.WORKSPACE
 # The `test` profile builds into target/debug, as `dev` does.
 DEBUG: Path = WORKSPACE / "target" / "debug"
 
-# The one build that the tests, `record` and `gate` share (`cli.SHARED_BUILD` in
-# tools/src/beryl_tools/client/cli.py says why it builds every target in the `test` profile):
-# with it, the tests that follow compile nothing more.
+# The shared library and tool build that the replay, validation and test families share:
+# `--workspace --profile test --lib` compiles the workspace libraries once with the same features
+# that `client-tests` (`cargo nextest run --no-run`) uses, plus the three programs Ignite runs
+# (`client`, `gate` and `record`), without compiling test binaries, examples or the desktop app.
 SHARED_BUILD: list[str] = [
     *["cargo", "build", "--locked", "-q", "--workspace", "--profile", "test"],
-    *["--tests", "--bins", "--examples"],
+    *["--lib", "--bin", "client", "--bin", "gate", "--bin", "record"],
 ]
 
 # Keep Clippy out of the shared build directory and cap lints so Cargo caches diagnostics.

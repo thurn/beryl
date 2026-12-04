@@ -41,3 +41,6 @@ naga = { version = "30.0.2", features = ["wgsl-in"] }
 serde_json = "1.0.154"
 # Finds the glyphs of the test text in its font: the release beryl_assets rasterizes with.
 swash = "=0.2.10"
+# Unifies shared dependency features so building this package's tests alone reuses the
+# workspace's build (client_workspace_hack).
+client_workspace_hack.workspace = true

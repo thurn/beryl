@@ -15,3 +15,8 @@ kit_text.workspace = true
 kit_frame.workspace = true
 kit_ui.workspace = true
 kit_space.workspace = true
+
+[dev-dependencies]
+# Unifies shared dependency features so building this package's tests alone reuses the
+# workspace's build (client_workspace_hack).
+client_workspace_hack.workspace = true

@@ -145,6 +145,13 @@ tempfile = "3"
 
 # A `CAMetalLayer` with no window, which `tests/all/surface_window.rs` attaches through
 # `beryl_client_surface_window` as a macOS host would. The release beryl_host already links.
+# Unifies shared dependency features so building this package's tests alone reuses the
+# workspace's build (client_workspace_hack).
+client_workspace_hack.workspace = true
+# Matches the workspace's features so subset test builds reuse client/target.
+beryl_host = { path = "../beryl_host", features = ["default", "drive", "headless", "winit"] }
+# Matches the workspace's features so subset test builds reuse client/target.
+game_play = { workspace = true, features = ["driver"] }
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dev-dependencies]
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["CALayer", "CAMetalLayer"] }
 

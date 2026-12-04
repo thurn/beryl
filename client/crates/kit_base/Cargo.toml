@@ -20,3 +20,6 @@ serde_json.workspace = true
 [dev-dependencies]
 # Records the effect fixtures the tuning tests read from the checkout.
 beryl_test_files = { path = "../../../engine/crates/beryl_test_files" }
+# Unifies shared dependency features so building this package's tests alone reuses the
+# workspace's build (client_workspace_hack).
+client_workspace_hack.workspace = true

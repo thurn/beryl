@@ -71,7 +71,8 @@ def test_the_programs_that_reread_their_grant_ask_for_one_that_grows() -> None:
 
 
 def test_the_validations_use_the_shared_build_and_source_checks_run_anywhere() -> None:
-    families = manifest()["family"]
+    loaded = manifest()
+    families = loaded["family"]
     assert families["client-source"]["platforms"] == "any"
     assert families["client-source"]["needs"] == ["python-env"]
     source_checks = {entry.check for entry in adapter.LISTS["client-source"]()}
@@ -82,6 +83,11 @@ def test_the_validations_use_the_shared_build_and_source_checks_run_anywhere() -
         "client-validation:tuning",
         "client-validation:corpus",
     }
+    assert "{packages}" in str(loaded["product"]["client-tests"]["build"])
+    assert families["client-test"]["needs"] == ["client", "client-tests"]
+    assert families["client-test"]["list_needs"] == ["client-tests"]
+    assert "{packages}" in str(families["client-test"]["list"])
+    assert "{packages}" in str(families["client-test"]["run"])
 
 
 def test_client_level_rules_have_their_own_listed_inputs() -> None:
