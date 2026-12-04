@@ -186,6 +186,11 @@ impl Drill {
                 "main",
             ],
         );
+        // The test waits for three commands to run at once. Without this file the daemon
+        // grants no cores that other processes use, so on a busy host the third command
+        // waits for the load to drop.
+        fs::create_dir_all(root.join("home")).unwrap();
+        fs::write(root.join("home").join("no-outside-load"), "").unwrap();
         let repo = root.join("main");
         configure_git(&repo);
         git(&repo, &["branch", "-q", "master", "origin/master"]);

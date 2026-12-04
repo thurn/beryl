@@ -326,6 +326,9 @@ pub struct Scheduler {
     changed: Condvar,
     clock: Arc<dyn Clock>,
     host: Arc<dyn HostCpu + Send + Sync>,
+    /// The drill that makes every sample read the machine as idle outside Ignite (see
+    /// [`Self::ignore_outside_load`]).
+    outside_ignored: AtomicBool,
     /// A sampler thread runs. One host reading serves every sample, and two samplers would each
     /// see the counters microseconds after the other's reading.
     sampling: AtomicBool,
@@ -378,9 +381,18 @@ impl Scheduler {
             changed: Condvar::new(),
             clock,
             host,
+            outside_ignored: AtomicBool::new(false),
             sampling: AtomicBool::new(false),
             roots: Mutex::new(None),
         }
+    }
+
+    /// Makes every later sample read no load from outside Ignite, so grants no longer depend on
+    /// what else runs on the machine. Only the restart drill asks for this (see
+    /// `crate::main::drill::NO_OUTSIDE_LOAD`): a test that needs three commands to run at once
+    /// would otherwise wait for a busy host to quiet down.
+    pub fn ignore_outside_load(&self) {
+        self.outside_ignored.store(true, Ordering::SeqCst);
     }
 
     /// Counts the CPU of the processes `roots` lists, and of every process they started, as
@@ -470,6 +482,12 @@ impl Scheduler {
         }
         let trees = self.host.process_trees_cpu_seconds(&roots).ok();
         let busy = self.host.busy().ok();
+        // A reading of zero busy cores leaves the ledger no outside load, whatever the host says.
+        let busy = if self.outside_ignored.load(Ordering::SeqCst) {
+            busy.map(|_| 0.0)
+        } else {
+            busy
+        };
         let memory = self.host.free_memory_mb().ok();
         let swap = self.host.swap_used_mb().ok();
         let pressure = self.active_memory_pressure();

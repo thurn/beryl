@@ -6949,6 +6949,10 @@ placement cases.
   three starts, and the verb processes started before it to finish. Delete the
   file afterwards. The rolled-back commit is recorded as rejected, so the next
   release is what moves the machine forward.
+- **Grants that ignore the host's load.** Create `no-outside-load` in the Ignite
+  home before the daemon starts. The scheduler then reads no load from processes
+  outside Ignite, so it grants cores as on an idle machine. The restart test
+  uses it, because it needs three commands running at once.
 
 The end-to-end test `ignite_cli/tests/integration/restart.rs` runs the first
 check in miniature on macOS and Windows.

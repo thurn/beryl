@@ -172,6 +172,9 @@ pub fn machinery(base: &Base, setup: TreeSetup) -> Result<Machinery> {
     ));
     // The hub and the verb processes a previous daemon started run outside the daemon's tree;
     // their CPU is Ignite's, not load from outside it.
+    if super::drill::outside_load_ignored(&base.options.home) {
+        scheduler.ignore_outside_load();
+    }
     scheduler.count_as_ignite(crate::sched::roots::native(
         base.options.home.root.clone(),
         base.open()?,

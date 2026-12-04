@@ -104,9 +104,13 @@ fn replace_image_keeping(
     // call.
     unsafe {
         command.pre_exec(move || {
-            // Everything from 3 up, in the gaps between the descriptors to keep. A kernel
-            // without `close_range` (before 5.9) answers `ENOSYS`, and those descriptors stay
-            // open, as with any `exec`.
+            // Everything from 3 up, in the gaps between the descriptors to keep, is marked
+            // close-on-exec rather than closed. `exec` does not fork, so this runs in the
+            // daemon itself: descriptors closed here would stay closed if the `exec` then
+            // failed (as with `ETXTBSY` on a freshly copied executable), and the daemon, which
+            // goes on serving, would abort on its first use of its listener. A kernel without
+            // `close_range` or its flag (before 5.11) answers an error, and those descriptors
+            // stay open, as with any `exec`.
             let mut next: libc::c_uint = 3;
             for fd in kept
                 .iter()
@@ -124,11 +128,14 @@ fn replace_image_keeping(
     command.exec()
 }
 
-/// Closes the descriptors `first` through `last`, ignoring a failure.
+/// `CLOSE_RANGE_CLOEXEC` of `close_range(2)`: mark the range close-on-exec instead of closing it.
+const CLOSE_RANGE_CLOEXEC: libc::c_uint = 4;
+
+/// Marks the descriptors `first` through `last` close-on-exec, ignoring a failure.
 fn close_range(first: libc::c_uint, last: libc::c_uint) {
-    // SAFETY: `close_range` only takes integers; closing a descriptor number that nothing here
-    // uses is harmless, and the ones to keep are excluded by the caller.
-    unsafe { libc::syscall(libc::SYS_close_range, first, last, 0) };
+    // SAFETY: `close_range` only takes integers and, with `CLOSE_RANGE_CLOEXEC`, closes
+    // nothing; the descriptors to keep are excluded by the caller.
+    unsafe { libc::syscall(libc::SYS_close_range, first, last, CLOSE_RANGE_CLOEXEC) };
 }
 
 #[cfg(test)]

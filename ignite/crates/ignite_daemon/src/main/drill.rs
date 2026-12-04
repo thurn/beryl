@@ -13,6 +13,9 @@
 //!   names the commit of the build that is to fail, so the last-good build it rolls back to
 //!   starts normally; an empty file makes every build fail. When the file is absent, checking
 //!   for it costs one failed open.
+//! - The file [`NO_OUTSIDE_LOAD`] in the Ignite home makes the scheduler read no load from
+//!   processes outside Ignite, so what it grants does not depend on how busy the host is. The
+//!   restart test needs three commands running at once, which a loaded host would not allow.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Weak};
@@ -32,6 +35,14 @@ pub const PROBE: &str = "probe";
 
 /// The file in the Ignite home that makes a build exit at start.
 pub const FAULT_START: &str = "fault-start";
+
+/// The file in the Ignite home that makes the scheduler ignore load from outside Ignite.
+pub const NO_OUTSIDE_LOAD: &str = "no-outside-load";
+
+/// Whether [`NO_OUTSIDE_LOAD`] exists in `home`.
+pub fn outside_load_ignored(home: &Home) -> bool {
+    home.root.join(NO_OUTSIDE_LOAD).exists()
+}
 
 /// The contents of [`FAULT_START`] in `home`, trimmed, or `None` when it is absent.
 pub fn fault_named(home: &Home) -> Option<String> {
