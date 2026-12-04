@@ -1,6 +1,6 @@
 //! Adapts lobby events and replies from the session to feature messages.
 
-use app_screens::screens::{COULD_NOT_OPEN, Screen};
+use app_screens::screens::{Screen, could_not_open};
 use beryl_messages::Msg;
 use beryl_protocol::SessionError;
 use beryl_protocol::ipc::decks::{DeckImportReply, SavedDeck};
@@ -59,7 +59,7 @@ impl Client {
         match reply {
             Ok(Some(update)) => self.take_lobby(*update),
             Ok(None) => {}
-            Err(_) if self.opening_table() => self.table_failed(COULD_NOT_OPEN.to_owned()),
+            Err(_) if self.opening_table() => self.table_failed(could_not_open(&self.words)),
             Err(_) => {
                 self.update_lobby(&Message::Refused);
                 self.show_screen();

@@ -98,6 +98,7 @@ pub(super) fn start(state: &State, input: &Inputs) -> Element {
             input.entries,
             input.fields,
             None,
+            input.words,
         ))
         .child(export)
         .child(export_tip);
@@ -215,6 +216,7 @@ fn start_column(state: &State, input: &Inputs, layout: ScreenColumn) -> Element 
             input.entries,
             input.fields,
             Some(layout),
+            input.words,
         ))
         .child(layout.action(export));
     // The start screen can cover a game in progress. Keep the background fixed behind the

@@ -1,18 +1,20 @@
 //! Seats, score and the host's invite in the manual table lobby.
 
-use super::{BODY, Fit, Message};
+use super::{BODY, Fit, Message, counts, say};
+use beryl_messages::Msg;
 use beryl_protocol::ipc::LobbyView;
+use game_table::words::Words;
 use kit_base::tokens::{color, space};
 use kit_ui::element::{Align, Element, row, text};
 use kit_ui::widgets::button;
 
 /// The match (`LobbySummary.tsx`), once a second seat exists: the invite code, each seat's name
 /// and deck, whether the guest is ready, the score, and who won the last game.
-pub(super) fn render(view: &LobbyView, fit: Fit) -> Option<Element> {
+pub(super) fn render(view: &LobbyView, fit: Fit, words: &Words) -> Option<Element> {
     if view.seats.len() < 2 {
         return None;
     }
-    let mut match_section = fit.section("Match");
+    let mut match_section = fit.section(&say(words, Msg::screen_lobby_match()), words);
     if let Some(code) = &view.invite {
         match_section = match_section.child(
             row()
@@ -20,36 +22,36 @@ pub(super) fn render(view: &LobbyView, fit: Fit) -> Option<Element> {
                 .align_self(Align::Stretch)
                 .align_items(Align::Center)
                 .child(
-                    text(&format!("Invite code {code}"))
+                    text(&say(words, Msg::screen_lobby_invite_code(code.as_str())))
                         .style(BODY)
                         .color(color::TYPE)
                         .ellipsis()
                         .grow(1.0),
                 )
-                .child(button("Copy").on_press(Message::CopyInvite)),
+                .child(button(&say(words, Msg::screen_lobby_copy())).on_press(Message::CopyInvite)),
         );
     }
     for seat in &view.seats {
-        let name = seat.name.as_deref().unwrap_or("Guest");
+        let name = seat_name(seat.name.as_deref(), words);
         let deck = if seat.loaded {
-            format!("{} main · {} sideboard", seat.main_count, seat.side_count)
+            counts(seat.main_count, seat.side_count)
         } else {
-            "No deck loaded".to_owned()
+            Msg::screen_lobby_no_deck()
         };
-        let ready = if seat.seat.0 == 1 && seat.ready {
-            " · Ready"
+        let line = if seat.seat.0 == 1 && seat.ready {
+            Msg::screen_lobby_seat_ready(name, deck)
         } else {
-            ""
+            Msg::screen_lobby_seat(name, deck)
         };
-        match_section = match_section.child(
-            text(&format!("{name}: {deck}{ready}"))
-                .style(BODY)
-                .color(color::TYPE),
-        );
+        match_section = match_section.child(text(&say(words, line)).style(BODY).color(color::TYPE));
     }
     if view.ai {
-        match_section = match_section
-            .child(fit.action(button("Choose opponent deck").on_press(Message::ChooseOpponent)));
+        match_section = match_section.child(
+            fit.action(
+                button(&say(words, Msg::screen_lobby_choose_opponent()))
+                    .on_press(Message::ChooseOpponent),
+            ),
+        );
     }
     let score: Vec<String> = view
         .seats
@@ -57,27 +59,30 @@ pub(super) fn render(view: &LobbyView, fit: Fit) -> Option<Element> {
         .map(|seat| seat.wins.to_string())
         .collect();
     match_section = match_section.child(
-        text(&format!("Match score {}", score.join("–")))
+        text(&say(words, Msg::screen_lobby_match_score(score.join("–"))))
             .style(BODY)
             .color(color::TYPE),
     );
     if view.game_number > 1 {
         let winner = (view.seats.iter()).find(|seat| Some(seat.seat) == view.last_winner);
-        let result = winner.map_or_else(
-            || "No result".to_owned(),
-            |seat| {
-                let name = seat.name.as_deref().unwrap_or("Guest");
-                format!("{name} won game {}", view.game_number - 1)
-            },
-        );
-        match_section = match_section.child(text(&result).style(BODY).color(color::TEXT_DIM));
+        let result = winner.map_or_else(Msg::screen_lobby_no_result, |seat| {
+            let name = seat_name(seat.name.as_deref(), words);
+            Msg::screen_lobby_won_game(name, (view.game_number - 1).to_string())
+        });
+        match_section =
+            match_section.child(text(&say(words, result)).style(BODY).color(color::TEXT_DIM));
     }
     if view.seats.get(1).is_some_and(|seat| seat.name.is_none()) {
         match_section = match_section.child(
-            text("Waiting for guest…")
+            text(&say(words, Msg::screen_lobby_waiting_for_guest()))
                 .style(BODY)
                 .color(color::TEXT_DIM),
         );
     }
     Some(match_section)
+}
+
+/// A seat's name, or what a seat with none is called.
+fn seat_name(name: Option<&str>, words: &Words) -> String {
+    name.map_or_else(|| say(words, Msg::screen_lobby_guest()), str::to_owned)
 }

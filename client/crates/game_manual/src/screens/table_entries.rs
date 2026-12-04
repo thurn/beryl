@@ -8,7 +8,9 @@
 //! for two app instances on one computer.
 
 use crate::features::lobby::{EntryMessage, Message};
+use beryl_messages::Msg;
 use beryl_protocol::ipc::SavedTable;
+use game_table::words::Words;
 
 use kit_base::tokens::type_style::START_LABEL as LABEL;
 use kit_base::tokens::{color, space, type_style};
@@ -25,7 +27,10 @@ pub const NAME: &str = "table name";
 pub const INVITE: &str = "invite code";
 
 /// What the web says when a table did not open and its session gave no reason.
-pub const COULD_NOT_OPEN: &str = "Could not open the table.";
+#[must_use]
+pub fn could_not_open(words: &Words) -> String {
+    words.format(&Msg::table_entry_could_not_open())
+}
 
 impl TableEntries {
     /// No form open, no saved tables and no error, as the start screen first opens.
@@ -77,7 +82,9 @@ pub fn entries(
     entries: &TableEntries,
     fields: &Fields,
     layout: Option<ScreenColumn>,
+    words: &Words,
 ) -> Vec<Element> {
+    let say = |message: Msg| words.format(&message);
     // Three buttons at the usual least width are wider than the desktop panel, so each takes
     // its words' width there, as the web's `.lobby-actions` buttons do.
     let action = |mut button: Element| {
@@ -98,17 +105,21 @@ pub fn entries(
         });
     if layout.is_none() {
         buttons = buttons.child(action(
-            button("Host a table").on_press(Message::Entry(EntryMessage::Host)),
+            button(&say(Msg::table_entry_host_table()))
+                .on_press(Message::Entry(EntryMessage::Host)),
         ));
     }
     buttons = buttons
         .child(action(
-            button("Join a table").on_press(Message::Entry(EntryMessage::Join)),
+            button(&say(Msg::table_entry_join_table()))
+                .on_press(Message::Entry(EntryMessage::Join)),
         ))
         .child(action(
-            button("Solo table").on_press(Message::Entry(EntryMessage::Solo)),
+            button(&say(Msg::table_entry_solo_table()))
+                .on_press(Message::Entry(EntryMessage::Solo)),
         ));
-    let ai = action(button("Play against AI").on_press(Message::Entry(EntryMessage::Ai)));
+    let ai =
+        action(button(&say(Msg::table_entry_play_ai())).on_press(Message::Entry(EntryMessage::Ai)));
     let buttons = if layout.is_some() {
         buttons.child(ai)
     } else {
@@ -122,12 +133,15 @@ pub fn entries(
     shown.extend(
         entries
             .mode
-            .map(|mode| form(fields, mode, entries.local_only, layout)),
+            .map(|mode| form(fields, mode, entries.local_only, layout, words)),
     );
     if !entries.saved.is_empty() {
         let rows = (0u16..).zip(&entries.saved).map(|(at, saved)| {
             let names = match &saved.guest {
-                Some(guest) => format!("{} · {guest}", saved.host),
+                Some(guest) => say(Msg::table_entry_saved_names(
+                    saved.host.as_str(),
+                    guest.as_str(),
+                )),
                 None => saved.host.clone(),
             };
             row()
@@ -135,7 +149,10 @@ pub fn entries(
                 .gap(space::M)
                 .align_items(Align::Center)
                 .child(text(&names).style(BODY).color(color::TYPE).grow(1.0))
-                .child(button("Resume table").on_press(Message::Entry(EntryMessage::Resume(at))))
+                .child(
+                    button(&say(Msg::table_entry_resume()))
+                        .on_press(Message::Entry(EntryMessage::Resume(at))),
+                )
         });
         shown.push(
             column()
@@ -148,7 +165,7 @@ pub fn entries(
     }
     if entries.saved_error {
         shown.push(
-            text("Could not load saved tables.")
+            text(&say(Msg::table_entry_saved_error()))
                 .style(BODY)
                 .color(color::TEXT_DIM),
         );
@@ -167,7 +184,9 @@ fn form(
     mode: EntryMode,
     local_only: bool,
     layout: Option<ScreenColumn>,
+    words: &Words,
 ) -> Element {
+    let say = |message: Msg| words.format(&message);
     let labelled = |label: &str, name: &str| {
         let mut field = field(name, &fields.get(name));
         field.style.align_self = Some(Align::Stretch);
@@ -178,13 +197,14 @@ fn form(
     let invite = fields.get(INVITE).text.trim().to_owned();
     let name_ok = !name.is_empty();
     let (label, ready) = match mode {
-        EntryMode::Host => ("Host", name_ok),
-        EntryMode::Join => ("Join", name_ok && !invite.is_empty()),
+        EntryMode::Host => (say(Msg::table_entry_host()), name_ok),
+        EntryMode::Join => (say(Msg::table_entry_join()), name_ok && !invite.is_empty()),
     };
-    let open = primary(label)
+    let open = primary(&label)
         .enabled(ready)
         .on_press(Message::Entry(EntryMessage::OpenTable { name, invite }));
-    let cancel = button("Cancel").on_press(Message::Entry(EntryMessage::CancelEntry));
+    let cancel =
+        button(&say(Msg::table_entry_cancel())).on_press(Message::Entry(EntryMessage::CancelEntry));
     let buttons = if let Some(layout) = layout {
         column()
             .gap(space::M)
@@ -203,15 +223,16 @@ fn form(
         .gap(space::S)
         .align_self(Align::Stretch)
         .shrink(0.0)
-        .children(labelled("Name", NAME))
+        .children(labelled(&say(Msg::table_entry_name()), NAME))
         .children(
             (mode == EntryMode::Join)
-                .then(|| labelled("Invite code", INVITE))
+                .then(|| labelled(&say(Msg::table_entry_invite_code()), INVITE))
                 .into_iter()
                 .flatten(),
         )
         .children((mode == EntryMode::Host).then(|| {
-            checkbox("Local only", local_only).on_press(Message::Entry(EntryMessage::LocalOnly))
+            checkbox(&say(Msg::table_entry_local_only()), local_only)
+                .on_press(Message::Entry(EntryMessage::LocalOnly))
         }))
         .child(buttons.name("form buttons"))
 }

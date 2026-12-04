@@ -27,22 +27,35 @@ pub enum DeckPanel {
     Paste,
 }
 
-/// The lobby's assist switches and their labels.
-pub const ASSISTS: [(Assist, &str); 6] = [
-    (Assist::TurnUpkeep, "Turn upkeep"),
-    (Assist::Combat, "Combat"),
-    (Assist::StateNudges, "State nudges"),
-    (Assist::LibraryFlows, "Library flows"),
-    (Assist::AbilityMenus, "Ability menus"),
-    (Assist::AutoTap, "Auto Tap"),
+/// The lobby's assist switches.
+pub const ASSISTS: [Assist; 6] = [
+    Assist::TurnUpkeep,
+    Assist::Combat,
+    Assist::StateNudges,
+    Assist::LibraryFlows,
+    Assist::AbilityMenus,
+    Assist::AutoTap,
 ];
+
+/// The label of the switch for `assist`.
+#[must_use]
+pub fn assist_label(assist: Assist) -> Msg {
+    match assist {
+        Assist::TurnUpkeep => Msg::screen_lobby_assist_turn_upkeep(),
+        Assist::Combat => Msg::screen_lobby_assist_combat(),
+        Assist::StateNudges => Msg::screen_lobby_assist_state_nudges(),
+        Assist::LibraryFlows => Msg::screen_lobby_assist_library_flows(),
+        Assist::AbilityMenus => Msg::screen_lobby_assist_ability_menus(),
+        Assist::AutoTap => Msg::screen_lobby_assist_auto_tap(),
+    }
+}
 
 /// What went wrong with the last lobby change, if anything; the name of the deck the viewer loaded,
 /// which the lobby's state does not carry; and the deck picker and the sideboard swap, while
 /// they are open.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Lobby {
-    pub error: Option<&'static str>,
+    pub error: Option<Msg>,
     /// The failure the linked table last reported (`TableEvent::Error`), such as a guest with
     /// another version of Beryl, until the connection is up again.
     pub link_error: Option<String>,

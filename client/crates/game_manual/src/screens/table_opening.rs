@@ -11,6 +11,7 @@
 //!
 //! The roll for first is the step banner's (`hud::notices`), which names each seat's die.
 
+use beryl_messages::Msg;
 use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::{ObjectId, Side, TablePrompt};
 use glam::Vec2;
@@ -52,6 +53,7 @@ fn pieces(view: &PlayerView, input: &HudIn) -> Option<(Element, Element)> {
     let window = input.window;
     let profile = input.profile;
     let style = input.data.hud.opening;
+    let say = |message: Msg| input.words.format(&message);
     let dock_slot = profile
         .screen_column()
         .zip(profile.slot(SlotName::ScreenDock));
@@ -63,7 +65,11 @@ fn pieces(view: &PlayerView, input: &HudIn) -> Option<(Element, Element)> {
                     answer(label, OpeningPress::Pick(at), at == 0)
                 })
                 .collect();
-            buttons.push(answer("Skip", OpeningPress::Skip, false));
+            buttons.push(answer(
+                &say(Msg::table_opening_skip()),
+                OpeningPress::Skip,
+                false,
+            ));
             let shown = Presentation {
                 view,
                 starting: None,
@@ -94,23 +100,30 @@ fn pieces(view: &PlayerView, input: &HudIn) -> Option<(Element, Element)> {
         } => {
             let picking = to_bottom.is_some();
             let title = if picking {
-                "Put on the bottom".to_owned()
+                say(Msg::table_opening_put_on_bottom())
             } else if *mulligans == 0 {
-                "Opening hand".to_owned()
+                say(Msg::table_opening_hand())
             } else {
-                format!(
-                    "Mulligan to {}",
-                    hand.len().saturating_sub(usize::from(*mulligans))
-                )
+                say(Msg::table_opening_mulligan_to(
+                    hand.len()
+                        .saturating_sub(usize::from(*mulligans))
+                        .to_string(),
+                ))
             };
             let buttons = if picking {
                 let wanted = usize::from(to_bottom.unwrap_or(0));
                 let done = chosen.is_empty() || chosen.len() == wanted;
-                vec![answer("Done", OpeningPress::Done, true).enabled(done)]
+                vec![
+                    answer(&say(Msg::table_opening_done()), OpeningPress::Done, true).enabled(done),
+                ]
             } else {
                 vec![
-                    answer("Keep", OpeningPress::Keep, true),
-                    answer("Mulligan", OpeningPress::Mulligan, false),
+                    answer(&say(Msg::table_opening_keep()), OpeningPress::Keep, true),
+                    answer(
+                        &say(Msg::table_opening_mulligan()),
+                        OpeningPress::Mulligan,
+                        false,
+                    ),
                 ]
             };
             let in_hand: Vec<ObjectId> = (hand.iter().copied())

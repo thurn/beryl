@@ -10,7 +10,7 @@ pub mod start;
 pub mod testing;
 
 pub use game_manual::screens::table_entries::{
-    COULD_NOT_OPEN, EntryMode, INVITE, NAME, TableEntries,
+    EntryMode, INVITE, NAME, TableEntries, could_not_open,
 };
 
 pub use game_hud::hud::steps::steps as game_steps;

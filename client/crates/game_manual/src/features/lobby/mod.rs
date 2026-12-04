@@ -5,6 +5,7 @@ mod view;
 
 pub use entries::EntryMessage;
 
+use beryl_messages::Msg;
 use beryl_protocol::SessionError;
 use beryl_protocol::ipc::decks::{DeckImportReply, DeckImportRequest, SavedDeck};
 use beryl_protocol::ipc::{LobbyChange, LobbySettings, TableLink};
@@ -156,7 +157,7 @@ impl Feature for LobbyScreen {
                 return false;
             }
             Message::LinkError(error) => lobby.link_error.clone_from(error),
-            Message::Refused => lobby.error = Some("Could not update the lobby."),
+            Message::Refused => lobby.error = Some(Msg::screen_lobby_refused()),
             Message::SavedDecks(saved)
                 if matches!(lobby.picker, Some(DeckPanel::Saved | DeckPanel::Opponent)) =>
             {

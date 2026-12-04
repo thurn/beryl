@@ -9,9 +9,11 @@
 //! (`lobby_phone`), every control at least a finger's 44 points, since the web interface has no
 //! phone lobby to follow.
 
+mod settings;
 mod summary;
 
 use super::Message;
+use beryl_messages::Msg;
 use beryl_protocol::ipc::decks::SavedDeck;
 use beryl_protocol::ipc::{LobbyChange, LobbyView};
 use game_table::words::Words;
@@ -20,7 +22,7 @@ use kit_scene::Shortcut;
 use crate::manual::commands::{COMMANDS, Scope};
 use crate::manual::lobby::{
     ASSISTS, DECK_NAME, DECKLIST, DeckPanel, Lobby, STARTING_HAND_SIZE, STARTING_LIFE,
-    asked_settings, hosting, own, swapped, toggled, unreadable,
+    assist_label, hosting, own, swapped, toggled,
 };
 use game_table::table::Window;
 use kit_base::tokens::type_style::{START_LABEL as LABEL, START_TITLE as TITLE};
@@ -28,7 +30,7 @@ use kit_base::tokens::{color, size, space, type_style};
 use kit_frame::frame::Role;
 use kit_text::text::TypeStyle;
 use kit_ui::element::{
-    Align, Border, Display, Element, Justify, Overflow, Position, Track, column, row, text,
+    Align, Display, Element, Justify, Overflow, Position, Track, column, row, text,
 };
 use kit_ui::widgets::screen::{ScreenColumn, whole_window};
 use kit_ui::widgets::start_panel::{PANEL_PADDING, check_square, checkbox, panel_look, small};
@@ -71,6 +73,11 @@ pub(super) fn render(lobby: &Lobby, input: Inputs<'_>) -> Element {
     })
 }
 
+/// The text of `message` in the player's language.
+fn say(words: &Words, message: Msg) -> String {
+    words.format(&message)
+}
+
 /// The manual lobby's state and text fields for the current window.
 struct LobbyIn<'a> {
     pub window: Window,
@@ -86,9 +93,6 @@ const HEADING: TypeStyle = type_style::LOBBY_HEADING;
 
 /// Body text: 15-point sans.
 const BODY: TypeStyle = type_style::SCREEN_BODY;
-
-/// The width of a game setting's number field.
-const NUMBER_WIDTH: f32 = size::LOBBY_NUMBER_WIDTH;
 
 /// The least height of the decklist field: six lines, as the web's `<textarea rows={6}>`.
 const DECKLIST_HEIGHT: f32 = size::LOBBY_DECKLIST_HEIGHT;
@@ -172,10 +176,10 @@ impl Fit {
 
     /// A section of the panel named `name`: on the desktop a framed fieldset with `name` as its
     /// legend, and on a phone a column under `name` in capitals.
-    fn section(self, name: &str) -> Element {
+    fn section(self, name: &str, words: &Words) -> Element {
         match self {
             Self::Regular => fieldset(name),
-            Self::Column(_) => section(name),
+            Self::Column(_) => section(name, words),
         }
     }
 
@@ -192,34 +196,39 @@ impl Fit {
 /// the table's error, laid out for `fit`.
 fn sections(holder: Element, input: &LobbyIn, fit: Fit) -> Element {
     let lobby = input.lobby;
+    let words = input.words;
     let heading = row()
         .name("heading")
         .align_self(Align::Stretch)
         .align_items(Align::Center)
         .justify_content(Justify::SpaceBetween)
-        .child(text("Table").style(TITLE).color(color::GOLD))
-        .child(button("Leave table").on_press(Message::Leave));
+        .child(
+            text(&say(words, Msg::screen_lobby_table()))
+                .style(TITLE)
+                .color(color::GOLD),
+        )
+        .child(button(&say(words, Msg::screen_lobby_leave())).on_press(Message::Leave));
     let mut holder = holder.child(heading);
     if let Some(view) = input.view {
         holder = holder
-            .children(summary::render(view, fit))
-            .child(deck(lobby, view, fit))
+            .children(summary::render(view, fit, words))
+            .child(deck(lobby, view, fit, words))
             .children(lobby.picker.map(|panel| picker(lobby, panel, input, fit)))
-            .children(sideboard(lobby, view, fit))
-            .child(assists(view, fit))
+            .children(sideboard(lobby, view, fit, words))
+            .child(assists(view, fit, words))
             .child(if hosting(view) {
-                settings(view, input, fit)
+                settings::fields(view, input, fit)
             } else {
-                settings_summary(view, fit)
+                settings::summary(view, fit, words)
             })
             .child(match fit {
                 // `.lobby-start` stands in the middle of the panel.
-                Fit::Regular => start(view).align_self(Align::Center),
-                Fit::Column(_) => fit.action(start(view)),
+                Fit::Regular => start(view, words).align_self(Align::Center),
+                Fit::Column(_) => fit.action(start(view, words)),
             });
     }
-    if let Some(error) = lobby.error {
-        holder = holder.child(text(error).style(BODY).color(color::EMBER));
+    if let Some(error) = &lobby.error {
+        holder = holder.child(text(&words.format(error)).style(BODY).color(color::EMBER));
     }
     if let Some(error) = &lobby.link_error {
         holder = holder.child(text(error).style(BODY).color(color::EMBER));
@@ -296,22 +305,18 @@ fn fieldset(name: &str) -> Element {
 }
 
 /// A section of the panel with a heading, as the web's `.lobby-section` fieldsets have.
-fn section(name: &str) -> Element {
+fn section(name: &str, words: &Words) -> Element {
     column()
         .name(name)
         .align_self(Align::Stretch)
         .gap(size::LOBBY_ROW_GAP)
-        .child(
-            text(&name.to_uppercase())
-                .style(LABEL)
-                .color(color::TEXT_DIM),
-        )
+        .child(text(&words.upper(name)).style(LABEL).color(color::TEXT_DIM))
 }
 
 /// The viewer's deck: the name of the one loaded, or that one is loaded or none is, its counts,
 /// the buttons that change it, open its sideboard swap and unload it, and the names the table
 /// could not read as cards.
-fn deck(lobby: &Lobby, view: &LobbyView, fit: Fit) -> Element {
+fn deck(lobby: &Lobby, view: &LobbyView, fit: Fit, words: &Words) -> Element {
     let own = own(view);
     let loaded = own.is_some_and(|own| own.loaded);
     // On the desktop, `.lobby-panel h2` and the counts under it in the panel's own type.
@@ -323,42 +328,50 @@ fn deck(lobby: &Lobby, view: &LobbyView, fit: Fit) -> Element {
         ),
         Fit::Column(_) => (HEADING, BODY, color::TEXT_DIM),
     };
-    let mut words = column().name("deck status").child(
-        text(match &lobby.deck_name {
-            _ if !loaded => "No deck loaded",
-            Some(name) => name,
-            None => "Deck loaded",
-        })
-        .style(heading)
-        .color(color::TYPE),
-    );
+    let name = match &lobby.deck_name {
+        _ if !loaded => say(words, Msg::screen_lobby_no_deck()),
+        Some(name) => name.clone(),
+        None => say(words, Msg::screen_lobby_deck_loaded()),
+    };
+    let mut status = column()
+        .name("deck status")
+        .child(text(&name).style(heading).color(color::TYPE));
     if let Some(own) = own.filter(|own| own.loaded) {
-        let counts = format!("{} main · {} sideboard", own.main_count, own.side_count);
-        words = words.child(text(&counts).style(counts_style).color(counts_color));
+        let counts = say(words, counts(own.main_count, own.side_count));
+        status = status.child(text(&counts).style(counts_style).color(counts_color));
     }
     let actions = (fit.group("deck actions"))
         .gap(size::LOBBY_SECTION_GAP)
-        .child(fit.action(button("Change").on_press(Message::Change)))
+        .child(
+            fit.action(button(&say(words, Msg::screen_lobby_change())).on_press(Message::Change)),
+        )
         .child(
             fit.action(
-                button("Sideboard")
+                button(&say(words, Msg::screen_lobby_sideboard()))
                     .enabled(loaded)
                     .selected(lobby.sideboard && loaded)
                     .on_press(Message::Sideboard),
             ),
         )
-        .children(loaded.then(|| fit.action(button("Unload deck").on_press(Message::Unload))));
+        .children(loaded.then(|| {
+            fit.action(button(&say(words, Msg::screen_lobby_unload())).on_press(Message::Unload))
+        }));
     // On the desktop the deck's section has no legend (`section.lobby-section`), and its rows
     // keep to their own widths.
+    let title = say(words, Msg::screen_lobby_deck());
     let holder = match fit {
-        Fit::Regular => frame("Deck")
+        Fit::Regular => frame(&title)
             .align_items(Align::Start)
             .padding(size::LOBBY_SECTION_PADDING),
-        Fit::Column(_) => section("Deck"),
+        Fit::Column(_) => section(&title, words),
     };
-    let mut deck = holder.child(words).child(actions);
+    let mut deck = holder.child(status).child(actions);
     if !view.unknown.is_empty() {
-        deck = deck.child(text("Unknown cards").style(LABEL).color(color::EMBER));
+        deck = deck.child(
+            text(&say(words, Msg::screen_lobby_unknown_cards()))
+                .style(LABEL)
+                .color(color::EMBER),
+        );
         for name in &view.unknown {
             deck = deck.child(text(name).style(BODY).color(color::TYPE));
         }
@@ -371,27 +384,36 @@ fn deck(lobby: &Lobby, view: &LobbyView, fit: Fit) -> Element {
 /// save the deck under, the decklist, and 'Import'. Then why the last deck could not be read,
 /// if it could not, and 'Close'.
 fn picker(lobby: &Lobby, panel: DeckPanel, input: &LobbyIn, fit: Fit) -> Element {
-    let mut picker = fit.section(if panel == DeckPanel::Opponent {
-        "Choose opponent deck"
-    } else {
-        "Choose a deck"
-    });
+    let words = input.words;
+    let mut picker = fit.section(
+        &say(
+            words,
+            if panel == DeckPanel::Opponent {
+                Msg::screen_lobby_choose_opponent_deck()
+            } else {
+                Msg::screen_lobby_choose_deck()
+            },
+        ),
+        words,
+    );
     picker = match panel {
         DeckPanel::Saved | DeckPanel::Opponent => picker
             .children(
                 (0u16..)
                     .zip(&lobby.saved)
-                    .map(|(at, saved)| saved_deck(at, saved, fit)),
+                    .map(|(at, saved)| saved_deck(at, saved, fit, words)),
             )
             .children((panel == DeckPanel::Saved).then(|| {
                 (fit.group("picker actions"))
                     .gap(space::M)
-                    .child(fit.action(button("Paste decklist").on_press(Message::Paste)))
+                    .child(fit.action(
+                        button(&say(words, Msg::screen_lobby_paste())).on_press(Message::Paste),
+                    ))
             })),
         DeckPanel::Paste => {
             let name = input.fields.get(DECK_NAME);
             let mut list = input.fields.get(DECKLIST);
-            "4 Island".clone_into(&mut list.placeholder);
+            say(words, Msg::screen_lobby_decklist_placeholder()).clone_into(&mut list.placeholder);
             let mut list_field = field(DECKLIST, &list);
             list_field.style.min_height = Some(DECKLIST_HEIGHT);
             list_field.style.align_self = Some(Align::Stretch);
@@ -399,13 +421,21 @@ fn picker(lobby: &Lobby, panel: DeckPanel, input: &LobbyIn, fit: Fit) -> Element
             name_field.style.align_self = Some(Align::Stretch);
             let ready = !name.text.trim().is_empty() && !list.text.trim().is_empty();
             picker
-                .child(text("Deck name").style(LABEL).color(color::TEXT_DIM))
+                .child(
+                    text(&say(words, Msg::screen_lobby_deck_name()))
+                        .style(LABEL)
+                        .color(color::TEXT_DIM),
+                )
                 .child(name_field)
-                .child(text("Decklist").style(LABEL).color(color::TEXT_DIM))
+                .child(
+                    text(&say(words, Msg::screen_lobby_decklist()))
+                        .style(LABEL)
+                        .color(color::TEXT_DIM),
+                )
                 .child(list_field)
                 .child(
                     fit.action(
-                        primary("Import")
+                        primary(&say(words, Msg::screen_lobby_import()))
                             .align_self(Align::Start)
                             .enabled(ready && !lobby.importing)
                             .on_press(Message::Import {
@@ -425,7 +455,7 @@ fn picker(lobby: &Lobby, panel: DeckPanel, input: &LobbyIn, fit: Fit) -> Element
     }
     picker.child(
         fit.action(
-            button("Close")
+            button(&say(words, Msg::screen_lobby_close()))
                 .align_self(Align::Start)
                 .enabled(!lobby.importing)
                 .on_press(Message::ClosePicker),
@@ -435,8 +465,8 @@ fn picker(lobby: &Lobby, panel: DeckPanel, input: &LobbyIn, fit: Fit) -> Element
 
 /// One saved deck of the picker's list: a button showing its name, which loads it, and its
 /// counts, beside it on the desktop and under it on a phone.
-fn saved_deck(at: u16, saved: &SavedDeck, fit: Fit) -> Element {
-    let counts = format!("{} main · {} sideboard", saved.main_count, saved.side_count);
+fn saved_deck(at: u16, saved: &SavedDeck, fit: Fit, words: &Words) -> Element {
+    let counts = say(words, counts(saved.main_count, saved.side_count));
     (fit.group(&format!("saved {}", saved.deck.name)))
         .gap(size::LOBBY_GAP)
         .align_items(Align::Center)
@@ -447,28 +477,34 @@ fn saved_deck(at: u16, saved: &SavedDeck, fit: Fit) -> Element {
 /// The sideboard swap, while it is open and a deck is loaded: the main deck's cards and then
 /// the sideboard's, each with its count and a small button that moves one copy to the other,
 /// and 'Done'.
-fn sideboard(lobby: &Lobby, view: &LobbyView, fit: Fit) -> Option<Element> {
+fn sideboard(lobby: &Lobby, view: &LobbyView, fit: Fit, words: &Words) -> Option<Element> {
     if !lobby.sideboard || !own(view).is_some_and(|own| own.loaded) {
         return None;
     }
-    let mut swap = fit.section("Sideboard swap");
+    let mut swap = fit.section(&say(words, Msg::screen_lobby_sideboard_swap()), words);
     for (from_side, heading, zone) in [
-        (false, "Main deck", &view.main),
-        (true, "Sideboard", &view.side),
+        (false, Msg::screen_lobby_main_deck(), &view.main),
+        (true, Msg::screen_lobby_sideboard(), &view.side),
     ] {
-        swap = swap.child(text(heading).style(HEADING).color(color::TYPE));
+        swap = swap.child(text(&say(words, heading)).style(HEADING).color(color::TYPE));
         for (at, (name, count)) in (0u16..).zip(zone) {
-            let (label, to) = if from_side {
-                ("To main", "main deck")
+            let (label, moved) = if from_side {
+                (
+                    Msg::screen_lobby_to_main(),
+                    Msg::screen_lobby_move_to_main(name.as_str()),
+                )
             } else {
-                ("To sideboard", "sideboard")
+                (
+                    Msg::screen_lobby_to_sideboard(),
+                    Msg::screen_lobby_move_to_sideboard(name.as_str()),
+                )
             };
             let move_one = fit
-                .least(small(button(label)))
+                .least(small(button(&say(words, label))))
                 .on_press(Message::ChangeLobby(
                     swapped(view, from_side, at).expect("the card is in the deck"),
                 ))
-                .name(&format!("Move {name} to {to}"));
+                .name(&say(words, moved));
             swap = swap.child(
                 row()
                     .name(name)
@@ -477,9 +513,12 @@ fn sideboard(lobby: &Lobby, view: &LobbyView, fit: Fit) -> Option<Element> {
                     .justify_content(Justify::SpaceBetween)
                     .gap(size::LOBBY_GAP)
                     .child(
-                        text(&format!("{count} × {name}"))
-                            .style(BODY)
-                            .color(color::TYPE),
+                        text(&say(
+                            words,
+                            Msg::screen_lobby_copies(count.to_string(), name.as_str()),
+                        ))
+                        .style(BODY)
+                        .color(color::TYPE),
                     )
                     .child(move_one),
             );
@@ -488,7 +527,7 @@ fn sideboard(lobby: &Lobby, view: &LobbyView, fit: Fit) -> Option<Element> {
     Some(
         swap.child(
             fit.action(
-                button("Done")
+                button(&say(words, Msg::screen_lobby_done()))
                     .align_self(Align::Start)
                     .on_press(Message::Sideboard),
             ),
@@ -498,7 +537,7 @@ fn sideboard(lobby: &Lobby, view: &LobbyView, fit: Fit) -> Option<Element> {
 
 /// The assist switches (`AssistSwitches.tsx`): on the desktop in two columns of equal
 /// width (`.lobby-assists`), and on a phone one above the other.
-fn assists(view: &LobbyView, fit: Fit) -> Element {
+fn assists(view: &LobbyView, fit: Fit, words: &Words) -> Element {
     let mut boxes = match fit {
         Fit::Regular => row()
             .name("assist switches")
@@ -508,7 +547,8 @@ fn assists(view: &LobbyView, fit: Fit) -> Element {
             .align_self(Align::Stretch),
         Fit::Column(_) => fit.group("assist switches"),
     };
-    for (assist, label) in ASSISTS {
+    for assist in ASSISTS {
+        let label = &say(words, assist_label(assist));
         let on = view.assists.contains(&assist);
         let press = Message::ChangeLobby(toggled(view, assist));
         boxes = boxes.child(match fit {
@@ -516,7 +556,9 @@ fn assists(view: &LobbyView, fit: Fit) -> Element {
             Fit::Column(_) => fit.least(checkbox(label, on).on_press(press)),
         });
     }
-    let mut assists = fit.section("Assists").child(boxes);
+    let mut assists = fit
+        .section(&say(words, Msg::screen_lobby_assists()), words)
+        .child(boxes);
     if fit == Fit::Regular {
         assists.style.align_items = Some(Align::Stretch);
     }
@@ -547,201 +589,24 @@ fn switch(label: &str, on: bool, press: Message) -> Element {
         .child(check)
 }
 
-/// A desktop game setting's label `label` over `control`, as the web's label holds its field
-/// (`.lobby-panel label:has(input, select)`): the label's words are at least as wide as the
-/// control, and stand the control's height and the gap above it taller than their line, with
-/// the control in the bottom of that room.
-fn labelled(label: &str, control: Element) -> Element {
-    let height = control.style.height.unwrap_or_default();
-    let mut words = text(label).style(PANEL_LABEL).color(color::TEXT_DIM);
-    words.style.min_width = control.style.width;
-    words.style.padding = [0.0, 0.0, size::LOBBY_LABEL_GAP + height, 0.0];
-    let control = control
-        .position(Position::Absolute)
-        .inset([None, None, Some(0.0), Some(0.0)]);
-    column().name(label).child(words).child(control)
-}
-
-/// A desktop game setting's field, as `.lobby-panel input` draws it: 16-point words in a box
-/// padded 7 points above and below and 10 at the sides.
-fn setting_field(name: &str, state: &FieldState, width: f32) -> Element {
-    let mut setting = field(name, state);
-    // An empty field shows the setting in force, which the web's field holds as its value, so
-    // it is drawn in the value's color rather than faint.
-    setting.style.color = Some(color::TYPE);
-    setting.style.text = type_style::LOBBY_SETTING;
-    let (y, x) = (size::LOBBY_SETTING_PADDING_Y, size::LOBBY_SETTING_PADDING_X);
-    setting.style.padding = [y, x, y, x];
-    setting.style.width = Some(width);
-    setting.style.height = Some(size::LOBBY_SETTING_HEIGHT);
-    setting
-}
-
-/// The host's game settings (`GameSettings.tsx`): a field for the starting life and one for the
-/// starting hand size, each showing the setting while it is empty, and 'Save settings', which
-/// is enabled while the fields ask for a change. A field that holds something other than a
-/// number of its kind is drawn in ember. Who plays first is shown, not chosen: a solo table has
-/// one seat, and a hosted table, which would have two, is not built yet.
-fn settings(view: &LobbyView, input: &LobbyIn, fit: Fit) -> Element {
-    let current = view.settings;
-    let mut life = input.fields.get(STARTING_LIFE);
-    let mut hand = input.fields.get(STARTING_HAND_SIZE);
-    life.placeholder = current.starting_life.to_string();
-    hand.placeholder = current.starting_hand_size.to_string();
-    let change = asked_settings(current, &life.text, &hand.text)
-        .ok()
-        .flatten();
-    let save = button("Save settings")
-        .enabled(change.is_some())
-        .on_press(Message::SaveSettings(change));
-    if fit == Fit::Regular {
-        // `.lobby-actions`: the two fields, who plays first and 'Save settings' in one row,
-        // along its bottom.
-        let controls = row()
-            .name("game fields")
-            .wrap(true)
-            .gap(size::LOBBY_SECTION_GAP)
-            .align_items(Align::End)
-            .child(settings_number(
-                "Starting life",
-                STARTING_LIFE,
-                &life,
-                unreadable::<i32>(&life.text),
-            ))
-            .child(settings_number(
-                "Starting hand size",
-                STARTING_HAND_SIZE,
-                &hand,
-                unreadable::<u16>(&hand.text),
-            ))
-            .child(first_box(view))
-            .child(save);
-        return fit.section("Game").child(controls);
-    }
-    let fields = (fit.group("game fields"))
-        .gap(space::L)
-        .align_items(match fit {
-            Fit::Regular => Align::Center,
-            Fit::Column(_) => Align::Start,
-        })
-        .child(number(
-            "Starting life",
-            STARTING_LIFE,
-            &life,
-            unreadable::<i32>(&life.text),
-            fit,
-        ))
-        .child(number(
-            "Starting hand size",
-            STARTING_HAND_SIZE,
-            &hand,
-            unreadable::<u16>(&hand.text),
-            fit,
-        ));
-    section("Game")
-        .child(fields)
-        .child(first(view))
-        .child(fit.action(save.align_self(Align::Start)))
-}
-
-/// A desktop game setting's label over its number field `name`, holding `state`, drawn in ember
-/// if `wrong`.
-fn settings_number(label: &str, name: &str, state: &FieldState, wrong: bool) -> Element {
-    let mut number = setting_field(name, state, size::LOBBY_SETTING_WIDTH);
-    if wrong {
-        number.style.border = Some(Border::uniform(color::EMBER, size::FIELD_BORDER));
-        number.style.color = Some(color::EMBER);
-    }
-    labelled(label, number)
-}
-
-/// Who plays first on the desktop: 'First' over a box showing it, in the look of the web's
-/// `select`. It is shown, not chosen, as `settings` says.
-fn first_box(view: &LobbyView) -> Element {
-    let mut shown = Element::new(Role::Region).name(&first_name(view));
-    shown.text = Some(first_name(view));
-    shown.style.text = type_style::LOBBY_SETTING;
-    shown.style.color = Some(color::TYPE);
-    let (y, x) = (size::LOBBY_SETTING_PADDING_Y, size::LOBBY_SETTING_PADDING_X);
-    shown.style.padding = [y, x, y, x];
-    shown.style.width = Some(size::LOBBY_FIRST_WIDTH);
-    shown.style.height = Some(size::LOBBY_SETTING_HEIGHT);
-    shown.style.background = Some(color::SURFACE_SUNK);
-    shown.style.border = Some(Border::uniform(color::METAL, size::FIELD_BORDER));
-    shown.style.radius = size::FIELD_RADIUS;
-    labelled("First", shown)
-}
-
-/// A game setting's label and number field `name`, holding `state`, drawn in ember if `wrong`,
-/// at least a finger's height on a phone.
-fn number(label: &str, name: &str, state: &FieldState, wrong: bool, fit: Fit) -> Element {
-    let mut number = fit.least(field(name, state));
-    number.style.width = Some(NUMBER_WIDTH);
-    if wrong {
-        number.style.border = Some(Border::uniform(color::EMBER, size::BORDER));
-        number.style.color = Some(color::EMBER);
-    }
-    row()
-        .name(label)
-        .gap(size::LOBBY_ROW_GAP)
-        .align_items(Align::Center)
-        .child(text(label).style(LABEL).color(color::TEXT_DIM))
-        .child(number)
-}
-
-/// The game settings as a guest sees them (`GameSettingsSummary`).
-fn settings_summary(view: &LobbyView, fit: Fit) -> Element {
-    let settings = view.settings;
-    fit.section("Game")
-        .child(
-            text(&format!("Starting life: {}", settings.starting_life))
-                .style(BODY)
-                .color(color::TYPE),
-        )
-        .child(
-            text(&format!(
-                "Starting hand size {}",
-                settings.starting_hand_size
-            ))
-            .style(BODY)
-            .color(color::TYPE),
-        )
-        .child(first(view))
-}
-
-/// Who plays first: the named seat, or by default a roll, or after a game the loser's choice.
-fn first(view: &LobbyView) -> Element {
-    text(&format!("First: {}", first_name(view)))
-        .style(BODY)
-        .color(color::TYPE)
-}
-
-/// The name of who plays first: the named seat, or by default a roll, or after a game the
-/// loser's choice.
-fn first_name(view: &LobbyView) -> String {
-    match view.settings.first {
-        Some(first) => (view.seats.iter())
-            .find(|seat| seat.seat == first)
-            .and_then(|seat| seat.name.clone())
-            .unwrap_or_else(|| "Guest".to_owned()),
-        None if view.last_winner.is_some() => "Loser chooses".to_owned(),
-        None => "Roll".to_owned(),
-    }
-}
-
 /// The host's 'Start', enabled when the table can start, or the guest's 'Ready', enabled once
 /// their deck is loaded and selected while they are ready.
-fn start(view: &LobbyView) -> Element {
+fn start(view: &LobbyView, words: &Words) -> Element {
     if hosting(view) {
-        return primary("Start")
+        return primary(&say(words, Msg::screen_lobby_start()))
             .enabled(view.can_start)
             .on_press(Message::ChangeLobby(LobbyChange::Start));
     }
     let own = own(view);
-    primary("Ready")
+    primary(&say(words, Msg::screen_lobby_ready()))
         .enabled(own.is_some_and(|own| own.loaded))
         .selected(own.is_some_and(|own| own.ready))
         .on_press(Message::ChangeLobby(LobbyChange::Ready {
             ready: !own.is_some_and(|own| own.ready),
         }))
+}
+
+/// The card counts of a deck.
+fn counts(main: impl ToString, side: impl ToString) -> Msg {
+    Msg::screen_lobby_counts(main.to_string(), side.to_string())
 }
