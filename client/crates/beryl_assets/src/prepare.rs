@@ -8,9 +8,10 @@
 //! the host's `wake`.
 //!
 //! A face whose scan has not been downloaded is drawn as Beryl's own card frame, and its scan
-//! is queued for download. One more thread waits for those downloads in the order they were
-//! queued and, as each scan lands, sends the face again made from its scan, under the same
-//! layer. The host holds such a face until the client is still (`Renderer::hold`), so that a
+//! is queued for download. One more thread waits for those downloads, taking whichever lands
+//! first, and as each scan lands, sends the face again made from its scan, under the same
+//! layer. A download that fails is tried again by the download queue, so a face waits until
+//! its scan lands or Scryfall says it has none. The host holds such a face until the client is still (`Renderer::hold`), so that a
 //! card never changes its picture in the middle of a flight.
 //!
 //! [`Preparer::placeholders`] asks a worker for the placeholders the board-size array shows
@@ -28,10 +29,9 @@ use std::cell::Cell;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
 
 use beryl_art::{ArtCache, ArtError, Fetch};
 use beryl_threads::{Handle, spawn_named};
@@ -49,10 +49,6 @@ const CARD_BACK: FaceId = FaceId(0);
 
 /// How many full-size faces are kept: the layers of the full-size texture array.
 pub const FULL_LAYERS: usize = 16;
-
-/// How often the late-scan thread, while it waits for a download, looks again at whether the
-/// face is still wanted, which bounds how long dropping the `Preparer` waits for it.
-const LATE_POLL: Duration = Duration::from_millis(20);
 
 /// What the workers need from their host.
 pub struct Config {
@@ -429,6 +425,8 @@ impl Drop for Preparer {
             let _ = worker.join();
         }
         self.shared.current.store(0, Ordering::SeqCst);
+        // Wakes the late-scan thread to see that no face is wanted now.
+        self.shared.art.answered().raise();
         if let Some(watcher) = self.watcher.take() {
             let _ = watcher.join();
         }
@@ -484,6 +482,8 @@ fn work(shared: &Shared, late: &Sender<Late>) {
         if let Some(answer) = answer {
             // The late thread ends only after every worker, so a send cannot fail.
             let _ = late.send(Late { job, answer });
+            // The late thread waits on the art cache's signal, so it sees the new face.
+            shared.art.answered().raise();
         }
     }
 }
@@ -513,51 +513,62 @@ fn deliver(shared: &Shared, job: &Job, layer: Layer, source: Source) {
     }
 }
 
-/// Waits for each drawn face's scan, in the order the download queue fetches them, and sends
-/// the face again made from its scan. A face no longer wanted (its match or its full-size layer
-/// replaced, or the `Preparer` dropped) is dropped without waiting, or as soon as that is seen
-/// while waiting.
+/// Waits for the scans of the faces drawn as Beryl's frame, taking whichever lands first, and
+/// sends each face again made from its scan. Between passes it blocks on the art cache's
+/// signal, which the download thread raises after every answer and a worker after every face
+/// it hands over. A face no longer wanted (its match or its full-size layer replaced, or the
+/// `Preparer` dropped) is dropped at the next pass. It ends when the workers have ended and no
+/// face is left waiting.
 fn watch(shared: &Shared, waiting: &Receiver<Late>) {
-    for Late { job, answer } in waiting {
-        let Some(path) = scan(shared, &job, &answer) else {
-            continue;
-        };
-        if !shared.wanted(&job) {
-            continue;
+    let signal = Arc::clone(shared.art.answered());
+    let mut pending: Vec<Late> = Vec::new();
+    let mut open = true;
+    loop {
+        let seen = signal.count();
+        while open {
+            match waiting.try_recv() {
+                Ok(late) => pending.push(late),
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => open = false,
+            }
         }
-        let Some(face) = job.game.faces.get(job.face) else {
-            continue;
-        };
-        FACES_BUILT.with(|built| built.set(built.get() + 1));
-        let Some(pixels) = fs::read(path)
-            .ok()
-            .and_then(|bytes| from_scan(&bytes, face, job.size))
-        else {
-            continue;
-        };
-        let file = cache_file(shared, &job, face);
-        if let Some(layer) = compress(&pixels, &job, face, Some(&file)) {
-            deliver(shared, &job, layer, Source::Encoded);
+        let mut still = Vec::with_capacity(pending.len());
+        for late in pending.drain(..) {
+            match late.answer.try_recv() {
+                Ok(Ok(path)) => from_landed_scan(shared, &late.job, path),
+                Ok(Err(_)) => {
+                    FAILED_IMAGES.fetch_add(1, Ordering::Relaxed);
+                }
+                Err(TryRecvError::Empty) if shared.wanted(&late.job) => still.push(late),
+                Err(TryRecvError::Empty | TryRecvError::Disconnected) => {}
+            }
         }
+        pending = still;
+        if !open && pending.is_empty() {
+            return;
+        }
+        signal.wait_past(seen);
     }
 }
 
-/// The downloaded scan's file, or `None` when the download failed or the face stopped being
-/// wanted before it finished.
-fn scan(shared: &Shared, job: &Job, answer: &Download) -> Option<PathBuf> {
-    loop {
-        if !shared.wanted(job) {
-            return None;
-        }
-        match answer.recv_timeout(LATE_POLL) {
-            Ok(Ok(path)) => return Some(path),
-            Ok(Err(_)) => {
-                FAILED_IMAGES.fetch_add(1, Ordering::Relaxed);
-                return None;
-            }
-            Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => return None,
-        }
+/// Sends the face of `job` again, made from its scan at `path`, if it is still wanted.
+fn from_landed_scan(shared: &Shared, job: &Job, path: PathBuf) {
+    if !shared.wanted(job) {
+        return;
+    }
+    let Some(face) = job.game.faces.get(job.face) else {
+        return;
+    };
+    FACES_BUILT.with(|built| built.set(built.get() + 1));
+    let Some(pixels) = fs::read(path)
+        .ok()
+        .and_then(|bytes| from_scan(&bytes, face, job.size))
+    else {
+        return;
+    };
+    let file = cache_file(shared, job, face);
+    if let Some(layer) = compress(&pixels, job, face, Some(&file)) {
+        deliver(shared, job, layer, Source::Encoded);
     }
 }
 
