@@ -568,17 +568,14 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
         if let Some(watch) = &mut running.display {
             watch.follow(&event, &*running.window, &mut running.frames);
         }
-        if let (WindowEvent::Resized(_), Some(sizing)) = (&event, &mut running.sizing) {
-            if !is_fullscreen(&running.window) {
-                let size = running
-                    .translator
-                    .size()
-                    .to_logical::<f64>(running.window.scale_factor());
-                sizing.resized(
-                    (size.width, size.height),
-                    self.started.elapsed().as_nanos() as u64,
-                );
-            }
+        if let (WindowEvent::Resized(size), Some(sizing)) = (&event, &mut running.sizing)
+            && !is_fullscreen(&running.window)
+        {
+            let size = size.to_logical::<f64>(running.window.scale_factor());
+            sizing.resized(
+                (size.width, size.height),
+                self.started.elapsed().as_nanos() as u64,
+            );
         }
         if let Some(input) = running.translator.window_event(
             &event,
