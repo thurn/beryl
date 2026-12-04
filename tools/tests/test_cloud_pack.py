@@ -230,7 +230,7 @@ def test_pack_cargo_home_preserves_a_real_directory(
 def test_session_start_uses_the_pack_cargo_home() -> None:
     script = (REPO / "tools/cloud/session_start.sh").read_text()
     assert f"cargo_alias={cloud_pack.PACK_CARGO_HOME}" in script
-    assert 'export CARGO_HOME=$cargo_alias' in script
+    assert "export CARGO_HOME=$cargo_alias" in script
 
 
 def test_builds_run_as_batch_class_runs() -> None:
