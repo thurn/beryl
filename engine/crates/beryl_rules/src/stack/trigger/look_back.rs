@@ -19,6 +19,7 @@ use crate::state::{
     AbilityRef, ObjectRef, PendingTrigger, State, TriggerInfo, TriggeredAbility, Zone,
 };
 use crate::table::{Capability, GameTable};
+use beryl_card::{Node, Objects, Players};
 
 /// Matches abilities that look back in time and keeps the last-known information of
 /// departing permanents their effects read.
@@ -35,10 +36,11 @@ pub(crate) fn match_look_back<L: Layout>(
     if !s.delayed().is_empty() {
         crate::stack::delayed_triggers::fire_on_leaving(s, t, leaving.clone())?;
     }
-    if t.can_either(
+    if t.can_any([
         Capability::LooksBackOnLeaving,
         Capability::CopiesPermanentSource,
-    ) {
+        Capability::ReadsTriggeringController,
+    ]) {
         if t.can(Capability::LooksBackOnLeaving) {
             match_leaving_triggers(s, t, leaving.clone())?;
             if t.listens_anywhere().hears(EventKind::LeavesGraveyard) {
@@ -46,7 +48,10 @@ pub(crate) fn match_look_back<L: Layout>(
             }
         }
         if t.can(Capability::CopiesPermanentSource) {
-            keep_copy_sources(s, t, leaving)?;
+            keep_copy_sources(s, t, leaving.clone())?;
+        }
+        if t.can(Capability::ReadsTriggeringController) {
+            keep_triggering_objects(s, t, leaving)?;
         }
     }
     Ok(())
@@ -162,6 +167,54 @@ fn keep_copy_sources<L: Layout>(
         }
     }
     Ok(())
+}
+
+/// Keeps the last-known information of each departing permanent that a waiting trigger or an
+/// ability on the stack triggered on, when that ability names the permanent's controller
+/// (see [CR 608.2h]): "if it's no longer in that zone ... the effect uses the object's last known
+/// information." The monarch's "Whenever a creature deals combat damage to the monarch, its
+/// controller becomes the monarch" (see [CR 726.2]) still finds that controller after the creature
+/// dies before the ability resolves.
+///
+/// [CR 608.2h]: https://yawgatog.com/resources/magic-rules/#R6082h
+/// [CR 726.2]: https://yawgatog.com/resources/magic-rules/#R7262
+#[cold]
+#[inline(never)]
+fn keep_triggering_objects<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    leaving: impl Iterator<Item = (L::Slot, Zone)>,
+) -> Result<(), Full> {
+    for (slot, _) in leaving {
+        let Some(permanent) = s.permanent_at(slot) else {
+            continue;
+        };
+        let object = Some(permanent.into());
+        let waiting = s.triggers().iter().any(|pending| {
+            pending.info.object == object && reads_controller(ability(t, &pending.of))
+        });
+        if waiting
+            || s.stack().iter().any(|entry| {
+                entry.info().is_some_and(|info| info.object == object)
+                    && entry.ability_in(t).is_some_and(reads_controller)
+            })
+        {
+            s.record_last_known(permanent)?;
+        }
+    }
+    Ok(())
+}
+
+/// Whether `ability` names the controller of the object it triggered on.
+fn reads_controller(ability: &Ability) -> bool {
+    let mut reads = false;
+    ability.walk(&mut |node| {
+        reads |= matches!(
+            node,
+            Node::Players(Players::ControllerOf(Objects::TriggeredOn))
+        );
+    });
+    reads
 }
 
 /// The kinds of event a permanent leaving the battlefield for `to` is part of, in the order

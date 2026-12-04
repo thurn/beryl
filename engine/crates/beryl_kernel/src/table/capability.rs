@@ -309,6 +309,12 @@ pub enum Capability {
     /// equal to the number of charge counters on this artifact", so matching a cast reads that
     /// amount for the ability's source.
     ManaValueAmount,
+    /// A triggered ability names the controller of the object it triggered on ([`beryl_card::Players::ControllerOf`] of
+    /// [`beryl_card::Objects::TriggeredOn`]), as the monarch's "its controller becomes the
+    /// monarch" does, so that object keeps its last-known information if it leaves the
+    /// battlefield while the ability waits or is on the stack
+    /// ([`crate::State::record_last_known`]).
+    ReadsTriggeringController,
     /// A filter compares names with another object's ([`beryl_card::Filter::SameNameAs`]) or
     /// with a chosen name ([`beryl_card::Filter::HasChosenName`]), as Surgical Extraction's
     /// "cards with the same name as that card", so the interpreter reads names in a filter.

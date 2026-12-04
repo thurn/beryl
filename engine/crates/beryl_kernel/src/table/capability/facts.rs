@@ -4,7 +4,7 @@
 
 use beryl_card::{
     Ability, AbilityKind, Amount, Condition, CostPart, Draws, Filter, Governed, Node, Objects,
-    PlayerRules, RuleChange, TriggerEvent, Zone,
+    PlayerRules, Players, RuleChange, TriggerEvent, Zone,
 };
 
 use super::{Capabilities, Capability};
@@ -64,9 +64,14 @@ pub(super) fn facts_read_by(ability: &Ability) -> Capabilities {
             }
             Node::Objects(Objects::Convoked) => Capability::ReadsConvokers.bit(),
             Node::Objects(Objects::DrawnThisTurn(_)) => Capability::DrawnMemo.bit(),
-            Node::Filter(_) | Node::Amount(_) | Node::Condition(_) | Node::Objects(_) => {
-                Capabilities::NONE
+            Node::Players(Players::ControllerOf(Objects::TriggeredOn)) => {
+                Capability::ReadsTriggeringController.bit()
             }
+            Node::Filter(_)
+            | Node::Amount(_)
+            | Node::Condition(_)
+            | Node::Objects(_)
+            | Node::Players(_) => Capabilities::NONE,
         };
     });
     found

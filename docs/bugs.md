@@ -6,6 +6,25 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **Nobody became the monarch when the creature that dealt the monarch combat
+  damage died before the trigger resolved.** The monarch's ability "Whenever a
+  creature deals combat damage to the monarch, its controller becomes the
+  monarch" (`THE_MONARCH`, `beryl_card`'s `designations.rs`) names
+  `Players::ControllerOf(Objects::TriggeredOn)`. `Scene::players` read that
+  creature only where it was, so once it had died (a blocker's damage to a
+  trampler, or a removal spell in response) the ability named no player. CR
+  608.2h says the effect uses the creature's last-known information. A new
+  capability, `Capability::ReadsTriggeringController`, is set for any ability
+  that names the controller of what it triggered on; under it, a permanent that
+  leaves the battlefield while such an ability waits or is on the stack keeps a
+  last-known row (`keep_triggering_objects`, `beryl_rules`'
+  `stack/trigger/look_back.rs`), and `Scene::players` reads the controller from
+  that row. The guard is the test
+  `a_creature_that_dies_before_the_monarchs_ability_resolves_still_makes_its_controller_the_monarch`.
+  The class is any reference to an object an ability triggered on that is read
+  after the object left. `Objects::TriggeredOn` has no type that separates "as
+  it is now" from "as it last was", so each reader has to choose.
+
 - **A permanent put onto the battlefield with a stun counter untapped as
   usual.** A card whose effect puts a permanent onto the battlefield "with a
   stun counter on it" (`PutOnto::counters` of `CounterKind::Stun`) did not set

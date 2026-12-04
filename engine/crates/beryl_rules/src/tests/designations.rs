@@ -3,12 +3,12 @@
 //! Test-only sorceries say "You become the monarch" and "You take the initiative", an
 //! enchantment says "Whenever you become the monarch, you gain 1 life", and a creature says
 //! "When this creature enters, exile target creature an opponent controls until an opponent
-//! becomes the monarch", as Palace Jailer does.
+//! becomes the monarch", as Palace Jailer does. A free instant says "Destroy target creature.".
 
 use beryl_card::designations::{THE_INITIATIVE, THE_MONARCH};
 use beryl_card::effect::build::delay_with;
 use beryl_card::effect::build::{
-    become_monarch, carried_object, exile, gain_life, return_to_battlefield, sequence,
+    become_monarch, carried_object, destroy, exile, gain_life, return_to_battlefield, sequence,
     take_initiative, target, those, you,
 };
 use beryl_card::{PlayerDesignation, Players};
@@ -89,10 +89,22 @@ static JAILER: CardDef = beryl_card::definition::card(
         ])],
 );
 
-static CARDS: CardTable =
-    CardTable::new(&[&LAND, &BEAR, &CROWN, &VENTURE, &HERALD, &RIVAL, &JAILER]);
+/// "Destroy target creature", for no mana.
+static SNUFF: CardDef = beryl_card::definition::card(
+    "Test Snuff",
+    &[Face::EMPTY
+        .types(Types::INSTANT)
+        .abilities(&[Ability::spell()
+            .target(&TargetSpec::permanent(Filter::Types(Types::CREATURE)))
+            .effect(&destroy(target()))])],
+);
+
+static CARDS: CardTable = CardTable::new(&[
+    &LAND, &BEAR, &CROWN, &VENTURE, &HERALD, &RIVAL, &JAILER, &SNUFF,
+]);
 const DECK: &Decklist = &[
     (30, LAND.name),
+    (1, SNUFF.name),
     (6, BEAR.name),
     (3, CROWN.name),
     (2, VENTURE.name),
@@ -228,6 +240,32 @@ fn combat_damage_to_the_monarch_makes_the_creatures_controller_the_monarch() {
     let mine = hand(&g, me);
     to_next_turn(&mut g);
     assert_eq!(hand(&g, me), mine, "the old monarch draws no more");
+}
+
+/// CR 608.2h: "if it's no longer in that zone ... the effect uses the object's last known
+/// information." The creature is destroyed with the monarch's ability on the stack, and its
+/// controller as it last was on the battlefield becomes the monarch.
+#[test]
+fn a_creature_that_dies_before_the_monarchs_ability_resolves_still_makes_its_controller_the_monarch()
+ {
+    let mut g = game();
+    let (me, them) = (g.me, g.them);
+    cast_now(&mut g, me, &CROWN);
+    let snuff = g.give(me, SNUFF.name, Zone::Hand);
+    let bear = g.give(them, BEAR.name, Zone::Battlefield);
+    to_next_turn(&mut g);
+    attack(&mut g, &[bear]);
+    until_damaged(&mut g, me);
+    // The monarch answers the ability on the stack by destroying the creature.
+    while g.s.stack().is_empty() || g.decide().player != me {
+        g.decide();
+        g.choose(Choice(0));
+    }
+    // The bear is the only creature, so it is the spell's target without a prompt.
+    g.pick(cast(snuff));
+    resolve_all(&mut g);
+    assert_eq!(bears(&g, them), 0, "the bear is destroyed");
+    assert_eq!(g.s.holder(PlayerDesignation::Monarch), Some(them));
 }
 
 #[test]

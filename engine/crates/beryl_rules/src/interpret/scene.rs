@@ -516,12 +516,18 @@ impl<L: Layout> Scene<'_, L> {
                     who
                 });
                 // CR 608.2h: "if it’s no longer in that zone ... the effect uses the
-                // object’s last known information." A becomes-target-of-a-spell trigger
+                // object’s last known information." A permanent the ability triggered on
+                // that has left the battlefield is read from the row kept as it left
+                // (`look_back::keep_triggering_objects`). A becomes-target-of-a-spell trigger
                 // remembers that spell's controller even if the spell has been countered.
                 if who == PlayerSet::NOBODY
                     && objects == Objects::TriggeredOn
-                    && self.subject.info.object.is_some()
+                    && let Some(object) = self.subject.info.object
                 {
+                    if let Some(row) = self.s.last_known(object) {
+                        who.insert(row.derived.controller);
+                        return who;
+                    }
                     let ability = crate::stack::trigger::ability(self.t, &self.subject.of);
                     if ability.trigger().is_some_and(|trigger| {
                         matches!(

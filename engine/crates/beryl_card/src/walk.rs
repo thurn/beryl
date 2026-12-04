@@ -1,4 +1,4 @@
-//! Walking a definition: every [`Filter`], [`Amount`], [`Condition`] and [`Objects`] it
+//! Walking a definition: every [`Filter`], [`Amount`], [`Condition`], [`Objects`] and [`Players`] it
 //! holds, wherever it holds one, for a check that must see them all, and every
 //! [`Subtype`](crate::Subtype) it names.
 
@@ -12,7 +12,7 @@ use crate::filter::Filter;
 use crate::trigger::Subject;
 use crate::words::Words;
 
-/// A part of a definition a walk meets: each filter, amount, condition and object
+/// A part of a definition a walk meets: each filter, amount, condition, object and player
 /// expression, those inside another included.
 #[derive(Clone, Copy, Debug)]
 pub enum Node<'a> {
@@ -20,6 +20,7 @@ pub enum Node<'a> {
     Amount(&'a Amount),
     Condition(&'a Condition),
     Objects(&'a Objects),
+    Players(&'a Players),
 }
 
 /// What is done with each part met.
@@ -497,6 +498,7 @@ impl Objects {
 
 impl Players {
     fn walk(&self, visit: Visit) {
+        visit(Node::Players(self));
         match self {
             Players::You
             | Players::EachOpponent
