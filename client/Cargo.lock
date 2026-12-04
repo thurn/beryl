@@ -509,6 +509,7 @@ dependencies = [
  "beryl_cards",
  "beryl_cli",
  "beryl_client",
+ "beryl_engine",
  "beryl_host",
  "beryl_inspect",
  "beryl_messages",

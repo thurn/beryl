@@ -8,6 +8,7 @@
 // Cargo requires the workspace lint settings to be inherited as a unit, so this one is here.
 #![deny(clippy::disallowed_methods)]
 
+pub mod calibrate;
 mod combat;
 pub mod decking;
 mod estimate;
@@ -524,10 +525,14 @@ pub fn deep_family(
     let settings = Settings {
         family,
         work,
-        threads: std::thread::available_parallelism()
-            .map_or(1, |n| u32::try_from(n.get()).unwrap_or(u32::MAX)),
+        threads: decision_threads(),
     };
     Box::new(Widening::new(LongSearch::<Small>::new(t, settings, seed)))
+}
+
+/// The threads a long-think search of a real decision runs on: one for each core.
+pub(crate) fn decision_threads() -> u32 {
+    std::thread::available_parallelism().map_or(1, |n| u32::try_from(n.get()).unwrap_or(u32::MAX))
 }
 
 /// The agent registered under `name`, including the greedy variants used by the CLI.

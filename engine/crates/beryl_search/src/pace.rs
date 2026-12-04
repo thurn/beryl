@@ -51,6 +51,12 @@ pub fn set_animating(animating: bool) {
     changes.push_back((now, animating));
 }
 
+/// Whether the app last said its stage is animating ([`set_animating`]): while it is, a long
+/// search runs most of its threads at a fraction of their speed.
+pub fn animating() -> bool {
+    ANIMATING.load(Ordering::Relaxed)
+}
+
 /// How long the throttle has been on since `since`: the part of a search's wall time in
 /// which all but a third of its threads may have waited.
 pub fn animating_for(since: Instant) -> Duration {

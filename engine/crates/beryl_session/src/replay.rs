@@ -220,7 +220,7 @@ impl ReplayFile {
     }
 
     /// The replay of a new game dealt from `start`'s seed, before its first decision.
-    pub(crate) fn dealt(start: &StartGame) -> ReplayFile {
+    pub fn dealt(start: &StartGame) -> ReplayFile {
         ReplayFile {
             format_version: FORMAT_VERSION,
             legacy_waterbend: false,

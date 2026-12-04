@@ -76,6 +76,9 @@ beryl_search = { path = "../../../engine/crates/beryl_search" }
 # Loads `version_dir/card-store.tsv` at startup in desktop mode; replaces nothing, since
 # beryl_session already depends on it.
 beryl_card_store = { path = "../../../engine/crates/beryl_card_store", default-features = false }
+# The table and state of the position the effort calibration measures (`calibration`). It
+# replaces nothing: beryl_session already depends on it.
+beryl_engine = { path = "../../../engine/crates/beryl_engine" }
 # The game the app plays: `Sessions` on the session thread.
 beryl_session = { path = "../../../engine/crates/beryl_session" }
 # The manual table's session, including its encrypted internet and localhost connections.

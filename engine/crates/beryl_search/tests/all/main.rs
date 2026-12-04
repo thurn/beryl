@@ -4,6 +4,7 @@
 mod common;
 
 mod agents;
+mod calibrate;
 mod card_names;
 mod card_shapes;
 mod casting_and_combat;

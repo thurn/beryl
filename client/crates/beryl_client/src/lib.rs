@@ -7,6 +7,7 @@ pub mod audio;
 #[cfg(feature = "tools")]
 pub mod autoplay;
 pub mod bugs;
+pub mod calibration;
 pub mod cards;
 #[cfg(feature = "tools")]
 pub mod crash_test;
