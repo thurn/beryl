@@ -157,9 +157,9 @@ tickets. At most one round of each playbook is open at a time.
 
 ## The accounts
 
-The vizier's body carries a script that reads the hub's database and prints the
-fleet's accounts for a number of hours. Because the database is on one machine,
-the scheduled ticket is pinned to it.
+`ignite ledger [--hours <n>]` asks the hub for the fleet's accounts over the
+last `n` hours (24 by default) and prints them, so a round can run on any
+machine and the scheduled ticket is not pinned to one.
 
 | Part       | What it shows                                                                                                                  |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -262,11 +262,9 @@ decision, and says so in the ticket.
 - **Copies on demand.** A scheduled ticket with no interval, and a command that
   files one copy of it now. Worth building when rounds filed as ordinary tickets
   go wrong because their workers misread which ticket's notes to rewrite.
-- **A ledger command.** The accounts computed by the hub and printed by one
-  command on any machine, with sections for epics' projected finishes, machine
-  and provider capacity, and gate cost against repair cost. Worth building when
-  rounds spend their time writing queries, or when the pin to one machine holds
-  rounds up.
+- **More ledger parts.** Parts of `ignite ledger` for epics' projected
+  finishes, machine and provider capacity, and gate cost against repair cost.
+  Worth building when rounds spend their time writing queries for them.
 
 ## Left out
 
