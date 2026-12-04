@@ -174,6 +174,16 @@ impl<L: Layout> SoFar<'_, '_, L> {
                 self.select_rows(|row| has.of(row.subtypes))
             }
             Filter::Types(types) => self.select_rows(|row| row.types.intersects(types)),
+            Filter::Supertypes(supertypes) => {
+                self.select_rows(|row| row.supertypes.intersects(supertypes))
+            }
+            // "Nonbasic" and "noncreature" read one row each, as [`passes`] does.
+            Filter::Not(&Filter::Supertypes(supertypes)) => {
+                self.select_rows(|row| !row.supertypes.intersects(supertypes))
+            }
+            Filter::Not(&Filter::Types(types)) => {
+                self.select_rows(|row| !row.types.intersects(types))
+            }
             Filter::All(
                 [Filter::Types(types), Filter::SubtypeWord(word)]
                 | [Filter::SubtypeWord(word), Filter::Types(types)],
@@ -193,7 +203,6 @@ impl<L: Layout> SoFar<'_, '_, L> {
             },
             Filter::Any
             | Filter::Keywords(_)
-            | Filter::Supertypes(_)
             | Filter::ColorWords(_)
             | Filter::Colorless
             | Filter::Colored

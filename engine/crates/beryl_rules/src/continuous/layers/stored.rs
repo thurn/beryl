@@ -7,7 +7,7 @@ use beryl_kernel::derive::Rederive;
 use super::{Apply, Applying, Target};
 use crate::fixed::Full;
 use crate::ids::CardId;
-use crate::layout::{Layout, Queue, index};
+use crate::layout::{Layout, index};
 use crate::state::{GrantSource, LayerChange, Permanents, Zone};
 use crate::table::{Capability, GameTable};
 

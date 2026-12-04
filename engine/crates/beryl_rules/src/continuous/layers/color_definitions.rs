@@ -7,7 +7,7 @@ use beryl_kernel::derive::Rederive;
 
 use crate::fixed::Full;
 use crate::ids::CardId;
-use crate::layout::{Layout, Queue, index};
+use crate::layout::{Layout, index};
 use crate::state::LayerChange;
 
 use super::{Apply, Applying, Target};

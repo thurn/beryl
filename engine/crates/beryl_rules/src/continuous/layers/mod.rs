@@ -4,6 +4,7 @@
 //! Implements: CR 611.3, CR 613.1, CR 613.2a, CR 613.3, CR 613.6
 
 mod apply;
+mod applying;
 mod color_definitions;
 mod copied;
 mod dependency;
@@ -17,6 +18,7 @@ mod stored;
 mod text;
 mod together;
 
+use applying::Applying;
 use player_rules::player_rules;
 use text::reader;
 
@@ -110,12 +112,19 @@ impl<L: Layout> Apply<L> {
     /// change to each member commutes.
     ///
     /// [CR 613.7]: https://yawgatog.com/resources/magic-rules/#R6137
-    fn key(&self) -> (Layer, u16, u8, u8, u16) {
+    ///
+    /// The key is the layer, the timestamp, the order, the part and the position, packed into
+    /// one integer in that order, so that comparing two keys is one comparison.
+    fn key(&self) -> u64 {
         let position: u16 = match self.target {
             Target::Position(i) | Target::Static(i) => i.into(),
             Target::Set(_) | Target::Emblem { .. } => 0,
         };
-        (self.layer, self.timestamp, self.order, self.part, position)
+        (u64::from(self.layer as u8) << 48)
+            | (u64::from(self.timestamp) << 32)
+            | (u64::from(self.order) << 24)
+            | (u64::from(self.part) << 16)
+            | u64::from(position)
     }
 }
 
@@ -157,13 +166,6 @@ struct Begun<L: Layout> {
     grant_source: Option<GrantSource<L>>,
     members: Option<Bitboard<L::Slot>>,
 }
-
-/// The effects one recompute applies: one entry for each effect of the Effects store
-/// ([`crate::state::EFFECTS`], 64 in a fixed layout), each part of a static ability that
-/// changes characteristics, and each keyword counter grant. A fixed layout's list can fill
-/// if there are more entries than its 192 places. The recompute then reports
-/// [`Full`] and the game stalls into a layout whose list grows.
-type Applying<L> = <L as Layout>::Queue<Apply<L>, 192>;
 
 /// Recomputes `derived` if anything changed since the last recompute. Every chokepoint that
 /// mutates a layer input sets `derived_dirty`, and every path that reads `derived` after one

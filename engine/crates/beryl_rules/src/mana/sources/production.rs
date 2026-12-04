@@ -5,7 +5,7 @@
 use crate::card::{AbilityIx, CostAction, Face, ManaSet, ObjectAbility, Timing};
 use crate::ids::Seat;
 use crate::layout::Layout;
-use crate::state::{Derived, State};
+use crate::state::{AbilityMask as _, Derived, State};
 use crate::table::{Capability, GameTable, ManaFace, has_other_ability, is_sacrificed, is_simple};
 
 use super::super::changes;
@@ -97,7 +97,46 @@ pub(in crate::mana) fn source_unless_changed<L: Layout>(
     if mana == ManaFace::Priced && card_mana() {
         return None;
     }
+    if { d.lost } == L::AbilityMask::ALL {
+        return lost_every_ability(s, t, player, slot, face(), mana);
+    }
     read_source(s, t, player, slot, face(), mana)
+}
+
+/// [`read_source`] for a permanent that has lost every ability of its face, as a nonbasic
+/// land under Blood Moon has. A land whose land types an effect set loses "all abilities
+/// generated from its rules text" and gains "the appropriate mana ability for each new basic
+/// land type" (see [CR 305.7]). In a game where no card grants or lends an ability, no object has
+/// the abilities of another face and no mana ability is priced or changed, those intrinsic
+/// mana abilities are all it has, so its mana is read without walking its face's abilities.
+///
+/// Out of line: only a game with an effect that removes every ability comes here.
+///
+/// [CR 305.7]: https://yawgatog.com/resources/magic-rules/#R3057
+#[cold]
+#[inline(never)]
+fn lost_every_ability<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    slot: L::Slot,
+    face: &Face,
+    facts: ManaFace,
+) -> Option<(u8, u8, bool, bool)> {
+    let kinds = s.intrinsic_mana(t, slot);
+    if kinds == 0
+        || t.can_either(Capability::Grants, Capability::OtherFaceAbilities)
+        || t.can_either(Capability::GrantsMana, Capability::PricedMana)
+        || t.can(Capability::ManaChanges)
+    {
+        return read_source(s, t, player, slot, face, facts);
+    }
+    // A merged permanent's other cards may have other abilities: it is a class of its own,
+    // as `read_source` makes it.
+    let other = facts.other().unwrap_or_else(|| has_other_ability(face)) || merged(s, t, slot);
+    let intrinsic = Some((kinds, 1, other, false));
+    debug_assert_eq!(intrinsic, read_source(s, t, player, slot, face, facts));
+    intrinsic
 }
 
 /// Whether the permanent in `slot` is a merged permanent with the abilities of the cards

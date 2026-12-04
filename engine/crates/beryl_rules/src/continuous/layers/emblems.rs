@@ -12,7 +12,7 @@ use crate::bitboard::Bitboard;
 use crate::filter;
 use crate::fixed::Full;
 use crate::ids::Seat;
-use crate::layout::{Layout, PerSeat, Queue};
+use crate::layout::{Layout, PerSeat};
 use crate::state::{LayerChange, Rules, State};
 use crate::table::GameTable;
 
