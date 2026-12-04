@@ -18,7 +18,7 @@ pub use profile::{InvalidName, Profile};
 pub use scrub::Scrubber;
 
 use beryl_engine::CardTable;
-use beryl_session::{GameUpdate, SessionId, Sessions};
+use beryl_session::{GameUpdate, Resumed, Sessions};
 
 /// The sessions, playing with `cards`, writing replays into `<data>/replays` and the games ledger into
 /// `<data>/games.jsonl`, and handing every update to `emit`.
@@ -32,8 +32,9 @@ pub fn sessions(
 }
 
 /// Resumes the newest unfinished game saved in the sessions' replay folder, if there is one
-/// and no game is being played, and returns its session. While a game is being played, returns
-/// that game's session.
-pub fn resume_latest(sessions: &Sessions) -> Option<SessionId> {
+/// and no game is being played, and says which session it is and how many saved games that
+/// could not be restored were moved aside on the way ([`Sessions::resume_latest`]). While a
+/// game is being played, returns that game's session.
+pub fn resume_latest(sessions: &Sessions) -> Resumed {
     sessions.resume_latest()
 }

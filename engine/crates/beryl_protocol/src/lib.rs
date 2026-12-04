@@ -110,6 +110,13 @@ pub enum SessionError {
     BadReplay {
         reason: Msg,
     },
+    /// The replay file was written by a newer build, in a format version this build cannot
+    /// read: `found` is the file's, `supported` the newest this build reads. The file may be
+    /// fine, so it is left alone.
+    NewerFormat {
+        found: u32,
+        supported: u32,
+    },
     Io {
         reason: Msg,
     },
@@ -154,6 +161,10 @@ impl fmt::Display for SessionError {
             ),
             SessionError::Ended => write!(f, "the session has ended"),
             SessionError::BadReplay { reason } => write!(f, "not a replay: {}", MsgText(reason)),
+            SessionError::NewerFormat { found, supported } => write!(
+                f,
+                "the file is version {found}, from a newer build: this one reads up to {supported}"
+            ),
             SessionError::Io { reason } => write!(f, "{}", MsgText(reason)),
         }
     }

@@ -90,9 +90,6 @@ error-replay-checkpoint = the checkpoint of turn { $turn }: { $cause }
 error-replay-parted = turn { $turn } { $step }: { $what }
 
 # Composed.
-error-replay-newer-version = the file is version { $version }, from a newer build: this one reads up to { $current }
-
-# Composed.
 error-replay-upgrade-left = the upgrade from version { $version } left version { $next }
 
 # Composed.

@@ -57,8 +57,9 @@ pub fn upgrade(
     let current = chain.len() + 1;
     let mut version = version_of(&file)?;
     if version > current {
-        return Err(SessionError::BadReplay {
-            reason: Msg::error_replay_newer_version(version as i64, current as i64),
+        return Err(SessionError::NewerFormat {
+            found: u32::try_from(version).unwrap_or(u32::MAX),
+            supported: u32::try_from(current).unwrap_or(u32::MAX),
         });
     }
     while version < current {
@@ -493,11 +494,13 @@ mod tests {
     fn a_newer_file_or_a_step_that_skips_a_version_fails() {
         let chain: [Step; 2] = [RENAME, ADD_TURNS];
         let newer = json!({ "formatVersion": 4 });
-        let Err(SessionError::BadReplay { reason }) = upgrade(newer, &CARDS, &chain) else {
-            panic!("a newer file upgraded");
-        };
-        let reason = crate::ai::english().format(&reason);
-        assert!(reason.contains("newer build"), "{reason}");
+        assert_eq!(
+            upgrade(newer, &CARDS, &chain),
+            Err(SessionError::NewerFormat {
+                found: 4,
+                supported: 3
+            })
+        );
         let chain: [Step; 1] = [FORGETS_THE_VERSION];
         assert!(upgrade(json!({}), &CARDS, &chain).is_err());
         assert!(upgrade(json!({ "formatVersion": 0 }), &CARDS, &chain).is_err());

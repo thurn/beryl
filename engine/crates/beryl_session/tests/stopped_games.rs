@@ -97,7 +97,10 @@ fn a_game_whose_thread_panics_is_forgotten_and_resumes_from_its_save() {
     assert_eq!(sessions.current(), None, "the dead game is forgotten");
 
     // The game saved before its stand-in's decision resumes from that save in a new session.
-    let resumed = sessions.resume_latest().expect("the saved game resumes");
+    let resumed = sessions
+        .resume_latest()
+        .session
+        .expect("the saved game resumes");
     assert_ne!(resumed, session);
     assert!(matches!(
         to_decision(&views, resumed).status,

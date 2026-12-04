@@ -22,6 +22,10 @@ use crate::prompt::{ClickReply, ClickRequest};
 use crate::protocol::{CandidateIndex, DecisionId, PlayerView, SessionId, Status, StopsSetting};
 use crate::replay::ReplayFile;
 use crate::session::{GameSession, Retired};
+mod resume;
+
+pub use resume::Resumed;
+
 use crate::{
     Format, GameUpdate, HandOver, Prepared, Seat, SessionError, SessionIds, StartGame,
     StartRequest, bugs, journal,
@@ -370,39 +374,8 @@ impl Sessions {
         )
     }
 
-    /// Resumes the newest game in the replay directory if it is unfinished: what the app
-    /// takes up on launch. With a game already in progress, it resumes nothing and returns
-    /// that game's session. None with nothing to resume: no replay directory or file, the
-    /// newest game is over, or its file no longer replays (an engine change broke it, say),
-    /// which is journaled. Only the newest file counts: starting a game concedes the one in
-    /// progress, so no older one is unfinished but by a crash, and finding one would mean
-    /// replaying every game ever played.
-    pub fn resume_latest(&self) -> Option<SessionId> {
-        if let Some((session, _)) = &self.lock().game {
-            return Some(*session);
-        }
-        let path = newest_replay(self.replays.as_ref()?)?;
-        let resumed = ReplayFile::load(&path, self.cards).and_then(|file| {
-            // Replayed apart first, so an ended game is left alone without a session.
-            let (_, view) =
-                Game::from_replay_with_budget(self.cards, &file, SessionId(0), self.budget)?;
-            if matches!(view.status, Status::Over { .. }) {
-                return Ok(None);
-            }
-            self.resume_file(&file, &path, Some(&path)).map(Some)
-        });
-        resumed.unwrap_or_else(|e| {
-            journal::warn(
-                "session",
-                format!("the latest game does not resume: {e}"),
-                json!({ "replay": path, "error": e }),
-            );
-            None
-        })
-    }
-
     /// Resumes the game in the replay file at `path`, replacing any game in progress, as
-    /// [`Sessions::resume_latest`] resumes the newest one, but whether or not it has ended. The
+    /// [`Sessions::resume_latest`] resumes the newest unfinished one, but whether or not it has ended. The
     /// game plays on without saving: the file is a copy, such as a bug report's `replay.json`,
     /// that the game must not change, and a game saved among the replays would be the newest one
     /// the next launch resumes.
@@ -744,27 +717,6 @@ impl Sessions {
             time.subsec_nanos()
         )))
     }
-}
-
-/// The newest replay file in `dir`, by the start time that begins its name.
-fn newest_replay(dir: &Path) -> Option<PathBuf> {
-    std::fs::read_dir(dir)
-        .ok()?
-        .filter_map(|entry| {
-            let path = entry.ok()?.path();
-            if path.extension()? != "json" {
-                return None;
-            }
-            let (start, _) = path.file_stem()?.to_str()?.split_once('-')?;
-            let (seconds, nanos) = start.split_once('.').unwrap_or((start, "0"));
-            Some((
-                seconds.parse::<u64>().ok()?,
-                nanos.parse::<u32>().ok()?,
-                path,
-            ))
-        })
-        .max()
-        .map(|(_, _, path)| path)
 }
 
 /// The commit of this build, as replay files record it: `-dirty` marks a checkout with

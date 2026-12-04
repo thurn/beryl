@@ -5,12 +5,34 @@
 //! A fault is armed on the calling thread and carried to the game thread of the next game that
 //! thread starts, so tests running in parallel in one process never set off each other's faults.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::path::{Path, PathBuf};
 
 thread_local! {
     /// Whether the next game this thread starts, or the game playing on this thread, panics
     /// before its stand-in's next decision.
     static PANIC_IN_NEXT_DECISION: Cell<bool> = const { Cell::new(false) };
+
+    /// The saved game whose next replay for a resume on this thread panics.
+    static PANIC_ON_REPLAY: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+}
+
+/// Makes the next replay of the saved game at `path` that this thread runs to resume it
+/// panic, as a save that sets off an engine bug would. It panics once. Resume replays on the
+/// thread that asks for it ([`crate::Sessions::resume_latest`]), so the fault stays on this
+/// thread rather than going to a game thread.
+pub fn panic_on_replay(path: &Path) {
+    PANIC_ON_REPLAY.set(Some(path.to_owned()));
+}
+
+/// Panics if [`panic_on_replay`] armed a panic for `path` on this thread, and disarms it. The
+/// resume calls this before it replays a saved game.
+pub(crate) fn before_replay(path: &Path) {
+    let armed = PANIC_ON_REPLAY.with_borrow(|armed| armed.as_deref() == Some(path));
+    if armed {
+        PANIC_ON_REPLAY.set(None);
+        panic!("a test fault: a panic replaying {}", path.display());
+    }
 }
 
 /// Makes the next game started from this thread panic on its game thread just before the

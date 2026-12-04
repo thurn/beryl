@@ -20,8 +20,8 @@ use beryl_session::protocol::{
     hold_back_activation_being_paid, player_view,
 };
 use beryl_session::{
-    CandidateIndex, DecisionId, Game, PlayerView, ReplayFile, SessionError, SessionId, Sessions,
-    StartGame, Status, StopsSetting,
+    CandidateIndex, DecisionId, Game, PlayerView, ReplayFile, Resumed, SessionError, SessionId,
+    Sessions, StartGame, Status, StopsSetting,
 };
 
 fn owned(deck: &[(u8, &str)]) -> Vec<(u8, String)> {
@@ -31,7 +31,7 @@ fn owned(deck: &[(u8, &str)]) -> Vec<(u8, String)> {
 /// A game against the random agent between the two fixed test decks, shuffled by `seed`.
 /// Tests that need a game to go a certain way (long enough, reaching a decision of the agent's)
 /// play these decks, which do not change as cards are written.
-fn start(seed: u64, stops: StopsSetting) -> StartGame {
+pub(crate) fn start(seed: u64, stops: StopsSetting) -> StartGame {
     StartGame {
         decks: [owned(WU_CONTROL), owned(VINTAGE_WU_CONTROL)],
         ..fuzz_start(seed, stops)
@@ -242,7 +242,9 @@ fn a_scripted_human_plays_a_whole_game_and_its_replay_reproduces_it() {
 /// The views a session emits until the next that asks the human something or ends the game.
 /// A session that stops emitting fails the test rather than hanging it (the limit is far
 /// beyond any machine's time for these games against the random agent).
-fn to_decision(views: &std::sync::mpsc::Receiver<beryl_session::GameUpdate>) -> PlayerView {
+pub(crate) fn to_decision(
+    views: &std::sync::mpsc::Receiver<beryl_session::GameUpdate>,
+) -> PlayerView {
     loop {
         let view = views
             .recv_timeout(std::time::Duration::from_secs(120))
@@ -432,14 +434,14 @@ fn a_replay_cut_at_a_decision_resumes_there() {
 }
 
 /// A fresh directory for one test's replay files.
-fn replay_dir(name: &str) -> std::path::PathBuf {
+pub(crate) fn replay_dir(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("beryl-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     dir
 }
 
 /// The one replay file in `dir`.
-fn only_replay(dir: &std::path::Path) -> std::path::PathBuf {
+pub(crate) fn only_replay(dir: &std::path::Path) -> std::path::PathBuf {
     let files: Vec<_> = std::fs::read_dir(dir)
         .unwrap()
         .map(|e| e.unwrap().path())
@@ -450,7 +452,7 @@ fn only_replay(dir: &std::path::Path) -> std::path::PathBuf {
 
 /// Answers `n` of the human's decisions through `sessions` by the script, from `view`, and
 /// returns each view they were asked at after it.
-fn answer(
+pub(crate) fn answer(
     sessions: &Sessions,
     views: &std::sync::mpsc::Receiver<beryl_session::GameUpdate>,
     mut view: PlayerView,
@@ -495,9 +497,9 @@ fn a_game_resumed_from_its_save_plays_on_as_if_it_never_stopped() {
 
     let (sent, views) = channel();
     let second = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap());
-    let session = second.resume_latest().expect("the unfinished game resumes");
+    let session = (second.resume_latest().session).expect("the unfinished game resumes");
     assert_eq!(
-        second.resume_latest(),
+        second.resume_latest().session,
         Some(session),
         "a game is in progress"
     );
@@ -580,9 +582,13 @@ fn only_an_unfinished_game_that_still_replays_is_resumed() {
     let dir = replay_dir("no-resume");
     let (sent, views) = channel();
     let sessions = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap());
-    assert_eq!(sessions.resume_latest(), None, "no replay directory");
     assert_eq!(
-        Sessions::new(&CARDS, None, |_| {}).resume_latest(),
+        sessions.resume_latest().session,
+        None,
+        "no replay directory"
+    );
+    assert_eq!(
+        Sessions::new(&CARDS, None, |_| {}).resume_latest().session,
         None,
         "no replays at all"
     );
@@ -601,22 +607,33 @@ fn only_an_unfinished_game_that_still_replays_is_resumed() {
     let (finished, reported) = finished_files();
     let sessions = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap())
         .with_finished(finished);
-    assert_eq!(sessions.resume_latest(), None, "the newest game is over");
+    assert_eq!(
+        sessions.resume_latest(),
+        Resumed::default(),
+        "the newest game is over"
+    );
     assert_eq!(sessions.current(), None);
     assert!(
         reported.lock().unwrap().is_empty(),
         "an ended game is not reported again"
     );
 
-    // Nor is a newer file that no longer replays: the player starts a new game.
+    // Nor is a newer file that no longer replays, which is moved aside: the player starts a
+    // new game.
     let mut unknown = ReplayFile::load(&over, &CARDS).unwrap();
     unknown.log.truncate(unknown.log.len() / 2);
     unknown.decks[1][0].1 = "No Such Card".to_owned();
     let newer = dir.join("9999999998-1.json");
     unknown.save(&newer).unwrap();
-    assert_eq!(sessions.resume_latest(), None, "an unknown card");
+    let moved = Resumed {
+        session: None,
+        moved_aside: 1,
+    };
+    assert_eq!(sessions.resume_latest(), moved, "an unknown card");
     std::fs::write(dir.join("9999999999-1.json"), "{ not a replay").unwrap();
-    assert_eq!(sessions.resume_latest(), None, "a corrupt file");
+    assert_eq!(sessions.resume_latest(), moved, "a corrupt file");
+    assert!(dir.join("unreadable/9999999998-1.json").is_file());
+    assert!(dir.join("unreadable/9999999999-1.json").is_file());
     assert!(views.try_recv().is_err(), "nothing was shown");
     let session = sessions
         .start_game(&start(5, StopsSetting::SMART), None)
@@ -626,7 +643,7 @@ fn only_an_unfinished_game_that_still_replays_is_resumed() {
         Status::Deciding { .. }
     ));
     assert_eq!(
-        sessions.resume_latest(),
+        sessions.resume_latest().session,
         Some(session),
         "a game is in progress"
     );

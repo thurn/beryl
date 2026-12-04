@@ -1,0 +1,126 @@
+//! Resuming at launch from a replay folder that holds saved games which cannot be restored:
+//! they are moved aside, never deleted, and the next older unfinished game is resumed.
+
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::channel;
+
+use beryl_cards::CARDS;
+use beryl_session::replay::FORMAT_VERSION;
+use beryl_session::{PlayerView, Resumed, Sessions, Status, StopsSetting, fault};
+
+use crate::sessions::{answer, only_replay, replay_dir, start, to_decision};
+
+/// The text of a saved game that ended, and of one stopped at the human's decision, with the
+/// view it stopped at.
+fn saved_games(name: &str) -> (String, String, PlayerView) {
+    let dir = replay_dir(&format!("{name}-over"));
+    let (sent, views) = channel();
+    let sessions = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap());
+    let session = sessions
+        .start_game(&start(4, StopsSetting::SMART), None)
+        .unwrap();
+    let view = to_decision(&views);
+    answer(&sessions, &views, view, 3);
+    sessions.concede(session).unwrap();
+    assert!(matches!(to_decision(&views).status, Status::Over { .. }));
+    drop(sessions);
+    let over = std::fs::read_to_string(only_replay(&dir)).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+
+    let dir = replay_dir(&format!("{name}-unfinished"));
+    let (sent, views) = channel();
+    let sessions = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap());
+    sessions
+        .start_game(&start(3, StopsSetting::EXACT), None)
+        .unwrap();
+    let view = to_decision(&views);
+    let stopped = answer(&sessions, &views, view, 5).pop().unwrap();
+    // The app quits at the human's decision.
+    drop(sessions);
+    let unfinished = std::fs::read_to_string(only_replay(&dir)).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    (over, unfinished, stopped)
+}
+
+/// Every file under `dir`, by its path relative to `dir`, sorted.
+fn files(dir: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut folders = vec![dir.to_owned()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                found.push(path.strip_prefix(dir).unwrap().to_owned());
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+#[test]
+fn unreadable_saves_are_moved_aside_and_an_older_unfinished_game_resumes() {
+    let (over, unfinished, stopped) = saved_games("resume-past");
+    let dir = replay_dir("resume-past");
+    std::fs::create_dir_all(&dir).unwrap();
+    // From oldest to newest.
+    std::fs::write(dir.join("1000-1.json"), &over).unwrap();
+    std::fs::write(dir.join("2000-2.json"), &unfinished).unwrap();
+    std::fs::write(dir.join("3000-3.json"), &unfinished[..unfinished.len() / 2]).unwrap();
+    std::fs::write(dir.join("4000-4.json"), &unfinished).unwrap();
+    let version = format!("\"formatVersion\":{FORMAT_VERSION}");
+    assert!(unfinished.contains(&version), "{version}");
+    let newer = format!("\"formatVersion\":{}", FORMAT_VERSION + 1);
+    std::fs::write(
+        dir.join("5000-5.json"),
+        unfinished.replace(&version, &newer),
+    )
+    .unwrap();
+    fault::panic_on_replay(&dir.join("4000-4.json"));
+
+    let (sent, views) = channel();
+    let sessions = Sessions::new(&CARDS, Some(dir.clone()), move |u| sent.send(u).unwrap());
+    let resumed = sessions.resume_latest();
+    assert!(resumed.session.is_some(), "{resumed:?}");
+    assert_eq!(resumed.moved_aside, 2);
+    assert_eq!(
+        to_decision(&views),
+        stopped,
+        "the older unfinished game resumes"
+    );
+    drop(sessions);
+    assert_eq!(
+        files(&dir),
+        [
+            "1000-1.json",
+            "2000-2.json",
+            "5000-5.json",
+            "unreadable/3000-3.json",
+            "unreadable/4000-4.json",
+        ]
+        .map(PathBuf::from),
+        "the truncated and panicking files are moved aside, the newer one left, none deleted"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_finished_newest_game_stops_the_search() {
+    let (over, unfinished, _) = saved_games("resume-over");
+    let dir = replay_dir("resume-over");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("1000-1.json"), &unfinished).unwrap();
+    std::fs::write(dir.join("2000-2.json"), &over).unwrap();
+    let sessions = Sessions::new(&CARDS, Some(dir.clone()), |_| {});
+    assert_eq!(sessions.resume_latest(), Resumed::default());
+    assert_eq!(sessions.current(), None);
+    drop(sessions);
+    assert_eq!(
+        files(&dir),
+        ["1000-1.json", "2000-2.json"].map(PathBuf::from),
+        "nothing is moved"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}

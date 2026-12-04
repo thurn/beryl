@@ -62,7 +62,7 @@ fn a_game_dropped_mid_game_resumes_from_a_second_sessions_on_the_same_dirs() {
         sent.send(update).unwrap();
     });
     assert!(
-        resume_latest(&second).is_some(),
+        resume_latest(&second).session.is_some(),
         "the unfinished game resumes"
     );
     assert_eq!(to_decision(&views), stopped, "it resumes where it stopped");

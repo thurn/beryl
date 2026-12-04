@@ -66,6 +66,7 @@ mod prompt;
 mod protocol_facts;
 mod refused;
 mod replacement_saves;
+mod resume_folder;
 mod saves;
 mod script;
 mod script_build;
