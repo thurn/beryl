@@ -308,10 +308,11 @@ def client_text(arguments: list[str]) -> str:
 # The interface tests.
 
 
-def test_names() -> list[str]:
-    """Every interface test's name, `<recording>/<seat>/<window>` (`client test --list` prints each
-    with a `client:` prefix)."""
-    done = run_out([str(exe(DEBUG / "client")), "test", "--list"])
+DOUBLED_SUFFIX = "/doubled"
+
+
+def _list_tests(extra: list[str] | None = None) -> list[str]:
+    done = run_out([str(exe(DEBUG / "client")), "test", "--list", *(extra or [])])
     if done.returncode != 0:
         raise SystemExit(
             done.stderr.strip() or f"client test --list: exit {done.returncode}"
@@ -319,13 +320,22 @@ def test_names() -> list[str]:
     return [line.removeprefix("client:") for line in done.stdout.split()]
 
 
+def test_names() -> list[str]:
+    """Every interface test's name, `<recording>/<seat>/<window>` (plus `/doubled` for the
+    doubled-length locale variant; `client test --list` prints each with a `client:` prefix).
+    """
+    return [*_list_tests(), *_list_tests(["--locale", "doubled"])]
+
+
 def recording_of(test: str) -> str:
-    """The recording an interface test plays: its name without the seat and window."""
-    return test.rsplit("/", 2)[0]
+    """The recording an interface test plays: its name without the seat, window and any locale
+    variant suffix."""
+    return test.removesuffix(DOUBLED_SUFFIX).rsplit("/", 2)[0]
 
 
 def interface_list() -> list[Listed]:
-    """One check per interface test, hashed over the card files its recording plays."""
+    """One check per interface test (English and doubled-length locale variant), hashed over the
+    card files its recording plays."""
     cards = cards_by_recording()
     return [
         Listed(f"{INTERFACE_FAMILY}:{t}", cards.get(recording_of(t), []))
@@ -400,11 +410,17 @@ def prefix_groups(tests: list[str]) -> list[str]:
 
 def interface_run(checks: list[str]) -> list[Result]:
     wanted = asked(INTERFACE_FAMILY, checks)
+    english = [name for name in wanted if not name.endswith(DOUBLED_SUFFIX)]
+    doubled = [name for name in wanted if name.endswith(DOUBLED_SUFFIX)]
     results: list[Result] = []
-    for prefix in prefix_groups(wanted):
+    for prefix in prefix_groups(english):
         output = replay_output([prefix])
         if output is not None:
-            results += interface_results(output, wanted)
+            results += interface_results(output, english)
+    for prefix in prefix_groups(doubled):
+        output = replay_output([prefix, "--locale", "doubled"])
+        if output is not None:
+            results += interface_results(output, doubled)
     return results
 
 

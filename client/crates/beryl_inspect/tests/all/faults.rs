@@ -17,6 +17,7 @@ fn outcome(recording: &str, rules: &[Rule]) -> Outcome {
                 height: 900.0,
             },
             scale: 1.0,
+            locale: beryl_inspect::locale::Locale::English,
         },
         faults: rules
             .iter()

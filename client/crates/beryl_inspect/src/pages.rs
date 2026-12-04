@@ -17,6 +17,7 @@ use kit_base::data::profiles::{ProfileData, Profiles, SizeClass};
 use kit_ui::input::{Button, Insets, Modifiers, Pointer, PointerKind, PointerPhase, Size};
 
 use crate::faults::Listed;
+use crate::locale::Locale;
 use crate::runner::Test;
 use crate::stress::{Board, pointer_moves};
 use crate::{recordings, stories};
@@ -144,6 +145,29 @@ impl Windows {
     }
 }
 
+/// The narrowest desktop (`1440x900`) and phone (`375x647`) windows used by the doubled-length
+/// locale variant.
+#[must_use]
+pub fn doubled_windows() -> Vec<Window> {
+    let wanted = [
+        (SizeClass::Regular, 1440.0, 900.0),
+        (SizeClass::Compact, 375.0, 647.0),
+    ];
+    wanted
+        .into_iter()
+        .filter_map(|(class, width, height)| {
+            profiles()
+                .iter()
+                .filter(|profile| profile.size_class == class)
+                .flat_map(ProfileData::test_windows)
+                .find(|window| {
+                    (window.size.width - width).abs() < 0.5
+                        && (window.size.height - height).abs() < 0.5
+                })
+        })
+        .collect()
+}
+
 /// A page for a recording found by name.
 pub trait Recorded: Sized {
     /// The recording `name` (a fixture or a stress board) at its start, as `seat` sees it in
@@ -182,7 +206,15 @@ impl Recorded for Page {
 ///
 /// When there is no such recording for `seat`, or it cannot be read.
 pub fn page(name: &str, seat: Side, size_class: SizeClass, size: Size) -> Result<Page, String> {
-    page_with_profile(name, seat, size, 1.0, Some(size_class), None)
+    page_with_profile(
+        name,
+        seat,
+        size,
+        1.0,
+        Some(size_class),
+        None,
+        Locale::English,
+    )
 }
 
 /// Opens a page for a corpus scan. Its decoded recording is released when the page drops.
@@ -198,7 +230,7 @@ pub fn uncached_page(
 ) -> Result<Page, String> {
     let (data, window) = scene_window(size, 1.0, Some(size_class), None)?;
     let recording = recording_with(name, seat, recordings::decode)?;
-    page_with_messages(name, recording, seat, data, window, None)
+    page_with_messages(name, recording, seat, data, window, None, Locale::English)
 }
 
 pub(crate) fn page_with_profile(
@@ -208,9 +240,18 @@ pub(crate) fn page_with_profile(
     scale: f32,
     size_class: Option<SizeClass>,
     profile: Option<&InspectionProfile>,
+    locale: Locale,
 ) -> Result<Page, String> {
     let (data, window) = scene_window(size, scale, size_class, profile)?;
-    let mut page = page_with_messages(name, recording(name, seat)?, seat, data, window, None)?;
+    let mut page = page_with_messages(
+        name,
+        recording(name, seat)?,
+        seat,
+        data,
+        window,
+        None,
+        locale,
+    )?;
     if seat == Side::You
         && let Some(locator) = client_end_presses()?.get(name)
     {
@@ -284,6 +325,7 @@ pub(crate) fn page_with_messages(
     data: Arc<Data>,
     window: Window,
     story_catalog: Option<Arc<[Source]>>,
+    locale: Locale,
 ) -> Result<Page, String> {
     let compact = window.size_class == Some(kit_scene::SizeClass::Compact);
     let drive = Board::parse(name).map(Board::drive).unwrap_or_default();
@@ -294,7 +336,7 @@ pub(crate) fn page_with_messages(
             Ok::<_, String>((released, Duration(frames as u64 * TICK.0)))
         })
         .transpose()?;
-    let mut page = Page::in_window(data, recording.into(), seat, window)
+    let mut page = Page::in_window_with_words(data, recording.into(), seat, window, locale.words())
         .map_err(|error| format!("{name}: {error}"))?
         .named(name);
     match story_catalog {
@@ -319,9 +361,8 @@ pub(crate) fn page_with_messages(
         "screen/table-assists" | "story/game_manual/table-assists"
     ) && compact
     {
-        let toggle = page
-            .try_find("button \"Show proposals\"")
-            .map_err(|error| error.to_string())?;
+        let locator = locale.translate_locator("button \"Show proposals\"");
+        let toggle = page.try_find(&locator).map_err(|error| error.to_string())?;
         let rect = toggle.rect;
         let position = [rect.x + rect.width / 2.0, rect.y + rect.height / 2.0].into();
         let presses = [PointerPhase::Down, PointerPhase::Up].map(|phase| {
@@ -458,6 +499,7 @@ pub fn check_recording(name: &str) -> Checked {
                 size: window.size,
                 scale: window.scale,
                 profile: None,
+                locale: Locale::English,
             };
             let allowed = listed.tests.get(&test.name()).cloned().unwrap_or_default();
             let mut page = test.page().unwrap_or_else(|why| panic!("{why}"));

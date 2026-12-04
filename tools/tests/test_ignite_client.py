@@ -425,6 +425,41 @@ def test_a_batch_across_recordings_runs_only_its_recordings(
     ]
 
 
+def test_doubled_locale_checks_route_with_locale_flag(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    assert adapter.recording_of("a/you/1440x900/doubled") == "a"
+    assert adapter.recording_of("card/moment/opponent/375x647/doubled") == "card/moment"
+    seen: list[list[str]] = []
+
+    def fake(
+        command: list[str], cwd: Path = adapter.WORKSPACE
+    ) -> subprocess.CompletedProcess[str]:
+        seen.append(command[1:])
+        prefix = command[2]
+        rows = [{"test": f"client:{prefix}", "outcome": "pass"}]
+        return subprocess.CompletedProcess(
+            command, 0, json.dumps({"results": rows}), ""
+        )
+
+    monkeypatch.setattr(adapter, "run_out", fake)
+    output = tmp_path / "results.jsonl"
+    monkeypatch.setenv(RESULTS_ENV, str(output))
+    checks = [
+        "client-interface:a/you/1440x900",
+        "client-interface:a/you/1440x900/doubled",
+    ]
+    assert adapter.main(["client-interface", "run", *checks]) == 0
+    assert seen == [
+        ["test", "a/you/1440x900", "--json"],
+        ["test", "a/you/1440x900/doubled", "--locale", "doubled", "--json"],
+    ]
+    assert [json.loads(line) for line in output.read_text().splitlines()] == [
+        {"check": check, "outcome": "pass"} for check in checks
+    ]
+
+
 def frame(index: int, **counts: float) -> dict[str, object]:
     keys = [
         *gate.COUNTERS,

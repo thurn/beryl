@@ -173,6 +173,7 @@ fn a_compact_tests_name_opens_the_same_profile_and_insets_in_test_tree_and_check
         seat: Side::You,
         size,
         scale: 1.0,
+        locale: beryl_inspect::locale::Locale::English,
     };
     assert_eq!(test.name(), name);
     let insets = pages::safe_area(SizeClass::Compact);
@@ -313,6 +314,7 @@ fn outcome(recording: &str, frames: usize) -> Outcome {
                 height: 900.0,
             },
             scale: 1.0,
+            locale: beryl_inspect::locale::Locale::English,
         },
         faults: Vec::new(),
         frames,
@@ -483,4 +485,32 @@ fn a_retina_tests_name_opens_the_same_scale_in_test_tree_and_check() {
             );
         }
     }
+}
+
+#[test]
+fn doubled_locale_variant_lists_narrow_windows_and_opens_in_tree() {
+    let listed = run(&["test", "verbs-zones/", "--locale", "doubled", "--list"]);
+    assert_eq!(listed.code, 0, "{}", listed.stderr);
+    let names: Vec<_> = listed.stdout.lines().collect();
+    assert_eq!(
+        names,
+        [
+            "client:verbs-zones/you/1440x900/doubled",
+            "client:verbs-zones/you/375x647/doubled",
+            "client:verbs-zones/opponent/1440x900/doubled",
+            "client:verbs-zones/opponent/375x647/doubled",
+        ]
+    );
+    let tree = run(&[
+        "tree",
+        "client:verbs-zones/you/1440x900/doubled",
+        "--at",
+        "0ms",
+    ]);
+    assert_eq!(tree.code, 0, "{}", tree.stderr);
+    let command = tree.stdout.lines().next().unwrap_or_default();
+    assert!(
+        command.contains("--locale doubled"),
+        "expected --locale doubled in {command}"
+    );
 }

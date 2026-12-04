@@ -51,7 +51,13 @@ pub(super) fn check(options: &Options) -> Result<Printed, Usage> {
             None => found.push(Found { fault, more: 0 }),
         }
     }
-    let name = crate::runner::test_name(options.name(), options.seat, options.size, options.scale);
+    let name = crate::runner::test_name(
+        options.name(),
+        options.seat,
+        options.size,
+        options.scale,
+        options.locale,
+    );
     let repro = options.recording_command("tree");
     let seconds = started.elapsed().as_secs_f64();
     let closing = format!(

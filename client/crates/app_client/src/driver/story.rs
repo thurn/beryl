@@ -55,7 +55,7 @@ impl Page {
     }
 }
 
-pub use playback::settings_element;
+pub use playback::{settings_element, settings_element_with_words};
 
 mod playback {
     use app_screens::screens::{
@@ -180,6 +180,17 @@ mod playback {
     /// Draws an authored settings story using the registered settings feature's view function.
     #[must_use]
     pub fn settings_element(input: &SettingsStory, window: Window, data: &Data) -> Element {
+        settings_element_with_words(input, window, data, game_table::words::english())
+    }
+
+    /// Draws an authored settings story formatting its labels with `words`.
+    #[must_use]
+    pub fn settings_element_with_words(
+        input: &SettingsStory,
+        window: Window,
+        data: &Data,
+        words: game_table::words::Words,
+    ) -> Element {
         fn chosen<T: Named>(input: &SettingsStory, key: &str, default: T) -> T {
             input.choice(key).and_then(T::from_name).unwrap_or(default)
         }
@@ -237,7 +248,7 @@ mod playback {
             },
             settings::Inputs {
                 window,
-                words: game_table::words::Words::english(),
+                words,
                 screen,
                 settings,
                 game_over: input.game_over,

@@ -84,6 +84,7 @@ fn sweep(path: &Path) -> Result<Printed, String> {
                 size: window.size,
                 scale: window.scale,
                 profile: None,
+                locale: crate::locale::Locale::English,
             })
         })
         .collect();

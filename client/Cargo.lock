@@ -915,6 +915,7 @@ version = "0.1.0"
 dependencies = [
  "beryl_messages",
  "fluent-bundle",
+ "fluent-syntax",
  "icu_casemap",
  "icu_collator",
  "icu_collections",

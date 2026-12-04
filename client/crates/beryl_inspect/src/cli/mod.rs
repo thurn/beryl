@@ -607,13 +607,14 @@ fn help(command: &Command) -> String {
 /// The recording `options` names, in the window, seat and scale they give, at its start.
 pub fn open(options: &Options) -> Result<Scene, Usage> {
     if stories::is_story(options.name()) && !stories::is_recording_story(options.name()) {
-        Scene::open_in_tier(
+        Scene::open_in_locale(
             options.name(),
             options.seat,
             options.size_class_override,
             options.size,
             options.scale,
             options.tier,
+            options.locale,
         )
         .map_err(Usage)
     } else {
@@ -645,6 +646,7 @@ fn open_recording(options: &Options) -> Result<Page, Usage> {
         options.scale,
         options.size_class_override,
         profile,
+        options.locale,
     )
     .map_err(Usage)?;
     Ok(page

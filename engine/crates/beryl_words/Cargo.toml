@@ -9,6 +9,11 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+# Test locales produced from the English files (`pseudo::doubled`), enabled only in tools and
+# test builds.
+pseudo = ["dep:fluent-syntax"]
+
 [dependencies]
 # The message ids and the `Msg` value this crate formats; `serde` because the client and the
 # command-line tools read messages from the wire.
@@ -16,6 +21,10 @@ beryl_messages = { path = "../beryl_messages", features = ["serde"] }
 # Fluent bundles: replace the client's `format!` strings and hand-written plurals (`if n == 1`).
 # It brings `intl_pluralrules` for each locale's plural rules.
 fluent-bundle = "0.16.0"
+# The Fluent files' syntax tree, so the test locales transform only text and leave variables,
+# selectors and symbols alone. It replaces a scanner of our own, and `fluent-bundle` already
+# builds it.
+fluent-syntax = { version = "0.12.0", optional = true }
 # The locale ids Fluent bundles take; it replaces nothing (the client has no locale today) and
 # is already a dependency of `fluent-bundle`.
 unic-langid = "0.9.6"

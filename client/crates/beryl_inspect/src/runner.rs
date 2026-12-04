@@ -21,6 +21,7 @@ use kit_probe::agent::{Checked, Count, Fault, Judged, Rule};
 use kit_ui::input::Size;
 
 use crate::cli::options::side_of;
+use crate::locale::Locale;
 use crate::pages::{self, InspectionProfile, Windows};
 use crate::{recordings, stress};
 
@@ -37,14 +38,22 @@ pub struct Test {
     /// Physical pixels to a logical point (`Page::with_scale`).
     pub scale: f32,
     pub profile: Option<&'static InspectionProfile>,
+    pub locale: Locale,
 }
 
 impl Test {
     /// `client:<recording>/<seat>/<width>x<height>`, with `@<scale>` after the size when the scale
-    /// is not 1, which every other `just client` command takes in place of a recording's name.
+    /// is not 1 and `/<locale>` for non-English variants, which every other `just client` command
+    /// takes in place of a recording's name.
     #[must_use]
     pub fn name(&self) -> String {
-        test_name(&self.recording, self.seat, self.size, self.scale)
+        test_name(
+            &self.recording,
+            self.seat,
+            self.size,
+            self.scale,
+            self.locale,
+        )
     }
 
     /// The test's recording at its start, from its seat in its window, with the selected
@@ -61,11 +70,18 @@ impl Test {
             self.scale,
             None,
             self.profile,
+            self.locale,
         )
     }
 }
 
-pub(crate) fn test_name(recording: &str, seat: Side, size: Size, scale: f32) -> String {
+pub(crate) fn test_name(
+    recording: &str,
+    seat: Side,
+    size: Size,
+    scale: f32,
+    locale: Locale,
+) -> String {
     use crate::cli::options::{seat_word, size_text};
 
     let mut name = format!(
@@ -75,6 +91,9 @@ pub(crate) fn test_name(recording: &str, seat: Side, size: Size, scale: f32) -> 
     );
     if (scale - 1.0).abs() > f32::EPSILON {
         let _ = write!(name, "@{scale}");
+    }
+    if let Some(suffix) = locale.suffix() {
+        let _ = write!(name, "/{suffix}");
     }
     name
 }
@@ -119,8 +138,53 @@ impl Outcome {
 ///
 /// When the pack cannot be built or read.
 pub fn tests(filter: &str, windows: Windows) -> Result<Vec<Test>, String> {
+    tests_in_locale(filter, windows, Locale::English)
+}
+
+/// Every test in `locale` whose name starts with `filter`. The doubled-length variant plays
+/// fixtures and spec moments (not stories) on the narrowest desktop (`1440x900`) and phone
+/// (`375x647`) windows.
+///
+/// # Errors
+///
+/// When the pack cannot be built or read.
+pub fn tests_in_locale(
+    filter: &str,
+    windows: Windows,
+    locale: Locale,
+) -> Result<Vec<Test>, String> {
     let filter = full_name(filter);
     let prefix = filter.strip_prefix(PREFIX).unwrap_or_default();
+    if locale == Locale::Doubled {
+        let recording_windows: Vec<_> = pages::doubled_windows()
+            .into_iter()
+            .filter(|window| match windows {
+                Windows::Class(class) => window.size_class == Some(class),
+                Windows::All | Windows::Profile(_) => true,
+            })
+            .collect();
+        let names: Vec<_> = recordings::entries()?
+            .iter()
+            .map(|entry| (entry.name.to_owned(), entry.seat()))
+            .collect();
+        let mut tests = Vec::new();
+        for (recording, seat) in names {
+            for window in &recording_windows {
+                let test = Test {
+                    recording: recording.clone(),
+                    seat: side_of(seat),
+                    size: window.size,
+                    scale: window.scale,
+                    profile: None,
+                    locale,
+                };
+                if test.name().starts_with(&filter) {
+                    tests.push(test);
+                }
+            }
+        }
+        return Ok(tests);
+    }
     let recording_windows = windows.windows();
     let (profile, names) = if let Windows::Profile(profile) = windows {
         let fixtures = crate::corpus::fixtures()?;
@@ -168,6 +232,7 @@ pub fn tests(filter: &str, windows: Windows) -> Result<Vec<Test>, String> {
                 size: window.size,
                 scale: window.scale,
                 profile,
+                locale,
             };
             if test.name().starts_with(&filter) {
                 tests.push(test);
@@ -254,8 +319,16 @@ fn play(test: Test, mode: Mode, check_page: impl FnOnce(Page) -> Checked) -> Out
     let started = Instant::now();
     let ran = caught(|| {
         if test.recording.starts_with(crate::stories::PREFIX) {
-            crate::scene::Scene::open(&test.recording, test.seat, None, test.size, test.scale)
-                .map(|mut scene| scene.check_all(mode))
+            crate::scene::Scene::open_in_locale(
+                &test.recording,
+                test.seat,
+                None,
+                test.size,
+                test.scale,
+                kit_ui::input::Tier::Baseline,
+                test.locale,
+            )
+            .map(|mut scene| scene.check_all(mode))
         } else {
             test.page().map(check_page)
         }
@@ -689,6 +762,7 @@ mod tests {
                 profile: None,
                 size: Windows::Class(SizeClass::Regular).windows()[0].size,
                 scale: 1.0,
+                locale: crate::locale::Locale::English,
             })
             .collect();
         assert!(run_until(&tests, Mode::AtCheckTimes, Some(Instant::now())).is_empty());

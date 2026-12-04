@@ -8,11 +8,16 @@ use game_table::words::Words;
 use super::Client;
 
 impl Client {
-    /// The formatter the client draws the views' messages with: English, the only language the
-    /// client offers.
+    /// The formatter the client draws the views' messages with.
     #[must_use]
     pub fn words(&self) -> &Words {
         &self.words
+    }
+
+    /// Replaces the client's formatter so subsequent frames draw messages in its locale.
+    pub fn set_words(&mut self, words: Words) {
+        self.show.set_words(&words);
+        self.words = words;
     }
 
     /// The text of each of `messages`, in order.

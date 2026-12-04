@@ -43,6 +43,21 @@ impl Page {
         seat: Side,
         window: Window,
     ) -> Result<Self, DriverError> {
+        Self::in_window_with_words(data, recording, seat, window, game_table::words::english())
+    }
+
+    /// The recording at its start in the given window, formatting every message with `words`.
+    ///
+    /// # Errors
+    ///
+    /// When a view in the recording cannot be read.
+    pub fn in_window_with_words(
+        data: Arc<Data>,
+        recording: Arc<Recording>,
+        seat: Side,
+        window: Window,
+        words: game_table::words::Words,
+    ) -> Result<Self, DriverError> {
         let views = recording.views().map_err(DriverError)?.into();
         let cards = recording.card_records().map_err(DriverError)?.map(Arc::new);
         let mut page = Self {
@@ -56,6 +71,7 @@ impl Page {
             scale: window.scale,
             safe_area: window.safe_area,
             tier: Tier::Baseline,
+            words,
             tick: TICK,
             cues: Cues::default(),
             client: Client::new(data, Config::LARGEST),
@@ -79,5 +95,33 @@ impl Page {
         };
         page.begin();
         Ok(page)
+    }
+
+    /// The same page at its start, drawn in `tier`: the client leaves out the records that tier
+    /// does not draw. Where everything is stays the same.
+    #[must_use]
+    pub fn with_tier(mut self, tier: Tier) -> Self {
+        if tier != self.tier {
+            self.tier = tier;
+            self.restart();
+        }
+        self
+    }
+
+    /// The same page at its start, formatting every message with `words`.
+    #[must_use]
+    pub fn with_words(mut self, words: game_table::words::Words) -> Self {
+        if words != self.words {
+            self.words = words;
+            self.restart();
+        }
+        self
+    }
+
+    pub(super) fn done_button(&self) -> String {
+        format!(
+            "button \"{}\"",
+            self.words.format(&beryl_messages::Msg::prompt_done())
+        )
     }
 }

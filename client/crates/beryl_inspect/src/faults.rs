@@ -160,8 +160,13 @@ impl Listed {
             }
         }
         if every_test {
+            let doubled = outcomes
+                .first()
+                .is_some_and(|o| o.test.locale == crate::locale::Locale::Doubled);
             for (name, entry) in &self.tests {
-                if !outcomes.iter().any(|o| o.test.name() == *name) {
+                if name.ends_with("/doubled") == doubled
+                    && !outcomes.iter().any(|o| o.test.name() == *name)
+                {
                     comparison.high.push((
                         name.clone(),
                         format!(
@@ -239,9 +244,13 @@ impl Listed {
             }
         }
         if every_test {
+            let doubled = outcomes
+                .first()
+                .is_some_and(|o| o.test.locale == crate::locale::Locale::Doubled);
             let ran: Vec<String> = outcomes.iter().map(|o| o.test.name()).collect();
             let before = self.tests.len();
-            self.tests.retain(|name, _| ran.contains(name));
+            self.tests
+                .retain(|name, _| name.ends_with("/doubled") != doubled || ran.contains(name));
             changes.removed += before - self.tests.len();
         }
         changes

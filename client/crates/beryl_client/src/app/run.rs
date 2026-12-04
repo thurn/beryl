@@ -65,10 +65,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
         not(any(target_os = "ios", target_os = "android"))
     ))]
     let saver_present = installed.saver.is_some();
-    let mut client = Client::new(data, Config::LARGEST);
-    client.set_build_commit(env!("BERYL_COMMIT"));
-    client.handle(Input::Stories(story_sources()));
-    installed.hand_over(&mut client);
+    let mut client = build_client(data, &mut installed)?;
     let Installed { saver, bugs, .. } = installed;
     let mut feed = AppFeed {
         source: None,
@@ -139,6 +136,42 @@ pub fn run(options: &Options) -> Result<Finished, String> {
     };
     let log = log.borrow_mut().take();
     finish_run(log, hosted)
+}
+
+fn build_client(
+    data: Arc<kit_base::data::Data>,
+    installed: &mut Installed,
+) -> Result<Client, String> {
+    let mut client = Client::new(data, Config::LARGEST);
+    if let Some(words) = locale_from_env()? {
+        client.set_words(words);
+    }
+    client.set_build_commit(env!("BERYL_COMMIT"));
+    client.handle(Input::Stories(story_sources()));
+    installed.hand_over(&mut client);
+    Ok(client)
+}
+
+/// The test locale named by `BERYL_CLIENT_LOCALE`, if set. Follows `BERYL_CLIENT_SCANS` so a
+/// headless run can override the locale without a CLI flag.
+fn locale_from_env() -> Result<Option<beryl_words::Words>, String> {
+    let Ok(value) = std::env::var("BERYL_CLIENT_LOCALE") else {
+        return Ok(None);
+    };
+    let trimmed = value.trim();
+    match trimmed {
+        "" | "en" | "en-US" => Ok(None),
+        #[cfg(feature = "tools")]
+        "doubled" => Ok(Some(beryl_words::Words::doubled())),
+        other => Err(format!(
+            "BERYL_CLIENT_LOCALE={other:?}: unknown locale; expected en-US{}",
+            if cfg!(feature = "tools") {
+                " or doubled"
+            } else {
+                ""
+            }
+        )),
+    }
 }
 
 /// The desktop window `options` ask for, opened as `window` says, following the saved Full

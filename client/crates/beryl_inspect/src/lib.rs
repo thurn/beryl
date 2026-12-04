@@ -11,6 +11,7 @@ pub mod data;
 pub mod faults;
 pub mod fixture_file;
 pub mod gate;
+pub mod locale;
 pub mod pack;
 pub mod pages;
 pub mod recordings;

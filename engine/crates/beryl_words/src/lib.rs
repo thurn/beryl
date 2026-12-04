@@ -12,6 +12,8 @@
 
 mod bundle;
 mod locale;
+#[cfg(feature = "pseudo")]
+pub mod pseudo;
 
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -90,6 +92,14 @@ impl Words {
     /// English, from the files compiled into this library.
     pub fn english() -> Self {
         Self::new(ENGLISH).expect("the English files are valid Fluent")
+    }
+
+    /// The doubled-length test locale, where every word in the English files is followed by an
+    /// accented copy of itself while variables, nested messages and symbols stay unchanged.
+    #[cfg(feature = "pseudo")]
+    pub fn doubled() -> Self {
+        let files = pseudo::doubled(Self::english_sources());
+        Self::build(ENGLISH, Some(files)).expect("the doubled English files are valid Fluent")
     }
 
     /// The words of `locale` with its operations. English messages are the only ones compiled

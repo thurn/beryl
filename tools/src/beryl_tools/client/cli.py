@@ -184,6 +184,7 @@ RECORDING_OPTIONS = {
     "--size",
     "--scale",
     "--tier",
+    "--locale",
     "--at",
     "--do",
     "--from",
@@ -250,7 +251,8 @@ def pack_selection(arguments: list[str]) -> tuple[str, ...]:
         if Path(name).suffix.lower() in {".story", ".json"}:
             return ()
         if name.startswith("client:"):
-            name = name.removeprefix("client:").rsplit("/", 2)[0]
+            base = name.removeprefix("client:").removesuffix("/doubled")
+            name = base.rsplit("/", 2)[0]
         if "/" in name and not name.startswith("story/"):
             names = (paths.DATA / "corpus.txt").read_text().splitlines()
             if name not in names:

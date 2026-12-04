@@ -43,7 +43,7 @@ pub use game_probe::driver::{
 pub use glyphs::stub_client_icons;
 pub use kit_probe::agent::Checked;
 pub use recording::{Answer, Recording, Responses};
-pub use story::settings_element;
+pub use story::{settings_element, settings_element_with_words};
 
 use self::cues::Cues;
 use game_play::play::record::Plant;
@@ -93,6 +93,7 @@ pub struct Page {
     safe_area: Insets,
     /// The visual tier the client is told of whenever it is made anew ([`Page::with_tier`]).
     tier: Tier,
+    words: game_table::words::Words,
     tick: Duration,
     cues: Cues,
     client: Client,
@@ -164,17 +165,6 @@ impl Page {
     #[must_use]
     pub fn scale(&self) -> f32 {
         self.scale
-    }
-
-    /// The same page at its start, drawn in `tier`: the client leaves out the records that tier
-    /// does not draw. Where everything is stays the same.
-    #[must_use]
-    pub fn with_tier(mut self, tier: Tier) -> Self {
-        if tier != self.tier {
-            self.tier = tier;
-            self.restart();
-        }
-        self
     }
 
     /// Sets the length of a tick of the clock.
@@ -575,6 +565,7 @@ impl Page {
     /// Gives the client the recording's initial inputs and views. Text tools supply stub atlas
     /// cells and face layers. A host that draws supplies the actual uploads.
     fn begin(&mut self) {
+        self.client.set_words(self.words.clone());
         if self.capture != Capture::None {
             self.client.record();
         }
@@ -723,7 +714,7 @@ impl Page {
             {
                 if self.client.seen_cards_mounted() {
                     self.rest_since = None;
-                    self.press("button \"Done\"");
+                    self.press(&self.done_button());
                     assert!(
                         !self.client.seen_cards_mounted(),
                         "pressing Done must resume playback"
@@ -767,6 +758,7 @@ impl Page {
             scale: self.scale,
             safe_area: self.safe_area,
             tier: self.tier,
+            words: self.words.clone(),
             tick: self.tick,
             cues: self.cues.fresh(),
             client: Client::new(Arc::clone(self.client.data()), Config::LARGEST),

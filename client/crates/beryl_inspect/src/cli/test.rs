@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use super::options::{self, Options, Usage};
 use super::{Printed, milliseconds};
 use crate::faults::{Changes, Comparison, Listed};
+use crate::locale::Locale;
 use crate::pages::{self, Windows};
 use crate::runner::{self, Frames, Limits, Outcome, Test};
 
@@ -89,16 +90,21 @@ pub(super) fn test(options: &Options) -> Result<Printed, Usage> {
 
 fn audit(options: &Options, prefix: &str) -> Result<Printed, Usage> {
     let (mode, windows) = switches(options)?;
+    let locale = if prefix.ends_with("/doubled") {
+        Locale::Doubled
+    } else {
+        options.locale
+    };
     let default_matrix = windows == Windows::All;
     let stop = stop(options)?;
     let all = options.switch(ALL);
-    let tests = selected_tests(prefix, windows, all)?;
+    let tests = selected_tests(prefix, windows, all, locale)?;
     if options.switch(LIST) {
         return Ok(list_tests(&tests));
     }
-    let limits = match (mode, windows) {
-        (_, Windows::Profile(_)) | (Mode::EveryTick, _) => None,
-        (Mode::AtCheckTimes, _) => Some(Limits::read().map_err(Usage)?),
+    let limits = match (mode, windows, locale) {
+        (_, Windows::Profile(_), _) | (Mode::EveryTick, _, _) | (_, _, Locale::Doubled) => None,
+        (Mode::AtCheckTimes, _, Locale::English) => Some(Limits::read().map_err(Usage)?),
     };
     // Both modes are held to the one list: the differential test requires that the check times
     // find every fault the every-tick run finds.
@@ -124,8 +130,12 @@ fn audit(options: &Options, prefix: &str) -> Result<Printed, Usage> {
         }
         changes = Some(done);
     }
+    let locale_flag = match locale {
+        Locale::English => String::new(),
+        Locale::Doubled => format!(" --locale {}", locale.name()),
+    };
     let update = format!(
-        "just client test{} {UPDATE}",
+        "just client test{}{locale_flag} {UPDATE}",
         if prefix.is_empty() && all {
             format!(" {ALL}")
         } else if prefix.is_empty() {
@@ -199,13 +209,14 @@ fn frame_limits(options: &Options, prefix: &str) -> Result<Printed, Usage> {
         || options.switch(ALL)
         || stop(options)?.is_some()
         || mode != Mode::AtCheckTimes
+        || options.locale != Locale::English
         || options.switch(UPDATE)
     {
         return Err(Usage(format!(
             "{FRAME_LIMITS} needs the default test matrix"
         )));
     }
-    let tests = selected_tests(prefix, windows, false)?;
+    let tests = selected_tests(prefix, windows, false, Locale::English)?;
     if options.switch(LIST) {
         return Ok(list_tests(&tests));
     }
@@ -249,12 +260,18 @@ fn frame_limits(options: &Options, prefix: &str) -> Result<Printed, Usage> {
 }
 
 /// The interface tests requested by the prefix, full-pack flag or default corpus.
-fn selected_tests(prefix: &str, windows: Windows, all: bool) -> Result<Vec<Test>, Usage> {
-    let mut tests = runner::tests(prefix, windows).map_err(Usage)?;
+fn selected_tests(
+    prefix: &str,
+    windows: Windows,
+    all: bool,
+    locale: Locale,
+) -> Result<Vec<Test>, Usage> {
+    let mut tests = runner::tests_in_locale(prefix, windows, locale).map_err(Usage)?;
     if prefix.is_empty() && !all && !matches!(windows, Windows::Profile(_)) {
         let corpus = crate::corpus::read().map_err(Usage)?;
         tests.retain(|test| {
-            corpus.contains(&test.recording) || crate::recordings::standalone(&test.recording)
+            corpus.contains(&test.recording)
+                || (locale == Locale::English && crate::recordings::standalone(&test.recording))
         });
     }
     if tests.is_empty() {

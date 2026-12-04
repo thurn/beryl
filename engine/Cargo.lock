@@ -576,6 +576,7 @@ dependencies = [
  "beryl_messages",
  "beryl_workspace_hack",
  "fluent-bundle",
+ "fluent-syntax",
  "icu_casemap",
  "icu_collator",
  "icu_collections",

@@ -16,6 +16,7 @@ use beryl_protocol::protocol::Side;
 use kit_base::data::profiles::SizeClass;
 use kit_ui::input::Size;
 
+use crate::locale::Locale;
 use crate::{recordings, stories};
 
 /// Why a command line cannot be run. Its message says what was expected; the program exits
@@ -62,6 +63,7 @@ pub struct Options {
     pub size: Size,
     pub scale: f32,
     pub tier: Tier,
+    pub locale: Locale,
     pub at: Moment,
     pub actions: Vec<Action>,
     /// Each action as it was written, for the printed command and a story's `action` lines.
@@ -89,13 +91,14 @@ pub enum Pace {
 pub(super) const PROFILE: &str = "--profile";
 
 /// The common options and the form of their values.
-const COMMON: [(&str, &str); 10] = [
+const COMMON: [(&str, &str); 11] = [
     ("--seat", "you|opponent"),
     ("--layout", "desktop|phone"),
     (PROFILE, "<name>"),
     ("--size", "<width>x<height>"),
     ("--scale", "<number>"),
     ("--tier", "baseline|enhanced"),
+    ("--locale", "en-US|doubled"),
     ("--at", "<moment>"),
     ("--do", "<action>"),
     ("--json", ""),
@@ -109,8 +112,8 @@ impl Options {
     ///
     /// When an option is unknown or its value cannot be read, or the recording is missing or
     /// named twice. Each message names what would have been accepted.
-    pub fn parse(command: &str, args: &[String], spec: Spec) -> Result<Self, Usage> {
-        let mut options = Self {
+    fn defaults(command: &str) -> Self {
+        Self {
             command: command.to_owned(),
             recording: None,
             rest: Vec::new(),
@@ -120,6 +123,7 @@ impl Options {
             size: Size::default(),
             scale: 1.0,
             tier: Tier::Baseline,
+            locale: Locale::English,
             at: Moment::Named {
                 name: app_client::driver::Name::Start,
                 offset: app_client::driver::Offset::default(),
@@ -131,7 +135,11 @@ impl Options {
             own: Vec::new(),
             sized: false,
             at_given: false,
-        };
+        }
+    }
+
+    pub fn parse(command: &str, args: &[String], spec: Spec) -> Result<Self, Usage> {
+        let mut options = Self::defaults(command);
         let mut positional = Vec::new();
         let mut at = 0;
         let mut scale_given = false;
@@ -275,6 +283,9 @@ impl Options {
         for arg in &self.rest {
             let _ = write!(out, " {}", quote(arg));
         }
+        if self.recording.is_none() && self.locale != Locale::English {
+            let _ = write!(out, " --locale {}", self.locale.name());
+        }
         for (flag, value) in &self.own {
             if flag == PROFILE && self.recording.is_some() {
                 continue;
@@ -317,6 +328,9 @@ impl Options {
         if self.tier == Tier::Enhanced {
             out.push_str(" --tier enhanced");
         }
+        if self.locale != Locale::English {
+            let _ = write!(out, " --locale {}", self.locale.name());
+        }
         if self.pace == Pace::RealTime {
             out.push_str(" --no-catch-up");
         }
@@ -350,6 +364,9 @@ impl Options {
                     _ => return Err(bad("not a tier")),
                 };
             }
+            "--locale" => {
+                self.locale = Locale::parse(&value).map_err(Usage)?;
+            }
             "--at" => {
                 self.at = value
                     .parse()
@@ -377,6 +394,12 @@ impl Options {
     fn test_name(&mut self, name: &str) -> Result<String, Usage> {
         let Some(test) = name.strip_prefix("client:") else {
             return Ok(name.to_owned());
+        };
+        let test = if let Some(base) = test.strip_suffix("/doubled") {
+            self.locale = Locale::Doubled;
+            base
+        } else {
+            test
         };
         // A card spec moment's name has a slash of its own, so the seat and window are read from
         // the end.

@@ -128,7 +128,14 @@ fn inventories_cover_their_owning_registries() {
             "widgets",
             Widget::ALL.iter().map(|widget| widget.word()).collect(),
         ),
-        ("checks", Rule::ALL.into_iter().map(Rule::word).collect()),
+        (
+            "checks",
+            Rule::ALL
+                .into_iter()
+                .map(Rule::word)
+                .chain(["doubled"])
+                .collect(),
+        ),
     ];
     for (kind, expected) in checks {
         assert_eq!(names(&inventory(kind)), expected, "{kind}");

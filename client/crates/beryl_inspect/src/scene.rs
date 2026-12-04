@@ -4,11 +4,11 @@ use std::sync::Arc;
 
 use app_client::driver::{
     Action, Checked, DriverError, Duration, Element, Mode, Moment, Name, Page, Recording, TICK,
-    settings_element,
+    settings_element_with_words,
 };
 use beryl_protocol::Seat;
 use beryl_protocol::protocol::Side;
-use game_probe::story::Body;
+use game_probe::story::{Body, Capture};
 use kit_base::data::profiles::SizeClass;
 use kit_frame::frame::Frame;
 use kit_probe::agent::{Context, locate};
@@ -17,6 +17,7 @@ use kit_scene::hit::bounds;
 use kit_ui::element::Element as Widget;
 use kit_ui::input::{AssetReady, GlyphKey, Size, Tier, Window};
 
+use crate::locale::Locale;
 use crate::recordings::Listed;
 use crate::{pages, recordings, stories};
 
@@ -92,8 +93,25 @@ impl Scene {
         scale: f32,
         tier: Tier,
     ) -> Result<Self, String> {
+        Self::open_in_locale(name, seat, size_class, size, scale, tier, Locale::English)
+    }
+
+    /// Opens a scene in the requested visual tier and locale before playing any story actions.
+    ///
+    /// # Errors
+    ///
+    /// When the scene cannot be opened in the given seat.
+    pub fn open_in_locale(
+        name: &str,
+        seat: Side,
+        size_class: Option<SizeClass>,
+        size: Size,
+        scale: f32,
+        tier: Tier,
+        locale: Locale,
+    ) -> Result<Self, String> {
         if !stories::is_story(name) {
-            return pages::page_with_profile(name, seat, size, scale, size_class, None)
+            return pages::page_with_profile(name, seat, size, scale, size_class, None, locale)
                 .map(|page| Self::Recording(Box::new(page.with_tier(tier))));
         }
         if seat != Side::You {
@@ -117,8 +135,10 @@ impl Scene {
                 Body::Replay(_) => {
                     let recording = pages::story_recording(&story.body)
                         .expect("table and feature stories have replay inputs");
-                    return pages::page_with_messages(name, recording, seat, data, window, None)
-                        .map(|page| Self::Recording(Box::new(page.with_tier(tier))));
+                    return pages::page_with_messages(
+                        name, recording, seat, data, window, None, locale,
+                    )
+                    .map(|page| Self::Recording(Box::new(page.with_tier(tier))));
                 }
                 Body::Table(table) => {
                     let mut page = pages::page_with_messages(
@@ -128,6 +148,7 @@ impl Scene {
                         Arc::clone(&data),
                         window,
                         None,
+                        locale,
                     )?
                     .with_tier(tier);
                     page.story_actions(&table.actions)?;
@@ -141,26 +162,11 @@ impl Scene {
                         return Ok(Self::Recording(Box::new(page)));
                     }
                 }
-                Body::Settings(settings) => {
-                    Preview::Feature(Box::new(settings_element(settings, window, &data)))
-                }
+                Body::Settings(settings) => Preview::Feature(Box::new(
+                    settings_element_with_words(settings, window, &data, locale.words()),
+                )),
                 Body::Capture { feature, capture } => {
-                    let mut page = pages::page_with_messages(
-                        &capture.source,
-                        Recording(capture.messages.clone()),
-                        capture.seat,
-                        Arc::clone(&data),
-                        window,
-                        capture.story_catalog.clone(),
-                    )?;
-                    if let Some(locator) = &capture.end_press {
-                        page.set_end_press(locator)
-                            .map_err(|error| error.to_string())?;
-                    }
-                    page = page.with_catch_up(capture.catch_up).with_tier(tier);
-                    let moment = Moment::At(Duration(capture.at));
-                    page.seek(&moment).map_err(|error| error.to_string())?;
-                    page.story_actions(&capture.actions)?;
+                    let mut page = open_capture(capture, Arc::clone(&data), window, tier, locale)?;
                     if let Some(id) = feature {
                         feature_preview(&mut page, id)?
                     } else {
@@ -570,4 +576,31 @@ pub(crate) fn list(prefix: &str) -> Result<Vec<Listed>, String> {
         listed.sort_by(|a, b| (&a.name, a.seat.get()).cmp(&(&b.name, b.seat.get())));
     }
     Ok(listed)
+}
+
+fn open_capture(
+    capture: &Capture,
+    data: Arc<kit_base::data::Data>,
+    window: Window,
+    tier: Tier,
+    locale: Locale,
+) -> Result<Page, String> {
+    let mut page = pages::page_with_messages(
+        &capture.source,
+        Recording(capture.messages.clone()),
+        capture.seat,
+        data,
+        window,
+        capture.story_catalog.clone(),
+        locale,
+    )?;
+    if let Some(locator) = &capture.end_press {
+        page.set_end_press(locator)
+            .map_err(|error| error.to_string())?;
+    }
+    page = page.with_catch_up(capture.catch_up).with_tier(tier);
+    let moment = Moment::At(Duration(capture.at));
+    page.seek(&moment).map_err(|error| error.to_string())?;
+    page.story_actions(&capture.actions)?;
+    Ok(page)
 }

@@ -326,7 +326,13 @@ pub(super) fn data() -> Result<Vec<Entry>, String> {
 }
 
 pub(super) fn checks() -> Vec<Entry> {
-    named(Rule::ALL.map(Rule::word), "kit_probe/src/agent/fault.rs")
+    let mut entries = named(Rule::ALL.map(Rule::word), "kit_probe/src/agent/fault.rs");
+    entries.push(Entry::new(
+        "doubled",
+        crate_path("beryl_inspect/src/runner.rs"),
+        "doubled-length locale variant on 1440x900 and 375x647",
+    ));
+    entries
 }
 
 pub(super) fn stories() -> Result<Vec<Entry>, String> {
