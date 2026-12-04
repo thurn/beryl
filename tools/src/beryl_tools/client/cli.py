@@ -517,6 +517,11 @@ OWN_COMMANDS: tuple[Command, ...] = (
         "export",
         "every recording's messages, as the fixture files the web interface reads",
     ),
+    client_command(
+        "relabel",
+        "rewrite the English that stories and fixture files recorded as message ids",
+        single=True,
+    ),
     render_command(
         "png",
         "draws one moment of a recording offscreen to a PNG file, and with --tree its tree",
