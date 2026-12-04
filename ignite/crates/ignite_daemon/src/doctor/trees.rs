@@ -241,6 +241,22 @@ pub(super) fn findings(input: &DoctorInput, landing_trees: u32, findings: &mut V
         .fleet
         .as_ref()
         .map_or_else(|| default.clone(), |notice| notice.trees.root(&default));
+    if let Some(root) = input
+        .fleet
+        .as_ref()
+        .and_then(|notice| notice.trees.unusable_root())
+    {
+        findings.push(Finding::warning(
+            "trees",
+            format!(
+                "the fleet's trees root {root} is not an absolute path on this machine's \
+                 operating system, so the trees are in {}.",
+                dir.display()
+            ),
+            "set it with `ignite fleet machine <name> --trees-root <absolute path>`, or \
+             `--trees-root default`",
+        ));
+    }
     volume_findings(input.trees, &dir, findings);
     let restart = "restart the daemon, which creates the trees it is missing";
     if !input.host.path_exists(&dir) {

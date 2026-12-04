@@ -102,10 +102,27 @@ impl Default for TreeSettings {
 }
 
 impl TreeSettings {
+    /// The trees root this machine uses: the fleet's setting, or `fallback` when there is none
+    /// or the setting is not an absolute path on this machine's operating system. A setting made
+    /// while a machine ran another system can outlive the move: cygnus kept `E:\trees` from
+    /// Windows after it moved to Linux, where the path is relative, and its daemon made a folder
+    /// named `E:\trees` inside the checkout.
     pub fn root(&self, fallback: &std::path::Path) -> std::path::PathBuf {
+        self.root_on(fallback, Os::current())
+    }
+
+    fn root_on(&self, fallback: &std::path::Path, os: Option<Os>) -> std::path::PathBuf {
+        match self.trees_root.as_deref() {
+            Some(root) if absolute_trees_root(root, os) => root.into(),
+            _ => fallback.to_owned(),
+        }
+    }
+
+    /// The fleet's setting when [`TreeSettings::root`] ignores it, for `ignite doctor` to name.
+    pub fn unusable_root(&self) -> Option<&str> {
         self.trees_root
             .as_deref()
-            .map_or_else(|| fallback.to_owned(), Into::into)
+            .filter(|root| !absolute_trees_root(root, Os::current()))
     }
 }
 
@@ -564,6 +581,33 @@ pub struct ProviderSample {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_trees_root_from_another_system_falls_back_to_the_default() {
+        let fallback = std::path::Path::new("/repo/.worktrees");
+        let windows = TreeSettings {
+            trees_root: Some(r"E:\trees".to_owned()),
+            ..TreeSettings::default()
+        };
+        assert_eq!(windows.root_on(fallback, Some(Os::Linux)), fallback);
+        assert_eq!(
+            windows.root_on(fallback, Some(Os::Windows)),
+            std::path::PathBuf::from(r"E:\trees")
+        );
+        let unix = TreeSettings {
+            trees_root: Some("/srv/trees".to_owned()),
+            ..TreeSettings::default()
+        };
+        assert_eq!(
+            unix.root_on(fallback, Some(Os::Linux)),
+            std::path::PathBuf::from("/srv/trees")
+        );
+        assert_eq!(unix.root_on(fallback, Some(Os::Windows)), fallback);
+        assert_eq!(
+            TreeSettings::default().root_on(fallback, Some(Os::Linux)),
+            fallback
+        );
+    }
 
     #[test]
     fn missing_entries_use_fleet_defaults() {
