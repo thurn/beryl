@@ -239,16 +239,16 @@ it is in play. The present-cost gate measures what it costs while one is:
   (`beryl_engine::table::Capability`) the game would have if no card of the
   family, no stand-in and no token that only they make were in it
   (`GameTable::without_capabilities_of`). A stand-in, or a token only they make,
-  that has a mana or modal ability keeps its capabilities: the control can
-  still use that ability (the control state keeps the tokens already on the
-  battlefield), and the engine needs the capability that selects its path. The engine switches a path on for
-  every game whose cards could use it, such as banding's attack options or the
-  turn plan, so a control on the present table would pay for every path the
-  family switches on. A stand-in counts as out because it keeps its card's spell
-  and activated abilities: Time Stop's stand-in still ends the turn. S' forgets
-  the trackers and counts the control's table does not keep, and a debug build
-  checks every control step against the engine's invariants on that table
-  (`families_pair_their_steps`).
+  that has a mana or modal ability keeps its capabilities: the control can still
+  use that ability (the control state keeps the tokens already on the
+  battlefield), and the engine needs the capability that selects its path. The
+  engine switches a path on for every game whose cards could use it, such as
+  banding's attack options or the turn plan, so a control on the present table
+  would pay for every path the family switches on. A stand-in counts as out
+  because it keeps its card's spell and activated abilities: Time Stop's
+  stand-in still ends the turn. S' forgets the trackers and counts the control's
+  table does not keep, and a debug build checks every control step against the
+  engine's invariants on that table (`families_pair_their_steps`).
 - **Why the control is rebuilt at every step.** Rolling the same positions out
   with and without the family plays different games from the first decision.
   Glorious Anthem makes games with more combat and more creatures dying, which
