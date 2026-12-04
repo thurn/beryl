@@ -119,7 +119,10 @@ pub mod scenarios {
         )
         .interaction(&[Card::Hullbreacher, Card::Brainstorm])
         .battlefield(P0, &[NARSET, Card::Hullbreacher])
-        .hand(P1, &[Card::Brainstorm, Card::Plains, Card::Swamp])
+        .hand(
+            P1,
+            &[Card::Brainstorm, Card::Plains, Card::Plains, Card::Plains],
+        )
         .battlefield(P1, &[Card::Island])
         .library(P0, &[Card::Plains; 4])
         .library(
@@ -129,41 +132,31 @@ pub mod scenarios {
         .actions(&[
             ME.passes(),
             THEM.casts(Card::Brainstorm),
-            THEM.picks(Card::Plains),
             ME.controls(crate::tokens::TREASURE_TOKEN, 3),
-            THEM.has_cards(Zone::Hand, 0),
+            THEM.has_cards(Zone::Hand, 1),
             THEM.has_cards(Zone::Library, 6),
         ]),
-        // Narset sees the cards the opponent drew before she entered: the first Brainstorm
-        // drew three, so the second, after she is cast, draws none.
+        // Narset sees the cards the opponent drew before she entered: the first Brainstorm drew
+        // three, so the second, after she is cast, draws none and puts back the one card left.
+        // Every card is a Brainstorm so that no put-back has a choice.
         Scenario::new("Narset counts cards an opponent drew before she entered")
             .interaction(&[Card::Brainstorm])
             .hand(P0, &[NARSET])
             .battlefield(P0, &[Card::Island, Card::Island, Card::Island])
-            .hand(
-                P1,
-                &[
-                    Card::Brainstorm,
-                    Card::Brainstorm,
-                    Card::Plains,
-                    Card::Plains,
-                ],
-            )
+            .hand(P1, &[Card::Brainstorm, Card::Brainstorm])
             .battlefield(P1, &[Card::Island, Card::Island])
             .library(P0, &[Card::Plains; 4])
-            .library(P1, &[Card::Plains; 8])
+            .library(P1, &[Card::Brainstorm; 8])
             .actions(&[
                 ME.passes(),
                 THEM.casts(Card::Brainstorm),
                 THEM.passes(),
-                THEM.picks(Card::Plains),
-                THEM.picks(Card::Plains),
-                THEM.has_cards(Zone::Hand, 4),
+                THEM.has_cards(Zone::Hand, 2),
                 ME.casts(NARSET),
                 Resolve,
                 ME.passes(),
                 THEM.casts(Card::Brainstorm),
-                THEM.has_cards(Zone::Hand, 1),
+                THEM.has_cards(Zone::Hand, 0),
             ]),
     ];
 }
