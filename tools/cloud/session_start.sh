@@ -29,14 +29,13 @@ unfinished=$(grep -cE '"outcome":"(failed|skipped)"' "$record" 2> /dev/null || t
 [ "$want" = "$have" ] && [ "${unfinished:-0}" -eq 0 ] && exit 0
 
 # The hook's timeout in `.claude/settings.json` is 420 s. The session waits for the hook before
-# its first message, so `ignite` must be built by the time it ends: a build from nothing takes
-# about 200 s on a container's 4 cores, and the steps before it a few seconds, so the budget is
-# 300 s. When the snapshot holds the build's finished crates, or the steps' results, the run
-# takes seconds. The slow steps after it (the count gate's runner, the warm engine build) finish
-# only as far as the budget reaches; the engine build carries on in the session's own first
-# build anyway.
+# its first message, so `SETUP_SESSION_START=1` tells `setup.sh` to skip `build_ignite`'s ~200 s
+# source build when `ignite` is already on `PATH` (leaving updates to `ignite start`) and to skip
+# `install_gungraun`'s `cargo install` fallback (leaving it to `bench.provision_script` on demand).
+# When `ignite` is missing, a build from nothing takes about 200 s on a container's 4 cores, so
+# the budget is 300 s.
 log=/tmp/beryl-session-setup.log
-SETUP_BUDGET_SECONDS=${SETUP_BUDGET_SECONDS:-300} bash "$script" > "$log" 2>&1
+SETUP_SESSION_START=1 SETUP_BUDGET_SECONDS=${SETUP_BUDGET_SECONDS:-300} bash "$script" > "$log" 2>&1
 echo "The container's setup snapshot was stale or unfinished, so tools/cloud/setup.sh ran at" \
   "session start" \
   "(log $log, record $record): $(sed -n 's/.*"steps":\(.*\)}$/\1/p' "$record" 2> /dev/null)"

@@ -8,8 +8,8 @@
 # result changed (see `tools/cloud/session_start.sh`).
 #
 # Steps run in the order of what a session cannot work without: Cargo's settings, `just`, `uv`
-# and `cargo-nextest`, then `ignite`, then the system packages, then the oracles,
-# `gungraun-runner` and a warm engine build. Each step states the fewest seconds it needs; a
+# and `cargo-nextest`, then `ignite`, then the system packages, then the oracles and
+# `gungraun-runner`. Each step states the fewest seconds it needs; a
 # step is skipped when less than that is left, and every timed command inside a step is
 # limited to what is left, so no step runs past the budget. Every step tolerates failure, so
 # the snapshot is still taken when one fails.
@@ -153,6 +153,10 @@ build_ignite() {
     return 0
   fi
   fetch_ignite && return 0
+  if [ "${SETUP_SESSION_START:-0}" = "1" ] && command -v ignite > /dev/null 2>&1; then
+    log "ignite source build skipped at session start; using existing $(command -v ignite)"
+    return 0
+  fi
   tree=$(mktemp -d)/ignite
   target="$HOME/.ignite/build-target"
   git -C "$REPO" worktree add --detach "$tree" "$commit" > /dev/null 2>&1 || return 1
@@ -280,6 +284,10 @@ install_gungraun() {
     return 0
   fi
   rm -f "$BIN/gungraun-runner"
+  if [ "${SETUP_SESSION_START:-0}" = "1" ]; then
+    log "gungraun-runner source build skipped at session start; installed on demand if needed"
+    return 0
+  fi
   (cd "$REPO" && bounded 600 cargo install --quiet --locked gungraun-runner --version "$version")
 }
 # Cargo settings for this container only, in Cargo's own configuration, which takes precedence
@@ -304,15 +312,6 @@ configure_cargo() {
     "$config" && return 0
   mkdir -p "$(dirname "$config")" && printf '\n%s\n' "$CARGO_SETTINGS" >> "$config"
 }
-# A cold build takes about 200 s, so it rarely finishes. Cargo keeps every crate it finished
-# before the limit, so even a partial build warms `engine/target` for the session, and running
-# out of budget (`timeout`'s status 124) counts as done.
-build_engine() {
-  (cd "$REPO/engine" && bounded 600 cargo build --quiet --workspace --tests)
-  local status=$?
-  [ "$status" -eq 124 ] && { log "engine build stopped at the budget; finished crates kept"; return 0; }
-  return "$status"
-}
 
 step "cargo settings" 1 configure_cargo
 step "just" 10 install_just
@@ -322,6 +321,5 @@ step "ignite" 60 build_ignite
 step "system packages" 30 install_packages
 step "oracles" 20 fetch_oracles
 step "gungraun-runner" 10 install_gungraun
-step "engine tests build" 30 build_engine
 log "done in $(( $(date +%s) - START )) seconds; record in $RECORD"
 exit 0
