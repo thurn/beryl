@@ -873,20 +873,16 @@
     {
       "kind": "settled",
       "name": "Additional costs",
-      "rule": "A chooser that lowers the mana to pay (Delve) opens before mana taps, over every card of the graveyard, titled \"Delve\" with \"Each card you exile from your graveyard pays for {1}\" under it, and with \"Submit\" and \"Cancel\"; a sacrifice cost is chosen after the lands tap.",
+      "rule": "A chooser that lowers the mana to pay (Delve) opens before mana taps; a sacrifice cost is chosen after the lands tap.",
       "reports": [
         "by-jqd"
       ],
       "arena": {
-        "does": "Treasure Cruise's Delve chooser opens before any land taps and lays out the whole graveyard face up under its \"Delve\" title and subtitle, with a dim \"Submit 0\" and \"Cancel\"; Natural Order's lands send their mana, then \"Sacrifice a green creature.\" opens. Uro sends mana before the five-card escape chooser; Psychic Frog puts its ability on the stack before its three-card graveyard chooser.",
+        "does": "Treasure Cruise's Delve chooser opens before any land taps; Natural Order's lands send their mana, then \"Sacrifice a green creature.\" opens. Uro sends mana before the five-card escape chooser; Psychic Frog puts its ability on the stack before its three-card graveyard chooser.",
         "evidence": [
           {
             "recording": "5UHzpVvUkfI",
             "time": "47:31.0"
-          },
-          {
-            "recording": "y1U1ASq94mY",
-            "time": "17:45.0"
           },
           {
             "recording": "RwKoGGUmw2k",
@@ -1175,13 +1171,17 @@
     {
       "kind": "settled",
       "name": "Choosing from a list",
-      "rule": "The entries stand in a column over the shaded table. A press lights an entry and \"Submit 1\" answers with it. A choice of color for a card effect keeps this column. A choice of mana uses the wheel.",
+      "rule": "The entries stand in a column over the shaded table. A press lights an entry and \"Submit 1\" answers with it. A choice of color for a card effect keeps this column. A card-name choice opens a framed panel with a \"Filter...\" search field above the scrolling list. A choice of mana uses the wheel.",
       "arena": {
-        "does": "Mother of Runes' color: Choose One over Choose Color, and White, Blue, Black, Red and Green in a column, each taken at a click.",
+        "does": "Mother of Runes' color: Choose One over Choose Color, and White, Blue, Black, Red and Green in a column, each taken at a click. Pithing Needle's card name: (Pithing Needle) Choose a card name. over a framed list with a Filter... search field and Done.",
         "evidence": [
           {
             "recording": "UrGalw_f35w",
             "time": "45:18.5"
+          },
+          {
+            "recording": "xc8o0M3H124",
+            "time": "8:47.0"
           }
         ]
       }
@@ -1679,7 +1679,7 @@
     {
       "kind": "settled",
       "name": "Milled cards",
-      "rule": "Each card turns face up as it leaves the library, arcs inward over that pile, and drops onto the graveyard. Each flight lasts about 0.5 s, with starts about 0.4 s apart. The library glows through the group and flashes when the last card lands. A mill of many cards, such as a whole library, keeps that rhythm only up to 1.5 s from first start to last, so the starts come closer together as the cards grow in number.",
+      "rule": "Each card turns face up as it leaves the library, arcs inward over that pile, and drops onto the graveyard. Each flight lasts about 0.5 s, with starts about 0.4 s apart. The library glows through the group and flashes when the last card lands.",
       "arena": {
         "does": "The card rises into the table toward the land row and grows by about a fifth before it settles. The effect stays on the milling player's library from the first card to the last, even when the opponent mills.",
         "evidence": [
@@ -1694,10 +1694,6 @@
           {
             "recording": "tovCPHl-gOM",
             "time": "14:55.15"
-          },
-          {
-            "recording": "tovCPHl-gOM",
-            "time": "26:20.0"
           }
         ]
       }
@@ -2170,10 +2166,6 @@
             "time": "29:45.5"
           },
           {
-            "recording": "tovCPHl-gOM",
-            "time": "26:30.0"
-          },
-          {
             "recording": "AhTcvQ-lQQQ",
             "time": "29:11.4"
           }
@@ -2566,11 +2558,6 @@
     },
     {
       "kind": "not-seen",
-      "name": "A payment for each creature at upkeep",
-      "rule": "Where a permanent grants every creature \"At the beginning of your upkeep, destroy this creature unless you pay {1}.\", each creature's trigger goes on the stack; the controller's triggers that are alike still ask \"Order Triggers\" as Arena does for alike Necropotence triggers. As each resolves, \"Pay {1}.\" answered \"Pay {1}\" or \"Decline\" is asked with the creature it is for shown in the tray, as other questions about a card show it. A creature whose payment is declined or cannot be made is destroyed, and the other seat watches the payments and the destroyed creatures without being asked. Each creature's inspector adds the granted ability's words under its face. Arena's recordings of Static Prison (\"sacrifice this enchantment unless you pay {E}\") show only the opponent's trigger resolving, so how Arena asks its controller is not seen."
-    },
-    {
-      "kind": "not-seen",
       "name": "A payment owed at upkeep",
       "rule": "A delayed trigger created as a spell resolves waits as its own ability on the stack at the beginning of its controller's next upkeep. Its controller is asked \"Pay {cost}.\" with Pay and Decline, and the opponent sees the ability and then the result. A player who cannot pay is not asked, and the loss shows as any loss does. Arena's recording of an opponent's Pact of Negation shows the trigger on the stack but not the payment question."
     },
@@ -2664,24 +2651,6 @@
           {
             "recording": "SN9QFe2kM4Y",
             "time": "1:06:00.5"
-          }
-        ]
-      }
-    },
-    {
-      "kind": "not-seen",
-      "name": "An exile cost counted by card types",
-      "rule": "A cost that exiles any number of cards from a graveyard with a number of card types among them, as Nethergoyf's escape, opens the graveyard chooser that Uro's escape opens, titled \"Choose Cards\", with the types counted so far as the line under it, \"Card types 3/4\", as the inspector counts Delirium. \"Submit\" stays dim until the cards picked have the types asked for. Until then a card that adds no type the picked cards lack is outlined as one that cannot be picked, because the engine takes the cards from the bottom up and offers a card that adds no type only after the types are met. Once they are met, any other card above may still be picked, and \"Cancel\" takes the cost back.",
-      "arena": {
-        "does": "No recording shows a cost counted by card types. Uro's escape opens a chooser of graveyard cards with \"Choose 5\" and a count on Submit, which this one is built from, and Delirium's count in the card preview is the model for the line.",
-        "evidence": [
-          {
-            "recording": "krskVfn2v5Q",
-            "time": "40:37.0"
-          },
-          {
-            "recording": "3SEgIYXJgdQ",
-            "time": "36:25.5"
           }
         ]
       }
@@ -2820,11 +2789,6 @@
     },
     {
       "kind": "not-seen",
-      "name": "Cumulative upkeep",
-      "rule": "At the controller's upkeep the permanent gets an age counter, shown by the counter badge with its number, and one question asks for the whole cost: \"Pay {count} life?\" answered \"Pay {count} Life\" or \"Decline\" for a life cost, \"Pay {cost}.\" for mana, with the permanent shown in the tray. The count is the cost multiplied by the age counters, so a second upkeep of Glacial Chasm asks for 4 life. A decline sacrifices the permanent with the sacrifice animation. Arena's recordings have no cumulative upkeep."
-    },
-    {
-      "kind": "not-seen",
       "name": "Cycling while a land play is available",
       "rule": "A land that can either be played or cycled opens \"Choose One\". In the recordings Triomes cycle straight to the stack. Whether the land could still be played is unknown.",
       "reports": [
@@ -2849,6 +2813,11 @@
       "kind": "not-seen",
       "name": "Dealing a fair game",
       "rule": "With Fair deal ticked, Start leaves the start screen up while the session judges candidate deals, which takes a few seconds. The start button is disabled and reads \"Dealing…\" until the new game's first view arrives, and then the game screen opens. Arena has no fair deal."
+    },
+    {
+      "kind": "not-seen",
+      "name": "Flashback with a cost that is not mana",
+      "rule": "A card with flashback in the graveyard lies at the right end of the hand fan as a castable graveyard card. When a cast chooser opens, its caption says \"Cast With\" over \"Flashback\" and the cost in words when it is not mana. After targets are chosen, the sacrifice cost opens \"Sacrifice a creature.\" or \"Sacrifice three creatures.\" with \"Cancel\" and a counting \"Submit\". As the spell resolves, it is exiled from the stack."
     },
     {
       "kind": "not-seen",
@@ -3053,7 +3022,7 @@
     {
       "kind": "not-seen",
       "name": "The phone",
-      "rule": "It plays what the desktop plays; its layout and gestures are Beryl's own. Every motion is one of the desktop's verbs between the phone's places. A card flies between your hand's fan, the stack at the right of the middle band and its row; the opponent's leaves and joins the card backs at the top edge. A draw leaves the library's pile in its player's strip, and a card put into a graveyard lands on that pile. An ability lifts out of its source to the stack, and a token appears in its row. The rows make room as the middle band grows for the stack, so a source glides aside while its ability lifts. An exiled card rests unseen under its owner's graveyard and is listed in that graveyard's sheet under exile's name, while one held by a permanent remains tucked under it. An emblem stands after its controller's other permanents, and its ability lifts from that card. Each player's permanents stand in three rows across the screen: creatures nearest the middle, then other permanents, then lands. Crowded rows shrink their cards to fit, as the desktop's do, and overlap only past that. Lands are at most 40px wide, less where a short phone has no room for them, and are read by pressing them. Every other card stays at least 40px square to press, and shrinks no further. A hand too large for one row takes further rows above it, centered, the rows holding as nearly the same number of cards as they can, with extra cards in the lower rows. The phone centers a board at most 430px wide and scales a 375px board to fit narrower screens. Sounds follow the same steps. What the desktop shows around its table is composed for the phone from the same pieces. On the phone's start screen, the decks and the AI effort slider stand under the sound control at the top, and the seed, the Fair deal checkbox and the game buttons at the bottom. The game result shows over the board with its reason and any culprit card centered, and the full-width result buttons stay above the bottom safe area when the result is shown or put aside. The opening shows the coin above two centered rows of cards, with bottom picks in slots beneath the hand and full-width actions above the bottom safe area. The menu button opens the settings with the log and the bug report in them. Full control's mark stands at the end of the middle band. The phase icon stands under the menu button, unlit; a touch on it opens both players' stops in a panel under it. A touch outside the panel or on the phase icon closes it. Unspent mana lies beside its player's life total, and the combat damage on its way on the total's rim. A touch on a graveyard, or on a library with a known card, lists its cards; a touch on a card shows it whole, and a touch beside it puts it away. A finger resting on any card shows it whole until the finger lifts or carries the card away. The turn's banner crosses the middle band, a combat step's lies under the opponent's strip and stands down while it would cover what a prompt asks, and a scry's pill beside its player's lands, past the end of their row; a coin is tossed just above the middle band. A prompt picked on the table is the desktop's: the button it puts forward stands in the player's strip where the turn button is, with the one that passes on beside it; what it asks is a pill on the middle band's line, as Arena writes it across the middle of the table, or at the nearest height clear of every card where the stack lies on that line, and over the strip while the table is shaded under cards the prompt holds up; its other buttons are stacked over the turn button. A touch on a card the prompt can use uses it, and one it has no use for shows the card whole; a card in your hand is read by a touch and played by carrying it out of the hand. The Revealed Cards lie in the opponent's strip beside their graveyard, at a pile's size with no pill, and a touch opens them as it opens a pile. The bug reporter freezes the whole page and saves both that frame and the region the player selects. On a phone, the reporter opens from the menu, a touch selects the whole screen or a drag selects a region, the description stays above the keyboard, and a saved report offers Share and Done. Android's Back closes the open sheet or bug reporter and otherwise leaves a game in place. The phone keeps dark system chrome in either system appearance. The bottom actions clear the gesture bar, and the seed and game buttons rise above the numeric keyboard."
+      "rule": "It plays what the desktop plays; its layout and gestures are Beryl's own. Every motion is one of the desktop's verbs between the phone's places. A card flies between your hand's fan, the stack at the right of the middle band and its row; the opponent's leaves and joins the card backs at the top edge. A draw leaves the library's pile in its player's strip, and a card put into a graveyard lands on that pile. An ability lifts out of its source to the stack, and a token appears in its row. The rows make room as the middle band grows for the stack, so a source glides aside while its ability lifts. An exiled card rests unseen under its owner's graveyard and is listed in that graveyard's sheet under exile's name, while one held by a permanent remains tucked under it. An emblem stands after its controller's other permanents, and its ability lifts from that card. Each player's permanents stand in three rows across the screen: creatures nearest the middle, then other permanents, then lands. Crowded rows shrink their cards to fit, as the desktop's do, and overlap only past that. Lands are at most 40px wide, less where a short phone has no room for them, and are read by pressing them. Every other card stays at least 40px square to press, and shrinks no further. A hand too large for one row takes further rows above it, centered, the rows holding as nearly the same number of cards as they can, with extra cards in the lower rows. The phone centers a board at most 430px wide and scales a 375px board to fit narrower screens. Sounds follow the same steps. What the desktop shows around its table is composed for the phone from the same pieces. On the phone's start screen, the decks and the AI effort slider stand under the sound control at the top, and the seed, the Fair deal checkbox and the game buttons at the bottom. The game result shows over the board with its reason and any culprit card centered, and the full-width result buttons stay above the bottom safe area when the result is shown or put aside. The opening shows the coin above two centered rows of cards, with bottom picks in slots beneath the hand and full-width actions above the bottom safe area. The menu button opens the settings with the log and the bug report in them. Full control's mark stands at the end of the middle band. The phase icon stands under the menu button, unlit; a touch on it opens both players' stops in a panel under it. A touch outside the panel or on the phase icon closes it. Unspent mana lies beside its player's life total, and the combat damage on its way on the total's rim. A touch on a graveyard, or on a library with a known card, lists its cards; a touch on a card shows it whole, and a touch beside it puts it away. A finger resting on any card shows it whole until the finger lifts or carries the card away. The turn's banner crosses the middle band, a combat step's lies under the opponent's strip, and a scry's pill beside its player's lands, past the end of their row; a coin is tossed just above the middle band. A prompt picked on the table is the desktop's: the button it puts forward stands in the player's strip where the turn button is, with the one that passes on beside it; what it asks is a pill on the middle band's line, as Arena writes it across the middle of the table, or at the nearest height clear of every card where the stack lies on that line, and over the strip while the table is shaded under cards the prompt holds up; its other buttons are stacked over the turn button. A touch on a card the prompt can use uses it, and one it has no use for shows the card whole; a card in your hand is read by a touch and played by carrying it out of the hand. The Revealed Cards lie in the opponent's strip beside their graveyard, at a pile's size with no pill, and a touch opens them as it opens a pile. The bug reporter freezes the whole page and saves both that frame and the region the player selects. On a phone, the reporter opens from the menu, a touch selects the whole screen or a drag selects a region, the description stays above the keyboard, and a saved report offers Share and Done. Android's Back closes the open sheet or bug reporter and otherwise leaves a game in place. The phone keeps dark system chrome in either system appearance. The bottom actions clear the gesture bar, and the seed and game buttons rise above the numeric keyboard."
     },
     {
       "kind": "not-seen",
@@ -3089,7 +3058,7 @@
     {
       "kind": "not-seen",
       "name": "Words: prompts the recordings lack",
-      "rule": "Each is composed from the nearest prompt Arena shows. One other card to exile as a cost: \"Exile another card.\" For a return-to-hand cost, \"Return a permanent you control to its owner's hand.\", \"Return {what} you control to their owners' hands.\", and \"Return {most:words} permanents you control to their owners' hands.\" use the Island prompt's wording. The subtitle for several distinct modes: \"{most} options remaining\". A discard to hand size: \"Discard {most} cards.\" A mulligan of more than one card: \"Return {most} Cards\". Manifest dread: \"Manifest one of them.\" Looked-at cards put on top of or on the bottom of a library, where Arena says the cards go into your library whichever end they go to: \"Put {most:words} of them on top of your library.\", \"Put {most:words} of them on the bottom of your library.\" A wish's choice from outside the game: \"Choose a Card\". A venture into a room that leads to more than one: \"Choose a room\", each option a room's name and text. Prompts that entries of their own describe: \"Choose which enters first.\", \"Choose the bottom card.\", \"Choose an effect to apply.\", \"Choose Companion\", \"Put cards on the bottom.\", and \"Over or Under?\" answered \"OVER\" or \"UNDER\". Cards put back from a hand: \"Put a card on top.\", \"Put {most:words} cards on top.\" A card with miracle, the first its owner drew this turn: \"Reveal for miracle?\", and the caption over its cast, \"Miracle\". A process its player may repeat: \"Repeat?\", answered \"Repeat\" or \"Stop\". A fateseal: \"Top of Library\", answered \"BOTTOM\" or \"TOP\" as a scry's piles are named. A card that goes on top or bottom with no asker to name: \"Top or Bottom?\". Looked-at cards sent to a graveyard or the battlefield: \"Put {most:words} of them into your graveyard.\", \"Put {most:words} of them onto the battlefield.\" One card a filter names, looked at and sent somewhere Arena's recordings do not show: \"Put {what} into your hand.\", \"Put {what} into your hand?\", \"Exile {what}.\", \"Put {what} on top of your library.\", \"Put {what} on the bottom of your library.\", \"Put {what} on top of your library?\", \"Put {what} on the bottom of your library?\", \"Put {what} into your graveyard.\", \"Put {what} into your graveyard?\", \"Put {what} onto the battlefield.\" A look at a graveyard that may return a card, where the filter has no words: \"Return a card to your hand?\" An optional move of a card anywhere but to exile: \"Put that card into your hand{from}?\", \"Put that card into your graveyard{from}?\", \"Put that card onto the battlefield{from}?\", \"Put that card on top of your library{from}?\", \"Put that card on the bottom of your library{from}?\", \"Move that card{from}?\". A cost of no mana: \"Pay {0}.\" A companion: \"Put {name} into your hand\". Optional energy: \"Pay {cost}.\" with \"Pay {cost}\" and \"Decline\". Life paid so that an effect does not happen, as cumulative upkeep asks: the land's question with Decline for its no, \"Pay {count} life?\" answered \"Pay {count} Life\". Where the no puts the card the question is about on an end of its library, as Sylvan Library's does, the no says so as the land's \"Enters Tapped\" does: \"Put on Top\", \"Put on Bottom\". The opening choices: \"Play or draw?\", answered Play or Draw, and \"Keep or mulligan?\" over Arena's own buttons. Catalogs: \"Choose Creature Type\", \"Choose Word to Replace\", \"Choose New Word\". Waterbend: \"Tap permanents to Waterbend\". Convoke: \"Tap creatures to Convoke\". Improvise: \"Tap artifacts to Improvise\". An artifact sacrificed for its mana while improvising: \"Sacrifice: Add {mana}.\". An exile cost counted by card types: \"Choose Cards\" over \"Card types {have}/{need}\". A sacrifice whose filter has no name: \"Sacrifice a permanent.\", \"Sacrifice {most} permanents.\" What a declared creature is aimed at: \"Choose attack target\", \"Choose what to block\". Piles of a split: \"Hand\", \"Exile\", \"Battlefield\". The pass button's captions for where Arena shows none: \"To Untap\", \"To Upkeep\", \"To Main 1\", \"To Main 2\", \"To Cleanup\", \"Nothing to play\" under a halt \"To Opponent's Turn\" under the player's own End Turn, \"To My Turn\" under their own End Turn before an extra turn of theirs, and \"Pass\" over \"To Opponent's Turn\" before an opponent's extra turn. The own-target warning (exception 7) asks Arena's question less its end, \"Do you want to target {name}?\", and a spell picked on the stack reads \"Target {name}\", or the warning's question where it is the player's own.",
+      "rule": "Each is composed from the nearest prompt Arena shows. One other card to exile as a cost: \"Exile another card.\" For a return-to-hand cost, \"Return a permanent you control to its owner's hand.\", \"Return {what} you control to their owners' hands.\", and \"Return {most:words} permanents you control to their owners' hands.\" use the Island prompt's wording. The subtitle for several distinct modes: \"{most} options remaining\". A discard to hand size: \"Discard {most} cards.\" A mulligan of more than one card: \"Return {most} Cards\". Manifest dread: \"Manifest one of them.\" Looked-at cards put on top of or on the bottom of a library, where Arena says the cards go into your library whichever end they go to: \"Put {most:words} of them on top of your library.\", \"Put {most:words} of them on the bottom of your library.\" A wish's choice from outside the game: \"Choose a Card\". A venture into a room that leads to more than one: \"Choose a room\", each option a room's name and text. Prompts that entries of their own describe: \"Choose which enters first.\", \"Choose the bottom card.\", \"Choose an effect to apply.\", \"Choose Companion\", \"Put cards on the bottom.\", and \"Over or Under?\" answered \"OVER\" or \"UNDER\". Cards put back from a hand: \"Put a card on top.\", \"Put {most:words} cards on top.\" A card with miracle, the first its owner drew this turn: \"Reveal for miracle?\", and the caption over its cast, \"Miracle\". The caption over a flashback cast: \"Flashback\". A process its player may repeat: \"Repeat?\", answered \"Repeat\" or \"Stop\". A fateseal: \"Top of Library\", answered \"BOTTOM\" or \"TOP\" as a scry's piles are named. A card that goes on top or bottom with no asker to name: \"Top or Bottom?\". Looked-at cards sent to a graveyard or the battlefield: \"Put {most:words} of them into your graveyard.\", \"Put {most:words} of them onto the battlefield.\" One card a filter names, looked at and sent somewhere Arena's recordings do not show: \"Put {what} into your hand.\", \"Put {what} into your hand?\", \"Exile {what}.\", \"Put {what} on top of your library.\", \"Put {what} on the bottom of your library.\", \"Put {what} on top of your library?\", \"Put {what} on the bottom of your library?\", \"Put {what} into your graveyard.\", \"Put {what} into your graveyard?\", \"Put {what} onto the battlefield.\" A look at a graveyard that may return a card, where the filter has no words: \"Return a card to your hand?\" An optional move of a card anywhere but to exile: \"Put that card into your hand{from}?\", \"Put that card into your graveyard{from}?\", \"Put that card onto the battlefield{from}?\", \"Put that card on top of your library{from}?\", \"Put that card on the bottom of your library{from}?\", \"Move that card{from}?\". A cost of no mana: \"Pay {0}.\" A companion: \"Put {name} into your hand\". Optional energy: \"Pay {cost}.\" with \"Pay {cost}\" and \"Decline\". Life paid so that an effect does not happen, as cumulative upkeep asks: the land's question with Decline for its no, \"Pay {count} life?\" answered \"Pay {count} Life\". Where the no puts the card the question is about on an end of its library, as Sylvan Library's does, the no says so as the land's \"Enters Tapped\" does: \"Put on Top\", \"Put on Bottom\". The opening choices: \"Play or draw?\", answered Play or Draw, and \"Keep or mulligan?\" over Arena's own buttons. Catalogs: \"Choose Creature Type\", \"Choose Word to Replace\", \"Choose New Word\". Waterbend: \"Tap permanents to Waterbend\". Convoke: \"Tap creatures to Convoke\". Improvise: \"Tap artifacts to Improvise\". An artifact sacrificed for its mana while improvising: \"Sacrifice: Add {mana}.\". An exile cost counted by card types: \"Choose Cards\" over \"Card types {have}/{need}\". A sacrifice whose filter has no name: \"Sacrifice a permanent.\", \"Sacrifice {most} permanents.\" What a declared creature is aimed at: \"Choose attack target\", \"Choose what to block\". Piles of a split: \"Hand\", \"Exile\", \"Battlefield\". The pass button's captions for where Arena shows none: \"To Untap\", \"To Upkeep\", \"To Main 1\", \"To Main 2\", \"To Cleanup\", \"Nothing to play\" under a halt \"To Opponent's Turn\" under the player's own End Turn, \"To My Turn\" under their own End Turn before an extra turn of theirs, and \"Pass\" over \"To Opponent's Turn\" before an opponent's extra turn. The own-target warning (exception 7) asks Arena's question less its end, \"Do you want to target {name}?\", and a spell picked on the stack reads \"Target {name}\", or the warning's question where it is the player's own.",
       "arena": {
         "does": "Only the opponent's manifest dread, fateseal and put-back are seen, and games begin with the first player chosen.",
         "evidence": [

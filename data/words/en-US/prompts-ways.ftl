@@ -90,6 +90,8 @@ prompt-way-warp = Warp
 # Composed: no recording shows a card cast for its miracle cost; the keyword, as the other
 # captions name theirs.
 prompt-way-miracle = Miracle
+# Composed: no recording shows a flashback cast; the keyword, as the other captions name theirs.
+prompt-way-flashback = Flashback
 # Arena: sybcO8S7x6A 3:44.67, EyXrltZ1IBE 15:38.5.
 prompt-way-alternative = Alternate Cost
 

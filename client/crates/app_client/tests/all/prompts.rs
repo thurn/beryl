@@ -669,6 +669,37 @@ fn type_filter(client: &mut Client, words: &str) {
 }
 
 #[test]
+fn card_name_of_kind_catalog_is_searchable() {
+    let mut builder = ViewBuilder::sample();
+    builder.script(ScriptBuilder::reset().build());
+    let mut client = client();
+    let mut nonland = card_names(None);
+    nonland.purpose = Purpose::CardNameOfKind;
+    client.handle(deciding(&builder, nonland, Vec::new()));
+    let frame = client.frame(0);
+    let field = find(frame, Role::Field, "Filter...");
+    assert!(
+        frame.resolved[field].state.has(StateBits::FOCUSED),
+        "the nonland card-name filter field takes focus on open"
+    );
+    type_filter(&mut client, "dandan");
+    let frame = client.frame(MS);
+    let visible: Vec<&str> = frame
+        .resolved
+        .iter()
+        .filter(|el| el.role == Role::Button)
+        .map(|el| frame.name(el.name))
+        .filter(|name| {
+            !matches!(
+                *name,
+                "Submit 0" | "Show log" | "Settings" | "Report bug" | "Undo"
+            )
+        })
+        .collect();
+    assert_eq!(visible, vec!["Dandân"]);
+}
+
+#[test]
 fn card_name_catalog_filters_navigates_picks_and_falls_back_to_another_card() {
     let mut builder = ViewBuilder::sample();
     builder.script(ScriptBuilder::reset().build());

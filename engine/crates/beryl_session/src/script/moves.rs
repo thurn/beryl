@@ -286,8 +286,13 @@ impl Builder<'_> {
         slot: ObjectId,
         cause: Option<Subject>,
     ) {
+        let hidden_opposing_hand = self
+            .table
+            .objects
+            .get(&slot)
+            .is_some_and(|o| o.zone == ZoneName::Hand && o.owner == Side::Opponent);
         // Both players already saw the companion. Its flight shows it as it enters the game.
-        if player == Side::You || self.events[i + 1..].iter().any(|event| {
+        if (player == Side::You && !hidden_opposing_hand) || self.events[i + 1..].iter().any(|event| {
             matches!(event, GameEvent::ZoneChange { slot: moved, reason: Why::Companion, .. } if *moved == slot)
         }) {
             return;

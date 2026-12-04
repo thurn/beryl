@@ -536,14 +536,24 @@ fn cast_candidate<L: Layout>(
             });
         }
         let options = options.inspect(|&option| {
-            let cost = option.cost();
+            let mana = match option {
+                beryl_engine::card::CastingOption::Flashback { cost, parts }
+                    if !parts.is_empty() =>
+                {
+                    beryl_card::render::render_cost(&beryl_engine::card::Cost::of(cost, parts))
+                }
+                _ => {
+                    let cost = option.cost();
+                    if cost == ManaCost::NONE {
+                        String::new()
+                    } else {
+                        mana_text(cost)
+                    }
+                }
+            };
             casting_costs.push(CastingCost {
                 kind: option.into(),
-                mana: if cost == ManaCost::NONE {
-                    String::new()
-                } else {
-                    mana_text(cost)
-                },
+                mana,
             });
         });
         if flashback {

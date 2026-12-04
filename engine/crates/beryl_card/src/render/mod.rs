@@ -32,7 +32,7 @@ mod clauses;
 mod conditions;
 mod copies;
 mod costs;
-pub use costs::{counter_payment, render_cost_permanents};
+pub use costs::{counter_payment, render_cost, render_cost_permanents};
 mod designations;
 mod effects;
 mod filters;

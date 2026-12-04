@@ -30,7 +30,10 @@ const FALLBACK_ENTRIES: [&str; 2] = ["Another card", "Another creature type"];
 #[must_use]
 pub fn is_searchable(prompt: &PromptView) -> bool {
     matches!(prompt.body, ShapeBody::Catalog { .. })
-        && matches!(prompt.purpose, Purpose::CardName | Purpose::CreatureType)
+        && matches!(
+            prompt.purpose,
+            Purpose::CardName | Purpose::CardNameOfKind | Purpose::CreatureType
+        )
 }
 
 /// The search and keyboard-highlight state of an open catalog prompt.

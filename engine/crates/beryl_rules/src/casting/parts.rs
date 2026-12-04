@@ -573,7 +573,8 @@ pub(crate) fn purpose(action: CostAction, chosen: &Chosen) -> Purpose {
         }
         (CostAction::Exile, Measure::Count(_) | Measure::CardTypes(_)) => Purpose::ExileCost,
         (CostAction::ReturnToHand, Measure::Count(_)) => Purpose::ReturnToHandCost,
-        (CostAction::Sacrifice | CostAction::Tap, Measure::Count(_)) => Purpose::Choose,
+        (CostAction::Sacrifice, Measure::Count(_)) => Purpose::Sacrifice,
+        (CostAction::Tap, Measure::Count(_)) => Purpose::Choose,
         (CostAction::Discard, Measure::Count(_)) => Purpose::Discard,
         _ => unreachable!("the card table refuses a cost the engine cannot pay"),
     }

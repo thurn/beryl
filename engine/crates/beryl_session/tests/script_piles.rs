@@ -669,3 +669,44 @@ fn simultaneous_hidden_picks_enter_in_one_beat_and_showcase_the_opponents_card()
         );
     }
 }
+
+/// Cabal Therapy reveals the target's hand to the caster (showcasing cards that stay in hand
+/// while discarded cards fly to the graveyard), and does not showcase the target's own hand
+/// back to them.
+#[test]
+fn cabal_therapy_reveals_targets_hand_to_caster_and_discards_named_cards() {
+    use beryl_cards::names::{CABAL_THERAPY, PLAINS};
+    use beryl_scenario::prelude::{ME, THEM};
+
+    const THERAPY_REVEAL: Scenario = Scenario::new("therapy reveal")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .hand(P0, &[CABAL_THERAPY])
+        .hand(P1, &[COUNTERSPELL, PORTABLE_HOLE])
+        .battlefield(P0, &[SWAMP])
+        .library(P0, &[PLAINS; 6])
+        .library(P1, &[PLAINS; 6])
+        .actions(&[
+            ME.casts(CABAL_THERAPY),
+            ME.targets_player(THEM),
+            Resolve,
+            ME.names(COUNTERSPELL),
+        ]);
+
+    let [caster, target] = script(&THERAPY_REVEAL, 4);
+    assert!(
+        caster.contains("showcase #257 (Portable Hole)"),
+        "caster should see un-discarded revealed card in Revealed Cards:\n{caster}"
+    );
+    assert!(
+        caster.contains("(Counterspell) hand>graveyard discard"),
+        "caster should see named card discarded:\n{caster}"
+    );
+    assert!(
+        !target.contains("showcase"),
+        "target already sees their own hand:\n{target}"
+    );
+    assert!(
+        target.contains("(Counterspell) hand>graveyard discard"),
+        "target should see named card discarded:\n{target}"
+    );
+}

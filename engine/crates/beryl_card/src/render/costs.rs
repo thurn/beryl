@@ -170,6 +170,11 @@ impl Ctx {
     }
 }
 
+/// A cost as Oracle text writes it: "{2}, {T}", "Sacrifice three creatures", "Pay 3 life".
+pub fn render_cost(cost: &Cost) -> String {
+    Ctx::bare(AbilityKind::Spell).cost_text(cost)
+}
+
 /// What a battlefield cost chooses, with its article or count, read through text changes.
 pub fn render_cost_permanents(chosen: Chosen, words: &Words) -> Option<String> {
     let mut ctx = Ctx {

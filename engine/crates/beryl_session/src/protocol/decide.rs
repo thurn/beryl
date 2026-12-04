@@ -349,7 +349,10 @@ fn decision_what<L: Layout>(
 ) -> Option<String> {
     if matches!(
         d.prompt.purpose,
-        Purpose::ReturnToHandCost | Purpose::ExileCost | Purpose::ExileOtherCost
+        Purpose::ReturnToHandCost
+            | Purpose::ExileCost
+            | Purpose::ExileOtherCost
+            | Purpose::Sacrifice
     ) {
         return beryl_engine::chosen_cost_being_paid(obs.shown(), t).and_then(
             |(action, chosen, words)| match (d.prompt.purpose, action) {
@@ -367,6 +370,13 @@ fn decision_what<L: Layout>(
                             None => what,
                         }
                     })
+                }
+                (Purpose::Sacrifice, CostAction::Sacrifice) => {
+                    let chosen = beryl_card::Chosen {
+                        measure: Measure::Count(u8::try_from(d.prompt.most).unwrap_or(u8::MAX)),
+                        ..*chosen
+                    };
+                    render_cost_permanents(chosen, &words)
                 }
                 (Purpose::ExileCost | Purpose::ExileOtherCost, CostAction::Exile) => {
                     Some(render_card_filter(chosen.filter, &words))

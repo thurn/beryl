@@ -316,6 +316,12 @@
       "recording": "ways-free",
       "at": "end",
       "shows": "text \"Alternate Cost\""
+    },
+    "Flashback with a cost that is not mana": {
+      "recording": "dread-return/flashed-back-by-sacrificing-three-creatures-is-exiled",
+      "at": "step:7.2.0",
+      "still": false,
+      "shows": "card \"Dread Return\" #10 exile.yours moving"
     }
   }
 }

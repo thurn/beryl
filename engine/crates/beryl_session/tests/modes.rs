@@ -460,3 +460,144 @@ fn the_opening_is_played_by_its_buttons() {
     assert!(play.decision().prompt.is(Purpose::Mulligan));
     assert!(play.prompt().ends_with("0[Keep 6]* 1[Mulligan]\n"));
 }
+
+/// A card in the graveyard with both a non-mana printed flashback cost and a granted mana
+/// flashback cost opens "Cast With" over "Flashback" with the cost in words for the non-mana
+/// way, then asks for its target and its sacrifice cost with Cancel and a counting Submit.
+#[test]
+fn flashback_with_sacrifice_cost_captions_and_prompts() {
+    use beryl_cards::names::{CABAL_THERAPY, DREAD_RETURN, GRIZZLY_BEARS};
+
+    // Dread Return with Snapcaster Mage's granted flashback has two flashback ways.
+    const TWO_FLASHBACKS: Scenario = Scenario::new("two flashbacks")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .hand(P0, &[SNAPCASTER_MAGE])
+        .permanents(
+            P0,
+            &[
+                Permanent::new(ISLAND),
+                Permanent::new(ISLAND),
+                Permanent::new(SWAMP),
+                Permanent::new(SWAMP),
+                Permanent::new(SWAMP),
+                Permanent::new(SWAMP),
+                Permanent::new(GRIZZLY_BEARS),
+                Permanent::new(GRIZZLY_BEARS),
+                Permanent::new(ELITE_SPELLBINDER),
+            ],
+        )
+        .graveyard(P0, &[DREAD_RETURN, CABAL_THERAPY, GRIZZLY_BEARS])
+        .library(P0, &[PLAINS; 6])
+        .library(P1, &[PLAINS; 6]);
+
+    let mut play = Play::scenario(&TWO_FLASHBACKS);
+    let snapcaster = play.named(SNAPCASTER_MAGE, ZoneName::Hand, Side::You)[0];
+    assert_eq!(play.on(snapcaster), None);
+    // Snapcaster's ETB trigger asks for a target instant or sorcery in graveyard.
+    let dread = play.named(DREAD_RETURN, ZoneName::Graveyard, Side::You)[0];
+    assert!(play.decision().prompt.is(Purpose::Target));
+    assert_eq!(play.on(dread), None);
+    // Snapcaster's ETB trigger resolves automatically (nothing can be cast at instant speed).
+    // Now clicking Dread Return opens the two-way cast chooser.
+    assert!(play.decision().prompt.is(Purpose::Priority));
+    {
+        assert!(play.on(dread).is_some());
+        let prompt = &play.decision().prompt;
+        let ShapeBody::Mode { displays, .. } = &prompt.body else {
+            panic!("expected cast chooser for two flashback ways");
+        };
+        let captions: Vec<_> = displays
+            .iter()
+            .flat_map(|d| &d.captions)
+            .map(|c| {
+                (
+                    crate::common::english(&c.heading),
+                    crate::common::english(&c.name),
+                    c.casting.as_ref().map(|cost| cost.mana.clone()),
+                )
+            })
+            .collect();
+        assert!(
+            captions.contains(&(
+                "Cast With".to_owned(),
+                "Flashback".to_owned(),
+                Some("Sacrifice three creatures".to_owned()),
+            )),
+            "expected Flashback Sacrifice three creatures caption, got {captions:?}"
+        );
+        // Pick the non-mana flashback way (0 costs: printed flashback).
+        let printed = index(
+            &play,
+            |c| matches!(c, Candidate::Cast { slot, costs, .. } if *slot == dread && *costs == [0]),
+        );
+        assert_eq!(play.press(option(printed)), None);
+        // Target the creature in graveyard, then sacrifice three creatures.
+        assert!(play.decision().prompt.is(Purpose::Target));
+        let bear_gy = play.named(GRIZZLY_BEARS, ZoneName::Graveyard, Side::You)[0];
+        assert_eq!(play.on(bear_gy), None);
+        assert!(
+            play.decision().prompt.is(Purpose::Sacrifice),
+            "expected Sacrifice, got {:?} ({})",
+            play.decision().prompt.purpose,
+            crate::common::english(&play.decision().prompt.title)
+        );
+        assert_eq!(
+            crate::common::english(&play.decision().prompt.title),
+            "Sacrifice three creatures."
+        );
+        let buttons: Vec<_> = play
+            .decision()
+            .prompt
+            .buttons
+            .iter()
+            .map(|b| crate::common::english(&b.label))
+            .collect();
+        assert_eq!(buttons, vec!["Cancel", "Submit 0"]);
+    }
+
+    // Cabal Therapy flashed back from the graveyard asks "Sacrifice a creature." with Cancel
+    // and Submit 0 after its target is chosen.
+    const THERAPY_FLASHBACK: Scenario = Scenario::new("therapy flashback")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .permanents(
+            P0,
+            &[
+                Permanent::new(GRIZZLY_BEARS),
+                Permanent::new(SNAPCASTER_MAGE),
+            ],
+        )
+        .graveyard(P0, &[CABAL_THERAPY])
+        .library(P0, &[PLAINS; 6])
+        .library(P1, &[PLAINS; 6]);
+    let mut play = Play::scenario(&THERAPY_FLASHBACK);
+    let therapy = play.named(CABAL_THERAPY, ZoneName::Graveyard, Side::You)[0];
+    assert_eq!(play.on(therapy), None);
+    assert!(play.decision().prompt.is(Purpose::Target));
+    // Target opponent.
+    assert_eq!(
+        play.click(Click::On {
+            on: beryl_session::script::Subject::Player {
+                player: Side::Opponent
+            }
+        }),
+        None
+    );
+    assert!(
+        play.decision().prompt.is(Purpose::Sacrifice),
+        "expected Sacrifice, got {:?} ({})",
+        play.decision().prompt.purpose,
+        crate::common::english(&play.decision().prompt.title)
+    );
+    assert_eq!(
+        crate::common::english(&play.decision().prompt.title),
+        "Sacrifice a creature."
+    );
+    let buttons: Vec<_> = play
+        .decision()
+        .prompt
+        .buttons
+        .iter()
+        .map(|b| crate::common::english(&b.label))
+        .collect();
+    assert_eq!(buttons, vec!["Cancel", "Submit 0"]);
+}
