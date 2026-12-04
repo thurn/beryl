@@ -5636,19 +5636,19 @@ behind:
   froze.
 
 `[rules] freeze_landings` in `ignite.toml` switches the freeze on or off, and it
-has been off since 2026-12-03. With it off, a six-hour stall gets its postmortem
-ticket, with no ticket to wait on, and the master-lag justiciar ticket goes on
-owning the recovery. A freeze already in force when the setting goes off is
-lifted at the next upkeep pass, with a comment on its ticket. The reasons above
-no longer hold. A tip round that has listed its checks is not stopped by newer
-landings, and the culprit search runs between fixed commits (see
-[Tip verification](#tip-verification)). The freeze, meanwhile, cost the landings
-it held. In the seven days to 2026-12-03 upkeep froze landings eight times, for
-47 to 181 minutes each. Those freezes overlapped 114 of the 385 hours that
-finished product tickets spent between their first landing gate and landing.
-Tickets the freeze released then waited up to four hours more, because each
-needed a new worker once the freeze ended. Turn the setting back on if stalls
-get longer without it.
+is on. With it off, a six-hour stall gets only its postmortem ticket, with no
+ticket to wait on, and a freeze already in force is lifted at the next upkeep
+pass. It was off from 2026-12-03 to 2026-12-04, to save the landing time the
+freezes cost: in the seven days before, eight freezes of 47 to 181 minutes
+overlapped 114 of the 385 hours that finished product tickets spent between
+their first landing gate and landing. The reasoning was that tip rounds no
+longer give way to newer landings, so landings no longer keep `master` from
+moving. On 2026-12-04 `master` stalled for more than 16 hours anyway. Each new
+landing brought a new regression before the previous fix was verified, so every
+tip failed on a different check, and nothing stopped the landings. Releases are
+cut from `master`, so it has to catch up. Tune the freeze, such as how long it
+waits before it starts, rather than switching it off. Only the operator decides
+to switch it off.
 
 ### Planning
 

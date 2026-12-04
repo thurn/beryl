@@ -186,7 +186,7 @@ fn the_repository_configuration_parses() {
     assert_eq!(
         config.rules,
         Rules {
-            freeze_landings: false,
+            freeze_landings: true,
             protected: [
                 "native-app",
                 "native-ios",

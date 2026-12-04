@@ -45,13 +45,12 @@
 //! - Once a session ends or replaces the freeze, upkeep does not declare it again until
 //!   `master` has caught up with the landings that were waiting when it froze.
 //! - `[rules] freeze_landings = false` switches the freeze off: upkeep files only the
-//!   postmortem, and the master-lag justiciar ticket keeps the recovery. A freeze in force when
-//!   the setting goes off is lifted at the next pass. The tip loop no longer gives way to newer
-//!   landings: a round that has listed its checks keeps running, and the culprit search runs
-//!   between fixed commits. So landings no longer stop `master` from moving. In the seven days
-//!   to 2026-12-03 eight freezes overlapped 114 of the 385 hours that finished product tickets
-//!   spent between their first landing gate and landing. Tickets the freeze released then
-//!   waited up to four hours more for a worker, because each needed a new one after the freeze.
+//!   postmortem, and a freeze in force when the setting goes off is lifted at the next pass.
+//!   It was off from 2026-12-03, on the theory that landings no longer stop `master` from
+//!   moving because tip rounds no longer give way to newer landings. On 2026-12-04 `master`
+//!   then stalled for over 16 hours: each landing brought a new regression before the last
+//!   fix was verified, so every round failed on a different check. Releases are cut from
+//!   `master`, so it has to catch up: tune the freeze rather than switching it off.
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
