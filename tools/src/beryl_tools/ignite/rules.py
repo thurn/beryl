@@ -47,6 +47,7 @@ from .. import (
     conventions,
     discarded_push,
     file_length,
+    ignite_safety,
     justfile_format,
     literals,
     paths,
@@ -464,6 +465,12 @@ CHECKS: tuple[Check, ...] = (
         "source",
         lambda root: plan_references.check(root),
         (*tree(plan_references.SCANNED), module("plan_references")),
+    ),
+    Check(
+        "ignite-safety",
+        "source",
+        lambda root: ignite_safety.check(root),
+        (*ignite_safety.INPUTS, module("ignite_safety")),
     ),
     Check(
         "citations",
