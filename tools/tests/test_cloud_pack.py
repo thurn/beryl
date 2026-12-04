@@ -172,6 +172,16 @@ def test_builds_run_as_batch_class_runs() -> None:
     ]  # fmt: skip
 
 
+def test_batch_runs_carry_the_container_profile_in_the_command() -> None:
+    """`ignite run` does not pass its caller's environment on, so the profile settings must be
+    part of the command, or the pack's fingerprints match no container's build."""
+    command = cloud_pack.batch(["cargo", "build"], {"CARGO_PROFILE_TEST_DEBUG": "x"})
+    assert command == [
+        "ignite", "run", "--class", "batch", "--",
+        "env", "CARGO_PROFILE_TEST_DEBUG=x", "cargo", "build",
+    ]  # fmt: skip
+
+
 def test_setup_downloads_the_name_the_producer_uploads() -> None:
     """`fetch_ignite` in setup.sh asks the mirror for the artifact `ignite_name` names, and
     the hub keeps only the newest of them."""
@@ -184,8 +194,8 @@ def test_setup_downloads_the_name_the_producer_uploads() -> None:
 
 def test_a_packed_folder_is_cleaned_once_it_grows_past_the_limit() -> None:
     assert not cloud_pack.needs_clean(10**9, None)
-    assert not cloud_pack.needs_clean(1_050, 1_000)
-    assert cloud_pack.needs_clean(1_200, 1_000)
+    assert not cloud_pack.needs_clean(1_400, 1_000)
+    assert cloud_pack.needs_clean(1_600, 1_000)
 
 
 def test_tree_bytes_leave_out_incremental(tmp_path: Path) -> None:

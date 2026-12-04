@@ -53,8 +53,10 @@ PACKED: str = "engine/target"
 # this the pack grew from 3,395 MiB to 4,088 MiB in two hours on 2026-12-03 and passed the hub's
 # artifact budget. The hub keeps two packs (`[hub] artifact_keep`) beside about 1,900 MiB of
 # oracle builds in a 10,240 MiB budget, so a pack must stay under about 4,100 MiB. A clean pack
-# is about 3,600 MiB at `ZSTD`, and a run that packed 4,814 MiB was refused as over the budget.
-GROWTH_LIMIT: float = 1.1
+# built with `CARGO_ENV` was about 2,100 MiB at zstd level 3, so at this limit two packs fit.
+# The 4,814 MiB pack that was refused on 2026-12-03 had been built without `CARGO_ENV` (see
+# `batch`), with full debug info.
+GROWTH_LIMIT: float = 1.5
 # The compressor for the pack. On a sample of 1.5 GB of `deps`, level 9 took 6.4 s against
 # 1.3 s for level 3 and made 12% less; level 15 took 28 s for only 3% more.
 ZSTD: str = "zstd -9 -T0"
@@ -227,11 +229,18 @@ def hub_has(name: str) -> bool:
     return any(a["name"] == name for a in json.loads(listed)["artifacts"])
 
 
-def batch(command: list[str]) -> list[str]:
+def batch(command: list[str], env: Mapping[str, str] | None = None) -> list[str]:
     """`command` run through Ignite's scheduler as a batch-class run, which gives it the cores
     the daemon has free and sets its job count and priority, so a cold rebuild does not take
-    cores that a worker's lease counts on."""
-    return ["ignite", "run", "--class", "batch", "--", *command]
+    cores that a worker's lease counts on.
+
+    The daemon starts the command, so it does not inherit this process's environment: `env`
+    goes into the command itself, through `env`. On 2026-12-03 the builds ran without
+    `CARGO_ENV` this way, so the pack held full debug info (22 GB of `engine/target/debug`, a
+    4,814 MiB pack) and fingerprints that no container's build matches."""
+    settings = [f"{key}={value}" for key, value in (env or {}).items()]
+    wrapped = ["env", *settings, *command] if settings else command
+    return ["ignite", "run", "--class", "batch", "--", *wrapped]
 
 
 class Failed(Exception):
@@ -297,11 +306,10 @@ def run_builds(root: Path) -> None:
     if cold and target.exists():
         print(f"cloud-pack: {PACKED} has grown past its limit; building from cold")
         shutil.rmtree(target)
-    env = {**os.environ, **CARGO_ENV}
     for build in declared_builds(root):
         started = time.monotonic()
         print(f"cloud-pack: {build.product}: {shlex.join(build.command)}", flush=True)
-        run(build.product, batch(build.command), root / build.dir, env)
+        run(build.product, batch(build.command, CARGO_ENV), root / build.dir)
         print(
             f"cloud-pack: {build.product} built in {time.monotonic() - started:.0f} s",
             flush=True,
