@@ -47,8 +47,8 @@ pub struct LoopReport {
 }
 
 impl LoopReport {
-    /// Why the loop is unhealthy, or `None` if it is healthy.
-    pub fn problem(&self) -> Option<String> {
+    /// Time without a finished round, excluding time the round in progress spent queued for cores.
+    fn quiet_seconds(&self) -> f64 {
         // Time the round in progress spent in the scheduler's queue for cores does not count:
         // work of a higher class held them, so the loop was behind, not stuck. On 2026-11-20
         // cygnus's idle round waited 25 minutes for 12 cores during a tip round, then was
@@ -57,7 +57,12 @@ impl LoopReport {
             (true, Some(doing)) => doing.cores_waited_s,
             _ => 0.0,
         };
-        let quiet = self.awake_since_progress_s - behind;
+        self.awake_since_progress_s - behind
+    }
+
+    /// Why the loop is unhealthy, or `None` if it is healthy.
+    pub fn problem(&self) -> Option<String> {
+        let quiet = self.quiet_seconds();
         if quiet > self.stall_after_s {
             return Some(format!(
                 "the {} loop has not finished a round for {} (it should finish one at least \
@@ -130,6 +135,22 @@ impl LoopReport {
                 .as_ref()
                 .is_some_and(|doing| doing.waiting_for_cores)
     }
+
+    /// Whether the loop's only problem is consecutive failures to reach the hub or a git remote
+    /// (`Error::Unreachable`), rather than stalling or hitting a local error. Network and hub
+    /// outages are transient or already handled by the daemon's hub-down justiciar, so reporting
+    /// each affected loop as a P0 ticket only starts workers with nothing to fix once
+    /// connectivity returns.
+    pub fn unreachable_only(&self) -> bool {
+        self.quiet_seconds() <= self.stall_after_s
+            && self.consecutive_errors >= MAX_CONSECUTIVE_ERRORS
+            && self.last_error.as_deref().is_some_and(is_unreachable_error)
+    }
+}
+
+/// Whether a formatted loop error wraps [`ignite_core::traits::Error::Unreachable`].
+fn is_unreachable_error(error: &str) -> bool {
+    error.starts_with("unreachable: ") || error.contains(": unreachable: ")
 }
 
 /// A duration in the largest unit that keeps it short.

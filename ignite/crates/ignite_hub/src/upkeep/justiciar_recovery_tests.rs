@@ -82,6 +82,32 @@ fn the_reporting_machine_clears_a_loop_and_a_new_failure_reopens_its_ticket() {
 }
 
 #[test]
+fn a_new_loop_ticket_waits_for_the_settle_window_and_closes_at_once_on_recovery() {
+    let clock = FakeClock::new(Timestamp::EPOCH);
+    let mut conn = hub::open_in_memory().unwrap();
+    let fault = report("loop:ignite-delegates", format!("{}|run-1", clock.now()));
+    let filed = justiciar::report(&mut conn, UPKEEP, &fault, clock.now()).unwrap();
+    let created = ticket(&conn, &filed.ticket);
+    assert_eq!(
+        created.defer_until,
+        Some(clock.now().plus_seconds(justiciar::LOOP_SETTLE_SECONDS))
+    );
+
+    clock.advance(15.0);
+    let cleared = JusticiarCleared {
+        subject: fault.subject.clone(),
+        recovery: JusticiarRecovery::LoopRound {
+            finished_at: clock.now(),
+        },
+    };
+    justiciar::cleared(&mut conn, &fault.machine, &cleared, clock.now()).unwrap();
+    assert_eq!(
+        close_cleared(&mut conn, clock.now()).unwrap(),
+        [filed.ticket]
+    );
+}
+
+#[test]
 fn recovery_does_not_close_a_persons_ticket_or_erase_a_later_sighting() {
     let clock = FakeClock::new(Timestamp::EPOCH);
     let mut conn = hub::open_in_memory().unwrap();

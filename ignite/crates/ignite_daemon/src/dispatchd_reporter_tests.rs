@@ -291,6 +291,52 @@ fn a_loop_waiting_for_cores_is_not_reported_until_it_waits_on_something_else() {
 }
 
 #[test]
+fn consecutive_unreachable_loop_errors_are_not_reported_but_local_errors_and_stalls_are() {
+    use crate::loop_health::MAX_CONSECUTIVE_ERRORS;
+
+    let rig = rig(&[]);
+    let home = home("loop-unreachable");
+    let (reporter, health) = reporter(&rig, &home);
+    let main = health.register("ignite-main", Duration::from_secs(600));
+    let delegates = health.register("ignite-delegates", Duration::from_secs(600));
+
+    for _ in 0..MAX_CONSECUTIVE_ERRORS {
+        main.round(|| {
+            Err::<(), _>(
+                "main checkout not fast-forwarded: unreachable: ssh: connect timed out".to_owned(),
+            )
+        });
+        delegates.round(|| {
+            Err::<(), _>(
+                "delegated command not run: unreachable: the hub at https://hub: timeout"
+                    .to_owned(),
+            )
+        });
+        rig.clock.advance(10.0);
+    }
+    // `doctor` still sees the consecutive failures, while the reporter holds back P0 tickets.
+    assert_eq!(health.problems().len(), 2);
+    reporter.tick(&rig.ctx, true);
+    assert!(rig.hub.justiciar_reports().is_empty());
+
+    // A non-unreachable error is still reported.
+    main.round(|| {
+        Err::<(), _>("main checkout not fast-forwarded: not found: remote ref missing".to_owned())
+    });
+    reporter.tick(&rig.ctx, true);
+    let reports = rig.hub.justiciar_reports();
+    assert_eq!(reports.len(), 1, "{reports:?}");
+    assert_eq!(reports[0].subject, "loop:ignite-main");
+
+    // A stalled loop is still reported even if its last recorded error was unreachable.
+    rig.clock.advance(601.0);
+    reporter.tick(&rig.ctx, true);
+    let reports = rig.hub.justiciar_reports();
+    assert_eq!(reports.len(), 2, "{reports:?}");
+    assert_eq!(reports[1].subject, "loop:ignite-delegates");
+}
+
+#[test]
 fn a_hub_down_for_fifteen_minutes_gets_one_local_justiciar() {
     let rig = rig(&[]);
     let fake = super::cli_tests::cli(&rig, 1);

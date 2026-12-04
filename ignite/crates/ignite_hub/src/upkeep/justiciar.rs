@@ -46,7 +46,9 @@ use ignite_store::{Result, StoreError};
 
 use super::clearing;
 use super::clearing_kinds::{Verdict, sighted_at};
-use super::filing::{self, Author, Change, FAULT_KEY, Filed, Filing, SIGHTINGS_KEY, UPKEEP};
+use super::filing::{
+    self, Author, Change, FAULT_KEY, Filed, Filing, SETTLE_UNTIL_KEY, SIGHTINGS_KEY, UPKEEP,
+};
 use super::signature::Signature;
 use super::{
     parse_time,
@@ -92,6 +94,10 @@ fn fields(title: String, body: String) -> TicketFields {
     }
 }
 
+/// How long a new `loop:` justiciar ticket waits before a worker may claim it, so a loop that
+/// recovers on its next round after a transient outage closes before starting a session.
+pub const LOOP_SETTLE_SECONDS: f64 = 120.0;
+
 /// Files or comments on the justiciar ticket for `report`.
 pub fn report(
     conn: &mut Connection,
@@ -116,6 +122,14 @@ pub fn report(
             .labels
             .get_or_insert_with(Vec::new)
             .push(machine_label(&report.host));
+    }
+    if report.subject.starts_with("loop:") {
+        let until = now.plus_seconds(LOOP_SETTLE_SECONDS);
+        fields.defer_until = Some(Some(until));
+        fields
+            .metadata
+            .get_or_insert_with(BTreeMap::new)
+            .insert(SETTLE_UNTIL_KEY.to_owned(), Value::from(until.to_string()));
     }
     let filing = Filing {
         signature: Signature::of_subject(&subject, LABEL),

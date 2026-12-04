@@ -13,7 +13,10 @@
 //!   ticket because its idle loop waited 10 minutes for 12 cores while a tip round and an
 //!   agent's build used all 18, which is how idle work is meant to behave. A scheduler that
 //!   grants nothing at all would also stall landings and tip rounds, and the hub files a ticket
-//!   when `master` stops moving.
+//!   when `master` stops moving. A loop whose only problem is consecutive `Error::Unreachable`
+//!   failures (hub, DNS or git remote unreachable) is also not reported: network and hub outages
+//!   recover on their own or are handled by the hub-down justiciar below, whereas reporting each
+//!   affected loop filed P0 tickets whose workers found the loop already healthy again.
 //! - A shared failure, one check failing the same way for several workers here, is reported
 //!   once, unless an open regression ticket already names the check (see `dispatchd_shared.rs`).
 //! - A request `ignite justiciar` made while the hub was down is sent once it answers again.
@@ -241,7 +244,7 @@ impl Reporter {
                 }
                 continue;
             };
-            if loop_report.waiting_for_cores() {
+            if loop_report.waiting_for_cores() || loop_report.unreachable_only() {
                 continue;
             }
             let (observed_at, sent) = {
