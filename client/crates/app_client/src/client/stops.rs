@@ -17,13 +17,9 @@ impl Client {
             .push_back(Request::SaveSettings(self.settings.clone()));
         match setting {
             Setting::Master(_) | Setting::Music(_) | Setting::Effects(_) | Setting::Muted(_) => {
-                self.requests.push_back(Request::Audio {
-                    master: self.settings.master,
-                    music: self.settings.music,
-                    effects: self.settings.effects,
-                    muted: self.settings.muted,
-                });
+                self.send_audio();
             }
+            Setting::MuteInBackground(_) => self.send_audio(),
             // The session makes the three automatic choices, so it is sent them with the
             // stops.
             Setting::FullControl(_)
@@ -35,13 +31,11 @@ impl Client {
             Setting::ReduceMotion(_) => self.apply_motion(),
             // Each of these is read from the saved settings that `Request::SaveSettings`
             // carries. The host's frame loop changes the tier now. Not read yet: the host's
-            // audio output will apply mute in the background; its window
-            // and frame loop the frame limit, window mode, render scale and window size; and
+            // window and frame loop the frame limit, window mode, render scale and window size; and
             // it will send crash reports and game logs only while those are on. The client
             // will choose its text's language by the locale and scale its text by the font
             // scale.
             Setting::Graphics(_)
-            | Setting::MuteInBackground(_)
             | Setting::FpsLimit(_)
             | Setting::WindowMode(_)
             | Setting::RenderScale(_)

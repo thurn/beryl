@@ -51,6 +51,7 @@ mod motion;
 mod nav_input;
 mod navigation;
 pub use navigation::Focus;
+mod background;
 mod own;
 mod performance;
 mod pickup;
@@ -126,6 +127,9 @@ pub struct Client {
     /// Whether the host has said memory is low (`Lifecycle::LowMemory`), which fixes the tier at
     /// Baseline.
     low_memory: bool,
+    /// Whether the host's window has focus (`Lifecycle::Focused`). It starts true: a phone
+    /// never says otherwise.
+    focused: bool,
     words: game_table::words::Words,
 }
 
@@ -157,6 +161,7 @@ impl Client {
             commands: VecDeque::new(),
             tier: Tier::Baseline,
             low_memory: false,
+            focused: true,
             words: game_table::words::english(),
         }
     }
@@ -276,6 +281,7 @@ impl Client {
             DeviceInput::Text(_) | DeviceInput::Paste(_) => self.type_into(&event),
             DeviceInput::Tier(tier) => self.set_tier(tier),
             DeviceInput::Lifecycle(Lifecycle::LowMemory) => self.low_memory(),
+            DeviceInput::Lifecycle(Lifecycle::Focused(focused)) => self.window_focused(focused),
             DeviceInput::Lifecycle(_) => {}
             DeviceInput::ReduceMotion(reduced) => self.system_motion(reduced),
         }

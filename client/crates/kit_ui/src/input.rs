@@ -329,6 +329,9 @@ pub enum Lifecycle {
     Suspended,
     Resumed,
     LowMemory,
+    /// The window gained (`true`) or lost (`false`) focus. Only the desktop host sends it:
+    /// a phone's app is suspended instead.
+    Focused(bool),
 }
 
 /// An event from the window, input devices or graphics host.

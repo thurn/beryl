@@ -515,6 +515,13 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
         };
         match &event {
             WindowEvent::Occluded(occluded) => running.frames.set_monitor_visible(!occluded),
+            WindowEvent::Focused(focused) => {
+                running
+                    .frames
+                    .handle(Input::Device(DeviceInput::Lifecycle(Lifecycle::Focused(
+                        *focused,
+                    ))));
+            }
             WindowEvent::CloseRequested => {
                 event_loop.exit();
                 return;
