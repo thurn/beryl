@@ -106,8 +106,20 @@ pub(super) struct Noun {
 /// artifact, creature, enchantment, or land card", "an artifact card with mana value 1 or
 /// less". The text changes `words` are read through, as the ability that asks reads them.
 pub fn render_card_filter(filter: Filter, words: &crate::words::Words) -> String {
+    render_card_filter_with_x(filter, words, None)
+}
+
+/// [`render_card_filter`] for a spell or ability whose X is announced: "a green creature card
+/// with mana value 3 or less" where the card reads "mana value X or less", as Arena's search
+/// prompt of Green Sun's Zenith says it at X = 3.
+pub fn render_card_filter_with_x(
+    filter: Filter,
+    words: &crate::words::Words,
+    x: Option<u8>,
+) -> String {
     let mut ctx = Ctx {
         words: *words,
+        x,
         ..Ctx::bare(crate::ability::AbilityKind::Spell)
     };
     let kind = Kind::Card(None);
@@ -245,7 +257,10 @@ impl Ctx {
             Filter::ManaValueAtMost(n) => {
                 noun.suffix(format!("with mana value {n} or less"));
             }
-            Filter::ManaValueAtMostX => noun.suffix("with mana value X or less".to_owned()),
+            Filter::ManaValueAtMostX => {
+                let x = self.x.map_or_else(|| "X".to_owned(), |x| x.to_string());
+                noun.suffix(format!("with mana value {x} or less"));
+            }
             Filter::ManaValueAtMostPower => noun.suffix(format!(
                 "with mana value less than or equal to {}'s power",
                 self.this

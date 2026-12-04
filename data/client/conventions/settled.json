@@ -190,6 +190,11 @@
       "at": "prompt:1",
       "shows": "text \"Delve\""
     },
+    "The order of a cast's steps": {
+      "recording": "choice-x-wide",
+      "at": "prompt:2",
+      "shows": "text \"X = 0\""
+    },
     "Choosing X": {
       "recording": "choice-x-wide",
       "at": "prompt:2",

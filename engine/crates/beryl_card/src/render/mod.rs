@@ -61,7 +61,9 @@ pub use card::{
     render_cast_choice, render_casting_option, render_chosen_modes, render_face, render_face_read,
     render_mode,
 };
-pub use filters::{render_card_filter, render_divided_recipients, render_target_subject};
+pub use filters::{
+    render_card_filter, render_card_filter_with_x, render_divided_recipients, render_target_subject,
+};
 pub use words::mana_text;
 
 use crate::ability::AbilityKind;
@@ -136,6 +138,9 @@ struct Ctx {
     /// The text changes the color words and subtypes are read through
     /// ([`crate::words`]). A rendering of a definition reads its printed text.
     words: Words,
+    /// The announced value of X, where a prompt names a filter as it reads once X is known
+    /// ("mana value 3 or less" for X = 3). Unset, X is written as the letter.
+    x: Option<u8>,
     /// The ability being written, so that a copy exception giving that same ability says
     /// "it has this ability" ([`crate::CopyChange::Has`]).
     ability: Option<crate::Ability>,
@@ -227,6 +232,7 @@ impl Ctx {
             state_you: false,
             in_graveyard: false,
             words: Words::NONE,
+            x: None,
             ability: None,
             meld: None,
         }

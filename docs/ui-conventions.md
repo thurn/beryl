@@ -510,7 +510,8 @@ restore the old behavior.
   disabled Done. Two picks of the return mode make two copies before the final
   pick opens the first target prompt. From the other seat, the spell appears
   with its announced targets and no mode chooser (gIhJjyoJ0_M 25:26.5,
-  iRr-GeSF0lI 1:04:36.83, iRr-GeSF0lI 1:04:37.50, 5UHzpVvUkfI 40:05.5).
+  iRr-GeSF0lI 1:04:36.83, iRr-GeSF0lI 1:04:37.50, 5UHzpVvUkfI 40:05.5,
+  FHDdnadkX70 6:12.5).
 - **Choosing one card of each type.** Choose Up To N gives the maximum number of
   cards that can be picked with distinct types. Choose up to one card of each
   type. appears underneath. The cards stay in one scrolling fan in reveal order.
@@ -529,7 +530,8 @@ restore the old behavior.
   when the highest and lowest offered values are at least ten apart. Mind
   Twist's X stands under the spell between -5, - and +, +5, on a button that
   reads Pay over X = 0, with Cancel (0VsYGs88NXA 55:32.0, WQiYBv23buw 1:03:49.0,
-  3sEoP_s4DQE 25:01.0).
+  3sEoP_s4DQE 25:01.0, FHDdnadkX70 6:47.0, GMOLhMTuijg 10:08.5, Qrd11-wXZrk
+  20:44.5).
 - **Counters and their names.** A permanent's counters appear as round discs
   down the card's right edge just below the name bar, green for +1/+1, red for
   -1/-1, and neutral grey for every other kind. Hovering the permanent lists
@@ -780,6 +782,11 @@ restore the old behavior.
 - **The opponent's turn.** Arena's "Opponent's Turn" label shows in the action
   button's place (exception 9 adds the thinking indicator beneath the opponent's
   orb while the AI is deciding) (by-58n, by-7ih, by-oyx).
+- **The order of a cast's steps.** A cast asks its modes first, then the value
+  of X, then each target, then the payment. Kozilek's Command asks Choose Two,
+  then Select a value for X., then Target a player. (1 of 2). Chalice of the
+  Void and Green Sun's Zenith ask X, then pay with Cancel and Auto Pay
+  (FHDdnadkX70 6:12.5, GMOLhMTuijg 10:08.5, Qrd11-wXZrk 20:44.5).
 - **The result of a game won or lost.** In the Enhanced tier, when the result
   shows for a win or a loss, a thin flare flashes across the dimmed table in the
   first 0.15 s, a spiked emblem (five spikes over a downward point) rises out of
@@ -1523,15 +1530,17 @@ recordings do not show them.
   search or an optional search whose cards a filter of the asking spell or
   ability chose names one of them as the card does, as Arena does: "Search for
   {what}.", "Search your library for {what}?", where {what} reads, for example,
-  an artifact card with mana value 1 or less. Otherwise Beryl says what Arena
-  says of any card, or the same sentence less the card's part: "Choose a
-  target.", "Search for a card.", "Search your library?", "Exile a card.",
-  "Exile {most:words} cards.", "Distribute damage.", "Distribute counters.",
-  "Choose One" over a card chosen for an effect, and an optional effect under
-  its asker's name ("{source}", or "Take Action?" with none). Braces are the
-  table's holes. Arena names the card's own: Target a creature., Search for a
-  basic land card., Exile a blue card., Draw a card? (0VsYGs88NXA 25:33.5,
-  I3Te0m1bBFw 36:34.0, TbrYIs2juCw 32:00.5, XYkigNjhINU 1:17:11.0).
+  an artifact card with mana value 1 or less, or, with X announced, a green
+  creature card with mana value 3 or less for a card that reads "mana value X or
+  less". Otherwise Beryl says what Arena says of any card, or the same sentence
+  less the card's part: "Choose a target.", "Search for a card.", "Search your
+  library?", "Exile a card.", "Exile {most:words} cards.", "Distribute damage.",
+  "Distribute counters.", "Choose One" over a card chosen for an effect, and an
+  optional effect under its asker's name ("{source}", or "Take Action?" with
+  none). Braces are the table's holes. Arena names the card's own: Target a
+  creature., Search for a basic land card., Exile a blue card., Draw a card?
+  (0VsYGs88NXA 25:33.5, I3Te0m1bBFw 36:34.0, TbrYIs2juCw 32:00.5, XYkigNjhINU
+  1:17:11.0, Qrd11-wXZrk 20:44.5).
 - **Your own batch of cards discarded at random.** Your cards fly face up from
   your hand to your graveyard at the same interval as the opponent's random
   discard.

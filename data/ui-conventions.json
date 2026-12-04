@@ -1337,6 +1337,10 @@
           {
             "recording": "5UHzpVvUkfI",
             "time": "40:05.5"
+          },
+          {
+            "recording": "FHDdnadkX70",
+            "time": "6:12.5"
           }
         ]
       }
@@ -1381,6 +1385,18 @@
           {
             "recording": "3sEoP_s4DQE",
             "time": "25:01.0"
+          },
+          {
+            "recording": "FHDdnadkX70",
+            "time": "6:47.0"
+          },
+          {
+            "recording": "GMOLhMTuijg",
+            "time": "10:08.5"
+          },
+          {
+            "recording": "Qrd11-wXZrk",
+            "time": "20:44.5"
           }
         ]
       }
@@ -2017,6 +2033,28 @@
         "by-7ih",
         "by-oyx"
       ]
+    },
+    {
+      "kind": "settled",
+      "name": "The order of a cast's steps",
+      "rule": "A cast asks its modes first, then the value of X, then each target, then the payment.",
+      "arena": {
+        "does": "Kozilek's Command asks Choose Two, then Select a value for X., then Target a player. (1 of 2). Chalice of the Void and Green Sun's Zenith ask X, then pay with Cancel and Auto Pay.",
+        "evidence": [
+          {
+            "recording": "FHDdnadkX70",
+            "time": "6:12.5"
+          },
+          {
+            "recording": "GMOLhMTuijg",
+            "time": "10:08.5"
+          },
+          {
+            "recording": "Qrd11-wXZrk",
+            "time": "20:44.5"
+          }
+        ]
+      }
     },
     {
       "kind": "settled",
@@ -2946,7 +2984,7 @@
     {
       "kind": "not-seen",
       "name": "Words: what a card's text would say",
-      "rule": "Arena words many prompts from the text of the card that asks, which a prompt's record does not carry. A look, a search or an optional search whose cards a filter of the asking spell or ability chose names one of them as the card does, as Arena does: \"Search for {what}.\", \"Search your library for {what}?\", where {what} reads, for example, an artifact card with mana value 1 or less. Otherwise Beryl says what Arena says of any card, or the same sentence less the card's part: \"Choose a target.\", \"Search for a card.\", \"Search your library?\", \"Exile a card.\", \"Exile {most:words} cards.\", \"Distribute damage.\", \"Distribute counters.\", \"Choose One\" over a card chosen for an effect, and an optional effect under its asker's name (\"{source}\", or \"Take Action?\" with none). Braces are the table's holes.",
+      "rule": "Arena words many prompts from the text of the card that asks, which a prompt's record does not carry. A look, a search or an optional search whose cards a filter of the asking spell or ability chose names one of them as the card does, as Arena does: \"Search for {what}.\", \"Search your library for {what}?\", where {what} reads, for example, an artifact card with mana value 1 or less, or, with X announced, a green creature card with mana value 3 or less for a card that reads \"mana value X or less\". Otherwise Beryl says what Arena says of any card, or the same sentence less the card's part: \"Choose a target.\", \"Search for a card.\", \"Search your library?\", \"Exile a card.\", \"Exile {most:words} cards.\", \"Distribute damage.\", \"Distribute counters.\", \"Choose One\" over a card chosen for an effect, and an optional effect under its asker's name (\"{source}\", or \"Take Action?\" with none). Braces are the table's holes.",
       "arena": {
         "does": "Arena names the card's own: Target a creature., Search for a basic land card., Exile a blue card., Draw a card?",
         "evidence": [
@@ -2965,6 +3003,10 @@
           {
             "recording": "XYkigNjhINU",
             "time": "1:17:11.0"
+          },
+          {
+            "recording": "Qrd11-wXZrk",
+            "time": "20:44.5"
           }
         ]
       }

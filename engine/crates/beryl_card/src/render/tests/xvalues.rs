@@ -70,3 +70,27 @@ fn a_printed_mana_cost_renders_as_its_symbols() {
          battlefield, then shuffle."
     );
 }
+
+/// A search prompt names its filter with the announced X, as Arena's reads "Search for a green
+/// creature card with mana value 3 or less." after Green Sun's Zenith is cast for 3
+/// (`Qrd11-wXZrk 20:44.5`); the card's own text keeps the letter.
+#[test]
+fn a_prompt_names_x_as_its_announced_value() {
+    use crate::prelude::Colors;
+    use crate::render::{render_card_filter, render_card_filter_with_x};
+    static ALL: [Filter; 3] = [
+        Filter::Types(Types::CREATURE),
+        Filter::Colors(Colors::GREEN),
+        Filter::ManaValueAtMostX,
+    ];
+    let filter = Filter::All(&ALL);
+    let words = crate::Words::NONE;
+    assert_eq!(
+        render_card_filter(filter, &words),
+        "a green creature card with mana value X or less"
+    );
+    assert_eq!(
+        render_card_filter_with_x(filter, &words, Some(3)),
+        "a green creature card with mana value 3 or less"
+    );
+}
