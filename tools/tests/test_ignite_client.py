@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tomllib
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -713,16 +714,20 @@ def test_native_audio_manifests_are_inputs_to_the_native_build_checks() -> None:
 
 
 def test_cygnus_counts_client_frames_natively_as_a_sharer_of_the_wsl_profile() -> None:
-    family: dict[str, list[str]] = manifest()["family"]["client-frame-counts"]
+    family = cast(dict[str, list[str]], manifest()["family"]["client-frame-counts"])
     assert "linux" in family["platforms"] and "linux" in family["defer_platforms"]
-    machines: dict[str, dict[str, list[str]]] = tomllib.loads(
-        (paths.REPO / "ignite.toml").read_text()
-    )["machine"]
+    machines = cast(
+        dict[str, dict[str, list[str]]],
+        tomllib.loads((paths.REPO / "ignite.toml").read_text())["machine"],
+    )
     assert "client-frame-counts" in machines["cygnus"]["families"]
     assert "client-frame-counts" in machines["cygnus"]["tip_families"]
-    profiles: dict[str, dict[str, dict[str, dict[str, str]]]] = json.loads(
-        (paths.REPO / "data/client/frame-calibration.json").read_text()
-    )["instructions"]
+    profiles = cast(
+        dict[str, dict[str, dict[str, dict[str, str]]]],
+        json.loads((paths.REPO / "data/client/frame-calibration.json").read_text())[
+            "instructions"
+        ],
+    )
     assert set(profiles["m-1d943bdd"]["sharers"]["m-7502c9a2"]) == {
         "libc6",
         "valgrind",
