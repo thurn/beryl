@@ -99,6 +99,8 @@ def test_a_file_list_longer_than_a_pipe_holds_is_sent(
 
     monkeypatch.setattr(subprocess, "Popen", popen)
     monkeypatch.setattr(source.system, "WINDOWS", False)
+    # A Linux host would run the script in a local shell instead of the fake `limactl`.
+    monkeypatch.setattr(source.bench.vm_host, "NATIVE", False)
     monkeypatch.setattr(source, "sources", lambda: names)
 
     result: list[subprocess.CompletedProcess[str] | None] = []

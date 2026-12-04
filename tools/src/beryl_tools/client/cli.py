@@ -533,7 +533,10 @@ OWN_COMMANDS: tuple[Command, ...] = (
     Command(
         "levels",
         "reports upward imports and Magic words in toolkit crates",
-        (("just client levels", "list each violation with its file and line"),),
+        (
+            ("just client levels", "list each violation with its file and line"),
+            ("just client levels --help", "show this command's usage"),
+        ),
         lambda args: purity.levels_step(),
     ),
     Command(

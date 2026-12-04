@@ -1,10 +1,16 @@
 """`beryl3d-bench`, The client's count machine."""
 
+import pytest
+
 from beryl_tools import bench, system
 from beryl_tools.client import vm
 
 
-def test_commands_go_to_the_named_machine_and_the_engine_keeps_its_own() -> None:
+def test_commands_go_to_the_named_machine_and_the_engine_keeps_its_own(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A Linux host runs commands in a local shell, so this asserts the machine's command line.
+    monkeypatch.setattr(bench.vm_host, "NATIVE", False)
     assert vm.NAME in bench.vm_command("true", vm.NAME)
     assert bench.VM in bench.vm_command("true")
     assert vm.NAME not in bench.vm_command("true")
@@ -23,7 +29,10 @@ def test_the_machine_s_packages_change_only_when_provisioning_installs_them() ->
     assert "systemctl disable --now unattended-upgrades" in vm.provision_script("1.0.0")
 
 
-def test_provisioning_runs_from_the_machine_s_root() -> None:
+def test_provisioning_runs_from_the_machine_s_root(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(bench.vm_host, "NATIVE", False)
     # The sweep's worktree is outside the main checkout, the only directory the machine
     # mounts, so a command run from the checkout's own path fails to start there.
     command = bench.vm_command("true", vm.NAME, "/")
