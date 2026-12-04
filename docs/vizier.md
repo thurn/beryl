@@ -211,9 +211,9 @@ proposal. Comments on the scheduled ticket are not read.
   the scheduled ticket's body. It stands until he removes it, and it outranks
   the vizier's judgement. Orders live in the body rather than on the page so
   that a round rewriting its page never races the operator writing an order.
-- The `/vizier` session acts on an order at once, inside the vizier's
-  authority, instead of leaving it for a round up to two hours later. It marks
-  each such action `Operator via /vizier:`, and rounds never reverse one.
+- The `/vizier` session acts on an order at once, inside the vizier's authority,
+  instead of leaving it for a round up to two hours later. It marks each such
+  action `Operator via /vizier:`, and rounds never reverse one.
 - The session answers questions itself from the same accounts a round reads.
 - The vizier keeps at most one **proposal** open: a ticket labelled
   `needs:person` and `proposal` that describes one larger restructuring, with
@@ -227,8 +227,8 @@ proposal. Comments on the scheduled ticket are not read.
 Nothing else is sent to the operator.
 
 The dashboard's Vizier page (`/vizier`, linked from every page's navigation)
-shows all of this in one place. At the top it shows the standing orders and the open
-proposal. Below that it shows whether a round is running and when the next
+shows all of this in one place. At the top it shows the standing orders and the
+open proposal. Below that it shows whether a round is running and when the next
 is due, one row per round with its model, length, cost and close note, every
 ticket a round filed, re-weighted or closed with what that ticket became, and
 the page itself. A round's actions are the changelog entries its session wrote
