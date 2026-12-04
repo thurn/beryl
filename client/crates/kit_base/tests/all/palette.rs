@@ -88,8 +88,8 @@ fn colourblind_pairs_stay_distinguishable() {
         ("table corner", [0x1b, 0x18, 0x18, 0xff]),
         ("card border", badge::PLAQUE_BORDER),
     ];
-    // The colours that mean a state. A can-attack creature and a playable card share
-    // `mark_eligible`; a chosen attacker is `mark_selected`.
+    // The colours that mean a state. What may attack and what may be played share
+    // `mark_eligible`; what was chosen to attack is `mark_selected`.
     let states: [(&str, [u8; 4]); 6] = [
         ("own arrow", p.friendly_target),
         ("opposing arrow", p.hostile_target),
