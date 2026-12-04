@@ -8,6 +8,7 @@ use beryl_protocol::protocol::{CardType, Combat, ObjectId, Side, ZoneName};
 use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use game_probe::story::{Body, Story};
 use glam::{Affine3A, Vec3};
+use kit_base::palette::Palette;
 use kit_base::tokens::{badge, color};
 use kit_frame::frame::{
     Band, Draw, ElementId, Endpoint, Frame, Material, Role, ShapeAnchor, Sprite, Vfx, sprites,
@@ -550,7 +551,7 @@ fn opposing_combat_marks_leave_room_for_the_block_connector() {
     let blocked = page.frame();
     let wedge = marks(blocked, sprites::WEDGE)[0].1;
     let crescent = marks(blocked, sprites::CRESCENT)[0].1;
-    assert_eq!(wedge.tint, color::BLOCK_LINE);
+    assert_eq!(wedge.tint, Palette::DEFAULT.block_line);
     line(blocked, "block", [294, 20]);
 
     let y = |draw: &Draw, local: Vec3| {

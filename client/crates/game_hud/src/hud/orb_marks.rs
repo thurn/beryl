@@ -34,7 +34,7 @@ pub fn write(
     let line = [0.5, 0.5];
     let outer =
         (Vec2::splat(0.5) + Vec2::splat(orb::MARK_GLOW_REACH) / (2.0 * orb::MARK_HALF)).to_array();
-    for (index, side, mark, tint) in marks::player_faces(lit, now) {
+    for (index, side, mark, tint) in marks::player_faces(lit, now, builder.palette()) {
         let face = table.life_centre(side) + Vec2::Y * orb::face_offset(side) * units;
         let bounds = AnchorBox {
             centre: face,

@@ -68,7 +68,9 @@ fn vs_vfx(v: VfxVertexIn) -> VfxOut {
     out.mesh_uv = v.uv;
     out.tint = v.tint;
     out.kind = kind;
-    out.style = v.rect.w & 255u;
+    // The style byte, and for a line the palette bit above it (`LINE_COLOURBLIND`). No other
+    // effect sets a bit above its style byte.
+    out.style = v.rect.w & 511u;
     out.params = v.params;
     return out;
 }

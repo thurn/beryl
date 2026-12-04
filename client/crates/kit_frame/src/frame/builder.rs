@@ -5,9 +5,10 @@ use glam::{Mat4, Vec2};
 use kit_base::atlas::Tier;
 use kit_base::geometry::Rect;
 use kit_base::paint::Shadow;
+use kit_base::palette::Palette;
 
 use super::{
-    BANDS, Band, CLIPS, Draw, ElementId, ElementLook, Frame, Load, Material, Missing,
+    BANDS, Band, CLIPS, Colours, Draw, ElementId, ElementLook, Frame, Load, Material, Missing,
     MotionPreference, NameRef, PARTICLES, Paints, RINGS, Resolved, Ring, Sound, StateBits,
     TEXT_RECORDS, TextLine, Undrawn, Work, index, order,
 };
@@ -77,6 +78,19 @@ impl<'a> FrameBuilder<'a> {
     #[must_use]
     pub fn reduced_motion(&self) -> bool {
         self.frame.motion == MotionPreference::Reduced
+    }
+
+    /// Whether the player turned on Colourblind indicators, which also adds a second cue in
+    /// shape to some states.
+    #[must_use]
+    pub fn colourblind(&self) -> bool {
+        self.frame.colours == Colours::Colourblind
+    }
+
+    /// The colours that tell states apart, by the Colourblind indicators setting.
+    #[must_use]
+    pub fn palette(&self) -> &'static Palette {
+        Palette::of(self.colourblind())
     }
 
     /// Adds `element` named `name`, and returns its index. The builder sets `element.name`.

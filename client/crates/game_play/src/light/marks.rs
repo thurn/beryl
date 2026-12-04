@@ -25,8 +25,8 @@ use crate::play::{LightTarget, Scene};
 use game_table::table::Look;
 use game_table::table::labels::TAPPED;
 use kit_base::data::light::Light;
+use kit_base::palette::Palette;
 use kit_base::pose::{Curve, Pose};
-use kit_base::tokens::color;
 use kit_frame::frame::text::faded;
 use kit_frame::frame::vfx::{HighlightStyle, HighlightTint, shadow_opacity};
 use kit_frame::frame::{
@@ -91,16 +91,16 @@ pub fn band(light: &Light, on: Subject, pose: &Pose) -> Band {
     }
 }
 
-/// The color of the outline or symbol. Blocked cards have no outline.
-fn tint(mark: Mark) -> [u8; 4] {
+/// The color of the outline or symbol in `palette`. Blocked cards have no outline.
+const fn tint(mark: Mark, palette: &Palette) -> [u8; 4] {
     match mark {
-        Mark::Eligible => color::MARK_ELIGIBLE,
-        Mark::Selected => color::MARK_SELECTED,
+        Mark::Eligible => palette.mark_eligible,
+        Mark::Selected => palette.mark_selected,
         Mark::Blocked => [0; 4],
-        Mark::Suggested => color::MARK_SUGGESTED,
-        Mark::Paying => color::MARK_PAYING,
-        Mark::FriendlyTarget => color::MARK_FRIENDLY_TARGET,
-        Mark::HostileTarget => color::MARK_HOSTILE_TARGET,
+        Mark::Suggested => palette.mark_suggested,
+        Mark::Paying => palette.mark_paying,
+        Mark::FriendlyTarget => palette.mark_friendly_target,
+        Mark::HostileTarget => palette.mark_hostile_target,
     }
 }
 
@@ -111,12 +111,13 @@ const fn orb_face_mark(mark: Mark) -> bool {
     )
 }
 
-/// Life-orb marks in paint order, with the same time and tone as card marks.
-/// The HUD draws them above the orb's art and beneath its number.
-pub fn player_faces(
-    lit: &Lit,
+/// Life-orb marks in paint order, with the same time and tone as card marks, in the colours of
+/// `palette`. The HUD draws them above the orb's art and beneath its number.
+pub fn player_faces<'a>(
+    lit: &'a Lit,
     now: u64,
-) -> impl Iterator<Item = (usize, Side, Mark, [u8; 4])> + '_ {
+    palette: &'static Palette,
+) -> impl Iterator<Item = (usize, Side, Mark, [u8; 4])> + 'a {
     lit.open()
         .iter()
         .enumerate()
@@ -130,7 +131,7 @@ pub fn player_faces(
             };
             let opacity = shown(open, now);
             (orb_face_mark(mark) && opacity > 0.0)
-                .then(|| (index, player, mark, faded(tint(mark), opacity)))
+                .then(|| (index, player, mark, faded(tint(mark, palette), opacity)))
         })
 }
 
@@ -186,7 +187,7 @@ pub fn write(
         };
         let reach = target.reach;
         let pose = reach.pose;
-        let tint = faded(tint(mark), shown);
+        let tint = faded(tint(mark, builder.palette()), shown);
         let band = target.band.records(band(light, on, &pose));
         let position = lifted_position(&pose, band, light, scene.table().camera().data.card.layer);
         let camera = scene.table().camera();
@@ -281,6 +282,7 @@ fn write_hover(
         return;
     };
     let shown = shown(eligible, now);
+    let hover = builder.palette().mark_hover;
     let Some(target) = scene.light_target(on, builder) else {
         return;
     };
@@ -311,7 +313,7 @@ fn write_hover(
             now,
             age_ns: now.saturating_sub(since),
             base_size: size,
-            tint: faded(color::MARK_HOVER, shown),
+            tint: faded(hover, shown),
             reduced_motion: false,
         },
         |quad: Vec2| pose.frame((quad * scale).extend(1.0), position),

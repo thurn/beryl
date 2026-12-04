@@ -74,11 +74,11 @@
     },
     "vfx_line_ribbon": {
       "samples": 0,
-      "expressions": 525
+      "expressions": 546
     },
     "vfx_line_head": {
       "samples": 0,
-      "expressions": 540
+      "expressions": 561
     },
     "vfx_probe": {
       "samples": 0,

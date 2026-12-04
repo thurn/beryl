@@ -28,6 +28,11 @@ pub enum LineStyle {
     Source = 5,
 }
 
+/// The bit of `Draw::uv[3]`, above a line's `LineStyle` byte, that has the line shader draw a
+/// target arrow in the colourblind palette's blue or orange (`Palette::COLOURBLIND`) instead of
+/// green or red. Must match `LINE_COLOURBLIND` in `line_fx.wgsl`.
+pub const LINE_COLOURBLIND: u16 = 1 << 8;
+
 /// `[side, bottom, top]` quad padding around a chevron (`Vfx::Chevron`, `Vfx::ChevronBlocked`).
 pub const CHEVRON_PAD: [f32; 3] = [0.20, 0.05, 0.24];
 /// `[side, bottom, top]` quad padding around a blocker's crescent shield (`Vfx::ShieldDome`).

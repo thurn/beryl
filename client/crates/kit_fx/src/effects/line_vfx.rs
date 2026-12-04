@@ -55,7 +55,8 @@ fn taper(style: LineStyle, s: f32) -> f32 {
 }
 
 /// Writes an Enhanced-tier procedural line ribbon (`RIBBON` tapered, mitred `Vfx::LineRibbon`
-/// segments) plus one faceted glowing spearhead (`Vfx::LineHead`) at the tip.
+/// segments) plus one faceted glowing spearhead (`Vfx::LineHead`) at the tip, in the palette
+/// the builder's Colourblind indicators setting picks (`vfx::LINE_COLOURBLIND`).
 pub fn write(camera: &Camera, line: &LineDraw, builder: &mut FrameBuilder<'_>) {
     if line.opacity <= 0.0 {
         return;
@@ -76,6 +77,11 @@ pub fn write(camera: &Camera, line: &LineDraw, builder: &mut FrameBuilder<'_>) {
     let tip_dir = seat_head(&mut cuts, whole, head_len);
     let ribbon_sections = sections(cuts.map(|(at, _, mult)| (at, half_scale * mult)));
     let len_ratio = (whole / half_scale.max(1.0)).max(1.0);
+    let palette = if builder.colourblind() {
+        vfx::LINE_COLOURBLIND
+    } else {
+        0
+    };
 
     for index in 0..RIBBON {
         let from = ribbon_sections[index];
@@ -96,17 +102,16 @@ pub fn write(camera: &Camera, line: &LineDraw, builder: &mut FrameBuilder<'_>) {
         let centre = from.at.lerp(to.at, 0.5);
         let v_start = cuts[index].1 / whole;
         let v_end = cuts[index + 1].1 / whole;
-        builder.draw(
-            line.band,
-            Draw::vfx_line_ribbon(
-                camera.screen_transform(centre, Vec2::new(long, 2.0 * half), way),
-                line.opacity,
-                line.style,
-                [start / half, end / half],
-                [slant(way, from.tangent), slant(way, to.tangent)],
-                [line.time_s, v_start, v_end, len_ratio],
-            ),
+        let mut draw = Draw::vfx_line_ribbon(
+            camera.screen_transform(centre, Vec2::new(long, 2.0 * half), way),
+            line.opacity,
+            line.style,
+            [start / half, end / half],
+            [slant(way, from.tangent), slant(way, to.tangent)],
+            [line.time_s, v_start, v_end, len_ratio],
         );
+        draw.uv[3] |= palette;
+        builder.draw(line.band, draw);
     }
 
     if let Some(tip_dir) = tip_dir {
@@ -121,15 +126,14 @@ pub fn write(camera: &Camera, line: &LineDraw, builder: &mut FrameBuilder<'_>) {
             reason = "small hashed seed value fits f32 precision"
         )]
         let seed = ((line.seed_id.wrapping_mul(2_654_435_761)) >> 16) as f32 / 65_536.0;
-        builder.draw(
-            line.band,
-            Draw::vfx_line_head(
-                camera.screen_transform(head_centre, quad_size, tip_dir),
-                line.opacity,
-                line.style,
-                [line.time_s, 1.0, seed, vfx::LINE_HEAD_ASPECT],
-            ),
+        let mut draw = Draw::vfx_line_head(
+            camera.screen_transform(head_centre, quad_size, tip_dir),
+            line.opacity,
+            line.style,
+            [line.time_s, 1.0, seed, vfx::LINE_HEAD_ASPECT],
         );
+        draw.uv[3] |= palette;
+        builder.draw(line.band, draw);
     }
 }
 

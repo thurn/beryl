@@ -358,6 +358,13 @@ enum MotionPreference {
     Reduced,
 }
 
+/// Which palette the state colours come from: the player's Colourblind indicators setting.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Colours {
+    Default,
+    Colourblind,
+}
+
 /// What the client core hands the renderer and the checks for one moment.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Frame {
@@ -394,6 +401,9 @@ pub struct Frame {
     pub ambient_motion: bool,
     /// The host's motion preference, kept as the frame is reused.
     motion: MotionPreference,
+    /// Whether the player turned on Colourblind indicators, kept as the frame is reused. It
+    /// picks the palette that state colours are drawn from (`FrameBuilder::palette`).
+    colours: Colours,
     /// The camera's view and projection: from the table's space to the renderer's clip space,
     /// with depth from 0 at the near plane to 1 at the far one. It serves every record,
     /// because a flat-layer record is placed on a plane just in front of the camera.
@@ -493,6 +503,7 @@ impl Frame {
             tier: Tier::Baseline,
             ambient_motion: false,
             motion: MotionPreference::Full,
+            colours: Colours::Default,
             view_projection: Mat4::IDENTITY,
             inset: None,
             card: Vec2::ONE,
@@ -525,6 +536,15 @@ impl Frame {
             MotionPreference::Reduced
         } else {
             MotionPreference::Full
+        };
+    }
+
+    /// Supplies the player's Colourblind indicators setting to frame builders.
+    pub fn set_colourblind(&mut self, enabled: bool) {
+        self.colours = if enabled {
+            Colours::Colourblind
+        } else {
+            Colours::Default
         };
     }
 

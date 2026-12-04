@@ -55,28 +55,11 @@ pub mod ratio {
 /// Colors as RGBA, not premultiplied: each token of kind `color`, named for it in upper case
 /// (`--surface-raised` is `SURFACE_RAISED`), then the flat layer's own (`PANEL`, `BUTTON`), then
 /// the effects' colors, which the web interface writes in `ui/src/stage/effects.css` rather than
-/// as tokens.
+/// as tokens. The colours that tell a state, such as a target arrow's or a picked card's, are
+/// not here but in [`crate::palette::Palette`], so that a setting can swap them.
 #[allow(clippy::doc_markdown)]
 pub mod color {
     include!(concat!(env!("OUT_DIR"), "/tokens/color.rs"));
-
-    /// The light of an arrow or line, by what it says: green at a friendly target and red at a
-    /// hostile target (UI Conventions, exception 4), electric cyan while aiming, rose-crimson for
-    /// a confirmed attack line, solar gold for a block line, and pale teal-silver for an ability's
-    /// source line (matching Arena).
-    pub const AIM_LINE: [u8; 4] = [20, 194, 255, 255];
-    pub const FRIENDLY_TARGET: [u8; 4] = [20, 235, 128, 255];
-    pub const HOSTILE_TARGET: [u8; 4] = [255, 43, 26, 255];
-    pub const ATTACK_LINE: [u8; 4] = [235, 58, 78, 255];
-    pub const BLOCK_LINE: [u8; 4] = [255, 168, 26, 255];
-    pub const SOURCE_LINE: [u8; 4] = [136, 208, 192, 255];
-    /// The hot core of each of those, which lights the middle of its ribbon.
-    pub const AIM_LINE_CORE: [u8; 4] = [220, 252, 255, 255];
-    pub const FRIENDLY_TARGET_CORE: [u8; 4] = [219, 255, 230, 255];
-    pub const HOSTILE_TARGET_CORE: [u8; 4] = [255, 219, 179, 255];
-    pub const ATTACK_LINE_CORE: [u8; 4] = [255, 224, 230, 255];
-    pub const BLOCK_LINE_CORE: [u8; 4] = [255, 247, 204, 255];
-    pub const SOURCE_LINE_CORE: [u8; 4] = [224, 248, 242, 255];
 
     /// The tint of a white streak: `white` in `TONES` (`ui/src/stage/light.ts`).
     pub const STREAK_WHITE: [u8; 4] = [255, 230, 158, 255];
@@ -93,26 +76,6 @@ pub mod color {
     pub const STREAK_COLORLESS: [u8; 4] = [219, 184, 117, 255];
     /// The tint of a damage streak: `ember` in `TONES`, which `TONE` names for damage.
     pub const DAMAGE: [u8; 4] = [255, 38, 10, 255];
-
-    /// The outline of what may be picked: the `--tone` of `.stage-mark-eligible` in
-    /// `ui/src/stage/stage.css`.
-    pub const MARK_ELIGIBLE: [u8; 4] = [51, 220, 254, 255];
-    /// The hover highlight's cyan-blue, the eligible cyan shifted toward blue.
-    pub const MARK_HOVER: [u8; 4] = [90, 175, 255, 255];
-    /// The outline of what has been picked: the `--tone` of `.stage-mark-selected`.
-    pub const MARK_SELECTED: [u8; 4] = [255, 205, 96, 255];
-    /// The ring round what the offered default would use: the border of `.stage-mark-suggested`,
-    /// the `--ember` token.
-    pub const MARK_SUGGESTED: [u8; 4] = EMBER;
-    /// The tap symbol on a permanent picked to pay a cost: the `color` of
-    /// `.stage-mark-paying::after`.
-    pub const MARK_PAYING: [u8; 4] = [243, 234, 215, 255];
-    /// The outline of a target its chooser controls: the `--tone` of
-    /// `.stage-mark-friendly-target`.
-    pub const MARK_FRIENDLY_TARGET: [u8; 4] = [116, 240, 136, 255];
-    /// The outline of a target its chooser does not control: the `--tone` of
-    /// `.stage-mark-hostile-target`.
-    pub const MARK_HOSTILE_TARGET: [u8; 4] = [255, 92, 74, 255];
 
     /// The wedge an attacker wears: the glow of `ember` in `TONES`, the tone `fighterLight`
     /// (`ui/src/stage/light.ts`) gives it.

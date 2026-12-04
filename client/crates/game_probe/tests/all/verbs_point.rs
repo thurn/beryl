@@ -12,10 +12,10 @@ use game_play::play::Show;
 use game_probe::agent::steps::{no_jumps, rest_equals_placement, step_times};
 use glam::{Vec2, Vec3};
 use kit_base::data::profiles::SizeClass;
-use kit_base::tokens::color;
+use kit_base::palette::Palette;
 use kit_frame::frame::{
     Band, Draw, ElementId, Endpoint, Frame, FrameBuilder, LineStyle, Material, Role, ShapeAnchor,
-    Vfx,
+    Vfx, vfx,
 };
 use kit_probe::agent::checks::{KeptArrow, keep_arrows, lines_hold, relations_hold};
 use kit_probe::agent::{Context, TreeOptions};
@@ -438,7 +438,7 @@ fn a_target_ribbon_has_screen_sized_glow_and_one_tapered_tip() {
             .iter()
             .filter(|draw| {
                 draw.material == Material::Glow as u8
-                    && draw.tint[..3] == color::FRIENDLY_TARGET[..3]
+                    && draw.tint[..3] == Palette::DEFAULT.friendly_target[..3]
                     && draw.tint[3] > 0
             })
             .collect();
@@ -601,4 +601,61 @@ fn graveyard_target_arrow_spearhead_points_along_last_ribbon_segment() {
         alignment > 0.99,
         "spearhead direction {head_dir} must align with last ribbon segment {ribbon_dir} (dot = {alignment:.4})"
     );
+}
+
+/// With Colourblind indicators on, an arrow at a hostile target is drawn in the colourblind
+/// palette's orange in Baseline, and its Enhanced ribbon and head carry the palette bit that has
+/// the line shader do the same. With the setting off it keeps the default red.
+#[test]
+fn colourblind_setting_recolours_a_hostile_target_arrow() {
+    let (mut played, start, cards) = Played::new();
+    let act = point(
+        Span::Begin,
+        Arrow::HostileTarget,
+        card(cards.angel),
+        card(cards.island),
+    );
+    played.play(
+        pointed(&start, vec![(act, point_timing("target arrow"))]),
+        |_, _| {},
+    );
+    let glows = |frame: &Frame, tone: [u8; 4]| {
+        frame
+            .draws
+            .iter()
+            .filter(|draw| {
+                draw.material == Material::Glow as u8
+                    && draw.tint[..3] == tone[..3]
+                    && draw.tint[3] > 0
+            })
+            .count()
+    };
+    let default = played.last_frame();
+    assert_eq!(glows(&default, Palette::DEFAULT.hostile_target), RIBBON);
+    assert_eq!(glows(&default, Palette::COLOURBLIND.hostile_target), 0);
+
+    played.drawn.set_colourblind(true);
+    let colourblind = played.last_frame();
+    assert_eq!(glows(&colourblind, Palette::DEFAULT.hostile_target), 0);
+    assert_eq!(
+        glows(&colourblind, Palette::COLOURBLIND.hostile_target),
+        RIBBON
+    );
+
+    let mut enhanced_buf = empty_frame();
+    enhanced_buf.set_colourblind(true);
+    let mut builder = FrameBuilder::new(
+        &mut enhanced_buf,
+        Tier::Enhanced,
+        crate::test_data::data().card.size(),
+    );
+    played.show.frame(played.now, &mut builder);
+    let enhanced = builder.finish();
+    let style = u16::from(LineStyle::HostileTarget as u8) | vfx::LINE_COLOURBLIND;
+    let lines = enhanced
+        .draws
+        .iter()
+        .filter(|draw| draw.material == Material::Vfx as u8 && draw.uv[3] == style)
+        .count();
+    assert_eq!(lines, RIBBON + 1, "every ribbon segment and the head");
 }

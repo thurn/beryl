@@ -12,6 +12,9 @@ const LINE_STYLE_HOSTILE: u32 = 2u;
 const LINE_STYLE_ATTACK: u32 = 3u;
 const LINE_STYLE_BLOCK: u32 = 4u;
 const LINE_STYLE_SOURCE: u32 = 5u;
+// The bit above the style byte that picks the colourblind palette. Must match
+// `kit_frame::frame::vfx::LINE_COLOURBLIND`.
+const LINE_COLOURBLIND: u32 = 256u;
 
 // Must match `kit_frame::frame::vfx::LINE_HEAD_PAD`.
 const LINE_HEAD_PAD_X: f32 = 0.55;
@@ -26,7 +29,33 @@ struct LinePalette {
     speed: f32,
 };
 
-fn line_palette(style: u32) -> LinePalette {
+// The tones of a line whose style word is `bits`: its `LineStyle` in the low byte and
+// `LINE_COLOURBLIND` above it. With Colourblind indicators on, a friendly target arrow is blue
+// and a hostile one orange, the hues of `Palette::COLOURBLIND`; every other line keeps its tones.
+fn line_palette(bits: u32) -> LinePalette {
+    let style = bits & 255u;
+    if ((bits & LINE_COLOURBLIND) != 0u) {
+        if (style == LINE_STYLE_FRIENDLY) {
+            return LinePalette(
+                vec3<f32>(0.02, 0.20, 0.80),
+                vec3<f32>(0.12, 0.46, 1.00),
+                vec3<f32>(0.86, 0.92, 1.00),
+                1.04,
+                0.42,
+                1.50,
+            );
+        }
+        if (style == LINE_STYLE_HOSTILE) {
+            return LinePalette(
+                vec3<f32>(0.88, 0.32, 0.00),
+                vec3<f32>(1.00, 0.52, 0.06),
+                vec3<f32>(1.00, 0.94, 0.84),
+                1.06,
+                0.46,
+                1.50,
+            );
+        }
+    }
     switch style {
         case LINE_STYLE_FRIENDLY: {
             return LinePalette(
@@ -106,16 +135,17 @@ fn line_bloom_gain(style: u32) -> f32 {
 fn shade_line_ribbon(
     mesh_uv: vec2<f32>,
     fade: f32,
-    style: u32,
+    bits: u32,
     params: vec4<f32>,
 ) -> vec4<f32> {
+    let style = bits & 255u;
     let time_s = params.x;
     let v = clamp(mix(params.y, params.z, mesh_uv.x), 0.0, 1.0);
     let u = mesh_uv.y;
     let d = abs(u - 0.5) * 2.0;
     let len_ratio = max(params.w, 1.0);
 
-    let pal = line_palette(style);
+    let pal = line_palette(bits);
     let is_beam = style == LINE_STYLE_ATTACK || style == LINE_STYLE_BLOCK;
     let is_source = style == LINE_STYLE_SOURCE;
 
@@ -205,12 +235,13 @@ fn shade_line_ribbon(
 fn shade_line_head(
     mesh_uv: vec2<f32>,
     fade: f32,
-    style: u32,
+    bits: u32,
     params: vec4<f32>,
 ) -> vec4<f32> {
+    let style = bits & 255u;
     let time_s = params.x;
     let aspect = max(params.w, 1.0);
-    let pal = line_palette(style);
+    let pal = line_palette(bits);
 
     // Map mesh_uv into normalized spearhead coordinates where the head spans [-1, 1] x [-1, 1].
     let hx = (mesh_uv.x - 0.5) * 2.0 * (1.0 + LINE_HEAD_PAD_X);

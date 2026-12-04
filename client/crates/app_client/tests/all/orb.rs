@@ -14,7 +14,8 @@ use game_table::profiles::Profile;
 use game_table::table::Window;
 use glam::{Vec2, Vec4};
 use kit_base::data::profiles::Profiles;
-use kit_base::tokens::{color, size};
+use kit_base::palette::Palette;
+use kit_base::tokens::size;
 use kit_frame::frame::{Band, ElementId, Frame, Material, Role, ShapeAnchor, StateBits};
 use kit_probe::agent::checks::ring_rect;
 use kit_ui::input::Input as DeviceInput;
@@ -193,7 +194,7 @@ fn eligible_players_have_face_marks_and_eligible_cards_keep_their_outlines() {
         let player_marks = frame.draws.iter().enumerate().filter(|(index, draw)| {
             frame.band(*index) == Some(Band::Layer)
                 && draw.material == Material::Icon as u8
-                && draw.tint[..3] == color::MARK_ELIGIBLE[..3]
+                && draw.tint[..3] == Palette::DEFAULT.mark_eligible[..3]
         });
         assert_eq!(player_marks.count(), 2 * sides.len());
 

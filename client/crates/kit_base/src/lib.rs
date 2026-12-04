@@ -5,6 +5,7 @@ pub mod data;
 pub mod geometry;
 pub mod ids;
 pub mod paint;
+pub mod palette;
 pub mod pose;
 pub mod tokens;
 pub mod typography;

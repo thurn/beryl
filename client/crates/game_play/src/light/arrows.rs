@@ -23,7 +23,7 @@ use crate::play::Scene;
 use crate::verbs::Interval;
 use kit_base::atlas::Tier;
 use kit_base::data::light::Light;
-use kit_base::tokens::color;
+use kit_base::palette::Palette;
 pub use kit_frame::frame::ARROW_IDS;
 use kit_frame::frame::{
     Band, Draw, ElementId, Endpoint, FrameBuilder, LineEnd, LineStyle, Place, Resolved, Role,
@@ -257,7 +257,8 @@ impl Drawn {
             );
             return;
         }
-        let (cut, wide, shine) = ribbon_style(light, self.arrow, aiming, opacity);
+        let (cut, wide, shine) =
+            ribbon_style((light, builder.palette()), self.arrow, aiming, opacity);
         let lengths = Lengths {
             wide: wide * k * scale,
             scale,
@@ -334,49 +335,55 @@ const fn line_style(arrow: Arrow, aiming: bool) -> LineStyle {
     }
 }
 
-/// The cut, reference width and light for a Baseline preview or confirmed arrow.
-fn ribbon_style(light: &Light, arrow: Arrow, aiming: bool, opacity: f32) -> (Cut, f32, Shine) {
+/// The cut, reference width and light for a Baseline preview or confirmed arrow, in the colours
+/// of `palette`.
+fn ribbon_style(
+    (light, palette): (&Light, &Palette),
+    arrow: Arrow,
+    aiming: bool,
+    opacity: f32,
+) -> (Cut, f32, Shine) {
     let (cut, wide, tone, core, gain) = match arrow {
         _ if aiming => (
             Cut::Arrow,
             light.wide.aim,
-            color::AIM_LINE,
-            color::AIM_LINE_CORE,
+            palette.aim_line,
+            palette.aim_line_core,
             light.glow.gains.aim,
         ),
         Arrow::FriendlyTarget => (
             Cut::Arrow,
             light.wide.target,
-            color::FRIENDLY_TARGET,
-            color::FRIENDLY_TARGET_CORE,
+            palette.friendly_target,
+            palette.friendly_target_core,
             light.glow.gains.target,
         ),
         Arrow::HostileTarget => (
             Cut::Arrow,
             light.wide.target,
-            color::HOSTILE_TARGET,
-            color::HOSTILE_TARGET_CORE,
+            palette.hostile_target,
+            palette.hostile_target_core,
             light.glow.gains.target,
         ),
         Arrow::Source => (
             Cut::Swell,
             light.wide.source,
-            color::SOURCE_LINE,
-            color::SOURCE_LINE_CORE,
+            palette.source_line,
+            palette.source_line_core,
             light.glow.gains.source,
         ),
         Arrow::Attack => (
             Cut::Beam,
             light.wide.attack,
-            color::ATTACK_LINE,
-            color::ATTACK_LINE_CORE,
+            palette.attack_line,
+            palette.attack_line_core,
             light.glow.gains.attack,
         ),
         Arrow::Block => (
             Cut::Beam,
             light.wide.block,
-            color::BLOCK_LINE,
-            color::BLOCK_LINE_CORE,
+            palette.block_line,
+            palette.block_line_core,
             light.glow.gains.block,
         ),
     };

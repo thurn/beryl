@@ -506,7 +506,8 @@ impl<'b, 'f> Marks<'b, 'f> {
             // Scale the halo as well as the wedge so it leaves room for the opposing crescent.
             let transform = self.past(edge, length * self.own.wedge.scale.y / 2.0, size, turn);
             let (glow, core) = if blocked {
-                (color::BLOCK_LINE, color::BLOCK_LINE_CORE)
+                let palette = self.builder.palette();
+                (palette.block_line, palette.block_line_core)
             } else {
                 (color::WEDGE, color::WEDGE_HOT)
             };

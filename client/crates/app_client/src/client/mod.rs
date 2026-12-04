@@ -213,6 +213,7 @@ impl Client {
             Input::Settings(settings) => {
                 let monitor_changed = self.settings.fps_monitor != settings.fps_monitor;
                 self.settings = settings;
+                self.apply_colourblind_setting();
                 if monitor_changed {
                     self.apply_frame_monitor_setting();
                 }
