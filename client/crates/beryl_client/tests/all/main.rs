@@ -12,6 +12,7 @@ mod drive;
 mod ffi;
 mod ffi_computer;
 mod fixture;
+mod folders;
 mod frame_log;
 mod freeze_install;
 mod journal;
