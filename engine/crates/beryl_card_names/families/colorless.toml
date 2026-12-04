@@ -12,9 +12,7 @@ cards = [
 # Colorless mana and spells: Eldrazi Temple, Ugin's Labyrinth, Ugin, Eye of the Storms, Glaring
 # Fleshraker, Kozilek's Command and The One Ring.
 [present-cost]
-# Measured 1.257 (100,237,143 against 79,746,921 instructions): the extra steps are in the mana
-# solver, which the family's restricted mana sources give more plans to search.
-ratio = 1.30
+ratio = 1.25
 swaps = [
     [1, "Eldrazi Temple", "Plains"],
     [1, "Ugin's Labyrinth", "Island"],
