@@ -318,6 +318,75 @@ put-into-play = 1.25
 artifact-engines = 1.25
 tempo-threats = 1.25
 
+
+# Multivac. Two runs at this revision measured 346,335,869 instructions. Its runtime matches
+# Jarvis's, but it has its own profile: Jarvis's bar was measured at an older revision, so the
+# two counts cannot be compared, and the package versions Jarvis ran are not recorded to
+# make Multivac a sharer.
+[profile.m-2c8c786b]
+revision = "19223aff08e9b84c24f71b9e78c03cdc09a1be2d"
+fixture = "wu-control-rollout-and-present-cost/v1"
+
+[profile.m-2c8c786b.runtime]
+backend = "lima"
+guest = "ubuntu 26.04"
+arch = "aarch64"
+valgrind = "valgrind-3.26.0"
+libc = "glibc 2.43"
+cc = "15.2.0"
+rustc = "rustc 1.98.1 (48a229cea 2026-09-01)"
+gungraun = "gungraun-runner 0.20.0"
+
+[profile.m-2c8c786b.limits]
+instructions = 346_335_869
+
+[profile.m-2c8c786b.limits.family]
+exile-casts = 1.25
+evoke = 1.25
+graveyard-picks = 1.25
+doubling = 1.25
+swarm = 1.25
+convoke = 1.25
+grants = 1.25
+blank = 1.25
+attachments = 1.25
+layers = 1.25
+replacement = 1.25
+costs = 1.25
+zones-and-text = 1.25
+copies = 1.25
+identity = 1.25
+two-faced = 1.25
+levels = 1.25
+face-down = 1.25
+outside = 1.25
+turn-structure = 1.25
+restart = 1.25
+cast-in-resolution = 1.25
+combat-assignment = 1.25
+lent-abilities = 1.25
+combat-requirements = 1.25
+mana-changes = 1.25
+priced-mana = 1.25
+hand-attack = 1.25
+mana-choices = 1.25
+reveals = 1.25
+modes = 1.25
+library-moves = 1.25
+surveil = 1.25
+player-states = 1.25
+amass = 1.25
+sagas-and-classes = 1.25
+equipment-and-vehicles = 1.25
+colorless = 1.30
+fast-mana = 1.25
+piles = 1.25
+opening-hand = 1.25
+player-designations = 1.25
+put-into-play = 1.25
+artifact-engines = 1.25
+tempo-threats = 1.25
+
 [family.evoke]
 ratio = 1.25
 
