@@ -368,7 +368,11 @@ fn a_table_refuses_an_emblem_static_the_layers_cannot_apply() {
             "Test Set Emblem",
             Unapplied::EmblemModification,
         ),
-        ("Test Rule Land", "Test Rule Emblem", Unapplied::EmblemAbility),
+        (
+            "Test Rule Land",
+            "Test Rule Emblem",
+            Unapplied::EmblemAbility,
+        ),
         (
             "Test Replacing Land",
             "Test Replacing Emblem",
