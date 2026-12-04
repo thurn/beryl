@@ -16,9 +16,9 @@ use beryl_engine::{
 
 use super::{
     CardType, CastDuration, Combat, CounterView, DecisionId, DesignationView, Facing, Keyword,
-    LevelBar, ObjectId, ObjectView, PlayerView, Players, PowerToughness, SHARED_PILE_SIDE,
-    SharedPiles, Side, StackItem, Status, StopsSetting, TurnView, decision_view, game_events,
-    halt_view, outcome_view, own_number, stack_item,
+    LevelBar, ObjectId, ObjectView, PlayerView, Players, SHARED_PILE_SIDE, SharedPiles, Side,
+    StackItem, Status, StopsSetting, TurnView, decision_view, game_events, halt_view, outcome_view,
+    own_number, stack_item,
 };
 
 pub(super) mod players;
@@ -506,10 +506,12 @@ fn object_view<L: Layout>(t: &GameTable, obs: Observation<'_, L>, slot: L::Slot)
             .map(|&(_, ty)| ty)
             .collect(),
         impending: on_battlefield && !creature && impending(obs, slot),
-        pt: derived.filter(|_| creature).map(|d| PowerToughness {
-            power: d.power,
-            toughness: d.toughness,
-        }),
+        pt: super::defined_pt::shown(
+            t,
+            obs,
+            slot,
+            derived.filter(|_| creature).map(|d| (d.power, d.toughness)),
+        ),
         keywords: derived.map_or_else(Vec::new, |d| {
             Keyword::ALL
                 .iter()

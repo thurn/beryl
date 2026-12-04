@@ -278,6 +278,14 @@ prompt-exile-other-cost =
            *[other] Exile { prompt-number-word } other cards.
         }
 
+# Composed: a graveyard cost that asks for card types among the cards exiled, as Nethergoyf's
+# escape does; no recording shows it, and Uro's escape (`krskVfn2v5Q 40:37`) is the nearest.
+# `.title` is the prompt's heading, `.progress` the types the cards picked have so far over the
+# types the cost asks for, written as the inspector's "Delirium 3/4" is.
+prompt-exile-card-types =
+    .title = Choose Cards
+    .progress = Card types { $have }/{ $need }
+
 # Arena: SN9QFe2kM4Y 29:52.0, yvNZVakbnrQ 22:50.5 ("Order Cards" over "Drag cards to order them
 # on the bottom of your library."); XQi0k3X_Zu0 5:48.0, AhTcvQ-lQQQ 1:12.5 (`.top`).
 prompt-arrange =

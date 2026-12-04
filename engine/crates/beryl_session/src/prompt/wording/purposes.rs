@@ -189,7 +189,10 @@ impl Holes<'_> {
                 auto: Msg::prompt_auto_pay(),
                 ..Said::default()
             },
-            Purpose::Delve => Said::picks(Msg::prompt_delve_title()),
+            Purpose::Delve => Said {
+                subtitle: Msg::prompt_delve_subtitle(),
+                ..Said::picks(Msg::prompt_delve_title())
+            },
             Purpose::Attack => Said {
                 title: match part {
                     Part::Aim => Msg::prompt_attack_aim(),

@@ -208,10 +208,11 @@ prompt-convoke =
 prompt-improvise =
     .title = Tap artifacts to Improvise
 
-# Arena: 5UHzpVvUkfI 47:31.0 ("Delve", over "Each card you exile from your graveyard pays for
-# {1}", with "Submit 0"): the title alone, as the prompt bar shows one line.
+# Arena: 5UHzpVvUkfI 47:31.0, y1U1ASq94mY 17:45.0 ("Delve", over "Each card you exile from your
+# graveyard pays for {1}", with "Submit 0" and "Cancel").
 prompt-delve =
     .title = Delve
+    .subtitle = Each card you exile from your graveyard pays for { "{1}" }
 
 # Arena: 0VsYGs88NXA 27:29.0, 3sEoP_s4DQE 23:41.5 ("Choose attackers.", with "No Attacks" and "All
 # Attack"); 0VsYGs88NXA 27:29.5, 37:14.0, IEXcjBn3BXk 38:13.0 ("1 Attacker", "2 Attackers").

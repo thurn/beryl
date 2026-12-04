@@ -439,7 +439,9 @@ pub struct ObjectView {
     /// counting down as a noncreature.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub impending: bool,
-    /// On the battlefield, for creatures: power and toughness after continuous effects.
+    /// On the battlefield, for creatures: power and toughness after continuous effects. In a
+    /// graveyard, on the stack or in exile, for a visible creature card whose face prints `*`
+    /// for them: what its characteristic-defining ability makes them.
     pub pt: Option<PowerToughness>,
     /// On the battlefield: the keyword abilities it has after continuous effects, printed and
     /// gained alike ([CR 613.1f](https://yawgatog.com/resources/magic-rules/#R6131f): "Layer

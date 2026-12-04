@@ -8,8 +8,9 @@
 
 use std::collections::VecDeque;
 
-use beryl_engine::card::{Place, Purpose};
+use beryl_engine::card::{Measure, Place, Purpose};
 use beryl_engine::{Layout, SlotId as _};
+use beryl_messages::Msg;
 
 use super::{Objects, Opens, Tabs, card};
 use crate::prompt::held::{Table, offered};
@@ -51,7 +52,10 @@ impl Objects {
         let offered = offered(decision);
         let about = |&slot: &ObjectId| prompt.about.contains(&slot);
         let in_graveyard = lies.zone == ZoneName::Graveyard;
-        let exile_cost = matches!(purpose, Purpose::ExileCost | Purpose::ExileOtherCost);
+        let exile_cost = matches!(
+            purpose,
+            Purpose::ExileCost | Purpose::ExileOtherCost | Purpose::Delve
+        );
         let (opens, takes) = match prompt.part {
             // A yes picks among the cards the question is about.
             PartName::Whether => (
@@ -76,8 +80,11 @@ impl Objects {
         };
         let ends = (decision.candidates.iter()).any(|c| c.option == Candidate::Done);
         let all = u16::try_from(takes.len()).unwrap_or(u16::MAX);
+        // A cost that asks for card types among the cards takes any number of them.
+        let types_need = types_asked(table).filter(|_| exile_cost && in_graveyard);
         let most = match opens {
             Opens::Instead(_) => table.record.most.min(all),
+            _ if types_need.is_some() => all,
             _ => table.record.most.max(1).min(all),
         };
         let searched = searches(table, purpose, lies, &offered);
@@ -113,26 +120,21 @@ impl Objects {
         let lone = matches!(purpose, Purpose::Look | Purpose::Search)
             && takes.len() == 1
             && !optional_hand_exile;
-        let pile =
-            (opens == Opens::Picks && exile_cost && in_graveyard).then(|| Pile::of(table, &cards));
-        let type_picks = if purpose == Purpose::TakeByType {
-            takes
-                .iter()
-                .filter_map(|&slot| {
-                    let object = L::Slot::from_num(slot.0)?;
-                    Some((slot, table.shown.types(table.t, object)))
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
+        let pile = (opens == Opens::Picks && exile_cost && in_graveyard && types_need.is_none())
+            .then(|| Pile::of(table, &cards));
+        let type_picks = type_picks(table, purpose, types_need, &takes);
         Some(Objects {
             purpose,
-            title: prompt.title.clone(),
+            title: if types_need.is_some() {
+                Msg::prompt_exile_card_types_title()
+            } else {
+                prompt.title.clone()
+            },
             eligible: takes.iter().copied().map(card).collect(),
             tray,
             tabs,
             type_picks,
+            types_need,
             least: if ends || opens == Opens::Whether {
                 0
             } else {
@@ -154,6 +156,36 @@ impl Objects {
                 .then(|| prompt.words.cancel.clone()),
             may_target: false,
         })
+    }
+}
+
+/// The card types of each card a pick may take, for a choice that takes one card of each type
+/// or a cost that asks for card types among them; none for any other.
+fn type_picks<L: Layout>(
+    table: &Table<'_, L>,
+    purpose: Purpose,
+    types_need: Option<u8>,
+    takes: &[ObjectId],
+) -> Vec<(ObjectId, beryl_engine::card::Types)> {
+    if purpose != Purpose::TakeByType && types_need.is_none() {
+        return Vec::new();
+    }
+    takes
+        .iter()
+        .filter_map(|&slot| {
+            let object = L::Slot::from_num(slot.0)?;
+            Some((slot, table.shown.types(table.t, object)))
+        })
+        .collect()
+}
+
+/// The number of card types a cost being paid asks for among the cards it exiles, if it asks
+/// for any ([`Measure::CardTypes`]).
+fn types_asked<L: Layout>(table: &Table<'_, L>) -> Option<u8> {
+    let (_, chosen, _) = beryl_engine::chosen_cost_being_paid(table.shown, table.t)?;
+    match chosen.measure {
+        Measure::CardTypes(n) => Some(n),
+        _ => None,
     }
 }
 

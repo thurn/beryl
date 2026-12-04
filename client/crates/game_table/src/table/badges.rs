@@ -321,6 +321,37 @@ pub(super) struct On {
 }
 
 impl Badges {
+    /// Draws the plaque of `object`, its power and toughness or its loyalty, at the foot of a
+    /// card's right edge, if it has one.
+    fn write_plaque(
+        &self,
+        (object, face): (&ObjectView, Option<&ListedFace>),
+        corner: Vec2,
+        (card, on): (Affine3A, &On),
+        left: &mut usize,
+        builder: &mut FrameBuilder,
+    ) {
+        let Some((label, fill)) = plaque(object, face) else {
+            return;
+        };
+        let height = self.tuning().plaque.height * self.em();
+        let numerals = self.tuning().plaque.numerals * self.em();
+        let width = (self.width(&label, numerals) + 2.0 * self.tuning().plaque.padding * self.em())
+            .max(self.tuning().plaque.min_width * self.em());
+        let right = corner.x - self.tuning().plaque.right * self.em();
+        let bottom = -corner.y + self.tuning().plaque.bottom * self.em();
+        let plate = Plate {
+            at: Vec2::new(right - width / 2.0, bottom + height / 2.0),
+            size: Vec2::new(width, height),
+            radius: self.tuning().plaque.radius * self.em(),
+            border: self.tuning().plaque.border * self.em(),
+            fill,
+            edge: badge::PLAQUE_BORDER,
+            numerals,
+        };
+        let _ = self.badge(&plate, (None, &label), (card, on), left, builder);
+    }
+
     /// Draws a battlefield card's badges in budget order: plaque, pile count, lock, Class
     /// levels, counter discs, Saga chapters, then named counters. Copy labels and notes use
     /// the frame's text budget.
@@ -341,37 +372,25 @@ impl Badges {
         let corner = self.sizes().card.half();
         if object.zone != ZoneName::Battlefield {
             let icon = match (object.zone, object.exile_cast_kind) {
-                (ZoneName::Exile, Some(ExileCastKind::Adventure)) => self.book,
-                (ZoneName::Exile, Some(ExileCastKind::Warp)) => self.warp,
+                (ZoneName::Exile, Some(ExileCastKind::Adventure)) => Some(self.book),
+                (ZoneName::Exile, Some(ExileCastKind::Warp)) => Some(self.warp),
                 (ZoneName::Stack, _) if face.is_some_and(ListedFace::is_adventure_active) => {
-                    self.book
+                    Some(self.book)
                 }
-                _ => return None,
+                _ => None,
             };
-            self.write_corner_icon(icon, corner, (card, on), &mut left, builder);
+            match icon {
+                Some(icon) => self.write_corner_icon(icon, corner, (card, on), &mut left, builder),
+                // A creature card whose power and toughness its ability defines (the protocol
+                // tells them outside the battlefield only then) wears the plaque with the
+                // numbers it has now, not the `*` its face prints.
+                None => self.write_plaque((object, face), corner, (card, on), &mut left, builder),
+            }
             return None;
         }
         // Copies beneath the top card peek out of the pile but share its plaque.
-        if copies > 0
-            && let Some((label, fill)) = plaque(object, face)
-        {
-            let height = self.tuning().plaque.height * self.em();
-            let numerals = self.tuning().plaque.numerals * self.em();
-            let width = (self.width(&label, numerals)
-                + 2.0 * self.tuning().plaque.padding * self.em())
-            .max(self.tuning().plaque.min_width * self.em());
-            let right = corner.x - self.tuning().plaque.right * self.em();
-            let bottom = -corner.y + self.tuning().plaque.bottom * self.em();
-            let plate = Plate {
-                at: Vec2::new(right - width / 2.0, bottom + height / 2.0),
-                size: Vec2::new(width, height),
-                radius: self.tuning().plaque.radius * self.em(),
-                border: self.tuning().plaque.border * self.em(),
-                fill,
-                edge: badge::PLAQUE_BORDER,
-                numerals,
-            };
-            let _ = self.badge(&plate, (None, &label), (card, on), &mut left, builder);
+        if copies > 0 {
+            self.write_plaque((object, face), corner, (card, on), &mut left, builder);
         }
         if copies > 1 {
             let label = Label::copies(copies);

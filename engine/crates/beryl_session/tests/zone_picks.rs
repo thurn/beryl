@@ -7,8 +7,8 @@ use crate::play;
 
 use beryl_cards::names::{
     ABHORRENT_OCULUS, COUNTERSPELL, CURRENCY_CONVERTER, ELITE_SPELLBINDER, ISLAND, MANA_CRYPT,
-    MANA_DRAIN, MANA_TITHE, OUST, PLAINS, REPRIEVE, SNAPCASTER_MAGE, STOCK_UP, SUBTLETY,
-    THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER, TRINKET_MAGE, TUNDRA,
+    MANA_DRAIN, MANA_TITHE, MURKTIDE_REGENT, NETHERGOYF, OUST, PLAINS, REPRIEVE, SNAPCASTER_MAGE,
+    STOCK_UP, SUBTLETY, SWAMP, THIRST_FOR_DISCOVERY, THUNDERTRAP_TRAINER, TRINKET_MAGE, TUNDRA,
 };
 use beryl_engine::card::Purpose;
 use beryl_engine::{Seat, TurnStep};
@@ -873,4 +873,112 @@ fn a_mulligan_puts_its_cards_on_the_bottom_by_one_button() {
             .count()
     };
     assert_eq!(hand(&play), hand(&picked));
+}
+
+/// The human has Nethergoyf in a graveyard that holds a land, a sorcery, an instant and an
+/// artifact under it (from the top down), and three Swamps.
+const ESCAPE: Scenario = Scenario::new("escape from a graveyard")
+    .at(3, P0, TurnStep::PrecombatMain)
+    .permanents(
+        P0,
+        &[
+            Permanent::new(SWAMP),
+            Permanent::new(SWAMP),
+            Permanent::new(SWAMP),
+        ],
+    )
+    .graveyard(
+        P0,
+        &[NETHERGOYF, ISLAND, ISLAND, COUNTERSPELL, MANA_CRYPT, OUST],
+    )
+    .library(P0, &[PLAINS; 6])
+    .library(P1, &[PLAINS; 6]);
+
+/// Nethergoyf's escape asks for four card types among the cards exiled, any number of cards.
+/// Submit waits for the fourth type, a card that adds no type is refused until then, and once
+/// four are met a card that adds none may still be picked. The click picks make the game the
+/// engine's own picks make.
+#[test]
+fn a_card_types_cost_submits_at_four_types_and_refuses_a_card_adding_none() {
+    let mut play = Play::scenario(&ESCAPE);
+    play.choose(|c| matches!(c, Candidate::Cast { .. }));
+    assert!(play.decision().prompt.is(Purpose::ExileOtherCost));
+    let graveyard = play.view.players.you.graveyard.clone();
+    // From the bottom up: an Oust, a Mana Crypt, a Counterspell and two Islands.
+    let [oust, crypt, counterspell, low_island, island] = graveyard[..] else {
+        panic!("five cards in the graveyard");
+    };
+    let progress = |play: &Play| crate::common::english(&play.decision().prompt.subtitle);
+    assert_eq!(progress(&play), "Card types 0/4");
+    play.on(oust).unwrap();
+    play.on(counterspell).unwrap();
+    play.on(low_island).unwrap();
+    assert_eq!(progress(&play), "Card types 3/4");
+    assert!(
+        play.prompt().contains("confirm(Submit 3)"),
+        "Submit waits for the fourth type: {}",
+        play.prompt()
+    );
+    // A second Island adds no type.
+    let refused = play.on(island).unwrap();
+    assert!(refused.contains("picked 3 of"), "{refused}");
+    assert_eq!(progress(&play), "Card types 3/4");
+    play.on(crypt).unwrap();
+    assert_eq!(progress(&play), "Card types 4/4");
+    assert!(
+        play.prompt().contains("confirm[Submit 4]*"),
+        "{}",
+        play.prompt()
+    );
+    // Four types are met, so the other Island may be added.
+    play.on(island).unwrap();
+    assert!(
+        play.prompt().contains("confirm[Submit 5]*"),
+        "{}",
+        play.prompt()
+    );
+    assert_eq!(play.press(ButtonId::Confirm), None);
+    let mut picked = Play::scenario(&ESCAPE);
+    picked.choose(|c| matches!(c, Candidate::Cast { .. }));
+    // The engine offers the cards from the bottom up, one Island for both.
+    while picked.decision().prompt.is(Purpose::ExileOtherCost) {
+        picked.choose(|c| matches!(c, Candidate::Object { .. }));
+    }
+    assert_eq!(play.game.state(), picked.game.state());
+}
+
+/// The human casts Murktide Regent with two Islands and six cards in the graveyard.
+const DELVING: Scenario = Scenario::new("delve")
+    .at(3, P0, TurnStep::PrecombatMain)
+    .hand(P0, &[MURKTIDE_REGENT])
+    .permanents(P0, &[Permanent::new(ISLAND), Permanent::new(ISLAND)])
+    .graveyard(P0, &[ISLAND, COUNTERSPELL, ISLAND, OUST, ISLAND, ISLAND])
+    .library(P0, &[PLAINS; 6])
+    .library(P1, &[PLAINS; 6]);
+
+/// Arena's Delve chooser lays out every card of the graveyard, over "Each card you exile from
+/// your graveyard pays for {1}", with a dim "Submit 0" and "Cancel" (`y1U1ASq94mY 17:45.0`).
+#[test]
+fn the_delve_chooser_lays_out_the_whole_graveyard_with_cancel() {
+    let mut play = Play::scenario(&DELVING);
+    play.choose(|c| matches!(c, Candidate::Cast { .. }));
+    assert!(play.decision().prompt.is(Purpose::Delve));
+    let prompt = &play.decision().prompt;
+    assert_eq!(
+        crate::common::english(&prompt.subtitle),
+        "Each card you exile from your graveyard pays for {1}"
+    );
+    let graveyard = play.view.players.you.graveyard.clone();
+    assert_eq!(graveyard.len(), 6);
+    let shown = play.prompt();
+    assert!(
+        shown.contains("cancel[Cancel] confirm(Submit 0)"),
+        "{shown}"
+    );
+    for slot in &graveyard {
+        assert!(
+            shown.contains(&format!("#{slot}")),
+            "{slot} is laid out: {shown}"
+        );
+    }
 }

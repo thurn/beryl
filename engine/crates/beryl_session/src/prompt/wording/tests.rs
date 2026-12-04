@@ -425,6 +425,8 @@ fn ui_conventions_quotes_every_composed_word() {
             // A candidate's name calls the card it names `$card`.
             ("{name}", "{ $card }"),
             ("{cost}", "{ $cost }"),
+            ("{have}", "{ $have }"),
+            ("{need}", "{ $need }"),
             ("{0}", "{ \"{0}\" }"),
         ]
         .iter()

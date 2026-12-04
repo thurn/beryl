@@ -1612,6 +1612,7 @@ mox-diamond/taps-for-white-mana
 mox-diamond/with-no-land-card-in-hand-mox-diamond-is-put-into-the-graveyard
 mox-opal/cannot-be-activated-with-only-two-artifacts
 murktide-regent/delves-only-five-of-seven-lands
+murktide-regent/delves-the-cards-its-caster-picks-0
 murktide-regent/delves-two-lands-two-instants-and-a-sorcery
 murktide-regent/grows-as-instants-and-sorceries-leave-your-graveyard
 muscle-sliver/a-damaged-sliver-dies-when-muscle-slivers-bonus-ends

@@ -65,6 +65,37 @@ pub mod scenarios {
                 ME.counters(REGENT, CounterKind::PlusOne, 3),
                 ME.pt(REGENT, 6, 6),
             ]),
+        // The player chooses the cards delve exiles, from the bottom of the graveyard up: an
+        // Island, the sorcery, a second Island, the instant and the top Island. The spell's
+        // cost is paid by the delve chooser before any land taps.
+        Scenario::new("Murktide Regent delves the cards its caster picks")
+            .battlefield(P0, &[Card::Island, Card::Island])
+            .hand(P0, &[REGENT])
+            .graveyard(
+                P0,
+                &[
+                    Card::Island,
+                    Prop::Instant,
+                    Card::Island,
+                    Prop::Sorcery,
+                    Card::Island,
+                    Card::Island,
+                ],
+            )
+            .actions(&[
+                ME.casts(REGENT),
+                ME.picks_up_to(Card::Island),
+                ME.picks_up_to(Prop::Sorcery),
+                ME.picks_up_to(Card::Island),
+                ME.picks_up_to(Prop::Instant),
+                // Only the top Island is left above the instant, so the engine takes it
+                // without asking.
+                ME.has_cards(Zone::Exile, 5),
+                ME.has_cards(Zone::Graveyard, 1),
+                Resolve,
+                ME.counters(REGENT, CounterKind::PlusOne, 2),
+                ME.pt(REGENT, 5, 5),
+            ]),
         // Delve pays only the generic part of {5}{U}{U}, so five of the seven Islands are
         // exiled and two stay. None of them is an instant or a sorcery, so it enters with no
         // counters.

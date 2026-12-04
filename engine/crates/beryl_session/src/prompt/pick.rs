@@ -9,6 +9,7 @@
 mod damage;
 mod priority;
 mod tabs;
+mod types;
 mod untap;
 mod zone;
 
@@ -80,7 +81,7 @@ impl Pick {
             // and confirmed (`zone.rs`). A cost's cards are too, whose graveyard the engine
             // takes them from in its own order.
             (_, PartName::Whether | PartName::Instead)
-            | (Purpose::ExileCost | Purpose::ExileOtherCost, _) => from_zone(),
+            | (Purpose::ExileCost | Purpose::ExileOtherCost | Purpose::Delve, _) => from_zone(),
             (_, PartName::Pick) if hidden => from_zone(),
             (_, PartName::Pick) => Some(Pick::Objects(Box::new(Objects::on_table(
                 table, purpose, decision,
@@ -129,6 +130,10 @@ pub(crate) struct Objects {
     tabs: Option<Tabs>,
     /// The card types of each pick in a choice that takes one card of each type.
     type_picks: Vec<(ObjectId, Types)>,
+    /// For a graveyard cost that asks for this many card types among the cards exiled, which
+    /// may be any number: the picks' card types are `type_picks`, and the prompt answers once
+    /// the cards picked have that many.
+    types_need: Option<u8>,
     least: u16,
     most: u16,
     picked: Vec<Subject>,
@@ -294,6 +299,7 @@ impl Objects {
             tray,
             tabs,
             type_picks: Vec::new(),
+            types_need: None,
             least,
             most,
             picked: Vec::new(),
@@ -360,6 +366,7 @@ impl Objects {
             tray,
             tabs: None,
             type_picks: Vec::new(),
+            types_need: None,
             least: if ends { 0 } else { most },
             most,
             picked,
@@ -367,7 +374,10 @@ impl Objects {
             ends,
             confirmed: matches!(
                 purpose,
-                Purpose::ReturnToHandCost | Purpose::ExileCost | Purpose::ExileOtherCost
+                Purpose::ReturnToHandCost
+                    | Purpose::ExileCost
+                    | Purpose::ExileOtherCost
+                    | Purpose::Delve
             ),
             pile: None,
             friendly: None,
@@ -378,7 +388,10 @@ impl Objects {
             decline: prompt.words.decline.clone(),
             cancel: (matches!(
                 purpose,
-                Purpose::ReturnToHandCost | Purpose::ExileCost | Purpose::ExileOtherCost
+                Purpose::ReturnToHandCost
+                    | Purpose::ExileCost
+                    | Purpose::ExileOtherCost
+                    | Purpose::Delve
             ) && decision.cancellable)
                 .then(|| prompt.words.cancel.clone()),
             may_target: false,
@@ -465,6 +478,9 @@ impl Objects {
 
     /// Whether what is picked answers the prompt.
     fn ready(&self) -> bool {
+        if let Some(need) = self.types_need {
+            return self.types_among(None).0.count_ones() >= u32::from(need);
+        }
         let picked = self.picked.len();
         // An optional discard offers both Submit 0 and Decline.
         let optional_discard = self.purpose == Purpose::Discard && self.ends;
@@ -480,14 +496,17 @@ impl Objects {
     /// Cards that cannot be assigned a type distinct from the cards already picked.
     fn blocked_by_picks(&self, matching: DistinctTypes) -> impl Iterator<Item = ObjectId> + '_ {
         self.type_picks.iter().filter_map(move |&(slot, types)| {
-            (!self.picked.contains(&card(slot)) && !matching.accepts(types)).then_some(slot)
+            (self.purpose == Purpose::TakeByType
+                && !self.picked.contains(&card(slot))
+                && !matching.accepts(types))
+            .then_some(slot)
         })
     }
 
     fn matched_types(&self) -> DistinctTypes {
         let mut matching = DistinctTypes::default();
         for &(slot, types) in &self.type_picks {
-            if self.picked.contains(&card(slot)) {
+            if self.purpose == Purpose::TakeByType && self.picked.contains(&card(slot)) {
                 let added = matching.try_add(types);
                 debug_assert!(added);
             }
@@ -504,6 +523,9 @@ impl Objects {
         if let Some(at) = self.picked.iter().position(|&p| p == on) {
             self.picked.remove(at);
             return Clicked::Changed;
+        }
+        if self.blocked_by_types().any(|slot| card(slot) == on) {
+            return Clicked::Same;
         }
         if self.purpose == Purpose::TakeByType
             && self
@@ -593,8 +615,9 @@ impl Objects {
             opens,
             (!self.picked.is_empty()).then_some(picks),
             // The engine asks for no end once it has as many as the prompt takes.
-            (self.ends && self.picked.len() < usize::from(self.most))
-                .then_some(Step::One(Part::Pick, Want::Done)),
+            ((self.ends || self.types_need.is_some())
+                && self.picked.len() < usize::from(self.most))
+            .then_some(Step::One(Part::Pick, Want::Done)),
         ];
         let run = Run::new(self.purpose, steps.into_iter().flatten());
         if self.may_target {
@@ -621,7 +644,15 @@ impl Objects {
             .copied()
             .filter(|&slot| (hand || self.tabs.is_some()) && !self.eligible.contains(&card(slot)))
             .collect();
-        let mut blocked: Vec<_> = self.blocked_by_picks(self.matched_types()).collect();
+        let mut blocked: Vec<_> = (self.blocked_by_picks(self.matched_types()))
+            .chain(self.blocked_by_types())
+            .collect();
+        if let Some(need) = self.types_need {
+            view.subtitle = Msg::prompt_exile_card_types_progress(
+                i64::from(self.types_among(None).0.count_ones()),
+                i64::from(need),
+            );
+        }
         view.marks = (self.eligible.iter())
             .filter_map(|&on| {
                 if (self.tabs.as_ref()).is_some_and(|tabs| !tabs.shows(on)) {

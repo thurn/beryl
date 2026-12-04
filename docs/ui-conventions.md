@@ -352,11 +352,15 @@ restore the old behavior.
   the Vehicle attacks (UrGalw_f35w 57:13.5, UrGalw_f35w 57:14.5, 5UHzpVvUkfI
   17:53.0).
 - **Additional costs.** A chooser that lowers the mana to pay (Delve) opens
-  before mana taps; a sacrifice cost is chosen after the lands tap (by-jqd).
-  Treasure Cruise's Delve chooser opens before any land taps; Natural Order's
-  lands send their mana, then "Sacrifice a green creature." opens. Uro sends
-  mana before the five-card escape chooser; Psychic Frog puts its ability on the
-  stack before its three-card graveyard chooser (5UHzpVvUkfI 47:31.0,
+  before mana taps, over every card of the graveyard, titled "Delve" with "Each
+  card you exile from your graveyard pays for {1}" under it, and with "Submit"
+  and "Cancel"; a sacrifice cost is chosen after the lands tap (by-jqd).
+  Treasure Cruise's Delve chooser opens before any land taps and lays out the
+  whole graveyard face up under its "Delve" title and subtitle, with a dim
+  "Submit 0" and "Cancel"; Natural Order's lands send their mana, then
+  "Sacrifice a green creature." opens. Uro sends mana before the five-card
+  escape chooser; Psychic Frog puts its ability on the stack before its
+  three-card graveyard chooser (5UHzpVvUkfI 47:31.0, y1U1ASq94mY 17:45.0,
   RwKoGGUmw2k 39:26.0, RwKoGGUmw2k 1:07:02.25, T83EnnSBzLA 8:57.7, 9-iWvWANENU
   34:25.7).
 - **An ability word's progress.** Inspecting a permanent shows its ability word,
@@ -1186,6 +1190,20 @@ recordings do not show them.
   and nothing appears on the table; Gideon's emblem shows only in the creatures'
   raised power and toughness (0VsYGs88NXA 57:06.5, UrGalw_f35w 29:49.5,
   SN9QFe2kM4Y 1:06:00.5).
+- **An exile cost counted by card types.** A cost that exiles any number of
+  cards from a graveyard with a number of card types among them, as Nethergoyf's
+  escape, opens the graveyard chooser that Uro's escape opens, titled "Choose
+  Cards", with the types counted so far as the line under it, "Card types 3/4",
+  as the inspector counts Delirium. "Submit" stays dim until the cards picked
+  have the types asked for. Until then a card that adds no type the picked cards
+  lack is outlined as one that cannot be picked, because the engine takes the
+  cards from the bottom up and offers a card that adds no type only after the
+  types are met. Once they are met, any other card above may still be picked,
+  and "Cancel" takes the cost back. No recording shows a cost counted by card
+  types. Uro's escape opens a chooser of graveyard cards with "Choose 5" and a
+  count on Submit, which this one is built from, and Delirium's count in the
+  card preview is the model for the line (krskVfn2v5Q 40:37.0, 3SEgIYXJgdQ
+  36:25.5).
 - **An independent non-targeted choice mark.** The open sacrifice prompt in
   SswBO8aOOgc 46:22–46:37 shows eligibility outlines, but does not distinguish
   an independent looping choice mark from ordinary selection feedback. Beryl
@@ -1576,20 +1594,22 @@ recordings do not show them.
   buttons. Catalogs: "Choose Creature Type", "Choose Word to Replace", "Choose
   New Word". Waterbend: "Tap permanents to Waterbend". Convoke: "Tap creatures
   to Convoke". Improvise: "Tap artifacts to Improvise". An artifact sacrificed
-  for its mana while improvising: "Sacrifice: Add {mana}.". A sacrifice whose
-  filter has no name: "Sacrifice a permanent.", "Sacrifice {most} permanents."
-  What a declared creature is aimed at: "Choose attack target", "Choose what to
-  block". Piles of a split: "Hand", "Exile", "Battlefield". The pass button's
-  captions for where Arena shows none: "To Untap", "To Upkeep", "To Main 1", "To
-  Main 2", "To Cleanup", "Nothing to play" under a halt "To Opponent's Turn"
-  under the player's own End Turn, "To My Turn" under their own End Turn before
-  an extra turn of theirs, and "Pass" over "To Opponent's Turn" before an
-  opponent's extra turn. The own-target warning (exception 7) asks Arena's
-  question less its end, "Do you want to target {name}?", and a spell picked on
-  the stack reads "Target {name}", or the warning's question where it is the
-  player's own. Only the opponent's manifest dread, fateseal and put-back are
-  seen, and games begin with the first player chosen (pE4XSNi-nZc 28:43.5,
-  pE4XSNi-nZc 34:55.0, pE4XSNi-nZc 27:18.0, 0VsYGs88NXA 16:58.0).
+  for its mana while improvising: "Sacrifice: Add {mana}.". An exile cost
+  counted by card types: "Choose Cards" over "Card types {have}/{need}". A
+  sacrifice whose filter has no name: "Sacrifice a permanent.", "Sacrifice
+  {most} permanents." What a declared creature is aimed at: "Choose attack
+  target", "Choose what to block". Piles of a split: "Hand", "Exile",
+  "Battlefield". The pass button's captions for where Arena shows none: "To
+  Untap", "To Upkeep", "To Main 1", "To Main 2", "To Cleanup", "Nothing to play"
+  under a halt "To Opponent's Turn" under the player's own End Turn, "To My
+  Turn" under their own End Turn before an extra turn of theirs, and "Pass" over
+  "To Opponent's Turn" before an opponent's extra turn. The own-target warning
+  (exception 7) asks Arena's question less its end, "Do you want to target
+  {name}?", and a spell picked on the stack reads "Target {name}", or the
+  warning's question where it is the player's own. Only the opponent's manifest
+  dread, fateseal and put-back are seen, and games begin with the first player
+  chosen (pE4XSNi-nZc 28:43.5, pE4XSNi-nZc 34:55.0, pE4XSNi-nZc 27:18.0,
+  0VsYGs88NXA 16:58.0).
 - **Words: what a card's text would say.** Arena words many prompts from the
   text of the card that asks, which a prompt's record does not carry. A look, a
   search or an optional search whose cards a filter of the asking spell or

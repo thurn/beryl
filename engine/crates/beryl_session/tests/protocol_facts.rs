@@ -12,7 +12,7 @@ use beryl_scenario::prelude::{
 };
 use beryl_session::protocol::{
     CardType, ConditionProgress, GameEvent, ObjectId, PlayerDesignation, PlayerState, PlayerView,
-    Side, StackItem,
+    Side, StackItem, ZoneName,
 };
 use beryl_session::script::{Act, Cause, Script, Subject, Table, Tally, replay, time_script};
 
@@ -512,4 +512,52 @@ fn a_reduced_cost_is_told_to_the_cards_owner_only() {
         let expected: &[&str] = if viewer == Seat::P0 { &["{4}{U}"] } else { &[] };
         assert_eq!(costs, expected, "{viewer:?}");
     }
+}
+
+/// A creature card whose power and toughness its own ability defines shows the numbers that
+/// ability makes now wherever the viewer can see it: Nethergoyf in a graveyard counts the
+/// four card types there, and the card in the other player's hand, which a viewer cannot see,
+/// is told no numbers. The opponent sees the graveyard card's numbers too.
+#[test]
+fn a_card_with_defined_power_and_toughness_shows_them_in_public_zones_only() {
+    const SCENARIO: Scenario = Scenario::new("Nethergoyf lies in a graveyard")
+        .graveyard(
+            P0,
+            &[
+                names::NETHERGOYF,
+                names::ISLAND,
+                Prop::Instant,
+                Prop::Sorcery,
+            ],
+        )
+        .hand(P1, &[names::NETHERGOYF]);
+    let views = common::views(&SCENARIO, |_, _, _| {});
+    let view = &views.last().expect("a view")[0];
+    let pt = |side: &PlayerView, zone: ZoneName, owner: Side| {
+        let goyfs: Vec<_> = side
+            .objects
+            .iter()
+            .filter(|o| {
+                o.zone == zone && o.owner == owner && o.name.as_deref() == Some(names::NETHERGOYF)
+            })
+            .collect();
+        assert_eq!(goyfs.len(), 1, "one Nethergoyf in {zone:?}");
+        goyfs[0].pt
+    };
+    let numbers = pt(view, ZoneName::Graveyard, Side::You).map(|pt| (pt.power, pt.toughness));
+    assert_eq!(
+        numbers,
+        Some((4, 5)),
+        "land, instant, sorcery and its own creature type"
+    );
+    let opponent = &views.last().expect("a view")[1];
+    let seen = pt(opponent, ZoneName::Graveyard, Side::Opponent).map(|pt| (pt.power, pt.toughness));
+    assert_eq!(seen, Some((4, 5)));
+    let hidden = view
+        .objects
+        .iter()
+        .find(|o| o.zone == ZoneName::Hand && o.owner == Side::Opponent)
+        .expect("the opponent's card in hand");
+    assert_eq!(hidden.name, None, "the viewer cannot see it");
+    assert_eq!(hidden.pt, None, "so it is told no numbers");
 }
