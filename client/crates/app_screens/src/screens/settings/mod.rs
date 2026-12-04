@@ -44,6 +44,23 @@ pub enum Tab {
 impl Tab {
     pub const ALL: [Self; 4] = [Self::Gameplay, Self::Graphics, Self::Audio, Self::Input];
 
+    /// The story and settings name of this tab.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Gameplay => "gameplay",
+            Self::Graphics => "graphics",
+            Self::Audio => "audio",
+            Self::Input => "input",
+        }
+    }
+
+    /// Parses a tab name written by [`Self::name`].
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|tab| tab.name() == name)
+    }
+
     /// The words on the tab's button.
     #[must_use]
     pub fn label(self) -> Msg {

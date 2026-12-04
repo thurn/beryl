@@ -281,11 +281,13 @@ impl Client {
         game_probe::story::SettingsStory {
             scale: Some(self.window.scale),
             screen: Some(self.features.screen.name().to_owned()),
+            tab: Some(sheet.tab.name().to_owned()),
             confirm_concede: sheet.confirm_concede,
             game_over: self
                 .show
                 .latest()
                 .is_some_and(|update| matches!(update.view.status, Status::Over { .. })),
+            languages_open: sheet.languages_open,
             master: Some(settings.master),
             music: Some(settings.music),
             effects: Some(settings.effects),

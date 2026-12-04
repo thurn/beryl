@@ -189,15 +189,19 @@ fn foot(state: &State, input: &Inputs) -> Element {
     // In a compact window the menu opens the settings sheet, which also holds the log and
     // bug actions.
     let compact = layout.size_class == SizeClass::Compact;
+    let action = |mut element: Element| {
+        if compact {
+            element.style.padding = [0.0, TAB_PADDING, 0.0, TAB_PADDING];
+            element = element.min_width(layout.quick_action_min_width);
+        }
+        element
+    };
     if compact && game {
         actions.push(
-            button(&input.words.format(&Msg::screen_log()))
-                .min_width(layout.quick_action_min_width)
-                .on_press(Message::ShowLog),
+            action(button(&input.words.format(&Msg::screen_log()))).on_press(Message::ShowLog),
         );
         actions.push(
-            button(&input.words.format(&Msg::screen_report_bug()))
-                .min_width(layout.quick_action_min_width)
+            action(button(&input.words.format(&Msg::screen_report_bug())))
                 .on_press(Message::ReportBug),
         );
     }
@@ -209,17 +213,12 @@ fn foot(state: &State, input: &Inputs) -> Element {
         } else {
             button(&input.words.format(&Msg::screen_concede()))
         };
-        let concede = if compact {
-            concede.min_width(layout.quick_action_min_width)
-        } else {
-            concede
-        };
-        actions.push(concede.on_press(Message::Concede));
+        actions.push(action(concede).on_press(Message::Concede));
     }
     let actions = (!actions.is_empty()).then(|| {
         row()
             .name("settings actions")
-            .gap(space::M)
+            .gap(if compact { space::S } else { space::M })
             .children(actions)
     });
     column()

@@ -227,6 +227,12 @@ mod playback {
             &settings::State {
                 confirm_concede: input.confirm_concede,
                 enhanced_unavailable: input.enhanced_available == Some(false),
+                tab: input
+                    .tab
+                    .as_deref()
+                    .and_then(settings::Tab::from_name)
+                    .unwrap_or_default(),
+                languages_open: input.languages_open,
                 ..settings::State::default()
             },
             settings::Inputs {

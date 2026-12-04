@@ -23,8 +23,10 @@ pub use table::placeholder_records;
 pub struct SettingsStory {
     pub scale: Option<f32>,
     pub screen: Option<String>,
+    pub tab: Option<String>,
     pub confirm_concede: bool,
     pub game_over: bool,
+    pub languages_open: bool,
     pub music: Option<u8>,
     pub effects: Option<u8>,
     pub muted: Option<bool>,
@@ -370,11 +372,17 @@ impl SettingsStory {
         if let Some(screen) = &self.screen {
             let _ = writeln!(text, "screen {screen}");
         }
+        if let Some(tab) = &self.tab {
+            let _ = writeln!(text, "tab {tab}");
+        }
         let _ = writeln!(
             text,
             "confirm-concede {}\ngame-over {}",
             self.confirm_concede, self.game_over
         );
+        if self.languages_open {
+            let _ = writeln!(text, "languages-open true");
+        }
         for (key, level) in [
             ("master", self.master),
             ("music", self.music),
@@ -457,8 +465,13 @@ impl SettingsStory {
             "screen" => {
                 return Err("screen takes start, game, lobby, table, gallery or testing".to_owned());
             }
+            "tab" if matches!(value, "gameplay" | "graphics" | "audio" | "input") => {
+                self.tab = Some(value.to_owned());
+            }
+            "tab" => return Err("tab takes gameplay, graphics, audio or input".to_owned()),
             "confirm-concede" => self.confirm_concede = boolean()?,
             "game-over" => self.game_over = boolean()?,
+            "languages-open" => self.languages_open = boolean()?,
             "music" => self.music = Some(level()?),
             "effects" => self.effects = Some(level()?),
             "muted" => self.muted = Some(boolean()?),
