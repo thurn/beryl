@@ -51,68 +51,120 @@ fn hand(count: usize, size: Size) -> Page {
     page
 }
 
-/// The number of the hand card focus is on, after checking that its press point is inside
-/// the window and reaches it.
-fn focused_card(page: &mut Page) -> usize {
+/// The number of the hand card focus is on, if it is on one, after checking that a press at
+/// its press point reaches it and, while the hand scrolls, that the point is inside the window.
+fn focused_card(page: &mut Page) -> Option<usize> {
     let (focus, shown) = page.focus();
     let focus = focus.expect("something is focused");
     assert!(shown, "the focus highlight shows");
     let size = page.size();
+    // A desktop hand of many cards closes up instead of scrolling, and dips below the window's
+    // bottom edge, so the window holds only the press points of a hand that scrolls.
+    let scrolls = page.table().row_window(Scroller::Hand).scrolls();
     let frame = page.frame();
     let (index, element) = (frame.resolved.iter().enumerate())
         .find(|(_, element)| element.id == focus.id && element.place == focus.place)
-        .expect("the focused card is drawn");
-    assert_eq!(element.role, Role::Card);
+        .expect("the focused thing is drawn");
     let press = focus.press;
     assert!(
-        (0.0..size.width).contains(&press.x) && (0.0..size.height).contains(&press.y),
+        !scrolls
+            || (0.0..size.width).contains(&press.x) && (0.0..size.height).contains(&press.y),
         "the press point {press} is inside the {size:?} window"
     );
+    if element.role != Role::Card {
+        return None;
+    }
     assert_eq!(
         hit(frame, press).map(|at| at as usize),
         Some(index),
         "a press at the press point reaches the focused card"
     );
     let name = frame.name(element.name);
-    name.rsplit(' ')
-        .next()
-        .and_then(|number| number.parse().ok())
-        .expect("a hand card's number")
+    name.strip_prefix("Card ")?.parse().ok()
+}
+
+/// Moves the focus with `nav` when a hand card lies that way from the focused one, and returns
+/// the number of the card it moved to if that is not in `seen`.
+fn moved(page: &mut Page, nav: Nav, seen: &[usize]) -> Option<usize> {
+    let (focus, _) = page.focus();
+    let from = focus?.rect;
+    let centre = |rect: kit_base::geometry::Rect| {
+        Vec2::new(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0)
+    };
+    let at = centre(from);
+    let beyond = (page.focus_targets().iter())
+        .filter(|target| target.group == kit_scene::targets::Group::Table(1))
+        .any(|target| {
+            let to = centre(target.rect) - at;
+            match nav {
+                Nav::Right => to.x > 1.0 && to.y.abs() < from.height / 4.0,
+                Nav::Left => to.x < -1.0 && to.y.abs() < from.height / 4.0,
+                Nav::Down => to.y > from.height / 4.0,
+                _ => to.y < -from.height / 4.0,
+            }
+        });
+    if !beyond {
+        return None;
+    }
+    page.nav(nav);
+    page.still();
+    focused_card(page).filter(|card| !seen.contains(card))
 }
 
 #[test]
 fn every_card_of_a_scrolled_hand_can_be_focused_in_turn() {
-    for size in WINDOWS {
-        let count = 60;
+    // Thirty cards scroll on the phone. A desktop hand never scrolls: it closes up to fit, so
+    // it gets a hand of twenty, which the walk crosses the same way.
+    for (size, count) in WINDOWS.into_iter().zip([30, 20]) {
         let mut page = hand(count, size);
-        // A desktop window's hand closes up to fit 60 cards, and a phone's scrolls.
         let scrolls = page.table().row_window(Scroller::Hand).scrolls();
-        assert_eq!(scrolls, size.width < 600.0, "60 cards scroll only on a phone");
+        assert_eq!(scrolls, size.width < 600.0, "the hand scrolls only on the phone");
         page.nav(Nav::Right);
         page.still();
-        let mut seen = vec![focused_card(&mut page)];
         // To the left end, and then along to the right end.
-        for direction in [Nav::Left, Nav::Right] {
-            for _ in 0..count {
-                page.nav(direction);
-                page.still();
-                seen.push(focused_card(&mut page));
+        let mut at = focused_card(&mut page).expect("a move focuses a hand card");
+        for _ in 0..count {
+            if at == 0 {
+                break;
             }
+            page.nav(Nav::Left);
+            page.still();
+            at = focused_card(&mut page).expect("Left stays in the hand");
         }
-        let window = page.table().row_window(Scroller::Hand);
-        assert!(!scrolls || window.first() > 0, "the hand scrolled to its right end");
-        assert_eq!(window.after(), 0);
-        let walk = &seen[seen.len() - count..];
+        let mut walk = vec![at];
+        while let Some(next) = moved(&mut page, Nav::Right, &walk) {
+            walk.push(next);
+        }
         assert_eq!(
             walk,
-            (0..count).collect::<Vec<_>>(),
+            (0..walk.len()).collect::<Vec<_>>(),
             "each move right focuses the next card in a {size:?} window"
         );
-        // Page Up pages the hand that holds the focus back toward its left end.
-        let before = page.table().row_window(Scroller::Hand).first();
-        page.nav(Nav::ScrollUp);
-        page.still();
-        assert!(!scrolls || page.table().row_window(Scroller::Hand).first() < before);
+        // The phone's hand stands in two fans, one over the other. Once the hand has
+        // scrolled to its end, the cards after the upper fan's last are reached by moving
+        // down to the lower fan and along it to the left.
+        if walk.len() < count {
+            while let Some(next) =
+                moved(&mut page, Nav::Down, &walk).or_else(|| moved(&mut page, Nav::Left, &walk))
+            {
+                walk.push(next);
+            }
+        }
+        walk.sort_unstable();
+        walk.dedup();
+        assert_eq!(walk, (0..count).collect::<Vec<_>>(), "every card is focused");
+        // Page Up and Page Down page the hand that holds the focus.
+        if scrolls {
+            let window = page.table().row_window(Scroller::Hand);
+            let (nav, toward) = if window.after() > 0 {
+                (Nav::ScrollDown, window.first() + window.shown().min(window.after()))
+            } else {
+                (Nav::ScrollUp, window.first().saturating_sub(window.shown()))
+            };
+            page.nav(nav);
+            page.still();
+            assert_eq!(page.table().row_window(Scroller::Hand).first(), toward);
+        }
     }
 }
 
