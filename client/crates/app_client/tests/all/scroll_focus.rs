@@ -67,8 +67,7 @@ fn focused_card(page: &mut Page) -> Option<usize> {
         .expect("the focused thing is drawn");
     let press = focus.press;
     assert!(
-        !scrolls
-            || (0.0..size.width).contains(&press.x) && (0.0..size.height).contains(&press.y),
+        !scrolls || (0.0..size.width).contains(&press.x) && (0.0..size.height).contains(&press.y),
         "the press point {press} is inside the {size:?} window"
     );
     if element.role != Role::Card {
@@ -118,7 +117,11 @@ fn every_card_of_a_scrolled_hand_can_be_focused_in_turn() {
     for (size, count) in WINDOWS.into_iter().zip([30, 20]) {
         let mut page = hand(count, size);
         let scrolls = page.table().row_window(Scroller::Hand).scrolls();
-        assert_eq!(scrolls, size.width < 600.0, "the hand scrolls only on the phone");
+        assert_eq!(
+            scrolls,
+            size.width < 600.0,
+            "the hand scrolls only on the phone"
+        );
         page.nav(Nav::Right);
         page.still();
         // To the left end, and then along to the right end.
@@ -152,12 +155,19 @@ fn every_card_of_a_scrolled_hand_can_be_focused_in_turn() {
         }
         walk.sort_unstable();
         walk.dedup();
-        assert_eq!(walk, (0..count).collect::<Vec<_>>(), "every card is focused");
+        assert_eq!(
+            walk,
+            (0..count).collect::<Vec<_>>(),
+            "every card is focused"
+        );
         // Page Up and Page Down page the hand that holds the focus.
         if scrolls {
             let window = page.table().row_window(Scroller::Hand);
             let (nav, toward) = if window.after() > 0 {
-                (Nav::ScrollDown, window.first() + window.shown().min(window.after()))
+                (
+                    Nav::ScrollDown,
+                    window.first() + window.shown().min(window.after()),
+                )
             } else {
                 (Nav::ScrollUp, window.first().saturating_sub(window.shown()))
             };
@@ -242,12 +252,15 @@ fn rows(frame: &Frame) -> Vec<(usize, bool)> {
         .filter(|(_, element)| element.parent as usize == list && element.role == Role::Button)
         .map(|(index, element)| {
             let rect = bounds(element);
-            let inside = rect.y >= area.y - 0.5 && rect.y + rect.height <= area.y + area.height + 0.5;
+            let inside =
+                rect.y >= area.y - 0.5 && rect.y + rect.height <= area.y + area.height + 0.5;
             (index, inside, rect.y)
         })
         .collect();
     rows.sort_by(|a, b| a.2.total_cmp(&b.2));
-    rows.into_iter().map(|(index, inside, _)| (index, inside)).collect()
+    rows.into_iter()
+        .map(|(index, inside, _)| (index, inside))
+        .collect()
 }
 
 #[test]
@@ -264,7 +277,11 @@ fn focus_on_a_catalog_row_out_of_view_scrolls_the_list_to_it() {
         client.prepare(3 * TICK);
         let frame = client.frame(3 * TICK);
         let row = (rows(frame).into_iter()).find(|(index, _)| frame.resolved[*index].id == id);
-        assert_eq!(row.map(|row| row.1), Some(true), "the focused row is in view");
+        assert_eq!(
+            row.map(|row| row.1),
+            Some(true),
+            "the focused row is in view"
+        );
     }
 }
 
@@ -291,9 +308,15 @@ fn the_scroll_actions_page_the_list_that_holds_the_focus() {
         };
         scroll(&mut client, Nav::ScrollDown, 3 * TICK);
         let paged = top(client.last_frame());
-        assert!(paged < start - 1.0, "Page Down scrolls the list: {start} to {paged}");
+        assert!(
+            paged < start - 1.0,
+            "Page Down scrolls the list: {start} to {paged}"
+        );
         scroll(&mut client, Nav::ScrollUp, 4 * TICK);
-        assert!((top(client.last_frame()) - start).abs() < 0.5, "Page Up scrolls it back");
+        assert!(
+            (top(client.last_frame()) - start).abs() < 0.5,
+            "Page Up scrolls it back"
+        );
         // The right stick scrolls the same list by the points it gives.
         client.handle(Input::Device(DeviceInput::Pad(PadEvent::Scroll(40.0))));
         client.prepare(5 * TICK);
@@ -332,4 +355,3 @@ fn focus_on_a_crowded_row_drawn_as_one_pile_does_not_scroll_it() {
     assert_eq!(client.table().row_window(lands), before);
     assert!(client.focus().is_some_and(|focus| focus.id == pile.id));
 }
-
