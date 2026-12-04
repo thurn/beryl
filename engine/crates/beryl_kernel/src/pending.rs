@@ -456,13 +456,15 @@ pub enum Pending<L: Layout = Small> {
     ///
     /// [CR 613.7m]: https://yawgatog.com/resources/magic-rules/#R6137m
     OrderEntered { group: Bitboard<L::Slot> },
-    /// A land being played asks its controller for the value of `kind` it chooses as it
-    /// enters ([`beryl_card::Rewrite::Choose`]): playing a land is a special action, so
-    /// nothing can pause in the middle of it to ask. `pay_life` is the answer to
-    /// [`Pending::EnterPayingLife`], asked first where the land asks both.
+    /// A land being played asks its controller for the value it chooses as it enters
+    /// ([`beryl_card::Rewrite::Choose`]): playing a land is a special action, so nothing can
+    /// pause in the middle of it to ask. A catalog longer than one decision holds is asked a
+    /// page at a time, and `page` counts the pages the player has passed over with "another
+    /// card". `pay_life` is the answer to [`Pending::EnterPayingLife`], asked first where the
+    /// land asks both.
     EnterChoosing {
         slot: L::Slot,
-        kind: beryl_card::ChosenKind,
+        page: u8,
         pay_life: bool,
     },
     /// The controller of the permanent in `slot` activates its mana ability `ability`, one
@@ -569,10 +571,10 @@ impl<L: Layout> std::hash::Hash for Pending<L> {
             Self::OrderEntered { group } => (14_isize, group).hash(state),
             Self::EnterChoosing {
                 slot,
-                kind,
+                page,
                 pay_life,
             } => {
-                (15_isize, slot, kind, pay_life).hash(state);
+                (15_isize, slot, page, pay_life).hash(state);
             }
             Self::ManaColor { slot, ability } => (16_isize, slot, ability).hash(state),
             Self::ExactCombatDamage(dividing) => (18_isize, dividing).hash(state),

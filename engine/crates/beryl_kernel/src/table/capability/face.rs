@@ -292,7 +292,7 @@ fn replacement_capabilities(replacement: &Replacement) -> Capabilities {
     }
     if matches!(
         replacement.rewrite,
-        Rewrite::Choose(_) | Rewrite::EnterAsCopy { .. } | Rewrite::EntersUnless { .. }
+        Rewrite::Choose(..) | Rewrite::EnterAsCopy { .. } | Rewrite::EntersUnless { .. }
     ) {
         found |= Capability::ChoosesAsEnters.bit() | Capability::ChoosesAsSpellResolves.bit();
     }

@@ -203,6 +203,13 @@ pub enum RuleKind {
     ///
     /// [CR 508.1c]: https://yawgatog.com/resources/magic-rules/#R5081c
     CreaturesCantAttack,
+    /// Some players can't cast the spells with the card name the permanent that makes the
+    /// change chose as it entered (see [CR 601.3]): "A player can begin to cast a spell only if
+    /// a rule or effect allows that player to cast it and no rule or effect prohibits that
+    /// player from casting it."
+    ///
+    /// [CR 601.3]: https://yawgatog.com/resources/magic-rules/#R6013
+    CantCastNamed,
 }
 
 impl RuleKind {
@@ -210,7 +217,7 @@ impl RuleKind {
         self as usize
     }
 
-    const COUNT: usize = Self::CreaturesCantAttack as usize + 1;
+    const COUNT: usize = Self::CantCastNamed as usize + 1;
 
     /// The kind of change `rule` is, or the part of it no code reads.
     #[allow(
@@ -286,6 +293,9 @@ impl RuleKind {
                 },
                 When::Never,
             ) => for_players(RuleKind::CantActivateNamed),
+            (Governed::CastNamed(Named::Chosen), When::Never) => {
+                for_players(RuleKind::CantCastNamed)
+            }
             // Whoever would counter it, the change is asked of the spell, and is for every
             // player or for nobody.
             (Governed::Counter(Objects::This), When::Never) => {
@@ -335,6 +345,7 @@ impl RuleKind {
                 | Governed::BlockAnyNumber(_)
                 | Governed::Attack { .. }
                 | Governed::ActivateAbilities { .. }
+                | Governed::CastNamed(_)
                 | Governed::Counter(_)
                 | Governed::SpellCosts { .. }
                 | Governed::AlternativeCost { .. }
@@ -358,6 +369,7 @@ impl RuleKind {
                 | RuleKind::CastAsInstant
                 | RuleKind::CantCast
                 | RuleKind::CantActivateNamed
+                | RuleKind::CantCastNamed
                 | RuleKind::AlternativeCost
                 | RuleKind::Player
                 | RuleKind::CantPreventDamage
@@ -417,7 +429,7 @@ impl RuleKind {
     /// entered, so that only a static ability may make it.
     #[inline]
     const fn reads_a_chosen_value(self) -> bool {
-        matches!(self, RuleKind::CantActivateNamed)
+        matches!(self, RuleKind::CantActivateNamed | RuleKind::CantCastNamed)
     }
 }
 

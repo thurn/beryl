@@ -21,7 +21,7 @@ use crate::zone::Place;
 use crate::{CardTable, Choice, Decision, Decklist, GameTable, Opt, Profile, Scratch, State};
 use beryl_kernel::two_player::TwoPlayerSeat as _;
 
-const NONLAND: Filter = Filter::Not(&Filter::Types(Types::LAND));
+pub(super) const NONLAND: Filter = Filter::Not(&Filter::Types(Types::LAND));
 
 /// Cabal Therapy's text, as a sorcery with no cost.
 static THERAPY: CardDef = beryl_card::definition::card(
@@ -50,7 +50,7 @@ const DECK: &Decklist = &[
 ];
 
 /// The names `d` offers, in its order.
-fn offered(t: &GameTable, d: &Decision) -> Vec<String> {
+pub(super) fn offered(t: &GameTable, d: &Decision) -> Vec<String> {
     (0..d.len() as u16)
         .map(|i| match d.candidates.option(Choice(i)) {
             Some(Opt::Number(n)) => ChosenValue::<Small>::of_number(ChosenKind::CardName, n)
@@ -62,7 +62,7 @@ fn offered(t: &GameTable, d: &Decision) -> Vec<String> {
 }
 
 /// The choice of `d` that offers the name `name`.
-fn naming(t: &GameTable, d: &Decision, name: &str) -> Choice {
+pub(super) fn naming(t: &GameTable, d: &Decision, name: &str) -> Choice {
     let at = offered(t, d).iter().position(|n| n == name);
     Choice(u16::try_from(at.unwrap_or_else(|| panic!("{name} is not offered"))).unwrap())
 }
@@ -137,7 +137,7 @@ const fn named(name: &'static str) -> CardDef {
     beryl_card::definition::card(name, SORCERY)
 }
 
-static EIGHTY: [CardDef; 80] = [
+pub(super) static EIGHTY: [CardDef; 80] = [
     named("Test Name 00"),
     named("Test Name 01"),
     named("Test Name 02"),

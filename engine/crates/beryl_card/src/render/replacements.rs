@@ -51,8 +51,14 @@ impl Ctx {
                 format!("as {this} enters, you may pay {n} life"),
                 "if you don't, it enters tapped".to_owned(),
             ],
-            (_, Rewrite::Choose(kind)) => {
+            (_, Rewrite::Choose(kind, None)) => {
                 vec![format!("as {this} enters, choose {}", chosen_kind(kind))]
+            }
+            // "As this creature enters, choose a nonland card name", as Meddling Mage says.
+            (_, Rewrite::Choose(_, Some(among))) => {
+                let kind = Kind::Card(None);
+                let what = self.noun(*among, kind).indefinite(kind);
+                vec![format!("as {this} enters, choose {what} name")]
             }
             (_, Rewrite::EntersUnless { cost, may }) => {
                 let may = if may { "you may " } else { "" };
@@ -358,7 +364,7 @@ impl Count {
             | Rewrite::MaySkipTurnToUntap
             | Rewrite::Instead
             | Rewrite::Dredge(_)
-            | Rewrite::Choose(_)
+            | Rewrite::Choose(..)
             | Rewrite::PreventAll
             | Rewrite::EntersUnless { .. }
             | Rewrite::EnterAsCopy { .. } => Count::Plus(0),

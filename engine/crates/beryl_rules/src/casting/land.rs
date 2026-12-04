@@ -7,6 +7,7 @@ use crate::decision::{Decision, Opt};
 use crate::engine::land_face;
 use crate::fixed::Full;
 use crate::ids::Seat;
+use crate::interpret::catalog;
 use crate::layout::Layout;
 use crate::replacement::{
     self,
@@ -195,16 +196,35 @@ fn choose_or_enter<L: Layout>(
     pay_life: bool,
 ) -> Result<(), Full> {
     match crate::replacement::chosen_to_enter(s, t, slot, played(s, t, slot))? {
-        Some(kind) => {
+        Some(_) => {
             s.ask(Pending::EnterChoosing {
                 slot,
-                kind,
+                page: 0,
                 pay_life,
             });
             Ok(())
         }
         None => enter_played(s, t, sink, slot, pay_life),
     }
+}
+
+/// The question of [`Pending::EnterChoosing`]: page `page` of the catalog the land being played
+/// in `slot` chooses a value of as it enters, and whether a later page follows it
+/// ([`catalog::entering_page`]).
+///
+/// Out of line: only a game with a land that chooses as it enters asks it.
+#[inline(never)]
+pub(crate) fn choosing_page<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    page: u8,
+) -> Result<(Decision<L>, bool), Full> {
+    let chosen = crate::replacement::chosen_to_enter(s, t, slot, played(s, t, slot))?;
+    let chosen = chosen.expect("a land that chooses as it enters");
+    let player = crate::replacement::entering_player(s, slot, None);
+    let start = usize::from(page) * catalog::PAGE;
+    catalog::entering_page(t, player, chosen, slot, start)
 }
 
 /// Moves the land being played from the zone it is in onto the battlefield, under the control

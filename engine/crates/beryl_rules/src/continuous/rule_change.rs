@@ -16,7 +16,6 @@
 use beryl_card::{Governed, PlayerRules, RuleChange};
 use beryl_kernel::reference::Spell;
 
-use crate::bitboard::Bitboard;
 use crate::card::{Ability, AbilityKind, Face, ObjectAbility, Words};
 use crate::filter::{self, Evaluate, Filter};
 use crate::ids::Seat;
@@ -24,6 +23,10 @@ use crate::interpret;
 use crate::layout::Layout;
 use crate::state::{Count, RuleId, RuleKind, Rules, State};
 use crate::table::{Capability, GameTable};
+
+mod named;
+
+pub(crate) use named::{cant_cast_named, prohibitions, unprohibited};
 
 /// Whether a rule change in force has `player` cast the spell `face` would be only when
 /// they could cast a sorcery, as a static ability "Each opponent can cast spells only any
@@ -207,7 +210,8 @@ pub(crate) fn skips_step<L: Layout>(
 fn spells_of(rule: &RuleChange) -> Filter {
     match rule.what {
         Governed::CastSpells(filter) => filter,
-        Governed::ActivateLoyaltyAbilities(_)
+        Governed::CastNamed(_)
+        | Governed::ActivateLoyaltyAbilities(_)
         | Governed::Block(_)
         | Governed::UntapInUntapStep(_)
         | Governed::BlockAnyNumber(_)
@@ -313,72 +317,6 @@ fn accepts_composed(filter: Filter, face: &Face) -> bool {
             unreachable!("the card table refuses a filter that is not of a spell's own")
         }
     }
-}
-
-/// The rule changes in force that keep `player` from activating the activated abilities,
-/// other than mana abilities, of some sources, as "Activated abilities of sources with the
-/// chosen name can't be activated unless they're mana abilities." does (see [CR 602.5]): "A
-/// player can't begin to activate an ability that's prohibited from being activated." A
-/// prohibition beats a permission (see [CR 101.2]): "When a rule or effect allows or directs
-/// something to happen, and another effect states that it can't happen, the "can't" effect
-/// takes precedence." While none is in force, one AND and nothing else to ask; while one is,
-/// [`unprohibited`] says which sources it stops.
-///
-/// [CR 602.5]: https://yawgatog.com/resources/magic-rules/#R6025
-/// [CR 101.2]: https://yawgatog.com/resources/magic-rules/#R1012
-#[inline]
-pub(crate) fn prohibitions<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Rules {
-    // The table's set first: in a game whose cards make no such change, the state is not read.
-    let of_kind = t.rules_of(RuleKind::CantActivateNamed);
-    if of_kind.is_empty() {
-        return Rules::NONE;
-    }
-    s.rules_for(player).common(of_kind)
-}
-
-/// Of `objects`, those whose activated abilities `player` may activate as far as `rules`
-/// ([`prohibitions`]) say. Find the permanents that named a card once for all candidate
-/// sources. A rule change is numbered once for the game, so each permanent that makes it
-/// can choose a different name.
-///
-/// A source's names come from its copiable values (see [CR 707.2]). For a split card
-/// (see [CR 709.4a]), the object "has the chosen name if one of its names is the chosen name."
-/// A face-down permanent
-/// "becomes a 2/2 face-down creature with no text, no name, no subtypes, and no mana cost"
-/// (see [CR 708.2a]). The choice of a card outside this game has no name to match here.
-/// "Each opponent" and "you" are read for the maker's controller (see [CR 109.5]): "For a
-/// static ability, this is the current controller of the object it's on."
-///
-/// [CR 707.2]: https://yawgatog.com/resources/magic-rules/#R7072
-/// [CR 708.2a]: https://yawgatog.com/resources/magic-rules/#R7082a
-/// [CR 709.4a]: https://yawgatog.com/resources/magic-rules/#R7094a
-/// [CR 109.5]: https://yawgatog.com/resources/magic-rules/#R1095
-#[cold]
-#[inline(never)]
-pub(crate) fn unprohibited<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    rules: Rules,
-    player: Seat,
-    objects: Bitboard<L::Slot>,
-) -> Bitboard<L::Slot> {
-    if objects.is_empty() {
-        return objects;
-    }
-    let lost = s.any_abilities_lost();
-    let mut allowed = objects;
-    for (maker, name) in s.chosen_names(t) {
-        let made = player_rules_of(s, t, maker).common(rules);
-        if made.iter().any(|id| {
-            let p = &t.rule(id).players;
-            (matches!(p, beryl_card::Players::EachPlayer)
-                || filter::is_for(p, player, s.derived(maker).controller))
-                && (!lost || maker_of(s, t, maker, id).is_some())
-        }) {
-            allowed = allowed.filter(|slot| !s.has_name(t, slot, name));
-        }
-    }
-    allowed
 }
 
 /// Whether a rule change in force lets `player` spend mana as though it were mana of any

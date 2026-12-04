@@ -63,6 +63,17 @@ impl Ctx {
                 sources: Named::Chosen,
                 mana_abilities,
             } => return named_sources(rule.when, mana_abilities),
+            // "Spells with the chosen name can't be cast": of the spells, not of who would
+            // cast them.
+            Governed::CastNamed(Named::Chosen) => {
+                let spells = "spells with the chosen name";
+                return match rule.when {
+                    When::Never => format!("{spells} can't be cast"),
+                    When::OnlyAsSorcery | When::AsInstant | When::AsUsual => {
+                        format!("{spells} can be cast only at a changed time")
+                    }
+                };
+            }
             // "This spell can't be countered": of the spells, not of who would counter them.
             Governed::Counter(objects) => {
                 let spells = self.objects(objects);
@@ -198,6 +209,7 @@ impl Ctx {
                 )
             }
             Governed::CastSpells(_)
+            | Governed::CastNamed(_)
             | Governed::TakeStep(_)
             | Governed::ActivateLoyaltyAbilities(_)
             | Governed::Block(_)

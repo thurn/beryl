@@ -6,6 +6,21 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A permanent that names a card as it enters moved a game of large decks to
+  the `Large` layout.** "As this enters, choose a card name" (Pithing Needle)
+  built one decision holding every card name of the game (`catalog::decision`),
+  so in a game whose decks hold more than 63 names the push past `OPTIONS`
+  returned `Full` and the game went on in the slower `Large` representation.
+  Only a resolving spell's choice of a name was asked in pages. Fixed: the
+  choice made as a permanent enters is asked a page at a time through
+  `catalog::entering_page`, both while a permanent spell resolves and while a
+  land is played (`Pending::EnterChoosing` keeps the page), and
+  `Rewrite::Choose` takes a filter of the names offered ("choose a nonland card
+  name"). The guard is the engine tests in `beryl_rules`'
+  `tests/named_entering.rs`, which name a card on the second page of an 81-name
+  catalog in the `Small` layout, and the removal of `catalog::decision`, so no
+  caller can build an unpaged catalog of names.
+
 - **`Filter::ManaValueIs` in a target, effect or condition filter silently
   compared mana value against X (usually 0).** Only the cast-trigger matcher
   (`matches_cast` in `beryl_rules`' `stack/trigger/subject.rs`) evaluates the
@@ -19,7 +34,6 @@ fixed in the same session. Newest first.
   single direct term of a cast trigger's subject with `TableError::ManaValue`.
   The guard is the refusal itself, tested by
   `mana_value_is_is_refused_outside_cast_trigger_subjects`.
-
 - **A planeswalker that becomes a creature "during your turn" followed its
   owner's turns after another player gained control of it.** With Kaito, Bane of
   Nightmares under an opponent's control, Kaito was a creature on his owner's

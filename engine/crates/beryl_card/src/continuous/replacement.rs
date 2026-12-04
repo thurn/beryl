@@ -116,7 +116,14 @@ impl Replacement {
     /// choice is made before the permanent enters the battlefield." The permanent remembers
     /// the value for as long as it stays.
     pub const fn choose_as_enters(kind: ChosenKind) -> Replacement {
-        Replacement::this_enters(Rewrite::Choose(kind))
+        Replacement::this_enters(Rewrite::Choose(kind, None))
+    }
+
+    /// "As this enters, choose a nonland card name": a card name, offered only among the names
+    /// of cards `among` accepts, as Meddling Mage and Nevermore say. The permanent remembers
+    /// the name for as long as it stays ([`Replacement::choose_as_enters`]).
+    pub const fn choose_name_as_enters_among(among: &'static Filter) -> Replacement {
+        Replacement::this_enters(Rewrite::Choose(ChosenKind::CardName, Some(among)))
     }
 
     /// "You may have this enter as a copy of any [permanent the filter accepts] on the
@@ -389,8 +396,10 @@ pub enum Rewrite {
     /// when it is the only replacement of the draw.
     Dredge(u8),
     /// Its controller chooses a value of this kind as it enters, which the permanent
-    /// remembers ([`Replacement::choose_as_enters`]).
-    Choose(ChosenKind),
+    /// remembers ([`Replacement::choose_as_enters`]). With a filter, the kind is a card name
+    /// and only the names of cards the filter accepts are offered
+    /// ([`Replacement::choose_name_as_enters_among`]).
+    Choose(ChosenKind, Option<&'static Filter>),
     /// Multiplies the replaced number by N, whatever it counts (damage dealt, tokens created or
     /// counters placed): "twice that many" or "double that damage" is 2.
     Multiply(u8),

@@ -79,7 +79,7 @@ pub(crate) fn instruction<L: Layout>(
 /// of the game has, among which are names of every kind, so it always passes.
 ///
 /// [CR 201.4]: https://yawgatog.com/resources/magic-rules/#R2014
-fn card_kind_passes(t: &GameTable, filter: Filter, n: u8, player: Seat) -> bool {
+pub(crate) fn card_kind_passes(t: &GameTable, filter: Filter, n: u8, player: Seat) -> bool {
     n == ANOTHER
         || (t.chosen_face(usize::from(n))).is_some_and(|face| {
             crate::filter::matches_cast_face(&filter, face, player, &Words::NONE, 0)

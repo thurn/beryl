@@ -15,13 +15,12 @@
 //! [CR 614.12]: https://yawgatog.com/resources/magic-rules/#R61412
 
 use beryl_card::prompt::Purpose;
-use beryl_card::{Amount, ChosenKind, Prompt};
-use beryl_kernel::chosen::ChosenValue;
+use beryl_card::{Amount, ChosenKind, Filter, Prompt};
+use beryl_kernel::chosen::{ANOTHER, ChosenValue};
 use beryl_kernel::copiable::additions::Addition;
 use beryl_kernel::query::Copiable;
 
 use super::{Move, Source, answer, replacements};
-use crate::bitboard::Bitboard;
 use crate::card::{Ability, AbilityIx, AbilityKind, Replaced, Replacement, Rewrite, Types};
 use crate::continuous::layers;
 use crate::decision::{Candidates, Decision, DecisionKind, OPTIONS, Opt};
@@ -186,8 +185,8 @@ pub(super) fn entering<L: Layout>(
             Rewrite::EntersWithCounters(kind, &amount) => {
                 entry.counters = Some((kind, exiled_to_pay(s, t, slot, amount)?.into()));
             }
-            Rewrite::Choose(kind) => {
-                let value = choose_value(s, t, sink, slot, controller, kind)?;
+            Rewrite::Choose(kind, among) => {
+                let value = choose_value(s, t, sink, slot, controller, (kind, among))?;
                 sink.chosen.push((slot, value))?;
             }
             // `EnterAsCopy` is applied first ([`copy_to_enter`]); a copied one finds the event
@@ -367,7 +366,7 @@ fn copy_to_enter<L: Layout>(
                 | Rewrite::EntersWithCounters(..)
                 | Rewrite::Instead
                 | Rewrite::Dredge(_)
-                | Rewrite::Choose(_)
+                | Rewrite::Choose(..)
                 | Rewrite::MaySkipTurnToUntap
                 | Rewrite::Multiply(_)
                 | Rewrite::PreventAll
@@ -475,7 +474,7 @@ fn life_asked(face: &crate::card::Face) -> Option<(AbilityIx, u8)> {
             | Rewrite::EntersWithCounters(..)
             | Rewrite::Instead
             | Rewrite::Dredge(_)
-            | Rewrite::Choose(_)
+            | Rewrite::Choose(..)
             | Rewrite::MaySkipTurnToUntap
             | Rewrite::Multiply(_)
             | Rewrite::PreventAll
@@ -532,27 +531,48 @@ pub(crate) fn life_to_enter<L: Layout>(
 }
 
 /// The value of `kind` that the permanent in `slot` chooses as it enters under `player`'s
-/// control ([`Rewrite::Choose`]), asked through the record of answers ([`answer`]).
+/// control ([`Rewrite::Choose`]), among the names of cards `among` accepts if it says, asked
+/// through the record of answers ([`answer`]). A catalog longer than one decision holds is
+/// asked a page at a time ([`catalog::entering_page`]), each page a question of its own.
 fn choose_value<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
     slot: L::Slot,
     player: Seat,
-    kind: ChosenKind,
+    (kind, among): (ChosenKind, Option<&'static Filter>),
 ) -> Result<ChosenValue<L>, Full> {
-    let d = catalog::decision(t, player, kind, Bitboard::single(slot))?;
-    let c = answer(s, sink, &d)?;
-    Ok(catalog::value(kind, d.candidates.option(c)))
+    let mut start = 0;
+    loop {
+        let (d, more) = catalog::entering_page(t, player, (kind, among), slot, start)?;
+        let chosen = d.candidates.option(answer(s, sink, &d)?);
+        if more && chosen == Some(Opt::Number(ANOTHER)) {
+            start += catalog::PAGE;
+            continue;
+        }
+        return Ok(catalog::value(kind, chosen));
+    }
+}
+
+/// What the object in `slot` chooses as it enters as `entry` says, if it chooses
+/// ([`kept_entering`]): the kind of value, and the filter of the card names it offers.
+pub(crate) fn chosen_to_enter<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    slot: L::Slot,
+    entry: Entry<L>,
+) -> Result<Option<(ChosenKind, Option<&'static Filter>)>, Full> {
+    kept_entering(s, t, slot, entry, chooses)
 }
 
 /// The kind of value the face `face` chooses as it enters, if it chooses one
-/// ([`Rewrite::Choose`]), with the index of its ability.
-fn chooses(face: &crate::card::Face) -> Option<(AbilityIx, ChosenKind)> {
+/// ([`Rewrite::Choose`]), and the filter of the names it offers, with the index of its ability.
+#[allow(clippy::type_complexity, reason = "a pair of the rewrite's two fields")]
+fn chooses(face: &crate::card::Face) -> Option<(AbilityIx, (ChosenKind, Option<&'static Filter>))> {
     (0u8..)
         .zip(face.abilities)
         .find_map(|(n, a)| match a.replacement()?.rewrite {
-            Rewrite::Choose(kind) => Some((AbilityIx::new(n), kind)),
+            Rewrite::Choose(kind, among) => Some((AbilityIx::new(n), (kind, among))),
             Rewrite::None
             | Rewrite::ToZone(_)
             | Rewrite::EntersTapped
@@ -570,17 +590,6 @@ fn chooses(face: &crate::card::Face) -> Option<(AbilityIx, ChosenKind)> {
             | Rewrite::EntersUnless { .. }
             | Rewrite::EnterAsCopy { .. } => None,
         })
-}
-
-/// The kind of value the object in `slot` chooses as it enters as `entry` says, if any
-/// ([`kept_entering`]).
-pub(crate) fn chosen_to_enter<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    slot: L::Slot,
-    entry: Entry<L>,
-) -> Result<Option<ChosenKind>, Full> {
-    kept_entering(s, t, slot, entry, chooses)
 }
 
 /// Whether a land `controller` puts onto the battlefield finds them controlling `n` or fewer

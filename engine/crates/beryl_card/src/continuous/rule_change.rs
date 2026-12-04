@@ -40,6 +40,14 @@ pub static GOADED: RuleChange = RuleChange {
 pub enum Governed {
     /// Casting the spells a filter accepts, read of each spell's own characteristics.
     CastSpells(Filter),
+    /// Casting the spells with the card name the permanent with the ability chose as it
+    /// entered, as Meddling Mage's "Spells with the chosen name can't be cast." and
+    /// Nevermore's say ([CR 601.3]): "A player can begin to cast a spell only if a rule or
+    /// effect allows that player to cast it and no rule or effect prohibits that player from
+    /// casting it." The name is read of the face being cast.
+    ///
+    /// [CR 601.3]: https://yawgatog.com/resources/magic-rules/#R6013
+    CastNamed(Named),
     /// Taking a named step. With [`When::Never`], each affected player skips that step.
     TakeStep(crate::TurnStep),
     /// Activating the loyalty abilities of these permanents.
@@ -261,6 +269,7 @@ impl Governed {
                 creatures: objects, ..
             } => Some(objects),
             Governed::CastSpells(_)
+            | Governed::CastNamed(_)
             | Governed::TakeStep(_)
             | Governed::ActivateAbilities { .. }
             | Governed::PreventDamage
@@ -481,6 +490,9 @@ impl RuleChange {
             (Governed::ActivateAbilities { .. }, When::OnlyAsSorcery | When::AsInstant) => {
                 "with abilities of named sources to activate at a changed time".to_owned()
             }
+            (Governed::CastNamed(_), When::Never | When::OnlyAsSorcery | When::AsInstant) => {
+                "restricted in casting spells with a chosen name".to_owned()
+            }
             (Governed::Counter(_), When::Never) => {
                 "with a spell that can't be countered".to_owned()
             }
@@ -583,6 +595,7 @@ fn combat_words(what: Governed) -> String {
             format!("attacked only by creatures whose controller pays {cost:?} for each")
         }
         Governed::CastSpells(_)
+        | Governed::CastNamed(_)
         | Governed::TakeStep(_)
         | Governed::ActivateLoyaltyAbilities(_)
         | Governed::Block(_)

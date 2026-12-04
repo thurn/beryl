@@ -506,7 +506,9 @@ fn face_enters_choosing_or_aura(face: &crate::card::Face) -> bool {
             a.replacement().is_some_and(|r| {
                 matches!(
                     r.rewrite,
-                    Rewrite::Choose(_) | Rewrite::EnterAsCopy { .. } | Rewrite::EntersUnless { .. }
+                    Rewrite::Choose(..)
+                        | Rewrite::EnterAsCopy { .. }
+                        | Rewrite::EntersUnless { .. }
                 )
             })
         })
@@ -582,7 +584,7 @@ fn enters_choosing<L: Layout>(s: &State<L>, t: &GameTable, entry: &StackEntry<L>
         a.replacement().is_some_and(|r| {
             matches!(
                 r.rewrite,
-                Rewrite::Choose(_) | Rewrite::EnterAsCopy { .. } | Rewrite::EntersUnless { .. }
+                Rewrite::Choose(..) | Rewrite::EnterAsCopy { .. } | Rewrite::EntersUnless { .. }
             )
         })
     })

@@ -341,6 +341,7 @@ impl Ability {
                     }
                 }
                 Governed::ActivateAbilities { .. }
+                | Governed::CastNamed(_)
                 | Governed::Player(_)
                 | Governed::PreventDamage
                 | Governed::TakeStep(_)

@@ -7,14 +7,16 @@
 //! through [`crate::interpret::choices::catalog`].
 //!
 //! A decision has at most [`OPTIONS`] options, and a game of two large decks has more card
-//! names than that. A resolution asks a long catalog in pages ([`page`]): the first
+//! names than that. A long catalog is asked in pages ([`page`]), by a resolution and by a
+//! permanent as it enters ([`entering_page`]) alike: the first
 //! [`PAGE`] values, then "another card" ([`ANOTHER`]), which opens the next page, until the last
 //! page, whose "another card" is the value that stands for names no card of the game has. A
 //! catalog that fits one decision is one page, asked as it always was.
 //!
 //! Implements: none. Builds and decodes catalog decisions.
 
-use beryl_card::ChosenKind;
+use beryl_card::prompt::Purpose;
+use beryl_card::{ChosenKind, Filter};
 use beryl_kernel::chosen::{ANOTHER, ChosenValue};
 
 use crate::bitboard::Bitboard;
@@ -25,16 +27,35 @@ use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
 use crate::table::GameTable;
 
-/// The question that asks `player` for a value of `kind`, about the objects `about`: the
-/// permanent that chooses it as it enters, or none.
-pub(crate) fn decision<L: Layout>(
+/// The page from the `start`th value on of the question that asks `player` for the value of
+/// `kind` the permanent in `slot` chooses as it enters ([`beryl_card::Rewrite::Choose`]), and
+/// whether a later page follows it ([`page`]). With `among`, only the names of cards that
+/// filter accepts are offered, as "choose a nonland card name" says
+/// ([`crate::interpret::named::card_kind_passes`]), with the purpose a resolution's choice of
+/// such a name has.
+pub(crate) fn entering_page<L: Layout>(
     t: &GameTable,
     player: Seat,
-    kind: ChosenKind,
-    about: Bitboard<L::Slot>,
-) -> Result<Decision<L>, Full> {
-    let prompt = Prompt::new(kind.purpose());
-    decision_among(t, player, kind, prompt, about, |_| true)
+    (kind, among): (ChosenKind, Option<&'static Filter>),
+    slot: L::Slot,
+    start: usize,
+) -> Result<(Decision<L>, bool), Full> {
+    let about = Bitboard::single(slot);
+    match among {
+        None => page(
+            t,
+            player,
+            kind,
+            (Prompt::new(kind.purpose()), about),
+            |_| true,
+            start,
+        ),
+        Some(&filter) => {
+            let prompt = Prompt::new(Purpose::CardNameOfKind);
+            let keep = |n| crate::interpret::named::card_kind_passes(t, filter, n, player);
+            page(t, player, kind, (prompt, about), keep, start)
+        }
+    }
 }
 
 /// The question that asks `player` for one of the values of `kind` that `keep` takes, by

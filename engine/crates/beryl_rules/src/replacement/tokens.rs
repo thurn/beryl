@@ -90,7 +90,7 @@ impl Change {
             | Rewrite::MaySkipTurnToUntap
             | Rewrite::Instead
             | Rewrite::Dredge(_)
-            | Rewrite::Choose(_)
+            | Rewrite::Choose(..)
             | Rewrite::PreventAll
             | Rewrite::EntersUnless { .. }
             | Rewrite::EnterAsCopy { .. } => None,

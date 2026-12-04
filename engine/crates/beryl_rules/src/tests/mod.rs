@@ -76,6 +76,7 @@ mod miracle;
 mod modal;
 mod mulligan;
 mod named;
+mod named_entering;
 mod ninjutsu;
 mod opening_hand;
 mod outlet_payment;

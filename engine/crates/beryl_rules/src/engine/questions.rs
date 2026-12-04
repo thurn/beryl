@@ -5,7 +5,7 @@
 use crate::bitboard::Bitboard;
 use crate::card::{ChosenKind, FaceIx, Prompt, Purpose, Types};
 use crate::casting::land::{
-    answer_paying, enter_or_choose, enter_played, paying_decision, permitted_lands,
+    answer_paying, choosing_page, enter_or_choose, enter_played, paying_decision, permitted_lands,
 };
 use crate::decision::{Answers, Candidates, Choice, Decision, DecisionKind, OPTIONS, Opt, Refusal};
 use crate::fixed::Full;
@@ -22,6 +22,7 @@ use crate::{
     casting, combat, continuous::arrival_timestamps, interpret::catalog, mana, objects::face_down,
     sba, stack::resolve, stack::trigger, turn, zones::piles,
 };
+use beryl_kernel::chosen::ANOTHER;
 use beryl_kernel::reference::Hand;
 
 use super::{act, collapse};
@@ -152,12 +153,7 @@ pub(crate) fn decision<L: Layout>(
             slot, remaining, ..
         } => mana::mana_price_decision(s, t, sink, slot, remaining),
         // The question is about the land entering.
-        Pending::EnterChoosing { slot, kind, .. } => catalog::decision(
-            t,
-            crate::replacement::entering_player(s, slot, None),
-            kind,
-            Bitboard::single(slot),
-        ),
+        Pending::EnterChoosing { slot, page, .. } => Ok(choosing_page(s, t, slot, page)?.0),
         Pending::DeclareAttackers { attacker } => combat::attack_decision(s, t, attacker),
         Pending::PayingToAttack { remaining } => {
             combat::attack_cost::decision(s, t, sink, remaining)
@@ -486,12 +482,40 @@ pub(super) fn perform_machine<L: Layout>(
             x.events.leave();
             chosen
         }
-        Pending::EnterChoosing { slot, pay_life, .. } => {
+        Pending::EnterChoosing {
+            slot,
+            page,
+            pay_life,
+        } => {
+            // "Another card" on a page with a later one opens that page.
+            let more = match choosing_page(s, t, slot, page) {
+                Ok((_, more)) => more,
+                Err(full) => return Some(Err(full)),
+            };
+            let another = d.candidates.option(c) == Some(Opt::Number(ANOTHER));
             s.settle_question();
             act(s, &mut x.events, d.player, None);
-            // The land's entering asks the same question again, of the same candidates, and
-            // the answer is recorded for it.
-            let done = x.events.asking.begin(&[index::<L>(c.0.into())], false);
+            if another && more {
+                s.ask(Pending::EnterChoosing {
+                    slot,
+                    page: page + 1,
+                    pay_life,
+                });
+                x.events.leave();
+                return Some(Ok(()));
+            }
+            // The land's entering asks the same questions again, page by page, of the same
+            // candidates: each page passed over was answered with its last option, "another
+            // card", and the last with this answer.
+            let mut record = [index::<L>(catalog::PAGE); 8];
+            let pages = usize::from(page);
+            let done = match record.get_mut(pages) {
+                Some(last) => {
+                    *last = index::<L>(c.0.into());
+                    x.events.asking.begin(&record[..=pages], false)
+                }
+                None => Err(Full::here()),
+            };
             let done = done.and_then(|()| enter_played(s, t, &mut x.events, slot, pay_life));
             x.events.asking.end();
             x.events.leave();

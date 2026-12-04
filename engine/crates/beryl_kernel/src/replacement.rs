@@ -94,7 +94,7 @@ pub(crate) fn check(def: &CardDef) -> Result<Replaces, Unreplaced> {
                 | Rewrite::EntersTappedUnlessYouControl(..)
                 | Rewrite::EntersTappedUnlessPayLife(_)
                 | Rewrite::EntersWithCounters(..)
-                | Rewrite::Choose(_)
+                | Rewrite::Choose(..)
                 | Rewrite::EnterAsCopy { .. },
             ) => {}
             // The engine pays a discard from the hand or a sacrifice, of a number of objects.
@@ -179,7 +179,7 @@ pub(crate) fn check(def: &CardDef) -> Result<Replaces, Unreplaced> {
                 | Rewrite::MaySkipTurnToUntap
                 | Rewrite::Instead
                 | Rewrite::Dredge(_)
-                | Rewrite::Choose(_)
+                | Rewrite::Choose(..)
                 | Rewrite::Multiply(_)
                 | Rewrite::Plus(_)
                 | Rewrite::PreventAll

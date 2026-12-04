@@ -248,7 +248,7 @@ impl Scope<'_> {
                 )
                 | Rewrite::Instead
                 | Rewrite::Dredge(_)
-                | Rewrite::Choose(_)
+                | Rewrite::Choose(..)
                 | Rewrite::MaySkipTurnToUntap
                 | Rewrite::Multiply(_)
                 | Rewrite::Plus(_)

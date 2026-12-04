@@ -42,7 +42,7 @@ impl Catalog {
                     .all(|slot| p.obs.controller(slot) == p.me),
                 present: presence(p),
             },
-            Purpose::CardName => Catalog::CardName(card_name(p)),
+            Purpose::CardName => Catalog::CardName(on_page(p, d, card_name(p))),
             Purpose::CardNameOfKind => Catalog::CardName(seen_in_hand(p, d)),
             _ => return None,
         })
@@ -183,16 +183,46 @@ fn seen_in_hand<L: Layout>(p: &Policy<'_, L>, d: &Decision<L>) -> u8 {
         .filter(|&slot| hand.contains(slot) && p.obs.knows(slot))
         .filter_map(|slot| p.obs.card(slot))
         .map(|card| ChosenValue::<L>::Name(Some(card)).number());
-    let last = offered().filter(|&n| n != ANOTHER).last();
-    let place =
-        |n: u8| ChosenValue::<L>::candidates(p.t, ChosenKind::CardName).position(|c| c == n);
     let mut later = false;
     for name in known {
         if offered().any(|n| n == name) {
             return name;
         }
-        later |= last.is_some_and(|last| place(name) > place(last));
+        later |= paged_past(p, d, name);
     }
-    let paged = d.len() == OPTIONS && offered().last() == Some(ANOTHER);
-    if later && paged { ANOTHER } else { first }
+    if later { ANOTHER } else { first }
+}
+
+/// The option to take of a card-name decision `d` for the name numbered `name`: the name
+/// itself, unless `d` is a page of a long catalog ([`paged_past`]) whose values come before
+/// it, where "another card" ([`ANOTHER`]) opens the next page.
+fn on_page<L: Layout>(p: &Policy<'_, L>, d: &Decision<L>, name: u8) -> u8 {
+    if d.len() == OPTIONS && paged_past(p, d, name) {
+        ANOTHER
+    } else {
+        name
+    }
+}
+
+/// Whether `d` is a page of a long catalog of card names, a full decision with "another card"
+/// ([`ANOTHER`]) last, that does not offer the name numbered `name` because the name comes
+/// later in the catalog than the page's last value.
+///
+/// Out of line: only a game whose decks hold more names than a decision does pages.
+#[cold]
+#[inline(never)]
+fn paged_past<L: Layout>(p: &Policy<'_, L>, d: &Decision<L>, name: u8) -> bool {
+    let offered = || {
+        (0..d.len() as u16).filter_map(|i| match d.candidates.option(Choice(i)) {
+            Some(Opt::Number(n)) => Some(n),
+            _ => None,
+        })
+    };
+    if d.len() != OPTIONS || offered().last() != Some(ANOTHER) || offered().any(|n| n == name) {
+        return false;
+    }
+    let place =
+        |n: u8| ChosenValue::<L>::candidates(p.t, ChosenKind::CardName).position(|c| c == n);
+    let last = offered().filter(|&n| n != ANOTHER).last();
+    last.is_some_and(|last| place(name) > place(last))
 }

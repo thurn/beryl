@@ -26,11 +26,11 @@ impl<L: Layout> Relayout for Pending<L> {
             },
             &Pending::EnterChoosing {
                 slot: s,
-                kind,
+                page,
                 pay_life,
             } => Pending::EnterChoosing {
                 slot: slot(s),
-                kind,
+                page,
                 pay_life,
             },
             &Pending::EnterPaying {

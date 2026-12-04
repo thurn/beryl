@@ -331,9 +331,13 @@ fn refused<L: Layout, const TARGETS: bool>(
     increase: u8,
 ) -> Option<Refusal<L>> {
     let player = now.player;
-    let face = s.copiable(slot).turned(t, face_index).face(t);
+    let spell = s.copiable(slot).turned(t, face_index);
+    let face = spell.face(t);
     // A rule change that prohibits the cast (CR 601.3 above) is told as a timing refusal.
-    if !in_time(s, t, now, face, from) || rule_change::cant_cast(s, t, player, face) {
+    if !in_time(s, t, now, face, from)
+        || rule_change::cant_cast(s, t, player, face)
+        || rule_change::cant_cast_named(s, t, player, spell)
+    {
         return Some(Refusal::Timing { by: None });
     }
     let free = from.free();

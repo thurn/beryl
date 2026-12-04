@@ -453,6 +453,14 @@ fn governed(what: Governed) -> Neighbours<Governed> {
             .into_iter()
             .map(|(name, f)| (name, G::CastSpells(f)))
             .collect(),
+        // The same names, stopped from activating rather than casting.
+        G::CastNamed(sources) => vec![(
+            "activate named".to_owned(),
+            G::ActivateAbilities {
+                sources,
+                mana_abilities: false,
+            },
+        )],
         G::ActivateLoyaltyAbilities(o) => objects_of(o, G::ActivateLoyaltyAbilities),
         G::Block(o) => vec![(
             "attack".to_owned(),
@@ -619,6 +627,7 @@ fn combat_neighbours(what: Governed) -> Neighbours<Governed> {
             })
             .collect(),
         G::CastSpells(_)
+        | G::CastNamed(_)
         | G::TakeStep(_)
         | G::ActivateLoyaltyAbilities(_)
         | G::Block(_)
