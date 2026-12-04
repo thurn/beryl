@@ -261,7 +261,6 @@ fn face_box(face: FaceId, name: &str, inner: f32, card: Card) -> Element {
     .height(inner * card.height / card.width)
 }
 
-/// The full-size face and its current state.
 /// The note under a card of the viewer's library that the opponent cannot see
 /// (`ObjectView::private`), in Arena's words beside a hovered card of a private look
 /// (yvNZVakbnrQ 34:30.5, 19:37.5): a heading over a dim line, as a condition's progress is.
@@ -281,6 +280,7 @@ fn private_note(inner: f32) -> Element {
         )
 }
 
+/// The full-size face and its current state.
 pub(super) fn inspector(input: &CardInputs<'_>) -> Element {
     let (inspected, name, place, data) = (input.inspected, input.name, input.place, input.data);
     let pad = data.pad / (data.stage_height / input.area.height);

@@ -232,7 +232,7 @@ fn badge(input: &HudIn<'_>, shows: Shows<'_>, side: Side, along: usize) -> Optio
         Shows::Dungeon(dungeon) => {
             plate.style.leave = plate.style.enter;
             plate
-                .child(picture(input, face, area.height))
+                .child(picture(input, face, area.height, "Dungeon"))
                 .child(room_mark(dungeon.room, mark))
         }
     };
@@ -273,19 +273,19 @@ fn emblem(input: &HudIn<'_>, face: Option<FaceId>, height: f32, count: usize) ->
             .color(color::TEXT)
             .passes(true)
     });
-    std::iter::once(picture(input, face, height))
+    std::iter::once(picture(input, face, height, "Emblem"))
         .chain(count)
         .collect()
 }
 
 /// The card `face` on a plate `height` points tall, as tall as the plate less its border, or
-/// the word "Emblem" while the card has no face.
-fn picture(input: &HudIn<'_>, face: Option<FaceId>, height: f32) -> Element {
+/// `fallback` while the card has no face.
+fn picture(input: &HudIn<'_>, face: Option<FaceId>, height: f32, fallback: &str) -> Element {
     let card = input.profile.card();
     let tall = height - 2.0 * (size::MENU_BORDER + space::S);
     face.map_or_else(
         || {
-            text("Emblem")
+            text(fallback)
                 .style(type_style::TIP)
                 .color(color::TEXT)
                 .passes(true)

@@ -75,3 +75,44 @@ fn sylvan_librarys_payment_is_about_one_card_put_on_top() {
         "one question for each chosen card"
     );
 }
+
+/// While a player searches their opponent's graveyard, hand and library (Surgical Extraction),
+/// the searcher's view names the opponent's library cards, and the opponent's view never names
+/// any card in their own library.
+#[test]
+fn searching_an_opponents_zones_never_names_their_library_to_them() {
+    let search = scenario("Surgical Extraction exiles the cards in all three zones");
+    let mut seen = None;
+    beryl_scenario::visit(&CARDS, search, |t, s, d| {
+        if d.decider != Seat::P0 || d.prompt.purpose != Purpose::Search || seen.is_some() {
+            return;
+        }
+        let view = |viewer| {
+            let moment = Moment::Thinking {
+                resolving: None,
+                decision: None,
+            };
+            let obs = Observation::new(s, viewer);
+            player_view(t, obs, moment, StopsSetting::SMART, &[]).objects
+        };
+        seen = Some([view(Seat::P0), view(Seat::P1)]);
+    })
+    .unwrap_or_else(|e| panic!("{e}"));
+    let [searcher, searched] = seen.expect("Surgical Extraction's search");
+    let searcher_sees_library = searcher
+        .iter()
+        .filter(|o| o.zone == ZoneName::Library && o.name.is_some())
+        .count();
+    assert!(
+        searcher_sees_library >= 2,
+        "the searcher sees the opponent's library: {searcher_sees_library}"
+    );
+    let opponent_sees_own_library: Vec<_> = searched
+        .iter()
+        .filter(|o| o.zone == ZoneName::Library && o.name.is_some())
+        .collect();
+    assert!(
+        opponent_sees_own_library.is_empty(),
+        "the searched player is never told cards in their own library: {opponent_sees_own_library:?}"
+    );
+}
