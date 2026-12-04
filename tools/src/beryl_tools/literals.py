@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+from typing import Any
 from pathlib import Path
 
 from . import card_names, paths
@@ -36,9 +37,11 @@ SKIPPED_DIRECTORIES = {"tests", "target"}
 
 # `Msg::Literal(..)` as a value or a pattern is not told apart from a construction: a match
 # arm on it is rare outside the formatter, which is not in scope.
-LITERAL = re.compile(r"\bMsg::Literal\b|\bMsg::literal\s*\(")
+LITERAL: re.Pattern[str] = re.compile(r"\bMsg::Literal\b|\bMsg::literal\s*\(")
 # A `format!` that is the argument of a call that puts text on screen.
-FORMATTED_LABEL = re.compile(r"(?:\.name|\btext|\.label)\s*\(\s*&?\s*format!\s*\(")
+FORMATTED_LABEL: re.Pattern[str] = re.compile(
+    r"(?:\.name|\btext|\.label)\s*\(\s*&?\s*format!\s*\("
+)
 
 
 def exempt(rel: str) -> bool:
@@ -68,7 +71,7 @@ def counts(root: Path) -> dict[str, int]:
     return found
 
 
-def problems(found: dict[str, int], allowed: dict[str, dict]) -> list[str]:
+def problems(found: dict[str, int], allowed: dict[str, dict[str, Any]]) -> list[str]:
     """Why the files and the allowlist disagree, one line each; none when they agree."""
     list_file = ALLOWLIST.relative_to(paths.REPO)
     out = []
@@ -100,7 +103,7 @@ def problems(found: dict[str, int], allowed: dict[str, dict]) -> list[str]:
 def check(root: Path, allowlist: Path, shrink: bool = False) -> list[str]:
     """What is wrong with the files under `root` against the `allowlist` file."""
     document = json.loads(allowlist.read_text())
-    allowed: dict[str, dict] = document["files"]
+    allowed: dict[str, dict[str, Any]] = document["files"]
     found = counts(root)
     if shrink:
         allowed = {

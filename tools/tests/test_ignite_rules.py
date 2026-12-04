@@ -452,7 +452,7 @@ def test_literals_may_not_grow_past_the_allowlist(tmp_path: Path) -> None:
     write(root, f"{crate}/a.rs", "fn f() { let _ = Msg::id(1); }\n")
     assert passes("literals", root)
     write(root, f"{crate}/b.rs", 'fn f() { let _ = Msg::Literal("x".into()); }\n')
-    assert outcome("literals", root)["message"].startswith(f"{crate}/b.rs")
+    assert str(outcome("literals", root)["message"]).startswith(f"{crate}/b.rs")
     write(
         root, f"{crate}/b.rs", "#[cfg(test)]\nmod t { fn f() { Msg::Literal(1); } }\n"
     )
