@@ -85,6 +85,7 @@ fn get_on(conn: &Connection, target: &str, editable: bool, private: bool) -> Str
         editable,
         private,
         pool: None,
+        ..Site::default()
     };
     let response = serve_with(conn, &request, &site, Timestamp::parse(NOW).unwrap()).unwrap();
     assert_eq!(response.status, 200, "{target}");

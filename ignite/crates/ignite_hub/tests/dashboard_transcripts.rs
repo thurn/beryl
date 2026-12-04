@@ -122,6 +122,7 @@ fn reply(
         editable,
         private,
         pool: None,
+        ..Site::default()
     };
     let reply = serve_with(conn, &request, &site, Timestamp::parse(NOW).unwrap()).unwrap();
     let location = reply

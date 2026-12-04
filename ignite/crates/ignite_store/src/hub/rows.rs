@@ -517,6 +517,7 @@ crate::tables! {
         finished_at: Option<String>,
         message: Option<String>,
         log: Option<String>,
+        reported: i64,
     }
 
     /// One audited retirement of a deleted regression check.

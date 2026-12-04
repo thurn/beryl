@@ -768,3 +768,6 @@ fn a_replaced_machine_record_is_not_shown() {
     assert!(!page(&conn, "/").contains("cygnus has not reported"));
     assert_eq!(page(&conn, "/pool").matches(">cygnus<").count(), 1);
 }
+
+#[path = "dashboard_fleet/scheduled.rs"]
+mod scheduled;

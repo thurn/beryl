@@ -48,8 +48,8 @@ pub fn request(
         return Ok(Err(busy?));
     }
     tx.execute(
-        "INSERT INTO action_runs (action, machine, requested_by, requested_at, state, updated_at) \
-         VALUES (?1, ?2, ?3, ?4, 'queued', ?4)",
+        "INSERT INTO action_runs (action, machine, requested_by, requested_at, state, updated_at, \
+         reported) VALUES (?1, ?2, ?3, ?4, 'queued', ?4, 0)",
         params![action, machine, by, now.to_string()],
     )?;
     let id = tx.last_insert_rowid();
@@ -186,6 +186,41 @@ pub fn estimate(conn: &Connection, action: &str) -> Result<Vec<(String, f64)>> {
             })
             .collect()
     }))
+}
+
+/// The newest run of `action` that has finished.
+pub fn latest_finished(conn: &Connection, action: &str) -> Result<Option<ActionRun>> {
+    conn.query_row(
+        &format!(
+            "SELECT {COLUMNS} FROM action_runs WHERE action = ?1 \
+             AND state IN ('succeeded', 'failed') ORDER BY id DESC LIMIT 1"
+        ),
+        [action],
+        read,
+    )
+    .optional()?
+    .transpose()
+}
+
+/// The finished runs that upkeep has not yet looked at for a failure ticket, oldest first. Runs
+/// whose machine never took them or went silent are counted as failed first, so they are among
+/// them.
+pub fn unreported(conn: &Connection, now: Timestamp) -> Result<Vec<ActionRun>> {
+    expire(conn, now)?;
+    let mut statement = conn.prepare(&format!(
+        "SELECT {COLUMNS} FROM action_runs WHERE reported = 0 \
+         AND state IN ('succeeded', 'failed') ORDER BY id"
+    ))?;
+    let runs = statement
+        .query_map([], read)?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    runs.into_iter().collect()
+}
+
+/// Records that upkeep has looked at run `id`, so [`unreported`] no longer lists it.
+pub fn mark_reported(conn: &Connection, id: i64) -> Result<()> {
+    conn.execute("UPDATE action_runs SET reported = 1 WHERE id = ?1", [id])?;
+    Ok(())
 }
 
 /// The run `id`.

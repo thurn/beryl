@@ -10,6 +10,7 @@
 use rusqlite::Connection;
 use sha2::{Digest, Sha256};
 
+use ignite_core::actions::Actions;
 use ignite_core::config::PoolConfig;
 use ignite_core::time::Timestamp;
 use ignite_store::hub::{feed, tickets};
@@ -288,6 +289,8 @@ pub fn serve(
         editable: false,
         private: false,
         pool: None,
+        actions: None,
+        local_offset_minutes: 0,
     };
     serve_with(conn, request, &site, now)
 }
@@ -309,6 +312,12 @@ pub struct Site<'a> {
     /// `[pool]` from `ignite.toml`, from which ticket cards name the model a ticket runs on.
     /// Without it a card names the ticket's tier instead.
     pub pool: Option<&'a PoolConfig>,
+    /// `[actions]` from `ignite.toml`, whose scheduled actions the Fleet page lists on the
+    /// private listener. Without it the page lists none.
+    pub actions: Option<&'a Actions>,
+    /// The hub's local time minus UTC, in minutes, against which an action's daily `at` time
+    /// is read.
+    pub local_offset_minutes: i32,
 }
 
 /// Like [`serve`], for the listener `site`.
@@ -335,6 +344,7 @@ fn serve_pages(
         editable,
         private,
         pool,
+        ..
     } = *site;
     let head = request.method.eq_ignore_ascii_case("HEAD");
     if !head && !request.method.eq_ignore_ascii_case("GET") {
@@ -431,7 +441,15 @@ fn fleet_options(
     let editor = site.editable.then_some(site.project);
     match page {
         available::PATH => available::options(conn, root, seq, now),
-        "fleet" => machines::options(conn, root, seq, now, editor),
+        "fleet" => {
+            // The action buttons and their runs are served only on the private listener
+            // (`routes::actions`), so the public page lists no scheduled actions either.
+            let scheduled = site
+                .actions
+                .filter(|_| site.private)
+                .map(|actions| (actions, site.local_offset_minutes));
+            machines::options(conn, root, seq, now, editor, scheduled)
+        }
         "pool" => pool::options(conn, root, seq, site.private, now, editor),
         "epics" => pool::epics(conn, root, seq, now),
         "landings" => landings::options(conn, root, seq, now),

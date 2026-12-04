@@ -25,8 +25,8 @@
 //! - files one ticket for each kind of automatic ticket that workers closed three times in a
 //!   row with no result, and holds back new tickets of that kind ([`filing_loops`]);
 //! - files the copy of each meta-ticket whose schedule says one is due ([`schedules`]);
-//! - requests a run of each dashboard action whose schedule says one is due
-//!   ([`action_schedule`]);
+//! - requests a run of each dashboard action whose schedule says one is due, and files a ticket
+//!   for each scheduled run that failed ([`action_schedule`]);
 //! - opens the tickets the hub filed pending once their automated source has a positive
 //!   allocation, its own or the General pool's ([`source_release`]);
 //! - closes tickets whose fault has stayed clear for an hour, unless a person touched them or
@@ -297,7 +297,7 @@ impl Upkeep {
     }
 
     /// Files the meta-ticket copies and requests the dashboard action runs that their schedules
-    /// say are due.
+    /// say are due, and files the failures of scheduled runs.
     fn file_scheduled(
         &self,
         conn: &mut Connection,
@@ -321,6 +321,12 @@ impl Upkeep {
                     .map(|runs| report.actions_requested = runs),
             );
         }
+        // Always, so that a run of an action whose schedule was removed is still reported.
+        steps.keep(
+            "action_schedule::report_failures",
+            action_schedule::report_failures(conn, &self.actions, now)
+                .map(|filed| note(report, filed)),
+        );
     }
 
     fn pass_with_backup_space(

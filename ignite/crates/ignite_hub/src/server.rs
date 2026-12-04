@@ -767,6 +767,8 @@ fn page(
             editable,
             private: shared.listener.private(),
             pool: Some(&shared.worker_pool),
+            actions: Some(&shared.actions),
+            local_offset_minutes: ignite_os::system::local_offset_minutes(),
         },
         now,
     )

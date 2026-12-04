@@ -30,5 +30,6 @@ pub mod ticket;
 pub mod tips;
 pub mod vizier;
 
+mod fleet_actions;
 mod fleet_cloud;
 mod fleet_providers;

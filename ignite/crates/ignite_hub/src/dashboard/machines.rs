@@ -1,10 +1,12 @@
-//! The Fleet page: machine settings, recent work, trees and the settings change log.
+//! The Fleet page: machine settings, recent work, trees, scheduled commands and the settings
+//! change log.
 // Pages are built from many small fragments; building them with `format!` reads better than
 // the allocation-free forms these lints suggest.
 #![allow(clippy::format_collect, clippy::format_push_string)]
 
 use rusqlite::Connection;
 
+use ignite_core::actions::Actions;
 use ignite_core::capacity::CapacityReport;
 use ignite_core::fleet::{FleetChange, FleetSettings, MachineSetting, MachineState};
 use ignite_core::placement::REPORT_MAX_AGE_S;
@@ -18,7 +20,7 @@ use super::attention::{MACHINE_SILENT_SECONDS, age, frame, seconds_since};
 use super::components::{self as c, PageOptions, Tone, esc};
 use super::data::ReadError;
 use super::references::{display_id, ticket_url};
-use super::{fleet_cloud, fleet_providers};
+use super::{fleet_actions, fleet_cloud, fleet_providers};
 
 /// Commands newer than this count toward a machine's work by class.
 const RECENT_SECONDS: f64 = 86_400.0;
@@ -351,13 +353,15 @@ fn machine_section(
     ))
 }
 
-/// The page for the router.
+/// The page for the router. `scheduled` holds the actions from `ignite.toml` and the hub's local
+/// time offset when the page lists the scheduled actions (only on the private listener).
 pub(crate) fn options(
     conn: &Connection,
     root: &str,
     seq: &str,
     now: Timestamp,
     editor_project: Option<&str>,
+    scheduled: Option<(&Actions, i32)>,
 ) -> Result<PageOptions, ReadError> {
     let snapshot = conn.unchecked_transaction()?;
     let machines = fleet::machines(&snapshot)?;
@@ -382,6 +386,9 @@ pub(crate) fn options(
     body = fleet_providers::section(&snapshot, &view, &machines, editable)?
         + &fleet_cloud::section(root, &view, editable, now)
         + &body;
+    if let Some((actions, offset)) = scheduled {
+        body += &fleet_actions::section(&snapshot, actions, now, offset)?;
+    }
     body += &change_log(&view.changes);
     snapshot.commit()?;
     if let Some(project) = editor_project {

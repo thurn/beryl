@@ -3,9 +3,10 @@
 use rusqlite::Connection;
 
 use ignite_core::actions::{Action, ActionClass, ActionProgress, ActionRef, Actions, RunState};
+use ignite_core::protocol::tickets::{Status, TicketQuery};
 use ignite_core::time::Timestamp;
 use ignite_core::traits::Clock;
-use ignite_store::hub::{self, action_runs};
+use ignite_store::hub::{self, action_runs, tickets};
 
 use super::Upkeep;
 use super::tests::start;
@@ -40,14 +41,18 @@ fn pass(upkeep: &mut Upkeep, conn: &mut Connection, now: Timestamp) -> Vec<i64> 
 }
 
 fn finish(conn: &Connection, run: i64, now: Timestamp) {
+    end(conn, run, RunState::Succeeded, now);
+}
+
+fn end(conn: &Connection, run: i64, state: RunState, now: Timestamp) {
     action_runs::take_orders(conn, "m1", now).unwrap();
     let report = ActionProgress {
         run,
-        state: RunState::Succeeded,
+        state,
         step: None,
         commit: None,
-        message: None,
-        log: None,
+        message: (state == RunState::Failed).then(|| "exited with status 1".to_owned()),
+        log: Some(format!("{}\nerror: upload refused\n", "x".repeat(10_000))),
     };
     action_runs::progress(conn, "m1", &report, now).unwrap();
 }
@@ -114,4 +119,78 @@ fn a_daily_action_runs_beside_another_action_on_its_machine() {
         pass(&mut upkeep, &mut conn, t0.plus_seconds(14.0 * 3_600.0)).len(),
         1
     );
+}
+
+#[test]
+fn a_failed_scheduled_run_files_one_ticket_and_later_failures_comment() {
+    let mut conn = hub::open_in_memory().unwrap();
+    let t0 = start().now();
+    let mut upkeep = upkeep(vec![action("nightly", Some(60), None)]);
+    // A person presses the button, and the run fails: the settings menu shows it, so nothing
+    // is filed.
+    let pressed = action_runs::request(&conn, "nightly", "m1", "derek", t0)
+        .unwrap()
+        .unwrap();
+    end(&conn, pressed.id, RunState::Failed, t0.plus_seconds(10.0));
+    let report = upkeep.pass(&mut conn, t0.plus_seconds(20.0)).unwrap();
+    assert!(report.tickets_filed.is_empty(), "{report:?}");
+    // The press counts as the last request, so the schedule's run comes an hour later.
+    let hour = t0.plus_seconds(3_600.0);
+    let first = pass(&mut upkeep, &mut conn, hour);
+    end(&conn, first[0], RunState::Failed, hour.plus_seconds(10.0));
+    let report = upkeep.pass(&mut conn, hour.plus_seconds(20.0)).unwrap();
+    assert_eq!(report.tickets_filed.len(), 1, "{report:?}");
+    let id = report.tickets_filed[0].clone();
+    let ticket = tickets::load(&conn, &id).unwrap().unwrap();
+    assert!(ticket.labels.contains(&"schedule:nightly".to_owned()));
+    let body = ticket.body.clone();
+    assert!(body.contains("error: upload refused"), "{body}");
+    assert!(body.contains("exited with status 1"), "{body}");
+    // Only the end of the output: the 10,000 bytes before it are cut to the last 4 KiB.
+    assert!(body.len() < 5_000, "{}", body.len());
+    // The same run is never reported twice.
+    assert!(
+        upkeep
+            .pass(&mut conn, hour.plus_seconds(30.0))
+            .unwrap()
+            .tickets_filed
+            .is_empty()
+    );
+    // The next scheduled run fails too: a comment on the open ticket, and no new ticket.
+    let two = t0.plus_seconds(2.0 * 3_600.0);
+    let second = pass(&mut upkeep, &mut conn, two);
+    end(&conn, second[0], RunState::Failed, two.plus_seconds(10.0));
+    let report = upkeep.pass(&mut conn, two.plus_seconds(20.0)).unwrap();
+    assert_eq!(report.tickets_filed, vec![id.clone()]);
+    assert_eq!(tickets::comments(&conn, &id).unwrap().len(), 1);
+    let open: Vec<_> = tickets::list(&conn, &TicketQuery::default(), two)
+        .unwrap()
+        .into_iter()
+        .filter(|t| t.labels.contains(&"schedule:nightly".to_owned()))
+        .collect();
+    assert_eq!(open.len(), 1);
+    // A later run succeeds, and upkeep closes the ticket once the action has stayed clear.
+    let three = t0.plus_seconds(3.0 * 3_600.0);
+    let third = pass(&mut upkeep, &mut conn, three);
+    finish(&conn, third[0], three.plus_seconds(10.0));
+    upkeep.pass(&mut conn, three.plus_seconds(20.0)).unwrap();
+    let ticket = tickets::load(&conn, &id).unwrap().unwrap();
+    assert_eq!(ticket.status, Status::Open);
+    let report = upkeep.pass(&mut conn, three.plus_seconds(3_700.0)).unwrap();
+    assert_eq!(report.tickets_closed, vec![id.clone()]);
+}
+
+#[test]
+fn a_run_nobody_takes_counts_as_a_failure() {
+    let mut conn = hub::open_in_memory().unwrap();
+    let t0 = start().now();
+    let mut upkeep = upkeep(vec![action("nightly", Some(60), None)]);
+    assert_eq!(pass(&mut upkeep, &mut conn, t0).len(), 1);
+    // Its machine never takes the run, so the hub counts it as failed after ten minutes.
+    let report = upkeep.pass(&mut conn, t0.plus_seconds(660.0)).unwrap();
+    assert_eq!(report.tickets_filed.len(), 1, "{report:?}");
+    let ticket = tickets::load(&conn, &report.tickets_filed[0])
+        .unwrap()
+        .unwrap();
+    assert!(ticket.body.contains("m1 did not start the run"));
 }

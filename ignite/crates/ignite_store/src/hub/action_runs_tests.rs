@@ -170,3 +170,30 @@ fn a_long_log_keeps_its_end() {
     assert_eq!(tail.len(), LOG_LIMIT);
     assert!(tail.chars().all(|c| c == 'x'));
 }
+
+#[test]
+fn a_finished_run_is_listed_for_upkeep_until_marked() {
+    let conn = crate::hub::open_in_memory().unwrap();
+    // A row from before the `reported` column took its default, and counts as looked at.
+    conn.execute(
+        "INSERT INTO action_runs (action, machine, requested_by, requested_at, state, updated_at) \
+         VALUES ('old', 'm1', 'derek', ?1, 'failed', ?1)",
+        [at(0.0).to_string()],
+    )
+    .unwrap();
+    let open = request(&conn, "ipad", "m1", "derek", at(0.0))
+        .unwrap()
+        .unwrap();
+    assert!(unreported(&conn, at(1.0)).unwrap().is_empty());
+    // Nobody takes the run, so it is counted as failed and listed.
+    let later = at(UNCLAIMED_SECONDS + 1.0);
+    let listed = unreported(&conn, later).unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!((listed[0].id, listed[0].state), (open.id, RunState::Failed));
+    assert_eq!(
+        latest_finished(&conn, "ipad").unwrap().map(|run| run.id),
+        Some(open.id)
+    );
+    mark_reported(&conn, open.id).unwrap();
+    assert!(unreported(&conn, later).unwrap().is_empty());
+}

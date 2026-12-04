@@ -10,6 +10,12 @@
 //! - `found`: a bug that exploration found stays until it is fixed, and exploration may never
 //!   replay that input.
 //! - justiciar reports from a session and daemon faults without a recovery observation.
+//!
+//! A `scheduled-action` ticket (a scheduled dashboard action that failed) is watched: it stays
+//! `Present` while the action's newest finished run failed, so it never closes while the action
+//! still fails, and clears once a run that finished after the last failure succeeded. The usual
+//! hour of [`super::clearing`] then applies, and a failure in that hour comments on the ticket,
+//! which restarts it.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -238,6 +244,7 @@ pub fn verdict(
         category if INCOMPLETE.contains(&category) => checks_reported(conn, ticket, fault, sighted),
         rounds_route::CATEGORY => Ok(quick_rounds(&world.rounds, sighted)),
         super::attachments::CATEGORY => super::attachments::verdict(conn, ticket),
+        super::action_schedule::CATEGORY => super::action_schedule::verdict(conn, subject, sighted),
         _ => Ok(Verdict::Unwatched),
     }
 }
@@ -274,7 +281,11 @@ pub fn settles(fault: &Fault, metadata: &BTreeMap<String, Value>) -> bool {
     let subject = fault.subject.as_str();
     match fault.category.as_str() {
         "stuck-epic" | "stuck-cycle" | "held" | "unreachable" => true,
-        category if category == super::silent::CATEGORY || category == rounds_route::CATEGORY => {
+        category
+            if category == super::silent::CATEGORY
+                || category == rounds_route::CATEGORY
+                || category == super::action_schedule::CATEGORY =>
+        {
             true
         }
         category if category == super::attachments::CATEGORY => {
