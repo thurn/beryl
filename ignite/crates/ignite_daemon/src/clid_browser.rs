@@ -61,7 +61,10 @@ fn no_browser_env_with(home: &Path, path: Option<&OsStr>) -> Vec<(String, String
         .ok()
         .and_then(|joined| joined.into_string().ok())
     else {
-        eprintln!("ignite: PATH cannot hold {}; a CLI may open a browser", folder.display());
+        eprintln!(
+            "ignite: PATH cannot hold {}; a CLI may open a browser",
+            folder.display()
+        );
         return Vec::new();
     };
     vec![
