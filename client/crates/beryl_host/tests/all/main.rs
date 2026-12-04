@@ -20,5 +20,7 @@ mod pad_math;
 mod paints;
 mod threads;
 mod tier;
+#[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]
+mod window_attributes;
 
 mod asset_cards;

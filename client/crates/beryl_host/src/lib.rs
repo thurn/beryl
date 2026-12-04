@@ -31,6 +31,8 @@ mod performance;
 pub mod rate;
 mod threads;
 pub mod timing;
+#[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]
+mod window_attributes;
 mod windowless;
 #[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]
 mod winit_host;
@@ -53,6 +55,8 @@ pub use threads::{
     Class, Handle, asset_thread, current_class, interactive_thread, registry, set_class,
     spawn_named, utility_thread,
 };
+#[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]
+pub use window_attributes::{MIN_HEIGHT, MIN_WIDTH, attributes};
 pub use windowless::{Windowless, WindowlessOptions};
 #[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]
 pub use winit_host::{Options, WindowMode, WinitHost, is_fullscreen_key};

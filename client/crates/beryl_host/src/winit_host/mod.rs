@@ -14,7 +14,6 @@ use app_client::command::Request;
 use beryl_render::Renderer;
 use kit_ui::input::Lifecycle;
 use winit::application::ApplicationHandler;
-use winit::dpi::LogicalSize;
 use winit::event::{ElementState, KeyEvent, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
@@ -250,13 +249,11 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
     }
 
     fn open(&mut self, event_loop: &ActiveEventLoop) -> Result<Running, String> {
-        let (width, height) = self.options.size;
-        let mut attributes = Window::default_attributes()
-            .with_title(self.options.title.clone())
-            .with_inner_size(LogicalSize::new(width, height));
-        if self.options.mode == WindowMode::Background {
-            attributes = attributes.with_active(false);
-        }
+        let attributes = crate::window_attributes::attributes(
+            &self.options.title,
+            self.options.size,
+            self.options.mode,
+        );
         let window = Arc::new(
             event_loop
                 .create_window(attributes)
