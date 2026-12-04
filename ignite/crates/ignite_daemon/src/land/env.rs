@@ -157,7 +157,9 @@ pub trait LandGate: Send + Sync {
     /// tickets into that failure (see `dispatchd_shared`).
     fn tip_unknown(&self, _checks: &[CheckName], _options: &RunOptions) {}
     /// Runs `checks` in `tree` as it is, each from the result cache where it can be, with the
-    /// immediate rerun of a failure. A check the manifests no longer declare has no verdict.
+    /// immediate rerun of a failure. A check the manifests no longer declare has no verdict. A
+    /// check that could not run because the tree could not be read, or its family could not be
+    /// listed, is incomplete, with the reason as its output.
     fn run_checks(
         &self,
         ctx: &Context,
@@ -400,10 +402,20 @@ impl LandGate for ChecksGate {
         options: &RunOptions,
     ) -> Vec<CheckVerdict> {
         let started = Stopwatch::start(ctx);
-        let Ok((runner, open)) = self.checks.open(ctx, &tree.tree) else {
-            self.checks
-                .record_baseline(ctx, &tree.tree, options, started);
-            return Vec::new();
+        let (runner, open) = match self.checks.open(ctx, &tree.tree) {
+            Ok(opened) => opened,
+            Err(error) => {
+                self.checks
+                    .record_baseline(ctx, &tree.tree, options, started);
+                // A tree whose crate graph cannot be read, such as one whose replay left a
+                // `Cargo.toml` with a duplicate key, gives every check this reason, so the
+                // refusal says what to fix instead of only that the check did not complete.
+                let reason = format!("tree {} could not be read: {error}", tree.tree);
+                return checks
+                    .iter()
+                    .map(|check| unfinished(check, reason.clone()))
+                    .collect();
+            }
         };
         let mut families: Vec<&str> = checks.iter().map(CheckName::family).collect();
         families.sort_unstable();
@@ -420,7 +432,7 @@ impl LandGate for ChecksGate {
             }
         }
         runner.run_prepared(ctx, &open, prepared, options, &mut run);
-        let verdicts = run
+        let mut verdicts: Vec<CheckVerdict> = run
             .outcomes
             .iter()
             .map(|(check, outcome)| {
@@ -439,6 +451,14 @@ impl LandGate for ChecksGate {
                 }
             })
             .collect();
+        for check in checks {
+            if verdicts.iter().any(|verdict| verdict.check == *check) {
+                continue;
+            }
+            if let Some(reason) = family_fault(&run, check.family()) {
+                verdicts.push(unfinished(check, reason));
+            }
+        }
         runner.record_baseline(ctx, &tree.tree, options, started);
         verdicts
     }
@@ -474,18 +494,50 @@ impl LandGate for ChecksGate {
     }
 }
 
+/// An incomplete verdict for `check` whose output is `reason`.
+fn unfinished(check: &CheckName, reason: String) -> CheckVerdict {
+    CheckVerdict {
+        check: check.clone(),
+        outcome: Outcome::Incomplete,
+        platform: None,
+        inputs: Vec::new(),
+        output: reason,
+    }
+}
+
+/// Why `family` gave its checks no verdict in `run`: its listing failed, with the end of the
+/// listing's output, or the build its listing needs failed. `None` when neither happened, as
+/// for a check the tree's manifests no longer declare.
+fn family_fault(run: &CheckRun, family: &str) -> Option<String> {
+    if let Some((_, output)) = run.incomplete_families.iter().find(|(f, _)| f == family) {
+        let mut lines = vec![format!("listing the {family} checks failed")];
+        lines.extend(output_tail(output));
+        return Some(lines.join("\n"));
+    }
+    run.listing_build_failures
+        .iter()
+        .find(|(f, _)| f == family)
+        .map(|(_, product)| {
+            format!("listing the {family} checks needs {product}, whose build failed")
+        })
+}
+
+/// The last [`OUTPUT_LINES`] lines of the file at `path`, or none when it cannot be read.
+fn output_tail(path: impl AsRef<Path>) -> Vec<String> {
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    let all: Vec<&str> = text.lines().collect();
+    let start = all.len().saturating_sub(OUTPUT_LINES);
+    all[start..].iter().map(|line| (*line).to_owned()).collect()
+}
+
 /// The lines of a regression ticket's output a failure gives: where it failed, its message,
 /// and the end of the file that holds its whole output, when that can be read.
 fn failure_text(failure: &Failure) -> String {
     let mut lines: Vec<String> = failure.at.iter().chain(&failure.message).cloned().collect();
-    if let Some(text) = failure
-        .output
-        .as_ref()
-        .and_then(|path| std::fs::read_to_string(path).ok())
-    {
-        let all: Vec<&str> = text.lines().collect();
-        let start = all.len().saturating_sub(OUTPUT_LINES);
-        lines.extend(all[start..].iter().map(|line| (*line).to_owned()));
+    if let Some(path) = &failure.output {
+        lines.extend(output_tail(path));
     }
     lines.join("\n")
 }

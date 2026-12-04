@@ -14,6 +14,7 @@ mod named;
 mod observed;
 mod package_listings;
 mod plan;
+mod replay_reasons;
 mod scope;
 mod tip_families;
 mod tree_manifest;
