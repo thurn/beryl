@@ -533,7 +533,7 @@ def run_builds(root: Path, cargo_home: Path) -> None:
             batch(build.command, {**CARGO_ENV, "CARGO_HOME": str(cargo_home)}),
             root / build.dir,
             None,
-            root / build.dir / "target",
+            root / ("client/target" if build.dir == "client" else "engine/target"),
         )
         print(
             f"cloud-pack: {build.product} built in {time.monotonic() - started:.0f} s",
