@@ -432,3 +432,50 @@ fn switching_the_freeze_off_lifts_a_freeze_in_force() {
     assert!(!again.frozen && !again.lifted);
     assert_eq!(comment_count(&conn, &ticket), comments + 1);
 }
+
+/// A stall whose landing an earlier postmortem took as a sighting, before that postmortem was
+/// closed as a different cause while `master` still lacked the landing, gets a postmortem of
+/// its own. On 2026-12-04 nothing filed one, because a closed ticket that holds a sighting stops
+/// every later report of it.
+#[test]
+fn a_stall_whose_postmortem_closed_while_master_lacked_its_landing_files_a_new_one() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    // The first stall's postmortem is filed and left open after `master` moves.
+    landing(&mut conn, &clock);
+    clock.advance(FREEZE_SECONDS);
+    let first = freeze::pass(&mut conn, &unfrozen(), clock.now()).unwrap();
+    let earlier = first.filed[0].ticket.clone();
+    clock.advance(60.0);
+    verify(&conn, &clock, "c1");
+
+    // The second stall's landing goes onto the open postmortem as a sighting.
+    clock.advance(60.0);
+    let stuck = landing(&mut conn, &clock);
+    clock.advance(FREEZE_SECONDS);
+    let second = freeze::pass(&mut conn, &unfrozen(), clock.now()).unwrap();
+    assert_eq!(second.filed[0].ticket, earlier);
+    assert_eq!(second.filed[0].change, Change::Commented);
+
+    // The postmortem is closed as a different cause while `master` still lacks the landing.
+    let close = Operation::Close {
+        id: earlier.clone(),
+        reason: "today's stall had a different cause".to_owned(),
+        include_ready: false,
+    };
+    apply(&mut conn, vec![close], clock.now());
+    clock.advance(600.0);
+    let third = freeze::pass(&mut conn, &unfrozen(), clock.now()).unwrap();
+    assert_eq!(third.filed[0].change, Change::Created);
+    let new = ticket(&conn, &third.filed[0].ticket);
+    assert_ne!(new.id.as_str(), earlier);
+    assert!(new.body.contains(&stuck), "{}", new.body);
+    assert!(new.body.contains(&earlier), "{}", new.body);
+    assert_eq!(postmortems(&conn, &clock), [new.id.to_string()]);
+
+    // Later passes of the same stall leave the new postmortem be.
+    clock.advance(600.0);
+    let fourth = freeze::pass(&mut conn, &unfrozen(), clock.now()).unwrap();
+    assert_eq!(fourth.filed[0].ticket, new.id.to_string());
+    assert_eq!(fourth.filed[0].change, Change::Unchanged);
+}

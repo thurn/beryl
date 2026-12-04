@@ -52,8 +52,12 @@
 //!   fix was verified, so every round failed on a different check. Releases are cut from
 //!   `master`, so it has to catch up: tune the freeze rather than switching it off.
 
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use ignite_core::config::Rules;
 use ignite_core::ids::{MachineId, SessionId, TicketId};
@@ -374,7 +378,10 @@ fn file_postmortem(
         waited,
     } = *stall;
     let hours = waited / 3600.0;
-    let (context, deps) = match freeze {
+    // A postmortem closed while `master` still lacked this landing was about another stall, or
+    // was closed before it found this one's cause. Either way the stall is not accounted for.
+    let closed_before = closed_holding(conn, landing)?;
+    let (mut context, deps) = match freeze {
         Ok(ticket) => (
             format!(
                 "Upkeep froze landings and filed {ticket} to get `master` moving. This ticket \
@@ -393,6 +400,18 @@ fn file_postmortem(
             Vec::new(),
         ),
     };
+    let mut signature = Signature::of_subject(POSTMORTEM_SUBJECT, JUSTICIAR_LABEL);
+    if let Some(closed) = &closed_before {
+        let _ = write!(
+            context,
+            " The postmortem {closed} took this landing as a sighting but was closed while \
+             `master` still lacked it, so this ticket accounts for the stall instead. Read \
+             {closed}'s record, but do not assume its causes are this stall's."
+        );
+        // A signature of its own, because a closed ticket that holds a sighting stops every
+        // later report of it (see `filing`).
+        signature.diagnostic = format!("after {closed}");
+    }
     let body = format!(
         "`master` fell {hours:.1} hours behind `staging`: ticket {landing} landed on `staging` at \
          {landed_at} and no tip had been verified since. {context}\n\n\
@@ -419,7 +438,7 @@ fn file_postmortem(
          before anything else."
     );
     let filing = Filing {
-        signature: Signature::of_subject(POSTMORTEM_SUBJECT, JUSTICIAR_LABEL),
+        signature,
         evidence: landing.to_owned(),
         fields: TicketFields {
             title: Some(format!(
@@ -435,6 +454,41 @@ fn file_postmortem(
         released: true,
     };
     filing::file(conn, UPKEEP, &filing, now)
+}
+
+/// The newest postmortem of a stall, when it is closed, no postmortem is open, and it holds
+/// `landing` as a sighting: it was closed while `master` still lacked that landing, since
+/// `landing` is the oldest one `master` lacks now. On 2026-12-04 the postmortem of the
+/// previous day's stall, still open when that day's stall passed six hours, took its landing as
+/// a sighting and was then closed as a different cause. `filing::file` never files a sighting
+/// that a closed ticket holds, so nothing filed a postmortem for that stall. A ticket that upkeep
+/// closed because its fault cleared does not hold its sightings, so it is left out.
+fn closed_holding(conn: &Connection, landing: &str) -> Result<Option<String>> {
+    let key = Signature::of_subject(POSTMORTEM_SUBJECT, JUSTICIAR_LABEL).key();
+    let newest: Option<(String, String, Option<String>)> = conn
+        .query_row(
+            "SELECT id, status, metadata FROM tickets
+             WHERE json_extract(metadata, '$.ignite_signature') = ?1
+             ORDER BY (status != 'closed') DESC, created_at DESC, id DESC LIMIT 1",
+            [key],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .optional()?;
+    let Some((id, status, metadata)) = newest else {
+        return Ok(None);
+    };
+    if status != "closed" {
+        return Ok(None);
+    }
+    let metadata: BTreeMap<String, Value> = match metadata {
+        Some(json) => serde_json::from_str(&json)
+            .map_err(|error| StoreError::Invalid(format!("postmortem metadata: {error}")))?,
+        None => BTreeMap::new(),
+    };
+    let held = filing::strings(&metadata, filing::SIGHTINGS_KEY)
+        .iter()
+        .any(|seen| seen == landing);
+    Ok((held && !metadata.contains_key(filing::AUTO_CLOSED_KEY)).then_some(id))
 }
 
 /// Whether landing `ticket` must leave it open: it is the ticket of a freeze whose stall has
