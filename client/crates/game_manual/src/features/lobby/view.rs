@@ -74,8 +74,8 @@ pub(super) fn render(lobby: &Lobby, input: Inputs<'_>) -> Element {
 }
 
 /// The text of `message` in the player's language.
-fn say(words: &Words, message: Msg) -> String {
-    words.format(&message)
+fn say(words: &Words, message: impl Into<Msg>) -> String {
+    words.format(&message.into())
 }
 
 /// The manual lobby's state and text fields for the current window.
@@ -466,7 +466,10 @@ fn picker(lobby: &Lobby, panel: DeckPanel, input: &LobbyIn, fit: Fit) -> Element
 /// One saved deck of the picker's list: a button showing its name, which loads it, and its
 /// counts, beside it on the desktop and under it on a phone.
 fn saved_deck(at: u16, saved: &SavedDeck, fit: Fit, words: &Words) -> Element {
-    let counts = say(words, counts(saved.main_count, saved.side_count));
+    let counts = say(
+        words,
+        counts(u32::from(saved.main_count), u32::from(saved.side_count)),
+    );
     (fit.group(&format!("saved {}", saved.deck.name)))
         .gap(size::LOBBY_GAP)
         .align_items(Align::Center)
@@ -607,6 +610,6 @@ fn start(view: &LobbyView, words: &Words) -> Element {
 }
 
 /// The card counts of a deck.
-fn counts(main: impl ToString, side: impl ToString) -> Msg {
+fn counts(main: u32, side: u32) -> Msg {
     Msg::screen_lobby_counts(main.to_string(), side.to_string())
 }

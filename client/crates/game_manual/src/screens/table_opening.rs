@@ -99,17 +99,7 @@ fn pieces(view: &PlayerView, input: &HudIn) -> Option<(Element, Element)> {
             bottom: chosen,
         } => {
             let picking = to_bottom.is_some();
-            let title = if picking {
-                say(Msg::table_opening_put_on_bottom())
-            } else if *mulligans == 0 {
-                say(Msg::table_opening_hand())
-            } else {
-                say(Msg::table_opening_mulligan_to(
-                    hand.len()
-                        .saturating_sub(usize::from(*mulligans))
-                        .to_string(),
-                ))
-            };
+            let title = hand_title(picking, *mulligans, hand.len(), input);
             let buttons = if picking {
                 let wanted = usize::from(to_bottom.unwrap_or(0));
                 let done = chosen.is_empty() || chosen.len() == wanted;
@@ -183,4 +173,17 @@ fn dock(buttons: Vec<Element>, window: Window, inset: f32) -> Element {
     let corner = Vec2::new(window.width - inset, window.height - inset);
     dock.anchor = Some(Anchor::Point(corner, Vec2::ONE));
     dock
+}
+
+/// The title over the opening hand: while the cards for the bottom are chosen, the first hand,
+/// or the hand a mulligan left.
+fn hand_title(picking: bool, mulligans: u16, hand: usize, input: &HudIn) -> String {
+    let message = if picking {
+        Msg::table_opening_put_on_bottom()
+    } else if mulligans == 0 {
+        Msg::table_opening_hand()
+    } else {
+        Msg::table_opening_mulligan_to(hand.saturating_sub(usize::from(mulligans)).to_string())
+    };
+    input.words.format(&message)
 }
