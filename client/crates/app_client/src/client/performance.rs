@@ -42,12 +42,6 @@ impl Client {
         self.dispatch(&Action::new(SettingsMessage::Build(commit)));
     }
 
-    /// Supplies the host's reduced-motion preference for effects that honor it.
-    pub fn set_reduced_motion(&mut self, enabled: bool) {
-        self.frame.set_reduced_motion(enabled);
-        self.wake = Wake::Now;
-    }
-
     /// Draws state colours from the colourblind palette while the player has Colourblind
     /// indicators on, and from the default one otherwise.
     pub(super) fn apply_colourblind_setting(&mut self) {

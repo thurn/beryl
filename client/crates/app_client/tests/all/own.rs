@@ -102,7 +102,7 @@ fn graveyard_wisps_mark_only_the_eligible_card_and_can_freeze() {
     assert_eq!(later.len(), 1);
     assert_ne!(first, later);
 
-    client.set_reduced_motion(true);
+    client.handle(Input::Device(DeviceInput::ReduceMotion(true)));
     let still = phases(client.frame(1_000 * MS));
     assert_eq!(still.len(), 1);
     assert_eq!(still, phases(client.frame(1_500 * MS)));
@@ -134,7 +134,7 @@ fn stack_copy_aura_follows_the_copy_and_freezes() {
     assert_eq!(first.len(), 1);
     assert_eq!(later.len(), 1);
     assert_ne!(first, later);
-    client.set_reduced_motion(true);
+    client.handle(Input::Device(DeviceInput::ReduceMotion(true)));
     let still = phases(client.frame(1_000 * MS));
     assert_eq!(still.len(), 1);
     assert_eq!(still, phases(client.frame(1_500 * MS)));

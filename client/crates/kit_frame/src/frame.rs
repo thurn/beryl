@@ -548,6 +548,12 @@ impl Frame {
         };
     }
 
+    /// Whether frame builders draw with reduced motion (`Frame::set_reduced_motion`).
+    #[must_use]
+    pub fn reduced_motion(&self) -> bool {
+        self.motion == MotionPreference::Reduced
+    }
+
     /// The name of a resolved element.
     #[must_use]
     pub fn name(&self, name: NameRef) -> &str {

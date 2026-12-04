@@ -32,14 +32,14 @@ impl Client {
             | Setting::AutoReplacement(_) => self.send_stops(),
             Setting::FpsMonitor(_) => self.apply_frame_monitor_setting(),
             Setting::Colourblind(_) => self.apply_colourblind_setting(),
+            Setting::ReduceMotion(_) => self.apply_motion(),
             // Each of these is read from the saved settings that `Request::SaveSettings`
             // carries. The host's frame loop changes the tier now. Not read yet: the host's
             // audio output will apply mute in the background; its window
             // and frame loop the frame limit, window mode, render scale and window size; and
             // it will send crash reports and game logs only while those are on. The client
-            // will choose its text's language by the locale, scale its text by the font scale,
-            // and shorten its animations by reduce motion (with the system's own preference
-            // passed in by the host for `ReduceMotion::System`).
+            // will choose its text's language by the locale and scale its text by the font
+            // scale.
             Setting::Graphics(_)
             | Setting::MuteInBackground(_)
             | Setting::FpsLimit(_)
@@ -49,8 +49,7 @@ impl Client {
             | Setting::CollectCrashReports(_)
             | Setting::CollectGameplayLogs(_)
             | Setting::Locale(_)
-            | Setting::FontScale(_)
-            | Setting::ReduceMotion(_) => {}
+            | Setting::FontScale(_) => {}
         }
     }
 

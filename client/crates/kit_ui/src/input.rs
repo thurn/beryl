@@ -369,4 +369,8 @@ pub enum Input {
     Fullscreen(bool),
     /// The visual tier to draw in.
     Tier(Tier),
+    /// Whether the operating system's accessibility settings prefer reduced motion. Hosts send
+    /// it at startup and whenever the system setting changes. Until it arrives the client takes
+    /// full motion. It decides reduced motion only while the Reduce Motion setting is System.
+    ReduceMotion(bool),
 }

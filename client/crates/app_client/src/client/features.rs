@@ -238,6 +238,8 @@ pub(super) struct Features {
     /// The card under the pointer when the bug report opened, which the inspector keeps
     /// showing while the report is open: the report's shade takes the pointer from the table.
     pub bug_inspected: Option<beryl_protocol::protocol::ObjectId>,
+    /// The operating system's motion preference and whether frames reduce motion now.
+    pub motion: super::motion::Motion,
 }
 
 impl Default for Features {
@@ -265,6 +267,7 @@ impl Default for Features {
             handoff_focus: None,
             catalog_focused: None,
             bug_inspected: None,
+            motion: super::motion::Motion::default(),
         }
     }
 }

@@ -47,6 +47,7 @@ mod inspect;
 mod lobby;
 mod manual;
 mod manual_overlays;
+mod motion;
 mod nav_input;
 mod navigation;
 pub use navigation::Focus;
@@ -214,6 +215,7 @@ impl Client {
                 let monitor_changed = self.settings.fps_monitor != settings.fps_monitor;
                 self.settings = settings;
                 self.apply_colourblind_setting();
+                self.apply_motion();
                 if monitor_changed {
                     self.apply_frame_monitor_setting();
                 }
@@ -275,6 +277,7 @@ impl Client {
             DeviceInput::Tier(tier) => self.set_tier(tier),
             DeviceInput::Lifecycle(Lifecycle::LowMemory) => self.low_memory(),
             DeviceInput::Lifecycle(_) => {}
+            DeviceInput::ReduceMotion(reduced) => self.system_motion(reduced),
         }
     }
 
