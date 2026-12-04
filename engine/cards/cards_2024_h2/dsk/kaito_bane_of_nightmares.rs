@@ -266,7 +266,6 @@ pub mod scenarios {
                 THEM.casts(Card::LightningBolt),
                 THEM.deciding(DecisionKind::Target, 2),
                 THEM.targets_player(ME),
-                Resolve,
                 ME.life(17),
                 ME.has_loyalty(KAITO, 4),
             ]),
