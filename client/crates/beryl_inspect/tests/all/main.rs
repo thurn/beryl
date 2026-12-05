@@ -38,6 +38,7 @@ mod prompts_split;
 mod recorded;
 mod relabel;
 mod replay;
+mod resize_animation;
 mod runner;
 mod screens;
 mod specs;

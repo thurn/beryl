@@ -110,4 +110,29 @@ impl Page {
         self.render();
         self.client.focus_targets()
     }
+
+    /// Resizes the page's window to `window`, sending `Input::Device(Surface { .. })` without
+    /// restarting the recording.
+    pub fn resize(&mut self, window: game_table::table::Window) {
+        self.size = window.size;
+        self.scale = window.scale;
+        self.safe_area = window.safe_area;
+        self.give(Input::Device(DeviceInput::Surface {
+            size: window.size,
+            scale: window.scale,
+            safe_area: window.safe_area,
+        }));
+        self.render();
+    }
+
+    /// Enables recording of script history on the underlying client (`Client::record`).
+    pub fn record(&mut self) {
+        self.client.record();
+    }
+
+    /// The record of every script given since `record` was called (`Client::history`).
+    #[must_use]
+    pub fn history(&self) -> &[game_play::play::record::ScriptRecord] {
+        self.client.history()
+    }
 }

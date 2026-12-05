@@ -136,7 +136,9 @@ impl CheckSchedule {
 }
 
 impl Page {
-    pub(super) fn context(&self) -> Context {
+    /// The interface-check context for the page's present window and clock.
+    #[must_use]
+    pub fn context(&self) -> Context {
         let data = self.client.data();
         let profile = data.profiles.for_size(self.size);
         Context {
