@@ -251,7 +251,7 @@ exhaust *args:
     if [ -n "$pool" ]; then test="pool_positions -- --include-ignored"; else test="every_scenario --"; fi; \
     cd engine && BERYL_EXHAUST_CARD="$card" BERYL_EXHAUST_POOL="$pool" BERYL_EXHAUST_DEPTH="$depth" BERYL_EXHAUST_NODES="$nodes" CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true cargo test --release -p beryl_cards --test exhaust $test --nocapture
 
-# Adds saves to the frozen corpus, weekly or so: seeded games covering every card and decision, or one replay (--replay FILE, --games N, --seed N)
+# Freeze seeded games (--games N, --seed N), one replay (--replay FILE), or one manual-table save (--table FILE)
 [group('test')]
 [no-cd]
 freeze-saves *args:

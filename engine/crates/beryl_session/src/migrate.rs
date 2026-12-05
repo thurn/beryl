@@ -449,14 +449,25 @@ fn set_version(file: &mut Value, version: u8) -> Result<(), SessionError> {
     Ok(())
 }
 
+/// Which frozen save corpus an entry belongs to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SaveKind {
+    #[default]
+    Replay,
+    Table,
+}
+
 /// A save of the frozen corpus that no migration carries past a change: the breaks list,
 /// `data/save-breaks.json` ([`breaks`]), has one for each.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Break {
+    #[serde(default)]
+    pub kind: SaveKind,
     /// The save's file name in the corpus.
     pub save: String,
-    /// The index of the first entry of the save's log that no longer replays as recorded.
+    /// The zero-based index of the first log entry that no longer replays as recorded.
     pub entry: usize,
     /// Why: what changed, and what the replay does there now.
     pub reason: String,
@@ -739,11 +750,21 @@ mod tests {
     }
 
     #[test]
+    fn a_break_without_a_kind_names_a_replay() {
+        let entry: Break = serde_json::from_value(json!({
+            "save": "game.json.gz",
+            "entry": 3,
+            "reason": "This action now has a different effect."
+        }))
+        .unwrap();
+        assert_eq!(entry.kind, SaveKind::Replay);
+    }
+
+    #[test]
     fn the_breaks_list_parses_with_one_entry_per_save() {
         let breaks = breaks().unwrap();
-        let mut saves: Vec<&str> = breaks.iter().map(|b| b.save.as_str()).collect();
-        saves.sort_unstable();
-        saves.dedup();
+        let saves: std::collections::HashSet<_> =
+            breaks.iter().map(|b| (b.kind, b.save.as_str())).collect();
         assert_eq!(saves.len(), breaks.len(), "a save listed twice");
         assert!(breaks.iter().all(|b| !b.reason.is_empty()));
     }

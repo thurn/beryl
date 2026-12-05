@@ -45,9 +45,9 @@
 //! - `beryl_cli review <replay.json> [--agent NAME] [--turn N] [--out FILE]` replays an app game's replay
 //!   file and writes its transcript; `--agent recorded` or another agent adds its search at
 //!   each of the opponent's decisions ([`review`]).
-//! - `beryl_cli freeze-saves <dir> [--games N] [--seed N] [--replay FILE]` adds saves to the
-//!   frozen corpus at `<dir>`: a small set of seeded games between them covering the implemented cards'
-//!   cards and every kind of decision, or the given replay file ([`freeze`]).
+//! - `beryl_cli freeze-saves <dir>` adds seeded games or a single `--replay FILE` to the
+//!   frozen replay corpus. `--table FILE` adds a manual-table save to the adjacent table corpus
+//!   ([`freeze`]).
 //! - `beryl_cli specs-check [card...]` lists
 //!   each generated moment and the candidates generation skipped;
 //!   `beryl_cli specs-describe [--views] <card> [moment]` prints what each moment shows from
@@ -92,7 +92,7 @@ const USAGE: &str = "usage:
   beryl_cli specs-script <card> [moment]
   beryl_cli blunder-hunt [--hours 6] [--out DIR] [--seed N] [--inspect CASE.json]
   beryl_cli review <replay.json> [--agent NAME] [--turn N] [--out FILE]
-  beryl_cli freeze-saves <dir> [--games N] [--seed N] [--replay FILE]
+  beryl_cli freeze-saves <dir> [[--games N] [--seed N] | --replay FILE | --table FILE]
   beryl_cli anchor-replay <run-dir> <entrant> [--examples N] [--recheck N] [--guarded]
   beryl_cli agreement <run-dir> <entrant> [--positions N] [--budget B]";
 

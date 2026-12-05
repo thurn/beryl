@@ -11,9 +11,13 @@
 //!
 //! - a migration: bump [`FORMAT`], add the step from the old format to the end of [`CHAIN`]
 //!   with a test of its own, and leave the steps before it alone; or
-//! - an entry in the breaks list, `data/save-breaks.json`, for each frozen save that no
+//! - an entry with `"kind": "table"` in `data/save-breaks.json` for each frozen save that no
 //!   migration can carry past the change: where it stops matching and why (a rules fix cites
 //!   the Comprehensive Rules).
+//!
+//! `every_frozen_table_save_still_plays` in `beryl_session` replays the corpus in
+//! `tests/table-saves/` and checks the final table against its frozen JSON. Run
+//! `just freeze-saves --table FILE` to add a save in the format it was written in.
 
 use serde::Deserialize;
 use serde_json::Value;

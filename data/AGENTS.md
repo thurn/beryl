@@ -115,8 +115,8 @@ This adds to the root `AGENTS.md`, whose rules all apply here.
 - `campaigns/`: JSON campaign plans (`<name>.json`) for `just campaign`, each
   listing its `positions`, `gate`, `match` (optionally extending an earlier
   match) and `value-test` stages in priority order.
-- `save-breaks.json`: saved games in the corpus that can't be migrated past a
-  particular change.
+- `save-breaks.json`: frozen saves that can't be migrated past a particular
+  change. The entry's `kind` is `replay` (the default) or `table`.
 - `arena-motion.json`: MTG Arena's animation timings for each animation "verb"
   (a reusable animation such as a card moving to a zone), measured from the
   recordings. Beryl's own timings started from these.

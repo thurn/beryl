@@ -8,7 +8,7 @@ use std::thread;
 
 use beryl_cards::CARDS;
 use beryl_session::corpus::{self, ENDINGS, Ending, Failure, Level, Outcome};
-use beryl_session::migrate::{self, Break};
+use beryl_session::migrate::{self, Break, SaveKind};
 use beryl_session::perturb::{self, Perturbation};
 use beryl_session::replay::Entry;
 use beryl_session::save::Act;
@@ -30,6 +30,14 @@ fn saves() -> Vec<String> {
     names
 }
 
+fn replay_breaks() -> Vec<Break> {
+    migrate::breaks()
+        .unwrap()
+        .into_iter()
+        .filter(|entry| entry.kind == SaveKind::Replay)
+        .collect()
+}
+
 /// Each save of the corpus frozen in format `since` or later that fails its check while `p`
 /// perturbs replay, saying how.
 fn failures(since: u8, p: Perturbation) -> Vec<String> {
@@ -41,7 +49,7 @@ fn failures(since: u8, p: Perturbation) -> Vec<String> {
         endings.keys().cloned().collect::<Vec<_>>(),
         "the saves and {ENDINGS} name different files"
     );
-    let breaks = migrate::breaks().unwrap();
+    let breaks = replay_breaks();
     for b in &breaks {
         assert!(
             endings.contains_key(&b.save),
@@ -147,7 +155,7 @@ fn version_1(file: &ReplayFile) -> serde_json::Value {
 #[test]
 fn each_perturbation_breaks_a_save_of_indices() {
     let endings = corpus::endings(&dir()).unwrap();
-    let breaks = migrate::breaks().unwrap();
+    let breaks = replay_breaks();
     let saves: Vec<(serde_json::Value, Ending)> = saves()
         .into_iter()
         .filter(|name| breaks.iter().all(|b| &b.save != name))
@@ -182,7 +190,7 @@ fn each_perturbation_breaks_a_save_of_indices() {
 /// over four turns or more, and how it ended: one to edit.
 fn smallest() -> (String, ReplayFile, Ending) {
     let endings = corpus::endings(&dir()).unwrap();
-    let breaks = migrate::breaks().unwrap();
+    let breaks = replay_breaks();
     let mut names = saves();
     names.sort_by_key(|name| std::fs::metadata(dir().join(name)).unwrap().len());
     names
@@ -269,6 +277,7 @@ fn a_listed_save_is_held_to_its_entry() {
     let (name, file, ending) = smallest();
     let (at, broken) = impossible(&file, file.log.len() / 2);
     let listed = |entry| Break {
+        kind: SaveKind::Replay,
         save: name.clone(),
         entry,
         reason: "a test".to_owned(),
