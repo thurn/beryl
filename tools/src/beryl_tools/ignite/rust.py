@@ -14,6 +14,7 @@ to the nightly, `beryl_link_iroh`, is in none of them, as in today's rust lane.
 from __future__ import annotations
 
 import json
+import platform
 import re
 import subprocess
 import sys
@@ -46,11 +47,15 @@ CLIPPY_TARGET = "target/clippy"
 # would compile that crate again. Capped, every unit succeeds and cargo replays its cached
 # warnings on the next run, which reads each workspace package's warning as that package's
 # failure. A type error is still an error, and fails the product's build.
-# The Windows target sets its own rustflags in .cargo/config.toml, which overrides build.rustflags.
+# Targets that set their own rustflags in .cargo/config.toml override build.rustflags.
 CLIPPY_FLAGS: str = (
     "target.x86_64-pc-windows-msvc.rustflags"
     if sys.platform == "win32"
-    else "build.rustflags"
+    else (
+        "target.x86_64-unknown-linux-gnu.rustflags"
+        if sys.platform == "linux" and platform.machine() in ("x86_64", "AMD64")
+        else "build.rustflags"
+    )
 )
 CLIPPY: list[str] = [
     "cargo",

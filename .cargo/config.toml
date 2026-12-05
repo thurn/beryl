@@ -1,9 +1,20 @@
-# Settings for Windows builds only; macOS builds read nothing here.
+# Platform-specific build settings; macOS builds read nothing here.
 #
-# On Cygnus, the Windows PC, PDB files were 6 GB of the 11 GB in a test build's
-# `target/debug/deps`, and every tree keeps its own build on a 128 GB disk. Line tables still
-# give file and line in backtraces. `rust-lld`, which ships with the toolchain, links the
-# workspace's many test binaries faster than Microsoft's `link.exe`.
+# On Windows, PDB files were 6 GB of the 11 GB in a test build's `target/debug/deps`, and every
+# tree keeps its own build on a 128 GB disk. Line tables still give file and line in backtraces.
+# `rust-lld`, which ships with the toolchain, links the workspace's many test binaries faster than
+# Microsoft's `link.exe`.
 [target.x86_64-pc-windows-msvc]
 linker = "rust-lld.exe"
 rustflags = ["-C", "debuginfo=line-tables-only"]
+
+# On x86_64 Linux, rustc 1.98 already links with `rust-lld` by default, so no linker override is
+# needed. Even with `split-debuginfo = "unpacked"`, ELF binaries keep `.debug_line`,
+# `.debug_ranges`, and `.debug_addr` uncompressed inside every linked executable. Compressing
+# debug sections with zstd keeps file and line numbers in `RUST_BACKTRACE=1` while shrinking the
+# linked binaries. On cygnus, together with `split-debuginfo = "unpacked"` in `engine/Cargo.toml`,
+# the 84 engine test binaries shrank from 5.42 GB to 2.01 GB, the 4 client binaries from 0.76 GB to
+# 0.44 GB (`beryl` 343 MB to 200 MB, `record` 190 MB to 97 MB), a cold `rust-tests` + `client`
+# tree from 31 GB to 26 GB, and a one-line `beryl_rules` test rebuild from 25.3 s to 15.9 s.
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-C", "link-arg=-Wl,--compress-debug-sections=zstd"]

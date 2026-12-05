@@ -192,10 +192,16 @@ def test_report_appends_to_the_results_file(
     ]
 
 
-def test_clippy_uses_target_rustflags_on_windows() -> None:
+def test_clippy_uses_target_rustflags_on_targets_with_config_rustflags() -> None:
+    import platform
+
     expected = (
         'target.x86_64-pc-windows-msvc.rustflags=["--cap-lints=warn"]'
         if sys.platform == "win32"
-        else 'build.rustflags=["--cap-lints=warn"]'
+        else (
+            'target.x86_64-unknown-linux-gnu.rustflags=["--cap-lints=warn"]'
+            if sys.platform == "linux" and platform.machine() in ("x86_64", "AMD64")
+            else 'build.rustflags=["--cap-lints=warn"]'
+        )
     )
     assert expected in rust.CLIPPY

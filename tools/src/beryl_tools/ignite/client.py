@@ -21,9 +21,9 @@ from pathlib import Path
 from .. import card_files, card_store, paths, set_groups
 from ..client import gate, pack, purity
 from ..client import paths as client_paths
-from ..system import WINDOWS, exe, write_atomic_text
+from ..system import exe, write_atomic_text
 from . import Listed, Result, client_validation, listed, report
-from .rust import asked, parse_packages, unformatted
+from .rust import CLIPPY_FLAGS, asked, parse_packages, unformatted
 from .rust import clippy_run as run_clippy
 
 WORKSPACE: Path = client_paths.WORKSPACE
@@ -44,10 +44,6 @@ SHARED_BUILD: list[str] = [
 ]
 
 # Keep Clippy out of the shared build directory and cap lints so Cargo caches diagnostics.
-# The Windows target sets its own rustflags in .cargo/config.toml.
-CLIPPY_FLAGS = (
-    "target.x86_64-pc-windows-msvc.rustflags" if WINDOWS else "build.rustflags"
-)
 CLIPPY: list[str] = [
     *["cargo", "clippy", "--locked", "--workspace", "--all-targets"],
     *[
