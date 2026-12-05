@@ -100,6 +100,7 @@ impl HeadlessDispatch {
                     reason: order.orphan_comment(),
                     needs: None,
                     branch: None,
+                    files: Vec::new(),
                     cause: ReleaseCause::Stopped,
                     recovery: Some(claim.clone()),
                 })?;

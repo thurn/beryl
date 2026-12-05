@@ -16,7 +16,7 @@ use ignite_store::hub::fix_outcomes::LandingFix;
 use ignite_store::hub::retirements::{self, Retirement};
 use ignite_store::hub::{findings, fleet, tips};
 
-use super::{Response, SAVED_BRANCH, apply_in, load, queue, store_failure};
+use super::{Response, SAVED_BRANCH, SAVED_FILES, apply_in, load, queue, store_failure};
 
 /// The operations that close `ticket` with `reason` and forget its saved branch, which the
 /// closing session deletes from the remote.
@@ -69,6 +69,7 @@ fn forgetting(ticket: &Ticket) -> Vec<Operation> {
     let reverted = ticket.metadata.contains_key(REVERTED_KEY);
     let stale: Vec<String> = [
         SAVED_BRANCH,
+        SAVED_FILES,
         REVERTED_KEY,
         super::releasing::LANDING_RETRY,
         super::landing_move::LANDING_MOVED,

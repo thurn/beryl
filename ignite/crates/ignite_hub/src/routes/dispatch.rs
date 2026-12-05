@@ -86,6 +86,11 @@ const ADHOC: &str = "adhoc";
 /// work, until the ticket lands or closes.
 pub const SAVED_BRANCH: &str = "saved_branch";
 
+/// The ticket metadata key holding the paths the work on [`SAVED_BRANCH`] changes, as a JSON
+/// list. Cloud dispatch checks them against `[pool.cloud] refuse_paths` as it checks the paths
+/// the ticket's text names. They are cleared with the branch.
+pub const SAVED_FILES: &str = "saved_files";
+
 /// The `meta` key holding the Ignite commit the hub runs, which the server sets when it starts.
 pub const HUB_VERSION: &str = "hub_version";
 

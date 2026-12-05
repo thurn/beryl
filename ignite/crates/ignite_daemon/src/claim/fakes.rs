@@ -394,7 +394,8 @@ impl TreeDesk for FakeTrees {
         Ok(Saved {
             branch: format!("ignite/{ticket}"),
             commits: u32::from(!files.is_empty()),
-            uncommitted: files,
+            uncommitted: files.clone(),
+            files,
         })
     }
 

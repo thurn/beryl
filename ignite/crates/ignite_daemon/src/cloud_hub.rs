@@ -510,6 +510,7 @@ impl TicketDesk for CloudHub {
             &CloudRelease {
                 reason: release.note.clone(),
                 needs: release.needs.clone(),
+                files: release.saved.files.clone(),
             },
         )?;
         Ok(())

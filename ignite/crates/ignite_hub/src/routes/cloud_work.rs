@@ -440,6 +440,7 @@ pub(super) fn release(
         release.reason,
         release.needs,
         saved,
+        release.files,
         now,
     )
 }

@@ -50,6 +50,7 @@ fn ticket(name: &str, cores: f64) -> ReadyTicket {
         families: Vec::new(),
         explicit_families: false,
         files: Vec::new(),
+        saved_files: Vec::new(),
         saving: None,
         pins: crate::pins::Pins::default(),
         needs_os: None,

@@ -296,6 +296,10 @@ pub struct CloudRelease {
     pub reason: String,
     #[serde(default)]
     pub needs: Option<String>,
+    /// The paths the session's saved work changes since it forked from the integration branch,
+    /// which the hub records with the saved branch (see [`super::hub::Release::files`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<String>,
 }
 
 /// The body of a cloud route's failure. `retryable` is true only in a 503 that the hub sends when

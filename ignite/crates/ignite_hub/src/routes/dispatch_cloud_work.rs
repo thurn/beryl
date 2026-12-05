@@ -88,13 +88,15 @@ pub fn land_for_cloud(
 }
 
 /// Gives the worker's ticket back as the worker's own release, with `saved` as the branch its
-/// work was saved to: the ref the hub pushed the session's last bundle to, if it sent one.
+/// work was saved to: the ref the hub pushed the session's last bundle to, if it sent one, and
+/// `files` as the paths that work changes.
 pub fn release_for_cloud(
     conn: &mut Connection,
     worker: &CloudWorker,
     reason: String,
     needs: Option<String>,
     saved: Option<String>,
+    files: Vec<String>,
     now: Timestamp,
 ) -> Response {
     let release = Release {
@@ -104,6 +106,7 @@ pub fn release_for_cloud(
         reason,
         needs,
         branch: saved,
+        files,
         cause: ReleaseCause::GaveUp,
         recovery: None,
     };

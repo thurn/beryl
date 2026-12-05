@@ -5068,8 +5068,11 @@ a cloud landing of client code would reach `staging` with no client test run on
 it, and macOS tip verification would find any breakage only after the landing.
 `[pool.cloud] refuse_paths` lists the paths that this applies to (`client/**`
 and `data/client/**`). Dispatch offers the cloud no ticket that names a matching
-file, except a regression ticket, which keeps its own rule, and
-`ignite fleet cloud launch` refuses one and names the file. A ticket can name no
+file, or whose saved branch changes one, except a regression ticket, which keeps
+its own rule, and `ignite fleet cloud launch` refuses one and names the file. A
+release that saves a branch records the files it changes since it forked from
+the integration branch as the ticket's `saved_files`, and landing or closing the
+ticket clears them with the branch. A ticket can name no
 client file and still need client edits, so a cloud session's `ignite check` and
 `ignite land` also refuse, with exit 1, a change that touches a matching file:
 they list the files and tell the worker to commit and run

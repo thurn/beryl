@@ -253,6 +253,9 @@ fn release(
                 reason,
                 needs: None,
                 branch: saved,
+                // The hub did not diff the bundle it pushed, so the ticket keeps whatever saved
+                // files an earlier release recorded.
+                files: Vec::new(),
                 cause: ReleaseCause::TakenBack,
                 recovery: None,
             };

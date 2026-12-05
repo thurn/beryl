@@ -20,6 +20,7 @@ fn ready() -> ReadyTicket {
         }],
         explicit_families: false,
         files: vec!["engine/src/main.rs".into(), "client/src/main.rs".into()],
+        saved_files: Vec::new(),
         saving: None,
         pins: Pins::default(),
         needs_os: None,

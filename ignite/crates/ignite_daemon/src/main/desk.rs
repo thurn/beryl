@@ -17,7 +17,7 @@ use ignite_core::protocol::hub::{AdhocClaim, Claim, Close, Release, TicketBrief}
 use ignite_core::protocol::tickets::TicketDetail;
 use ignite_core::time::Timestamp;
 use ignite_core::traits::{Error, Hub, Result};
-use ignite_git::{push, refs, save};
+use ignite_git::{changed, push, refs, save};
 
 use crate::claim::{
     self, ClaimRequest, Claims, Leased, ReleaseRequest, Resumed, Saved, Target, TicketDesk,
@@ -112,6 +112,7 @@ impl TicketDesk for HubDesk {
             reason: release.note.clone(),
             needs: release.needs.clone(),
             branch: Some(release.saved.branch.clone()).filter(|branch| !branch.is_empty()),
+            files: release.saved.files.clone(),
             cause: release.cause,
             recovery: release.recovery.clone(),
         };
@@ -190,10 +191,14 @@ impl TreeDeskOver {
         let base = ignite_core::refname::tracking_ref(self.remote(), &self.staging);
         let range = format!("{base}..{}", saved.commit);
         let count = git(path, &["rev-list", "--count", &range])?;
+        // The work is already pushed, so a failed diff must not fail the release: the ticket
+        // then goes back with no saved files, as it did before they were recorded.
+        let files = changed::since_fork(path, &base, &saved.commit).unwrap_or_default();
         Ok(Saved {
             branch: saved.branch,
             commits: count.trim().parse().unwrap_or(0),
             uncommitted: saved.uncommitted,
+            files,
         })
     }
 

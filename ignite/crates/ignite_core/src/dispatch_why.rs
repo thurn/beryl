@@ -289,6 +289,9 @@ pub fn blocker_with(
                 crate::dispatch::CloudFitRefusal::RefusedPath(file) => {
                     format!("names {file}, which matches [pool.cloud] refuse_paths")
                 }
+                crate::dispatch::CloudFitRefusal::RefusedSavedPath(file) => format!(
+                    "its saved branch changes {file}, which matches [pool.cloud] refuse_paths"
+                ),
                 crate::dispatch::CloudFitRefusal::UnfitFamilies(unfit) => format!(
                     "needs check families this machine cannot run: {}",
                     unfit.join(", ")

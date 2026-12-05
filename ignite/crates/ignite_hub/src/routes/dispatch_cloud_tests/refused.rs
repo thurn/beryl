@@ -1,6 +1,6 @@
 //! `[pool.cloud] refuse_paths`: the cloud is not offered, and the operator cannot launch there,
-//! a ticket that names a file matching one, since the families that check those files are
-//! skipped in a container. The fixture refuses `refused/**`.
+//! a ticket that names a file matching one or whose saved branch changes one, since the families
+//! that check those files are skipped in a container. The fixture refuses `refused/**`.
 
 use super::*;
 
@@ -18,6 +18,36 @@ fn a_ticket_naming_a_refused_path_is_neither_dispatched_nor_launched_in_the_clou
     let engine = ticket(&mut conn, "engine work", &[], "engine/src/lib.rs");
     let reply = ask(&mut conn, "m-1", true, at(2.0));
     assert_eq!(reply["ticket"], engine.as_str(), "{reply}");
+}
+
+#[test]
+fn a_ticket_whose_saved_branch_changes_a_refused_path_stays_off_the_cloud() {
+    let mut conn = hub_with_cloud();
+    set_cloud(&mut conn, true, 2);
+    // The ticket's text names only engine code, so the cloud would take it on its text alone.
+    let resumed = ticket(&mut conn, "resumed work", &[], "engine/src/lib.rs");
+    let claim = super::super::tests::claim(resumed.as_str(), "local_a");
+    assert_eq!(post(&mut conn, "/claims", &claim, at(0.0)).0, 200);
+    // A fleet worker saved work that also changed a refused file, and released the ticket.
+    let saved = ["engine/src/lib.rs", "refused/src/view.rs"];
+    let mut release = super::super::tests::release(resumed.as_str(), "local_a");
+    release["branch"] = json!(format!("ignite/{resumed}"));
+    release["files"] = json!(saved);
+    assert_eq!(post(&mut conn, "/release", &release, at(1.0)).0, 200);
+    let row = hub::tickets::load(&conn, resumed.as_str()).unwrap().unwrap();
+    assert_eq!(row.metadata["saved_files"], json!(saved));
+
+    let reply = ask(&mut conn, "m-1", true, at(2.0));
+    assert!(reply.get("ticket").is_none(), "{reply}");
+    let (status, reply) = manual_launch(&mut conn, "thurn", &resumed, at(3.0));
+    assert_eq!(status, 409, "{reply}");
+    assert!(
+        reply.to_string().contains("saved branch changes refused/src/view.rs"),
+        "{reply}"
+    );
+    // A fleet machine still takes it.
+    let reply = ask(&mut conn, "m-1", false, at(4.0));
+    assert_eq!(reply["ticket"], resumed.as_str(), "{reply}");
 }
 
 fn declare_with_client_test(conn: &Connection) {

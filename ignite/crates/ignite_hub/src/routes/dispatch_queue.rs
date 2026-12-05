@@ -675,6 +675,7 @@ impl Snapshot {
             families: required.families,
             explicit_families: required.explicit,
             files,
+            saved_files: saved_files(&ticket),
             saving,
             labels: ticket.labels,
             id: ticket.id,
@@ -682,6 +683,21 @@ impl Snapshot {
             needs: Vec::new(),
         }
     }
+}
+
+/// The paths a release recorded as changed on the ticket's saved branch ([`super::SAVED_FILES`]).
+fn saved_files(ticket: &Ticket) -> Vec<String> {
+    ticket
+        .metadata
+        .get(super::SAVED_FILES)
+        .and_then(serde_json::Value::as_array)
+        .map(|files| {
+            files
+                .iter()
+                .filter_map(|file| file.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// The ticket `id` as dispatch sees it when it could offer it to `machine`, or `None` when it

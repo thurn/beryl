@@ -35,6 +35,24 @@ pub fn between(repo: &Path, from: &Commit, to: &Commit) -> Result<Vec<String>> {
     Ok(paths)
 }
 
+/// The paths that `to` changes since it forked from `base`, sorted: the difference between
+/// their merge base and `to`, so that later commits on `base` are not counted. `base` is any
+/// revision, such as a remote-tracking ref.
+pub fn since_fork(repo: &Path, base: &str, to: &Commit) -> Result<Vec<String>> {
+    let range = format!("{base}...{to}");
+    let out = cmd::run(
+        repo,
+        ["diff", "--name-only", "-z", "--no-renames", &range, "--"],
+    )?;
+    let mut paths: Vec<String> = out
+        .split('\0')
+        .filter(|p| !p.is_empty())
+        .map(str::to_owned)
+        .collect();
+    paths.sort();
+    Ok(paths)
+}
+
 /// The paths added or deleted between `from` and `to`, sorted. A renamed file appears as the
 /// deletion of its old path and the addition of its new one.
 pub fn added_or_deleted(repo: &Path, from: &Commit, to: &Commit) -> Result<Vec<String>> {
@@ -312,6 +330,34 @@ mod tests {
                 "removed.txt",
                 "restored.txt"
             ]
+        );
+    }
+
+    #[test]
+    fn since_fork_leaves_out_what_the_base_changed_after_the_fork() {
+        let root = ignite_core::test_files::temp_dir().join("since-fork");
+        std::fs::create_dir(&root).unwrap();
+        let git = |args: &[&str]| cmd::run(&root, args).unwrap();
+        git(&["init", "--quiet", "-b", "integration"]);
+        git(&["config", "user.name", "Test"]);
+        git(&["config", "user.email", "test@example.com"]);
+        std::fs::write(root.join("base.txt"), "base").unwrap();
+        git(&["add", "."]);
+        git(&["commit", "--quiet", "-m", "base"]);
+        git(&["checkout", "--quiet", "-b", "topic"]);
+        std::fs::create_dir(root.join("view")).unwrap();
+        std::fs::write(root.join("view/scene.rs"), "scene").unwrap();
+        git(&["add", "."]);
+        git(&["commit", "--quiet", "-m", "topic work"]);
+        let topic = cmd::commit(git(&["rev-parse", "HEAD"]).trim()).unwrap();
+        git(&["checkout", "--quiet", "integration"]);
+        std::fs::write(root.join("upstream.txt"), "upstream").unwrap();
+        git(&["add", "."]);
+        git(&["commit", "--quiet", "-m", "advance integration"]);
+
+        assert_eq!(
+            since_fork(&root, "integration", &topic).unwrap(),
+            ["view/scene.rs"]
         );
     }
 }

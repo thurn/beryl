@@ -36,7 +36,7 @@ use ignite_store::hub::{emergency, tickets};
 
 use super::landing_move::LANDING_MOVED;
 use super::{
-    Answer, Response, SAVED_BRANCH, apply_in, done, failure, holds, load, set_columns, sql_failure,
+    Answer, Response, SAVED_BRANCH, SAVED_FILES, apply_in, done, failure, holds, load, set_columns, sql_failure,
     store_failure,
 };
 use crate::upkeep::{freeze, regressions};
@@ -252,7 +252,10 @@ pub(super) fn free_worker(
     Ok(())
 }
 
-/// Records the saved branch and whether its worker tried to land during a freeze.
+/// Records the saved branch, the files it changes, and whether its worker tried to land during a
+/// freeze. A release that saved a branch but sent no files (an older daemon, or a cloud session
+/// taken back by the hub) keeps the files an earlier release recorded: the new branch continues
+/// from that work, and keeping them can only send the ticket to a fleet machine.
 fn saved_work_metadata(
     ticket: &Ticket,
     release: &Release,
@@ -262,6 +265,9 @@ fn saved_work_metadata(
         .iter()
         .map(|branch| (SAVED_BRANCH.to_owned(), Value::from(branch.as_str())))
         .collect();
+    if release.branch.is_some() && !release.files.is_empty() {
+        set_meta.insert(SAVED_FILES.to_owned(), Value::from(release.files.clone()));
+    }
     let mut unset_meta = Vec::new();
     let refused =
         release.cause == ReleaseCause::LandingFreeze || moved_from(ticket, &release.machine);

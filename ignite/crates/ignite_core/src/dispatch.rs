@@ -81,6 +81,10 @@ pub struct ReadyTicket {
     pub explicit_families: bool,
     /// The files it names.
     pub files: Vec<String>,
+    /// The files its saved branch changes, which an earlier release recorded. Cloud dispatch
+    /// checks them against `[pool.cloud] refuse_paths` as it checks [`Self::files`], since the
+    /// next worker must check and land that work whatever the ticket's text names.
+    pub saved_files: Vec<String>,
     /// An improvement ticket's estimated saving per week.
     pub saving: Option<(Unit, f64)>,
     pub pins: Pins,
@@ -202,7 +206,10 @@ pub fn platform_fits(free: &MachineFree, ticket: &ReadyTicket) -> bool {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CloudFitRefusal<'a> {
     NeedsOs(Os),
+    /// The ticket's text names a file matching `refuse_paths`.
     RefusedPath(&'a str),
+    /// The ticket's saved branch changes a file matching `refuse_paths`.
+    RefusedSavedPath(&'a str),
     UnfitFamilies(Vec<&'a str>),
 }
 
@@ -211,7 +218,8 @@ pub enum CloudFitRefusal<'a> {
 ///
 /// Ordinary tickets leave families the container does not run to tip verification (their
 /// `platforms` leave Linux out, or `[pool.cloud] skips` names them), and are refused only when
-/// they need another operating system or name a file matching `refuse_paths`. Regressions and
+/// they need another operating system, or name or have saved work changing a file matching
+/// `refuse_paths`. Regressions and
 /// explicit check repairs must run the families they repair, so the cloud must offer every
 /// required family on `os` and is not blocked by `refuse_paths`.
 pub fn cloud_fit_refusal<'a>(
@@ -229,15 +237,18 @@ pub fn cloud_fit_refusal<'a>(
         let unfit = unfit_families(ticket, os, families);
         return (!unfit.is_empty()).then_some(CloudFitRefusal::UnfitFamilies(unfit));
     }
-    ticket
-        .files
-        .iter()
-        .find(|file| {
+    let refused = |files: &'a [String]| {
+        files.iter().find(|file| {
             refuse_paths
                 .iter()
                 .any(|pattern| crate::inputs::path_matches(pattern, file))
         })
+    };
+    refused(&ticket.files)
         .map(|file| CloudFitRefusal::RefusedPath(file.as_str()))
+        .or_else(|| {
+            refused(&ticket.saved_files).map(|file| CloudFitRefusal::RefusedSavedPath(file.as_str()))
+        })
 }
 
 /// Whether the machine has the operating system and check families the ticket requires.

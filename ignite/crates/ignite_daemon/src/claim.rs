@@ -91,6 +91,10 @@ pub struct Saved {
     pub branch: String,
     pub commits: u32,
     pub uncommitted: Vec<String>,
+    /// Every path the saved branch changes since it forked from the integration branch. The hub
+    /// keeps them so that dispatch can refuse the cloud a ticket whose saved work touches a
+    /// path matching `[pool.cloud] refuse_paths`, even when its text names none.
+    pub files: Vec<String>,
 }
 
 /// `POST /release`: the ticket goes back to the queue with a note, the saved branch and, with

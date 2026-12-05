@@ -82,7 +82,13 @@ impl TreeDesk for CloudTreeDesk {
         let bundled =
             ignite_git::save::bundle(&path, &config.save_branch(ticket), &message, &base, &file);
         let sent = match bundled {
-            Ok(Some((saved, commits))) => send(&self.hub, &file, saved, commits),
+            Ok(Some((saved, commits))) => {
+                // As at a fleet release, a failed diff leaves the saved files empty rather than
+                // failing a release whose work is about to be sent.
+                let files =
+                    ignite_git::changed::since_fork(&path, &base, &saved.commit).unwrap_or_default();
+                send(&self.hub, &file, saved, commits, files)
+            }
             Ok(None) => Ok(Saved::default()),
             Err(error) => Err(error),
         };
@@ -224,7 +230,8 @@ impl Repack {
     }
 }
 
-/// Sends the bundle in `file`, which holds `saved` in `commits` commits, and says what it saved.
+/// Sends the bundle in `file`, which holds `saved` in `commits` commits changing `files`, and
+/// says what it saved.
 /// A failure keeps the ticket held and the tree as it is (the release stops at the save), so
 /// the work stays in the container, and its message says what to do next.
 fn send(
@@ -232,6 +239,7 @@ fn send(
     file: &Path,
     saved: ignite_git::save::Saved,
     commits: u32,
+    files: Vec<String>,
 ) -> Result<Saved> {
     let bytes = std::fs::read(file).map_err(|e| Error::Io(format!("{}: {e}", file.display())))?;
     let ticket = hub.ticket_id();
@@ -244,6 +252,7 @@ fn send(
             branch: stored.saved,
             commits,
             uncommitted: saved.uncommitted,
+            files,
         }),
         Err(BundleFailure::NotSaved(reason)) => Err(Error::Invalid(format!(
             "the hub did not save the work of {ticket}: {reason}. {kept}."

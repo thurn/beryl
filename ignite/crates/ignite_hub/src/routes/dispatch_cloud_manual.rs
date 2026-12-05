@@ -8,8 +8,8 @@
 //! The ticket must be one dispatch could send to the cloud: open and ready, neither claimed nor
 //! reserved, needing no capability that `[pool.cloud] offers` lacks, and changing no file whose
 //! check families the cloud does not run: those that do not run on Linux and those that
-//! `[pool.cloud] skips` names. A ticket that names a file matching `[pool.cloud] refuse_paths`
-//! is refused, with the file. Only the operator, an incident commander, a justiciar or a worker
+//! `[pool.cloud] skips` names. A ticket that names a file matching `[pool.cloud] refuse_paths`,
+//! or whose saved branch changes one, is refused, with the file. Only the operator, an incident commander, a justiciar or a worker
 //! on a graph-repair ticket may ask. A graph-repair worker follows the justiciar guide, and
 //! launching a ticket pinned to the cloud is how it unblocks an epic waiting on one.
 //!
@@ -189,6 +189,10 @@ fn refusal(
             CloudFitRefusal::RefusedPath(file) => format!(
                 "{ticket} names {file}, which matches [pool.cloud] refuse_paths: the cloud skips \
                  the families that check it"
+            ),
+            CloudFitRefusal::RefusedSavedPath(file) => format!(
+                "{ticket}'s saved branch changes {file}, which matches [pool.cloud] \
+                 refuse_paths: the cloud skips the families that check it"
             ),
             CloudFitRefusal::UnfitFamilies(unfit) => {
                 let kind = if ready.kind == TicketKind::Regression {

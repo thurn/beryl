@@ -61,6 +61,7 @@ fn ticket(name: &str, epic: Option<&str>) -> ReadyTicket {
         families: Vec::new(),
         explicit_families: false,
         files: Vec::new(),
+        saved_files: Vec::new(),
         saving: None,
         pins: crate::pins::Pins::default(),
         needs_os: None,
@@ -536,6 +537,37 @@ fn the_cloud_is_not_offered_a_ticket_that_names_a_refused_path() {
     let mut linux = cloud.clone();
     linux.cloud = false;
     assert!(super::platform_fits(&linux, &client));
+}
+
+#[test]
+fn the_cloud_is_not_offered_a_ticket_whose_saved_branch_changes_a_refused_path() {
+    let mut cloud = machine(vec![worker("local_a", "claude", &["sonnet"])]);
+    cloud.os = Os::Linux;
+    cloud.cloud = true;
+    cloud.families = vec!["rust".to_owned()];
+    cloud.refuse_paths = vec!["client/**".to_owned()];
+    // The text names only engine code, but the work an earlier release saved changed the client.
+    let mut resumed = ticket("resumed", None);
+    resumed.files = vec!["engine/crates/a/src/lib.rs".to_owned()];
+    resumed.saved_files = vec![
+        "engine/crates/a/src/lib.rs".to_owned(),
+        "client/app/src/x.rs".to_owned(),
+    ];
+    assert_eq!(
+        super::cloud_fit_refusal(&resumed, Os::Linux, &cloud.families, &cloud.refuse_paths),
+        Some(super::CloudFitRefusal::RefusedSavedPath("client/app/src/x.rs"))
+    );
+    assert!(!super::platform_fits(&cloud, &resumed));
+    assert_eq!(
+        super::blocker(&cloud, &resumed).as_deref(),
+        Some(
+            "its saved branch changes client/app/src/x.rs, which matches [pool.cloud] \
+             refuse_paths"
+        )
+    );
+    // Saved work that stays outside the refused paths still reaches the cloud.
+    resumed.saved_files = vec!["engine/crates/a/src/lib.rs".to_owned()];
+    assert!(super::platform_fits(&cloud, &resumed));
 }
 
 #[test]

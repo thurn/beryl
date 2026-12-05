@@ -20,6 +20,11 @@ pub struct Release {
     /// The branch on the remote where the release saved the tree's work.
     #[serde(default)]
     pub branch: Option<String>,
+    /// The paths the saved branch changes since it forked from the integration branch. The hub
+    /// records them with the branch as the ticket's `saved_files`, which cloud dispatch checks
+    /// against `[pool.cloud] refuse_paths`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<String>,
     /// Why the ticket was given back, which decides whether the hub counts the release.
     #[serde(default)]
     pub cause: ReleaseCause,
