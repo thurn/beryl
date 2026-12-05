@@ -4739,17 +4739,18 @@ A Codex thread runs the whole ticket in the turn its prompt started. Nothing
 wakes a thread when a command ends, and ending the turn ends every command it
 started, so the worker runs `ignite start`, `check`, `land`, `test` and long
 builds attached to its shell and waits for each in the same turn, unlike a
-Claude session, which runs them in the background. The ticket prompt, `ignite
-prime`, `ignite guide cloud-worker`, the cloud `ignite start` and the notice
-before a long verb all give a Codex thread these rules, chosen by the saved
-session's thread UUID, and a Codex thread's long verbs are never refused for
-writing to a pipe. A waiting thread posts no transcript, so after the claim the
-launcher counts a turn that the adapter's `status` reports running as activity
-until two hours after the turn's `started_at_s`, and never past the work token's
-24 hours after the claim. The window is measured from the provider's start, so
-reading the status again never extends it. Past the window, or when the status
-names no running turn, gives no start, or cannot be read, the silence rules
-above apply: one wake message, and the ticket back 30 minutes later.
+Claude session, which runs them in the background. The ticket prompt,
+`ignite prime`, `ignite guide cloud-worker`, the cloud `ignite start` and the
+notice before a long verb all give a Codex thread these rules, chosen by the
+saved session's thread UUID, and a Codex thread's long verbs are never refused
+for writing to a pipe. A waiting thread posts no transcript, so after the claim
+the launcher counts a turn that the adapter's `status` reports running as
+activity until two hours after the turn's `started_at_s`, and never past the
+work token's 24 hours after the claim. The window is measured from the
+provider's start, so reading the status again never extends it. Past the window,
+or when the status names no running turn, gives no start, or cannot be read, the
+silence rules above apply: one wake message, and the ticket back 30 minutes
+later.
 
 To inspect a Codex worker before it claims, send
 `{"protocol":1,"client":"0.173.0","thread":"<uuid>"}` on standard input to

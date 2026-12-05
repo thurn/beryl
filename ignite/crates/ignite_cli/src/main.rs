@@ -194,11 +194,21 @@ fn to_daemon(cli: &Cli, raw: &[String], verb: &str) -> Reply {
     }
     // In a cloud session, the verb goes to a daemon started in this process.
     match cloud::session() {
-        Ok(Some(_)) if cli.detach => {
+        Ok(Some(session)) if cli.detach => {
+            use ignite_core::protocol::cloud::CloudProvider;
+            let how = match CloudProvider::of(&session.tokens.session) {
+                CloudProvider::Claude => "as a background command of your own",
+                // Ending a Codex thread's turn ends its commands, and nothing wakes it.
+                CloudProvider::Codex => {
+                    "as an attached shell command, and wait for it to exit in this turn"
+                }
+            };
             return Reply::text(
                 Exit::Usage,
-                "failed   a cloud session runs each verb in the foreground: run it \
-                 without --detach, as a background command of your own",
+                format!(
+                    "failed   a cloud session runs each verb in the foreground: run it \
+                     without --detach, {how}"
+                ),
             );
         }
         Ok(Some(session)) => {
