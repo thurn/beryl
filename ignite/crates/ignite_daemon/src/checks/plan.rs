@@ -251,8 +251,9 @@ impl GateView {
                 let check_state = record.map_or(CheckState::On, |s| s.state);
                 scored.always = declared.always_for(changed);
                 scored.edited = edited(check, changed);
-                scored.inputs_changed = declared.own_inputs_run_in_gate
-                    && own_inputs_changed(&keyed.listed.inputs, changed);
+                scored.inputs_changed = (declared.own_inputs_run_in_gate
+                    && own_inputs_changed(&keyed.listed.inputs, changed))
+                    || declared.gate_inputs_touched(check.as_str(), changed);
                 scored.digest_changed = digest_changed.contains(check);
                 scored.cached = hit.is_some() && check_state == CheckState::On;
                 view.checks.push(scored);

@@ -278,6 +278,24 @@ fn always_when_narrows_the_always_set_to_changes_it_names() {
 }
 
 #[test]
+fn gate_inputs_force_only_the_checks_whose_name_prefix_they_are_keyed_by() {
+    let family = RUST.replacen(
+        "needs = [\"rust-tests\"]\n",
+        "needs = [\"rust-tests\"]\n[family.rust.gate_inputs]\n\"rust:a::relink\" = [\"rust/Cargo.toml\"]\n",
+        1,
+    );
+    let manifest = Manifest::from_files(&files(&[("checks/rust.toml", &family)])).unwrap();
+    let family = &manifest.families["rust"].family;
+    let changed = |paths: &[&str]| paths.iter().map(|p| (*p).to_owned()).collect::<Vec<_>>();
+    // Both parameterized variants of the keyed test are forced when the listed path changes.
+    assert!(family.gate_inputs_touched("rust:a::relink[dev]", &changed(&["rust/Cargo.toml"])));
+    assert!(family.gate_inputs_touched("rust:a::relink[test]", &changed(&["rust/Cargo.toml"])));
+    // An unrelated change, or an unrelated check, keeps its normal score.
+    assert!(!family.gate_inputs_touched("rust:a::relink[dev]", &changed(&["rust/src/lib.rs"])));
+    assert!(!family.gate_inputs_touched("rust:a::other", &changed(&["rust/Cargo.toml"])));
+}
+
+#[test]
 fn builds_marks_a_family_whose_checks_fail_when_the_code_does_not_compile() {
     let plain = Manifest::from_files(&files(&[("checks/rust.toml", RUST)])).unwrap();
     assert!(!plain.families["rust"].family.builds);
