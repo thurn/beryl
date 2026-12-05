@@ -260,9 +260,20 @@ fn with_the_keyboard_up_the_seed_stays_in_view_and_the_rest_scrolls_into_reach()
 /// A mulligan's prompt, as the session's decision on the opening hand.
 fn keep_or_mulligan() -> PromptView {
     let mut prompt = testing::prompt(
-        Purpose::Choose,
+        Purpose::Mulligan,
         "Keep or mulligan?",
-        Vec::new(),
+        vec![
+            crate::flat_layer::prompt_button(
+                beryl_protocol::prompt::ButtonId::Decline,
+                "Mulligan",
+                false,
+            ),
+            crate::flat_layer::prompt_button(
+                beryl_protocol::prompt::ButtonId::Confirm,
+                "Keep 7",
+                true,
+            ),
+        ],
         ShapeBody::YesNo {
             about: Vec::new(),
             places: None,
@@ -340,14 +351,18 @@ fn the_opening_hand_stands_in_rows_of_four_above_the_dock() {
             "every card of the hand at {size:?}:\n{tree}"
         );
         let mut tops: Vec<f32> = boxes.iter().map(|rect| rect.y).collect();
-        tops.dedup_by(|a, b| (*a - *b).abs() < 1.0);
-        assert_eq!(
-            tops.len(),
-            2,
-            "two rows, four and three, at {size:?}: {boxes:?}"
-        );
-        // The dock's buttons, a gutter and the safe area stand below the hand.
-        let dock = size.height - SAFE.bottom - 16.0 - 48.0;
+        tops.sort_by(f32::total_cmp);
+        let mut rows: Vec<_> = tops
+            .chunk_by(|a, b| (*a - *b).abs() < 1.0)
+            .map(<[f32]>::len)
+            .collect();
+        rows.sort_unstable();
+        assert_eq!(rows, [3, 4], "opening hand at {size:?}: {boxes:?}");
+        let dock = page
+            .find("button \"Mulligan\"")
+            .rect()
+            .y
+            .min(page.find("button \"Keep 7\"").rect().y);
         for rect in &boxes {
             assert!(inside(*rect, size), "{rect:?} in {size:?}");
             assert!(

@@ -306,7 +306,12 @@ fn the_revealed_pill_stands_over_the_revealed_pile_and_its_cross_puts_it_away() 
     page.press("button \"Revealed Cards\"");
     page.step(Duration::from_millis(16));
     page.find(&format!("region \"Lightning Bolt #{}\"", shown.slot.0));
-    page.press("button \"close\"");
+    page.press("button \"Done\"");
+    page.step(Duration::from_millis(16));
+    assert!(
+        page.try_find(&format!("region \"Lightning Bolt #{}\"", shown.slot.0))
+            .is_err()
+    );
     page.press("button \"Dismiss\"");
     page.step(Duration::from_millis(16));
     assert!(page.try_find("button \"Revealed Cards\"").is_err());

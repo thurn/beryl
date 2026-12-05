@@ -218,17 +218,20 @@ impl Client {
             let hand_scrolls = !in_tray
                 && scroller_of(place) == Some(Scroller::Hand)
                 && table.row_window(Scroller::Hand).scrolls();
-            let tray_scrolls = in_tray
-                && pointer.kind == PointerKind::Touch
-                && table
+            let tray = if in_tray && pointer.kind == PointerKind::Touch {
+                table
                     .tray_grid_index(slot)
                     .and_then(|index| table.tray_viewport(index))
-                    .is_some();
-            let hold = match (self.holdable(slot, place), hand_scrolls) {
+            } else {
+                None
+            };
+            let hold = match (self.holdable(slot, place), tray) {
                 (false, _) => Hold::Never,
-                (true, _) if tray_scrolls => Hold::Horizontal,
-                (true, true) => Hold::Vertical,
-                (true, false) => Hold::Drag,
+                // A swipe along the tray scrolls it. A drag across that axis picks up a card.
+                (true, Some(viewport)) if viewport.axes().x > 0.0 => Hold::Vertical,
+                (true, Some(_)) => Hold::Horizontal,
+                (true, None) if hand_scrolls => Hold::Vertical,
+                (true, None) => Hold::Drag,
             };
             let arrange = in_tray.then(|| self.arrange_from(slot)).flatten();
             self.routes.control = Control::Card(hold, arrange);

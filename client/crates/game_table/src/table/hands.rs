@@ -9,7 +9,7 @@ use kit_space::arrange::{
 };
 
 use super::place::{Placement, Rest, turn};
-use super::{Camera, HandData, Layout, Place, RowWindow};
+use super::{Camera, HandData, Layout, Place, RowWindow, TableShape};
 
 pub(super) fn hand(
     placement: &mut Placement,
@@ -26,11 +26,14 @@ pub(super) fn hand(
         row: None,
     };
     let yours = side == Side::You;
-    let (data, scroll) = if yours {
+    let (mut data, scroll) = if yours {
         (layout.hand, scroll)
     } else {
         (layout.opponent_hand, 0)
     };
+    if layout.shape == TableShape::SharedPiles {
+        data.back_left = None;
+    }
     let strip = layout.strip;
     let arrange = || fan_rests(count, yours, data, strip, camera, scroll);
     let fresh;

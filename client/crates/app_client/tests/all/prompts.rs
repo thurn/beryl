@@ -214,11 +214,16 @@ fn priority_button_shortcuts_press_the_focused_control() {
         );
         client.handle(deciding(&ViewBuilder::new(), input, Vec::new()));
         client.frame(0);
-        key(&mut client, KeyCode::Tab, KeyPhase::Down);
-        key(&mut client, KeyCode::Tab, KeyPhase::Down);
         let frame = client.frame(MS);
-        let pass_on = find(frame, Role::Button, "To End Turn");
-        assert!(frame.resolved[pass_on].state.has(StateBits::FOCUSED));
+        let pass_on = frame.resolved[find(frame, Role::Button, "To End Turn")];
+        client.set_focus(pass_on.id, pass_on.place);
+        client.show_focus();
+        let frame = client.frame(2 * MS);
+        assert!(
+            frame.resolved[find(frame, Role::Button, "To End Turn")]
+                .state
+                .has(StateBits::FOCUSED)
+        );
         key(&mut client, code, KeyPhase::Down);
         assert_eq!(
             client.next_command(),
@@ -1036,7 +1041,7 @@ fn every_crowded_pick_and_put_back_card_keeps_a_press_target() {
             };
 
             for (group, first) in groups {
-                assert_tray_press_targets(&mut client, &mut now, press_target, group, first, kind);
+                assert_tray_press_targets(&mut client, &mut now, press_target, &group, first, kind);
             }
             if put_back {
                 assert_scrolled_reorder(&mut client, now, press_target, into, kind);
@@ -1096,12 +1101,12 @@ fn a_crowded_boxed_split_scrolls_and_lands_a_drag_between_groups() {
             height: side,
         };
         for pile in piles {
-            let ids = pile.cards.iter().map(|slot| u32::from(slot.0)).collect();
+            let ids: Vec<_> = pile.cards.iter().map(|slot| u32::from(slot.0)).collect();
             assert_tray_press_targets(
                 &mut client,
                 &mut now,
                 press_target,
-                ids,
+                &ids,
                 pile.cards[0],
                 kind,
             );
@@ -1147,11 +1152,11 @@ fn assert_tray_press_targets(
     client: &mut Client,
     now: &mut u64,
     press_target: Size,
-    group: Vec<u32>,
+    group: &[u32],
     first: ObjectId,
     kind: kit_ui::input::PointerKind,
 ) {
-    use kit_scene::hit::{Overlaps, bounds, has_free_rect};
+    use kit_scene::hit::{Overlaps, has_free_rect, uncovered};
 
     let frame = client.frame(*now);
     let first = *frame
@@ -1163,7 +1168,15 @@ fn assert_tray_press_targets(
         .clip
         .expect("the crowded group has a scrolling viewport");
     let at = Vec2::new(clip.x + clip.width / 2.0, clip.y + clip.height / 2.0);
-    let mut waiting: std::collections::BTreeSet<_> = group.into_iter().collect();
+    let grid = client
+        .table()
+        .tray_grid_index(usize::try_from(first.id.0).unwrap())
+        .expect("the card belongs to a tray grid");
+    let viewport = client
+        .table()
+        .tray_viewport(grid)
+        .expect("the tray scrolls");
+    let mut waiting: std::collections::BTreeSet<_> = group.iter().copied().collect();
     for step in 0..320 {
         let frame = client.frame(*now);
         let overlaps = Overlaps::new(frame);
@@ -1181,20 +1194,24 @@ fn assert_tray_press_targets(
             return;
         }
         if step == 0 && kind == kit_ui::input::PointerKind::Touch {
-            let rect = bounds(&first);
+            let rect = frame
+                .resolved
+                .iter()
+                .enumerate()
+                .filter(|(_, item)| item.role == Role::Card && group.contains(&item.id.0))
+                .find_map(|(index, _)| uncovered(frame, index as u32))
+                .expect("the tray shows a card to drag on");
             let start = Vec2::new(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
-            let end = start - Vec2::Y * press_target.height;
+            let end = start - viewport.axes() * press_target.height;
             tray_pointer(client, kind, PointerPhase::Down, start);
             tray_pointer(client, kind, PointerPhase::Move, end);
             tray_pointer(client, kind, PointerPhase::Cancel, end);
             *now += MS;
-            let frame = client.frame(*now);
-            assert!(
-                frame
-                    .resolved
-                    .iter()
-                    .find(|item| item.id == first.id)
-                    .is_none_or(|item| bounds(item).y < rect.y)
+            client.frame(*now);
+            assert_ne!(
+                client.table().tray_viewport(grid).unwrap().offset,
+                viewport.offset,
+                "a touch drag advances the tray along its scrolling axis"
             );
         } else {
             roll_tray(client, at, press_target.height);

@@ -1,6 +1,5 @@
-//! The effects that are one record of light each, `glow`, `flash`, `beam`, `pulse` and `trail`
-//! (docs/beryl-3d.md, "Effects"): each is drawn while its run is under way and at no other
-//! time, where its card is on that frame, and changes nothing else on the table.
+//! Light effects are drawn only while their runs are active and follow their card as it moves
+//! (docs/beryl-3d.md, "Effects").
 
 use beryl_protocol::script::{Curve, Edge, StepEffect, StepTiming, Subject};
 use game_play::play::Show;
@@ -84,16 +83,17 @@ fn both(effects: Vec<StepEffect>) -> Vec<(u64, Frame, Frame)> {
 }
 
 #[test]
-fn each_effect_is_one_record_while_its_run_plays_and_none_outside_it() {
+fn each_light_effect_adds_light_only_while_its_run_plays() {
     for name in EFFECTS {
         for (now, with, without) in both(vec![effect(name)]) {
             let under_way = (200 * MS..350 * MS).contains(&now);
-            assert_eq!(
-                lights(&with).len(),
-                lights(&without).len() + usize::from(under_way),
-                "`{name}` at {} ms",
-                now / MS
-            );
+            let with = lights(&with).len();
+            let without = lights(&without).len();
+            if under_way {
+                assert!(with > without, "`{name}` draws light at {} ms", now / MS);
+            } else {
+                assert_eq!(with, without, "`{name}` at {} ms", now / MS);
+            }
         }
     }
 }

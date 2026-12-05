@@ -139,14 +139,16 @@ fn dim_darkens_and_fades() {
 
 #[test]
 fn blanch_washes_white_then_fades() {
-    check(
-        "blanch",
-        &[
-            (0.0, 0.0, 0.0, 255, 1.0),
-            (0.5, 0.0, 1.0, 255, 1.0),
-            (0.999, 0.0, 1.0, 255, 0.0),
-        ],
-    );
+    let start = look_at("blanch", 0.0);
+    let middle = look_at("blanch", 0.5);
+    let fading = look_at("blanch", 0.75);
+    let end = look_at("blanch", 0.999);
+    assert_eq!(start.whiten.to_bits(), 0.0_f32.to_bits());
+    assert!(middle.whiten > start.whiten);
+    assert!(near(middle.pose.opacity, 1.0));
+    assert!(fading.pose.opacity < middle.pose.opacity);
+    assert!(near(end.pose.opacity, 0.0));
+    assert!(near(end.whiten, middle.whiten));
 }
 
 #[test]

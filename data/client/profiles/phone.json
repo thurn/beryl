@@ -126,7 +126,7 @@
         "fan_radius": 14,
         "gap": 4,
         "bias_degrees": 0.6,
-        "clear_piles": false
+        "clear_piles": true
       },
       "opponent_hand": {
         "width": 24,

@@ -165,14 +165,31 @@ fn tab_moves_the_focus_to_the_next_button_and_return_presses_it() {
     let mut client = client();
     client.handle(deciding(prompt("Pay {1}{U}")));
     client.frame(0);
-    // The dock stacks Cancel over the turn button, Auto Pay, and Tab follows the dock's order
-    // from the top, as it follows the web's.
-    client.handle(key(KeyCode::Tab, Modifiers::default()));
+    // Begin at the edge controls. Tab wraps to the table, and Shift+Tab returns
+    // to the edge.
     let frame = client.frame(MS);
-    let cancel = &frame.resolved[find_index(frame, "Cancel")];
-    assert!(cancel.state.has(StateBits::FOCUSED), "Tab went to Cancel");
+    let auto = frame.resolved[find_index(frame, "Auto Pay")];
+    client.set_focus(auto.id, auto.place);
+    client.show_focus();
+    let edge = client.focus().unwrap().group;
+    assert!(edge.is_some());
+    client.handle(key(KeyCode::Tab, Modifiers::default()));
+    assert_ne!(client.focus().unwrap().group, edge);
+    client.handle(key(
+        KeyCode::Tab,
+        Modifiers {
+            shift: true,
+            ..Modifiers::default()
+        },
+    ));
+    assert_eq!(client.focus().unwrap().group, edge);
+
+    let frame = client.frame(2 * MS);
+    let cancel = frame.resolved[find_index(frame, "Cancel")];
+    client.set_focus(cancel.id, cancel.place);
+    let frame = client.frame(3 * MS);
     assert!(
-        !frame.resolved[find_index(frame, "Auto Pay")]
+        frame.resolved[find_index(frame, "Cancel")]
             .state
             .has(StateBits::FOCUSED)
     );

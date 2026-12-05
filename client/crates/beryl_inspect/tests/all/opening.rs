@@ -458,7 +458,7 @@ fn the_winner_can_choose_during_the_coin_spin_in_each_game() {
             .prompt
             .buttons
             .iter()
-            .find(|button| button.label == label)
+            .find(|button| client.words().format(&button.label) == label)
             .expect("an opening choice");
         let request = SessionCommand::Click(ClickRequest {
             decision: decision.id,
@@ -506,7 +506,7 @@ fn the_winner_can_choose_during_the_coin_spin_in_each_game() {
         // remove the old controls and land the coin beside the corresponding label.
         client.handle(Input::Reply(Reply::Click(Ok(ClickReply::Answered))));
         let mut answered = open.clone();
-        answered.view.status = Status::Thinking;
+        answered.view.status = Status::Playing;
         answered.view.turn.starting = Some(starting);
         answered.view.script = Some(Script::empty());
         client.handle(Input::Update(Box::new(answered)));
@@ -518,7 +518,9 @@ fn the_winner_can_choose_during_the_coin_spin_in_each_game() {
         assert!(!frame.resolved.iter().any(|element| {
             element.role == Role::Button && matches!(frame.name(element.name), "Play" | "Draw")
         }));
-        assert_eq!(client.display_wake(), Wake::Never);
+        let landed = opening_corners(frame, "opening coin");
+        now += 100 * MILLISECOND;
+        assert_eq!(opening_corners(client.frame(now), "opening coin"), landed);
 
         // Another initial view may replace this game while the old opening is still shown.
         open.session = SessionId(open.session.0 + 1);

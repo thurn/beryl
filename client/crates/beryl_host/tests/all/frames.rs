@@ -186,7 +186,6 @@ fn the_loops_wake_counts_the_feed_and_the_pause() {
 
 #[test]
 fn enhanced_ambient_vfx_keeps_live_ticks_running_until_paused_or_ended() {
-    use beryl_protocol::protocol::{CardType, Combat, Side, ZoneName};
     use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
     use kit_frame::frame::Wake;
     use kit_ui::input::{Insets, Size, Tier};
@@ -208,19 +207,12 @@ fn enhanced_ambient_vfx_keeps_live_ticks_running_until_paused_or_ended() {
         safe_area: Insets::default(),
     }));
     client.handle(Input::Device(DeviceInput::Tier(Tier::Enhanced)));
-    let mut attacking = ViewBuilder::new();
-    let card = attacking.card(ZoneName::Battlefield, Side::You, "Serra Angel");
-    card.types = vec![CardType::Creature];
-    card.combat = Some(Combat::Attacking {
-        planeswalker: None,
-        target_departed: None,
-        blocked: false,
-    });
-    attacking.script(ScriptBuilder::reset().build());
+    let mut table = ViewBuilder::new();
+    table.script(ScriptBuilder::reset().build());
 
     let mut frames = FrameLoop::new(client, TestTicks::default());
     let mut counter = Counter::default();
-    frames.handle(Input::Update(Box::new(attacking.update())));
+    frames.handle(Input::Update(Box::new(table.update())));
     assert!(frames.tick(INTERVAL, &mut counter).is_some());
     assert_eq!(
         frames.client().wake(),
@@ -230,7 +222,7 @@ fn enhanced_ambient_vfx_keeps_live_ticks_running_until_paused_or_ended() {
     assert_eq!(
         frames.next_wake(INTERVAL),
         Wake::Now,
-        "live host keeps ticking for ambient combat plasma"
+        "the table's light and motes keep the live host ticking"
     );
     assert!(frames.tick(2 * INTERVAL, &mut counter).is_some());
 

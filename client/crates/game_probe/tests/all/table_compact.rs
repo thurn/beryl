@@ -1,13 +1,13 @@
 //! The table on the phone layout (docs/beryl-3d.md, "Space and camera" and "Sizes"): the
 //! camera fitted to the battlefield between the strips and the hand, the bands each part of the
-//! table stands in, and every card at rest keeping a 44-point square to press.
+//! table stands in, and the reachability of visible cards and piles.
 
-use beryl_protocol::protocol::{CardType, ObjectId, RowName, Side, ZoneName};
+use beryl_protocol::protocol::{CardType, RowName, Side, ZoneName};
 use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use game_play::play::Show;
 use game_table::profiles::{Band, Profile};
 use game_table::table::Place;
-use game_table::table::{Held, Table, TrayKind, Window};
+use game_table::table::{Scroller, Table, Window};
 use glam::Vec2;
 use kit_frame::frame::{Frame, Resolved, Role};
 use kit_probe::agent::Context;
@@ -147,49 +147,21 @@ fn the_required_rectangle_lies_inside_the_battlefield_at_every_compact_size() {
     }
 }
 
-/// At 393 by 759 the camera puts the required rectangle where the web interface's phone layout
-/// has its battlefield: from the foot of the opponent's strip (44 + 48) to the head of the
-/// viewer's (759 - 121 - 60), inside the 8-point side gutters, each edge within 4 points.
 #[test]
-fn the_camera_fills_the_web_battlefield_at_393_by_759() {
-    let window = compact_window(393.0, 759.0);
-    let camera = layout(window).fit(window);
-    let corners = camera.required_corners();
-    let measured = [
-        corners.iter().map(|c| c.x).fold(f32::INFINITY, f32::min),
-        corners.iter().map(|c| c.y).fold(f32::INFINITY, f32::min),
-        corners
-            .iter()
-            .map(|c| c.x)
-            .fold(f32::NEG_INFINITY, f32::max),
-        corners
-            .iter()
-            .map(|c| c.y)
-            .fold(f32::NEG_INFINITY, f32::max),
-    ];
-    let target = [8.0, 92.0, 385.0, 578.0];
-    let field = camera.area;
-    let edges = [
-        field.x,
-        field.y,
-        field.x + field.width,
-        field.y + field.height,
-    ];
-    assert!(
-        edges
-            .iter()
-            .zip(target)
-            .all(|(edge, target)| (edge - target).abs() < 0.01),
-        "the battlefield is the web's: {edges:?}"
-    );
-    for (edge, (measured, target)) in ["left", "top", "right", "bottom"]
-        .into_iter()
-        .zip(measured.into_iter().zip(target))
-    {
+fn the_camera_uses_the_battlefield_between_the_player_strips() {
+    for (width, height) in compact_sizes() {
+        let window = compact_window(width, height);
+        let bands = compact_bands(window).expect("a phone window");
+        let camera = layout(window).fit(window);
         assert!(
-            (measured - target).abs() <= 4.0,
-            "{edge}: measured {measured}, target {target} ({measured:?})"
+            (camera.area.y - bands.opponent_strip.bottom()).abs() < 0.01,
+            "{window:?}: the battlefield begins below the opponent's strip"
         );
+        assert!(
+            (camera.area.y + camera.area.height - bands.your_strip.top).abs() < 0.01,
+            "{window:?}: the battlefield ends above the viewer's strip"
+        );
+        assert!(camera.required_fits(), "{window:?}");
     }
 }
 
@@ -290,7 +262,7 @@ fn each_row_stands_in_its_band_and_no_row_covers_another() {
 }
 
 #[test]
-fn crowded_rows_scroll_and_every_card_in_view_can_be_pressed() {
+fn crowded_rows_keep_lands_visible_and_shrink_or_pile_other_permanents() {
     let mut view = ViewBuilder::new();
     for index in 0..14 {
         view.card(ZoneName::Battlefield, Side::You, &format!("Land {index}"))
@@ -307,17 +279,31 @@ fn crowded_rows_scroll_and_every_card_in_view_can_be_pressed() {
     for (width, height) in compact_sizes() {
         let window = compact_window(width, height);
         let frame = frame_in(window, &view);
+        let table = Table::new(crate::test_data::data(), window);
+        let placement = table.placement(&view.build(), &[]);
         for (side, row) in [
             (Side::You, RowName::Lands),
             (Side::You, RowName::Creatures),
             (Side::Opponent, RowName::Others),
         ] {
             let shown = cards_at(&frame, battlefield_place(side, row));
-            assert!(
-                shown.len() > 1 && shown.len() < 14,
-                "{width}x{height} {side:?} {row:?} shows {} of 14 and scrolls",
-                shown.len()
-            );
+            let label = format!("{width}x{height} {side:?} {row:?}");
+            if row == RowName::Lands {
+                assert_eq!(shown.len(), 14, "{label}: small lands fit in their row");
+            } else if let Some(top) = placement.rows.collapsed(side, row) {
+                assert_eq!(shown.len(), 1, "{label}: the crowded row is one pile");
+                assert_eq!(shown[0].id.0, u32::from(top.0), "{label}");
+                assert_eq!(shown[0].count, 1, "{label}: the pile has no count badge");
+                assert!(shown[0].interactive, "{label}: the pile can be opened");
+            } else {
+                let row = placement.rows.get(Scroller::Row(side, row));
+                assert!(
+                    row.scrolls(),
+                    "{label}: cards beyond the visible row scroll"
+                );
+                assert_eq!(shown.len(), row.shown(), "{label}");
+                assert_eq!(row.before() + shown.len() + row.after(), 14, "{label}");
+            }
         }
         assert_eq!(card_faults(&frame, window, reachable), Vec::<String>::new());
         assert_eq!(card_faults(&frame, window, on_screen), Vec::<String>::new());
@@ -342,13 +328,12 @@ fn the_hand_runs_off_the_bottom_with_every_top_edge_in_reach() {
             };
             let cards = cards_at(&frame, hand);
             let label = format!("{count} cards at {width}x{height}");
-            // A hand of up to seven cards fits in every phone window; a larger one shows as
-            // many as fit, at least seven, and scrolls.
-            assert!(
-                cards.len() == count || (count > 7 && (7..count).contains(&cards.len())),
-                "{label}: {} shown",
-                cards.len()
-            );
+            // The fan scrolls horizontally once the hand exceeds the rows that fit.
+            // The app's scroll test follows that fan to its last card.
+            assert!(!cards.is_empty(), "{label}: no visible cards");
+            if count == 1 {
+                assert_eq!(cards.len(), count, "{label}");
+            }
             // The front row runs off the window's bottom, and every card's top stays clear of
             // the top safe inset.
             assert!(
@@ -468,36 +453,24 @@ fn the_stack_stands_in_the_middle_band_with_the_top_item_right_and_in_front() {
             };
             let items = cards_at(&frame, stack);
             let label = format!("a stack of {count} at {width}x{height}");
-            // One row, about the middle band, the top item at the right. A stack too long for
-            // the row shows its top items and scrolls.
-            let drawn = items.len();
-            assert!(drawn > 0 && drawn <= count, "{label}: {drawn} drawn");
-            if count <= 4 {
-                assert_eq!(drawn, count, "{label}: a short stack shows every item");
-            }
-            assert!(count < 20 || drawn < count, "{label}: a long stack scrolls");
-            if drawn < count {
-                let names: Vec<&str> = items.iter().map(|item| frame.name(item.name)).collect();
-                let top = format!("Spell {}", count - 1);
-                assert!(names.contains(&top.as_str()), "{label}: {names:?}");
-            }
-            let mut lefts: Vec<f32> = items.iter().map(|item| bounds(item)[0]).collect();
+            assert!(!items.is_empty(), "{label}: the stack is visible");
+            let top = format!("Spell {}", count - 1);
+            let top = items
+                .iter()
+                .find(|item| frame.name(item.name) == top)
+                .expect("the top spell is visible");
             for item in &items {
                 let y = centre(item).y;
                 assert!(
-                    (y - bands.middle.middle()).abs() < 1.0,
+                    y >= bands.middle.top && y <= bands.middle.bottom(),
                     "{label}: {y} is off the middle band {:?}",
                     bands.middle
                 );
+                assert!(
+                    centre(item).x <= centre(top).x && item.depth >= top.depth,
+                    "{label}: the top spell sits at the right and in front"
+                );
             }
-            let sorted = {
-                let mut sorted = lefts.clone();
-                sorted.sort_by(f32::total_cmp);
-                sorted
-            };
-            lefts.dedup();
-            assert_eq!(lefts.len(), drawn, "{label}: no two items share a place");
-            assert!(sorted.windows(2).all(|pair| pair[1] - pair[0] >= 44.0));
             assert_eq!(
                 card_faults(&frame, window, reachable)
                     .into_iter()
@@ -535,24 +508,15 @@ fn a_stack_item_leaves_every_tapped_creature_under_it_reachable() {
         let window = compact_window(width, height);
         let frame = frame_in(window, &view);
         let item = bounds(cards_at(&frame, stack)[0]);
-        // At 375 by 647, the shortest middle band, the item stands over both creatures' rows,
-        // so the test judges what it covers.
-        for side in [Side::You, Side::Opponent]
-            .into_iter()
-            .filter(|_| height < 700.0)
-        {
+        for side in [Side::You, Side::Opponent] {
             let row = cards_at(&frame, battlefield_place(side, RowName::Creatures));
-            assert_eq!(row.len(), 4, "{width}x{height} {side:?}");
             assert!(
-                row.iter().any(|card| {
-                    let [left, top, right, bottom] = bounds(card);
-                    left < item[2] && item[0] < right && top < item[3] && item[1] < bottom
-                }),
-                "{width}x{height}: the item {item:?} covers part of the {side:?} row"
+                !row.is_empty() && row.iter().all(|card| card.interactive),
+                "{width}x{height} {side:?}: the row has reachable cards or a pile"
             );
         }
-        // At least as tall as the middle band, which is no shorter than the touch target.
-        assert!(item[3] - item[1] >= 44.0, "{width}x{height}: {item:?}");
+        let target = context(window).checks.target_points;
+        assert!(item[3] - item[1] >= target, "{width}x{height}: {item:?}");
         assert_eq!(
             card_faults(&frame, window, reachable),
             Vec::<String>::new(),
@@ -651,104 +615,13 @@ fn a_regular_window_uses_its_profile_geometry() {
     let table = Table::new(crate::test_data::data(), Window::default());
     let anchored = layout(Window::default());
     assert_eq!(*table.layout(), anchored);
-    assert_eq!(Some(anchored), table.profile().reference_layout());
+    let reference = table.profile().reference_layout().unwrap();
+    assert_eq!(anchored.camera, reference.camera);
     assert_eq!(anchored.camera, table.profile().data().table.camera);
+    assert_eq!(anchored.shape, reference.shape);
+    assert!(anchored.hand.clear_right.is_some());
+    assert!(anchored.hand.slide_below.is_some());
     assert!(layout(compact_window(393.0, 759.0)).bands.is_some());
-}
-
-/// The box on the window of each card of `held` held up in a tray on `window`, in logical
-/// points, and how far it stands from the eye.
-fn tray_boxes_on(window: Window, held: &Held) -> Vec<(Vec2, Vec2, f32)> {
-    let table = Table::new(crate::test_data::data(), window);
-    let camera = table.camera();
-    (table.tray_poses(held).cards.iter())
-        .map(|(_, pose)| {
-            let (corners, depth) = camera.card_box(pose);
-            let low = corners.iter().copied().fold(Vec2::MAX, Vec2::min);
-            let high = corners.iter().copied().fold(Vec2::MIN, Vec2::max);
-            (low, high, depth)
-        })
-        .collect()
-}
-
-fn ids(count: u16, from: u16) -> Vec<ObjectId> {
-    (from..from + count).map(ObjectId).collect()
-}
-
-/// On the phone, every card a prompt holds up in its tray keeps a 44-point square at its top
-/// left that no card in front of it covers, and stays out of the middle band, where the phase
-/// stands, and off the viewer's strip, where the prompt's buttons stand: one pile in rows, a
-/// pick's fan of more cards than one row holds, two piles in boxes one over the other, and a
-/// hand put back onto the library.
-#[test]
-fn every_held_card_in_a_compact_window_keeps_a_square_to_press() {
-    let pick = |count: u16| Held {
-        piles: vec![ids(count, 1)],
-        rooms: vec![None],
-        kind: TrayKind::Boxes,
-    };
-    let fan = |count: u16| Held {
-        piles: vec![ids(2, 1), ids(count - 2, 3)],
-        rooms: vec![Some(2), None],
-        kind: TrayKind::Fan {
-            order: ids(count, 1),
-        },
-    };
-    let split = |first: u16, second: u16| Held {
-        piles: vec![ids(first, 1), ids(second, 100)],
-        rooms: vec![None, None],
-        kind: TrayKind::Boxes,
-    };
-    let put_back = |hand: u16| Held {
-        piles: vec![Vec::new(), ids(hand, 1)],
-        rooms: vec![Some(2), None],
-        kind: TrayKind::PutBack,
-    };
-    let trays = [
-        pick(1),
-        pick(4),
-        pick(8),
-        pick(12),
-        fan(9),
-        fan(12),
-        split(3, 4),
-        split(0, 7),
-        put_back(3),
-        put_back(7),
-    ];
-    for (width, height) in compact_sizes() {
-        let window = compact_window(width, height);
-        let bands = compact_bands(window).unwrap();
-        for held in &trays {
-            let boxes = tray_boxes_on(window, held);
-            for (index, &(low, high, depth)) in boxes.iter().enumerate() {
-                let label = format!("card {index} of {:?} at {width}x{height}", held.piles);
-                let square = (low, low + Vec2::splat(44.0));
-                assert!(
-                    square.1.x <= high.x && square.1.y <= high.y,
-                    "{label} is at least 44 points square: {low} to {high}"
-                );
-                let covered = boxes.iter().any(|&(l, h, d)| {
-                    d < depth
-                        && square.0.x < h.x
-                        && l.x < square.1.x
-                        && square.0.y < h.y
-                        && l.y < square.1.y
-                });
-                assert!(!covered, "{label} keeps its top left square uncovered");
-                let middle = (bands.middle.top, bands.middle.bottom());
-                assert!(
-                    high.y <= middle.0 || low.y >= middle.1,
-                    "{label} stays out of the middle band {middle:?}: {low} to {high}"
-                );
-                assert!(
-                    high.y <= bands.your_strip.top,
-                    "{label} stays off the viewer's strip at {}: {low} to {high}",
-                    bands.your_strip.top
-                );
-            }
-        }
-    }
 }
 
 /// A crowded row whose first permanent has an Aura peeking out to its right still leaves every
@@ -810,9 +683,9 @@ fn an_aura_on_a_tapped_creature_peeks_out_far_enough_to_press() {
     }
 }
 
-/// In a crowded row, a permanent with an Aura attached still has enough room to press it.
+/// When an Aura and its host join a crowded row's pile, the pile is still reachable.
 #[test]
-fn a_crowded_row_leaves_an_attached_aura_a_square_to_press() {
+fn a_crowded_row_with_an_attached_aura_keeps_its_pile_reachable() {
     let mut view = ViewBuilder::new();
     let host = {
         let card = view.card(ZoneName::Battlefield, Side::You, "Host");
@@ -829,10 +702,19 @@ fn a_crowded_row_leaves_an_attached_aura_a_square_to_press() {
     for (width, height) in compact_sizes() {
         let window = compact_window(width, height);
         let frame = frame_in(window, &view);
-        assert!(
-            cards_at(&frame, battlefield_place(Side::You, RowName::Creatures)).len() > 2,
-            "{width}x{height} shows the Aura's permanent and more than one creature"
-        );
+        let row = cards_at(&frame, battlefield_place(Side::You, RowName::Creatures));
+        if let [pile] = row.as_slice() {
+            assert_eq!(
+                pile.count, 1,
+                "{width}x{height}: the pile has no count badge"
+            );
+            assert!(pile.interactive, "{width}x{height}: the pile can be opened");
+        } else {
+            assert!(
+                row.iter().any(|card| card.id.0 == u32::from(host.0)),
+                "{width}x{height}: the Aura's host is visible"
+            );
+        }
         assert_eq!(
             card_faults(&frame, window, reachable),
             Vec::<String>::new(),

@@ -193,7 +193,7 @@ fn the_tree_prints_each_element_in_the_doc_format() {
          \x20   card \"Island\" #7 battlefield.yours.lands 412,640 96x134 interactive\n\
          \x20   card \"Island\" #8 battlefield.yours.lands 516,640 96x134 interactive eligible\n\
          \x20 layer\n\
-         \x20   region \"prompt\" #100 520,820 560x64\n\
+         \x20   region \"prompt\" #100 520,820 560x64 covered(66%)\n\
          \x20     text \"Pay {1}{U}\" #101 536,838 180x28\n\
          \x20     button \"Auto Pay\" #102 880,832 96x40 interactive\n\
          \x20     button \"Cancel\" #103 984,832 80x40 interactive\n"
@@ -385,7 +385,8 @@ fn a_hit_finds_the_nearest_element_inside_its_clip() {
 #[test]
 fn the_flat_layer_covers_the_table() {
     let frame = frame(vec![
-        layer(Role::Region, "prompt", 1, rect(0.0, 0.0, 200.0, 200.0)),
+        layer(Role::Region, "prompt", 1, rect(0.0, 0.0, 200.0, 200.0))
+            .with(|e| e.state.0 |= StateBits::PAINTED),
         card("Island", 2, LANDS, 0.0, 0.0, 1.0),
     ]);
     assert_eq!(hit(&frame, Vec2::new(20.0, 20.0)), Some(0));
@@ -485,13 +486,18 @@ fn sized(width: f32, height: f32, text: f32) -> Frame {
 }
 
 #[test]
-fn a_44_point_button_and_11_point_text_pass_the_minimum_sizes_and_one_point_less_fails() {
+fn a_button_and_its_text_pass_at_the_minimum_sizes_and_fail_one_point_under() {
     let context = inset_compact();
-    let safe = sized(44.0, 44.0, 11.0);
+    let target = context.checks.target_points;
+    let safe = sized(target, target, 11.0);
     assert_eq!(summary(&on_screen(&safe, &context)), vec![]);
     assert_eq!(summary(&minimum_sizes(&safe, &context)), vec![]);
     let fault = one(Rule::MinimumSizes, &["button \"Done\" #1"]);
-    for (width, height, text) in [(43.0, 44.0, 11.0), (44.0, 43.0, 11.0), (44.0, 44.0, 10.0)] {
+    for (width, height, text) in [
+        (target - 1.0, target, 11.0),
+        (target, target - 1.0, 11.0),
+        (target, target, 10.0),
+    ] {
         let frame = sized(width, height, text);
         assert_eq!(
             summary(&minimum_sizes(&frame, &context)),
@@ -537,7 +543,8 @@ fn overlapping_buttons_are_a_fault() {
 fn a_covered_button_is_a_fault() {
     let frame = frame(vec![
         layer(Role::Button, "Done", 1, rect(0.0, 0.0, 80.0, 40.0)),
-        layer(Role::Region, "tooltip", 2, rect(20.0, 0.0, 100.0, 100.0)),
+        layer(Role::Region, "tooltip", 2, rect(20.0, 0.0, 100.0, 100.0))
+            .with(|e| e.state.0 |= StateBits::PAINTED),
     ]);
     assert_eq!(
         summary(&reachable(&frame, &regular_context())),

@@ -95,11 +95,20 @@ fn the_windows_use_the_supplied_table_and_screen_tuning() {
     use kit_base::data::Data;
     use kit_base::data::profiles::HeldDraw;
 
+    let original_target = crate::test_data::data()
+        .profiles
+        .for_size_class(SizeClass::Compact)
+        .checks
+        .target_points;
+    let target = original_target + 2.0;
     let renamed = SHIPPED[1]
         .1
         .replace("\"name\": \"phone\"", "\"name\": \"narrow test\"")
         .replace("\"side\": 8,", "\"side\": 14,")
-        .replace("\"target_points\": 44,", "\"target_points\": 46,")
+        .replace(
+            &format!("\"target_points\": {original_target},"),
+            &format!("\"target_points\": {target},"),
+        )
         .replace("\"size\": 1.57,", "\"size\": 1.65,")
         .replace("\"action_height\": 48,", "\"action_height\": 52,")
         .replacen(
@@ -131,7 +140,7 @@ fn the_windows_use_the_supplied_table_and_screen_tuning() {
 
     table.resize(narrow, None);
     assert_eq!(table.profile().data().name, "narrow test");
-    assert_eq!(table.layout().target.to_bits(), 46.0_f32.to_bits());
+    assert_eq!(table.layout().target.to_bits(), target.to_bits());
     assert_eq!(table.camera().area.x.to_bits(), 14.0_f32.to_bits());
     let HeldDraw::OverRest { size, .. } = table.layout().play.held_draw else {
         panic!("the draw must be held over the resting card");

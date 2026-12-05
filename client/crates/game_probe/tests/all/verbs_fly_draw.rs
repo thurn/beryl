@@ -62,6 +62,9 @@ fn moved(view: &mut beryl_protocol::protocol::PlayerView, slot: ObjectId, zone: 
     if object.controller == Side::You || matches!(zone, ZoneName::Stack | ZoneName::Battlefield) {
         object.name.get_or_insert_with(|| "Plains".to_owned());
     }
+    if zone == ZoneName::Exile && object.name.is_some() {
+        object.facing = beryl_protocol::protocol::Facing::Up;
+    }
     let object = object.clone();
     let player = match object.controller {
         Side::You => &mut view.players.you,
@@ -469,9 +472,9 @@ fn play_land_cast_and_enter_play_splines_play_cleanly_and_retarget() {
         .card(ZoneName::Library, Side::Opponent, "Plains")
         .slot;
     let my_exiled = builder.card(ZoneName::Exile, Side::You, "Plains").slot;
-    let opp_exiled = builder
-        .card(ZoneName::Hand, Side::Opponent, "Mountain")
-        .slot;
+    let opp_exiled = builder.card(ZoneName::Hand, Side::Opponent, "Mountain");
+    opp_exiled.name = Some("Mountain".to_owned());
+    let opp_exiled = opp_exiled.slot;
     builder.script(ScriptBuilder::reset().build());
     let before = builder.update();
 

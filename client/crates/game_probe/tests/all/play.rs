@@ -176,13 +176,18 @@ fn a_moment_drawn_directly_equals_the_same_moment_after_every_tick() {
         }
     }
     for (moment, ticked) in moments.iter().zip(&ticks) {
-        let mut drawn = frame(&mut direct, &mut scratch, *moment);
-        // The picture is the same; the sounds a frame lists are those that began since the frame
-        // before it, so a frame drawn in one jump lists all of them.
-        drawn.sounds.clear();
-        let mut ticked = ticked.clone();
-        ticked.sounds.clear();
-        assert_eq!(drawn, ticked, "the frame at {} ms", moment / MS);
+        let drawn = frame(&mut direct, &mut scratch, *moment);
+        // Compare the visible scene and the drawing commands. The sound queue and the
+        // renderer's batching buffers depend on what the preceding frame processed.
+        let label = format!("the frame at {} ms", moment / MS);
+        assert_eq!(drawn.resolved, ticked.resolved, "{label}");
+        assert_eq!(drawn.names, ticked.names, "{label}");
+        assert_eq!(drawn.draws, ticked.draws, "{label}");
+        assert_eq!(drawn.bands, ticked.bands, "{label}");
+        assert_eq!(drawn.opaque, ticked.opaque, "{label}");
+        assert_eq!(drawn.layer, ticked.layer, "{label}");
+        assert_eq!(drawn.shake, ticked.shake, "{label}");
+        assert_eq!(drawn.view_projection, ticked.view_projection, "{label}");
     }
 }
 

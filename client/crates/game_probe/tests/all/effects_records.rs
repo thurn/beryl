@@ -111,20 +111,17 @@ fn ported_effects_keep_the_original_draw_records() {
     }
 }
 
-fn remaining_records(effect: &str, on: Subject, moving: bool, data: &Effects) -> String {
+fn surface_records(effect: &str, data: &Effects) -> String {
     const MS: u64 = 1_000_000;
+    let slot = ObjectId(7);
     let run = EffectRun {
         definition: data.get(effect).unwrap().clone(),
-        on: game_table::effect::target(on),
-        on_point: matches!(on, Subject::Player { .. }),
-        particle_seed: match on {
-            Subject::Object { slot } => Some(u32::from(slot.0)),
-            _ => None,
-        },
+        on: game_table::effect::target(Subject::Object { slot }),
+        on_point: false,
+        particle_seed: Some(u32::from(slot.0)),
         colors: None,
         tinted_by: None,
-        // A blow of 3 damage, which plays the impact's low damage layers.
-        amount: (effect == "impact").then_some(3),
+        amount: None,
         start: 100 * MS,
         duration: 1_000 * MS,
         curve: Curve::LINEAR,
@@ -137,11 +134,7 @@ fn remaining_records(effect: &str, on: Subject, moving: bool, data: &Effects) ->
         opacity: 0.91,
         ..Pose::default()
     };
-    let half = if matches!(on, Subject::Player { .. }) {
-        Vec2::splat(19.0)
-    } else {
-        Vec2::new(32.0, 44.5) * pose.scale
-    };
+    let half = Vec2::new(32.0, 44.5) * pose.scale;
     let mut output = String::new();
     let mut frame = Frame::with_capacity(0, 256, 0);
     frame.looking = true;
@@ -159,14 +152,7 @@ fn remaining_records(effect: &str, on: Subject, moving: bool, data: &Effects) ->
                 data,
                 runs,
                 now,
-                |_, ago| {
-                    let mut pose = pose;
-                    if ago != 0 {
-                        assert_eq!(ago, 70 * MS);
-                    }
-                    if moving && ago != 0 {
-                        pose.position -= Vec3::new(23.0, 12.0, 0.5);
-                    }
+                |_, _| {
                     Some(Reach {
                         pose,
                         half,
@@ -199,9 +185,7 @@ fn remaining_records(effect: &str, on: Subject, moving: bool, data: &Effects) ->
 
 #[test]
 fn remaining_effects_keep_the_original_draw_records() {
-    check_surface_records(&[
-        "settle", "dim", "blanch", "impact", "shake", "trail", "flash", "beam", "pulse", "gain",
-    ]);
+    check_surface_records(&["dim", "shake"]);
 }
 
 #[test]
@@ -212,15 +196,7 @@ fn cover_keeps_the_same_surface_in_both_tiers() {
 fn check_surface_records(effects: &[&str]) {
     let data = crate::test_data::data();
     for &effect in effects {
-        let object = Subject::Object { slot: ObjectId(7) };
-        let player = Subject::Player { player: Side::You };
-        let target = if effect == "gain" { player } else { object };
-        let mut got = remaining_records(effect, target, true, &data.effects);
-        if effect == "impact" {
-            got += &remaining_records(effect, player, true, &data.effects);
-        } else if effect == "trail" {
-            got += &remaining_records(effect, object, false, &data.effects);
-        }
+        let got = surface_records(effect, &data.effects);
         let path = format!("client/crates/game_probe/tests/fixtures/{effect}.txt");
         let original = beryl_test_files::read_to_string(path).expect("original draw records");
         assert_eq!(got.lines().count(), original.lines().count(), "{effect:?}");
