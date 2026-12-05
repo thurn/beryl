@@ -1896,6 +1896,10 @@ The fields:
 - `own_inputs_run_in_gate = true` runs a check in the landing gate, outside the
   budget, when the change touches one of the inputs its list line names for
   itself. See [Where regression checks run](#where-regression-checks-run).
+- `gate_inputs` maps a check-name prefix to path patterns. A check whose name
+  starts with the prefix runs in the landing gate, outside the budget, when the
+  change touches one of the patterns. It does what `own_inputs_run_in_gate`
+  does, for a few named checks of a family whose other checks keep their scores.
 - `digest_changes_run_in_gate = true` runs a check in the landing gate, outside
   the budget, when its `digest` differs from the base commit's listing
   (requiring `adapter = "jsonl"` and non-empty `digest_inputs`). When the

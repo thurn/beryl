@@ -164,6 +164,13 @@ pub struct Family {
     /// draws a card the change adds plays a position no run has seen.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub own_inputs_run_in_gate: bool,
+    /// Paths that force named checks into the landing gate, keyed by a prefix of the check's
+    /// name. A check whose name starts with a key runs in the gate, whatever its record and the
+    /// budget, when the change adds, edits or deletes a path matching one of the key's
+    /// patterns. It narrows `own_inputs_run_in_gate` to a few checks of a family whose other
+    /// checks must keep their scores.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub gate_inputs: BTreeMap<String, Vec<String>>,
     /// A check whose `digest` differs from the base commit's listing runs in the landing gate,
     /// outside the budget, and requires passing results on every non-deferred platform of its
     /// family. Requires `adapter = "jsonl"` and non-empty `digest_inputs`.
@@ -207,6 +214,20 @@ impl Family {
                         .iter()
                         .any(|pattern| crate::inputs::path_matches(pattern, path))
                 }))
+    }
+
+    /// Whether `changed` touches a path that `gate_inputs` ties to the check named `check`.
+    pub fn gate_inputs_touched(&self, check: &str, changed: &[String]) -> bool {
+        self.gate_inputs
+            .iter()
+            .filter(|(prefix, _)| check.starts_with(prefix.as_str()))
+            .any(|(_, patterns)| {
+                changed.iter().any(|path| {
+                    patterns
+                        .iter()
+                        .any(|pattern| crate::inputs::path_matches(pattern, path))
+                })
+            })
     }
 
     /// The family's extra inputs for the checks of `package`, from `package_inputs`; none for a

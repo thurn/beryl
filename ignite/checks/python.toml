@@ -63,6 +63,12 @@ kind = "regression"
 adapter = "jsonl"
 platforms = "any"
 needs = ["python-env"]
+# The relink tests build a scratch workspace under the profiles that client/Cargo.toml sets, so
+# an edit to those profiles changes what they assert. Their records were earned on the old
+# profiles and score zero, which left them to the tip, where the Dec 5 profile change first
+# failed them. These two variants run in the gate, outside the budget, for such an edit; the
+# family's other tests keep their scores.
+gate_inputs = { "pytest:tools/tests/test_client_profiles.py::test_native_profiles_relink" = ["client/Cargo.toml"] }
 list = "uv run --quiet --project tools python -m beryl_tools.ignite.python list pytest"
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.python run pytest {checks}"
 inputs = [
