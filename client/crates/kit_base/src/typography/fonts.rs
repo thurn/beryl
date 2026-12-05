@@ -3,10 +3,9 @@
 //! every run.
 //!
 //! Cinzel, Crimson Pro and Open Sans are variable fonts committed in `fonts/`, from which
-//! parley selects any weight; each file's licence lies beside it. The web interface's serif
-//! face, `--font-serif`, is Times New Roman, which no licence lets the repository hold. The
-//! build script embeds the installed copy on macOS and Windows, with Crimson Pro as
-//! the fallback ([`Font::Serif`]).
+//! parley selects any weight. The serif face ([`Font::Serif`]) is Tinos, a metric-compatible
+//! replacement for Times New Roman committed in `fonts/` as four static faces (regular, bold,
+//! italic and bold italic). Each font's licence lies beside it in `fonts/`.
 
 include!(concat!(env!("OUT_DIR"), "/serif.rs"));
 
@@ -14,7 +13,7 @@ include!(concat!(env!("OUT_DIR"), "/serif.rs"));
 #[derive(Clone, Copy, Debug)]
 pub struct FontFile {
     pub font: Font,
-    /// The file's name: in `fonts/`, or in the system's font folder for the serif faces.
+    /// The file's name in `fonts/`.
     pub file: &'static str,
     pub data: &'static [u8],
 }
@@ -32,10 +31,9 @@ pub enum Font {
     OpenSans,
     /// The font for inline symbols.
     Symbols,
-    /// The web's serif face (`--font-serif`), for titles, buttons and captions: Times New
-    /// Roman where the build finds it, or Crimson Pro otherwise. Times New Roman
-    /// is not variable, so it has a regular, a bold, an italic and a bold italic file, and
-    /// [`Font::face`] picks one.
+    /// The serif face (`--font-serif`), for titles, buttons and captions: Tinos, which shares
+    /// Times New Roman's metrics. Tinos is not variable, so it has a regular, a bold, an italic
+    /// and a bold italic file, and [`Font::face`] picks one.
     Serif,
 }
 
@@ -69,12 +67,7 @@ impl Font {
     /// `italic` is set (CSS `font-style: italic`). Only the serif face has more than one file:
     /// as CSS matches a weight when only 400 and 700 exist, a weight above 500 is drawn bold
     /// and any other regular. An italic is drawn from an italic file where the serif face has
-    /// one ([`SERIF_HAS_ITALIC`]); every other font, and Crimson Pro standing in for Times New
-    /// Roman, draws its italics upright.
-    ///
-    /// Where that file's bytes are an earlier file's (the serif faces standing in with Crimson
-    /// Pro), it is the earlier file's index, as text shaping names it: [`register_all`]
-    /// registers such bytes once, under the earlier file.
+    /// one ([`SERIF_HAS_ITALIC`]); every other font draws its italics upright.
     ///
     /// Shaped text does not need this: parley picks the file by weight and slant itself, and
     /// each placed glyph names the file it chose. A caller that has no shaped text, such as
@@ -85,13 +78,12 @@ impl Font {
             return self as u8;
         }
         let bold = weight > 500;
-        let file = match (italic && SERIF_HAS_ITALIC, bold) {
+        match (italic && SERIF_HAS_ITALIC, bold) {
             (false, false) => self as u8,
             (false, true) => SERIF_BOLD,
             (true, false) => SERIF_ITALIC,
             (true, true) => SERIF_ITALIC + 1,
-        };
-        first_with_bytes(file)
+        }
     }
 
     /// The fonts a run in this font is shaped with, in order: the font itself, then the symbols
@@ -119,20 +111,6 @@ pub const FONTS: [Font; 5] = [
     Font::Serif,
 ];
 
-/// The index of the first file of [`ALL`] whose bytes are those of file `file`.
-fn first_with_bytes(file: u8) -> u8 {
-    let data = ALL[usize::from(file)].data.as_ptr();
-    let first = ALL
-        .iter()
-        .position(|other| std::ptr::eq(other.data.as_ptr(), data));
-    first
-        .and_then(|index| u8::try_from(index).ok())
-        .unwrap_or(file)
-}
-
-/// Crimson Pro's bytes, which the serif faces share where the build found no Times New Roman.
-static CRIMSON_PRO: &[u8] = include_bytes!("../../fonts/CrimsonPro.ttf");
-
 /// Every embedded font file: each [`Font`]'s regular file in the order of [`Font`], then the
 /// serif face's bold, italic and bold italic. A [`GlyphKey`](crate::atlas::GlyphKey) names its
 /// file by its index here.
@@ -145,7 +123,7 @@ pub static ALL: [FontFile; 8] = [
     FontFile {
         font: Font::CrimsonPro,
         file: "CrimsonPro.ttf",
-        data: CRIMSON_PRO,
+        data: include_bytes!("../../fonts/CrimsonPro.ttf"),
     },
     FontFile {
         font: Font::OpenSans,
@@ -180,20 +158,7 @@ pub static ALL: [FontFile; 8] = [
 ];
 
 /// Registers each file of [`ALL`] once through `register`, which returns the family name the
-/// file's font has, and returns the family name of every file of [`ALL`] in its order. A file
-/// whose bytes an earlier one already holds (the serif faces, when they fall back to Crimson
-/// Pro) is not registered again, and takes the earlier file's family.
-pub fn register_all(mut register: impl FnMut(&'static FontFile) -> String) -> Vec<String> {
-    let mut families: Vec<String> = Vec::with_capacity(ALL.len());
-    for (index, file) in ALL.iter().enumerate() {
-        let earlier = ALL[..index]
-            .iter()
-            .position(|other| std::ptr::eq(other.data.as_ptr(), file.data.as_ptr()));
-        let family = match earlier {
-            Some(earlier) => families[earlier].clone(),
-            None => register(file),
-        };
-        families.push(family);
-    }
-    families
+/// file's font has, and returns the family name of every file of [`ALL`] in its order.
+pub fn register_all(register: impl FnMut(&'static FontFile) -> String) -> Vec<String> {
+    ALL.iter().map(register).collect()
 }

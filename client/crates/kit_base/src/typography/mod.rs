@@ -12,8 +12,8 @@ pub struct TypeStyle {
     /// The CSS weight, from 100 to 900. The bundled text fonts are variable, so any weight is
     /// drawn from the one file; the serif face picks its regular or bold file ([`Font::face`]).
     pub weight: u16,
-    /// Whether it is italic (CSS `font-style: italic`). Only the serif face has italic files,
-    /// and only where it is Times New Roman ([`Font::face`]); other fonts are drawn upright.
+    /// Whether it is italic (CSS `font-style: italic`). Only the serif face has italic files
+    /// ([`Font::face`]); other fonts are drawn upright.
     pub italic: bool,
     pub size: f32,
     pub line_height: f32,

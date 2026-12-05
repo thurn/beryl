@@ -513,6 +513,69 @@ def profile_words(root: Path) -> list[str]:
     return found
 
 
+SYSTEM_FONT_DIRS: tuple[str, ...] = (
+    "/System/Library/Fonts",
+    "/Library/Fonts",
+    "/usr/share/fonts",
+    "/usr/local/share/fonts",
+    "Windows/Fonts",
+    "Windows\\Fonts",
+)
+SYSTEM_FONT_ENVS: set[str] = {"WINDIR", "SystemRoot"}
+FONT_EXTENSIONS: tuple[str, ...] = (".ttf", ".otf", ".ttc", ".woff", ".woff2")
+STRING_LITERAL: re.Pattern[str] = re.compile(r'"((?:[^"\\]|\\.)*)"')
+DRIVE_PATH: re.Pattern[str] = re.compile(r"^[A-Za-z]:[/\\]")
+
+
+def _external_font_literal(literal: str, line: str) -> str | None:
+    """Why `literal` in a build script names a font outside the repository, or None."""
+    unescaped = literal.replace("\\\\", "\\").replace('\\"', '"')
+    lower = unescaped.lower()
+    for folder in SYSTEM_FONT_DIRS:
+        if folder.lower() in lower:
+            return f"names system font directory {folder!r}"
+    if unescaped in SYSTEM_FONT_ENVS:
+        return f"reads system environment variable {unescaped!r}"
+    if any(lower.endswith(ext) for ext in FONT_EXTENSIONS):
+        is_abs = unescaped.startswith(("/", "\\", "~")) or bool(
+            DRIVE_PATH.match(unescaped)
+        )
+        if is_abs:
+            # Allow `concat!(env!("CARGO_MANIFEST_DIR"), "/fonts/...")` inside the crate.
+            if not (unescaped.startswith("/fonts/") and "CARGO_MANIFEST_DIR" in line):
+                return f"names absolute font path {unescaped!r}"
+        parts = unescaped.replace("\\", "/").split("/")
+        if parts.count("..") > 3:
+            return f"names font path outside the repository ({unescaped!r})"
+    return None
+
+
+def bundled_fonts(root: Path) -> list[str]:
+    """Each build script under `client/crates/` that names a font path outside the repository."""
+    base = root / "client" / "crates"
+    if not base.is_dir():
+        return []
+    found: list[str] = []
+    for crate in sorted(p for p in base.iterdir() if p.is_dir()):
+        scripts: list[Path] = []
+        build_rs = crate / "build.rs"
+        if build_rs.is_file():
+            scripts.append(build_rs)
+        build_dir = crate / "build"
+        if build_dir.is_dir():
+            scripts.extend(sorted(build_dir.rglob("*.rs")))
+        for path in scripts:
+            rel = path.relative_to(root).as_posix()
+            for number, line in code_lines(path):
+                for match in STRING_LITERAL.finditer(line):
+                    reason = _external_font_literal(match.group(1), line)
+                    if reason is not None:
+                        found.append(
+                            f"{rel}:{number}: build script {reason}; bundle fonts under the crate instead"
+                        )
+    return found
+
+
 def levels(root: Path) -> list[str]:
     """Hold the client core to its dependency order and toolkit vocabulary."""
     return crate_levels(root, read_levels(root))
@@ -553,6 +616,7 @@ SOURCE_RULES: dict[str, Callable[[Path], list[str]]] = {
     "wire-words": wire_words,
     "reduced-motion": reduced_motion_literals,
     "profile-words": profile_words,
+    "bundled-fonts": bundled_fonts,
     "guides": guides,
 }
 CRATE_MANIFESTS = "client/crates/*/Cargo.toml"
@@ -579,6 +643,11 @@ SOURCE_INPUTS: dict[str, list[str]] = {
     "wire-words": ["client/crates/game_*/src/**/*.rs"],
     "reduced-motion": ["client/crates/*/src/**/*.rs"],
     "profile-words": [CRATE_RUST],
+    "bundled-fonts": [
+        "client/crates/*/build.rs",
+        "client/crates/*/build/**/*.rs",
+        "tools/src/beryl_tools/client/purity.py",
+    ],
     "guides": [
         LEVELS_FILE,
         "client/AGENTS.md",

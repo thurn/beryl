@@ -337,3 +337,37 @@ def test_wire_words_finds_a_wire_field_compared_with_words(tmp_path: Path) -> No
     write(tmp_path, f"{CRATES}/app_client/src/x.rs", 'let a = b.label == "x";\n')
     found = purity.wire_words(tmp_path)
     assert [line.split(": ")[0] for line in found] == [f"{path}:4", f"{path}:5"]
+
+
+def test_bundled_fonts_rejects_external_font_paths_in_build_scripts(
+    tmp_path: Path,
+) -> None:
+    build = f"{CRATES}/kit_base/build.rs"
+    write(
+        tmp_path,
+        build,
+        "fn main() {\n"
+        '    // "/System/Library/Fonts/Supplemental" is banned in code.\n'
+        '    let _ = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/fonts/Tinos-Regular.ttf"));\n'
+        '    println!("cargo:rerun-if-changed=fonts/Tinos-Regular.ttf");\n'
+        "}\n",
+    )
+    assert purity.bundled_fonts(tmp_path) == []
+
+    write(
+        tmp_path,
+        build,
+        "fn main() {\n"
+        '    let _ = "/System/Library/Fonts/Supplemental";\n'
+        '    let _ = std::env::var_os("WINDIR");\n'
+        '    let _ = include_bytes!("/Users/someone/Tinos-Regular.ttf");\n'
+        '    let _ = include_bytes!("../../../../outside.ttf");\n'
+        "}\n",
+    )
+    found = purity.bundled_fonts(tmp_path)
+    assert [line.split(": ")[0] for line in found] == [
+        f"{build}:2",
+        f"{build}:3",
+        f"{build}:4",
+        f"{build}:5",
+    ]

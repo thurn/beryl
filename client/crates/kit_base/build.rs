@@ -39,70 +39,33 @@ fn write_effect_names(manifest: &Path, out_dir: &Path) {
         .expect("write effect names");
 }
 
-/// Writes the installed Times New Roman faces the web uses, or bundled Crimson Pro if the
-/// build host has no complete set. The client shapes and rasterizes from the same bytes.
+/// Writes the bundled Tinos serif faces (regular, bold, italic and bold italic) from `fonts/`.
+/// The client shapes and rasterizes from these embedded bytes on every platform.
 fn write_serif(out_dir: &Path) {
-    let (folder, files) = match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
-        Ok("macos") => (
-            Some(PathBuf::from("/System/Library/Fonts/Supplemental")),
-            [
-                "Times New Roman.ttf",
-                "Times New Roman Bold.ttf",
-                "Times New Roman Italic.ttf",
-                "Times New Roman Bold Italic.ttf",
-            ],
-        ),
-        Ok("windows") => {
-            println!("cargo:rerun-if-env-changed=WINDIR");
-            (
-                std::env::var_os("WINDIR").map(|root| PathBuf::from(root).join("Fonts")),
-                ["times.ttf", "timesbd.ttf", "timesi.ttf", "timesbi.ttf"],
-            )
-        }
-        _ => (None, [""; 4]),
-    };
-    let paths = folder.map(|folder| files.map(|file| folder.join(file)));
-    if let Some(paths) = &paths {
-        for path in paths {
-            println!("cargo:rerun-if-changed={}", path.display());
-        }
-    }
-    let installed = paths.filter(|paths| paths.iter().all(|path| path.is_file()));
-    let mut text = String::from("/// The family the serif face is drawn in.\n");
-    if installed.is_some() {
-        text.push_str(
-            "pub const SERIF_FAMILY: &str = \"Times New Roman\";\n\
-             /// Whether the serif face has italic files of its own.\n\
-             pub const SERIF_HAS_ITALIC: bool = true;\n",
-        );
-    } else {
-        text.push_str(
-            "pub const SERIF_FAMILY: &str = \"Crimson Pro\";\n\
-             /// Whether the serif face has italic files of its own.\n\
-             pub const SERIF_HAS_ITALIC: bool = false;\n",
-        );
-    }
+    let mut text = String::from(
+        "/// The family the serif face is drawn in.\n\
+         pub const SERIF_FAMILY: &str = \"Tinos\";\n\
+         /// Whether the serif face has italic files of its own.\n\
+         pub const SERIF_HAS_ITALIC: bool = true;\n",
+    );
     let faces = [
-        ("REGULAR", "SERIF_REGULAR"),
-        ("BOLD", "SERIF_BOLD_DATA"),
-        ("ITALIC", "SERIF_ITALIC_DATA"),
-        ("BOLD_ITALIC", "SERIF_BOLD_ITALIC_DATA"),
+        ("REGULAR", "SERIF_REGULAR", "Tinos-Regular.ttf"),
+        ("BOLD", "SERIF_BOLD_DATA", "Tinos-Bold.ttf"),
+        ("ITALIC", "SERIF_ITALIC_DATA", "Tinos-Italic.ttf"),
+        (
+            "BOLD_ITALIC",
+            "SERIF_BOLD_ITALIC_DATA",
+            "Tinos-BoldItalic.ttf",
+        ),
     ];
-    for (index, (name, data)) in faces.into_iter().enumerate() {
-        if let Some(path) = installed.as_ref().map(|paths| &paths[index]) {
-            let path = path.display().to_string();
-            writeln!(
-                text,
-                "const SERIF_{name}_FILE: &str = {path:?};\nstatic {data}: &[u8] = include_bytes!({path:?});"
-            )
-            .unwrap();
-        } else {
-            writeln!(
-                text,
-                "const SERIF_{name}_FILE: &str = \"CrimsonPro.ttf\";\nstatic {data}: &[u8] = CRIMSON_PRO;"
-            )
-            .unwrap();
-        }
+    for (name, data, file) in faces {
+        println!("cargo:rerun-if-changed=fonts/{file}");
+        writeln!(
+            text,
+            "const SERIF_{name}_FILE: &str = {file:?};\n\
+             static {data}: &[u8] = include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), \"/fonts/{file}\"));"
+        )
+        .unwrap();
     }
     fs::write(out_dir.join("serif.rs"), text).unwrap();
 }

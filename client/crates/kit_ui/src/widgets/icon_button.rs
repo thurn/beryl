@@ -21,6 +21,7 @@ pub(super) fn round(role: Role, icon: IconId, name: &str) -> Element {
         .name(name)
         .width(size::ICON_BUTTON)
         .height(size::ICON_BUTTON)
+        .shrink(0.0)
         .background(color::ICON_BUTTON)
         .radius(size::ICON_BUTTON / 2.0);
     // The rim is an inset ring of the box shadow, as the web draws it, not a border:

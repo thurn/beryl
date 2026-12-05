@@ -1,5 +1,5 @@
-//! The web's serif face, `--font-serif` (`"Times New Roman", Times, serif`): Times New Roman
-//! where the build found the system's copy, and Crimson Pro in its place elsewhere.
+//! The serif face (`--font-serif`): bundled Tinos (regular, bold, italic and bold italic) on
+//! every platform.
 
 use kit_text::text::fonts::{ALL, Font};
 use kit_text::text::{Text, TypeStyle};
@@ -17,40 +17,16 @@ fn serif(weight: u16) -> TypeStyle {
 }
 
 #[test]
-fn the_serif_face_uses_the_installed_times_new_roman() {
-    let times = match std::env::consts::OS {
-        "macos" => [
-            "Times New Roman.ttf",
-            "Times New Roman Bold.ttf",
-            "Times New Roman Italic.ttf",
-            "Times New Roman Bold Italic.ttf",
-        ]
-        .iter()
-        .all(|file| {
-            std::path::Path::new("/System/Library/Fonts/Supplemental")
-                .join(file)
-                .is_file()
-        }),
-        "windows" => std::env::var_os("WINDIR").is_some_and(|root| {
-            let folder = std::path::PathBuf::from(root).join("Fonts");
-            ["times.ttf", "timesbd.ttf", "timesi.ttf", "timesbi.ttf"]
-                .iter()
-                .all(|file| folder.join(file).is_file())
-        }),
-        _ => false,
-    };
-    let expected = if times {
-        "Times New Roman"
-    } else {
-        "Crimson Pro"
-    };
-    assert_eq!(Font::Serif.family(), expected);
-    // Only Times New Roman has a separate bold file.
+fn the_serif_face_uses_bundled_tinos() {
+    assert_eq!(Font::Serif.family(), "Tinos");
+    // Tinos has separate static files for regular and bold.
     let (regular, bold) = (
         &ALL[usize::from(Font::Serif.face(400, false))],
         &ALL[usize::from(Font::Serif.face(700, false))],
     );
-    assert_eq!(std::ptr::eq(regular.data, bold.data), !times);
+    assert!(!std::ptr::eq(regular.data, bold.data));
+    assert_eq!(regular.file, "Tinos-Regular.ttf");
+    assert_eq!(bold.file, "Tinos-Bold.ttf");
     assert_eq!(Font::Serif.face(600, false), Font::Serif.face(700, false));
     assert_eq!(Font::Serif.face(500, false), Font::Serif.face(400, false));
 }
@@ -60,8 +36,8 @@ fn a_serif_weight_draws_from_the_file_its_glyph_keys_name() {
     // Parley picks the file for each weight, and each placed glyph names the file it picked,
     // which the glyph's key passes on to the rasterizer: 600 is the bold, as CSS matches it when
     // only 400 and 700 exist, and as `Font::face` picks it for glyphs prepared ahead of time.
-    // Times New Roman's files are not variable, so text shaped from one file is as wide at any
-    // weight it serves, and the two files' widths differ.
+    // Tinos's files are not variable, so text shaped from one file is as wide at any weight it
+    // serves, and the two files' widths differ.
     let mut text = Text::new();
     for weight in [400, 500, 600, 700] {
         let block = text.block("New Game", serif(weight), &[], None);
@@ -74,44 +50,28 @@ fn a_serif_weight_draws_from_the_file_its_glyph_keys_name() {
     }
     let mut width = |weight| text.measure("New Game", serif(weight), &[], None).0;
     let (regular, semibold, bold) = (width(400), width(600), width(700));
-    if Font::Serif.family() == "Times New Roman" {
-        assert!(
-            (semibold - bold).abs() < 0.01,
-            "600 is {semibold} wide, 700 {bold}"
-        );
-        assert!(bold > regular + 1.0, "700 is {bold} wide, 400 {regular}");
-    }
+    assert!(
+        (semibold - bold).abs() < 0.01,
+        "600 is {semibold} wide, 700 {bold}"
+    );
+    assert!(bold > regular + 1.0, "700 is {bold} wide, 400 {regular}");
 }
 
 #[test]
-fn a_serif_italic_draws_from_its_own_file_when_available() {
-    // The web sets its captions in italic Times New Roman, which is narrower than upright (much
-    // narrower at 400, a little at 700). Each Times New Roman italic shapes and draws from
-    // its own file. With Crimson Pro both styles use the same file and width.
+fn a_serif_italic_draws_from_its_own_file() {
+    // Captions are set in italic Tinos, which is narrower than upright (much narrower at 400, a
+    // little at 700). Each Tinos italic face shapes and draws from its own bundled file.
     let italic = |weight| TypeStyle {
         italic: true,
         ..serif(weight)
     };
-    let times = Font::Serif.family() == "Times New Roman";
-    for weight in [400, 700] {
+    for (weight, expected_file) in [(400, "Tinos-Italic.ttf"), (700, "Tinos-BoldItalic.ttf")] {
         let (upright, slanted) = (
             Font::Serif.face(weight, false),
             Font::Serif.face(weight, true),
         );
-        assert_eq!(upright != slanted, times, "weight {weight}");
-        if times {
-            let file = ALL[usize::from(slanted)].file;
-            let expected = if cfg!(windows) {
-                if weight == 700 {
-                    "timesbi.ttf"
-                } else {
-                    "timesi.ttf"
-                }
-            } else {
-                "Italic.ttf"
-            };
-            assert!(file.ends_with(expected), "{file}");
-        }
+        assert_ne!(upright, slanted, "weight {weight}");
+        assert_eq!(ALL[usize::from(slanted)].file, expected_file);
         let mut text = Text::new();
         let words = "Serif \u{b7} titles and actions";
         let block = text.block(words, italic(weight), &[], None);
@@ -124,17 +84,10 @@ fn a_serif_italic_draws_from_its_own_file_when_available() {
             text.measure(words, serif(weight), &[], None).0,
             text.measure(words, italic(weight), &[], None).0,
         );
-        if times {
-            assert!(
-                slanted + 0.1 < upright,
-                "italic {slanted}, upright {upright}"
-            );
-        } else {
-            assert!(
-                (slanted - upright).abs() < 0.01,
-                "italic {slanted}, upright {upright}"
-            );
-        }
+        assert!(
+            slanted + 0.1 < upright,
+            "italic {slanted}, upright {upright}"
+        );
     }
     // Only the serif face has italic files.
     assert_eq!(Font::OpenSans.face(400, true), Font::OpenSans as u8);

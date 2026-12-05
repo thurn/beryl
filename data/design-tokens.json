@@ -141,7 +141,7 @@
     {
       "name": "font-serif",
       "kind": "font",
-      "value": "\"Times New Roman\", Times, serif",
+      "value": "\"Tinos\", serif",
       "group": true
     },
     {
@@ -153,7 +153,7 @@
     {
       "name": "font-display",
       "kind": "font",
-      "value": "\"Cinzel Variable\", \"Times New Roman\", serif"
+      "value": "\"Cinzel Variable\", \"Tinos\", serif"
     },
     {
       "name": "font-sans",
@@ -472,7 +472,7 @@
         "size": 38,
         "line_height": 1.158,
         "letter_spacing": 0.06,
-        "note": "The start and lobby panels' title: `.start-title` in `ui/src/screens/styles/start-panel.css`, bold 38 points in the serif face with 0.06 em of letter spacing. It sets no line height, so the line is Times New Roman's normal one, which Chrome lays out 44 points tall at this size."
+        "note": "The start and lobby panels' title: `.start-title`, bold 38 points in the serif face (Tinos) with 0.06 em of letter spacing. It sets no line height, so the line is Tinos's normal one, 44 points tall at this size."
       },
       "SCREEN_BODY": {
         "font": "OpenSans",
@@ -486,7 +486,7 @@
         "italic": true,
         "size": 19,
         "line_height": 1.158,
-        "note": "The start panel's subtitle: `.start-subtitle`, 19-point serif with no line height of its own, so on Times New Roman's normal line, 22 points tall."
+        "note": "The start panel's subtitle: `.start-subtitle`, 19-point serif (Tinos) with no line height of its own, so on Tinos's normal line, 22 points tall."
       },
       "START_LABEL": {
         "font": "OpenSans",
