@@ -1,11 +1,5 @@
 {
   "tests": {
-    "client:abhorrent-oculus/a-face-down-permanent-leaving-the-battlefield-is-revealed/opponent/1024x640": {
-      "overlap": 1
-    },
-    "client:abhorrent-oculus/a-manifested-creature-turns-face-up-for-its-mana-cost-entering-no-more/opponent/1024x640": {
-      "overlap": 1
-    },
     "client:abhorrent-oculus/exiles-six-of-seven-graveyard-cards-as-its-cast-0/you/1024x640": {
       "overlap": 1,
       "text-fits": 1
