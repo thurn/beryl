@@ -164,6 +164,11 @@ pub struct Family {
     /// draws a card the change adds plays a position no run has seen.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub own_inputs_run_in_gate: bool,
+    /// A check whose `digest` differs from the base commit's listing runs in the landing gate,
+    /// outside the budget, and requires passing results on every non-deferred platform of its
+    /// family. Requires `adapter = "jsonl"` and non-empty `digest_inputs`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub digest_changes_run_in_gate: bool,
     /// Blocks every landing its inputs touch.
     #[serde(default)]
     pub always: bool,
@@ -210,6 +215,30 @@ impl Family {
         package
             .and_then(|name| self.package_inputs.get(name))
             .map_or(&[], Vec::as_slice)
+    }
+
+    /// Whether `digest_changes_run_in_gate` is set and `changed` touches one of `digest_inputs`.
+    pub fn digest_inputs_touched(&self, changed: &[String]) -> bool {
+        self.digest_changes_run_in_gate
+            && self.digest_inputs.iter().any(|pattern| match pattern {
+                InputPattern::Path(glob) => changed
+                    .iter()
+                    .any(|path| crate::inputs::path_matches(glob, path)),
+                InputPattern::Crate(_) | InputPattern::CrateClosure => false,
+            })
+    }
+
+    /// The platforms on which this family's checks must pass: its named `platforms` minus
+    /// `defer_platforms`. Empty for `Platforms::Any`.
+    pub fn required_platforms(&self) -> Vec<Os> {
+        match &self.platforms {
+            Platforms::Any(_) => Vec::new(),
+            Platforms::Each(list) => list
+                .iter()
+                .copied()
+                .filter(|os| !self.defer_platforms.contains(os))
+                .collect(),
+        }
     }
 }
 
@@ -508,6 +537,17 @@ fn check_family(family: &Family) -> Result<(), (String, String)> {
             "digest_inputs",
             "crate-closure belongs in the family's inputs",
         );
+    }
+    if family.digest_changes_run_in_gate {
+        if family.adapter != Adapter::Jsonl {
+            return fail("digest_changes_run_in_gate", "requires adapter = \"jsonl\"");
+        }
+        if family.digest_inputs.is_empty() {
+            return fail(
+                "digest_changes_run_in_gate",
+                "requires digest_inputs to name the files that determine check digests",
+            );
+        }
     }
     match (family.kind, &family.next) {
         (Kind::Exploration, None) => {

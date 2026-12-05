@@ -192,6 +192,7 @@ impl CheckRun {
             outcomes,
             input_hashes,
             failed_keys,
+            foreign_platform_blocked,
             from_cache,
             ran,
             failures,
@@ -214,6 +215,7 @@ impl CheckRun {
         self.outcomes.extend(outcomes);
         self.input_hashes.extend(input_hashes);
         self.failed_keys.extend(failed_keys);
+        self.foreign_platform_blocked |= foreign_platform_blocked;
         self.from_cache += from_cache;
         self.ran += ran;
         self.failures.extend(failures);

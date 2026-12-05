@@ -215,10 +215,18 @@ impl Verb for CheckVerb {
         } else {
             regression
         };
+        let baselines = super::digest_gate::DigestBaselines::capture(
+            &checks,
+            ctx,
+            &tree,
+            &among,
+            changes.paths,
+        );
         let mut prepared = checks.prepare_among(ctx, &tree, &among, &options, &mut run);
         for family in &mut prepared {
             family.keep(|_| true, &mut run);
         }
+        changes.digest_changed_checks = baselines.changed_checks(&prepared);
         let hits = checks.lookup(&prepared, &options);
         let view = gate_view_of(
             &checks, ctx, &tree, &prepared, &hits, &changes, catches, None,
@@ -444,6 +452,7 @@ pub(super) fn gate_view_of(
         &stats,
         changes.paths,
         deleted,
+        &changes.digest_changed_checks,
         catches,
         landing,
     );

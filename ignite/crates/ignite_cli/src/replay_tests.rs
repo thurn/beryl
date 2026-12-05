@@ -18,6 +18,7 @@ fn check(name: &str, areas: &[&str], runs: u32, failures: u32, cost: f64) -> Gat
         always: false,
         edited: false,
         inputs_changed: false,
+        digest_changed: false,
         cached: false,
         history: Some(History {
             areas: areas

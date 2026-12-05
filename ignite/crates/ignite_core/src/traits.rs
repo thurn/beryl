@@ -292,6 +292,15 @@ pub enum Push {
 pub trait Git: Send + Sync {
     /// The blob or tree ID of each path in the working tree, uncommitted edits included.
     fn object_ids(&self, tree: &Path, paths: &[String]) -> Result<Vec<(String, Oid)>>;
+    /// The blob or tree ID of each path as it exists at `commit`. Missing paths are omitted.
+    fn object_ids_at(
+        &self,
+        _tree: &Path,
+        _commit: &Commit,
+        _paths: &[String],
+    ) -> Result<Vec<(String, Oid)>> {
+        Err(git_not_supported("read object IDs at a commit"))
+    }
     /// The paths that differ between two commits.
     fn changed(&self, from: &Commit, to: &Commit) -> Result<Vec<String>>;
     /// Paths among `files` whose changes between `from` and `to` touch only test-only code

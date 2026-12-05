@@ -40,6 +40,15 @@ impl Git for GitCli {
         treehash::object_ids(tree, paths)
     }
 
+    fn object_ids_at(
+        &self,
+        tree: &Path,
+        commit: &Commit,
+        paths: &[String],
+    ) -> Result<Vec<(String, Oid)>> {
+        treehash::object_ids_at(tree, commit, paths)
+    }
+
     fn changed(&self, from: &Commit, to: &Commit) -> Result<Vec<String>> {
         changed::between(&self.repo, from, to)
     }

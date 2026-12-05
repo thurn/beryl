@@ -5,6 +5,7 @@ mod budget;
 mod compile;
 mod concurrency;
 mod costs;
+mod digest_gate;
 mod express;
 mod fail_fast;
 mod flaky;

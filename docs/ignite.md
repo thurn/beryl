@@ -1896,6 +1896,12 @@ The fields:
 - `own_inputs_run_in_gate = true` runs a check in the landing gate, outside the
   budget, when the change touches one of the inputs its list line names for
   itself. See [Where regression checks run](#where-regression-checks-run).
+- `digest_changes_run_in_gate = true` runs a check in the landing gate, outside
+  the budget, when its `digest` differs from the base commit's listing
+  (requiring `adapter = "jsonl"` and non-empty `digest_inputs`). When the
+  family's required platforms (named `platforms` minus `defer_platforms`)
+  include an OS other than the landing machine's, the gate requires a cached
+  pass on each such platform and blocks on a reproduction or missing pass.
 - `always = true` marks a family that blocks every landing its inputs touch. See
   [Where regression checks run](#where-regression-checks-run).
 - `always_when` narrows `always` to changes that touch one of its path patterns.

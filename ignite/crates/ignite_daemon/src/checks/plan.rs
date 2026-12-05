@@ -176,6 +176,7 @@ pub(super) fn scored_record(
         always: declared.always,
         edited: false,
         inputs_changed: false,
+        digest_changed: false,
         cached: false,
         history: record.and_then(history),
         family_rate: reply.map_or(0.0, |r| r.family_rate),
@@ -201,6 +202,7 @@ impl GateView {
         stats: &BTreeMap<String, CheckStatsReply>,
         changed: &[String],
         deleted_inputs: BTreeSet<CheckName>,
+        digest_changed: &BTreeSet<CheckName>,
         catches: GateCatches,
         landing: Option<&TicketId>,
     ) -> GateView {
@@ -251,6 +253,7 @@ impl GateView {
                 scored.edited = edited(check, changed);
                 scored.inputs_changed = declared.own_inputs_run_in_gate
                     && own_inputs_changed(&keyed.listed.inputs, changed);
+                scored.digest_changed = digest_changed.contains(check);
                 scored.cached = hit.is_some() && check_state == CheckState::On;
                 view.checks.push(scored);
                 if let Some(record) = record {
@@ -293,6 +296,7 @@ impl GateView {
             Why::Edited => "edited by this change".to_owned(),
             Why::DeletedInput => "an input was deleted by this change".to_owned(),
             Why::InputsChanged => "an input of its own was changed by this change".to_owned(),
+            Why::DigestChanged => "its digest changed relative to the base commit".to_owned(),
             Why::Fixes => "fixes its regression".to_owned(),
             Why::RecentProductCatch => {
                 "product bug in this area, fixed in the last 14 days".to_owned()
@@ -546,7 +550,8 @@ pub(crate) fn plan_lines(view: &GateView, plan: &GatePlan, gate: &Gate) -> Vec<(
     lines.push(budget_line(&view.budget(gate)));
     let deleted = gated.iter().filter(|p| p.why == Why::DeletedInput).count();
     let own = gated.iter().filter(|p| p.why == Why::InputsChanged).count();
-    let selected = if recent.is_empty() && deleted == 0 && own == 0 {
+    let digest = gated.iter().filter(|p| p.why == Why::DigestChanged).count();
+    let selected = if recent.is_empty() && deleted == 0 && own == 0 && digest == 0 {
         format!("above {}", gate.threshold)
     } else {
         "selected".to_owned()
@@ -570,6 +575,12 @@ pub(crate) fn plan_lines(view: &GateView, plan: &GatePlan, gate: &Gate) -> Vec<(
         lines.push((
             "own".to_owned(),
             format!("{} forced by a changed input of their own", thousands(own)),
+        ));
+    }
+    if digest > 0 {
+        lines.push((
+            "digest".to_owned(),
+            format!("{} forced by a changed digest", thousands(digest)),
         ));
     }
     lines.extend(deferred_lines(view, plan));

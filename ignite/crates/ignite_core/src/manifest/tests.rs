@@ -334,3 +334,41 @@ fn single_batch_marks_a_family_that_runs_in_one_tip_batch() {
     assert!(unknown.is_empty(), "{unknown:?}");
     assert!(manifest.families["rust"].family.single_batch);
 }
+
+#[test]
+fn digest_changes_run_in_gate_requires_jsonl_and_digest_inputs() {
+    let valid = SHOTS.replace(
+        "platforms = [\"macos\"]",
+        "platforms = [\"macos\", \"linux\"]\ndefer_platforms = [\"linux\"]\n\
+         digest_changes_run_in_gate = true\ndigest_inputs = [\"data/faults.json\"]",
+    );
+    let load = |text: &str| Manifest::from_files(&files(&[("checks/test.toml", text)]));
+    let manifest = load(&valid).unwrap();
+    let family = &manifest.families["shots"].family;
+    assert!(family.digest_changes_run_in_gate);
+    assert_eq!(family.required_platforms(), [Os::Macos]);
+    assert!(family.digest_inputs_touched(&["data/faults.json".to_owned()]));
+    assert!(!family.digest_inputs_touched(&["src/lib.rs".to_owned()]));
+
+    let missing_inputs = SHOTS.replace(
+        "platforms = [\"macos\"]",
+        "platforms = [\"macos\"]\ndigest_changes_run_in_gate = true",
+    );
+    assert_eq!(
+        load(&missing_inputs).unwrap_err().key,
+        "family.shots.digest_changes_run_in_gate"
+    );
+
+    let nextest = RUST.replacen(
+        "needs = [\"rust-tests\"]\n",
+        "needs = [\"rust-tests\"]\ndigest_changes_run_in_gate = true\n\
+         digest_inputs = [\"data/faults.json\"]\n",
+        1,
+    );
+    assert_eq!(
+        Manifest::from_files(&files(&[("checks/rust.toml", &nextest)]))
+            .unwrap_err()
+            .key,
+        "family.rust.digest_changes_run_in_gate"
+    );
+}

@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::UNIX_EPOCH;
 
-use ignite_core::ids::Oid;
+use ignite_core::ids::{Commit, Oid};
 use ignite_core::traits::{Error, Result};
 
 use crate::cmd;
@@ -38,14 +38,31 @@ static NEXT_INDEX: AtomicU64 = AtomicU64::new(0);
 /// out of the result.
 pub fn object_ids(tree: &Path, paths: &[String]) -> Result<Vec<(String, Oid)>> {
     let listing = listing(tree)?;
-    Ok(paths
+    Ok(select_paths(&listing, paths))
+}
+
+/// The blob or tree ID of each path as it exists at `commit`, in the order asked.
+pub fn object_ids_at(tree: &Path, commit: &Commit, paths: &[String]) -> Result<Vec<(String, Oid)>> {
+    let root = cmd::oid(
+        cmd::run(
+            tree,
+            ["rev-parse", "--verify", &format!("{commit}^{{tree}}")],
+        )?
+        .trim(),
+    )?;
+    let listing = list_tree(tree, root)?;
+    Ok(select_paths(&listing, paths))
+}
+
+fn select_paths(listing: &HashMap<String, Oid>, paths: &[String]) -> Vec<(String, Oid)> {
+    paths
         .iter()
         .filter_map(|path| {
             let key = path.trim_matches('/');
             let key = if key == "." { "" } else { key };
             listing.get(key).map(|oid| (path.clone(), oid.clone()))
         })
-        .collect())
+        .collect()
 }
 
 /// Every path in the working tree with its object ID, from the cache when the tree is unchanged.
@@ -101,6 +118,10 @@ fn state_key(tree: &Path) -> Result<String> {
 /// Writes the working tree to a temporary index and lists the tree object it describes.
 fn compute(tree: &Path) -> Result<HashMap<String, Oid>> {
     let root = write_working_tree(tree)?;
+    list_tree(tree, root)
+}
+
+fn list_tree(tree: &Path, root: Oid) -> Result<HashMap<String, Oid>> {
     let out = cmd::run(
         tree,
         ["ls-tree", "-r", "-t", "-z", "--full-tree", root.as_str()],

@@ -45,6 +45,7 @@ mod batches;
 pub use batches::BatchCallbacks;
 mod code_ids;
 pub(crate) mod deferred;
+mod digest_gate;
 mod execute;
 mod express;
 mod flaky;
@@ -204,6 +205,8 @@ pub struct CheckRun {
     pub(crate) input_hashes: HashMap<CheckName, InputHash>,
     /// Keys of failed checks whose inputs match the cached result or the completed run.
     pub(crate) failed_keys: Vec<ignite_core::protocol::hub::ResultKey>,
+    /// True when a required platform other than this machine's OS blocked the gate.
+    pub(crate) foreign_platform_blocked: bool,
     pub from_cache: u32,
     /// Checks run at least once.
     pub ran: u32,

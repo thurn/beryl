@@ -14,6 +14,7 @@ use super::lock;
 #[derive(Debug, Default)]
 pub struct FakeGit {
     objects: Mutex<BTreeMap<String, Oid>>,
+    objects_at: Mutex<HashMap<Commit, BTreeMap<String, Oid>>>,
     changes: Mutex<HashMap<(Commit, Commit), Vec<String>>>,
     commit_paths: Mutex<HashMap<Commit, Vec<String>>>,
     tips: Mutex<HashMap<String, Commit>>,
@@ -57,6 +58,13 @@ impl FakeGit {
 
     pub fn set_object(&self, path: &str, oid: Oid) {
         lock(&self.objects).insert(path.to_owned(), oid);
+    }
+
+    pub fn set_object_at(&self, commit: &Commit, path: &str, oid: Oid) {
+        lock(&self.objects_at)
+            .entry(commit.clone())
+            .or_default()
+            .insert(path.to_owned(), oid);
     }
 
     pub fn set_changed(&self, from: &Commit, to: &Commit, paths: &[&str]) {
@@ -175,6 +183,28 @@ impl Git for FakeGit {
                 None => Err(Error::NotFound(path.clone())),
             })
             .collect()
+    }
+
+    fn object_ids_at(
+        &self,
+        _tree: &Path,
+        commit: &Commit,
+        paths: &[String],
+    ) -> Result<Vec<(String, Oid)>> {
+        let by_commit = lock(&self.objects_at);
+        let Some(overrides) = by_commit.get(commit) else {
+            return Err(Error::NotFound(commit.to_string()));
+        };
+        let objects = lock(&self.objects);
+        Ok(paths
+            .iter()
+            .filter_map(|path| {
+                overrides
+                    .get(path)
+                    .or_else(|| objects.get(path))
+                    .map(|oid| (path.clone(), oid.clone()))
+            })
+            .collect())
     }
 
     fn changed(&self, from: &Commit, to: &Commit) -> Result<Vec<String>> {

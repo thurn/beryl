@@ -25,6 +25,7 @@ fn check(check: &str, failures: u32, runs: u32, family_rate: f64, cost: f64) -> 
         always: false,
         edited: false,
         inputs_changed: false,
+        digest_changed: false,
         cached: false,
         history: Some(History {
             areas: BTreeMap::from([(AREA.to_owned(), AreaRecord { runs, failures })]),
@@ -623,4 +624,22 @@ fn a_changed_own_input_does_not_force_a_check_with_an_open_regression() {
     let plan = plan_for(&[broken], &none(), &gate(0.000_285, 10.0));
     assert!(plan.run.is_empty(), "{plan:?}");
     assert_eq!(plan.known_failing.len(), 1);
+}
+
+#[test]
+fn a_changed_digest_runs_with_zero_history_and_budget_while_unchanged_stays_scored() {
+    let make = |name: &str, changed: bool| GateCheck {
+        history: None,
+        digest_changed: changed,
+        ..check(name, 0, 0, 0.001, 1.0)
+    };
+    let budget = gate(0.5, 0.0);
+    let plan = plan_for(
+        &[make("ui:scene-a", true), make("ui:scene-b", false)],
+        &none(),
+        &budget,
+    );
+    assert_eq!(names(&plan.run), ["ui:scene-a"]);
+    assert_eq!(plan.run[0].why, Why::DigestChanged);
+    assert_eq!(left_names(&plan.past_budget), ["ui:scene-b"]);
 }

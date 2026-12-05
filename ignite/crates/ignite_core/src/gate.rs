@@ -67,6 +67,9 @@ pub struct GateCheck {
     /// The check's family sets `own_inputs_run_in_gate`, and the change adds, edits or deletes
     /// one of the inputs the check's list line names for itself.
     pub inputs_changed: bool,
+    /// The check's family sets `digest_changes_run_in_gate`, and the check's `digest` differs
+    /// from the base commit's listing.
+    pub digest_changed: bool,
     /// The result cache holds this check's outcome for the tree's input hash.
     pub cached: bool,
     /// The check's runs, or `None` for a check that has never run.
@@ -131,6 +134,9 @@ pub enum Why {
     DeletedInput,
     /// The change touches one of its own inputs, and its family runs such a check in the gate.
     InputsChanged,
+    /// Its digest changed relative to the base commit, and its family runs such a check in the
+    /// gate.
+    DigestChanged,
     /// The ticket being landed is this check's regression ticket.
     Fixes,
     /// The check recently caught a product bug in an area this change touches.
@@ -249,6 +255,8 @@ pub fn plan(input: &GateInput<'_>, budget: &Budget) -> GatePlan {
             must_run.push((check, Why::Edited));
         } else if check.inputs_changed && check.regression.is_none() {
             must_run.push((check, Why::InputsChanged));
+        } else if check.digest_changed && !known {
+            must_run.push((check, Why::DigestChanged));
         } else if let Some(ticket) = &check.regression {
             if input.landing == Some(ticket) {
                 must_run.push((check, Why::Fixes));

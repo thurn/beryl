@@ -64,6 +64,7 @@ pub(super) struct GateChanges<'a> {
     pub deleted: &'a [String],
     pub deleted_input_families: BTreeSet<String>,
     pub deleted_input_checks: BTreeSet<CheckName>,
+    pub digest_changed_checks: BTreeSet<CheckName>,
 }
 
 impl<'a> From<&'a WorktreeChanges> for GateChanges<'a> {

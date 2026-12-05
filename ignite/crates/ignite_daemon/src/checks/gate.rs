@@ -244,10 +244,13 @@ impl Checks {
         let cold = |name: &str, family: &Family| {
             let needs = family.list_needs.as_ref().unwrap_or(&family.needs);
             let required = family.always_for(changes.paths)
+                || family.digest_inputs_touched(changes.paths)
                 || required.contains(name)
                 || changes.deleted_input_families.contains(name);
             !required && needs.iter().any(|need| unbuilt.contains(need))
         };
+        let digest_baselines =
+            super::digest_gate::DigestBaselines::capture(self, ctx, tree, &among, changes.paths);
         let shared = super::prepass::PrepassContext {
             changes: &changes,
             catches: &catches,
@@ -267,6 +270,7 @@ impl Checks {
                 super::prepass::PreparedGate::Failed(gated) => return *gated,
             };
         let planning = Stopwatch::start(ctx);
+        changes.digest_changed_checks = digest_baselines.changed_checks(&prepared);
         let landing = options.ticket.as_ref();
         let mut view = gate_view_of(
             self, ctx, tree, &prepared, &hits, &changes, catches, landing,
@@ -276,21 +280,16 @@ impl Checks {
         // The products never built before the gate started, so the `build` line can name a
         // cold build even when listing a family made the product.
         let budget = gate_budget(&view.budget(&ctx.config.gate), &gate_plan, unbuilt.clone());
-        let mut families = planned_families(prepared, hits, &gate_plan);
-        if !fast_done.is_empty() {
-            for (_, items) in &mut families {
-                items.retain(|(k, _)| !fast_done.contains(&k.listed.check));
-            }
-            families.retain(|(_, items)| !items.is_empty());
-        }
-        let order = plan::run_order(&view, &gate_plan);
-        let key = |family: &str| order.get(family).copied().unwrap_or(0.0);
-        families.sort_by(|a, b| key(&a.0).total_cmp(&key(&b.0)));
+        let foreign_blocked =
+            super::digest_gate::enforce_required_platforms(self, &prepared, &gate_plan, &mut run);
+        let families = Self::order_planned(prepared, hits, &view, &gate_plan, &fast_done);
         run.stage(ctx, "planning", planning);
-        let running = Stopwatch::start(ctx);
-        self.run_families(ctx, tree, families, options, &mut run);
-        run.stage(ctx, "running", running);
-        self.remember_rate(ctx, &gate_plan, &run, pre_running_s + running.seconds(ctx));
+        if !foreign_blocked {
+            let running = Stopwatch::start(ctx);
+            self.run_families(ctx, tree, families, options, &mut run);
+            run.stage(ctx, "running", running);
+            self.remember_rate(ctx, &gate_plan, &run, pre_running_s + running.seconds(ctx));
+        }
         GateRun {
             run,
             left: gate_plan.past_budget.len() + gate_plan.cold.len() + gate_plan.tip.len(),
@@ -301,6 +300,26 @@ impl Checks {
             known_failing: gate_plan.known_failing,
             ..GateRun::default()
         }
+    }
+
+    fn order_planned(
+        prepared: Vec<Prepared>,
+        hits: Vec<Option<CachedResult>>,
+        view: &plan::GateView,
+        gate_plan: &GatePlan,
+        fast_done: &BTreeSet<CheckName>,
+    ) -> Vec<(String, Vec<Item>)> {
+        let mut families = planned_families(prepared, hits, gate_plan);
+        if !fast_done.is_empty() {
+            for (_, items) in &mut families {
+                items.retain(|(k, _)| !fast_done.contains(&k.listed.check));
+            }
+            families.retain(|(_, items)| !items.is_empty());
+        }
+        let order = plan::run_order(view, gate_plan);
+        let key = |family: &str| order.get(family).copied().unwrap_or(0.0);
+        families.sort_by(|a, b| key(&a.0).total_cmp(&key(&b.0)));
+        families
     }
 
     /// Runs every family at once, each on a thread of its own, started in the order given,
@@ -417,6 +436,7 @@ impl GateRun {
         let run = &self.run;
         let only_failures = run.build_failures.is_empty()
             && run.incomplete_families.is_empty()
+            && !run.foreign_platform_blocked
             && !run.failures.is_empty()
             && run.failures.iter().all(|f| f.outcome == Outcome::Fail);
         (!run.passed() && only_failures)
