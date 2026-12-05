@@ -15,7 +15,7 @@ use super::{parse_time, regressions};
 
 /// Thresholds calibrated against the hub's claim, activity and landing history.
 pub(super) const UNCLAIMED_SECONDS: f64 = 10.0 * 60.0;
-pub(super) const INACTIVE_SECONDS: f64 = 50.0 * 60.0;
+pub(crate) const INACTIVE_SECONDS: f64 = 50.0 * 60.0;
 pub(super) const FAILED_FIXES: u32 = 2;
 pub(super) const FALLBACK_AGE_SECONDS: f64 = 4.0 * 3600.0;
 pub(super) const MAX_AGE_SECONDS: f64 = 4.0 * 3600.0;
@@ -102,8 +102,39 @@ struct Regression {
     status: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct RepairStatus {
+    pub(super) owned: bool,
+    pub(super) stall: Option<Stall>,
+}
+
 pub(super) fn open(conn: &Connection, now: Timestamp) -> Result<BTreeMap<String, Option<Stall>>> {
+    Ok(observe(conn, now, None, false, passed)?
+        .into_iter()
+        .map(|(id, status)| (id, status.stall))
+        .collect())
+}
+
+/// Active open regressions (excluding switched-off checks and deferred platforms) with whether
+/// each has a current owner and whether it has stalled.
+pub(super) fn open_repairs(
+    conn: &Connection,
+    now: Timestamp,
+) -> Result<BTreeMap<String, RepairStatus>> {
     observe(conn, now, None, false, passed)
+}
+
+/// Whether `ticket` is an open regression that is currently claimed and not stalled, including
+/// when its check has been switched off so the selected tip can retry.
+pub(super) fn is_owned_and_progressing(
+    conn: &Connection,
+    ticket: &str,
+    now: Timestamp,
+) -> Result<bool> {
+    let statuses = observe(conn, now, Some(ticket), true, |_, _| Ok(false))?;
+    Ok(statuses
+        .get(ticket)
+        .is_some_and(|status| status.owned && status.stall.is_none()))
 }
 
 /// A repair can proceed normally if the regression is waiting for a claim or has resumed
@@ -115,7 +146,7 @@ pub(super) fn can_prioritize_repair(
 ) -> Result<bool> {
     let stalls = observe(conn, now, Some(ticket), false, passed)?;
     Ok(matches!(
-        stalls.get(ticket),
+        stalls.get(ticket).map(|status| &status.stall),
         Some(None | Some(Stall::Unclaimed(_)))
     ))
 }
@@ -134,8 +165,29 @@ pub(super) fn open_with(
     passed: impl Fn(&Connection, &str) -> Result<bool>,
 ) -> Result<BTreeMap<String, Option<Stall>>> {
     // The historical replay reconstructs ticket state without check state transitions.
-    observe(conn, now, None, true, passed)
+    Ok(observe(conn, now, None, true, passed)?
+        .into_iter()
+        .map(|(id, status)| (id, status.stall))
+        .collect())
 }
+
+const OPEN_REGRESSIONS_SQL: &str = "WITH open_tickets AS (
+         SELECT DISTINCT r.ticket
+         FROM regressions r JOIN tickets t ON t.id = r.ticket
+         LEFT JOIN checks c ON c.name = r.check_name
+         WHERE r.state IN (?1, ?6) AND t.status != 'closed' AND (?4 IS NULL OR t.id = ?4)
+         AND (?5 OR coalesce(c.state, 'on') != 'off')
+     )
+     SELECT t.id, t.created_at, t.status, coalesce(t.session, t.assignee), t.claimed_at,
+            (SELECT max(h.at) FROM history h WHERE h.ticket = t.id
+             AND json_extract(h.change, '$.status[1]') = 'open') AS ready,
+            (SELECT max(h.at) FROM history h WHERE h.ticket = t.id
+             AND json_extract(h.change, '$.status[0]') = 'closed'
+             AND json_extract(h.change, '$.status[1]') = 'open') AS reopened,
+            json_extract(t.metadata, ?2) AS added,
+            json_extract(t.metadata, ?3) AS handoff,
+            t.machine
+     FROM open_tickets o JOIN tickets t ON t.id = o.ticket";
 
 fn observe(
     conn: &Connection,
@@ -143,7 +195,7 @@ fn observe(
     ticket: Option<&str>,
     include_off: bool,
     passed: impl Fn(&Connection, &str) -> Result<bool>,
-) -> Result<BTreeMap<String, Option<Stall>>> {
+) -> Result<BTreeMap<String, RepairStatus>> {
     let settings = fleet_settings::settings(conn)?;
     let stuck = fleet_settings::storage_stuck_map(conn)?;
     let machines: BTreeMap<String, rows::Machine> = fleet::machines(conn)?
@@ -151,25 +203,7 @@ fn observe(
         .map(|machine| (machine.id.clone(), machine))
         .collect();
     let unavailable = fleet_settings::unavailable_platforms(conn, &settings, now)?;
-    let mut select = conn.prepare(
-        "WITH open_tickets AS (
-             SELECT DISTINCT r.ticket
-             FROM regressions r JOIN tickets t ON t.id = r.ticket
-             LEFT JOIN checks c ON c.name = r.check_name
-             WHERE r.state IN (?1, ?6) AND t.status != 'closed' AND (?4 IS NULL OR t.id = ?4)
-             AND (?5 OR coalesce(c.state, 'on') != 'off')
-         )
-         SELECT t.id, t.created_at, t.status, coalesce(t.session, t.assignee), t.claimed_at,
-                (SELECT max(h.at) FROM history h WHERE h.ticket = t.id
-                 AND json_extract(h.change, '$.status[1]') = 'open') AS ready,
-                (SELECT max(h.at) FROM history h WHERE h.ticket = t.id
-                 AND json_extract(h.change, '$.status[0]') = 'closed'
-                 AND json_extract(h.change, '$.status[1]') = 'open') AS reopened,
-                json_extract(t.metadata, ?2) AS added,
-                json_extract(t.metadata, ?3) AS handoff,
-                t.machine
-         FROM open_tickets o JOIN tickets t ON t.id = o.ticket",
-    )?;
+    let mut select = conn.prepare(OPEN_REGRESSIONS_SQL)?;
     let added_key = format!("$.{}", regressions::ADDED_KEY);
     let handoff_key = format!("$.{CULPRIT_HANDOFF_KEY}");
     let mut rows = select.query(params![
@@ -219,14 +253,14 @@ fn observe(
         let handoff: Option<String> = row.get(8)?;
         let status: String = row.get(2)?;
         let machine_id: Option<String> = row.get(9)?;
-        let holder_unavailable = (status == "in_progress")
-            .then_some(machine_id)
-            .flatten()
-            .and_then(|id| machines.get(&id))
-            .filter(|machine| {
-                !fleet_settings::machine_online_and_active(machine, &settings, &stuck, now)
-            })
-            .map(|machine| machine.name.clone());
+        let holder_unavailable = unavailable_holder(
+            &status,
+            machine_id.as_deref(),
+            &machines,
+            &settings,
+            &stuck,
+            now,
+        );
         regressions.push(Regression {
             id,
             filed: episode,
@@ -246,10 +280,28 @@ fn observe(
     regressions
         .into_iter()
         .map(|regression| {
-            let progress = regression.progress(conn, now)?;
-            Ok((regression.id, progress.stall(now, age_seconds)))
+            Ok((
+                regression.id.clone(),
+                regression.repair_status(conn, now, age_seconds)?,
+            ))
         })
         .collect()
+}
+
+fn unavailable_holder(
+    status: &str,
+    machine_id: Option<&str>,
+    machines: &BTreeMap<String, rows::Machine>,
+    settings: &ignite_core::fleet::FleetSettings,
+    stuck: &BTreeMap<String, Timestamp>,
+    now: Timestamp,
+) -> Option<String> {
+    (status == "in_progress")
+        .then_some(machine_id)
+        .flatten()
+        .and_then(|id| machines.get(id))
+        .filter(|machine| !fleet_settings::machine_online_and_active(machine, settings, stuck, now))
+        .map(|machine| machine.name.clone())
 }
 
 fn optional_time(time: Option<&str>) -> Result<Option<Timestamp>> {
@@ -273,6 +325,24 @@ fn resumed(handoff: Option<&str>, holder: Option<&str>) -> bool {
 }
 
 impl Regression {
+    fn repair_status(
+        &self,
+        conn: &Connection,
+        now: Timestamp,
+        age_seconds: f64,
+    ) -> Result<RepairStatus> {
+        let owned = self.status == "in_progress"
+            && self
+                .session
+                .as_deref()
+                .is_some_and(|session| !session.is_empty());
+        let progress = self.progress(conn, now)?;
+        Ok(RepairStatus {
+            owned,
+            stall: progress.stall(now, age_seconds),
+        })
+    }
+
     fn progress(&self, conn: &Connection, now: Timestamp) -> Result<Progress> {
         let mut progress = Progress {
             filed: self.filed,

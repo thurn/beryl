@@ -2,12 +2,13 @@
 
 use std::collections::BTreeSet;
 
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
 use ignite_core::config::Os;
 use ignite_core::ids::{Commit, TicketId};
 use ignite_core::protocol::emergency::EmergencyScope;
+use ignite_core::protocol::hub::{ResultKey, TipFailure};
 use ignite_core::time::Timestamp;
 use ignite_core::tipround::TIP_STALL_SECONDS;
 use ignite_store::hub::{emergency, fleet, fleet_settings, tip_rounds, tips};
@@ -123,29 +124,107 @@ pub(crate) fn candidate_has_active_round(
 }
 
 fn progressing(conn: &Connection, now: Timestamp) -> Result<bool> {
-    let Some(tip) =
-        tips::candidate(conn)?.filter(|tip| !tip.retry_on_new_tip && tip.fallback.is_none())
-    else {
+    let Some(tip) = tips::candidate(conn)?.filter(|tip| tip.failed_descendant().is_none()) else {
         return Ok(false);
     };
-    if !pending_without_failure(conn, &tip.commit)?
+    if !candidate_can_advance(conn, &tip.commit, now)?
         || !candidate_has_active_round(conn, &tip.commit, now)?
     {
         return Ok(false);
     }
-    Ok(regression_stalls::open(conn, now)?.is_empty())
+    Ok(regression_stalls::open_repairs(conn, now)?
+        .values()
+        .all(|status| status.owned && status.stall.is_none()))
 }
 
-fn pending_without_failure(conn: &Connection, commit: &Commit) -> Result<bool> {
-    Ok(conn.query_row(
-        "SELECT EXISTS (
-           SELECT 1 FROM tips WHERE commit_sha = ?1 AND state IN ('seen', 'verifying')
-             AND observed_failures IS NULL AND failure IS NULL
-         ) AND NOT EXISTS (
-           SELECT 1 FROM tickets WHERE status != 'closed'
-             AND json_extract(metadata, '$.' || ?2 || '.commit') = ?1
-         )",
-        params![commit.as_str(), WAIT_SCOPE_KEY],
-        |row| row.get(0),
-    )?)
+fn candidate_can_advance(conn: &Connection, commit: &Commit, now: Timestamp) -> Result<bool> {
+    let row: Option<(String, Option<String>, Option<String>, bool)> = conn
+        .query_row(
+            "SELECT state, failure, observed_failures,
+                    EXISTS (
+                      SELECT 1 FROM tickets WHERE status != 'closed'
+                        AND json_extract(metadata, '$.' || ?2 || '.commit') = ?1
+                    )
+             FROM tips WHERE commit_sha = ?1",
+            params![commit.as_str(), WAIT_SCOPE_KEY],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .optional()?;
+    let Some((state, failure, observed_failures, has_platform_wait)) = row else {
+        return Ok(false);
+    };
+    if has_platform_wait || !matches!(state.as_str(), "seen" | "verifying" | "failed") {
+        return Ok(false);
+    }
+    let failures = recorded_failures(failure.as_deref(), observed_failures.as_deref())?;
+    if state == "failed" && failures.is_empty() {
+        return Ok(false);
+    }
+    if failures.is_empty() {
+        return Ok(true);
+    }
+    failures_accounted_for(conn, &failures, now)
+}
+
+fn recorded_failures(
+    failure: Option<&str>,
+    observed_failures: Option<&str>,
+) -> Result<Vec<ResultKey>> {
+    let mut keys = Vec::new();
+    if let Some(raw) = failure {
+        let parsed: TipFailure = serde_json::from_str(raw)
+            .map_err(|error| StoreError::Invalid(format!("tip failure: {error}")))?;
+        keys.extend(parsed.checks);
+    }
+    if let Some(raw) = observed_failures {
+        let parsed: Vec<ResultKey> = serde_json::from_str(raw)
+            .map_err(|error| StoreError::Invalid(format!("observed tip failures: {error}")))?;
+        keys.extend(parsed);
+    }
+    Ok(keys)
+}
+
+/// Every recorded failure on the selected candidate must no longer block verification (either its
+/// platform is deferred or its check is switched off) and, when switched off on a required
+/// platform, must be accounted for by an open regression with a progressing owner.
+fn failures_accounted_for(
+    conn: &Connection,
+    failures: &[ResultKey],
+    now: Timestamp,
+) -> Result<bool> {
+    let settings = fleet_settings::settings(conn)?;
+    let deferred = fleet_settings::unavailable_platforms(conn, &settings, now)?;
+    let mut check_state = conn.prepare_cached("SELECT state FROM checks WHERE name = ?1")?;
+    let mut regression_ticket = conn.prepare_cached(
+        "SELECT r.ticket FROM regressions r JOIN tickets t ON t.id = r.ticket
+         WHERE r.check_name = ?1 AND r.state IN (?2, ?3) AND t.status != 'closed'",
+    )?;
+    let mut repair_tickets = BTreeSet::new();
+    for key in failures {
+        if key.platform.is_some_and(|os| deferred.contains(&os)) {
+            continue;
+        }
+        let state: Option<String> = check_state
+            .query_row([key.check.as_str()], |row| row.get(0))
+            .optional()?;
+        if state.as_deref() != Some("off") {
+            return Ok(false);
+        }
+        let ticket: Option<String> = regression_ticket
+            .query_row(
+                params![key.check.as_str(), tips::OPEN, tips::REOPENED],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let Some(ticket) = ticket else {
+            return Ok(false);
+        };
+        repair_tickets.insert(ticket);
+    }
+    for ticket in repair_tickets {
+        if !regression_stalls::is_owned_and_progressing(conn, &ticket, now)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }

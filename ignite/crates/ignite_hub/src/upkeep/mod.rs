@@ -92,6 +92,8 @@ pub mod offline;
 mod open_holds;
 mod platform_wait;
 mod regression_stalls;
+#[cfg(test)]
+pub(crate) use regression_stalls::INACTIVE_SECONDS as REGRESSION_INACTIVE_SECONDS;
 pub mod regressions;
 mod resource_stalls;
 pub mod returning;
