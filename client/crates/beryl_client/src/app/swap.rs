@@ -257,13 +257,14 @@ impl SwapWatch {
     /// or in the table's lobby. Until then the watch looks at the updater every
     /// [`MISMATCH_POLL_NS`].
     fn follow_mismatch(&mut self, client: &Client, clock: u64) {
+        let ready = self.newer();
+        let updating = ready.is_some() || self.source.fetching();
+        let polls = self.source.polls();
         let Some(mismatch) = &mut self.mismatch else {
             return;
         };
         let since = *mismatch.since.get_or_insert(clock);
-        let ready = self.newer();
-        let updating = ready.is_some() || self.source.fetching();
-        let finished = self.source.polls() > mismatch.polls;
+        let finished = polls > mismatch.polls;
         if updating && !mismatch.announced {
             mismatch.announced = true;
             self.inputs.push(Input::UpdateCheck(UpdateCheck::Updating));
