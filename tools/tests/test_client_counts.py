@@ -26,6 +26,7 @@ def test_cloud_shares_cygnus_frame_profiles_and_lists_a_digest(
         "valgrind": "1:3.22.0-0ubuntu3",
         "gcc-13": "13.3.0-6ubuntu2~24.04.1",
     }
+    assert instructions.packages is not None
     live = instructions.runtime | {
         f"dpkg:{name}": version for name, version in instructions.packages.items()
     }
