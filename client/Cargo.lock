@@ -352,6 +352,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 name = "beryl_art"
 version = "0.1.0"
 dependencies = [
+ "beryl_net",
  "beryl_threads",
  "ureq",
 ]
@@ -676,6 +677,7 @@ name = "beryl_link_iroh"
 version = "0.1.0"
 dependencies = [
  "beryl_link",
+ "beryl_net",
  "data-encoding",
  "getrandom 0.4.3",
  "iroh 1.4.1 (registry+https://github.com/rust-lang/crates.io-index)",
@@ -690,6 +692,10 @@ version = "0.1.0"
 dependencies = [
  "serde",
 ]
+
+[[package]]
+name = "beryl_net"
+version = "0.1.0"
 
 [[package]]
 name = "beryl_pictures"
