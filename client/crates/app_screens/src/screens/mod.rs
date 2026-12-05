@@ -57,6 +57,7 @@ pub fn slider_to(action: &Action, level: u8) -> Option<Action> {
 
 /// Everything a screen function reads.
 #[derive(Clone, Copy, Debug)]
+#[allow(clippy::struct_excessive_bools)] // Each is one independent screen flag.
 pub struct ScreenIn<'a> {
     pub data: &'a kit_base::data::Data,
     /// The screen the client is on, which a sheet opens over.

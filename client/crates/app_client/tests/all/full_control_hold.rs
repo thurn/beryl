@@ -100,8 +100,10 @@ fn holding_the_right_trigger_gives_full_control_until_it_comes_up() {
 #[test]
 fn with_the_switch_on_the_hold_changes_nothing() {
     let mut client = client();
-    let mut settings = Settings::default();
-    settings.full_control = true;
+    let mut settings = Settings {
+        full_control: true,
+        ..Settings::default()
+    };
     settings.stops.full_control = true;
     client.handle(Input::Settings(settings));
     client.handle(deciding(prompt("Pay {1}{U}")));
