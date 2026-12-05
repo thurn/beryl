@@ -290,8 +290,7 @@ fn floating_bar(
             2 | 5 | 6 => beside_left = placed.x + placed.width - left,
             _ => {}
         }
-        // The narrowed places (`stacked_middles`) hold the buttons to their width.
-        more.style.width = (slot >= 7).then_some(placed.width);
+        wrap_narrow_buttons(&mut more, slot, placed.width, slots.metrics.button_text);
         more.anchor = Some(Anchor::Point(
             Vec2::new(placed.x + placed.width, placed.y + placed.height),
             Vec2::ONE,
@@ -314,6 +313,18 @@ fn floating_bar(
         .children(more)
         .children(dock)
         .children(phase)
+}
+
+/// Keep labels readable in the narrow space beside cards, with room for two lines.
+fn wrap_narrow_buttons(more: &mut Element, slot: usize, width: f32, text_size: f32) {
+    if slot < 7 {
+        return;
+    }
+    more.style.width = Some(width);
+    for button in &mut more.children {
+        button.style.fit = false;
+        button.style.text.size = text_size * (2.0 / 3.0); // scene-literals: 3.0 gives two readable lines room in the button.
+    }
 }
 
 /// Whether the prompt bar for `input`'s prompt draws the phase icon in the middle band, in place
@@ -539,11 +550,9 @@ impl<'a> PromptSlots<'a> {
     /// right-hand one starting at `right_at`: each side, centred, then with the box's foot, or
     /// its top, on the band's, which reaches past only one edge of the band and so clears the
     /// creatures' row wherever the cards there leave a gap.
-    ///
     /// Last, for controls that are only buttons (`buttons_only`) and too wide for every place
     /// before, the same two heights at the right end, narrowed to the room right of the cards
-    /// there. The buttons then shrink their words to fit, as the waiting label does. Number
-    /// steps and other controls keep their size.
+    /// there. Buttons wrap their words; number steps and other controls keep their size.
     fn stacked_middles(
         &self,
         right_at: f32,
