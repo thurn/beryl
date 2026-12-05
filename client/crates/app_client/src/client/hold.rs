@@ -7,8 +7,14 @@
 //!
 //! The hold ends by the same path whether the up is real or one the host makes up when a
 //! controller disconnects or the window loses focus. The client also ends a button's hold when
-//! it is told the controller disconnected, and a key's hold when the window loses focus, in
-//! case the host sends no up.
+//! it is told the controller disconnected, and any held key or button when the window loses
+//! focus, in case the host sends no up. An up for a key or button the client never saw go down,
+//! as after a reconnect or once the hold has already ended, is ignored.
+//!
+//! Neither event puts back an object the player has picked up (`crate::client::pickup`): it
+//! stays picked up, so that the player can finish with the keyboard or the mouse. Both drop
+//! the right stick's leftover scroll travel (`Client::scroll_stick`), since the host repeats
+//! held directions itself and that travel is the only repeat state the client keeps.
 
 use beryl_protocol::StopsSetting;
 use kit_scene::rebinds::Device;
@@ -79,6 +85,7 @@ impl Client {
             }
             PadEvent::Disconnected => {
                 hold.button = None;
+                self.features.navigation.stick = 0.0;
                 self.set_hold(hold);
                 return false;
             }
@@ -88,13 +95,11 @@ impl Client {
         true
     }
 
-    /// Ends the key's hold when the window loses focus, since its up goes to another window.
-    pub(super) fn release_held_key(&mut self) {
-        let hold = Hold {
-            key: None,
-            ..self.features.hold
-        };
-        self.set_hold(hold);
+    /// Ends any full-control hold when the window loses focus, since key and button ups may go
+    /// to another window or not arrive, and drops the right stick's leftover scroll travel.
+    pub(super) fn release_held_on_focus_loss(&mut self) {
+        self.features.navigation.stick = 0.0;
+        self.set_hold(Hold::default());
     }
 
     /// Whether `key` presses the held action's key. A binding to a key with modifiers, such

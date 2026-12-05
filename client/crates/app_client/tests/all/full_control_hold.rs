@@ -12,7 +12,7 @@ use kit_ui::input::{Input as DeviceInput, Key, KeyCode, KeyPhase, Modifiers, Pad
 use super::flat_layer::{client, deciding, prompt};
 use super::hud::has;
 
-fn control(phase: KeyPhase) -> Input {
+pub(super) fn control(phase: KeyPhase) -> Input {
     // A platform may report Control's own press with the Control modifier held.
     let modifiers = Modifiers {
         control: phase != KeyPhase::Up,
@@ -25,7 +25,7 @@ fn control(phase: KeyPhase) -> Input {
     }))
 }
 
-fn trigger(down: bool) -> Input {
+pub(super) fn trigger(down: bool) -> Input {
     let button = PadButton::RightTrigger;
     Input::Device(DeviceInput::Pad(if down {
         PadEvent::Down(button)
@@ -35,7 +35,7 @@ fn trigger(down: bool) -> Input {
 }
 
 /// The stops commands queued, and whether any request saved the settings.
-fn sent(client: &mut app_client::Client) -> (Vec<StopsSetting>, bool) {
+pub(super) fn sent(client: &mut app_client::Client) -> (Vec<StopsSetting>, bool) {
     let stops = std::iter::from_fn(|| client.next_command())
         .filter_map(|command| match command {
             SessionCommand::SetStops(_, stops) => Some(stops),
@@ -47,7 +47,7 @@ fn sent(client: &mut app_client::Client) -> (Vec<StopsSetting>, bool) {
     (stops, saved)
 }
 
-fn full_control(stops: &[StopsSetting]) -> Vec<bool> {
+pub(super) fn full_control(stops: &[StopsSetting]) -> Vec<bool> {
     stops.iter().map(|stops| stops.full_control).collect()
 }
 

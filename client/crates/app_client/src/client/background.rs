@@ -16,7 +16,7 @@ impl Client {
     /// mute depends on it.
     pub(super) fn window_focused(&mut self, focused: bool) {
         if !focused {
-            self.release_held_key();
+            self.release_held_on_focus_loss();
         }
         if self.features.background.unfocused == focused {
             self.features.background.unfocused = !focused;

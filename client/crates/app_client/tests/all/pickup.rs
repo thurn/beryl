@@ -24,10 +24,10 @@ use kit_ui::input::{
 };
 
 /// A millisecond, in the nanoseconds `Client::frame` takes.
-const MS: u64 = 1_000_000;
+pub(super) const MS: u64 = 1_000_000;
 
 /// When the table has settled under the prompt.
-const SETTLED: u64 = 10_000 * MS;
+pub(super) const SETTLED: u64 = 10_000 * MS;
 
 /// A scry 3 split between a "Bottom" pile holding the Island and a "Top" pile holding the
 /// Plains and the Swamp, both open, with every card eligible: the view and the Island's slot.
@@ -119,7 +119,7 @@ fn update(view: PlayerView) -> Input {
 }
 
 /// A client drawing the scry prompt, settled: the client and the Island's slot.
-fn at_scry() -> (Client, ObjectId) {
+pub(super) fn at_scry() -> (Client, ObjectId) {
     let (builder, view, island) = scry_view(2);
     let mut client = Client::new(
         crate::test_data::data(),
@@ -152,24 +152,24 @@ fn card(frame: &Frame, slot: ObjectId) -> &kit_frame::frame::Resolved {
         .expect("the card is drawn")
 }
 
-fn held(client: &mut Client, now: u64, slot: ObjectId) -> bool {
+pub(super) fn held(client: &mut Client, now: u64, slot: ObjectId) -> bool {
     card(client.frame(now), slot).state.has(StateBits::HELD)
 }
 
-fn nav(client: &mut Client, action: Nav) {
+pub(super) fn nav(client: &mut Client, action: Nav) {
     for phase in [NavPhase::Down, NavPhase::Up] {
         client.handle(Input::Device(DeviceInput::Nav(NavEvent { action, phase })));
     }
 }
 
 /// Focuses the card in `slot`, with the highlight shown, as the move keys would.
-fn focus(client: &mut Client, slot: ObjectId) {
+pub(super) fn focus(client: &mut Client, slot: ObjectId) {
     let element = *card(client.frame(SETTLED + MS), slot);
     client.set_focus(element.id, element.place);
     client.show_focus();
 }
 
-fn clicks(client: &mut Client) -> Vec<Click> {
+pub(super) fn clicks(client: &mut Client) -> Vec<Click> {
     std::iter::from_fn(|| client.next_command())
         .map(|command| match command {
             SessionCommand::Click(ClickRequest { click, .. }) => click,

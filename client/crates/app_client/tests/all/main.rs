@@ -77,6 +77,7 @@ mod primary_key;
 mod prompt_browser;
 mod prompts;
 mod reduce_motion;
+mod release_held;
 mod reorder;
 mod report_captures;
 mod revealed;
