@@ -324,7 +324,7 @@ def test_interface_results_follow_each_tests_outcome() -> None:
 def test_interface_fault_digests_follow_only_each_scenes_allowance(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    faults = tmp_path / "data/client/test-faults.json"
+    faults: Path = tmp_path / "data/client/test-faults.json"
     faults.parent.mkdir(parents=True)
     monkeypatch.setattr(adapter.paths, "REPO", tmp_path)
     monkeypatch.setattr(
