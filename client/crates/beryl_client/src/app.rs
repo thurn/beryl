@@ -466,7 +466,10 @@ impl Feed for AppFeed {
             Some(Source::Fixture(fixture)) => fixture.wake(),
             _ => Wake::Never,
         };
-        let swap = self.swap.as_ref().map_or(Wake::Never, swap::SwapWatch::wake);
+        let swap = self
+            .swap
+            .as_ref()
+            .map_or(Wake::Never, swap::SwapWatch::wake);
         earlier(fixture, swap)
     }
 
