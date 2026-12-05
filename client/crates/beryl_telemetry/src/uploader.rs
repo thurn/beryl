@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 
-use crate::constants::{REQUEST_TIMEOUT, Urls, platform};
+use crate::constants::{REQUEST_LIMITS, Urls, platform};
 use crate::minidump::Minidump;
 use crate::spool::{Item, Kind};
 
@@ -68,13 +68,23 @@ const TLS: ureq::tls::TlsProvider = ureq::tls::TlsProvider::NativeTls;
 #[cfg(target_os = "android")]
 const TLS: ureq::tls::TlsProvider = ureq::tls::TlsProvider::Rustls;
 
-/// The HTTP client every sender shares. Statuses come back as answers, not errors, so that a
-/// sender can read `Retry-After`.
+/// The HTTP client every sender shares, within the uploader's registered limits
+/// (`beryl_net::Limits::TELEMETRY`). Statuses come back as answers, not errors, so that a sender
+/// can read `Retry-After`.
 #[must_use]
 pub fn agent() -> ureq::Agent {
+    agent_within(REQUEST_LIMITS)
+}
+
+/// The HTTP client every sender shares, waiting on the network at most as long as `limits`
+/// says, so that a test can pass short limits and an address that does not answer.
+#[must_use]
+pub fn agent_within(limits: beryl_net::Limits) -> ureq::Agent {
     ureq::Agent::config_builder()
         .user_agent(format!("ProjectBeryl/{}", env!("CARGO_PKG_VERSION")))
-        .timeout_global(Some(REQUEST_TIMEOUT))
+        .timeout_global(Some(limits.total))
+        .timeout_connect(Some(limits.connect))
+        .timeout_per_read(Some(limits.read))
         .http_status_as_error(false)
         .tls_config(ureq::tls::TlsConfig::builder().provider(TLS).build())
         .build()

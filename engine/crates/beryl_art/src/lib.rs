@@ -57,7 +57,7 @@ pub const INTERVAL: Duration = Duration::from_millis(100);
 /// The longest one read of the network may wait for data, which bounds how long dropping the
 /// cache waits for a download under way. A transfer that stalls for longer fails and is tried
 /// again.
-pub const READ_TIMEOUT: Duration = Duration::from_secs(1);
+pub const READ_TIMEOUT: Duration = beryl_net::Limits::IMAGES.read;
 const VERSIONS: [&str; 3] = ["art_crop", "normal", "large"];
 const SIDES: [&str; 2] = ["front", "back"];
 const BACK_VERSIONS: [&str; 3] = ["small", "normal", "large"];
@@ -222,14 +222,26 @@ pub struct ArtCache {
 }
 
 impl ArtCache {
-    /// A cache in `dir` that downloads misses from `origins`.
+    /// A cache in `dir` that downloads misses from `origins`, within the image downloader's
+    /// registered limits.
     pub fn new(dir: PathBuf, origins: Origins) -> Self {
-        Self::with_clock(dir, origins, Arc::new(System))
+        Self::with_limits(dir, origins, beryl_net::Limits::IMAGES)
     }
 
-    fn with_clock(dir: PathBuf, origins: Origins, clock: Arc<dyn Clock>) -> Self {
+    /// A cache whose downloads wait on the network at most as long as `limits` says, so that a
+    /// test can pass short limits and an address that does not answer.
+    pub fn with_limits(dir: PathBuf, origins: Origins, limits: beryl_net::Limits) -> Self {
+        Self::with_clock(dir, origins, limits, Arc::new(System))
+    }
+
+    fn with_clock(
+        dir: PathBuf,
+        origins: Origins,
+        limits: beryl_net::Limits,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
         let (jobs, queue) = mpsc::channel();
-        let downloader = Downloader::new(dir.clone(), origins, Arc::clone(&clock));
+        let downloader = Downloader::new(dir.clone(), origins, limits, Arc::clone(&clock));
         let missing = Arc::clone(&downloader.missing);
         let answered = Arc::clone(&downloader.answered);
         let stop = Arc::clone(&downloader.stop);

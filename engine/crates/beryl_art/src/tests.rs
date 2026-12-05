@@ -9,7 +9,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::Instant;
 
+use beryl_net::Limits;
+
 use super::*;
+use crate::download::agent;
 
 #[test]
 fn a_cache_path_without_a_folder_is_an_error_not_a_panic() {
@@ -327,7 +330,12 @@ fn dropping_the_cache_abandons_a_download_and_ends_its_thread() {
 #[test]
 fn nowhere_fails_at_once_without_a_connection() {
     let (_dir, dir) = cache_dir();
-    let mut downloader = Downloader::new(dir.clone(), Origins::NOWHERE, Arc::new(System));
+    let mut downloader = Downloader::new(
+        dir.clone(),
+        Origins::NOWHERE,
+        Limits::IMAGES,
+        Arc::new(System),
+    );
 
     for asked in [path(ID), format!("/backs{}", back(ID))] {
         let (job, answer) = retry::job(&asked);
@@ -364,4 +372,16 @@ fn only_scryfall_image_paths_are_served() {
         assert!(matches!(cache.get(bad), Err(ArtError::NotAnImage)), "{bad}");
     }
     assert!(requests.try_recv().is_err());
+}
+
+#[test]
+fn the_agent_waits_as_long_as_the_registered_image_limits() {
+    let limits = beryl_net::registered("images").expect("the image downloader is registered");
+    assert_eq!(limits, Limits::IMAGES);
+    let agent = agent(limits);
+    let timeouts = agent.config().timeouts();
+    assert_eq!(timeouts.connect, Some(limits.connect));
+    assert_eq!(agent.config().timeout_per_read(), Some(limits.read));
+    assert_eq!(timeouts.global, Some(limits.total));
+    assert_eq!(READ_TIMEOUT, limits.read);
 }
