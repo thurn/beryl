@@ -328,6 +328,38 @@ fn dropping_the_cache_abandons_a_download_and_ends_its_thread() {
 }
 
 #[test]
+fn a_silent_origin_returns_a_download_error_with_short_limits() {
+    let (_dir, dir) = cache_dir();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let (release, held) = mpsc::channel::<()>();
+    let (accepted, connected) = mpsc::channel();
+    let server = thread::spawn(move || {
+        let (_stream, _) = listener.accept().unwrap();
+        accepted.send(()).unwrap();
+        let _ = held.recv();
+    });
+    let short = Duration::from_millis(50);
+    let cache = ArtCache::with_limits(
+        dir,
+        both(&origin),
+        Limits {
+            connect: short,
+            read: short,
+            total: short,
+        },
+    );
+    // `get` makes one attempt; `request` retries transient failures.
+    assert!(matches!(cache.get(&path(ID)), Err(ArtError::Download(_))));
+    connected
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the request reached the silent origin");
+    drop(cache);
+    drop(release);
+    server.join().unwrap();
+}
+
+#[test]
 fn nowhere_fails_at_once_without_a_connection() {
     let (_dir, dir) = cache_dir();
     let mut downloader = Downloader::new(
