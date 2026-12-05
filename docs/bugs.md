@@ -55,6 +55,7 @@ fixed in the same session. Newest first.
   type can enforce that every zone-change entry point preserves a player for
   shared-graveyard triggers, so routing centrally in `move_batch_with_reasons`
   covers all untaken callers at once.
+
 - **Nobody became the monarch when the creature that dealt the monarch combat
   damage died before the trigger resolved.** The monarch's ability "Whenever a
   creature deals combat damage to the monarch, its controller becomes the
