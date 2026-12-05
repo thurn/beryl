@@ -18,8 +18,9 @@
 pub mod sources;
 
 use std::fs::{self, File};
-use std::io::Write as _;
+use std::io::{self, BufWriter, Read as _, Seek as _, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 
 use beryl_protocol::Seat;
@@ -62,8 +63,12 @@ pub struct Recorded {
 
 /// What makes recordings: `beryl_cli`'s fixture and spec recorders, or a test's stand-in.
 pub trait Recorder: Sync {
-    /// Every recording, in any order.
-    fn record(&self) -> Vec<Recorded>;
+    /// Sends each finished recording to `write`, which may be called from several threads.
+    ///
+    /// # Errors
+    ///
+    /// Stops recording when `write` fails and returns its error.
+    fn record(&self, write: &(dyn Fn(Recorded) -> io::Result<()> + Sync)) -> io::Result<()>;
 }
 
 /// One recording as the pack holds it.
@@ -87,7 +92,7 @@ impl Entry<'_> {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Deserialize)]
 struct Contents<'a> {
     version: u32,
     #[serde(borrow)]
@@ -150,22 +155,24 @@ pub fn ensure(dir: &Path, hash: &str, recorder: &dyn Recorder) -> Result<PathBuf
         return Ok(pack);
     }
     let started = Instant::now();
-    let bytes = encode(recorder.record());
     let temporary = dir.join(format!("recordings-{hash}.bin.{}.tmp", std::process::id()));
-    let written = File::create(&temporary)
-        .and_then(|mut file| {
-            file.write_all(&bytes)?;
-            file.sync_all()
-        })
-        .and_then(|()| fs::rename(&temporary, &pack));
-    if let Err(e) = written {
+    let staging = dir.join(format!(
+        "recordings-{hash}.entries.{}.tmp",
+        std::process::id()
+    ));
+    let written = write_pack(&staging, &temporary, recorder).and_then(|bytes| {
+        fs::rename(&temporary, &pack)?;
+        Ok(bytes)
+    });
+    let _ = fs::remove_file(&staging);
+    let bytes = written.map_err(|e| {
         let _ = fs::remove_file(&temporary);
-        return Err(format!("{}: {e}", pack.display()));
-    }
+        format!("{}: {e}", pack.display())
+    })?;
     eprintln!(
         "recordings: built {} ({} KB) in {:.1} s",
         pack.display(),
-        bytes.len() / 1024,
+        bytes / 1024,
         started.elapsed().as_secs_f64()
     );
     prune(dir, &pack);
@@ -173,35 +180,86 @@ pub fn ensure(dir: &Path, hash: &str, recorder: &dyn Recorder) -> Result<PathBuf
     Ok(pack)
 }
 
-/// The pack's bytes for `recorded`, sorted by name and seat.
-fn encode(mut recorded: Vec<Recorded>) -> Vec<u8> {
-    recorded.sort_by(|a, b| (&a.name, a.seat).cmp(&(&b.name, b.seat)));
-    // Each recording's messages as deflated JSON, if it was made.
-    let deflated: Vec<Option<Vec<u8>>> = recorded
-        .iter()
-        .map(|r| {
-            let json = serde_json::to_vec(r.messages.as_ref().ok()?).expect("messages serialize");
-            Some(miniz_oxide::deflate::compress_to_vec(&json, DEFLATE_LEVEL))
-        })
-        .collect();
-    let file = Contents {
-        version: VERSION,
-        entries: recorded
-            .iter()
-            .zip(&deflated)
-            .map(|(r, deflated)| Entry {
-                name: &r.name,
-                seat: r.seat.get(),
-                views: r.messages.as_ref().map_or(0, |messages| views(messages)),
-                messages: match (&r.messages, deflated) {
-                    (Ok(_), Some(bytes)) => Ok(bytes),
-                    (Err(why), _) => Err(why),
-                    (Ok(_), None) => unreachable!("a made recording is deflated"),
-                },
-            })
-            .collect(),
+/// Where one serialized entry was written, and where it belongs in the finished pack.
+struct Staged {
+    name: String,
+    seat: u8,
+    offset: u64,
+    length: u64,
+}
+
+/// A full recording can hold thousands of JSON values. Encode it on the thread that
+/// made it, append it to a temporary file, and keep only its index until all threads finish.
+fn write_pack(staging: &Path, temporary: &Path, recorder: &dyn Recorder) -> io::Result<u64> {
+    let staging = File::options()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(staging)?;
+    let staged = Mutex::new((staging, Vec::new()));
+    recorder.record(&|recorded| {
+        let entry = encode(&recorded);
+        let Recorded {
+            name,
+            seat,
+            messages,
+        } = recorded;
+        drop(messages);
+        let mut staged = staged
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let (file, index) = &mut *staged;
+        let offset = file.stream_position()?;
+        file.write_all(&entry)?;
+        index.push(Staged {
+            name,
+            seat: seat.get(),
+            offset,
+            length: entry.len() as u64,
+        });
+        Ok(())
+    })?;
+    let (mut staging, mut index) = staged
+        .into_inner()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut output = BufWriter::new(File::create(temporary)?);
+    // Postcard writes Contents as the version, the vector length, then each entry in order.
+    let header = postcard::to_stdvec(&(VERSION, index.len())).expect("a pack header serializes");
+    let bytes = header.len() as u64 + staging.stream_position()?;
+    output.write_all(&header)?;
+    index.sort_by(|a, b| (&a.name, a.seat).cmp(&(&b.name, b.seat)));
+    for entry in index {
+        staging.seek(SeekFrom::Start(entry.offset))?;
+        if io::copy(&mut (&mut staging).take(entry.length), &mut output)? != entry.length {
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "incomplete staged recording",
+            ));
+        }
+    }
+    output.flush()?;
+    output.get_ref().sync_all()?;
+    Ok(bytes)
+}
+
+fn encode(recorded: &Recorded) -> Vec<u8> {
+    let deflated;
+    let (views, messages) = match &recorded.messages {
+        Ok(messages) => {
+            let json = serde_json::to_vec(messages).expect("messages serialize");
+            deflated = miniz_oxide::deflate::compress_to_vec(&json, DEFLATE_LEVEL);
+            (views(messages), Ok(deflated.as_slice()))
+        }
+        Err(why) => (0, Err(why.as_str())),
     };
-    postcard::to_stdvec(&file).expect("a pack serializes")
+    postcard::to_stdvec(&Entry {
+        name: &recorded.name,
+        seat: recorded.seat.get(),
+        views,
+        messages,
+    })
+    .expect("a pack entry serializes")
 }
 
 /// How many `game-update` events `messages` holds.

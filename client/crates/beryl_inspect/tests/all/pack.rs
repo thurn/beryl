@@ -2,6 +2,7 @@
 //! ask for it at once, and named by a hash that follows the sources' contents. A stand-in
 //! recorder takes the place of the engine, so no test here plays a game.
 
+use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -19,7 +20,7 @@ struct Counting {
 }
 
 impl Recorder for Counting {
-    fn record(&self) -> Vec<Recorded> {
+    fn record(&self, write: &(dyn Fn(Recorded) -> io::Result<()> + Sync)) -> io::Result<()> {
         self.calls.fetch_add(1, Ordering::SeqCst);
         if let Some(log) = &self.log {
             use std::io::Write as _;
@@ -30,7 +31,7 @@ impl Recorder for Counting {
                 .unwrap();
             writeln!(file, "{}", std::process::id()).unwrap();
         }
-        recordings()
+        recordings().into_iter().try_for_each(write)
     }
 }
 
@@ -112,6 +113,61 @@ fn a_pack_reads_back_each_recording_sorted_with_its_views_and_failures() {
     assert_eq!(
         pack::messages(&entries[0]).unwrap_err(),
         "the game ended before its stop"
+    );
+}
+
+#[test]
+fn staging_preserves_the_bytes_of_a_single_postcard_value() {
+    let dir = scratch("wire-bytes");
+    let path = pack::ensure(&dir, "feed", &Counting::default()).unwrap();
+    let mut made = recordings();
+    made.sort_by(|a, b| (&a.name, a.seat).cmp(&(&b.name, b.seat)));
+    let deflated: Vec<_> = made
+        .iter()
+        .map(|recorded| {
+            recorded.messages.as_ref().map(|messages| {
+                miniz_oxide::deflate::compress_to_vec(&serde_json::to_vec(messages).unwrap(), 6)
+            })
+        })
+        .collect();
+    let entries: Vec<_> = made
+        .iter()
+        .zip(&deflated)
+        .zip([0, 1, 2])
+        .map(|((recorded, bytes), views)| pack::Entry {
+            name: &recorded.name,
+            seat: recorded.seat.get(),
+            views,
+            messages: bytes
+                .as_ref()
+                .map(Vec::as_slice)
+                .map_err(|why| why.as_str()),
+        })
+        .collect();
+    let expected = postcard::to_stdvec(&(pack::VERSION, entries)).unwrap();
+    assert_eq!(std::fs::read(path).unwrap(), expected);
+}
+
+#[test]
+fn a_failed_recording_run_leaves_no_pack_or_staging_file() {
+    struct Interrupted;
+
+    impl Recorder for Interrupted {
+        fn record(&self, write: &(dyn Fn(Recorded) -> io::Result<()> + Sync)) -> io::Result<()> {
+            write(recordings().remove(0))?;
+            Err(io::Error::other("recording interrupted"))
+        }
+    }
+
+    let dir = scratch("interrupted");
+    let error = pack::ensure(&dir, "feed", &Interrupted).unwrap_err();
+    assert!(error.contains("recording interrupted"));
+    assert!(files(&dir, ".bin").is_empty());
+    assert!(files(&dir, ".tmp").is_empty());
+    assert!(
+        pack::ensure(&dir, "feed", &Counting::default())
+            .unwrap()
+            .is_file()
     );
 }
 
