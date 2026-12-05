@@ -9,7 +9,7 @@ use beryl_protocol::prompt::{ModeOption, ModeSelection};
 use super::wording::{Holes, cancel_word, end_words, modal_target_title, mode_subtitle, pile_word};
 use super::{Lies, PromptView, ShapeBody, Words};
 use crate::protocol::ObjectId;
-use crate::protocol::{Side, ZoneName, division_targets, mana_text, name, shown, side, slots};
+use crate::protocol::{Side, ZoneName, division_targets, mana_text, shown, side, slots};
 use crate::script::Subject;
 
 /// The prompt the pick `d` asks belongs to, as the seat `obs` sees for is sent it; `asker`
@@ -40,7 +40,6 @@ pub(crate) fn prompt_view<L: Layout>(
         most: d.prompt.most,
         cost: cost.as_deref(),
         source: asker,
-        name: about.and_then(|slot| name(t, obs, slot)),
         what,
         from: about.map(|slot| obs.object(slot).zone()),
     };
@@ -251,17 +250,12 @@ pub(crate) fn halt_prompt() -> PromptView {
     worded(&Prompt::new(Purpose::Priority), None, &Holes::default())
 }
 
-/// The choice among the ways to use the card in `slot`, named `name` if the viewer knows it,
-/// which a click on it opens over a priority (`Purpose::Act`), before its state: its buttons
+/// The choice among the ways to use the card in `slot`, which a click on it opens over a priority (`Purpose::Act`), before its state: its buttons
 /// are the ways ([`Mode::act`](super::mode::Mode::act)).
-pub(crate) fn act_prompt(slot: ObjectId, name: Option<&str>) -> PromptView {
-    let holes = Holes {
-        name,
-        ..Holes::default()
-    };
+pub(crate) fn act_prompt(slot: ObjectId) -> PromptView {
     PromptView {
         about: vec![slot],
-        ..worded(&Prompt::new(Purpose::Act), None, &holes)
+        ..worded(&Prompt::new(Purpose::Act), None, &Holes::default())
     }
 }
 

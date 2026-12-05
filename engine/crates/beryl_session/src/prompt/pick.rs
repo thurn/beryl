@@ -9,6 +9,7 @@
 mod damage;
 mod priority;
 mod tabs;
+mod target_words;
 mod types;
 mod untap;
 mod zone;
@@ -21,8 +22,8 @@ use beryl_messages::Msg;
 use self::damage::Damage;
 use self::priority::Priority;
 use self::tabs::Tabs;
-use super::held::{Clicked, Run, Step, Table, Want, button, labelled, offered};
-use super::wording::{AIMED, Holes, OWN_TARGET, RETARGET_PLAYER, Wording, counted};
+use super::held::{Clicked, Run, Step, Table, Want, labelled, offered};
+use super::wording::counted;
 use super::{ButtonId, Click, Lies, Marked, PartName, PromptButton, PromptView, ShapeBody};
 use crate::protocol::ObjectId;
 use crate::protocol::{Candidate, DecisionView, ObjectView, Side, TargetRef, ZoneName};
@@ -149,10 +150,10 @@ pub(crate) struct Objects {
     /// For targets: those the viewer controls, which a pick marks as theirs.
     friendly: Option<Vec<Subject>>,
     /// Those the prompt asks about before it answers with them, each with its question.
-    warned: Vec<(Subject, String)>,
+    warned: Vec<(Subject, Msg)>,
     /// The pick waits for the prompt's button, which confirms it: what the prompt says of
     /// each while it is the one picked. Empty where a click on one answers.
-    aimed: Vec<(Subject, String)>,
+    aimed: Vec<(Subject, Msg)>,
     /// The buttons' words, with the number picked and the number it takes still to add
     /// ([`counted`]).
     confirm: Msg,
@@ -239,13 +240,9 @@ impl Objects {
             Subject::Player { player } => player == Side::You,
             on => of(on).is_some_and(|o| o.controller == Side::You),
         };
-        // What the prompt says of `on` in the words of `wording`, which name it.
-        let says = |on: Subject, wording: &Wording| {
-            let holes = Holes {
-                name: of(on).and_then(|o| o.name.as_deref()),
-                ..Holes::default()
-            };
-            (on, holes.title(wording))
+        // What the prompt says of `on` in the words `words` gives for its name.
+        let says = |on: Subject, words: fn(Option<&str>) -> Msg| {
+            (on, words(of(on).and_then(|o| o.name.as_deref())))
         };
         let friendly: Vec<Subject> = eligible.iter().copied().filter(yours).collect();
         // UI Conventions, exception 7: a removal aimed at the viewer's own permanent, or a
@@ -258,7 +255,7 @@ impl Objects {
         };
         let warned = (friendly.iter().copied())
             .filter(taken)
-            .map(|on| says(on, &OWN_TARGET))
+            .map(|on| says(on, target_words::own_target))
             .collect();
         // Among two or more spells on the stack, the pick waits for the button, as in Arena's
         // browser of the stack, and none opens picked (UI Conventions, "Targeting a spell"):
@@ -267,16 +264,16 @@ impl Objects {
         let browsed = !counted && most == 1 && eligible.len() > 1 && eligible.iter().all(spell);
         let aimed: Vec<_> = (eligible.iter().copied())
             .filter(|_| browsed)
-            .map(|on| says(on, &AIMED))
+            .map(|on| says(on, target_words::aimed))
             .collect();
         let title = if retarget
             && eligible
                 .iter()
                 .all(|on| matches!(on, Subject::Player { .. }))
         {
-            Msg::literal(RETARGET_PLAYER.text)
+            Msg::prompt_retarget_player()
         } else if browsed {
-            Msg::literal(Holes::default().title(&AIMED))
+            target_words::aimed(None)
         } else {
             prompt.title.clone()
         };
@@ -422,15 +419,15 @@ impl Objects {
     }
 
     /// What `of` says of the one object picked, if it says anything of it.
-    fn says<'a>(&self, of: &'a [(Subject, String)]) -> Option<&'a str> {
+    fn says<'a>(&self, of: &'a [(Subject, Msg)]) -> Option<&'a Msg> {
         let picked = self.picked.first()?;
         let (_, says) = of.iter().find(|(on, _)| on == picked)?;
-        Some(says.as_str())
+        Some(says)
     }
 
     /// The question the prompt is asking about its pick, if it is: the pick is one it asks
     /// about before a click answers with it.
-    fn asking(&self) -> Option<&str> {
+    fn asking(&self) -> Option<&Msg> {
         self.says(&self.warned).filter(|_| self.answers_by_click())
     }
 
@@ -450,7 +447,7 @@ impl Objects {
     fn confirm_label(&self, picked: usize) -> Msg {
         // A browser of one zone at a time may have words of its own, with no count.
         if let Some(words) = self.tabs.as_ref().and_then(Tabs::confirm) {
-            return Msg::literal(words);
+            return words;
         }
         let words = if self.most > 1 && !self.several.is_empty() {
             &self.several
@@ -635,7 +632,7 @@ impl Objects {
         let confirming = self.says(&self.warned).filter(|_| !self.aimed.is_empty());
         view.title = (asking.or(confirming))
             .or_else(|| self.says(&self.aimed))
-            .map_or_else(|| self.title.clone(), Msg::literal);
+            .map_or_else(|| self.title.clone(), Msg::clone);
         // Past the most, a click picks nothing more; with one to pick, it picks another.
         let open = self.most == 1 || self.picked.len() < usize::from(self.most);
         let tray = (self.tabs.as_ref()).map_or(self.tray.as_slice(), Tabs::cards);
@@ -683,8 +680,8 @@ impl Objects {
         }));
         view.buttons = if asking.is_some() {
             vec![
-                button(ButtonId::Confirm, OWN_TARGET.confirm.text, true, false),
-                button(ButtonId::Decline, OWN_TARGET.decline.text, true, true),
+                labelled(ButtonId::Confirm, Msg::prompt_own_target_yes(), true, false),
+                labelled(ButtonId::Decline, Msg::prompt_own_target_no(), true, true),
             ]
         } else {
             self.buttons()

@@ -331,3 +331,53 @@ prompt-move =
     .top = Put that card on top of your library{ $from }?
     .bottom = Put that card on the bottom of your library{ $from }?
     .none = Move that card{ $from }?
+
+# Arena: vPdoSA5H5xU 19:31.0 ("Are You Sure?" over "Do you want to target Nadu, Winged Wisdom with
+# this ability?", answered "Yes" or "No"; the one time the recordings show it). Composed: `.title`
+# stops at the name, because the record does not say whether a spell or an ability asks.
+# `.unnamed` is used where the target has no name the viewer knows. UI Conventions, exception 7.
+prompt-own-target =
+    .title = Do you want to target { $name }?
+    .unnamed = Are You Sure?
+    .yes = Yes
+    .no = No
+
+# Arena: jD7VqaT8VC8 17:54.5, SN9QFe2kM4Y 26:54.0 ("Target a spell.", Arena's browser of the stack
+# with nothing picked, `.unnamed`). Composed: `.title`, the spell picked while it waits to be
+# confirmed.
+prompt-aimed =
+    .title = Target { $name }
+    .unnamed = Target a spell.
+
+# Arena: 3SEgIYXJgdQ 44:52.0, tovCPHl-gOM 15:37.0 ("Target a player.", a spell copy's player target).
+prompt-retarget-player = Target a player.
+
+# Arena: 0VsYGs88NXA 55:32.0 ("X = 0" under the button "Pay"): the value set.
+prompt-x-value = X = { $n }
+
+# Arena: IHPV6yRaFlk 35:30.0, gIhJjyoJ0_M 20:07.0 ("Submit 0", the button of a pick that may take
+# nothing: "Target up to one nonland permanent you control.", "Untap up to two lands.").
+prompt-submit-none = Submit 0
+
+# Arena: WQiYBv23buw 35:54.3, 2VW6ZzmS8U4 6:13.7 ("Choose One" over "Target a creature card." with
+# Reanimate, "Target a land card." with Deathrite Shaman): targeting across graveyards.
+# `.aura` is an Aura's instruction (Arena: WQiYBv23buw 32:31.5, "Target ... in a graveyard.").
+prompt-graveyard-target =
+    .title = Choose One
+    .subtitle = Target { $what }.
+    .aura = Target { $what } in a graveyard.
+
+# Arena: XQi0k3X_Zu0 4:39.0, XQi0k3X_Zu0 5:40.0 ("Your Library" and "Your Graveyard", the tabs of
+# Doomsday's search); WQiYBv23buw 35:54.5, 2VW6ZzmS8U4 6:14.0 ("Your Graveyard", "Opponent
+# Graveyard" across graveyards).
+prompt-zone-tab =
+    .your-library = Your Library
+    .your-graveyard = Your Graveyard
+    .opponent-graveyard = Opponent Graveyard
+
+# Arena: XQi0k3X_Zu0 4:39.0, XQi0k3X_Zu0 5:40.0 ("Choose Cards" over "Click a zone name on the left
+# to view that zone. Choose a card by clicking it.", answered by "Done" with no count).
+prompt-zones-browser =
+    .title = Choose Cards
+    .subtitle = Click a zone name on the left to view that zone. Choose a card by clicking it.
+    .confirm = Done

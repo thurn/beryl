@@ -22,7 +22,6 @@ use beryl_messages::Msg;
 
 use super::held::labelled;
 use super::held::{Clicked, Run, Step};
-use super::wording::X_VALUE;
 use super::{
     ButtonId, ButtonKind, Click, CostSymbol, Marked, Phyrexian, PromptButton, PromptView, ShapeBody,
 };
@@ -175,7 +174,7 @@ impl Number {
             caption: match self.purpose {
                 Purpose::CombatDamage => Msg::literal(value.n.to_string()),
                 Purpose::PhyrexianCost => Msg::default(),
-                _ => Msg::literal(X_VALUE.text.replace("{n}", &value.n.to_string())),
+                _ => Msg::prompt_x_value(i64::from(value.n)),
             },
             enabled: true,
             primary: true,

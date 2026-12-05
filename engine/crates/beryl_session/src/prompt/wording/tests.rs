@@ -7,9 +7,8 @@ use beryl_messages::Msg;
 use beryl_words::Words;
 
 use super::{
-    AIMED, GRAVEYARD_AURA_TARGET, GRAVEYARD_TARGET, Holes, OWN_TARGET, PassLeads, RETARGET_PLAYER,
-    SUBMIT_NONE, Said, Source, Worded, X_VALUE, ZONES_BROWSER, cancel_word, class_level, counted,
-    end_words, modal_target_title, pass_words, pile_word, zone_tabs,
+    Holes, PassLeads, Said, cancel_word, class_level, counted, end_words, modal_target_title,
+    pass_words, pile_word,
 };
 use crate::protocol::Step;
 
@@ -47,7 +46,6 @@ fn said_entries(purpose: Purpose) -> impl Iterator<Item = (Said, Said)> {
         most: 2,
         cost: Some("{2}{U}"),
         source: Some("Subtlety"),
-        name: Some("Nadu"),
         what: Some("an artifact card"),
         from: Some(Zone::Graveyard),
     };
@@ -154,26 +152,6 @@ fn a_title_never_comes_out_empty_for_want_of_a_name() {
             assert_eq!(named.yes.is_empty(), named.no.is_empty(), "{purpose:?}");
         }
     }
-}
-
-/// The legacy templates' holes are filled from the record and the view, and the state's holes
-/// stay for whoever holds the state.
-#[test]
-fn holes_are_filled_from_the_record_and_the_view() {
-    let holes = Holes {
-        count: 3,
-        most: 2,
-        cost: Some("{2}{U}"),
-        from: Some(Zone::Graveyard),
-        ..Holes::default()
-    };
-    let fill = |template| holes.fill(template);
-    assert_eq!(
-        fill("{picked} Attacker{s}").as_deref(),
-        Some("{picked} Attacker{s}")
-    );
-    // A card with no name here leaves its title to the unnamed one, and so does no cost.
-    assert_eq!(fill("{source}"), None);
 }
 
 /// The English prompt files, `data/words/en-US/prompts*.ftl`.
@@ -350,20 +328,6 @@ fn the_pass_button_has_words_wherever_it_leads() {
     }
 }
 
-/// Every string of a prompt that is not a message yet: each purpose's words in every way the
-/// table words it, the cancel's, and the standalone strings. Blank strings are left out.
-fn table() -> Vec<Worded> {
-    let mut words = Vec::new();
-    for wording in [OWN_TARGET, AIMED, GRAVEYARD_TARGET] {
-        words.extend(wording.all());
-    }
-    words.extend([RETARGET_PLAYER, X_VALUE, SUBMIT_NONE, GRAVEYARD_AURA_TARGET]);
-    words.extend(zone_tabs());
-    words.extend(ZONES_BROWSER.all());
-    words.retain(|worded| !worded.text.is_empty());
-    words
-}
-
 /// The words in double quotes in `text`.
 fn quoted(text: &str) -> Vec<&str> {
     text.split('"').skip(1).step_by(2).collect()
@@ -391,54 +355,43 @@ fn listed_as_composed() -> BTreeSet<String> {
     listed
 }
 
-/// A composed string is quoted by a "Words:" entry of `data/ui-conventions.json`, and a
-/// phrase such an entry quotes is a string of the table: a composed string added or reworded
-/// here is listed or reworded there. Those entries may also quote Arena's own words beside the
-/// composed ones, as "Decline" beside "Pay {cost}".
+/// A phrase that an entry of `data/ui-conventions.json` quotes as words Arena does not show is
+/// in the English prompt files: a composed string added or reworded there is reworded in that
+/// entry. Those entries may also quote Arena's own words beside the composed ones, as
+/// "Decline" beside "Pay {cost}".
 #[test]
 fn ui_conventions_quotes_every_composed_word() {
     let listed = listed_as_composed();
     assert!(!listed.is_empty(), "no entry lists the composed words");
-    let table = table();
-    let unlisted: BTreeSet<&str> = table
-        .iter()
-        .filter(|worded| worded.source == Source::Composed && !listed.contains(worded.text))
-        .map(|worded| worded.text)
-        .collect();
-    assert!(
-        unlisted.is_empty(),
-        "composed words that no \"Words:\" entry of data/ui-conventions.json quotes: {unlisted:?}"
-    );
-    let texts: BTreeSet<&str> = table.iter().map(|worded| worded.text).collect();
-    // The words that have moved to messages are in the English file, where a hole is a
-    // variable or the number's words.
+    // The words are in the English file, where a hole is a variable or the number's words.
     let english = prompt_files().join("\n");
     let in_file = |phrase: &str| {
-        let message = [
-            ("{most:words}", "{ prompt-number-word }"),
-            ("{most}", "{ $most }"),
-            ("{what}", "{ $what }"),
-            ("{from}", "{ $from }"),
-            ("{source}", "{ $source }"),
-            ("{count}", "{ $count }"),
-            ("{mana}", "{ $mana }"),
-            // A candidate's name calls the card it names `$card`.
-            ("{name}", "{ $card }"),
-            ("{cost}", "{ $cost }"),
-            ("{have}", "{ $have }"),
-            ("{need}", "{ $need }"),
-            ("{0}", "{ \"{0}\" }"),
-        ]
-        .iter()
-        .fold(phrase.to_owned(), |text, (hole, variable)| {
-            text.replace(hole, variable)
-        });
-        english.contains(&message)
+        // A candidate's name calls the card it names `$card`; a target prompt's, `$name`.
+        let names = ["{ $card }", "{ $name }"];
+        names.iter().any(|name| {
+            let message = [
+                ("{most:words}", "{ prompt-number-word }"),
+                ("{most}", "{ $most }"),
+                ("{what}", "{ $what }"),
+                ("{from}", "{ $from }"),
+                ("{source}", "{ $source }"),
+                ("{count}", "{ $count }"),
+                ("{mana}", "{ $mana }"),
+                ("{name}", name),
+                ("{n}", "{ $n }"),
+                ("{cost}", "{ $cost }"),
+                ("{have}", "{ $have }"),
+                ("{need}", "{ $need }"),
+                ("{0}", "{ \"{0}\" }"),
+            ]
+            .iter()
+            .fold(phrase.to_owned(), |text, (hole, variable)| {
+                text.replace(hole, variable)
+            });
+            english.contains(&message)
+        })
     };
-    let unknown: Vec<&String> = listed
-        .iter()
-        .filter(|words| !texts.contains(words.as_str()) && !in_file(words))
-        .collect();
+    let unknown: Vec<&String> = listed.iter().filter(|words| !in_file(words)).collect();
     assert!(
         unknown.is_empty(),
         "data/ui-conventions.json quotes words no prompt has: {unknown:?}"
@@ -463,19 +416,6 @@ fn is_moment(moment: &str) -> bool {
         && (2..=3).contains(&parts.len())
         && parts.iter().all(|part| digits(part))
         && parts[1..].iter().all(|part| part.len() == 2)
-}
-
-/// Every string that Arena shows names at least one moment of the recordings that shows it.
-#[test]
-fn every_seen_word_cites_a_recording_and_time() {
-    for worded in table() {
-        if let Source::Seen(at) = worded.source {
-            assert!(!at.is_empty(), "{:?} cites no recording", worded.text);
-            for moment in at {
-                assert!(is_moment(moment), "{:?} cites {moment:?}", worded.text);
-            }
-        }
-    }
 }
 
 /// Cards put back on top of a library in an order of their own ("Order Cards", as Halimar

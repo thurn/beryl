@@ -8,10 +8,8 @@ use beryl_engine::Layout;
 use beryl_engine::state::Pending;
 use beryl_messages::Msg;
 
-use super::super::held::{Clicked, Table, button};
-use super::super::wording::{
-    GRAVEYARD_AURA_TARGET, GRAVEYARD_TARGET, Holes, SUBMIT_NONE, ZONES_BROWSER, zone_tab,
-};
+use super::super::held::{Clicked, Table, labelled};
+use super::super::wording::zone_tab;
 use super::super::{ButtonId, Lies, PromptView};
 use super::{ObjectId, Side, Subject, ZoneName, card};
 
@@ -19,7 +17,7 @@ use super::{ObjectId, Side, Subject, ZoneName, card};
 #[derive(Clone, Debug)]
 enum Kind {
     /// Targets in either graveyard, under the instruction the target's filter gives.
-    Graveyards { subtitle: String },
+    Graveyards { subtitle: Msg },
     /// Cards from two or more zones of the player who chooses.
     Zones,
 }
@@ -124,10 +122,10 @@ impl Tabs {
 
     /// The words the prompt confirms with, where the browser has its own: "Done", with no
     /// count, under "Choose Cards".
-    pub(super) fn confirm(&self) -> Option<&'static str> {
+    pub(super) fn confirm(&self) -> Option<Msg> {
         match self.kind {
             Kind::Graveyards { .. } => None,
-            Kind::Zones => Some(ZONES_BROWSER.confirm.text),
+            Kind::Zones => Some(Msg::prompt_zones_browser_confirm()),
         }
     }
 
@@ -146,22 +144,26 @@ impl Tabs {
         view.from = Some(self.piles[self.active].0);
         match &self.kind {
             Kind::Graveyards { subtitle } => {
-                view.title = Msg::literal(GRAVEYARD_TARGET.title.text);
-                view.subtitle = Msg::literal(subtitle.as_str());
+                view.title = Msg::prompt_graveyard_target_title();
+                view.subtitle = subtitle.clone();
                 if answers_by_click {
                     // With one target, selecting a card closes the chooser immediately.
-                    view.buttons
-                        .push(button(ButtonId::Confirm, SUBMIT_NONE.text, false, false));
+                    view.buttons.push(labelled(
+                        ButtonId::Confirm,
+                        Msg::prompt_submit_none(),
+                        false,
+                        false,
+                    ));
                 }
             }
             Kind::Zones => {
-                view.title = Msg::literal(ZONES_BROWSER.title.text);
-                view.subtitle = Msg::literal(ZONES_BROWSER.subtitle.text);
+                view.title = Msg::prompt_zones_browser_title();
+                view.subtitle = Msg::prompt_zones_browser_subtitle();
             }
         }
         for &(lies, _) in &self.piles {
-            let label = zone_tab(lies).map_or("", |worded| worded.text);
-            view.buttons.push(button(
+            let label = zone_tab(lies).unwrap_or_default();
+            view.buttons.push(labelled(
                 ButtonId::ShowZone {
                     player: lies.player,
                     zone: lies.zone,
@@ -174,8 +176,9 @@ impl Tabs {
     }
 }
 
-/// The target's filter supplies the instruction, including any current text changes.
-fn instruction<L: Layout>(table: &Table<'_, L>) -> String {
+/// The target's filter supplies the instruction, including any current text changes. It is
+/// empty where the prompt has no filter to say.
+fn instruction<L: Layout>(table: &Table<'_, L>) -> Msg {
     let subject = (|| {
         let Pending::Casting(casting) = *table.shown.pending() else {
             return None;
@@ -192,19 +195,14 @@ fn instruction<L: Layout>(table: &Table<'_, L>) -> String {
         };
         let words = table.shown.entry_words(entry);
         let face = table.t.def(entry.card()).face(entry.face());
-        let template =
-            if entry.spell().is_some() && face.subtypes.read(&words).contains(Subtype::Aura) {
-                GRAVEYARD_AURA_TARGET
-            } else {
-                GRAVEYARD_TARGET.subtitle
-            };
-        Some((render_card_filter(spec.filter, &words), template))
+        let aura = entry.spell().is_some() && face.subtypes.read(&words).contains(Subtype::Aura);
+        Some((render_card_filter(spec.filter, &words), aura))
     })();
-    subject.map_or_else(String::new, |(what, template)| {
-        Holes {
-            what: Some(&what),
-            ..Holes::default()
+    subject.map_or_else(Msg::default, |(what, aura)| {
+        if aura {
+            Msg::prompt_graveyard_target_aura(what)
+        } else {
+            Msg::prompt_graveyard_target_subtitle(what)
         }
-        .label(template)
     })
 }

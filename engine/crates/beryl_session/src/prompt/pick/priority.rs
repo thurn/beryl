@@ -56,7 +56,6 @@ struct Used {
     /// The slot the engine offered for this card's ways (equal to `slot` unless this card
     /// stands for an interchangeable twin).
     offered: ObjectId,
-    name: Option<String>,
     /// The ways to use it, in the order the choice among them shows them.
     ways: Vec<Way>,
     /// Whether a way does more than tap it for mana
@@ -119,11 +118,6 @@ fn without_redundant_payment(decision: &DecisionView, ways: &[Way]) -> Vec<Way> 
 
 impl Priority {
     pub(super) fn open<L: Layout>(table: &Table<'_, L>, decision: &DecisionView) -> Priority {
-        let name = |slot: ObjectId| {
-            (table.view.objects.iter())
-                .find(|o| o.slot == slot)
-                .and_then(|o| o.name.clone())
-        };
         let mut cards: Vec<Used> = Vec::new();
         let mut pass = None;
         let mut companion = None;
@@ -148,7 +142,6 @@ impl Priority {
                 None => cards.push(Used {
                     slot,
                     offered: slot,
-                    name: name(slot),
                     ways: vec![Way::Offered {
                         index: i,
                         level: None,
@@ -172,7 +165,6 @@ impl Priority {
             cards.push(Used {
                 slot: stand_in,
                 offered,
-                name: name(stand_in),
                 ..of.clone()
             });
         }
@@ -257,7 +249,7 @@ impl Priority {
                 ),
                 // Several ways to use it: the choice among them opens over the priority.
                 Some(card) => {
-                    let prompt = act_prompt(slot, card.name.as_deref());
+                    let prompt = act_prompt(slot);
                     let mode = Mode::act(&self.offered, slot, &card.ways, &prompt.words.cancel);
                     let trade = (card.slot != card.offered).then_some((card.slot, card.offered));
                     self.acting = Some(Acting {

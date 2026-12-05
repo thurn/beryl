@@ -5,10 +5,10 @@
 //!
 //! # Arena's words
 //!
-//! The words are MTG Arena's, exactly, case and punctuation too. Each string is a [`Worded`],
-//! which carries its [`Source`]: the moments of the recordings that show it, as
-//! `<recording id> <time>` for `just video film` (two recordings where two show it), or that
-//! it is composed. Three things hold throughout:
+//! The words are MTG Arena's, exactly, case and punctuation too. The comment above
+//! each message gives the moments of the recordings that show it, as `<recording id> <time>`
+//! for `just video film` (two recordings where two show it), or says that it is composed.
+//! Three things hold throughout:
 //!
 //! - A browser has a heading and a line under it. The title is the one that asks: the line
 //!   where it is a sentence of rules text ("Put two of them into your hand."), the heading
@@ -19,7 +19,7 @@
 //!   by "Cancel" ([`cancel_word`]).
 //! - Arena words many prompts from the text of the card that asks ("Target a creature.",
 //!   "Search for a basic land card."). The record carries no such text. Where the decision
-//!   names the filter its candidates passed, a look or a search says it (`{what}`);
+//!   names the filter its candidates passed, a look or a search says it (`what`);
 //!   otherwise the entry says what Arena says of any card ("Search for a card.") or is
 //!   composed from it.
 //!
@@ -30,24 +30,22 @@
 //! # Messages and holes
 //!
 //! The words of every purpose are messages in `data/words/en-US/prompts-picks.ftl` (the picks,
-//! looks, discards, "may" questions and the shared fragments) and `prompts-purposes.ftl` (the
-//! rest), built by [`Holes::said`]; the citation of each is the comment above its message. The
-//! templates below are the strings of the target prompts, which are not moved yet.
+//! looks, discards, "may" questions, the target prompts and the shared fragments) and
+//! `prompts-purposes.ftl` (the rest), built by [`Holes::said`]; the citation of each is the
+//! comment above its message.
 //!
-//! A template's holes are a closed set, filled from the record and the view:
+//! The holes [`Holes`] carries are the record's and the view's:
 //!
-//! - `{count}` and `{most}`, the record's numbers, and `{most:words}`, its most as rules text
-//!   writes a number ("two");
-//! - `{cost}`, the record's mana cost as Oracle text writes it;
-//! - `{source}`, the name of the spell or ability that asks;
-//! - `{name}`, the name of the card asked about;
-//! - `{what}`, one card the filter of the spell or ability that asks describes, with its
+//! - `count` and `most`, the record's numbers, and the number's words ("two") that
+//!   `prompt-number-word` writes for `most`;
+//! - `cost`, the record's mana cost as Oracle text writes it;
+//! - `source`, the name of the spell or ability that asks;
+//! - `what`, one card the filter of the spell or ability that asks describes, with its
 //!   article ("an artifact card with mana value 1 or less"), where the decision names one;
-//! - `{from}`, where the card asked about lies when not on the battlefield (" from your
+//! - `from`, where the card asked about lies when not on the battlefield (" from your
 //!   graveyard"), or nothing;
-//! - `{picked}` and `{of}`, how many are picked and how many the prompt takes, and `{s}`, the
-//!   plural's letter unless one is picked: the prompt's state, left as written for whoever
-//!   holds it.
+//! - `picked` and `of`, how many are picked and how many the prompt takes: the prompt's state,
+//!   which the client adds when it formats.
 
 use beryl_engine::card::Purpose;
 use beryl_messages::Msg;
@@ -59,11 +57,7 @@ mod priority;
 mod purposes;
 mod said;
 mod ways;
-#[cfg(test)]
-use chooser::zone_tabs;
-pub(super) use chooser::{
-    GRAVEYARD_AURA_TARGET, GRAVEYARD_TARGET, SUBMIT_NONE, ZONES_BROWSER, zone_tab,
-};
+pub(super) use chooser::zone_tab;
 pub(crate) use holes::Holes;
 pub(crate) use piles::{end_words, pile_word};
 pub(crate) use priority::{PassLeads, pass_words};
@@ -71,133 +65,6 @@ pub(crate) use priority::{PassLeads, pass_words};
 pub(crate) use said::Said;
 pub(crate) use said::{counted, mode_subtitle};
 pub(super) use ways::{cast_caption, improvise_caption, improvise_mana_label};
-
-/// Where a prompt's words come from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Source {
-    /// Arena's words, at these moments of its recordings, each `<recording id> <time>`.
-    Seen(&'static [&'static str]),
-    /// Words Arena does not show, put together from the nearest that it does.
-    Composed,
-}
-
-/// A string of a prompt, a template whose holes are filled by [`Holes`], with its source.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Worded {
-    pub text: &'static str,
-    pub source: Source,
-}
-
-/// Arena's words `text`, shown at the moments `at`.
-pub(crate) const fn seen(text: &'static str, at: &'static [&'static str]) -> Worded {
-    Worded {
-        text,
-        source: Source::Seen(at),
-    }
-}
-
-/// The composed words `text`.
-pub(crate) const fn composed(text: &'static str) -> Worded {
-    Worded {
-        text,
-        source: Source::Composed,
-    }
-}
-
-/// No words: the prompt has no such thing.
-const BLANK: Worded = seen("", &[]);
-
-/// A purpose's words, each blank where the prompt has no such thing.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Wording {
-    /// What the prompt asks.
-    pub title: Worded,
-    /// The line under the title that says how to answer, where Arena draws one: "Click an
-    /// option below to select it." under "Choose One".
-    pub subtitle: Worded,
-    /// What it asks when a hole of its title has nothing to fill it: a card with no name the
-    /// viewer knows, a cost of no mana.
-    pub unnamed: Worded,
-    /// The button that answers with what is picked.
-    pub confirm: Worded,
-    /// That button where the prompt takes several and counts them.
-    pub counted: Worded,
-    /// The button that answers with nothing.
-    pub decline: Worded,
-    /// The button that answers yes, and the one that answers no.
-    pub yes: Worded,
-    pub no: Worded,
-    /// The button that answers as the session suggests: the payment it worked out, every
-    /// creature that can attack.
-    pub auto: Worded,
-}
-
-#[cfg(test)]
-impl Wording {
-    /// Every string of the wording, blank or not.
-    pub(crate) const fn all(&self) -> [Worded; 9] {
-        [
-            self.title,
-            self.subtitle,
-            self.unnamed,
-            self.confirm,
-            self.counted,
-            self.decline,
-            self.yes,
-            self.no,
-            self.auto,
-        ]
-    }
-}
-
-const NONE: Wording = Wording {
-    title: BLANK,
-    subtitle: BLANK,
-    unnamed: BLANK,
-    confirm: BLANK,
-    counted: BLANK,
-    decline: BLANK,
-    yes: BLANK,
-    no: BLANK,
-    auto: BLANK,
-};
-
-/// A spell copy's player target.
-pub(super) const RETARGET_PLAYER: Worded = seen(
-    "Target a player.",
-    &["3SEgIYXJgdQ 44:52.0", "tovCPHl-gOM 15:37.0"],
-);
-
-/// What a target prompt asks before it takes one of the viewer's own permanents for a removal
-/// (UI Conventions, exception 7): the question, and the buttons that answer and take it back.
-/// Arena asks "Are You Sure?" over "Do you want to target Nadu, Winged Wisdom with this
-/// ability?", answered "Yes" or "No" (`vPdoSA5H5xU 19:31.0`, the one time the recordings show
-/// it). The record does not say whether a spell or an ability asks, so the question stops at
-/// the name.
-pub(crate) const OWN_TARGET: Wording = Wording {
-    title: composed("Do you want to target {name}?"),
-    unnamed: seen("Are You Sure?", SURE),
-    confirm: seen("Yes", SURE),
-    decline: seen("No", SURE),
-    ..NONE
-};
-const SURE: &[&str] = &["vPdoSA5H5xU 19:31.0"];
-
-/// What a target prompt among the spells on the stack says: Arena's browser of the stack,
-/// "Target a spell.", with nothing picked, and the spell picked while it waits to be confirmed,
-/// which is composed.
-pub(crate) const AIMED: Wording = Wording {
-    title: composed("Target {name}"),
-    unnamed: seen(
-        "Target a spell.",
-        &["jD7VqaT8VC8 17:54.5", "SN9QFe2kM4Y 26:54.0"],
-    ),
-    ..NONE
-};
-
-/// What the button that pays for an X says under its label: the value set, `{n}`. Arena's
-/// reads "Pay" over "X = 0".
-pub(crate) const X_VALUE: Worded = seen("X = {n}", &["0VsYGs88NXA 55:32.0"]);
 
 /// The title of a mode's target prompt: "Target a creature. (1 of 2)". `subject` is what the
 /// mode targets, as the card's rules text says it, or none where the mode names none; the
