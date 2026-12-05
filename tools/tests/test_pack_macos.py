@@ -338,9 +338,12 @@ def test_nightly_refuses_adhoc_identity_without_dry_run(tmp_path: Path) -> None:
 
     def stub_build(
         commit: str, tree: Path, out: Path, source: Path = built
-    ) -> dict[str, dict[str, int]]:
+    ) -> dict[str, dict[str, int | str]]:
         shutil.copytree(source, out)
-        return {"libberyl_game.dylib": {"raw": 10, "gzip": 10}}
+        return {
+            name: {"raw": 10, "gzip": 10, "group": "base"}
+            for name in ("libberyl_game.dylib", "beryl_desktop")
+        }
 
     n = nightly.Nightly(
         "macos-arm64",
