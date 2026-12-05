@@ -145,7 +145,7 @@ fn a_cloned_output_stays_under_the_ceiling_while_its_donor_holds_the_blocks() {
     fs::write(donor.join(library), vec![b'x'; 256 * 1024]).unwrap();
     ignite_os::Native.clone_tree(&donor, &copy).unwrap();
 
-    let dirs = &[copy.clone()];
+    let dirs = std::slice::from_ref(&copy);
     assert!(Size::Logical.measure(dirs).unwrap() > ceiling);
     super::clean(
         dirs,

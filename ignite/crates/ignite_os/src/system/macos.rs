@@ -42,6 +42,14 @@ pub fn private_file_bytes(path: &Path) -> Option<u64> {
     use std::ffi::CString;
     use std::os::unix::ffi::OsStrExt as _;
 
+    // getattrlist packs attributes on four-byte boundaries, including the eight-byte off_t.
+    #[repr(C)]
+    struct Reply {
+        len: u32,
+        masks: [libc::attrgroup_t; 5],
+        bytes: [u8; 8],
+    }
+
     let path = CString::new(path.as_os_str().as_bytes()).ok()?;
     let mut attrs = libc::attrlist {
         bitmapcount: libc::ATTR_BIT_MAP_COUNT,
@@ -52,13 +60,6 @@ pub fn private_file_bytes(path: &Path) -> Option<u64> {
         fileattr: 0,
         forkattr: libc::ATTR_CMNEXT_PRIVATESIZE,
     };
-    // getattrlist packs attributes on four-byte boundaries, including the eight-byte off_t.
-    #[repr(C)]
-    struct Reply {
-        len: u32,
-        masks: [libc::attrgroup_t; 5],
-        bytes: [u8; 8],
-    }
     let mut reply = Reply {
         len: 0,
         masks: [0; 5],

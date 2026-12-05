@@ -124,7 +124,7 @@ fn private_file_bytes() -> impl FnMut(&Path, &fs::Metadata) -> u64 {
         if meta.nlink() > 1 && !hard_links.insert((meta.dev(), meta.ino())) {
             return 0;
         }
-        ignite_os::system::private_file_bytes(path).unwrap_or_else(|| meta.len())
+        ignite_os::system::private_file_bytes(path).unwrap_or(meta.len())
     }
 }
 
