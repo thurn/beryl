@@ -15,6 +15,7 @@ from . import (
     minisign,
     nightly,
     pack_macos as pack_macos_module,
+    page as page_module,
     promote,
     retention as retention_module,
     sentry,
@@ -321,6 +322,19 @@ def pack_macos_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def page_command(args: argparse.Namespace) -> int:
+    """Uploads `data/site/` to the bucket root, or lists keys and sizes with `--dry-run`."""
+    if args.dry_run:
+        page_module.publish_page(None, dry_run=True)
+        return 0
+
+    def run(have: secrets.Secrets, store: Store) -> int:
+        page_module.publish_page(store, dry_run=False)
+        return 0
+
+    return _with_store(run)
+
+
 def not_implemented(args: argparse.Namespace) -> int:
     print(f"publish {args.verb}: not implemented")
     return 1
@@ -328,6 +342,7 @@ def not_implemented(args: argparse.Namespace) -> int:
 
 COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
     "nightly": nightly.command,
+    "page": page_command,
     "promote": promote_command,
     "hold": hold,
     "unhold": unhold,
@@ -352,6 +367,11 @@ def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
                 ("--dry-run", {"action": "store_true"}),
                 ("--commit", {"metavar": "SHA"}),
             ],
+        ),
+        (
+            "page",
+            "upload the download page to the bucket root",
+            [("--dry-run", {"action": "store_true"})],
         ),
         (
             "promote",

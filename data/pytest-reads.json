@@ -197,6 +197,9 @@
     "tools/src/beryl_tools/publish/pack_macos.py": [
       "client/crates/beryl_client/macos/icon.icns"
     ],
+    "tools/src/beryl_tools/publish/page.py": [
+      "data/site"
+    ],
     "tools/src/beryl_tools/scale_workspace.py": [
       "data/card-store.tsv",
       "data/catalogs.json",
@@ -350,6 +353,10 @@
     ],
     "tools/tests/test_phase_draft.py": [
       "tools/tests/fixtures/phase-draft.json"
+    ],
+    "tools/tests/test_publish_page.py": [
+      "README.md",
+      "data/site"
     ],
     "tools/tests/test_r2_signing.py": [
       "tools/tests/fixtures/sigv4"

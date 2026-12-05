@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Beryl</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="page.js"></script>
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <h1>Beryl</h1>
+      <p class="lead">
+        Beryl is a Magic: The Gathering game with an AI opponent for two players,
+        built with a native 3D tabletop client for macOS and Windows.
+      </p>
+    </header>
+
+    <section class="downloads" aria-labelledby="downloads-heading">
+      <h2 id="downloads-heading">Download</h2>
+      <div class="download-grid">
+        <a class="download-btn" id="download-macos" data-platform="macos-arm64" href="installers/macos-arm64/latest.json">
+          <span class="btn-title">Download for macOS</span>
+          <span class="btn-sub">Apple Silicon, macOS 13 or later</span>
+        </a>
+        <a class="download-btn" id="download-windows" data-platform="windows-x64" href="installers/windows-x64/latest.json">
+          <span class="btn-title">Download for Windows</span>
+          <span class="btn-sub">Windows 10 or 11, 64-bit</span>
+        </a>
+      </div>
+      <p class="download-status" id="download-status" aria-live="polite"></p>
+      <noscript>
+        <p class="noscript-note">
+          JavaScript is disabled. Each link above points to the platform's
+          <code>latest.json</code> metadata file, which names the current installer path.
+        </p>
+      </noscript>
+    </section>
+
+    <section aria-labelledby="requirements-heading">
+      <h2 id="requirements-heading">System requirements</h2>
+      <ul class="req-list">
+        <li><strong>macOS:</strong> Apple Silicon, macOS 13 or later, Metal.</li>
+        <li><strong>Windows:</strong> Windows 10 or 11 (64-bit), DirectX 12 or OpenGL.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="privacy-heading">
+      <h2 id="privacy-heading">Data collection</h2>
+      <p>
+        Beryl asks before sending anything. No crash reports or usage data are
+        sent unless you choose to allow them.
+      </p>
+    </section>
+
+    <footer class="site-footer">
+      <nav class="footer-links" aria-label="Footer">
+        <a href="https://github.com/thurn/beryl">Source code</a>
+        <a href="licenses.html">Credits and licenses</a>
+      </nav>
+      <p class="notice">
+        Beryl operates independently, is not affiliated with or endorsed by Wizards of the Coast, and does not distribute card images or artwork.
+      </p>
+    </footer>
+  </main>
+</body>
+</html>

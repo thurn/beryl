@@ -1,5 +1,8 @@
 # Project Beryl
 
+Beryl operates independently, is not affiliated with or endorsed by Wizards of
+the Coast, and does not distribute card images or artwork.
+
 A research project to build a Magic: The Gathering AI that plays at the level of
 a strong human player, with a native Rust 3D client for macOS, Windows, iOS and
 Android. The project is free and open source under the Apache License 2.0.
