@@ -395,3 +395,78 @@ def test_adhoc_package_passes_real_codesign_verify_on_macos(tmp_path: Path) -> N
         text=True,
     )
     assert verify_dmg.returncode == 0, verify_dmg.stderr
+
+
+def test_seed_carries_base_only_when_optional_groups_are_in_manifest(
+    tmp_path: Path,
+) -> None:
+    built, _, icon = _make_built(tmp_path)
+    ja_table = built / "data" / "cards-ja.bin"
+    ja_font = built / "data" / "fonts" / "ja" / "NotoSansJP-VF.ttf"
+    ja_font.parent.mkdir(parents=True, exist_ok=True)
+    ja_table.write_bytes(b"ja-table")
+    ja_font.write_bytes(b"ja-font")
+
+    entries = [
+        FileEntry(
+            release_build.library_name("darwin"),
+            hashlib.sha256(b"lib-binary").hexdigest(),
+            len(b"lib-binary"),
+            group="base",
+        ),
+        FileEntry(
+            "data/audio/a.m4a",
+            hashlib.sha256(b"audio-data").hexdigest(),
+            len(b"audio-data"),
+            group="base",
+        ),
+        FileEntry(
+            "data/card-store.tsv",
+            hashlib.sha256(b"cards-data").hexdigest(),
+            len(b"cards-data"),
+            group="base",
+        ),
+        FileEntry(
+            "data/cards-ja.bin",
+            hashlib.sha256(b"ja-table").hexdigest(),
+            len(b"ja-table"),
+            group="cards-ja",
+        ),
+        FileEntry(
+            "data/fonts/ja/NotoSansJP-VF.ttf",
+            hashlib.sha256(b"ja-font").hexdigest(),
+            len(b"ja-font"),
+            group="font-ja",
+        ),
+    ]
+    body = manifest.to_bytes(
+        manifest.build(
+            serial=7,
+            sha=COMMIT,
+            built_at="2026-12-03T02:05:00Z",
+            platform="macos-arm64",
+            interface=(3, 1),
+            save_format=16,
+            files=entries,
+            bad=[],
+        )
+    )
+    pkg = pack_macos.pack(
+        COMMIT,
+        built,
+        body,
+        SIGNATURE,
+        out_dir=tmp_path / "pkg",
+        have=secrets.fake(
+            {"apple_identity": IDENTITY, "apple_notary_profile": PROFILE}
+        ),
+        runner=FakeRunner(),
+        icon=icon,
+        clock=lambda: NOW,
+    )
+    seed = pkg.app / "Contents" / "Resources" / "seed"
+    assert (seed / "manifest.json").read_bytes() == body
+    assert (seed / "data" / "card-store.tsv").is_file()
+    assert (seed / "data" / "audio" / "a.m4a").is_file()
+    assert not (seed / "data" / "cards-ja.bin").exists()
+    assert not (seed / "data" / "fonts" / "ja" / "NotoSansJP-VF.ttf").exists()

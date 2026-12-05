@@ -152,6 +152,7 @@ def test_outputs_and_size_report(setup: Setup) -> None:
     assert (out / lib).read_bytes() == b"lib-binary"
     assert (out / f"{lib}.dSYM" / "dwarf").exists()
     assert report["data/store.tsv"]["raw"] == 5
+    assert report["data/store.tsv"]["group"] == "base"
     assert json.loads((out / "size-report.json").read_text()) == report
 
 
@@ -194,3 +195,46 @@ def test_commit_must_be_a_full_hash(setup: Setup) -> None:
 def test_the_real_allowlist_names_each_entry_with_a_reason() -> None:
     entries = json.loads(release_build.IMAGE_ALLOWLIST.read_text())["allowed"]
     assert entries and all(e["name"] and e["reason"] for e in entries)
+
+
+def test_optional_language_tables_and_japanese_font_staging_and_groups(
+    setup: Setup,
+) -> None:
+    tree, _, allowlist = setup
+    (tree / "data").mkdir(exist_ok=True)
+    (tree / "data" / "card-store.tsv").write_text("base\n")
+    (tree / "data" / "audio" / "assets").mkdir(parents=True, exist_ok=True)
+    (tree / "data" / "audio" / "assets" / "a.m4a").write_bytes(b"audio")
+    # One language table and the Japanese font exist; the other four tables are absent.
+    (tree / "data" / "cards-ja.bin").write_bytes(b"ja-table")
+    (tree / "data" / "fonts" / "ja").mkdir(parents=True, exist_ok=True)
+    (tree / "data" / "fonts" / "ja" / "NotoSansJP-VF.ttf").write_bytes(b"ja-font")
+
+    out = tree / "out"
+    report = release_build.build_release_artifacts(
+        COMMIT,
+        out,
+        run=FakeRunner(tree),
+        environ={},
+        root=tree,
+        target_dir=tree / "target",
+        data_files=release_build.default_data_files(tree),
+        allowlist=allowlist,
+    )
+    assert (out / "data" / "cards-ja.bin").read_bytes() == b"ja-table"
+    assert (
+        out / "data" / "fonts" / "ja" / "NotoSansJP-VF.ttf"
+    ).read_bytes() == b"ja-font"
+    assert not (out / "data" / "cards-fr.bin").exists()
+    assert report["data/card-store.tsv"]["group"] == "base"
+    assert report["data/audio/a.m4a"]["group"] == "base"
+    assert report["data/cards-ja.bin"]["group"] == "cards-ja"
+    assert report["data/fonts/ja/NotoSansJP-VF.ttf"]["group"] == "font-ja"
+
+
+def test_optional_groups_omitted_when_absent(setup: Setup) -> None:
+    tree, _, _ = setup
+    (tree / "data" / "audio" / "assets").mkdir(parents=True, exist_ok=True)
+    (tree / "data" / "card-store.tsv").write_text("base\n")
+    staged = release_build.default_data_files(tree)
+    assert [name for _, name in staged] == ["data/card-store.tsv", "data/audio"]

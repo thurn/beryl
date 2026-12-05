@@ -243,7 +243,7 @@ def _assemble_bundle(
     (seed / "manifest.sig").write_bytes(signature)
 
     for entry in parsed.files:
-        if entry.path == lib_name:
+        if entry.path == lib_name or entry.group != "base":
             continue
         source = built / entry.path
         if not source.is_file():

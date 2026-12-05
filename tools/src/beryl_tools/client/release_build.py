@@ -18,7 +18,9 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import audio, card_store, paths as repo_paths, system
+from typing import Any
+
+from .. import audio, card_images, card_store, paths as repo_paths, system
 from . import paths
 
 # The developer-only variables `bugs.bundle_filing_env` adds to a local bundle's build. A release
@@ -32,6 +34,39 @@ IMAGE_EXTENSIONS: frozenset[str] = frozenset(
 )
 # The image files a release may hold, with the reason for each.
 IMAGE_ALLOWLIST: Path = Path(__file__).with_name("release_images.json")
+OPTIONAL_GROUPS: tuple[str, ...] = (
+    *(f"cards-{lang}" for lang in card_images.LANGUAGES),
+    "font-ja",
+)
+
+
+def file_group(rel_path: str) -> str:
+    """The download group for a file path relative to the release build output folder."""
+    for lang in card_images.LANGUAGES:
+        if rel_path == f"data/cards-{lang}.bin":
+            return f"cards-{lang}"
+    if rel_path.startswith("data/fonts/ja/"):
+        return "font-ja"
+    return "base"
+
+
+def default_data_files(root: Path) -> list[tuple[Path, str]]:
+    """The base data files and any optional language tables or Japanese fonts in `root`."""
+    files: list[tuple[Path, str]] = [
+        (
+            root / card_store.STORE.relative_to(repo_paths.REPO),
+            f"data/{card_store.STORE.name}",
+        ),
+        (root / audio.OUTPUT.relative_to(repo_paths.REPO), "data/audio"),
+    ]
+    for lang in card_images.LANGUAGES:
+        table = root / "data" / f"cards-{lang}.bin"
+        if table.is_file():
+            files.append((table, f"data/cards-{lang}.bin"))
+    fonts_ja = root / "data" / "fonts" / "ja"
+    if fonts_ja.is_dir() and any(p.is_file() for p in fonts_ja.rglob("*")):
+        files.append((fonts_ja, "data/fonts/ja"))
+    return files
 
 
 def cdylib_name(stem: str, platform: str | None = None) -> str:
@@ -263,14 +298,17 @@ def check_images(files: list[Path], allowlist: Path = IMAGE_ALLOWLIST) -> list[P
     return images
 
 
-def size_report(files: list[Path], out_dir: Path) -> dict[str, dict[str, int]]:
-    """Each file's raw and gzip-compressed bytes, by path relative to `out_dir`."""
-    report: dict[str, dict[str, int]] = {}
+def size_report(files: list[Path], out_dir: Path) -> dict[str, dict[str, Any]]:
+    """Each file's raw and gzip-compressed bytes and download group, by path relative to
+    `out_dir`."""
+    report: dict[str, dict[str, Any]] = {}
     for file in sorted(files):
+        rel = file.relative_to(out_dir).as_posix()
         data = file.read_bytes()
-        report[file.relative_to(out_dir).as_posix()] = {
+        report[rel] = {
             "raw": len(data),
             "gzip": len(gzip.compress(data, mtime=0)),
+            "group": file_group(rel),
         }
     return report
 
@@ -287,7 +325,7 @@ def build_release_artifacts(
     target_dir: Path | None = None,
     data_files: list[tuple[Path, str]] | None = None,
     allowlist: Path = IMAGE_ALLOWLIST,
-) -> dict[str, dict[str, int]]:
+) -> dict[str, dict[str, Any]]:
     """Builds the release of `commit` into `out_dir` and returns the size report, also written to
     `out_dir/size-report.json`. Raises `Refused` for a dirty tree, a `HEAD` other than `commit`
     (checked before and after the build), a failed build or an image off the allowlist.
@@ -325,10 +363,7 @@ def build_release_artifacts(
             )
             written += copy_into(debug, out_dir / debug_name)
     if data_files is None:
-        data_files = [
-            (card_store.STORE, f"data/{card_store.STORE.name}"),
-            (audio.OUTPUT, "data/audio"),
-        ]
+        data_files = default_data_files(root)
     for source, name in data_files:
         written += copy_into(source, out_dir / name)
     check_images(written, allowlist)

@@ -42,7 +42,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .. import audio, card_store, paths, secrets, system
+from .. import paths, secrets, system
 from ..client import release_build
 from . import manifest, minisign, pack_macos, symbols as symbols_module
 from .manifest import FileEntry
@@ -58,7 +58,7 @@ SIZE_REPORT_FOR_HUB: str = "size-report-hub.json"
 # Runs a command in a folder and returns its result, never raising for a non-zero exit.
 Runner = Callable[[list[str], Path], "subprocess.CompletedProcess[str]"]
 # Runs the release build of a commit from a checkout into a folder and returns the size report.
-Builder = Callable[[str, Path, Path], dict[str, dict[str, int]]]
+Builder = Callable[[str, Path, Path], dict[str, dict[str, Any]]]
 # `(interface, save_format)` of the library at a path.
 Facts = Callable[[str], tuple[tuple[int, int], int]]
 # Packs the installer of a commit from the release build's folder, with the signed manifest as
@@ -98,23 +98,16 @@ def run_command(command: list[str], cwd: Path) -> subprocess.CompletedProcess[st
         return subprocess.CompletedProcess(command, 127, "", f"{command[0]}: not found")
 
 
-def default_build(commit: str, tree: Path, out_dir: Path) -> dict[str, dict[str, int]]:
+def default_build(commit: str, tree: Path, out_dir: Path) -> dict[str, dict[str, Any]]:
     """The release build of the checkout `tree`, with its target folder beside the tree so that
     cleaning the tree keeps it."""
-    data = [
-        (
-            tree / card_store.STORE.relative_to(paths.REPO),
-            f"data/{card_store.STORE.name}",
-        ),
-        (tree / audio.OUTPUT.relative_to(paths.REPO), "data/audio"),
-    ]
     return release_build.build_release_artifacts(
         commit,
         out_dir,
         root=tree,
         workspace=tree / "client",
         target_dir=tree.parent / "target",
-        data_files=data,
+        data_files=release_build.default_data_files(tree),
     )
 
 
@@ -253,12 +246,14 @@ def debug_paths(built: Path) -> list[Path]:
 def entries(built: Path, files: list[Path]) -> list[FileEntry]:
     out = []
     for path in files:
+        rel = path.relative_to(built).as_posix()
         data = path.read_bytes()
         out.append(
             FileEntry(
-                path.relative_to(built).as_posix(),
+                rel,
                 hashlib.sha256(data).hexdigest(),
                 len(data),
+                group=release_build.file_group(rel),
             )
         )
     return out
@@ -289,18 +284,23 @@ def put_absent(store: Store, key: str, data: bytes) -> bool:
     return True
 
 
-def hub_size_report(report: dict[str, dict[str, int]]) -> dict[str, Any]:
+def hub_size_report(report: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
     """The release build's size report in the shape `ignite candidate size` reads."""
     return {
         "files": [
-            {"path": path, "raw": sizes["raw"], "compressed": sizes["gzip"]}
+            {
+                "path": path,
+                "raw": sizes["raw"],
+                "compressed": sizes["gzip"],
+                "group": sizes.get("group") or release_build.file_group(path),
+            }
             for path, sizes in sorted(report.items())
         ]
     }
 
 
 def post_size(
-    n: Nightly, sha: str, built: Path, report: dict[str, dict[str, int]]
+    n: Nightly, sha: str, built: Path, report: Mapping[str, Mapping[str, Any]]
 ) -> None:
     path = built / SIZE_REPORT_FOR_HUB
     path.write_text(json.dumps(hub_size_report(report), indent=2) + "\n")
@@ -349,6 +349,10 @@ def publish(
     interface, save_format = n.facts(str(library))
     files = version_files(built)
     listed = entries(built, files)
+    present_groups = {e.group for e in listed}
+    for group in release_build.OPTIONAL_GROUPS:
+        if group not in present_groups:
+            n.step(f"optional group {group} not in tree; left out")
     now = n.clock()
     m = manifest.build(
         serial=serial,
@@ -389,8 +393,13 @@ def publish(
         raise Stop(f"no installer packer for {platform}")
     if dry_run:
         n.out("files:")
+        by_group: dict[str, list[FileEntry]] = {}
         for e in listed:
-            n.out(f"  {e.sha256}  {e.size:>12}  {e.path}")
+            by_group.setdefault(e.group, []).append(e)
+        for group in sorted(by_group, key=lambda g: (g != "base", g)):
+            n.out(f"  [{group}]")
+            for e in by_group[group]:
+                n.out(f"  {e.sha256}  {e.size:>12}  {e.path}")
         n.out("manifest:")
         n.out(body.decode().rstrip())
         n.step("dry run: nothing uploaded")

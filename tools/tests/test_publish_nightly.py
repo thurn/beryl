@@ -10,6 +10,8 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
+from typing import Any
+
 import pytest
 
 from beryl_tools import secrets
@@ -57,10 +59,11 @@ class FakeRunner:
 
 
 class FakeBuild:
-    def __init__(self) -> None:
+    def __init__(self, optional: dict[str, bytes] | None = None) -> None:
         self.calls: list[str] = []
+        self.optional: dict[str, bytes] = optional or {}
 
-    def __call__(self, commit: str, tree: Path, out: Path) -> dict[str, dict[str, int]]:
+    def __call__(self, commit: str, tree: Path, out: Path) -> dict[str, dict[str, Any]]:
         self.calls.append(commit)
         files = {
             "libberyl_game.dylib": b"library " + commit.encode(),
@@ -69,11 +72,23 @@ class FakeBuild:
             "data/audio/b.m4a": b"audio b",
             "beryl_desktop": b"host",
             "libberyl_game.dylib.dSYM/Contents/dwarf": b"dwarf",
+            **self.optional,
         }
         for name, data in files.items():
             (out / name).parent.mkdir(parents=True, exist_ok=True)
             (out / name).write_bytes(data)
-        return {name: {"raw": len(d), "gzip": len(d)} for name, d in files.items()}
+        return {
+            name: {
+                "raw": len(d),
+                "gzip": len(d),
+                "group": (
+                    "cards-ja"
+                    if name == "data/cards-ja.bin"
+                    else ("font-ja" if name.startswith("data/fonts/ja/") else "base")
+                ),
+            }
+            for name, d in files.items()
+        }
 
 
 def fake_pack(commit: str, built: Path, body: bytes, signature: bytes) -> Path:
@@ -230,3 +245,56 @@ def test_dry_run_uploads_nothing_and_prints_verdict_files_and_manifest(
     printed = text.split("manifest:\n", 1)[1]
     assert json.loads(printed[: printed.rindex("}") + 1])["sha"] == SHA
     assert build.calls == [SHA]
+
+
+def test_optional_groups_in_manifest_upload_size_report_and_dry_run(
+    tmp_path: Path,
+) -> None:
+    runner = FakeRunner()
+    n, _, out = make(tmp_path, runner)
+    n.build = FakeBuild(
+        {
+            "data/cards-ja.bin": b"ja-table",
+            "data/fonts/ja/NotoSansJP-VF.ttf": b"ja-font",
+        }
+    )
+    store = RecordingStore()
+    assert run(n, store) == 0
+
+    channel = manifest.channel_key("canary", MAC)
+    m = manifest.parse(store.get(channel)[0])  # type: ignore[index]
+    by_path = {f.path: f for f in m.files}
+    assert by_path["libberyl_game.dylib"].group == "base"
+    assert by_path["data/card-store.tsv"].group == "base"
+    assert by_path["data/cards-ja.bin"].group == "cards-ja"
+    assert by_path["data/cards-ja.bin"].size == len(b"ja-table")
+    assert (
+        by_path["data/cards-ja.bin"].sha256 == hashlib.sha256(b"ja-table").hexdigest()
+    )
+    assert by_path["data/fonts/ja/NotoSansJP-VF.ttf"].group == "font-ja"
+    assert by_path["data/fonts/ja/NotoSansJP-VF.ttf"].size == len(b"ja-font")
+    assert store.exists(f"files/{by_path['data/cards-ja.bin'].sha256}")
+    assert store.exists(f"files/{by_path['data/fonts/ja/NotoSansJP-VF.ttf'].sha256}")
+
+    hub_report = json.loads(
+        (n.root / "out" / SHA[:12] / nightly.SIZE_REPORT_FOR_HUB).read_text()
+    )
+    hub_groups = {item["path"]: item["group"] for item in hub_report["files"]}
+    assert hub_groups["data/card-store.tsv"] == "base"
+    assert hub_groups["data/cards-ja.bin"] == "cards-ja"
+    assert hub_groups["data/fonts/ja/NotoSansJP-VF.ttf"] == "font-ja"
+
+    log = next((tmp_path / "cache" / "publish" / "log").iterdir()).read_text()
+    assert "optional group cards-fr not in tree; left out" in log
+    assert "optional group cards-ja not in tree" not in log
+    assert "optional group font-ja not in tree" not in log
+
+    out.clear()
+    args = argparse.Namespace(dry_run=True, commit=SHA)
+    assert nightly.command(args, n) == 0
+    text = "\n".join(out)
+    assert "  [base]\n" in text
+    assert "  [cards-ja]\n" in text
+    assert "  [font-ja]\n" in text
+    assert "data/cards-ja.bin" in text
+    assert "data/fonts/ja/NotoSansJP-VF.ttf" in text
