@@ -56,12 +56,12 @@ impl Client {
 
     /// Finds what the pointer position is over in the frame just drawn (`Show::point`). While
     /// the bug report is open the table keeps the position it had when the report opened.
-    pub(in crate::client) fn point_hover(&mut self, table_now: u64) {
+    pub(in crate::client) fn point_hover(&mut self, table_now: u64) -> bool {
         if !self.bug_open() {
             let focus = self.focus_point();
             self.show.pointer_mut().follow(focus);
         }
-        self.show.point(&mut self.frame, table_now);
+        self.show.point(&mut self.frame, table_now)
     }
 
     /// Brings what follows the pointer position, but is not found again each frame, up to date

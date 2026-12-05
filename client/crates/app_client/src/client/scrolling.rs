@@ -73,6 +73,9 @@ impl Client {
         if let Some((target, offset)) = update {
             self.apply_scroll(target, offset);
         }
+        if pointer.phase == PointerPhase::Up && self.frame.reduced_motion() {
+            self.prepare_scroll(self.now);
+        }
         true
     }
 
@@ -171,11 +174,12 @@ impl Client {
     pub(crate) fn prepare_scroll(&mut self, now: u64) {
         let rows = self.rows_scroll();
         let view = |target| viewport(target, &self.layer, self.show.table(), rows);
-        if let Some((target, offset)) =
-            self.routes
-                .scrolling
-                .advance(now, view, &self.show.table().data().pointer)
-        {
+        if let Some((target, offset)) = self.routes.scrolling.advance(
+            now,
+            view,
+            &self.show.table().data().pointer,
+            self.frame.reduced_motion(),
+        ) {
             self.apply_scroll(target, offset);
         }
     }

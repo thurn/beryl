@@ -31,6 +31,7 @@ impl Table {
             screen_projection,
             row_fits: RowFits::new(&layout, &camera),
             camera,
+            reduce_motion: false,
             scroll: Scroll::default(),
             slide: scroll::Slide::default(),
             objects: Objects::default(),

@@ -122,6 +122,7 @@ pub struct Table {
     /// The reference stage projection, shared by the table and screen elements.
     screen_projection: ScreenProjection,
     camera: Camera,
+    pub(super) reduce_motion: bool,
     row_fits: RowFits,
     scroll: Scroll,
     /// The cards of the row scrolled last, sliding to their new places.

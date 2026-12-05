@@ -51,6 +51,8 @@ pub(crate) struct TrayMotion {
     over: Option<(u64, u64)>,
     /// A move that has not begun yet (`over` is `None`).
     waiting: Option<Wait>,
+    /// The tray follows the script when a prompt answer schedules its return.
+    scripted: bool,
     /// The cards a let-go puts back, by slot, which `Show::place_let_go` looks for in the steps
     /// of the script that answers the closed prompt.
     letting: Vec<usize>,
@@ -86,6 +88,7 @@ impl TrayMotion {
             movement: 0,
             over: None,
             waiting: None,
+            scripted: false,
             letting: Vec::with_capacity(OBJECTS),
             curve: Curve::EASE_OUT,
             leaving: false,
@@ -326,8 +329,9 @@ impl Table {
         self.tray.poses = poses;
         self.tray.library = library;
         self.tray.set_arrangement(arrangement);
-        self.tray.over = Some(over);
+        self.tray.over = (!self.reduce_motion).then_some(over);
         self.tray.waiting = None;
+        self.tray.scripted = false;
         self.tray.curve = curve;
         self.tray.leaving = false;
         self.tray.reordering = reordering;
@@ -383,7 +387,9 @@ impl Table {
         self.tray.library.clear();
         self.tray.arrangement = TrayArrangement::default();
         self.tray.over = None;
-        self.tray.waiting = Some(Wait { length, script });
+        self.tray.scripted = script.is_some();
+        self.tray.waiting =
+            (!self.reduce_motion || self.tray.scripted).then_some(Wait { length, script });
         self.tray.curve = curve;
         self.tray.leaving = true;
         self.tray.reordering = false;
@@ -404,6 +410,14 @@ impl Table {
         };
         self.tray.over = Some((at, at + length));
         length
+    }
+
+    pub(super) fn finish_tray_motion(&mut self) {
+        // When a prompt's answer determines the timing, the cards still wait for that beat.
+        if !self.tray.scripted {
+            self.tray.waiting = None;
+            self.tray.over = None;
+        }
     }
 
     /// Takes `now`, the time of the frame being drawn, and begins a move of the tray's cards

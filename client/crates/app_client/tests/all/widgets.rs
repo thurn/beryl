@@ -447,6 +447,17 @@ fn a_tooltip_shows_after_the_pointer_rests_500_ms_and_not_before() {
     // It goes when the pointer leaves the button.
     client.handle(pointer(PointerPhase::Move, Vec2::new(10.0, 10.0)));
     assert_eq!(shown(client.frame(midway + 1)), None);
+
+    client.handle(Input::Device(DeviceInput::ReduceMotion(true)));
+    client.handle(pointer(PointerPhase::Move, on_undo));
+    let rested = midway + OPEN;
+    assert_eq!(shown(client.frame(rested)), None);
+    let due = rested + 500_000_000;
+    assert_eq!(client.wake(), Wake::At(due));
+    assert_eq!(shown(client.frame(due - 1)), None);
+    let frame = client.frame(due);
+    let tip = shown(frame).expect("the tooltip keeps its delay with reduced motion");
+    assert_eq!(frame.resolved[tip].opacity.to_bits(), 1.0_f32.to_bits());
 }
 
 #[test]

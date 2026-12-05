@@ -53,3 +53,112 @@ fn a_change_of_the_system_preference_reaches_the_next_frame() {
     client.handle(Input::Device(DeviceInput::ReduceMotion(false)));
     assert!(!client.frame(3).reduced_motion());
 }
+
+const MS: u64 = 1_000_000;
+
+fn game_with_motion(reduced: bool) -> app_client::Client {
+    let mut client = client();
+    client.set_looking(true);
+    client.handle(Input::Device(DeviceInput::ReduceMotion(reduced)));
+    client.handle(super::flat_layer::deciding(super::flat_layer::prompt(
+        "Pay {1}{U}",
+    )));
+    client.frame(0);
+    client.frame(500 * MS);
+    client
+}
+
+#[test]
+fn the_settings_sheet_reaches_its_open_and_closed_state_at_once_with_reduced_motion() {
+    use super::flat_layer::find;
+    use kit_frame::frame::{Frame, Role};
+
+    fn panel(frame: &Frame) -> &kit_frame::frame::Resolved {
+        &frame.resolved[find(frame, Role::Region, "settings panel")]
+    }
+
+    for reduced in [false, true] {
+        let mut client = game_with_motion(reduced);
+        client.dispatch(&Action::new(SettingsMessage::Open));
+        let opened = *panel(client.frame(501 * MS));
+        let settled = *panel(client.frame(1_001 * MS));
+        assert_eq!(settled.opacity.to_bits(), 1.0_f32.to_bits());
+        assert_eq!(
+            opened.opacity.to_bits() == settled.opacity.to_bits(),
+            reduced
+        );
+        assert_eq!(opened.corners, settled.corners);
+
+        client.dispatch(&Action::new(SettingsMessage::Close));
+        let closed = client.frame(1_002 * MS);
+        assert!(
+            !closed
+                .resolved
+                .iter()
+                .any(|node| { closed.name(node.name) == "close" && node.interactive })
+        );
+        let frame = client.frame(1_502 * MS);
+        assert!(
+            !frame
+                .resolved
+                .iter()
+                .any(|node| frame.name(node.name) == "settings panel")
+        );
+    }
+}
+
+#[test]
+fn a_hovered_phase_control_reaches_its_final_opacity_at_once_with_reduced_motion() {
+    use super::flat_layer::{centre, find, pointer};
+    use kit_frame::frame::{Frame, Role, StateBits};
+    use kit_ui::input::PointerPhase;
+
+    const NAME: &str = "Your damage";
+    let opacity = |frame: &Frame| frame.resolved[find(frame, Role::Icon, NAME)].opacity;
+
+    for reduced in [false, true] {
+        let mut client = game_with_motion(reduced);
+        let frame = client.last_frame();
+        let rest = opacity(frame);
+        let at = centre(frame, find(frame, Role::Toggle, NAME));
+        client.handle(pointer(PointerPhase::Move, at));
+
+        let next = client.frame(501 * MS);
+        let toggle = find(next, Role::Toggle, NAME);
+        assert!(next.resolved[toggle].state.has(StateBits::HOVERED));
+        assert_eq!(
+            opacity(next).to_bits(),
+            if reduced { 1.0 } else { rest }.to_bits()
+        );
+        assert_eq!(opacity(client.frame(751 * MS)).to_bits(), 1.0_f32.to_bits());
+
+        client.handle(pointer(PointerPhase::Leave, at));
+        assert_eq!(
+            opacity(client.frame(752 * MS)).to_bits(),
+            if reduced { rest } else { 1.0 }.to_bits()
+        );
+        assert_eq!(opacity(client.frame(1_002 * MS)).to_bits(), rest.to_bits());
+    }
+}
+
+#[test]
+fn refitting_the_table_camera_uses_the_new_projection_on_the_next_frame() {
+    use kit_ui::input::{Insets, Size};
+
+    for reduced in [false, true] {
+        let mut client = game_with_motion(reduced);
+        let before = client.last_frame().view_projection;
+        client.handle(Input::Device(DeviceInput::Surface {
+            size: Size {
+                width: 393.0,
+                height: 759.0,
+            },
+            scale: 1.0,
+            safe_area: Insets::default(),
+        }));
+        let destination = client.table().camera().view_projection;
+        assert_ne!(destination, before);
+        assert_eq!(client.frame(501 * MS).view_projection, destination);
+        assert_eq!(client.frame(1_001 * MS).view_projection, destination);
+    }
+}

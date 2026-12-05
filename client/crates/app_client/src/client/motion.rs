@@ -35,11 +35,15 @@ impl Client {
         }
     }
 
-    /// Supplies the same reduced-motion preference to frame builders and script playback.
+    /// Shares the effective preference with frame rendering, script playback and interface motion.
     fn set_reduced_motion(&mut self, enabled: bool) {
         self.features.motion.reduced = enabled;
         self.frame.set_reduced_motion(enabled);
+        self.layer.set_reduced_motion(enabled);
         self.show.set_reduced_motion(enabled);
+        if enabled {
+            self.prepare_scroll(self.now);
+        }
         self.wake = Wake::Now;
     }
 }

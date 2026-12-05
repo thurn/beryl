@@ -61,6 +61,7 @@ pub struct Pointer {
     fall: Option<Fall>,
     /// The card shaking because the manual table refused an action sent from it (`refuse`).
     shake: Option<(usize, Shake)>,
+    reduce_motion: bool,
 }
 
 /// One card easing from `from` to `to` (0 at rest, 1 raised) since the time `since`.
@@ -141,6 +142,7 @@ impl Pointer {
         heft: Heft::FLAT,
         fall: None,
         shake: None,
+        reduce_motion: false,
     };
 
     /// Records the pointer for hover and inspector motion.
@@ -247,10 +249,29 @@ impl Pointer {
         }
     }
 
+    /// Completes hover lifts and removes refusal motion when the preference changes.
+    pub(crate) fn set_reduced_motion(&mut self, enabled: bool) {
+        self.reduce_motion = enabled;
+        if enabled {
+            self.shake = None;
+            self.heft = Heft::FLAT;
+            self.lifts.retain_mut(|lift| {
+                lift.from = lift.to;
+                lift.to > 0.0
+            });
+        }
+    }
+
     /// Advances the held card's lean to the frame at `now`, starts a shake asked for since the
     /// last frame and forgets one that is over. The client calls this before it builds each
     /// frame.
     pub fn advance(&mut self, now: u64, tuning: &PointerTuning) {
+        if self.reduce_motion {
+            if self.fall.is_some_and(|fall| !fall.awaiting_play) {
+                self.fall = None;
+            }
+            return;
+        }
         if let Some(fall) = &mut self.fall
             && !fall.awaiting_play
         {
@@ -354,10 +375,14 @@ impl Pointer {
     /// Starts the card in `slot` easing toward `to` at `now`, from where it is then. A card
     /// already out of its place keeps the way it rises; `rise` is for one that is not.
     fn ease(&mut self, slot: usize, to: f32, rise: Rise, now: u64, tuning: &PointerTuning) {
+        if self.reduce_motion && to == 0.0 {
+            self.lifts.retain(|lift| lift.slot != slot);
+            return;
+        }
         let from = self.lift(slot, now, tuning);
         let mut lift = Lift {
             slot,
-            from,
+            from: if self.reduce_motion { to } else { from },
             to,
             since: now,
             rise,
@@ -491,7 +516,8 @@ fn raised(rest: &Pose, camera: &Camera, (scale, mm): (f32, f32), tuning: &Pointe
 /// the flat layer under the pointer is marked `HOVERED` instead. A card a script is moving or one
 /// behind a modal shade (`!hoverable(slot)`) is not hovered, and nothing is hovered while a card
 /// is held. `in_tray` says whether the card in a slot is one a prompt holds up in its tray, which
-/// rises less.
+/// rises less. Returns whether a changed hover needs another frame to draw its settled pose
+/// when there is no running lift to wake the renderer.
 pub(crate) fn update(
     pointer: &mut Pointer,
     frame: &mut Frame,
@@ -502,7 +528,8 @@ pub(crate) fn update(
     ),
     (now, camera): (u64, &Camera),
     tuning: &PointerTuning,
-) {
+) -> bool {
+    let previous = pointer.hovered;
     pointer
         .lifts
         .retain(|lift| lift.to > 0.0 || !lift.done(now, tuning));
@@ -513,6 +540,7 @@ pub(crate) fn update(
         (now, camera),
         tuning,
     );
+    pointer.reduce_motion && pointer.hovered != previous
 }
 
 /// Hands the card the pointer holds or let go over to `compiled`, a script that starts at

@@ -413,7 +413,11 @@ impl Client {
         let opening = &mut self.features.opening;
         if let (Some(element), Some((motion, since))) = (opening.coin_element, opening.motion) {
             let diameter = opening::coin::diameter(self.show.table().profile());
-            let (offset, scale, moving) = motion.pose(now.saturating_sub(since), diameter);
+            let (offset, scale, moving) = if self.frame.reduced_motion() {
+                (Vec2::ZERO, Vec2::ONE, false)
+            } else {
+                motion.pose(now.saturating_sub(since), diameter)
+            };
             self.layer.pose_element(Some(element), offset, scale);
             opening.coin_moving = moving && !report_open;
         } else {

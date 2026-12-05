@@ -144,10 +144,16 @@ impl Page {
     }
 
     fn tick(&mut self, time: u64) {
-        if let Some((id, offset)) =
-            self.gesture
-                .advance(time * MS, |id| self.layer.scroll_viewport(id), &self.tuning)
-        {
+        self.sample_momentum(time, false);
+    }
+
+    fn sample_momentum(&mut self, time: u64, reduced_motion: bool) {
+        if let Some((id, offset)) = self.gesture.advance(
+            time * MS,
+            |id| self.layer.scroll_viewport(id),
+            &self.tuning,
+            reduced_motion,
+        ) {
             self.layer.set_scroll_offset(id, offset);
         }
     }
@@ -238,6 +244,26 @@ fn touch_momentum_uses_the_frame_clock_and_decelerates_to_rest() {
     assert!(!page.gesture.moving(500 * MS, &page.tuning));
     page.tick(390);
     assert_eq!(page.offset(), rest);
+}
+
+#[test]
+fn reduced_motion_finishes_touch_momentum_at_the_same_offset() {
+    let fling = || {
+        let mut page = Page::new(Overflow::ScrollY);
+        let touch = PointerKind::Touch;
+        page.drag(touch, PointerPhase::Down, 90.0, 0);
+        assert!(page.drag(touch, PointerPhase::Move, 60.0, 30));
+        assert!(page.drag(touch, PointerPhase::Up, 60.0, 30));
+        page
+    };
+    let mut eased = fling();
+    let mut instant = fling();
+    assert_eq!(instant.offset(), eased.offset());
+    eased.tick(330);
+    assert_ne!(instant.offset(), eased.offset());
+    instant.sample_momentum(31, true);
+    assert_eq!(instant.offset(), eased.offset());
+    assert!(!instant.gesture.moving(31 * MS, &instant.tuning));
 }
 
 #[test]

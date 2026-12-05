@@ -192,7 +192,11 @@ impl Node {
         }
     }
 
-    pub(super) fn set_hovering(&mut self, hovering: bool) {
+    pub(super) fn set_hovering(&mut self, hovering: bool, reduced_motion: bool) {
+        if reduced_motion {
+            self.hovering = hovering;
+            return;
+        }
         let style = &self.element.style;
         let old_opacity = Vec4::splat(self.opacity_target(style));
         let old_scale = Vec4::splat(self.scale_target(style));
@@ -393,6 +397,18 @@ fn timing(style: &Style, property: Property, anchored: bool) -> Option<Timing> {
 }
 
 impl Layer {
+    /// Cuts active style tracks to their destinations and makes subsequent changes instant.
+    pub fn set_reduced_motion(&mut self, enabled: bool) {
+        self.reduce_motion = enabled;
+        if enabled {
+            if let Some(screen) = &mut self.screen {
+                finish_node(screen);
+            }
+            self.departing.clear();
+            self.shaken = None;
+        }
+    }
+
     /// Changes before or during the first frame show at their final values.
     pub(super) fn started(&self) -> bool {
         self.ticks.is_some_and(|(first, latest)| latest != first)
@@ -408,12 +424,25 @@ impl Layer {
     pub fn tick(&mut self, now: u64) -> Ticked {
         self.ticks = Some((self.ticks.map_or(now, |(first, _)| first), now));
         self.tick_tip(now);
+        if self.reduce_motion {
+            return Ticked::default();
+        }
         let mut ticked = Ticked::default();
         if let Some(node) = &mut self.screen {
             advance_node(node, now, &mut ticked);
         }
         advance_departures(&mut self.departing, now, &mut ticked);
         ticked
+    }
+}
+
+fn finish_node(node: &mut Node) {
+    node.tracks.opacity = None;
+    node.tracks.placement = None;
+    node.tracks.other.clear();
+    node.departing.clear();
+    for child in &mut node.children {
+        finish_node(child);
     }
 }
 

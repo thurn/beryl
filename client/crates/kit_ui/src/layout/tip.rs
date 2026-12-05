@@ -112,6 +112,9 @@ impl Layer {
 
     /// Starts the tooltip's enter transition when its wait ends.
     fn show_tip(&mut self, id: ElementId) {
+        if self.reduce_motion {
+            return;
+        }
         let Some(node) = self.screen.as_mut().and_then(|node| node.find_mut(id)) else {
             return;
         };

@@ -367,6 +367,7 @@ impl Client {
         self.features.update_table(table::ShakeButton {
             layer: &mut self.layer,
             now,
+            reduced_motion: self.frame.reduced_motion(),
         })
     }
 
@@ -384,7 +385,7 @@ impl Client {
             return;
         };
         let refusal_ms = self.data().pointer.refusal_ms;
-        match from.filter(|_| refused && !self.table_frozen()) {
+        match from.filter(|_| refused && !self.table_frozen() && !self.frame.reduced_motion()) {
             Some(ActionSource::Card(slot)) => self
                 .show
                 .pointer_mut()

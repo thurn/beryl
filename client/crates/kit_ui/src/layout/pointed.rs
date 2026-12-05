@@ -122,9 +122,9 @@ impl Layer {
         if self.hovered != hovered {
             for (target, over) in [(self.hovered, false), (hovered, true)] {
                 if let Some(node) = target.and_then(|id| self.screen.as_mut()?.find_mut(id)) {
-                    node.set_hovering(over);
+                    node.set_hovering(over, self.reduce_motion);
                     for child in &mut node.children {
-                        child.set_hovering(over);
+                        child.set_hovering(over, self.reduce_motion);
                     }
                 }
             }

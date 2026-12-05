@@ -238,6 +238,7 @@ impl StateUpdate<TableScreen> for RefusalSound {
 pub struct ShakeButton<'a> {
     pub layer: &'a mut Layer,
     pub now: u64,
+    pub reduced_motion: bool,
 }
 
 impl StateUpdate<TableScreen> for ShakeButton<'_> {
@@ -247,7 +248,7 @@ impl StateUpdate<TableScreen> for ShakeButton<'_> {
         let Some((button, shake)) = &mut state.shaking else {
             return (false, false);
         };
-        if !shake.advance(self.now) {
+        if self.reduced_motion || !shake.advance(self.now) {
             state.shaking = None;
             self.layer.shake(None);
             return (false, false);

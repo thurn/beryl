@@ -156,6 +156,7 @@ pub struct Layer {
     /// Whether the tree being matched and laid out is the screen's, whose changes transition
     /// (`motion`); floats' do not.
     animating: bool,
+    reduce_motion: bool,
     /// The times of the first and the latest frames that ticked the layer (`Layer::tick`), in
     /// nanoseconds since the client started. A change found while the clock still reads the
     /// first frame's time does not transition (`Layer::started`).
@@ -222,6 +223,7 @@ impl Layer {
             editing: None,
             text_fields: edit::TextFields::default(),
             animating: false,
+            reduce_motion: false,
             ticks: None,
             submenu: None,
             pointed: None,
@@ -285,7 +287,7 @@ impl Layer {
     /// When two elements present the same table object or a host depends on table placement.
     pub fn show(&mut self, screen: Option<Element>) {
         self.screen_shows = screen.as_ref().map_or(0, objects::validate_screen_shows);
-        self.animating = self.started();
+        self.animating = !self.reduce_motion && self.started();
         let old = self.screen.take();
         self.screen = match (old, screen) {
             (old, Some(element)) => Some(self.reconcile(old, element)),

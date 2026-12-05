@@ -40,6 +40,16 @@ impl Slide {
 }
 
 impl Table {
+    /// Finishes interface motion while keeping its placement and any script handoff.
+    pub fn set_reduced_motion(&mut self, enabled: bool) {
+        self.reduce_motion = enabled;
+        if enabled {
+            self.slide.place = None;
+            self.finish_shown_motion();
+            self.finish_tray_motion();
+        }
+    }
+
     /// Which groups of each scrollable line of cards are in view at rest.
     #[must_use]
     pub fn rows(&self) -> &Rows {
@@ -89,6 +99,9 @@ impl Table {
             }
             Scroller::Hand => self.scroll.hand = first,
             Scroller::Stack => self.scroll.stack = window.last() - first,
+        }
+        if self.reduce_motion {
+            return true;
         }
         // A card part of the way through a slide begins the next one from where it is drawn.
         let now = self.slide.now;

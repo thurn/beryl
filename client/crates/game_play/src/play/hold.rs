@@ -59,9 +59,9 @@ impl Show {
     }
 
     /// Updates hover against the drawn frame, including cards that move under a still mouse.
-    pub fn point(&mut self, frame: &mut Frame, now: u64) {
+    pub fn point(&mut self, frame: &mut Frame, now: u64) -> bool {
         let mut pointer = std::mem::replace(&mut self.pointer, Pointer::EMPTY);
-        pointer::update(
+        let pose_changed = pointer::update(
             &mut pointer,
             frame,
             // An opening card rests in its screen box while the table's hand is below
@@ -75,6 +75,7 @@ impl Show {
             &self.table.data().pointer,
         );
         self.pointer = pointer;
+        pose_changed
     }
 
     /// Releases the card's drawn pose before the owning feature sends a command.

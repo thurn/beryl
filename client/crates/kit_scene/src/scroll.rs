@@ -194,21 +194,27 @@ impl<T: Copy + Eq> ScrollGesture<T> {
         ScrollInput::Claimed((offset != view.offset).then_some((target, offset)))
     }
 
-    /// Samples the track at `now` and stops as soon as it reaches the bounds or comes to rest.
+    /// Samples momentum until it reaches the bounds or comes to rest.
+    /// With reduced motion, uses the same destination on the first sample.
     pub fn advance(
         &mut self,
         now: u64,
         view: impl FnOnce(T) -> Option<Viewport>,
         tuning: &PointerTuning,
+        reduced_motion: bool,
     ) -> Option<(T, Vec2)> {
         let motion = self.momentum?;
         let Some(view) = view(motion.target) else {
             self.momentum = None;
             return None;
         };
-        let progress = (now.saturating_sub(motion.since) as f32
-            / tuning.scroll.coast_ms.saturating_mul(NS_PER_MS) as f32)
-            .min(1.0);
+        let progress = if reduced_motion {
+            1.0
+        } else {
+            (now.saturating_sub(motion.since) as f32
+                / tuning.scroll.coast_ms.saturating_mul(NS_PER_MS) as f32)
+                .min(1.0)
+        };
         let offset = view.offset_for_travel(
             motion.origin,
             motion.travel + motion.distance * progress * (2.0 - progress),

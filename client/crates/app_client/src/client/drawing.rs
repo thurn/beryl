@@ -126,12 +126,13 @@ impl Client {
     /// Updates hover over the drawn frame and schedules its successor.
     fn finish_frame(&mut self, table_now: u64, transitioning: bool) {
         self.features.prompts.placed_let_go(&mut self.show);
-        self.point_hover(table_now);
+        let hover_pose_changed = self.point_hover(table_now);
         // The inspector and a pile's count follow what was just found under the pointer in the
         // next frame, and a prompt whose view has just played out draws its marks in it.
         let own_due = self.features.prompts.due() && self.show.settled();
         let inspecting = self.features.inspector().needs_frame(self.hovered_slot());
         self.wake = if transitioning
+            || hover_pose_changed
             || self.seen_cards_need_layout(table_now)
             || own_due
             || inspecting

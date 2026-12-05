@@ -103,6 +103,10 @@ pub struct Relaid {
 }
 
 impl Table {
+    pub(super) fn finish_shown_motion(&mut self) {
+        self.shown.moves.clear();
+    }
+
     /// Applies the scene tree's Show placements to the cards' presentation poses. A card
     /// moves into its new box from where it is drawn now. When its box goes away it moves back
     /// to its resting pose. Both moves start at the next frame and take their timing from
@@ -189,6 +193,9 @@ impl Table {
     /// the next frame.
     fn start_move(&mut self, slot: usize, from: Pose, (length, curve): (u64, Curve)) {
         self.shown.moves.retain(|&(card, _)| card != slot);
+        if self.reduce_motion {
+            return;
+        }
         let moving = Move {
             from,
             length,
