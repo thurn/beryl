@@ -2340,11 +2340,24 @@
     {
       "kind": "settled",
       "name": "Wording",
-      "rule": "Arena's exactly, case and punctuation too: \"All Attack\", \"Choose attackers.\" Every prompt's title and buttons are one table in the session (`engine/crates/beryl_session/src/prompt/wording.rs`), each entry beside the recording moments that show it. A browser's title is the line that asks: its sentence of rules text, or its heading where the line under it only says how to drag. A pick is confirmed by \"Submit\" and the number picked, an arrangement by \"Done\", a \"may\" by \"Take Action\" or \"Decline\". One mode uses \"Choose One\" over \"Choose options.\" (gIhJjyoJ0_M 25:26.5). Repeated picks use \"Choose 3\" over \"You may choose the same option more than once, 3 options remaining\", with \"Done\" and \"Cancel\". Numbered targets say \"Target a creature. (1 of 2)\" (iRr-GeSF0lI 1:04:36.83–1:04:38). On the receiving side of the edict, \"Sacrifice a nontoken creature.\" appears with a disabled \"Submit 0\" (IT6nwh6HtYk 14:59.5). An annihilator trigger asks the defender \"Sacrifice 6 permanents.\" with the digit, not the word, and with no Decline: every permanent is outlined, the button reads \"Submit\" and the number picked so far, and the permanents picked leave together (FGsR_FGChOU 39:32–39:37).",
+      "rule": "Arena's exactly, case and punctuation too: \"All Attack\", \"Choose attackers.\" Every prompt's title and buttons are one table in the session (`engine/crates/beryl_session/src/prompt/wording.rs`), each entry beside the recording moments that show it. A browser's title is the line that asks: its sentence of rules text, or its heading where the line under it only says how to drag. A pick is confirmed by \"Submit\" and the number picked, an arrangement by \"Done\", a \"may\" by \"Take Action\" or \"Decline\". One mode uses \"Choose One\" over \"Choose options.\" (gIhJjyoJ0_M 25:26.5). Repeated picks use \"Choose 3\" over \"You may choose the same option more than once, 3 options remaining\", with \"Done\" and \"Cancel\". Numbered targets say \"Target a creature. (1 of 2)\" (iRr-GeSF0lI 1:04:36.83–1:04:38). On the receiving side of the edict, \"Sacrifice a nontoken creature.\" appears with a disabled \"Submit 0\" (IT6nwh6HtYk 14:59.5). An annihilator trigger asks the defender \"Sacrifice 6 permanents.\" with the digit, not the word, and with no Decline: every permanent is outlined, the button reads \"Submit\" and the number picked so far, and the permanents picked leave together (FGsR_FGChOU 39:32–39:37). Settings wording follows Arena where Arena's recordings show it: the Options menu names the Gameplay, Graphics and Audio tabs (HZqIS7wFshc 19:14), and the Gameplay screen names Auto Tap (default on), Auto Order Triggered Abilities (default on), Auto Choose Replacement Effects (default on) and Full Control (Ctrl in the shortcuts table; HZqIS7wFshc 19:17).",
       "reports": [
         "by-u4g",
         "by-a09o"
-      ]
+      ],
+      "arena": {
+        "does": "Arena's Options menu lists Gameplay, Graphics and Audio; its Gameplay screen checks Auto Tap, Auto Order Triggered Abilities and Auto Choose Replacement Effects by default, and lists Full Control on Ctrl in the shortcuts table.",
+        "evidence": [
+          {
+            "recording": "HZqIS7wFshc",
+            "time": "19:14"
+          },
+          {
+            "recording": "HZqIS7wFshc",
+            "time": "19:17"
+          }
+        ]
+      }
     },
     {
       "kind": "no-equivalent",
@@ -3033,6 +3046,11 @@
       "kind": "not-seen",
       "name": "Settings input bindings",
       "rule": "The Input tab groups actions by where they apply and shows each action's current keyboard and controller bindings in a scrolling list. Each binding has its own button, and Reset is at the end."
+    },
+    {
+      "kind": "not-seen",
+      "name": "Settings sheet",
+      "rule": "The tab row (Gameplay, Graphics, Audio, Input), the (i) explanation line under a setting and the Input tab are Beryl's own. Arena's Graphics, Audio and Account screens are never opened in the recordings, so the remaining settings and their defaults are composed from Beryl's controls: Language, Send crash reports and Send gameplay logs on Gameplay; Quality Level (Automatic, Baseline, Enhanced), FPS Limit (Display, 60, 30), Full Screen (Full screen, Windowed), Resolution, Font Scale, Reduce Motion, Colourblind indicators and FPS monitor on Graphics; Master, Music, Effects, Mute and Mute in background on Audio."
     },
     {
       "kind": "not-seen",

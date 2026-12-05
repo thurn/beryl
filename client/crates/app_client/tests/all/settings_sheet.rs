@@ -81,9 +81,9 @@ const WIDE_TABS: [(&str, &[&str]); 3] = [
         "Gameplay",
         &[
             "Auto Tap",
-            "Auto-order triggers",
-            "Auto-choose replacements",
-            "Full control",
+            "Auto Order Triggered Abilities",
+            "Auto Choose Replacement Effects",
+            "Full Control",
             "Language",
             "Send crash reports",
             "Send gameplay logs",

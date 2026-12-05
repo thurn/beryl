@@ -49,13 +49,13 @@ screen-no = No
 # Composed.
 screen-back = Back
 
-# Composed.
+# HZqIS7wFshc 19:14 (Options menu) and 19:17 (Gameplay screen).
 screen-tab-gameplay = Gameplay
 
-# Composed.
+# HZqIS7wFshc 19:14 (Options menu).
 screen-tab-graphics = Graphics
 
-# Composed.
+# HZqIS7wFshc 19:14 (Options menu).
 screen-tab-audio = Audio
 
 # Composed.
@@ -142,17 +142,17 @@ screen-enhanced-unavailable = Enhanced unavailable
 # Composed.
 screen-resolution = Resolution
 
-# Composed.
+# HZqIS7wFshc 19:17 (Gameplay screen).
 screen-auto-tap = Auto Tap
 
-# Composed.
-screen-auto-order-triggers = Auto-order triggers
+# HZqIS7wFshc 19:17 (Gameplay screen).
+screen-auto-order-triggers = Auto Order Triggered Abilities
 
-# Composed.
-screen-auto-choose-replacements = Auto-choose replacements
+# HZqIS7wFshc 19:17 (Gameplay screen).
+screen-auto-choose-replacements = Auto Choose Replacement Effects
 
-# Composed.
-screen-full-control = Full control
+# HZqIS7wFshc 19:17 (Gameplay screen, shortcuts table).
+screen-full-control = Full Control
 
 # Composed.
 screen-send-crash-reports = Send crash reports

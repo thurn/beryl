@@ -234,7 +234,7 @@ fn a_settings_feature_story_draws_the_sheet_on_its_own() {
     let tree = tree_body(&[&path]);
     std::fs::remove_file(path).unwrap();
     assert!(tree.contains("\"settings panel\""));
-    assert!(tree.contains("\"Full control\""));
+    assert!(tree.contains("\"Full Control\""));
     assert!(!tree.contains("\"Quick Seer\""));
 }
 
@@ -243,7 +243,7 @@ fn an_authored_feature_story_uses_its_state_and_controls() {
     let tree = tree_body(&["story/game_probe/settings-confirmation"]);
     assert!(tree.contains("\"Confirm Concede\""));
     // The sheet opens on the Gameplay tab, whose switches the story's settings set.
-    assert!(tree.contains("toggle \"Full control\""));
+    assert!(tree.contains("toggle \"Full Control\""));
 }
 
 #[test]

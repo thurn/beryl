@@ -919,8 +919,16 @@ restore the old behavior.
   (IT6nwh6HtYk 14:59.5). An annihilator trigger asks the defender "Sacrifice 6
   permanents." with the digit, not the word, and with no Decline: every
   permanent is outlined, the button reads "Submit" and the number picked so far,
-  and the permanents picked leave together (FGsR_FGChOU 39:32–39:37) (by-u4g,
-  by-a09o).
+  and the permanents picked leave together (FGsR_FGChOU 39:32–39:37). Settings
+  wording follows Arena where Arena's recordings show it: the Options menu names
+  the Gameplay, Graphics and Audio tabs (HZqIS7wFshc 19:14), and the Gameplay
+  screen names Auto Tap (default on), Auto Order Triggered Abilities (default
+  on), Auto Choose Replacement Effects (default on) and Full Control (Ctrl in
+  the shortcuts table; HZqIS7wFshc 19:17) (by-u4g, by-a09o). Arena's Options
+  menu lists Gameplay, Graphics and Audio; its Gameplay screen checks Auto Tap,
+  Auto Order Triggered Abilities and Auto Choose Replacement Effects by default,
+  and lists Full Control on Ctrl in the shortcuts table (HZqIS7wFshc 19:14,
+  HZqIS7wFshc 19:17).
 
 ## No Arena equivalent
 
@@ -1460,6 +1468,15 @@ recordings do not show them.
 - **Settings input bindings.** The Input tab groups actions by where they apply
   and shows each action's current keyboard and controller bindings in a
   scrolling list. Each binding has its own button, and Reset is at the end.
+- **Settings sheet.** The tab row (Gameplay, Graphics, Audio, Input), the (i)
+  explanation line under a setting and the Input tab are Beryl's own. Arena's
+  Graphics, Audio and Account screens are never opened in the recordings, so the
+  remaining settings and their defaults are composed from Beryl's controls:
+  Language, Send crash reports and Send gameplay logs on Gameplay; Quality Level
+  (Automatic, Baseline, Enhanced), FPS Limit (Display, 60, 30), Full Screen
+  (Full screen, Windowed), Resolution, Font Scale, Reduce Motion, Colourblind
+  indicators and FPS monitor on Graphics; Master, Music, Effects, Mute and Mute
+  in background on Audio.
 - **Shared piles.** A shared-deck table draws one shared library, one shared
   graveyard and one shared exile pile with the same card look, tilt and scale as
   per-player piles, placed from each profile's `shared_piles` data in one column
