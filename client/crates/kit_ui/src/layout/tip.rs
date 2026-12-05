@@ -4,13 +4,13 @@
 //! hidden until the pointer rests on its target for the delay in `flat.json`. A hover tip
 //! appears immediately and can prefer the space below its target, as `.tip-below` does in
 //! `ui/src/design/components/tips.css`. Each tip is centred on its target with the configured gap and takes no
-//! presses.
+//! presses, and it stands past any control beside its target that it would otherwise cover.
 
 use glam::Vec2;
 
-use super::{Layer, menu::fit};
+use super::{Layer, menu::fit, write::pressable};
 use crate::element::{Anchor, Display, TipSide};
-use crate::input::{Rect, Size};
+use crate::input::Rect;
 use kit_frame::frame::{Anchor as SceneAnchor, AnchorBox, ElementId, FrameBuilder, NodeRef, Role};
 
 /// What a tooltip's name starts with, before the name of the element it explains.
@@ -136,18 +136,96 @@ impl Layer {
         builder: &FrameBuilder<'_>,
     ) -> Option<(SceneAnchor, Rect)> {
         let tip = self.tip.filter(|tip| tip.shown && tip.tooltip == id)?;
-        let (_, target) = builder.anchor_element(&NodeRef::Id(tip.target))?;
-        let target = AnchorBox::around(target.corners).rect();
-        let anchor = beside(
-            tip.target,
-            target,
-            size,
-            self.window.size,
-            self.tuning.menu_edge,
-            self.tuning.tooltip.gap,
-            tip.side.unwrap_or(TipSide::Above),
-        );
+        let target = painted(tip.target, builder)?;
+        let (edge, gap) = (self.tuning.menu_edge, self.tuning.tooltip.gap);
+        let x = target.x + (target.width - size.x) / 2.0;
+        let dx = fit(x, size.x, self.window.size.width, edge) - x;
+        let above = match tip.side.unwrap_or(TipSide::Above) {
+            TipSide::Above => target.y - gap - size.y >= edge,
+            TipSide::Below => {
+                bottom(target) + gap + size.y > self.window.size.height - edge
+                    && target.y - gap - size.y >= edge
+            }
+        };
+        let shown = Rect {
+            x: x + dx,
+            ..target
+        };
+        let clear = self.clear_of_controls(tip.target, shown, size, gap, above, builder);
+        let anchor = if above {
+            SceneAnchor::new(
+                tip.target,
+                Vec2::new(0.5, 0.0),
+                Vec2::new(0.5, 1.0),
+                Vec2::new(dx, clear.y - target.y - gap),
+            )
+        } else {
+            SceneAnchor::new(
+                tip.target,
+                Vec2::new(0.5, 1.0),
+                Vec2::new(0.5, 0.0),
+                Vec2::new(dx, bottom(clear) - bottom(target) + gap),
+            )
+        };
         Some((anchor, target))
+    }
+
+    /// The span from the top to the bottom of `target` (whose `x` is already where the tip
+    /// stands) and of every pressable sibling of it that a tip of `size` on the chosen side
+    /// would cover. A tip passes presses through to what it covers, so a control under it is
+    /// still pressed while the words hide it: the phase-stop icons stand in two rows, and a
+    /// tip under an opponent's top-row icon would cover the icons in the row below. The tip
+    /// therefore stands past all of them.
+    fn clear_of_controls(
+        &self,
+        target_id: ElementId,
+        target: Rect,
+        size: Vec2,
+        gap: f32,
+        above: bool,
+        builder: &FrameBuilder<'_>,
+    ) -> Rect {
+        let Some(parent) = self
+            .screen
+            .as_ref()
+            .and_then(|root| parent_of(root, target_id))
+        else {
+            return target;
+        };
+        let mut clear = target;
+        // Each pass either takes in another sibling or stops, so this many passes suffice.
+        for _ in 0..parent.children.len() {
+            let tip = Rect {
+                x: target.x,
+                y: if above {
+                    clear.y - gap - size.y
+                } else {
+                    bottom(clear) + gap
+                },
+                width: size.x,
+                height: size.y,
+            };
+            let grown = parent
+                .children
+                .iter()
+                .filter(|child| child.id != target_id && pressable(child))
+                .filter_map(|child| painted(child.id, builder))
+                .filter(|control| overlaps(*control, tip))
+                .fold(clear, |clear, control| {
+                    let top = clear.y.min(control.y);
+                    let bottom = bottom(clear).max(bottom(control));
+                    Rect {
+                        y: top,
+                        height: bottom - top,
+                        ..clear
+                    }
+                });
+            if grown == clear {
+                break;
+            }
+            clear = grown;
+        }
+        clear
     }
 
     /// The tooltip on the screen that explains the element named `name`, if any.
@@ -176,37 +254,26 @@ impl Layer {
     }
 }
 
-/// Centres the tip on the target's preferred side if it fits, with an offset at the window edge.
-fn beside(
-    id: ElementId,
-    target: Rect,
-    size: Vec2,
-    window: Size,
-    edge: f32,
-    gap: f32,
-    preferred_side: TipSide,
-) -> SceneAnchor {
-    let x = target.x + (target.width - size.x) / 2.0;
-    let dx = fit(x, size.x, window.width, edge) - x;
-    let above = target.y - gap - size.y;
-    let below = target.y + target.height + gap + size.y;
-    let above = match preferred_side {
-        TipSide::Above => above >= edge,
-        TipSide::Below => below > window.height - edge && above >= edge,
-    };
-    if above {
-        SceneAnchor::new(
-            id,
-            Vec2::new(0.5, 0.0),
-            Vec2::new(0.5, 1.0),
-            Vec2::new(dx, -gap),
-        )
-    } else {
-        SceneAnchor::new(
-            id,
-            Vec2::new(0.5, 1.0),
-            Vec2::new(0.5, 0.0),
-            Vec2::new(dx, gap),
-        )
+/// The box `id` was painted in this frame, if it was.
+fn painted(id: ElementId, builder: &FrameBuilder<'_>) -> Option<Rect> {
+    let (_, resolved) = builder.anchor_element(&NodeRef::Id(id))?;
+    Some(AnchorBox::around(resolved.corners).rect())
+}
+
+/// The node whose children include `id`, at or under `node`.
+fn parent_of(node: &super::Node, id: ElementId) -> Option<&super::Node> {
+    if node.children.iter().any(|child| child.id == id) {
+        return Some(node);
     }
+    node.children.iter().find_map(|child| parent_of(child, id))
+}
+
+/// Whether two boxes share some area, not just an edge.
+fn overlaps(a: Rect, b: Rect) -> bool {
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < bottom(b) && b.y < bottom(a)
+}
+
+/// The `y` of a box's bottom edge.
+fn bottom(rect: Rect) -> f32 {
+    rect.y + rect.height
 }
