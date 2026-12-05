@@ -108,6 +108,12 @@ const fn tint(mark: Mark, palette: &Palette) -> [u8; 4] {
     }
 }
 
+/// Whether a selection gets a second outline so its shape distinguishes it from eligibility.
+#[must_use]
+pub fn doubled_outline(mark: Mark, colourblind: bool) -> bool {
+    colourblind && mark == Mark::Selected
+}
+
 const fn orb_face_mark(mark: Mark) -> bool {
     matches!(
         mark,
@@ -217,8 +223,8 @@ pub fn write(
             write_paying(light, &pose, (band, clip), position, tint, &node, builder);
             continue;
         }
-        if let (Some(outline), Subject::Object { .. } | Subject::Ability { .. }) =
-            (Outline::of(mark), on)
+        if let Some(outline) = Outline::of(mark, builder.colourblind(), light.outline_grow)
+            && matches!(on, Subject::Object { .. } | Subject::Ability { .. })
         {
             let timing = (
                 now,
@@ -333,6 +339,7 @@ fn write_focus(focused: Focused, scene: &Scene<'_>, builder: &mut FrameBuilder<'
         grow: 0.0,
         radius: 0.05,
         shadows: &LIT,
+        extra_grow: None,
     };
     let frame = builder.card().x;
     let scale = pose.scale.max(f32::EPSILON);
@@ -561,11 +568,12 @@ struct Outline {
     grow: f32,
     radius: f32,
     shadows: &'static [Shadow],
+    extra_grow: Option<f32>,
 }
 
 impl Outline {
     /// The outline of `mark`, or none for `paying`, which draws a symbol and no outline.
-    fn of(mark: Mark) -> Option<Self> {
+    fn of(mark: Mark, colourblind: bool, outline_grow: f32) -> Option<Self> {
         let (grow, radius, shadows): (f32, f32, &'static [Shadow]) = match mark {
             Mark::Eligible | Mark::Selected => (0.0, 0.05, &LIT),
             Mark::FriendlyTarget | Mark::HostileTarget => (0.0, 0.05, &TARGET),
@@ -576,6 +584,7 @@ impl Outline {
             grow,
             radius,
             shadows,
+            extra_grow: doubled_outline(mark, colourblind).then_some(2.0 * outline_grow),
         })
     }
 
@@ -626,56 +635,63 @@ impl Outline {
             seed,
         });
         let draw_tint = animated_tint.map_or(tint, |track| track.at(now));
-        let mut farthest = 0.0_f32;
-        for inset in [false, true] {
-            for layer in self
-                .shadows
-                .iter()
-                .rev()
-                .filter(|layer| layer.inset == inset)
-            {
-                let [red, green, blue, _] = draw_tint;
-                let opacity = shadow_opacity(draw_tint[3], layer.color[3]);
-                let shadow = Shadow {
-                    blur: layer.blur * frame,
-                    spread: layer.spread * frame,
-                    color: [red, green, blue, opacity],
-                    ..*layer
-                };
-                let reach = box_shadow_reach(&shadow);
-                farthest = farthest.max(reach);
-                if !enhanced {
-                    let spread = if inset { -shadow.spread } else { shadow.spread };
-                    let draw = Draw::box_shadow(
-                        placed(size + Vec2::splat(2.0 * reach)),
-                        shadow.color,
-                        size,
-                        radius,
-                        &shadow,
-                        shape_radius(size, radius, spread),
-                    )
-                    .with_clip(clip);
-                    if let Some(track) = animated_tint {
-                        builder.draw_highlight_shadow(band, draw, track, layer.color[3]);
-                    } else {
-                        builder.draw_tier_only(band, draw);
+        // Enhanced supplies the inner ring with its shimmer. In both tiers, the outer ring
+        // uses the same four shadows on a larger box so the two solid rims stay distinct.
+        for extra in [Some(0.0), self.extra_grow].into_iter().flatten() {
+            let size = size + Vec2::splat(2.0 * extra);
+            let radius = radius + extra;
+            let mut farthest = 0.0_f32;
+            for inset in [false, true] {
+                for layer in self
+                    .shadows
+                    .iter()
+                    .rev()
+                    .filter(|layer| layer.inset == inset)
+                {
+                    let [red, green, blue, _] = draw_tint;
+                    let opacity = shadow_opacity(draw_tint[3], layer.color[3]);
+                    let shadow = Shadow {
+                        blur: layer.blur * frame,
+                        spread: layer.spread * frame,
+                        color: [red, green, blue, opacity],
+                        ..*layer
+                    };
+                    let reach = box_shadow_reach(&shadow);
+                    farthest = farthest.max(reach);
+                    if !enhanced || extra > 0.0 {
+                        let spread = if inset { -shadow.spread } else { shadow.spread };
+                        let draw = Draw::box_shadow(
+                            placed(size + Vec2::splat(2.0 * reach)),
+                            shadow.color,
+                            size,
+                            radius,
+                            &shadow,
+                            shape_radius(size, radius, spread),
+                        )
+                        .with_clip(clip);
+                        if let Some(track) = animated_tint {
+                            builder.draw_highlight_shadow(band, draw, track, layer.color[3]);
+                        } else {
+                            builder.draw_tier_only(band, draw);
+                        }
                     }
                 }
             }
+            let outer =
+                Vec2::splat(0.5) + Vec2::splat(farthest) / size.max(Vec2::splat(f32::EPSILON));
+            builder.ring(Ring {
+                element,
+                name: node.mark.name(),
+                model: rows(placed(size)),
+                line,
+                outer: outer.to_array(),
+                tint: draw_tint,
+                animated_tint,
+                shadows: self.shadows,
+                frames: size.x / frame,
+                radius: self.radius + extra / frame,
+            });
         }
-        let outer = Vec2::splat(0.5) + Vec2::splat(farthest) / size.max(Vec2::splat(f32::EPSILON));
-        builder.ring(Ring {
-            element,
-            name: node.mark.name(),
-            model,
-            line,
-            outer: outer.to_array(),
-            tint: draw_tint,
-            animated_tint,
-            shadows: self.shadows,
-            frames: size.x / frame,
-            radius: self.radius,
-        });
     }
 }
 

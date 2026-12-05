@@ -37,12 +37,19 @@ pub fn write(
             reason = "active marks fit the mark id range"
         )]
         let id = ElementId(MARK_IDS + index as u32);
-        write_mark((id, mark.name(), side, tint), table, plane, icons, builder);
+        let doubled = marks::doubled_outline(mark, builder.colourblind());
+        write_mark(
+            (id, mark.name(), side, tint, doubled),
+            table,
+            plane,
+            icons,
+            builder,
+        );
     }
     if let Some(side) = focused {
         let tint = builder.palette().mark_hover;
         write_mark(
-            (marks::FOCUS_MARK_ID, "focused", side, tint),
+            (marks::FOCUS_MARK_ID, "focused", side, tint, false),
             table,
             plane,
             icons,
@@ -52,7 +59,7 @@ pub fn write(
 }
 
 fn write_mark(
-    (id, name, side, tint): (ElementId, &'static str, Side, [u8; 4]),
+    (id, name, side, tint, doubled): (ElementId, &'static str, Side, [u8; 4], bool),
     table: &Table,
     plane: &ScreenPlane,
     icons: &Icons,
@@ -98,7 +105,7 @@ fn write_mark(
         builder.anchor_node(anchor, core.rect());
     }
     builder.decorate(element, ShapeAnchor::Outline(anchor));
-    builder.ring(Ring {
+    let ring = Ring {
         element,
         name,
         model,
@@ -109,9 +116,10 @@ fn write_mark(
         shadows: &[],
         frames: 0.0,
         radius: 0.0,
-    });
+    };
+    builder.ring(ring);
 
-    for (cell, alpha) in orb::mark_layers() {
+    for (cell, alpha, rim) in orb::mark_layers() {
         let Some(sprite) = icons.get(cell.icon, cell.size) else {
             builder.undrawn(
                 element,
@@ -123,18 +131,33 @@ fn write_mark(
             continue;
         };
         let [_, _, width, height] = cell.view;
-        let extent = units * Vec2::new(width, height);
-        let at = Rect {
-            x: face.x - extent.x / 2.0,
-            y: face.y - extent.y / 2.0,
-            width: extent.x,
-            height: extent.y,
+        let paint = |scale: Vec2, builder: &mut FrameBuilder<'_>| {
+            let extent = units * Vec2::new(width, height) * scale;
+            let at = Rect {
+                x: face.x - extent.x / 2.0,
+                y: face.y - extent.y / 2.0,
+                width: extent.x,
+                height: extent.y,
+            };
+            let draw = Draw::icon(
+                plane.layer_transform(at),
+                faded(tint, f32::from(alpha) / f32::from(u8::MAX)),
+                sprite,
+            );
+            builder.draw(Band::Layer, draw);
         };
-        let draw = Draw::icon(
-            plane.layer_transform(at),
-            faded(tint, f32::from(alpha) / f32::from(u8::MAX)),
-            sprite,
-        );
-        builder.draw(Band::Layer, draw);
+        paint(Vec2::ONE, builder);
+        if doubled && rim {
+            let grow = Vec2::splat(2.0 * table.data().light.outline_grow);
+            paint((orb::MARK_HALF + grow) / orb::MARK_HALF, builder);
+            let outer_bounds = AnchorBox {
+                half: bounds.half + grow * units,
+                ..bounds
+            };
+            builder.ring(Ring {
+                model: rows(plane.layer_transform(outer_bounds.rect())),
+                ..ring
+            });
+        }
     }
 }

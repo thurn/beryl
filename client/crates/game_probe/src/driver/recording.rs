@@ -22,6 +22,9 @@ pub const FAILURE: &str = "beryl-client-failure";
 /// payload is the handoff's JSON object.
 pub const HANDOFF: &str = "beryl-client-handoff";
 
+/// A story's startup value for Colourblind indicators, as a JSON boolean.
+pub const COLOURBLIND: &str = "beryl-client-colourblind";
+
 /// Whether the session follows `update` with its next view unasked, because the game plays on
 /// without the viewer, as the fixture transport's `playsOn` says.
 #[must_use]

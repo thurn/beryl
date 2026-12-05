@@ -2645,6 +2645,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "A second outline for a selection",
+      "rule": "With Colourblind indicators on, a selected card or life orb has two concentric outlines. A creature that can attack and a card that can be played each have one outline."
+    },
+    {
+      "kind": "not-seen",
       "name": "A spell that ends the turn",
       "rule": "When a resolving spell ends the turn, play goes on to the cleanup step with no banner of its own: the turn is cut short as any turn ends, and the spell goes to its owner's pile (a shared-deck game's shared exile pile) in the move it would make at any other time. Arena's recordings show no spell that ends the turn."
     },

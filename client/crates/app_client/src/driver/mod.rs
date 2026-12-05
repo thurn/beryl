@@ -578,6 +578,12 @@ impl Page {
             self.client.enable_explanation();
         }
         self.client.set_catch_up(self.catch_up);
+        if let Some(colourblind) = self.recording.colourblind() {
+            self.give(Input::Settings(crate::settings::Settings {
+                colourblind,
+                ..crate::settings::Settings::default()
+            }));
+        }
         for plant in &self.plants {
             self.client.plant(*plant);
         }

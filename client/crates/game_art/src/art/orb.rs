@@ -383,9 +383,9 @@ const MARK_LAYERS: [Layer; 2] = [
     },
 ];
 
-/// The masks centred on a life total, with their artwork size and tint strength.
-pub fn mark_layers() -> impl Iterator<Item = (LayerCell, u8)> {
-    mark_atlas_layers().map(|(_, art, cell)| (cell, art.color[3]))
+/// The masks centred on a life total, with their tint strength and whether they draw the rim.
+pub fn mark_layers() -> impl Iterator<Item = (LayerCell, u8, bool)> {
+    mark_atlas_layers().map(|(_, art, cell)| (cell, art.color[3], art.paint.stroke.is_some()))
 }
 
 const fn mark_icon(index: usize) -> IconId {

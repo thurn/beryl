@@ -5,6 +5,7 @@
 //! in the table's band; and a card picked to pay turns and wears no outline. The
 //! "relations hold" check faults an outline off its card.
 
+use super::verbs_point::Played as PlayedShow;
 use crate::common::{MS, before, discard, empty_frame, frame, show};
 use beryl_protocol::GameUpdate;
 use beryl_protocol::protocol::{ObjectId, Side};
@@ -21,11 +22,12 @@ use kit_base::data::light::Light;
 use kit_base::data::profiles::SizeClass;
 use kit_base::pose::Pose;
 use kit_frame::frame::{
-    Band, Draw, ElementId, Frame, Material, Resolved, Role, ShapeAnchor, StateBits, sprites,
+    Band, Draw, ElementId, Frame, FrameBuilder, Material, Resolved, Role, ShapeAnchor, StateBits,
+    sprites,
 };
 use kit_probe::agent::checks::relations_hold;
 use kit_probe::agent::{Context, Rule};
-use kit_ui::input::Insets;
+use kit_ui::input::{Insets, Tier};
 
 const fn card(slot: ObjectId) -> Subject {
     Subject::Object { slot }
@@ -173,6 +175,78 @@ fn every_case_of_mark_plays_to_its_place() {
             ("step times", step_times(script)),
         ] {
             assert!(found.is_empty(), "{case}: {check} found {found:?}");
+        }
+    }
+}
+
+#[test]
+fn colourblind_selection_adds_four_shadow_layers_in_both_tiers() {
+    let (mut played, start, cards) = PlayedShow::new();
+    let mut update = start.clone();
+    update.view.script = Some(
+        ScriptBuilder::default()
+            .beat(
+                [
+                    (Mark::Selected, cards.angel),
+                    (Mark::Eligible, cards.island),
+                    (Mark::Eligible, cards.land),
+                ]
+                .map(|(mark, slot)| Act::Mark {
+                    span: Edge::Begin,
+                    mark,
+                    on: card(slot),
+                }),
+            )
+            .build(),
+    );
+    let timings = time_script(
+        update.view.script.as_ref().unwrap(),
+        &Played::of(&start.view),
+    );
+    played.play((update, timings), |_, _| {});
+    let now = played.now + 2_000 * MS;
+    for (tier, reduced, single_layers) in [
+        (Tier::Baseline, false, 12),
+        (Tier::Enhanced, false, 0),
+        (Tier::Enhanced, true, 12),
+    ] {
+        for colourblind in [false, true] {
+            played.drawn.set_colourblind(colourblind);
+            played.drawn.set_reduced_motion(reduced);
+            let mut builder = FrameBuilder::new(
+                &mut played.drawn,
+                tier,
+                crate::test_data::data().card.size(),
+            );
+            played.show.frame(now, &mut builder);
+            let frame = builder.finish();
+            let selected: Vec<_> = frame
+                .rings
+                .iter()
+                .filter(|ring| ring.name == "selected")
+                .collect();
+            assert_eq!(selected.len(), 1 + usize::from(colourblind));
+            assert_eq!(
+                frame
+                    .rings
+                    .iter()
+                    .filter(|ring| ring.name == "eligible")
+                    .count(),
+                2
+            );
+            assert!(frame.rings.iter().all(|ring| ring.shadows.len() == 4));
+            if let [inner, outer] = selected.as_slice() {
+                assert!(outer.frames > inner.frames);
+                assert_eq!(outer.element, inner.element);
+            }
+            let layers = frame.draws.iter().enumerate().filter(|(index, draw)| {
+                draw.material == Material::BoxShadow as u8
+                    && matches!(
+                        frame.band(*index),
+                        Some(Band::TableMarks | Band::RaisedMarks)
+                    )
+            });
+            assert_eq!(layers.count(), single_layers + 4 * usize::from(colourblind));
         }
     }
 }

@@ -1188,6 +1188,9 @@ recordings do not show them.
   and the resolving spell or ability. The cue itself takes no time.
 - **A saved table that cannot be read.** Its row on the start screen shows why
   in dim text where the 'Resume table' button would be.
+- **A second outline for a selection.** With Colourblind indicators on, a
+  selected card or life orb has two concentric outlines. A creature that can
+  attack and a card that can be played each have one outline.
 - **A spell that ends the turn.** When a resolving spell ends the turn, play
   goes on to the cleanup step with no banner of its own: the turn is cut short
   as any turn ends, and the spell goes to its owner's pile (a shared-deck game's

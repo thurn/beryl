@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use game_hud::navigation::{Screen, Sheet};
-use game_probe::driver::{FAILURE, HANDOFF, OPEN, RECORDINGS};
+use game_probe::driver::{COLOURBLIND, FAILURE, HANDOFF, OPEN, RECORDINGS};
 
 /// One recording's messages for one seat: the session's views, as `game-update` events, and
 /// its responses to commands. Other events are ignored.
@@ -129,6 +129,14 @@ impl Recording {
                 _ => None,
             })
             .collect()
+    }
+
+    /// The Colourblind indicators preference the recording starts with, if specified.
+    pub(super) fn colourblind(&self) -> Option<bool> {
+        self.0.iter().find_map(|message| match message {
+            FixtureMessage::Event { event, payload } if event == COLOURBLIND => payload.as_bool(),
+            _ => None,
+        })
     }
 
     /// The state its `HANDOFF` event hands over, if it has one.
