@@ -32,4 +32,5 @@ mod surface_window;
 mod sweep;
 mod sync;
 mod telemetry;
+mod telemetry_timing;
 mod write_failures;

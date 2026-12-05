@@ -223,6 +223,16 @@ impl Telemetry {
         self.inner.match_tenths.store(tenths, Ordering::Release);
     }
 
+    /// Updates [`Self::match_tenths`] and writes it to [`State`] under the state lock so it
+    /// does not race with crash counting.
+    pub fn save_match_tenths(&self, tenths: u64) -> std::io::Result<()> {
+        self.set_match_tenths(tenths);
+        let _guard = lock(&self.inner.crash_count);
+        let mut state = State::load(&self.inner.data);
+        state.match_tenths = tenths;
+        state.save(&self.inner.data)
+    }
+
     /// Queues `event` with the common properties, the install id as its `distinct_id`, and the
     /// properties that tell `PostHog` to store no IP address and look up no location. Nothing
     /// happens while gameplay logs are off, when analytics has no destination, when there is no

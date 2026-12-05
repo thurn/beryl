@@ -16,7 +16,7 @@ use beryl_telemetry::{Urls, identity};
 use serde_json::json;
 
 /// A fresh data folder, removed when the guard drops.
-struct DataDir(PathBuf);
+pub(super) struct DataDir(pub(super) PathBuf);
 
 impl Drop for DataDir {
     fn drop(&mut self) {
@@ -24,7 +24,7 @@ impl Drop for DataDir {
     }
 }
 
-fn data_dir(name: &str) -> DataDir {
+pub(super) fn data_dir(name: &str) -> DataDir {
     let path = std::env::temp_dir().join(format!(
         "beryl-client-telemetry-{name}-{}",
         std::process::id()
@@ -35,7 +35,7 @@ fn data_dir(name: &str) -> DataDir {
 }
 
 /// Analytics sent to a port nothing listens on, so that what is written stays in the spool.
-fn unreachable() -> Urls {
+pub(super) fn unreachable() -> Urls {
     Urls {
         posthog_host: "http://127.0.0.1:9".to_owned(),
         posthog_key: "phc_test".to_owned(),
@@ -44,7 +44,7 @@ fn unreachable() -> Urls {
 }
 
 /// The Analytics prompt answered, with gameplay logs on.
-fn logs_on() -> Settings {
+pub(super) fn logs_on() -> Settings {
     Settings {
         analytics_answered: true,
         collect_gameplay_logs: true,
@@ -85,7 +85,7 @@ fn the_flush_at_exit_writes_queued_events_to_the_spool() {
 fn the_marker_is_present_while_running_and_absent_after_exiting() {
     let data = data_dir("marker");
     let settings = logs_on();
-    let hooks = Hooks::start(data.0.clone(), Some(&settings), unreachable());
+    let mut hooks = Hooks::start(data.0.clone(), Some(&settings), unreachable());
     assert!(hooks.last_run_clean());
     assert!(marker(&data.0).exists());
     hooks.exiting();
@@ -111,7 +111,7 @@ fn a_marker_left_behind_reports_the_last_run_as_not_clean() {
 #[test]
 fn with_both_switches_off_no_marker_is_written() {
     let data = data_dir("marker-off");
-    let hooks = Hooks::start(data.0.clone(), Some(&Settings::default()), unreachable());
+    let mut hooks = Hooks::start(data.0.clone(), Some(&Settings::default()), unreachable());
     assert!(!marker(&data.0).exists());
     hooks.exiting();
     assert!(!data.0.join("telemetry").exists());
@@ -119,7 +119,7 @@ fn with_both_switches_off_no_marker_is_written() {
 
 /// Every event named `event_name` that the run's spool holds after a flush, as the properties
 /// the event carries.
-fn events_named(
+pub(super) fn events_named(
     hooks: &Hooks,
     event_name: &str,
 ) -> Vec<serde_json::Map<String, serde_json::Value>> {

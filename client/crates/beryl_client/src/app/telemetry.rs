@@ -32,7 +32,7 @@
 //! or a replayed recording) starts none, so it writes and sends nothing.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, OnceLock, PoisonError};
 use std::time::Instant;
 
 use app_client::command::{Reply, Request, SessionCommand};
@@ -41,19 +41,28 @@ use app_client::{Client, Failure, Input};
 use beryl_host::rate::Step;
 use beryl_host::{Opened, Ticked};
 use beryl_session::SessionId;
-use beryl_session::protocol::{OutcomeView, Stall};
+use beryl_session::protocol::OutcomeView;
 use beryl_telemetry::constants::EXIT_FLUSH;
 use beryl_telemetry::crash::JOURNAL_RECORDS;
 use beryl_telemetry::facts::Facts;
-use beryl_telemetry::{Consent, CrashReports, Event, Reporter, Telemetry, Urls};
-use kit_ui::input::{Input as DeviceInput, Lifecycle, PointerKind, Tier};
+use beryl_telemetry::{
+    Clock, Consent, CrashReports, Event, Options as TelemetryOptions, Reporter, SystemClock,
+    Telemetry, Urls,
+};
+use kit_ui::input::{Input as DeviceInput, Lifecycle, PadEvent, PointerKind, Tier};
 
 use crate::field::GameMeasures;
 use crate::options::Options;
 use crate::tier::Tiered;
 
+mod errors;
 mod matches;
+mod timing;
+pub use errors::{ErrorCounts, Kind, write_code, write_failed};
+use errors::{Errors, WRITES, Writes, report_stall, stall_code};
 use matches::{PendingMatch, StartedGame, game_finished_event};
+use timing::Timing;
+pub use timing::overlay_shown;
 
 /// The update channel crash reports name as their environment and analytics events carry. The
 /// release pipeline sets `BERYL_CHANNEL`; a build made any other way is `development`.
@@ -84,117 +93,6 @@ pub fn process_started() -> Instant {
 pub fn marker(data: &Path) -> PathBuf {
     data.join("telemetry").join("running")
 }
-
-/// The kinds of `error` event.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    /// A write of the player's data failed.
-    SaveFailed,
-    /// A saved game could not be restored.
-    ResumeFailed,
-    /// A saved game that could not be restored was moved aside.
-    SaveMovedAside,
-    /// Card images failed to download.
-    ImageFailed,
-    /// A game ended stalled.
-    Stall,
-}
-
-impl Kind {
-    /// Every kind.
-    pub const ALL: [Self; 5] = [
-        Self::SaveFailed,
-        Self::ResumeFailed,
-        Self::SaveMovedAside,
-        Self::ImageFailed,
-        Self::Stall,
-    ];
-
-    /// The `kind` the event carries.
-    #[must_use]
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::SaveFailed => "save_failed",
-            Self::ResumeFailed => "resume_failed",
-            Self::SaveMovedAside => "save_moved_aside",
-            Self::ImageFailed => "image_failed",
-            Self::Stall => "stall",
-        }
-    }
-
-    fn index(self) -> usize {
-        Self::ALL.iter().position(|&kind| kind == self).unwrap_or(0)
-    }
-}
-
-/// How many times each kind of error happened in the run, which `game_finished` reports.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct ErrorCounts([u32; 5]);
-
-impl ErrorCounts {
-    /// How many times `kind` happened.
-    #[must_use]
-    pub fn get(&self, kind: Kind) -> u32 {
-        self.0[kind.index()]
-    }
-}
-
-/// The code a failed write of `kind` (the kinds of `journal::write_failed`) sends: replay 1,
-/// ledger 2, deck 3, table 4, bug 5, settings 6, and 0 for any other.
-#[must_use]
-pub fn write_code(kind: &str) -> u8 {
-    match kind {
-        "replay" => 1,
-        "ledger" => 2,
-        "deck" => 3,
-        "table" => 4,
-        "bug" => 5,
-        "settings" => 6,
-        _ => 0,
-    }
-}
-
-/// The codes of failed writes that the feed has not yet seen. A write fails on whatever thread
-/// writes, so the journal's hook leaves the code here and the feed sends the event.
-#[derive(Clone, Default)]
-struct Writes(Arc<Mutex<Vec<u8>>>);
-
-/// The writes of the run that [`Hooks::start`] began, which [`write_failed`] adds to.
-static WRITES: Mutex<Option<Writes>> = Mutex::new(None);
-
-/// Tells the run's telemetry that a write of `kind` failed. The app's write failure hook calls
-/// it; it does nothing when the run has no telemetry.
-pub fn write_failed(kind: &str) {
-    let writes = WRITES.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(writes) = writes.as_ref() {
-        writes
-            .0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(write_code(kind));
-    }
-}
-
-/// What the run has seen of errors: the count and whether the event was sent, for each kind.
-#[derive(Default)]
-struct Errors {
-    counts: ErrorCounts,
-    sent: [bool; 5],
-}
-
-/// The code a stall's `error` event carries.
-fn stall_code(reason: Stall) -> u8 {
-    match reason {
-        Stall::DecisionsPerTurn => 1,
-        Stall::Turns => 2,
-        Stall::StateBasedIterations => 3,
-        Stall::Capacity => 4,
-    }
-}
-
-/// Reports a stall to Sentry as a message with the replay attached. The crash reporter has no
-/// message path yet, so this does nothing until it has one.
-fn report_stall(_reason: Stall) {}
 
 /// The run's telemetry and crash reporter, or neither, the consent last applied to it, whether
 /// the client has been told that it has a destination, and what the start events need to know.
@@ -232,6 +130,7 @@ pub struct Hooks {
     writes: Writes,
     pending_start: Option<PendingMatch>,
     games: Vec<StartedGame>,
+    timing: Timing,
 }
 
 impl Hooks {
@@ -254,6 +153,7 @@ impl Hooks {
             writes: Writes::default(),
             pending_start: None,
             games: Vec::new(),
+            timing: Timing::new(0, Arc::new(SystemClock::default())),
         }
     }
 
@@ -261,10 +161,31 @@ impl Hooks {
     /// when there are none), sending to `urls`, and reports panics into its spool.
     #[must_use]
     pub fn start(data: PathBuf, settings: Option<&Settings>, urls: Urls) -> Self {
+        Self::start_with_clock(data, settings, urls, Arc::new(SystemClock::default()))
+    }
+
+    /// [`Hooks::start`] using `clock` for both the uploader and the feed's match and prompt
+    /// timers.
+    #[must_use]
+    pub fn start_with_clock(
+        data: PathBuf,
+        settings: Option<&Settings>,
+        urls: Urls,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
         let consent = settings.map(consent).unwrap_or_default();
         let last_run_clean = !marker(&data).exists();
         let scrubber = beryl_shell::Scrubber::for_machine(&data);
-        let telemetry = Telemetry::start(data, consent, urls);
+        let telemetry = Telemetry::start_with(
+            data,
+            consent,
+            urls,
+            TelemetryOptions {
+                clock: Arc::clone(&clock),
+                ..TelemetryOptions::default()
+            },
+        );
+        let timing = Timing::new(telemetry.match_tenths(), clock);
         let commit = env!("BERYL_COMMIT");
         let mut facts = Facts::machine();
         facts.set_build(commit, CHANNEL);
@@ -293,6 +214,7 @@ impl Hooks {
             _reporter: reporter,
             consent,
             last_run_clean,
+            timing,
             ..Self::off()
         };
         hooks.mark_running(consent.gameplay_logs);
@@ -437,13 +359,23 @@ impl Hooks {
     }
 
     /// Notes a command sent to the live session: remembers `Start` requests so `match_started`
-    /// can name the built-in deck keys and AI effort once the session starts.
+    /// can name the built-in deck keys and AI effort once the session starts, and sends
+    /// `prompt_answered` when `Choose`, `Click` or `PassOn` answers an open decision.
     pub fn command(&mut self, command: &SessionCommand) {
-        if self.telemetry.is_none() {
+        let Some(telemetry) = &self.telemetry else {
             return;
-        }
+        };
         if let SessionCommand::Start(request) = command {
             self.pending_start = Some(PendingMatch::from_request(request));
+        }
+        self.timing
+            .command(command, Some(telemetry), self.consent.gameplay_logs);
+    }
+
+    /// Tells the prompt timer whether the bug report sheet or Analytics prompt is open.
+    pub fn set_overlay(&mut self, open: bool) {
+        if self.telemetry.is_some() {
+            self.timing.set_overlay(open);
         }
     }
 
@@ -465,6 +397,10 @@ impl Hooks {
                 resumed,
             } => {
                 self.remember_game(*session, game.clone());
+                if let Some(telemetry) = &self.telemetry {
+                    self.timing
+                        .game_started(Some(telemetry), self.consent.gameplay_logs);
+                }
                 if !*resumed
                     && let Some(pending) = self.pending_start.take()
                     && let Some(telemetry) = &self.telemetry
@@ -474,6 +410,15 @@ impl Hooks {
                         effort: pending.effort,
                         game: game.clone(),
                     });
+                }
+            }
+            Input::Update(update) => {
+                if let Some(telemetry) = &self.telemetry {
+                    self.timing.status(
+                        &update.view.status,
+                        Some(telemetry),
+                        self.consent.gameplay_logs,
+                    );
                 }
             }
             _ => {}
@@ -490,9 +435,13 @@ impl Hooks {
                 PointerKind::Mouse | PointerKind::Pen => "mouse",
             }),
             DeviceInput::Key(_) => Some("keyboard"),
+            DeviceInput::Pad(
+                PadEvent::Down(_) | PadEvent::Up(_) | PadEvent::Move(_) | PadEvent::Scroll(_),
+            ) => Some("controller"),
             _ => None,
         };
         if let Some(kind) = kind {
+            self.timing.set_input_kind(kind);
             telemetry.update_facts(|facts| facts.set_input_kind(kind));
         }
         match device {
@@ -504,8 +453,13 @@ impl Hooks {
                 });
             }
             DeviceInput::Lifecycle(Lifecycle::LowMemory) => self.low_memory = true,
-            DeviceInput::Lifecycle(Lifecycle::Suspended) => self.mark_running(false),
+            DeviceInput::Lifecycle(Lifecycle::Suspended) => {
+                self.timing
+                    .suspended(Some(telemetry), self.consent.gameplay_logs);
+                self.mark_running(false);
+            }
             DeviceInput::Lifecycle(Lifecycle::Resumed) => {
+                self.timing.resumed();
                 self.mark_running(self.consent.gameplay_logs);
             }
             _ => {}
@@ -546,6 +500,8 @@ impl Hooks {
         let Some(telemetry) = &self.telemetry else {
             return;
         };
+        self.timing
+            .tick(Some(telemetry), self.consent.gameplay_logs);
         if !self.started && ticked.shown.is_some() {
             self.started = true;
             let ms = process_started().elapsed().as_millis();
@@ -610,6 +566,8 @@ impl Hooks {
         let Some(telemetry) = &self.telemetry else {
             return;
         };
+        self.timing
+            .game_over(Some(telemetry), self.consent.gameplay_logs);
         telemetry.record(&game_finished_event(
             outcome,
             turns,
@@ -674,9 +632,13 @@ impl Hooks {
         }
     }
 
-    /// The app is about to exit: sends what waits and removes the marker, since this run ended
-    /// cleanly.
-    pub fn exiting(&self) {
+    /// The app is about to exit: stops counting match time, saves `state.json`, sends what
+    /// waits, and removes the marker, since this run ended cleanly.
+    pub fn exiting(&mut self) {
+        if let Some(telemetry) = &self.telemetry {
+            self.timing
+                .exiting(Some(telemetry), self.consent.gameplay_logs);
+        }
         self.flush();
         self.mark_running(false);
     }

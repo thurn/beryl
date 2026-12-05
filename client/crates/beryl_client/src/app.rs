@@ -304,6 +304,8 @@ impl Feed for AppFeed {
 
     fn after(&mut self, client: &mut Client, ticked: &Ticked) {
         self.telemetry.frame(client.tier(), ticked);
+        self.telemetry
+            .set_overlay(telemetry::overlay_shown(client.last_frame()));
         self.measures.frame(ticked);
         self.bugs.after(client);
         for sound in client.sounds() {
