@@ -8,6 +8,7 @@
 use std::fmt::Write;
 
 use crate::protocol::client::{Exit, Reply};
+use crate::protocol::cloud::CloudProvider;
 
 /// The most lines a topic may print.
 pub const MAX_LINES: usize = 49;
@@ -103,6 +104,20 @@ pub const TOPICS: &[Topic] = &[
     },
 ];
 
+/// The `cloud-worker` topic as a native Codex Cloud thread reads it. A Codex thread's shell
+/// stays attached to a long command and nothing wakes the thread when a command ends, unlike a
+/// Claude cloud session, which runs long commands in the background and is woken by them.
+const CODEX_CLOUD_WORKER: &str = include_str!("cloud-worker-codex.txt");
+
+/// The text of `topic` for a session of `provider`: every topic is the same for both, except
+/// `cloud-worker`, whose rules for long commands depend on the provider.
+pub fn text_for(topic: &Topic, provider: CloudProvider) -> &'static str {
+    match provider {
+        CloudProvider::Codex if topic.name == "cloud-worker" => CODEX_CLOUD_WORKER,
+        _ => topic.text,
+    }
+}
+
 /// Names that older instructions still use for a topic, as (old name, current name).
 const ALIASES: &[(&str, &str)] = &[("checks", "flaky-checks")];
 
@@ -129,10 +144,15 @@ pub fn list() -> String {
 
 /// The reply to `ignite guide [topic]`.
 pub fn reply(name: Option<&str>) -> Reply {
+    reply_for(name, CloudProvider::Claude)
+}
+
+/// The reply to `ignite guide [topic]` in a session of `provider` ([`text_for`]).
+pub fn reply_for(name: Option<&str>, provider: CloudProvider) -> Reply {
     match name {
         None => Reply::text(Exit::Success, list()),
         Some(name) => match topic(name) {
-            Some(topic) => Reply::text(Exit::Success, topic.text),
+            Some(topic) => Reply::text(Exit::Success, text_for(topic, provider)),
             None => Reply::text(
                 Exit::Usage,
                 format!("no guide topic {name:?}. The topics:\n\n{}", list()),

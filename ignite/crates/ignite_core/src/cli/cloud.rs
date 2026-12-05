@@ -51,6 +51,12 @@ pub const MESSAGE_PREFIX: &str = "Message from Ignite:";
 pub const FIRST_POST_S: f64 = 1800.0;
 /// Seconds of silence after which a session is stalled, and again after the wake message.
 pub const STALL_S: f64 = 1800.0;
+/// Seconds one attached command may hold a Codex thread's turn without a transcript post: the
+/// two hours a cloud worker's long command may run (the `cloud-worker` guide's limit).
+pub const LONG_COMMAND_S: f64 = 7200.0;
+/// Seconds a cloud session's work token lasts at most after the session claimed its ticket
+/// (`WORK_SECONDS` in the hub's store), which bounds how long any turn can hold it.
+pub const SESSION_S: f64 = 24.0 * 3600.0;
 
 /// The opening of the guide a cloud worker follows, used when this build has no `cloud-worker`
 /// topic.
@@ -290,21 +296,36 @@ pub const AUTHORITY: &str = "The operator who runs this pool has given cloud wor
 /// [`DELIVERY`] sentence, the operator's [`AUTHORITY`], and the opening of the guide. It never holds a token or any of the
 /// ticket's text.
 pub fn ticket_prompt(launch: &CloudLaunch, opening: &str) -> String {
-    worker_prompt(launch, "", "", opening)
+    worker_prompt(launch, "", "", CLAUDE_START, opening)
 }
 
-/// A native Codex worker must source the environment supplied by its published setup before
-/// exchanging the code. Its shell sessions need to stay attached while Ignite runs a command.
+/// How a Claude session runs `ignite start`: in the background, which wakes the session when it
+/// ends.
+const CLAUDE_START: &str = "in the background, since it can build for minutes,";
+
+/// How a Codex thread runs `ignite start`, and every long command after it: attached to its
+/// shell, because ending the turn ends the command and nothing wakes the thread.
+const CODEX_START: &str = "as an attached shell command with a two-hour timeout, since it can \
+                           build for minutes, and wait for it to exit in this turn,";
+
+/// The end of a Codex thread's ticket prompt, which comes before it can read the guide.
+const CODEX_OPENING: &str = "Run `ignite guide cloud-worker` after claiming. Run every long \
+                             Ignite command (check, land, test, builds) the same way: attached, \
+                             waiting in this turn, and reading the same running command again \
+                             if the shell tool returns before it exits. Never end the turn while \
+                             one runs, and never detach one: ending the turn ends it. Land or \
+                             release the ticket through Ignite before ending the turn.";
+
+/// The ticket prompt of a native Codex Cloud thread. The worker sources the environment its
+/// published setup wrote before exchanging the code, and runs long commands attached to its
+/// shell ([`CODEX_START`]), unlike a Claude session.
 pub fn codex_ticket_prompt(
     launch: &CloudLaunch,
     worker_env: Option<&str>,
     worker_setup: Option<&str>,
 ) -> String {
-    const OPENING: &str = "Run `ignite guide cloud-worker` after claiming. For long Ignite \
-        commands, keep this turn open and wait on the shell tool's running command. Land or \
-        release the ticket through Ignite before ending the turn.";
     let Some(path) = worker_env else {
-        return worker_prompt(launch, "", "", OPENING);
+        return worker_prompt(launch, "", "", CODEX_START, CODEX_OPENING);
     };
     let quoted = format!("'{}'", path.replace('\'', "'\\''"));
     let prefix = format!("source {quoted} && ");
@@ -324,15 +345,22 @@ pub fn codex_ticket_prompt(
     } else {
         setup.push_str("If setup fails those checks, report the startup failure and stop. ");
     }
-    worker_prompt(launch, &prefix, &setup, OPENING)
+    worker_prompt(launch, &prefix, &setup, CODEX_START, CODEX_OPENING)
 }
 
-fn worker_prompt(launch: &CloudLaunch, prefix: &str, setup: &str, opening: &str) -> String {
+/// The ticket prompt: `setup`, then `ignite start` with `prefix` before it, run as `how` says.
+fn worker_prompt(
+    launch: &CloudLaunch,
+    prefix: &str,
+    setup: &str,
+    how: &str,
+    opening: &str,
+) -> String {
     format!(
         "{MESSAGE_PREFIX}\n\nYou are the Ignite worker for ticket {ticket}. {setup}Run \
-         `{prefix}ignite start {ticket} --cloud-code {code} --cloud-hub {listener}` in the \
-         background, since it can build for minutes, without piping it through head or tail, \
-         and follow what it prints. {DELIVERY}\n\n{AUTHORITY}\n\n{opening}",
+         `{prefix}ignite start {ticket} --cloud-code {code} --cloud-hub {listener}` {how} \
+         without piping it through head or tail, and follow what it prints. \
+         {DELIVERY}\n\n{AUTHORITY}\n\n{opening}",
         ticket = launch.ticket,
         code = launch.code,
         listener = launch.listener,
@@ -353,6 +381,18 @@ pub fn wake_text(ticket: &str) -> String {
     ))
 }
 
+/// The one message a stalled Codex Cloud thread is sent before its ticket is taken back. Its
+/// shell stays attached to a long command, so it is told to keep waiting on one, never to end
+/// the turn for it.
+pub fn codex_wake_text(ticket: &str) -> String {
+    message_text(&format!(
+        "You hold {ticket}, and your turn has run for the two hours Ignite allows it, or \
+         Ignite has seen nothing from you for 30 minutes. If an attached command still runs, keep waiting on it in \
+         this turn. Otherwise continue the ticket now: land it, or release it with a note. If \
+         nothing changes in another 30 minutes, the ticket is taken back."
+    ))
+}
+
 /// What the hub and the launcher know of one launched session.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Watched {
@@ -367,6 +407,10 @@ pub struct Watched {
     pub last_post: Option<Timestamp>,
     /// When the wake message was sent, if it was.
     pub woken_at: Option<Timestamp>,
+    /// When the provider says the session's current turn started, for a Codex thread whose
+    /// latest turn is running; `None` for a Claude session, a turn that is not running, or a
+    /// status that could not be read.
+    pub running_since: Option<Timestamp>,
 }
 
 /// What [`watch`] says to do about a session.
@@ -389,12 +433,34 @@ pub enum Watch {
 /// - Trading the code to claim the ticket counts as a post. A session that claimed its ticket
 ///   holds work in its container that only it can save (with `ignite release`), so it is woken
 ///   before its ticket is taken back, even when its digest never reaches the hub.
+/// - A Codex thread posts no transcript while its shell waits on an attached command, so after
+///   its claim a running turn counts as activity until [`LONG_COMMAND_S`] after the turn
+///   started, and never past [`SESSION_S`] after the claim. The window is measured from the
+///   provider's turn start, so reading the status again never extends it. Past the window, or
+///   with no running turn, the silence rules above apply.
 pub fn watch(session: &Watched, now: Timestamp) -> Watch {
-    if session.claimed_at.is_none() && now >= session.code_expires_at {
-        return Watch::Release(
-            "the cloud session did not trade its one-time code before it expired".to_owned(),
-        );
+    let Some(claimed_at) = session.claimed_at else {
+        if now >= session.code_expires_at {
+            return Watch::Release(
+                "the cloud session did not trade its one-time code before it expired".to_owned(),
+            );
+        }
+        return silence(session, now);
+    };
+    if let Some(started) = session.running_since {
+        let ends = started
+            .plus_seconds(LONG_COMMAND_S)
+            .min(claimed_at.plus_seconds(SESSION_S));
+        // A start later than now is a clock the launcher cannot reason about.
+        if started <= now && now < ends {
+            return Watch::Wait;
+        }
     }
+    silence(session, now)
+}
+
+/// The silence rules of [`watch`], for a session with no running turn to count as activity.
+fn silence(session: &Watched, now: Timestamp) -> Watch {
     let last_post = match (session.last_post, session.claimed_at) {
         (Some(post), Some(claim)) => Some(post.max(claim)),
         (post, claim) => post.or(claim),

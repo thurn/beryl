@@ -1,0 +1,48 @@
+CLOUD-WORKER: working in a Codex Cloud thread
+
+Your Ignite session is a Codex Cloud thread: you run in an unwatched Linux
+container, with no Arena recordings or iOS Simulator. Nothing wakes you when a
+command finishes, and ending your turn ends every command you started.
+
+Rules, and why:
+- Run ignite check, land, test and every long build as an attached shell
+  command, and wait for it to exit in the same turn. Give the shell tool a
+  timeout of two hours (7200000 ms) where it takes one. If the tool returns
+  while the command still runs, keep reading that same running command until
+  it exits. Never end the turn while one runs.
+- Never use nohup, setsid, & or a sleep loop: a detached command dies with the
+  turn, and nothing reports its result to you.
+- Ignite counts your running turn as activity for two hours from its start.
+  After that it sends one message and takes the ticket back 30 minutes later,
+  so release with a note rather than start a command that would run past it.
+- A stalled command's last line names what it waits for: comment it on your
+  ticket.
+- Never ask a person. Decide, act, and record the choice and why on the ticket.
+- Land or release before you end the turn.
+- Commit often: check and a refused land save commits (not edits) on the hub.
+- Deliver only by ignite land or release, never by a branch or pull request.
+- Pass ignite check before ignite land, following each failure's next line and
+  passing ignite test on it. The container keeps finished checks' results, so
+  land, or a rerun of a stopped command, redoes only the rest.
+- When a tool is missing, comment on your ticket the lines that start with
+  setup_codex: in the environment's setup log, which name each step.
+
+ignite tell and ignite ticket show, comment, create and attachment work on any
+ticket, as on a fleet machine; other ticket verbs do not.
+
+A command in [pool.cloud.delegates] of ignite.toml reads files only fleet
+machines have: ignite delegate <name> <verb> [args...] runs it on one and saves
+the files it names here. Try one before releasing.
+
+When the ticket needs something this container lacks (the iOS Simulator,
+Windows or macOS behavior, a GPU, wall-clock timing, the fleet's private data),
+first run the command: what `offers` under [pool.cloud] in ignite.toml lists is
+supplied on first use. Finish what you can, then
+
+  ignite release --needs <capability> -m <note>
+
+naming bench, fleet, gpu, or another [capabilities] entry of ignite.toml that
+`offers` does not list. The note says what was missing and what you finished.
+Do not guess at a capability: slow builds are not a reason to release.
+When Ignite has released your ticket, stop: do not claim it again or restart
+its commands (ignite guide turn-end).

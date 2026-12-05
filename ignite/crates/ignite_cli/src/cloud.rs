@@ -14,7 +14,7 @@ use std::path::PathBuf;
 
 use ignite_core::ids::SessionId;
 use ignite_core::protocol::client::{Exit, Reply, Request};
-use ignite_core::protocol::cloud::CloudSessionFile;
+use ignite_core::protocol::cloud::{CloudProvider, CloudSessionFile};
 use ignite_daemon::cloud::{CloudDir, exchange};
 use ignite_os::ipc::Ipc as _;
 
@@ -30,6 +30,15 @@ pub fn session() -> std::result::Result<Option<CloudSessionFile>, Reply> {
     CloudDir::from_env(env)
         .load()
         .map_err(|error| failed(&error))
+}
+
+/// The provider of the cloud session saved in this container: Claude's when none is saved or
+/// the saved one cannot be read.
+pub fn provider() -> CloudProvider {
+    match session() {
+        Ok(Some(session)) => CloudProvider::of(&session.tokens.session),
+        _ => CloudProvider::Claude,
+    }
 }
 
 /// `ignite start <ticket> --cloud-code <code> --cloud-hub <listener>`.
@@ -56,12 +65,17 @@ pub fn start(ticket: &str, code: &str, listener: &str, cwd: PathBuf) -> Reply {
     })
 }
 
-/// Verbs that take minutes or hours in a cloud session and wake the session when they finish.
-pub(crate) fn wake_notice(verb: &str) -> Option<String> {
-    matches!(verb, "check" | "land" | "test").then(|| {
-        format!(
+/// What a cloud session is told before a verb that takes minutes or hours. A Claude session
+/// runs the verb in the background and is woken by its result. A Codex Cloud thread's shell
+/// stays attached to it, and ending the turn would end the verb.
+pub(crate) fn wake_notice(verb: &str, provider: CloudProvider) -> Option<String> {
+    matches!(verb, "check" | "land" | "test").then(|| match provider {
+        CloudProvider::Claude => format!(
             "cloud    Running ignite {verb}; the result will wake this session — end your turn now (no Monitor or sleep)."
-        )
+        ),
+        CloudProvider::Codex => format!(
+            "cloud    Running ignite {verb}; wait for it to exit in this turn — ending the turn ends it."
+        ),
     })
 }
 
@@ -71,8 +85,16 @@ pub(crate) fn wake_notice(verb: &str) -> Option<String> {
 /// tell a working landing from a stuck one. The cloud-worker guide already said never to pipe
 /// these verbs. Refused at once, the verb ends before the filter waits on it, so the refusal
 /// itself reaches the worker. `--json` output is meant for another program and is left alone.
-pub(crate) fn piped_refusal(verb: &str, piped: bool, json: bool) -> Option<Reply> {
-    (piped && !json && wake_notice(verb).is_some()).then(|| {
+/// A Codex Cloud thread is never refused: its shell tool may itself read a command's output
+/// through a pipe, and it waits on the attached command, whose whole output it sees at the end.
+pub(crate) fn piped_refusal(
+    verb: &str,
+    piped: bool,
+    json: bool,
+    provider: CloudProvider,
+) -> Option<Reply> {
+    let long = wake_notice(verb, provider).is_some();
+    (piped && !json && long && provider == CloudProvider::Claude).then(|| {
         Reply::text(
             Exit::Usage,
             format!(
@@ -115,7 +137,8 @@ pub fn send(
     show_steps: bool,
     json: bool,
 ) -> Reply {
-    if let Some(refused) = piped_refusal(&request.verb, stdout_is_pipe(), json) {
+    let provider = CloudProvider::of(&session.tokens.session);
+    if let Some(refused) = piped_refusal(&request.verb, stdout_is_pipe(), json, provider) {
         return refused;
     }
     let socket = ignite_daemon::server::default_socket();
@@ -148,7 +171,7 @@ pub fn send(
         Err(error) => return Reply::text(Exit::Usage, format!("failed   {error}")),
     }
     request.wait_s = CLOUD_WAIT_S;
-    if !json && let Some(notice) = wake_notice(&request.verb) {
+    if !json && let Some(notice) = wake_notice(&request.verb, provider) {
         use std::io::Write as _;
         let mut out = std::io::stdout().lock();
         let _ = writeln!(out, "{notice}");
@@ -239,7 +262,8 @@ pub fn start_with(
     let text = match ignite_core::guide::topic("cloud-worker") {
         Some(guide) if claimed.exit == Exit::Success => format!(
             "{saved}\n\n{}\n{}",
-            guide.text.trim_end(),
+            ignite_core::guide::text_for(guide, CloudProvider::of(&session.tokens.session))
+                .trim_end(),
             claimed.text.trim_end()
         ),
         _ => format!("{saved}\n{}", claimed.text.trim_end()),

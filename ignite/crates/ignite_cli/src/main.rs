@@ -132,7 +132,10 @@ fn answer(cli: &Cli, raw: &[String]) -> Reply {
         // Answered here: it talks to the hub's cloud listener with the session's token.
         Command::Delegate { name, args } => delegate::run(name, args),
         // Answered here, so a worker can read the `machine` topic while the daemon is down.
-        Command::Guide { topic } => ignite_core::guide::reply(topic.as_deref()),
+        // A Codex Cloud thread reads its own `cloud-worker` rules.
+        Command::Guide { topic } => {
+            ignite_core::guide::reply_for(topic.as_deref(), cloud::provider())
+        }
         // Answered here from the nearest `ignite.toml`, so it works while the daemon is down.
         Command::Prime => prime(&current_dir()),
         // Answered here: no daemon runs before the first install.
@@ -248,9 +251,14 @@ fn prime(cwd: &std::path::Path) -> Reply {
     use ignite_core::protocol::client::Exit;
     // A CLI worker's session is named by the daemon in `IGNITE_SESSION`.
     let cli = std::env::var("IGNITE_SESSION").is_ok_and(|session| session.starts_with("cli-"));
-    // A cloud container's session has `IGNITE_CLOUD_TOKEN` set.
-    let worker = if std::env::var_os("IGNITE_CLOUD_TOKEN").is_some() {
-        ignite_core::prime::Worker::Cloud
+    // A cloud container's session has `IGNITE_CLOUD_TOKEN` set, or has saved its session once
+    // it claimed its ticket, which a Codex Cloud thread does without that variable.
+    let saved = cloud::session().ok().flatten();
+    let worker = if let Some(saved) = saved {
+        let provider = ignite_core::protocol::cloud::CloudProvider::of(&saved.tokens.session);
+        ignite_core::prime::Worker::Cloud(provider)
+    } else if std::env::var_os("IGNITE_CLOUD_TOKEN").is_some() {
+        ignite_core::prime::Worker::Cloud(ignite_core::protocol::cloud::CloudProvider::Claude)
     } else if cli {
         ignite_core::prime::Worker::Cli
     } else {

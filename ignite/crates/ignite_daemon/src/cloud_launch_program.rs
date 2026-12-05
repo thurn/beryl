@@ -20,6 +20,8 @@
 //! prewarm  {"environment": "asenvcfg_..."}             -> {"thread": "<uuid>"}
 //! submit   {"thread", "message", "text"}               -> {}
 //! status   {"thread", "message"?}                      -> {"admitted"?, "turn": {"state", ...}}
+//!          a running turn may name its start, "started_at_s" (Unix seconds); other fields of
+//!          the turn are ignored
 //! failure                                              -> {"ok": false, "error", "outcome"?}
 //! ```
 //!

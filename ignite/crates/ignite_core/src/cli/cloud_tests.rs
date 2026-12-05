@@ -163,6 +163,18 @@ fn the_prompt_carries_the_code_and_no_ticket_text_and_messages_never_start_with_
     };
     let prompt = ticket_prompt(&launch, &guide_opening());
     assert!(prompt.starts_with(MESSAGE_PREFIX), "{prompt}");
+    assert!(prompt.contains("in the background"), "{prompt}");
+    assert!(!prompt.contains("attached"), "{prompt}");
+    // A Codex thread runs `ignite start` and every long command attached to its shell.
+    let codex = codex_ticket_prompt(&launch, None, None);
+    assert!(codex.contains("as an attached shell command"), "{codex}");
+    assert!(
+        codex.contains("wait for it to exit in this turn"),
+        "{codex}"
+    );
+    assert!(!codex.contains("in the background"), "{codex}");
+    assert!(codex.contains("--cloud-code igcc_00ff"), "{codex}");
+    assert!(codex_wake_text("T.1").contains("keep waiting on it in this turn"));
     assert!(
         prompt.contains(
             "`ignite start T.1 --cloud-code igcc_00ff --cloud-hub https://hub.example:8444`"
@@ -189,6 +201,7 @@ fn a_silent_session_is_released_and_a_stalled_one_woken_once_then_released() {
         claimed_at: None,
         last_post: None,
         woken_at: None,
+        running_since: None,
     };
     assert_eq!(watch(&fresh, at(1799.0)), Watch::Wait);
     assert!(matches!(watch(&fresh, at(1800.0)), Watch::Release(r) if r.contains("30 minutes")));
@@ -227,4 +240,49 @@ fn a_silent_session_is_released_and_a_stalled_one_woken_once_then_released() {
     };
     assert_eq!(watch(&answered, at(3660.0)), Watch::Wait);
     assert_eq!(watch(&answered, at(3800.0)), Watch::Wake);
+}
+
+/// A claimed Codex thread whose turn is running counts as active for two hours from the turn's
+/// start, never past the work token's life, and only once claimed; past the window the silence
+/// rules apply as they would with no turn at all.
+#[test]
+fn a_running_codex_turn_holds_its_claim_for_two_hours_from_its_start() {
+    let running = Watched {
+        prompted_at: at(0.0),
+        code_expires_at: at(1800.0),
+        claimed_at: Some(at(300.0)),
+        last_post: None,
+        woken_at: None,
+        running_since: Some(at(10.0)),
+    };
+    let silent = Watched {
+        running_since: None,
+        ..running
+    };
+    assert_eq!(watch(&silent, at(2100.0)), Watch::Wake);
+    assert_eq!(watch(&running, at(2100.0)), Watch::Wait);
+    assert_eq!(
+        watch(&running, at(10.0 + LONG_COMMAND_S - 1.0)),
+        Watch::Wait
+    );
+    assert_eq!(watch(&running, at(10.0 + LONG_COMMAND_S)), Watch::Wake);
+    // A start the launcher's clock has not reached yet is not trusted.
+    let future = Watched {
+        running_since: Some(at(5000.0)),
+        ..running
+    };
+    assert_eq!(watch(&future, at(2100.0)), Watch::Wake);
+    // Nor does a turn hold a ticket past the work token's life.
+    let late = Watched {
+        running_since: Some(at(300.0 + SESSION_S - 60.0)),
+        ..running
+    };
+    assert_eq!(watch(&late, at(300.0 + SESSION_S - 1.0)), Watch::Wait);
+    assert_eq!(watch(&late, at(300.0 + SESSION_S)), Watch::Wake);
+    // Before the claim, the code's expiry and the first-post rule still apply.
+    let unclaimed = Watched {
+        claimed_at: None,
+        ..running
+    };
+    assert!(matches!(watch(&unclaimed, at(1800.0)), Watch::Release(r) if r.contains("code")));
 }

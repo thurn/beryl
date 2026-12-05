@@ -91,7 +91,9 @@ impl CodexCloud for FakeCodex {
         }
         Ok(CodexStatus {
             admitted: message.map(|m| lock(&self.admitted).iter().any(|a| a == m)),
-            turn: lock(&self.turn).clone().unwrap_or(CodexTurn::Running),
+            turn: lock(&self.turn)
+                .clone()
+                .unwrap_or(CodexTurn::Running { started_at: None }),
         })
     }
 }
@@ -449,6 +451,88 @@ fn a_completed_unclaimed_turn_only_releases_its_reservation() {
     assert!(rig.launcher.followed().is_empty());
 }
 
+fn at(seconds: f64) -> Timestamp {
+    Timestamp::from_millis(START).plus_seconds(seconds)
+}
+
+/// The turn that runs the ticket prompt, as the native client reports it: running since
+/// `seconds` after the launch.
+fn running_since(seconds: f64) -> CodexTurn {
+    CodexTurn::Running {
+        started_at: Some(at(seconds)),
+    }
+}
+
+/// A claimed thread whose shell waits on an attached command posts no transcript. While the
+/// native client reports its turn running, it outlives the 30 minutes of silence that wake a
+/// Claude session, however often the status is read, until two hours after the turn's
+/// provider-reported start. Then the silence rules apply: one wake message, and the ticket back
+/// 30 minutes later.
+#[test]
+fn a_running_turn_holds_its_claim_for_two_hours_from_its_start() {
+    let rig = Rig::new("running");
+    rig.reserve();
+    rig.launcher.round().unwrap();
+    rig.open();
+    *lock(&rig.codex.turn) = Some(running_since(5.0));
+    // Rounds every 15 minutes read the status again and again.
+    while rig.clock.now() < at(5.0 + 7200.0 - 900.0) {
+        rig.clock.advance(900.0);
+        rig.launcher.round().unwrap();
+    }
+    assert_eq!(rig.tried().len(), 1, "no wake message within the window");
+    assert!(rig.released().is_empty(), "the claim is kept");
+    rig.clock.set(at(5.0 + 7200.0));
+    rig.launcher.round().unwrap();
+    let tried = rig.tried();
+    assert_eq!(tried.len(), 2, "the wake message at the window's end");
+    assert!(tried[1].2.contains("attached command"), "{}", tried[1].2);
+    rig.clock.advance(1800.0);
+    rig.launcher.round().unwrap();
+    let released = rig.released();
+    assert_eq!(released.len(), 1, "taken back 30 minutes after the wake");
+    assert!(
+        released[0].reason.contains("wake"),
+        "{}",
+        released[0].reason
+    );
+}
+
+/// Without a running turn whose start the launcher can trust, a claimed thread is woken after
+/// 30 minutes of silence, as a Claude session is: an idle or completed turn, a running turn
+/// that started over two hours ago or reports no start, and a status that cannot be read.
+#[test]
+fn a_thread_with_no_fresh_running_turn_follows_the_silence_rules() {
+    let cases: [(&str, Option<CodexTurn>, bool); 5] = [
+        ("idle", Some(CodexTurn::Idle), false),
+        ("completed", Some(CodexTurn::Completed), false),
+        ("stale", Some(running_since(-7200.0)), false),
+        (
+            "unstamped",
+            Some(CodexTurn::Running { started_at: None }),
+            false,
+        ),
+        ("unread", Some(running_since(5.0)), true),
+    ];
+    for (name, turn, status_fails) in cases {
+        let rig = Rig::new(name);
+        rig.reserve();
+        rig.launcher.round().unwrap();
+        rig.open();
+        *lock(&rig.codex.turn) = turn;
+        *lock(&rig.codex.status_fails) = status_fails;
+        rig.clock.set(at(60.0 + 1799.0));
+        rig.launcher.round().unwrap();
+        assert_eq!(rig.tried().len(), 1, "{name}: not woken before 30 minutes");
+        rig.clock.set(at(60.0 + 1800.0));
+        rig.launcher.round().unwrap();
+        assert_eq!(rig.tried().len(), 2, "{name}: woken after 30 minutes");
+        rig.clock.advance(1800.0);
+        rig.launcher.round().unwrap();
+        assert_eq!(rig.released().len(), 1, "{name}: given back");
+    }
+}
+
 /// A wake message whose outcome stays unknown counts as sent, so the next rounds do not give
 /// the thread a second turn under a new message ID.
 #[test]
@@ -607,4 +691,32 @@ fn the_adapter_gets_the_prompt_on_stdin_and_its_errors_are_scrubbed() {
         (&submit["thread"], &submit["message"], &submit["text"]),
         (&json!(THREAD), &json!("message-1"), &json!(prompt))
     );
+}
+
+/// The adapter's status names the running turn's start in Unix seconds, beside timing fields the
+/// launcher ignores. An adapter that reports no start still parses, as a running turn with none.
+#[test]
+fn the_adapter_reports_when_a_running_turn_started() {
+    let start_s = START / 1000;
+    let replies = [
+        reply(&json!({"turn": {
+            "state": "running", "id": "turn-1", "started_at_s": start_s,
+            "completed_at_s": null, "duration_ms": null,
+        }})),
+        reply(&json!({"turn": {"state": "running"}})),
+        reply(&json!({"turn": {
+            "state": "completed", "id": "turn-1", "started_at_s": start_s,
+            "completed_at_s": start_s + 5, "duration_ms": 5000,
+        }})),
+    ];
+    let (codex, _dir) = adapter("turn-start", &replies);
+    let turn = |codex: &ProgramCodex| codex.status(&thread(), None).unwrap().turn;
+    assert_eq!(
+        turn(&codex),
+        CodexTurn::Running {
+            started_at: Some(Timestamp::from_millis(START))
+        }
+    );
+    assert_eq!(turn(&codex), CodexTurn::Running { started_at: None });
+    assert_eq!(turn(&codex), CodexTurn::Completed);
 }

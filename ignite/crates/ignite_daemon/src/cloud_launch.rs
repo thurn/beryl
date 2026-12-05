@@ -10,8 +10,10 @@
 //!    its reservation lapsed) is forgotten. For the others, [`cloud::watch`] decides: a session
 //!    that never traded its code, or posted nothing within 30 minutes of its prompt, has its
 //!    ticket given back; one silent for 30 minutes is sent one wake message, and one silent
-//!    for 30 more minutes after it has its ticket given back. A new `ignite tell` on a claimed
-//!    ticket is sent to the session.
+//!    for 30 more minutes after it has its ticket given back. A Codex thread that claimed its
+//!    ticket and whose turn the native client reports running counts as active for two hours
+//!    from that turn's start, since its shell stays attached to a long command and posts no
+//!    transcript meanwhile. A new `ignite tell` on a claimed ticket is sent to the session.
 //! 2. It asks `POST /next` with `cloud: true`. A reservation becomes a launch:
 //!    - `POST /cloud/launches` mints the ticket's one-time code and names its model tier;
 //!    - the tier's routine is read from the hub, or created by a turn calling
@@ -551,15 +553,20 @@ impl CloudLauncher {
     fn follow_one(&self, session: &Followed, open: &OpenCloudSession) -> bool {
         let now = self.now();
         let claimed_at = open.session.is_some().then_some(open.since);
-        let watched = Watched {
+        let mut watched = Watched {
             prompted_at: session.prompted_at,
             code_expires_at: session.code_expires_at,
             claimed_at,
             last_post: open.last_post,
             woken_at: session.woken_at,
+            running_since: None,
         };
         if session.session.is_codex_thread() {
-            match self.codex_turn(session) {
+            let turn = self.codex_turn(session);
+            if let Some(CodexTurn::Running { started_at }) = &turn {
+                watched.running_since = *started_at;
+            }
+            match turn {
                 Some(CodexTurn::Failed { reason }) => {
                     let reason = format!(
                         "the Codex thread {} for {} failed: {reason}",
@@ -598,7 +605,13 @@ impl CloudLauncher {
                 return false;
             }
             Watch::Wake => {
-                if self.message(&session.session, &cloud::wake_text(session.ticket.as_str())) {
+                let ticket = session.ticket.as_str();
+                let text = if session.session.is_codex_thread() {
+                    cloud::codex_wake_text(ticket)
+                } else {
+                    cloud::wake_text(ticket)
+                };
+                if self.message(&session.session, &text) {
                     self.change(session, |s| s.woken_at = Some(now));
                 }
             }

@@ -67,28 +67,44 @@ pub enum SubmitError {
 }
 
 /// What [`CodexCloud::status`] answers.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct CodexStatus {
     /// Whether the asked message is in the thread's history; `None` when none was asked.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub admitted: Option<bool>,
     pub turn: CodexTurn,
 }
 
-/// The state of a thread's latest turn.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// The state of a thread's latest turn, as the adapter reports it.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum CodexTurn {
     /// No turn has started.
     Idle,
     Queued,
-    Running,
+    Running {
+        /// When the provider says the turn started, from the adapter's `started_at_s` (Unix
+        /// seconds); `None` from an adapter that does not report it.
+        #[serde(default, rename = "started_at_s", deserialize_with = "unix_seconds")]
+        started_at: Option<Timestamp>,
+    },
     Completed,
     /// The turn ended in failure, was interrupted or was refused; the thread does no more work
     /// on its own.
     Failed {
         reason: String,
     },
+}
+
+/// Reads an optional [`Timestamp`] from whole Unix seconds, the unit the native client reports
+/// turn times in.
+fn unix_seconds<'de, D: serde::Deserializer<'de>>(
+    input: D,
+) -> std::result::Result<Option<Timestamp>, D::Error> {
+    let seconds = Option::<i64>::deserialize(input)?;
+    Ok(seconds
+        .and_then(|seconds| seconds.checked_mul(1000))
+        .map(Timestamp::from_millis))
 }
 
 /// A Codex launch that minted its code but has not yet seen its prompt admitted, kept in the

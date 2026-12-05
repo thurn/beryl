@@ -10,6 +10,7 @@ use serde_json::json;
 use ignite_core::config::Config;
 use ignite_core::ids::TicketId;
 use ignite_core::protocol::client::{Exit, Reply};
+use ignite_core::protocol::cloud::CloudProvider;
 use ignite_core::time::SystemClock;
 use ignite_core::traits::Clock;
 use ignite_daemon::cloud::CloudDir;
@@ -257,28 +258,37 @@ fn a_code_for_another_ticket_is_saved_and_named_and_a_retry_reuses_the_tokens() 
 #[test]
 fn wake_notice_warns_cloud_sessions_before_long_verbs_block() {
     for verb in ["check", "land", "test"] {
-        let notice = super::wake_notice(verb).unwrap();
+        let notice = super::wake_notice(verb, CloudProvider::Claude).unwrap();
         assert!(notice.contains(&format!("ignite {verb}")), "{notice}");
         assert!(notice.contains("wake"), "{notice}");
         assert!(notice.contains("end your turn now"), "{notice}");
         assert!(notice.contains("Monitor"), "{notice}");
+        // A Codex thread's shell stays attached, so it is told to wait instead.
+        let codex = super::wake_notice(verb, CloudProvider::Codex).unwrap();
+        assert!(
+            codex.contains("wait for it to exit in this turn"),
+            "{codex}"
+        );
+        assert!(!codex.contains("end your turn now"), "{codex}");
     }
-    assert!(super::wake_notice("status").is_none());
-    assert!(super::wake_notice("start").is_none());
+    assert!(super::wake_notice("status", CloudProvider::Claude).is_none());
+    assert!(super::wake_notice("start", CloudProvider::Codex).is_none());
 }
 
 #[test]
 fn a_long_verb_piped_through_a_filter_is_refused_with_what_to_run() {
     for verb in ["check", "land", "test"] {
-        let refused = super::piped_refusal(verb, true, false).unwrap();
+        let refused = super::piped_refusal(verb, true, false, CloudProvider::Claude).unwrap();
         assert_eq!(refused.exit, Exit::Usage);
         assert!(refused.text.contains("| tail"), "{}", refused.text);
         assert!(refused.text.contains("no pipe"), "{}", refused.text);
         // Written to a file or a terminal, or as JSON for another program, it runs.
-        assert!(super::piped_refusal(verb, false, false).is_none());
-        assert!(super::piped_refusal(verb, true, true).is_none());
+        assert!(super::piped_refusal(verb, false, false, CloudProvider::Claude).is_none());
+        assert!(super::piped_refusal(verb, true, true, CloudProvider::Claude).is_none());
+        // A Codex thread waits on the attached command, whatever reads its output.
+        assert!(super::piped_refusal(verb, true, false, CloudProvider::Codex).is_none());
     }
-    assert!(super::piped_refusal("status", true, false).is_none());
+    assert!(super::piped_refusal("status", true, false, CloudProvider::Claude).is_none());
 }
 
 fn read(path: &Path) -> String {

@@ -4,6 +4,7 @@
 use std::fmt::Write;
 
 use crate::config::Config;
+use crate::protocol::cloud::CloudProvider;
 
 /// The most lines `ignite prime` prints.
 pub const MAX_PRIME_LINES: usize = 60;
@@ -83,6 +84,16 @@ const CLOUD_TURN_RULE: &str = "\
   stop. Read `ignite guide cloud-worker` now.
 ";
 
+/// The rules of a native Codex Cloud worker, whose shell stays attached to a long command and
+/// which nothing wakes when a command ends (see `ignite guide cloud-worker` in such a thread).
+const CODEX_CLOUD_TURN_RULE: &str = "\
+- You are a Codex Cloud worker: ending your turn ends every command you started, and nothing
+  wakes you when one finishes. Run `check`, `land`, `test` and any long build as an attached
+  shell command and wait for it to exit in the same turn, reading the running command again
+  if the tool returns first. Never use `nohup`, `setsid`, `&` or `sleep` loops. Never ask a
+  person. Land or release before you end the turn. Read `ignite guide cloud-worker` now.
+";
+
 /// Which kind of session reads the workflow.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Worker {
@@ -90,9 +101,9 @@ pub enum Worker {
     Desktop,
     /// A headless CLI worker (`ignite guide cli-worker`).
     Cli,
-    /// A session in a cloud container, which has `IGNITE_CLOUD_TOKEN` set (`ignite guide
-    /// cloud-worker`).
-    Cloud,
+    /// A session in a cloud container, which has `IGNITE_CLOUD_TOKEN` set or a saved cloud
+    /// session (`ignite guide cloud-worker`), of the provider that runs it.
+    Cloud(CloudProvider),
 }
 
 /// The workflow every desktop-app worker reads.
@@ -107,7 +118,8 @@ pub fn prime_for(config: &Config, worker: Worker) -> String {
     let (turn_rule, title_rule) = match worker {
         Worker::Desktop => (DESKTOP_TURN_RULE, DESKTOP_TITLE_RULE),
         Worker::Cli => (CLI_TURN_RULE, ""),
-        Worker::Cloud => (CLOUD_TURN_RULE, ""),
+        Worker::Cloud(CloudProvider::Claude) => (CLOUD_TURN_RULE, ""),
+        Worker::Cloud(CloudProvider::Codex) => (CODEX_CLOUD_TURN_RULE, ""),
     };
     let mut text = format!(
         "\
@@ -235,7 +247,7 @@ mod tests {
 
     #[test]
     fn prime_for_a_cloud_session_names_the_guide_and_prints_no_title_line() {
-        let text = prime_for(&config(), Worker::Cloud);
+        let text = prime_for(&config(), Worker::Cloud(CloudProvider::Claude));
         let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(flat.contains("`ignite guide cloud-worker`"), "{text}");
         assert!(flat.contains("`run_in_background: true`"), "{text}");
@@ -243,6 +255,16 @@ mod tests {
         assert!(flat.contains("Never ask a person"));
         assert!(!flat.contains("The title shows the state"), "{text}");
         assert!(!flat.contains("cli-worker"), "{text}");
+        assert!(text.lines().count() < MAX_PRIME_LINES);
+    }
+
+    #[test]
+    fn prime_for_a_codex_cloud_thread_waits_on_attached_commands() {
+        let text = prime_for(&config(), Worker::Cloud(CloudProvider::Codex));
+        let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(flat.contains("`ignite guide cloud-worker`"), "{text}");
+        assert!(flat.contains("attached shell command"), "{text}");
+        assert!(!flat.contains("run_in_background"), "{text}");
         assert!(text.lines().count() < MAX_PRIME_LINES);
     }
 

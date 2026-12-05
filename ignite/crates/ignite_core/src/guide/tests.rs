@@ -182,3 +182,25 @@ fn cloud_worker_says_how_to_run_long_verbs_and_how_to_release_for_a_need() {
         assert!(flat.contains(phrase), "missing {phrase}: {text}");
     }
 }
+
+#[test]
+fn a_codex_thread_reads_attached_command_rules_in_the_cloud_worker_topic() {
+    let claude = reply_for(Some("cloud-worker"), CloudProvider::Claude).text;
+    let codex = reply_for(Some("cloud-worker"), CloudProvider::Codex).text;
+    assert!(claude.contains("run_in_background: true"), "{claude}");
+    assert!(codex.contains("attached shell"), "{codex}");
+    assert!(
+        codex.contains("keep reading that same running command"),
+        "{codex}"
+    );
+    assert!(!codex.contains("run_in_background"), "{codex}");
+    assert!(codex.lines().count() <= MAX_LINES);
+    assert!(
+        codex
+            .lines()
+            .all(|line| line.chars().count() <= MAX_COLUMNS)
+    );
+    // Every other topic reads the same in both.
+    let review = |provider| reply_for(Some("review"), provider).text;
+    assert_eq!(review(CloudProvider::Codex), review(CloudProvider::Claude));
+}
