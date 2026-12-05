@@ -5,6 +5,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use super::{ID, OTHER, both, cache_dir, path, stub, stub_with};
+use beryl_net::Limits;
+
 use crate::clock::Clock;
 use crate::download::{BUSY_DELAY, Downloader, Job, MAX_DELAY, delay_after, retry_after};
 use crate::missing::MISSING_FOR;
@@ -60,7 +62,7 @@ pub(super) fn job(path: &str) -> (Job, Answer) {
 
 fn downloader(dir: &Path, origin: &str, clock: &Arc<Fake>) -> Downloader {
     let clock: Arc<dyn Clock> = clock.clone();
-    Downloader::new(dir.to_owned(), both(origin), clock)
+    Downloader::new(dir.to_owned(), both(origin), Limits::IMAGES, clock)
 }
 
 /// Moves the clock to when the next job is due, tries it, and says how far the clock moved.
