@@ -344,6 +344,7 @@ fn statuses_become_the_shared_errors() {
         harness_files: Vec::new(),
         switch_on: Vec::new(),
         retire: Vec::new(),
+        release: None,
     };
     assert!(matches!(client.landed(&landed), Err(Error::NotFound(_))));
     assert!(matches!(client.records(&[]), Err(Error::Unreachable(m)) if m.contains("token")));

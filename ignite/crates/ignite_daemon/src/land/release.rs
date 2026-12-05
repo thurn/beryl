@@ -26,10 +26,15 @@
 //!
 //! The push fast-forwards the release ref. When the release ref holds a commit the landed
 //! commit does not contain, the push is refused; if the landed commit holds that commit's
-//! changes to Ignite's source anyway, the branch is moved over it with `--force-with-lease`.
-//! That is the state a commit pushed to the release ref by hand leaves: its landing rebases
-//! it, and the release ref holds the copy from before the rebase. Before this, the release
-//! stayed on that copy until someone moved it by hand.
+//! changes to Ignite's source anyway, the branch is moved over it with `--force-with-lease`
+//! (see [`super::publish`]). That is the state a commit pushed to the release ref by hand
+//! leaves: its landing rebases it, and the release ref holds the copy from before the rebase.
+//! Before this, the release stayed on that copy until someone moved it by hand.
+//!
+//! A cloud container's Git identity may not push the release ref. A landing whose verdict
+//! passed therefore names its commit in its `Landed` message, and the hub queues a cloud
+//! landing's commit for a fleet machine to publish with the same rules
+//! ([`super::publish::publish_queued`]).
 //!
 //! A landing that moved the release names the deploy handle in its `next` line
 //! ([`crate::deploy::landed_handle`]): `ignite wait deploy-<commit>` waits until every machine
@@ -37,13 +42,12 @@
 
 use ignite_core::ids::Commit;
 use ignite_core::protocol::Outcome;
-use ignite_core::traits::Push;
 
 use super::env::GateTree;
+use super::publish::{Published, is_cloud, publish};
 use super::{Landing, line, short};
 use crate::checks::{CheckRun, GateRun, RunOptions};
 use crate::server::Context;
-use crate::update::SOURCE;
 use crate::update::scope::{Source, ignite_change};
 
 /// Whether the landed commit may move the release ref, decided before the push: `Ok` when
@@ -140,48 +144,20 @@ impl Landing {
         if let Err(why) = verdict? {
             return Some(self.not_moved(branch, &why));
         }
-        Some(match ctx.git.push(&tree.path, commit, branch) {
-            Ok(Push::Pushed { .. }) => line("release", crate::deploy::moved(branch, commit)),
-            Ok(Push::Rejected { reason }) => {
-                self.replace_release(ctx, tree, commit, branch, &reason)
-            }
-            Err(error) => self.not_moved(branch, &error.to_string()),
-        })
-    }
-
-    /// Moves the release ref to the landed commit over a commit it does not contain, when
-    /// the landed commit holds that commit's changes to Ignite's source; the push was refused
-    /// for `refused`.
-    fn replace_release(
-        &self,
-        ctx: &Context,
-        tree: &GateTree,
-        commit: &Commit,
-        branch: &str,
-        refused: &str,
-    ) -> (String, String) {
-        let held = match ctx.git.tip(branch) {
-            Ok(held) => held,
-            Err(error) => return self.not_moved(branch, &format!("{refused}; {error}")),
-        };
-        match ctx.git.holds_changes(commit, &held, SOURCE) {
-            Ok(true) => {}
-            Ok(false) => {
-                return self.not_moved(
+        Some(
+            match publish(ctx.git.as_ref(), &tree.path, commit, branch) {
+                Published::Moved => line("release", crate::deploy::moved(branch, commit)),
+                Published::Held => line(
+                    "release",
+                    format!("{branch} already holds {}", short(commit)),
+                ),
+                Published::Failed(why) if is_cloud(ctx) => self.not_moved(
                     branch,
-                    &format!(
-                        "it holds {}, whose changes to {SOURCE}/ the landing lacks",
-                        short(&held)
-                    ),
-                );
-            }
-            Err(error) => return self.not_moved(branch, &format!("{refused}; {error}")),
-        }
-        match ctx.git.replace(&tree.path, commit, branch, &held) {
-            Ok(Push::Pushed { .. }) => line("release", crate::deploy::moved(branch, commit)),
-            Ok(Push::Rejected { reason }) => self.not_moved(branch, &reason),
-            Err(error) => self.not_moved(branch, &error.to_string()),
-        }
+                    &format!("{why}; the hub queued it for a fleet machine to publish"),
+                ),
+                Published::Refused(why) | Published::Failed(why) => self.not_moved(branch, &why),
+            },
+        )
     }
 
     /// Whether the gate ran the whole release family: it listed the family, has outcomes for

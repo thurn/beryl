@@ -129,6 +129,18 @@ impl Hub for LeaseHub {
     fn ticket(&self, id: &TicketId) -> Result<TicketDetail> {
         self.hub.ticket(id)
     }
+    fn pending_releases(
+        &self,
+        ask: &ignite_core::protocol::hub::release_queue::PendingReleasesAsk,
+    ) -> Result<ignite_core::protocol::hub::release_queue::PendingReleases> {
+        self.hub.pending_releases(ask)
+    }
+    fn release_settled(
+        &self,
+        settled: &ignite_core::protocol::hub::release_queue::ReleaseSettled,
+    ) -> Result<()> {
+        self.hub.release_settled(settled)
+    }
     fn landed(&self, landed: &Landed) -> Result<LandedReply> {
         if self.landed_down.load(Ordering::SeqCst) {
             return Err(Error::Unreachable("hub down".to_owned()));

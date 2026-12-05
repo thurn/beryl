@@ -8,6 +8,7 @@
 //!   `POST /tips/waiting`, `POST /regressions`, `POST /landings/lookup`.
 //! - Records: `POST /records`, `POST /metrics/import`.
 //! - Listings: `POST /listings/lookup`, `POST /listings/store`.
+//! - The release queue: `POST /releases/pending`, `POST /releases/settled`.
 
 use std::collections::BTreeMap;
 
@@ -366,6 +367,12 @@ pub struct Landed {
     /// successful authoritative listing at the candidate confirmed their deletion.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub retire: Vec<CheckName>,
+    /// The landed commit, when it changed Ignite's source and every check of the release family
+    /// passed on it, so it may move the release ref. The hub queues it until a fleet machine
+    /// publishes it (see [`release_queue`]). `None` when the landing judged no release or the
+    /// verdict failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub release: Option<Commit>,
 }
 
 // `ResultCost` lives in a file of its own, with its tests, to keep this one short.
@@ -395,6 +402,9 @@ pub use candidate::{
 
 #[path = "hub_landing_move.rs"]
 pub mod landing_move;
+
+#[path = "hub_release_queue.rs"]
+pub mod release_queue;
 
 // Verdicts and reverted landings live in a file of their own, with their tests.
 #[path = "hub_verdicts.rs"]

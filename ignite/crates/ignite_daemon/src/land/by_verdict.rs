@@ -750,5 +750,6 @@ pub(super) fn landed_message(
         harness_files,
         switch_on,
         retire,
+        release: None,
     }
 }

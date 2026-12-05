@@ -38,6 +38,7 @@ mod fleet;
 mod git;
 mod host;
 mod launcher;
+mod releases;
 mod tips;
 mod verdicts;
 mod whole;
@@ -104,6 +105,7 @@ pub struct FakeHub {
     tips: tips::FakeTips,
     fleet: fleet::FakeFleet,
     verdicts: verdicts::FakeVerdicts,
+    releases: releases::FakeReleases,
 }
 
 impl FakeHub {
@@ -332,6 +334,20 @@ impl Hub for FakeHub {
         self.fake_reverted(reverted)
     }
 
+    fn pending_releases(
+        &self,
+        ask: &crate::protocol::hub::release_queue::PendingReleasesAsk,
+    ) -> Result<crate::protocol::hub::release_queue::PendingReleases> {
+        self.fake_pending_releases(ask)
+    }
+
+    fn release_settled(
+        &self,
+        settled: &crate::protocol::hub::release_queue::ReleaseSettled,
+    ) -> Result<()> {
+        self.fake_release_settled(settled)
+    }
+
     fn store_listing(&self, listing: &StoredListing) -> Result<()> {
         self.reachable()?;
         let mut listings = lock(&self.listings);
@@ -364,6 +380,7 @@ impl Hub for FakeHub {
     fn landed(&self, landed: &Landed) -> Result<LandedReply> {
         self.reachable()?;
         lock(&self.landings).push(landed.clone());
+        self.queue_release(landed);
         Ok(LandedReply { next: None })
     }
 

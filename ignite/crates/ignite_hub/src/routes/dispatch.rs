@@ -10,6 +10,7 @@ use serde_json::{Map, Value, json};
 use ignite_core::dispatch::label;
 use ignite_core::ids::{MachineId, SessionId, TicketId};
 use ignite_core::protocol::hub::landing_move::LandingMove;
+use ignite_core::protocol::hub::release_queue::{PendingReleasesAsk, ReleaseSettled};
 use ignite_core::protocol::hub::{
     AdhocClaim, Claim, Close, DependencyNote, FixOutcome, Heartbeat, Landed, LandedReply,
     MachineFree, Pause, SessionTitle, TicketBrief,
@@ -71,6 +72,9 @@ mod landing_move;
 #[path = "dispatch_closing.rs"]
 mod closing;
 
+#[path = "dispatch_release_queue.rs"]
+mod release_queue;
+
 #[path = "dispatch_cloud_work.rs"]
 mod cloud_work;
 use closing::{closing, repeat, retire_deleted, settle, switch_on_fixed};
@@ -113,6 +117,8 @@ pub fn handle(
         | "/release"
         | "/release/recover"
         | "/landing/move"
+        | "/releases/pending"
+        | "/releases/settled"
         | "/close"
         | "/pause"
         | "/shed"
@@ -206,6 +212,9 @@ fn route(
             let mut parsed: Landed = body(request)?;
             same_machine(request, &parsed.machine)?;
             parsed.ticket = canonical(conn, &parsed.ticket)?;
+            // A fleet machine's identity may push the release ref, so its landing moved the
+            // release itself (see `release_queue`).
+            parsed.release = None;
             landed(conn, &parsed, now, test_paths)
         }
         "/release" | "/release/recover" => releasing::route(conn, request, now),
@@ -214,6 +223,17 @@ fn route(
             same_machine(request, &parsed.machine)?;
             parsed.ticket = canonical(conn, &parsed.ticket)?;
             landing_move::route(conn, &parsed, now)
+        }
+        "/releases/pending" => {
+            let parsed: PendingReleasesAsk = body(request)?;
+            same_machine(request, &parsed.machine)?;
+            release_queue::pending(conn)
+        }
+        "/releases/settled" => {
+            let mut parsed: ReleaseSettled = body(request)?;
+            same_machine(request, &parsed.machine)?;
+            parsed.ticket = canonical(conn, &parsed.ticket)?;
+            release_queue::settled(conn, &parsed, now)
         }
         "/close" => {
             let mut parsed: Close = body(request)?;
@@ -477,6 +497,7 @@ pub(crate) fn landed(
     retire_deleted(&mut tx, landed, now)?;
     switch_on_fixed(&tx, landed, now)?;
     settle(&mut tx, landed, now, &fix)?;
+    release_queue::queue(&mut tx, landed, now)?;
     free_worker(
         &tx,
         &landed.machine,

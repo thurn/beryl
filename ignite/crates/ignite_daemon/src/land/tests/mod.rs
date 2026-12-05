@@ -8,6 +8,7 @@ mod format;
 mod frozen;
 mod more;
 mod moving;
+mod publish;
 mod races;
 mod release;
 mod repo;
@@ -629,6 +630,7 @@ fn an_empty_rebase_does_not_close_a_ticket_whose_push_never_reached_the_remote()
             harness_files: Vec::new(),
             switch_on: Vec::new(),
             retire: Vec::new(),
+            release: None,
         },
         commit: never_pushed,
         state: RecordState::Pushing,
@@ -669,6 +671,7 @@ fn a_malformed_record_is_moved_aside_and_the_others_are_still_delivered() {
             harness_files: Vec::new(),
             switch_on: Vec::new(),
             retire: Vec::new(),
+            release: None,
         },
         commit,
         state: RecordState::Pushed,

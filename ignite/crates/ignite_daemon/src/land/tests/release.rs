@@ -11,7 +11,7 @@ use crate::land::records::Records;
 
 /// A world with a release branch whose gate runs `checks`, leaves the checks in `left` to tip
 /// verification and does not list the families in `cold`.
-fn release_world(
+pub(super) fn release_world(
     checks: Vec<(&'static str, Vec<&'static str>)>,
     left: Vec<&'static str>,
     cold: Vec<&'static str>,
@@ -39,7 +39,7 @@ fn release_world(
     world
 }
 
-fn released(world: &World) -> Vec<String> {
+pub(super) fn released(world: &World) -> Vec<String> {
     let repo = world.git.repo.lock().unwrap();
     repo.branch_pushes
         .iter()

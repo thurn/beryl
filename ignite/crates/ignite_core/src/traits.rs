@@ -719,6 +719,25 @@ pub trait Hub: Send + Sync {
         Err(not_supported("move a landing"))
     }
 
+    /// The landed commits still waiting for the release ref, oldest first
+    /// (`POST /releases/pending`, see `crate::protocol::hub::release_queue`).
+    fn pending_releases(
+        &self,
+        ask: &crate::protocol::hub::release_queue::PendingReleasesAsk,
+    ) -> Result<crate::protocol::hub::release_queue::PendingReleases> {
+        let _ = ask;
+        Err(not_supported("list the release queue"))
+    }
+
+    /// Reports how a queued release commit was settled (`POST /releases/settled`).
+    fn release_settled(
+        &self,
+        settled: &crate::protocol::hub::release_queue::ReleaseSettled,
+    ) -> Result<()> {
+        let _ = settled;
+        Err(not_supported("settle a queued release"))
+    }
+
     /// Releases an absent worker's claim with its version as a precondition.
     fn recover_release(&self, release: &crate::protocol::hub::Release) -> Result<()> {
         let _ = release;

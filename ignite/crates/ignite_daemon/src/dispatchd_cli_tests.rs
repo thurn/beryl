@@ -659,6 +659,7 @@ fn a_lost_landing_reply_delivers_the_lane_successor_once_the_cli_turn_ends() {
             harness_files: Vec::new(),
             switch_on: Vec::new(),
             retire: Vec::new(),
+            release: None,
         },
         commit,
         state: RecordState::Pushed,
