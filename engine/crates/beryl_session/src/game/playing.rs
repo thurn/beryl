@@ -142,7 +142,8 @@ impl Game {
     /// mana with the engine's first plan that costs nothing but tapping, or with its first
     /// plan where no plan sacrifices a source ([`plain_plan`]): Arena pays {1}{B} with two
     /// lands and leaves a spare mana rock untapped without asking (`WCknTZNbraE 1:18:50`). Waterbend
-    /// remains a human payment choice even when mana alone could pay it.
+    /// remains a human payment choice even when mana alone could pay it. The Auto Tap and
+    /// trigger order settings each control their matching answer.
     /// Like halts, these are the session's alone: the engine's smart stops, which the agent's
     /// search shares, are unchanged, and exact stops ask every one. A function of the position,
     /// the stops and the human's answers, so a replay finds each again; the replay records
@@ -161,15 +162,19 @@ impl Game {
                 debug_assert_eq!(d.candidates.option(Choice(0)), Some(Opt::Pass));
                 Some(Choice(0))
             }
-            DecisionKind::TriggerOrder => Some(on_board!(&self.board, b => {
-                crate::prompt::trigger_to_stack(&b.state, &self.table, &d.relayout())
-            })),
+            DecisionKind::TriggerOrder if self.stops.auto_order => {
+                Some(on_board!(&self.board, b => {
+                    crate::prompt::trigger_to_stack(&b.state, &self.table, &d.relayout())
+                }))
+            }
             DecisionKind::DamageDivision if !replaying => on_board!(&self.board, b => {
                 beryl_engine::preferred_damage(&b.state, &d.relayout())
                     .and_then(|(choice, unambiguous)| unambiguous.then_some(choice))
             }),
             DecisionKind::Target if !replaying => self.lone_target(d),
-            DecisionKind::PaymentPlan if !replaying && d.prompt.purpose == Purpose::Mana => {
+            DecisionKind::PaymentPlan
+                if self.stops.auto_tap && !replaying && d.prompt.purpose == Purpose::Mana =>
+            {
                 on_board!(&self.board, b => plain_plan(&b.state, &self.table, &d.relayout()))
             }
             DecisionKind::YesNo if Self::searches_unasked(d) => (0..d.len() as u16)
@@ -350,6 +355,10 @@ impl Game {
                 Entry::Choice(chosen)
             });
         self.board.apply(&self.table, c, &mut self.chance);
+        if d.kind == DecisionKind::TriggerOrder {
+            let profile = super::with_stops(self.board.profile(), self.stops, self.human);
+            self.board.set_profile(profile);
+        }
         self.log_chance();
     }
 

@@ -25,6 +25,13 @@ pub(crate) fn stops_for<L: Layout>(profile: Profile, s: &State<L>, player: Seat)
     }
 }
 
+/// Whether the player making this mana payment must confirm a lone plan.
+pub(crate) fn asks_payment<L: Layout>(s: &State<L>, player: crate::ids::Seat) -> bool {
+    s.profile()
+        .asks_payment
+        .is_some_and(|seat| seat == s.decider(player))
+}
+
 /// Whether `d`, a decision with one candidate, is still asked: a target of a spell its
 /// player casts or an ability they activate, while [`Profile::asks_targets`] names them,
 /// or a payment whose human must select even a lone permanent.
@@ -36,6 +43,9 @@ pub(crate) fn asks_lone<L: Layout>(profile: Profile, s: &State<L>, d: &Decision<
             d.prompt.purpose,
             Purpose::Waterbend | Purpose::ReturnToHandCost
         ))
+        || (d.kind == DecisionKind::PaymentPlan
+            && d.prompt.purpose == Purpose::Mana
+            && asks_payment(s, d.player))
         || d.kind == DecisionKind::Target
             && profile.asks_targets == Some(d.player)
             && (matches!(s.pending(), Pending::Casting(c) if !c.triggered())

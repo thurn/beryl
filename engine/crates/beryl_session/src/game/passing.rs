@@ -19,6 +19,17 @@ pub(super) struct PassingOn {
 }
 
 impl Game {
+    /// Keeps the candidates of an open trigger order stable until the player answers it.
+    pub(super) fn update_stops_profile(&mut self) {
+        let before = self.board.profile();
+        let mut profile = with_stops(before, self.stops, self.human);
+        if matches!(&self.at, At::Human(_, Open::Decision(d)) if d.kind == DecisionKind::TriggerOrder)
+        {
+            profile.asks_trigger_order = before.asks_trigger_order;
+        }
+        self.board.set_profile(profile);
+    }
+
     /// Begins passing on to the human's next stop from their open decision, if it can pass on,
     /// and records it. Returns whether it began.
     pub(super) fn start_passing(&mut self) -> bool {
@@ -99,6 +110,10 @@ pub fn with_stops(profile: Profile, stops: StopsSetting, human: Seat) -> Profile
         full_control: stops.full_control.then_some(human),
         asks_targets: Some(human),
         taps_mana: Some(human),
+        // Full control keeps the decision surface that older saves were recorded with.
+        // The standalone switches also expose choices the engine used to settle silently.
+        asks_payment: (!stops.full_control && !stops.auto_tap).then_some(human),
+        asks_trigger_order: (!stops.full_control && !stops.auto_order).then_some(human),
         hides_pointless,
         group_picks,
         passes_identical_triggers,

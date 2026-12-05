@@ -3,6 +3,8 @@
 //!
 //! Implements: none. Configures search budgets and which decisions the engine offers.
 
+use std::hash::{Hash, Hasher};
+
 use beryl_card::TurnStep;
 
 use crate::ids::Seat;
@@ -179,7 +181,7 @@ pub enum Payment {
 
 /// A restriction of the decision surface plus budgets. Every profile is sound: any line it
 /// produces is a legal line of the real game.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Profile {
     pub stops: Stops,
     /// Each seat's steps under the smart stops, by seat index.
@@ -264,6 +266,47 @@ pub struct Profile {
     /// answered as a lone pass, as the smart stops answer one where passing is all a player can
     /// do (see [CR 117.3d](https://yawgatog.com/resources/magic-rules/#R1173d)).
     pub quiet_pointless: Option<Seat>,
+    /// The seat that confirms a mana payment even if there is only one way to pay.
+    pub asks_payment: Option<Seat>,
+    /// The seat that orders simultaneous triggers even if they are interchangeable.
+    pub asks_trigger_order: Option<Seat>,
+}
+
+impl Hash for Profile {
+    fn hash<H: Hasher>(&self, h: &mut H) {
+        let Profile {
+            stops,
+            step_stops,
+            limits,
+            breakpoint,
+            payment,
+            full_control,
+            asks_targets,
+            taps_mana,
+            hides_pointless,
+            group_picks,
+            passes_identical_triggers,
+            quiet_pointless,
+            asks_payment,
+            asks_trigger_order,
+        } = self;
+        stops.hash(h);
+        step_stops.hash(h);
+        limits.hash(h);
+        breakpoint.hash(h);
+        payment.hash(h);
+        full_control.hash(h);
+        asks_targets.hash(h);
+        taps_mana.hash(h);
+        hides_pointless.hash(h);
+        group_picks.hash(h);
+        passes_identical_triggers.hash(h);
+        quiet_pointless.hash(h);
+        // Preserve the hashes of benchmark positions that use neither setting.
+        if asks_payment.is_some() || asks_trigger_order.is_some() {
+            (asks_payment, asks_trigger_order).hash(h);
+        }
+    }
 }
 
 impl Profile {
@@ -277,6 +320,8 @@ impl Profile {
         full_control: None,
         asks_targets: None,
         taps_mana: None,
+        asks_payment: None,
+        asks_trigger_order: None,
         hides_pointless: [false; Seat::BOTH.len()],
         group_picks: [false; Seat::BOTH.len()],
         passes_identical_triggers: [false; Seat::BOTH.len()],
@@ -292,6 +337,8 @@ impl Profile {
         full_control: None,
         asks_targets: None,
         taps_mana: None,
+        asks_payment: None,
+        asks_trigger_order: None,
         hides_pointless: [true; Seat::BOTH.len()],
         group_picks: [true; Seat::BOTH.len()],
         passes_identical_triggers: [true; Seat::BOTH.len()],

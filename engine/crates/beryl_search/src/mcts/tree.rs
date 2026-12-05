@@ -312,6 +312,8 @@ pub(crate) fn smart<L: Layout>(s: &mut State<L>) {
         full_control: None,
         asks_targets: None,
         taps_mana: None,
+        asks_payment: None,
+        asks_trigger_order: None,
         hides_pointless: [true; 2],
         group_picks: [true; 2],
         passes_identical_triggers: [true; 2],

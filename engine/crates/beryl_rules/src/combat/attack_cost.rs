@@ -282,7 +282,9 @@ fn begin_payment<L: Layout>(
         let greedy = s.profile().payment == Payment::Greedy;
         let plans = face_down::plans(s, t, sink, player, owed, greedy)?;
         debug_assert!(!plans.is_empty(), "an attack offered is paid for");
-        if let Some(plan) = plans.only() {
+        if let Some(plan) = plans.only()
+            && !crate::turn::stops::asks_payment(s, player)
+        {
             face_down::pay_plan(s, t, sink, player, owed, plan)?;
             return Ok(true);
         }

@@ -295,6 +295,9 @@ pub struct Resolving<L: Layout = Small> {
     /// Whether the question is a hidden pick, whose answer [`State::record_answer`] marks as
     /// one.
     pub(crate) asks_hidden: bool,
+    /// The seat that confirmed lone mana plans when this resolution began. Replaying the
+    /// body to a question must consume the same answers after the player changes stops.
+    pub asks_payment: Option<Seat>,
 }
 
 impl Copy for Resolving<Small> {}
@@ -310,10 +313,14 @@ impl<L: Layout> std::hash::Hash for Resolving<L> {
             knowledge,
             hidden,
             asks_hidden,
+            asks_payment,
         } = self;
         (record, question, knowledge).hash(h);
         if *hidden != 0 || *asks_hidden {
             (hidden, asks_hidden).hash(h);
+        }
+        if let Some(seat) = asks_payment {
+            seat.hash(h);
         }
     }
 }
@@ -678,10 +685,10 @@ impl<L: Layout> State<L> {
         question: Decision<L>,
         asks_hidden: bool,
     ) {
-        let (knowledge, hidden) = if let Pending::Resolving(r) = &self.pending {
-            (r.knowledge.clone(), r.hidden)
+        let (knowledge, hidden, asks_payment) = if let Pending::Resolving(r) = &self.pending {
+            (r.knowledge.clone(), r.hidden, r.asks_payment)
         } else {
-            (self.knowledge.clone(), 0)
+            (self.knowledge.clone(), 0, self.profile().asks_payment)
         };
         self.pending = Pending::Resolving(Resolving {
             record,
@@ -689,6 +696,7 @@ impl<L: Layout> State<L> {
             knowledge,
             hidden,
             asks_hidden,
+            asks_payment,
         });
     }
 
@@ -714,6 +722,7 @@ impl<L: Layout> State<L> {
             knowledge,
             hidden: 0,
             asks_hidden: false,
+            asks_payment: None,
         };
         self.pending = if starting_turn {
             Pending::TurnStart(paused)

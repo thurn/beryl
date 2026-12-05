@@ -19,6 +19,7 @@ mod ability_choices;
 mod ability_events;
 mod answers;
 mod asks;
+mod auto_settings;
 mod cancel;
 mod candidates;
 mod card_records;

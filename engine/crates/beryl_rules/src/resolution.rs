@@ -6,7 +6,7 @@
 
 use crate::card::{Ability, AbilityKind, CastingIx, FilterIx, ManaColor, Stop, Words};
 use crate::casting;
-use crate::decision::{Answers, Choice, Decision, Opt, Outcome, StallReason};
+use crate::decision::{Answers, Choice, Decision, DecisionKind, Opt, Outcome, StallReason};
 use crate::filter::Filter;
 use crate::game::Game;
 use crate::ids::Seat;
@@ -187,7 +187,8 @@ impl<'a, L: Layout> Resolution<'a, L> {
     }
 
     /// The answer to the question `d`, which [`crate::interpret::choices`] made of a prompt (§7.3). A
-    /// question with one answer is answered silently, except under [`Stops::Forced`].
+    /// question with one answer is answered silently unless it is a mana payment the player
+    /// wants to confirm or the profile uses [`Stops::Forced`].
     /// Otherwise the choice record answers it, or an inline source does, or the resolution
     /// pauses here. Once the game is over, as when a player won it mid-resolution, it asks
     /// nothing more.
@@ -196,7 +197,10 @@ impl<'a, L: Layout> Resolution<'a, L> {
         game: &mut Game<'_, L>,
         d: &Decision<L>,
     ) -> Result<Choice, Stop> {
-        self.answer_with_stop(game, d, false)
+        let ask_lone = d.kind == DecisionKind::PaymentPlan
+            && d.prompt.purpose == crate::card::Purpose::Mana
+            && crate::turn::stops::asks_payment(game.state, d.player);
+        self.answer_with_stop(game, d, ask_lone)
     }
 
     #[inline]

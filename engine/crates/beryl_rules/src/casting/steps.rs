@@ -382,7 +382,7 @@ pub(super) fn pay_mana<L: Layout>(
             let plans =
                 mana_payment::plans(s, t, sink, entry, &mut matched, payment == Payment::Greedy)?;
             debug_assert!(!plans.is_empty(), "a spell offered is payable");
-            if plans.len() > 1 {
+            if plans.len() > 1 || crate::turn::stops::asks_payment(s, c.player) {
                 c.step = CastStep::Plan;
                 s.ask(Pending::Casting(c));
                 return Ok(());

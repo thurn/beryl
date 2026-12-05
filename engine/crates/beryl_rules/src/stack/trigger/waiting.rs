@@ -29,7 +29,8 @@ pub(crate) fn waiting_or_on_stack<L: Layout>(
 }
 
 /// The player who puts the next waiting trigger on the stack, and the triggers they choose
-/// from: one of each set of equivalent ones (§7.2), as indices into the waiting triggers.
+/// from, as indices into the waiting triggers. The player gets one of each set of equivalent
+/// triggers (§7.2) unless they asked to order them manually.
 ///
 /// A player whose profile passes on identical triggers (`Profile::passes_identical_triggers`)
 /// is also offered only the first of the triggers of one granted ability with no targets
@@ -54,11 +55,16 @@ pub(crate) fn next_to_stack<L: Layout>(
     let named = OnceCell::new();
     let batches =
         t.can(Capability::GrantsTriggers) && s.profile().passes_identical_triggers[player.index()];
+    let asks_order = s
+        .profile()
+        .asks_trigger_order
+        .is_some_and(|seat| seat == s.decider(player));
     for (i, tr) in s.triggers().iter().enumerate() {
         if tr.of.controller.seat() != player
-            || firsts
-                .iter()
-                .any(|k| equivalent(s, &named, k, tr) || (batches && same_grant(t, k, tr)))
+            || (!asks_order
+                && firsts
+                    .iter()
+                    .any(|k| equivalent(s, &named, k, tr) || (batches && same_grant(t, k, tr))))
         {
             continue;
         }

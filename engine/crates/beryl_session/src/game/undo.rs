@@ -9,7 +9,7 @@ use crate::printings::Printings;
 use crate::protocol::{PlayerView, StopsSetting};
 use crate::replay::Entry;
 
-use super::{At, Boards, Game, Open, Snapshot, on_board, with_stops};
+use super::{At, Boards, Game, Open, Snapshot, on_board};
 
 /// The game as it stood at the human's priority before they began to cast a spell or activate
 /// an ability, kept until its costs are paid so that they can take it back ([`Game::cancel`]).
@@ -162,10 +162,15 @@ impl Game {
         self.passing = None;
         self.agent_next = point.agent;
         self.replay.log.push(Entry::Undo);
+        let At::Human(_, open) = point.at else {
+            unreachable!("an undo point is at the human's decision");
+        };
+        // The decision asked again is a new one: an answer sent to an earlier one is stale.
+        self.seq += 1;
+        self.at = At::Human(self.decision_id(), open);
         // Stops changed since stay changed. The log has them already, and a replay goes back
         // with the same ones.
-        self.board
-            .set_profile(with_stops(self.board.profile(), self.stops, self.human));
+        self.update_stops_profile();
         // What the view there reported of a paused resolution, as it was reported then.
         self.paused = on_board!(&mut self.board, b => {
             paused_events(&b.state, &self.table, &mut b.scratch)
@@ -173,12 +178,6 @@ impl Game {
                 .map(Relayout::relayout)
                 .collect()
         });
-        let At::Human(_, open) = point.at else {
-            unreachable!("an undo point is at the human's decision");
-        };
-        // The decision asked again is a new one: an answer sent to an earlier one is stale.
-        self.seq += 1;
-        self.at = At::Human(self.decision_id(), open);
         self.board.drain_events();
         self.events.clear();
         self.said.clear();

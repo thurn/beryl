@@ -8,7 +8,8 @@ use std::collections::VecDeque;
 
 use beryl_engine::event::Event;
 use beryl_engine::{
-    Choice, Decision, GameTable, Outcome, Replay, Scratch, Seat, State, Step, apply, next, view,
+    Choice, Decision, DecisionKind, GameTable, Outcome, Replay, Scratch, Seat, State, Step, apply,
+    next, view,
 };
 use beryl_session::replay::Entry;
 use beryl_session::{ReplayFile, StopsSetting, UNDO_POINTS, with_stops};
@@ -46,7 +47,7 @@ pub struct Walk {
     /// The positions an undo goes back to, one per answer of the human's, the latest last, as
     /// `Game::undo` keeps them: the state at each decision or halt they answered, the oldest
     /// dropped beyond `UNDO_POINTS`.
-    points: VecDeque<State>,
+    points: VecDeque<(State, DecisionKind)>,
 }
 
 impl Walk {
@@ -101,12 +102,11 @@ impl Walk {
             match self.log.pop_front() {
                 Some(Entry::Stops(changed)) => {
                     self.stops = changed;
-                    self.s
-                        .set_profile(with_stops(self.s.profile(), changed, self.human));
+                    self.update_profile(d.kind);
                 }
                 // A halt is the session's: only decisionless play separates it from this
                 // decision.
-                Some(Entry::Halt) => self.keep(&before),
+                Some(Entry::Halt) => self.keep(&before, d.kind),
                 // The session passes for the human after it; each pass is logged. The replay
                 // plays from the seed on the build that wrote the file, which deals and flips
                 // as the game did.
@@ -122,7 +122,7 @@ impl Walk {
             }
         };
         if matches!(entry, Some(Entry::Choice(_))) && d.decider == self.human {
-            self.keep(&before);
+            self.keep(&before, d.kind);
         }
         let c = match entry {
             Some(Entry::Choice(chosen) | Entry::Auto(chosen)) => chosen
@@ -138,13 +138,12 @@ impl Walk {
                     )
                 })?,
             Some(Entry::Undo) => {
-                let Some(point) = self.points.pop_back() else {
+                let Some((point, kind)) = self.points.pop_back() else {
                     return Err("an undo with nothing to take back".to_owned());
                 };
                 // Stops changed since stay changed, as `Game::undo` keeps them.
                 self.s = point;
-                self.s
-                    .set_profile(with_stops(self.s.profile(), self.stops, self.human));
+                self.update_profile(kind);
                 self.x.events.drain().for_each(drop);
                 return Ok(Walked::Undone);
             }
@@ -157,10 +156,23 @@ impl Walk {
     /// Applies answer `c` to the open decision.
     pub fn apply(&mut self, c: Choice) {
         apply(&mut self.s, &self.t, &mut self.x, &mut Replay, c);
+        let mut profile = self.s.profile();
+        profile.asks_trigger_order = with_stops(profile, self.stops, self.human).asks_trigger_order;
+        self.s.set_profile(profile);
     }
 
-    fn keep(&mut self, point: &State) {
-        self.points.push_back(*point);
+    fn update_profile(&mut self, open: DecisionKind) {
+        let before = self.s.profile();
+        let mut profile = with_stops(before, self.stops, self.human);
+        // Like the session, replay keeps the candidates that the open trigger order offered.
+        if open == DecisionKind::TriggerOrder {
+            profile.asks_trigger_order = before.asks_trigger_order;
+        }
+        self.s.set_profile(profile);
+    }
+
+    fn keep(&mut self, point: &State, kind: DecisionKind) {
+        self.points.push_back((*point, kind));
         if self.points.len() > UNDO_POINTS {
             self.points.pop_front();
         }

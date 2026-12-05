@@ -266,7 +266,7 @@ pub(super) fn pay_mana<L: Layout>(
     }
     let options = plan_options(s, t, sink, &c, cost)?;
     debug_assert!(!options.is_empty(), "a spell offered is payable");
-    if greedy || options.len() == 1 {
+    if greedy || (options.len() == 1 && !crate::turn::stops::asks_payment(s, c.player)) {
         return take(s, t, sink, c, options.as_slice()[0], greedy);
     }
     c.step = CastStep::Plan;

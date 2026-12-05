@@ -353,6 +353,7 @@ impl<L: Layout> Relayout for Resolving<L> {
             knowledge: per_player(&self.knowledge, |&k| bits(k)),
             hidden: self.hidden,
             asks_hidden: self.asks_hidden,
+            asks_payment: self.asks_payment,
         }
     }
 }

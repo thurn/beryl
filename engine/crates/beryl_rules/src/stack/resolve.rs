@@ -22,6 +22,7 @@ use crate::chance;
 use crate::decision::{Answers, Choice, Decision, Outcome, StallReason};
 use crate::fixed::Full;
 use crate::game::Game;
+use crate::ids::Seat;
 use crate::layout::{Layout, Queue, index};
 use crate::observation::Observation;
 use crate::replacement::event::{self, Entry, Event, Reason, Sink, Tagged};
@@ -128,7 +129,7 @@ fn resolve_top<L: Layout>(
         // An inline source runs the body once on the committed state. A resolution that
         // paused under another source, as search's tree nodes do before a rollout takes over,
         // replays its record first, from what was known as it began.
-        rewind(s, &mut x.events);
+        let payment = rewind(s, &mut x.events);
         let paused = run(
             s,
             t,
@@ -140,7 +141,7 @@ fn resolve_top<L: Layout>(
             },
             ability,
         );
-        unwind(&mut x.events);
+        unwind(s, &mut x.events, payment);
         let paused = paused?;
         debug_assert!(
             paused.is_none() || s.outcome().is_some(),
@@ -168,7 +169,7 @@ fn resolve_on_copy<L: Layout>(
         // that finishes stays as it is, so it costs one copy of the state, and a run that
         // stops at a question or fails is undone from the copy (§7.3).
         let (spare, sink) = x.copy_to_spare(s);
-        rewind(s, sink);
+        let payment = rewind(s, sink);
         // Events of a run that ends paused are discarded with it.
         let mark = sink.len();
         let answers = (!inline).then_some(&mut *a as &mut dyn Answers<L>);
@@ -177,7 +178,7 @@ fn resolve_on_copy<L: Layout>(
             open: true,
         };
         let paused = run(s, t, sink, answers, open, ability);
-        unwind(sink);
+        unwind(s, sink, payment);
         let question = match paused {
             Ok(None) => return Ok(()),
             Ok(Some(question)) => question,
@@ -275,13 +276,27 @@ struct Run<'a, L: Layout> {
 /// keeps ([`State::resume_resolution`]), and with the cards its earlier runs revealed beyond
 /// that in the sink, so chance does not count them as revealed again ([`chance`]). The
 /// caller [`unwind`]s the sink once the run returns.
-fn rewind<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>) {
+fn rewind<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>) -> Option<Seat> {
+    let mut profile = s.profile();
+    let payment = profile.asks_payment;
+    if let Pending::Resolving(r) = s.pending()
+        && r.asks_payment != payment
+    {
+        profile.asks_payment = r.asks_payment;
+        s.set_profile(profile);
+    }
     sink.revealed = s.resume_resolution();
+    payment
 }
 
 /// Leaves the sink as it was before a run [`rewind`] readied it for: forgets the cards the
 /// earlier runs revealed, and closes the scope [`run`] opened.
-fn unwind<L: Layout>(sink: &mut Sink<L>) {
+fn unwind<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>, payment: Option<Seat>) {
+    if s.profile().asks_payment != payment {
+        let mut profile = s.profile();
+        profile.asks_payment = payment;
+        s.set_profile(profile);
+    }
     sink.revealed = Bitboard::EMPTY;
     sink.leave();
 }
@@ -329,14 +344,14 @@ pub(crate) fn replay_to_question<'a, L: Layout>(
     let entry = s.stack().last().expect("a stack entry to resolve");
     let ability = entry.ability_in(t);
     let (spare, sink) = x.copy_to_spare(s);
-    rewind(spare, sink);
+    let payment = rewind(spare, sink);
     let mark = sink.len();
     let open = Run {
         record: r.record.as_slice(),
         open: true,
     };
     let paused = run(spare, t, sink, None, open, ability);
-    unwind(sink);
+    unwind(spare, sink, payment);
     // Discard per-question flags set during the preview replay so they do not leak into the
     // next `next` call sharing this scratch.
     let _ = sink.asking.take_hidden();

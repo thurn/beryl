@@ -782,8 +782,7 @@ impl Game {
 
     fn change_stops(&mut self, stops: StopsSetting) {
         self.stops = stops;
-        self.board
-            .set_profile(with_stops(self.board.profile(), stops, self.human));
+        self.update_stops_profile();
         self.replay.log.push(Entry::Stops(stops));
     }
 

@@ -182,7 +182,9 @@ fn begin_payment<L: Layout>(
         let greedy = s.profile().payment == Payment::Greedy;
         let plans = plans(s, t, sink, player, remaining, greedy)?;
         debug_assert!(!plans.is_empty(), "a cost offered is payable");
-        if let Some(plan) = plans.only() {
+        if let Some(plan) = plans.only()
+            && !crate::turn::stops::asks_payment(s, player)
+        {
             pay_plan(s, t, sink, player, remaining, plan)?;
             return pay_other_parts(s, t, sink, permanent, cost, 0);
         }

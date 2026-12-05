@@ -296,7 +296,9 @@ fn begin_priced<L: Layout>(
             !plans.is_empty(),
             "a mana-priced ability offered has a payable price"
         );
-        if let Some(plan) = plans.only() {
+        if let Some(plan) = plans.only()
+            && !crate::turn::stops::asks_payment(s, player)
+        {
             super::pay(s, t, sink, player, price, exclude, plan, Paying::NOTHING)?;
             return activate_product(s, t, sink, permanent, ability, printed);
         }
