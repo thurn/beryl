@@ -276,7 +276,9 @@ The sources use data that other tools already record.
   They replaced the run log, the CPU token pool's lease log and the CPU sampler
   below, which are no longer written; the rows they produced stay in the store.
   Each record becomes an `ignite_records` row, a `leases` row, `cpu` and
-  `cpu_minutes` rows, and for a check family `checks` and `lane_runs` rows. The
+  `cpu_minutes` rows, and for a check family `checks` and `lane_runs` rows. A
+  record's compile units (each compiler process, and whether the tree held the
+  unit's output before) are summed into an `ignite_build_units` row. The
   hub's regressions (each failing check's repair ticket and the commits between
   which it broke) become `ignite_regressions` rows, which `failures` uses to
   find the failing tip run and the time behind.
@@ -1042,6 +1044,16 @@ The rules, each with its unit and its reference:
   spent waiting on a person. Reference: zero.
 - **chained-commands** (agent hours): time in commands flagged as chained. This
   rule reports a measurement gap, not waste, and its saving is shown as unknown.
+- **long-builds** (agent hours): agents' builds that took over 5 minutes, by
+  product and by class of what they compiled, from the hub's compile units.
+  `cold`: more than half the CPU compiled crates the tree had never held, as in
+  a new tree, a seed that missed, or a cleanup under the build ceiling that
+  deleted them. `recompile after a low crate`: more than half recompiled crates
+  the tree had built, and `beryl_kernel` or a card crate was one of them.
+  `recompile`: the same with no such crate. `not compiling`: the compiler used
+  less than half the CPU (linking, build scripts, the recordings pack, waiting
+  on Cargo's lock). `unmeasured`: no compile units, as on a machine without the
+  hub database. Reference: each build at 5 minutes.
 - **narrow-leases** (core hours): for leases that got fewer cores than they
   wanted, the cores missing multiplied by the seconds held. Reference: zero.
 - **never-caught** (core hours): CPU spent on check families with no catch after

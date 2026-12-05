@@ -47,6 +47,9 @@ CREATE TABLE records (id INTEGER PRIMARY KEY, machine TEXT NOT NULL, ticket TEXT
   queued_s REAL NOT NULL, wall_s REAL NOT NULL, cpu_s REAL NOT NULL, instructions REAL,
   peak_mb INTEGER NOT NULL, outcome TEXT, commit_sha TEXT, ignite TEXT NOT NULL,
   at TEXT NOT NULL);
+CREATE TABLE compile_units (record INTEGER NOT NULL, crate_name TEXT NOT NULL,
+  mode TEXT NOT NULL, instructions REAL, cpu_s REAL NOT NULL, rebuilt INTEGER NOT NULL,
+  PRIMARY KEY (record, crate_name, mode)) WITHOUT ROWID;
 CREATE TABLE metrics (machine TEXT NOT NULL, source TEXT NOT NULL, data TEXT NOT NULL,
   at TEXT NOT NULL, PRIMARY KEY (machine, source, data)) WITHOUT ROWID;
 """
@@ -91,6 +94,16 @@ def make_hub(path: Path) -> sqlite3.Connection:
     record(hub, at(10, 14), "land", "land", "rust", 30, 40, commit="k2")
     record(hub, at(10, 12), "cached", "land", "format", 0, 0)
     record(hub, at(10, 40), "tip", "tip", "rust", 120, 480, outcome="fail")
+    # The first gate's build compiled one crate the tree had never built and recompiled
+    # `beryl_kernel`, then ran a test process, which compiles nothing.
+    hub.executemany(
+        "INSERT INTO compile_units VALUES (1, ?, ?, NULL, ?, ?)",
+        [
+            ("beryl_rules", "test", 60.0, 0),
+            ("beryl_kernel", "build", 25.0, 1),
+            ("beryl_rules", "run", 9.0, 0),
+        ],
+    )
     hub.executemany(
         "INSERT INTO tickets VALUES (?, ?, ?, ?)",
         [
@@ -191,6 +204,18 @@ def test_the_machine_query_reads_the_records_minutes_and_waits(
     queued = {q["command"]: q["waited_hours"] for q in found["queued"]}  # type: ignore[union-attr]
     assert queued["land rust"] == round(30 / 3600, 2)
     assert queued["tip rust"] == 0.0
+
+
+def test_a_build_s_compile_units_are_summed_once(hub: sqlite3.Connection) -> None:
+    assert cli.main(["ingest"]) == 0
+    db = store.open_read_only(paths.store())
+    try:
+        assert db.execute(
+            "SELECT id, units, cold_cpu_seconds, warm_cpu_seconds, low_recompiled "
+            "FROM ignite_build_units"
+        ).fetchall() == [(1, 2, 60.0, 25.0, 1)]
+    finally:
+        db.close()
 
 
 def test_records_are_read_once(hub: sqlite3.Connection) -> None:
@@ -397,6 +422,7 @@ def test_local_hub_takes_precedence(ignite_daemon: Path, cache: Path) -> None:
         assert [s.name for s in ignite.sources(cache, HOST)] == [
             "ignite-hub",
             "ignite-records",
+            "ignite-build-units",
             "ignite-imports",
             "ignite-plan-usage",
         ]

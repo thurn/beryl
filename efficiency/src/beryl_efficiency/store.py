@@ -672,6 +672,21 @@ MIGRATIONS: tuple[str, ...] = (
     );
     DELETE FROM sources WHERE source = 'ignite-hub';
     """,
+    """
+    -- What each Ignite build record compiled, summed from the hub's `compile_units` (ignite.py,
+    -- `BuildUnits`), keyed by the hub's record ID as `ignite_records.id`. `cold_cpu_seconds` is
+    -- the compiler CPU of units whose output the tree had never held (a new tree, a seed that
+    -- missed, or a cleanup that deleted it), `warm_cpu_seconds` that of units it had built
+    -- before and compiled again, and `low_recompiled` is 1 when a crate low in the engine's
+    -- graph (`beryl_kernel` or a card crate) was among the units compiled again.
+    CREATE TABLE ignite_build_units (
+        id INTEGER PRIMARY KEY,
+        units INTEGER NOT NULL,
+        cold_cpu_seconds REAL NOT NULL,
+        warm_cpu_seconds REAL NOT NULL,
+        low_recompiled INTEGER NOT NULL
+    );
+    """,
 )
 
 

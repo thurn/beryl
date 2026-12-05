@@ -388,6 +388,64 @@ def test_a_full_lease_is_not_narrow(db: sqlite3.Connection) -> None:
     assert "narrow-leases" not in run(db)
 
 
+def build(
+    db: sqlite3.Connection,
+    id: int,
+    family: str,
+    wall: float,
+    cpu: float,
+    units: tuple[float, float, int] | None = None,
+    klass: str = "agent",
+) -> None:
+    """An Ignite build record, with its compile units' (cold, warm, low recompiled) sums."""
+    db.execute(
+        "INSERT INTO ignite_records (host, machine, id, ticket, verb, class, family, "
+        "queued_seconds, wall_seconds, cpu_seconds, peak_mb, at) "
+        "VALUES (?, 'm-1', ?, 'by-a', 'build', ?, ?, 0, ?, ?, 100, ?)",
+        (HOST, id, klass, family, wall, cpu, at(10, 11)),
+    )
+    if units is not None:
+        cold, warm, low = units
+        db.execute(
+            "INSERT INTO ignite_build_units (id, units, cold_cpu_seconds, "
+            "warm_cpu_seconds, low_recompiled) VALUES (?, 10, ?, ?, ?)",
+            (id, cold, warm, low),
+        )
+
+
+def test_long_builds_are_classed_by_what_they_compiled(db: sqlite3.Connection) -> None:
+    bead(db, "by-a")
+    build(db, 1, "client", 900.0, 1000.0, (800.0, 100.0, 0))
+    build(db, 2, "client", 600.0, 1000.0, (900.0, 0.0, 0))
+    build(db, 3, "rust-tests", 400.0, 1000.0, (100.0, 700.0, 1))
+    build(db, 4, "rust-tests", 400.0, 1000.0, (100.0, 700.0, 0))
+    build(db, 5, "rust-tests", 360.0, 1000.0, (100.0, 100.0, 0))
+    build(db, 6, "cli", 330.0, 100.0)
+    found = run(db)["long-builds"]
+    items = {i.name: i for i in found.items}
+    assert set(items) == {
+        "client: cold",
+        "rust-tests: recompile after a low crate",
+        "rust-tests: recompile",
+        "rust-tests: not compiling",
+        "cli: unmeasured",
+    }
+    assert items["client: cold"].count == 2
+    assert items["client: cold"].cost_per_week == pytest.approx(1500 / 3600, abs=0.05)
+    assert measured(db, "long-builds") == pytest.approx(
+        (900 + 600 + 400 + 400 + 360 + 330 - 6 * 300) / 3600
+    )
+    assert found.examples == ["by-a"]
+
+
+def test_short_builds_and_other_classes_are_not_long_builds(
+    db: sqlite3.Connection,
+) -> None:
+    build(db, 1, "client", 300.0, 1000.0, (900.0, 0.0, 0))
+    build(db, 2, "client", 900.0, 1000.0, (900.0, 0.0, 0), klass="land")
+    assert "long-builds" not in run(db)
+
+
 def checks_row(db: sqlite3.Connection, day: str, runs: int, cpu: float) -> None:
     db.execute(
         'INSERT INTO checks (day, host, script, lane, "check", first, runs, passes, '

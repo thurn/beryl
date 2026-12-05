@@ -47,6 +47,7 @@ TABLES = {
     "tool_results",
     "ignite_machines",
     "ignite_records",
+    "ignite_build_units",
     "ignite_tickets",
     "ignite_tips",
     "ignite_tip_rounds",

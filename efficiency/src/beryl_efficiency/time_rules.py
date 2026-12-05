@@ -1,6 +1,6 @@
 """The findings rules measured in agent hours (docs/efficiency-dashboard.md, "Findings"):
-queued, compile-share, repeated-command, waiting-on-person and
-chained-commands."""
+queued, compile-share, repeated-command, waiting-on-person, chained-commands and
+long-builds."""
 
 from __future__ import annotations
 
@@ -149,6 +149,57 @@ def chained_commands(c: Context) -> list[Item]:
     )
 
 
+# An agent waits on its build; one longer than this is a long build.
+LONG_BUILD_SECONDS = 300.0
+# The classes of a long build, from what its compile units measured (`ignite_build_units`).
+COLD = "cold"
+LOW_RECOMPILE = "recompile after a low crate"
+RECOMPILE = "recompile"
+NOT_COMPILING = "not compiling"
+UNMEASURED = "unmeasured"
+
+
+def build_class(
+    cpu: float, cold: float | None, warm: float | None, low: int | None
+) -> str:
+    """A long build's class: `cold` when more than half its CPU compiled units the tree had
+    never held, a recompile when more than half compiled units it had built before (`after a
+    low crate` when `beryl_kernel` or a card crate was one of them), `not compiling` when the
+    compiler had less than half (linking, build scripts, the recordings pack, waiting on
+    Cargo's lock), and `unmeasured` without compile units."""
+    if cold is None or warm is None:
+        return UNMEASURED
+    if cold > cpu / 2:
+        return COLD
+    if warm > cpu / 2:
+        return LOW_RECOMPILE if low else RECOMPILE
+    return NOT_COMPILING
+
+
+def long_builds(c: Context) -> list[Item]:
+    """Agents' builds over 5 minutes, by product and class. Reference: each at 5 minutes."""
+    clause, given = bounds("r.at", c.scope, provider=False)
+    keep = wanted(c.facts, c.scope)
+    return grouped(
+        (
+            f"{family}: {build_class(float(cpu), cold, warm, low)}",
+            ticket,
+            float(wall) / HOUR,
+            LONG_BUILD_SECONDS / HOUR,
+            (float(wall) - LONG_BUILD_SECONDS) / HOUR,
+        )
+        for family, ticket, wall, cpu, cold, warm, low in c.db.execute(
+            f"""SELECT coalesce(r.family, r.verb), r.ticket, r.wall_seconds, r.cpu_seconds,
+            u.cold_cpu_seconds, u.warm_cpu_seconds, u.low_recompiled
+            FROM ignite_records AS r LEFT JOIN ignite_build_units AS u ON u.id = r.id
+            WHERE r.class = 'agent' AND r.verb = 'build'
+            AND r.wall_seconds > {LONG_BUILD_SECONDS}{clause}""",
+            given,
+        )
+        if keep(ticket)
+    )
+
+
 def say_queued(items: list[Item]) -> str:
     return (
         f"Commands waited {hours(total_cost(items))} a week for CPU tokens, most in "
@@ -185,6 +236,14 @@ def say_chained_commands(items: list[Item]) -> str:
     return (
         f"{count} chained commands took {hours(total_cost(items))} a week that cannot be "
         f"split by kind, most first named {top(items)}"
+    )
+
+
+def say_long_builds(items: list[Item]) -> str:
+    count = sum(i.count for i in items)
+    return (
+        f"{count} agent builds over 5 minutes took {hours(total_cost(items))} a week, "
+        f"most in {top(items)}"
     )
 
 
@@ -233,5 +292,13 @@ RULES: tuple[Rule, ...] = (
         chained_commands,
         say_chained_commands,
         "efficiency time --by kind",
+    ),
+    Rule(
+        "long-builds",
+        AGENT_HOURS,
+        "every agent build at 5 minutes or less",
+        long_builds,
+        say_long_builds,
+        "efficiency machine",
     ),
 )

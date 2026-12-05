@@ -19,6 +19,10 @@ the hub, ingest reads the hub's SQLite database read-only, by its schema
   with their labels and aliases, are also written as `beads`, `labels` and `ticket_aliases`
   rows, which every per-ticket query reads, so that the hub replaces `tk export`.
 
+- `compile_units`, the compiler processes of each build record, summed per record into an
+  `ignite_build_units` row (`BuildUnits`), which the `long-builds` finding reads. Only the hub's
+  own machine has them: other machines' builds count as unmeasured there.
+
 - `regressions`, each failing check's repair ticket, the commits between which it broke and
   the ticket whose landing caused it, as `ignite_regressions`, which `failures.py` reads.
 
@@ -437,6 +441,55 @@ class PlanSamples(CursorSource):
         return save_samples(db, rows)
 
 
+# The crates low in the engine's dependency graph: compiling one again recompiles most of the
+# workspace above it.
+LOW_CRATES = (
+    "crate_name = 'beryl_kernel'"
+    " OR crate_name LIKE 'cards\\_%' ESCAPE '\\'"
+    " OR crate_name LIKE 'beryl\\_card%' ESCAPE '\\'"
+)
+
+
+class BuildUnits(CursorSource):
+    """Each build record's compile units in the hub's `compile_units`, summed per record, after
+    the last record ID read. The hub writes a record and its units in one transaction, so a
+    record's units are complete once its ID is read. A unit of mode `run` is a test process,
+    not a compile, and is left out."""
+
+    name = "ignite-build-units"
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def page(self, after: int) -> tuple[bytes, int, list[Row], int]:
+        hub = open_ignite_db(self.path)
+        try:
+            found = [
+                dict(r)
+                for r in hub.execute(
+                    f"""SELECT record AS id, count(*) AS units,
+                    sum(CASE WHEN rebuilt = 0 THEN cpu_s ELSE 0 END) AS cold_cpu_seconds,
+                    sum(CASE WHEN rebuilt = 1 THEN cpu_s ELSE 0 END) AS warm_cpu_seconds,
+                    max(CASE WHEN rebuilt = 1 AND ({LOW_CRATES}) THEN 1 ELSE 0 END)
+                        AS low_recompiled
+                    FROM compile_units WHERE record > ? AND mode != 'run'
+                    GROUP BY record ORDER BY record LIMIT ?""",
+                    (after, PAGE),
+                )
+            ]
+        finally:
+            hub.close()
+        if not found:
+            return b"", after, [], 0
+        data = json.dumps(found).encode()
+        return (
+            data,
+            int(str(found[-1]["id"])),
+            [("ignite_build_units", r) for r in found],
+            0,
+        )
+
+
 # A plan usage sample that raises one of these is malformed: skipped and counted.
 MALFORMED_SAMPLE = (ValueError, TypeError, KeyError, AttributeError)
 
@@ -743,4 +796,10 @@ def sources(cache: Path, local: str) -> Sequence[CursorSource | SnapshotSource]:
     path = hub_path(cache)
     if not path.is_file():
         return []
-    return [Hub(path), Records(path, local), Imports(path, local), PlanSamples(path)]
+    return [
+        Hub(path),
+        Records(path, local),
+        BuildUnits(path),
+        Imports(path, local),
+        PlanSamples(path),
+    ]
