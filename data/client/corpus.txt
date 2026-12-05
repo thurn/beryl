@@ -2163,6 +2163,8 @@ shared-verbs-reveal
 shared-verbs-reveal-theirs
 shared-verbs-scry
 shared-verbs-scry-theirs
+shatter/allows-its-target-to-regenerate
+shatter/allows-its-target-to-regenerate-0
 sheoldreds-edict/nontoken-mode-against-phantasmal-image
 sheoldreds-edict/opponent-chooses-a-nontoken-creature-to-sacrifice
 sheoldreds-edict/opponent-chooses-a-nontoken-creature-to-sacrifice-0
