@@ -485,6 +485,12 @@ inputs = [
 ]
 
 # Seeded headless games check the same interface rules while playing a live session.
+#
+# Size: one seed costs 6.6 to 30 CPU seconds (user time of `beryl --autoplay` in a debug build,
+# seeds 1 to 3 on `wu-control`, measured on the macOS fleet machine), about 15 s on average. The
+# family should match `client-interface`'s CPU seconds once pinned, so the pinned count is that
+# total divided by 15 s. No seed passes on the tip yet (the faults are filed as tickets that each
+# add their seeds to `data/client/autoplay-seeds.json`), so the list is empty until they land.
 [family.client-autoplay]
 kind = "regression"
 adapter = "jsonl"
