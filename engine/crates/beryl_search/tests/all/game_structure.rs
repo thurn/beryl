@@ -78,7 +78,13 @@ fn plays(name: &str, games: u64) {
             }
             // A turn that runs out of decisions is an agent repeating itself, as two players
             // skipping each turn for their Time Vaults did.
-            Outcome::Stalled(reason) => panic!("{name}, seed {seed}: stalled on {reason:?}"),
+            Outcome::Stalled(reason) => {
+                let thread = std::thread::current();
+                let test = thread.name().unwrap_or("game_structure");
+                panic!(
+                    "{test}: {name}, seed {seed}: stalled on {reason:?}\nrepeat: cargo test -p beryl_search --test all {test} -- --exact"
+                );
+            }
             Outcome::Win(_) | Outcome::Draw => {}
         }
     }

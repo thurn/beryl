@@ -79,7 +79,13 @@ fn plays(name: &str, games: u64) {
             Outcome::Stalled(StallReason::Turns) => {
                 *stalls.entry("Turns".to_owned()).or_default() += 1;
             }
-            Outcome::Stalled(reason) => panic!("{name}, seed {seed}: stalled on {reason:?}"),
+            Outcome::Stalled(reason) => {
+                let thread = std::thread::current();
+                let test = thread.name().unwrap_or("casting_and_combat");
+                panic!(
+                    "{test}: {name}, seed {seed}: stalled on {reason:?}\nrepeat: cargo test -p beryl_search --test all {test} -- --exact"
+                );
+            }
             Outcome::Win(_) | Outcome::Draw => {}
         }
     }

@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use beryl_engine::fixed::Full;
 use beryl_engine::{
-    Choice, Decision, GameTable, Large, Layout, Misfit, Outcome, Replay, Scratch, Small,
+    Choice, Decision, GameTable, Large, Layout, Misfit, Outcome, Replay, SameState, Scratch, Small,
     StallReason, State, Step, apply, next, observe,
 };
 use beryl_scenario::LayoutComparison;
@@ -95,6 +95,7 @@ pub fn play_watched(
     let mut comparison = compare.then(|| LayoutComparison::new(&s));
     let mut asked = [AgentDecision(0); 2];
     let mut decisions = 0;
+    let mut same_state = SameState::default();
     let mut x = Scratch::new();
     let mut c = Call::Next;
     // The game in `Small`, until a call runs out of capacity.
@@ -129,7 +130,7 @@ pub fn play_watched(
                 };
             }
             Some(Step::Decide(d)) => {
-                seen(&s, t, &d, seed, kinds);
+                seen(&s, t, &d, seed, kinds, &mut same_state);
                 watched(&s, t, &mut watch);
                 decisions += 1;
                 let i = d.decider.index();
@@ -150,7 +151,7 @@ pub fn play_watched(
         match next_step {
             Step::Over(outcome) => break outcome,
             Step::Decide(d) => {
-                seen(&large, t, &d, seed, kinds);
+                seen(&large, t, &d, seed, kinds, &mut same_state);
                 watched(&large, t, &mut watch);
                 decisions += 1;
                 let i = d.decider.index();
@@ -170,15 +171,25 @@ pub fn play_watched(
     }
 }
 
-/// Counts decision `d` of game `seed` by its kind, and fails the game if `d` has no candidate
-/// or a reference in `s` names no object.
+/// Counts decision `d` of game `seed` by its kind, and fails the game if `d` has no candidate,
+/// a reference in `s` names no object, or `SAME_STATE_LIMIT` consecutive decisions leave the
+/// state's canonical hash unchanged.
 fn seen<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     d: &Decision<L>,
     seed: u64,
     kinds: &mut HashMap<String, u64>,
+    same_state: &mut SameState,
 ) {
+    if let Err(count) = same_state.observe(s.canonical_hash()) {
+        let thread = std::thread::current();
+        let test = thread.name().unwrap_or("unknown test");
+        panic!(
+            "{test}, seed {seed}: {count} consecutive decisions left the state unchanged\n\
+             repeat: BERYL_FUZZ_FIRST_SEED={seed} BERYL_FUZZ_GAMES=1 cargo test -p beryl_search --test all {test} -- --exact --include-ignored"
+        );
+    }
     *kinds.entry(format!("{:?}", d.kind)).or_default() += 1;
     assert!(!d.is_empty(), "seed {seed}: {d:?}");
     if let Err(v) = beryl_engine::check_references(s, t) {

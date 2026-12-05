@@ -43,6 +43,35 @@ impl Repeats {
     pub const QUIET: u16 = 8;
 }
 
+/// Consecutive answered decisions that leave the game's hash unchanged before a fuzzer fails
+/// the game as stuck.
+pub const SAME_STATE_LIMIT: usize = 200;
+
+/// Counts consecutive decisions whose hash matches the previous decision's hash, failing once
+/// [`SAME_STATE_LIMIT`] consecutive decisions leave it unchanged.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SameState {
+    last: Option<u64>,
+    unchanged: usize,
+}
+
+impl SameState {
+    /// Records `hash` at the current decision, returning `Err(count)` when [`SAME_STATE_LIMIT`]
+    /// consecutive decisions have left the hash unchanged.
+    pub fn observe(&mut self, hash: u64) -> Result<(), usize> {
+        if self.last == Some(hash) {
+            self.unchanged += 1;
+            if self.unchanged >= SAME_STATE_LIMIT {
+                return Err(self.unchanged);
+            }
+        } else {
+            self.last = Some(hash);
+            self.unchanged = 0;
+        }
+        Ok(())
+    }
+}
+
 struct CanonicalHash;
 
 impl PerLayout for CanonicalHash {

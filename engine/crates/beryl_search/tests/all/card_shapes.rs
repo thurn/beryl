@@ -91,7 +91,11 @@ fn plays(name: &str, first_seed: u64) {
             }
             Outcome::Stalled(reason) => {
                 let ran_out = played.ran_out;
-                panic!("{name}, {family}, seed {seed}: stalled on {reason:?} ({ran_out:?})")
+                let thread = std::thread::current();
+                let test = thread.name().unwrap_or("card_shapes");
+                panic!(
+                    "{test}: {name}, {family}, seed {seed}: stalled on {reason:?} ({ran_out:?})\nrepeat: cargo test -p beryl_search --test all {test} -- --exact"
+                )
             }
             Outcome::Win(_) | Outcome::Draw => {}
         }

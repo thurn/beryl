@@ -14,6 +14,7 @@
 //! for engine games; the test prints the seed, the choices and the panic, which names the
 //! script that broke a check and holds its text.
 
+use std::hash::{DefaultHasher, Hasher};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -23,17 +24,23 @@ use beryl_cards::decks::{
     FORGETFUL_FISH, fuzz_deck, fuzz_deck_from, keystone_family, pool_deck, shared_deck,
 };
 use beryl_engine::{
-    Choice, Decision, Format, GameTable, Layout, Observation, Profile, Seat, State,
+    Choice, Decision, Format, GameTable, Layout, Observation, Profile, SameState, Seat, State,
 };
+use beryl_protocol::protocol::{OutcomeView, Stall};
 use beryl_search::{Agent, AgentDecision};
 use proptest::collection::vec;
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngAlgorithm, TestError, TestRng, TestRunner};
 
-use beryl_session::{CandidateIndex, Game, Prepared, SessionId, Status, StopsSetting};
+use beryl_session::{
+    CandidateIndex, DecisionId, Game, PlayerView, Prepared, SessionId, Status, StopsSetting,
+};
 
 /// The most choices a game is generated with: past most random games' ends.
 const MOST_CHOICES: usize = 600;
+
+/// The most decisions a session fuzz game may take before failing as stuck in a loop.
+const MOST_DECISIONS: usize = 20_000;
 
 /// A fuzz game: its seed, the cards its decks are dealt from, and the choice at each decision,
 /// by index modulo the candidates.
@@ -187,12 +194,15 @@ impl Fuzz {
     }
 
     /// Plays the game, drawing each update for both seats, and returns the indices it took
-    /// with why it failed, if it did: a panic, or a session that refused an answer.
+    /// with why it failed, if it did: a panic, a session that refused an answer, or a game
+    /// stuck in a loop.
     fn play(&self) -> (Vec<u16>, Result<(), String>) {
         let picks = Picks(Arc::new(Mutex::new((self.choices.clone(), Vec::new()))));
         let played = catch_unwind(AssertUnwindSafe(|| {
             let mut game = self.session(&picks);
             let stop = game.stop_flag();
+            let mut decisions = 0usize;
+            let mut same_state = SameState::default();
             loop {
                 // The agent's next decision is not made: the game shows that it stopped.
                 if picks.exhausted() {
@@ -202,16 +212,36 @@ impl Fuzz {
                     return Ok(());
                 };
                 game.opponent_view();
-                let Status::Deciding { decision } = &view.status else {
-                    continue;
-                };
-                let Some(index) = picks.take(decision.candidates.len()) else {
-                    return Ok(());
-                };
-                let answer = game
-                    .answer(decision.id, CandidateIndex(index))
-                    .map_err(|e| format!("the session refused an answer: {e:?}"))?;
-                game.choose(answer);
+                match &view.status {
+                    Status::Deciding { decision } => {
+                        decisions += 1;
+                        if decisions > MOST_DECISIONS {
+                            return Err(format!(
+                                "exceeded {MOST_DECISIONS} decisions (seed {})",
+                                self.seed
+                            ));
+                        }
+                        if let Err(count) = same_state.observe(view_hash(&view)) {
+                            return Err(format!(
+                                "{count} consecutive decisions left the view unchanged (seed {})",
+                                self.seed
+                            ));
+                        }
+                        let Some(index) = picks.take(decision.candidates.len()) else {
+                            return Ok(());
+                        };
+                        let answer = game
+                            .answer(decision.id, CandidateIndex(index))
+                            .map_err(|e| format!("the session refused an answer: {e:?}"))?;
+                        game.choose(answer);
+                    }
+                    Status::Over {
+                        outcome: OutcomeView::Stalled { reason },
+                    } if *reason != Stall::Turns => {
+                        return Err(format!("stalled on {reason:?} (seed {})", self.seed));
+                    }
+                    _ => {}
+                }
             }
         }))
         .unwrap_or_else(|panic| {
@@ -302,6 +332,34 @@ fn games(default: u32) -> u32 {
     std::env::var("BERYL_FUZZ_GAMES").map_or(default, |n| n.parse().expect("a game count"))
 }
 
+/// Hashes the position and decision without the transient events and animation script that
+/// describe how the view was reached, or the decision id assigned by the session.
+fn view_hash(view: &PlayerView) -> u64 {
+    struct HashWriter<'a>(&'a mut DefaultHasher);
+    impl std::io::Write for HashWriter<'_> {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0.write(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut normalized = view.clone();
+    if let Status::Deciding { decision } = &mut normalized.status {
+        decision.id = DecisionId {
+            session: SessionId(0),
+            seq: 0,
+        };
+    }
+    normalized.events.clear();
+    normalized.script = None;
+    let mut hasher = DefaultHasher::new();
+    serde_json::to_writer(HashWriter(&mut hasher), &normalized)
+        .expect("PlayerView serializes to JSON");
+    hasher.finish()
+}
+
 /// The failure as the test prints it.
 fn report(game: &Fuzz, why: &str) -> String {
     let stops = if game.stops() == StopsSetting::SMART {
@@ -309,8 +367,14 @@ fn report(game: &Fuzz, why: &str) -> String {
     } else {
         "exact"
     };
+    let generator = std::env::var("BERYL_FUZZ_FIRST_SEED").unwrap_or_else(|_| "0".to_owned());
+    let cases = games(3);
+    let thread = std::thread::current();
+    let test = thread
+        .name()
+        .unwrap_or("fuzz::session_games_keep_the_script_checks");
     format!(
-        "seed {} (human P{}, {stops} stops), choices {:?}: {why}",
+        "seed {} (human P{}, {stops} stops), choices {:?}: {why}\nrepeat generator: BERYL_FUZZ_FIRST_SEED={generator} BERYL_FUZZ_GAMES={cases} cargo test -p beryl_session --test session {test} -- --exact --include-ignored",
         game.seed,
         game.human().get(),
         game.choices

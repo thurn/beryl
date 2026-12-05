@@ -14,9 +14,10 @@
 // The game state and everything that writes it are the kernel's.
 pub use beryl_kernel::copiable::additions;
 pub use beryl_kernel::format::Format;
+pub use beryl_kernel::repeats::{SAME_STATE_LIMIT, SameState};
 pub use beryl_kernel::{
     bitboard, chance, chosen, decision, definition, filter, fixed, ids, observation, query,
-    relayout, rng, state, static_ability, table, two_player, zone,
+    relayout, repeats, rng, state, static_ability, table, two_player, zone,
 };
 // The rules' modules, among them `layout` and `profile`: the kernel's layouts and restriction
 // profiles, with the rules' stops beside the profiles. A card file with a Rust body takes the

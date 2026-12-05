@@ -150,12 +150,19 @@ fn play(
             *played.widened.entry(list).or_default() += 1;
         }
         match game.outcome {
-            Outcome::Stalled(StallReason::Capacity) => {
-                let ran_out = game.ran_out;
-                panic!("{name}, seed {seed}: a capacity ran out in Large: {ran_out:?}");
+            Outcome::Stalled(StallReason::Turns) => {
+                *played.stalls.entry("Turns".to_owned()).or_default() += 1;
             }
-            Outcome::Stalled(reason) => {
-                *played.stalls.entry(format!("{reason:?}")).or_default() += 1;
+            Outcome::Stalled(
+                reason @ (StallReason::DecisionsPerTurn
+                | StallReason::StateBasedIterations
+                | StallReason::Capacity),
+            ) => {
+                let ran_out = game.ran_out;
+                panic!(
+                    "{name}, seed {seed}: stalled on {reason:?} ({ran_out:?})\n\
+                     repeat: BERYL_FUZZ_FIRST_SEED={seed} BERYL_FUZZ_GAMES=1 cargo test -p beryl_search --test all families:: -- --ignored"
+                );
             }
             Outcome::Win(_) | Outcome::Draw => {}
         }

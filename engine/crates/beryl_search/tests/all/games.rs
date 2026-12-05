@@ -20,8 +20,8 @@ use beryl_engine::state::{Pending, StackItem};
 use beryl_engine::{
     CardId, CardIx, CardTable, Choice, Counts, Decision, Format, GameTable, Large, LargeCardIx,
     LargeSlot, Layout, Misfit, Observation, Opt, Outcome, Placement, Profile, Relayout, Replay,
-    Scratch, Seat, Slot, SlotId, Small, StallReason, State, Step, TurnStep, Zone, ZoneKey, apply,
-    next, observe,
+    SameState, Scratch, Seat, Slot, SlotId, Small, StallReason, State, Step, TurnStep, Zone,
+    ZoneKey, apply, next, observe,
 };
 use beryl_search::{Agent, AgentDecision, GreedyAgent, RandomAgent};
 
@@ -59,10 +59,17 @@ fn random_games_keep_the_invariants() {
             (played.outcome, played.ran_out)
         };
         match outcome {
-            Outcome::Stalled(StallReason::Capacity) => {
-                panic!("seed {seed}: a capacity ran out: {ran_out:?}")
+            Outcome::Stalled(StallReason::Turns) => stalls.push((seed, StallReason::Turns)),
+            Outcome::Stalled(
+                reason @ (StallReason::DecisionsPerTurn
+                | StallReason::StateBasedIterations
+                | StallReason::Capacity),
+            ) => {
+                panic!(
+                    "seed {seed}: stalled on {reason:?} ({ran_out:?})\n\
+                     repeat: BERYL_FUZZ_FIRST_SEED={seed} BERYL_FUZZ_GAMES=1 cargo test -p beryl_search --test all random_games_keep_the_invariants -- --ignored"
+                );
             }
-            Outcome::Stalled(reason) => stalls.push((seed, reason)),
             Outcome::Win(_) | Outcome::Draw => {}
         }
     }
@@ -95,7 +102,13 @@ fn fuzz<L: Layout>(
     }
     let _game = Game(seed);
     let mut x = Scratch::new();
+    let mut same_state = SameState::default();
     let outcome = play(t, &mut s, &mut x, &mut agents(seed), |s, d| {
+        if let Err(count) = same_state.observe(s.canonical_hash()) {
+            panic!(
+                "games::random_games_keep_the_invariants, seed {seed}: {count} consecutive decisions left the state unchanged\nrepeat: BERYL_FUZZ_FIRST_SEED={seed} BERYL_FUZZ_GAMES=1 cargo test -p beryl_search --test all games::random_games_keep_the_invariants -- --exact --ignored"
+            );
+        }
         *kinds.entry(format!("{:?}", d.kind)).or_default() += 1;
         assert!(!d.is_empty(), "seed {seed}: {d:?}");
         if let Err(v) = beryl_engine::check_references(s, t) {
@@ -815,7 +828,17 @@ fn mirror_games_rarely_stall() {
     for greedy in [false, true] {
         for seed in 0..n {
             if let (_, Outcome::Stalled(reason)) = mirror_game(&t, greedy, seed) {
-                stalls.push((greedy, seed, reason));
+                match reason {
+                    StallReason::Turns => stalls.push((greedy, seed, reason)),
+                    StallReason::DecisionsPerTurn
+                    | StallReason::StateBasedIterations
+                    | StallReason::Capacity => {
+                        panic!(
+                            "games::mirror_games_rarely_stall: greedy={greedy}, seed {seed}: stalled on {reason:?}\nrepeat: BERYL_FUZZ_GAMES={} cargo test -p beryl_search --test all games::mirror_games_rarely_stall -- --exact",
+                            seed + 1
+                        );
+                    }
+                }
             }
         }
     }
