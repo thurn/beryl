@@ -39,9 +39,9 @@ pub const BATCH_INTERVAL: Duration = Duration::from_secs(30);
 /// How many analytics events are written as one item at most.
 pub const BATCH_EVENTS: usize = 50;
 
-/// How long one request may wait on the network: its connection, each read, and the whole
-/// request from connection to last byte. Replays and bug reports run to a few megabytes.
-pub const REQUEST_LIMITS: beryl_net::Limits = beryl_net::Limits::TELEMETRY;
+/// How long one request may take, connection to last byte. Replays and bug reports run to a few
+/// megabytes.
+pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Where the uploader sends each kind of item. A build takes it from the constants
 /// ([`Urls::from_constants`]); a test or a story builds one that points at its stub server.
