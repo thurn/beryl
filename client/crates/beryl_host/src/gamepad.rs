@@ -206,7 +206,8 @@ impl Gamepad {
         #[cfg(not(target_os = "linux"))]
         let source = GilrsSource::new;
         #[cfg(target_os = "linux")]
-        let source = || -> Result<NoPadSource, String> { Err("no Linux controller backend".into()) };
+        let source =
+            || -> Result<NoPadSource, String> { Err("no Linux controller backend".into()) };
         Self::start_with(inbox, pad, SystemClock::new(), source)
     }
 
