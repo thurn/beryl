@@ -300,22 +300,7 @@ impl Page {
         }
         let mut faults = unique(faults.into_iter().chain(page.missing_character_fault()));
         faults.extend(found.iter().zip(named).map(|(f, e)| fault(f, e)));
-        for step in (judged.iter()).filter(|step| step.evaluated && !step.under_opening) {
-            tally.step_shown(step.samples.len());
-            let record = &history[step.script].steps[step.step];
-            if let Some(message) =
-                steps::step_shown(record, step.from, step.to, &step.samples, audit)
-            {
-                let elements: Vec<Subject> = step.subject.clone().into_iter().collect();
-                let found = Found {
-                    rule: Rule::StepShown,
-                    slots: record.subject.into_iter().collect(),
-                    at: step.from,
-                    message,
-                };
-                faults.push(fault(&found, elements));
-            }
-        }
+        check_shown_steps(&judged, history, audit, &mut tally, &mut faults);
         faults.sort_by_key(|fault| fault.at);
         Checked {
             faults,
@@ -579,6 +564,30 @@ fn judged(history: &[ScriptRecord], camera: &Camera, audit: Audit) -> Vec<Judged
         }
     }
     judged
+}
+
+/// Counts and reports the scripted steps whose subjects the replay sampled.
+fn check_shown_steps(
+    judged: &[Judged],
+    history: &[ScriptRecord],
+    audit: Audit,
+    tally: &mut agent::Judged,
+    faults: &mut Vec<Fault>,
+) {
+    for step in (judged.iter()).filter(|step| step.evaluated && !step.under_opening) {
+        tally.step_shown(step.samples.len());
+        let record = &history[step.script].steps[step.step];
+        if let Some(message) = steps::step_shown(record, step.from, step.to, &step.samples, audit) {
+            let elements: Vec<Subject> = step.subject.clone().into_iter().collect();
+            let found = Found {
+                rule: Rule::StepShown,
+                slots: record.subject.into_iter().collect(),
+                at: step.from,
+                message,
+            };
+            faults.push(fault(&found, elements));
+        }
+    }
 }
 
 /// The object in `slot` as `frame` names it, or by its slot alone if the frame does not draw it.

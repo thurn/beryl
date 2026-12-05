@@ -1490,5 +1490,10 @@
     "label": "Tip verification leaves the last landing tree free, so an overlapping replay can run its recheck on the first attempt even while historical attribution holds another tree.",
     "metric": "bead.lead-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Focus target listing measures a shared target's press point once and stops coverage searches when they cannot change whether a target is listed",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]

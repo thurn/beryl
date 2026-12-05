@@ -45,6 +45,53 @@ pub fn navigable(
     } else {
         frame
     };
+    let reached = reached_targets(frame, targets, initial);
+    for (target, reached) in targets.iter().zip(reached) {
+        let index = target.index;
+        if !frame.resolved[index as usize].interactive {
+            continue;
+        }
+        if !reached {
+            let subject = subject(frame, index);
+            faults.push(fault(
+                Rule::Navigable,
+                context,
+                format!("no focus key reaches {}", subject.describe()),
+                vec![subject],
+            ));
+            continue;
+        }
+        let pressed = hit(frame, target.press);
+        // Even when several cards form one target, the press point belongs to its first member.
+        if pressed.is_some_and(|at| is_within(frame, at, index)) {
+            continue;
+        }
+        let mut subjects = vec![subject(frame, index)];
+        let message = match pressed {
+            Some(other) => {
+                subjects.push(subject(frame, other));
+                format!(
+                    "a press at the focus press point ({:.0},{:.0}) of {} reaches {}",
+                    target.press.x,
+                    target.press.y,
+                    subjects[0].describe(),
+                    subjects[1].describe()
+                )
+            }
+            None => format!(
+                "a press at the focus press point ({:.0},{:.0}) of {} reaches nothing",
+                target.press.x,
+                target.press.y,
+                subjects[0].describe()
+            ),
+        };
+        faults.push(fault(Rule::Navigable, context, message, subjects));
+    }
+    faults
+}
+
+/// The targets reached by navigation starting with no focus.
+fn reached_targets(frame: &Frame, targets: &[Target], initial: Option<usize>) -> Vec<bool> {
     let numbers: BTreeSet<u8> = targets
         .iter()
         .filter_map(|target| match target.group {
@@ -98,48 +145,7 @@ pub fn navigable(
             queue.extend(rows);
         }
     }
-    for (target, reached) in targets.iter().zip(reached) {
-        let index = target.index;
-        if !frame.resolved[index as usize].interactive {
-            continue;
-        }
-        if !reached {
-            let subject = subject(frame, index);
-            faults.push(fault(
-                Rule::Navigable,
-                context,
-                format!("no focus key reaches {}", subject.describe()),
-                vec![subject],
-            ));
-            continue;
-        }
-        let pressed = hit(frame, target.press);
-        // Even when several cards form one target, the press point belongs to its first member.
-        if pressed.is_some_and(|at| is_within(frame, at, index)) {
-            continue;
-        }
-        let mut subjects = vec![subject(frame, index)];
-        let message = match pressed {
-            Some(other) => {
-                subjects.push(subject(frame, other));
-                format!(
-                    "a press at the focus press point ({:.0},{:.0}) of {} reaches {}",
-                    target.press.x,
-                    target.press.y,
-                    subjects[0].describe(),
-                    subjects[1].describe()
-                )
-            }
-            None => format!(
-                "a press at the focus press point ({:.0},{:.0}) of {} reaches nothing",
-                target.press.x,
-                target.press.y,
-                subjects[0].describe()
-            ),
-        };
-        faults.push(fault(Rule::Navigable, context, message, subjects));
-    }
-    faults
+    reached
 }
 
 /// The list a target belongs to. As in `Layer::navigate`, a nested control inside a row

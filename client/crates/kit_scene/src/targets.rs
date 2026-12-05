@@ -9,7 +9,7 @@ use kit_base::geometry::Rect;
 use kit_frame::frame::{ElementId, Frame, Place, Resolved, Role, StateBits};
 use kit_ui::layout::Layer;
 
-use crate::hit::{Scratch, bounds, covered, is_within, uncovered_point, visible_bounds};
+use crate::hit::{Scratch, bounds, covered_at_least, is_within, uncovered_point, visible_bounds};
 
 /// One thing focus can land on.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -172,17 +172,7 @@ pub fn focus_targets_into(
             && object
             && let Some(mapped) = table(element)
         {
-            if let Some((rect, press)) = table_object(frame, index, &mut listing.scratch) {
-                let target = Target {
-                    id: element.id,
-                    place: element.place,
-                    index,
-                    rect,
-                    press,
-                    group: Group::Table(mapped.group),
-                };
-                push(targets, listing, target, mapped.shared);
-            }
+            add_table_object(frame, index, mapped, targets, listing);
             continue;
         }
         if element.place != Place::Layer
@@ -195,50 +185,65 @@ pub fn focus_targets_into(
         let Some(press) = uncovered_point(frame, index, &mut listing.scratch) else {
             continue;
         };
-        let target = Target {
+        targets.push(Target {
             id: element.id,
             place: element.place,
             index,
             rect: visible_bounds(element).unwrap_or_else(|| bounds(element)),
             press,
             group,
-        };
-        push(targets, listing, target, None);
+        });
+        listing.shared.push(None);
     }
 }
 
-/// The rectangle and press point of table object `index`, or `None` when it is no target: it
-/// is not drawn, a card a flat control presents and takes the presses of (a card held in a
-/// tray's box, listed as that control), or a card mostly covered (`MOSTLY_COVERED`). The press
-/// point is the centre of its largest uncovered rectangle, or of its rectangle when a press
-/// goes through it, as through a life total the pointer passes over.
-fn table_object(frame: &Frame, index: u32, scratch: &mut Scratch) -> Option<(Rect, Vec2)> {
+/// Adds a visible table object or grows the rectangle of an existing shared target. A member
+/// wholly inside that rectangle cannot affect the target. Crowded piles can have hundreds of
+/// such members, so only measure coverage when the result could change the listing.
+fn add_table_object(
+    frame: &Frame,
+    index: u32,
+    mapped: TableTarget,
+    targets: &mut Vec<Target>,
+    listing: &mut Listing,
+) {
     let element = &frame.resolved[index as usize];
     if element.opacity <= 0.0 {
-        return None;
-    }
-    let rect = visible_bounds(element)?;
-    if matches!(element.role, Role::Card | Role::Custom(_))
-        && (frame.show_host(element.id).is_some() || covered(frame, index) >= MOSTLY_COVERED)
-    {
-        return None;
-    }
-    let press = uncovered_point(frame, index, scratch).unwrap_or_else(|| centre(rect));
-    Some((rect, press))
-}
-
-/// Adds `target` to the list, or, when an earlier target has the same `shared` press key,
-/// grows that target's rectangle to cover this one's too.
-fn push(targets: &mut Vec<Target>, listing: &mut Listing, target: Target, shared: Option<u64>) {
-    if shared.is_some()
-        && let Some(at) = listing.shared.iter().position(|&key| key == shared)
-    {
-        let first = &mut targets[at];
-        first.rect = union(first.rect, target.rect);
         return;
     }
-    targets.push(target);
-    listing.shared.push(shared);
+    let Some(rect) = visible_bounds(element) else {
+        return;
+    };
+    let merge = mapped.shared.and_then(|shared| {
+        listing
+            .shared
+            .iter()
+            .position(|&key| key == Some(shared))
+            .map(|first| (first, union(targets[first].rect, rect)))
+    });
+    if merge.is_some_and(|(first, combined)| combined == targets[first].rect) {
+        return;
+    }
+    if matches!(element.role, Role::Card | Role::Custom(_))
+        && (frame.show_host(element.id).is_some()
+            || covered_at_least(frame, index, MOSTLY_COVERED, &mut listing.scratch))
+    {
+        return;
+    }
+    if let Some((first, combined)) = merge {
+        targets[first].rect = combined;
+        return;
+    }
+    let press = uncovered_point(frame, index, &mut listing.scratch).unwrap_or_else(|| centre(rect));
+    targets.push(Target {
+        id: element.id,
+        place: element.place,
+        index,
+        rect,
+        press,
+        group: Group::Table(mapped.group),
+    });
+    listing.shared.push(mapped.shared);
 }
 
 fn union(a: Rect, b: Rect) -> Rect {
