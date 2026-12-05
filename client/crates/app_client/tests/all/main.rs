@@ -44,6 +44,7 @@ mod flat_text;
 mod focus_look;
 mod focus_state;
 mod focus_targets;
+mod full_control_hold;
 mod game_compact;
 mod game_over;
 mod gesture;

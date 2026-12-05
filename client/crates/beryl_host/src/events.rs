@@ -345,6 +345,7 @@ fn key_code(code: WinitKey) -> Option<KeyCode> {
         WinitKey::BracketLeft => KeyCode::BracketLeft,
         WinitKey::BracketRight => KeyCode::BracketRight,
         WinitKey::Backslash => KeyCode::Backslash,
+        WinitKey::ControlLeft | WinitKey::ControlRight => KeyCode::Control,
         WinitKey::BrowserBack => KeyCode::Back,
         _ => return None,
     })

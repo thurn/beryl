@@ -82,6 +82,9 @@ pub struct ScreenIn<'a> {
     pub browser_hidden: bool,
     /// Whether full control is enabled.
     pub full_control: bool,
+    /// Whether the player holds the key or button that gives full control while it is down
+    /// (`HudIn::full_control_held`).
+    pub full_control_held: bool,
     /// Where the player stops with the stack empty.
     pub stops: StopsSetting,
     /// The sheet open over the screen, if any.
@@ -122,9 +125,10 @@ impl<'a> ScreenIn<'a> {
             prompt: self.prompt,
             browser_hidden: self.browser_hidden,
             stops: StopsSetting {
-                full_control: self.full_control,
+                full_control: self.full_control || self.full_control_held,
                 ..self.stops
             },
+            full_control_held: self.full_control_held,
             sheet: self.sheet,
             faces: self.faces,
             viewing: self.viewing,

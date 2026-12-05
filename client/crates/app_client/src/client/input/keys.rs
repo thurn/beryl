@@ -14,7 +14,8 @@ use super::Client;
 impl Client {
     /// Gives the open overlay and focused control the key before looking for shortcuts.
     pub(in crate::client) fn key(&mut self, key: Key) {
-        if key.phase == KeyPhase::Up {
+        // Full control's held key is seen first, so that its up ends the hold whatever is open.
+        if self.hold_key(key) || key.phase == KeyPhase::Up {
             return;
         }
         let action = kit_scene::input::key(

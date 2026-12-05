@@ -146,6 +146,10 @@ pub enum KeyCode {
     BracketLeft,
     BracketRight,
     Backslash,
+    /// Either Control key on its own, which the full-control hold binds as MTG Arena does. Its
+    /// own press never counts as the Control modifier of the chord it makes
+    /// (`element::Chord::of`), so that the press matches a binding of `Control` alone.
+    Control,
     Back,
 }
 

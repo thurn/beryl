@@ -39,6 +39,10 @@
 //!   scrolls the same area (`crate::client::scrolling`). Moving the focus to a target near the
 //!   edge of its scroll area scrolls the area so that the target and the next one are in view.
 //!
+//! - The held action, full control while its key (Control) or button (the right trigger) is
+//!   down, is seen before every other step, open overlays and the edited text field included,
+//!   so that its up always ends the hold (`crate::client::hold`).
+//!
 //! An action that applies to nothing here leaves its key to the steps after this one.
 
 use app_screens::screens::Screen;
@@ -63,6 +67,12 @@ impl Client {
     /// have: Confirm presses the focused control or the orange button, and the group actions
     /// walk the open sheet's controls.
     pub(super) fn nav_input(&mut self, event: DeviceInput) {
+        if let DeviceInput::Pad(pad) = event
+            && self.hold_pad(pad)
+        {
+            self.features.navigation.carried = Some(event);
+            return;
+        }
         let nav = match event {
             DeviceInput::Nav(NavEvent { action, phase }) => {
                 (phase != NavPhase::Up).then_some(action)
@@ -118,7 +128,7 @@ impl Client {
     }
 
     /// The player's bindings over the defaults of the input table.
-    fn rebinds(&self) -> Rebinds {
+    pub(super) fn rebinds(&self) -> Rebinds {
         Rebinds::from_overrides(&self.data().input.actions, self.settings.input.clone())
     }
 

@@ -102,13 +102,13 @@ impl Client {
         }
     }
 
-    /// The session takes stops only at the player's decision. A setting made
-    /// while the opponent acts is sent at the next decision.
+    /// The session takes stops only at the player's decision. A setting made, or full
+    /// control's key held, while the opponent acts is sent at the next decision.
     fn send_stops_from(&mut self, held: StopsSetting) {
         let (Some(session), Some(_)) = (self.session, self.features.prompts.decision()) else {
             return;
         };
-        let want = self.settings.stops;
+        let want = self.wanted_stops();
         if self
             .features
             .update_steps(steps::SyncStops::Send { held, want })

@@ -16,7 +16,8 @@
     { "id": "group_4", "label": "Go to opponent's battlefield", "context": "global", "key": "4", "button": null },
     { "id": "group_5", "label": "Go to players", "context": "global", "key": "5", "button": null },
     { "id": "scroll_up", "label": "Scroll up", "context": "global", "key": "PageUp", "button": null },
-    { "id": "scroll_down", "label": "Scroll down", "context": "global", "key": "PageDown", "button": null }
+    { "id": "scroll_down", "label": "Scroll down", "context": "global", "key": "PageDown", "button": null },
+    { "id": "full_control_hold", "label": "Hold Full Control", "context": "global", "key": "Control", "button": "right_trigger" }
   ],
   "pad": {
     "dead_zone": 0.35,

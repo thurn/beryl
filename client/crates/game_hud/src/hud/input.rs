@@ -30,6 +30,9 @@ pub struct HudIn<'a> {
     pub browser_hidden: bool,
     /// The stops and full control preferences used to draw the game controls.
     pub stops: StopsSetting,
+    /// Whether the player holds the key or button that gives full control while it is down.
+    /// Full control's indicator shows while it is held, before the session's view says so.
+    pub full_control_held: bool,
     pub sheet: Option<Sheet>,
     pub faces: Option<&'a FaceList>,
     pub viewing: Option<Viewed>,

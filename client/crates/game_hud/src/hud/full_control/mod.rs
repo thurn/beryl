@@ -44,7 +44,8 @@ impl Inputs {
     pub fn dock(input: &HudIn<'_>) -> Option<Self> {
         let view = input.view?;
         let layout = &input.profile.data().hud;
-        if !layout.table.contains(&Piece::FullControl) || !view.stops.full_control {
+        let on = view.stops.full_control || input.full_control_held;
+        if !layout.table.contains(&Piece::FullControl) || !on {
             return None;
         }
         let area = input.profile.slot(SlotName::FullControl)?.rect;

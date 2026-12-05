@@ -242,6 +242,7 @@ pub(super) struct Features {
     pub motion: super::motion::Motion,
     /// Whether the host's window has lost focus.
     pub background: super::background::Background,
+    pub hold: super::hold::Hold,
     /// The supported language matching the host's system language (`DeviceInput::Language`),
     /// used while `settings.locale` is `None`.
     pub system_locale: Option<crate::settings::Locale>,
@@ -274,6 +275,7 @@ impl Default for Features {
             bug_inspected: None,
             motion: super::motion::Motion::default(),
             background: super::background::Background::default(),
+            hold: super::hold::Hold::default(),
             system_locale: None,
         }
     }

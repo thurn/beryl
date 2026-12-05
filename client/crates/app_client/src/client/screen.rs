@@ -344,9 +344,10 @@ impl Client {
             prompt: None,
             browser_hidden: self.features.prompts.browser_hidden(),
             stops: beryl_protocol::StopsSetting {
-                full_control: self.settings.full_control,
+                full_control: self.settings.full_control || self.full_control_held(),
                 ..self.settings.stops
             },
+            full_control_held: self.full_control_held(),
             sheet,
             faces: Some(self.show.faces().list()),
             viewing: self.features.viewer().open(),
@@ -399,6 +400,7 @@ impl Client {
                 .filter(|_| !self.opening_spinning()),
             browser_hidden: self.features.prompts.browser_hidden(),
             full_control: self.settings.full_control,
+            full_control_held: self.full_control_held(),
             stops: self.settings.stops,
             sheet: self.features.sheet,
             fields: self.layer.fields(),

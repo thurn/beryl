@@ -56,9 +56,14 @@ impl Chord {
     /// The chord a key event presses.
     #[must_use]
     pub fn of(key: &Key) -> Self {
+        let mut modifiers = key.modifiers;
+        // A platform may report the Control key's own press with the Control modifier held.
+        if key.code == KeyCode::Control {
+            modifiers.control = false;
+        }
         Self {
             key: key.code,
-            modifiers: key.modifiers,
+            modifiers,
         }
     }
 }
@@ -184,6 +189,7 @@ fn key_named(name: &str, mac: bool) -> Option<KeyCode> {
         "[" => KeyCode::BracketLeft,
         "]" => KeyCode::BracketRight,
         "\\" => KeyCode::Backslash,
+        "Control" => KeyCode::Control,
         _ => return None,
     })
 }

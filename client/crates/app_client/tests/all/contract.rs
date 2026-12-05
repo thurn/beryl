@@ -257,6 +257,7 @@ mod milestone_three {
             prompt,
             browser_hidden: false,
             full_control: settings.full_control,
+            full_control_held: false,
             stops: settings.stops,
             sheet: None,
             spinning: false,

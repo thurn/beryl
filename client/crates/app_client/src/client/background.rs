@@ -15,6 +15,9 @@ impl Client {
     /// The window gained or lost focus. The sound levels are sent again, since the effective
     /// mute depends on it.
     pub(super) fn window_focused(&mut self, focused: bool) {
+        if !focused {
+            self.release_held_key();
+        }
         if self.features.background.unfocused == focused {
             self.features.background.unfocused = !focused;
             self.send_audio();

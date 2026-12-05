@@ -147,10 +147,10 @@ pub fn binding_for(key: &Key, mac: bool) -> Option<String> {
 fn key_name(code: KeyCode, mac: bool) -> Option<&'static str> {
     use KeyCode::{
         A, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, B, Back, Backslash, Backspace, BracketLeft,
-        BracketRight, C, Comma, D, Delete, Digit0, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6,
-        Digit7, Digit8, Digit9, E, End, Enter, Equal, Escape, F, F1, F2, F3, F4, F5, F6, F7, F8,
-        F9, F10, F11, F12, G, H, Home, I, J, K, L, M, Minus, N, O, P, PageDown, PageUp, Period, Q,
-        R, S, Slash, Space, T, Tab, U, V, W, X, Y, Z,
+        BracketRight, C, Comma, Control, D, Delete, Digit0, Digit1, Digit2, Digit3, Digit4, Digit5,
+        Digit6, Digit7, Digit8, Digit9, E, End, Enter, Equal, Escape, F, F1, F2, F3, F4, F5, F6,
+        F7, F8, F9, F10, F11, F12, G, H, Home, I, J, K, L, M, Minus, N, O, P, PageDown, PageUp,
+        Period, Q, R, S, Slash, Space, T, Tab, U, V, W, X, Y, Z,
     };
     Some(match code {
         A => "A",
@@ -226,7 +226,8 @@ fn key_name(code: KeyCode, mac: bool) -> Option<&'static str> {
         BracketLeft => "[",
         BracketRight => "]",
         Backslash => "\\",
-        // The phone's back button has no name in a binding.
-        Back => return None,
+        // The phone's back button has no name in a binding. Nor has the Control key alone, so
+        // that capturing a binding such as `Ctrl+Z` waits for the key pressed with Control.
+        Back | Control => return None,
     })
 }
