@@ -5170,9 +5170,11 @@ daemon. The image installs the package revisions from the existing cloud sharer
 profile and runs the same pinned compiler and Gungraun runner. The guest reads
 the current source at its existing paths and copies the packed count target into
 its own writable filesystem for Valgrind. The worker retains its Git
-credentials, Ignite session and checkout on the host. The gate still reports
-incomplete if the managed Docker runtime is unavailable or the observed packages
-do not match the profile.
+credentials, Ignite session and checkout on the host. If the host home cannot
+hold the pack's count target, `env.sh` uses a private writable home in
+`BERYL_CODEX_HOME` and keeps the existing Git and Docker configuration. The gate
+still reports incomplete if the managed Docker runtime is unavailable or the
+observed packages do not match the profile.
 
 The launcher can set `BERYL_CODEX_TOOLCHAIN_CACHE` to a saved image's Rust
 store. Setup reuses it when it has the pinned compiler, Rustfmt and Clippy.

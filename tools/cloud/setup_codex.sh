@@ -111,6 +111,7 @@ ensure_dir() {
   mkdir -p "$dir" || die "cannot create $dir; set $setting to a writable folder"
 }
 ensure_dir "$STATE" BERYL_CODEX_HOME
+ensure_dir "$STATE/home" BERYL_CODEX_HOME
 ensure_dir "$CARGO_HOME" CARGO_HOME
 ensure_dir "$RUSTUP_HOME" RUSTUP_HOME
 ensure_dir "$IGNITE_HOME/bin" IGNITE_HOME
@@ -625,6 +626,21 @@ write_env() {
     echo "export UV_CACHE_DIR='$UV_CACHE_DIR'"
     echo "export UV_TOOL_DIR='$UV_TOOL_DIR'"
     echo "export TMPDIR='$TMPDIR'"
+    cat <<'EOF'
+# Ignite unpacks the count target under HOME. The setup phase can write directories that
+# are read-only when the worker sources this script, so test the target's parent here.
+_beryl_targets="$HOME/targets"
+if [ ! -e "$_beryl_targets" ]; then _beryl_targets="$HOME"; fi
+if [ ! -d "$_beryl_targets" ] || [ ! -w "$_beryl_targets" ] || [ ! -x "$_beryl_targets" ]; then
+  export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+  export DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}"
+  if [ -f "$HOME/.gitconfig" ] && [ ! -e "$BERYL_CODEX_HOME/home/.gitconfig" ]; then
+    ln -s "$HOME/.gitconfig" "$BERYL_CODEX_HOME/home/.gitconfig" || return 1
+  fi
+  export HOME="$BERYL_CODEX_HOME/home"
+fi
+unset _beryl_targets
+EOF
     echo "_beryl_cargo_home='$CARGO_HOME'"
     echo "_beryl_cargo_alias='${CARGO_ALIAS}'"
     cat <<'EOF'

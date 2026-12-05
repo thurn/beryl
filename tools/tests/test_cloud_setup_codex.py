@@ -387,6 +387,38 @@ def test_fresh_setup_then_repeat(fixture: Fixture) -> None:
     assert snapshot(state) == before
 
 
+def test_worker_home_can_hold_the_pack_when_host_targets_are_unavailable(
+    fixture: Fixture,
+) -> None:
+    (fixture.home / "targets").touch()
+    (fixture.home / ".gitconfig").write_text("[user]\nname = fixture\n")
+    result = fixture.run()
+    assert result.returncode == 0, result.stderr + result.stdout
+
+    found = subprocess.run(
+        [
+            "bash",
+            "-c",
+            'source "$1" && mkdir -p "$HOME/targets/count-gate" && '
+            'printf "%s\\n" "$HOME" "$DOCKER_CONFIG" "$XDG_CONFIG_HOME"',
+            "_",
+            str(fixture.state / "env.sh"),
+        ],
+        env=fixture.env(),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    home = fixture.state / "home"
+    assert found == [
+        str(home),
+        str(fixture.home / ".docker"),
+        str(fixture.home / ".config"),
+    ]
+    assert (home / "targets/count-gate").is_dir()
+    assert (home / ".gitconfig").resolve() == fixture.home / ".gitconfig"
+
+
 def test_worker_setup_survives_a_count_preflight_mismatch(fixture: Fixture) -> None:
     module = fixture.repo / "tools/src/beryl_tools/cloud_count_setup.py"
     module.parent.mkdir(parents=True)
