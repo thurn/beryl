@@ -406,6 +406,36 @@ fn gallery(data: Arc<Data>, size: Size) -> Page {
     .unwrap()
 }
 
+// The generic checks cannot assert the empty-state text or that Back actually works.
+#[test]
+fn empty_gallery_shows_the_message_and_back_works() {
+    for size in [
+        Size {
+            width: 1440.0,
+            height: 900.0,
+        },
+        Size {
+            width: 393.0,
+            height: 759.0,
+        },
+    ] {
+        let mut page = gallery(crate::test_data::data(), size).with_stories(Arc::from([]));
+        if size.width < 500.0 {
+            page = page.with_safe_area(Insets {
+                top: 44.0,
+                bottom: 34.0,
+                ..Insets::default()
+            });
+        }
+        page.still();
+        page.find("text \"No stories available\"");
+        page.check();
+        page.press("button \"Back\"");
+        page.still();
+        page.find("region \"start\"");
+    }
+}
+
 #[test]
 fn compact_profiles_can_arrange_the_gallery_differently_in_the_same_window() {
     let data = crate::test_data::data();

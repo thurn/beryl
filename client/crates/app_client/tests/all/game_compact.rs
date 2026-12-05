@@ -262,6 +262,32 @@ fn asked_with(stack: &[&str], permanents: &[&str]) -> Input {
     Input::Update(update)
 }
 
+// The generic checks cannot tell whether the log has entries or the close button works.
+#[test]
+fn empty_log_sheet_can_be_closed() {
+    let mut view = ViewBuilder::new().update();
+    view.view.events.clear();
+    let mut page = Page::new(
+        crate::test_data::data(),
+        Recording(vec![FixtureMessage::game_update(&view)]).into(),
+        Side::You,
+        Size {
+            width: 393.0,
+            height: 759.0,
+        },
+    )
+    .unwrap()
+    .with_safe_area(SAFE);
+    page.still();
+    page.press("button \"Menu\"");
+    page.press("button \"Log\"");
+    page.still();
+    page.find("button \"Close log\"");
+    page.check();
+    page.press("button \"Close log\"");
+    page.find("button \"Menu\"");
+}
+
 #[test]
 fn the_menu_opens_the_settings_with_the_log_and_the_bug_report() {
     let mut client = compact(393.0, 759.0);

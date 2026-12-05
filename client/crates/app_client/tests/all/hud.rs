@@ -299,6 +299,40 @@ fn lands(lands: usize) -> Input {
     Input::Update(Box::new(update))
 }
 
+// The generic checks cannot tell whether the log contains a blank list.
+#[test]
+fn empty_log_has_no_column_list_and_the_toggle_works() {
+    use app_client::driver::{Page, Recording};
+    use beryl_protocol::ipc::FixtureMessage;
+    use kit_ui::input::Size;
+
+    let view = ViewBuilder::new();
+    let mut update = view.update();
+    update.view.events.clear();
+    let mut page = Page::new(
+        crate::test_data::data(),
+        Recording(vec![FixtureMessage::game_update(&update)]).into(),
+        Side::You,
+        Size {
+            width: 1440.0,
+            height: 900.0,
+        },
+    )
+    .unwrap();
+    page.still();
+    page.press("button \"Show log\"");
+    page.still();
+    assert!(
+        page.find("button \"Hide log\"")
+            .states()
+            .has(StateBits::SELECTED)
+    );
+    assert!(page.try_find("list \"Game log\"").is_err());
+    page.check();
+    page.press("button \"Hide log\"");
+    page.find("button \"Show log\"");
+}
+
 #[test]
 fn the_log_is_a_button_until_it_is_opened() {
     let mut client = client();
