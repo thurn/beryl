@@ -353,9 +353,6 @@ uint32_t beryl_client_text_preedit(BerylClient *app, const char *utf8);
 /* The clipboard's text, UTF-8, the answer to BERYL_REQUEST_PASTE. */
 uint32_t beryl_client_paste(BerylClient *app, const char *utf8);
 
-/* The system accessibility preference. May be sent before the first surface. */
-uint32_t beryl_client_reduce_motion(BerylClient *app, bool reduced);
-
 /* BERYL_SUSPENDED, BERYL_RESUMED or BERYL_LOW_MEMORY. */
 uint32_t beryl_client_lifecycle(BerylClient *app, uint32_t event);
 
@@ -376,6 +373,9 @@ uint32_t beryl_client_handoff(BerylClient *app, char *buffer, uint32_t capacity)
  * written before this returns. A failed client is not freed. app is not used
  * again. */
 void beryl_client_close(BerylClient *app);
+
+/* The system accessibility preference. May be sent before the first surface. */
+uint32_t beryl_client_reduce_motion(BerylClient *app, bool reduced);
 
 /* The operating system's preferred language as a BCP 47 language tag (such as
  * "fr-CA" or "ja"), UTF-8. May be called before or after the first surface; NULL

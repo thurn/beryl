@@ -280,6 +280,7 @@ api! {
         beryl_client_close(*mut BerylClient);
     }
     optional {
+        beryl_client_reduce_motion(*mut BerylClient, bool) -> u32;
         beryl_client_language(*mut BerylClient, *const c_char) -> u32;
     }
 }
@@ -397,7 +398,7 @@ mod tests {
         assert_eq!(define("BERYL_INTERFACE_MAJOR"), INTERFACE_MAJOR);
         assert_eq!(
             define("BERYL_INTERFACE_MINOR"),
-            1,
+            2,
             "add the new functions as optional"
         );
     }
