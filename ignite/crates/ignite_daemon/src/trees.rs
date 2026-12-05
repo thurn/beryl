@@ -3,13 +3,11 @@
 //!
 //! Cargo's incremental builds are only reused at the path they were made at, so each tree keeps
 //! its build directories between tickets, and a compiling lease starts from a copy of the build
-//! of the tree nearest the tip when that is nearer than its own ([`seed`]). The check manifests
-//! name the build output directories. A lease creates a ticket tree when none is free, up to
-//! the worker ceiling plus four. At the ceiling a caller gets a [`Waiter`]. The tree maintenance loop
-//! retires surplus trees after a day of disuse.
+//! of the tree nearest the tip when that is nearer than its own ([`seed`]). Check manifests name
+//! the build output directories. A lease creates a ticket tree when none is free, up to the worker
+//! ceiling plus four, where the caller gets a [`Waiter`]. Maintenance retires surplus trees after a day.
 //!
-//! A tree's state lives in the daemon's local store (`ignite_store::local::trees`): `free`,
-//! `prebuilding`, `leased`, `landing`, `resetting` or `retiring`. Only a free tree is ever leased.
+//! The daemon's local store holds each tree's state. Only a free tree can be leased.
 //!
 //! A landing tree leased by a verb with a handle records that handle as its owner. When the
 //! daemon restarts, a landing tree whose owner is still running ([`owner_alive`]) is kept as it
@@ -30,6 +28,7 @@ pub use checkout_only::CHECKOUT_TREE;
 mod choice;
 mod disk;
 mod elastic;
+mod events;
 pub mod head;
 mod kind;
 mod landing;
@@ -249,6 +248,7 @@ struct Inner {
     config: TreeConfig,
     clock: Arc<dyn Clock>,
     builds: Arc<dyn Builds>,
+    events: Option<events::Source>,
     /// The running verbs, which are stopped before their tree is freed (see `crate::steps`).
     steps: Arc<crate::steps::Steps>,
     /// How long freeing a tree waits for its running verbs to end once asked to stop.
@@ -377,6 +377,7 @@ impl Trees {
                 config,
                 clock,
                 builds,
+                events: None,
                 steps: crate::steps::global(),
                 stop_wait: crate::stop::STOP_WAIT,
                 locked: Mutex::new(Locked {

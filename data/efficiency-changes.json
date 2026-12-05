@@ -1475,5 +1475,10 @@
     "label": "During a landings freeze, tip rounds give up their cores and trees as soon as the hub replaces their candidate. The December 5 freeze needed six manual stops on Jarvis while newer candidates waited.",
     "metric": "tip wall minutes before the selected repair starts during a landings freeze",
     "expect": "down"
+  },
+  {
+    "label": "Build cleanup counts private APFS blocks when disk headroom permits, keeps units outside a partial Cargo trace and discards old profiles before incremental caches. Cold builds had accounted for 64.2 agent hours in the week to 2026-12-04.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

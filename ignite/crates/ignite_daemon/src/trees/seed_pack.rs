@@ -174,6 +174,8 @@ impl Trees {
         outcome: &Outcome,
     ) -> Result<(), String> {
         if let Outcome::Unpacked { commit, .. } = outcome {
+            self.record_seed(tree, "pack", commit);
+            self.measure_build(tree, None);
             self.inner.builds.forget(tree);
             self.record_build(tree, commit)
                 .map_err(|error| error.to_string())?;

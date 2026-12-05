@@ -234,7 +234,8 @@ pub fn machinery(base: &Base, setup: TreeSetup) -> Result<Machinery> {
         base.open()?,
         base.clock.clone(),
         builds.clone(),
-    );
+    )
+    .with_tree_records(base.machine.clone(), base.options.version.clone(), None);
     builds.attach_trees(&trees);
     supervised.attach_trees(&trees);
     trees.remember_supervised_commands(&unfinished);
@@ -384,7 +385,8 @@ pub fn verb_side(
         base.open()?,
         base.clock.clone(),
         builds.clone(),
-    );
+    )
+    .with_tree_records(base.machine.clone(), base.options.version.clone(), None);
     let landing_trees = landing(MachineTrees {
         trees: trees.clone(),
     });

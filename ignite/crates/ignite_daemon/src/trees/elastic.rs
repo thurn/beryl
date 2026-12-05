@@ -68,6 +68,7 @@ impl Trees {
                 .map_err(|e| store_error(&e))?;
             return Err(error);
         }
+        self.record_tree_event(locked, &id, "tree-create", None, None, Some(tip));
         store::transition(
             &locked.db,
             id.as_str(),

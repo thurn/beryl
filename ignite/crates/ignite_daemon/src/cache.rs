@@ -259,6 +259,7 @@ impl ResultCache {
                     commit: None,
                     ignite: ignite.clone(),
                     at: waited.at,
+                    bytes_freed: None,
                     compile_units: Vec::new(),
                 });
             }

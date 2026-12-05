@@ -530,7 +530,7 @@ fn a_busy_tree_under_the_hard_ceiling_defers_cleanup_until_idle() {
     command.lock_shared().unwrap();
 
     f.trees
-        .prepare_build_with_headroom(&lease.tree, 10, true, &|| false)
+        .prepare_build_with_headroom(&lease.tree, 10, true, disk::Size::Logical, &|| false)
         .unwrap();
     assert!(
         output.is_file(),
@@ -550,7 +550,7 @@ fn a_busy_tree_under_the_hard_ceiling_defers_cleanup_until_idle() {
         std::thread::sleep(Duration::from_millis(10));
     }
     f.trees
-        .prepare_build_with_headroom(&lease.tree, 10, true, &|| false)
+        .prepare_build_with_headroom(&lease.tree, 10, true, disk::Size::Logical, &|| false)
         .unwrap();
     assert!(
         !output.exists(),
@@ -574,7 +574,7 @@ fn a_busy_tree_waits_for_cleanup_when_the_volume_lacks_headroom() {
         let build = scope.spawn(move || {
             let waiting = std::cell::RefCell::new(Some(waiting));
             let attempts = std::cell::Cell::new(0);
-            trees.prepare_build_with_headroom(&lease.tree, 10, false, &|| {
+            trees.prepare_build_with_headroom(&lease.tree, 10, false, disk::Size::Logical, &|| {
                 attempts.set(attempts.get() + 1);
                 if attempts.get() == 2
                     && let Some(waiting) = waiting.borrow_mut().take()
@@ -595,6 +595,40 @@ fn a_busy_tree_waits_for_cleanup_when_the_volume_lacks_headroom() {
     });
     task.unwrap();
     assert!(!output.exists());
+}
+
+#[test]
+fn the_hub_gets_the_creation_and_ceiling_cleanup_for_the_same_tree() {
+    let mut f = Fixture::new(0, 1);
+    let mut config = f.trees.config().clone();
+    config.ticket_tree_ceiling = 1;
+    let machine = ignite_core::ids::MachineId::new("test-host").unwrap();
+    f.trees = Trees::new(
+        config,
+        open_in_memory().unwrap(),
+        f.clock.clone(),
+        f.builds.clone(),
+    )
+    .with_tree_records(machine.clone(), "test-version".to_owned(), None);
+    let lease = f.lease("T.1", false);
+    write(&lease.path, "out/compiled", "fourteen bytes");
+    f.trees
+        .prepare_build_with_headroom(&lease.tree, 10, true, disk::Size::Logical, &|| false)
+        .unwrap();
+
+    let hub = ignite_core::fakes::FakeHub::default();
+    crate::outbox::flush(&f.trees.lock().db, &hub).unwrap();
+    let records = hub.stored_records();
+    assert_eq!(records.len(), 2);
+    assert!(
+        records.iter().all(|record| {
+            record.machine == machine && record.tree.as_ref() == Some(&lease.tree)
+        })
+    );
+    assert_eq!(records[0].verb, "tree-create");
+    assert_eq!(records[1].verb, "clean");
+    assert_eq!(records[1].family.as_deref(), Some("build directories"));
+    assert_eq!(records[1].bytes_freed, Some(14));
 }
 
 #[test]
@@ -620,7 +654,7 @@ fn prepare_build_preserves_built_commit_until_a_destructive_cleanup_pass() {
     // 210 bytes against a 150-byte ceiling (120-byte target): trimming the 100-byte incremental
     // cache suffices, so the compiled outputs and `built_commit` stay intact.
     f.trees
-        .prepare_build_with_headroom(&lease.tree, 150, true, &|| false)
+        .prepare_build_with_headroom(&lease.tree, 150, true, disk::Size::Logical, &|| false)
         .unwrap();
     assert!(!profile.join("incremental/cache").exists());
     assert!(profile.join("deps/libpkg-aaaa.rlib").is_file());
@@ -632,7 +666,7 @@ fn prepare_build_preserves_built_commit_until_a_destructive_cleanup_pass() {
     // 110 bytes against a 50-byte ceiling (40-byte target): deleting the profile is required,
     // which invalidates the cached `built_commit`.
     f.trees
-        .prepare_build_with_headroom(&lease.tree, 50, true, &|| false)
+        .prepare_build_with_headroom(&lease.tree, 50, true, disk::Size::Logical, &|| false)
         .unwrap();
     assert!(!profile.exists());
     assert_eq!(f.trees.row(&lease.tree).unwrap().built_commit, None);

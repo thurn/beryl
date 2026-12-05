@@ -1275,25 +1275,39 @@ Rules for trees:
   command runs there; `--force` stops those commands first. The lease stays with
   its holder, whose ticket gets a comment.
 - After a build command ends, the daemon measures that tree's build directories
-  in logical bytes. Before its next build, a tree over its ceiling is cleaned
-  until its outputs are below 80% of the ceiling. Cleanup removes replaced
-  objects and Cargo units first, then fingerprint variants and outputs unused by
-  the last traced Cargo build, then incremental caches, and finally whole build
-  directories. The daemon logs what it deleted and shows the latest cleanup in
-  `ignite status`. It forgets recorded builds before deletion and holds off
-  cleanup while a command is using the tree. When the tree is busy, cleanup is
-  deferred rather than blocking the build as long as the tree is within 150% of
-  its ceiling and the volume has at least one ceiling of free space; the next
-  build on an idle tree cleans it immediately. Above 150% of the ceiling or
-  under low disk headroom, the build waits for the tree to clear before
-  cleaning. A process that only waits on Ignite does not count as using it: an
-  `ignite` client inside the tree, its ancestors, the other processes of its
-  command line (its process group), and the same for the caller of the command
-  that needs the cleanup. A process running an executable from inside the tree
-  always counts. On 2026-11-28 a landing waited ten minutes to clean a tree
-  because the agent waited on it with
-  `cd <tree> && ignite wait <handle> | tail`, and the cleanup went ahead only
-  when the agent's shell timed out.
+  in bytes it can recover on APFS, so a cloned build counts only the blocks
+  private to its files. If APFS size information is unavailable or the volume
+  has less than one ceiling of free space, the daemon uses logical bytes. Before
+  its next build, a tree over its ceiling is cleaned until its outputs are below
+  80% of the ceiling. Cleanup removes replaced objects and Cargo units, then
+  stale variants of targets in the last Cargo trace. A build of one package
+  leaves other packages' fingerprints and outputs in place in that trace-based
+  pass, including variants they still depend on. Cleanup next removes older
+  profiles, then older incremental caches, and finally the remaining profiles
+  and build directories if more space is needed. It keeps the profiles from the
+  last trace, or the newest profile in each output directory without a trace,
+  through the incremental-cache pass. The daemon logs what it deleted and shows
+  the latest cleanup in `ignite status`. It forgets recorded builds before
+  deleting a stale variant, a profile or a build directory. It holds off cleanup
+  while a command is using the tree. When the tree is busy, cleanup is deferred
+  rather than blocking the build as long as the tree is within 150% of its
+  ceiling and the volume has at least one ceiling of free space; the next build
+  on an idle tree cleans it immediately. Above 150% of the ceiling or under low
+  disk headroom, the build waits for the tree to clear before cleaning. A
+  process that only waits on Ignite does not count as using it: an `ignite`
+  client inside the tree, its ancestors, the other processes of its command line
+  (its process group), and the same for the caller of the command that needs the
+  cleanup. A process running an executable from inside the tree always counts.
+  On 2026-11-28 a landing waited ten minutes to clean a tree because the agent
+  waited on it with `cd <tree> && ignite wait <handle> | tail`, and the cleanup
+  went ahead only when the agent's shell timed out.
+- The hub receives a `tree-create` record when Ignite creates or adopts a tree,
+  a `seed` record when it installs a clone or a build pack (family `clone` or
+  `pack`), and a `clean` record when it enforces a tree's build ceiling. The
+  cleanup's family lists the passes that deleted outputs in order, separated by
+  commas. Its `bytes_freed` holds the measured reduction in the same units as
+  the ceiling. Each record names the machine and tree and has the event's
+  timestamp so a report can match it to the builds that followed it.
 - Before starting a build, the daemon checks free space on the volume holding
   the configured tree root. A build waits while the volume has less than half a
   tree ceiling available, checking again every ten seconds until there is room

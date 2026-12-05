@@ -162,6 +162,12 @@ fn efficiency_records_page_in_hub_id_order_with_machine_details() {
         )
         .unwrap();
     }
+    conn.execute(
+        "UPDATE records SET verb = 'clean', family = 'incremental caches',
+                            tree = 'tree-02', bytes_freed = 42000000000 WHERE id = 4",
+        [],
+    )
+    .unwrap();
     let private = fixture.server.start().unwrap();
     let addr = private.address();
     let page = fixture.get(addr, "records?limit=2");
@@ -177,6 +183,10 @@ fn efficiency_records_page_in_hub_id_order_with_machine_details() {
     );
     assert_eq!(records[1]["id"], 4);
     assert_eq!(records[1]["machine_name"], "second");
+    assert_eq!(records[1]["verb"], "clean");
+    assert_eq!(records[1]["tree"], "tree-02");
+    assert_eq!(records[1]["family"], "incremental caches");
+    assert_eq!(records[1]["bytes_freed"], 42_000_000_000_i64);
     assert_eq!(page["next_id"], 4);
     let page = fixture.get(addr, "records?after=4&limit=2");
     assert_eq!(page["records"].as_array().unwrap().len(), 1);

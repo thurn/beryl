@@ -39,6 +39,11 @@ fn a_newly_created_tree_seeds_from_a_leased_donor() {
         open_in_memory().unwrap(),
         f.clock.clone(),
         f.builds.clone(),
+    )
+    .with_tree_records(
+        ignite_core::ids::MachineId::new("test-host").unwrap(),
+        "test-version".to_owned(),
+        None,
     );
 
     let donor = f.lease("T.1", false);
@@ -52,6 +57,14 @@ fn a_newly_created_tree_seeds_from_a_leased_donor() {
         fs::read_to_string(lease.path.join("out/debug/deps/libfoo-1.rlib")).unwrap(),
         "compiled"
     );
+    let hub = ignite_core::fakes::FakeHub::default();
+    crate::outbox::flush(&f.trees.lock().db, &hub).unwrap();
+    let records = hub.stored_records();
+    let seed = records.last().unwrap();
+    assert_eq!(seed.verb, "seed");
+    assert_eq!(seed.family.as_deref(), Some("clone"));
+    assert_eq!(seed.tree.as_ref(), Some(&lease.tree));
+    assert_eq!(seed.commit.as_ref(), Some(&f.tip()));
 }
 
 fn modified(path: &Path) -> SystemTime {

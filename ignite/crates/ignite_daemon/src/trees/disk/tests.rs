@@ -1,12 +1,13 @@
 //! The sweep of replaced builds over Cargo profile directories written by hand: fingerprint
 //! folders whose JSON records each unit's settings and its dependencies' fingerprints.
 
-use std::fs;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
+use std::{fs, io};
 
-use super::sweep_superseded;
+use super::{Size, sweep_superseded, sweep_unused};
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
@@ -78,7 +79,7 @@ impl Target {
     }
 
     fn sweep(&self) -> Vec<String> {
-        sweep_superseded(&self.0)
+        sweep_superseded(&self.0, &BTreeSet::new())
             .iter()
             .map(|folder| name_of(folder))
             .collect()
@@ -87,6 +88,78 @@ impl Target {
     fn has(&self, name: &str) -> bool {
         self.profile().join(".fingerprint").join(name).exists()
     }
+}
+
+#[test]
+fn a_partial_trace_only_removes_unreferenced_variants_of_the_targets_it_used() {
+    let target = Target::new();
+    let settings = r#""path":123,"target":456,"compile_kind":0,"features":"default","#;
+    for (name, kind, fingerprint, settings) in [
+        ("pkg-aaaa", "lib-pkg", 11, settings),
+        ("pkg-bbbb", "lib-pkg", 12, settings),
+        ("pkg-cccc", "lib-pkg", 13, settings),
+        ("pkg-dddd", "test-lib-pkg", 14, settings),
+        (
+            "pkg-eeee",
+            "lib-pkg",
+            15,
+            r#""path":789,"target":456,"compile_kind":0,"#,
+        ),
+    ] {
+        target.unit(name, kind, fingerprint, settings, &[]);
+    }
+    target.unit("app-aaaa", "bin-app", 21, settings, &[("pkg", 13)]);
+    let trace = BTreeSet::from([ignite_os::paths::canonicalize(
+        target.profile().join(".fingerprint/pkg-bbbb"),
+    )
+    .unwrap()]);
+    sweep_unused(&target.0, &trace, &mut || Ok::<_, io::Error>(())).unwrap();
+
+    assert!(!target.has("pkg-aaaa"));
+    assert!(!target.profile().join("deps/libpkg-aaaa.rlib").exists());
+    for name in ["pkg-bbbb", "pkg-cccc", "pkg-dddd", "pkg-eeee", "app-aaaa"] {
+        assert!(target.has(name), "{name} was still in use");
+        assert!(
+            target
+                .profile()
+                .join(format!("deps/lib{name}.rlib"))
+                .exists()
+        );
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_cloned_output_stays_under_the_ceiling_while_its_donor_holds_the_blocks() {
+    use ignite_os::clones::Clones as _;
+
+    let target = Target::new();
+    if !ignite_os::Native.copies_are_clones(&target.0) {
+        return;
+    }
+    let donor = target.0.join("donor");
+    let copy = target.0.join("copy");
+    fs::create_dir(&donor).unwrap();
+    let ceiling = 64 * 1024;
+    let library = "libpkg.rlib";
+    fs::write(donor.join(library), vec![b'x'; 256 * 1024]).unwrap();
+    ignite_os::Native.clone_tree(&donor, &copy).unwrap();
+
+    let dirs = &[copy.clone()];
+    assert!(Size::Logical.measure(dirs).unwrap() > ceiling);
+    super::clean(
+        dirs,
+        ceiling,
+        &BTreeSet::new(),
+        Size::Private,
+        || -> io::Result<()> { panic!("shared blocks invalidated recorded builds") },
+        |stage, _| panic!("shared blocks triggered {stage}"),
+    )
+    .unwrap();
+    assert!(copy.join(library).is_file());
+
+    fs::remove_dir_all(donor).unwrap();
+    assert!(Size::Private.measure(dirs).unwrap() > ceiling);
 }
 
 impl Drop for Target {
@@ -214,26 +287,29 @@ fn ceiling_cleanup_stops_after_the_first_stage_that_makes_room() {
         fs::write(file, vec![b'x'; count]).unwrap();
     };
     for (ceiling, expected) in [
-        (770, vec!["replaced objects and builds"]),
+        (870, vec!["replaced objects and builds"]),
         (
             650,
-            vec!["replaced objects and builds", "incremental caches"],
-        ),
-        (
-            520,
             vec![
                 "replaced objects and builds",
+                "stale Cargo fingerprint variants",
+            ],
+        ),
+        (
+            530,
+            vec![
+                "replaced objects and builds",
+                "stale Cargo fingerprint variants",
                 "incremental caches",
-                "unused Cargo fingerprints and outputs",
             ],
         ),
         (
             420,
             vec![
                 "replaced objects and builds",
+                "stale Cargo fingerprint variants",
                 "incremental caches",
-                "unused Cargo fingerprints and outputs",
-                "least recently built profiles",
+                "remaining profiles",
             ],
         ),
         // The 130-byte file outside any profile is still over the 120-byte target.
@@ -241,9 +317,9 @@ fn ceiling_cleanup_stops_after_the_first_stage_that_makes_room() {
             150,
             vec![
                 "replaced objects and builds",
+                "stale Cargo fingerprint variants",
                 "incremental caches",
-                "unused Cargo fingerprints and outputs",
-                "least recently built profiles",
+                "remaining profiles",
                 "build directories",
             ],
         ),
@@ -267,45 +343,60 @@ fn ceiling_cleanup_stops_after_the_first_stage_that_makes_room() {
                 .unwrap();
         }
         // Keep the units distinct in the replaced-unit pass.
-        fs::write(unused.with_extension("json"), "{\"features\":\"legacy\"}").unwrap();
+        for (fingerprint, features) in [(&current, "default"), (&unused, "legacy")] {
+            fs::write(
+                fingerprint.with_extension("json"),
+                format!(
+                    "{{\"path\":1,\"target\":2,\"compile_kind\":0,\"features\":\"{features}\"}}"
+                ),
+            )
+            .unwrap();
+        }
         write_bytes(&profile.join("incremental/cache"), 100);
         write_bytes(&target.0.join("other-output"), 130);
-        let log = target.0.with_extension("log");
-        let canonical = ignite_os::paths::canonicalize(&current).unwrap();
-        fs::write(
-            &log,
-            format!(
-                "DEBUG cargo::core::compiler::fingerprint: fingerprint at: {}\n",
-                canonical.display()
-            ),
-        )
-        .unwrap();
-        let build = super::Measurement::read(std::slice::from_ref(&target.0), Some(&log));
-        fs::remove_file(log).unwrap();
+        let build = measure_traced_build(&target, &current);
         assert!(build.bytes.unwrap() > ceiling);
         let mut stages = Vec::new();
-        let mut invalidations = 0_usize;
+        let mut invalidations = 0;
         super::clean(
             std::slice::from_ref(&target.0),
             ceiling,
             &build.fingerprints,
-            || -> std::io::Result<()> {
+            Size::Logical,
+            || -> io::Result<()> {
+                assert!(unused.is_file());
                 invalidations += 1;
                 Ok(())
             },
-            |stage| {
+            |stage, _| {
                 stages.push(stage.to_owned());
             },
         )
         .unwrap();
         assert_eq!(stages, expected);
-        assert_eq!(invalidations, usize::from(stages.len() >= 3));
+        assert_eq!(invalidations, usize::from(stages.len() >= 2));
         assert_eq!(current.is_file(), stages.len() < 4);
-        assert_eq!(profile.join("incremental/cache").exists(), stages.len() < 2);
-        assert_eq!(unused.is_file(), stages.len() < 3);
+        assert_eq!(unused.is_file(), stages.len() < 2);
+        assert_eq!(profile.join("incremental/cache").exists(), stages.len() < 3);
         assert_eq!(target.0.join("other-output").exists(), stages.len() < 5);
         assert_eq!(target.0.exists(), stages.len() < 5);
     }
+}
+
+fn measure_traced_build(target: &Target, fingerprint: &Path) -> super::Measurement {
+    let log = target.0.with_extension("log");
+    let fingerprint = ignite_os::paths::canonicalize(fingerprint).unwrap();
+    fs::write(
+        &log,
+        format!(
+            "DEBUG cargo::core::compiler::fingerprint: fingerprint at: {}\n",
+            fingerprint.display()
+        ),
+    )
+    .unwrap();
+    let build = super::Measurement::read(std::slice::from_ref(&target.0), Some(&log));
+    fs::remove_file(log).unwrap();
+    build
 }
 
 #[test]
@@ -324,20 +415,16 @@ fn ceiling_cleanup_keeps_the_incremental_caches_compiled_last() {
     }
     // 300 bytes against a ceiling of 260 and a target of 208: one cache must go.
     let mut stages = Vec::new();
-    let mut invalidations = 0_usize;
     super::clean(
         std::slice::from_ref(&target.0),
         260,
-        &std::collections::BTreeSet::new(),
-        || -> std::io::Result<()> {
-            invalidations += 1;
-            Ok(())
-        },
-        |stage| stages.push(stage.to_owned()),
+        &BTreeSet::new(),
+        Size::Logical,
+        || -> io::Result<()> { panic!("trimming incremental caches invalidated recorded builds") },
+        |stage, _| stages.push(stage.to_owned()),
     )
     .unwrap();
     assert_eq!(stages, ["incremental caches"]);
-    assert_eq!(invalidations, 0);
     assert!(!incremental.join("old-aaaa").exists());
     assert!(incremental.join("middle-bbbb").exists());
     assert!(incremental.join("new-cccc").exists());
@@ -346,7 +433,7 @@ fn ceiling_cleanup_keeps_the_incremental_caches_compiled_last() {
 #[test]
 fn ceiling_cleanup_deletes_the_profile_built_longest_ago_and_keeps_the_rest() {
     let target = Target::new();
-    // Three profiles of 100 bytes with no incremental caches, built at times 1, 2 and 3. The
+    // Three profiles built at times 1, 2 and 3. The active one also has an incremental cache.
     // iOS simulator profile sits under its target triple, as Cargo writes a cross build.
     let profiles = [
         ("aarch64-apple-ios-sim/debug", 1),
@@ -362,25 +449,35 @@ fn ceiling_cleanup_deletes_the_profile_built_longest_ago_and_keeps_the_rest() {
             set_dir_modified(&path, age);
         }
     }
-    // 300 bytes against a ceiling of 260 and a target of 208: one profile must go.
+    let cache = target.profile().join("incremental/app-aaaa");
+    fs::create_dir_all(&cache).unwrap();
+    fs::write(cache.join("query-cache.bin"), vec![b'x'; 100]).unwrap();
+    for path in [target.profile().join("incremental"), target.profile()] {
+        set_dir_modified(&path, 3);
+    }
+    // 400 bytes against a ceiling of 380 and a target of 304: one profile must go.
     let mut stages = Vec::new();
-    let mut invalidations = 0_usize;
+    let oldest = target.0.join("aarch64-apple-ios-sim/debug");
+    let mut invalidations = 0;
     super::clean(
         std::slice::from_ref(&target.0),
-        260,
-        &std::collections::BTreeSet::new(),
-        || -> std::io::Result<()> {
+        380,
+        &BTreeSet::new(),
+        Size::Logical,
+        || -> io::Result<()> {
+            assert!(oldest.is_dir());
             invalidations += 1;
             Ok(())
         },
-        |stage| stages.push(stage.to_owned()),
+        |stage, bytes| stages.push((stage, bytes)),
     )
     .unwrap();
-    assert_eq!(stages, ["least recently built profiles"]);
+    assert_eq!(stages, [("least recently built profiles", 100)]);
     assert_eq!(invalidations, 1);
-    assert!(!target.0.join("aarch64-apple-ios-sim/debug").exists());
+    assert!(!oldest.exists());
     assert!(target.0.join("release/deps/libpkg.rlib").is_file());
     assert!(target.0.join("debug/deps/libpkg.rlib").is_file());
+    assert!(cache.is_dir());
 }
 
 /// Sets a directory's modification time to `age` seconds after the epoch. Windows opens a

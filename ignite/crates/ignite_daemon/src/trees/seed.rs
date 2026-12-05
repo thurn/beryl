@@ -391,6 +391,7 @@ impl Trees {
             if dirs.is_empty() {
                 continue;
             }
+            self.record_seed(tree, "clone", &ranked.base);
             self.record_build(tree, &ranked.base)?;
             return Ok(Some(Seeded {
                 donor,

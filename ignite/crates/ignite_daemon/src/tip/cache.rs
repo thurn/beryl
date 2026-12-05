@@ -180,6 +180,7 @@ impl TipVerifier {
                 commit: Some(tip.clone()),
                 ignite: self.ignite.clone(),
                 at: ctx.clock.now(),
+                bytes_freed: None,
                 compile_units: Vec::new(),
             })
             .collect();

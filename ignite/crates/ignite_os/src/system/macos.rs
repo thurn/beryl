@@ -36,6 +36,53 @@ pub fn disk_space(path: &Path) -> io::Result<DiskSpace> {
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "cannot read df volume sizes"))
 }
 
+/// The bytes APFS says it could free immediately if this file were removed.
+/// A volume that does not expose this attribute returns `None`.
+pub fn private_file_bytes(path: &Path) -> Option<u64> {
+    use std::ffi::CString;
+    use std::os::unix::ffi::OsStrExt as _;
+
+    let path = CString::new(path.as_os_str().as_bytes()).ok()?;
+    let mut attrs = libc::attrlist {
+        bitmapcount: libc::ATTR_BIT_MAP_COUNT,
+        reserved: 0,
+        commonattr: libc::ATTR_CMN_RETURNED_ATTRS,
+        volattr: 0,
+        dirattr: 0,
+        fileattr: 0,
+        forkattr: libc::ATTR_CMNEXT_PRIVATESIZE,
+    };
+    // getattrlist packs attributes on four-byte boundaries, including the eight-byte off_t.
+    #[repr(C)]
+    struct Reply {
+        len: u32,
+        masks: [libc::attrgroup_t; 5],
+        bytes: [u8; 8],
+    }
+    let mut reply = Reply {
+        len: 0,
+        masks: [0; 5],
+        bytes: [0; 8],
+    };
+    // SAFETY: The path is NUL-terminated and both structures are writable for this call.
+    let result = unsafe {
+        libc::getattrlist(
+            path.as_ptr(),
+            (&raw mut attrs).cast(),
+            (&raw mut reply).cast(),
+            size_of_val(&reply),
+            libc::FSOPT_ATTR_CMN_EXTENDED | libc::FSOPT_NOFOLLOW,
+        )
+    };
+    if result != 0
+        || reply.len as usize != size_of::<Reply>()
+        || reply.masks[4] & libc::ATTR_CMNEXT_PRIVATESIZE == 0
+    {
+        return None;
+    }
+    u64::try_from(i64::from_ne_bytes(reply.bytes)).ok()
+}
+
 /// When the machine last started, in milliseconds since the Unix epoch, from
 /// `sysctl -n kern.boottime`.
 pub fn booted_at_millis() -> io::Result<i64> {

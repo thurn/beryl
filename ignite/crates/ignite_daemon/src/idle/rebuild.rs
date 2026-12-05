@@ -330,6 +330,7 @@ impl Idle {
             commit: Some(count.commit.clone()),
             ignite: self.settings.ignite.clone(),
             at: count.at,
+            bytes_freed: None,
             compile_units: units,
         }
     }

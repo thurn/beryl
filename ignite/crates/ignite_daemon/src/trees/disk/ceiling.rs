@@ -1,4 +1,4 @@
-//! Measure logical bytes and stop cleaning as soon as the tree has room to build again.
+//! Measure a tree's output bytes and stop cleaning as soon as it has room to build again.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -6,7 +6,10 @@ use std::io::{self, BufRead, BufReader};
 use std::path::{Component, Path, PathBuf};
 use std::time::SystemTime;
 
-use super::{FINGERPRINTS, delete_unit, objects, profile_dirs, remove_output, sweep_superseded};
+use super::{
+    FINGERPRINTS, objects, profile_dirs, remove_output, sweep_superseded, sweep_unused,
+    traced_units,
+};
 
 pub(in crate::trees) struct Measurement {
     pub bytes: io::Result<u64>,
@@ -48,6 +51,28 @@ pub(in crate::trees) fn directories(tree: &Path, outputs: &BTreeSet<String>) -> 
 }
 
 pub(in crate::trees) fn size(dirs: &[PathBuf]) -> io::Result<u64> {
+    Size::Private.measure(dirs)
+}
+
+#[derive(Clone, Copy)]
+pub(in crate::trees) enum Size {
+    Private,
+    Logical,
+}
+
+impl Size {
+    pub(in crate::trees) fn measure(self, dirs: &[PathBuf]) -> io::Result<u64> {
+        match self {
+            Self::Private => measure(dirs, private_file_bytes()),
+            Self::Logical => measure(dirs, |_, meta| meta.len()),
+        }
+    }
+}
+
+fn measure(
+    dirs: &[PathBuf],
+    mut file_bytes: impl FnMut(&Path, &fs::Metadata) -> u64,
+) -> io::Result<u64> {
     dirs.iter()
         .filter(|path| {
             !dirs
@@ -55,11 +80,11 @@ pub(in crate::trees) fn size(dirs: &[PathBuf]) -> io::Result<u64> {
                 .any(|parent| parent != *path && path.starts_with(parent))
         })
         .try_fold(0_u64, |sum, path| {
-            bytes(path).map(|bytes| sum.saturating_add(bytes))
+            bytes(path, &mut file_bytes).map(|bytes| sum.saturating_add(bytes))
         })
 }
 
-fn bytes(path: &Path) -> io::Result<u64> {
+fn bytes(path: &Path, file_bytes: &mut impl FnMut(&Path, &fs::Metadata) -> u64) -> io::Result<u64> {
     let meta = match fs::symlink_metadata(path) {
         Ok(meta) => meta,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
@@ -74,10 +99,33 @@ fn bytes(path: &Path) -> io::Result<u64> {
             Err(error) => return Err(error),
         };
         return entries.try_fold(0_u64, |sum, entry| {
-            bytes(&entry?.path()).map(|bytes| sum.saturating_add(bytes))
+            bytes(&entry?.path(), file_bytes).map(|bytes| sum.saturating_add(bytes))
         });
     }
-    Ok(if meta.is_file() { meta.len() } else { 0 })
+    Ok(if meta.is_file() {
+        file_bytes(path, &meta)
+    } else {
+        0
+    })
+}
+
+#[cfg(not(target_os = "macos"))]
+fn private_file_bytes() -> impl FnMut(&Path, &fs::Metadata) -> u64 {
+    |_, meta| meta.len()
+}
+
+#[cfg(target_os = "macos")]
+fn private_file_bytes() -> impl FnMut(&Path, &fs::Metadata) -> u64 {
+    use std::os::unix::fs::MetadataExt as _;
+
+    let mut hard_links = BTreeSet::new();
+    move |path, meta| {
+        // Cargo hard-links top-level outputs to their copies in deps.
+        if meta.nlink() > 1 && !hard_links.insert((meta.dev(), meta.ino())) {
+            return 0;
+        }
+        ignite_os::system::private_file_bytes(path).unwrap_or_else(|| meta.len())
+    }
 }
 
 /// Cargo logs the path it opens for every unit's fingerprint, even on a fresh build.
@@ -111,49 +159,71 @@ fn fingerprints(log: &Path) -> BTreeSet<PathBuf> {
     used
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy)]
 enum Pass {
     Replaced,
-    Unused,
-    Incremental,
+    Variants,
     Profiles,
+    Incremental,
+    RemainingProfiles,
     All,
 }
 
 impl Pass {
-    fn invalidates_builds(self) -> bool {
-        matches!(self, Self::Unused | Self::Profiles | Self::All)
-    }
-
     fn label(self) -> &'static str {
         match self {
             Self::Replaced => "replaced objects and builds",
-            Self::Unused => "unused Cargo fingerprints and outputs",
+            Self::Variants => "stale Cargo fingerprint variants",
             Self::Incremental => "incremental caches",
             Self::Profiles => "least recently built profiles",
+            Self::RemainingProfiles => "remaining profiles",
             Self::All => "build directories",
         }
     }
 
     /// Cleans every directory. `excess` is how many bytes must go to get under the target.
-    fn clean(self, dirs: &[PathBuf], used: &BTreeSet<PathBuf>, excess: u64) -> io::Result<()> {
+    fn clean<E: From<io::Error>>(
+        self,
+        dirs: &[PathBuf],
+        used: &BTreeSet<PathBuf>,
+        excess: u64,
+        size: Size,
+        before_delete: &mut impl FnMut() -> Result<(), E>,
+    ) -> Result<bool, E> {
         match self {
-            Self::Incremental => return trim_incremental(dirs, excess),
-            Self::Profiles => return trim_profiles(dirs, excess),
+            Self::Incremental => return Ok(trim_incremental(dirs, excess, size)?),
+            Self::Profiles => return trim_profiles(dirs, used, excess, size, before_delete),
+            Self::RemainingProfiles => {
+                return remove_oldest(
+                    dirs.iter().flat_map(|dir| profile_dirs(dir)).collect(),
+                    excess,
+                    size,
+                    before_delete,
+                );
+            }
             _ => (),
         }
+        let mut deleted = false;
         for dir in dirs {
             match self {
                 Self::Replaced => {
-                    objects::sweep_objects(dir);
-                    sweep_superseded(dir);
+                    deleted |= objects::sweep_objects(dir).files > 0;
+                    deleted |= !sweep_superseded(dir, used).is_empty();
                 }
-                Self::Unused => sweep_unused(dir, used)?,
-                Self::Incremental | Self::Profiles => (),
-                Self::All => remove_output(dir)?,
+                Self::Variants => deleted |= sweep_unused(dir, used, before_delete)?,
+                Self::Incremental | Self::Profiles | Self::RemainingProfiles => unreachable!(),
+                Self::All => match fs::symlink_metadata(dir) {
+                    Ok(_) => {
+                        before_delete()?;
+                        remove_output(dir)?;
+                        deleted = true;
+                    }
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => (),
+                    Err(error) => return Err(error.into()),
+                },
             }
         }
-        Ok(())
+        Ok(deleted)
     }
 }
 
@@ -161,37 +231,42 @@ pub(in crate::trees) fn clean<E: From<io::Error>>(
     dirs: &[PathBuf],
     ceiling: u64,
     used: &BTreeSet<PathBuf>,
+    size: Size,
     mut before_invalidate: impl FnMut() -> Result<(), E>,
-    mut log: impl FnMut(&str),
+    mut log: impl FnMut(&'static str, u64),
 ) -> Result<(), E> {
     let target = ceiling.saturating_sub(ceiling / 5);
-    let mut before = size(dirs)?;
+    let mut before = size.measure(dirs)?;
     if before <= ceiling {
         return Ok(());
     }
+    // Keep recorded builds when only replaced outputs or incremental caches are removed.
     let mut invalidated = false;
+    let mut before_delete = || -> Result<(), E> {
+        if !invalidated {
+            before_invalidate()?;
+            invalidated = true;
+        }
+        Ok(())
+    };
     for pass in [
         Pass::Replaced,
-        Pass::Incremental,
-        Pass::Unused,
+        Pass::Variants,
         Pass::Profiles,
+        Pass::Incremental,
+        Pass::RemainingProfiles,
         Pass::All,
     ] {
         if before < target {
             break;
         }
-        if pass == Pass::Unused && used.is_empty() {
-            continue;
+        // Record space recovered even when a pass stops partway through on an error.
+        let result = pass.clean(dirs, used, before - target + 1, size, &mut before_delete);
+        let after = size.measure(dirs)?;
+        if after < before || !matches!(result, Ok(false)) {
+            log(pass.label(), before.saturating_sub(after));
         }
-        if pass.invalidates_builds() && !invalidated {
-            before_invalidate()?;
-            invalidated = true;
-        }
-        pass.clean(dirs, used, before - target + 1)?;
-        let after = size(dirs)?;
-        if after < before {
-            log(pass.label());
-        }
+        result?;
         before = after;
     }
     Ok(())
@@ -205,7 +280,7 @@ pub(in crate::trees) fn clean<E: From<io::Error>>(
 /// worked on compile it from scratch, so the caches of the crates compiled most recently go
 /// last. A cache never changes what rustc builds, only how fast, so keeping one cannot
 /// change a check's result.
-fn trim_incremental(dirs: &[PathBuf], excess: u64) -> io::Result<()> {
+fn trim_incremental(dirs: &[PathBuf], excess: u64, size: Size) -> io::Result<bool> {
     let mut caches = Vec::new();
     for dir in dirs {
         for profile in profile_dirs(dir) {
@@ -217,7 +292,7 @@ fn trim_incremental(dirs: &[PathBuf], excess: u64) -> io::Result<()> {
             }
         }
     }
-    remove_oldest(caches, excess)
+    remove_oldest(caches, excess, size, &mut || Ok(()))
 }
 
 /// Deletes whole profile directories (`<target>/<profile>` or `<target>/<triple>/<profile>`),
@@ -231,17 +306,48 @@ fn trim_incremental(dirs: &[PathBuf], excess: u64) -> io::Result<()> {
 /// or two of them, so the profiles nobody has built recently go first and the one in use is
 /// usually kept. Cargo rebuilds a deleted profile from source the next time a command needs it,
 /// so this changes how long a build takes, never what it produces.
-fn trim_profiles(dirs: &[PathBuf], excess: u64) -> io::Result<()> {
-    let profiles = dirs.iter().flat_map(|dir| profile_dirs(dir)).collect();
-    remove_oldest(profiles, excess)
+fn trim_profiles<E: From<io::Error>>(
+    dirs: &[PathBuf],
+    used: &BTreeSet<PathBuf>,
+    excess: u64,
+    size: Size,
+    before_delete: &mut impl FnMut() -> Result<(), E>,
+) -> Result<bool, E> {
+    let mut old = Vec::new();
+    for dir in dirs {
+        let profiles = profile_dirs(dir);
+        let traced: BTreeSet<_> = profiles
+            .iter()
+            .filter(|profile| !traced_units(profile, used).is_empty())
+            .collect();
+        let newest = traced
+            .is_empty()
+            .then(|| profiles.iter().max_by_key(|path| last_written(path)))
+            .flatten();
+        old.extend(
+            profiles
+                .iter()
+                .filter(|profile| Some(*profile) != newest && !traced.contains(profile))
+                .cloned(),
+        );
+    }
+    remove_oldest(old, excess, size, before_delete)
 }
 
 /// Deletes `paths` in order of their [`last_written`] time, oldest first, until `excess` bytes
 /// are gone.
-fn remove_oldest(paths: Vec<PathBuf>, excess: u64) -> io::Result<()> {
+fn remove_oldest<E: From<io::Error>>(
+    paths: Vec<PathBuf>,
+    excess: u64,
+    size: Size,
+    before_delete: &mut impl FnMut() -> Result<(), E>,
+) -> Result<bool, E> {
     let mut entries = Vec::new();
     for path in paths {
-        entries.push((last_written(&path), bytes(&path)?, path));
+        let bytes = size.measure(std::slice::from_ref(&path))?;
+        if bytes > 0 {
+            entries.push((last_written(&path), bytes, path));
+        }
     }
     entries.sort();
     entries.dedup_by(|a, b| a.2 == b.2);
@@ -250,10 +356,11 @@ fn remove_oldest(paths: Vec<PathBuf>, excess: u64) -> io::Result<()> {
         if freed >= excess {
             break;
         }
+        before_delete()?;
         remove_output(&path)?;
         freed = freed.saturating_add(size);
     }
-    Ok(())
+    Ok(freed > 0)
 }
 
 /// The newest modification time of a path and its direct children. Rustc adds a session
@@ -271,27 +378,4 @@ fn last_written(path: &Path) -> SystemTime {
     children
         .map(|entry| modified(&entry.path()))
         .fold(modified(path), SystemTime::max)
-}
-
-fn sweep_unused(target: &Path, used: &BTreeSet<PathBuf>) -> io::Result<()> {
-    if used.is_empty() {
-        return Ok(());
-    }
-    for profile in profile_dirs(target) {
-        let folder = profile.join(FINGERPRINTS);
-        let canonical = ignite_os::paths::canonicalize(&folder).unwrap_or_else(|_| folder.clone());
-        if !used
-            .iter()
-            .any(|unit| unit.parent() == Some(canonical.as_path()))
-        {
-            continue;
-        }
-        for entry in fs::read_dir(&folder)? {
-            let entry = entry?;
-            if entry.file_type()?.is_dir() && !used.contains(&canonical.join(entry.file_name())) {
-                delete_unit(&profile, &entry.file_name().to_string_lossy())?;
-            }
-        }
-    }
-    Ok(())
 }

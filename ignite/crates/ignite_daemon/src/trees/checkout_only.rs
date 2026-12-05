@@ -66,7 +66,9 @@ impl Trees {
         let path = ignite_os::paths::canonicalize(&config.repo).unwrap_or(config.repo.clone());
         let mut row = super::setup::resetting_tree(&path, &id, Kind::Ticket);
         store::State::Free.as_str().clone_into(&mut row.state);
-        store::upsert(&locked.db, &row).map_err(|e| store_error(&e))
+        store::upsert(&locked.db, &row).map_err(|e| store_error(&e))?;
+        self.record_tree_event(&locked, &id, "tree-create", None, None, None);
+        Ok(())
     }
 
     /// Frees the checkout's lease without touching its files or its processes.

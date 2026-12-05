@@ -592,6 +592,9 @@ pub struct Record {
     /// The Ignite commit that produced the record.
     pub ignite: String,
     pub at: Timestamp,
+    /// Output bytes recovered by a tree cleanup, measured in the same units as its ceiling.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bytes_freed: Option<u64>,
     /// Per-crate compile costs measured by the compiler wrapper.
     #[serde(default)]
     pub compile_units: Vec<CompileUnit>,

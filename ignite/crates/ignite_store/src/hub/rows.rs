@@ -281,6 +281,8 @@ crate::tables! {
         commit_sha: Option<String>,
         ignite: String,
         at: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        bytes_freed: Option<i64>,
     }
 
     CompileUnit = "compile_units" {

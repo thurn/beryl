@@ -566,7 +566,12 @@ impl Trees {
         stopped: &dyn Fn() -> bool,
     ) -> Result<()> {
         let has_headroom = self.volume_has_headroom(ceiling);
-        self.prepare_build_with_headroom(tree, ceiling, has_headroom, stopped)
+        let size = if has_headroom {
+            disk::Size::Private
+        } else {
+            disk::Size::Logical
+        };
+        self.prepare_build_with_headroom(tree, ceiling, has_headroom, size, stopped)
     }
 
     /// Defers cleanup when another command is using the tree and neither the tree nor the
@@ -577,6 +582,7 @@ impl Trees {
         tree: &TreeId,
         ceiling: u64,
         has_headroom: bool,
+        size: disk::Size,
         stopped: &dyn Fn() -> bool,
     ) -> Result<()> {
         let (row, dirs, measured) = {
@@ -610,7 +616,12 @@ impl Trees {
         } else {
             disk::Measurement::read(&dirs, None)
         };
-        let bytes = measured.bytes?;
+        // Shared blocks can still fill the volume. Keep the logical ceiling as the
+        // fallback when available space says the machine is under disk pressure.
+        let bytes = match size {
+            disk::Size::Private => measured.bytes?,
+            disk::Size::Logical => size.measure(&dirs)?,
+        };
         if bytes <= ceiling {
             return Ok(());
         }
@@ -624,17 +635,20 @@ impl Trees {
         };
         let dirs = self.directories(&self.lock(), &row);
         // Another build may have cleaned while this one waited for the lock.
-        if disk::size(&dirs)? <= ceiling {
+        if size.measure(&dirs)? <= ceiling {
             return Ok(());
         }
         let _step = crate::steps::during(format!("cleaning {tree} under its build ceiling"));
-        disk::clean(
+        let mut passes = Vec::new();
+        let mut released = 0_u64;
+        let result = disk::clean(
             &dirs,
             ceiling,
             &measured.fingerprints,
+            size,
             || -> Result<()> {
                 invalidate_artifacts(&mut guard)?;
-                // Clear cached successes before deleting anything, in case this process stops partway.
+                // Clear cached successes before deleting outputs their builds may need.
                 self.inner.builds.forget(tree);
                 let locked = self.lock();
                 if let Some(mut current) =
@@ -645,12 +659,17 @@ impl Trees {
                 }
                 Ok(())
             },
-            |stage| {
+            |stage, bytes| {
+                passes.push(stage);
+                released = released.saturating_add(bytes);
                 self.report_cleanup(format!(
-                    "cleaned {stage} in {tree} to enforce the build ceiling"
+                    "cleaned {stage} in {tree} to enforce the build ceiling ({bytes} bytes)"
                 ));
             },
-        )?;
+        );
+        let family = (!passes.is_empty()).then(|| passes.join(","));
+        self.record_tree_event(&self.lock(), tree, "clean", family, Some(released), None);
+        result?;
         Ok(())
     }
 

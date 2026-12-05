@@ -1,6 +1,6 @@
 //! Cleaning one tree's build outputs before its next build.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use std::{fs, io};
@@ -17,7 +17,14 @@ mod tests;
 
 pub(super) const FINGERPRINTS: &str = ".fingerprint";
 const UNIT_FOLDERS: [&str; 2] = ["deps", "build"];
-const UNIT_FIELDS: [&str; 5] = ["features", "profile", "target", "compile_kind", "rustflags"];
+const UNIT_FIELDS: [&str; 6] = [
+    "features",
+    "profile",
+    "target",
+    "compile_kind",
+    "rustflags",
+    "path",
+];
 
 impl Trees {
     /// Marks a free tree `resetting` for a sweep. Returns its row as it was when it was taken,
@@ -96,24 +103,79 @@ pub(super) fn remove_output(path: &Path) -> io::Result<()> {
 /// unit built twice and one of them was deleted; the next build of that profile then rebuilt the
 /// crate and everything above it. Two builds of one library with other features in their
 /// dependencies, which two commands resolving features differently both use, went the same way.
-pub(super) fn sweep_superseded(target: &Path) -> Vec<PathBuf> {
+fn sweep_superseded(target: &Path, used: &BTreeSet<PathBuf>) -> Vec<PathBuf> {
     let mut deleted = Vec::new();
     for profile in profile_dirs(target) {
-        let Ok(entries) = fs::read_dir(profile.join(FINGERPRINTS)) else {
-            continue;
-        };
-        let units: Vec<Unit> = entries
-            .filter_map(io::Result::ok)
-            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-            .map(|entry| Unit::read(&entry.path(), &entry.file_name().to_string_lossy()))
-            .collect();
-        for unit in replaced(&units) {
+        let units = units(&profile);
+        let used = traced_units(&profile, used);
+        for unit in replaced(&units, &used) {
             if let Ok(folder) = delete_unit(&profile, &unit.name) {
                 deleted.push(folder);
             }
         }
     }
     deleted
+}
+
+/// A package-only command is evidence about the units whose target it used. All
+/// other units remain roots of the dependency graph for this sweep.
+fn sweep_unused<E: From<io::Error>>(
+    target: &Path,
+    trace: &BTreeSet<PathBuf>,
+    before_delete: &mut impl FnMut() -> std::result::Result<(), E>,
+) -> std::result::Result<bool, E> {
+    if trace.is_empty() {
+        return Ok(false);
+    }
+    let mut deleted = false;
+    for profile in profile_dirs(target) {
+        let used = traced_units(&profile, trace);
+        if used.is_empty() {
+            continue;
+        }
+        let units = units(&profile);
+        let used_kinds: HashSet<_> = units
+            .iter()
+            .filter(|unit| used.contains(unit.name.as_str()))
+            .filter_map(|unit| unit.target_kind.as_deref())
+            .collect();
+        let roots = units.iter().enumerate().filter_map(|(i, unit)| {
+            let has_variant = unit
+                .target_kind
+                .as_deref()
+                .is_some_and(|kind| used_kinds.contains(kind));
+            (!has_variant || used.contains(unit.name.as_str())).then_some(i)
+        });
+        for unit in Dependencies::read(&units).discard_except(roots) {
+            before_delete()?;
+            delete_unit(&profile, &unit.name)?;
+            deleted = true;
+        }
+    }
+    Ok(deleted)
+}
+
+fn traced_units<'a>(profile: &Path, trace: &'a BTreeSet<PathBuf>) -> HashSet<&'a str> {
+    if trace.is_empty() {
+        return HashSet::new();
+    }
+    let folder = profile.join(FINGERPRINTS);
+    let folder = ignite_os::paths::canonicalize(&folder).unwrap_or(folder);
+    trace
+        .iter()
+        .filter(|unit| unit.parent() == Some(folder.as_path()))
+        .filter_map(|unit| unit.file_name()?.to_str())
+        .collect()
+}
+
+fn units(profile: &Path) -> Vec<Unit> {
+    fs::read_dir(profile.join(FINGERPRINTS))
+        .into_iter()
+        .flatten()
+        .filter_map(io::Result::ok)
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .map(|entry| Unit::read(&entry.path(), &entry.file_name().to_string_lossy()))
+        .collect()
 }
 
 /// Remove the fingerprint before its outputs. If cleanup is interrupted, Cargo will rebuild
@@ -141,8 +203,10 @@ fn delete_unit(profile: &Path, name: &str) -> io::Result<PathBuf> {
 struct Unit {
     /// The folder's name, `<crate>-<hash>`.
     name: String,
-    /// What it builds apart from its dependencies ([`unit_kind`]).
+    /// The crate, fingerprint filenames and Cargo settings, apart from dependencies.
     kind: String,
+    /// The source and target stay the same across builds with different features.
+    target_kind: Option<String>,
     written: SystemTime,
     /// The fingerprints Cargo recorded for it, as its dependents record them.
     fingerprints: Vec<u64>,
@@ -154,6 +218,8 @@ impl Unit {
     fn read(folder: &Path, name: &str) -> Unit {
         let mut fingerprints = Vec::new();
         let mut deps = Vec::new();
+        let mut cargo = None;
+        let mut kinds = Vec::new();
         if let Ok(files) = fs::read_dir(folder) {
             for file in files.filter_map(io::Result::ok) {
                 let file_name = file.file_name().to_string_lossy().into_owned();
@@ -161,8 +227,14 @@ impl Unit {
                     .extension()
                     .is_some_and(|e| e == "json")
                 {
-                    deps = read_deps(&file.path());
+                    cargo = fs::read_to_string(file.path())
+                        .ok()
+                        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+                    if let Some(record) = &cargo {
+                        deps = read_deps(record);
+                    }
                 } else if !skipped(&file_name) {
+                    kinds.push(file_name);
                     // Cargo writes a fingerprint as the hex of its little-endian bytes and
                     // records it in a dependent's `deps` as the number itself.
                     let text = fs::read_to_string(file.path()).unwrap_or_default();
@@ -172,9 +244,30 @@ impl Unit {
                 }
             }
         }
+        kinds.sort_unstable();
+        let crate_name = name.rsplit_once('-').map_or(name, |(c, _)| c);
+        let mut kind = format!("{crate_name}\0{}", kinds.join(","));
+        let target_kind = cargo.as_ref().and_then(|record| {
+            if kinds.is_empty() {
+                return None;
+            }
+            Some(format!(
+                "{kind}\0{}\0{}\0{}",
+                record.get("path")?,
+                record.get("target")?,
+                record.get("compile_kind")?,
+            ))
+        });
+        for field in UNIT_FIELDS {
+            kind.push('\0');
+            if let Some(value) = cargo.as_ref().and_then(|record| record.get(field)) {
+                kind.push_str(&value.to_string());
+            }
+        }
         Unit {
             name: name.to_owned(),
-            kind: unit_kind(folder, name),
+            kind,
+            target_kind,
             written: newest_write(folder),
             fingerprints,
             deps,
@@ -191,11 +284,7 @@ impl Unit {
 }
 
 /// The `deps` of a fingerprint's JSON: entries of `[package hash, name, public, fingerprint]`.
-fn read_deps(path: &Path) -> Vec<(String, u64)> {
-    let record: serde_json::Value = fs::read_to_string(path)
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default();
+fn read_deps(record: &serde_json::Value) -> Vec<(String, u64)> {
     record
         .get("deps")
         .and_then(serde_json::Value::as_array)
@@ -214,30 +303,11 @@ fn read_deps(path: &Path) -> Vec<(String, u64)> {
 /// dependent was built) keeps every unit of that crate, since which one the dependent will use
 /// cannot be told. A build script's own build is named `build_script_build` by the unit that
 /// runs it, so that name stands for the dependent's own crate.
-fn replaced(units: &[Unit]) -> Vec<&Unit> {
-    let by_fingerprint: HashMap<u64, usize> = units
-        .iter()
-        .enumerate()
-        .flat_map(|(i, unit)| unit.fingerprints.iter().map(move |&f| (f, i)))
-        .collect();
-    let mut depended = vec![false; units.len()];
-    let mut unmatched: HashSet<String> = HashSet::new();
-    for unit in units {
-        for (name, fingerprint) in &unit.deps {
-            match by_fingerprint.get(fingerprint) {
-                Some(&i) => depended[i] = true,
-                None if name == "build_script_build" => {
-                    unmatched.insert(unit.crate_name());
-                }
-                None => {
-                    unmatched.insert(name.clone());
-                }
-            }
-        }
-    }
+fn replaced<'a>(units: &'a [Unit], used: &HashSet<&str>) -> Vec<&'a Unit> {
+    let graph = Dependencies::read(units);
     let mut newest: BTreeMap<&str, usize> = BTreeMap::new();
     for (i, unit) in units.iter().enumerate() {
-        if depended[i] {
+        if graph.depended[i] {
             continue;
         }
         let best = newest.entry(unit.kind.as_str()).or_insert(i);
@@ -245,26 +315,74 @@ fn replaced(units: &[Unit]) -> Vec<&Unit> {
             *best = i;
         }
     }
-    let mut kept = vec![false; units.len()];
-    let mut stack: Vec<usize> = newest.into_values().collect();
-    stack.extend((0..units.len()).filter(|&i| unmatched.contains(&units[i].crate_name())));
-    while let Some(i) = stack.pop() {
-        if std::mem::replace(&mut kept[i], true) {
-            continue;
+    let traced = units
+        .iter()
+        .enumerate()
+        .filter_map(|(i, unit)| used.contains(unit.name.as_str()).then_some(i));
+    graph.discard_except(newest.into_values().chain(traced))
+}
+
+struct Dependencies<'a> {
+    units: &'a [Unit],
+    by_fingerprint: HashMap<u64, usize>,
+    depended: Vec<bool>,
+    unmatched: HashSet<String>,
+}
+
+impl<'a> Dependencies<'a> {
+    fn read(units: &'a [Unit]) -> Self {
+        let by_fingerprint = units
+            .iter()
+            .enumerate()
+            .flat_map(|(i, unit)| unit.fingerprints.iter().map(move |&f| (f, i)))
+            .collect::<HashMap<_, _>>();
+        let mut depended = vec![false; units.len()];
+        let mut unmatched: HashSet<String> = HashSet::new();
+        for unit in units {
+            for (name, fingerprint) in &unit.deps {
+                match by_fingerprint.get(fingerprint) {
+                    Some(&i) => depended[i] = true,
+                    None if name == "build_script_build" => {
+                        unmatched.insert(unit.crate_name());
+                    }
+                    None => {
+                        unmatched.insert(name.clone());
+                    }
+                }
+            }
         }
-        stack.extend(
-            units[i]
-                .deps
-                .iter()
-                .filter_map(|(_, fingerprint)| by_fingerprint.get(fingerprint).copied()),
-        );
+        Self {
+            units,
+            by_fingerprint,
+            depended,
+            unmatched,
+        }
     }
-    let mut gone: Vec<&Unit> = (0..units.len())
-        .filter(|&i| !kept[i])
-        .map(|i| &units[i])
-        .collect();
-    gone.sort_by(|a, b| a.name.cmp(&b.name));
-    gone
+
+    fn discard_except(&self, roots: impl Iterator<Item = usize>) -> Vec<&'a Unit> {
+        let mut kept = vec![false; self.units.len()];
+        let mut stack: Vec<usize> = roots.collect();
+        stack.extend(
+            (0..self.units.len()).filter(|&i| self.unmatched.contains(&self.units[i].crate_name())),
+        );
+        while let Some(i) = stack.pop() {
+            if std::mem::replace(&mut kept[i], true) {
+                continue;
+            }
+            stack.extend(
+                self.units[i]
+                    .deps
+                    .iter()
+                    .filter_map(|(_, fingerprint)| self.by_fingerprint.get(fingerprint).copied()),
+            );
+        }
+        let mut gone: Vec<&Unit> = (0..self.units.len())
+            .filter(|&i| !kept[i])
+            .map(|i| &self.units[i])
+            .collect();
+        gone.sort_by(|a, b| a.name.cmp(&b.name));
+        gone
+    }
 }
 
 /// Files of a fingerprint folder that are neither its JSON nor a fingerprint.
@@ -310,36 +428,6 @@ fn is_fingerprint_dir(profile: &Path) -> bool {
     fs::symlink_metadata(profile.join(FINGERPRINTS)).is_ok_and(|meta| meta.is_dir())
 }
 
-/// What a unit builds apart from its dependencies: its crate, the names of its fingerprint
-/// files (such as `lib-serde` or `test-lib-serde`) and the [`UNIT_FIELDS`] of its JSON.
-fn unit_kind(folder: &Path, name: &str) -> String {
-    let crate_name = name.rsplit_once('-').map_or(name, |(c, _)| c);
-    let mut kinds = Vec::new();
-    let mut fields = Vec::new();
-    if let Ok(files) = fs::read_dir(folder) {
-        for file in files.filter_map(io::Result::ok) {
-            let file_name = file.file_name().to_string_lossy().into_owned();
-            if Path::new(&file_name)
-                .extension()
-                .is_some_and(|e| e == "json")
-            {
-                let record: serde_json::Value = fs::read_to_string(file.path())
-                    .ok()
-                    .and_then(|text| serde_json::from_str(&text).ok())
-                    .unwrap_or_default();
-                fields = UNIT_FIELDS
-                    .iter()
-                    .map(|key| record.get(key).map(ToString::to_string).unwrap_or_default())
-                    .collect();
-            } else if !skipped(&file_name) {
-                kinds.push(file_name);
-            }
-        }
-    }
-    kinds.sort();
-    format!("{crate_name}\0{}\0{}", kinds.join(","), fields.join(","))
-}
-
 /// Whether a file in a unit folder belongs to `unit` (`<crate>-<hash>`): `libfoo-1a2b.rlib`,
 /// `foo-1a2b.d` and `foo-1a2b` all belong to `foo-1a2b`.
 fn belongs(file: &str, unit: &str) -> bool {
@@ -360,4 +448,4 @@ fn newest_write(folder: &Path) -> SystemTime {
 }
 
 mod ceiling;
-pub(super) use ceiling::{Measurement, clean, directories, size};
+pub(super) use ceiling::{Measurement, Size, clean, directories, size};

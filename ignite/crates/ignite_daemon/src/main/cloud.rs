@@ -213,7 +213,12 @@ fn machinery(base: &Base) -> Result<Machinery> {
             .map_err(|error| Error::Io(format!("the cloud tree ceiling: {error}")))?;
     }
     let config = TreeConfig::checkout_only(&base.options.repo, &base.config, &base.manifest);
-    let trees = Trees::new(config, base.open()?, base.clock.clone(), builds.clone());
+    let trees = Trees::new(config, base.open()?, base.clock.clone(), builds.clone())
+        .with_tree_records(
+            base.machine.clone(),
+            base.options.version.clone(),
+            Some(base.hub.clone()),
+        );
     builds.attach_trees(&trees);
     supervised.attach_trees(&trees);
     trees.adopt_checkout()?;

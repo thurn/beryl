@@ -121,6 +121,7 @@ impl Trees {
             let parent = path.parent().expect("a tree has a parent");
             fs::create_dir_all(parent).map_err(|e| io_path(parent, &e))?;
             worktree::add(&config.repo, &path, &park, tip)?;
+            self.record_tree_event(&self.lock(), tree, "tree-create", None, None, Some(tip));
         } else {
             if !registered(&config.repo, &path, None)? {
                 return Err(Error::Conflict(format!(

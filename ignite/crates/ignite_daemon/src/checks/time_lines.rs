@@ -88,6 +88,7 @@ impl Checks {
             commit: None,
             ignite: self.settings.ignite.clone(),
             at: ctx.clock.now(),
+            bytes_freed: None,
             compile_units,
         };
         self.cache.record(&record)

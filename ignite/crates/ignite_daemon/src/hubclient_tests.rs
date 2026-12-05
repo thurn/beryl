@@ -146,6 +146,7 @@ pub(crate) fn record(verb: &str) -> Record {
         commit: None,
         ignite: "abc".to_owned(),
         at: Timestamp::EPOCH,
+        bytes_freed: None,
         compile_units: Vec::new(),
     }
 }
