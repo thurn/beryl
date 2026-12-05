@@ -675,6 +675,7 @@ impl TipVerifier {
         if let Some(by) = replaced_fallback()? {
             return Ok(TipOutcome::Superseded { by });
         }
+        split::note_deferred(tally, &deferred);
         scope.record_deferrals(ctx, last, tip, &deferred)?;
         let regression_passes = checks
             .iter()

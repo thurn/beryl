@@ -176,6 +176,29 @@ fn a_round_that_left_the_family_to_other_machines_is_no_unchanged_check() {
     );
 }
 
+/// A round that dropped the family's checks because their platform's results are deferred ran
+/// none of them. It is not a round that found them unchanged, which is how the client tests a
+/// landing found failing on macOS were reported.
+#[test]
+fn a_round_that_deferred_the_family_is_no_unchanged_check() {
+    let mut conn = hub::open_in_memory().unwrap();
+    let clock = start();
+    round(&conn, &clock, "abcd", 0, None);
+    conn.execute(
+        "UPDATE tip_rounds SET budget = ?1 WHERE commit_sha = 'abcd'",
+        params![r#"{"seconds":1.0,"rate":1.0,"forced":0,"forced_billions":0.0,"within":0,"within_billions":0.0,"after":0,"after_billions":0.0,"master_s":null,"deferred":{"unit":7}}"#],
+    )
+    .unwrap();
+    let (_, miss) = file(
+        &mut conn,
+        &clock,
+        &report("unit:a", "abcd", FoundBy::Landing),
+    );
+    let (kind, reason) = miss.unwrap();
+    assert_eq!(kind, Kind::Deferred.as_str());
+    assert!(reason.contains("dropped 7 unit checks"), "{reason}");
+}
+
 /// The incident this records: the round at the tip moved `master`, and a newer tip ended it
 /// before it ran the checks past the budget, the failing one among them.
 #[test]

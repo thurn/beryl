@@ -353,6 +353,17 @@ pub(super) fn note_unrun(tally: &mut Tally, left: BTreeMap<String, u32>, ended_b
     }
 }
 
+/// Counts in the round's tally the checks it dropped because their platform's results are
+/// deferred, by family. The hub reads them to tell such a round from one that found a check
+/// unchanged.
+pub(super) fn note_deferred(tally: &mut Tally, deferred: &super::coverage::Deferrals) {
+    tally.deferred.clear();
+    for name in deferred.values().flatten() {
+        let total = tally.deferred.entry(name.family().to_owned()).or_default();
+        *total = total.saturating_add(1);
+    }
+}
+
 /// Counts in the round's tally the checks it left to other machines, by family.
 pub(super) fn note_elsewhere(tally: &mut Tally, elsewhere: &Elsewhere) {
     for (family, names) in elsewhere {

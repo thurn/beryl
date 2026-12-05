@@ -54,6 +54,9 @@ pub(super) struct Tally {
     /// For each family, how many checks the round left to other machines without building
     /// the family (see `families`). Recorded in the round's budget, when it has one.
     pub elsewhere: std::collections::BTreeMap<String, u32>,
+    /// For each family, how many checks the round dropped because their platform's results are
+    /// deferred. Recorded in the round's budget, when it has one.
+    pub deferred: std::collections::BTreeMap<String, u32>,
 }
 
 /// Which of the round's commands and builds are running, for timing listing alone.
@@ -237,6 +240,7 @@ impl Meter {
                     .master_at
                     .map(|moved| moved.seconds_since(self.start).max(0.0));
                 budget.elsewhere.clone_from(&tally.elsewhere);
+                budget.deferred.clone_from(&tally.deferred);
                 budget
             }),
         }
