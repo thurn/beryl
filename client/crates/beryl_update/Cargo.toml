@@ -13,7 +13,7 @@ workspace = true
 default = ["updater"]
 # The updater thread, its downloads and their dependencies, which only the library needs. The
 # host links this crate without it.
-updater = ["dep:beryl_net", "dep:beryl_threads", "dep:sha2", "dep:ureq"]
+updater = ["dep:beryl_threads", "dep:sha2", "dep:ureq"]
 
 # Both the host and the library link this crate. Without `updater` it depends on no Beryl
 # crate.
@@ -28,9 +28,6 @@ ed25519-dalek = "3.0.0"
 # Starts the updater thread through the registry of the threads the client starts, so that a
 # host closing the library can see that it has ended. It has no dependencies of its own.
 beryl_threads = { path = "../../../engine/crates/beryl_threads", optional = true }
-# The updater's connect, read and total limits, from the one list of every network client's
-# limits, in place of constants of its own. It has no dependencies of its own.
-beryl_net = { path = "../../../engine/crates/beryl_net", optional = true }
 # Checks each downloaded file's SHA-256 in place of a hand-written hash. The release
 # ed25519-dalek already brings.
 sha2 = { version = "0.11.1", optional = true }

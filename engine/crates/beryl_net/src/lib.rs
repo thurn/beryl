@@ -14,6 +14,10 @@
 //! Client { name: "mine", limits: Limits::MINE },
 //! let client = Mine::new(address, beryl_net::Limits::MINE);
 //! ```
+//!
+//! The updater (`beryl_update`) and the telemetry uploader (`beryl_telemetry`) in the client's
+//! workspace still set their own limits. They must register here and read their limits from
+//! here, as the image downloader and the table relay do.
 
 use std::time::Duration;
 
@@ -49,17 +53,6 @@ impl Limits {
     /// and dialing the host. `read` bounds how long the host waits for an accepted guest to
     /// open its table stream. `total` bounds opening the endpoint and connecting, together.
     pub const TABLE_RELAY: Self = Self::new(15, 15, 30);
-
-    /// The updater's manifest and file downloads (`beryl_update`). Its read limit is one second
-    /// because closing the app joins the updater thread, which notices the close only between
-    /// two reads. A download cut off by it resumes where it stopped. Its total limit bounds the wait for
-    /// a response's headers, not the body: a new version's files take minutes to download, and
-    /// the read limit already ends a body that stalls.
-    pub const UPDATES: Self = Self::new(5, 1, 30);
-
-    /// The telemetry uploader (`beryl_telemetry`). Replays and bug reports run to a few
-    /// megabytes, so one request may take up to a minute.
-    pub const TELEMETRY: Self = Self::new(5, 10, 60);
 }
 
 /// A network client of the app and the limits it uses.
@@ -78,14 +71,6 @@ pub const CLIENTS: &[Client] = &[
     Client {
         name: "table-relay",
         limits: Limits::TABLE_RELAY,
-    },
-    Client {
-        name: "updates",
-        limits: Limits::UPDATES,
-    },
-    Client {
-        name: "telemetry",
-        limits: Limits::TELEMETRY,
     },
 ];
 
@@ -113,7 +98,7 @@ mod tests {
             } = client.limits;
             for (what, limit) in [("connect", connect), ("read", read), ("total", total)] {
                 assert!(
-                    limit > Duration::ZERO && limit <= most,
+                    limit > Duration::ZERO && limit < most,
                     "{}'s {what} limit is {limit:?}",
                     client.name
                 );

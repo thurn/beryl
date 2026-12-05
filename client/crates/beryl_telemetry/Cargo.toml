@@ -24,9 +24,6 @@ sentry = { version = "0.49.6", default-features = false, features = ["panic", "b
 # Gzips a finished game's replay for the Worker (`replay`), in place of writing deflate and the
 # gzip framing by hand. The release `beryl_client` already uses.
 flate2 = "1.1.11"
-# The uploader's connect, read and total limits, from the one list of every network client's
-# limits, in place of a constant of its own. It has no dependencies of its own.
-beryl_net = { path = "../../../engine/crates/beryl_net" }
 
 # The uploads use the system's TLS, except on Android, which has none a Rust crate can link:
 # rustls there. The release and features `beryl_art` downloads card images with, in place of a
