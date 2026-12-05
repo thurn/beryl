@@ -938,6 +938,12 @@
     "client:stress-1024/you/2560x1080": {
       "navigable": 1
     },
+    "client:stress-1024/you/667x375@2": {
+      "navigable": 3
+    },
+    "client:stress-1024/you/852x393@3": {
+      "navigable": 3
+    },
     "client:stress-255/you/667x375@2": {
       "navigable": 3
     },
