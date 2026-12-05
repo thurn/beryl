@@ -32,6 +32,7 @@ mod prompt_placement;
 mod prompts;
 mod prompts_declare;
 mod prompts_divide;
+mod prompts_double_press;
 mod prompts_order;
 mod prompts_pick;
 mod prompts_split;

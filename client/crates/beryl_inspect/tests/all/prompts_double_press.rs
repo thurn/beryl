@@ -1,0 +1,356 @@
+//! A press delivered twice. The client drops a second submit of the same choice for the same
+//! decision and view revision while the session has not replied, so a prompt must send one
+//! command whether its button or card is pressed once, twice in one tick, or ten times in
+//! ten ticks. Every prompt purpose (`Purpose`) is played from the lightest recording that
+//! shows it, in a desktop and a phone window, with a stub session in place of the recording's
+//! replies: it stays silent, except for a prompt that takes several picks, where each reply
+//! opens the prompt again at a higher revision, so that every press is a new submit.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+use std::str::FromStr;
+use std::sync::OnceLock;
+
+use app_client::command::{Reply, SessionCommand};
+use app_client::driver::{Duration, Moment, Page, Recording};
+use beryl_inspect::pages::page;
+use beryl_inspect::recordings;
+use beryl_protocol::Seat;
+use beryl_protocol::prompt::{ClickReply, Purpose, ShapeBody};
+use beryl_protocol::protocol::{Side, Status};
+use glam::Vec2;
+use kit_base::data::profiles::SizeClass;
+use kit_frame::frame::{Role, StateBits};
+use kit_ui::input::{
+    Button, Input as DeviceInput, Modifiers, Pointer, PointerKind, PointerPhase, Size,
+};
+
+const DESKTOP: Size = Size {
+    width: 1440.0,
+    height: 900.0,
+};
+const PHONE: Size = Size {
+    width: 375.0,
+    height: 647.0,
+};
+
+/// One tick of a host's clock, in nanoseconds.
+const TICK: u64 = 16_000_000;
+
+/// How many presses the successive-ticks trial delivers.
+const PRESSES: usize = 10;
+
+/// The most buttons and eligible cards of one prompt that a window presses.
+const TARGETS: usize = 4;
+
+/// Purposes that no recording shows yet. A purpose leaves this list when a fixture shows it,
+/// and the test fails while a listed purpose has one, so the list only shrinks.
+const WITHOUT_RECORDING: &[Purpose] = &[
+    Purpose::MaySearch,
+    Purpose::Act,
+    Purpose::DistributeCounters,
+    Purpose::Companion,
+];
+
+/// Where a purpose is played: the recording, its seat, and the number of the prompt among the
+/// recording's decisions (`prompt:<n>`), with the index of its view.
+#[derive(Clone, Debug)]
+struct Shown {
+    recording: String,
+    seat: Seat,
+    prompt: usize,
+    view: usize,
+}
+
+/// The lightest recording for each purpose, a fixture of `data/client/fixtures.json` before a
+/// card spec moment.
+fn shown() -> &'static BTreeMap<&'static str, Shown> {
+    static SHOWN: OnceLock<BTreeMap<&'static str, Shown>> = OnceLock::new();
+    SHOWN.get_or_init(|| {
+        let fixtures: serde_json::Value = serde_json::from_slice(
+            &beryl_test_files::read("data/client/fixtures.json").expect("fixture list"),
+        )
+        .expect("fixture JSON");
+        let listed: Vec<&str> = fixtures["fixtures"]
+            .as_array()
+            .expect("fixtures")
+            .iter()
+            .filter_map(|fixture| fixture["name"].as_str())
+            .collect();
+        let mut best: BTreeMap<&'static str, ((bool, usize), Shown)> = BTreeMap::new();
+        for (name, seat) in recordings::names().expect("recordings") {
+            let Ok(messages) = recordings::find(&name, seat) else {
+                continue;
+            };
+            let Ok(views) = Recording(messages.to_vec()).views() else {
+                continue;
+            };
+            let cost = (
+                !listed.contains(&name.as_str()),
+                recordings::weight(&name, seat),
+            );
+            let mut prompts = 0;
+            for (view, update) in views.iter().enumerate() {
+                let Status::Deciding { decision } = &update.view.status else {
+                    continue;
+                };
+                prompts += 1;
+                let purpose = decision.prompt.purpose.name();
+                if best.get(purpose).is_none_or(|(held, _)| cost < *held) {
+                    let at = Shown {
+                        recording: name.clone(),
+                        seat,
+                        prompt: prompts,
+                        view,
+                    };
+                    best.insert(purpose, (cost, at));
+                }
+            }
+        }
+        best.into_iter().map(|(k, (_, at))| (k, at)).collect()
+    })
+}
+
+#[test]
+fn every_purpose_is_shown_by_a_recording_or_listed_as_not_yet() {
+    let shown = shown();
+    for purpose in Purpose::ALL {
+        let covered = shown.contains_key(purpose.name());
+        let listed = WITHOUT_RECORDING.contains(purpose);
+        assert!(
+            covered != listed,
+            "purpose {:?}: {}",
+            purpose.name(),
+            if covered {
+                "a recording shows it now, so remove it from WITHOUT_RECORDING"
+            } else {
+                "no recording shows it: add a fixture to data/client/fixtures.json, or list it \
+                 in WITHOUT_RECORDING"
+            }
+        );
+    }
+}
+
+fn pointer(phase: PointerPhase, position: Vec2) -> app_client::Input {
+    app_client::Input::Device(DeviceInput::Pointer(Pointer {
+        id: 0,
+        kind: PointerKind::Mouse,
+        phase,
+        position,
+        button: Button::Primary,
+        wheel: Vec2::ZERO,
+        modifiers: Modifiers::default(),
+    }))
+}
+
+/// What the player sees: every element's role, name and corners.
+type Seen = Vec<(Role, String, [Vec2; 4])>;
+
+/// Where two views differ, as the first few entries that do not match, or nothing.
+fn differences(left: &Seen, right: &Seen) -> Option<String> {
+    if left == right {
+        return None;
+    }
+    let mut text = format!("{} against {} elements:", left.len(), right.len());
+    for (a, b) in left.iter().zip(right).filter(|(a, b)| a != b).take(3) {
+        let _ = write!(
+            text,
+            "
+  {a:?} against {b:?}"
+        );
+    }
+    Some(text)
+}
+
+/// A page opened at `shown`'s prompt with the table at rest, and the clock of the host driving
+/// it. The recording's own reply to the prompt is held back.
+struct Open {
+    page: Page,
+    clock: u64,
+    prompt: beryl_protocol::prompt::PromptView,
+}
+
+fn open(name: &str, class: SizeClass, size: Size, at: &Shown) -> Open {
+    let seen_from = if at.seat == Seat::P0 {
+        Side::You
+    } else {
+        Side::Opponent
+    };
+    let mut page = page(name, seen_from, class, size).unwrap_or_else(|why| panic!("{why}"));
+    page.set_reply_delay(at.view + 1, Duration::from_millis(600_000));
+    let moment = Moment::from_str(&format!("prompt:{}", at.prompt)).expect("a prompt moment");
+    page.seek(&moment).unwrap_or_else(|why| panic!("{why}"));
+    page.step(Duration::from_millis(300));
+    let views = recordings::find(name, at.seat).expect("recording");
+    let views = Recording(views.to_vec()).views().expect("views");
+    let Status::Deciding { decision } = &views[at.view].view.status else {
+        unreachable!("the view holds a decision");
+    };
+    let clock = page.now();
+    Open {
+        page,
+        clock,
+        prompt: (*decision.prompt).clone(),
+    }
+}
+
+impl Open {
+    fn tick(&mut self) -> Seen {
+        self.clock += TICK;
+        let clock = self.clock;
+        let frame = self.page.client_mut().frame(clock);
+        frame
+            .resolved
+            .iter()
+            .map(|e| (e.role, frame.name(e.name).to_owned(), e.corners))
+            .collect()
+    }
+
+    /// The buttons and cards a player can press, with where.
+    fn targets(&mut self) -> Vec<(String, Vec2)> {
+        let clock = self.clock;
+        let frame = self.page.client_mut().frame(clock);
+        let mut found = Vec::new();
+        for element in &frame.resolved {
+            let pressable = element.interactive
+                && match element.role {
+                    Role::Button => !element.state.has(StateBits::DISABLED),
+                    Role::Card => element.state.has(StateBits::ELIGIBLE),
+                    _ => false,
+                };
+            if pressable {
+                let corners = element.corners;
+                let min = corners.into_iter().reduce(Vec2::min).expect("corners");
+                let max = corners.into_iter().reduce(Vec2::max).expect("corners");
+                found.push((
+                    format!("{:?} {}", element.role, frame.name(element.name)),
+                    (min + max) / 2.0,
+                ));
+            }
+        }
+        found.truncate(TARGETS);
+        found
+    }
+
+    fn tap(&mut self, at: Vec2) {
+        let client = self.page.client_mut();
+        client.handle(pointer(PointerPhase::Down, at));
+        client.handle(pointer(PointerPhase::Up, at));
+    }
+
+    /// The commands of the kinds a decision's choice is submitted with, drained.
+    fn submitted(&mut self) -> usize {
+        let client = self.page.client_mut();
+        let mut count = 0;
+        while let Some(command) = client.next_command() {
+            count += usize::from(matches!(
+                command,
+                SessionCommand::Click(_)
+                    | SessionCommand::Cancel(_)
+                    | SessionCommand::Undo(_)
+                    | SessionCommand::PassOn(_)
+            ));
+        }
+        count
+    }
+
+    /// The session reopens the prompt at the next revision, as for one more pick of several.
+    fn reopen(&mut self) {
+        self.prompt.revision += 1;
+        let reply = Reply::Click(Ok(ClickReply::Open {
+            prompt: Box::new(self.prompt.clone()),
+        }));
+        self.page
+            .client_mut()
+            .handle(app_client::Input::Reply(reply));
+    }
+
+    /// Lets every animation finish, then reads the frame.
+    ///
+    /// The pointer first moves off the press, so that the card it rested on does not keep its
+    /// hover preview at a place that depends on how long the pointer stayed there.
+    fn settled(&mut self) -> Seen {
+        let away = pointer(PointerPhase::Move, Vec2::new(1.0, 1.0));
+        self.page.client_mut().handle(away);
+        for _ in 0..6 {
+            self.clock += 500_000_000;
+            self.tick();
+        }
+        self.tick()
+    }
+}
+
+#[test]
+fn a_press_delivered_twice_or_ten_times_sends_one_command_on_every_prompt() {
+    let mut played = 0;
+    let mut submitting = 0;
+    for (purpose, at) in shown() {
+        for (class, size) in [(SizeClass::Regular, DESKTOP), (SizeClass::Compact, PHONE)] {
+            let name = &at.recording;
+            let mut first = open(name, class, size, at);
+            // A prompt that takes several picks is meant to be pressed again: each reply opens
+            // it at a new revision, and every press after one is a new submit.
+            let repeats = matches!(&first.prompt.body, ShapeBody::Pick { most, .. } if *most > 1);
+            for (target, point) in first.targets() {
+                let context = format!("{purpose} in {name} at {size:?}: {target}");
+                let mut single = open(name, class, size, at);
+                single.tap(point);
+                let expected = single.submitted();
+                // Every trial runs the same number of ticks, so that a looping animation is at
+                // the same phase when the frames are compared.
+                (0..PRESSES).for_each(|_| _ = single.tick());
+                let after_single = single.settled();
+
+                let mut twice = open(name, class, size, at);
+                twice.tap(point);
+                twice.tap(point);
+                assert_eq!(twice.submitted(), expected, "twice in one tick, {context}");
+                (0..PRESSES).for_each(|_| _ = twice.tick());
+                // A press that submits nothing is a local toggle, such as the button that
+                // swaps the tray for the table: two presses undo each other, by design.
+                let submits = expected > 0;
+                submitting += usize::from(submits);
+                let seen = twice.settled();
+                if submits {
+                    assert_eq!(
+                        differences(&seen, &after_single),
+                        None,
+                        "after twice, {context}"
+                    );
+                }
+
+                let mut ten = open(name, class, size, at);
+                let is_card = target.starts_with("Card");
+                let mut sent = 0;
+                for _ in 0..PRESSES {
+                    ten.tap(point);
+                    let now = ten.submitted();
+                    sent += now;
+                    if repeats && is_card && now > 0 {
+                        ten.reopen();
+                    }
+                    ten.tick();
+                }
+                if repeats && is_card {
+                    assert_eq!(sent, expected * PRESSES, "{PRESSES} picks, {context}");
+                } else {
+                    assert_eq!(sent, expected, "{PRESSES} ticks, {context}");
+                    let seen = ten.settled();
+                    if submits {
+                        assert_eq!(
+                            differences(&seen, &after_single),
+                            None,
+                            "after ten, {context}"
+                        );
+                    }
+                }
+                played += 1;
+            }
+        }
+    }
+    assert!(played > 0, "no prompt had anything to press");
+    assert!(
+        submitting > 0,
+        "no press submitted a choice, so nothing was guarded"
+    );
+}

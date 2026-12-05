@@ -175,6 +175,14 @@ impl Page {
         self.tick = tick;
     }
 
+    /// The client the page plays the recording through, for a test that must see the commands
+    /// its inputs send. The page answers every command from the recording whenever it renders,
+    /// so a test that takes this and reads `Client::next_command` itself must not call a
+    /// method of the page that renders (`frame`, `step`, `press`) before it has read them.
+    pub fn client_mut(&mut self) -> &mut Client {
+        &mut self.client
+    }
+
     /// The clock, in nanoseconds since the recording's start.
     #[must_use]
     pub fn now(&self) -> u64 {
