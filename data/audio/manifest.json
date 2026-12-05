@@ -221,7 +221,7 @@
     },
     "toggle": {
       "priority": "ambient",
-      "gain": -6,
+      "gain": -9,
       "variants": [
         {
           "source": "kenney-interface",
@@ -235,7 +235,7 @@
     },
     "tick": {
       "priority": "ambient",
-      "gain": -10,
+      "gain": -8,
       "voices": 1,
       "variants": [
         {
@@ -344,7 +344,7 @@
       ]
     },
     "shove": {
-      "gain": -6,
+      "gain": -3.25,
       "variants": [
         {
           "source": "kenney-casino",
@@ -503,7 +503,7 @@
       ]
     },
     "untap": {
-      "gain": -10,
+      "gain": -8,
       "voices": 2,
       "variants": [
         {
@@ -513,7 +513,7 @@
       ]
     },
     "mana": {
-      "gain": -10,
+      "gain": -8,
       "voices": 2,
       "variants": [
         {
@@ -546,7 +546,7 @@
     },
     "turn": {
       "priority": "ambient",
-      "gain": -14,
+      "gain": -5,
       "voices": 1,
       "variants": [
         {
@@ -557,7 +557,7 @@
     },
     "step": {
       "priority": "ambient",
-      "gain": -16,
+      "gain": -9,
       "voices": 1,
       "variants": [
         {

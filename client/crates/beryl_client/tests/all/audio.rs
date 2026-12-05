@@ -464,15 +464,15 @@ fn median(values: &[f64]) -> f64 {
 /// Every effect's sample peak and gated loudness (after applying `Cue::gain`) and every music
 /// track's integrated loudness stay within the set's range of the median.
 ///
-/// Measured medians on the committed set:
-/// - Effects (49 files): median peak -7.76 dBFS (max deviation 9.20 dB at `step-0`, limit 10.5 dB),
-///   median loudness -23.61 LUFS (max deviation 13.78 LU at `turn-0`, limit 15.0 LU).
-/// - Music (34 files): median loudness -18.33 LUFS (max deviation 4.33 LU at `game-17`, limit 5.5 LU).
+/// Effects must stay within 3.5 dB of the median peak and 8 LU of the median loudness. Music
+/// must stay within 4.5 LU of the median loudness. `game-17` (`pool_party_loopable.wav`) is
+/// 4.33 LU below the median, because `music_gain` caps the transcode gain so that its true peak
+/// stays under `PEAK_DB`, so the rest of the tracks could be held to 3 LU but it could not.
 #[test]
 fn every_sound_and_track_is_within_loudness_range() {
-    const EFFECT_PEAK_RANGE_DB: f64 = 10.5;
-    const EFFECT_LOUDNESS_RANGE_LU: f64 = 15.0;
-    const MUSIC_LOUDNESS_RANGE_LU: f64 = 5.5;
+    const EFFECT_PEAK_RANGE_DB: f64 = 3.5;
+    const EFFECT_LOUDNESS_RANGE_LU: f64 = 8.0;
+    const MUSIC_LOUDNESS_RANGE_LU: f64 = 4.5;
 
     let manifest = Manifest::read().unwrap();
     let effects = files::decode_effects(&manifest).unwrap();
