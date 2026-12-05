@@ -13,7 +13,6 @@ use beryl_inspect::pages::page;
 use beryl_protocol::protocol::Side;
 use glam::Vec2;
 use kit_base::data::profiles::SizeClass;
-use kit_frame::frame::StateBits;
 use kit_ui::input::{Button, KeyCode, Modifiers, Pointer, PointerKind, PointerPhase, Rect, Size};
 
 const SIZE: Size = Size {
@@ -153,14 +152,7 @@ fn a_trigger_carried_as_the_prompt_closes_goes_back_and_is_not_dropped() {
         page.try_find("ability \"1. Currency Converter\"").is_ok(),
         "the carried trigger is drawn under the pointer"
     );
-    while !page
-        .find("button \"Done\"")
-        .states()
-        .has(StateBits::FOCUSED)
-    {
-        page.key(KeyCode::Tab);
-    }
-    page.key(KeyCode::Enter);
+    page.key(KeyCode::Space);
     page.step(Duration::from_millis(600));
     assert!(
         page.try_find("button \"Done\"").is_err(),
