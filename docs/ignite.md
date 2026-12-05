@@ -5736,6 +5736,14 @@ behind:
   recorded. The worker holding the ticket can end the freeze sooner with
   `ignite emergency end`. An incident commander takes it over with
   `ignite emergency adopt <ticket>`, which keeps its allowances and its end.
+- The freeze's ticket stays open while the freeze is in force, so there is
+  always an open ticket for the freeze stopping landings. `ignite land` under it
+  releases it instead of closing it, and `ignite close` and
+  `ignite ticket close` refuse it. When the freeze ends, because `master` caught
+  up or because it was switched off, upkeep closes the ticket if no worker holds
+  it. Before this, a freeze switched off on 2026-12-03 left its ticket open, and
+  the next freeze on 2026-12-04 was declared on that two-day-old ticket, whose
+  title and body described the earlier stall.
 - Upkeep does not freeze landings while another emergency is in force, or while
   a tip has waited an hour on a machine that is not off and has not reported
   since the tip arrived. Stopping landings does not bring that machine back, and
