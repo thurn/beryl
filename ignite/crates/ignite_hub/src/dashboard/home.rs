@@ -85,7 +85,6 @@ fn card_tags(ticket: &HomeCard, pool: Option<&PoolConfig>) -> String {
     let tag = |name: &str, tip: &str| c::chip(name, Tone::Neutral, Some(tip));
     let machine = match (&ticket.machine, &card.pins.machine) {
         _ if ticket.cloud => tag("Cloud", "Running in the cloud"),
-        _ if ticket.cloud_starting => tag("Cloud", "Starting in the cloud"),
         (Some(name), _) => tag(&machine_label(name), "Running on this machine"),
         (None, Some(name)) => tag(&machine_label(name), "Pinned to this machine"),
         (None, None) => String::new(),
@@ -158,7 +157,7 @@ fn page(
 
     for ticket in cards {
         let group = automatic_group(&ticket.labels);
-        if ticket.card.status == Status::InProgress || ticket.cloud_starting {
+        if ticket.card.status == Status::InProgress {
             active.push(ticket);
         }
         if ticket.card.status == Status::Deferred {
@@ -191,16 +190,7 @@ fn page(
     let grid = |items: &[&HomeCard], show_kind: bool| -> String {
         c::grid(items.iter().map(|ticket| {
             let card = &ticket.card;
-            // An open ticket a cloud session is starting for is work underway, not work waiting.
-            let state = if ticket.cloud_starting {
-                c::dot(
-                    Tone::Blue,
-                    "Starting",
-                    Some("A cloud session is starting and has not claimed it yet"),
-                )
-            } else {
-                status_dot(card.status, true)
-            };
+            let state = status_dot(card.status, true);
             let kind = if show_kind && card.ticket_type == "epic" {
                 c::chip("Epic", Tone::Violet, None)
             } else if show_kind && card.ticket_type == "meta" {
@@ -435,7 +425,7 @@ pub(crate) fn options(
     editable: Option<&str>,
     pool: Option<&PoolConfig>,
 ) -> Result<PageOptions, ReadError> {
-    let (cards, forecasts) = home_data(conn, now)?;
+    let (cards, forecasts) = home_data(conn)?;
     let attention_cards = attention::cards(conn, root, now)?;
     let owed_lines = attention::owed_lines(conn, now)?;
     let settings = fleet_settings::settings(conn)?;
