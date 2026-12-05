@@ -330,16 +330,24 @@ def test_cloud_counts_probe_and_measure_in_the_same_guest(
     }
 
     def run(
-        root: Path, channel: str, runner: str, script: str, *, workdir: Path, **kwargs
+        root: Path,
+        channel: str,
+        runner: str,
+        script: str,
+        *,
+        workdir: Path,
+        capture: bool = True,
+        seed_target: str | None = None,
     ) -> subprocess.CompletedProcess[str]:
         assert root == tmp_path
         assert (channel, runner) == ("1", "0.99.1")
+        assert capture
         calls.append(workdir)
         if workdir == Path("/"):
             out = "\n".join(f"{key}={value}" for key, value in runtime.items())
         else:
             assert workdir == tmp_path / "engine"
-            assert kwargs["seed_target"] == "count-gate"
+            assert seed_target == "count-gate"
             assert "cargo bench" in script
             out = summary(f"{GATE.benchmark}::corpus", 100)
         return subprocess.CompletedProcess([], 0, out)
@@ -369,7 +377,7 @@ def test_count_guest_seeds_a_local_target_and_uses_the_live_source(
     repo.mkdir()
     target = tmp_path / "targets/count-gate"
     target.mkdir(parents=True)
-    toolchain = tmp_path / "toolchain"
+    toolchain: Path = tmp_path / "toolchain"
     toolchain.mkdir()
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("BERYL_CODEX_HOME", str(tmp_path / "setup"))
@@ -380,10 +388,12 @@ def test_count_guest_seeds_a_local_target_and_uses_the_live_source(
     monkeypatch.setattr(cloud_count_guest, "image_for", lambda *_: "fixture-image")
     calls: list[list[str]] = []
 
-    def command(argv: list[str], **kwargs) -> subprocess.CompletedProcess[str]:
+    def command(
+        argv: list[str], *, env: dict[str, str] | None = None, **_: object
+    ) -> subprocess.CompletedProcess[str]:
         calls.append(argv)
         if argv[0] == "docker":
-            env = kwargs["env"]
+            assert env is not None
             assert "DOCKER_HOST" not in env
             assert env["DOCKER_CONFIG"] == "/workspace/docker-config"
             assert env["XDG_CACHE_HOME"] == str(tmp_path / "setup/docker-cache")
