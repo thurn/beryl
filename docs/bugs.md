@@ -46,6 +46,7 @@ fixed in the same session. Newest first.
   single direct term of a cast trigger's subject with `TableError::ManaValue`.
   The guard is the refusal itself, tested by
   `mana_value_is_is_refused_outside_cast_trigger_subjects`.
+
 - **A planeswalker that becomes a creature "during your turn" followed its
   owner's turns after another player gained control of it.** With Kaito, Bane of
   Nightmares under an opponent's control, Kaito was a creature on his owner's
