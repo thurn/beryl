@@ -5,6 +5,8 @@ The app embeds runtime data. Tools load it from the checkout or from
 client. Run `just client data` to validate it, including inspection-only
 profiles.
 
+- `autoplay-seeds.json` lists passing autoplay regression runs as objects with a `seed`,
+  `deck` and `seat`. A fault fix adds its seed only after that run passes.
 - `budgets.json` sets each gated board's worst-frame and total work limits,
   handle allocations, peak draws and fragment limits for both visual tiers. Each
   limit has a `max` and a `why`.

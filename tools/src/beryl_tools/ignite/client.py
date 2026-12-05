@@ -39,7 +39,7 @@ DEBUG: Path = WORKSPACE / "target" / "debug"
 # instead of compiling the top-level client crates twice.
 SHARED_BUILD: list[str] = [
     *["cargo", "build", "--locked", "-q", "--workspace", "--profile", "test"],
-    *["--lib", "--bin", "client", "--bin", "gate", "--bin", "record"],
+    *["--lib", "--bin", "client", "--bin", "gate", "--bin", "record", "--bin", "beryl"],
     *["--features", "game_play/driver,beryl_host/drive,beryl_client/tools"],
 ]
 

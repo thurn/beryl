@@ -90,6 +90,9 @@
     "tools/src/beryl_tools/fonts.py": [
       "data/fonts.json"
     ],
+    "tools/src/beryl_tools/ignite/autoplay.py": [
+      "data/client/autoplay-seeds.json"
+    ],
     "tools/src/beryl_tools/ignite/client.py": [
       "client/crates/app_client/Cargo.toml",
       "client/crates/beryl_inspect/Cargo.toml",

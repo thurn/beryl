@@ -647,7 +647,7 @@ families = [
   "native-app", "native-swap", "native-ios", "native-android",
   "allocations", "card-text", "script", "scale", "iroh", "fuzz", "exhaust",
   "oracle", "oracle-generated",
-  "client-clippy", "client-validation", "client-test", "client-interface", "client-corpus",
+  "client-clippy", "client-validation", "client-test", "client-interface", "client-autoplay", "client-autoplay-explore", "client-corpus",
   "client-interface-frame-limits", "client-frame-trend",
 ]
 
@@ -686,12 +686,12 @@ families = [
   "native-app", "native-android",
   "counts", "allocations", "card-text", "script", "scale", "iroh", "fuzz", "exhaust",
   "oracle", "oracle-generated",
-  "client-clippy", "client-validation", "client-test", "client-interface", "client-corpus",
+  "client-clippy", "client-validation", "client-test", "client-interface", "client-autoplay", "client-autoplay-explore", "client-corpus",
   "client-gate", "client-interface-frame-limits", "client-frame-trend", "client-frame-counts",
 ]
 tip_families = [
   "counts", "ignite-platform", "ignite-clippy", "native-app", "native-android", "pyre",
-  "client-clippy", "client-validation", "client-test", "client-interface", "client-corpus",
+  "client-clippy", "client-validation", "client-test", "client-interface", "client-autoplay", "client-autoplay-explore", "client-corpus",
   "client-gate", "client-interface-frame-limits", "client-frame-trend", "client-frame-counts",
 ]
 
