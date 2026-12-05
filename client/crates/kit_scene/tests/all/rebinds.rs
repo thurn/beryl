@@ -70,10 +70,7 @@ fn keys_and_buttons_give_their_default_actions() {
         Some("previous_group")
     );
     assert_eq!(rebinds.action_for_button("game", "east"), Some("cancel"));
-    assert_eq!(
-        rebinds.action_for_button("game", "start"),
-        Some("settings")
-    );
+    assert_eq!(rebinds.action_for_button("game", "start"), Some("settings"));
     assert_eq!(rebinds.binding("inspect", Device::Controller), Some("west"));
 }
 
