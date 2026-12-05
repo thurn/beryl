@@ -28,6 +28,35 @@ fn folders() -> Vec<String> {
     names
 }
 
+#[test]
+fn newest_frozen_folder_covers_current_formats() {
+    let names = folders();
+    let newest = names.last().expect("no frozen folder in tests/folders");
+    let text =
+        beryl_test_files::read_to_string("client/crates/beryl_client/tests/folders/formats.json")
+            .expect("formats.json reads");
+    let recorded: std::collections::BTreeMap<String, freeze_install::Formats> =
+        serde_json::from_str(&text).expect("formats.json parses");
+    let frozen = recorded
+        .get(newest)
+        .unwrap_or_else(|| panic!("formats.json has no entry for {newest}"));
+    let current = freeze_install::Formats::current();
+    for (name, build, saved) in [
+        (
+            "replay",
+            u32::from(current.replay),
+            u32::from(frozen.replay),
+        ),
+        ("table", current.table, frozen.table),
+        ("settings", current.settings, frozen.settings),
+    ] {
+        assert!(
+            build <= saved,
+            "{name} format {build} exceeds {saved} in {newest}. Run `just freeze-install` before raising a format and commit the folder in the same change. Add a migration or an entry in `data/save-breaks.json`."
+        );
+    }
+}
+
 /// Unpacks the frozen folder `name` into a new temporary folder.
 fn unpack(name: &str) -> Result<(tempfile::TempDir, PathBuf), String> {
     let source = beryl_test_files::root()
