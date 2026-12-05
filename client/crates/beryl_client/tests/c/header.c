@@ -120,7 +120,6 @@ int beryl_client_header_test(const char *data_dir, const char *short_dir) {
     BerylClient *app;
     BerylInsets insets;
     int requests = 0;
-    int bugs_saved = 0;
     int started = test_start(short_dir);
     if (started != 0) {
         return started;
@@ -190,16 +189,6 @@ int beryl_client_header_test(const char *data_dir, const char *short_dir) {
         if (request.kind > BERYL_REQUEST_RELOAD || ++requests > 100) {
             return 5;
         }
-        if (request.kind == BERYL_REQUEST_BUGS_SAVED && request.text != NULL) {
-            ++bugs_saved;
-        }
-    }
-    if (bugs_saved != 0) {
-        return 6; /* the Rust uploader handles bug reports now, so BugsSaved is not emitted */
-    }
-    /* The data folder holds no report.md, so it is no report to bundle. */
-    if (beryl_bug_archive(NULL, NULL) || beryl_bug_archive(data_dir, data_dir)) {
-        return 7;
     }
     if (beryl_client_surface_lost(app) != BERYL_STATUS_OK) {
         return 15;

@@ -3,8 +3,7 @@
 # $BERYL_CACHE/b3d/ios, build the Rust library, and pass the folder holding it as
 # BERYL_CLIENT_LIB_DIR and beryl_client's crate folder as BERYL_CLIENT_CRATE_DIR, since the project is not
 # beside its sources. Info.plist says the app runs full screen in portrait or landscape and lets
-# devicectl copy its frame logs off a phone (UIFileSharingEnabled), and names the endpoint that
-# saved bug reports are uploaded to (BerylBugEndpoint). BerylUITests is the UI
+# devicectl copy its frame logs off a phone (UIFileSharingEnabled). BerylUITests is the UI
 # test that `just client ios-smoke --touch` runs.
 name: Beryl
 options:
@@ -48,10 +47,6 @@ targets:
         ONLY_ACTIVE_ARCH: false
         ENABLE_BITCODE: false
         INFOPLIST_FILE: $(BERYL_CLIENT_CRATE_DIR)/ios/Beryl/Info.plist
-        # Where saved bug reports are uploaded (Info.plist's BerylBugEndpoint), which
-        # phone_build.py passes from the environment variable of the same name. Empty turns
-        # uploading off.
-        BERYL_BUG_ENDPOINT: ""
         GENERATE_INFOPLIST_FILE: false
     dependencies:
       # iroh uses these for network reachability and system DNS.

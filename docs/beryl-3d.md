@@ -855,32 +855,11 @@ reports saved while Ignite was unavailable and reports pulled from phones.
 `just mobile-bugs` imports from the native app's `Documents/bugs` on iOS and
 `files/bugs` on Android. Pass `--device` to include a paired iPhone.
 
-### Uploading reports from an iPhone
+### Sending reports
 
-An iOS build with an endpoint also uploads each report it saves, so that nobody
-has to attach the phone and run `just mobile-bugs`. The endpoint is the build
-setting `BERYL_BUG_ENDPOINT`, which the app reads as the Info.plist key
-`BerylBugEndpoint`. `just client ios-device` takes it from the environment
-variable of the same name. When that variable is not set, a device build uses
-the endpoint of the receiver running on the building machine (below), and with
-no receiver running it has no endpoint. A simulator build never takes the
-receiver's endpoint. Setting the variable to nothing turns uploading off. An
-endpoint must be an `https://` URL ending in `/bug-reports`. A debug build also
-accepts `http://127.0.0.1:<port>/bug-reports`, and takes the endpoint from the
-launch environment as well, for `just client ios-smoke --upload`. With no
-endpoint the app uploads nothing.
-
-The bug sheet says the report is saved as soon as it is written to the phone.
-The app then bundles the report (version 2 of the format `by bugs import` reads)
-and posts it on a queue of its own. The Rust library tells the host the bugs
-folder when the app starts and after each save. The host uploads, oldest first,
-each report that has no receipt in
-`Library/Application Support/bug-uploads/receipts/`. A 202 writes a receipt. A
-4xx or a redirect writes a receipt marked `rejected`, and that report is not
-sent again. A network error or a 5xx leaves the report to be retried, up to six
-times per foreground with a delay that starts at 5 seconds and doubles to at
-most 5 minutes. Going to the background stops the retries, and coming back to
-the foreground starts them again. The report folder itself is never changed.
+The shared Rust uploader sends a player-submitted bug report through the spool
+on desktop, iOS and Android when a destination is configured. It retries failed
+sends without blocking the client and keeps the report on the device.
 
 On Jarvis, `by bugs serve --port <port> --allow-login <login>` receives the
 uploads on `127.0.0.1:<port>` only. Tailscale Serve publishes it to the tailnet
@@ -893,15 +872,12 @@ tailscale serve --bg --https=8443 http://127.0.0.1:8790
 Never enable Funnel on that port. Tailscale Serve names the tailnet user who
 sent each request in the `Tailscale-User-Login` header, and the receiver accepts
 only the login given as `--allow-login`. A request without that header, such as
-one through Funnel or from a tagged device, gets 403. So the phone must be
-signed in to the tailnet as that login. The endpoint for this setup is
-`https://<jarvis>.<tailnet>.ts.net:8443/bug-reports`.
+one through Funnel or from a tagged device, gets 403. The endpoint for this
+setup is `https://<jarvis>.<tailnet>.ts.net:8443/bug-reports`.
 
 Pass `--https-port 8443` to `by bugs serve`, with the port given to Serve, and
 the receiver records that URL in `<bugs folder>/.receiver/endpoint` for as long
-as it runs. A device build on that machine then uploads there without the
-environment variable. A phone that cannot reach the endpoint keeps the report on
-the phone, as in the earlier flow, and `just mobile-bugs` imports it.
+as it runs. A developer can send a report bundle to this receiver by hand.
 
 The receiver checks each upload as `by bugs import` checks a bundle, and also
 requires exactly one report, at most 64 MiB uploaded and at most 512 MiB

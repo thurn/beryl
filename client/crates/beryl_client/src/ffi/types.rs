@@ -13,8 +13,8 @@ use kit_ui::input::{
 
 /// The interface's major version: a host refuses a library whose major differs from its own.
 /// Any change to the layout of `BerylRequest`, `BerylWake`, `BerylPointer` or `BerylKey`, or to
-/// a function's arguments, raises it.
-pub const BERYL_INTERFACE_MAJOR: u32 = 1;
+/// a function's arguments or result, or removing a function, raises it.
+pub const BERYL_INTERFACE_MAJOR: u32 = 2;
 /// The interface's minor version: raised for each new function. A host looks up every function
 /// added after minor 0 by name, so it works with a library of a higher minor.
 pub const BERYL_INTERFACE_MINOR: u32 = 1;
@@ -196,7 +196,6 @@ pub const BERYL_REQUEST_END_TEXT_ENTRY: u32 = 1;
 pub const BERYL_REQUEST_SHARE: u32 = 2;
 pub const BERYL_REQUEST_HAPTIC: u32 = 3;
 pub const BERYL_REQUEST_OPEN_URL: u32 = 4;
-pub const BERYL_REQUEST_BUGS_SAVED: u32 = 5;
 pub const BERYL_REQUEST_QUIT: u32 = 6;
 pub const BERYL_REQUEST_COPY: u32 = 7;
 pub const BERYL_REQUEST_PASTE: u32 = 8;
@@ -363,14 +362,6 @@ pub fn request_to_c(request: &Request, text: &mut CString) -> Option<BerylReques
             out.kind = BERYL_REQUEST_OPEN_URL;
             out.text = set_text(url);
         }
-        // The iOS host uploads the reports in the folder. The Android host uploads nothing.
-        #[cfg(not(target_os = "android"))]
-        Request::BugsSaved { folder } => {
-            out.kind = BERYL_REQUEST_BUGS_SAVED;
-            out.text = set_text(&folder.to_string_lossy());
-        }
-        #[cfg(target_os = "android")]
-        Request::BugsSaved { .. } => return None,
         // A phone's text is edited in its native field, which copies and pastes for itself, and
         // a phone's app is never quit or swapped, so a phone host never sees these five. A
         // desktop host that loads the library carries each out.
@@ -467,13 +458,6 @@ mod tests {
             convert(&Request::OpenUrl("https://example.com/a\0b".to_owned())).expect("crosses");
         assert_eq!(url.kind, BERYL_REQUEST_OPEN_URL);
         assert_eq!(text.as_deref(), Some("https://example.com/ab"));
-
-        let (saved, text) = convert(&Request::BugsSaved {
-            folder: PathBuf::from("/data/bugs"),
-        })
-        .expect("crosses");
-        assert_eq!(saved.kind, BERYL_REQUEST_BUGS_SAVED);
-        assert_eq!(text.as_deref(), Some("/data/bugs"));
 
         for (request, kind, expected) in [
             (Request::Quit, BERYL_REQUEST_QUIT, None),

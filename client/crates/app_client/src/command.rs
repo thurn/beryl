@@ -153,12 +153,6 @@ pub enum Request {
         region: Rect,
         window: Size,
     },
-    /// The bug reports in `folder` may hold one the platform has not uploaded yet. Sent by a
-    /// phone app's feed, never by the client: once when the app starts and again after each
-    /// report it saves. The iOS host then uploads each report it has no receipt for.
-    BugsSaved {
-        folder: PathBuf,
-    },
     /// Offer the file at `path` to the platform's share sheet.
     Share {
         path: PathBuf,

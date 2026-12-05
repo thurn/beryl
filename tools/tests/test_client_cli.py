@@ -664,25 +664,3 @@ def test_a_named_spec_uses_a_cached_local_pack(
     )
     assert cli.pack_selection(["corpus", "--update", "island/", "dandn/"]) == ("--all",)
     assert cli.pack_selection(["corpus", "--update"]) == ("--all",)
-
-
-def test_ios_builds_upload_bug_reports_to_a_running_receiver(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from beryl_tools import bug_receiver
-    from beryl_tools.client import phone_build
-
-    monkeypatch.delenv("BERYL_BUG_ENDPOINT", raising=False)
-    monkeypatch.setattr(
-        bug_receiver, "published_endpoint", lambda _root: "https://mac/bug-reports"
-    )
-    assert phone_build.bug_endpoint("iphoneos") == "https://mac/bug-reports"
-    # A simulator build uploads nothing, so that smoke tests file no tickets.
-    assert phone_build.bug_endpoint("iphonesimulator") == ""
-    monkeypatch.setenv("BERYL_BUG_ENDPOINT", "https://other/bug-reports")
-    assert phone_build.bug_endpoint("iphoneos") == "https://other/bug-reports"
-    monkeypatch.setenv("BERYL_BUG_ENDPOINT", "")
-    assert phone_build.bug_endpoint("iphoneos") == ""
-    monkeypatch.delenv("BERYL_BUG_ENDPOINT")
-    monkeypatch.setattr(bug_receiver, "published_endpoint", lambda _root: None)
-    assert phone_build.bug_endpoint("iphoneos") == ""

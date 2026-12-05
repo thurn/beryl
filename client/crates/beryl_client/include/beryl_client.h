@@ -11,8 +11,9 @@
  * Versions. beryl_interface_version returns BERYL_INTERFACE_MAJOR << 16 |
  * BERYL_INTERFACE_MINOR as the library was built. A host refuses a library whose
  * major differs from its own, and accepts one with a higher minor.
- * - The major rises for any change to the layout of BerylRequest, BerylWake,
- *   BerylPointer or BerylKey, or to the arguments or result of a function.
+ * - The major rises when a function is removed, or for any change to the layout
+ *   of BerylRequest, BerylWake, BerylPointer or BerylKey, or to the arguments or
+ *   result of a function.
  * - The minor rises for each new function. A host looks up every function added
  *   after minor 0 by name, and copes with its absence.
  * - BerylConfig grows at its end without a change of version: the host sets size,
@@ -29,7 +30,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define BERYL_INTERFACE_MAJOR 1
+#define BERYL_INTERFACE_MAJOR 2
 #define BERYL_INTERFACE_MINOR 1
 
 enum {
@@ -236,7 +237,6 @@ enum {
     BERYL_REQUEST_SHARE = 2,
     BERYL_REQUEST_HAPTIC = 3,
     BERYL_REQUEST_OPEN_URL = 4,
-    BERYL_REQUEST_BUGS_SAVED = 5,
     BERYL_REQUEST_QUIT = 6,
     BERYL_REQUEST_COPY = 7,
     BERYL_REQUEST_PASTE = 8,
@@ -262,8 +262,7 @@ enum {
 /* Something the app asks of the platform. For BEGIN_TEXT_ENTRY, the rectangle is
  * the edited field's, in points, and one field is edited at a time. `text` is the
  * field's contents, the path to share, the URL, the text to put on the clipboard
- * (COPY), the commit to swap to (SWAP) or, for BUGS_SAVED, the absolute path of the
- * bugs folder (sent once at start and after each saved report), else NULL: UTF-8
+ * (COPY), or the commit to swap to (SWAP), else NULL: UTF-8
  * the app owns, valid until the next call of beryl_client_next_request or
  * beryl_client_frame. QUIT ends the app. PASTE asks for the clipboard's text, which
  * the host gives with beryl_client_paste. SWAP stops this version of the library and
@@ -374,12 +373,6 @@ uint32_t beryl_client_handoff(BerylClient *app, char *buffer, uint32_t capacity)
  * written before this returns. A failed client is not freed. app is not used
  * again. */
 void beryl_client_close(BerylClient *app);
-
-/* Writes a bundle (a ZIP, as `by bugs import` and `by bugs serve` read) of the one
- * bug report in the folder report_folder to the file destination, atomically.
- * Returns false, after printing why, when either path is NULL or the bundle cannot
- * be written. Takes no app, so it may be called on any thread. */
-bool beryl_bug_archive(const char *report_folder, const char *destination);
 
 /* The operating system's preferred language as a BCP 47 language tag (such as
  * "fr-CA" or "ja"), UTF-8. May be called before or after the first surface; NULL

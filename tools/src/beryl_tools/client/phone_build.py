@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from .. import android_sdk, bug_receiver, bugs, mobile_sdk, system
+from .. import android_sdk, mobile_sdk, system
 from . import paths
 
 CRATE: Path = paths.WORKSPACE / "crates" / "beryl_client"
@@ -128,19 +128,6 @@ def android_bundle() -> Path:
     )
 
 
-def bug_endpoint(sdk: str) -> str:
-    """Where the app built for `sdk` uploads saved bug reports; empty turns uploading off.
-    `BERYL_BUG_ENDPOINT` decides when it is set, even to nothing. Otherwise an app built for
-    a device uploads to the receiver of this machine's bugs folder while one is running, and
-    anything else uploads nothing, so reports stay on the phone for `just mobile-bugs`. A
-    simulator build never takes the receiver, so that tests do not file tickets."""
-    if "BERYL_BUG_ENDPOINT" in os.environ:
-        return os.environ["BERYL_BUG_ENDPOINT"]
-    if sdk == IOS_SIMULATOR:
-        return ""
-    return bug_receiver.published_endpoint(bugs.bugs_dir()) or ""
-
-
 def ios_app(sdk: str, release: bool, sign: bool, tests: bool = False) -> Path:
     """Builds the library and the Swift host for `sdk` (iphonesimulator or iphoneos), and
     returns the app. With `tests`, also builds the UI test bundle, and the `.xctestrun` file
@@ -168,7 +155,6 @@ def ios_app(sdk: str, release: bool, sign: bool, tests: bool = False) -> Path:
                 *worker_limit("-jobs"),
                 f"BERYL_CLIENT_LIB_DIR={lib}",
                 f"BERYL_CLIENT_CRATE_DIR={CRATE}",
-                f"BERYL_BUG_ENDPOINT={bug_endpoint(sdk)}",
                 "build-for-testing" if tests else "build",
             ],
             check=False,

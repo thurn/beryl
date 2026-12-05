@@ -13,9 +13,7 @@ each marker, attaches the report's files, and then deletes the marker. A marker 
 restart is filed when the server starts again.
 
 With `--https-port`, the server also records the HTTPS URL that Tailscale Serve publishes it
-at in `.receiver/endpoint` while it runs. An iOS device build that is given no
-`BERYL_BUG_ENDPOINT` reads that record (`published_endpoint`), so a phone built on the machine
-that receives reports uploads to it, and a build anywhere else uploads nothing.
+at in `.receiver/endpoint` while it runs.
 """
 
 from __future__ import annotations
@@ -391,7 +389,7 @@ def serve(args: argparse.Namespace) -> int:
     log(f"receiving {ROUTE} on 127.0.0.1:{server.server_port} into {root}")
     if args.https_port is not None:
         url = publish_endpoint(root, args.https_port, server.server_port)
-        log(f"building iOS devices will upload to {url}" if url else "no tailnet name")
+        log(f"receiver endpoint: {url}" if url else "no tailnet name")
     # A stop from launchd is a SIGTERM, which by default ends the process without cleanup.
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
@@ -416,7 +414,6 @@ def register(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--https-port",
         type=int,
-        help="the port Tailscale Serve publishes the receiver on over HTTPS; while the "
-        "server runs, iOS device builds without BERYL_BUG_ENDPOINT upload there",
+        help="the port Tailscale Serve publishes the receiver on over HTTPS",
     )
     parser.set_defaults(func=serve)

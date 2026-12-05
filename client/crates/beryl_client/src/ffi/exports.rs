@@ -2,7 +2,6 @@
 //! through `with_client`, and one that takes none through `shielded`.
 
 use std::ffi::{CString, c_char, c_void};
-use std::path::Path;
 use std::ptr::NonNull;
 use std::sync::OnceLock;
 
@@ -509,38 +508,6 @@ pub unsafe extern "C" fn beryl_client_handoff(
             length
         })
     }
-}
-
-/// Writes a bundle of the one bug report in the folder `report_folder` to the file
-/// `destination`, atomically (`beryl_session::bugs::archive::write_one`). Returns false, after
-/// printing why, when either path is NULL or the bundle cannot be written. It takes no app, so
-/// the iOS host calls it on its upload queue.
-///
-/// # Safety
-///
-/// Each path must be NULL or valid and NUL-terminated for the length of the call.
-#[allow(unsafe_code)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn beryl_bug_archive(
-    report_folder: *const c_char,
-    destination: *const c_char,
-) -> bool {
-    shielded(false, || {
-        // SAFETY: the host's paths, as documented.
-        let (Some(folder), Some(destination)) = (unsafe { optional(report_folder) }, unsafe {
-            optional(destination)
-        }) else {
-            report("beryl_bug_archive: a path is NULL");
-            return false;
-        };
-        match beryl_session::bugs::archive::write_one(Path::new(&folder), Path::new(&destination)) {
-            Ok(()) => true,
-            Err(error) => {
-                report(&format!("the bug report {folder} was not bundled: {error}"));
-                false
-            }
-        }
-    })
 }
 
 /// Draws into an offscreen target of `width` by `height` pixels in place of a native surface,

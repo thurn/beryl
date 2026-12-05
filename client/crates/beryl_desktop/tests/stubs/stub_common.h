@@ -179,12 +179,6 @@ STUB_EXPORT void beryl_client_close(BerylClient *app) {
     (void)app;
 }
 
-STUB_EXPORT bool beryl_bug_archive(const char *report_folder, const char *destination) {
-    (void)report_folder;
-    (void)destination;
-    return false;
-}
-
 STUB_EXPORT uint32_t beryl_client_language(BerylClient *app, const char *tag) {
     (void)app;
     (void)tag;

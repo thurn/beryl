@@ -18,15 +18,10 @@ final class TableController: UIViewController {
     private var passed: (width: UInt32, height: UInt32, scale: Float, insets: UIEdgeInsets)?
     /// The native field behind the field being edited, which shows the keyboard.
     let textEntry = TextEntry()
-    /// Uploads saved bug reports, when the build names an endpoint.
-    let bugUploader = BugUploader()
     /// The height in points of the keyboard over the view's bottom, or 0 while it is down. The
     /// library is told it as the bottom of the safe area, so that it lays the edited field out
     /// above the keyboard.
     private var keyboard: CGFloat = 0
-    #if DEBUG
-        private var waitingForBugSelection = false
-    #endif
 
     // The table fills the screen. Info.plist's UIStatusBarHidden alone no longer hides it.
     override var prefersStatusBarHidden: Bool { true }
@@ -203,12 +198,6 @@ final class TableController: UIViewController {
         }
         let now = UInt64(CACurrentMediaTime() * 1e9)
         let wake = beryl_client_frame(app, now)
-        #if DEBUG
-            if waitingForBugSelection && wake.kind == UInt32(BERYL_WAKE_NEVER) {
-                waitingForBugSelection = false
-                logHostEvent("bug-open ready")
-            }
-        #endif
         var request = BerylRequest()
         while beryl_client_next_request(app, &request) {
             perform(request)
@@ -270,7 +259,6 @@ final class TableController: UIViewController {
     @objc private func background() {
         foregrounded = false
         passed = nil
-        bugUploader.background()
         if let app {
             beryl_client_lifecycle(app, UInt32(BERYL_SUSPENDED))
             beryl_client_surface_lost(app)
@@ -283,7 +271,6 @@ final class TableController: UIViewController {
 
     @objc private func foreground() {
         foregrounded = true
-        bugUploader.foreground()
         guard let app else { return }
         beryl_client_lifecycle(app, UInt32(BERYL_RESUMED))
         attach()
@@ -297,46 +284,11 @@ final class TableController: UIViewController {
     }
 
     #if DEBUG
-        // ios-smoke --upload drives the same controls as a player at 1180 by 820 points.
-        private func captureTest(_ event: String) {
-            switch event {
-            case "bug-landscape":
-                if #available(iOS 16.0, *), let scene = view.window?.windowScene {
-                    scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeLeft)) {
-                        logHostEvent("bug-landscape failed: \($0)")
-                    }
-                }
-            case "bug-open":
-                let point = CGPoint(x: view.bounds.width - 36, y: 92)
-                touch(1, UInt32(BERYL_PHASE_DOWN), point)
-                touch(1, UInt32(BERYL_PHASE_UP), point)
-                waitingForBugSelection = true
-            case "bug-whole", "bug-crop":
-                let from = CGPoint(x: 233, y: 616)
-                let to = event == "bug-crop" ? CGPoint(x: 978.5, y: 813.5) : from
-                touch(1, UInt32(BERYL_PHASE_DOWN), from)
-                touch(1, UInt32(BERYL_PHASE_MOVE), to)
-                touch(1, UInt32(BERYL_PHASE_UP), to)
-            case "bug-submit":
-                guard let app else { return }
-                text("Native iPad capture smoke")
-                for phase in [BERYL_KEY_DOWN, BERYL_KEY_UP] {
-                    beryl_client_key(
-                        app, BerylKey(
-                            code: UInt32(BERYL_KEY_ENTER), phase: UInt32(phase),
-                            modifiers: UInt32(BERYL_COMMAND)))
-                }
-            default:
-                break
-            }
-        }
-
         // The simulator cannot raise a UIKit memory warning through simctl. These notifications
         // let the headless smoke drive the same handlers as UIKit and the Rust request queue.
         private func observeTestNotifications(context: UnsafeMutableRawPointer) {
             let center = CFNotificationCenterGetDarwinNotifyCenter()
-            for name in ["memory-warning", "share", "haptic", "open-url",
-                         "bug-landscape", "bug-open", "bug-crop", "bug-whole", "bug-submit"] {
+            for name in ["memory-warning", "share", "haptic", "open-url"] {
                 CFNotificationCenterAddObserver(
                     center, context,
                     { _, observer, name, _, _ in
@@ -347,8 +299,6 @@ final class TableController: UIViewController {
                         DispatchQueue.main.async {
                             if event == "memory-warning" {
                                 controller.lowMemory()
-                            } else if event.hasPrefix("bug-") {
-                                controller.captureTest(event)
                             } else {
                                 controller.simulateRequest(event)
                             }

@@ -37,9 +37,6 @@ extension TableController {
             #endif
         case BERYL_REQUEST_END_TEXT_ENTRY:
             textEntry.end()
-        case BERYL_REQUEST_BUGS_SAVED:
-            guard let text = request.text else { return }
-            bugUploader.wake(folder: String(cString: text))
         default:
             break
         }

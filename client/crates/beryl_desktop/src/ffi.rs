@@ -15,7 +15,7 @@ use std::ffi::{c_char, c_void};
 use std::path::Path;
 
 /// The interface major this host speaks. A library with another major is refused.
-pub const INTERFACE_MAJOR: u32 = 1;
+pub const INTERFACE_MAJOR: u32 = 2;
 
 pub const BERYL_STATUS_FAILED: u32 = 1;
 
@@ -73,7 +73,6 @@ pub const BERYL_REQUEST_END_TEXT_ENTRY: u32 = 1;
 pub const BERYL_REQUEST_SHARE: u32 = 2;
 pub const BERYL_REQUEST_HAPTIC: u32 = 3;
 pub const BERYL_REQUEST_OPEN_URL: u32 = 4;
-pub const BERYL_REQUEST_BUGS_SAVED: u32 = 5;
 pub const BERYL_REQUEST_QUIT: u32 = 6;
 pub const BERYL_REQUEST_COPY: u32 = 7;
 pub const BERYL_REQUEST_PASTE: u32 = 8;
@@ -279,7 +278,6 @@ api! {
         beryl_client_next_request(*mut BerylClient, *mut BerylRequest) -> bool;
         beryl_client_handoff(*mut BerylClient, *mut c_char, u32) -> u32;
         beryl_client_close(*mut BerylClient);
-        beryl_bug_archive(*const c_char, *const c_char) -> bool;
     }
     optional {
         beryl_client_language(*mut BerylClient, *const c_char) -> u32;

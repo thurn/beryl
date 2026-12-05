@@ -10,10 +10,9 @@ use winit::dpi::{LogicalPosition, LogicalSize};
 use winit::window::Window;
 
 use crate::ffi::{
-    BERYL_REQUEST_BEGIN_TEXT_ENTRY, BERYL_REQUEST_BUGS_SAVED, BERYL_REQUEST_COPY,
-    BERYL_REQUEST_END_TEXT_ENTRY, BERYL_REQUEST_HAPTIC, BERYL_REQUEST_OPEN_URL,
-    BERYL_REQUEST_PASTE, BERYL_REQUEST_QUIT, BERYL_REQUEST_RELOAD, BERYL_REQUEST_SHARE,
-    BERYL_REQUEST_SWAP, BerylRequest,
+    BERYL_REQUEST_BEGIN_TEXT_ENTRY, BERYL_REQUEST_COPY, BERYL_REQUEST_END_TEXT_ENTRY,
+    BERYL_REQUEST_HAPTIC, BERYL_REQUEST_OPEN_URL, BERYL_REQUEST_PASTE, BERYL_REQUEST_QUIT,
+    BERYL_REQUEST_RELOAD, BERYL_REQUEST_SHARE, BERYL_REQUEST_SWAP, BerylRequest,
 };
 
 /// A request, with its text copied out of the library's memory.
@@ -31,8 +30,6 @@ pub enum Request {
     Share(PathBuf),
     Haptic,
     OpenUrl(String),
-    /// The bugs folder, which a desktop host does nothing with.
-    BugsSaved,
     Quit,
     Copy(String),
     Paste,
@@ -69,7 +66,6 @@ impl Request {
             BERYL_REQUEST_SHARE => Request::Share(PathBuf::from(text()?)),
             BERYL_REQUEST_HAPTIC => Request::Haptic,
             BERYL_REQUEST_OPEN_URL => Request::OpenUrl(text()?),
-            BERYL_REQUEST_BUGS_SAVED => Request::BugsSaved,
             BERYL_REQUEST_QUIT => Request::Quit,
             BERYL_REQUEST_COPY => Request::Copy(text()?),
             BERYL_REQUEST_PASTE => Request::Paste,
@@ -131,7 +127,7 @@ pub fn carry_out(window: Option<&Window>, clipboard: &mut Clipboard, request: Re
         Request::Quit => return Outcome::Quit,
         Request::Swap(commit) => return Outcome::Swap(commit),
         Request::Reload => return Outcome::Reload,
-        Request::Haptic | Request::BugsSaved => {}
+        Request::Haptic => {}
     }
     Outcome::Done
 }
@@ -238,7 +234,7 @@ mod tests {
             .filter_map(|line| line.split('=').nth(1))
             .map(|value| value.trim().trim_end_matches(',').parse().unwrap())
             .collect();
-        assert_eq!(kinds.len(), 11, "the header's request kinds are found");
+        assert_eq!(kinds.len(), 10, "the header's request kinds are found");
         let text = CString::new("https://example.com").unwrap();
         for kind in kinds {
             let raw = BerylRequest {
@@ -289,7 +285,7 @@ mod tests {
             carry_out(None, &mut clipboard, Request::Reload),
             Outcome::Reload
         );
-        for request in [Request::Haptic, Request::BugsSaved, Request::EndTextEntry] {
+        for request in [Request::Haptic, Request::EndTextEntry] {
             assert_eq!(carry_out(None, &mut clipboard, request), Outcome::Done);
         }
     }

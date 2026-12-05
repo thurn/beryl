@@ -42,7 +42,7 @@ pub trait Feed {
     fn request(&mut self, _request: &Request) {}
 
     /// A request of the feed's own for the platform, which the host carries out before the
-    /// client's, such as a phone app's `Request::BugsSaved`.
+    /// client's.
     fn platform_request(&mut self) -> Option<Request> {
         None
     }
