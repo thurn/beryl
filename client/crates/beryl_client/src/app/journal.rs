@@ -23,6 +23,7 @@ pub fn open_player_dirs(dirs: &Dirs) {
             serde_json::json!({ "path": path.display().to_string(), "error": error.to_string() }),
         );
     });
+    super::sweep::start(dirs);
 }
 
 /// The folders a run of `options` keeps its data in: the ones `find` gives for a game the

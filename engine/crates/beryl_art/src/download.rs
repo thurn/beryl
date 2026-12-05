@@ -412,3 +412,42 @@ pub(crate) fn write_atomically(file: &Path, bytes: &[u8]) -> io::Result<()> {
         let _ = fs::remove_file(&partial);
     })
 }
+
+/// How old a temporary file must be before [`remove_leftovers`] takes it for the leftover of a
+/// crashed write: a write that is still going on is never that old.
+pub const LEFTOVER_AGE: std::time::Duration = std::time::Duration::from_hours(24);
+
+/// Removes the temporary files that [`write_atomically`] leaves when the process ends during a
+/// write (`<file>.<pid>.part`, or a `.partial` file) from the scan cache `dir` and every folder
+/// in it, when they are older than [`LEFTOVER_AGE`] at `now`. Returns how many it removed.
+pub fn remove_leftovers(dir: &Path, now: std::time::SystemTime) -> usize {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return 0;
+    };
+    let mut removed = 0;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(kind) = entry.file_type() else {
+            continue;
+        };
+        if kind.is_dir() {
+            removed += remove_leftovers(&path, now);
+            continue;
+        }
+        let temporary = matches!(
+            path.extension().and_then(|extension| extension.to_str()),
+            Some("part" | "partial")
+        );
+        let old = entry
+            .metadata()
+            .and_then(|meta| meta.modified())
+            .is_ok_and(|modified| {
+                now.duration_since(modified)
+                    .is_ok_and(|age| age >= LEFTOVER_AGE)
+            });
+        if temporary && old && fs::remove_file(&path).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
+}

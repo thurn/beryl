@@ -6,6 +6,7 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use kit_base::atlas::FaceSize;
 
@@ -74,6 +75,61 @@ pub fn write(file: &Path, layer: &Layer) -> io::Result<()> {
     fs::rename(&partial, file).inspect_err(|_| {
         let _ = fs::remove_file(&partial);
     })
+}
+
+/// Removes from the face cache `dir` every folder of an encoder version other than
+/// [`ENCODER_VERSION`](crate::ENCODER_VERSION), whose faces nothing reads again, and the
+/// temporary files of `write` (extension `part-<pid>-<thread>`, or `partial`) that are older
+/// than a day at `now` and that a crash left behind. Returns how many entries it removed.
+pub fn remove_leftovers(dir: &Path, now: SystemTime) -> usize {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return 0;
+    };
+    let current = format!("v{}", crate::ENCODER_VERSION);
+    let mut removed = 0;
+    for entry in entries.flatten() {
+        let (path, name) = (entry.path(), entry.file_name());
+        let name = name.to_string_lossy();
+        let is_dir = entry.file_type().is_ok_and(|kind| kind.is_dir());
+        let is_version = name
+            .strip_prefix('v')
+            .is_some_and(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_digit()));
+        if is_dir && is_version && *name != current {
+            removed += usize::from(fs::remove_dir_all(&path).is_ok());
+        } else if is_dir && is_version {
+            removed += remove_old_temporaries(&path, now);
+        }
+    }
+    removed
+}
+
+fn remove_old_temporaries(dir: &Path, now: SystemTime) -> usize {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return 0;
+    };
+    let mut removed = 0;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            removed += remove_old_temporaries(&path, now);
+            continue;
+        }
+        let temporary = path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| extension == "partial" || extension.starts_with("part-"));
+        let old = entry
+            .metadata()
+            .and_then(|meta| meta.modified())
+            .is_ok_and(|modified| {
+                now.duration_since(modified)
+                    .is_ok_and(|age| age >= beryl_art::LEFTOVER_AGE)
+            });
+        if temporary && old && fs::remove_file(&path).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
 }
 
 fn parse(bytes: &[u8]) -> Option<Layer> {

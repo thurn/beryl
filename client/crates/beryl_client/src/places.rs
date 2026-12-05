@@ -20,9 +20,18 @@ pub(crate) fn checkout() -> String {
         .to_string()
 }
 
-/// `$BERYL_CACHE/b3d/frames`, where frame logs go.
+/// Where frame logs go: `$BERYL_CACHE/b3d/frames` when `BERYL_CACHE` is set, so that developers
+/// find them with the other output of their runs, and otherwise `frames` in the app's own cache
+/// folder (`ca.thurn.beryl`, beside the scan cache), where the app's sweep at start removes
+/// the ones older than two weeks.
 pub(crate) fn frames_dir() -> PathBuf {
-    cache_dir().join("b3d").join("frames")
+    if std::env::var_os("BERYL_CACHE").is_some_and(|dir| !dir.is_empty()) {
+        return cache_dir().join("b3d").join("frames");
+    }
+    let art = beryl_host::Scans::app().art;
+    art.parent()
+        .map_or_else(PathBuf::new, Path::to_owned)
+        .join("frames")
 }
 
 /// `$BERYL_CACHE/b3d/out`, where the pictures of `just client live png` go, as those of

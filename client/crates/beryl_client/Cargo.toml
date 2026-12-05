@@ -55,6 +55,7 @@ kit_base.workspace = true
 kit_frame.workspace = true
 kit_probe.workspace = true
 kit_ui.workspace = true
+beryl_art = { path = "../../../engine/crates/beryl_art" }
 beryl_assets = { path = "../beryl_assets" }
 beryl_host = { path = "../beryl_host", default-features = false }
 beryl_inspect = { path = "../beryl_inspect", optional = true }

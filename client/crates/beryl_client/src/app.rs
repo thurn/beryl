@@ -32,6 +32,7 @@ mod installed;
 pub mod journal;
 mod run;
 mod saved;
+pub mod sweep;
 pub use saved::window_of;
 pub mod telemetry;
 mod timing;

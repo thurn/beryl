@@ -42,6 +42,7 @@ use beryl_threads::{Handle, spawn_named};
 pub use crate::cache_file::{report_cache_error, set_cache_error_handler, touch};
 use crate::clock::{Clock, System};
 use crate::download::{Downloader, Job};
+pub use crate::download::{LEFTOVER_AGE, remove_leftovers};
 use crate::missing::Missing;
 
 /// Scryfall's hosts for card images and for card backs.
