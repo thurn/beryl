@@ -22,17 +22,11 @@
     "client:agathas-soul-cauldron/an-opponents-creature-with-a-11-counter-does-not-gain-exiled-abilities-pass/you/1024x640": {
       "reachable": 1
     },
-    "client:agathas-soul-cauldron/an-opponents-creature-with-a-11-counter-does-not-gain-exiled-abilities-pass/you/375x647/doubled": {
-      "text-overlap": 1
-    },
     "client:agathas-soul-cauldron/needle-naming-mother-does-not-stop-the-borrowers-ability-pass/you/1024x640": {
       "reachable": 2
     },
     "client:agathas-soul-cauldron/two-cauldrons-lend-only-from-their-own-exiled-cards-pass/you/1024x640": {
       "reachable": 1
-    },
-    "client:agathas-soul-cauldron/two-cauldrons-lend-only-from-their-own-exiled-cards-pass/you/375x647/doubled": {
-      "text-overlap": 1
     },
     "client:animate-dead/stifle-on-the-enters-trigger-leaves-the-creature-card/opponent/375x647/doubled": {
       "text-overlap": 1
