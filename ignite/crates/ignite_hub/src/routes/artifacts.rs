@@ -68,7 +68,10 @@ pub fn stream(
             let length = http.body_length().map(|length| length as u64);
             match files.write(name, http.as_reader(), length) {
                 Ok(bytes) => json(200, &json!({ "name": name, "bytes": bytes })),
-                Err(Refused::Full(message)) => failure(507, &message),
+                Err(Refused::Full(message)) => {
+                    eprintln!("ignite hub: artifact upload {name} refused: {message}");
+                    failure(507, &message)
+                }
                 Err(Refused::Short { expected, received }) => failure(
                     400,
                     &format!("the body ended after {received} of its {expected} bytes"),
@@ -174,14 +177,24 @@ pub fn handle(request: &Request, private: bool, files: &ArtifactFiles) -> Option
         return Some(Response::json(405, &error));
     }
     Some(match files.list() {
-        Ok(artifacts) => Response::json(
-            200,
-            &json!(ArtifactList {
-                artifacts,
-                budget_bytes: files.budget(),
-                keep: files.keep().clone(),
-            }),
-        ),
+        Ok(artifacts) => {
+            let available_bytes = match files.available_bytes() {
+                Ok(bytes) => Some(bytes),
+                Err(error) => {
+                    eprintln!("ignite hub: measuring space on the artifact filesystem: {error}");
+                    None
+                }
+            };
+            Response::json(
+                200,
+                &json!(ArtifactList {
+                    artifacts,
+                    budget_bytes: files.budget(),
+                    available_bytes,
+                    keep: files.keep().clone(),
+                }),
+            )
+        }
         Err(error) => Response::json(500, &json!({ "error": error.to_string() })),
     })
 }

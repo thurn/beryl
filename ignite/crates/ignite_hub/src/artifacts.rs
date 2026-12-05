@@ -19,9 +19,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::UNIX_EPOCH;
 
 use ignite_core::config::MirrorConfig;
-use ignite_core::protocol::artifacts::{Artifact, KEEP_PER_KIND, artifact_kind};
+use ignite_core::protocol::artifacts::{Artifact, KEEP_PER_KIND, artifact_kind, filesystem_full};
 use ignite_core::protocol::attachments::size_text;
 use ignite_core::time::Timestamp;
+use ignite_os::system::disk_free_bytes;
 
 /// Numbers the temporary files of uploads in flight, so two at once never share one.
 static UPLOADS: AtomicU64 = AtomicU64::new(0);
@@ -34,10 +35,11 @@ const TEMPORARY: &str = ".upload-";
 const ABANDONED_SECONDS: f64 = 3_600.0;
 
 /// The directory of artifact files and the budget their total must stay under.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct ArtifactFiles {
     dir: PathBuf,
     budget: u64,
+    measure_space: fn(&Path) -> io::Result<u64>,
     mirror: Option<mirror::Mirror>,
     /// How many artifacts of a kind to keep, by kind (`[hub] artifact_keep`).
     keep: BTreeMap<String, u32>,
@@ -46,7 +48,7 @@ pub struct ArtifactFiles {
 /// Why an upload was not stored.
 #[derive(Debug)]
 pub enum Refused {
-    /// The artifacts would total more than the budget.
+    /// The upload exceeds either the artifact budget or the filesystem's capacity.
     Full(String),
     /// The body ended before its `Content-Length`.
     Short {
@@ -58,7 +60,12 @@ pub enum Refused {
 
 impl From<io::Error> for Refused {
     fn from(error: io::Error) -> Refused {
-        Refused::Io(error)
+        match error.kind() {
+            io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => {
+                Refused::Full(format!("artifact filesystem is full: {error}"))
+            }
+            _ => Refused::Io(error),
+        }
     }
 }
 
@@ -67,6 +74,7 @@ impl ArtifactFiles {
         ArtifactFiles {
             dir,
             budget,
+            measure_space: disk_free_bytes,
             mirror: None,
             keep: BTreeMap::new(),
         }
@@ -83,6 +91,13 @@ impl ArtifactFiles {
     #[must_use]
     pub fn with_keep(mut self, keep: BTreeMap<String, u32>) -> ArtifactFiles {
         self.keep = keep;
+        self
+    }
+
+    /// Uses a supplied filesystem measurement, so tests can exercise a full volume.
+    #[must_use]
+    pub fn with_space_probe(mut self, measure: fn(&Path) -> io::Result<u64>) -> ArtifactFiles {
+        self.measure_space = measure;
         self
     }
 
@@ -171,6 +186,22 @@ impl ArtifactFiles {
         self.budget
     }
 
+    /// Bytes available on the artifact volume. Before the first upload, use the directory
+    /// that will contain the store without creating the store for a read request.
+    pub fn available_bytes(&self) -> io::Result<u64> {
+        for dir in self.dir.ancestors() {
+            let dir = if dir.as_os_str().is_empty() {
+                Path::new(".")
+            } else {
+                dir
+            };
+            if dir.try_exists()? {
+                return (self.measure_space)(dir);
+            }
+        }
+        Err(io::Error::from(io::ErrorKind::NotFound))
+    }
+
     /// Streams `body` into the artifact `name`, which the caller has checked with
     /// [`artifact_kind`], replacing one of the same name. `length` is the request's
     /// `Content-Length`, when it sent one. Returns the bytes stored.
@@ -180,7 +211,7 @@ impl ArtifactFiles {
         body: &mut dyn Read,
         length: Option<u64>,
     ) -> Result<u64, Refused> {
-        // Uploads in flight count too, so two at once cannot both take the last of the room.
+        // The budget also counts the bytes of uploads already in flight.
         let replaced = self.replaced_by(name)?;
         let others: u64 = self
             .entries()?
@@ -188,8 +219,8 @@ impl ArtifactFiles {
             .filter(|artifact| artifact.name != name && !replaced.contains(&artifact.name))
             .map(|artifact| artifact.bytes)
             .sum();
-        let room = self.budget.saturating_sub(others);
-        let full = || {
+        let budget_room = self.budget.saturating_sub(others);
+        let budget_full = || {
             Refused::Full(format!(
                 "artifact storage is full: the other artifacts total {} and the budget \
                  (`[hub] artifact_budget_gb`) is {}",
@@ -197,19 +228,29 @@ impl ArtifactFiles {
                 size_text(self.budget)
             ))
         };
-        if length.is_some_and(|length| length > room) {
-            return Err(full());
+        if length.is_some_and(|length| length > budget_room) {
+            return Err(budget_full());
         }
         fs::create_dir_all(&self.dir)?;
+        // Replaced packs stay on disk until the temporary file is complete.
+        let available = self.available_bytes()?;
+        if let Some(required) = length.filter(|&required| required > available) {
+            return Err(Refused::Full(filesystem_full(required, available)));
+        }
+        let room = budget_room.min(available);
         let n = UPLOADS.fetch_add(1, Ordering::Relaxed);
         let temporary = self
             .dir
             .join(format!("{TEMPORARY}{}-{n}", std::process::id()));
         let stored = (|| {
             let mut file = fs::File::create(&temporary)?;
-            let received = io::copy(&mut body.take(room.saturating_add(1)), &mut file)?;
-            if received > room {
-                return Err(full());
+            let received = io::copy(&mut (&mut *body).take(room), &mut file)?;
+            if received == room && io::copy(&mut body.take(1), &mut io::sink())? != 0 {
+                return Err(if available < budget_room {
+                    Refused::Full(filesystem_full(room.saturating_add(1), available))
+                } else {
+                    budget_full()
+                });
             }
             if let Some(expected) = length.filter(|expected| *expected != received) {
                 return Err(Refused::Short { expected, received });
@@ -225,8 +266,10 @@ impl ArtifactFiles {
         }
         // A replaced artifact is a new file, so it is mirrored again.
         let _ = fs::remove_file(self.dir.join(mirror::marker(name)));
-        if let Some(kind) = artifact_kind(name) {
-            self.keep_newest(kind)?;
+        if let Some(kind) = artifact_kind(name)
+            && let Err(error) = self.keep_newest(kind)
+        {
+            eprintln!("ignite hub: pruning old artifacts after storing {name} failed: {error}");
         }
         self.mirror_pending();
         stored

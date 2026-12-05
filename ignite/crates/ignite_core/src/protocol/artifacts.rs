@@ -14,6 +14,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::protocol::attachments::size_text;
 use crate::time::Timestamp;
 
 /// How many artifacts of one kind the hub keeps, the newest first.
@@ -66,16 +67,28 @@ pub struct Artifact {
     pub modified: Timestamp,
 }
 
-/// The reply to `GET /artifacts`: every stored artifact by name, and the budget.
+/// The reply to `GET /artifacts`: every stored artifact by name and the storage limits.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArtifactList {
     pub artifacts: Vec<Artifact>,
     pub budget_bytes: u64,
+    /// Free space for a temporary upload on the artifact volume, when the hub can measure it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub available_bytes: Option<u64>,
     /// `[hub] artifact_keep`: how many artifacts of a kind the hub keeps. An upload of a kind
     /// named here replaces the oldest ones past `keep - 1`, so the client leaves them out of
     /// the room it checks for.
     #[serde(default)]
     pub keep: std::collections::BTreeMap<String, u32>,
+}
+
+/// A temporary upload must fit beside all the artifacts already on the filesystem.
+pub fn filesystem_full(required: u64, available: u64) -> String {
+    format!(
+        "artifact filesystem is full: the temporary upload needs at least {} and the filesystem has {} available",
+        size_text(required),
+        size_text(available)
+    )
 }
 
 #[cfg(test)]

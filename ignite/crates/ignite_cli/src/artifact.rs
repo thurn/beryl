@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use clap::Subcommand;
 use serde_json::json;
 
-use ignite_core::protocol::artifacts::{Artifact, ArtifactList, artifact_kind};
+use ignite_core::protocol::artifacts::{Artifact, ArtifactList, artifact_kind, filesystem_full};
 use ignite_core::protocol::attachments::size_text;
 use ignite_core::protocol::client::{Exit, Reply};
 
@@ -86,7 +86,11 @@ fn check_room(hub: &Hub, name: &str, file: &std::path::Path) -> Result<()> {
         .len();
     let list: ArtifactList =
         serde_json::from_value(hub.get(&["artifacts"], &[])?.json()?).map_err(usage)?;
-    let others = others_total(&list, name);
+    check_capacity(&list, name, bytes)
+}
+
+fn check_capacity(list: &ArtifactList, name: &str, bytes: u64) -> Result<()> {
+    let others = others_total(list, name);
     if others.saturating_add(bytes) > list.budget_bytes {
         return Err(usage(format!(
             "artifact storage is full: {name} is {}, the other artifacts total {} and the budget \
@@ -94,6 +98,12 @@ fn check_room(hub: &Hub, name: &str, file: &std::path::Path) -> Result<()> {
             size_text(bytes),
             size_text(others),
             size_text(list.budget_bytes)
+        )));
+    }
+    if let Some(available) = list.available_bytes.filter(|&available| bytes > available) {
+        return Err(usage(format!(
+            "{name}: {}",
+            filesystem_full(bytes, available)
         )));
     }
     Ok(())
@@ -163,11 +173,24 @@ mod tests {
                 artifact("oracles-z.tar.zst", 1, 0),
             ],
             budget_bytes: 10,
+            available_bytes: None,
             keep: BTreeMap::from([("cloud-target".to_owned(), 2)]),
         };
         // `a` goes once `c` is stored, so only `b` and the oracles pack count.
         assert_eq!(others_total(&list, "cloud-target-c.tar.zst"), 5);
         // A kind without a keep rule counts every other artifact.
         assert_eq!(others_total(&list, "oracles-y.tar.zst"), 9);
+        // An older hub omits filesystem capacity. With capacity reported, the same
+        // upload needs five free bytes before the old pack can be removed.
+        check_capacity(&list, "cloud-target-c.tar.zst", 5).unwrap();
+        let tight = ArtifactList {
+            available_bytes: Some(4),
+            ..list
+        };
+        let error = check_capacity(&tight, "cloud-target-c.tar.zst", 5).unwrap_err();
+        assert!(error.message.contains("artifact filesystem is full"));
+        assert!(error.message.contains("needs at least 5 B"));
+        assert!(error.message.contains("4 B available"));
+        check_capacity(&tight, "cloud-target-c.tar.zst", 4).unwrap();
     }
 }

@@ -134,6 +134,7 @@ fn an_upload_on_the_private_listener_downloads_from_the_public_one() {
     assert_eq!(status, 200);
     assert_eq!(list["artifacts"][0]["name"], "oracles-3f9a2c.tar.zst");
     assert_eq!(list["artifacts"][0]["bytes"], 3_000_000);
+    assert!(list["available_bytes"].is_u64());
     assert_eq!(
         send(public_at, "GET", "/pj/api/artifacts", None, b"").0,
         404
@@ -420,5 +421,68 @@ fn an_upload_that_artifact_keep_makes_room_for_is_not_refused() {
         .collect();
     names.sort();
     assert_eq!(names, ["cloud-target-b.tar.zst", "cloud-target-c.tar.zst"]);
+    let _ = fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_pack_that_fits_the_budget_still_needs_room_beside_the_previous_pack() {
+    let dir = temp("keep-filesystem");
+    let previous = "cloud-target-a.tar.zst";
+    let incoming = "cloud-target-b.tar.zst";
+    let files = ArtifactFiles::new(dir.join("artifacts"), 10)
+        .with_keep(BTreeMap::from([("cloud-target".to_owned(), 1)]));
+    files
+        .write(previous, &mut &b"oldpack"[..], Some(7))
+        .unwrap();
+    let tight = files.clone().with_space_probe(|path| {
+        assert!(path.ends_with("artifacts"));
+        Ok(5)
+    });
+
+    let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
+    let address = server.server_addr().to_ip().unwrap();
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let mut request = server.recv().unwrap();
+            let response = ignite_hub::routes::artifacts::stream(
+                &mut request,
+                incoming,
+                true,
+                |_| true,
+                &tight,
+            );
+            request.respond(response).unwrap();
+        });
+        let (status, body) = send(
+            address,
+            "PUT",
+            &format!("/artifacts/{incoming}"),
+            None,
+            b"newpak",
+        );
+        let reply: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(status, 507);
+        assert_eq!(
+            reply["error"],
+            "artifact filesystem is full: the temporary upload needs at least 6 B and the filesystem has 5 B available"
+        );
+    });
+
+    // A stream without Content-Length can also reach the limit while replacing a pack.
+    let streamed = tight.write(previous, &mut &b"newpak"[..], None);
+    assert!(matches!(streamed, Err(Refused::Full(message)) if message.contains("filesystem")));
+    let (mut pack, size) = tight.open(previous).unwrap();
+    let mut contents = Vec::new();
+    pack.read_to_end(&mut contents).unwrap();
+    assert_eq!(size, 7);
+    assert_eq!(contents, b"oldpack");
+    drop(pack);
+    assert_eq!(fs::read_dir(dir.join("artifacts")).unwrap().count(), 1);
+
+    // Once there is room, a retry can publish the new pack and retire the old one.
+    files.write(incoming, &mut &b"newpak"[..], Some(6)).unwrap();
+    let artifacts = files.list().unwrap();
+    assert_eq!(artifacts.len(), 1);
+    assert_eq!(artifacts[0].name, incoming);
     let _ = fs::remove_dir_all(dir);
 }
