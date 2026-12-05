@@ -194,7 +194,7 @@ impl Game {
             {
                 Some(Choice(0))
             }
-            DecisionKind::YesNo if Self::searches_unasked(d) =>(0..d.len() as u16)
+            DecisionKind::YesNo if Self::searches_unasked(d) => (0..d.len() as u16)
                 .map(Choice)
                 .find(|&c| d.candidates.option(c) == Some(Opt::Yes)),
             DecisionKind::YesNo => self.may_at_targets_answer(d),

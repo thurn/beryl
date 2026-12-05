@@ -3,8 +3,8 @@
 
 use beryl_cards::CARDS;
 use beryl_cards::names::{
-    DANDAN, DOUBLING_SEASON, FOREST, HALIMAR_DEPTHS, HARDENED_SCALES, ISLAND, MAGICAL_HACK, MOUNTAIN, PLAINS, SCUTE_SWARM, STASIS,
-    SVYELUNITE_TEMPLE, SWAMP, THE_WANDERING_EMPEROR,
+    DANDAN, DOUBLING_SEASON, FOREST, HALIMAR_DEPTHS, HARDENED_SCALES, ISLAND, MAGICAL_HACK,
+    MOUNTAIN, PLAINS, SCUTE_SWARM, STASIS, SVYELUNITE_TEMPLE, SWAMP, THE_WANDERING_EMPEROR,
 };
 use beryl_engine::card::Purpose;
 use beryl_engine::{CardIx, Seat, TurnStep};
@@ -273,7 +273,12 @@ const TWO_REPLACEMENTS: Scenario = Scenario::new("Choose replacement effects")
     .at(3, P0, TurnStep::Upkeep)
     .battlefield(
         P0,
-        &[HARDENED_SCALES, DOUBLING_SEASON, THE_WANDERING_EMPEROR, SCUTE_SWARM],
+        &[
+            HARDENED_SCALES,
+            DOUBLING_SEASON,
+            THE_WANDERING_EMPEROR,
+            SCUTE_SWARM,
+        ],
     )
     .library(P0, &[ISLAND; 8])
     .library(P1, &[PLAINS; 8]);
@@ -290,7 +295,8 @@ fn grow_swarm(play: &mut Play) -> ObjectId {
     let swarm = play.named(SCUTE_SWARM, ZoneName::Battlefield, Side::You)[0];
     play.choose(|c| matches!(c, Candidate::Activate { slot, ability: 1, .. } if *slot == emperor));
     while !play.decision().prompt.is(Purpose::Replace) && counters(play, swarm) == 0 {
-        let has = |wanted: &Candidate| (play.decision().candidates.iter()).any(|c| c.option == *wanted);
+        let has =
+            |wanted: &Candidate| (play.decision().candidates.iter()).any(|c| c.option == *wanted);
         // "Up to one target creature" first asks how many targets.
         let one = Candidate::Number { n: 1 };
         let target = Candidate::Object { slot: swarm };
