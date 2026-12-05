@@ -11,6 +11,7 @@ pub mod judged;
 pub mod line;
 pub mod locate;
 pub mod motion;
+pub mod navigable;
 pub mod press;
 pub mod text_overlap;
 pub mod tree;

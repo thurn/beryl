@@ -19,6 +19,7 @@ use game_table::table::Camera;
 use kit_base::data::Audit;
 use kit_frame::frame::Frame;
 use kit_probe::agent::checks::{KeptArrow, arrows_held, keep_arrows, lines_hold};
+use kit_probe::agent::navigable;
 use kit_probe::agent::tree::locator_of;
 use kit_probe::agent::{self, Checked, Context, Fault, Rule, Subject};
 use kit_scene::hit::bounds;
@@ -251,10 +252,15 @@ impl Page {
             let mut context = page.context();
             context.at = t;
             let size = page.size;
-            let frame = page.frame();
+            page.frame();
+            let frame = page.client.last_frame();
             if checked.contains(&t) {
                 observe(frame);
                 faults.extend(game_probe::agent::check(frame, &context));
+                tally.add(
+                    Rule::Navigable,
+                    page.check_navigation(&context, &mut faults),
+                );
                 game_probe::agent::face_check::check_frame(&face_checks, frame, t, &mut faults);
                 tally.frame(frame, &context);
                 game_probe::agent::count_frame(&mut tally, frame);
@@ -331,6 +337,16 @@ impl Page {
         })
     }
 
+    /// Checks the last drawn frame using the layer's modal scope and returns the number of
+    /// interactive focus targets it judged.
+    pub(super) fn check_navigation(&self, context: &Context, faults: &mut Vec<Fault>) -> usize {
+        let frame = self.client.last_frame();
+        let targets = self.client.focus_targets();
+        let initial = self.client.initial_focus_target(&targets);
+        faults.extend(navigable::navigable(frame, &targets, initial, context));
+        navigable::judged(frame, &targets)
+    }
+
     /// Runs every interface check on the present frame, and "lines hold" on it and the frame
     /// whose arrows `kept` holds, then keeps this frame's arrows there for the next. Returns
     /// whether the two frames shared an arrow for "lines hold" to compare.
@@ -345,8 +361,10 @@ impl Page {
         allowed: impl Fn(&Fault) -> bool,
     ) -> bool {
         let context = self.context();
-        let frame = self.frame();
+        self.frame();
+        let frame = self.client.last_frame();
         let mut faults = game_probe::agent::check(frame, &context);
+        self.check_navigation(&context, &mut faults);
         let held = arrows_held(kept, frame) > 0;
         if held {
             faults.extend(lines_hold(kept, frame, &context));

@@ -588,7 +588,7 @@ uses it to say whether a stall in a drag came from the system or the app.
 
 ## Interface checks
 
-`just b3d map checks` lists the rules the runner applies to frames.
+`just client map checks` lists the rules the runner applies to frames.
 [Checks](beryl-3d-architecture.md#checks) describes their coverage. Use a
 recording or story that exercises a defect so the generic checks can catch it
 again. Reachability is checked in projected space because a card can be visible
@@ -596,6 +596,16 @@ yet give the player no uncovered area in which to press it. Motion checks relate
 a changing pose to the step that owns it and to the pose where it should come to
 rest. Across a replay with a fixed viewport, both life orbs keep their anchors.
 On a phone, the viewer's lands stay clear of the life orb at rest.
+
+The `navigable` rule holds the same for the keyboard. Starting where focus
+starts with nothing focused, a search over movement, group keys, and list
+navigation must reach every interactive focus target
+(`kit_scene::targets::focus_targets`), and a press at each target's press point,
+where Confirm presses it, must reach that target. The list of targets depends on
+the open sheet or menu, which the frame does not record, so the replay driver
+runs this rule with the scope the flat layer gives. A standalone toolkit story
+runs it over the whole screen. The check uses the same exclusions as the target
+list, such as cards covered 90 percent or more.
 
 ### What the checks run over
 

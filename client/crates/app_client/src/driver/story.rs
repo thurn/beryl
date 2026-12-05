@@ -128,12 +128,17 @@ mod playback {
             self.seek(&moment).ok()?;
             let context = self.context();
             let at_rest = self.client.wake() == kit_frame::frame::Wake::Never;
-            let frame = self.frame();
+            self.frame();
+            let frame = self.client.last_frame();
             observe(frame);
             let mut judged = Judged::default();
             judged.frame(frame, &context);
             game_probe::agent::count_frame(&mut judged, frame);
             let mut faults = game_probe::agent::check(frame, &context);
+            judged.add(
+                kit_probe::agent::Rule::Navigable,
+                self.check_navigation(&context, &mut faults),
+            );
             if at_rest {
                 for (index, element) in frame.resolved.iter().enumerate() {
                     // Aim arrows to the pointer carry `MOVING` so `lines-hold` skips them even

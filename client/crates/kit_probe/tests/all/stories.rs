@@ -201,7 +201,7 @@ fn player(text: &str) -> Player {
     player
 }
 
-fn window_for(story: &Story) -> Window {
+pub(crate) fn window_for(story: &Story) -> Window {
     Window {
         size_class: None,
         size: story.header.window,

@@ -2,7 +2,10 @@
 
 use kit_frame::frame::Frame;
 
-use crate::agent::{Checked, Context, checks};
+use kit_scene::focus_search::initial;
+use kit_scene::targets::{Group, Scope, focus_targets, no_table};
+
+use crate::agent::{Checked, Context, Rule, checks, navigable};
 
 use super::Player;
 
@@ -31,8 +34,15 @@ impl Player {
             checked.frames += 1;
             checked.judged.frame(frame, &context);
             checked.judged.lines(&kept, frame);
+            // A story has no table and no modal scope, so every flat control is a target.
+            let targets = focus_targets(frame, Scope::Screen, &no_table);
+            let first = initial(&targets, Group::Edge, |_| true, None);
+            checked
+                .judged
+                .add(Rule::Navigable, navigable::judged(frame, &targets));
             for fault in checks::check(frame, &context)
                 .into_iter()
+                .chain(navigable::navigable(frame, &targets, first, &context))
                 .chain(checks::lines_hold(&kept, frame, &context))
             {
                 if !checked.faults.iter().any(|previous| {

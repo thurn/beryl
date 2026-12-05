@@ -151,6 +151,10 @@ impl Client {
         })
     }
 
+    pub(crate) fn initial_focus_target(&self, targets: &[Target]) -> Option<usize> {
+        initial_target(targets, &self.layer, &self.features.prompts)
+    }
+
     /// Whether the focus highlight shows.
     #[must_use]
     pub fn focus_shown(&self) -> bool {
@@ -395,12 +399,7 @@ impl Client {
         });
         let mut chosen = pick(targets, from.as_ref());
         if chosen.is_none() && start && focus.is_none() {
-            let primary = primary_button(&self.layer, &self.features.prompts);
-            let primary = targets
-                .iter()
-                .find(|target| primary(target))
-                .map(|target| target.id);
-            chosen = focus_search::initial(targets, HAND, |_| true, primary);
+            chosen = initial_target(targets, &self.layer, &self.features.prompts);
         }
         let Some(index) = chosen else {
             return false;
@@ -456,6 +455,17 @@ fn focus_scene<'a>(
 
 /// The table group of the viewer's hand, where a move key starts the focus.
 const HAND: Group = Group::Table(1);
+
+/// The target a move key reaches with nothing focused.
+fn initial_target(
+    targets: &[Target],
+    layer: &kit_ui::layout::Layer,
+    prompts: &game_hud::prompts::router::Router,
+) -> Option<usize> {
+    let is_primary = primary_button(layer, prompts);
+    let primary = targets.iter().find(|target| is_primary(target));
+    focus_search::initial(targets, HAND, |_| true, primary.map(|target| target.id))
+}
 
 /// Whether a target is the open prompt's main action button: the one whose press is that of
 /// the prompt's primary button.

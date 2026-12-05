@@ -279,7 +279,9 @@ impl Page {
     /// The faults every interface check finds in the present frame.
     pub fn faults(&mut self) -> Vec<Fault> {
         let context = self.context();
-        game_probe::agent::check(self.frame(), &context)
+        let mut faults = game_probe::agent::check(self.frame(), &context);
+        self.check_navigation(&context, &mut faults);
+        faults
     }
 
     /// Runs every interface check on the present frame.

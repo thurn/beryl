@@ -42,14 +42,16 @@ pub enum Rule {
     StepTime,
     StepShown,
     Crowded,
+    Navigable,
 }
 
 impl Rule {
     /// Every rule, in the doc's order.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::OnScreen,
         Self::Overlap,
         Self::Reachable,
+        Self::Navigable,
         Self::Duplicate,
         Self::TextFits,
         Self::TextOverlap,
@@ -102,6 +104,7 @@ impl Rule {
             Self::StepTime => "step-time",
             Self::StepShown => "step-shown",
             Self::Crowded => "crowded",
+            Self::Navigable => "navigable",
         }
     }
 }

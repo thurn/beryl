@@ -9,7 +9,7 @@ use kit_base::geometry::Rect;
 use kit_frame::frame::{ElementId, Frame, Place, Resolved, Role, StateBits};
 use kit_ui::layout::Layer;
 
-use crate::hit::{Scratch, bounds, covered, is_within, uncovered_in, visible_bounds};
+use crate::hit::{Scratch, bounds, covered, is_within, uncovered_point, visible_bounds};
 
 /// One thing focus can land on.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -192,7 +192,7 @@ pub fn focus_targets_into(
         {
             continue;
         }
-        let Some(free) = uncovered_in(frame, index, &mut listing.scratch) else {
+        let Some(press) = uncovered_point(frame, index, &mut listing.scratch) else {
             continue;
         };
         let target = Target {
@@ -200,7 +200,7 @@ pub fn focus_targets_into(
             place: element.place,
             index,
             rect: visible_bounds(element).unwrap_or_else(|| bounds(element)),
-            press: centre(free),
+            press,
             group,
         };
         push(targets, listing, target, None);
@@ -223,7 +223,7 @@ fn table_object(frame: &Frame, index: u32, scratch: &mut Scratch) -> Option<(Rec
     {
         return None;
     }
-    let press = uncovered_in(frame, index, scratch).map_or(centre(rect), centre);
+    let press = uncovered_point(frame, index, scratch).unwrap_or_else(|| centre(rect));
     Some((rect, press))
 }
 
