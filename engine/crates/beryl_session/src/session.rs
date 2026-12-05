@@ -189,7 +189,6 @@ impl GameSession {
             let (commands, received) = channel();
             let faults = fault::Armed::take();
             thread = Some(spawn_named(THREAD, move || {
-                faults.arm_here();
                 let play = Play {
                     game,
                     shared,
@@ -198,7 +197,10 @@ impl GameSession {
                 };
                 // A panic must not end the thread unseen: the session forgets the dead
                 // game and tells its caller, who can resume the game from its saved file.
-                let played = panic::catch_unwind(AssertUnwindSafe(|| run(play, first, &received)));
+                let played = panic::catch_unwind(AssertUnwindSafe(|| {
+                    faults.arm_here();
+                    run(play, first, &received)
+                }));
                 let end = played.unwrap_or_else(|payload| {
                     journal::error(
                         "session",
@@ -372,12 +374,16 @@ impl Drop for GameSession {
         self.detached.store(true, Ordering::Relaxed);
         // Starting another game can follow the concede command before it reaches this thread.
         // Let the thread save that game's result even after its UI has moved on.
-        if !self.conceded.load(Ordering::Relaxed) {
+        let conceded = self.conceded.load(Ordering::Relaxed);
+        if !conceded {
             self.stop.store(true, Ordering::Relaxed);
         }
-        // A caller that drops the session and then reads the replay folder finds the file as
-        // of the newest decision the game showed.
         if let Some(writer) = &self.writer {
+            // The game can still be preparing a view, even its first view on resume. Refuse
+            // new saves before flushing the decisions it already submitted.
+            if !conceded {
+                writer.seal();
+            }
             writer.flush();
         }
     }
@@ -548,10 +554,7 @@ fn publish_view(
         // The writer thread writes the file while the view goes out, so the file on disk can
         // be a decision behind until the next flush (see `crate::writer`).
         let submitted = match game.replay().to_bytes() {
-            Ok(bytes) => {
-                writer.submit(path, bytes);
-                true
-            }
+            Ok(bytes) => writer.submit(path, bytes),
             Err(e) => {
                 journal::write_failed("replay", &e);
                 false

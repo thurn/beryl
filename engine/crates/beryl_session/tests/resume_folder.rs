@@ -2,7 +2,8 @@
 //! they are moved aside, never deleted, and the next older unfinished game is resumed.
 
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::channel;
+use std::sync::mpsc::{RecvTimeoutError, channel};
+use std::time::Duration;
 
 use beryl_cards::CARDS;
 use beryl_session::replay::FORMAT_VERSION;
@@ -127,6 +128,38 @@ fn a_finished_newest_game_stops_the_search() {
         "nothing is moved"
     );
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn dropping_sessions_before_the_resumed_view_leaves_the_save_untouched() {
+    const HANG: Duration = Duration::from_secs(120);
+    let (_, mut unfinished, _) = saved_games("resume-before-drop");
+    // Keep the save valid but distinguish it from the game thread's reserialization.
+    unfinished.push('\n');
+    let dir = tempfile::tempdir().unwrap();
+    let replay = dir.path().join("1000-1.json");
+    std::fs::write(&replay, &unfinished).unwrap();
+
+    let (release, released) = channel();
+    fault::before_next_game_plays(move || released.recv_timeout(HANG).unwrap());
+    let (sent, views) = channel();
+    let sessions = Sessions::new(&CARDS, Some(dir.path().to_owned()), move |u| {
+        sent.send(u).unwrap();
+    });
+    assert!(sessions.resume_latest().session.is_some());
+    drop(sessions);
+    release.send(()).unwrap();
+
+    // The game drops its writer before the callback. A disconnected channel means the
+    // writer has stopped and the detached game sent no view.
+    assert_eq!(
+        views.recv_timeout(HANG),
+        Err(RecvTimeoutError::Disconnected)
+    );
+    assert!(
+        std::fs::read_to_string(replay).unwrap() == unfinished,
+        "the detached game rewrote the replay after Sessions was dropped"
+    );
 }
 
 #[test]

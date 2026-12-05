@@ -10,8 +10,9 @@
 //! Between flushes the file on disk can be one decision behind what the player sees. A process
 //! killed in that window resumes the game one decision earlier, and the player answers that
 //! decision again. [`ReplayWriter::flush`] closes the window: the game calls it at its end and
-//! when its thread or its session ends. A suspended phone needs nothing more, because the
-//! writer writes each submitted file at once without waiting for the next one.
+//! when its thread ends. Dropping a session closes the writer to new submissions before
+//! flushing, unless a pending concession still needs to save its result. A suspended phone
+//! needs nothing more, because the writer writes each submitted file at once.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -60,7 +61,7 @@ struct Pending {
     tried: u64,
     /// Whether the newest tried write succeeded.
     written: bool,
-    /// Set when the last handle drops: the thread writes what is pending and ends.
+    /// Rejects new submissions and lets the writer exit after it has tried its pending write.
     closed: bool,
     /// Set when the thread has ended, so that a flush never waits on a thread that is gone.
     ended: bool,
@@ -69,6 +70,11 @@ struct Pending {
 impl Queue {
     fn lock(&self) -> MutexGuard<'_, Pending> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn close(&self) {
+        self.lock().closed = true;
+        self.changed.notify_all();
     }
 }
 
@@ -99,13 +105,17 @@ impl ReplayWriter {
         }
     }
 
-    /// Hands the writer `bytes` to write at `path`, in place of any file still pending.
-    pub(crate) fn submit(&self, path: &Path, bytes: Vec<u8>) {
+    /// Queues a write in place of any file still pending. Returns false if the writer closed.
+    pub(crate) fn submit(&self, path: &Path, bytes: Vec<u8>) -> bool {
         let queue = &self.owner.queue;
         let mut pending = queue.lock();
+        if pending.closed {
+            return false;
+        }
         pending.item = Some((path.to_owned(), bytes));
         pending.submitted += 1;
         queue.changed.notify_all();
+        true
     }
 
     /// Waits until the newest file submitted so far has been written or has failed once, and
@@ -122,12 +132,16 @@ impl ReplayWriter {
         }
         pending.tried >= target && pending.written
     }
+
+    /// Refuses new submissions. The writer still processes any queued write.
+    pub(crate) fn seal(&self) {
+        self.owner.queue.close();
+    }
 }
 
 impl Drop for Owner {
     fn drop(&mut self) {
-        self.queue.lock().closed = true;
-        self.queue.changed.notify_all();
+        self.queue.close();
         let thread = self
             .thread
             .get_mut()
@@ -155,7 +169,7 @@ impl Drop for Ended<'_> {
     }
 }
 
-/// The writer thread: writes each newest submitted file until the last handle drops.
+/// The writer thread: writes each newest submitted file until the queue closes.
 fn write_each(queue: &Queue, mut sink: Sink) {
     let _ended = Ended(queue);
     loop {

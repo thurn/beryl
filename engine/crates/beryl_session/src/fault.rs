@@ -8,6 +8,8 @@
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 
+type BeforePlay = Box<dyn FnOnce() + Send>;
+
 thread_local! {
     /// Whether the next game this thread starts, or the game playing on this thread, panics
     /// before its stand-in's next decision.
@@ -15,6 +17,8 @@ thread_local! {
 
     /// The saved game whose next replay for a resume on this thread panics.
     static PANIC_ON_REPLAY: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+
+    static BEFORE_PLAY: Cell<Option<BeforePlay>> = const { Cell::new(None) };
 }
 
 /// Makes the next replay of the saved game at `path` that this thread runs to resume it
@@ -42,10 +46,15 @@ pub fn panic_in_next_decision() {
     PANIC_IN_NEXT_DECISION.set(true);
 }
 
+/// Runs `action` on the next game thread this thread starts, before it publishes any view.
+pub fn before_next_game_plays(action: impl FnOnce() + Send + 'static) {
+    BEFORE_PLAY.set(Some(Box::new(action)));
+}
+
 /// The faults armed on this thread, taken off it to carry to a game thread.
-#[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Armed {
     panic_in_next_decision: bool,
+    before_play: Option<BeforePlay>,
 }
 
 impl Armed {
@@ -53,12 +62,16 @@ impl Armed {
     pub(crate) fn take() -> Armed {
         Armed {
             panic_in_next_decision: PANIC_IN_NEXT_DECISION.take(),
+            before_play: BEFORE_PLAY.take(),
         }
     }
 
     /// Arms the faults on the calling thread: the game thread, as it begins.
     pub(crate) fn arm_here(self) {
         PANIC_IN_NEXT_DECISION.set(self.panic_in_next_decision);
+        if let Some(before_play) = self.before_play {
+            before_play();
+        }
     }
 }
 
