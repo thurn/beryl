@@ -470,6 +470,10 @@ fn median(values: &[f64]) -> f64 {
 /// - Music (34 files): median loudness -18.33 LUFS (max deviation 4.33 LU at `game-17`, limit 5.5 LU).
 #[test]
 fn every_sound_and_track_is_within_loudness_range() {
+    const EFFECT_PEAK_RANGE_DB: f64 = 10.5;
+    const EFFECT_LOUDNESS_RANGE_LU: f64 = 15.0;
+    const MUSIC_LOUDNESS_RANGE_LU: f64 = 5.5;
+
     let manifest = Manifest::read().unwrap();
     let effects = files::decode_effects(&manifest).unwrap();
 
@@ -535,10 +539,6 @@ fn every_sound_and_track_is_within_loudness_range() {
     for (name, lufs) in &music_rows {
         println!("{name:<28} {lufs:>12.2}");
     }
-
-    const EFFECT_PEAK_RANGE_DB: f64 = 10.5;
-    const EFFECT_LOUDNESS_RANGE_LU: f64 = 15.0;
-    const MUSIC_LOUDNESS_RANGE_LU: f64 = 5.5;
 
     let mut failures = Vec::new();
     for (name, peak, lufs) in &effect_rows {
