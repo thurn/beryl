@@ -105,7 +105,11 @@ pub(crate) fn surface_live_feed(
     };
     journal::open_player_dirs(&dirs);
     journal::report_write_failures(inbox.clone());
-    let telemetry = telemetry::Hooks::for_surface(dirs.data.clone(), stand_in.is_some());
+    let telemetry = telemetry::Hooks::for_surface(
+        dirs.data.clone(),
+        installed.as_ref().and_then(|app| app.settings.as_ref()),
+        stand_in.is_some(),
+    );
     let replays = telemetry.replays();
     let calibrate = installed.is_some() && stand_in.is_none();
     let analytics = telemetry.calibration_recorder();

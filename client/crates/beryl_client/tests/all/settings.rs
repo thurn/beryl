@@ -198,11 +198,18 @@ fn a_file_that_does_not_read_is_set_aside_and_its_backup_applies() {
     std::fs::write(dir.join(settings::UNREADABLE), "an older unreadable file").unwrap();
     std::fs::write(dir.join(settings::FILE), "{\"music\": 1").unwrap();
     let loaded = settings::load(&dir);
-    assert_eq!(loaded.settings, Some(changed));
+    assert_eq!(loaded.settings, Some(changed.clone()));
     assert!(loaded.problem.is_some());
     assert!(!dir.join(settings::FILE).exists());
+    // A restart before any change was saved still starts from the backup.
+    assert_eq!(settings::load(&dir).settings, Some(changed.clone()));
+    settings::save(&dir, changed, &loaded.unknown).unwrap();
     assert_eq!(
         std::fs::read_to_string(dir.join(settings::UNREADABLE)).unwrap(),
+        "an older unreadable file"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join(format!("{}.1", settings::UNREADABLE))).unwrap(),
         "{\"music\": 1"
     );
     let _ = std::fs::remove_dir_all(&dir);
@@ -240,22 +247,77 @@ fn the_backup_is_written_only_from_a_file_that_reads() {
 }
 
 #[test]
+fn an_interrupted_backup_write_leaves_the_previous_backup() {
+    let dir = tempfile::tempdir().unwrap();
+    let dir = dir.path();
+    let old = br#"{"music": 20}"#;
+    let new = br#"{"music": 40}"#;
+    std::fs::write(dir.join(settings::BACKUP), old).unwrap();
+    std::fs::write(dir.join(settings::FILE), new).unwrap();
+    let partial = dir.join(format!("{}.partial", settings::BACKUP));
+    std::fs::create_dir(&partial).unwrap();
+
+    assert_eq!(settings::load(dir).settings.unwrap().music, 40);
+    assert_eq!(std::fs::read(dir.join(settings::BACKUP)).unwrap(), old);
+
+    std::fs::remove_dir(&partial).unwrap();
+    assert_eq!(settings::load(dir).settings.unwrap().music, 40);
+    assert_eq!(std::fs::read(dir.join(settings::BACKUP)).unwrap(), new);
+}
+
+#[test]
+fn settings_with_invalid_utf8_are_recovered_and_kept_byte_for_byte() {
+    let dir = tempfile::tempdir().unwrap();
+    let dir = dir.path();
+    let damaged = b"{\"music\": \"\xff\"}";
+    std::fs::write(dir.join(settings::FILE), damaged).unwrap();
+    std::fs::write(dir.join(settings::BACKUP), br#"{"music": 20}"#).unwrap();
+
+    let (loaded, saver) = Saver::open(dir.to_path_buf(), |error| panic!("{error}"));
+    assert!(loaded.problem.is_some());
+    let mut read = loaded.settings.unwrap();
+    assert_eq!(read.music, 20);
+    read.apply(Setting::Music(40));
+    saver.save(read);
+    drop(saver);
+
+    assert_eq!(settings::load(dir).settings.unwrap().music, 40);
+    assert_eq!(
+        std::fs::read(dir.join(settings::UNREADABLE)).unwrap(),
+        damaged
+    );
+}
+
+#[test]
 fn a_newer_file_keeps_the_fields_this_build_does_not_know_when_rewritten() {
     let dir = folder("newer");
     std::fs::write(
         dir.join(settings::FILE),
-        r#"{"version": 3, "music": 20, "a_later_setting": {"on": true}}"#,
+        json!({
+            "version": 4_294_967_296_u64,
+            "music": 20,
+            "a_later_setting": {"on": true},
+            "stops": {"aLaterChoice": false, "autoTap": false},
+            "input": {"a_later_device": {"inspect": "F2"}},
+        })
+        .to_string(),
     )
     .unwrap();
     let loaded = settings::load(&dir);
     assert_eq!(loaded.problem, None);
     let mut read = loaded.settings.unwrap();
     assert_eq!(read.music, 20);
+    assert!(!read.stops.auto_tap);
+    read.apply(Setting::AutoTap(true));
     read.apply(Setting::Effects(5));
     settings::save(&dir, read.clone(), &loaded.unknown).unwrap();
     let text = std::fs::read_to_string(dir.join(settings::FILE)).unwrap();
     let written: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(written["version"], json!(4_294_967_296_u64));
     assert_eq!(written["a_later_setting"], json!({"on": true}));
+    assert_eq!(written["stops"]["aLaterChoice"], json!(false));
+    assert_eq!(written["stops"]["autoTap"], json!(true));
+    assert_eq!(written["input"]["a_later_device"], json!({"inspect": "F2"}));
     assert_eq!(written["effects"], json!(5));
     let again = settings::load(&dir);
     assert_eq!(again.settings, Some(read));
@@ -266,7 +328,7 @@ fn a_newer_file_keeps_the_fields_this_build_does_not_know_when_rewritten() {
 #[test]
 fn the_saver_writes_the_last_change_before_its_drop_returns() {
     let dir = folder("saver-drop");
-    let saver = Saver::start(dir.clone(), Unknown::new(), |_| {});
+    let (_, saver) = Saver::open(dir.clone(), |error| panic!("{error}"));
     let mut changed = Settings::default();
     for music in [10, 20, 30] {
         changed.apply(Setting::Music(music));
@@ -283,7 +345,7 @@ fn a_settings_write_that_fails_calls_the_failure_hook_and_does_not_panic() {
     let file = dir.join("file");
     std::fs::write(&file, b"not a folder").unwrap();
     let (sender, failures) = std::sync::mpsc::channel();
-    let saver = Saver::start(file.join("inside"), Unknown::new(), move |error| {
+    let (_, saver) = Saver::open(file.join("inside"), move |error| {
         let _ = sender.send(error.to_owned());
     });
     saver.save(Settings::default());
@@ -295,12 +357,62 @@ fn a_settings_write_that_fails_calls_the_failure_hook_and_does_not_panic() {
 }
 
 #[test]
+fn only_one_live_client_can_write_a_data_folder_until_it_closes() {
+    let dir = tempfile::tempdir().unwrap();
+    let dir = dir.path();
+    let (loaded, first) = Saver::open(dir.to_path_buf(), |error| panic!("{error}"));
+    assert_eq!(loaded, Loaded::default());
+
+    let (sender, failures) = std::sync::mpsc::channel();
+    let (_, second) = Saver::open(dir.to_path_buf(), move |error| {
+        sender.send(error.to_owned()).unwrap();
+    });
+    second.save(Settings::default());
+    drop(second);
+    assert!(failures.try_recv().unwrap().contains("another client"));
+    assert!(!dir.join(settings::FILE).exists());
+
+    first.save(Settings {
+        music: 20,
+        ..Settings::default()
+    });
+    drop(first);
+    let (loaded, next) = Saver::open(dir.to_path_buf(), |error| panic!("{error}"));
+    assert_eq!(loaded.settings.unwrap().music, 20);
+    next.save(Settings {
+        music: 40,
+        ..Settings::default()
+    });
+    drop(next);
+    assert_eq!(settings::load(dir).settings.unwrap().music, 40);
+}
+
+#[test]
+fn a_primary_file_that_cannot_be_read_does_not_stop_the_backup_from_loading() {
+    let dir = tempfile::tempdir().unwrap();
+    let dir = dir.path();
+    std::fs::create_dir(dir.join(settings::FILE)).unwrap();
+    std::fs::write(dir.join(settings::BACKUP), br#"{"music": 20}"#).unwrap();
+    let (sender, failures) = std::sync::mpsc::channel();
+    let (loaded, saver) = Saver::open(dir.to_path_buf(), move |error| {
+        sender.send(error.to_owned()).unwrap();
+    });
+    assert!(loaded.problem.is_some());
+    assert_eq!(loaded.settings.unwrap().music, 20);
+    saver.save(Settings::default());
+    drop(saver);
+    assert!(failures.try_recv().is_ok());
+    assert!(dir.join(settings::FILE).is_dir());
+}
+
+#[test]
 fn settings_cut_at_every_length_and_leftover_partials_never_panic_or_delete() {
     let scratch = tempfile::tempdir().unwrap();
     let seed_dir = scratch.path().join("seed");
     let mut changed = Settings::default();
     changed.apply(Setting::Music(12));
     changed.apply(Setting::Graphics(Graphics::Enhanced));
+    changed.calibrated_brand = Some("Māori".to_owned());
     settings::save(&seed_dir, changed.clone(), &Unknown::new()).unwrap();
     let bytes = std::fs::read(seed_dir.join(settings::FILE)).unwrap();
 
@@ -314,11 +426,9 @@ fn settings_cut_at_every_length_and_leftover_partials_never_panic_or_delete() {
         if len < bytes.len() {
             assert_eq!(loaded.settings, None, "truncated at {len} bytes");
             assert!(loaded.problem.is_some(), "truncated at {len} bytes");
-            // Either moved aside to `.unreadable` or left at `settings.json` when invalid UTF-8
-            // failed `read_to_string`; never deleted.
-            assert!(
-                dir.join(settings::UNREADABLE).is_file() || dir.join(settings::FILE).is_file(),
-                "truncated at {len} bytes was deleted"
+            assert_eq!(
+                std::fs::read(dir.join(settings::UNREADABLE)).unwrap(),
+                &bytes[..len]
             );
         } else {
             assert_eq!(loaded.settings, Some(changed.clone()));

@@ -5,7 +5,8 @@
 //! last settings it was given.
 
 use std::collections::BTreeMap;
-use std::io::Write as _;
+use std::fs::{self, File, TryLockError};
+use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Sender};
 
@@ -23,11 +24,10 @@ use serde_json::{Map, Value};
 /// The file's name in the data folder.
 pub const FILE: &str = "settings.json";
 
-/// The copy of the last file that read, which `load` falls back on when `FILE` does not.
+/// The copy of the last primary file that read.
 pub const BACKUP: &str = "settings.json.bak";
 
-/// Where `load` sets aside a file that does not read, so that the player's values in it are
-/// not overwritten by the next save.
+/// Where `load` sets aside the first file that does not read. Later copies get numbered suffixes.
 pub const UNREADABLE: &str = "settings.json.unreadable";
 
 /// The version of the settings file's shape, written in the file as `"version"`. A file with
@@ -38,10 +38,24 @@ pub const UNREADABLE: &str = "settings.json.unreadable";
 /// may share the file.
 pub const VERSION: u32 = 2;
 
-/// The fields of a settings file that this build does not know, such as those a newer build
-/// wrote. They are written back beside the settings, so that running an older build does not
-/// lose a newer build's values.
-pub type Unknown = Map<String, Value>;
+const LOCK: &str = "settings.json.lock";
+
+/// The settings a newer build may need to read back, including its version and the fields
+/// this build does not know at the top level and inside the stops and input objects.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Unknown {
+    version: Option<u64>,
+    fields: Map<String, Value>,
+    stops: Map<String, Value>,
+    input: Map<String, Value>,
+}
+
+impl Unknown {
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
 
 /// The file's contents: `Settings`, field for field. A field the file lacks takes the web
 /// interface's default, so that a file from an older build still reads. A setting with one of
@@ -51,7 +65,7 @@ pub type Unknown = Map<String, Value>;
 #[serde(default)]
 struct Saved {
     /// The file's shape (`VERSION`).
-    version: u32,
+    version: u64,
     master: u8,
     music: u8,
     effects: u8,
@@ -59,7 +73,7 @@ struct Saved {
     mute_in_background: bool,
     full_control: bool,
     /// The stops and the three automatic choices, in the wire's camel case.
-    stops: StopsSetting,
+    stops: SavedStops,
     /// The table commands whose keys the player changed, by command id (`Bindings`).
     bindings: BTreeMap<String, Option<String>>,
     /// The keys and controller buttons the player bound to actions (`Settings::input`).
@@ -97,7 +111,16 @@ struct Saved {
     calibrated_cores: Option<u32>,
     /// Every field this build does not know (`Unknown`).
     #[serde(flatten)]
-    unknown: Unknown,
+    unknown: Map<String, Value>,
+}
+
+/// The wire's stops and any fields a later build added to the file beside them.
+#[derive(Default, Serialize, Deserialize)]
+struct SavedStops {
+    #[serde(flatten)]
+    settings: StopsSetting,
+    #[serde(flatten)]
+    unknown: Map<String, Value>,
 }
 
 /// `Overrides`, by device: each action id's binding, or `null` for an action that lost its key
@@ -108,6 +131,8 @@ struct Saved {
 struct SavedInput {
     keyboard: BTreeMap<String, Option<String>>,
     controller: BTreeMap<String, Option<String>>,
+    #[serde(flatten)]
+    unknown: Map<String, Value>,
 }
 
 /// Writes and reads a `Named` value as its name.
@@ -170,18 +195,22 @@ impl Default for Saved {
 impl From<Settings> for Saved {
     fn from(settings: Settings) -> Self {
         Self {
-            version: VERSION,
+            version: VERSION.into(),
             master: settings.master,
             music: settings.music,
             effects: settings.effects,
             muted: settings.muted,
             mute_in_background: settings.mute_in_background,
             full_control: settings.full_control,
-            stops: settings.stops,
+            stops: SavedStops {
+                settings: settings.stops,
+                unknown: Map::new(),
+            },
             bindings: settings.bindings.overrides().clone(),
             input: SavedInput {
                 keyboard: settings.input.keyboard,
                 controller: settings.input.controller,
+                unknown: Map::new(),
             },
             locale: settings.locale,
             collect_crash_reports: settings.collect_crash_reports,
@@ -200,7 +229,7 @@ impl From<Settings> for Saved {
             calibrated_effort: settings.calibrated_effort,
             calibrated_brand: settings.calibrated_brand,
             calibrated_cores: settings.calibrated_cores,
-            unknown: Unknown::new(),
+            unknown: Map::new(),
         }
     }
 }
@@ -214,7 +243,7 @@ impl From<Saved> for Settings {
             muted: saved.muted,
             mute_in_background: saved.mute_in_background,
             full_control: saved.full_control,
-            stops: saved.stops,
+            stops: saved.stops.settings,
             bindings: Bindings::from_overrides(saved.bindings),
             input: Overrides {
                 keyboard: saved.input.keyboard,
@@ -277,100 +306,183 @@ pub struct Loaded {
     pub problem: Option<String>,
 }
 
-/// Reads the settings in `text` and the fields among them that this build does not know.
-fn parse(text: &str) -> Result<(Settings, Unknown), String> {
-    let value: Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
+/// Reads the settings and the fields this build does not know from the same bytes.
+fn parse(bytes: &[u8]) -> Result<(Settings, Unknown), String> {
+    let value: Value = serde_json::from_slice(bytes).map_err(|error| error.to_string())?;
     let mut saved = Saved::deserialize(migrate(value)?).map_err(|error| error.to_string())?;
-    let unknown = std::mem::take(&mut saved.unknown);
+    let unknown = Unknown {
+        version: (saved.version > u64::from(VERSION)).then_some(saved.version),
+        fields: std::mem::take(&mut saved.unknown),
+        stops: std::mem::take(&mut saved.stops.unknown),
+        input: std::mem::take(&mut saved.input.unknown),
+    };
     Ok((saved.into(), unknown))
 }
 
-/// The settings `settings.json` in `dir` holds, with the fields it holds that this build does
-/// not know. After the file reads, it is copied to `settings.json.bak`. A file that does not
-/// read is renamed `settings.json.unreadable`, replacing an older one, and the backup is read
-/// in its place; with no backup that reads, the defaults apply. Either way `problem` says why.
+/// Reads the settings, falling back on the backup when the primary file is missing or
+/// unreadable. If the folder can be locked, it also refreshes the backup from a readable
+/// primary file or sets aside an unreadable one.
 #[must_use]
 pub fn load(dir: &Path) -> Loaded {
+    let lock = lock(dir).ok();
+    load_in(dir, lock.is_some()).0
+}
+
+/// Returns a write error if the primary could neither be read nor safely set aside.
+fn load_in(dir: &Path, writable: bool) -> (Loaded, Result<(), String>) {
     let path = dir.join(FILE);
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Loaded::default(),
-        Err(error) => {
-            return Loaded {
-                problem: Some(format!("{}: {error}", path.display())),
-                ..Loaded::default()
-            };
-        }
-    };
-    match parse(&text) {
-        Ok((settings, unknown)) => {
-            if let Err(error) = std::fs::copy(&path, dir.join(BACKUP)) {
-                eprintln!("beryl: the settings could not be backed up: {error}");
-            }
-            Loaded {
-                settings: Some(settings),
-                unknown,
-                problem: None,
-            }
+    let bytes = match fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            return (fallback(dir, None), Ok(()));
         }
         Err(error) => {
             let problem = format!("{}: {error}", path.display());
-            let problem = match std::fs::rename(&path, dir.join(UNREADABLE)) {
-                Ok(()) => problem,
-                Err(error) => format!("{problem}; it could not be set aside: {error}"),
-            };
-            let backup = std::fs::read_to_string(dir.join(BACKUP))
-                .map_err(|error| error.to_string())
-                .and_then(|text| parse(&text));
-            match backup {
-                Ok((settings, unknown)) => Loaded {
+            return (fallback(dir, Some(problem.clone())), Err(problem));
+        }
+    };
+    match parse(&bytes) {
+        Ok((settings, unknown)) => {
+            if writable && let Err(error) = write_synced(dir, BACKUP, &bytes) {
+                eprintln!("beryl: the settings could not be backed up: {error}");
+            }
+            (
+                Loaded {
                     settings: Some(settings),
                     unknown,
-                    problem: Some(problem),
+                    problem: None,
                 },
-                Err(error) => Loaded {
-                    problem: Some(format!(
-                        "{problem}; the backup could not be read either: {error}"
-                    )),
-                    ..Loaded::default()
-                },
+                Ok(()),
+            )
+        }
+        Err(error) => {
+            let mut problem = format!("{}: {error}", path.display());
+            let recovery = if writable {
+                set_aside(dir, &path)
+                    .map_err(|error| format!("{problem}; it could not be set aside: {error}"))
+            } else {
+                Ok(())
+            };
+            if let Err(error) = &recovery {
+                problem.clone_from(error);
+            }
+            (fallback(dir, Some(problem)), recovery)
+        }
+    }
+}
+
+fn fallback(dir: &Path, problem: Option<String>) -> Loaded {
+    let path = dir.join(BACKUP);
+    let backup = match fs::read(&path) {
+        Ok(bytes) => parse(&bytes),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            return Loaded {
+                problem,
+                ..Loaded::default()
+            };
+        }
+        Err(error) => Err(error.to_string()),
+    };
+    match backup {
+        Ok((settings, unknown)) => Loaded {
+            settings: Some(settings),
+            unknown,
+            problem,
+        },
+        Err(error) => {
+            let backup = format!("{}: {error}", path.display());
+            let problem = Some(match problem {
+                Some(primary) => format!("{primary}; {backup}"),
+                None => backup,
+            });
+            Loaded {
+                problem,
+                ..Loaded::default()
             }
         }
     }
 }
 
-/// Writes `settings`, and the fields of the file that this build does not know (`unknown`), to
-/// `settings.json` in `dir`, making the folder if it is missing. The file is written whole
-/// beside its final name, synced to the disk, and then renamed over it, so that neither a crash
-/// nor a power loss leaves half of one or an empty one.
+/// The folder is locked before choosing a name, so two clients cannot choose the same one.
+fn set_aside(dir: &Path, path: &Path) -> io::Result<()> {
+    let mut unreadable = dir.join(UNREADABLE);
+    let mut suffix = 0_u64;
+    loop {
+        match fs::symlink_metadata(&unreadable) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return fs::rename(path, unreadable);
+            }
+            Err(error) => return Err(error),
+            Ok(_) => {
+                suffix += 1;
+                unreadable = dir.join(format!("{UNREADABLE}.{suffix}"));
+            }
+        }
+    }
+}
+
+/// Holds the same operating-system lock for every desktop and phone writer. The lock file
+/// keeps its name across saves and is left in place when the handle closes.
+fn lock(dir: &Path) -> Result<File, String> {
+    let path = dir.join(LOCK);
+    let file = File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&path)
+        .map_err(|error| format!("{}: {error}", path.display()))?;
+    match file.try_lock() {
+        Ok(()) => Ok(file),
+        Err(TryLockError::WouldBlock) => Err(format!(
+            "{}: another client has the settings open",
+            path.display()
+        )),
+        Err(TryLockError::Error(error)) => Err(format!("{}: {error}", path.display())),
+    }
+}
+
+/// Writes `settings` and the fields of the file that this build does not know to the data
+/// folder, making the folder if it is missing.
 ///
 /// # Errors
 ///
-/// When the folder or the file cannot be written.
+/// When the folder cannot be locked or the file cannot be written.
 pub fn save(dir: &Path, settings: Settings, unknown: &Unknown) -> Result<(), String> {
-    let path = dir.join(FILE);
-    let mut saved = Saved::from(settings);
-    // A field this build knows is never taken from `unknown`, which holds none of them anyway.
-    saved.unknown.clone_from(unknown);
-    let text = serde_json::to_string_pretty(&saved)
-        .map_err(|error| format!("{}: {error}", path.display()))?;
-    write_synced(dir, &path, text.as_bytes())
-        .map_err(|error| format!("{}: {error}", path.display()))
+    let _lock = lock_for_save(dir)?;
+    save_locked(dir, settings, unknown)
 }
 
-/// Writes `bytes` to a temporary file in `dir`, syncs it, renames it to `path` and, on unix,
-/// syncs the folder so that the rename itself survives a power loss. Windows cannot open a
-/// folder as a file, and its rename needs no folder sync.
-fn write_synced(dir: &Path, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let partial = dir.join(format!("{FILE}.partial"));
-    std::fs::create_dir_all(dir)?;
-    let mut file = std::fs::File::create(&partial)?;
+fn lock_for_save(dir: &Path) -> Result<File, String> {
+    fs::create_dir_all(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+    lock(dir)
+}
+
+fn save_locked(dir: &Path, settings: Settings, unknown: &Unknown) -> Result<(), String> {
+    let mut saved = Saved::from(settings);
+    if let Some(version) = unknown.version {
+        saved.version = version;
+    }
+    saved.unknown.clone_from(&unknown.fields);
+    saved.stops.unknown.clone_from(&unknown.stops);
+    saved.input.unknown.clone_from(&unknown.input);
+    let result = serde_json::to_vec_pretty(&saved)
+        .map_err(io::Error::other)
+        .and_then(|bytes| write_synced(dir, FILE, &bytes));
+    result.map_err(|error| format!("{}: {error}", dir.join(FILE).display()))
+}
+
+/// Writes `bytes` beside their final name and syncs them before replacing the file. The primary
+/// and backup each have a temporary file of their own, so an interrupted write leaves the
+/// previous file in place.
+fn write_synced(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
+    let partial = dir.join(format!("{name}.partial"));
+    let mut file = File::create(&partial)?;
     file.write_all(bytes)?;
     file.sync_all()?;
     drop(file);
-    std::fs::rename(&partial, path)?;
+    fs::rename(&partial, dir.join(name))?;
     #[cfg(unix)]
-    std::fs::File::open(dir)?.sync_all()?;
+    File::open(dir)?.sync_all()?;
     Ok(())
 }
 
@@ -385,14 +497,15 @@ pub struct Saver {
 }
 
 impl Saver {
-    /// Starts the thread that writes settings into `dir`, each time with `unknown`, the fields
-    /// of the loaded file that this build does not know (`Loaded::unknown`).
+    /// Loads the player's settings and starts their writer under the same lock. The writer keeps
+    /// the lock until it has flushed its last change. If the lock or recovery fails, the settings
+    /// are still loaded where possible, and attempts to save report the error to `failed`.
     #[must_use]
-    ///
-    /// `failed` is called with the error's description each time a write fails, from the writer
-    /// thread. It is a parameter so that this crate does not depend on the session crate's
-    /// journal.
-    pub fn start(dir: PathBuf, unknown: Unknown, failed: impl Fn(&str) + Send + 'static) -> Self {
+    pub fn open(dir: PathBuf, failed: impl Fn(&str) + Send + 'static) -> (Loaded, Self) {
+        let lock = lock_for_save(&dir);
+        let (loaded, recovery) = load_in(&dir, lock.is_ok());
+        let lock = lock.and_then(|file| recovery.map(|()| file));
+        let unknown = loaded.unknown.clone();
         let (sender, receiver) = mpsc::channel::<Settings>();
         let thread = beryl_host::spawn_named("settings writer", move || {
             while let Ok(mut settings) = receiver.recv() {
@@ -400,15 +513,23 @@ impl Saver {
                 while let Ok(later) = receiver.try_recv() {
                     settings = later;
                 }
-                if let Err(error) = save(&dir, settings, &unknown) {
-                    failed(&error);
+                match &lock {
+                    Ok(_) => {
+                        if let Err(error) = save_locked(&dir, settings, &unknown) {
+                            failed(&error);
+                        }
+                    }
+                    Err(error) => failed(error),
                 }
             }
         });
-        Self {
-            sender: Some(sender),
-            thread: Some(thread),
-        }
+        (
+            loaded,
+            Self {
+                sender: Some(sender),
+                thread: Some(thread),
+            },
+        )
     }
 
     /// Asks the thread to write `settings`.

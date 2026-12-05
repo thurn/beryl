@@ -277,17 +277,13 @@ impl Hooks {
     #[expect(clippy::unused_self, reason = "no monitor of native crashes runs here")]
     fn update_native(&self) {}
 
-    /// A phone's live game's telemetry, over its data folder `data`, with the switches in the
-    /// settings saved there. A stand-in game, which an agent plays, has none.
-    pub(super) fn for_surface(data: PathBuf, stand_in: bool) -> Self {
+    /// A live surface's telemetry uses the settings it loaded at startup. A stand-in game,
+    /// which an agent plays, has none.
+    pub(super) fn for_surface(data: PathBuf, settings: Option<&Settings>, stand_in: bool) -> Self {
         if stand_in {
             return Self::off();
         }
-        let loaded = crate::settings::load(&data);
-        if let Some(error) = &loaded.problem {
-            eprintln!("beryl: the saved settings could not be read: {error}");
-        }
-        Self::start(data, loaded.settings.as_ref(), Urls::from_constants())
+        Self::start(data, settings, Urls::from_constants())
     }
 
     /// The telemetry, when the run has one.

@@ -82,7 +82,7 @@ fn crash(home: &Path, fault: &str, dsn: &str) -> Item {
         collect_crash_reports: true,
         ..Settings::default()
     };
-    beryl_client::settings::save(&data, settings, &serde_json::Map::new()).unwrap();
+    beryl_client::settings::save(&data, settings, &beryl_client::settings::Unknown::new()).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_beryl"))
         .args(["--crash-test", fault])
         .env("HOME", home)

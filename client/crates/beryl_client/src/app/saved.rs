@@ -3,10 +3,10 @@
 use std::path::PathBuf;
 
 use app_client::Failure;
+use app_client::settings::Settings;
 
 use crate::options::{Options, Window};
-use crate::settings::{self, Saver};
-use app_client::settings::Settings;
+use crate::settings::Saver;
 
 /// The player's saved settings and the writer of their changes, in a live game the viewer
 /// plays, with `--tier` in place of the saved graphics setting. It goes in the settings the
@@ -62,7 +62,9 @@ fn saved_settings(options: &Options) -> (Option<Settings>, Option<Saver>, Option
 /// that cannot be read are journaled and their backup applies. With no backup that reads, the
 /// defaults apply and the failure is `SettingsReset`.
 pub(super) fn settings_in(dir: PathBuf) -> (Option<Settings>, Saver, Option<Failure>) {
-    let loaded = settings::load(&dir);
+    let (loaded, saver) = Saver::open(dir, |error| {
+        beryl_session::journal::write_failed("settings", &error);
+    });
     let mut failure = None;
     if let Some(error) = &loaded.problem {
         let what = if loaded.settings.is_some() {
@@ -73,13 +75,7 @@ pub(super) fn settings_in(dir: PathBuf) -> (Option<Settings>, Saver, Option<Fail
         };
         beryl_session::journal::warn("settings", what, serde_json::json!({ "error": error }));
     }
-    (
-        loaded.settings,
-        Saver::start(dir, loaded.unknown, |error| {
-            beryl_session::journal::write_failed("settings", &error);
-        }),
-        failure,
-    )
+    (loaded.settings, saver, failure)
 }
 
 /// The web app's folders for the profile `BERYL_PROFILE` names, so that the two apps share
