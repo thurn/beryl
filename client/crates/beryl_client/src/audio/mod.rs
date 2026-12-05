@@ -9,6 +9,7 @@
 //! whole would take about half a gigabyte. Stopping the audio thread waits for the decoding
 //! workers it started, so no thread of this module outlives `Audio`.
 
+pub mod device;
 pub mod files;
 pub mod handoff;
 pub mod voices;
@@ -22,10 +23,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use app_screens::screens::Music;
 use beryl_host::{Handle, spawn_named};
 use kit_frame::frame::Sound;
-use rodio::mixer::Mixer;
 use rodio::source::UniformSourceIterator;
-use rodio::{ChannelCount, Player, SampleRate, Source};
+use rodio::{Player, Source};
 
+use device::{DefaultSink, Mixer, Sink};
 use files::{Clip, Manifest};
 use voices::{Ask, Done};
 
@@ -139,12 +140,28 @@ impl Audio {
     /// Starts the audio thread at the web interface's default levels.
     #[must_use]
     pub fn start(output: Output) -> Self {
+        match output {
+            Output::Device => Self::start_with_opener(DefaultSink, None),
+            Output::Silent => Self::spawn(None, None),
+        }
+    }
+
+    /// Starts the audio thread with an opener called on that thread. If supplied, the decoded
+    /// effects are available from the first cue, indexed by sound id and then variant.
+    #[must_use]
+    pub fn start_with_opener(opener: impl Sink, effects: Option<Vec<Vec<Clip>>>) -> Self {
+        Self::spawn(Some(Box::new(opener)), effects)
+    }
+
+    fn spawn(opener: Option<Box<dyn Sink>>, effects: Option<Vec<Vec<Clip>>>) -> Self {
         let (sender, receiver) = mpsc::channel();
         let position = Arc::new(Mutex::new(None));
         let thread = {
             let sender = sender.clone();
             let position = Arc::clone(&position);
-            spawn_named("audio", move || run(output, &sender, &receiver, position))
+            spawn_named("audio", move || {
+                run(opener, effects, &sender, &receiver, position)
+            })
         };
         Self {
             sender,
@@ -216,37 +233,6 @@ impl Drop for Audio {
     }
 }
 
-/// The output device, kept open while the thread runs.
-struct Device {
-    #[cfg(not(target_os = "android"))]
-    _sink: rodio::MixerDeviceSink,
-    mixer: Mixer,
-    channels: ChannelCount,
-    sample_rate: SampleRate,
-}
-
-/// Opens the default output device.
-#[cfg(not(target_os = "android"))]
-fn open() -> Result<Device, String> {
-    let mut sink =
-        rodio::DeviceSinkBuilder::open_default_sink().map_err(|error| error.to_string())?;
-    // Closing the device at the app's end is no news.
-    sink.log_on_drop(false);
-    Ok(Device {
-        mixer: sink.mixer().clone(),
-        channels: sink.config().channel_count(),
-        sample_rate: sink.config().sample_rate(),
-        _sink: sink,
-    })
-}
-
-/// On Android the Kotlin host is to play the sound, since `cpal` links `AAudio`, which API
-/// levels 24 and 25 lack; until it does, the app is silent there.
-#[cfg(target_os = "android")]
-fn open() -> Result<Device, String> {
-    Err("Android's host does not play sound yet".to_owned())
-}
-
 /// The track playing.
 struct Playing {
     player: Player,
@@ -276,7 +262,9 @@ struct EffectVoice {
 /// The audio thread's state.
 struct Thread {
     manifest: Manifest,
-    device: Option<Device>,
+    opener: Option<Box<dyn Sink>>,
+    mixer: Option<Box<dyn Mixer>>,
+    reported_unavailable: bool,
     sender: Sender<Message>,
     effects: Option<Vec<Vec<Clip>>>,
     /// How many copies of each sound play now, updated when a voice is added or reaped.
@@ -308,7 +296,8 @@ struct Thread {
 /// The audio thread's body: handles messages until told to stop, and returns how many requests
 /// to play it dropped for having no output.
 fn run(
-    output: Output,
+    opener: Option<Box<dyn Sink>>,
+    effects: Option<Vec<Vec<Clip>>>,
     sender: &Sender<Message>,
     receiver: &Receiver<Message>,
     position: Arc<Mutex<Option<Position>>>,
@@ -320,34 +309,24 @@ fn run(
             return drain(receiver);
         }
     };
-    let device = match output {
-        Output::Silent => None,
-        Output::Device => match open() {
-            Ok(device) => {
-                eprintln!("beryl: audio output opened");
-                Some(device)
-            }
-            Err(error) => {
-                println!("beryl: no audio device, so the app is silent: {error}");
-                None
-            }
-        },
-    };
-    let effects = {
+    let mut decoders = Vec::new();
+    if effects.is_none() {
         let manifest = manifest.clone();
         let sender = sender.clone();
-        spawn_named("sound decoder", move || {
+        decoders.push(spawn_named("sound decoder", move || {
             let _ = sender.send(Message::Effects(files::decode_effects(&manifest)));
-        })
-    };
+        }));
+    }
     let mut thread = Thread {
         copies: vec![0; manifest.sounds.len()],
         voices: Vec::with_capacity(voices::LIMIT),
         next_voice: 0,
         manifest,
-        device,
+        opener,
+        mixer: None,
+        reported_unavailable: false,
         sender: sender.clone(),
-        effects: None,
+        effects,
         levels: Levels::of(100, 35, 70, false),
         wanted: None,
         ticket: 0,
@@ -359,7 +338,7 @@ fn run(
         position,
         random: seed(),
         dropped: 0,
-        decoders: vec![effects],
+        decoders,
     };
     loop {
         let message = match receiver.recv_timeout(POLL) {
@@ -451,7 +430,10 @@ impl Thread {
 
     /// Plays an effect at varied pitch and level if it fits the copy and priority limits.
     fn play(&mut self, sound: Sound) {
-        let Some(device) = &self.device else {
+        if self.open_output() {
+            self.restart_music();
+        }
+        let Some(mixer) = &self.mixer else {
             self.dropped += 1;
             return;
         };
@@ -462,8 +444,7 @@ impl Thread {
         if self.effects.is_none() || self.levels.effects <= 0.0 {
             return;
         }
-        let mixer = device.mixer.clone();
-        let (channels, sample_rate) = (device.channels, device.sample_rate);
+        let (channels, sample_rate) = mixer.format();
         self.reap_voices();
         if self.copies[id] >= cue.voices {
             return;
@@ -517,7 +498,9 @@ impl Thread {
         });
         self.next_voice += 1;
         self.copies[id] += 1;
-        mixer.add(Done::new(input, finished));
+        if let Some(mixer) = &self.mixer {
+            mixer.add(Box::new(Done::new(input, finished)));
+        }
     }
 
     fn reap_voices(&mut self) {
@@ -538,17 +521,23 @@ impl Thread {
         self.wanted = music;
         self.ticket += 1;
         self.next = None;
-        if self.device.is_none() {
+        let opened = music.is_some() && self.open_output();
+        if opened || self.mixer.is_none() {
+            self.playing = None;
+        }
+        if self.mixer.is_none() {
             self.dropped += 1;
             return;
         }
         match music {
             None => self.fade_out(),
-            Some(music) => {
-                let n = self.resumed(music).unwrap_or_else(|| self.rotate(music));
-                self.decode(music, n, Use::Start);
-            }
+            Some(music) => self.decode_wanted(music),
         }
+    }
+
+    fn decode_wanted(&mut self, music: Music) {
+        let n = self.resumed(music).unwrap_or_else(|| self.rotate(music));
+        self.decode(music, n, Use::Start);
     }
 
     /// The variant of `music` to resume, if the previous version of the library was playing
@@ -616,23 +605,36 @@ impl Thread {
     /// it has only one. The variant the previous version of the library was playing starts
     /// where it had got to, and at once rather than fading in, since it plays on.
     fn start(&mut self, clip: Clip, variant: usize) {
-        let (Some(device), Some(music)) = (&self.device, self.wanted) else {
+        let Some(music) = self.wanted.filter(|_| self.mixer.is_some()) else {
             return;
         };
-        let player = Player::connect_new(&device.mixer);
-        player.set_volume(0.0);
         let track = self.manifest.track(music);
-        let looped = track.looped();
-        let rotates = looped && track.variants > 1;
+        let rotates = track.looped() && track.variants > 1;
         let resumed = self
             .resume
             .take_if(|resume| resume.music == music && resume.variant == variant)
             .map(|resume| resume_offset(resume.at, clip.seconds()));
+        self.play_track(clip, music, variant, resumed);
+        if rotates {
+            let n = self.rotate(music);
+            self.decode(music, n, Use::Next);
+        }
+        self.poll();
+    }
+
+    fn play_track(&mut self, clip: Clip, music: Music, variant: usize, resumed: Option<Duration>) {
+        let Some(mixer) = &self.mixer else {
+            return;
+        };
+        let (player, source) = Player::new();
+        player.set_volume(0.0);
+        let looped = self.manifest.track(music).looped();
         let offset = resumed.unwrap_or_default();
         player.append(clip.buffer.clone().skip_duration(offset));
         if looped {
             player.append(clip.buffer.clone());
         }
+        mixer.add(Box::new(source));
         self.fade_out();
         let fade_in = if looped && resumed.is_none() {
             CROSSFADE
@@ -648,16 +650,14 @@ impl Thread {
             offset,
             fade_in,
         });
-        if rotates {
-            let n = self.rotate(music);
-            self.decode(music, n, Use::Next);
-        }
-        self.poll();
     }
 
     /// Moves the fades on, ends silent tracks, and moves a looping track on: to the next
     /// variant of its rotation as its second play nears its end, or round again.
     fn poll(&mut self) {
+        if self.mixer.is_none() {
+            return;
+        }
         let now = Instant::now();
         self.fading.retain(|fading| {
             let gone = now.duration_since(fading.started).as_secs_f32() / CROSSFADE.as_secs_f32();

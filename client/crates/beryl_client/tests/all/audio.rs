@@ -1,14 +1,21 @@
 //! Sound: every file the manifest lists decodes, the looping tracks are cut at loops.json's
-//! exact lengths, effects respect priority and the voice cap, and an audio thread with no
-//! output starts and drops what it is sent.
+//! exact lengths, effects respect priority and the voice cap, and the audio thread recovers
+//! when its output changes or disappears.
 
+use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::num::NonZero;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use app_screens::screens::Music;
-use beryl_client::audio::files::{self, Manifest};
+use beryl_client::audio::device::{Mixer, Sink};
+use beryl_client::audio::files::{self, Clip, Manifest};
 use beryl_client::audio::voices::{Ask, Playing, Priority, choose};
 use beryl_client::audio::{Audio, Output};
 use kit_frame::frame::{Sound, SoundId};
+use rodio::buffer::SamplesBuffer;
+use rodio::{ChannelCount, SampleRate, Source};
 
 #[test]
 fn thirty_effects_keep_the_sixteen_highest_priority_and_newest() {
@@ -159,6 +166,129 @@ fn with_no_output_the_thread_drops_what_it_is_sent() {
     audio.music(Some(Music::Game));
     audio.music(None);
     assert_eq!(audio.stop(), 4);
+}
+
+#[derive(Debug, PartialEq)]
+enum OutputEvent {
+    Open,
+    Played(u8),
+}
+
+struct ScriptedSink {
+    devices: VecDeque<Option<(u8, bool)>>,
+    events: Arc<Mutex<Vec<OutputEvent>>>,
+}
+
+impl Sink for ScriptedSink {
+    fn open(&mut self) -> Result<Box<dyn Mixer>, String> {
+        self.events.lock().unwrap().push(OutputEvent::Open);
+        match self.devices.pop_front().flatten() {
+            Some((id, lost_after_play)) => Ok(Box::new(FakeMixer {
+                id,
+                lost_after_play,
+                playing: RefCell::default(),
+                events: Arc::clone(&self.events),
+            })),
+            None => Err("no output device".to_owned()),
+        }
+    }
+}
+
+struct FakeMixer {
+    id: u8,
+    lost_after_play: bool,
+    playing: RefCell<Vec<Box<dyn Source + Send>>>,
+    events: Arc<Mutex<Vec<OutputEvent>>>,
+}
+
+const FORMAT: (ChannelCount, SampleRate) =
+    (NonZero::new(1).unwrap(), NonZero::new(48_000).unwrap());
+
+impl Mixer for FakeMixer {
+    fn format(&self) -> (ChannelCount, SampleRate) {
+        FORMAT
+    }
+
+    fn add(&self, mut source: Box<dyn Source + Send>) {
+        assert!(source.next().is_some());
+        self.events
+            .lock()
+            .unwrap()
+            .push(OutputEvent::Played(self.id));
+        // Keep the voice playing until the device is dropped.
+        self.playing.borrow_mut().push(source);
+    }
+
+    fn lost(&self) -> bool {
+        self.lost_after_play && !self.playing.borrow().is_empty()
+    }
+}
+
+/// A fake mixer lets us exercise device recovery, which the frame and scene checks cannot
+/// observe. A scripted device change and an already-decoded cue avoid timing dependencies.
+fn play_through_outputs(
+    devices: impl Into<VecDeque<Option<(u8, bool)>>>,
+    cues: usize,
+) -> (usize, Vec<OutputEvent>) {
+    // This cue allows one copy, so reopening must free its slot while it is still playing.
+    let id = game_play::sound::id("tick");
+    let index = usize::from(id.0);
+    let cue = Manifest::read().unwrap().sounds[index];
+    assert_eq!(cue.voices, 1);
+    let mut effects = vec![Vec::new(); index + 1];
+    effects[index] = vec![
+        Clip {
+            buffer: SamplesBuffer::new(FORMAT.0, FORMAT.1, vec![0.5; 16]),
+            frames: 16,
+        };
+        cue.variants
+    ];
+
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let opener = ScriptedSink {
+        devices: devices.into(),
+        events: Arc::clone(&events),
+    };
+    let audio = Audio::start_with_opener(opener, Some(effects));
+    for _ in 0..cues {
+        audio.play(Sound { id, theirs: false });
+    }
+    let dropped = audio.stop();
+    let events = Arc::try_unwrap(events).unwrap().into_inner().unwrap();
+    (dropped, events)
+}
+
+#[test]
+fn a_missing_device_drops_each_cue_after_one_open_attempt() {
+    use OutputEvent::Open;
+    assert_eq!(play_through_outputs([None, None], 2), (2, vec![Open, Open]));
+}
+
+#[test]
+fn a_device_that_appears_plays_the_next_cue() {
+    use OutputEvent::{Open, Played};
+    assert_eq!(
+        play_through_outputs([None, Some((1, false))], 3),
+        (1, vec![Open, Open, Played(1)])
+    );
+}
+
+#[test]
+fn losing_the_device_reopens_once_before_the_next_cue() {
+    use OutputEvent::{Open, Played};
+    assert_eq!(
+        play_through_outputs([Some((1, true)), Some((2, false))], 3),
+        (0, vec![Open, Played(1), Open, Played(2)])
+    );
+}
+
+#[test]
+fn a_failed_reopen_can_recover_on_a_later_cue() {
+    use OutputEvent::{Open, Played};
+    assert_eq!(
+        play_through_outputs([Some((1, true)), None, Some((2, false))], 3),
+        (1, vec![Open, Played(1), Open, Open, Played(2)])
+    );
 }
 
 /// A host's version folder is where the sounds are looked for first, and without one the
