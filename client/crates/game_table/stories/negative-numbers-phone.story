@@ -1,0 +1,9 @@
+story feature 393x852 phone
+// The view supplies extreme values directly, without requiring a game to reach them.
+feature table
+replay
+placeholder-faces
+view {"session":1,"view":{"battlefield":[1,2,3],"events":[],"players":{"opponent":{"emblems":[],"graveyard":[],"landsPlayed":0,"library":[],"life":20,"mana":{"black":0,"blue":0,"colorless":0,"green":0,"red":0,"white":0},"mulligan":"kept","mulligans":0},"you":{"emblems":[],"graveyard":[],"landsPlayed":0,"library":[],"life":-12,"mana":{"black":0,"blue":0,"colorless":0,"green":0,"red":0,"white":0},"mulligan":"kept","mulligans":0,"namedCounters":[{"name":"poison","count":-12}]}},"script":{"beats":[],"reset":{"abilities":[]},"timing":[]},"stack":[],"status":{"kind":"free"},"stops":{"fullControl":false,"theirs":[],"yours":[]},"turn":{"active":"you","flipWinner":null,"number":1,"ownNumber":1,"priority":null,"starting":null,"step":"precombatMain"},"undone":false}}
+card "Serra Angel" #1 battlefield.yours.creatures | {"controller":"you","owner":"you","token":false,"damage":0,"counters":[],"keywords":[],"types":["creature"],"pt":{"power":-3,"toughness":-5},"facing":"up","summoningSick":false,"attachedTo":null,"combat":null,"exiledBy":null,"exiledWith":null}
+card "Chalice of the Void" #2 battlefield.yours.others | {"controller":"you","owner":"you","token":false,"damage":0,"counters":[{"kind":"charge","count":-12}],"keywords":[],"types":["artifact"],"pt":null,"facing":"up","summoningSick":false,"attachedTo":null,"combat":null,"exiledBy":null,"exiledWith":null}
+card "Jace, the Mind Sculptor" #3 battlefield.yours.others | {"controller":"you","owner":"you","token":false,"damage":0,"counters":[{"kind":"loyalty","count":-12}],"keywords":[],"types":["planeswalker"],"pt":null,"facing":"up","summoningSick":false,"attachedTo":null,"combat":null,"exiledBy":null,"exiledWith":null}

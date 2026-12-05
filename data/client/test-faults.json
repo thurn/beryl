@@ -573,6 +573,15 @@
     "client:story/game_play/put-back-hover-notch/you/1024x640": {
       "overlap": 1
     },
+    "client:story/game_table/big-numbers-phone/you/375x647": {
+      "text-overlap": 1
+    },
+    "client:story/game_table/big-numbers-phone/you/393x759": {
+      "text-overlap": 1
+    },
+    "client:story/game_table/big-numbers-phone/you/430x932": {
+      "text-overlap": 1
+    },
     "client:stress-hand/you/1024x640": {
       "on-screen": 2
     },
