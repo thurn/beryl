@@ -90,10 +90,9 @@ pub(super) fn test(options: &Options) -> Result<Printed, Usage> {
 
 fn audit(options: &Options, prefix: &str) -> Result<Printed, Usage> {
     let (mode, windows) = switches(options)?;
-    let locale = if prefix.ends_with("/doubled") {
-        Locale::Doubled
-    } else {
-        options.locale
+    let locale = match Locale::from_test_name(prefix).1 {
+        Locale::English => options.locale,
+        locale => locale,
     };
     let default_matrix = windows == Windows::All;
     let stop = stop(options)?;
@@ -102,9 +101,13 @@ fn audit(options: &Options, prefix: &str) -> Result<Printed, Usage> {
     if options.switch(LIST) {
         return Ok(list_tests(&tests));
     }
-    let limits = match (mode, windows, locale) {
-        (_, Windows::Profile(_), _) | (Mode::EveryTick, _, _) | (_, _, Locale::Doubled) => None,
-        (Mode::AtCheckTimes, _, Locale::English) => Some(Limits::read().map_err(Usage)?),
+    let limits = if locale == Locale::English
+        && mode == Mode::AtCheckTimes
+        && !matches!(windows, Windows::Profile(_))
+    {
+        Some(Limits::read().map_err(Usage)?)
+    } else {
+        None
     };
     // Both modes are held to the one list: the differential test requires that the check times
     // find every fault the every-tick run finds.
@@ -132,7 +135,7 @@ fn audit(options: &Options, prefix: &str) -> Result<Printed, Usage> {
     }
     let locale_flag = match locale {
         Locale::English => String::new(),
-        Locale::Doubled => format!(" --locale {}", locale.name()),
+        locale => format!(" --locale {}", locale.name()),
     };
     let update = format!(
         "just client test{}{locale_flag} {UPDATE}",

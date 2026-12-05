@@ -40,7 +40,18 @@ impl Page {
 
     /// Gives the client a stub cell for every glyph it has asked for since the last call.
     pub(super) fn deliver_stub_glyphs(&mut self) {
-        let glyphs: Vec<GlyphCell> = self.client.wanted_glyphs().map(stub_glyph).collect();
+        let glyphs: Vec<GlyphCell> = self
+            .client
+            .wanted_glyphs()
+            .map(|key| {
+                // The stub can supply a cell for glyph zero too, so the frame's
+                // atlas checks alone would accept text drawn as a missing-character box.
+                if self.fallback_font.is_some() && key.glyph == 0 {
+                    self.missing_character.get_or_insert((self.now, key.font));
+                }
+                stub_glyph(key)
+            })
+            .collect();
         if !glyphs.is_empty() {
             self.give_glyphs(AssetReady::Glyphs {
                 page: STUB_PAGE,

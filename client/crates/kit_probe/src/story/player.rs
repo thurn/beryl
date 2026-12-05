@@ -181,6 +181,17 @@ impl Player {
         &self.data
     }
 
+    /// Registers a script font and lays out the story again through the shared fallback chain.
+    ///
+    /// # Errors
+    ///
+    /// When the layer cannot register the font bytes.
+    pub fn register_font(&mut self, bytes: Arc<Vec<u8>>) -> Result<(), kit_text::text::FontError> {
+        self.layer.register_font_bytes(bytes)?;
+        self.dirty = true;
+        Ok(())
+    }
+
     /// Delivers every requested glyph and the toolkit icons as placeholder cells for checks.
     pub fn stub_atlas(&mut self) {
         self.give(stub_icons(self.window.scale, []));

@@ -332,6 +332,11 @@ pub(super) fn checks() -> Vec<Entry> {
         crate_path("beryl_inspect/src/runner.rs"),
         "doubled-length locale variant on 1440x900 and 375x647",
     ));
+    entries.push(Entry::new(
+        "japanese",
+        crate_path("beryl_inspect/src/runner.rs"),
+        "Japanese fallback and line breaking on 1440x900 and 375x647",
+    ));
     entries
 }
 

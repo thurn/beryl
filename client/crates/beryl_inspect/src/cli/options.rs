@@ -98,7 +98,7 @@ const COMMON: [(&str, &str); 11] = [
     ("--size", "<width>x<height>"),
     ("--scale", "<number>"),
     ("--tier", "baseline|enhanced"),
-    ("--locale", "en-US|doubled"),
+    ("--locale", "en-US|doubled|japanese"),
     ("--at", "<moment>"),
     ("--do", "<action>"),
     ("--json", ""),
@@ -395,12 +395,10 @@ impl Options {
         let Some(test) = name.strip_prefix("client:") else {
             return Ok(name.to_owned());
         };
-        let test = if let Some(base) = test.strip_suffix("/doubled") {
-            self.locale = Locale::Doubled;
-            base
-        } else {
-            test
-        };
+        let (test, locale) = Locale::from_test_name(test);
+        if locale != Locale::English {
+            self.locale = locale;
+        }
         // A card spec moment's name has a slash of its own, so the seat and window are read from
         // the end.
         let mut parts = test.rsplitn(3, '/');

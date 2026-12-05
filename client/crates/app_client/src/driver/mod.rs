@@ -124,6 +124,8 @@ pub struct Page {
     /// The glyph pages a host has given (`give_glyphs`), given again whenever the client is
     /// made anew, so that its text keeps drawing after a seek back.
     glyphs: Vec<AssetReady>,
+    fallback_font: Option<Arc<Vec<u8>>>,
+    missing_character: Option<(u64, u8)>,
     stories: Arc<[crate::stories::Source]>,
     /// Whether the driver answers every glyph and icon the client asks for itself, as it does
     /// unless a host that draws gives the glyphs ([`Page::with_host_atlas`]).
@@ -564,7 +566,10 @@ impl Page {
 
     /// Gives the client the recording's initial inputs and views. Text tools supply stub atlas
     /// cells and face layers. A host that draws supplies the actual uploads.
-    fn begin(&mut self) {
+    fn begin(&mut self) -> Result<(), crate::FontError> {
+        if let Some(font) = &self.fallback_font {
+            self.client.register_font_bytes(Arc::clone(font))?;
+        }
         self.client.set_words(self.words.clone());
         if self.capture != Capture::None {
             self.client.record();
@@ -632,6 +637,7 @@ impl Page {
             self.give(Input::Failure(failure));
         }
         self.render();
+        Ok(())
     }
 
     fn restart(&mut self) {
@@ -644,7 +650,8 @@ impl Page {
         self.cues.next = 0;
         self.inputs.clear();
         self.given_at.clear();
-        self.begin();
+        self.begin()
+            .expect("the replay font was already registered");
     }
 
     /// Gives the client the next view, and every view after it that follows unasked.
@@ -781,10 +788,13 @@ impl Page {
             steps: Some(Vec::new()),
             heard: Vec::new(),
             glyphs: self.glyphs.clone(),
+            fallback_font: self.fallback_font.clone(),
+            missing_character: self.missing_character,
             stories: Arc::clone(&self.stories),
             stub_atlas: self.stub_atlas,
         };
-        page.begin();
+        page.begin()
+            .expect("the replay font was already registered");
         page
     }
 }

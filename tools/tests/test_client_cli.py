@@ -654,6 +654,10 @@ def test_a_named_spec_uses_a_cached_local_pack(
     assert cli.run_program("client", args) == 0
     assert launched == [[str(Path("/linked/client")), *args]]
     assert recorded == [("--prefix", f"{name}/")]
+    assert cli.pack_selection(["tree", f"client:{name}/you/1440x900/japanese"]) == (
+        "--prefix",
+        f"{name}/",
+    )
     assert cli.pack_selection(["test", "client:counterspell/"]) == (
         "--prefix",
         "client:counterspell/",

@@ -488,29 +488,61 @@ fn a_retina_tests_name_opens_the_same_scale_in_test_tree_and_check() {
 }
 
 #[test]
-fn doubled_locale_variant_lists_narrow_windows_and_opens_in_tree() {
-    let listed = run(&["test", "verbs-zones/", "--locale", "doubled", "--list"]);
-    assert_eq!(listed.code, 0, "{}", listed.stderr);
-    let names: Vec<_> = listed.stdout.lines().collect();
-    assert_eq!(
-        names,
-        [
-            "client:verbs-zones/you/1440x900/doubled",
-            "client:verbs-zones/you/375x647/doubled",
-            "client:verbs-zones/opponent/1440x900/doubled",
-            "client:verbs-zones/opponent/375x647/doubled",
-        ]
-    );
-    let tree = run(&[
-        "tree",
-        "client:verbs-zones/you/1440x900/doubled",
-        "--at",
-        "0ms",
-    ]);
-    assert_eq!(tree.code, 0, "{}", tree.stderr);
-    let command = tree.stdout.lines().next().unwrap_or_default();
+fn pseudo_locale_variants_list_narrow_windows_and_open_in_tree() {
+    for locale in ["doubled", "japanese"] {
+        let listed = run(&["test", "verbs-zones/", "--locale", locale, "--list"]);
+        assert_eq!(listed.code, 0, "{}", listed.stderr);
+        let names: Vec<_> = listed.stdout.lines().collect();
+        assert_eq!(
+            names,
+            [
+                format!("client:verbs-zones/you/1440x900/{locale}"),
+                format!("client:verbs-zones/you/375x647/{locale}"),
+                format!("client:verbs-zones/opponent/1440x900/{locale}"),
+                format!("client:verbs-zones/opponent/375x647/{locale}"),
+            ]
+        );
+        let tree = run(&["tree", names[0], "--at", "0ms"]);
+        assert_eq!(tree.code, 0, "{}", tree.stderr);
+        let command = tree.stdout.lines().next().unwrap_or_default();
+        assert!(
+            command.contains(&format!("--locale {locale}")),
+            "expected --locale {locale} in {command}"
+        );
+    }
+}
+
+#[test]
+fn replay_audit_rejects_missing_characters_even_when_the_stub_supplies_an_atlas_cell() {
+    use std::sync::Arc;
+
+    use beryl_inspect::locale::Locale;
+    use kit_probe::agent::Rule;
+
+    let incomplete_font = include_bytes!("../../../kit_text/tests/fonts/TestScript.ttf");
+    let mut page = Page::in_window_with_words_and_font(
+        beryl_inspect::data::checkout().unwrap(),
+        pages::recording("verbs-zones", Side::You).unwrap().into(),
+        Side::You,
+        pages::Window {
+            size: Size {
+                width: 375.0,
+                height: 647.0,
+            },
+            ..pages::Window::default()
+        },
+        Locale::Japanese.words(),
+        Some(Arc::new(incomplete_font.to_vec())),
+    )
+    .unwrap();
+    // An inspection before the audit may already have filled the stub atlas for this glyph.
+    page.frame();
+    let checked = page.check_all(app_client::driver::Mode::AtCheckTimes);
     assert!(
-        command.contains("--locale doubled"),
-        "expected --locale doubled in {command}"
+        checked.faults.iter().any(|fault| {
+            fault.rule == Rule::Drawn && fault.message.contains("glyph 0 (missing character)")
+        }),
+        "{:?}",
+        checked.faults
     );
 }

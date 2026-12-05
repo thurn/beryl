@@ -149,3 +149,17 @@ fn registering_a_bad_header_or_truncated_font_preserves_existing_fallback() {
     assert_eq!(&reshaped[..before.len()], before);
     assert_eq!(text.register_font(SCRIPT.to_vec()), Ok(script_file() + 1));
 }
+
+#[test]
+fn japanese_text_wraps_without_spaces() {
+    let font = include_bytes!("../fonts/TestJapanese.otf");
+    let mut text = Text::with_fonts(None, &[font]);
+    let sample = "あいうえおカキクケコ日本語山川花木水火風";
+    let wide = text.block(sample, BODY, &[], None);
+    assert_eq!(wide.lines.len(), 1);
+    let narrow = text.block(sample, BODY, &[], Some(65.0));
+    assert!(narrow.lines.len() > 1, "{:?}", narrow.lines);
+    assert_eq!(narrow.glyphs.len(), sample.chars().count());
+    assert!(narrow.glyphs.iter().all(|glyph| glyph.glyph != 0));
+    assert!(narrow.width <= 65.0, "{}", narrow.width);
+}

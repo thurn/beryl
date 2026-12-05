@@ -312,7 +312,7 @@ def client_text(arguments: list[str]) -> str:
 # The interface tests.
 
 
-DOUBLED_SUFFIX = "/doubled"
+INTERFACE_LOCALES = ("doubled", "japanese")
 
 
 def _list_tests(extra: list[str] | None = None) -> list[str]:
@@ -325,21 +325,28 @@ def _list_tests(extra: list[str] | None = None) -> list[str]:
 
 
 def test_names() -> list[str]:
-    """Every interface test's name, `<recording>/<seat>/<window>` (plus `/doubled` for the
-    doubled-length locale variant; `client test --list` prints each with a `client:` prefix).
-    """
-    return [*_list_tests(), *_list_tests(["--locale", "doubled"])]
+    """Every interface test's name, including each pseudo-locale variant."""
+    return _list_tests() + [
+        name
+        for locale in INTERFACE_LOCALES
+        for name in _list_tests(["--locale", locale])
+    ]
+
+
+def split_locale(test: str) -> tuple[str, str]:
+    """The test's name without the locale suffix, and the locale flag's value if needed."""
+    base, _, suffix = test.rpartition("/")
+    return (base, suffix) if suffix in INTERFACE_LOCALES else (test, "")
 
 
 def recording_of(test: str) -> str:
     """The recording an interface test plays: its name without the seat, window and any locale
     variant suffix."""
-    return test.removesuffix(DOUBLED_SUFFIX).rsplit("/", 2)[0]
+    return split_locale(test)[0].rsplit("/", 2)[0]
 
 
 def interface_list() -> list[Listed]:
-    """One check per interface test (English and doubled-length locale variant), hashed over the
-    card files its recording plays."""
+    """One check per interface test, hashed over the card files its recording plays."""
     cards = cards_by_recording()
     return [
         Listed(f"{INTERFACE_FAMILY}:{t}", cards.get(recording_of(t), []))
@@ -414,17 +421,14 @@ def prefix_groups(tests: list[str]) -> list[str]:
 
 def interface_run(checks: list[str]) -> list[Result]:
     wanted = asked(INTERFACE_FAMILY, checks)
-    english = [name for name in wanted if not name.endswith(DOUBLED_SUFFIX)]
-    doubled = [name for name in wanted if name.endswith(DOUBLED_SUFFIX)]
     results: list[Result] = []
-    for prefix in prefix_groups(english):
-        output = replay_output([prefix])
-        if output is not None:
-            results += interface_results(output, english)
-    for prefix in prefix_groups(doubled):
-        output = replay_output([prefix, "--locale", "doubled"])
-        if output is not None:
-            results += interface_results(output, doubled)
+    for locale in ("", *INTERFACE_LOCALES):
+        names = [name for name in wanted if split_locale(name)[1] == locale]
+        flags = ["--locale", locale] if locale else []
+        for prefix in prefix_groups(names):
+            output = replay_output([prefix, *flags])
+            if output is not None:
+                results += interface_results(output, names)
     return results
 
 

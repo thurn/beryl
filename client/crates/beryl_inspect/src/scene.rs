@@ -33,18 +33,27 @@ enum Preview {
 }
 
 impl Preview {
-    fn player(&self, window: Window, data: Arc<kit_base::data::Data>) -> Result<Player, String> {
-        match self {
+    fn player(
+        &self,
+        window: Window,
+        data: Arc<kit_base::data::Data>,
+        locale: Locale,
+    ) -> Result<Player, String> {
+        let mut player = match self {
             Self::Toolkit(source) => {
                 let stories::Story::Toolkit(story) = source.as_ref() else {
                     unreachable!("this preview only holds toolkit stories");
                 };
-                Player::new(story, window, data)
+                Player::new(story, window, data)?
             }
-            Self::Feature(element) => {
-                Ok(Player::from_element(Widget::clone(element), window, data))
-            }
+            Self::Feature(element) => Player::from_element(Widget::clone(element), window, data),
+        };
+        if let Some(font) = locale.font() {
+            player
+                .register_font(font)
+                .map_err(|error| error.to_string())?;
         }
+        Ok(player)
     }
 }
 
@@ -60,6 +69,7 @@ pub struct StoryScene {
     source: Preview,
     player: Player,
     context: Context,
+    locale: Locale,
     scale: f32,
     tier: Tier,
 }
@@ -177,7 +187,7 @@ impl Scene {
             },
         };
         let mut player = source
-            .player(window, data)
+            .player(window, data, locale)
             .map_err(|error| format!("{name}: {error}"))?;
         player.stub_atlas();
         player.set_tier(tier);
@@ -194,6 +204,7 @@ impl Scene {
                 safe_area: window.safe_area,
                 at: 0,
             },
+            locale,
             scale,
             tier,
         })))
@@ -463,6 +474,7 @@ impl Scene {
                             safe_area: scene.context.safe_area,
                         },
                         scene.player.data().clone(),
+                        scene.locale,
                     )
                     .expect("this story has already opened with the same tuning");
                 scene.player.set_tier(scene.tier);

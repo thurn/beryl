@@ -145,10 +145,10 @@ impl Windows {
     }
 }
 
-/// The narrowest desktop (`1440x900`) and phone (`375x647`) windows used by the doubled-length
-/// locale variant.
+/// The narrowest desktop (`1440x900`) and phone (`375x647`) windows used by the pseudo-locale
+/// variants.
 #[must_use]
-pub fn doubled_windows() -> Vec<Window> {
+pub fn pseudo_windows() -> Vec<Window> {
     let wanted = [
         (SizeClass::Regular, 1440.0, 900.0),
         (SizeClass::Compact, 375.0, 647.0),
@@ -336,9 +336,16 @@ pub(crate) fn page_with_messages(
             Ok::<_, String>((released, Duration(frames as u64 * TICK.0)))
         })
         .transpose()?;
-    let mut page = Page::in_window_with_words(data, recording.into(), seat, window, locale.words())
-        .map_err(|error| format!("{name}: {error}"))?
-        .named(name);
+    let mut page = Page::in_window_with_words_and_font(
+        data,
+        recording.into(),
+        seat,
+        window,
+        locale.words(),
+        locale.font(),
+    )
+    .map_err(|error| format!("{name}: {error}"))?
+    .named(name);
     match story_catalog {
         Some(sources) => page = page.with_stories(sources),
         None if matches!(

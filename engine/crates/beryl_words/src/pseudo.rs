@@ -2,8 +2,7 @@
 //! feature for tools and tests.
 
 use fluent_syntax::ast::{
-    Attribute, CallArguments, Comment, Entry, Expression, Identifier, InlineExpression, Message,
-    NamedArgument, Pattern, PatternElement, Resource, Term, Variant, VariantKey,
+    CallArguments, Entry, Expression, InlineExpression, Pattern, PatternElement,
 };
 
 /// Transforms English Fluent files into the doubled-length test locale: every word in text
@@ -16,15 +15,61 @@ use fluent_syntax::ast::{
 pub fn doubled<'a>(
     en_files: impl IntoIterator<Item = (&'a str, &'a str)>,
 ) -> Vec<(String, String)> {
+    transform_files(en_files, doubled_word)
+}
+
+/// The kana and kanji covered by the inspector's Japanese subset font.
+pub const JAPANESE_CHARACTERS: &str = concat!(
+    "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん",
+    "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン",
+    "日本語山川花木水火風空海月星光",
+);
+
+/// Replaces words in the English Fluent files with the same number of Japanese characters.
+/// Fluent variables, selectors, nested messages and quoted symbols stay unchanged.
+///
+/// # Panics
+///
+/// When an input file is not valid Fluent.
+pub fn japanese<'a>(
+    en_files: impl IntoIterator<Item = (&'a str, &'a str)>,
+) -> Vec<(String, String)> {
+    transform_files(en_files, japanese_word)
+}
+
+type TransformWord = fn(&str, usize, &mut String);
+
+fn transform_files<'a>(
+    en_files: impl IntoIterator<Item = (&'a str, &'a str)>,
+    word: TransformWord,
+) -> Vec<(String, String)> {
     en_files
         .into_iter()
         .map(|(name, source)| {
-            let resource = fluent_syntax::parser::parse(source)
+            let mut resource = fluent_syntax::parser::parse(source.to_owned())
                 .unwrap_or_else(|(_, errors)| panic!("{name} is not valid Fluent: {errors:?}"));
-            let transformed = transform_resource(resource);
+            for entry in &mut resource.body {
+                match entry {
+                    Entry::Message(message) => {
+                        if let Some(value) = &mut message.value {
+                            transform_pattern(value, word);
+                        }
+                        for attribute in &mut message.attributes {
+                            transform_pattern(&mut attribute.value, word);
+                        }
+                    }
+                    Entry::Term(term) => {
+                        transform_pattern(&mut term.value, word);
+                        for attribute in &mut term.attributes {
+                            transform_pattern(&mut attribute.value, word);
+                        }
+                    }
+                    _ => {}
+                }
+            }
             (
                 name.to_owned(),
-                fluent_syntax::serializer::serialize(&transformed),
+                fluent_syntax::serializer::serialize(&resource),
             )
         })
         .collect()
@@ -34,6 +79,33 @@ pub fn doubled<'a>(
 /// punctuation, numbers and symbols unchanged.
 #[must_use]
 pub fn double_text(text: &str) -> String {
+    transform_text(text, &mut 0, doubled_word)
+}
+
+fn doubled_word(word: &str, _: usize, out: &mut String) {
+    out.push_str(word);
+    out.push(' ');
+    out.extend(word.chars().map(accent_vowel));
+}
+
+/// Replaces words in a label with the Japanese pseudo-locale characters.
+#[must_use]
+pub fn japanese_text(text: &str) -> String {
+    transform_text(text, &mut 0, japanese_word)
+}
+
+fn japanese_word(word: &str, index: usize, out: &mut String) {
+    // Use the source letters as well as their positions so equal-length button labels
+    // still have distinct locators. Every character in the table is three bytes.
+    let table = JAPANESE_CHARACTERS;
+    let count = table.len() / 3;
+    for (position, ch) in word.chars().enumerate() {
+        let start = (ch as usize + index * 31 + position * 7) % count * 3;
+        out.push_str(&table[start..start + 3]);
+    }
+}
+
+fn transform_text(text: &str, index: &mut usize, word: TransformWord) -> String {
     let mut out = String::with_capacity(text.len() * 2);
     let mut chars = text.char_indices().peekable();
     while let Some((start, ch)) = chars.next() {
@@ -58,12 +130,8 @@ pub fn double_text(text: &str) -> String {
                 break;
             }
         }
-        let word = &text[start..end];
-        out.push_str(word);
-        out.push(' ');
-        for c in word.chars() {
-            out.push(accent_vowel(c));
-        }
+        word(&text[start..end], *index, &mut out);
+        *index += 1;
     }
     out
 }
@@ -84,152 +152,48 @@ fn accent_vowel(ch: char) -> char {
     }
 }
 
-fn transform_resource(resource: Resource<&str>) -> Resource<String> {
-    Resource {
-        body: resource.body.into_iter().map(transform_entry).collect(),
+fn transform_pattern(pattern: &mut Pattern<String>, word: TransformWord) {
+    let mut index = 0;
+    for element in &mut pattern.elements {
+        match element {
+            PatternElement::TextElement { value } => {
+                *value = transform_text(value, &mut index, word);
+            }
+            PatternElement::Placeable { expression } => transform_expression(expression, word),
+        }
     }
 }
 
-fn transform_entry(entry: Entry<&str>) -> Entry<String> {
-    match entry {
-        Entry::Message(msg) => Entry::Message(Message {
-            id: own_id(&msg.id),
-            value: msg.value.map(transform_pattern),
-            attributes: msg.attributes.into_iter().map(transform_attr).collect(),
-            comment: msg.comment.map(own_comment),
-        }),
-        Entry::Term(term) => Entry::Term(Term {
-            id: own_id(&term.id),
-            value: transform_pattern(term.value),
-            attributes: term.attributes.into_iter().map(transform_attr).collect(),
-            comment: term.comment.map(own_comment),
-        }),
-        Entry::Comment(comment) => Entry::Comment(own_comment(comment)),
-        Entry::GroupComment(comment) => Entry::GroupComment(own_comment(comment)),
-        Entry::ResourceComment(comment) => Entry::ResourceComment(own_comment(comment)),
-        Entry::Junk { content } => Entry::Junk {
-            content: content.to_owned(),
-        },
-    }
-}
-
-fn transform_attr(attr: Attribute<&str>) -> Attribute<String> {
-    Attribute {
-        id: own_id(&attr.id),
-        value: transform_pattern(attr.value),
-    }
-}
-
-fn transform_pattern(pattern: Pattern<&str>) -> Pattern<String> {
-    Pattern {
-        elements: pattern
-            .elements
-            .into_iter()
-            .map(transform_element)
-            .collect(),
-    }
-}
-
-fn transform_element(element: PatternElement<&str>) -> PatternElement<String> {
-    match element {
-        PatternElement::TextElement { value } => PatternElement::TextElement {
-            value: double_text(value),
-        },
-        PatternElement::Placeable { expression } => PatternElement::Placeable {
-            expression: transform_expression(expression),
-        },
-    }
-}
-
-fn transform_expression(expression: Expression<&str>) -> Expression<String> {
+fn transform_expression(expression: &mut Expression<String>, word: TransformWord) {
     match expression {
-        Expression::Select { selector, variants } => Expression::Select {
-            selector: own_inline(selector),
-            variants: variants
-                .into_iter()
-                .map(|variant| Variant {
-                    key: own_variant_key(&variant.key),
-                    value: transform_pattern(variant.value),
-                    default: variant.default,
-                })
-                .collect(),
-        },
-        Expression::Inline(inline) => Expression::Inline(own_inline(inline)),
+        Expression::Select { selector, variants } => {
+            transform_inline(selector, word);
+            for variant in variants {
+                transform_pattern(&mut variant.value, word);
+            }
+        }
+        Expression::Inline(inline) => transform_inline(inline, word),
     }
 }
 
-fn own_inline(inline: InlineExpression<&str>) -> InlineExpression<String> {
+fn transform_inline(inline: &mut InlineExpression<String>, word: TransformWord) {
     match inline {
-        InlineExpression::StringLiteral { value } => InlineExpression::StringLiteral {
-            value: value.to_owned(),
-        },
-        InlineExpression::NumberLiteral { value } => InlineExpression::NumberLiteral {
-            value: value.to_owned(),
-        },
-        InlineExpression::FunctionReference { id, arguments } => {
-            InlineExpression::FunctionReference {
-                id: own_id(&id),
-                arguments: own_call_args(arguments),
-            }
-        }
-        InlineExpression::MessageReference { id, attribute } => {
-            InlineExpression::MessageReference {
-                id: own_id(&id),
-                attribute: attribute.as_ref().map(own_id),
-            }
-        }
-        InlineExpression::TermReference {
-            id,
-            attribute,
-            arguments,
-        } => InlineExpression::TermReference {
-            id: own_id(&id),
-            attribute: attribute.as_ref().map(own_id),
-            arguments: arguments.map(own_call_args),
-        },
-        InlineExpression::VariableReference { id } => {
-            InlineExpression::VariableReference { id: own_id(&id) }
-        }
-        InlineExpression::Placeable { expression } => InlineExpression::Placeable {
-            expression: Box::new(transform_expression(*expression)),
-        },
+        InlineExpression::FunctionReference { arguments, .. }
+        | InlineExpression::TermReference {
+            arguments: Some(arguments),
+            ..
+        } => transform_arguments(arguments, word),
+        InlineExpression::Placeable { expression } => transform_expression(expression, word),
+        _ => {}
     }
 }
 
-fn own_call_args(args: CallArguments<&str>) -> CallArguments<String> {
-    CallArguments {
-        positional: args.positional.into_iter().map(own_inline).collect(),
-        named: args
-            .named
-            .into_iter()
-            .map(|arg| NamedArgument {
-                name: own_id(&arg.name),
-                value: own_inline(arg.value),
-            })
-            .collect(),
+fn transform_arguments(arguments: &mut CallArguments<String>, word: TransformWord) {
+    for value in &mut arguments.positional {
+        transform_inline(value, word);
     }
-}
-
-fn own_variant_key(key: &VariantKey<&str>) -> VariantKey<String> {
-    match key {
-        VariantKey::Identifier { name } => VariantKey::Identifier {
-            name: (*name).to_owned(),
-        },
-        VariantKey::NumberLiteral { value } => VariantKey::NumberLiteral {
-            value: (*value).to_owned(),
-        },
-    }
-}
-
-fn own_id(id: &Identifier<&str>) -> Identifier<String> {
-    Identifier {
-        name: id.name.to_owned(),
-    }
-}
-
-fn own_comment(comment: Comment<&str>) -> Comment<String> {
-    Comment {
-        content: comment.content.into_iter().map(str::to_owned).collect(),
+    for argument in &mut arguments.named {
+        transform_inline(&mut argument.value, word);
     }
 }
 
@@ -238,6 +202,45 @@ mod tests {
     use beryl_messages::Msg;
 
     use crate::Words;
+
+    #[test]
+    fn japanese_replaces_words_and_keeps_variables_nested_and_symbols() {
+        let japanese = Words::japanese();
+        let plain = japanese.format(&Msg::hud_library());
+        assert_eq!(plain, super::japanese_text("Library"));
+        assert_eq!(plain.chars().count(), 7);
+        assert!(
+            plain
+                .chars()
+                .all(|ch| super::JAPANESE_CHARACTERS.contains(ch))
+        );
+
+        let discard = Msg::prompt_discard_cards(2);
+        let formatted = japanese.format(&discard);
+        assert!(formatted.contains(" 2 "), "{formatted}");
+        assert!(formatted.ends_with('.'));
+        assert_eq!(
+            formatted.chars().count(),
+            "Discard 2 cards.".chars().count()
+        );
+        let nested = japanese.format(&Msg::hud_for_opponent_asks(discard));
+        assert!(nested.ends_with(&formatted), "{nested}");
+
+        let sample = [("symbols.ftl", "mana-tap = { \"{T}\" }: Add { \"{W}\" }.\n")];
+        let files = super::japanese(sample);
+        assert_eq!(files, super::japanese(sample));
+        assert_eq!(
+            files[0].1.trim(),
+            format!(
+                "mana-tap = {{ \"{{T}}\" }}: {} {{ \"{{W}}\" }}.",
+                super::japanese_text("Add")
+            )
+        );
+        let repeated = super::japanese_text("Add Add");
+        let (first, second) = repeated.split_once(' ').unwrap();
+        assert_ne!(first, second);
+        assert_ne!(super::japanese_text("Play"), super::japanese_text("Done"));
+    }
 
     #[test]
     fn doubled_doubles_words_and_keeps_variables_nested_and_symbols() {

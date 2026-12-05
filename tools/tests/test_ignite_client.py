@@ -434,12 +434,15 @@ def test_a_batch_across_recordings_runs_only_its_recordings(
     ]
 
 
-def test_doubled_locale_checks_route_with_locale_flag(
+def test_pseudo_locale_checks_route_with_locale_flag(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     assert adapter.recording_of("a/you/1440x900/doubled") == "a"
     assert adapter.recording_of("card/moment/opponent/375x647/doubled") == "card/moment"
+    assert (
+        adapter.recording_of("card/moment/opponent/375x647/japanese") == "card/moment"
+    )
     seen: list[list[str]] = []
 
     def fake(
@@ -458,11 +461,13 @@ def test_doubled_locale_checks_route_with_locale_flag(
     checks = [
         "client-interface:a/you/1440x900",
         "client-interface:a/you/1440x900/doubled",
+        "client-interface:a/you/1440x900/japanese",
     ]
     assert adapter.main(["client-interface", "run", *checks]) == 0
     assert seen == [
         ["test", "a/you/1440x900", "--json"],
         ["test", "a/you/1440x900/doubled", "--locale", "doubled", "--json"],
+        ["test", "a/you/1440x900/japanese", "--locale", "japanese", "--json"],
     ]
     assert [json.loads(line) for line in output.read_text().splitlines()] == [
         {"check": check, "outcome": "pass"} for check in checks

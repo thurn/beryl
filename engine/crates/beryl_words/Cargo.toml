@@ -10,7 +10,7 @@ publish = false
 workspace = true
 
 [features]
-# Test locales produced from the English files (`pseudo::doubled`), enabled only in tools and
+# Test locales produced from the English files by `pseudo`, enabled only in tools and
 # test builds.
 pseudo = ["dep:fluent-syntax"]
 

@@ -102,6 +102,14 @@ impl Words {
         Self::build(ENGLISH, Some(files)).expect("the doubled English files are valid Fluent")
     }
 
+    /// The Japanese test locale. Only message words change so the English selectors
+    /// still exercise the same plural branches in replay tests.
+    #[cfg(feature = "pseudo")]
+    pub fn japanese() -> Self {
+        let files = pseudo::japanese(Self::english_sources());
+        Self::build(ENGLISH, Some(files)).expect("the Japanese test files are valid Fluent")
+    }
+
     /// The words of `locale` with its operations. English messages are the only ones compiled
     /// in, so every other locale formats messages in English until its files are loaded with
     /// `load_folder`.

@@ -13,6 +13,7 @@ use std::path::PathBuf;
 
 use kit_probe::agent::Fault;
 
+use crate::locale::Locale;
 use crate::recordings;
 use crate::runner::Outcome;
 
@@ -160,11 +161,11 @@ impl Listed {
             }
         }
         if every_test {
-            let doubled = outcomes
+            let locale = outcomes
                 .first()
-                .is_some_and(|o| o.test.locale == crate::locale::Locale::Doubled);
+                .map_or_else(Locale::default, |o| o.test.locale);
             for (name, entry) in &self.tests {
-                if name.ends_with("/doubled") == doubled
+                if Locale::from_test_name(name).1 == locale
                     && !outcomes.iter().any(|o| o.test.name() == *name)
                 {
                     comparison.high.push((
@@ -244,13 +245,13 @@ impl Listed {
             }
         }
         if every_test {
-            let doubled = outcomes
+            let locale = outcomes
                 .first()
-                .is_some_and(|o| o.test.locale == crate::locale::Locale::Doubled);
+                .map_or_else(Locale::default, |o| o.test.locale);
             let ran: Vec<String> = outcomes.iter().map(|o| o.test.name()).collect();
             let before = self.tests.len();
             self.tests
-                .retain(|name, _| name.ends_with("/doubled") != doubled || ran.contains(name));
+                .retain(|name, _| Locale::from_test_name(name).1 != locale || ran.contains(name));
             changes.removed += before - self.tests.len();
         }
         changes

@@ -290,7 +290,7 @@ impl Page {
                 }
             }
         }
-        let mut faults = unique(faults);
+        let mut faults = unique(faults.into_iter().chain(page.missing_character_fault()));
         faults.extend(found.iter().zip(named).map(|(f, e)| fault(f, e)));
         for step in (judged.iter()).filter(|step| step.evaluated && !step.under_opening) {
             tally.step_shown(step.samples.len());
@@ -316,6 +316,17 @@ impl Page {
             line_pairs,
             judged: tally,
         }
+    }
+
+    fn missing_character_fault(&self) -> Option<Fault> {
+        self.missing_character.map(|(at, font)| Fault {
+            rule: Rule::Drawn,
+            elements: Vec::new(),
+            at,
+            message: format!(
+                "Laid-out text used glyph 0 (missing character) from font file {font}"
+            ),
+        })
     }
 
     /// Runs every interface check on the present frame, and "lines hold" on it and the frame
@@ -583,7 +594,7 @@ fn fault(found: &Found, elements: Vec<Subject>) -> Fault {
 /// `faults` with each rule's fault about the same elements kept once, the first. A board with
 /// many cards finds many faults in every frame, so the faults already kept are looked up in a
 /// set rather than scanned.
-fn unique(faults: Vec<Fault>) -> Vec<Fault> {
+fn unique(faults: impl IntoIterator<Item = Fault>) -> Vec<Fault> {
     let mut seen: BTreeSet<(&'static str, Vec<String>)> = BTreeSet::new();
     let mut kept = Vec::new();
     for fault in faults {

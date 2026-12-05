@@ -58,6 +58,22 @@ impl Page {
         window: Window,
         words: game_table::words::Words,
     ) -> Result<Self, DriverError> {
+        Self::in_window_with_words_and_font(data, recording, seat, window, words, None)
+    }
+
+    /// The recording at its start with a locale's formatter and optional script font.
+    ///
+    /// # Errors
+    ///
+    /// When a view or the script font cannot be read.
+    pub fn in_window_with_words_and_font(
+        data: Arc<Data>,
+        recording: Arc<Recording>,
+        seat: Side,
+        window: Window,
+        words: game_table::words::Words,
+        fallback_font: Option<Arc<Vec<u8>>>,
+    ) -> Result<Self, DriverError> {
         let views = recording.views().map_err(DriverError)?.into();
         let cards = recording.card_records().map_err(DriverError)?.map(Arc::new);
         let mut page = Self {
@@ -90,10 +106,13 @@ impl Page {
             steps: None,
             heard: Vec::new(),
             glyphs: Vec::new(),
+            fallback_font,
+            missing_character: None,
             stories: Arc::default(),
             stub_atlas: true,
         };
-        page.begin();
+        page.begin()
+            .map_err(|error| DriverError(error.to_string()))?;
         Ok(page)
     }
 

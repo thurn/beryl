@@ -1,6 +1,6 @@
 //! The locales that the inspector and interface tests can format messages in.
 
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use beryl_words::Words;
 
@@ -10,6 +10,7 @@ pub enum Locale {
     #[default]
     English,
     Doubled,
+    Japanese,
 }
 
 impl Locale {
@@ -22,8 +23,9 @@ impl Locale {
         match name {
             "en" | "en-US" | "english" => Ok(Self::English),
             "doubled" => Ok(Self::Doubled),
+            "japanese" => Ok(Self::Japanese),
             other => Err(format!(
-                "unknown locale {other:?}; expected en-US or doubled"
+                "unknown locale {other:?}; expected en-US, doubled or japanese"
             )),
         }
     }
@@ -34,6 +36,7 @@ impl Locale {
         match self {
             Self::English => "en-US",
             Self::Doubled => "doubled",
+            Self::Japanese => "japanese",
         }
     }
 
@@ -42,8 +45,25 @@ impl Locale {
     pub const fn suffix(self) -> Option<&'static str> {
         match self {
             Self::English => None,
-            Self::Doubled => Some("doubled"),
+            Self::Doubled | Self::Japanese => Some(self.name()),
         }
+    }
+
+    /// Splits the optional pseudo-locale suffix from a test name.
+    pub(crate) fn from_test_name(name: &str) -> (&str, Self) {
+        match name.rsplit_once('/') {
+            Some((base, "doubled")) => (base, Self::Doubled),
+            Some((base, "japanese")) => (base, Self::Japanese),
+            _ => (name, Self::English),
+        }
+    }
+
+    /// The small, checked-in font for the Japanese replay variant.
+    pub(crate) fn font(self) -> Option<Arc<Vec<u8>>> {
+        static JAPANESE: LazyLock<Arc<Vec<u8>>> = LazyLock::new(|| {
+            Arc::new(include_bytes!("../../kit_text/tests/fonts/TestJapanese.otf").to_vec())
+        });
+        (self == Self::Japanese).then(|| Arc::clone(&JAPANESE))
     }
 
     /// A shared formatter for this locale.
@@ -55,6 +75,10 @@ impl Locale {
                 static DOUBLED: LazyLock<Words> = LazyLock::new(Words::doubled);
                 DOUBLED.clone()
             }
+            Self::Japanese => {
+                static JAPANESE: LazyLock<Words> = LazyLock::new(Words::japanese);
+                JAPANESE.clone()
+            }
         }
     }
 
@@ -63,12 +87,17 @@ impl Locale {
     /// Locators for data (such as `card "..."`) are left unchanged.
     #[must_use]
     pub fn translate_locator(self, locator: &str) -> String {
-        if self == Self::Doubled
-            && let Some(rest) = locator.strip_prefix("button \"")
-            && let Some(label) = rest.strip_suffix('"')
-        {
-            return format!("button \"{}\"", beryl_words::pseudo::double_text(label));
-        }
-        locator.to_owned()
+        let Some(label) = locator
+            .strip_prefix("button \"")
+            .and_then(|rest| rest.strip_suffix('"'))
+        else {
+            return locator.to_owned();
+        };
+        let label = match self {
+            Self::English => return locator.to_owned(),
+            Self::Doubled => beryl_words::pseudo::double_text(label),
+            Self::Japanese => beryl_words::pseudo::japanese_text(label),
+        };
+        format!("button \"{label}\"")
     }
 }

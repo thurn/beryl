@@ -141,7 +141,7 @@ pub fn tests(filter: &str, windows: Windows) -> Result<Vec<Test>, String> {
     tests_in_locale(filter, windows, Locale::English)
 }
 
-/// Every test in `locale` whose name starts with `filter`. The doubled-length variant plays
+/// Every test in `locale` whose name starts with `filter`. The pseudo-locales play
 /// fixtures and spec moments (not stories) on the narrowest desktop (`1440x900`) and phone
 /// (`375x647`) windows.
 ///
@@ -155,8 +155,8 @@ pub fn tests_in_locale(
 ) -> Result<Vec<Test>, String> {
     let filter = full_name(filter);
     let prefix = filter.strip_prefix(PREFIX).unwrap_or_default();
-    if locale == Locale::Doubled {
-        let recording_windows: Vec<_> = pages::doubled_windows()
+    if locale != Locale::English {
+        let recording_windows: Vec<_> = pages::pseudo_windows()
             .into_iter()
             .filter(|window| match windows {
                 Windows::Class(class) => window.size_class == Some(class),

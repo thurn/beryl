@@ -251,7 +251,7 @@ def pack_selection(arguments: list[str]) -> tuple[str, ...]:
         if Path(name).suffix.lower() in {".story", ".json"}:
             return ()
         if name.startswith("client:"):
-            base = name.removeprefix("client:").removesuffix("/doubled")
+            base = re.sub(r"/(?:doubled|japanese)$", "", name.removeprefix("client:"))
             name = base.rsplit("/", 2)[0]
         if "/" in name and not name.startswith("story/"):
             names = (paths.DATA / "corpus.txt").read_text().splitlines()
