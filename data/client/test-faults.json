@@ -390,19 +390,24 @@
       "text-overlap": 6
     },
     "client:time-vault/enters-tapped-and-skips-a-turn-to-untap-0/you/1024x640": {
-      "overlap": 1
+      "overlap": 1,
+      "reachable": 1
     },
     "client:time-vault/enters-tapped-and-skips-a-turn-to-untap-4/you/1024x640": {
-      "overlap": 1
+      "overlap": 1,
+      "reachable": 1
     },
     "client:time-vault/the-vaults-extra-turn-is-taken-before-the-earlier-extra-turn/you/1024x640": {
-      "overlap": 1
+      "overlap": 1,
+      "reachable": 1
     },
     "client:time-vault/two-vault-activations-grant-turns-without-requiring-skips-bounced-1/you/1024x640": {
-      "overlap": 1
+      "overlap": 1,
+      "reachable": 1
     },
     "client:time-vault/two-vault-activations-grant-turns-without-requiring-skips/you/1024x640": {
-      "overlap": 1
+      "overlap": 1,
+      "reachable": 1
     },
     "client:tokens/you/1024x640": {
       "reachable": 2

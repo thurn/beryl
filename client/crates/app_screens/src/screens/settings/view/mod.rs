@@ -255,7 +255,10 @@ fn explained(state: &State, info: Info, label: &str, setting: Element) -> Elemen
                 .align_items(Align::Center)
                 .child(setting.grow(1.0).shrink(1.0))
                 .child(
+                    // Without `shrink(0.0)` a long setting squeezes the button narrower
+                    // than the 40-point touch target.
                     icon_button(icons::INFO, &format!("{label} info"))
+                        .shrink(0.0)
                         .on_press(Message::Info(info)),
                 ),
         )
