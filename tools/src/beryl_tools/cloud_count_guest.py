@@ -213,8 +213,11 @@ def run(
         ):
             args.extend(bind(target, PACKED_TARGET))
             target_path = shlex.quote(str(target))
+            # Host UIDs are not the guest's. Keep permissions and mtimes, giving the
+            # measuring user ownership of the binaries before Callgrind opens them.
             seed = (
-                f"mkdir -p {target_path}\n" f"cp -a {PACKED_TARGET}/. {target_path}/\n"
+                f"mkdir -p {target_path}\n"
+                f"cp -a --no-preserve=ownership {PACKED_TARGET}/. {target_path}/\n"
             )
         version = shlex.quote(f"gungraun-runner {runner}")
         install = shlex.join(

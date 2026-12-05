@@ -401,7 +401,10 @@ def test_count_guest_seeds_a_local_target_and_uses_the_live_source(
         f"type=bind,source={target},target={cloud_count_guest.PACKED_TARGET},readonly"
         in args
     )
-    assert f"cp -a {cloud_count_guest.PACKED_TARGET}/. {target}/" in args[-1]
+    assert (
+        f"cp -a --no-preserve=ownership {cloud_count_guest.PACKED_TARGET}/. {target}/"
+        in args[-1]
+    )
     assert all(f"target={target}" not in arg for arg in args)
     assert "GUNGRAUN_ALLOW_ASLR=yes" in args
     assert args[-1].endswith("cargo bench")
