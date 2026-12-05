@@ -6,7 +6,8 @@ This adds to the root `AGENTS.md`, whose rules all apply here.
 - `audio/manifest.json` selects the sources and variants for the client's music
   and sound effects. `just audio` writes the media under `audio/assets/` and the
   exact music loop lengths to `audio/loops.json`.
-- `size-limits.json` records platform release artifact and nightly base download limits, with measurements and reasons for each limit.
+- `size-limits.json` records platform release artifact and nightly base download
+  limits, with measurements and reasons for each limit.
 - `pytest-reads.json` maps each Python module of `tools/` and `efficiency/` to
   the tracked files and directories it reads at run time, so a pytest check's
   input hash covers them (`tools/src/beryl_tools/ignite/pytest_reads.py`). A
