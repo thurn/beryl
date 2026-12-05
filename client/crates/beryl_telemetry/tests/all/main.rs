@@ -3,6 +3,7 @@
 //! service.
 
 mod analytics;
+mod bugs;
 mod cap;
 mod consent;
 mod events;

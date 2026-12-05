@@ -378,6 +378,20 @@ impl Hooks {
         self.telemetry.as_ref().map(Telemetry::replays)
     }
 
+    /// Scans `folder` for completed bug reports without receipts and queues them for the Worker
+    /// on the uploader thread, so no frame waits on disk reads or ZIP compression.
+    pub fn queue_reports(&self, folder: &Path) {
+        if let Some(telemetry) = &self.telemetry {
+            let commit = env!("BERYL_COMMIT");
+            let commit = commit.strip_suffix("-dirty").unwrap_or(commit);
+            let archiver = beryl_telemetry::bugs::Archiver {
+                active: beryl_session::bugs::archive::active,
+                write_one: beryl_session::bugs::archive::write_one,
+            };
+            telemetry.scan_reports(folder.to_path_buf(), commit.to_owned(), archiver);
+        }
+    }
+
     /// Whether the run before this one ended cleanly, as `app_started` reports it.
     #[must_use]
     pub fn last_run_clean(&self) -> bool {

@@ -197,6 +197,8 @@ def test_release_build_records_the_local_filing_tools(
 
     def cargo(arguments: list[str], env: dict[str, str] | None = None) -> int:
         assert "--release" in arguments
+        assert "--features" in arguments
+        assert "developer-filing" in arguments
         assert env is not None
         envs.append(env)
         return 0

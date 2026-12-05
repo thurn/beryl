@@ -186,6 +186,9 @@ impl AppFeed {
             log.input_stamped(input, stamped);
         }
         self.bugs.seen(input);
+        if matches!(input, Input::BugSaved(Ok(()))) {
+            self.telemetry.queue_reports(self.bugs.folder());
+        }
         self.telemetry.input(input);
         self.measures.input(input);
         if matches!(input, Input::GameStarted { .. })
@@ -366,10 +369,6 @@ impl Feed for AppFeed {
             // One short line, once, which `just client smoke` waits for.
             println!("{FIRST_SHOWN} at {:.1} ms", ticked.tick as f64 / 1e6);
         }
-    }
-
-    fn platform_request(&mut self) -> Option<Request> {
-        self.bugs.announcement()
     }
 
     fn request(&mut self, request: &Request) {

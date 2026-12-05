@@ -21,6 +21,15 @@ getrandom = "0.4.3"
 # contexts, in place of capturing a panic and writing Sentry's event format by hand. No transport
 # feature: the transport is the spool (`crash`), so it brings no HTTP client of its own.
 sentry = { version = "0.49.6", default-features = false, features = ["panic", "backtrace", "contexts"] }
+# Removes the player's home folder, user name and host name from bug report text files before
+# bundling (`bugs`).
+beryl_shell = { path = "../../../engine/crates/beryl_shell" }
+# Stages scrubbed bug report files in a temporary directory for archiving (`bugs`), in place of
+# managing temp folders by hand. The release `beryl_session` already uses.
+tempfile = "3"
+# Writes version 2 bug report ZIP bundles when no external archiver is given (`bugs`), in place
+# of writing ZIP framing by hand. The release `beryl_session` already uses.
+zip = { version = "8.6", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # Gzips a finished game's replay for the Worker (`replay`), in place of writing deflate and the
 # gzip framing by hand. The release `beryl_client` already uses.
 flate2 = "1.1.11"
@@ -57,9 +66,6 @@ windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Syste
 beryl_card_store = { path = "../../../engine/crates/beryl_card_store" }
 # Matches the workspace's pseudo-locales in standalone tests.
 beryl_words = { workspace = true, features = ["pseudo"] }
-# The machine's own scrubber, so the crash tests plant this machine's real host name and user
-# name rather than invented ones. The crate the app scrubs with.
-beryl_shell = { path = "../../../engine/crates/beryl_shell" }
 # Unifies shared dependency features so building this package's tests alone reuses the
 # workspace's build (client_workspace_hack).
 client_workspace_hack.workspace = true

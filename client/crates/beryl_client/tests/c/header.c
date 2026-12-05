@@ -194,8 +194,8 @@ int beryl_client_header_test(const char *data_dir, const char *short_dir) {
             ++bugs_saved;
         }
     }
-    if (bugs_saved != 1) {
-        return 6; /* the bugs folder is announced once at the start */
+    if (bugs_saved != 0) {
+        return 6; /* the Rust uploader handles bug reports now, so BugsSaved is not emitted */
     }
     /* The data folder holds no report.md, so it is no report to bundle. */
     if (beryl_bug_archive(NULL, NULL) || beryl_bug_archive(data_dir, data_dir)) {

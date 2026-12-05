@@ -53,6 +53,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
         .transpose()?;
     let slow_gpu = options.slow_gpu.unwrap_or_default();
     let telemetry = telemetry::Hooks::for_run(options, settings.as_ref());
+    telemetry.queue_reports(installed.bugs.folder());
     let data = crate::data::embedded()?;
     #[cfg(feature = "tools")]
     let (data, reload) = crate::data::initial(data, options.watch);

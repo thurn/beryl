@@ -37,7 +37,7 @@ pub(crate) fn surface_fixture_feed(
         display_hz,
         Parts {
             finish: Finish::AtFixtureEnd,
-            bugs: bugs.uploading(),
+            bugs,
             telemetry: telemetry::Hooks::off(),
             audio: None,
             saver: None,
@@ -124,11 +124,11 @@ pub(crate) fn surface_live_feed(
     // silent, so that smoke runs make no noise, as `Audio::start_with` does for a desktop run
     // with no window.
     let silent = game.is_some();
-    // A phone's host uploads the bug reports it saves; a desktop's keeps them in its bugs folder.
     let (mut bugs, saver, settings) = match installed {
         Some(installed) => (installed.bugs, installed.saver, installed.settings),
-        None => (Bugs::new(dirs.bugs.clone()).uploading(), None, None),
+        None => (Bugs::new(dirs.bugs.clone()), None, None),
     };
+    telemetry.queue_reports(bugs.folder());
     bugs.attach(inbox.clone());
     let audio = (!silent).then(|| {
         let audio = Audio::start_with(false, settings.as_ref());

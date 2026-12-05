@@ -64,8 +64,6 @@ pub struct Bugs {
     replayed: Option<Replayed>,
     /// The host's inbox, which a report written on a thread of its own answers.
     inbox: Option<Inbox>,
-    /// Whether the host uploads saved reports, and so is told the folder.
-    uploads: Uploads,
     /// The threads that write a report or export the reports, which dropping `Bugs` joins.
     writers: Writers,
 }
@@ -74,17 +72,6 @@ pub struct Bugs {
 /// still be rebuilt from itself.
 #[derive(Default)]
 struct Writers(Vec<Handle<()>>);
-
-/// Whether the host uploads the reports it saves (a phone's does), and is told the folder with
-/// `Request::BugsSaved` at the start and after each save.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Uploads {
-    Off,
-    /// The host has been told of every report saved.
-    Told,
-    /// The request is due.
-    Due,
-}
 
 impl Bugs {
     /// Writes reports into `folder`.
@@ -102,30 +89,14 @@ impl Bugs {
             views: VecDeque::new(),
             replayed: None,
             inbox: None,
-            uploads: Uploads::Off,
             writers: Writers::default(),
         }
     }
 
-    /// The same, for a host that uploads the reports it saves: the first request it is given
-    /// is `Request::BugsSaved`, and another follows each report saved.
+    /// The folder reports are written into.
     #[must_use]
-    pub fn uploading(self) -> Self {
-        Self {
-            uploads: Uploads::Due,
-            ..self
-        }
-    }
-
-    /// The `Request::BugsSaved` that is due, once.
-    pub fn announcement(&mut self) -> Option<Request> {
-        if self.uploads != Uploads::Due {
-            return None;
-        }
-        self.uploads = Uploads::Told;
-        Some(Request::BugsSaved {
-            folder: self.folder.clone(),
-        })
+    pub fn folder(&self) -> &Path {
+        &self.folder
     }
 
     /// Answers reports written on a thread of their own through `inbox`.
@@ -141,12 +112,8 @@ impl Bugs {
         Self::new(dirs.map_or_else(bugs::dir, |dirs| dirs.bugs))
     }
 
-    /// Keeps a view the client was given, for the report's `fixture.json`, and notes a report
-    /// saved for upload.
+    /// Keeps a view the client was given, for the report's `fixture.json`.
     pub fn seen(&mut self, input: &Input) {
-        if matches!(input, Input::BugSaved(Ok(()))) && self.uploads == Uploads::Told {
-            self.uploads = Uploads::Due;
-        }
         if let Input::Update(update) = input {
             if self.views.len() == VIEWS {
                 self.views.pop_front();
@@ -302,8 +269,11 @@ impl Drop for Writers {
             // A panic in a writer has been printed, and the report it wrote is incomplete.
             let _ = writer.join();
         }
-        // Phone builds have no filing queue (`filing` is desktop-only), so nothing to wait for.
-        #[cfg(not(any(target_os = "ios", target_os = "android")))]
+        // Only locally built desktop apps with `developer-filing` have a local filing queue.
+        #[cfg(all(
+            feature = "developer-filing",
+            not(any(target_os = "ios", target_os = "android"))
+        ))]
         bugs::filing::wait();
     }
 }
@@ -433,7 +403,10 @@ impl Job {
             &self.environment,
         )
         .map_err(|error| format!("Not saved: {error:?}"))?;
-        #[cfg(not(any(target_os = "ios", target_os = "android")))]
+        #[cfg(all(
+            feature = "developer-filing",
+            not(any(target_os = "ios", target_os = "android"))
+        ))]
         bugs::filing::enqueue(&self.folder, &saved.id, bundled_filing());
         println!("{SAVED} {}", saved.path);
         Ok(())
@@ -510,7 +483,10 @@ fn build_bug_report(
 }
 
 /// Finder launches the app without the shell's tool paths. A locally built bundle records them.
-#[cfg(not(any(target_os = "ios", target_os = "android")))]
+#[cfg(all(
+    feature = "developer-filing",
+    not(any(target_os = "ios", target_os = "android"))
+))]
 fn bundled_filing() -> Option<(&'static str, &'static str, &'static str)> {
     Some((
         option_env!("BERYL_BUNDLE_BUGS_REPO")?,
@@ -524,36 +500,4 @@ fn downloads() -> PathBuf {
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
     home.map_or_else(|| Path::new(".").to_owned(), PathBuf::from)
         .join("Downloads")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn announced(bugs: &mut Bugs) -> Option<PathBuf> {
-        match bugs.announcement()? {
-            Request::BugsSaved { folder } => Some(folder),
-            other => panic!("not an announcement: {other:?}"),
-        }
-    }
-
-    #[test]
-    fn an_uploading_host_is_told_the_folder_at_the_start_and_after_each_save() {
-        let folder = PathBuf::from("/data/bugs");
-        let mut bugs = Bugs::new(folder.clone()).uploading();
-        assert_eq!(announced(&mut bugs), Some(folder.clone()));
-        assert_eq!(announced(&mut bugs), None, "once");
-        bugs.seen(&Input::BugSaved(Err("Not saved".to_owned())));
-        assert_eq!(
-            announced(&mut bugs),
-            None,
-            "a failed save has nothing to upload"
-        );
-        bugs.seen(&Input::BugSaved(Ok(())));
-        assert_eq!(announced(&mut bugs), Some(folder));
-
-        let mut silent = Bugs::new(PathBuf::from("/data/other"));
-        silent.seen(&Input::BugSaved(Ok(())));
-        assert_eq!(announced(&mut silent), None);
-    }
 }

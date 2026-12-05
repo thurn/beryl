@@ -453,3 +453,32 @@ fn match_and_game_events_are_not_sent_when_switches_are_off() {
     hooks.flush();
     assert!(!data.0.join("telemetry").exists());
 }
+
+#[test]
+fn queue_reports_spools_a_saved_bug_report_even_with_switches_off() {
+    let data = data_dir("bug-queue");
+    let bugs = data.0.join("bugs");
+    let report = bugs.join("20260401-120000-hook");
+    std::fs::create_dir_all(&report).unwrap();
+    std::fs::write(report.join("report.md"), "# Bug\nSomething broke.\n").unwrap();
+
+    let worker_urls = Urls {
+        worker_base: "http://127.0.0.1:9".to_owned(),
+        ..Urls::none()
+    };
+    let hooks = Hooks::start(data.0.clone(), Some(&Settings::default()), worker_urls);
+    hooks.queue_reports(&bugs);
+    hooks.flush();
+
+    let spool = hooks.telemetry().unwrap().spool_folder();
+    let entries = spool.entries();
+    assert_eq!(entries.len(), 1);
+    let item = spool.read(&entries[0]).unwrap();
+    assert_eq!(item.kind, beryl_telemetry::Kind::Bundle);
+    assert_eq!(
+        item.headers.get("report").map(String::as_str),
+        Some("20260401-120000-hook")
+    );
+    assert_eq!(item.headers.get("commit").map(String::len), Some(40));
+    assert_eq!(item.headers.get("install"), None);
+}

@@ -14,6 +14,7 @@
 //! [`Telemetry`]'s methods return at once, so no frame waits on the disk or the network, except
 //! [`Telemetry::flush`], which waits as long as it is told to.
 
+pub mod bugs;
 pub mod clock;
 pub mod consent;
 pub mod constants;
@@ -46,7 +47,7 @@ pub use crate::event::{Event, FIRST_HOUR_TENTHS};
 pub use crate::facts::Facts;
 pub use crate::identity::InstallId;
 pub use crate::journal::{Journal, Level};
-pub use crate::receipt::{Receipt, receipts};
+pub use crate::receipt::{Receipt, ReceiptStatus, receipts};
 pub use crate::replay::Replays;
 pub use crate::spool::{Caps, Entry, Headers, Item, Kind, Spool};
 pub use crate::state::State;
@@ -115,6 +116,8 @@ struct Pending {
     /// When the batch's first event arrived.
     batch_started: Option<Duration>,
     items: Vec<(Kind, Headers, Vec<u8>)>,
+    /// Bug report folders to scan and bundle on the uploader thread: `(folder, commit, archiver)`.
+    bug_folders: Vec<(PathBuf, String, bugs::Archiver)>,
 }
 
 /// What passes between the app's thread and the uploader.
@@ -270,6 +273,45 @@ impl Telemetry {
     /// when consent forbids its kind or its kind has no destination.
     pub fn spool(&self, kind: Kind, headers: Headers, body: Vec<u8>) -> bool {
         self.inner.spool(kind, headers, body)
+    }
+
+    /// Scans `folder` for completed bug reports without receipts, scrubs their text files,
+    /// bundles each into a version 2 ZIP, and spools them for the Worker. Returns how many
+    /// reports were queued.
+    #[must_use]
+    pub fn queue_reports(&self, folder: &Path, commit: &str) -> usize {
+        bugs::queue_reports(self, folder, commit)
+    }
+
+    /// [`Telemetry::queue_reports`], scrubbing with `scrubber`.
+    #[must_use]
+    pub fn queue_reports_with(
+        &self,
+        folder: &Path,
+        commit: &str,
+        scrubber: &beryl_shell::Scrubber,
+    ) -> usize {
+        bugs::queue_reports_with(self, folder, commit, scrubber)
+    }
+
+    /// Schedules a scan of `folder` on the uploader thread using `archiver`, so the calling frame
+    /// never waits on disk reads or ZIP compression. Does nothing when the Worker has no
+    /// destination.
+    pub fn scan_reports(&self, folder: PathBuf, commit: String, archiver: bugs::Archiver) {
+        if !self.inner.urls.worker_on() {
+            return;
+        }
+        {
+            let mut pending = lock(&self.inner.pending);
+            if !pending
+                .bug_folders
+                .iter()
+                .any(|(f, c, _)| f == &folder && c == &commit)
+            {
+                pending.bug_folders.push((folder, commit, archiver));
+            }
+        }
+        self.inner.wake();
     }
 
     /// Applies a new consent at once: forgets queued events and items it forbids, deletes the
@@ -476,9 +518,10 @@ impl Inner {
     /// `force` says so.
     fn write_pending(&self, force: bool) {
         let now = self.clock.now();
-        let (items, batch) = {
+        let (items, batch, bug_folders) = {
             let mut pending = lock(&self.pending);
             let items = std::mem::take(&mut pending.items);
+            let bug_folders = std::mem::take(&mut pending.bug_folders);
             let due = pending
                 .batch_started
                 .is_some_and(|t| now >= t + BATCH_INTERVAL);
@@ -488,12 +531,18 @@ impl Inner {
             } else {
                 Vec::new()
             };
-            (items, batch)
+            (items, batch, bug_folders)
         };
         let consent = self.consent.get();
         for (kind, headers, body) in items {
             if consent.may_write(kind) {
                 self.write(kind, &headers, &body);
+            }
+        }
+        if !bug_folders.is_empty() {
+            let scrubber = beryl_shell::Scrubber::for_machine(&self.data);
+            for (folder, commit, archiver) in bug_folders {
+                bugs::queue_reports_inner(self, &folder, &commit, &scrubber, archiver, true);
             }
         }
         if !batch.is_empty() && consent.may_write(Kind::Analytics) {
@@ -573,6 +622,9 @@ impl Inner {
                     );
                 }
                 Outcome::Rejected { status } => {
+                    if kind == Kind::Bundle {
+                        self.keep_rejected_receipt(&item, status);
+                    }
                     self.spool.remove(&item.path);
                     (self.journal)(
                         Level::Warn,
@@ -594,22 +646,12 @@ impl Inner {
     }
 
     fn keep_receipt(&self, item: &Item, id: String) {
-        let report = item.headers.get("report").cloned();
-        let name = report.clone().filter(|r| {
-            !r.is_empty()
-                && r.bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-        });
-        let name = name.unwrap_or_else(|| {
-            item.path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .unwrap_or("bundle")
-                .to_owned()
-        });
+        let (name, report) = receipt_name(item);
         let receipt = Receipt {
+            status: ReceiptStatus::Accepted,
             accepted_unix_ms: self.clock.unix_ms(),
             id,
+            code: None,
             report,
         };
         if let Err(error) = receipt::save(&self.data, &name, &receipt) {
@@ -620,4 +662,41 @@ impl Inner {
             );
         }
     }
+
+    fn keep_rejected_receipt(&self, item: &Item, status: u16) {
+        let (name, report) = receipt_name(item);
+        let receipt = Receipt {
+            status: ReceiptStatus::Rejected,
+            accepted_unix_ms: self.clock.unix_ms(),
+            id: String::new(),
+            code: Some(status),
+            report,
+        };
+        if let Err(error) = receipt::save(&self.data, &name, &receipt) {
+            (self.journal)(
+                Level::Warn,
+                "a bug report was rejected but its receipt could not be kept",
+                json!({ "error": error.to_string() }),
+            );
+        }
+    }
+}
+
+fn receipt_name(item: &Item) -> (String, Option<String>) {
+    let report = item.headers.get("report").cloned();
+    let name = report
+        .clone()
+        .filter(|r| {
+            !r.is_empty()
+                && r.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        })
+        .unwrap_or_else(|| {
+            item.path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("bundle")
+                .to_owned()
+        });
+    (name, report)
 }

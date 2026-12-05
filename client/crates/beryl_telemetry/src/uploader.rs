@@ -17,8 +17,8 @@ pub enum Outcome {
     Sent,
     /// The Worker took a bug report and named it `id`: delete it and keep a receipt.
     Accepted { id: String },
-    /// A network error, a 408, a 429 or a 5xx: keep it and wait, `after` when the destination
-    /// said how long, or else twice as long as last time.
+    /// A network error, a 408, a 425, a 429 or a 5xx: keep it and wait, `after` when the
+    /// destination said how long, or else twice as long as last time.
     Retry { after: Option<Duration> },
     /// Any other answer: delete it and journal the status.
     Rejected { status: u16 },
@@ -89,7 +89,7 @@ pub fn outcome(answer: Result<ureq::http::Response<ureq::Body>, ureq::Error>) ->
     let status = answer.status().as_u16();
     match status {
         200..=299 => Outcome::Sent,
-        408 | 429 | 500..=599 => Outcome::Retry {
+        408 | 425 | 429 | 500..=599 => Outcome::Retry {
             after: answer
                 .headers()
                 .get("retry-after")

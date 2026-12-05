@@ -77,6 +77,8 @@ def build_release() -> int:
             str(TARGET),
             "-p",
             "beryl_client",
+            "--features",
+            "developer-filing",
             "--bin",
             "beryl",
         ],

@@ -58,8 +58,7 @@ impl Installed {
     }
 
     /// A phone's live game, which the library starts for its host: the settings saved in the
-    /// data folder `data_dir` the host names, and the bugs folder in it, whose reports the host
-    /// uploads.
+    /// data folder `data_dir` the host names, and the bugs folder in it.
     pub(crate) fn mobile(data_dir: &Path) -> Self {
         record_commit();
         let (settings, saver, unread) = saved::settings_in(data_dir.to_path_buf());
@@ -67,7 +66,7 @@ impl Installed {
             settings,
             saver: Some(saver),
             unread,
-            bugs: Bugs::new(mobile_dirs(data_dir).bugs).uploading(),
+            bugs: Bugs::new(mobile_dirs(data_dir).bugs),
         }
     }
 

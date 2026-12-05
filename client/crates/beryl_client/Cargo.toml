@@ -30,11 +30,15 @@ embedded = ["beryl_card_store/embedded"]
 # that loads it gives a window, is built without it, and then `app::run` supports only
 # `--window none`.
 winit-host = ["beryl_host/winit"]
+# Files saved bug reports as Ignite tickets by running the repository's tools from a locally
+# built desktop app (`BERYL_BUNDLE_BUGS_*`). A release build leaves it off.
+developer-filing = []
 # What only a debug build has: `--fixture`, which replays a recording from the recordings pack
 # instead of playing a game, `--pause-at`, `--drive`, `--load`, `--slow-gpu`, and `--agent`
 # with its `--opponent`, `--seed` and `--search-class`, and the testing screen's card playground,
 # with every card's scenarios. A release build leaves it off, and with it the pack.
 tools = [
+    "developer-filing",
     "dep:beryl_inspect",
     "beryl_host/drive",
     "beryl_host/headless",
