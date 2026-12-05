@@ -204,7 +204,9 @@ def test_failed_upload_retries_with_engine_and_count_gate(
     uploads: list[str] = []
     monkeypatch.setattr(cloud_pack, "CLONE", root)
     monkeypatch.setattr(cloud_pack, "green_commit", lambda: commit)
-    monkeypatch.setattr(cloud_pack, "hub_has", lambda name: name == cloud_pack.ignite_name(commit))
+    monkeypatch.setattr(
+        cloud_pack, "hub_has", lambda name: name == cloud_pack.ignite_name(commit)
+    )
     monkeypatch.setattr(cloud_pack, "git", lambda *args: None)
     monkeypatch.setattr(cloud_pack, "reexec_if_changed", lambda commit: None)
     monkeypatch.setattr(cloud_pack, "ensure_pack_cargo_home", lambda: tmp_path)

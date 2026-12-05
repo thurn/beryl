@@ -657,10 +657,15 @@ def build_once() -> str | None:
     write_manifest(CLONE, commit, cargo_home)
     out = CLONE.parent / f".{name}.part"
     try:
-        for packed in (folders, ("engine/target",)) if "client/target" in folders else (folders,):
+        for packed in (
+            (folders, ("engine/target",)) if "client/target" in folders else (folders,)
+        ):
             pack(CLONE, out, packed)
             size = out.stat().st_size / 2**20
-            print(f"cloud-pack: {name}: built in {seconds:.0f} s, {size:.0f} MiB", flush=True)
+            print(
+                f"cloud-pack: {name}: built in {seconds:.0f} s, {size:.0f} MiB",
+                flush=True,
+            )
             try:
                 run(
                     "ignite artifact put",
@@ -671,7 +676,10 @@ def build_once() -> str | None:
             except Failed:
                 if "client/target" not in packed:
                     raise
-                print("cloud-pack: upload failed; retrying without client/target", flush=True)
+                print(
+                    "cloud-pack: upload failed; retrying without client/target",
+                    flush=True,
+                )
     finally:
         out.unlink(missing_ok=True)
         (CLONE / MANIFEST).unlink(missing_ok=True)
