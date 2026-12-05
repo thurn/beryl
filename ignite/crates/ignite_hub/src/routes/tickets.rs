@@ -135,6 +135,13 @@ pub(crate) fn apply_batch_as(
         filer_deps::add_filer_dependencies(conn, &mut batch, &writer.actor)
             .map_err(|e| store_failure(&e))?
     };
+    for id in closed_ids(&batch) {
+        if let Some(refusal) =
+            crate::upkeep::freeze::close_refusal(conn, id, now).map_err(|e| store_failure(&e))?
+        {
+            return Ok(Response::json(409, &json!({ "error": refusal })));
+        }
+    }
     tickets::add_holds(conn, &mut batch).map_err(|e| store_failure(&e))?;
     // The CLI sends the writing session's title beside the operations, so the dashboard can
     // name the session by its title; see `session_titles`.
@@ -153,6 +160,17 @@ pub(crate) fn apply_batch_as(
         Ok(BatchOutcome::Conflict(conflict)) => Ok(Response::json(409, &json!(conflict))),
         Err(error) => Err(store_failure(&error)),
     }
+}
+
+/// The tickets `batch` closes, with `ignite ticket close` or by setting the status `closed`.
+fn closed_ids(batch: &BatchRequest) -> impl Iterator<Item = &str> {
+    batch.ops.iter().filter_map(|operation| match operation {
+        Operation::Close { id, .. } => Some(id.as_str()),
+        Operation::Update {
+            id, set: Some(set), ..
+        } if set.status == Some(Status::Closed) => Some(id.as_str()),
+        _ => None,
+    })
 }
 
 /// Forgets the counted releases of each ticket whose body or acceptance the batch changed, or

@@ -35,7 +35,10 @@
 //!   `ignite land` closes the ticket it lands under, so in November 2026 a justiciar's last
 //!   fix closed the ticket while `master` was still 71 landings behind, and the postmortem
 //!   that waits on it started while the stall went on. Once `master` catches up, upkeep
-//!   closes the ticket if no worker holds it.
+//!   closes the ticket if no worker holds it. `ignite close` and `ignite ticket close` refuse
+//!   the ticket while the freeze is in force ([`close_refusal`]), and a freeze switched off
+//!   closes it too when no worker holds it, so an open ticket always names the freeze in force
+//!   and the next freeze never reuses an old one.
 //! - The recovery owner can release with `--await-tip` to leave the ticket with upkeep
 //!   while the selected tip has a progressing round and no known work for the owner.
 //! - It is not declared while a tip waits on a machine that has stopped reporting, because
@@ -340,8 +343,8 @@ fn file(conn: &mut Connection, stall: &Stall<'_>, now: Timestamp) -> Result<File
          machine is off. Record each mitigation on this ticket with what it fixed and the \
          evidence that led you to it, because a postmortem ticket waits on this one and starts \
          from that record. Landing a fix under this ticket releases it instead of closing it \
-         while `master` is still behind, and upkeep closes it once `master` catches up; close \
-         it yourself only when `master` has moved. If the repairs are in and the selected tip \
+         while `master` is still behind, and `ignite close` refuses it while the freeze is in \
+         force. Upkeep closes it once `master` catches up. If the repairs are in and the selected tip \
          is verifying, run `ignite release --await-tip -m \"<repairs and round evidence>\"`. \
          Upkeep keeps the freeze in force and dispatches recovery again if verification needs \
          attention. Finding out why the stall happened is the \
@@ -500,6 +503,29 @@ pub fn holds_open(conn: &Connection, ticket: &str) -> Result<bool> {
     Ok(state(conn)?.is_some_and(|freeze| freeze.ticket.as_str() == ticket))
 }
 
+/// Why `ticket` may not be closed now, or `None` when it may. A freeze's ticket stays open
+/// while its freeze is in force, so that the dashboard and `ignite ticket list` always show a
+/// ticket for the freeze that is stopping landings. `ignite land` already released the ticket
+/// instead of closing it ([`holds_open`]), but `ignite close` and `ignite ticket close` closed
+/// it, and the freeze went on with no open ticket naming it. The freeze ends once `master`
+/// catches up or when its holder runs `ignite emergency end`; after an incident commander adopts
+/// it onto their own ticket, the ticket upkeep filed may close.
+pub fn close_refusal(conn: &Connection, ticket: &str, now: Timestamp) -> Result<Option<String>> {
+    let Some(freeze) = state(conn)?.filter(|freeze| freeze.ticket.as_str() == ticket) else {
+        return Ok(None);
+    };
+    let in_force = emergency::in_force(conn, now)?
+        .is_some_and(|e| belongs_to(&e, &freeze) && e.ticket == freeze.ticket);
+    Ok(in_force.then(|| {
+        format!(
+            "{ticket} is the ticket of the landings freeze in force, so it stays open until the \
+             freeze ends: upkeep ends it once `master` holds every landing made before it, and \
+             the ticket's holder can end it sooner with `ignite emergency end`. Record your \
+             mitigations on the ticket and give it back with `ignite release -m <note>`."
+        )
+    }))
+}
+
 /// Says on the freeze's ticket that `master` caught up, and closes it if it is open and no
 /// worker holds it. A worker that holds it closes it after recording its mitigations.
 fn caught_up_comment(
@@ -551,19 +577,42 @@ fn caught_up_comment(
     Ok(())
 }
 
-/// Says on the freeze's ticket that landings resumed because the freeze was switched off. The
-/// ticket stays open for its worker: the master-lag justiciar ticket takes over the recovery.
+/// Says on the freeze's ticket that landings resumed because the freeze was switched off, and
+/// closes it if no worker holds it: the master-lag justiciar ticket takes over the recovery. A
+/// ticket left open here was taken by the next freeze as a sighting, so on 2026-12-04 that
+/// freeze was declared on a two-day-old ticket whose title and body described the earlier stall.
 fn switched_off_comment(conn: &mut Connection, freeze: &Freeze, now: Timestamp) -> Result<()> {
+    let Some(ticket) = ignite_store::hub::tickets::load(conn, freeze.ticket.as_str())? else {
+        return Ok(());
+    };
+    if ticket.status == Status::Closed {
+        return Ok(());
+    }
+    let close = ticket.assignee.is_none();
+    let mut text = "Landings resumed: the landings freeze was switched off in fleet settings \
+                    (`ignite fleet freeze`). `master` is still behind, so the master-lag \
+                    justiciar ticket goes on with the recovery."
+        .to_owned();
+    text.push_str(if close {
+        " No worker holds this ticket, so upkeep closed it."
+    } else {
+        " Close this ticket once its mitigations are recorded."
+    });
+    let id = freeze.ticket.to_string();
+    let mut ops = vec![Operation::Comment {
+        id: id.clone(),
+        text,
+    }];
+    if close {
+        ops.push(Operation::Close {
+            id,
+            reason: "the landings freeze was switched off".to_owned(),
+            include_ready: false,
+        });
+    }
     let request = BatchRequest {
         preconditions: Vec::new(),
-        ops: vec![Operation::Comment {
-            id: freeze.ticket.to_string(),
-            text: "Landings resumed: the landings freeze was switched off in fleet settings \
-                   (`ignite fleet freeze`). `master` is still behind, so the master-lag justiciar \
-                   ticket goes on with the recovery. Close this ticket once its mitigations are \
-                   recorded."
-                .to_owned(),
-        }],
+        ops,
     };
     batch::apply(conn, &request, UPKEEP.actor, UPKEEP.machine, now)?;
     Ok(())

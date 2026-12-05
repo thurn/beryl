@@ -545,6 +545,11 @@ fn close(conn: &mut Connection, close: &Close, now: Timestamp) -> Answer {
     let ticket = load(&tx, id)?;
     if !(ticket.status == Status::Closed && ticket.session.as_ref() == Some(&close.session)) {
         holds(&ticket, &close.session)?;
+        if let Some(refusal) =
+            crate::upkeep::freeze::close_refusal(&tx, id, now).map_err(|e| store_failure(&e))?
+        {
+            return Err(conflict(&refusal, Some(&ticket)));
+        }
         let reason = close.reason.trim();
         let reason = if reason.is_empty() { "closed" } else { reason };
         set_columns(

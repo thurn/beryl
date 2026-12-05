@@ -443,6 +443,8 @@ fn switching_the_freeze_off_lifts_a_freeze_in_force() {
     assert_eq!(in_force(&conn, &clock), None);
     assert_eq!(comment_count(&conn, &ticket), comments + 1);
     assert!(!freeze::holds_open(&conn, &ticket).unwrap());
+    // No worker holds the ticket, so upkeep closes it rather than leave it for the next freeze.
+    assert_eq!(super::tests::ticket(&conn, &ticket).status, Status::Closed);
     assert_eq!(
         super::justiciar::master_lag(&mut conn, clock.now())
             .unwrap()
@@ -502,4 +504,48 @@ fn a_stall_whose_postmortem_closed_while_master_lacked_its_landing_files_a_new_o
     let fourth = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
     assert_eq!(fourth.filed[0].ticket, new.id.to_string());
     assert_eq!(fourth.filed[0].change, Change::Unchanged);
+}
+
+/// A worker holding the freeze's ticket when the freeze is switched off keeps it, to close
+/// after recording its mitigations. While the freeze is in force, its ticket may not be closed
+/// by hand, but the postmortem may.
+#[test]
+fn a_held_freeze_ticket_stays_with_its_worker_when_the_freeze_is_switched_off() {
+    let clock = start();
+    let mut conn = hub::open_in_memory().unwrap();
+    landing(&mut conn, &clock);
+    clock.advance(FREEZE_SECONDS);
+    let report = freeze::pass(&mut conn, &Rules::default(), clock.now()).unwrap();
+    let frozen = report.filed[0].ticket.clone();
+    assert!(
+        freeze::close_refusal(&conn, &frozen, clock.now())
+            .unwrap()
+            .is_some()
+    );
+    let postmortem = &report.filed[1].ticket;
+    assert_eq!(
+        freeze::close_refusal(&conn, postmortem, clock.now()).unwrap(),
+        None
+    );
+    conn.execute(
+        "UPDATE tickets SET assignee = 'local_j', status = 'in_progress' WHERE id = ?1",
+        [&frozen],
+    )
+    .unwrap();
+
+    clock.advance(60.0);
+    switch_freeze_off(&mut conn, clock.now());
+    assert!(
+        freeze::pass(&mut conn, &Rules::default(), clock.now())
+            .unwrap()
+            .lifted
+    );
+    assert_eq!(
+        super::tests::ticket(&conn, &frozen).status,
+        Status::InProgress
+    );
+    assert_eq!(
+        freeze::close_refusal(&conn, &frozen, clock.now()).unwrap(),
+        None
+    );
 }
