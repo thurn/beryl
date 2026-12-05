@@ -444,6 +444,7 @@ choice-teferi-lands
 choice-thirst
 choice-thirst-crowded
 choice-trigger-order
+choice-two-zone-wide
 choice-untap
 choice-x-wide
 chord-of-calling/a-creature-that-entered-this-turn-convokes

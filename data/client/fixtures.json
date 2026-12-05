@@ -917,6 +917,12 @@
       "where": ["resolving Thundertrap Trainer"]
     },
     {
+      "name": "choice-two-zone-wide",
+      "board": "choice-two-zone-wide",
+      "until": "first chooseObject decision for seat 0",
+      "where": ["resolving Doomsday"]
+    },
+    {
       "name": "choice-library-search",
       "board": "choice-library-search",
       "until": "first chooseObject decision for seat 0",
