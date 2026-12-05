@@ -192,12 +192,14 @@ impl<'a, L: Layout> Resolution<'a, L> {
     /// Otherwise the choice record answers it, or an inline source does, or the resolution
     /// pauses here. Once the game is over, as when a player won it mid-resolution, it asks
     /// nothing more.
+    #[inline]
     pub(crate) fn answer(
         &mut self,
         game: &mut Game<'_, L>,
         d: &Decision<L>,
     ) -> Result<Choice, Stop> {
-        let ask_lone = d.kind == DecisionKind::PaymentPlan
+        let ask_lone = game.state.profile().asks_payment.is_some()
+            && d.kind == DecisionKind::PaymentPlan
             && d.prompt.purpose == crate::card::Purpose::Mana
             && crate::turn::stops::asks_payment(game.state, d.player);
         self.answer_with_stop(game, d, ask_lone)

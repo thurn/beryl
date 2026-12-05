@@ -5,7 +5,8 @@
 
 use crate::bitboard::Bitboard;
 use crate::card::{
-    Ability, AbilityKind, CostAction, CostPart, Keywords, ObjectAbility, Timing, Types, Words,
+    Ability, AbilityKind, CostAction, CostPart, FaceAbility, Keywords, ObjectAbility, Timing,
+    Types, Words,
 };
 use crate::continuous::rule_change;
 use crate::decision::{Candidates, OPTIONS, Opt};
@@ -330,6 +331,10 @@ fn has_no_effect<L: Layout>(
 
 /// Appends the abilities `player` can activate now. see CR 117.1b: "A player may activate an
 /// activated ability any time they have priority."
+#[allow(
+    clippy::disallowed_methods,
+    reason = "reads each own activated ability by its index from `FaceFacts::activated`"
+)]
 #[expect(
     clippy::inline_always,
     reason = "keeps the activation scan in the priority decision's hot path"
@@ -380,32 +385,62 @@ pub(super) fn activation_options<L: Layout, const TARGETS: bool>(
     Candidates::<L>::extend_options(out, collapse(s, objects), |out, slot| {
         // Of its own abilities, only the activated ones can be activated (see CR 602.1), so the
         // rest are not checked; granted ones and those of the cards under a merged permanent
-        // are checked whatever they are. One it has lost
+        // are checked out of line only when present. One it has lost
         // can't be activated (see CR 613.1f): asked once of a permanent that has them all, as
         // most have.
+        let def = s.definition(slot);
+        let face = def.face(t);
         let lost = !s.has_every_ability(slot);
-        let abilities = facts(slot)
-            .activated()
-            .map(|i| (ObjectAbility::Own(i), None))
-            .chain(granted(s, t, slot, extra(slot), rows));
-        for (ability, printed) in abilities {
-            let legal = if let Some(a) = printed {
-                activatable_printed(s, t, now, slot, ability, a)
-            } else {
-                (!lost || s.has(slot, ability)) && activatable(s, t, now, slot, ability)
-            };
-            if legal
-                && !(prunes
-                    && printed.map_or_else(
-                        || pointless(s, t, slot, ability),
-                        |a| has_no_effect(s, t, slot, ability, a),
-                    ))
+        for i in def.facts(t).activated() {
+            let ability = ObjectAbility::Own(i);
+            let a = face.ability(FaceAbility::Own(i));
+            debug_assert_eq!(a.kind(), AbilityKind::Activated);
+            if (!lost || s.has(slot, ability))
+                && activatable_printed(s, t, now, slot, ability, a)
+                && !(prunes && has_no_effect(s, t, slot, ability, a))
             {
                 out.push(Opt::Activate { slot, ability })?;
             }
         }
+        if extra(slot) {
+            extra_activation_options(s, t, now, slot, rows, prunes, out)?;
+        }
         Ok(())
     })
+}
+
+/// Out of line: appends granted and merged activated abilities of `slot`, only in games with
+/// `Capability::Grants` or `Capability::Merges`.
+#[cold]
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+fn extra_activation_options<L: Layout, const TARGETS: bool>(
+    s: &State<L>,
+    t: &GameTable,
+    now: &Situation<L, TARGETS>,
+    slot: L::Slot,
+    rows: ActivationRows,
+    prunes: bool,
+    out: &mut L::Queue<Opt<L>, OPTIONS>,
+) -> Result<(), Full> {
+    let lost = !s.has_every_ability(slot);
+    for (ability, printed) in granted(s, t, slot, true, rows) {
+        let legal = if let Some(a) = printed {
+            activatable_printed(s, t, now, slot, ability, a)
+        } else {
+            (!lost || s.has(slot, ability)) && activatable(s, t, now, slot, ability)
+        };
+        if legal
+            && !(prunes
+                && printed.map_or_else(
+                    || pointless(s, t, slot, ability),
+                    |a| has_no_effect(s, t, slot, ability, a),
+                ))
+        {
+            out.push(Opt::Activate { slot, ability })?;
+        }
+    }
+    Ok(())
 }
 
 /// The cards `player` owns in the graveyard and exile. Only a game with an ability

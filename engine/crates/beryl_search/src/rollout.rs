@@ -523,8 +523,8 @@ fn priority_with_special_costs<L: Layout>(
             return None;
         }
     }
-    if d.kind == DecisionKind::Priority
-        && p.t.can(beryl_engine::table::Capability::Phyrexian)
+    if p.t.can(beryl_engine::table::Capability::Phyrexian)
+        && d.kind == DecisionKind::Priority
         && p.phyrexian_too_costly(o)
     {
         return None;

@@ -14,6 +14,7 @@
 //! Implements: none. Reads rule changes after continuous effects have applied.
 
 use beryl_card::{Governed, PlayerRules, RuleChange};
+use beryl_kernel::query::Copiable;
 use beryl_kernel::reference::Spell;
 
 use crate::card::{Ability, AbilityKind, Face, ObjectAbility, Words};
@@ -26,7 +27,7 @@ use crate::table::{Capability, GameTable};
 
 mod named;
 
-pub(crate) use named::{cant_cast_named, prohibitions, unprohibited};
+pub(crate) use named::{prohibitions, unprohibited};
 
 /// Whether a rule change in force has `player` cast the spell `face` would be only when
 /// they could cast a sorcery, as a static ability "Each opponent can cast spells only any
@@ -57,14 +58,29 @@ pub(crate) fn cast_as_instant<L: Layout>(
     governs_cast(s, t, RuleKind::CastAsInstant, player, face)
 }
 
-/// Whether a rule change in force prohibits `player` from casting the spell `face` would be,
-/// as "Your opponents can't cast spells with mana value 3 or less." does each opponent
-/// (see [CR 601.3](https://yawgatog.com/resources/magic-rules/#R6013)): "A player can begin to
-/// cast a spell only if a rule or effect allows that player to cast it and no rule or effect
-/// prohibits that player from casting it." One AND while none is in force for them.
+/// Whether any rule change in force prohibits `player` from casting `spell` (either by spell
+/// filter, as "Your opponents can't cast spells with mana value 3 or less." does, or by a
+/// chosen card name, as "Spells with the chosen name can't be cast." does; see
+/// [CR 601.3](https://yawgatog.com/resources/magic-rules/#R6013)): "A player can begin to cast
+/// a spell only if a rule or effect allows that player to cast it and no rule or effect
+/// prohibits that player from casting it." Only the half of a split card being cast is
+/// evaluated (see [CR 709.3a](https://yawgatog.com/resources/magic-rules/#R7093a)). One OR of
+/// the table's rule masks while neither kind appears in the game.
 #[inline]
-pub(crate) fn cant_cast<L: Layout>(s: &State<L>, t: &GameTable, player: Seat, face: &Face) -> bool {
-    governs_cast(s, t, RuleKind::CantCast, player, face)
+pub(crate) fn prohibits_cast<L: Layout>(
+    s: &State<L>,
+    t: &GameTable,
+    player: Seat,
+    spell: Copiable<L>,
+    face: &Face,
+) -> bool {
+    let cant = t.rules_of(RuleKind::CantCast);
+    let named = t.rules_of(RuleKind::CantCastNamed);
+    if cant.union(named).is_empty() {
+        return false;
+    }
+    (!cant.is_empty() && governs_cast(s, t, RuleKind::CantCast, player, face))
+        || (!named.is_empty() && named::casts_a_prohibited_name(s, t, named, player, spell))
 }
 
 /// Whether `player`'s life total can change: no rule change in force says it can't, as "Until

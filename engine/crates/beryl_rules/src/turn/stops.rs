@@ -43,9 +43,11 @@ pub(crate) fn asks_lone<L: Layout>(profile: Profile, s: &State<L>, d: &Decision<
             d.prompt.purpose,
             Purpose::Waterbend | Purpose::ReturnToHandCost
         ))
-        || (d.kind == DecisionKind::PaymentPlan
-            && d.prompt.purpose == Purpose::Mana
-            && asks_payment(s, d.player))
+        || (profile
+            .asks_payment
+            .is_some_and(|seat| seat == s.decider(d.player))
+            && d.kind == DecisionKind::PaymentPlan
+            && d.prompt.purpose == Purpose::Mana)
         || d.kind == DecisionKind::Target
             && profile.asks_targets == Some(d.player)
             && (matches!(s.pending(), Pending::Casting(c) if !c.triggered())

@@ -98,31 +98,14 @@ fn prohibited_names<'a, L: Layout>(
     })
 }
 
-/// Whether a rule change in force prohibits `player` from casting `spell`, the card with the
-/// face it would be cast with up, for the card name a permanent chose as it entered, as
-/// "Spells with the chosen name can't be cast." does (see [CR 601.3]): "A player can begin to
-/// cast a spell only if a rule or effect allows that player to cast it and no rule or effect
-/// prohibits that player from casting it." Only the half of a split card being cast is
-/// evaluated (see [CR 709.3a]): "Only the chosen half is evaluated to see if it can be cast."
-/// One AND while no card in the game makes such a change.
+/// Out of line: only a game with a card that stops casting by a chosen name comes here
+/// (see [CR 601.3], see [CR 709.3a]).
 ///
 /// [CR 601.3]: https://yawgatog.com/resources/magic-rules/#R6013
 /// [CR 709.3a]: https://yawgatog.com/resources/magic-rules/#R7093a
-#[inline]
-pub(crate) fn cant_cast_named<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-    spell: Copiable<L>,
-) -> bool {
-    let of_kind = t.rules_of(RuleKind::CantCastNamed);
-    !of_kind.is_empty() && casts_a_prohibited_name(s, t, of_kind, player, spell)
-}
-
-/// Out of line: only a game with a card that stops casting by a chosen name comes here.
 #[cold]
 #[inline(never)]
-fn casts_a_prohibited_name<L: Layout>(
+pub(super) fn casts_a_prohibited_name<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     of_kind: Rules,

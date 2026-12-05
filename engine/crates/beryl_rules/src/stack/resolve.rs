@@ -277,11 +277,11 @@ struct Run<'a, L: Layout> {
 /// that in the sink, so chance does not count them as revealed again ([`chance`]). The
 /// caller [`unwind`]s the sink once the run returns.
 fn rewind<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>) -> Option<Seat> {
-    let mut profile = s.profile();
-    let payment = profile.asks_payment;
+    let payment = s.profile().asks_payment;
     if let Pending::Resolving(r) = s.pending()
         && r.asks_payment != payment
     {
+        let mut profile = s.profile();
         profile.asks_payment = r.asks_payment;
         s.set_profile(profile);
     }

@@ -161,20 +161,31 @@ pub(crate) fn match_event<L: Layout>(
     }
     // A card discarded into a graveyard is put into it too (see CR 701.9a): "To discard a
     // card, move it from its owner's hand to that player's graveyard."
-    if k == EventKind::Discard && heard.hears(EventKind::PutIntoGraveyard) {
+    if heard.hears(EventKind::PutIntoGraveyard) && k == EventKind::Discard {
         discarded_into_graveyard(s, t, e)?;
     }
     // A delayed ability waits in the state for its event (see CR 603.7), which with none waiting
     // costs one length test. None waits for a card put into a graveyard
     // (`beryl_kernel::listener::listens_to` refuses one).
     if !s.delayed().is_empty() && k != EventKind::PutIntoGraveyard {
-        if let Event::StepBegins { step, active, .. } = *e {
-            super::delayed_triggers::fire_step(s, t, step, active)?;
-        } else {
-            delayed::match_delayed(s, t, e)?;
-        }
+        match_delayed_event(s, t, e)?;
     }
     Ok(())
+}
+
+/// Out of line: matches delayed triggers waiting in the state for `e`.
+#[cold]
+#[inline(never)]
+fn match_delayed_event<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    e: &Event<L>,
+) -> Result<(), Full> {
+    if let Event::StepBegins { step, active, .. } = *e {
+        super::delayed_triggers::fire_step(s, t, step, active)
+    } else {
+        delayed::match_delayed(s, t, e)
+    }
 }
 
 /// [`match_event`] for a discard, as the card put into a graveyard: out of line, since only a
@@ -200,6 +211,7 @@ fn discarded_into_graveyard<L: Layout>(
 
 /// Matches `e` as an event of kind `k`, which some ability of the game listens to, against
 /// the listeners on the battlefield, in other zones, on emblems and on designations.
+#[inline]
 pub(super) fn match_kind<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
@@ -258,10 +270,24 @@ pub(super) fn match_kind<L: Layout>(
     // CR 726.2): "These triggered abilities have no source and are controlled by the player
     // who was the monarch at the time the abilities triggered."
     if t.can(Capability::PlayerMarks) {
-        for designation in PlayerDesignation::ALL {
-            if let Some((holder, card)) = designations::held(s, t, designation) {
-                fire_sourceless(s, t, k, e, holder, card)?;
-            }
+        match_designations(s, t, k, e)?;
+    }
+    Ok(())
+}
+
+/// Out of line: matches triggered abilities of player designations (monarch, initiative) in
+/// games that have them.
+#[cold]
+#[inline(never)]
+fn match_designations<L: Layout>(
+    s: &mut State<L>,
+    t: &GameTable,
+    k: EventKind,
+    e: &Event<L>,
+) -> Result<(), Full> {
+    for designation in PlayerDesignation::ALL {
+        if let Some((holder, card)) = designations::held(s, t, designation) {
+            fire_sourceless(s, t, k, e, holder, card)?;
         }
     }
     Ok(())
