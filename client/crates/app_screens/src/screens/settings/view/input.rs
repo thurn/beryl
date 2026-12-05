@@ -78,7 +78,14 @@ fn table_rows(input: &Inputs) -> impl Iterator<Item = Element> + '_ {
                 binding_row()
                     .name(command.id)
                     .child(small(&label).min_width(0.0))
-                    .child(small(&keys).min_width(0.0).text_align(TextAlign::Center)),
+                    // The keys span both device columns: a chord such as `Option+Shift+Cmd+M`
+                    // does not fit in one column at a narrow window, and it cannot wrap.
+                    .child(
+                        small(&keys)
+                            .min_width(0.0)
+                            .text_align(TextAlign::Center)
+                            .grid_column((2, 4)),
+                    ),
             )
         })
 }
