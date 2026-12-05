@@ -38,6 +38,10 @@ fn from_checkpoint(scenario: &Scenario, stops: StopsSetting) -> Play {
     if let Some(ordinal) = &mut checkpoint.ordinal {
         *ordinal = 1;
     }
+    // The scenario puts its permanents onto the battlefield during the turn, so the position
+    // records The Wandering Emperor as having entered this turn. The restored turn begins
+    // after they entered, which a rebuilt board does not record.
+    checkpoint.lingering = None;
     let file = ReplayFile {
         // Bootstrap from the seed so the game records the opening draw. Its own log is in
         // the current format and the tests replay it with the recorded outcomes.
