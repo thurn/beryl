@@ -309,6 +309,30 @@ ref = "master"
 limit_minutes = 10
 command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "beryl_tools.cli", "intake", "crashes"]
 
+# Stops the Lima machines that no command has used for 15 minutes (`tools/src/beryl_tools/vm_host.py`),
+# which returns their memory to macOS. Before this schedule, only a command joining a different
+# machine ran that check, so on 2026-12-05 `beryl3d-bench` sat idle on multivac for hours holding
+# 11 GB of its 32 GB. macOS reported memory pressure the whole time, start pacing held new work
+# back, and the pressure could not drain because no Ignite command held the memory. Windows runs
+# its machines as WSL distributions and the command does nothing there, so only the Macs run it.
+[[actions.run]]
+id = "vms-stop-idle-jarvis"
+label = "Stop idle VMs (jarvis)"
+machine = "jarvis"
+every_minutes = 10
+ref = "master"
+limit_minutes = 5
+command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "beryl_tools.cli", "vms-stop-idle"]
+
+[[actions.run]]
+id = "vms-stop-idle-multivac"
+label = "Stop idle VMs (multivac)"
+machine = "multivac"
+every_minutes = 10
+ref = "master"
+limit_minutes = 5
+command = ["uv", "run", "--quiet", "--project", "tools", "python", "-m", "beryl_tools.cli", "vms-stop-idle"]
+
 # The landing gate (docs/ignite.md, "Where regression checks run"). The threshold is from
 # `ignite gate replay` over the 14 days of history before 2026-11-18: it kept 6066 of the 6383
 # catches in that history. `seconds` is the first budget: seconds of running checks chosen by
