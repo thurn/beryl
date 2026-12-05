@@ -147,6 +147,45 @@ fn a_fixture_with_no_window_runs_for_its_time_and_logs_its_frames() {
 }
 
 #[test]
+fn exit_at_first_frame_ends_the_run_after_one_shown_frame() {
+    // The startup instruction count runs the start screen this way, with a home folder that
+    // holds no settings, journal or calibration. `--for` only stops a run that never ends.
+    let home = tempfile::tempdir().expect("an empty home folder");
+    let scans = tempfile::tempdir().expect("an empty scan cache");
+    let output = Command::new(env!("CARGO_BIN_EXE_beryl"))
+        .args([
+            "--window",
+            "none",
+            "--tier",
+            "baseline",
+            "--images",
+            "nowhere",
+            "--exit-at-first-frame",
+            "--for",
+            "120s",
+        ])
+        .env("HOME", home.path())
+        .env("BERYL_CLIENT_SCANS", scans.path())
+        .output()
+        .expect("the app starts");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "the app failed: {}\n{stdout}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(stdout.contains(FIRST_SHOWN), "{stdout}");
+    let path = stdout
+        .lines()
+        .find_map(|line| line.strip_prefix("frame log: "))
+        .unwrap_or_else(|| panic!("no frame log named in:\n{stdout}"));
+    let log = frame_log::read(path.as_ref()).expect("the log reads back");
+    let summary = log.summary.expect("the run wrote its summary");
+    assert_eq!(summary.frames, 1, "the run went on after its first frame");
+    let _ = fs::remove_file(path);
+}
+
+#[test]
 fn a_watched_app_probes_with_checkout_tuning_and_reloads_when_paused() {
     let directory = copy_tuning("app");
     fs::write(

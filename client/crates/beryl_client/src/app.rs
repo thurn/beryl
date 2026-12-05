@@ -143,6 +143,9 @@ enum Finish {
     /// each time the app is suspended and when the game ends, so that a run reading the log
     /// from outside (`just client phone-search`) finds the counts so far.
     AtSuspend,
+    /// When the run ends, which is right after the first frame is shown: with
+    /// `--exit-at-first-frame`, which the startup instruction count runs under Callgrind.
+    AtFirstFrame,
 }
 
 /// The frame log, or why there is none.
@@ -523,7 +526,9 @@ impl Feed for AppFeed {
         if self.live.as_ref().is_some_and(crate::live::Live::quit) {
             return true;
         }
-        self.quit || (self.finish == Finish::GameOver && self.ended)
+        self.quit
+            || (self.finish == Finish::GameOver && self.ended)
+            || (self.finish == Finish::AtFirstFrame && self.shown_first)
     }
 }
 

@@ -24,6 +24,8 @@ from .command import Command
 Boards = dict[str, dict[str, float]]
 OUTPUT_LIMIT = 24
 WEEK = timedelta(days=7)
+# The name the startup instruction count (`startup.py`) is recorded under, beside the boards.
+STARTUP = "startup"
 
 
 @dataclass(frozen=True)
@@ -188,10 +190,15 @@ def regressions(history: list[Measurement], limits: gate.TrendLimits) -> list[st
 
 
 def with_instructions(native: Boards, instructions: Boards) -> Boards:
-    """Keep the native board set even when the optional run omitted some boards."""
-    return {
+    """Keep the native board set even when the optional run omitted some boards. The startup
+    count, which has no native board, is kept under its own name when the run made it.
+    """
+    merged = {
         board: counts | instructions.get(board, {}) for board, counts in native.items()
     }
+    if STARTUP in instructions:
+        merged[STARTUP] = instructions[STARTUP]
+    return merged
 
 
 def gate_output(*args: str, optional: bool = False) -> Boards:

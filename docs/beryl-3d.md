@@ -699,6 +699,22 @@ native candidates. A failure to rank that peak means the cheap counters need to
 account for the missing work. `just client gate --json` reports measured work
 alongside any budget failures.
 
+### Startup
+
+The `client-startup-counts` check (`tools/src/beryl_tools/client/startup.py`)
+counts the instructions the app's main thread executes from process start to its
+first shown frame, under Callgrind in the same guest and calibration as the
+frame counts. It builds the app with `tools` and runs
+`beryl --window none --tier baseline --images nowhere --exit-at-first-frame` on
+the start screen, with empty home, cache and scan folders, so there are no
+settings, calibration, journal, recordings or downloads. A native run first
+fills Mesa's shader cache, as any launch after the first finds it filled. The
+guest has no GPU, so the instructions of Mesa's software Vulkan driver itself
+are left out; what it spends in the C library stays in. The limit is the
+`startup` entry of `budgets.json`, which a verifier's instruction profile can
+replace with its own `startup` entry. `just client gate --counts` with no board
+named counts the startup too, and the trend records it as `startup`.
+
 ### Frame calibrations
 
 `data/client/frame-calibration.json` records the reference revision, fixture,

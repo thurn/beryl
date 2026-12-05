@@ -11,8 +11,10 @@ profiles.
 - `../size-limits.json` records release artifact and nightly base download size
   limits.
 - `budgets.json` sets each gated board's worst-frame and total work limits,
-  handle allocations, peak draws and fragment limits for both visual tiers, and
-  `memory.peak_bytes` for the peak live heap bytes of a recorded game. Each
+  handle allocations, peak draws and fragment limits for both visual tiers,
+  `memory.peak_bytes` for the peak live heap bytes of a recorded game, and under
+  `startup` the instructions the app's main thread may execute from process
+  start to its first frame (`tools/src/beryl_tools/client/startup.py`). Each
   limit has a `max` and a `why`.
 - `frame-calibration.json` records each registered verifier's reference revision
   and runtime for the native and Callgrind frame gates. See

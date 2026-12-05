@@ -32,8 +32,17 @@ JOBS_SCRIPT = (
 
 # Mesa's Vulkan drivers, among them lavapipe, the software driver the renderer draws on to
 # count fragments, and the Vulkan loader that finds them. `pkg-config` and OpenSSL's headers are
-# for `openssl-sys`, which the renderer's example links through `beryl_art`'s `ureq`.
-GRAPHICS = ("mesa-vulkan-drivers", "libvulkan1", "pkg-config", "libssl-dev", "rsync")
+# for `openssl-sys`, which the renderer's example links through `beryl_art`'s `ureq`. The ALSA
+# headers are for `alsa-sys`, which the app's sound output links through `cpal`: the startup
+# count (`startup.py`) builds the whole app.
+GRAPHICS = (
+    "mesa-vulkan-drivers",
+    "libvulkan1",
+    "pkg-config",
+    "libssl-dev",
+    "libasound2-dev",
+    "rsync",
+)
 
 
 def provision_script(channel: str) -> str:

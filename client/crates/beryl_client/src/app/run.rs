@@ -74,7 +74,9 @@ pub fn run(options: &Options) -> Result<Finished, String> {
         source: None,
         log: Rc::clone(&log),
         log_dir: frames_dir(),
-        finish: if options.agent.is_some() {
+        finish: if options.exit_at_first_frame {
+            Finish::AtFirstFrame
+        } else if options.agent.is_some() {
             Finish::GameOver
         } else {
             Finish::AtExit

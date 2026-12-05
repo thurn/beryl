@@ -130,6 +130,9 @@ pub struct Options {
     /// With `autoplay`, the window in logical points (`--window <width>x<height>`), in place of
     /// the desktop's 1440 by 900.
     pub autoplay_window: Option<(u16, u16)>,
+    /// End the run as soon as the first frame has been shown (`--exit-at-first-frame`), so that
+    /// a profiler run covers exactly the work from process start to the first frame.
+    pub exit_at_first_frame: bool,
 }
 
 /// The agent across the table in a game `--agent` starts: the searching agent the prototype
@@ -144,9 +147,10 @@ pub const SEED: u64 = 20_261_114;
 pub const WINDOWLESS_SCALE: u8 = if cfg!(target_os = "macos") { 2 } else { 1 };
 
 /// Whether this build has the options only a debug build has (`--fixture`, `--replay`,
-/// `--pause-at`, `--drive`, `--watch`, `--load`, `--slow-gpu`, `--fixed-hz`, `--agent`, `--opponent`, `--deck`, `--seed`,
-/// `--search-class`, `--offer`, `--tier`, `--probe`, `--images` and `--crash-test`, and the
-/// `BERYL_IMAGES` and `BERYL_SENTRY_DSN` environment variables).
+/// `--pause-at`, `--drive`, `--watch`, `--load`, `--slow-gpu`, `--fixed-hz`, `--agent`,
+/// `--opponent`, `--deck`, `--seed`, `--search-class`, `--offer`, `--tier`, `--probe`,
+/// `--images`, `--crash-test` and `--exit-at-first-frame`, and the `BERYL_IMAGES` and
+/// `BERYL_SENTRY_DSN` environment variables).
 pub const TOOLS: bool = cfg!(feature = "tools");
 
 impl Options {
@@ -184,6 +188,7 @@ impl Options {
             autoplay: None,
             seat: 0,
             autoplay_window: None,
+            exit_at_first_frame: false,
             #[cfg(feature = "tools")]
             crash_test: None,
         };
@@ -230,6 +235,7 @@ impl Options {
                 "--images" if tools => images = Some(value()?),
                 "--autoplay" if tools => options.autoplay = Some(seed(&value()?)?),
                 "--seat" if tools => options.seat = seat(&value()?)?,
+                "--exit-at-first-frame" if tools => options.exit_at_first_frame = true,
                 #[cfg(feature = "tools")]
                 "--crash-test" if tools => {
                     options.crash_test = Some(crate::crash_test::Fault::parse(&value()?)?);
@@ -398,6 +404,9 @@ pub fn usage(tools: bool) -> String {
         );
         lines.push(
             "  --crash-test null|abort|stack-overflow           crash once native crashes are watched",
+        );
+        lines.push(
+            "  --exit-at-first-frame                            end once the first frame is shown",
         );
     }
     lines.join("\n")

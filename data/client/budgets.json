@@ -793,6 +793,12 @@
       }
     }
   },
+  "startup": {
+    "instructions": {
+      "max": 3583000000,
+      "why": "Instructions on the app's main thread from process start to the first frame of the windowless start screen, counted under Callgrind in Jarvis's guest with a warm Mesa shader cache. The guest has no GPU: the 47.9 billion instructions of Mesa's software Vulkan driver are left out, but what that driver spends in the C library stays in. Measured 3,256,520,709; the limit adds 10% and rounds up to the nearest million."
+    }
+  },
   "trend": {
     "adjacent_percent": 5,
     "weekly_percent": 10

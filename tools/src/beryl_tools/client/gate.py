@@ -49,6 +49,8 @@ class Budgets(TypedDict):
     enhanced: dict[str, Budget]
     scaling: dict[str, Scaling]
     trend: TrendLimits
+    # The instructions from process start to the first frame (`startup.py`).
+    startup: NotRequired[dict[str, Budget]]
 
 
 def read_budgets() -> Budgets:
@@ -387,7 +389,14 @@ def run_gate(args: argparse.Namespace) -> int:
         from . import counts  # It imports this module.
 
         boards, _ = play(list(args.board), json_output=args.json)
-        return counts.run(boards, budgets, json_output=args.json, wait=not args.if_free)
+        # A run of every board also counts the startup, which has no board.
+        return counts.run(
+            boards,
+            budgets,
+            json_output=args.json,
+            wait=not args.if_free,
+            with_startup=not args.board,
+        )
     variants = budgets.get("render_scale_boards", {})
     try:
         budgets = profile_budgets(budgets, frame_profiles.native())

@@ -1,4 +1,5 @@
-"""`just client gate --counts` counts every frame under Callgrind in `beryl3d-bench`.
+"""`just client gate --counts` counts every frame under Callgrind in `beryl3d-bench`, and with
+no board named, the app's startup too (`startup.py`).
 For each board it checks the worst frame (its `handle` calls and its `frame` call) and the
 total instructions against `data/client/budgets.json`.
 
@@ -383,17 +384,38 @@ def run(
     json_output: bool,
     wait: bool = True,
     pack: Path | None = None,
+    with_startup: bool = False,
 ) -> int:
+    """Count and judge `boards`, and with `with_startup` the startup too (`startup.py`), which
+    the JSON reports as a board named `startup` for the trend. A run that does not wait for the
+    machine skips a startup count it could not make."""
+    from . import startup  # It imports this module.
+
+    started: startup.Startup | None = None
     try:
         profile = frame_profiles.registered("instructions")
-        budgets = budgets_for(budgets, profile)
+        startup_limits = startup.limits(budgets, profile)
+        calibrated = budgets_for(budgets, profile)
         found = collect(boards, profile, wait=wait, pack=pack)
+        if with_startup:
+            try:
+                started = startup.collect(profile, wait=wait)
+            except calibration.SetupError:
+                if wait:
+                    raise
+                bench.log("the machine could not count the startup; skipping it")
     except calibration.SetupError as error:
         bench.log(str(error))
         return 2
-    failures, said = verdict(boards, found, budgets)
+    failures, said = verdict(boards, found, calibrated)
+    if started is not None:
+        more, lines = startup.judge(started, startup_limits)
+        failures.extend(more)
+        said.extend(lines)
     if json_output:
         measurements = {name: counters(board) for name, board in found.items()}
+        if started is not None:
+            measurements["startup"] = startup.counters(started)
         print(
             json.dumps(
                 {
