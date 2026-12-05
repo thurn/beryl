@@ -2,6 +2,7 @@
 
 use ignite_core::config::CliProgram;
 use ignite_core::protocol::hub::Reservation;
+use ignite_core::protocol::tell::told_text;
 use ignite_core::traits::Clock;
 
 use super::tell_tests::claimed;
@@ -325,7 +326,10 @@ fn a_tell_and_a_stall_check_for_a_cli_session_reach_the_cli_pool() {
     let sent = fake.sent();
     assert_eq!(sent.len(), 1);
     assert_eq!(sent[0].session, session(worker));
-    assert_eq!(sent[0].text, "Message about T.1: Use the new helper.");
+    assert_eq!(
+        sent[0].text,
+        told_text(&ticket_id("T.1"), 1, "Use the new helper.", false)
+    );
     assert!(!sent[0].urgent);
 
     // Silent for 30 minutes: the CLI pool answers the check, and an idle session is reminded.

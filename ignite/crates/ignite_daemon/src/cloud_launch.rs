@@ -57,6 +57,7 @@ use ignite_core::protocol::cloud::{
     OpenCloudSession,
 };
 use ignite_core::protocol::hub::{MachineFree, NextReply, ProviderOffer, Reservation, Room};
+use ignite_core::protocol::tell::told_text;
 use ignite_core::protocol::tickets::TicketDetail;
 use ignite_core::time::Timestamp;
 use ignite_core::traits::{Clock, Error, Result};
@@ -687,15 +688,7 @@ impl CloudLauncher {
                 .get(crate::dispatchd::TELL_NOW_KEY)
                 .and_then(serde_json::Value::as_u64)
                 == Some(tell);
-            let text = if urgent {
-                format!(
-                    "Urgent order about {}, sent with `ignite tell --now`. Do this before \
-                     anything else: {}",
-                    session.ticket, comment.text
-                )
-            } else {
-                format!("Message about {}: {}", session.ticket, comment.text)
-            };
+            let text = told_text(&session.ticket, tell, &comment.text, urgent);
             if !self.message(&session.session, &cloud::message_text(&text)) {
                 return;
             }

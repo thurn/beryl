@@ -42,6 +42,27 @@ const ATTEMPTS: u32 = 3;
 pub const USAGE: &str = "usage: ignite tell [--now] <ticket | session> \"<text>\" | \
                          ignite tell --all \"<text>\"";
 
+/// The text a session receives for the told comment number `n`, `text`, on `ticket`; `urgent`
+/// for one sent with `--now`. An urgent tell is an order that ends the running turn, and it says
+/// so, so the worker does it before whatever its transcript says it was in the middle of.
+///
+/// Every tell asks the worker to reply on the ticket. The person who sent it otherwise cannot
+/// tell whether the worker saw it, or what it will do about it, until something lands.
+pub fn told_text(ticket: &TicketId, n: u64, text: &str, urgent: bool) -> String {
+    let head = if urgent {
+        format!(
+            "Urgent order about {ticket}, sent with `ignite tell --now`. Do this before anything \
+             else: {text}"
+        )
+    } else {
+        format!("Message about {ticket}: {text}")
+    };
+    format!(
+        "{head}\n\nReply now with `ignite ticket comment {ticket} \"<reply>\"`: say that you saw \
+         comment {n} and what you will do next."
+    )
+}
+
 /// The app and slot number of a CLI slot's placeholder, `cli-<app>-slot-<k>`.
 pub fn cli_slot_of(session: &SessionId) -> Option<(&str, u32)> {
     let (app, index) = session
@@ -323,4 +344,28 @@ fn tell_meta(n: u32, urgent: bool) -> BTreeMap<String, serde_json::Value> {
         meta.insert(TELL_NOW_KEY.to_owned(), serde_json::Value::from(n));
     }
     meta
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A told comment asks for a reply on the ticket that names the comment, plain or urgent.
+    #[test]
+    fn a_told_comment_asks_the_worker_to_reply() {
+        let ticket = TicketId::new("T.1").unwrap();
+        let reply = "Reply now with `ignite ticket comment T.1 \"<reply>\"`: say that you saw \
+                     comment 3 and what you will do next.";
+        assert_eq!(
+            told_text(&ticket, 3, "Rebase first.", false),
+            format!("Message about T.1: Rebase first.\n\n{reply}")
+        );
+        assert_eq!(
+            told_text(&ticket, 3, "Stop.", true),
+            format!(
+                "Urgent order about T.1, sent with `ignite tell --now`. Do this before anything \
+                 else: Stop.\n\n{reply}"
+            )
+        );
+    }
 }

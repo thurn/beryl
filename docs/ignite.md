@@ -5531,6 +5531,9 @@ ignite tell --all "The oracle engines are down until noon. Skip oracle checks."
   the ticket, its daemon delivers the comment to its next turn. It delivers only
   comments made during that worker's claim, since older comments are already in
   the worker's brief.
+- The delivered text asks the worker to reply at once with
+  `ignite ticket comment`, saying that it saw the comment, by number, and what
+  it will do next, so the sender can see on the ticket that the tell arrived.
 - A worker in `ignite wait` receives a notice that the wait has ended and a
   message is queued. Its next turn receives the message text. A person working
   from a desktop session can read the comment with

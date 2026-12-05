@@ -24,6 +24,7 @@ use ignite_core::protocol::cloud::{
     CloudSessionRelease, CloudSessionReleased, CloudStatus, OpenCloudSession,
 };
 use ignite_core::protocol::hub::{MachineFree, NextReply, Reservation};
+use ignite_core::protocol::tell::told_text;
 use ignite_core::protocol::tickets::TicketDetail;
 use ignite_core::time::Timestamp;
 use ignite_core::traits::{Error, Result};
@@ -531,7 +532,10 @@ fn cloud_launch_e2e_a_tell_reaches_the_session_on_stdin_with_the_fixed_prefix() 
     assert_eq!(rig.invocations(), 3);
     assert_eq!(rig.args(3), ["-p", "--cloud", SESSION]);
     let sent = rig.stdin(3);
-    assert_eq!(sent, message_text(&format!("Message about T.1: {text}")));
+    assert_eq!(
+        sent,
+        message_text(&told_text(&TicketId::new(TICKET).unwrap(), 2, text, false))
+    );
     assert!(sent.starts_with(MESSAGE_PREFIX));
     // It is sent once.
     rig.clock.advance(15.0);

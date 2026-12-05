@@ -2,6 +2,7 @@
 
 use super::tests::{Rig, detail, lock, rig, ticket_id};
 use super::*;
+use ignite_core::protocol::tell::told_text;
 use ignite_core::protocol::tickets::Status;
 
 /// An in-progress ticket held by `holder` since `claimed_at`, with `comments` as
@@ -100,12 +101,9 @@ fn cli_holder(rig: &Rig) -> (std::sync::Arc<crate::clid::FakeCliPool>, &'static 
     (fake, worker)
 }
 
-/// The text a CLI worker receives for an urgent tell of `text` about T.1.
+/// The text a CLI worker receives for an urgent tell of `text` about T.1, its first comment.
 fn order(text: &str) -> String {
-    format!(
-        "Urgent order about T.1, sent with `ignite tell --now`. Do this before anything else: \
-         {text}"
-    )
+    told_text(&ticket_id("T.1"), 1, text, true)
 }
 
 #[test]
@@ -196,7 +194,10 @@ fn the_dispatch_tick_delivers_a_tell() {
     super::cli_tests::tick(&rig);
     let sent = fake.sent();
     assert_eq!(sent.len(), 1);
-    assert_eq!(sent[0].text, "Message about T.1: Rebase first.");
+    assert_eq!(
+        sent[0].text,
+        told_text(&ticket_id("T.1"), 1, "Rebase first.", false)
+    );
 }
 
 #[test]

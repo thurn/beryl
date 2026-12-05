@@ -1,6 +1,7 @@
 //! Delivers hub messages to CLI workers and builds prompts for regressions and reverted tickets.
 
 use ignite_core::ids::{MachineId, SessionId, TicketId};
+use ignite_core::protocol::tell::told_text;
 use ignite_core::protocol::tickets::{
     CULPRIT_AFFINITY_KEY, CulpritAffinity, REVERTED_KEY, Status, TicketDetail, regression_culprit,
 };
@@ -46,17 +47,7 @@ pub(super) fn deliver_tell(state: &mut State, holder: &SessionId, detail: &Ticke
         .get(tell::NOW_KEY)
         .and_then(serde_json::Value::as_u64)
         == Some(tell);
-    // An urgent tell is an order that ends the running turn. It says so, so the worker does it
-    // before whatever its transcript says it was in the middle of.
-    let text = if urgent {
-        format!(
-            "Urgent order about {}, sent with `ignite tell --now`. Do this before anything \
-             else: {}",
-            ticket.id, comment.text
-        )
-    } else {
-        format!("Message about {}: {}", ticket.id, comment.text)
-    };
+    let text = told_text(&ticket.id, tell, &comment.text, urgent);
     state.cli_calls.push(cli::Call::Message {
         session: holder.clone(),
         text,
