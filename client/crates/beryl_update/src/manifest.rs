@@ -211,34 +211,87 @@ pub fn check_serial(manifest: &Manifest, current: u64) -> Result<(), Refusal> {
     }
 }
 
-/// Checks that every file path stays inside the version's folder on every platform.
+/// Checks that every file path stays inside the version's folder on every supported platform.
 ///
-/// A path is refused when it is empty, starts with `/`, contains a backslash (a separator on
-/// Windows) or a colon (a drive prefix such as `C:`, or a Windows alternate data stream), a NUL,
-/// or an empty, `.` or `..` component. Files also cannot share a path or replace the manifest
-/// or its signature.
+/// A path is refused when it is empty, contains non-ASCII or control characters, contains
+/// Windows-forbidden characters (`<`, `>`, `:`, `"`, `\`, `|`, `?`, `*`), has an empty, `.`,
+/// `..` or overlong (> 255 byte) component, has a component ending in a space or dot (which
+/// Windows strips to form an alias), or uses a Windows reserved device name (`CON`, `PRN`,
+/// `AUX`, `NUL`, `COM0`–`COM9`, `LPT0`–`LPT9`, with or without an extension). Across all groups,
+/// paths also cannot collide case-insensitively, replace or nest under the reserved metadata
+/// files (`manifest.json`, `manifest.sig`), or conflict between a file and an ancestor folder.
 ///
 /// # Errors
 ///
 /// For the first path that is refused.
 pub fn check_paths(manifest: &Manifest) -> Result<(), Refusal> {
-    let mut seen = std::collections::HashSet::new();
-    for file in &manifest.files {
-        let path = file.path.as_str();
-        let normalized = path.to_ascii_lowercase();
-        let bad_char = path.contains(['\\', ':', '\0']);
-        let bad_component = path
-            .split('/')
-            .any(|component| matches!(component, "" | "." | ".."));
-        if bad_char
-            || bad_component
-            || matches!(normalized.as_str(), "manifest.json" | "manifest.sig")
-            || !seen.insert(normalized)
-        {
-            return Err(Refusal::Path(file.path.clone()));
+    validate_paths(manifest.files.iter().map(|file| file.path.as_str())).map_err(Refusal::Path)
+}
+
+/// Validates a full list of relative file paths for a version folder before any filesystem
+/// operation runs. Returns the first invalid or conflicting path on error.
+pub(crate) fn validate_paths<'a>(paths: impl IntoIterator<Item = &'a str>) -> Result<(), String> {
+    let mut files =
+        std::collections::HashSet::from(["manifest.json".to_owned(), "manifest.sig".to_owned()]);
+    let mut dirs = std::collections::HashSet::new();
+    for path in paths {
+        if !is_safe_relative_path(path) {
+            return Err(path.to_owned());
         }
+        let normalized = path.to_ascii_lowercase();
+        if files.contains(&normalized) || dirs.contains(&normalized) {
+            return Err(path.to_owned());
+        }
+        for (index, byte) in normalized.bytes().enumerate() {
+            if byte == b'/' {
+                let prefix = &normalized[..index];
+                if files.contains(prefix) {
+                    return Err(path.to_owned());
+                }
+                dirs.insert(prefix.to_owned());
+            }
+        }
+        files.insert(normalized);
     }
     Ok(())
+}
+
+/// Whether `path` is a portable, alias-free relative path with `/` separators.
+fn is_safe_relative_path(path: &str) -> bool {
+    if path.is_empty() {
+        return false;
+    }
+    if path.bytes().any(|byte| {
+        !(0x20..=0x7E).contains(&byte)
+            || matches!(byte, b'<' | b'>' | b':' | b'"' | b'\\' | b'|' | b'?' | b'*')
+    }) {
+        return false;
+    }
+    path.split('/').all(is_safe_component)
+}
+
+/// Whether one path component is portable across macOS and Windows without aliasing or naming a
+/// Windows device.
+fn is_safe_component(component: &str) -> bool {
+    if component.is_empty()
+        || component.len() > 255
+        || matches!(component, "." | "..")
+        || component.ends_with([' ', '.'])
+    {
+        return false;
+    }
+    let stem = component
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end_matches(' ')
+        .to_ascii_lowercase();
+    let device = matches!(stem.as_str(), "con" | "prn" | "aux" | "nul")
+        || matches!(
+            stem.as_bytes(),
+            [b'c', b'o', b'm', b'0'..=b'9'] | [b'l', b'p', b't', b'0'..=b'9']
+        );
+    !device
 }
 
 /// Checks that `manifest` is for `platform`, such as `macos-arm64`.
@@ -555,6 +608,26 @@ mod tests {
             "cards//ja.table",
             "./beryl.dll",
             "cards/",
+            "cards/ja.table.",
+            "cards/ja.table ",
+            "cards./ja.table",
+            "cards /ja.table",
+            "cards/ja<1>.table",
+            "cards/ja|1.table",
+            "cards/caf\u{00e9}.table",
+            "cards/bad\x07.table",
+            "manifest.json",
+            "MANIFEST.JSON",
+            "manifest.sig",
+            "Manifest.Sig",
+            "manifest.json/nested",
+            "MANIFEST.SIG/nested",
+            "CON",
+            "con.txt",
+            "cards/NUL.bin",
+            "cards/COM1/ja.table",
+            "cards/lpt9.dat",
+            "AUX .txt",
         ] {
             manifest.files[1].path = path.into();
             assert_eq!(
@@ -563,6 +636,40 @@ mod tests {
                 "{path:?}"
             );
         }
+        let overlong = "a".repeat(256);
+        manifest.files[1].path = overlong.clone();
+        assert_eq!(check_paths(&manifest), Err(Refusal::Path(overlong)));
+    }
+
+    #[test]
+    fn path_aliases_and_cross_group_file_dir_conflicts_are_refused() {
+        let mut manifest = sample();
+        let mut dup = manifest.files[1].clone();
+        dup.path = "CARDS/JA.TABLE".into();
+        dup.group = "base".into();
+        manifest.files.push(dup);
+        assert_eq!(
+            check_paths(&manifest),
+            Err(Refusal::Path("CARDS/JA.TABLE".into()))
+        );
+
+        // File in one group conflicts with a directory prefix in another group (both orders).
+        let mut dir_conflict = sample();
+        let mut conflict = dir_conflict.files[1].clone();
+        conflict.path = "CARDS".into();
+        conflict.group = "base".into();
+        dir_conflict.files.push(conflict);
+        assert_eq!(
+            check_paths(&dir_conflict),
+            Err(Refusal::Path("CARDS".into()))
+        );
+
+        let mut reverse = sample();
+        reverse.files[0].path = "cards".into();
+        assert_eq!(
+            check_paths(&reverse),
+            Err(Refusal::Path("cards/ja.table".into()))
+        );
     }
 
     #[test]

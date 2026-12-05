@@ -22,6 +22,7 @@
 pub mod assemble;
 pub mod atomic;
 pub mod cleanup;
+mod confined;
 pub mod current;
 #[cfg(feature = "updater")]
 mod download;

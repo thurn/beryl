@@ -1,6 +1,12 @@
 //! Where the update folder and the files in it are.
 
+use std::fs;
+#[cfg(feature = "updater")]
+use std::fs::File;
+use std::io;
 use std::path::{Path, PathBuf};
+
+use crate::confined;
 
 /// The update folder, `update/` under a data folder, and the paths of the files in it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,9 +53,13 @@ impl Layout {
         self.version(sha).join(MANIFEST)
     }
 
-    /// Whether the folder of version `sha` is complete: its manifest has been written.
+    /// Whether the folder of version `sha` is complete: its manifest has been written as a
+    /// regular file without traversing any symbolic link or reparse point in the update tree.
     pub fn is_complete(&self, sha: &str) -> bool {
-        is_name(sha) && self.manifest(sha).is_file()
+        is_name(sha)
+            && self
+                .metadata_confined(&Path::new("versions").join(sha).join(MANIFEST))
+                .is_ok_and(|meta| meta.file_type().is_file())
     }
 
     /// `update/store/`, which holds downloaded files by content hash.
@@ -70,6 +80,71 @@ impl Layout {
     /// `update/staging/<sha256>.part`, the download in progress of the file `sha256`.
     pub fn partial(&self, sha256: &str) -> PathBuf {
         self.staging().join(format!("{sha256}.part"))
+    }
+
+    /// Relative path `versions/<sha>/<relative>` inside `update/`.
+    pub(crate) fn version_rel(sha: &str, relative: &str) -> PathBuf {
+        Path::new("versions").join(sha).join(relative)
+    }
+
+    /// Relative path `store/<sha256>` inside `update/`.
+    pub(crate) fn stored_rel(sha256: &str) -> PathBuf {
+        Path::new("store").join(sha256)
+    }
+
+    /// Relative path `staging/<sha256>.part` inside `update/`.
+    #[cfg(feature = "updater")]
+    pub(crate) fn partial_rel(sha256: &str) -> PathBuf {
+        Path::new("staging").join(format!("{sha256}.part"))
+    }
+
+    #[cfg(feature = "updater")]
+    pub(crate) fn ensure_dir_confined(&self, rel: &Path) -> io::Result<PathBuf> {
+        confined::ensure_dir(&self.root, rel)
+    }
+
+    #[cfg(feature = "updater")]
+    pub(crate) fn open_read_confined(&self, rel: &Path) -> io::Result<File> {
+        confined::open_read(&self.root, rel)
+    }
+
+    #[cfg(feature = "updater")]
+    pub(crate) fn read_confined(&self, rel: &Path) -> io::Result<Vec<u8>> {
+        confined::read_bytes(&self.root, rel)
+    }
+
+    pub(crate) fn metadata_confined(&self, rel: &Path) -> io::Result<fs::Metadata> {
+        confined::metadata(&self.root, rel)
+    }
+
+    #[cfg(feature = "updater")]
+    pub(crate) fn open_write_confined(&self, rel: &Path, append: bool) -> io::Result<File> {
+        confined::open_write(&self.root, rel, append)
+    }
+
+    pub(crate) fn write_atomic_confined(&self, rel: &Path, bytes: &[u8]) -> io::Result<()> {
+        confined::write_atomic(&self.root, rel, bytes)
+    }
+
+    #[cfg(feature = "updater")]
+    pub(crate) fn rename_confined(&self, from_rel: &Path, to_rel: &Path) -> io::Result<()> {
+        confined::rename_file(&self.root, from_rel, to_rel)
+    }
+
+    pub(crate) fn link_or_copy_confined(&self, from_rel: &Path, to_rel: &Path) -> io::Result<()> {
+        confined::link_or_copy(&self.root, from_rel, to_rel)
+    }
+
+    pub(crate) fn remove_file_confined(&self, rel: &Path) -> io::Result<()> {
+        confined::remove_file(&self.root, rel)
+    }
+
+    pub(crate) fn remove_dir_all_confined(&self, rel: &Path) -> io::Result<()> {
+        confined::remove_dir_all(&self.root, rel)
+    }
+
+    pub(crate) fn read_dir_confined(&self, rel: &Path) -> io::Result<Vec<(String, PathBuf)>> {
+        confined::read_dir_entries(&self.root, rel)
     }
 }
 

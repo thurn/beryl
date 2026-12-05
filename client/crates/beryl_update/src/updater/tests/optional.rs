@@ -283,3 +283,31 @@ fn modified_preexisting_font_and_truncated_record_table_are_rejected_and_refetch
     assert_eq!(ready[1].name, "font-ja");
     assert_eq!(ready[1].files[0].bytes, font_bytes);
 }
+
+#[cfg(unix)]
+#[test]
+fn optional_group_install_and_prune_refuse_symlinked_destinations() {
+    use std::os::unix::fs::symlink;
+
+    let dir = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let sentinel = outside.path().join("cards-ja.bin");
+    fs::write(&sentinel, "outside-sentinel").unwrap();
+
+    let stub = Stub::default();
+    stub.file(JA, ok(JA));
+    let (poller, _) = poller(dir.path(), &stub);
+    let layout = &poller.config.layout;
+    manifest_at(&layout.version(RUNNING), RUNNING, 10);
+    symlink(outside.path(), layout.version(RUNNING).join("data")).unwrap();
+
+    let mut groups = wanted(&["cards-ja"]);
+    assert_eq!(groups.fetch(&poller), FIRST_RETRY);
+    assert!(group_names(&poller).is_empty());
+    assert_eq!(fs::read_to_string(&sentinel).unwrap(), "outside-sentinel");
+
+    // Pruning an unwanted group also refuses to traverse the symlinked directory.
+    groups.set_wanted(&poller, Vec::new());
+    assert_eq!(groups.fetch(&poller), POLL_INTERVAL);
+    assert_eq!(fs::read_to_string(&sentinel).unwrap(), "outside-sentinel");
+}

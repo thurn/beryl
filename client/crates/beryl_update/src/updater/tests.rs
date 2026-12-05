@@ -85,6 +85,7 @@ fn grouped_manifest(sha: &str, serial: u64, files: &[(&str, &[u8], &str)]) -> Ve
     .unwrap()
 }
 
+mod integrity;
 mod optional;
 
 /// One answer of the stub.

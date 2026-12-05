@@ -16,7 +16,7 @@
 //! [`PIECE`]-sized pieces of a download.
 
 use std::fmt;
-use std::io::Read;
+use std::io::{self, Read};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -28,7 +28,7 @@ use crate::download::{self, Got};
 use crate::fetch::{Http, Request};
 use crate::key::Keys;
 use crate::manifest::{self, Manifest, Refusal};
-use crate::paths::{Layout, is_name};
+use crate::paths::{Layout, MANIFEST, is_name};
 
 mod groups;
 use groups::Groups;
@@ -493,9 +493,15 @@ impl Poller {
         if manifest.sha == self.config.sha {
             return Outcome::Running;
         }
-        if layout.is_complete(&manifest.sha) {
-            self.shared.set_ready(&manifest.sha);
-            return Outcome::Present(manifest.sha);
+        match revalidate_version(layout, &manifest, bytes, signature) {
+            Ok(true) => {
+                self.shared.set_ready(&manifest.sha);
+                return Outcome::Present(manifest.sha);
+            }
+            Ok(false) => {}
+            Err(error) => {
+                return Outcome::Failed(format!("verifying version {}: {error}", manifest.sha));
+            }
         }
         let base: Vec<_> = manifest
             .files
@@ -506,17 +512,33 @@ impl Poller {
         // with one bad file leaves nothing of itself behind.
         let mut stored = Vec::new();
         for file in &base {
-            if layout.stored(&file.sha256).is_file() || stored.contains(&file.sha256.as_str()) {
-                continue;
+            let stored_rel = Layout::stored_rel(&file.sha256);
+            match download::verify_confined(layout, &stored_rel, file.size, &file.sha256) {
+                Ok(true) => continue,
+                Ok(false) => {
+                    if let Err(error) = layout.remove_file_confined(&stored_rel) {
+                        return Outcome::Failed(format!(
+                            "removing corrupt store entry for {}: {error}",
+                            file.path
+                        ));
+                    }
+                }
+                Err(error) => {
+                    return Outcome::Failed(format!(
+                        "checking store entry for {}: {error}",
+                        file.path
+                    ));
+                }
             }
             match download::download(self, file) {
                 Got::Stored => stored.push(file.sha256.as_str()),
                 Got::Mismatch(why) => {
                     for sha256 in stored {
-                        let _ = std::fs::remove_file(layout.stored(sha256));
+                        let _ = layout.remove_file_confined(&Layout::stored_rel(sha256));
                     }
                     return Outcome::Mismatch(why);
                 }
+                Got::Failed(why) => return Outcome::Failed(why),
                 Got::Stopped => return Outcome::Stopped,
             }
         }
@@ -524,7 +546,35 @@ impl Poller {
             .iter()
             .map(|file| (file.path.as_str(), file.sha256.as_str()))
             .collect();
-        match crate::assemble(layout, &manifest.sha, &files, bytes, signature) {
+        let verify_base = |relative: &str, _hash: &str| -> io::Result<()> {
+            let listed = base
+                .iter()
+                .find(|file| file.path == relative)
+                .ok_or_else(|| {
+                    io::Error::new(
+                        io::ErrorKind::InvalidInput,
+                        format!("unexpected base file {relative:?}"),
+                    )
+                })?;
+            let rel = Layout::version_rel(&manifest.sha, relative);
+            if download::verify_confined(layout, &rel, listed.size, &listed.sha256)? {
+                Ok(())
+            } else {
+                let _ = layout.remove_file_confined(&rel);
+                Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("{relative} failed size or SHA-256 verification after install"),
+                ))
+            }
+        };
+        match crate::assemble::assemble_checked(
+            layout,
+            &manifest.sha,
+            &files,
+            bytes,
+            signature,
+            verify_base,
+        ) {
             Ok(()) => {
                 self.shared.set_ready(&manifest.sha);
                 Outcome::Built(manifest.sha)
@@ -555,6 +605,42 @@ impl Poller {
         }
         Ok(manifest)
     }
+}
+
+/// Revalidates an already-published version folder against the accepted manifest, signature,
+/// and base files without following symbolic links or reparse points. Optional groups are not
+/// required to be present.
+fn revalidate_version(
+    layout: &Layout,
+    manifest: &Manifest,
+    expected_manifest: &[u8],
+    expected_signature: &[u8],
+) -> io::Result<bool> {
+    let manifest_rel = Layout::version_rel(&manifest.sha, MANIFEST);
+    let sig_rel = Layout::version_rel(&manifest.sha, "manifest.sig");
+    let installed_manifest = match layout.read_confined(&manifest_rel) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    if installed_manifest != expected_manifest {
+        return Ok(false);
+    }
+    let installed_sig = match layout.read_confined(&sig_rel) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    if installed_sig != expected_signature {
+        return Ok(false);
+    }
+    for file in manifest.files.iter().filter(|file| file.group == "base") {
+        let rel = Layout::version_rel(&manifest.sha, &file.path);
+        if !download::verify_confined(layout, &rel, file.size, &file.sha256)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// Whether `text` is a SHA-256 in lowercase hex.

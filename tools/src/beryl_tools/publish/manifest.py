@@ -70,6 +70,50 @@ def _is_int(x: object) -> bool:
     return isinstance(x, int) and not isinstance(x, bool)
 
 
+_FORBIDDEN_PATH_CHARS: frozenset[str] = frozenset('<>:"\\|?*')
+_WINDOWS_DEVICES: frozenset[str] = frozenset(
+    {"con", "prn", "aux", "nul"}
+    | {f"com{n}" for n in range(10)}
+    | {f"lpt{n}" for n in range(10)}
+)
+
+
+def _is_safe_path(path: str) -> bool:
+    if not path:
+        return False
+    for ch in path:
+        code = ord(ch)
+        if code < 0x20 or code > 0x7E or ch in _FORBIDDEN_PATH_CHARS:
+            return False
+    for part in path.split("/"):
+        if not part or len(part) > 255 or part in (".", ".."):
+            return False
+        if part.endswith((" ", ".")):
+            return False
+        stem = part.split(".", 1)[0].rstrip(" ").lower()
+        if stem in _WINDOWS_DEVICES:
+            return False
+    return True
+
+
+def _validate_paths(paths: list[str]) -> None:
+    files: set[str] = {"manifest.json", "manifest.sig"}
+    dirs: set[str] = set()
+    for path in paths:
+        if not _is_safe_path(path):
+            raise ManifestError(f"unsafe file path {path!r}")
+        normalized = path.lower()
+        if normalized in files or normalized in dirs:
+            raise ManifestError(f"conflicting or reserved file path {path!r}")
+        parts = normalized.split("/")
+        for depth in range(1, len(parts)):
+            prefix = "/".join(parts[:depth])
+            if prefix in files:
+                raise ManifestError(f"file/directory conflict at {path!r}")
+            dirs.add(prefix)
+        files.add(normalized)
+
+
 def validate(m: Manifest) -> None:
     """Raises `ManifestError` for a manifest the updater would refuse."""
     if m.format != FORMAT:
@@ -88,9 +132,7 @@ def validate(m: Manifest) -> None:
         raise ManifestError("save_format must be a non-negative integer")
     # The Rust fixture lists its base library before `cards/ja.table`, so a reader must not
     # require an order; `build` is what sorts, so every published manifest is stable.
-    paths = [f.path for f in m.files]
-    if len(set(paths)) != len(paths):
-        raise ManifestError("file paths must be unique")
+    _validate_paths([f.path for f in m.files])
     for f in m.files:
         if not f.path or not f.group:
             raise ManifestError("a file needs a path and a group")

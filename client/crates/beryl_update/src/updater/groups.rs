@@ -1,17 +1,18 @@
 //! Optional files are installed beside a version's base files after the base is ready.
 
 use std::collections::HashSet;
-use std::fs;
-use std::io;
+use std::fs::{self, OpenOptions};
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError};
 use std::time::Duration;
 
 use super::{FIRST_RETRY, MAX_RETRY, POLL_INTERVAL, Poller};
+use crate::Current;
+use crate::confined;
 use crate::download::{self, Try};
 use crate::manifest::{File, Manifest};
-use crate::paths::{MANIFEST, is_name};
-use crate::{Current, link_or_copy};
+use crate::paths::{Layout, MANIFEST, is_name};
 
 /// Optional assets the app wants at startup, and how to wake it once they are ready.
 pub struct GroupOptions {
@@ -73,10 +74,22 @@ impl Groups {
     }
 
     fn read(&self, poller: &Poller, sha: &str) -> Option<Manifest> {
-        let installed = poller.config.layout.version(sha);
-        let dir = self.source(poller, sha).unwrap_or(&installed);
-        let bytes = fs::read(dir.join(MANIFEST)).ok()?;
-        let signature = fs::read(dir.join("manifest.sig")).ok()?;
+        let layout = &poller.config.layout;
+        let installed = layout.version(sha);
+        let (bytes, signature) = match self.source(poller, sha) {
+            Some(dir) if dir != installed => (
+                read_external_regular(&dir.join(MANIFEST)).ok()?,
+                read_external_regular(&dir.join("manifest.sig")).ok()?,
+            ),
+            _ => (
+                layout
+                    .read_confined(&Layout::version_rel(sha, MANIFEST))
+                    .ok()?,
+                layout
+                    .read_confined(&Layout::version_rel(sha, "manifest.sig"))
+                    .ok()?,
+            ),
+        };
         let manifest = poller.verified_manifest(&bytes, &signature).ok()?;
         (manifest.sha == sha).then_some(manifest)
     }
@@ -173,19 +186,21 @@ impl Groups {
         name: &str,
         load_bytes: bool,
     ) -> Result<Option<Vec<ReadyFile>>, String> {
-        let folder = poller.config.layout.version(&manifest.sha);
+        let layout = &poller.config.layout;
+        let folder = layout.version(&manifest.sha);
         let mut files = Vec::new();
         for file in manifest.files.iter().filter(|file| file.group == name) {
             if poller.shared.interrupted(true) {
                 return Ok(None);
             }
+            let installed_rel = Layout::version_rel(&manifest.sha, &file.path);
             let installed = folder.join(&file.path);
             let source = self
                 .source(poller, &manifest.sha)
                 .map(|source| source.join(&file.path));
             if let Some(source) = source
                 && source != installed
-                && let Some(bytes) = check_file(&source, file, load_bytes)
+                && let Some(bytes) = check_external_file(&source, file, load_bytes)
             {
                 files.push(ReadyFile {
                     path: source,
@@ -193,23 +208,36 @@ impl Groups {
                 });
                 continue;
             }
-            let bytes = if let Some(bytes) = check_file(&installed, file, load_bytes) {
+            let existing = check_confined_file(layout, &installed_rel, file, load_bytes)
+                .map_err(|error| error.to_string())?;
+            let bytes = if let Some(bytes) = existing {
                 bytes
             } else {
-                remove(&installed).map_err(|error| error.to_string())?;
-                let stored = poller.config.layout.stored(&file.sha256);
-                if !verified(&stored, file) {
-                    remove(&stored).map_err(|error| error.to_string())?;
+                layout
+                    .remove_file_confined(&installed_rel)
+                    .map_err(|error| error.to_string())?;
+                let stored_rel = Layout::stored_rel(&file.sha256);
+                let stored_ok =
+                    download::verify_confined(layout, &stored_rel, file.size, &file.sha256)
+                        .map_err(|error| error.to_string())?;
+                if !stored_ok {
+                    layout
+                        .remove_file_confined(&stored_rel)
+                        .map_err(|error| error.to_string())?;
                     match download::try_once(poller, file, true)? {
                         Try::Done => {}
-                        Try::Mismatch(error) => return Err(error),
+                        Try::Mismatch(error) | Try::Failed(error) => return Err(error),
                         Try::Stopped => return Ok(None),
                     }
                 }
-                link_or_copy(&stored, &installed).map_err(|error| error.to_string())?;
-                check_file(&installed, file, load_bytes).ok_or_else(|| {
-                    format!("{} did not match its signed hash after install", file.path)
-                })?
+                layout
+                    .link_or_copy_confined(&stored_rel, &installed_rel)
+                    .map_err(|error| error.to_string())?;
+                check_confined_file(layout, &installed_rel, file, load_bytes)
+                    .map_err(|error| error.to_string())?
+                    .ok_or_else(|| {
+                        format!("{} did not match its signed hash after install", file.path)
+                    })?
             };
             files.push(ReadyFile {
                 path: installed,
@@ -236,12 +264,12 @@ impl Groups {
         let mut unused = HashSet::new();
         let layout = &poller.config.layout;
         for manifest in manifests {
-            let folder = layout.version(&manifest.sha);
             for file in &manifest.files {
                 if file.group == "base" || self.wants(&file.group) {
                     needed.insert(file.sha256.as_str());
                 } else {
-                    if let Err(error) = remove(&folder.join(&file.path)) {
+                    let rel = Layout::version_rel(&manifest.sha, &file.path);
+                    if let Err(error) = layout.remove_file_confined(&rel) {
                         eprintln!("updater: could not remove {}: {error}", file.path);
                     }
                     unused.insert(file.sha256.as_str());
@@ -250,7 +278,8 @@ impl Groups {
         }
         if all_known {
             for hash in unused.difference(&needed) {
-                if let Err(error) = remove(&layout.stored(hash)) {
+                let rel = Layout::stored_rel(hash);
+                if let Err(error) = layout.remove_file_confined(&rel) {
                     eprintln!("updater: could not remove stored file {hash}: {error}");
                 }
             }
@@ -258,32 +287,57 @@ impl Groups {
     }
 }
 
-fn check_file(path: &Path, file: &File, load_bytes: bool) -> Option<Vec<u8>> {
+fn check_confined_file(
+    layout: &Layout,
+    rel: &Path,
+    file: &File,
+    load_bytes: bool,
+) -> io::Result<Option<Vec<u8>>> {
     if load_bytes {
-        read_verified(path, file)
+        download::read_verified_confined(layout, rel, file.size, &file.sha256)
     } else {
-        verified(path, file).then(Vec::new)
+        Ok(download::verify_confined(layout, rel, file.size, &file.sha256)?.then(Vec::new))
     }
 }
 
-fn read_verified(path: &Path, file: &File) -> Option<Vec<u8>> {
-    let meta = fs::metadata(path).ok()?;
-    if !meta.is_file() || meta.len() != file.size {
+fn read_external_regular(path: &Path) -> io::Result<Vec<u8>> {
+    let meta = fs::symlink_metadata(path)?;
+    if confined::is_link_or_reparse(&meta) {
+        return Err(confined::link_error(path));
+    }
+    if !meta.file_type().is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("{} is not a regular file", path.display()),
+        ));
+    }
+    let mut opts = OpenOptions::new();
+    opts.read(true);
+    confined::apply_no_follow(&mut opts);
+    let mut file = opts.open(path)?;
+    confined::check_opened_regular(&file, path)?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
+fn check_external_file(path: &Path, file: &File, load_bytes: bool) -> Option<Vec<u8>> {
+    let meta = fs::symlink_metadata(path).ok()?;
+    if confined::is_link_or_reparse(&meta) || !meta.file_type().is_file() || meta.len() != file.size
+    {
         return None;
     }
-    let bytes = fs::read(path).ok()?;
-    (bytes.len() as u64 == file.size && download::hash_bytes(&bytes) == file.sha256)
-        .then_some(bytes)
-}
-
-fn verified(path: &Path, file: &File) -> bool {
-    fs::metadata(path).is_ok_and(|meta| meta.is_file() && meta.len() == file.size)
-        && download::hash(path).is_ok_and(|hash| hash == file.sha256)
-}
-
-fn remove(path: &Path) -> io::Result<()> {
-    match fs::remove_file(path) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        result => result,
+    if load_bytes {
+        let bytes = read_external_regular(path).ok()?;
+        (bytes.len() as u64 == file.size && download::hash_bytes(&bytes) == file.sha256)
+            .then_some(bytes)
+    } else {
+        let mut opts = OpenOptions::new();
+        opts.read(true);
+        confined::apply_no_follow(&mut opts);
+        let mut opened = opts.open(path).ok()?;
+        confined::check_opened_regular(&opened, path).ok()?;
+        let (size, hash) = download::hash_open(&mut opened).ok()?;
+        (size == file.size && hash == file.sha256).then(Vec::new)
     }
 }

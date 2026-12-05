@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::confined;
 use crate::current::Current;
 use crate::paths::{Layout, is_name};
 
@@ -50,16 +51,36 @@ pub fn cleanup(
             .any(|used| used.starts_with(&path) || path.starts_with(used))
     };
 
-    for (name, path) in entries(&layout.versions()) {
-        if kept.contains(&name.as_str()) || is_loaded(&path) {
-            continue;
+    match layout.read_dir_confined(Path::new("versions")) {
+        Ok(version_entries) => {
+            for (name, path) in version_entries {
+                if kept.contains(&name.as_str()) {
+                    continue;
+                }
+                let meta = match fs::symlink_metadata(&path) {
+                    Ok(meta) => meta,
+                    Err(error) => {
+                        done.record(path, Err(error));
+                        continue;
+                    }
+                };
+                if confined::is_link_or_reparse(&meta) {
+                    done.record(path.clone(), Err(confined::link_error(&path)));
+                    continue;
+                }
+                if is_loaded(&path) {
+                    continue;
+                }
+                let rel = Path::new("versions").join(&name);
+                let result = if meta.file_type().is_dir() {
+                    layout.remove_dir_all_confined(&rel)
+                } else {
+                    layout.remove_file_confined(&rel)
+                };
+                done.record(path, result);
+            }
         }
-        let result = if path.is_dir() {
-            fs::remove_dir_all(&path)
-        } else {
-            fs::remove_file(&path)
-        };
-        done.record(path, result);
+        Err(error) => done.record(layout.versions(), Err(error)),
     }
 
     let mut needed = HashSet::new();
@@ -69,12 +90,31 @@ pub fn cleanup(
             None => return done,
         }
     }
-    for (name, path) in entries(&layout.store()) {
-        if needed.contains(&name) || is_loaded(&path) {
-            continue;
+    match layout.read_dir_confined(Path::new("store")) {
+        Ok(store_entries) => {
+            for (name, path) in store_entries {
+                if needed.contains(&name) {
+                    continue;
+                }
+                let meta = match fs::symlink_metadata(&path) {
+                    Ok(meta) => meta,
+                    Err(error) => {
+                        done.record(path, Err(error));
+                        continue;
+                    }
+                };
+                if confined::is_link_or_reparse(&meta) {
+                    done.record(path.clone(), Err(confined::link_error(&path)));
+                    continue;
+                }
+                if is_loaded(&path) {
+                    continue;
+                }
+                let result = layout.remove_file_confined(&Path::new("store").join(&name));
+                done.record(path, result);
+            }
         }
-        let result = fs::remove_file(&path);
-        done.record(path, result);
+        Err(error) => done.record(layout.store(), Err(error)),
     }
     done
 }
@@ -89,6 +129,7 @@ impl Cleanup {
 }
 
 /// The entries of `dir` by name, sorted; none when it cannot be read.
+#[cfg(test)]
 fn entries(dir: &Path) -> Vec<(String, PathBuf)> {
     let Ok(read) = fs::read_dir(dir) else {
         return Vec::new();
@@ -202,5 +243,42 @@ mod tests {
         let done = cleanup(&layout, None, &[], same_name);
         assert_eq!(done, Cleanup::default());
         assert_eq!(names(&layout.versions()).len(), 5);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_symlink_traversal_and_leaves_outside_sentinel_untouched() {
+        use std::os::unix::fs::symlink;
+
+        let outside = tempfile::tempdir().unwrap();
+        let outside_dir = outside.path().join("target");
+        fs::create_dir_all(&outside_dir).unwrap();
+        let sentinel = outside_dir.join("sentinel.txt");
+        fs::write(&sentinel, "untouched").unwrap();
+
+        let (_dir, layout) = folder();
+        fs::remove_dir_all(layout.version("old1")).unwrap();
+        symlink(&outside_dir, layout.version("old1")).unwrap();
+        symlink(&outside_dir, layout.version("old2").join("escape")).unwrap();
+        fs::remove_file(layout.stored("stray")).unwrap();
+        symlink(&sentinel, layout.stored("stray")).unwrap();
+
+        let done = cleanup(&layout, Some(&current()), &[], same_name);
+        assert_eq!(fs::read_to_string(&sentinel).unwrap(), "untouched");
+        assert!(
+            done.failed
+                .iter()
+                .any(|(path, _)| *path == layout.version("old1"))
+        );
+        assert!(
+            done.failed
+                .iter()
+                .any(|(path, _)| *path == layout.version("old2"))
+        );
+        assert!(
+            done.failed
+                .iter()
+                .any(|(path, _)| *path == layout.stored("stray"))
+        );
     }
 }
