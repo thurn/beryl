@@ -105,14 +105,15 @@ fn a_busy_database_answers_a_claim_and_a_bundle_that_may_be_sent_again() {
     assert_retryable(&claimed);
     let stored = call(&mut route, &hubs.dir, &grant, "PUT", "/bundle", &bundle);
     assert_retryable(&stored);
-    // Neither changed anything: the ticket is unclaimed, nothing counts against the quota, and
-    // the saved-work ref does not exist.
-    let status: String = holder
-        .query_row("SELECT status FROM tickets WHERE id = ?1", [&id], |row| {
+    // Neither changed anything: the session's claim recorded no tree on the ticket the hub
+    // claimed for it at its launch, nothing counts against the quota, and the saved-work ref
+    // does not exist.
+    let tree: Option<String> = holder
+        .query_row("SELECT tree FROM tickets WHERE id = ?1", [&id], |row| {
             row.get(0)
         })
         .unwrap();
-    assert_eq!(status, "open");
+    assert_eq!(tree, None);
     assert_eq!(bundle_bytes(&holder, &grant), 0);
     let saved = format!("ignite/{id}");
     let remote_ref = format!("refs/heads/{saved}");

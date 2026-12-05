@@ -73,7 +73,7 @@ fn sessions(root: &str, status: &CloudStatus, now: Timestamp) -> String {
                 "",
             );
             let link = session.session.as_deref().map_or_else(
-                || c::muted("Reserved"),
+                || c::muted("Starting"),
                 |id| c::link(&esc(&session_url(id)), &c::mono(id), None, ""),
             );
             let since = session.since.to_string();

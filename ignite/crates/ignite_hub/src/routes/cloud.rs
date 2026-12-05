@@ -307,13 +307,15 @@ pub fn handle_private_with_staging(
 }
 
 /// `POST /cloud/sessions`: binds the session the launcher started to the ticket's live code, so
-/// the exchange names it. Not accepted when the ticket has no code left to trade.
+/// the exchange names it, and claims the ticket for the session's machine (`cloud-<session>`),
+/// so it is in progress from the launch. Not accepted when the ticket has no code left to trade
+/// or the cloud's reservation of it has ended.
 ///
 /// While the cloud holds a reservation of the ticket, the session must be of the reservation's
 /// provider (409 otherwise), as its ID's shape says. A Codex thread must also be the one its
 /// launch named, which the code was bound to when it was minted, and the reply names that
 /// original thread.
-fn register(conn: &Connection, request: &Request, now: Timestamp) -> Response {
+fn register(conn: &mut Connection, request: &Request, now: Timestamp) -> Response {
     if request.writer.is_none() {
         return failure(401, "Missing or unknown token");
     }
@@ -324,7 +326,16 @@ fn register(conn: &Connection, request: &Request, now: Timestamp) -> Response {
     if let Err(refusal) = registrable(conn, &body, now) {
         return refusal;
     }
-    match cloud_tokens::register_session(conn, &body.ticket, &body.session, now) {
+    let registered = cloud_tokens::register_session(conn, &body.ticket, &body.session, now)
+        .map_err(|error| failure(500, &error.to_string()))
+        .and_then(|accepted| {
+            if !accepted {
+                return Ok(false);
+            }
+            // The ticket is in progress from here, not from the session's `ignite start`.
+            super::dispatch::cloud_work::claim_at_launch(conn, &body.ticket, &body.session, now)
+        });
+    match registered {
         Ok(accepted) => Response::json(
             200,
             &json!(CloudSessionRegistered {
@@ -332,7 +343,7 @@ fn register(conn: &Connection, request: &Request, now: Timestamp) -> Response {
                 accepted,
             }),
         ),
-        Err(error) => failure(500, &error.to_string()),
+        Err(refusal) => refusal,
     }
 }
 

@@ -332,6 +332,13 @@ fn expired_and_revoked_tokens_get_401() {
     );
     let last = hubs.create("Last", None);
     let tokens = hubs.session(&last);
+    // The hub claimed the ticket for the session at its registration; release that claim.
+    hubs.db()
+        .execute(
+            "UPDATE tickets SET status = 'open', assignee = NULL, machine = NULL WHERE id = ?1",
+            [&last],
+        )
+        .unwrap();
     hubs.db().execute("DELETE FROM reservations", []).unwrap();
     cloud_tokens::revoke_unheld(&hubs.db(), now()).unwrap();
     let path = format!("/tickets/{last}");
@@ -598,15 +605,21 @@ fn a_codex_thread_registers_trades_its_code_and_claims_as_itself() {
 fn a_ticket_not_reserved_for_the_cloud_is_not_claimed() {
     let hubs = Hubs::start("unreserved");
     let id = hubs.create("Cloud work", None);
-    let tokens = hubs.session(&id);
+    hubs.mint(&id, 0.0);
     hubs.db()
         .execute(
             "UPDATE reservations SET machine = 'm-1' WHERE ticket = ?1",
             [&id],
         )
         .unwrap();
-    let reply = hubs.cloud("POST", "/claim", Some(&tokens.work), br#"{"tree":"t"}"#);
-    assert_eq!(reply.status, 409, "{}", reply.text());
+    assert_eq!(hubs.register(&id)["accepted"], false);
+    let status: String = hubs
+        .db()
+        .query_row("SELECT status FROM tickets WHERE id = ?1", [&id], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(status, "open");
 }
 
 #[test]

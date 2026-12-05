@@ -534,15 +534,17 @@ pub struct CloudStatus {
     pub misroutes: Misroutes,
 }
 
-/// A cloud session counted against the cap: reserved for the cloud and not yet claimed, or
-/// claimed by a cloud machine (`cloud-<session>`) and still in progress.
+/// A cloud session counted against the cap: reserved for the cloud and not yet launched, or
+/// in progress on a cloud machine (`cloud-<session>`), which the hub claims for the session when
+/// it launches.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpenCloudSession {
     pub ticket: TicketId,
-    /// The cloud session, once one has claimed the ticket; `None` while it is only reserved.
+    /// The cloud session, once it has claimed the ticket itself with `ignite start`; `None` while
+    /// the ticket is only reserved, or held for a session that is still starting.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<String>,
-    /// When the ticket was reserved or claimed.
+    /// When the ticket was reserved, or claimed for its session at the launch.
     pub since: Timestamp,
     /// When the session last posted a line of its transcript.
     #[serde(default, skip_serializing_if = "Option::is_none")]

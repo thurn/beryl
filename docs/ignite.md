@@ -4873,7 +4873,12 @@ model in `ignite.toml` now, or is unknown, and one that clones another branch,
 since a routine fixes the model and branch of every session it starts. A second
 such turn, the launch turn, fires the routine and replies with the new session's
 `cse_...` ID, which must have that shape exactly. The launcher registers the
-session with the hub (`POST /cloud/sessions`) and sends the ticket prompt with
+session with the hub (`POST /cloud/sessions`), which claims the ticket for the
+session's machine `cloud-<session>` and takes the cloud's reservation, so the
+ticket is in progress from the launch. The session's own `ignite start`, minutes
+later after its clone and build, finds the ticket held and records its tree;
+until then the hub reports the session to the launcher as one that has not
+claimed. The launcher then sends the ticket prompt with
 `claude -p --cloud <session>` on standard input. The prompt holds the ticket's
 ID, the code and the listener's address, and never the ticket's text. The two
 turns are supervised commands whose cost is recorded against the ticket. The
@@ -4883,19 +4888,20 @@ on a command line, in a run's records or on the dashboard.
 The launcher gives a ticket back (`POST /cloud/sessions/release`) when a launch
 yields no valid session ID, when the session does not trade its code before the
 code expires, or when the session posts nothing within 30 minutes of its prompt.
-The code lives 30 minutes from the launch, and the launch keeps the ticket's
-reservation live as long, because a lapsed reservation revokes the code. A
-session first waits for the environment's setup and the repository's
-session-start hook, and may build `ignite`, before its `ignite start` trades the
-code, and 15 minutes proved too short for that. It sends a new `ignite tell` on
-the ticket to the session, after the fixed paragraph `Message from Ignite:`. A
-session that posts nothing for 30 minutes gets one wake message, and its ticket
-is taken back after 30 more silent minutes. When the session sent its committed
-work to the ticket's saved-work ref before it went silent (see below), the
-give-back records that ref as the ticket's saved work and its note names it, so
-the next `ignite start` resumes from it. The sessions it follows are kept in
-`cloud-launches.json` in the Ignite home, so a restarted daemon goes on
-following them.
+Giving back a session that never ran `ignite start` reopens the ticket with the
+release cause `not-started`, which is not counted against the ticket. The code
+lives 30 minutes from the launch, and the launch keeps the ticket's reservation
+live as long, because a lapsed reservation revokes the code. A session first
+waits for the environment's setup and the repository's session-start hook, and
+may build `ignite`, before its `ignite start` trades the code, and 15 minutes
+proved too short for that. It sends a new `ignite tell` on the ticket to the
+session, after the fixed paragraph `Message from Ignite:`. A session that posts
+nothing for 30 minutes gets one wake message, and its ticket is taken back after
+30 more silent minutes. When the session sent its committed work to the ticket's
+saved-work ref before it went silent (see below), the give-back records that ref
+as the ticket's saved work and its note names it, so the next `ignite start`
+resumes from it. The sessions it follows are kept in `cloud-launches.json` in
+the Ignite home, so a restarted daemon goes on following them.
 
 Inside the container, the repository's `Stop` hook finds the session in the
 cloud session file and calls `ignite turn-ended`, which the daemon inside the

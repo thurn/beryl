@@ -30,6 +30,7 @@ fn seed_cloud(conn: &Connection) {
             '2026-11-16T00:00:00.000Z', 'x', 1),
            ('c3', NULL, 'Needed the hub', 'task', 'open', '[\"needs:fleet\"]', '', NULL, NULL, NULL,
             '2026-11-16T00:00:00.000Z', '2026-11-16T00:00:00.000Z', 'x', 1);
+         UPDATE tickets SET tree = 'checkout' WHERE id = 'c2';
          INSERT INTO reservations (ticket, machine, session, expires_at, code)
            VALUES ('c1', 'cloud', 'reservation-1', '2026-11-17T12:05:00.000Z', 'abcd1234');
          INSERT INTO transcript_lines (machine, session, ticket, turn, line_index, kind, text, stored_at)
@@ -135,7 +136,7 @@ fn the_cloud_section_shows_the_policy_sessions_refusal_and_misroutes_and_edits_t
         r#"data-fleet-field="max_sessions" aria-label="Cloud session cap" min="0" max="100" step="1" required value="2""#,
         "<dd>2 of 2</dd>",
         "5 min old, no post yet",
-        "Reserved",
+        "Starting",
         r#"href="https://claude.ai/code/session_01AbCdEfGhIjKlMnOpQrStUv""#,
         "last post 10 min ago",
         "the cloud is at its cap: 2 of 2 sessions open (asked 2 min ago)",

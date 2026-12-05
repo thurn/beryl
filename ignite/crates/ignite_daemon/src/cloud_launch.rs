@@ -19,7 +19,8 @@
 //!    - the tier's routine is read from the hub, or created by a turn calling
 //!      `RemoteTrigger create` and stored there;
 //!    - the launch turn fires the routine, and its reply must be the new session's ID;
-//!    - `POST /cloud/sessions` registers the session, which binds it to the code;
+//!    - `POST /cloud/sessions` registers the session, which binds it to the code and claims
+//!      the ticket for it, so the ticket is in progress from the launch;
 //!    - the ticket prompt goes to the session with `claude -p --cloud <id>` on standard input.
 //!
 //!    A launch that fails at any step gives the ticket back (`POST /cloud/sessions/release`).
@@ -35,8 +36,9 @@
 //! the code and the text stay out of the supervisor's records and the dashboard.
 //!
 //! The sessions being followed are kept in `cloud-launches.json` in the Ignite home, so a
-//! restarted daemon goes on following them. A launch the daemon did not see finish is not
-//! resumed: its reservation lapses at the hub after ten minutes, and its code with it.
+//! restarted daemon goes on following them. A session is followed from just before its
+//! registration, which claims its ticket. A launch the daemon did not see reach that point is
+//! not resumed: its reservation lapses at the hub after ten minutes, and its code with it.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -481,8 +483,22 @@ impl CloudLauncher {
     }
 
     /// Registers the session started for `launch` and sends it the ticket prompt.
+    ///
+    /// The registration claims the ticket for the session at the hub, and no reservation lapses
+    /// to give it back after that, so the session is followed from before it is registered: a
+    /// daemon restarted in between still watches it and gives the ticket back if it never starts.
     fn prompt(&self, launch: &CloudLaunch, session: &CloudSessionId, routine: &CloudRoutine) {
         let ticket = &launch.ticket;
+        let followed = Followed {
+            ticket: ticket.clone(),
+            session: session.clone(),
+            prompted_at: self.now(),
+            code_expires_at: launch.code_expires_at,
+            woken_at: None,
+            tell: 0,
+        };
+        self.update(|state| state.sessions.push(followed));
+        let forget = || self.update(|state| state.sessions.retain(|s| s.ticket != *ticket));
         let register = CloudSessionRegister {
             ticket: ticket.clone(),
             session: session.clone(),
@@ -493,11 +509,13 @@ impl CloudLauncher {
         match self.hub.register(&register) {
             Ok(registered) if registered.accepted => {}
             Ok(_) => {
+                forget();
                 return eprintln!(
                     "ignite: {session} is not sent {ticket}: its reservation ended first"
                 );
             }
             Err(error) => {
+                forget();
                 let reason = format!("the session {session} was not registered: {error}");
                 return self.give_back(ticket, Some(session), &reason);
             }
@@ -505,19 +523,11 @@ impl CloudLauncher {
         let prompt = cloud::ticket_prompt(launch, &cloud::guide_opening());
         let command = cloud::send_command(&self.program(), session);
         if let Err(error) = self.cli.send(&command, &prompt) {
+            forget();
             let reason = format!("the ticket prompt did not reach {session}: {error}");
             return self.give_back(ticket, Some(session), &reason);
         }
         eprintln!("ignite: {ticket} launched in the cloud as {session}");
-        let followed = Followed {
-            ticket: ticket.clone(),
-            session: session.clone(),
-            prompted_at: self.now(),
-            code_expires_at: launch.code_expires_at,
-            woken_at: None,
-            tell: 0,
-        };
-        self.update(|state| state.sessions.push(followed));
     }
 
     /// Follows every session the launcher started (see the module's documentation).

@@ -10,7 +10,10 @@
 //!   can be registered on it.
 //! - `POST /cloud/sessions/release` gives back a ticket the launcher started a session for:
 //!   the cloud's reservation of it, or the claim of the session's machine `cloud-<session>`,
-//!   which no other route lets the launcher release since the claim is another machine's.
+//!   which no other route lets the launcher release since the claim is another machine's. The
+//!   hub makes that claim when the session is registered, so a session that never ran
+//!   `ignite start` is released with [`ReleaseCause::NotStarted`], which is not counted against
+//!   the ticket.
 //! - `GET` and `PUT /cloud/routines/<tier>` read and record the routine a tier's sessions start
 //!   from, kept in the hub setting `cloud.routines.<tier>` with the model it was made for.
 
@@ -203,21 +206,24 @@ fn release(
         let session = body
             .session
             .ok_or_else(|| failure(400, "a reservation-only release names its session"))?;
-        return release_reservation(conn, &ticket, &session, now);
+        let dropped = release_reservation(conn, &ticket, &session, now)?;
+        if dropped {
+            return Ok(released(true));
+        }
+        return release_unstarted(conn, &ticket, &session, body.reason, now).map(released);
     }
     if let Some(session) = &body.session {
         let machine = format!("{CLOUD_MACHINE_PREFIX}{session}");
-        let assignee: Option<String> = conn
+        let held: Option<(Option<String>, bool)> = conn
             .query_row(
-                "SELECT assignee FROM tickets
+                "SELECT assignee, tree IS NOT NULL FROM tickets
                  WHERE id = ?1 AND status = 'in_progress' AND machine = ?2",
                 params![ticket.as_str(), machine],
-                |row| row.get(0),
+                |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .optional()
-            .map_err(sql_failure)?
-            .flatten();
-        if let Some(assignee) = assignee {
+            .map_err(sql_failure)?;
+        if let Some((Some(assignee), started)) = held {
             let invalid = |e: &dyn std::fmt::Display| failure(500, &e.to_string());
             let machine_id = MachineId::new(&machine).map_err(|e| invalid(&e))?;
             let session_id = SessionId::new(&assignee).map_err(|e| invalid(&e))?;
@@ -256,7 +262,13 @@ fn release(
                 // The hub did not diff the bundle it pushed, so the ticket keeps whatever saved
                 // files an earlier release recorded.
                 files: Vec::new(),
-                cause: ReleaseCause::TakenBack,
+                // The hub claimed the ticket when the session launched. A session that never
+                // ran `ignite start` failed to start, which says nothing about the ticket.
+                cause: if started {
+                    ReleaseCause::TakenBack
+                } else {
+                    ReleaseCause::NotStarted
+                },
                 recovery: None,
             };
             super::releasing::release(conn, &release, now)?;
@@ -272,14 +284,61 @@ fn release(
     Ok(released(dropped > 0))
 }
 
+/// Gives back the ticket the hub claimed for `session` at its launch, while the session has not
+/// yet run `ignite start`, and revokes the session's credentials. Returns whether it did: a
+/// session that has started keeps its ticket.
+fn release_unstarted(
+    conn: &mut Connection,
+    ticket: &TicketId,
+    session: &CloudSessionId,
+    reason: String,
+    now: Timestamp,
+) -> Result<bool, Response> {
+    let machine = format!("{CLOUD_MACHINE_PREFIX}{session}");
+    let assignee: Option<String> = conn
+        .query_row(
+            "SELECT assignee FROM tickets
+             WHERE id = ?1 AND status = 'in_progress' AND machine = ?2 AND tree IS NULL",
+            params![ticket.as_str(), machine],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(sql_failure)?
+        .flatten();
+    let Some(assignee) = assignee else {
+        return Ok(false);
+    };
+    let invalid = |e: &dyn std::fmt::Display| failure(500, &e.to_string());
+    let release = Release {
+        ticket: ticket.clone(),
+        machine: MachineId::new(&machine).map_err(|e| invalid(&e))?,
+        session: SessionId::new(&assignee).map_err(|e| invalid(&e))?,
+        reason,
+        needs: None,
+        branch: None,
+        files: Vec::new(),
+        cause: ReleaseCause::NotStarted,
+        recovery: None,
+    };
+    super::releasing::release(conn, &release, now)?;
+    conn.execute(
+        "UPDATE cloud_tokens SET revoked_at = ?3
+         WHERE ticket = ?1 AND session = ?2 AND scope IN ('code', 'work') AND revoked_at IS NULL",
+        params![ticket.as_str(), session.as_str(), now.to_string()],
+    )
+    .map_err(sql_failure)?;
+    Ok(true)
+}
+
 /// End the matching pre-claim launch and its credentials in one transaction. A new reservation
 /// of this ticket may already exist, so the launch code has to belong to this reservation.
+/// Returns whether it dropped the reservation.
 fn release_reservation(
     conn: &mut Connection,
     ticket: &TicketId,
     session: &CloudSessionId,
     now: Timestamp,
-) -> Answer {
+) -> Result<bool, Response> {
     let tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(sql_failure)?;
@@ -303,7 +362,7 @@ fn release_reservation(
         .map_err(sql_failure)?;
     }
     tx.commit().map_err(sql_failure)?;
-    Ok(released(dropped > 0))
+    Ok(dropped > 0)
 }
 
 fn released(released: bool) -> Response {
@@ -326,3 +385,7 @@ fn set_routine(conn: &Connection, request: &Request, tier: &str) -> Answer {
     cloud_tokens::set_routine(conn, tier, &routine).map_err(|e| store_failure(&e))?;
     Ok(Response::json(200, &json!(routine)))
 }
+
+#[cfg(test)]
+#[path = "dispatch_cloud_launch_tests.rs"]
+mod tests;

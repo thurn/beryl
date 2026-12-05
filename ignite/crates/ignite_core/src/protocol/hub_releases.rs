@@ -98,6 +98,10 @@ pub enum ReleaseCause {
     /// `ignite pool stop` (see `ignite_core::protocol::hub::stop`). It is about the worker, not
     /// the ticket.
     Stopped,
+    /// The cloud launcher gave back the ticket of a session it launched that never ran
+    /// `ignite start`. The hub puts a cloud ticket in progress when its session launches, so a
+    /// launch that fails is released like a claim; the failure was the cloud's, not the ticket's.
+    NotStarted,
     /// A cause a newer build sent that this one does not know. It is not counted.
     #[serde(other)]
     Unknown,
@@ -125,6 +129,7 @@ impl ReleaseCause {
             ReleaseCause::AwaitTip => "await-tip",
             ReleaseCause::Shed => "shed",
             ReleaseCause::Stopped => "stopped",
+            ReleaseCause::NotStarted => "not-started",
             ReleaseCause::Unknown => "unknown",
         }
     }
@@ -148,6 +153,7 @@ mod tests {
             ReleaseCause::AwaitTip,
             ReleaseCause::Shed,
             ReleaseCause::Stopped,
+            ReleaseCause::NotStarted,
             ReleaseCause::Unknown,
         ]
         .into_iter()
@@ -164,6 +170,7 @@ mod tests {
             ReleaseCause::LandingFreeze,
             ReleaseCause::AwaitTip,
             ReleaseCause::Stopped,
+            ReleaseCause::NotStarted,
         ] {
             let text = serde_json::to_string(&cause).unwrap();
             assert_eq!(text, format!("\"{}\"", cause.as_str()));

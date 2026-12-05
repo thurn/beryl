@@ -5,17 +5,29 @@
 //! A cloud session's ticket was reserved for the pseudo-machine `cloud` (see
 //! `dispatch_cloud.rs`), and the session claims it as its own machine, `cloud-<session>`, with
 //! the reservation's code, which the hub reads itself because the session never sees it.
+//!
+//! The hub claims the ticket for the session when the launcher registers the session it started
+//! ([`claim_at_launch`]), so the ticket is in progress from the launch. A fresh container needs
+//! minutes to clone the repository and build Ignite before the session runs `ignite start`, and
+//! until then the ticket looked open and unworked although a session was starting on it. The
+//! session's own claim then finds the ticket held and records the tree it works in. Until it
+//! does, the launcher still treats the session as not having claimed (see `open_sessions`).
 
-use rusqlite::Connection;
+use rusqlite::{Connection, TransactionBehavior};
+use serde_json::{Value, json};
 
-use ignite_core::ids::{MachineId, SessionId, TicketId, TreeId};
+use ignite_core::ids::{CloudSessionId, MachineId, SessionId, TicketId, TreeId};
 use ignite_core::protocol::hub::{Claim, Landed, Release, ReleaseCause};
-use ignite_core::protocol::tickets::Status;
+use ignite_core::protocol::tickets::{Operation, Status};
 use ignite_core::time::Timestamp;
 use ignite_store::hub::fleet;
 
 use super::families::routing::CLOUD_MACHINE;
-use super::{Response, canonical, claim_reserved, conflict, failure, landed, load, store_failure};
+use super::machines::cloud::CLOUD_MACHINE_PREFIX;
+use super::{
+    Response, apply_in, canonical, claim_reserved, conflict, failure, landed, load, set_columns,
+    sql_failure, store_failure,
+};
 
 /// Who a cloud route acts as: the token's ticket, the session's machine and the session.
 pub struct CloudWorker {
@@ -48,6 +60,18 @@ pub fn claim_for_cloud(
                 ));
             }
         };
+        if held && ticket.tree.is_none() {
+            // The hub claimed the ticket when the session launched; this is the session's own
+            // claim, which says where it works.
+            set_columns(
+                conn,
+                id,
+                worker.session.as_str(),
+                &[("tree", Value::from(tree.as_str()))],
+                now,
+            )
+            .map_err(|e| store_failure(&e))?;
+        }
         let claim = Claim {
             ticket: worker.ticket.clone(),
             machine: worker.machine.clone(),
@@ -111,4 +135,50 @@ pub fn release_for_cloud(
         recovery: None,
     };
     super::releasing::release(conn, &release, now).unwrap_or_else(|response| response)
+}
+
+/// Claims `ticket` for the cloud session `session` that the launcher has just started and
+/// registered, taking the cloud's live reservation in the same transaction, so the ticket is in
+/// progress from the launch. Returns false, changing nothing, when the cloud holds no live
+/// reservation of it. A second call for the same session finds the claim made and returns true.
+pub fn claim_at_launch(
+    conn: &mut Connection,
+    ticket: &TicketId,
+    session: &CloudSessionId,
+    now: Timestamp,
+) -> Result<bool, Response> {
+    let invalid = |e: &dyn std::fmt::Display| failure(500, &e.to_string());
+    let machine =
+        MachineId::new(format!("{CLOUD_MACHINE_PREFIX}{session}")).map_err(|e| invalid(&e))?;
+    let session_id = SessionId::new(session.as_str()).map_err(|e| invalid(&e))?;
+    let id = ticket.as_str();
+    let mut tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(sql_failure)?;
+    fleet::lapse(&tx, now).map_err(|e| store_failure(&e))?;
+    let current = load(&tx, id)?;
+    if current.status == Status::InProgress && current.assignee.as_deref() == Some(session.as_str())
+    {
+        return Ok(true);
+    }
+    let provider = match fleet::reservation_of(&tx, id).map_err(|e| store_failure(&e))? {
+        Some((reserved_for, _, provider)) if reserved_for == CLOUD_MACHINE => provider,
+        _ => return Ok(false),
+    };
+    fleet::release_reservation(&tx, id).map_err(|e| store_failure(&e))?;
+    let ops = vec![Operation::Claim { id: id.to_owned() }];
+    apply_in(&mut tx, ops, &session_id, &machine, now)?;
+    set_columns(
+        &tx,
+        id,
+        session.as_str(),
+        &[
+            ("session", Value::from(session.as_str())),
+            ("provider", json!(provider)),
+        ],
+        now,
+    )
+    .map_err(|e| store_failure(&e))?;
+    tx.commit().map_err(sql_failure)?;
+    Ok(true)
 }

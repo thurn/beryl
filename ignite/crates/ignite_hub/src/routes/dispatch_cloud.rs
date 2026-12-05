@@ -158,7 +158,9 @@ fn since(expires: &str, lifetime: f64, launched: Option<&str>) -> Result<Timesta
 }
 
 /// The cloud sessions open at `now`, oldest first: live reservations for the cloud, then
-/// tickets in progress on a cloud machine.
+/// tickets in progress on a cloud machine. A ticket the hub claimed when its session launched
+/// names no session until the session's own `ignite start` records its tree, so the launcher
+/// goes on watching it as a session that has not claimed (see `ignite_core::cli::cloud::watch`).
 pub fn open_sessions(conn: &Connection, now: Timestamp) -> Result<Vec<OpenCloudSession>> {
     let mut reserved = conn.prepare_cached(
         "SELECT ticket, expires_at, manual, launched_at FROM reservations
@@ -191,7 +193,8 @@ pub fn open_sessions(conn: &Connection, now: Timestamp) -> Result<Vec<OpenCloudS
     let mut claimed = conn.prepare_cached(
         "SELECT t.id, t.machine, t.claimed_at,
                 (SELECT max(l.stored_at) FROM transcript_lines l
-                 WHERE l.machine = t.machine AND l.ticket = t.id)
+                 WHERE l.machine = t.machine AND l.ticket = t.id),
+                t.tree IS NOT NULL
          FROM tickets t
          WHERE t.status = 'in_progress' AND t.machine LIKE ?1 || '%' AND t.claimed_at IS NOT NULL",
     )?;
@@ -202,14 +205,16 @@ pub fn open_sessions(conn: &Connection, now: Timestamp) -> Result<Vec<OpenCloudS
                 row.get::<_, String>(1)?,
                 row.get::<_, String>(2)?,
                 row.get::<_, Option<String>>(3)?,
+                row.get::<_, bool>(4)?,
             ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    for (ticket, machine, claimed_at, last_post) in claimed {
+    for (ticket, machine, claimed_at, last_post, started) in claimed {
         sessions.push(OpenCloudSession {
             ticket: parse(&ticket)?,
             session: machine
                 .strip_prefix(CLOUD_MACHINE_PREFIX)
+                .filter(|_| started)
                 .map(str::to_owned),
             since: stamp(&claimed_at)?,
             last_post: last_post.as_deref().map(stamp).transpose()?,
