@@ -23,7 +23,7 @@ pub(crate) enum Got {
 }
 
 /// How one try ended, when it did not fail for a reason that may pass.
-enum Try {
+pub(crate) enum Try {
     Done,
     Mismatch(String),
     Stopped,
@@ -35,10 +35,7 @@ enum Try {
 pub(crate) fn download(poller: &Poller, file: &Listed) -> Got {
     let mut delay = FIRST_RETRY;
     loop {
-        if poller.shared.stopped() {
-            return Got::Stopped;
-        }
-        match try_once(poller, file) {
+        match try_once(poller, file, false) {
             Ok(Try::Done) => return Got::Stored,
             Ok(Try::Mismatch(why)) => return Got::Mismatch(why),
             Ok(Try::Stopped) => return Got::Stopped,
@@ -52,7 +49,10 @@ pub(crate) fn download(poller: &Poller, file: &Listed) -> Got {
 
 /// One try: requests what is missing of the partial file, appends it piece by piece, and
 /// checks and stores the file once it is whole.
-fn try_once(poller: &Poller, file: &Listed) -> Result<Try, String> {
+pub(crate) fn try_once(poller: &Poller, file: &Listed, optional: bool) -> Result<Try, String> {
+    if poller.shared.interrupted(optional) {
+        return Ok(Try::Stopped);
+    }
     let layout = &poller.config.layout;
     let part = layout.partial(&file.sha256);
     fs::create_dir_all(layout.staging()).map_err(|error| error.to_string())?;
@@ -60,6 +60,9 @@ fn try_once(poller: &Poller, file: &Listed) -> Result<Try, String> {
     if have > file.size {
         remove(&part)?;
         have = 0;
+    }
+    if file.size == 0 && !part.is_file() {
+        File::create(&part).map_err(|error| error.to_string())?;
     }
     if have < file.size {
         let url = format!("{}/files/{}", poller.config.origin, file.sha256);
@@ -104,7 +107,7 @@ fn try_once(poller: &Poller, file: &Listed) -> Result<Try, String> {
             if read < PIECE {
                 break;
             }
-            if poller.shared.stopped() {
+            if poller.shared.interrupted(optional) {
                 return Ok(Try::Stopped);
             }
             if poller.shared.playing() {
@@ -147,7 +150,7 @@ fn fill(body: &mut dyn Read, piece: &mut [u8]) -> io::Result<usize> {
 }
 
 /// The SHA-256 of the file at `path`, in lowercase hex.
-fn hash(path: &Path) -> io::Result<String> {
+pub(crate) fn hash(path: &Path) -> io::Result<String> {
     let mut file = File::open(path)?;
     let mut hasher = Sha256::new();
     let mut buffer = vec![0; PIECE];
@@ -159,6 +162,11 @@ fn hash(path: &Path) -> io::Result<String> {
         hasher.update(&buffer[..read]);
     }
     Ok(hex(&hasher.finalize()))
+}
+
+/// The SHA-256 of `bytes`, in lowercase hex.
+pub(crate) fn hash_bytes(bytes: &[u8]) -> String {
+    hex(&Sha256::digest(bytes))
 }
 
 /// `bytes` in lowercase hex.

@@ -508,6 +508,12 @@ impl<T: Ticks> FrameLoop<T> {
         Some(request)
     }
 
+    pub(crate) fn update_assets(&mut self, update: impl FnOnce(&mut Client, &mut Assets)) {
+        if let Some(assets) = &mut self.assets {
+            update(&mut self.client, assets);
+        }
+    }
+
     /// The client, for draining what it asks of the platform after a frame.
     pub fn client(&mut self) -> &mut Client {
         &mut self.client

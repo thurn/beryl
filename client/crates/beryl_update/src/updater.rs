@@ -8,7 +8,8 @@
 //! one writes nothing at all. Each file of group `base` that is not in `update/store/` is then
 //! downloaded into `update/staging/<sha256>.part`, checked against its size and SHA-256, and
 //! renamed into the store. Last, the version's folder is built from the store, with its
-//! manifest written last ([`crate::assemble`]), and [`Updater::ready`] names it.
+//! manifest written last ([`crate::assemble`]), and [`Updater::ready`] names it. Optional
+//! groups use the signed manifests on disk and can arrive after their version is ready.
 //!
 //! The updater never delays a match: the thread runs at the lowest scheduling class the caller
 //! has (`start`), and while a game is in progress ([`Signals::set_playing`]) it pauses between
@@ -18,7 +19,7 @@ use std::fmt;
 use std::io::Read;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use beryl_threads::{Handle, spawn_named};
 
@@ -28,6 +29,10 @@ use crate::fetch::{Http, Request};
 use crate::key::Keys;
 use crate::manifest::{self, Manifest, Refusal};
 use crate::paths::{Layout, is_name};
+
+mod groups;
+use groups::Groups;
+pub use groups::{GroupOptions, ReadyFile, ReadyGroup};
 
 /// The update server's host name. Manifests and files are fetched from `https://<host>/`.
 ///
@@ -119,6 +124,8 @@ struct Flags {
     stop: bool,
     /// Something asked for a poll before the next half hour.
     check: bool,
+    /// A locale change, which can interrupt a download at its next piece.
+    groups: Option<Vec<String>>,
 }
 
 /// What the thread and the app share.
@@ -129,6 +136,8 @@ pub(crate) struct Shared {
     playing: AtomicBool,
     /// The last version this updater built or found complete.
     ready: Mutex<Option<String>>,
+    /// Optional groups the app has yet to register.
+    groups_ready: Mutex<Vec<ReadyGroup>>,
 }
 
 impl Shared {
@@ -140,8 +149,20 @@ impl Shared {
         self.flags().stop
     }
 
+    pub(crate) fn interrupted(&self, optional: bool) -> bool {
+        let flags = self.flags();
+        flags.stop || flags.groups.is_some() || (optional && flags.check)
+    }
+
     pub(crate) fn playing(&self) -> bool {
         self.playing.load(Ordering::Relaxed)
+    }
+
+    fn ready(&self) -> Option<String> {
+        self.ready
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     fn set_ready(&self, sha: &str) {
@@ -161,9 +182,9 @@ struct SystemClock;
 impl Clock for SystemClock {
     fn wait(&self, shared: &Shared, duration: Duration) {
         let flags = shared.flags();
-        let _ = shared
-            .wake
-            .wait_timeout_while(flags, duration, |flags| !flags.stop && !flags.check);
+        let _ = shared.wake.wait_timeout_while(flags, duration, |flags| {
+            !flags.stop && !flags.check && flags.groups.is_none()
+        });
     }
 }
 
@@ -206,25 +227,70 @@ impl Updater {
     /// calls `start` first, which puts it in the lowest scheduling class the caller has (this
     /// crate depends on nothing that sets one).
     pub fn start(config: Config, http: Box<dyn Http>, start: fn()) -> Updater {
-        Updater::start_with(config, http, Arc::new(SystemClock), start)
+        Updater::start_with_groups(config, http, start, None)
     }
 
-    pub(crate) fn start_with(
+    /// Starts the updater with the running version's optional assets enabled.
+    pub fn start_with_groups(
         config: Config,
         http: Box<dyn Http>,
-        clock: Arc<dyn Clock>,
         start: fn(),
+        groups: Option<GroupOptions>,
     ) -> Updater {
         let shared = Arc::new(Shared::default());
+        let clock: Arc<dyn Clock> = Arc::new(SystemClock);
         let mut poller = Poller::new(config, http, Arc::clone(&clock), Arc::clone(&shared));
         let thread = spawn_named("beryl-updater", move || {
             start();
+            let mut groups = groups.map(Groups::new);
+            let mut next_poll = Instant::now();
+            let mut next_groups = next_poll;
+            let mut first = true;
             while !poller.shared.stopped() {
-                let outcome = poller.poll();
-                if let Outcome::Refused(_) | Outcome::Mismatch(_) = outcome {
-                    eprintln!("updater: {outcome}");
+                let (check, wanted) = {
+                    let mut flags = poller.shared.flags();
+                    (std::mem::take(&mut flags.check), flags.groups.take())
+                };
+                if let Some(groups) = &mut groups {
+                    let changed = wanted.is_some();
+                    if let Some(wanted) = wanted {
+                        groups.set_wanted(&poller, wanted);
+                    }
+                    // The current install's locale can change even while base files for the
+                    // next version are unavailable.
+                    if first || changed {
+                        next_groups = Instant::now() + groups.fetch(&poller);
+                    }
                 }
-                clock.wait(&poller.shared, POLL_INTERVAL);
+                first = false;
+                if check || Instant::now() >= next_poll {
+                    let outcome = poller.poll();
+                    if let Outcome::Refused(_) | Outcome::Mismatch(_) = outcome {
+                        eprintln!("updater: {outcome}");
+                    }
+                    if outcome == Outcome::Stopped {
+                        next_poll = Instant::now();
+                        continue;
+                    }
+                    next_poll = Instant::now() + POLL_INTERVAL;
+                    if matches!(outcome, Outcome::Built(_) | Outcome::Present(_)) {
+                        next_groups = Instant::now();
+                    }
+                }
+                if let Some(groups) = &mut groups
+                    && Instant::now() >= next_groups
+                {
+                    next_groups = Instant::now() + groups.fetch(&poller);
+                }
+                let deadline = if groups.is_some() {
+                    next_poll.min(next_groups)
+                } else {
+                    next_poll
+                };
+                clock.wait(
+                    &poller.shared,
+                    deadline.saturating_duration_since(Instant::now()),
+                );
             }
         });
         Updater {
@@ -242,11 +308,25 @@ impl Updater {
     /// The commit of a complete, verified version that this updater built or found on disk, and
     /// that is not the running one: the version to swap to.
     pub fn ready(&self) -> Option<String> {
-        self.shared
-            .ready
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.shared.ready()
+    }
+
+    /// Changes the groups the app wants and wakes the updater. The newest setting wins if
+    /// the player changes it again before the updater reads it.
+    pub fn set_wanted_groups(&self, wanted: Vec<String>) {
+        self.shared.flags().groups = Some(wanted);
+        self.shared.wake.notify_all();
+    }
+
+    /// Takes the groups of the running version that were verified and placed since the last call.
+    pub fn take_ready_groups(&self) -> Vec<ReadyGroup> {
+        std::mem::take(
+            &mut *self
+                .shared
+                .groups_ready
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner),
+        )
     }
 
     /// A handle the app keeps to say when a game is in progress and to ask for a check.
@@ -283,7 +363,7 @@ pub(crate) enum Outcome {
     Mismatch(String),
     /// The server could not be reached or gave an error; the next poll tries again.
     Failed(String),
-    /// The updater was closed during the poll.
+    /// The updater stopped or a locale change interrupted a download.
     Stopped,
 }
 
@@ -334,7 +414,6 @@ impl Poller {
     /// Polls once: fetches the manifest, and downloads and builds its version when it is
     /// newer, signed and fits this install.
     pub(crate) fn poll(&mut self) -> Outcome {
-        self.shared.flags().check = false;
         let current = Current::read(&self.config.layout.current_file())
             .ok()
             .flatten();
@@ -446,9 +525,14 @@ impl Poller {
 
     /// The manifest in `bytes`, once its signature and every check pass.
     fn check(&self, bytes: &[u8], signature: &[u8], serial: u64) -> Result<Manifest, Refusal> {
+        let manifest = self.verified_manifest(bytes, signature)?;
+        manifest::check_serial(&manifest, serial)?;
+        Ok(manifest)
+    }
+
+    fn verified_manifest(&self, bytes: &[u8], signature: &[u8]) -> Result<Manifest, Refusal> {
         manifest::verify(bytes, signature, &self.config.keys)?;
         let manifest = manifest::parse(bytes)?;
-        manifest::check_serial(&manifest, serial)?;
         manifest::check_platform(&manifest, &self.config.platform)?;
         manifest::check_interface(&manifest, self.config.interface_major)?;
         manifest::check_paths(&manifest)?;

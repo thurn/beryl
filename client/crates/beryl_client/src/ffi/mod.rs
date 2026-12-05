@@ -114,11 +114,8 @@ pub struct BerylClient {
     failed: bool,
     /// The updater, which a desktop host's live app runs when this build has an update host
     /// and key. Dropping the client stops its thread and waits for it.
-    #[expect(
-        dead_code,
-        reason = "held only so that dropping the client stops the updater"
-    )]
     updater: Option<beryl_update::Updater>,
+    locale_assets: Option<crate::updates::LocaleAssets>,
     /// Whether the next call with this client panics, for the test of `with_client`.
     #[cfg(feature = "tools")]
     panic_next: bool,

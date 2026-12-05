@@ -7,8 +7,13 @@
 
 use std::path::Path;
 
+use app_client::settings::Locale;
+use beryl_host::Wakeup;
 use beryl_update::fetch::Ureq;
-use beryl_update::{Config, Layout, Updater};
+use beryl_update::{Config, GroupOptions, Layout, Updater};
+
+mod locale;
+pub(crate) use locale::LocaleAssets;
 
 use crate::ffi::BERYL_INTERFACE_MAJOR;
 
@@ -16,10 +21,16 @@ use crate::ffi::BERYL_INTERFACE_MAJOR;
 /// the host named none, as the host itself chooses) and whose running version's files are in
 /// `version_dir`. `None` when this build has no update host or key, or the platform has no
 /// updates.
-pub(crate) fn start(data_dir: Option<&Path>, version_dir: Option<&Path>) -> Option<Updater> {
-    let base = match data_dir {
-        Some(dir) => dir.to_owned(),
-        None => beryl_update::installed_base()?,
+pub(crate) fn start(
+    data_dir: &Path,
+    version_dir: Option<&Path>,
+    locale: Locale,
+    wake: Option<Wakeup>,
+) -> Option<Updater> {
+    let base = if data_dir.as_os_str().is_empty() {
+        beryl_update::installed_base()?
+    } else {
+        data_dir.to_owned()
     };
     let sha = env!("BERYL_COMMIT");
     let config = Config::compiled(
@@ -28,10 +39,15 @@ pub(crate) fn start(data_dir: Option<&Path>, version_dir: Option<&Path>) -> Opti
         running_serial(version_dir),
         BERYL_INTERFACE_MAJOR,
     )?;
-    Some(Updater::start(
+    Some(Updater::start_with_groups(
         config,
         Box::new(Ureq::new(sha)),
         beryl_host::utility_thread,
+        Some(GroupOptions {
+            running_dir: version_dir.map(Path::to_path_buf),
+            wanted: locale::groups(locale),
+            wake,
+        }),
     ))
 }
 

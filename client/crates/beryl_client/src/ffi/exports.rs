@@ -59,7 +59,16 @@ impl BerylClient {
     }
 
     fn frame(&mut self, now: u64) -> BerylWake {
-        let (kind, at) = match self.surface_host.frame(now) {
+        let wake = match (&self.updater, &mut self.locale_assets) {
+            (Some(updater), Some(assets)) => {
+                self.surface_host
+                    .frame_with_assets(now, |client, host_assets| {
+                        assets.update(updater, client, host_assets);
+                    })
+            }
+            _ => self.surface_host.frame(now),
+        };
+        let (kind, at) = match wake {
             Wake::Now => (BERYL_WAKE_NOW, 0),
             Wake::At(at) => (BERYL_WAKE_AT, at),
             Wake::Never => (BERYL_WAKE_NEVER, 0),

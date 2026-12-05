@@ -66,7 +66,7 @@ pub use frames::{
 pub use headless::{Headless, HeadlessPage};
 pub use images::ImageOrigin;
 pub use inbox::Inbox;
-pub use language_table::{LanguageTable, open_language_table};
+pub use language_table::{LanguageTable, language_code, open_language_table};
 pub use motion::{ReadReduceMotion, SystemMotion, reduce_motion_input, send_startup_motion};
 pub use native_surface::{NativeSurface, Wakeup};
 pub use threads::{

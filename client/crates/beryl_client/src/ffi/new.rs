@@ -17,6 +17,7 @@ use crate::app::{
     Computer, Installed, Place, StandIn, platform, surface_fixture_feed, surface_live_feed,
 };
 use crate::fixture::Fixture;
+use crate::updates::{self, LocaleAssets};
 
 /// What a host passes `beryl_client_new`, as Rust's.
 pub(super) struct Start {
@@ -77,10 +78,6 @@ impl BerylClient {
             wake,
             handoff,
         } = start;
-        // A desktop host's live app polls for the next version; a replayed recording does not.
-        let updater = (computer && fixture.is_none())
-            .then(|| crate::updates::start(data_dir.as_deref(), version_dir.as_deref()))
-            .flatten();
         let dirs = computer
             .then(|| computer_dirs(data_dir.as_deref()))
             .transpose()?;
@@ -101,24 +98,18 @@ impl BerylClient {
         let handoff = handoff.unwrap_or(serde_json::Value::Null);
         client.apply_handoff(&handoff);
         let resume = crate::audio::handoff::read(&handoff);
-        // A live game is the player's, so it has their saved settings, as `app::run` gives the
-        // static binary's: on a desktop in its folders, and on a phone in the data folder its
-        // host names. A replayed recording and a phone's stand-in game, which nobody plays, have
-        // the defaults and save nothing, as the static binary's `--agent` and `--replay` do.
-        let mut installed = match (&dirs, &fixture) {
-            (Some(dirs), None) => Some(Installed::in_dirs(dirs)),
-            (Some(_), Some(_)) => {
-                crate::app::record_commit();
-                None
-            }
-            (None, None) if stand_in.is_none() && !data_dir.as_os_str().is_empty() => {
-                Some(Installed::mobile(&data_dir))
-            }
-            (None, _) => None,
-        };
-        if let Some(installed) = &mut installed {
-            installed.hand_over(&mut client);
-        }
+        let installed = load_player_settings(
+            &mut client,
+            dirs.as_ref(),
+            fixture.is_some(),
+            &data_dir,
+            stand_in.is_some(),
+        );
+        // The desktop updater starts with the saved locale already applied.
+        let locale = client.locale();
+        let updater = (computer && fixture.is_none())
+            .then(|| updates::start(&data_dir, version_dir.as_deref(), locale, wake.clone()))
+            .flatten();
         let (setup, tier) = crate::tier::setup(
             installed
                 .as_ref()
@@ -168,6 +159,7 @@ impl BerylClient {
             computer,
             request_text: CString::default(),
             failed: false,
+            locale_assets: updater.as_ref().map(|_| LocaleAssets::new(locale)),
             updater,
             #[cfg(feature = "tools")]
             panic_next: false,
@@ -177,6 +169,33 @@ impl BerylClient {
             window: None,
         })
     }
+}
+
+/// Applies the player's saved settings before the app starts services that use them.
+fn load_player_settings(
+    client: &mut Client,
+    dirs: Option<&beryl_shell::Dirs>,
+    replaying: bool,
+    data_dir: &Path,
+    stand_in: bool,
+) -> Option<Installed> {
+    // A desktop uses its own folders. A phone uses the data folder its host names. Replays
+    // and a phone's stand-in game use the defaults and save nothing.
+    let mut installed = match (dirs, replaying) {
+        (Some(dirs), false) => Some(Installed::in_dirs(dirs)),
+        (Some(_), true) => {
+            crate::app::record_commit();
+            None
+        }
+        (None, false) if !stand_in && !data_dir.as_os_str().is_empty() => {
+            Some(Installed::mobile(data_dir))
+        }
+        (None, _) => None,
+    };
+    if let Some(installed) = &mut installed {
+        installed.hand_over(client);
+    }
+    installed
 }
 
 /// Sends errors to the desktop app's log folder when it has `dirs`, and otherwise to

@@ -63,19 +63,29 @@ fn sha256(bytes: &[u8]) -> String {
 
 /// A manifest for version [`SHA`] at `serial` listing `files` as `(path, contents)`.
 fn manifest(serial: u64, files: &[(&str, &[u8])]) -> Vec<u8> {
+    let grouped: Vec<_> = files
+        .iter()
+        .map(|&(path, contents)| (path, contents, "base"))
+        .collect();
+    grouped_manifest(SHA, serial, &grouped)
+}
+
+fn grouped_manifest(sha: &str, serial: u64, files: &[(&str, &[u8], &str)]) -> Vec<u8> {
     let files: Vec<_> = files
         .iter()
-        .map(|(path, contents)| {
+        .map(|(path, contents, group)| {
             serde_json::json!({"path": path, "sha256": sha256(contents),
-                "size": contents.len(), "group": "base"})
+                "size": contents.len(), "group": group})
         })
         .collect();
     serde_json::to_vec(&serde_json::json!({
-        "format": 1, "serial": serial, "sha": SHA, "built_at": "2026-12-02T10:00:00Z",
+        "format": 1, "serial": serial, "sha": sha, "built_at": "2026-12-02T10:00:00Z",
         "platform": PLATFORM, "interface": [1, 1], "save_format": 16, "files": files,
     }))
     .unwrap()
 }
+
+mod optional;
 
 /// One answer of the stub.
 struct Answer {

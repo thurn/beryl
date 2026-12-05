@@ -215,19 +215,26 @@ pub fn check_serial(manifest: &Manifest, current: u64) -> Result<(), Refusal> {
 ///
 /// A path is refused when it is empty, starts with `/`, contains a backslash (a separator on
 /// Windows) or a colon (a drive prefix such as `C:`, or a Windows alternate data stream), a NUL,
-/// or an empty, `.` or `..` component.
+/// or an empty, `.` or `..` component. Files also cannot share a path or replace the manifest
+/// or its signature.
 ///
 /// # Errors
 ///
 /// For the first path that is refused.
 pub fn check_paths(manifest: &Manifest) -> Result<(), Refusal> {
+    let mut seen = std::collections::HashSet::new();
     for file in &manifest.files {
         let path = file.path.as_str();
+        let normalized = path.to_ascii_lowercase();
         let bad_char = path.contains(['\\', ':', '\0']);
         let bad_component = path
             .split('/')
             .any(|component| matches!(component, "" | "." | ".."));
-        if bad_char || bad_component {
+        if bad_char
+            || bad_component
+            || matches!(normalized.as_str(), "manifest.json" | "manifest.sig")
+            || !seen.insert(normalized)
+        {
             return Err(Refusal::Path(file.path.clone()));
         }
     }

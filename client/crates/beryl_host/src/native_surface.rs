@@ -451,6 +451,16 @@ impl NativeSurface {
     /// nanoseconds. Gives the client the inputs other threads sent, draws a frame if one is
     /// wanted, and says when the next is.
     pub fn frame(&mut self, now: u64) -> Wake {
+        self.frame_with_assets(now, |_, _| {})
+    }
+
+    /// As [`Self::frame`], with a chance to apply newly available assets after inputs have
+    /// been delivered and before the client draws.
+    pub fn frame_with_assets(
+        &mut self,
+        now: u64,
+        update: impl FnOnce(&mut Client, &mut Assets),
+    ) -> Wake {
         let State::Running(running) = &mut self.state else {
             return Wake::Never;
         };
@@ -461,6 +471,7 @@ impl NativeSurface {
         for input in self.receiver.try_iter() {
             frames.handle(input);
         }
+        frames.update_assets(update);
         let started = *self.started.get_or_insert(now);
         let since = now.saturating_sub(started);
         self.ticked = Some((since, Instant::now()));
