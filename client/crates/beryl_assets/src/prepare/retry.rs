@@ -19,4 +19,3 @@ pub(super) fn retry_scan(shared: &Shared, scan: &str) -> Option<Download> {
         _ => None,
     }
 }
-
