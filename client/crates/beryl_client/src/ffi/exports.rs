@@ -568,8 +568,9 @@ pub unsafe extern "C" fn beryl_client_offscreen(
     }
 }
 
-/// Ends the app. Its frame log is finished and written before this returns. A failed client
-/// is not freed, since its state may be half changed and freeing it could panic again.
+/// Ends the app. Its frame log is finished and written, and the last settings it was asked to
+/// save are on disk, before this returns. A failed client is not freed, since its state may be
+/// half changed and freeing it could panic again.
 ///
 /// # Safety
 ///

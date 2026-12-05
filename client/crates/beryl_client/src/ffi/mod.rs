@@ -198,6 +198,24 @@ pub unsafe fn field(app: *mut BerylClient, name: &str) -> Option<kit_ui::widgets
     unsafe { with_client(app, None, |client| Some(client.surface_host.field(name))) }
 }
 
+/// Whether the last frame the client of `app` drew has an element named `name`, for a test that
+/// waits for a screen before pressing on it. `false` when `app` is NULL or has failed.
+///
+/// # Safety
+///
+/// `app` must be NULL or come from `beryl_client_new`, not yet closed.
+#[cfg(feature = "tools")]
+#[allow(unsafe_code)]
+pub unsafe fn shows(app: *mut BerylClient, name: &str) -> bool {
+    // SAFETY: the caller's promise, passed on.
+    unsafe {
+        with_client(app, false, |client| {
+            let frame = client.surface_host.client().last_frame();
+            (frame.resolved.iter()).any(|element| frame.name(element.name) == name)
+        })
+    }
+}
+
 /// Sends `input` to the client of `app`, which takes it at the next frame, for a test of an
 /// input that no C function carries yet, such as a desktop window entering full screen. Does
 /// nothing when `app` is NULL or has failed.

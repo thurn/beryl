@@ -21,6 +21,7 @@ mod game_stopped;
 mod journal;
 mod live;
 mod mana_in_response;
+mod mobile_settings;
 #[cfg(target_os = "macos")]
 mod native_crash;
 mod playground;

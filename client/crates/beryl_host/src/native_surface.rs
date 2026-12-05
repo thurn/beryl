@@ -402,6 +402,15 @@ impl NativeSurface {
         }
     }
 
+    /// The client, for a test that reads what it last drew.
+    pub fn client(&mut self) -> &mut Client {
+        match &mut self.state {
+            State::Waiting(waiting) => &mut waiting.0,
+            State::Running(running) => running.frames.client(),
+            State::Moving => unreachable!("a phone host is never left moving"),
+        }
+    }
+
     /// What the text field named `name` holds, with its caret and selection, for a test that
     /// edits it through the host's text calls.
     #[must_use]

@@ -1,8 +1,11 @@
-//! What the desktop app does at startup however it is run: as the static `beryl` binary
-//! (`app::run`), or as the library a desktop host drives through the C functions with
-//! `BERYL_MODE_COMPUTER`. Both load the player's saved settings and start the writer of their
-//! changes, write bug reports to the profile's bugs folder, record the commit they were built
-//! from, start audio at the saved levels, and tell the client which platform's keys it has.
+//! What the app does at startup for a game a person plays, however it is run: as the static
+//! `beryl` binary (`app::run`), as the library a desktop host drives through the C functions with
+//! `BERYL_MODE_COMPUTER`, or as the library a phone's host drives. Each loads the player's saved
+//! settings and starts the writer of their changes, records the commit it was built from, and
+//! starts audio at the saved levels. A desktop writes bug reports to the profile's bugs folder
+//! and tells the client which platform's keys it has; a phone's host uploads its bug reports.
+
+use std::path::Path;
 
 use kit_ui::input::Input as DeviceInput;
 
@@ -54,6 +57,20 @@ impl Installed {
         }
     }
 
+    /// A phone's live game, which the library starts for its host: the settings saved in the
+    /// data folder `data_dir` the host names, and the bugs folder in it, whose reports the host
+    /// uploads.
+    pub(crate) fn mobile(data_dir: &Path) -> Self {
+        record_commit();
+        let (settings, saver, unread) = saved::settings_in(data_dir.to_path_buf());
+        Self {
+            settings,
+            saver: Some(saver),
+            unread,
+            bugs: Bugs::new(mobile_dirs(data_dir).bugs).uploading(),
+        }
+    }
+
     /// The audio thread at the saved levels, which plays nothing when `silent`.
     pub(crate) fn audio(&self, silent: bool) -> Audio {
         Audio::start_with(silent, self.settings.as_ref())
@@ -63,6 +80,15 @@ impl Installed {
     pub(crate) fn hand_over(&mut self, client: &mut Client) {
         failures::hand_over(client, self.settings.clone(), self.unread.take());
     }
+}
+
+/// A phone's folders, all inside the data folder `data_dir` its host names.
+pub(crate) fn mobile_dirs(data_dir: &Path) -> beryl_shell::Dirs {
+    beryl_shell::Dirs::new(
+        data_dir,
+        data_dir.join("logs"),
+        beryl_shell::Profile::current(),
+    )
 }
 
 /// Records the commit this was built from (`BERYL_COMMIT`, from the build script) for the bug

@@ -54,9 +54,10 @@ typedef struct {
     /* The recording to replay: <data_dir>/<fixture>.json is read. UTF-8. NULL
      * plays a live game. */
     const char *fixture;
-    /* The app's writable folder, where frame logs, replays and the ledger of
-     * games are written. UTF-8. With BERYL_MODE_COMPUTER it may be NULL, for
-     * the installed app's folders, and the frame log goes in the cache. */
+    /* The app's writable folder, where frame logs, replays, the ledger of games
+     * and the player's settings (settings.json) are written. UTF-8. With
+     * BERYL_MODE_COMPUTER it may be NULL, for the installed app's folders, and
+     * the frame log goes in the cache. */
     const char *data_dir;
     /* Debug builds only: the name of an agent that answers the person's
      * decisions in a fresh live game, for unattended runs. NULL for a person. */
@@ -77,9 +78,10 @@ typedef struct {
     void (*wake)(void *context, uint64_t generation);
     void *context;
     /* BERYL_MODE_MOBILE or BERYL_MODE_COMPUTER. Any other value fails the start.
-     * BERYL_MODE_COMPUTER runs the whole desktop app: it loads and saves the
-     * player's settings, measures the GPU before the first frame and plays
-     * audio at the saved levels. */
+     * In either mode a live game a person plays loads the player's settings,
+     * plays audio at their levels and saves their changes, which are on disk
+     * when beryl_client_close returns. BERYL_MODE_COMPUTER runs the whole
+     * desktop app: it also measures the GPU before the first frame. */
     uint32_t mode;
     /* The folder holding this version's files (the card store, audio and optional
      * packs), UTF-8, or NULL for the files built into the library. */
@@ -368,8 +370,9 @@ bool beryl_client_next_request(BerylClient *app, BerylRequest *out);
  * only when buffer is not NULL and capacity holds them all. */
 uint32_t beryl_client_handoff(BerylClient *app, char *buffer, uint32_t capacity);
 
-/* Ends the app; its frame log is written before this returns. A failed client is
- * not freed. app is not used again. */
+/* Ends the app; its frame log and the last settings it was asked to save are
+ * written before this returns. A failed client is not freed. app is not used
+ * again. */
 void beryl_client_close(BerylClient *app);
 
 /* Writes a bundle (a ZIP, as `by bugs import` and `by bugs serve` read) of the one

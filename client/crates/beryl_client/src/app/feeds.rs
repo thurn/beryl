@@ -48,9 +48,13 @@ pub(crate) fn surface_fixture_feed(
 
 /// Where the app that plays a live game runs, and what that changes.
 pub(crate) enum Place {
-    /// A phone, whose data folder is this one. It keeps the default settings until the settings
-    /// screen sends others, and its host uploads the bug reports it saves.
-    Mobile(PathBuf),
+    /// A phone, whose host names its data folder. A game a person plays has the settings saved
+    /// there and their writer (`installed`); an agent's stand-in game has neither, so that it
+    /// changes nothing the player saved. Its host uploads the bug reports it saves.
+    Mobile {
+        data_dir: PathBuf,
+        installed: Option<Box<Installed>>,
+    },
     /// A desktop, run as the whole app (`BERYL_MODE_COMPUTER`).
     Computer(Box<Computer>),
 }
@@ -79,20 +83,25 @@ pub(crate) fn surface_live_feed(
     resume: Option<crate::audio::Position>,
     inbox: Inbox,
 ) -> Box<dyn Feed> {
-    let (dirs, log_dir, computer) = match place {
-        Place::Mobile(data_dir) => {
-            let dirs = beryl_shell::Dirs::new(
-                &data_dir,
-                data_dir.join("logs"),
-                beryl_shell::Profile::current(),
-            );
-            (dirs, data_dir, None)
-        }
-        Place::Computer(computer) => (
-            computer.dirs.clone(),
-            computer.log_dir.clone(),
-            Some(computer),
+    let (dirs, log_dir, installed, tier) = match place {
+        Place::Mobile {
+            data_dir,
+            installed,
+        } => (
+            super::installed::mobile_dirs(&data_dir),
+            data_dir,
+            installed.map(|installed| *installed),
+            Rc::default(),
         ),
+        Place::Computer(computer) => {
+            let Computer {
+                dirs,
+                log_dir,
+                installed,
+                tier,
+            } = *computer;
+            (dirs, log_dir, Some(installed), tier)
+        }
     };
     journal::open_player_dirs(&dirs);
     journal::report_write_failures(inbox.clone());
@@ -111,20 +120,14 @@ pub(crate) fn surface_live_feed(
     let game = resolved.as_ref().map(|(agent, deck, opponent, seed)| {
         game::description(agent, opponent, deck, *seed, beryl_host::Class::Default)
     });
-    // A person's live game plays sound: on a desktop at the saved levels, and on a phone at the
-    // default levels until the settings screen sends others. An agent's stand-in game stays
+    // A person's live game plays sound at the saved levels. An agent's stand-in game stays
     // silent, so that smoke runs make no noise, as `Audio::start_with` does for a desktop run
     // with no window.
     let silent = game.is_some();
     // A phone's host uploads the bug reports it saves; a desktop's keeps them in its bugs folder.
-    let (mut bugs, saver, settings, tier) = if let Some(computer) = computer {
-        let Computer {
-            installed, tier, ..
-        } = *computer;
-        (installed.bugs, installed.saver, installed.settings, tier)
-    } else {
-        let bugs = Bugs::new(dirs.bugs.clone()).uploading();
-        (bugs, None, None, Rc::default())
+    let (mut bugs, saver, settings) = match installed {
+        Some(installed) => (installed.bugs, installed.saver, installed.settings),
+        None => (Bugs::new(dirs.bugs.clone()).uploading(), None, None),
     };
     bugs.attach(inbox.clone());
     let audio = (!silent).then(|| {

@@ -30,7 +30,8 @@ pub(super) struct Start {
     /// `card-store.tsv` is the card store. `None` keeps the embedded card store.
     pub(super) version_dir: Option<PathBuf>,
     /// Whether the host is a desktop's (`BERYL_MODE_COMPUTER`), which runs the whole desktop
-    /// app: its saved settings, the tier probe, audio at the saved levels and its folders.
+    /// app: the tier probe, the platform's keys and the desktop's folders. Either kind of host
+    /// has the player's saved settings and audio at their levels in a live game a person plays.
     pub(super) computer: bool,
     /// The agent that answers the person's decisions, in a debug build.
     pub(super) stand_in: Option<StandIn>,
@@ -100,20 +101,24 @@ impl BerylClient {
         let handoff = handoff.unwrap_or(serde_json::Value::Null);
         client.apply_handoff(&handoff);
         let resume = crate::audio::handoff::read(&handoff);
-        // A desktop's live game is the player's, so it has their saved settings, as `app::run`
-        // gives the static binary's; a replayed recording, there as here, has the defaults.
-        let installed = match (&dirs, &fixture) {
-            (Some(dirs), None) => {
-                let mut installed = Installed::in_dirs(dirs);
-                installed.hand_over(&mut client);
-                Some(installed)
-            }
+        // A live game is the player's, so it has their saved settings, as `app::run` gives the
+        // static binary's: on a desktop in its folders, and on a phone in the data folder its
+        // host names. A replayed recording and a phone's stand-in game, which nobody plays, have
+        // the defaults and save nothing, as the static binary's `--agent` and `--replay` do.
+        let mut installed = match (&dirs, &fixture) {
+            (Some(dirs), None) => Some(Installed::in_dirs(dirs)),
             (Some(_), Some(_)) => {
                 crate::app::record_commit();
                 None
             }
+            (None, None) if stand_in.is_none() && !data_dir.as_os_str().is_empty() => {
+                Some(Installed::mobile(&data_dir))
+            }
             (None, _) => None,
         };
+        if let Some(installed) = &mut installed {
+            installed.hand_over(&mut client);
+        }
         let (setup, tier) = crate::tier::setup(
             installed
                 .as_ref()
@@ -142,7 +147,10 @@ impl BerylClient {
                             tier,
                         }))
                     }
-                    _ => Place::Mobile(data_dir),
+                    (_, installed) => Place::Mobile {
+                        data_dir,
+                        installed: installed.map(Box::new),
+                    },
                 };
                 surface_live_feed(place, stand_in, display_hz, resume, inbox)
             }),
