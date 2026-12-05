@@ -173,6 +173,65 @@ fn felt(frame: &Frame) -> Vec2 {
         .expect("some of the table is bare felt")
 }
 
+// A static interface check cannot open each panel in turn and verify that the other closes.
+#[test]
+fn inspecting_a_card_closes_the_compact_log() {
+    use beryl_protocol::protocol::GameEvent;
+    use kit_probe::agent::{Context, checks::reachable};
+
+    let Input::Update(mut update) = deciding(prompt("Pay {1}{U}")) else {
+        unreachable!("the sample is an update");
+    };
+    update.view.events.push(GameEvent::LifeGain {
+        player: Side::You,
+        amount: 2,
+    });
+    let size = Size {
+        width: 393.0,
+        height: 759.0,
+    };
+    let mut client = client_in(*update, size, Insets::default());
+    let frame = client.frame(16 * MS);
+    let menu = centre(frame, find(frame, Role::Button, "Menu"));
+    tap(&mut client, 1, menu);
+    let frame = client.frame(32 * MS);
+    let log = centre(frame, find(frame, Role::Button, "Log"));
+    tap(&mut client, 1, log);
+    let frame = client.frame(48 * MS);
+    find(frame, Role::List, "Game log");
+    let card = on(frame, "Serra Angel");
+    tap(&mut client, 1, card);
+    client.frame(64 * MS);
+    let frame = client.frame(80 * MS);
+    assert_eq!(inspected(frame).as_deref(), Some("Serra Angel"));
+    assert!(
+        !frame
+            .resolved
+            .iter()
+            .any(|e| frame.name(e.name) == "Game log")
+    );
+    let data = crate::test_data::data();
+    let context = Context {
+        size_class: crate::COMPACT,
+        audit: data.audit,
+        checks: data.profiles.for_size_class(crate::COMPACT).checks,
+        size,
+        safe_area: Insets::default(),
+        at: 0,
+    };
+    assert!(
+        reachable(frame, &context)
+            .iter()
+            .all(|f| !f.message.contains("Game log"))
+    );
+    client.dispatch(&kit_ui::element::Action::new(
+        game_hud::hud::log::Message::Toggle,
+    ));
+    let frame = client.frame(96 * MS);
+    assert_eq!(inspected(frame), None);
+    find(frame, Role::List, "Game log");
+}
+
 #[test]
 fn a_tap_uses_a_card_the_prompt_can_use_and_shows_any_other_whole() {
     let mut client = paying();

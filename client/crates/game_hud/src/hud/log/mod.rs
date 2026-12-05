@@ -33,6 +33,7 @@ pub struct State {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Message {
     Toggle,
+    Close,
 }
 
 pub enum Request {
@@ -118,6 +119,7 @@ impl Feature for GameLog {
                 context.request(Request::DismissSheet);
                 true
             }
+            Message::Close => std::mem::take(&mut state.open),
         }
     }
 

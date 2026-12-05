@@ -306,6 +306,10 @@ impl Features {
         self.state_of::<StepRow>()
     }
 
+    pub(super) fn game_log_open(&self) -> bool {
+        self.state_of::<GameLog>().open
+    }
+
     pub fn update_steps<U: StateUpdate<StepRow>>(&mut self, update: U) -> U::Output {
         self.slot::<StepRow>().apply(update)
     }
@@ -553,6 +557,16 @@ impl Mounted for GameLog {
     fn request(client: &mut Client, request: Self::Request) -> bool {
         match request {
             log::Request::DismissSheet => {
+                if client.features.game_log_open()
+                    && matches!(
+                        client.show.table().profile().size_class(),
+                        kit_base::data::profiles::SizeClass::Compact
+                    )
+                {
+                    client
+                        .features
+                        .inspect(&game_hud::hud::inspector::Message::Pin(None));
+                }
                 client.features.sheet.is_some() && client.change_sheet(None)
             }
         }

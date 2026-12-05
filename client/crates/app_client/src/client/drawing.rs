@@ -26,6 +26,7 @@ impl Client {
         self.prepare_table(table_now);
         let reporting = self.bug_open();
         self.advance_gesture(now);
+        self.close_log_for_inspector();
         self.advance_prompt(table_now);
         self.settle_pickup();
         self.table_frame(table_now);
@@ -121,6 +122,19 @@ impl Client {
         self.update_navigation(transitioning);
         self.place_story();
         &self.frame
+    }
+
+    /// On the phone, an inspected card and the log sheet cannot cover one another.
+    fn close_log_for_inspector(&mut self) {
+        if self.features.inspector().pinned()
+            && self.features.game_log_open()
+            && self.show.table().profile().size_class()
+                == kit_base::data::profiles::SizeClass::Compact
+        {
+            self.dispatch(&kit_ui::element::Action::new(
+                game_hud::hud::log::Message::Close,
+            ));
+        }
     }
 
     /// Updates hover over the drawn frame and schedules its successor.
