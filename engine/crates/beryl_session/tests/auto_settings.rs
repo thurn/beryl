@@ -290,10 +290,14 @@ fn grow_swarm(play: &mut Play) -> ObjectId {
     let swarm = play.named(SCUTE_SWARM, ZoneName::Battlefield, Side::You)[0];
     play.choose(|c| matches!(c, Candidate::Activate { slot, ability: 1, .. } if *slot == emperor));
     while !play.decision().prompt.is(Purpose::Replace) && counters(play, swarm) == 0 {
-        let targets = (play.decision().candidates.iter())
-            .any(|c| c.option == Candidate::Object { slot: swarm });
-        if targets {
-            play.choose(|c| *c == Candidate::Object { slot: swarm });
+        let has = |wanted: &Candidate| (play.decision().candidates.iter()).any(|c| c.option == *wanted);
+        // "Up to one target creature" first asks how many targets.
+        let one = Candidate::Number { n: 1 };
+        let target = Candidate::Object { slot: swarm };
+        if has(&target) {
+            play.choose(|c| *c == target);
+        } else if has(&one) {
+            play.choose(|c| *c == one);
         } else {
             play.choose(|c| *c == Candidate::Pass);
         }
