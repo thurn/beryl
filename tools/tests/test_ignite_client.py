@@ -739,3 +739,12 @@ def test_cygnus_counts_client_frames_natively_with_its_own_profile() -> None:
     own = profiles["m-7502c9a2"]
     assert own["runtime"]["backend"] == "native"
     assert "sharers" not in profiles["m-1d943bdd"]
+
+
+def test_shared_build_enables_dev_only_workspace_features() -> None:
+    """`[product.client]` passes the three features that `[dev-dependencies]` activate in
+    `[product.client-tests]`, so both products share library artifacts in `client/target/debug`.
+    """
+    idx = adapter.SHARED_BUILD.index("--features")
+    features = set(adapter.SHARED_BUILD[idx + 1].split(","))
+    assert features == {"game_play/driver", "beryl_host/drive", "beryl_client/tools"}

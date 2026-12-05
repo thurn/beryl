@@ -30,12 +30,16 @@ WORKSPACE: Path = client_paths.WORKSPACE
 DEBUG: Path = WORKSPACE / "target" / "debug"
 
 # The shared library and tool build that the replay, validation and test families share:
-# `--workspace --profile test --lib` compiles the workspace libraries once with the same features
-# that `client-tests` (`cargo nextest run --no-run`) uses, plus the three programs Ignite runs
-# (`client`, `gate` and `record`), without compiling test binaries, examples or the desktop app.
+# `--workspace --profile test --lib` compiles the workspace libraries once, plus the three
+# programs Ignite runs (`client`, `gate` and `record`), without compiling test binaries, examples
+# or the desktop app. `cargo build --lib --bin` does not activate `[dev-dependencies]`, whereas
+# `[product.client-tests]` (`cargo nextest run --no-run`) does; passing the three dev-only
+# workspace features here keeps both products on identical library units in `client/target/debug`
+# instead of compiling the top-level client crates twice.
 SHARED_BUILD: list[str] = [
     *["cargo", "build", "--locked", "-q", "--workspace", "--profile", "test"],
     *["--lib", "--bin", "client", "--bin", "gate", "--bin", "record"],
+    *["--features", "game_play/driver,beryl_host/drive,beryl_client/tools"],
 ]
 
 # Keep Clippy out of the shared build directory and cap lints so Cargo caches diagnostics.

@@ -171,12 +171,38 @@ opt-level = 1
 # The app client keeps incremental compilation for quick edits.
 # Registry crates already build without it, so the wildcard needs no maintained package list.
 incremental = false
-# The crates between the card crates and `record` keep incremental compilation all the same.
-# Every edit to a card file recompiles them, and compiled in full they took about 120 of the
-# build's 160 CPU-seconds and 45 s on the clock; incrementally they take a few seconds, as they
-# do in the main workspace, which compiles them so at the same opt-level. If a link fails again
-# with missing `_anon.*.llvm.*` symbols, delete these crates' directories under
-# `target/debug/incremental` and record it in docs/bugs.md.
+# The heavy engine crates between the rules/cards layer and the client binaries keep incremental
+# compilation all the same. Compiled in full, each engine edit rebuilt `beryl_scenario` (115 s),
+# `beryl_search_frozen` (53 s), `beryl_table_session` (53 s), `beryl_cards` (21 s),
+# `beryl_protocol` (17 s), `beryl_rules` (9 s) and `beryl_kernel` (8 s); incrementally
+# `beryl_table_session` dropped to 3.6 s, `beryl_protocol` to 4.8 s and `beryl_cards` to 11.5 s,
+# as they do in the main workspace, which compiles them incrementally at the same opt-level. The
+# small per-set `cards_*` crates stay non-incremental to avoid 46 extra incremental cache
+# directories in `client/target/debug/incremental`. If a link fails again with missing
+# `_anon.*.llvm.*` symbols, delete these crates' directories under `target/debug/incremental` and
+# record it in docs/bugs.md.
+[profile.dev.package.beryl_kernel]
+incremental = true
+[profile.dev.package.beryl_card]
+incremental = true
+[profile.dev.package.beryl_card_records]
+incremental = true
+[profile.dev.package.beryl_rules]
+incremental = true
+[profile.dev.package.beryl_engine]
+incremental = true
+[profile.dev.package.beryl_cards]
+incremental = true
+[profile.dev.package.beryl_protocol]
+incremental = true
+[profile.dev.package.beryl_table]
+incremental = true
+[profile.dev.package.beryl_table_session]
+incremental = true
+[profile.dev.package.beryl_scenario]
+incremental = true
+[profile.dev.package.beryl_search_frozen]
+incremental = true
 [profile.dev.package.beryl_search]
 incremental = true
 [profile.dev.package.beryl_session]

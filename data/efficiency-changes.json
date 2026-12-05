@@ -1465,5 +1465,10 @@
     "label": "When the whole workspace build is already current for the same inputs and features, requesting a subset of packages returns Current instead of running Cargo again and recording a duplicate `build rust-tests`.",
     "metric": "repeated-command agent-hours a week for build rust-tests in tier:light",
     "expect": "down"
+  },
+  {
+    "label": "Pass the three dev-only client workspace features (`game_play/driver`, `beryl_host/drive`, `beryl_client/tools`) in `[product.client]` so it shares compiled libraries with `[product.client-tests]`, and enable incremental compilation for the 11 heavy engine path dependencies in `client/Cargo.toml`",
+    "metric": "bead.lead-minutes",
+    "expect": "down"
   }
 ]
