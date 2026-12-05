@@ -34,6 +34,8 @@ serde_json.workspace = true
 [dev-dependencies]
 # Matches the workspace's embedded card store in standalone tests.
 beryl_card_store = { path = "../../../engine/crates/beryl_card_store" }
+# Loads the repository's client tuning in standalone tests.
+beryl_test_files = { path = "../../../engine/crates/beryl_test_files" }
 # Matches the workspace's pseudo-locales in standalone tests.
 beryl_words = { workspace = true, features = ["pseudo"] }
 # Builds synthetic protocol views and scripts for client tests.

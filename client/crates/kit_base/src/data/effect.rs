@@ -421,6 +421,15 @@ primitives! {
 }
 
 impl Primitive {
+    /// Whether this layer draws a burst or emits a finite set of particles.
+    #[must_use]
+    pub const fn is_one_shot(&self) -> bool {
+        matches!(
+            self,
+            Self::Burst { .. } | Self::Particles { .. } | Self::Vortex { .. }
+        )
+    }
+
     // Serde loses the inner error paths of flattened layers and untagged curves.
     fn validate_ramps(&self) -> Result<(), String> {
         match self {

@@ -12,23 +12,28 @@ use kit_ui::{input::Tier, layout::FloatLook};
 
 use super::{EffectRun, Reach, light};
 
-/// Samples each visible layer at its local progress. An effect's run is half-open in time.
+/// Samples layers for surfaces, text and shake, which have no one-shot primitives.
 pub(super) fn layers(
     run: &EffectRun,
     now: u64,
     tier: Tier,
 ) -> impl Iterator<Item = (&Primitive, f32)> {
-    sampled_layers(run, now, tier).map(|(layer, local)| (&layer.primitive, local))
+    sampled_layers(run, now, tier, false).map(|(layer, local)| (&layer.primitive, local))
 }
 
+/// Samples each visible layer at its local progress. Skipping a layer leaves the run's clock intact.
 pub(super) fn sampled_layers(
     run: &EffectRun,
     now: u64,
     tier: Tier,
+    reduced_motion: bool,
 ) -> impl Iterator<Item = (&Layer, f32)> {
     let elapsed = run.elapsed(now);
     let eased = elapsed.map(|elapsed| run.curve.ease(elapsed));
     run.definition.layers.iter().filter_map(move |layer| {
+        if reduced_motion && layer.primitive.is_one_shot() {
+            return None;
+        }
         if layer.enhanced_only && tier != Tier::Enhanced {
             return None;
         }
@@ -77,7 +82,7 @@ pub(super) fn write_light(
     (eye, lift, palette): (Vec3, f32, &EffectPalette),
     builder: &mut FrameBuilder<'_>,
 ) {
-    for (layer, p) in sampled_layers(run, now, builder.tier()) {
+    for (layer, p) in sampled_layers(run, now, builder.tier(), builder.reduced_motion()) {
         let primitive = &layer.primitive;
         if !matches!(
             primitive,

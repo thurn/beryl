@@ -130,9 +130,10 @@ pub fn write(
     builder: &mut FrameBuilder<'_>,
 ) {
     let tier = builder.tier();
+    let reduced_motion = builder.reduced_motion();
     for (run, primitive, progress, tier_only) in
         runs.iter().filter(|run| run.on == on).flat_map(|run| {
-            player::sampled_layers(run, now, tier).map(move |(layer, progress)| {
+            player::sampled_layers(run, now, tier, reduced_motion).map(move |(layer, progress)| {
                 (
                     run,
                     &layer.primitive,

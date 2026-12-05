@@ -29,6 +29,7 @@ fn emitters(
     runs: &[EffectRun],
     now: u64,
     tier: Tier,
+    reduced_motion: bool,
 ) -> impl Iterator<Item = (EffectTarget, Seeds, Kind<'_>, f32)> {
     runs.iter()
         .filter_map(|run| {
@@ -39,14 +40,16 @@ fn emitters(
             Some((run, seeds))
         })
         .flat_map(move |(run, seeds)| {
-            player::layers(run, now, tier).filter_map(move |(primitive, progress)| {
-                let kind = match primitive {
-                    Primitive::Particles { emitter } => Kind::Sweep(emitter),
-                    Primitive::Vortex { emitter } => Kind::Vortex(emitter),
-                    _ => return None,
-                };
-                (kind.count() > 0).then_some((run.on, seeds, kind, progress))
-            })
+            player::sampled_layers(run, now, tier, reduced_motion).filter_map(
+                move |(layer, progress)| {
+                    let kind = match &layer.primitive {
+                        Primitive::Particles { emitter } => Kind::Sweep(emitter),
+                        Primitive::Vortex { emitter } => Kind::Vortex(emitter),
+                        _ => return None,
+                    };
+                    (kind.count() > 0).then_some((run.on, seeds, kind, progress))
+                },
+            )
         })
 }
 
@@ -59,8 +62,9 @@ pub fn write(
     builder: &mut FrameBuilder<'_>,
 ) {
     let tier = builder.tier();
+    let reduced_motion = builder.reduced_motion();
     let lift = effects.lift();
-    let emitters = || emitters(runs, now, tier);
+    let emitters = || emitters(runs, now, tier, reduced_motion);
     let (wanted, writing) = emitters().fold((0, 0), |(wanted, writing), (_, _, kind, _)| {
         (wanted + kind.count(), writing + 1)
     });
