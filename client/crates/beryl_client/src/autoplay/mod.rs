@@ -354,6 +354,15 @@ impl Autoplay {
         }))
     }
 
+    /// The turn the game ended on, or the cap `until_turn` set was reached on, as `view` shows.
+    fn ended_on(&self, view: Option<&PlayerView>) -> Option<u16> {
+        view.filter(|view| {
+            matches!(view.status, Status::Over { .. })
+                || self.last_turn.is_some_and(|last| view.turn.number >= last)
+        })
+        .map(|view| view.turn.number)
+    }
+
     /// Plays tick after tick, keeping `trail` up to date, and gives the turn the game ended on.
     fn ticks(&mut self, trail: &mut Trail) -> Result<u16, Why> {
         let run = self.run.clone();
@@ -395,11 +404,8 @@ impl Autoplay {
                         break 'run Err(Why::Stall);
                     }
                 }
-                if let Some(view) = latest.as_ref().filter(|view| {
-                    matches!(view.status, Status::Over { .. })
-                        || self.last_turn.is_some_and(|last| view.turn.number >= last)
-                }) {
-                    break 'run Ok(view.turn.number);
+                if let Some(turn) = self.ended_on(latest.as_ref()) {
+                    break 'run Ok(turn);
                 }
                 now += TICK;
                 context.at = now;
@@ -451,15 +457,20 @@ impl Autoplay {
                 }
                 trail.actions.push(format!("{tick}: {action}"));
                 deliver(&mut client, &action, touch);
-                while let Some(command) = client.next_command() {
-                    session.send(command);
-                }
+                send_commands(&mut client, session.as_mut());
             }
             trail.tick = MOST_TICKS;
             Err(Why::Unfinished)
         };
         session.end();
         ended
+    }
+}
+
+/// Sends the session every command the client queued.
+fn send_commands(client: &mut Client, session: &mut dyn Driven) {
+    while let Some(command) = client.next_command() {
+        session.send(command);
     }
 }
 
