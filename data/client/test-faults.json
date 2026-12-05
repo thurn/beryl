@@ -84,6 +84,39 @@
       "on-screen": 1,
       "text-fits": 1
     },
+    "client:companion-into-hand-other/opponent/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-into-hand-other/you/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-into-hand/opponent/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-into-hand/you/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-monarch/opponent/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-pay/opponent/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-pay/you/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-table-other/opponent/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-table-other/you/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-table/opponent/5120x1440": {
+      "overlap": 1
+    },
+    "client:companion-table/you/5120x1440": {
+      "overlap": 1
+    },
     "client:converter-choose/you/375x647/japanese": {
       "on-screen": 1,
       "text-fits": 1
@@ -195,6 +228,18 @@
     "client:life-and-limb/dryad-arbor-under-blood-moon-is-no-forest-for-it/you/1024x640": {
       "reachable": 1
     },
+    "client:lurrus-of-the-dream-den/instants-and-sorceries-of-any-mana-value-let-the-deck-reveal-it/you/5120x1440": {
+      "overlap": 1
+    },
+    "client:lurrus-of-the-dream-den/pay-3-to-put-the-companion-into-hand-then-cast-it/you/5120x1440": {
+      "overlap": 1
+    },
+    "client:lurrus-of-the-dream-den/the-companion-action-waits-for-an-empty-stack/you/5120x1440": {
+      "overlap": 1
+    },
+    "client:lurrus-of-the-dream-den/the-companion-action-waits-for-its-players-main-phase/you/5120x1440": {
+      "overlap": 1
+    },
     "client:malevolent-rumble/takes-a-permanent-0/you/1024x640": {
       "text-overlap": 6
     },
@@ -248,6 +293,10 @@
     },
     "client:screen/table-assists/you/1024x640": {
       "reachable": 1
+    },
+    "client:screen/table-left/you/5120x1440": {
+      "reachable": 6,
+      "text-overlap": 1
     },
     "client:shape-divide/you/1024x640": {
       "reachable": 3
