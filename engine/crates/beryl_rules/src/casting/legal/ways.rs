@@ -124,6 +124,12 @@ impl Ways {
         }
     }
 
+    /// Whether any non-plain casting way (escape, printed graveyard, or miracle) applies.
+    #[inline]
+    pub(super) fn has_extra(self) -> bool {
+        self.granted_escape | self.printed_graveyard | self.miracle
+    }
+
     /// Whether the plain way may also be taken without paying the mana cost, where a rule
     /// change in force lets the player cast the face so from where the card is
     /// ([`free_by_rule`]), as Omniscience does: the plain way pays no other alternative cost.

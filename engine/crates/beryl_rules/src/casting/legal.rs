@@ -207,6 +207,36 @@ fn pays_otherwise<L: Layout, const TARGETS: bool>(
         && funds.pays_casting(s, t, cost, slot, face, &now.rich_sources)
 }
 
+/// Out of line: checks the non-plain payment paths (rich/remembered/priced/changed mana,
+/// object-paying keywords, and Phyrexian life) only in a game with one of those capabilities.
+#[cold]
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+fn pays_fallback<L: Layout, const TARGETS: bool>(
+    s: &State<L>,
+    t: &GameTable,
+    now: &Situation<L, TARGETS>,
+    funds: &Funds<L>,
+    cost: ManaCost<L::Mana>,
+    player: Seat,
+    slot: L::Slot,
+    face_index: FaceIx,
+    face: &Face,
+    costs: Castings,
+    increase: u8,
+    free: bool,
+) -> bool {
+    ((t.can_either(Capability::RemembersMana, Capability::PricedMana)
+        | t.can(Capability::ManaChanges)
+        || (t.can(Capability::PaysWithObjects)
+            && face.keywords.intersects(OBJECT_PAYMENT_KEYWORDS)))
+        && pays_otherwise(
+            s, t, now, funds, cost, player, slot, face_index, face, costs,
+        ))
+        || (t.can(Capability::Phyrexian)
+            && phyrexian_pays(s, t, now, slot, face_index, costs, increase, free))
+}
+
 /// In a game whose cards have a mana ability that works in a hand (`mana::hand`), whether the
 /// player can pay `cost` to cast the card in `slot` as `face` without that card's own mana: the
 /// card is on the stack before its cost is paid (see [CR 601.2a]): "a player first moves that
@@ -334,10 +364,7 @@ fn refused<L: Layout, const TARGETS: bool>(
     let spell = s.copiable(slot).turned(t, face_index);
     let face = spell.face(t);
     // A rule change that prohibits the cast (CR 601.3 above) is told as a timing refusal.
-    if !in_time(s, t, now, face, from)
-        || rule_change::cant_cast(s, t, player, face)
-        || rule_change::cant_cast_named(s, t, player, spell)
-    {
+    if !in_time(s, t, now, face, from) || rule_change::prohibits_cast(s, t, player, spell, face) {
         return Some(Refusal::Timing { by: None });
     }
     let free = from.free();
@@ -361,15 +388,15 @@ fn refused<L: Layout, const TARGETS: bool>(
         return Some(Refusal::Mana);
     };
     let pays = funds.pays(s, t, cost, Bitboard::EMPTY)
-        || ((t.can_either(Capability::RemembersMana, Capability::PricedMana)
-            | t.can(Capability::ManaChanges)
-            || (t.can(Capability::PaysWithObjects)
-                && face.keywords.intersects(OBJECT_PAYMENT_KEYWORDS)))
-            && pays_otherwise(
-                s, t, now, funds, cost, player, slot, face_index, face, costs,
-            ))
-        || (t.can(Capability::Phyrexian)
-            && phyrexian_pays(s, t, now, slot, face_index, costs, increase, free));
+        || (t.can_any([
+            Capability::RemembersMana,
+            Capability::PricedMana,
+            Capability::ManaChanges,
+            Capability::PaysWithObjects,
+            Capability::Phyrexian,
+        ]) && pays_fallback(
+            s, t, now, funds, cost, player, slot, face_index, face, costs, increase, free,
+        ));
     if !pays
         || (t.can(Capability::HandMana)
             && !pays_without_itself(s, t, funds, cost, slot, face_index))
@@ -472,14 +499,16 @@ pub(super) fn cast_options<L: Layout, const TARGETS: bool, const SEARCH: bool>(
                     }
                 }
             }
-            if free_rule && ways.may_be_free() {
-                free_options(s, t, now, slot, f, ways, from, &in_own_hand, out)?;
-            }
-            if ways.granted_escape || ways.printed_graveyard {
-                graveyard_options(s, t, now, slot, f, ways, out)?;
-            }
-            if ways.miracle {
-                miracle_options(s, t, now, slot, f, from, out)?;
+            if free_rule || ways.has_extra() {
+                if free_rule && ways.may_be_free() {
+                    free_options(s, t, now, slot, f, ways, from, &in_own_hand, out)?;
+                }
+                if ways.granted_escape || ways.printed_graveyard {
+                    graveyard_options(s, t, now, slot, f, ways, out)?;
+                }
+                if ways.miracle {
+                    miracle_options(s, t, now, slot, f, from, out)?;
+                }
             }
         }
         if special {

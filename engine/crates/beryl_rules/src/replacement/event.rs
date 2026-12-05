@@ -283,7 +283,7 @@ fn move_batch_with_reasons<L: Layout, const SHARED: bool>(
     reasons: MoveReasons<'_, L::Slot>,
     entry: Entry<L>,
 ) -> Result<(), Full> {
-    if !SHARED && t.listens_anywhere().hears(EventKind::PutIntoGraveyard) && s.shares_zones() {
+    if !SHARED && s.shares_zones() && t.listens_anywhere().hears(EventKind::PutIntoGraveyard) {
         return shared::untaken(s, t, sink, objects, to, place, reasons, entry);
     }
     layers::refresh(s, t, sink)?;

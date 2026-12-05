@@ -97,7 +97,7 @@ pub(in crate::mana) fn source_unless_changed<L: Layout>(
     if mana == ManaFace::Priced && card_mana() {
         return None;
     }
-    if { d.lost } == L::AbilityMask::ALL {
+    if s.any_abilities_lost() && { d.lost } == L::AbilityMask::ALL {
         return lost_every_ability(s, t, player, slot, face(), mana);
     }
     read_source(s, t, player, slot, face(), mana)
