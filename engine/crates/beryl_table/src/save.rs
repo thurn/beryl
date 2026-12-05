@@ -162,8 +162,18 @@ pub fn open(reader: impl BufRead) -> Result<(Table, Log), SaveError> {
 
 /// Also restores the host's random stream so play can resume after the save.
 pub fn open_with_chance(reader: impl BufRead) -> Result<(Table, Log, Chance), SaveError> {
-    let (state, _) = read_save(reader, &migrate::CHAIN)?;
+    let (state, (), _) = read_save(reader, &migrate::CHAIN, |_| Ok(()))?;
     Ok(state)
+}
+
+/// Replays a save and validates its upgraded metadata without changing the file.
+pub fn open_with_metadata_through<T>(
+    reader: impl BufRead,
+    chain: &[migrate::Step],
+    validate: impl FnOnce(Option<serde_json::Value>) -> Result<T, SaveError>,
+) -> Result<(Table, Log, Chance, T), SaveError> {
+    let ((table, log, chance), metadata, _) = read_save(reader, chain, validate)?;
+    Ok((table, log, chance, metadata))
 }
 
 /// A save reopened for appending ([`open_for_append`]).
@@ -192,8 +202,19 @@ pub fn open_for_append_through(
     file: &mut File,
     chain: &[migrate::Step],
 ) -> Result<Reopened, SaveError> {
+    let (reopened, ()) = open_for_append_with_metadata_through(file, chain, |_| Ok(()))?;
+    Ok(reopened)
+}
+
+/// Validates upgraded metadata before truncating an interrupted append or returning a rewrite.
+pub fn open_for_append_with_metadata_through<T>(
+    file: &mut File,
+    chain: &[migrate::Step],
+    validate: impl FnOnce(Option<serde_json::Value>) -> Result<T, SaveError>,
+) -> Result<(Reopened, T), SaveError> {
     file.rewind()?;
-    let ((table, log, chance), read) = read_save(BufReader::new(&mut *file), chain)?;
+    let ((table, log, chance), metadata, read) =
+        read_save(BufReader::new(&mut *file), chain, validate)?;
     let migrated = match read {
         Read::Current { complete_len } => {
             file.set_len(complete_len)?;
@@ -202,12 +223,15 @@ pub fn open_for_append_through(
         }
         Read::Migrated(bytes) => Some(bytes),
     };
-    Ok(Reopened {
-        table,
-        log,
-        chance,
-        migrated,
-    })
+    Ok((
+        Reopened {
+            table,
+            log,
+            chance,
+            migrated,
+        },
+        metadata,
+    ))
 }
 
 /// How a save's lines were read, besides the game state they rebuilt.
@@ -218,11 +242,14 @@ enum Read {
     Migrated(Vec<u8>),
 }
 
+type ReadResult<T> = ((Table, Log, Chance), T, Read);
+
 /// Replays a save whose current format is the one after `chain`'s last step.
-fn read_save(
+fn read_save<T>(
     mut reader: impl BufRead,
     chain: &[migrate::Step],
-) -> Result<((Table, Log, Chance), Read), SaveError> {
+    validate: impl FnOnce(Option<serde_json::Value>) -> Result<T, SaveError>,
+) -> Result<ReadResult<T>, SaveError> {
     let mut line = Vec::new();
     let mut complete_len = reader.read_until(b'\n', &mut line)? as u64;
     if !line.ends_with(b"\n") {
@@ -230,7 +257,9 @@ fn read_save(
     }
     let version: Version = serde_json::from_slice(&line)?;
     if usize::try_from(version.format).ok() == Some(chain.len() + 1) {
-        let mut replay = Replay::start(serde_json::from_slice(&line)?);
+        let mut header: Header<Table> = serde_json::from_slice(&line)?;
+        let metadata = validate(header.metadata.take())?;
+        let mut replay = Replay::start(header);
         loop {
             line.clear();
             let bytes = reader.read_until(b'\n', &mut line)?;
@@ -242,7 +271,7 @@ fn read_save(
             replay.entry(serde_json::from_slice(&line)?)?;
             complete_len += bytes as u64;
         }
-        return Ok((replay.finish(), Read::Current { complete_len }));
+        return Ok((replay.finish(), metadata, Read::Current { complete_len }));
     }
 
     // An older (or unknown) format: every complete line, upgraded as JSON, then replayed. As
@@ -260,12 +289,14 @@ fn read_save(
     let header = lines.next().ok_or(SaveError::MissingHeader)?;
     let mut bytes = Vec::new();
     write_line(&mut bytes, &header)?;
-    let mut replay = Replay::start(serde_json::from_value(header)?);
+    let mut header: Header<Table> = serde_json::from_value(header)?;
+    let metadata = validate(header.metadata.take())?;
+    let mut replay = Replay::start(header);
     for entry in lines {
         write_line(&mut bytes, &entry)?;
         replay.entry(serde_json::from_value(entry)?)?;
     }
-    Ok((replay.finish(), Read::Migrated(bytes)))
+    Ok((replay.finish(), metadata, Read::Migrated(bytes)))
 }
 
 /// The table, log and random stream rebuilt so far from a save's header and entries.

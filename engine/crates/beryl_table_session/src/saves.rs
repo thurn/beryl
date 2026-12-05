@@ -108,12 +108,8 @@ impl Save {
     ) -> Result<(Self, Table, Log, Chance), SaveError> {
         let path = path_for(directory, id)?;
         let mut file = OpenOptions::new().read(true).write(true).open(&path)?;
-        let mut metadata = read_metadata(&file)?;
-        let reopened = save::open_for_append_through(&mut file, chain)?;
-        if let Some(bytes) = &reopened.migrated {
-            // A migration may change the header, so the settings come from the upgraded one.
-            metadata = read_metadata(&bytes[..])?;
-        }
+        let (reopened, metadata) =
+            save::open_for_append_with_metadata_through(&mut file, chain, metadata_from_value)?;
         let mut save = Self {
             path,
             file: Some(file),
@@ -252,6 +248,13 @@ fn failed(error: &SaveError) {
 }
 
 pub(super) fn list(directory: &Path) -> Result<Vec<SavedTable>, SaveError> {
+    list_through(directory, &save::migrate::CHAIN)
+}
+
+fn list_through(
+    directory: &Path,
+    chain: &[save::migrate::Step],
+) -> Result<Vec<SavedTable>, SaveError> {
     let entries = match fs::read_dir(directory) {
         Ok(entries) => entries,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -270,17 +273,18 @@ pub(super) fn list(directory: &Path) -> Result<Vec<SavedTable>, SaveError> {
         {
             // An unreadable save should not hide the other tables on the start screen, and
             // it is listed with why it cannot be resumed.
-            let readable = File::open(&path)
-                .map_err(SaveError::from)
-                .and_then(read_metadata);
+            let readable = read_hosted(&path, chain);
             let (host, guest, unreadable) = match readable {
-                Ok(metadata) => {
-                    let replayed = File::open(&path)
-                        .map_err(SaveError::from)
-                        .and_then(|file| save::open(BufReader::new(file)));
-                    (metadata.settings.name, metadata.guest, replayed.err())
+                Ok(metadata) => (metadata.settings.name, metadata.guest, None),
+                Err(error) => {
+                    let metadata = File::open(&path)
+                        .ok()
+                        .and_then(|file| read_current_metadata(file, chain).ok());
+                    match metadata {
+                        Some(metadata) => (metadata.settings.name, metadata.guest, Some(error)),
+                        None => (id.to_owned(), None, Some(error)),
+                    }
                 }
-                Err(error) => (id.to_owned(), None, Some(error)),
             };
             if let Some(error) = &unreadable {
                 eprintln!("Cannot read table {id}: {error}");
@@ -298,9 +302,30 @@ pub(super) fn list(directory: &Path) -> Result<Vec<SavedTable>, SaveError> {
 }
 
 pub(super) fn invite(directory: &Path, id: &str) -> Result<String, SaveError> {
-    Ok(read_metadata(File::open(path_for(directory, id)?)?)?
+    invite_through(directory, id, &save::migrate::CHAIN)
+}
+
+fn invite_through(
+    directory: &Path,
+    id: &str,
+    chain: &[save::migrate::Step],
+) -> Result<String, SaveError> {
+    Ok(read_hosted(&path_for(directory, id)?, chain)?
         .settings
         .invite)
+}
+
+fn read_hosted(path: &Path, chain: &[save::migrate::Step]) -> Result<Metadata, SaveError> {
+    let file = File::open(path)?;
+    let (_, _, _, metadata) =
+        save::open_with_metadata_through(BufReader::new(file), chain, metadata_from_value)?;
+    Ok(metadata)
+}
+
+fn metadata_from_value(value: Option<serde_json::Value>) -> Result<Metadata, SaveError> {
+    Ok(serde_json::from_value(
+        value.ok_or(SaveError::MissingHeader)?,
+    )?)
 }
 
 fn valid_id(id: &str) -> bool {
@@ -320,8 +345,15 @@ fn path_for(directory: &Path, id: &str) -> io::Result<PathBuf> {
     Ok(directory.join(format!("{id}.jsonl")))
 }
 
-fn read_metadata(reader: impl io::Read) -> Result<Metadata, SaveError> {
+// Retain the host name for a damaged current-format save. Older headers must first migrate.
+fn read_current_metadata(
+    reader: impl io::Read,
+    chain: &[save::migrate::Step],
+) -> Result<Metadata, SaveError> {
     let header = read_header(BufReader::new(reader))?;
+    if header.get("format").and_then(serde_json::Value::as_u64) != Some((chain.len() + 1) as u64) {
+        return Err(SaveError::MissingHeader);
+    }
     Ok(serde_json::from_value(
         header
             .get("metadata")
@@ -481,6 +513,11 @@ mod tests {
         // A synthetic format 2, whose entries name their `action`, where format 1 said `act`.
         const ACT_TO_ACTION: save::migrate::Step = |mut lines| {
             lines[0]["format"] = 2.into();
+            let settings = lines[0]["metadata"]["settings"].as_object_mut().unwrap();
+            let name = settings.remove("old_host").unwrap();
+            let invite = settings.remove("old_invite").unwrap();
+            settings.insert("name".into(), name);
+            settings.insert("invite".into(), invite);
             for entry in &mut lines[1..] {
                 let fields = entry.as_object_mut().unwrap();
                 let action = fields.remove("act").unwrap();
@@ -494,7 +531,13 @@ mod tests {
         let path = path_for(directory.path(), &id).unwrap();
         let mut old = String::new();
         for (at, mut line) in lines_of(&path).into_iter().enumerate() {
-            if at > 0 {
+            if at == 0 {
+                let settings = line["metadata"]["settings"].as_object_mut().unwrap();
+                let name = settings.remove("name").unwrap();
+                let invite = settings.remove("invite").unwrap();
+                settings.insert("old_host".into(), name);
+                settings.insert("old_invite".into(), invite);
+            } else {
                 let fields = line.as_object_mut().unwrap();
                 let action = fields.remove("action").unwrap();
                 fields.insert("act".to_owned(), action);
@@ -503,6 +546,15 @@ mod tests {
             old.push('\n');
         }
         fs::write(&path, &old).unwrap();
+
+        let listed = list_through(directory.path(), &chain).unwrap();
+        assert_eq!(listed[0].host, "Host");
+        assert!(listed[0].unreadable.is_none());
+        assert_eq!(
+            invite_through(directory.path(), &id, &chain).unwrap(),
+            "invite"
+        );
+        assert_eq!(fs::read(&path).unwrap(), old.as_bytes());
 
         let (mut save, mut table, mut log, mut chance) =
             Save::open_through(directory.path(), &id, &chain).unwrap();
@@ -533,6 +585,40 @@ mod tests {
         let reopened = save::open_for_append_through(&mut file, &chain).unwrap();
         assert!(reopened.migrated.is_none());
         assert_eq!(reopened.log.entries(), log.entries());
+    }
+
+    #[test]
+    fn invalid_metadata_never_changes_the_save() {
+        const INVALID: save::migrate::Step = |mut lines| {
+            lines[0]["format"] = 2.into();
+            lines[0]["metadata"]["settings"] = serde_json::Value::Null;
+            Ok(lines)
+        };
+        let directory = tempfile::tempdir().unwrap();
+        let id = saved_with_two_entries(directory.path(), "Host");
+        let path = path_for(directory.path(), &id).unwrap();
+        let mut original = fs::read(&path).unwrap();
+        original.extend_from_slice(b"{interrupted");
+        fs::write(&path, &original).unwrap();
+        assert!(Save::open_through(directory.path(), &id, &[INVALID]).is_err());
+        assert_eq!(fs::read(&path).unwrap(), original);
+
+        // Current-format saves also validate metadata before trimming an interrupted line.
+        let mut lines: Vec<serde_json::Value> = original
+            .split(|&byte| byte == b'\n')
+            .take(3)
+            .map(|line| serde_json::from_slice(line).unwrap())
+            .collect();
+        lines[0]["metadata"]["settings"] = serde_json::Value::Null;
+        let mut invalid = String::new();
+        for line in &lines {
+            invalid.push_str(&line.to_string());
+            invalid.push('\n');
+        }
+        invalid.push_str("{interrupted");
+        fs::write(&path, &invalid).unwrap();
+        assert!(Save::open(directory.path(), &id).is_err());
+        assert_eq!(fs::read(&path).unwrap(), invalid.as_bytes());
     }
 
     /// A save damaged before its last line still cannot be opened, but the start screen lists
