@@ -34,6 +34,7 @@ impl Client {
         if let Some(name) = self.focused_name() {
             handoff.insert("focus".to_owned(), json!(name));
         }
+        self.handoff_table(&mut handoff);
         Value::Object(handoff)
     }
 
@@ -57,6 +58,7 @@ impl Client {
         self.features.handoff_focus = (handoff.get("focus").and_then(Value::as_str))
             .filter(|name| !name.is_empty())
             .map(str::to_owned);
+        self.reopen_table(handoff);
         self.show_screen();
     }
 

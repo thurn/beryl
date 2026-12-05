@@ -61,6 +61,7 @@ impl GuestSession {
         let shared = Arc::clone(&self.0);
         let worker = spawn_named("beryl-table-guest", move || {
             let mut error = None;
+            let mut mismatch = None;
             for event in first.into_iter().chain(events) {
                 let mut state = shared.lock();
                 if state.guest.is_none() {
@@ -92,7 +93,7 @@ impl GuestSession {
                     }
                     Event::Left => break,
                     Event::Mismatch(reason) => {
-                        error = Some(Msg::literal(reason));
+                        mismatch = Some(reason);
                         break;
                     }
                     Event::Failed(reason) => {
@@ -110,6 +111,9 @@ impl GuestSession {
                 shared.link(&mut state, LinkState::Left);
                 if let Some(reason) = error {
                     (shared.emit_event)(TableEvent::Error(reason));
+                }
+                if let Some(reason) = mismatch {
+                    (shared.emit_event)(TableEvent::VersionMismatch(reason));
                 }
                 guest
             };

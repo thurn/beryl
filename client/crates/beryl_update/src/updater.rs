@@ -17,7 +17,7 @@
 
 use std::fmt;
 use std::io::Read;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -138,6 +138,10 @@ pub(crate) struct Shared {
     ready: Mutex<Option<String>>,
     /// Optional groups the app has yet to register.
     groups_ready: Mutex<Vec<ReadyGroup>>,
+    /// How many polls have finished, whatever their outcome.
+    polls: AtomicU64,
+    /// Whether the poll under way is downloading a newer version than the running one.
+    fetching: AtomicBool,
 }
 
 impl Shared {
@@ -214,6 +218,18 @@ impl Signals {
         self.0.flags().check = true;
         self.0.wake.notify_all();
     }
+
+    /// How many polls have finished, whatever their outcome. A caller that asked for a poll
+    /// with [`Signals::check_now`] knows it has finished, and that [`Signals::ready`] reflects
+    /// it, once this exceeds the count it read before asking.
+    pub fn polls(&self) -> u64 {
+        self.0.polls.load(Ordering::Acquire)
+    }
+
+    /// Whether the updater is downloading a newer version than the running one now.
+    pub fn fetching(&self) -> bool {
+        self.0.fetching.load(Ordering::Relaxed)
+    }
 }
 
 impl fmt::Debug for Signals {
@@ -275,6 +291,10 @@ impl Updater {
                 first = false;
                 if check || Instant::now() >= next_poll {
                     let outcome = poller.poll();
+                    poller.shared.fetching.store(false, Ordering::Relaxed);
+                    if outcome != Outcome::Stopped {
+                        poller.shared.polls.fetch_add(1, Ordering::Release);
+                    }
                     if let Outcome::Refused(_) | Outcome::Mismatch(_) = outcome {
                         eprintln!("updater: {outcome}");
                     }
@@ -497,6 +517,7 @@ impl Poller {
             self.shared.set_ready(&manifest.sha);
             return Outcome::Present(manifest.sha);
         }
+        self.shared.fetching.store(true, Ordering::Relaxed);
         let base: Vec<_> = manifest
             .files
             .iter()

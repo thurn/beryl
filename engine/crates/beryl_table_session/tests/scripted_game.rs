@@ -622,7 +622,7 @@ fn an_authenticated_version_mismatch_reaches_both_players() {
     assert_eq!(link_event(&host_events), TableEvent::Link(LinkState::Alone));
     assert_eq!(
         link_event(&host_events),
-        TableEvent::Error(beryl_messages::Msg::literal(VERSION_MISMATCH))
+        TableEvent::VersionMismatch(VERSION_MISMATCH.into())
     );
     assert_eq!(
         guest.take_events().unwrap().recv().unwrap(),
