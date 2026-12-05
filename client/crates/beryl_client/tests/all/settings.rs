@@ -295,7 +295,7 @@ fn legacy_shortcuts_without_an_input_field_survive_rewriting() {
     let dir = folder("legacy-shortcuts-no-input");
     std::fs::write(
         dir.join(settings::FILE),
-        r#"{"music": 20, "bindings": {"library.draw": "F1", "phase.second_main": null, "obsolete.command": "F4"}}"#,
+        r#"{"music": 20, "bindings": {"library.draw": "F1", "library.shuffle": "F3", "phase.second_main": null, "obsolete.command": "F4"}}"#,
     )
     .unwrap();
 
@@ -309,6 +309,10 @@ fn legacy_shortcuts_without_an_input_field_survive_rewriting() {
         for mac in [true, false] {
             assert_eq!(shortcuts.get(command, mac), expected, "{id}");
         }
+    }
+    for mac in [true, false] {
+        let chord = kit_ui::element::Chord::parse("F3", mac).unwrap();
+        assert_eq!(shortcuts.table_owner(chord, mac), Some("library.shuffle"));
     }
     assert!(!read.input.keyboard.contains_key("obsolete.command"));
     settings::save(&dir, read.clone(), &loaded.unknown).unwrap();
@@ -324,7 +328,13 @@ fn legacy_shortcuts_without_an_input_field_survive_rewriting() {
             .get("phase.second_main")
             .is_some()
     );
-    assert_eq!(settings::load(&dir).settings, Some(read));
+    let reloaded = settings::load(&dir).settings.unwrap();
+    assert_eq!(reloaded, read);
+    let chord = kit_ui::element::Chord::parse("F3", true).unwrap();
+    assert_eq!(
+        Bindings::from_input(&reloaded.input).table_owner(chord, true),
+        Some("library.shuffle")
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -188,7 +188,7 @@ impl<'a, A: BindingAction> Rebinds<'a, A> {
         key.into_iter().chain(aliases.into_iter().flatten())
     }
 
-    /// The first action of exactly this context that answers the chord.
+    /// The action of exactly this context that answers the chord, preferring a saved binding.
     #[must_use]
     pub fn key_owner(&self, context: &str, chord: Chord, mac: bool) -> Option<&str> {
         self.owner_of(context, &Bound::Key(chord), mac)
@@ -214,9 +214,7 @@ impl<'a, A: BindingAction> Rebinds<'a, A> {
     }
 
     fn owner_of(&self, context: &str, wanted: &Bound<'_>, mac: bool) -> Option<&str> {
-        self.matching(context, *wanted, mac)
-            .next()
-            .map(BindingAction::id)
+        self.binding_owner(context, *wanted, mac)
     }
 
     fn binding_owner(&self, context: &str, wanted: Bound<'_>, mac: bool) -> Option<&str> {
