@@ -308,10 +308,10 @@ subject to their delays, waits and dependencies. The session uses
 `data/ui-conventions.json` to supply each step's timing and effect cues. Both
 clients lay out the beat from the same timing data. They can play faster to
 catch up. When reduced motion is enabled, looping and ambient effects hold
-still, and an effect's one-shot layers (bursts and particles) are not drawn while
-its other layers keep their timing and its sounds still play. Travel runs at the
-catch-up speed. The System setting follows the operating system's preference
-through a host input.
+still, and an effect's one-shot layers (bursts and particles) are not drawn
+while its other layers keep their timing and its sounds still play. Travel runs
+at the catch-up speed. The System setting follows the operating system's
+preference through a host input.
 
 Prompt state lives in the session. The client sends commands and uses the
 returned view and marks. It can make local motion for gestures or prompt
