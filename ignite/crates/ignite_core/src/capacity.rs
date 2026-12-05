@@ -140,7 +140,9 @@ pub fn derive(facts: &MachineFacts) -> Derived {
     let express_cores = round_div(physical, 6).clamp(2, 4);
     Derived {
         express_cores,
-        tip_build_cores: round_div(physical, 5).clamp(2, 6),
+        // Concurrent listings and checks use this reserve too. With four reserved
+        // cores, ordinary tip commands on an 18-core host spent hours in the CPU queue.
+        tip_build_cores: round_div(physical, 3).clamp(2, 6),
         floor: Floor {
             batch: round_div(physical, 3).max(2),
             tip: 2,

@@ -362,7 +362,7 @@ fn two_requests_at_once_start_one_build() {
     f.launcher.release_one();
     let (first, second) = (first.join().unwrap(), second.join().unwrap());
     assert!(matches!(first, BuildResult::Built { .. }), "{first:?}");
-    assert_eq!(first, second);
+    assert_eq!(second, BuildResult::Current);
     assert_eq!(f.launcher.builds().len(), 1);
 }
 

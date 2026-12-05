@@ -165,7 +165,8 @@ fn joined_and_queued_requests_follow_build_output_until_the_owner_disappears() {
         building.join().unwrap(),
         BuildResult::Built { .. }
     ));
-    assert!(matches!(joining.join().unwrap(), BuildResult::Built { .. }));
+    assert_eq!(joining.join().unwrap(), BuildResult::Current);
+    assert_eq!(f.launcher.builds().len(), 1);
     assert_eq!(joined.waited_for("shared-build"), Some(3_000.0));
     assert_eq!(joined.waited_for("build-outputs"), None);
     assert_eq!(queued.waited_for("build-outputs"), Some(3_000.0));

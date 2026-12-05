@@ -83,7 +83,7 @@ use std::fs;
 use std::sync::Arc;
 
 use ignite_core::config::Os;
-use ignite_core::ids::{CheckName, Commit, Seq, TicketId};
+use ignite_core::ids::{CheckName, Commit, Seq, TicketId, TreeId};
 use ignite_core::protocol::Outcome;
 use ignite_core::protocol::hub::{IncompleteReason, ResultKey};
 use ignite_core::time::Timestamp;
@@ -98,7 +98,7 @@ pub(crate) use candidate::CHECKING_GRACE_S;
 pub(crate) use culprit::{bisect, with_culprit};
 pub use round::{ROUND_VERB, TipLoop, TipRoundVerb};
 pub use whole::{WholeRun, run_whole};
-pub use work::{CheckTipWork, ticketed_landings};
+pub use work::{BatchTree, CheckTipWork, ticketed_landings};
 
 /// The most runs one culprit search may make before it reports a range.
 pub const MAX_RUNS: u32 = 10;
@@ -269,6 +269,12 @@ pub struct CachedTipSet {
     pub covered_by: BTreeMap<String, String>,
 }
 
+/// The commit for a family's batches and the tree shared by the phase, when leased.
+pub struct BatchTarget<'a> {
+    pub commit: &'a Commit,
+    pub tree: Option<&'a TreeId>,
+}
+
 /// What tip verification needs beyond [`Context`]: the checks at a commit, a way to run them
 /// there and the landings between two commits. [`CheckTipWork`] is the real one.
 pub trait TipWork: Send + Sync {
@@ -290,13 +296,22 @@ pub trait TipWork: Send + Sync {
         rerun: bool,
         pre_move: bool,
     ) -> Vec<TipRun>;
-    /// Runs one family's batches at `commit`, listing the family once. Claims each batch
+    /// Leases a tree for the phase's families after the first batch has a claim.
+    fn lease_batch_tree(
+        &self,
+        _ctx: &Context,
+        _commit: &Commit,
+        _families: &[String],
+    ) -> Result<Option<BatchTree>> {
+        Ok(None)
+    }
+    /// Runs one family's batches at `target`, listing the family once. Claims each batch
     /// before it runs and reports its failures as soon as it finishes. `pre_move` is as for
     /// [`TipWork::run`].
     fn run_batches(
         &self,
         ctx: &Context,
-        commit: &Commit,
+        target: BatchTarget<'_>,
         family: &str,
         batches: &[(u32, Vec<CheckName>)],
         callbacks: &crate::checks::BatchCallbacks<'_>,
@@ -308,7 +323,7 @@ pub trait TipWork: Send + Sync {
         for (batch, names) in batches {
             if (callbacks.claim)(*batch) {
                 ran += 1;
-                runs.extend(self.run(ctx, commit, names, false, pre_move));
+                runs.extend(self.run(ctx, target.commit, names, false, pre_move));
             }
         }
         (runs, ran)

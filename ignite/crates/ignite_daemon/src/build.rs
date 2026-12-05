@@ -14,7 +14,7 @@
 //! - The tree already holds the product for the same packages and the same input hash: it
 //!   answers [`BuildResult::Current`] without starting anything.
 //! - A build of the same product, packages and input hash is running in the tree: it waits for
-//!   that build and returns its result.
+//!   that build. Its outputs are current on success, and only one caller receives its usage.
 //! - The last build of the same product, packages and input hash in the tree exited with a
 //!   failing code: it returns that failure again without starting anything, since the same
 //!   inputs fail the same way. A build that a signal ended (including a wrapper that exited

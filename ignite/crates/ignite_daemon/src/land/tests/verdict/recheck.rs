@@ -145,9 +145,16 @@ fn attribution_and_tip_checks_leave_a_tree_for_the_exact_replay_recheck() {
         failed: &|_| {},
         stop: None,
     };
+    let batch_tree = work
+        .lease_batch_tree(&ctx, &tip, &["unit".to_owned()])
+        .unwrap()
+        .unwrap();
     let (runs, ran) = work.run_batches(
         &ctx,
-        &tip,
+        crate::tip::BatchTarget {
+            commit: &tip,
+            tree: Some(batch_tree.id()),
+        },
         "unit",
         &[(0, vec!["unit:a".parse().unwrap()])],
         &callbacks,
@@ -156,6 +163,7 @@ fn attribution_and_tip_checks_leave_a_tree_for_the_exact_replay_recheck() {
 
     assert_eq!(ran, 1);
     assert_eq!(runs[0].outcome, Outcome::Pass);
+    drop(batch_tree);
     world
         .trees
         .release_landing(&attribution.tree, Some(&tip))

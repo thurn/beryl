@@ -14,9 +14,9 @@
 //! the round claims it again every [`RENEW_EVERY`], which renews the claim, so a batch that runs
 //! longer than the hub's claim (15 minutes) is not taken by another machine meanwhile. The round
 //! runs in a verb process of its own (see `round`), so its claims are renewed across a restart
-//! of the daemon too. Families run on up to [`TipWork::parallel`] threads, each in its own
-//! landing tree; every command still asks the scheduler for its cores in the `tip` class, so a
-//! busy machine runs fewer at once.
+//! of the daemon too. Families run on up to [`TipWork::parallel`] threads in the same landing
+//! tree for each phase. The build manager can share a product only within a tree. Every command
+//! asks the scheduler for its cores in the `tip` class, so a busy machine runs fewer at once.
 //!
 //! Before a family's thread leases a tree for it, the round asks the hub which of the family's
 //! checks to run here still need a run: no other machine holds their batch's claim or has
@@ -46,7 +46,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -58,7 +58,7 @@ use ignite_core::protocol::hub::{
 use ignite_core::tipround::{self, TipCosts, TipCostsRequest};
 use ignite_core::traits::Result;
 
-use super::{Listed, TipCheck, TipRun, TipVerifier, candidate};
+use super::{BatchTarget, BatchTree, Listed, TipCheck, TipRun, TipVerifier, candidate};
 use crate::checks::BatchCallbacks;
 use crate::server::Context;
 
@@ -131,6 +131,9 @@ struct Round<'a> {
     /// The result key of each check to run, which the hub looks up for a stored result.
     keys: HashMap<&'a CheckName, &'a ResultKey>,
     queue: Mutex<VecDeque<FamilyBatches>>,
+    families: Vec<String>,
+    /// Claimed families at one commit share the lease, including when they build concurrently.
+    tree: OnceLock<Result<Option<BatchTree>>>,
     /// The commit that ended the round, or the error reading `staging` after promotion.
     ended: Mutex<Option<Result<Commit>>>,
     /// Set once a required check fails before `master` moves, so no worker starts another
@@ -153,6 +156,42 @@ struct Failing {
 }
 
 impl Round<'_> {
+    fn run_workers(&self, failed: &(impl Fn(&str, &[ResultKey]) + Sync)) {
+        // Each family's thread works for the round's activity, so its builds run in the `tip`
+        // class and `ignite status` shows which family it is on.
+        let activity = crate::steps::current();
+        let done = AtomicBool::new(false);
+        thread::scope(|scope| {
+            let workers: Vec<_> = (0..self.verifier.work.parallel().max(1))
+                .map(|_| {
+                    scope.spawn(|| {
+                        let _entered = activity.as_ref().map(crate::steps::Activity::enter);
+                        while let Some((family, batches)) = self.next() {
+                            if self.left_elsewhere(&family, &batches) {
+                                continue;
+                            }
+                            crate::steps::step(format!("verifying family {family}"));
+                            let runs = self.run_family(&family, &batches, failed);
+                            lock(&self.held).remove(&family);
+                            lock(&self.runs).extend(runs);
+                        }
+                    })
+                })
+                .collect();
+            scope.spawn(|| self.renew_until(&done, self.verifier.renew_every));
+            let mut panicked = None;
+            for worker in workers {
+                if let Err(panic) = worker.join() {
+                    panicked.get_or_insert(panic);
+                }
+            }
+            done.store(true, Ordering::SeqCst);
+            if let Some(panic) = panicked {
+                std::panic::resume_unwind(panic);
+            }
+        });
+    }
+
     /// The next family to run, or `None` when none is left or the round should stop.
     fn next(&self) -> Option<FamilyBatches> {
         let next = lock(&self.queue).pop_front()?;
@@ -278,7 +317,20 @@ impl Round<'_> {
         };
         let pre_move = !self.after_master;
         let work = &self.verifier.work;
-        let (runs, _) = work.run_batches(self.ctx, self.tip, family, batches, &callbacks, pre_move);
+        let tree = match self
+            .tree
+            .get_or_init(|| work.lease_batch_tree(self.ctx, self.tip, &self.families))
+        {
+            Ok(tree) => tree.as_ref().map(BatchTree::id),
+            Err(error) => {
+                return super::work::not_run(batches.iter().flat_map(|(_, names)| names), error);
+            }
+        };
+        let target = BatchTarget {
+            commit: self.tip,
+            tree,
+        };
+        let (runs, _) = work.run_batches(self.ctx, target, family, batches, &callbacks, pre_move);
         runs
     }
 
@@ -457,6 +509,7 @@ impl TipVerifier {
             &costs,
             &self.work.single_batch(),
         ));
+        let families = queue.iter().map(|(family, _)| family.clone()).collect();
         let round = Round {
             verifier: self,
             ctx,
@@ -469,6 +522,8 @@ impl TipVerifier {
                 .map(|check| (&check.check, &check.key))
                 .collect(),
             queue: Mutex::new(queue.into()),
+            families,
+            tree: OnceLock::new(),
             ended: Mutex::new(None),
             failed_required: AtomicBool::new(false),
             failing: Mutex::new(Failing::default()),
@@ -503,39 +558,7 @@ impl TipVerifier {
                 observe_failures(ctx, tip, checks);
             }
         };
-        // Each family's thread works for the round's activity, so its builds run in the `tip`
-        // class and `ignite status` shows which family it is on.
-        let activity = crate::steps::current();
-        let done = AtomicBool::new(false);
-        thread::scope(|scope| {
-            let workers: Vec<_> = (0..self.work.parallel().max(1))
-                .map(|_| {
-                    scope.spawn(|| {
-                        let _entered = activity.as_ref().map(crate::steps::Activity::enter);
-                        while let Some((family, batches)) = round.next() {
-                            if round.left_elsewhere(&family, &batches) {
-                                continue;
-                            }
-                            crate::steps::step(format!("verifying family {family}"));
-                            let runs = round.run_family(&family, &batches, &failed);
-                            lock(&round.held).remove(&family);
-                            lock(&round.runs).extend(runs);
-                        }
-                    })
-                })
-                .collect();
-            scope.spawn(|| round.renew_until(&done, self.renew_every));
-            let mut panicked = None;
-            for worker in workers {
-                if let Err(panic) = worker.join() {
-                    panicked.get_or_insert(panic);
-                }
-            }
-            done.store(true, Ordering::SeqCst);
-            if let Some(panic) = panicked {
-                std::panic::resume_unwind(panic);
-            }
-        });
+        round.run_workers(&failed);
         super::round::require_running()?;
         self.require_machine_on()?;
         let superseded = round

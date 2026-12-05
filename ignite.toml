@@ -670,9 +670,9 @@ oracle = 1
 # machine, and the Macs run those faster. A family that must pass on Linux has to be named
 # in both lists.
 #
-# `tip_build_cores` keeps 6 cores for a tip round's work before `master` moves, against the
-# 2 that 12 physical cores would give. With 2, a tip `client` build ran on 1.4 cores on
-# average and tip commands waited up to 1,500 s for cores behind agent work.
+# `tip_build_cores` keeps 6 cores for a tip round's work before `master` moves, above the
+# current default of 4 for 12 physical cores. With the earlier reserve of 2, a tip `client`
+# build ran on 1.4 cores on average and tip commands waited up to 1,500 s behind agent work.
 [machine.cygnus]
 os = "linux"
 # The Arena recordings and their indexes are at the same paths as on jarvis (`~/Movies/arena`

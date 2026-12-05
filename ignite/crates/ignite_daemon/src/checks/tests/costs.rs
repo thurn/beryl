@@ -367,6 +367,7 @@ fn a_product_build_is_recorded_with_its_compile_units() {
     let build = records.iter().find(|r| r.verb == "build").unwrap();
     assert_eq!(build.family.as_deref(), Some("deps"));
     assert_eq!(build.tree, Some(tree_id));
+    assert_eq!(build.commit, world.checks.trees.head(&tree.path).ok());
     assert_eq!(build.compile_units.len(), 2);
 }
 

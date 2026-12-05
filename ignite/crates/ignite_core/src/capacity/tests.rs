@@ -3,9 +3,9 @@ use super::*;
 #[test]
 fn capacities_for_the_three_machine_profiles() {
     for (os, physical, logical, express, tip_build, batch, landing, ceiling, page_slots) in [
-        (Os::Macos, 18, 18, 3, 4, 6, 3, 36, 9),
-        (Os::Macos, 10, 10, 2, 2, 3, 2, 20, 5),
-        (Os::Windows, 12, 20, 2, 2, 4, 2, 40, 10),
+        (Os::Macos, 18, 18, 3, 6, 6, 3, 36, 9),
+        (Os::Macos, 10, 10, 2, 3, 3, 2, 20, 5),
+        (Os::Windows, 12, 20, 2, 4, 4, 2, 40, 10),
     ] {
         let facts = MachineFacts {
             os,

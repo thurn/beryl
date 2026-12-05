@@ -12,9 +12,9 @@ use super::*;
 /// otherwise hang: a runner that asks for products one at a time never lets them meet.
 const HANG: Duration = Duration::from_secs(30);
 
-/// Builds that finish only once `expected` requests have been made, each with the same
-/// result: a build of 7 s. A runner that waits for one build before asking for the next gets
-/// every build failed once [`HANG`] has passed.
+/// Builds that finish only once `expected` requests have been made. The first request for
+/// each product reports the build. A runner that waits for one build before asking for the
+/// next gets a failed build when [`HANG`] has passed.
 struct MeetingBuilds {
     expected: usize,
     asked: Mutex<Vec<String>>,
@@ -38,6 +38,7 @@ impl Builds for MeetingBuilds {
         if asked.len() >= self.expected {
             return BuildResult::Current;
         }
+        let joined = asked.iter().any(|name| name == product);
         asked.push(product.to_owned());
         self.met.notify_all();
         let (asked, timeout) = self
@@ -50,6 +51,9 @@ impl Builds for MeetingBuilds {
                 output: PathBuf::from("never met"),
                 usage: Usage::default(),
             };
+        }
+        if joined {
+            return BuildResult::Current;
         }
         BuildResult::Built {
             usage: Usage {
@@ -132,8 +136,8 @@ fn the_products_of_two_families_build_at_once() {
     assert_eq!(checks, ["alpha:a", "beta:b"]);
 }
 
-/// Two families that ask for one product at once are answered with the same build, which is
-/// reported and recorded once.
+/// Two families can proceed after building one product, and the caller that built it reports
+/// and records the build once.
 #[test]
 fn a_build_two_families_share_is_reported_once() {
     let manifest = [

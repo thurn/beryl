@@ -85,7 +85,12 @@ impl Checks {
             instructions: usage.instructions.map(|n| n as f64),
             peak_mb: usage.peak_mb,
             outcome,
-            commit: None,
+            commit: if verb == "build" {
+                crate::trees::head::commit_at(&tree.path)
+                    .or_else(|| self.trees.head(&tree.path).ok())
+            } else {
+                None
+            },
             ignite: self.settings.ignite.clone(),
             at: ctx.clock.now(),
             bytes_freed: None,

@@ -58,10 +58,7 @@ fn command_admission_waits_for_os_memory_pressure_to_clear_or_grants_to_drain() 
 #[test]
 fn the_tip_reserve_is_left_out_of_the_cores_handed_out() {
     let limits = derived_limits(Os::Macos, 18, 18);
-    assert_eq!(
-        (limits.cores, limits.reserved, limits.tip_build),
-        (11, 7, 4)
-    );
+    assert_eq!((limits.cores, limits.reserved, limits.tip_build), (9, 9, 6));
     assert_eq!(limits.machine_cores(), 18);
     // At least one core is handed out, and the express lane's cores come first.
     let small = derived_limits(Os::Macos, 4, 4);

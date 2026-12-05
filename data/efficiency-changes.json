@@ -1500,5 +1500,10 @@
     "label": "Focus coverage reuses a known opaque blocker at adjacent sample points to avoid picking every card in a crowded row",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "Tip verification shares the landing tree for a phase's families and keeps more cores available for commands before master moves.",
+    "metric": "ignite.local-tip-round-minutes",
+    "expect": "down"
   }
 ]

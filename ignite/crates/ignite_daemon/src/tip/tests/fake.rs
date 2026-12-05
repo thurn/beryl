@@ -306,12 +306,13 @@ impl TipWork for FakeWork {
     fn run_batches(
         &self,
         ctx: &Context,
-        at: &Commit,
+        target: super::super::BatchTarget<'_>,
         family: &str,
         batches: &[(u32, Vec<CheckName>)],
         callbacks: &crate::checks::BatchCallbacks<'_>,
         pre_move: bool,
     ) -> (Vec<TipRun>, usize) {
+        let at = target.commit;
         let before = self.before_batches.lock().unwrap().get(family).cloned();
         if let Some(before) = before {
             before();

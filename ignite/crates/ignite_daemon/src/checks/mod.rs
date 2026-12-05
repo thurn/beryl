@@ -381,10 +381,6 @@ pub trait HitSink: Send + Sync {
 pub struct Checks {
     settings: CheckSettings,
     shared: Arc<Shared>,
-    /// The builds this view's command was answered with, by product and usage. Families on
-    /// threads of their own that ask for one product share its build, and each is answered
-    /// with the same result; only the first reports and records it.
-    builds_seen: Mutex<HashSet<(String, u64, u64)>>,
     /// The read lists this view's runs recorded, by check, until their results are stored.
     fresh_reads: Mutex<HashMap<CheckName, Vec<String>>>,
 }
@@ -449,7 +445,6 @@ impl Checks {
                 next_file: AtomicU64::new(0),
                 hits: OnceLock::new(),
             }),
-            builds_seen: Mutex::default(),
             fresh_reads: Mutex::default(),
         }
     }
@@ -597,7 +592,6 @@ impl Checks {
         Self {
             settings,
             shared: self.shared.clone(),
-            builds_seen: Mutex::default(),
             fresh_reads: Mutex::default(),
         }
     }

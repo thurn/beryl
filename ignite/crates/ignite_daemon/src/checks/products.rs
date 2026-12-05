@@ -33,9 +33,8 @@ impl Checks {
     /// `build` with its compile units, so which crates a build recompiled can be read later.
     /// `Err` holds the failed product's name and build output.
     ///
-    /// Families on threads of their own may ask for one product at once, and the build manager
-    /// answers each with the one build's result; only the first reports and records it. A
-    /// request that took a while without a build of its own is named on the `slow` line.
+    /// The build manager gives the build's usage to one caller. Other families that joined it
+    /// can use the outputs and report their wait on the `slow` line.
     pub(super) fn build_products(
         &self,
         ctx: &Context,
@@ -48,29 +47,11 @@ impl Checks {
         for product in products {
             let asked = super::time_lines::Stopwatch::start(ctx);
             let result = ctx.builds.ensure_for(&tree.id, product, packages, who);
-            let shared = match &result {
-                BuildResult::Built { usage, .. } => {
-                    let key = (
-                        product.clone(),
-                        usage.wall_s.to_bits(),
-                        usage.cpu_s.to_bits(),
-                    );
-                    !self
-                        .builds_seen
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .insert(key)
-                }
-                _ => false,
-            };
             match result {
                 // Hashing the product's inputs, or waiting for another build that writes its
                 // outputs, which then left it current.
                 BuildResult::Current => {
                     run.slow(ctx, format!("finding {product} current"), asked);
-                }
-                BuildResult::Built { .. } if shared => {
-                    run.slow(ctx, format!("waiting for the build of {product}"), asked);
                 }
                 BuildResult::Built { usage, units } => {
                     run.builds.push(Built {

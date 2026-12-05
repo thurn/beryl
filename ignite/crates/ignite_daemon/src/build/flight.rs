@@ -25,6 +25,7 @@ pub(super) struct Flight {
     /// will need ([`is_prebuild`]), which a holder's own build may stop.
     pub(super) guess: Option<Arc<Activity>>,
     result: Mutex<Option<BuildResult>>,
+    adopted: bool,
     done: Condvar,
 }
 
@@ -40,7 +41,15 @@ impl Flight {
             progress: Arc::new(BuildProgress::new(activity)),
             guess: activity.filter(|owner| is_prebuild(owner)).cloned(),
             result: Mutex::default(),
+            adopted: false,
             done: Condvar::new(),
+        }
+    }
+
+    pub(super) fn adopted(outputs: Vec<String>, owner: String) -> Self {
+        Self {
+            adopted: true,
+            ..Self::new(outputs, Some(owner), None)
         }
     }
 
@@ -72,8 +81,13 @@ impl Flight {
     pub(super) fn wait(&self, stopped: &dyn Fn() -> bool) -> Option<BuildResult> {
         let mut result = lock(&self.result);
         loop {
-            if let Some(result) = result.as_ref() {
-                return Some(result.clone());
+            if let Some(finished) = result.as_ref() {
+                if self.adopted && matches!(finished, BuildResult::Built { .. }) {
+                    // The requester that started this build went away with the old daemon.
+                    // Let the first waiter report its cost, once.
+                    return result.replace(BuildResult::Current);
+                }
+                return Some(finished.clone());
             }
             if stopped() {
                 return None;
@@ -88,7 +102,12 @@ impl Flight {
 
     fn finish(&self, result: BuildResult) {
         lock(&self.progress.observed).finished = true;
-        *lock(&self.result) = Some(result);
+        *lock(&self.result) = Some(match result {
+            // For a live build, the owner reports the cost. Joined requests can proceed
+            // with the same outputs without recording another build.
+            BuildResult::Built { .. } if !self.adopted => BuildResult::Current,
+            result => result,
+        });
         self.done.notify_all();
     }
 }

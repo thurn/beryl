@@ -11,7 +11,9 @@ use ignite_core::traits::{Clock, Error, Reserve, Result};
 
 use ignite_git::changed::CommitPaths;
 
-use super::{CachedTipSet, ListingPhase, TipCheck, TipLanding, TipRun, TipSet, TipWork};
+use super::{
+    BatchTarget, CachedTipSet, ListingPhase, TipCheck, TipLanding, TipRun, TipSet, TipWork,
+};
 use crate::checks::{BUILD_FAILED, CheckRun, Checks, RunOptions, Scoring};
 use crate::land::env::{GateTree, LandTrees};
 use crate::server::Context;
@@ -37,6 +39,30 @@ pub struct CheckTipWork {
     pub class: Class,
 }
 
+/// A landing tree held until every worker in the phase has finished using it.
+pub struct BatchTree {
+    id: TreeId,
+    trees: Arc<dyn LandTrees>,
+    commit: Commit,
+}
+
+impl BatchTree {
+    pub(crate) fn id(&self) -> &TreeId {
+        &self.id
+    }
+}
+
+impl Drop for BatchTree {
+    fn drop(&mut self) {
+        if let Err(error) = self.trees.release_landing(&self.id, Some(&self.commit)) {
+            eprintln!(
+                "ignite: cannot release {} after tip checks: {error}",
+                self.id
+            );
+        }
+    }
+}
+
 impl CheckTipWork {
     /// Leases a landing tree at `commit` for `holder`, calls `f` with it and frees it again.
     /// Leases that may be held at once need holders of their own: a lease owned by a handle is
@@ -52,14 +78,24 @@ impl CheckTipWork {
         products: &[String],
         f: impl FnOnce(&TreeId) -> T,
     ) -> Result<T> {
-        let lease = wait_for_tree(
-            ctx.clock.as_ref(),
-            || self.try_lease(holder, commit, products),
-            || std::thread::sleep(TREE_POLL),
-        )?;
+        let lease = self.wait_for_lease(ctx, holder, commit, products)?;
         let value = f(&lease.tree);
         self.trees.release_landing(&lease.tree, Some(commit))?;
         Ok(value)
+    }
+
+    fn wait_for_lease(
+        &self,
+        ctx: &Context,
+        holder: &str,
+        commit: &Commit,
+        products: &[String],
+    ) -> Result<GateTree> {
+        wait_for_tree(
+            ctx.clock.as_ref(),
+            || self.try_lease(holder, commit, products),
+            || std::thread::sleep(TREE_POLL),
+        )
     }
 
     /// Attribution probes can hold trees while tip checks run. Reserve a tree when taking
@@ -136,30 +172,64 @@ impl TipWork for CheckTipWork {
         }
     }
 
-    fn run_batches(
+    fn lease_batch_tree(
         &self,
         ctx: &Context,
         commit: &Commit,
+        families: &[String],
+    ) -> Result<Option<BatchTree>> {
+        if self.class != Class::Tip {
+            return Ok(None);
+        }
+        let products: std::collections::BTreeSet<_> = self
+            .checks
+            .families()
+            .filter(|(name, _)| families.iter().any(|family| family == name))
+            .flat_map(|(_, family)| {
+                family
+                    .needs
+                    .iter()
+                    .chain(family.list_needs.iter().flatten())
+            })
+            .cloned()
+            .collect();
+        let products: Vec<_> = products.into_iter().collect();
+        let lease =
+            self.wait_for_lease(ctx, &format!("tip batches {commit}"), commit, &products)?;
+        Ok(Some(BatchTree {
+            id: lease.tree,
+            trees: self.trees.clone(),
+            commit: commit.clone(),
+        }))
+    }
+
+    fn run_batches(
+        &self,
+        ctx: &Context,
+        target: BatchTarget<'_>,
         family: &str,
         batches: &[(u32, Vec<CheckName>)],
         callbacks: &crate::checks::BatchCallbacks<'_>,
         pre_move: bool,
     ) -> (Vec<TipRun>, usize) {
         let options = options(false, pre_move, self.class);
-        // Families run at once, each in a tree of its own, preferably one that built the
-        // products the family needs.
         let needs = self.family_needs();
-        let products = needs.get(family).map(Vec::as_slice).unwrap_or_default();
-        let ran = self.at_for(
-            ctx,
-            &format!("tip {commit} {family}"),
-            commit,
-            products,
-            |tree| {
-                self.checks
-                    .run_batches(ctx, tree, family, batches, &options, callbacks)
-            },
-        );
+        let run = |tree: &TreeId| {
+            self.checks
+                .run_batches(ctx, tree, family, batches, &options, callbacks)
+        };
+        let ran = if let Some(tree) = target.tree {
+            Ok(run(tree))
+        } else {
+            let products = needs.get(family).map(Vec::as_slice).unwrap_or_default();
+            self.at_for(
+                ctx,
+                &format!("tip {} {family}", target.commit),
+                target.commit,
+                products,
+                run,
+            )
+        };
         match ran {
             Ok((run, ran)) => (tip_runs(&run, &needs), ran),
             Err(error) => (
@@ -181,7 +251,7 @@ impl TipWork for CheckTipWork {
         self.checks.exploration_families()
     }
 
-    /// Caps how many families start at once to match the most trees they can lease.
+    /// Keeps the existing limit on concurrent families, which compete for the same cores.
     fn parallel(&self) -> usize {
         self.landing_trees.saturating_sub(1).max(1)
     }
@@ -350,7 +420,10 @@ pub(super) fn tip_runs(run: &CheckRun, needs: &HashMap<String, Vec<String>>) -> 
 }
 
 /// The checks of a run that could not start, such as when no landing tree was free.
-fn not_run<'a>(checks: impl Iterator<Item = &'a CheckName>, error: &Error) -> Vec<TipRun> {
+pub(super) fn not_run<'a>(
+    checks: impl Iterator<Item = &'a CheckName>,
+    error: &Error,
+) -> Vec<TipRun> {
     checks
         .map(|check| TipRun {
             check: check.clone(),
@@ -440,6 +513,45 @@ mod tests {
         );
         assert!(work.try_lease("tip rs", &tip, &products).unwrap().is_none());
         assert!(work.trees.lease_landing("land", &tip).unwrap().is_some());
+    }
+
+    #[test]
+    fn families_in_a_tip_phase_request_their_shared_product_in_one_tree() {
+        use ignite_core::fakes::FakeBuilds;
+
+        let (mut ctx, work) = tip_work(3);
+        let builds = Arc::new(FakeBuilds::default());
+        ctx.builds = builds.clone();
+        let tip = ctx.git.tip("staging").unwrap();
+        let listing = work.checks(&ctx, &tip, ListingPhase::All).unwrap();
+        let mut verifier = super::super::TipVerifier::new(Arc::new(work), "test".to_owned());
+        verifier.record_listing(&listing);
+        let required: Vec<_> = listing
+            .checks
+            .iter()
+            .filter(|check| check.runnable)
+            .collect();
+        assert!(required.iter().any(|check| check.family == "unit"));
+        assert!(required.iter().any(|check| check.family == "rs"));
+        let previous = builds.requests().len();
+
+        let (_, runs, _) = verifier
+            .run_families(
+                &ctx,
+                &tip,
+                &required,
+                super::super::families::RunPhase::BeforeMaster,
+            )
+            .unwrap();
+
+        assert_eq!(runs.len(), required.len());
+        let requests = builds.requests();
+        let trees: std::collections::BTreeSet<_> = requests[previous..]
+            .iter()
+            .filter(|(_, product, _)| product == "deps")
+            .map(|(tree, _, _)| tree)
+            .collect();
+        assert_eq!(trees.len(), 1, "{requests:?}");
     }
 
     #[test]

@@ -227,7 +227,7 @@ fn status_shows_derived_capacity_and_the_current_fleet_state() {
     ]);
     let reply = status.render("machine", None, &[]);
     let data = reply.json.unwrap();
-    let capacity = "2 express cores, 2 kept for tip builds, core floors 2 tip and 4 batch, \
+    let capacity = "2 express cores, 4 kept for tip builds, core floors 2 tip and 4 batch, \
                     2 landing trees, 5 build slots, 3 free, worker ceiling 40, room to start 2";
     let fleet = "machine is checks-only (set by operator)";
     assert_eq!(data["capacity"], serde_json::json!([capacity]));

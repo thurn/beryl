@@ -1666,9 +1666,9 @@ Rules for cores:
   it is unset, so daemons of older and newer releases still read each other's
   files.
 
-  This repository keeps 4 of jarvis's 18 cores for tip builds beside its 3
-  express cores, and 2 on multivac (10 cores) and cygnus (20 threads) beside
-  their 2 express cores. The daemon derives the reserves at startup.
+  The daemon derives the reserves at startup. Jarvis keeps 6 of its 18 cores for
+  tip work and 3 for express work. Multivac keeps 3 of its 10 cores for tip work
+  and 2 for express work. Cygnus declares 6 tip cores and has 2 express cores.
 
 - Classes are enforced by what the daemon grants, never by the operating
   system's priority. Work run at low priority on this machine once got almost no
@@ -3034,16 +3034,20 @@ How a daemon verifies a tip:
   builds included.
 
 - The machine keeps `tip_build_cores` cores for the round's work before `master`
-  moves: physical cores / 5, clamped to 2 to 6, unless the machine's table in
-  `ignite.toml` sets `tip_build_cores`. That work is the round's listing, its
-  build checks, the checks within the budget, the forced checks, and the builds
-  all of them need. The build checks take the kept cores first, and the rest of
-  what they ask for ahead of every class. The other work takes whatever kept
-  cores no build check holds and starts on them at once, then takes the rest of
-  what it asks for in the `tip` class, below agents. Agents borrow the kept
-  cores only while no tip work wants them. On 2026-11-25 cygnus kept 2 cores for
-  build checks only, and its other tip commands waited up to 1,500 s for cores
-  behind agent work, so its rounds took 12 to 150 minutes.
+  moves: one third of the physical cores, rounded to the nearest integer and
+  clamped to 2 to 6, unless the machine's table in `ignite.toml` sets
+  `tip_build_cores`. That work is the round's listing, its build checks, the
+  checks within the budget, the forced checks, and the builds all of them need.
+  The build checks take the kept cores first, and the rest of what they ask for
+  ahead of every class. The other work takes whatever kept cores no build check
+  holds and starts on them at once, then takes the rest of what it asks for in
+  the `tip` class, below agents. Agents borrow the kept cores only while no tip
+  work wants them. On 2026-11-25 cygnus kept 2 cores for build checks only, and
+  its other tip commands waited up to 1,500 s for cores behind agent work, so
+  its rounds took 12 to 150 minutes. On December 4–5, Jarvis's tip commands
+  other than product builds waited 630 minutes in total for grants that
+  requested no named resource. The larger default raises Jarvis's reserve from 4
+  to 6 cores. The 6-core override on Cygnus still applies.
 
 - With `repository.green` set, the build checks (the checks of families declared
   `builds = true`) are outside the budget and run first, before any other check
@@ -3059,10 +3063,13 @@ How a daemon verifies a tip:
   behind the tip.
 
 - It claims those checks from the hub in batches, so two machines do not run the
-  same ones, then runs them in the `tip` class. Each family is listed once per
-  round and its batches run from that listing. Several families run at once,
-  each in its own landing tree, leaving one landing tree free for landings. See
-  [How long a round takes](#how-long-a-round-takes) for how large a batch is.
+  same ones, then runs them in the `tip` class. Each family is listed once for
+  the batches it runs in a phase. Families running concurrently in a phase share
+  a landing tree at the candidate commit. The round leases the tree after a
+  batch is granted and prefers a free tree which already holds the phase's
+  products. On a machine with multiple landing trees, it leaves one free for
+  landings. See [How long a round takes](#how-long-a-round-takes) for how large
+  a batch is.
 
 - Before it leases a tree for a family, the round asks the hub
   (`POST /tips/unclaimed`) which of the family's checks still need a run: no
@@ -3302,9 +3309,25 @@ How these work:
   page show the last rounds. Only rounds of two minutes or more can file a
   ticket, and an open ticket is reused without a comment.
 
-Expected: a round after a landing that touches one crate or one area finishes in
-under 5 minutes. A round after a change to the kernel crate or the lock file
-costs the build, the recordings and each large family run as a few commands.
+From December 3 at 02:00 UTC through the December 5 sample, the 190 rounds that
+ran checks averaged 29 wall minutes and 37.8 build-request minutes summed over
+families. The week ending December 4 averaged about 33 build-request minutes. On
+Jarvis, supervised builds from December 4–5 contained 29 extra successful
+`client` builds requested by the same round for the same commit, package
+selection and input hash. They ran in different landing trees and used 50
+minutes of build wall time beyond the longest build of each group. The other
+repeated products together used less than 5 minutes by the same calculation.
+`BuildWait::Shared` can join a build only in the tree that holds its outputs. A
+phase now requests the same product in one tree, and only the requester that
+records the build receives its usage.
+
+Successful `build` records carry the checkout commit in `commit_sha` and the
+landing tree in `tree`. Group them by `commit_sha, machine, family, tree` to
+count builds and sum their wall time. For a product built for different package
+subsets, the supervised command's `IGNITE_BUILD_KEY` distinguishes the exact
+inputs. Compare the first full day of deployed rounds with the 33-minute
+baseline using `avg(building_s)/60` from `tip_rounds` where `ran > 0`. The
+target is 16.5 minutes per round. The fleet measurement is pending.
 
 ### Finding the culprit
 
@@ -6138,13 +6161,13 @@ The daemon derives these values at startup. `P` is the number of physical cores
 and `L` the number of logical cores. Round to the nearest integer with halves
 rounding up.
 
-| Value                             | Formula                   | jarvis (18/18) | multivac (10/10) | cygnus (12/20) |
-| --------------------------------- | ------------------------- | -------------- | ---------------- | -------------- |
-| Express reserve and landing trees | round(P / 6), from 2 to 4 | 3              | 2                | 2              |
-| Cores reserved for tip builds     | round(P / 5), from 2 to 6 | 4              | 2                | 2              |
-| `tip` class floor                 | 2                         | 2              | 2                | 2              |
-| `batch` class floor               | round(P / 3), at least 2  | 6              | 3                | 4              |
-| Ordinary worker ceiling           | 2 × L                     | 36             | 20               | 40             |
+| Value                               | Formula                   | jarvis (18/18) | multivac (10/10) | cygnus (12/20) |
+| ----------------------------------- | ------------------------- | -------------- | ---------------- | -------------- |
+| Express reserve and landing trees   | round(P / 6), from 2 to 4 | 3              | 2                | 2              |
+| Default cores reserved for tip work | round(P / 3), from 2 to 6 | 6              | 3                | 4              |
+| `tip` class floor                   | 2                         | 2              | 2                | 2              |
+| `batch` class floor                 | round(P / 3), at least 2  | 6              | 3                | 4              |
+| Ordinary worker ceiling             | 2 × L                     | 36             | 20               | 40             |
 
 A shared resource configured with `per_core` multiplies the logical core count
 by that value and rounds down, with a minimum of one. Ticket trees are created
