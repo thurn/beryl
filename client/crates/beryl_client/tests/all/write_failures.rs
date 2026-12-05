@@ -203,7 +203,7 @@ fn play_read_only_to_end(data: &std::path::Path, start: &beryl_protocol::StartRe
         Class::Utility,
         {
             let inbox = Inbox::new(sender.clone(), || true);
-            move || session::Live::new(Some(dirs), inbox)
+            move || session::Live::new(Some(dirs.clone()), inbox.clone())
         },
         Inbox::new(sender, || true),
     );
@@ -276,7 +276,7 @@ fn play_read_only_then_make_writable(
         Class::Utility,
         {
             let inbox = Inbox::new(sender.clone(), || true);
-            move || session::Live::new(Some(dirs), inbox)
+            move || session::Live::new(Some(dirs.clone()), inbox.clone())
         },
         Inbox::new(sender, || true),
     );

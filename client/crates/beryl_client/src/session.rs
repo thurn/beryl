@@ -532,6 +532,7 @@ impl Session for Live {
     /// sends the saved tables and the agents a person may play, which put the client on the
     /// start screen when no game has sent a view.
     fn begin(&mut self) {
+        let mut moved_aside = false;
         if let Some((start, agent)) = &self.played_by {
             if let Err(error) = self.sessions.start_game(start, agent.as_deref()) {
                 eprintln!("beryl: the game did not start: {error:?}");
@@ -552,8 +553,8 @@ impl Session for Live {
                     self.give_deck(&deck.main, &deck.side);
                 }
             }
-        } else if beryl_shell::resume_latest(&self.sessions).moved_aside > 0 {
-            self.inbox.send(Input::Failure(Failure::SaveNotRestored));
+        } else {
+            moved_aside = beryl_shell::resume_latest(&self.sessions).moved_aside > 0;
         }
         self.give_cards();
         // Before the agents, which open the start screen, so that its first frame lists the
@@ -565,6 +566,9 @@ impl Session for Live {
         let mut agents = self.offered.clone();
         agents.extend(beryl_session::agents());
         self.inbox.send(Input::Agents(agents));
+        if moved_aside {
+            self.inbox.send(Input::Failure(Failure::SaveNotRestored));
+        }
     }
 
     fn run(&mut self, command: SessionCommand) -> Reply {
@@ -577,10 +581,11 @@ impl Session for Live {
                 Reply::Done(started)
             }
             SessionCommand::Resume => {
-                if beryl_shell::resume_latest(sessions).moved_aside > 0 {
+                let moved_aside = beryl_shell::resume_latest(sessions).moved_aside > 0;
+                self.give_cards();
+                if moved_aside {
                     self.inbox.send(Input::Failure(Failure::SaveNotRestored));
                 }
-                self.give_cards();
                 Reply::Done(Ok(()))
             }
             SessionCommand::Choose(request) => Reply::Done(sessions.choose_request(request)),

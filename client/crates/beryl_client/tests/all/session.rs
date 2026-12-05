@@ -712,3 +712,174 @@ fn a_session_thread_panic_notifies_the_client_and_rebuilds_the_session() {
         "the journal holds the session panic"
     );
 }
+
+fn make_unfinished_save(dirs: &beryl_shell::Dirs) -> std::path::PathBuf {
+    let (sent, views) = channel();
+    let sessions = beryl_shell::sessions(&beryl_cards::CARDS, dirs, move |view| {
+        sent.send(view).unwrap();
+    });
+    sessions
+        .start(&StartRequest {
+            agent: "random".to_owned(),
+            seed: Some(42),
+            fair: false,
+            deck: beryl_protocol::default_deck(),
+            work: None,
+        })
+        .unwrap();
+    loop {
+        let view = views.recv().expect("the unfinished game sends a view");
+        if matches!(view.view.status, beryl_session::Status::Deciding { .. }) {
+            break;
+        }
+    }
+    drop(sessions);
+    let replays = dirs.data.join("replays");
+    let saved = std::fs::read_dir(&replays)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let held = dirs.data.join("older.json");
+    std::fs::rename(saved, &held).unwrap();
+    held
+}
+
+#[test]
+fn launch_moves_bad_save_aside_notifies_and_resumes_older_game() {
+    use app_client::Failure;
+    use kit_frame::frame::Role;
+    use kit_ui::input::{Insets, Size};
+
+    let scratch = tempfile::tempdir().unwrap();
+    let data = scratch.path();
+    let dirs = beryl_shell::Dirs {
+        data: data.to_owned(),
+        logs: data.join("logs"),
+        bugs: data.join("bugs"),
+    };
+    let held = make_unfinished_save(&dirs);
+    let replays = data.join("replays");
+    let older = replays.join("1000-1.json");
+    let bad = replays.join("9999999999999-1.json");
+    std::fs::write(&bad, b"{broken").unwrap();
+
+    let (sender, inbox) = channel();
+    let mut live = session::Live::new(Some(dirs.clone()), Inbox::new(sender, || true));
+    let mut client = Client::new(crate::test_data::data(), Config::LARGEST);
+    client.handle(Input::Device(DeviceInput::Surface {
+        size: Size {
+            width: 1600.0,
+            height: 900.0,
+        },
+        scale: 2.0,
+        safe_area: Insets::default(),
+    }));
+    live.begin();
+    let mut saw_agents = false;
+    loop {
+        let input = inbox
+            .recv()
+            .expect("the live session sends its launch inputs");
+        match &input {
+            Input::Agents(_) => saw_agents = true,
+            Input::Failure(Failure::SaveNotRestored) => {
+                assert!(saw_agents, "the notice follows the start screen");
+                client.handle(input);
+                break;
+            }
+            _ => {}
+        }
+        client.handle(input);
+    }
+    let frame = client.frame(2_000_000_000);
+    assert!(
+        frame
+            .resolved
+            .iter()
+            .any(|element| frame.name(element.name) == "start panel")
+    );
+    assert!(frame.resolved.iter().any(
+        |element| element.role == Role::Region && frame.name(element.name) == "failure notice"
+    ));
+    assert!(
+        frame
+            .resolved
+            .iter()
+            .any(|element| frame.name(element.name) == "A saved game could not be restored.")
+    );
+    assert!(replays.join("unreadable/9999999999999-1.json").is_file());
+
+    // A second damaged save is skipped when the player asks to resume the older game.
+    std::fs::rename(held, &older).unwrap();
+    let second_bad = replays.join("9999999999998-1.json");
+    std::fs::write(&second_bad, b"{broken again").unwrap();
+    assert!(matches!(
+        live.run(SessionCommand::Resume),
+        Reply::Done(Ok(()))
+    ));
+    let mut saw_notice = false;
+    let mut resumed = false;
+    while !(saw_notice && resumed) {
+        let input = inbox
+            .recv()
+            .expect("the live session sends its resume inputs");
+        match &input {
+            Input::Failure(Failure::SaveNotRestored) => saw_notice = true,
+            Input::GameStarted {
+                game,
+                resumed: true,
+                ..
+            } => {
+                assert_eq!(game.as_deref(), Some("1000-1"));
+                resumed = true;
+            }
+            _ => {}
+        }
+        client.handle(input);
+    }
+    assert!(replays.join("unreadable/9999999999998-1.json").is_file());
+    assert!(older.is_file());
+    live.end();
+    drop(live);
+
+    assert_launch_resumes_older(dirs, &replays, &bad);
+}
+
+fn assert_launch_resumes_older(
+    dirs: beryl_shell::Dirs,
+    replays: &std::path::Path,
+    bad: &std::path::Path,
+) {
+    use app_client::Failure;
+    // At launch, a damaged newer save also leaves the older game available to resume.
+    std::fs::write(bad, b"{broken on launch").unwrap();
+    let (sender, inbox) = channel();
+    let mut live = session::Live::new(Some(dirs), Inbox::new(sender, || true));
+    live.begin();
+    let (mut agents, mut notice, mut resumed) = (false, false, false);
+    while !(notice && resumed) {
+        match inbox
+            .recv()
+            .expect("the live session sends its launch inputs")
+        {
+            Input::Agents(_) => agents = true,
+            Input::Failure(Failure::SaveNotRestored) => {
+                assert!(agents, "the notice follows the agents");
+                notice = true;
+            }
+            Input::GameStarted {
+                game,
+                resumed: true,
+                ..
+            } => {
+                assert_eq!(game.as_deref(), Some("1000-1"));
+                resumed = true;
+            }
+            _ => {}
+        }
+    }
+    assert!(replays.join("unreadable/9999999999999-1.json").is_file());
+    live.end();
+}
