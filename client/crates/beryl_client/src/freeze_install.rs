@@ -215,6 +215,8 @@ fn files(data: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
             let path = entry.map_err(|e| failed(dir, &e))?.path();
             if path.is_dir() {
                 walk(root, &path, found)?;
+            } else if path.file_name().is_some_and(|name| name == settings::LOCK) {
+                // The settings lock file is an operating-system lock, not data.
             } else {
                 let relative = path.strip_prefix(root).expect("under the root");
                 let name: Vec<String> = relative

@@ -38,7 +38,9 @@ pub const UNREADABLE: &str = "settings.json.unreadable";
 /// may share the file.
 pub const VERSION: u32 = 3;
 
-const LOCK: &str = "settings.json.lock";
+/// The lock file that `save` creates beside the settings and leaves in place. It holds no
+/// settings, so a copy of the data folder leaves it out.
+pub const LOCK: &str = "settings.json.lock";
 
 /// The settings a newer build may need to read back, including its version and the fields
 /// this build does not know at the top level and inside the stops and input objects.
