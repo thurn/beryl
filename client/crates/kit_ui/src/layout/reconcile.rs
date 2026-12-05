@@ -33,17 +33,14 @@ fn set_text(taffy: &mut TaffyTree<TextLeaf>, node: &mut Node, leaf: Option<TextL
 impl Layer {
     /// Matches `element` against `old`, the node matched to it before: a node of the same role
     /// and name is kept, and updated where it differs; anything else is replaced by a new node.
-    pub(super) fn reconcile(&mut self, old: Option<Node>, mut element: Element) -> Node {
+    pub(super) fn reconcile(&mut self, old: Option<Node>, element: Element) -> Node {
         let mut node = match old {
             Some(old) if same_identity(&old.element, &element) => old,
             old => {
                 if let Some(old) = old.and_then(|old| self.depart(old)) {
                     self.departing.push(old);
                 }
-                let children = std::mem::take(&mut element.children);
-                let mut node = self.new_node(&element);
-                element.children = children;
-                self.update(&mut node, element);
+                let mut node = self.new_node(element);
                 if self.animating
                     && !matches!(node.element.anchor, Some(Anchor::Tip(_)))
                     && let Some(enter) = node.element.style.enter
@@ -107,26 +104,33 @@ impl Layer {
         false
     }
 
-    /// A node for `element` that holds none of its text or children yet, so that `update`
-    /// gives it them.
-    fn new_node(&mut self, element: &Element) -> Node {
-        let taffy = self
-            .taffy
-            .new_leaf(taffy_style(&element.style))
-            .expect("taffy makes a node");
+    /// Installs the incoming element directly, avoiding a copy of its name, text and style
+    /// when the screen first lays it out.
+    fn new_node(&mut self, mut element: Element) -> Node {
+        let children = std::mem::take(&mut element.children);
+        let deferred_tip = matches!(element.anchor, Some(Anchor::Tip(Some(_))));
+        let pending_tip_text = deferred_tip && element.text.is_some();
+        let style = taffy_style(&element.style);
+        let leaf = if deferred_tip {
+            None
+        } else {
+            text_leaf(&element)
+        };
+        let taffy = match leaf {
+            Some(leaf) => self.taffy.new_leaf_with_context(style, leaf),
+            None => self.taffy.new_leaf(style),
+        }
+        .expect("taffy makes a node");
         self.next_id += 1;
-        Node {
+        let mut node = Node {
             id: ElementId(self.next_id - 1),
-            element: Element {
-                text: None,
-                ..element.clone()
-            },
+            element,
             taffy,
             children: Vec::new(),
             rect: Rect::default(),
             content: Rect::default(),
             block: None,
-            pending_tip_text: false,
+            pending_tip_text,
             followed: None,
             location: None,
             scroll_room: glam::Vec2::ZERO,
@@ -137,7 +141,9 @@ impl Layer {
             departing: Vec::new(),
             placed: None,
             shown: false,
-        }
+        };
+        self.finish_update(&mut node, children);
+        node
     }
 
     /// Makes `node`, whose role and name equal `element`'s, show `element`, changing in taffy
@@ -190,6 +196,10 @@ impl Layer {
         if !node.element.same_node(&element) {
             node.element = element;
         }
+        self.finish_update(node, children);
+    }
+
+    fn finish_update(&mut self, node: &mut Node, children: Vec<Element>) {
         if matches!(node.element.anchor, Some(Anchor::Tip(_)))
             && let Some(enter) = node.element.style.enter
         {
