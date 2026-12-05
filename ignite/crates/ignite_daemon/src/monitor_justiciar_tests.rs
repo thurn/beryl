@@ -13,6 +13,7 @@ fn claude() -> JusticiarApp {
             program: "claude".to_owned(),
             args: vec!["--dangerously-skip-permissions".to_owned()],
             dialect: None,
+            require_file: None,
         },
         model: "claude-opus".to_owned(),
         checkout: PathBuf::from("/repo"),

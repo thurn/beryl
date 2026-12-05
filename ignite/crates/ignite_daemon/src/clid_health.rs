@@ -40,6 +40,13 @@ use ignite_store::local::{cli_slots, plan_usage};
 use crate::pool::Pool;
 use crate::server::Context;
 
+fn requirements_met(ctx: &Context, name: &str) -> bool {
+    let home = ignite_core::config::home_dir(|name| std::env::var_os(name));
+    ctx.config
+        .cli_program(name)
+        .is_none_or(|program| program.requirements_met(home.as_deref()))
+}
+
 /// Seconds between probe turns while an app is on a CLI hold.
 pub const PROBE_EVERY_S: f64 = 300.0;
 /// The prompt of a probe turn.
@@ -510,6 +517,10 @@ impl Health {
             .with_database(|conn| cli_slots::holds(conn))
             .unwrap_or_default();
         for &(name, app) in apps {
+            if !requirements_met(ctx, name) {
+                self.probed().remove(name);
+                continue;
+            }
             let row = rows.iter().find(|row| row.app == name);
             let due = match row {
                 None => !self.probed().contains(name),
@@ -525,7 +536,11 @@ impl Health {
                 self.probe_and_apply(ctx, name, app);
             }
         }
-        let names: Vec<&str> = apps.iter().map(|&(name, _)| name).collect();
+        let names: Vec<&str> = apps
+            .iter()
+            .map(|&(name, _)| name)
+            .filter(|name| requirements_met(ctx, name))
+            .collect();
         self.report_holds(ctx, &names);
         self.send_cleared(ctx);
     }

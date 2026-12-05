@@ -446,10 +446,11 @@ args = ["--dangerously-skip-permissions"]
 # The Claude CLI billed per token instead of through the plan. `apiKeyHelper` makes the CLI use
 # the key that the helper prints ahead of the plan's login, and in `-p` mode without asking. Each
 # machine keeps the key in `~/.config/ignite/anthropic-api-key`, outside the repository; a machine
-# without the file fails the provider's CLI probe and takes none of its work. Its spending is
+# without the file skips the provider until the file appears. Its spending is
 # capped by the provider's monthly budget in the fleet settings
 # (`ignite fleet provider claude-api --monthly-dollars <dollars>`).
 [pool.cli.claude-api]
+require_file = ".config/ignite/anthropic-api-key"
 program = "claude"
 dialect = "claude"
 args = ["--dangerously-skip-permissions", "--settings", '{"apiKeyHelper": "cat ~/.config/ignite/anthropic-api-key"}']

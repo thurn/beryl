@@ -22,9 +22,24 @@ pub struct CliProgram {
     /// The adapter to use when the provider name differs from its CLI dialect.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dialect: Option<String>,
+    /// A file required on this machine, absolute or relative to the user home.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub require_file: Option<String>,
 }
 
 impl CliProgram {
+    /// Whether this machine has the required regular file, if one is configured.
+    pub fn requirements_met(&self, home: Option<&std::path::Path>) -> bool {
+        self.require_file.as_ref().is_none_or(|file| {
+            let path = std::path::Path::new(file);
+            if path.is_absolute() {
+                path.is_file()
+            } else {
+                home.is_some_and(|home| home.join(path).is_file())
+            }
+        })
+    }
+
     /// The adapter name, defaulting to the provider's own name.
     pub fn dialect<'a>(&'a self, provider: &'a str) -> &'a str {
         self.dialect.as_deref().unwrap_or(provider)
@@ -82,6 +97,13 @@ impl super::Config {
             }
             if program.program.trim().is_empty() {
                 return fail(format!("pool.cli.{app}.program"), "must not be empty");
+            }
+            if program
+                .require_file
+                .as_ref()
+                .is_some_and(|file| file.trim().is_empty())
+            {
+                return fail(format!("pool.cli.{app}.require_file"), "must not be empty");
             }
             let dialect = program.dialect(app);
             if !crate::cli::dialects().any(|name| name == dialect) {

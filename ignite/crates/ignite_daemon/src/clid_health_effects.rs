@@ -152,7 +152,7 @@ impl Effects for HealthEffects {
     }
 
     fn probed(&self, app: &str) -> bool {
-        self.health.probed().contains(app)
+        super::requirements_met(&self.ctx, app) && self.health.probed().contains(app)
     }
 
     /// A ticket the hub released for this machine's silence and nobody has claimed since is

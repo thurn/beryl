@@ -173,6 +173,7 @@ fn the_headless_justiciar_is_told_the_drive_is_stuck() {
             program: "claude".to_owned(),
             args: Vec::new(),
             dialect: None,
+            require_file: None,
         },
         model: "claude-opus".to_owned(),
         checkout: PathBuf::from("/repo"),

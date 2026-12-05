@@ -837,3 +837,50 @@ fn an_app_whose_program_is_missing_is_left_out_and_its_hold_never_reported() {
     rig.tick();
     assert_eq!(rig.hub.justiciar_reports().len(), 1);
 }
+
+#[test]
+fn a_required_file_controls_probes_offers_and_hold_reports_without_a_restart() {
+    let mut rig = rig("required-file");
+    let key = rig.dir.join("key");
+    rig.ctx
+        .config
+        .pool
+        .cli
+        .get_mut("fake")
+        .unwrap()
+        .require_file = Some(key.to_str().unwrap().to_owned());
+    let effects = HealthEffects {
+        health: Arc::new(rig.health_clone()),
+        ctx: rig.ctx.clone(),
+    };
+    let mut row = hold_row(
+        "fake",
+        HoldReason::NotLoggedIn,
+        "missing key",
+        None,
+        rig.now(),
+    );
+    row.probed_at = Some(rig.now().plus_seconds(1.0).to_string());
+    rig.health.record_hold(&row).unwrap();
+    effects.health.tick(&rig.ctx, &[("fake", &rig.app)]);
+    assert!(rig.launcher.scripted.runs().is_empty());
+    assert!(rig.hub.justiciar_reports().is_empty());
+    assert!(!effects.probed("fake"));
+
+    fs::write(&key, "key").unwrap();
+    rig.advance(PROBE_EVERY_S + 1.0);
+    rig.passing_probe();
+    effects.health.tick(&rig.ctx, &[("fake", &rig.app)]);
+    assert!(effects.probed("fake"));
+    assert!(rig.health.hold("fake").is_none());
+    assert_eq!(rig.launcher.scripted.runs().len(), 1);
+
+    fs::remove_file(&key).unwrap();
+    assert!(!effects.probed("fake"));
+    effects.health.tick(&rig.ctx, &[("fake", &rig.app)]);
+    fs::write(&key, "key").unwrap();
+    rig.passing_probe();
+    effects.health.tick(&rig.ctx, &[("fake", &rig.app)]);
+    assert!(effects.probed("fake"));
+    assert_eq!(rig.launcher.scripted.runs().len(), 2);
+}

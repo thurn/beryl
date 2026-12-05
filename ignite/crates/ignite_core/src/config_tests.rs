@@ -674,3 +674,17 @@ fn capabilities_and_the_cloud_pool_parse_with_their_defaults() {
         assert_eq!(Config::parse("ignite.toml", &broken).unwrap_err().key, key);
     }
 }
+
+#[test]
+fn cli_required_file_is_optional_and_must_not_be_empty() {
+    let text = format!(
+        "{DOCUMENT_EXAMPLES}\n[pool.cli.codex]\nprogram = 'codex'\nrequire_file = '.config/key'\n"
+    );
+    let config = Config::parse("ignite.toml", &text).unwrap();
+    let program = config.cli_program("codex").unwrap();
+    assert_eq!(program.require_file.as_deref(), Some(".config/key"));
+    assert!(!program.requirements_met(None));
+    let error = Config::parse("ignite.toml", &text.replace(".config/key", " ")).unwrap_err();
+    assert_eq!(error.key, "pool.cli.codex.require_file");
+    assert!(CliProgram::default().requirements_met(None));
+}
