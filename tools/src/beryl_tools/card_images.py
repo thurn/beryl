@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import sys
+import tempfile
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable
@@ -81,10 +82,18 @@ def write_tables(out_dir: Path, pairs: dict[str, dict[bytes, bytes]]) -> dict[st
     for lang in LANGUAGES:
         lang_pairs = pairs[lang]
         path = out_dir / f"cards-{lang}.bin"
-        with path.open("wb") as out:
-            for en_bytes, loc_bytes in sorted(lang_pairs.items()):
-                out.write(en_bytes)
-                out.write(loc_bytes)
+        out = tempfile.NamedTemporaryFile(
+            dir=out_dir, prefix=f".{path.name}.", delete=False
+        )
+        partial = Path(out.name)
+        try:
+            with out:
+                for en_bytes, loc_bytes in sorted(lang_pairs.items()):
+                    out.write(en_bytes)
+                    out.write(loc_bytes)
+            partial.replace(path)
+        finally:
+            partial.unlink(missing_ok=True)
         counts[lang] = len(lang_pairs)
     return counts
 

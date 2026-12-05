@@ -52,6 +52,10 @@ glam = "0.34.3"
 # The JSON object one version of the library hands to the next (`NativeSurface::handoff`), in
 # place of a hand-written encoding. The client core links it already, through app_client.
 serde_json.workspace = true
+# Checks developer font files against the download manifest before passing bytes to the shaper.
+sha2 = "0.11.1"
+# Formats the font digest in the manifest's lowercase hex form.
+hex = "0.4.3"
 
 [dev-dependencies]
 # Matches the workspace's pseudo-locales in standalone tests.

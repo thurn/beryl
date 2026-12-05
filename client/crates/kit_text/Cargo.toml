@@ -11,6 +11,8 @@ workspace = true
 [dependencies]
 kit_base.workspace = true
 parley.workspace = true
+# Validates the table directory of a runtime font using Fontique's existing OpenType reader.
+read-fonts = { version = "0.47.0", default-features = false }
 
 [dev-dependencies]
 # Unifies shared dependency features so building this package's tests alone reuses the

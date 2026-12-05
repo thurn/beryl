@@ -91,6 +91,31 @@ def test_install_group_rejects_sha256_mismatch(tmp_path: Path) -> None:
     assert not (target / "ja" / "Sample-VF.otf").exists()
 
 
+def test_install_group_keeps_previous_file_if_staged_copy_is_truncated(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    payload = b"OTTO-sample-font-bytes"
+    _, manifest = _write_manifest(tmp_path, payload)
+    target = tmp_path / "data-fonts"
+    installed = target / "ja" / "Sample-VF.otf"
+    installed.parent.mkdir(parents=True)
+    installed.write_bytes(b"previous install")
+
+    def copy_short(source: Path, staged: Path) -> None:
+        staged.write_bytes(source.read_bytes()[:-1])
+
+    monkeypatch.setattr("shutil.copyfile", copy_short)
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        fonts.install_group(
+            "ja",
+            manifest_path=manifest,
+            target_root=target,
+            cache_root=tmp_path / "cache",
+        )
+    assert list(installed.parent.iterdir()) == [installed]
+    assert installed.read_bytes() == b"previous install"
+
+
 def test_install_group_rejects_unknown_group(tmp_path: Path) -> None:
     _, manifest = _write_manifest(tmp_path, b"font")
     with pytest.raises(KeyError, match="unknown font group"):

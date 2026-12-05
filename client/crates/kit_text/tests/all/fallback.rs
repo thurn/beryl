@@ -131,10 +131,21 @@ fn registering_a_font_at_run_time_replaces_missing_glyphs_without_restarting() {
 }
 
 #[test]
-fn registering_invalid_font_bytes_returns_an_error() {
+fn registering_a_bad_header_or_truncated_font_preserves_existing_fallback() {
     let mut text = Text::new();
-    assert_eq!(
-        text.register_font(b"not a font".to_vec()),
-        Err(FontError::InvalidFont)
+    text.register_font(SCRIPT.to_vec()).unwrap();
+    let before = fonts(text.block(MIXED, BODY, &[], None));
+    assert!(
+        before
+            .iter()
+            .any(|&(file, glyph)| file == script_file() && glyph != 0)
     );
+    let mut bad_header = SCRIPT.to_vec();
+    bad_header[..4].copy_from_slice(b"junk");
+    for bad in [bad_header, SCRIPT[..SCRIPT.len() - 4].to_vec()] {
+        assert_eq!(text.register_font(bad), Err(FontError::InvalidFont));
+    }
+    let reshaped = fonts(text.block(&format!("{MIXED}!"), BODY, &[], None));
+    assert_eq!(&reshaped[..before.len()], before);
+    assert_eq!(text.register_font(SCRIPT.to_vec()), Ok(script_file() + 1));
 }

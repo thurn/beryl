@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use parley::fontique::{Blob, Collection, CollectionOptions, SourceCache};
 use parley::{FontContext, FontData, FontFamily, FontFamilyName};
+use read_fonts::FontRef;
 
 use super::fonts::{self, ALL, FONTS, Font};
 
@@ -47,6 +48,21 @@ pub struct Faces {
 }
 
 impl Faces {
+    /// Checks the directory of a single OpenType font before it reaches a shaper or rasterizer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FontError::InvalidFont`] for an invalid header or tables extending beyond the
+    /// end of the file.
+    pub fn check_font_file(bytes: &[u8]) -> Result<(), FontError> {
+        let font = FontRef::new(bytes).map_err(|_| FontError::InvalidFont)?;
+        let complete = font.table_directory().table_records().iter().all(|table| {
+            let end = u64::from(table.offset()) + u64::from(table.length());
+            end <= bytes.len() as u64
+        });
+        complete.then_some(()).ok_or(FontError::InvalidFont)
+    }
+
     /// A font context that holds the bundled files and, after them, each of `scripts` as a
     /// script font, with system fonts switched off, and the faces that shape with it.
     ///
@@ -120,6 +136,7 @@ impl Faces {
         if self.next_file >= usize::from(u8::MAX) {
             return Err(FontError::TooManyFonts);
         }
+        Self::check_font_file(&bytes)?;
         let blob = Blob::new(bytes as Arc<dyn AsRef<[u8]> + Send + Sync>);
         let id = blob.id();
         let registered = fonts.collection.register_fonts(blob, None);

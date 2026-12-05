@@ -122,14 +122,25 @@ fn assets_loads_ttf_and_otf_fonts_from_directory_and_card_frames_use_them() {
     let dir = std::env::temp_dir().join(format!("beryl-fonts-test-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).expect("create temp font dir");
-    fs::write(dir.join("01-sample.ttf"), SCRIPT).expect("write ttf");
-    fs::write(dir.join("02-sample.otf"), SCRIPT).expect("write otf");
-    fs::write(dir.join("README.txt"), b"ignored").expect("write ignored file");
-
+    fs::write(dir.join("NotoSansJP-VF.ttf"), SCRIPT).expect("write valid font with wrong digest");
     let scans = Scans::in_dir(&dir);
     let mut assets = Assets::start(&scans, ImageOrigin::Nowhere.origins(), || {});
     let mut client = Client::new(crate::test_data::data(), Config::LARGEST);
     assets.register_fonts_from_dir(&mut client, &dir);
+    assert_eq!(
+        assets.register_font(&mut client, SCRIPT.to_vec()),
+        Ok(ALL.len() as u8)
+    );
+
+    fs::write(dir.join("01-sample.ttf"), SCRIPT).expect("write ttf");
+    fs::write(dir.join("02-sample.otf"), SCRIPT).expect("write otf");
+    fs::write(dir.join("README.txt"), b"ignored").expect("write ignored file");
+
+    assets.register_fonts_from_dir(&mut client, &dir);
+    assert_eq!(
+        assets.register_font(&mut client, SCRIPT.to_vec()),
+        Ok(ALL.len() as u8 + 3)
+    );
 
     // Card-frame typesetter also renders the registered script font without panicking.
     let index = register_font(SCRIPT.to_vec()).expect("card frame registers font");

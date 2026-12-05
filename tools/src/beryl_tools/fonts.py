@@ -108,6 +108,10 @@ def install_group(
             partial = target.with_suffix(f".{os.getpid()}.partial")
             try:
                 shutil.copyfile(cached, partial)
+                if sha256_of(partial) != expected:
+                    raise ValueError(
+                        f"{name}: SHA-256 mismatch while copying from cache"
+                    )
                 partial.replace(target)
             except BaseException:
                 partial.unlink(missing_ok=True)

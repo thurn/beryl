@@ -30,10 +30,13 @@ use kit_base::data::{
 use kit_frame::frame::Wake;
 use kit_ui::art::icons as icon_artwork;
 use kit_ui::widgets::icon_shadows;
+use sha2::{Digest, Sha256};
 
 use crate::cache_maintenance::CacheMaintenance;
 use crate::frames::When;
 use crate::language_table::{LanguageTable, open_language_table};
+
+const FONT_MANIFEST: &str = include_str!("../../../../data/fonts.json");
 
 /// How long a picture waits for one delivery from the workers before it gives up: long enough
 /// for any face, short enough to detect a hung worker or an encoder that never answered.
@@ -226,8 +229,6 @@ pub struct Assets {
     wake: Arc<dyn Fn() + Send + Sync>,
     /// Whether startup has already scanned the checkout's `data/fonts/ja/` directory.
     checkout_fonts_loaded: bool,
-    /// Cache folder holding `art/`, `faces/`, and optional downloaded `cards-<lang>.bin` tables.
-    cache_dir: Option<PathBuf>,
     /// Opened printing tables cached by locale for the run.
     tables: HashMap<Locale, Arc<LanguageTable>>,
     /// The printing table captured when the current match's faces were prepared. Switching
@@ -274,7 +275,6 @@ impl Assets {
             after_frame: Wake::Never,
             wake,
             checkout_fonts_loaded: false,
-            cache_dir: scans.art.parent().map(Path::to_path_buf),
             tables: HashMap::new(),
             match_table: None,
         }
@@ -290,6 +290,7 @@ impl Assets {
     /// # Errors
     ///
     /// Returns [`FontError`] if `bytes` holds no font or all 255 font file indices are in use.
+    /// A download caller must verify the bytes against the signed update manifest first.
     pub fn register_font(&mut self, client: &mut Client, bytes: Vec<u8>) -> Result<u8, FontError> {
         let bytes = Arc::new(bytes);
         let index = client.register_font_bytes(Arc::clone(&bytes))?;
@@ -299,7 +300,8 @@ impl Assets {
     }
 
     /// Registers every `.ttf` and `.otf` font file in `dir`, sorted by file name. Does nothing
-    /// if `dir` is absent or unreadable.
+    /// if `dir` is absent or unreadable. Files named in the developer font manifest must match
+    /// its SHA-256 before registration.
     pub fn register_fonts_from_dir(&mut self, client: &mut Client, dir: &Path) {
         let Ok(entries) = fs::read_dir(dir) else {
             return;
@@ -318,9 +320,30 @@ impl Assets {
             })
             .collect();
         paths.sort();
+        let manifest: serde_json::Value =
+            serde_json::from_str(FONT_MANIFEST).expect("valid bundled font manifest");
+        let files = manifest["groups"]["ja"]["files"]
+            .as_array()
+            .expect("bundled Japanese font entries");
         for path in paths {
             match fs::read(&path) {
                 Ok(bytes) => {
+                    let pinned = files.iter().find(|file| {
+                        path.file_name()
+                            .and_then(|name| name.to_str())
+                            .zip(file["name"].as_str())
+                            .is_some_and(|(name, pinned)| name.eq_ignore_ascii_case(pinned))
+                    });
+                    if let Some(file) = pinned {
+                        let sha = hex::encode(Sha256::digest(&bytes));
+                        if file["sha256"].as_str() != Some(&sha) {
+                            eprintln!(
+                                "beryl_host: ignoring font {}: SHA-256 mismatch",
+                                path.display()
+                            );
+                            continue;
+                        }
+                    }
                     if let Err(error) = self.register_font(client, bytes) {
                         eprintln!("beryl_host: ignoring font {}: {error}", path.display());
                     }
@@ -357,8 +380,9 @@ impl Assets {
         }
     }
 
-    /// Opens a `cards-<lang>.bin` table at `path` and registers it for `locale`. Returns `true`
-    /// when the file was read and valid. Takes effect on the next match.
+    /// Opens a `cards-<lang>.bin` table at `path` and registers it for `locale`. A download
+    /// caller must verify the file against the signed update manifest first. Returns `true`
+    /// when the file was read and structurally valid. Takes effect on the next match.
     pub fn load_language_table(&mut self, locale: Locale, path: &Path) -> bool {
         if locale == Locale::English {
             return false;
@@ -377,7 +401,7 @@ impl Assets {
         if let Some(table) = self.tables.get(&locale) {
             return Some(Arc::clone(table));
         }
-        let table = open_language_table(locale, self.cache_dir.as_deref()).map(Arc::new)?;
+        let table = open_language_table(locale).map(Arc::new)?;
         self.tables.insert(locale, Arc::clone(&table));
         Some(table)
     }

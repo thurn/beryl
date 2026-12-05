@@ -20,7 +20,6 @@ use parley::{
     Alignment, AlignmentOptions, FontContext, FontWeight, Layout, LayoutContext, LineHeight,
     PositionedLayoutItem, StyleProperty,
 };
-use swash::FontRef;
 
 use crate::encode::dimensions;
 
@@ -334,9 +333,7 @@ pub fn register_font(bytes: Vec<u8>) -> Result<u8, FontError> {
 ///
 /// Returns [`FontError`] if `bytes` holds no font or all 255 font file indices are in use.
 pub fn register_font_bytes(bytes: Arc<Vec<u8>>) -> Result<u8, FontError> {
-    if FontRef::from_index(bytes.as_slice(), 0).is_none() {
-        return Err(FontError::InvalidFont);
-    }
+    Faces::check_font_file(&bytes)?;
     let mut fonts = EXTRA_FONTS
         .write()
         .unwrap_or_else(std::sync::PoisonError::into_inner);

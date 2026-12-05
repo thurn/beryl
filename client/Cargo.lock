@@ -602,6 +602,7 @@ dependencies = [
  "game_table",
  "gilrs",
  "glam",
+ "hex",
  "image",
  "kit_base",
  "kit_frame",
@@ -617,6 +618,7 @@ dependencies = [
  "objc2-quartz-core 0.3.2",
  "serde",
  "serde_json",
+ "sha2",
  "swash",
  "windows-sys 0.61.2",
  "winit",
@@ -4064,6 +4066,7 @@ dependencies = [
  "client_workspace_hack",
  "kit_base",
  "parley",
+ "read-fonts 0.47.0",
 ]
 
 [[package]]

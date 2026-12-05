@@ -4,7 +4,6 @@
 //! with no header, sorted in ascending bytewise order of the first 16 bytes. Each record is
 //! `(english_id, localized_id)` as two raw 16-byte UUIDs.
 
-use std::cmp::Ordering;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
@@ -24,28 +23,28 @@ pub struct LanguageTable {
 }
 
 impl LanguageTable {
-    /// Opens a `cards-<lang>.bin` table by reading the file once. Returns `None` if the file
-    /// cannot be read or its length is not a multiple of 32 bytes.
+    /// Reads and validates a local `cards-<lang>.bin` table. Download callers must verify the
+    /// file against the signed update manifest first.
     #[must_use]
     pub fn open(path: &Path) -> Option<Self> {
         let bytes = fs::read(path).ok()?;
         Self::from_bytes(bytes)
     }
 
-    /// Wraps packed 32-byte sorted `(english_id, localized_id)` records. Returns `None` if
-    /// `bytes.len()` is not a multiple of 32.
+    /// Wraps packed 32-byte `(english_id, localized_id)` records. Returns `None` for a partial
+    /// record or if the English ids are out of order or repeated.
     #[must_use]
     pub fn from_bytes(bytes: Vec<u8>) -> Option<Self> {
-        bytes
-            .len()
-            .is_multiple_of(RECORD_BYTES)
-            .then_some(Self { bytes })
+        let (records, remainder) = bytes.as_chunks::<RECORD_BYTES>();
+        let sorted = records.windows(2).all(|pair| pair[0][..16] < pair[1][..16]);
+        (remainder.is_empty() && sorted).then_some(Self { bytes })
     }
 
     /// Builds a table from `(english_id, localized_id)` pairs, sorting them by `english_id`.
     #[must_use]
     pub fn from_pairs(mut pairs: Vec<([u8; 16], [u8; 16])>) -> Self {
         pairs.sort_by_key(|(english, _)| *english);
+        pairs.dedup_by_key(|(english, _)| *english);
         let mut bytes = Vec::with_capacity(pairs.len() * RECORD_BYTES);
         for (english, localized) in pairs {
             bytes.extend_from_slice(&english);
@@ -57,23 +56,11 @@ impl LanguageTable {
     /// Looks up `english_id` by binary search over the 32-byte records.
     #[must_use]
     pub fn find(&self, english_id: [u8; 16]) -> Option<[u8; 16]> {
-        let mut low = 0usize;
-        let mut high = self.bytes.len() / RECORD_BYTES;
-        while low < high {
-            let mid = low + (high - low) / 2;
-            let offset = mid * RECORD_BYTES;
-            let key = &self.bytes[offset..offset + 16];
-            match key.cmp(&english_id) {
-                Ordering::Less => low = mid + 1,
-                Ordering::Greater => high = mid,
-                Ordering::Equal => {
-                    let mut localized = [0u8; 16];
-                    localized.copy_from_slice(&self.bytes[offset + 16..offset + RECORD_BYTES]);
-                    return Some(localized);
-                }
-            }
-        }
-        None
+        let (records, _) = self.bytes.as_chunks::<RECORD_BYTES>();
+        let index = records
+            .binary_search_by(|record| record[..16].cmp(&english_id))
+            .ok()?;
+        records[index][16..].try_into().ok()
     }
 
     /// Builds the localized Scryfall image URL for a front face's English URL, or returns `None`
@@ -125,21 +112,12 @@ pub const fn language_code(locale: Locale) -> Option<&'static str> {
     }
 }
 
-/// Opens the printing table for `locale`, checking `cache_dir` first (where downloaded optional
-/// packs live) and then the checkout's `data/` folder. Returns `None` for English or when no
-/// table file is present.
+/// Opens a developer-generated printing table in the checkout's `data/` directory. The update
+/// downloader registers its tables separately after verifying them.
 #[must_use]
-pub fn open_language_table(locale: Locale, cache_dir: Option<&Path>) -> Option<LanguageTable> {
+pub fn open_language_table(locale: Locale) -> Option<LanguageTable> {
     let code = language_code(locale)?;
     let filename = format!("cards-{code}.bin");
-    if let Some(dir) = cache_dir {
-        if let Some(table) = LanguageTable::open(&dir.join(&filename)) {
-            return Some(table);
-        }
-        if let Some(table) = LanguageTable::open(&dir.join("data").join(&filename)) {
-            return Some(table);
-        }
-    }
     let checkout = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../data")
         .join(&filename);
@@ -214,11 +192,20 @@ mod tests {
     }
 
     #[test]
-    fn from_bytes_rejects_unaligned_length() {
-        assert!(LanguageTable::from_bytes(vec![0; 31]).is_none());
-        assert!(LanguageTable::from_bytes(vec![0; 33]).is_none());
-        assert!(LanguageTable::from_bytes(Vec::new()).is_some());
-        assert!(LanguageTable::from_bytes(vec![0; 64]).is_some());
+    fn from_bytes_rejects_truncated_or_misordered_records() {
+        let table = LanguageTable::from_pairs(vec![([1; 16], [3; 16]), ([2; 16], [4; 16])]);
+        assert_eq!(
+            LanguageTable::from_bytes(table.bytes.clone()),
+            Some(table.clone())
+        );
+        for length in 0..table.bytes.len() {
+            let truncated = LanguageTable::from_bytes(table.bytes[..length].to_vec());
+            assert_eq!(truncated.is_some(), length.is_multiple_of(RECORD_BYTES));
+        }
+        let reversed = [&table.bytes[32..], &table.bytes[..32]].concat();
+        assert!(LanguageTable::from_bytes(reversed).is_none());
+        let duplicated = table.bytes[..32].repeat(2);
+        assert!(LanguageTable::from_bytes(duplicated).is_none());
     }
 
     #[test]
@@ -260,19 +247,7 @@ mod tests {
     }
 
     #[test]
-    fn open_language_table_prefers_cache_dir_and_skips_english() {
-        assert!(open_language_table(Locale::English, None).is_none());
-        let dir =
-            std::env::temp_dir().join(format!("beryl-host-lang-table-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        let en_a = parse_uuid(EN_A).unwrap();
-        let ja_a = parse_uuid(JA_A).unwrap();
-        let custom = LanguageTable::from_pairs(vec![(en_a, ja_a)]);
-        fs::write(dir.join("cards-ja.bin"), &custom.bytes).unwrap();
-        let loaded = open_language_table(Locale::Japanese, Some(&dir))
-            .expect("table in cache dir should open");
-        assert_eq!(loaded.find(en_a), Some(ja_a));
-        let _ = fs::remove_dir_all(&dir);
+    fn open_language_table_skips_english() {
+        assert!(open_language_table(Locale::English).is_none());
     }
 }

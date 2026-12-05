@@ -529,3 +529,26 @@ def test_cards_languages_rebuilds_only_language_tables(tmp_path: Path) -> None:
         )
         == "11111111-1111-4111-8111-111111111101"
     )
+
+
+def test_language_table_keeps_previous_file_if_replace_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "cards-ja.bin"
+    previous = b"e" * 16 + b"a" * 16
+    replacement = b"e" * 16 + b"b" * 16
+    path.write_bytes(previous)
+    pairs = {lang: {} for lang in card_images.LANGUAGES}
+    pairs["ja"] = {replacement[:16]: replacement[16:]}
+
+    def fail_replace(staged: Path, target: Path) -> Path:
+        assert target == path
+        assert path.read_bytes() == previous
+        assert staged.read_bytes() == replacement
+        raise OSError("replace failed")
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+    with pytest.raises(OSError, match="replace failed"):
+        card_images.write_tables(tmp_path, pairs)
+    assert list(tmp_path.iterdir()) == [path]
+    assert path.read_bytes() == previous
