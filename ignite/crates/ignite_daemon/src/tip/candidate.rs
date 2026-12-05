@@ -4,6 +4,7 @@
 use std::sync::{Mutex, PoisonError};
 
 use ignite_core::ids::Commit;
+use ignite_core::protocol::emergency::EmergencyScope;
 use ignite_core::time::Timestamp;
 use ignite_core::tipround::{TipCandidate, TipCandidateUpdate};
 use ignite_core::traits::Result;
@@ -93,8 +94,9 @@ fn is_revert(ctx: &Context, commit: &Commit) -> bool {
 }
 
 /// Whether a checking round whose target has been replaced by `by` should stop: either `by` is
-/// a revert commit, or `tip` has been replaced for at least [`CHECKING_GRACE_S`]. Records the
-/// first time a replacement was seen in `since`.
+/// a revert, upkeep has frozen landings until `master` catches up, or the round has been
+/// replaced for at least [`CHECKING_GRACE_S`]. Records the first time a replacement was seen
+/// in `since`.
 pub(super) fn checking_superseded(
     ctx: &Context,
     by: &Commit,
@@ -106,11 +108,18 @@ pub(super) fn checking_superseded(
     let now = ctx.clock.now();
     let first = *since.get_or_insert(now);
     now.seconds_since(first) >= CHECKING_GRACE_S
+        || ctx.hub.emergency_in_force().is_ok_and(|emergency| {
+            emergency.is_some_and(|emergency| {
+                emergency.scope == EmergencyScope::Landings
+                    && emergency.until_master_holds.is_some()
+            })
+        })
 }
 
 /// The newer candidate that ends a round's own checks before they finish: once `master` has
-/// reached `tip`, once a revert commit has replaced `tip`, or once `tip` has been replaced by
-/// a newer candidate for at least [`CHECKING_GRACE_S`].
+/// reached `tip`, once a revert commit has replaced `tip`, once upkeep has frozen landings
+/// until `master` catches up, or once `tip` has been replaced by a newer candidate for at least
+/// [`CHECKING_GRACE_S`].
 ///
 /// A fresh replacement alone does not end them immediately. The hub replaces a candidate as
 /// soon as any machine reports a required failure at it, so that a newer landing can bring the
@@ -122,8 +131,10 @@ pub(super) fn checking_superseded(
 /// them was reverted at 22:14, 1 h 40 min after it landed. Giving a checking round a bounded
 /// grace window lets fresh rounds finish short checks and report failures at `tip`, while
 /// preventing a slow round on a dead or reverted commit from running for hours and starving
-/// the newer candidate. A round with a failure of its own stops starting other families, finishes
-/// the family that failed, and goes on to its verdict and culprit search (see `families`).
+/// the newer candidate. During a landings freeze, ordinary landings already wait and checking
+/// rounds would spend the grace window on older commits while repairs wait to be verified.
+/// A round with a failure of its own stops starting other families, finishes the family that
+/// failed, and goes on to its verdict and culprit search (see `families`).
 pub(super) fn ends_checks(
     ctx: &Context,
     tip: &Commit,

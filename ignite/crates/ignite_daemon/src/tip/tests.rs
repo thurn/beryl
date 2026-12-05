@@ -810,6 +810,7 @@ mod culprit_batch;
 mod culprit_handoff;
 mod elsewhere;
 mod fallback;
+mod freeze;
 mod green;
 mod memory;
 mod more;

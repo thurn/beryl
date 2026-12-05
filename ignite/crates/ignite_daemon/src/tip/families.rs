@@ -199,7 +199,8 @@ impl Round<'_> {
 
     /// Before promotion, landings can keep advancing `staging` while both verifiers work
     /// on the same candidate, and a newer candidate ends the round once `master` reaches its
-    /// tip, a revert replaces it, or the grace window expires (see `candidate::ends_checks`).
+    /// tip, a revert replaces it, upkeep has frozen landings, or the grace window expires
+    /// (see `candidate::ends_checks`).
     /// After promotion, a newer `staging` tip can use these trees.
     fn should_stop(&self) -> bool {
         self.failed_required.load(Ordering::SeqCst) || self.should_stop_except_failure()

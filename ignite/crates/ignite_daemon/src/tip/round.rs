@@ -27,7 +27,7 @@
 //!   appears, and stops only when `master` passes its target or all failed keys pass, so
 //!   ordinary verification can resume. A round still running its own checks before `master`
 //!   moves gets a bounded grace window when a newer candidate appears, and yields immediately
-//!   when `master` reaches its target or a revert replaces it.
+//!   when `master` reaches its target, a revert replaces it, or upkeep has frozen landings.
 //!
 //! A round whose verb process dies is not run again: its handle ends `incomplete`, and the next
 //! turn of the loop starts a new round when the tip still needs one.
@@ -327,8 +327,9 @@ impl TipLoop {
     /// still ends the search, since neither its culprits nor its revert would then be needed.
     ///
     /// A round still running its own checks before `master` moves gets a bounded grace window
-    /// when a newer candidate appears, and yields immediately when `master` reaches its target
-    /// or a revert replaces it, for the reason given at `candidate::ends_checks`.
+    /// when a newer candidate appears, and yields immediately when `master` reaches its target,
+    /// a revert replaces it, or upkeep has frozen landings, for the reason given at
+    /// `candidate::ends_checks`.
     fn interruption(
         &self,
         ctx: &Context,

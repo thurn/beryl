@@ -1470,5 +1470,10 @@
     "label": "Pass the three dev-only client workspace features (`game_play/driver`, `beryl_host/drive`, `beryl_client/tools`) in `[product.client]` so it shares compiled libraries with `[product.client-tests]`, and enable incremental compilation for the 11 heavy engine path dependencies in `client/Cargo.toml`",
     "metric": "bead.lead-minutes",
     "expect": "down"
+  },
+  {
+    "label": "During a landings freeze, tip rounds give up their cores and trees as soon as the hub replaces their candidate. The December 5 freeze needed six manual stops on Jarvis while newer candidates waited.",
+    "metric": "tip wall minutes before the selected repair starts during a landings freeze",
+    "expect": "down"
   }
 ]
