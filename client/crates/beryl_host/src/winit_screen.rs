@@ -60,13 +60,14 @@ impl Screen {
         }
     }
 
-    pub fn begin(&mut self, tick: Option<DisplayTick>) {
+    pub fn begin(&mut self, tick: Option<DisplayTick>, render_scale: u32) {
         self.tick = tick;
         self.timing = DrawTiming::default();
+        self.renderer.set_render_scale(render_scale);
     }
 
     pub fn size(&self) -> [u32; 2] {
-        self.surface.size()
+        self.renderer.raster_size(self.surface.size())
     }
 
     /// Whether a frame was refused because the GPU device failed since the last call. Nothing

@@ -110,6 +110,9 @@ impl Renderer {
             enhanced.low_memory();
         }
         self.backdrop.low_memory();
+        if let Some(upscale) = &mut self.upscale {
+            upscale.blit.discard_target();
+        }
         if let Some(blur) = &mut self.panel_blur {
             blur.low_memory();
         }

@@ -4,16 +4,16 @@
 //! driver the count is exact, the same on every run, and leaves out the pixels the depth buffer
 //! rejected. Only Vulkan and DirectX 12 offer the query in wgpu, so it is not on Metal.
 //!
-//! A Baseline frame has one render pass. An Enhanced frame has up to seven: the shadow map's, the
-//! multisampled main pass, bloom's four and the flat layer's. Each pass begins the next query of
-//! the set, and the frame's count is the sum of the queries it used.
+//! Baseline draws the scene in one pass. Enhanced can also draw a shadow map, bloom and a
+//! separate flat layer. Backdrop panels, insets and render scaling can add passes. The frame's
+//! count is the sum of the queries its passes used.
 
 use std::cell::Cell;
 
 /// The size of one query result: a 64-bit count.
 const RESULT: u64 = 8;
-/// The most render passes a frame records, and so the queries in the set.
-const QUERIES: u32 = 12;
+/// Up to 12 scene passes each for the main scene and an inset, their composite, and the upscale.
+const QUERIES: u32 = 26;
 
 /// The query set around the frame's render passes and the buffers its results are read through.
 pub(crate) struct FragmentCounter {

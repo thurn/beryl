@@ -9,7 +9,7 @@ use std::time::Instant;
 use app_client::Client;
 use app_client::Input;
 use app_client::command::{Reply, Request};
-use app_client::settings::{FpsLimit, Graphics};
+use app_client::settings::{FpsLimit, Graphics, RenderScale};
 use beryl_render::{Readback, Renderer};
 use kit_frame::frame::{Frame, Wake};
 use kit_ui::input::Lifecycle;
@@ -156,6 +156,7 @@ pub struct FrameLoop<T> {
     /// The FPS Limit setting as the settings last said, so that a change during play can be
     /// carried out.
     fps_limit: FpsLimit,
+    render_scale: RenderScale,
     /// The drive script being played, if any (`--drive`).
     #[cfg(feature = "drive")]
     drive: Option<crate::drive::Drive>,
@@ -173,6 +174,7 @@ impl<T: Ticks> FrameLoop<T> {
         use std::hash::{BuildHasher, RandomState};
 
         client.set_tabletop_seed(RandomState::new().hash_one(()));
+        let render_scale = client.render_scale_setting();
         Self {
             client,
             ticks,
@@ -192,6 +194,7 @@ impl<T: Ticks> FrameLoop<T> {
             graphics: Graphics::Automatic,
             enhanced_available: false,
             fps_limit: FpsLimit::Display,
+            render_scale,
             #[cfg(feature = "drive")]
             drive: None,
             #[cfg(feature = "drive")]
@@ -503,6 +506,11 @@ impl<T: Ticks> FrameLoop<T> {
             if settings.fps_limit != self.fps_limit {
                 self.set_fps_limit(settings.fps_limit);
             }
+            if settings.render_scale != self.render_scale {
+                self.render_scale = settings.render_scale;
+                // The current frame has already drawn. Ask for one at the new scale.
+                self.handle(Input::Nudge);
+            }
         }
         self.feed.request(&request);
         Some(request)
@@ -512,6 +520,18 @@ impl<T: Ticks> FrameLoop<T> {
         if let Some(assets) = &mut self.assets {
             update(&mut self.client, assets);
         }
+    }
+
+    /// The render scale for the host's actual window mode. The display scale supplied to
+    /// the client through `Input::Surface` is independent of this setting.
+    #[must_use]
+    pub fn render_scale(&self, fullscreen: bool) -> u32 {
+        if fullscreen {
+            self.render_scale
+        } else {
+            RenderScale::Full
+        }
+        .percent()
     }
 
     /// The client, for draining what it asks of the platform after a frame.

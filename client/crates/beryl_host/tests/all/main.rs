@@ -24,6 +24,7 @@ mod native_surface;
 mod pacing;
 mod pad_math;
 mod paints;
+mod render_scale;
 mod threads;
 mod tier;
 #[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]

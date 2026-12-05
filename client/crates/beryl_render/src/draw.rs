@@ -24,6 +24,8 @@ pub(crate) struct Draws<'a> {
     pub(crate) ranges: &'a [Range<u32>; Mesh::COUNT],
     pub(crate) width: u32,
     pub(crate) height: u32,
+    /// The display pixel dimensions used by the frame's clip rectangles.
+    pub(crate) display: [u32; 2],
     pub(crate) timing: Option<&'a crate::gpu_timing::Work>,
 }
 
@@ -70,8 +72,8 @@ impl Draws<'_> {
         pass.set_vertex_buffer(0, self.vertices.slice(..));
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint16);
         let scale = Vec2::new(
-            target.0 as f32 / self.width.max(1) as f32,
-            target.1 as f32 / self.height.max(1) as f32,
+            target.0 as f32 / self.display[0] as f32,
+            target.1 as f32 / self.display[1] as f32,
         );
         let end = records.end.min(self.kept);
         let mut draw_calls = 0;

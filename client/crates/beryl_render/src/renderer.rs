@@ -20,12 +20,16 @@ use crate::faces::{COMPRESSION, FaceArray, Waiting, empty_arrays, supported};
 use crate::mesh::meshes;
 use crate::panel_blur::{self, PanelBlur};
 use crate::pipeline::{DEPTH, Pipelines, RECORD, bind_group_layout, pipelines};
+use crate::scale::{self, SceneSize, Upscale};
 use crate::slots::{Slots, mapped_features};
 use crate::target::Target;
 use glam::Vec2;
 use kit_frame::frame::PaintTable;
 
+mod composition;
 mod uploads;
+
+use composition::FinalPass;
 
 /// How many records the instance buffer holds: the most a frame of the engine's largest board
 /// holds (`kit_frame::frame::DRAWS`), so that the buffer is made once, at startup, and never
@@ -61,7 +65,7 @@ pub struct Drawn {
     pub draw_calls: u32,
 }
 
-/// Draws frames. Every pipeline is created by `new`, and none afterwards.
+/// Draws frames. The upscale pipeline is created the first time render scale is reduced.
 pub struct Renderer {
     pub(crate) device: wgpu::Device,
     pub(crate) queue: wgpu::Queue,
@@ -95,6 +99,8 @@ pub struct Renderer {
     backdrop: Filter,
     inset: crate::inset::Compositor,
     panel_blur: Option<PanelBlur>,
+    render_scale: u32,
+    upscale: Option<Upscale>,
     /// Present when the renderer counts the fragments each frame shades.
     pub(crate) counter: Option<FragmentCounter>,
     /// The GPU adapter's name and backend, for logs.
@@ -190,6 +196,8 @@ impl Renderer {
             backdrop,
             inset,
             panel_blur,
+            render_scale: scale::FULL,
+            upscale: None,
             counter: None,
             adapter: "unknown".to_owned(),
             gpu: None,
@@ -332,8 +340,9 @@ impl Renderer {
             return Drawn::default();
         }
         self.fit_card_mesh(frame.card);
-        let kept = self.write_scene(frame, target.width, target.height);
-        self.render_view(frame, kept, &target.view, target.width, target.height, None)
+        let size = self.scene_size([target.width, target.height]);
+        let kept = self.write_scene(frame, size);
+        self.render_view(frame, kept, &target.view, size, None)
     }
 
     /// The Enhanced tier's lighting `frame` is drawn with, or `None` when it is drawn in
@@ -344,72 +353,13 @@ impl Renderer {
             .map(|enhanced| enhanced.tuning)
     }
 
-    /// Draws `frame` into `view`, `width` by `height` physical pixels, cleared to black first, with
-    /// the card meshes already built at the frame's card size (`fit_card_mesh`) and its uniforms
-    /// and records already written (`write_scene`, which returned `kept`):
-    /// in the Enhanced tier when the frame is in it and this renderer can draw it, and in
-    /// Baseline otherwise. A `kept` of `None`, a device lost while writing, draws nothing.
-    pub(crate) fn render_view(
-        &mut self,
-        frame: &Frame,
-        kept: Option<u32>,
-        view: &wgpu::TextureView,
-        width: u32,
-        height: u32,
-        timing: Option<(&crate::GpuTimer, u64, &mut Option<u32>)>,
-    ) -> Drawn {
-        let Some(kept) = kept else {
-            // The device was lost; the host makes a new renderer when it notices.
-            return Drawn::default();
-        };
-        let mut drawn = self.encode_scene(frame, kept, view, width, height, timing);
-        if let Some(inset) = &frame.inset {
-            let mut viewport = inset.viewport;
-            viewport.x = viewport.x.clamp(0.0, width as f32);
-            viewport.y = viewport.y.clamp(0.0, height as f32);
-            viewport.width = viewport.width.min(width as f32 - viewport.x);
-            viewport.height = viewport.height.min(height as f32 - viewport.y);
-            if viewport.width >= 1.0 && viewport.height >= 1.0 {
-                let limit = self.device.limits().max_texture_dimension_2d;
-                let pixels = |points: f32| (points * inset.scale).round().max(1.0) as u32;
-                let width = pixels(inset.size.width).min(limit);
-                let height = pixels(inset.size.height).min(limit);
-                let target =
-                    self.inset
-                        .target(&self.device, &self.sampler, self.format, width, height);
-                self.fit_card_mesh(inset.frame.card);
-                std::mem::swap(&mut self.depth, &mut self.inset.depth);
-                let inside = self.render_scene(&inset.frame, &target, width, height);
-                std::mem::swap(&mut self.depth, &mut self.inset.depth);
-                self.inset.paint(&self.device, &self.queue, view, viewport);
-                drawn.draw_calls += inside.draw_calls + 1;
-            }
-        }
-        drawn
-    }
-
-    /// Writes and draws `frame` into `view`, as `write_scene` and then `render_view` without
-    /// its inset would.
-    fn render_scene(
-        &mut self,
-        frame: &Frame,
-        view: &wgpu::TextureView,
-        width: u32,
-        height: u32,
-    ) -> Drawn {
-        match self.write_scene(frame, width, height) {
-            Some(kept) => self.encode_scene(frame, kept, view, width, height, None),
-            None => Drawn::default(),
-        }
-    }
-
-    /// Writes `frame`'s uniforms, for a target `width` by `height` physical pixels, and its
+    /// Writes `frame`'s uniforms, for its display and raster sizes, and its
     /// records into the next slot, and returns how many records it kept, or `None` when the
     /// device was lost. On Metal this may wait for the GPU to finish an earlier frame, so a
     /// window's frame calls it before it takes a drawable (`present_timed`): the wait then holds
     /// no drawable the next frame could need. The slot is drawn by `encode_scene`, or given
     /// back with `Slots::skip` when the frame is not drawn.
-    pub(crate) fn write_scene(&mut self, frame: &Frame, width: u32, height: u32) -> Option<u32> {
+    pub(crate) fn write_scene(&mut self, frame: &Frame, size: SceneSize) -> Option<u32> {
         if self.table_images.is_none()
             && frame
                 .draws
@@ -422,7 +372,7 @@ impl Renderer {
         }
         let lit = self.lit_by(frame);
         let mut uniforms = [0_u8; UNIFORM_BUFFER as usize];
-        let written = write_uniforms(frame, width, height, lit.as_ref(), &mut uniforms);
+        let written = write_uniforms(frame, size, lit.as_ref(), &mut uniforms);
         // A client made with `Config::LARGEST` never writes more records than the buffer holds.
         // Records past it are not drawn, rather than making a buffer during play.
         let kept = frame.draws.len().min(RECORDS as usize);
@@ -448,10 +398,11 @@ impl Renderer {
         frame: &Frame,
         kept: u32,
         view: &wgpu::TextureView,
-        width: u32,
-        height: u32,
+        size: SceneSize,
         timing: Option<(&crate::GpuTimer, u64, &mut Option<u32>)>,
+        last: FinalPass<'_>,
     ) -> Drawn {
+        let [width, height] = size.raster;
         let enhanced = self.lit_by(frame).is_some();
         let depth = self.depth_view(width, height);
         let slot = self.slots.take();
@@ -467,6 +418,7 @@ impl Renderer {
             ranges: &self.ranges,
             width,
             height,
+            display: size.display,
             timing: work.as_ref(),
         };
         let mut encoder = self
@@ -474,10 +426,13 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         // With a backdrop filter, the records before it are drawn offscreen, then filtered into
         // `view`, and the rest of the flat layer is drawn over them.
-        let backdrop = frame.backdrop.filter(|backdrop| {
-            backdrop.at <= draws.kept
-                && (backdrop.panel.is_none() || (enhanced && backdrop.at < draws.kept))
-        });
+        let backdrop = frame
+            .backdrop
+            .filter(|backdrop| {
+                backdrop.at <= draws.kept
+                    && (backdrop.panel.is_none() || (enhanced && backdrop.at < draws.kept))
+            })
+            .map(|backdrop| size.backdrop(backdrop));
         let offscreen = backdrop.map(|backdrop| {
             if let (Some(_), Some(blur)) = (backdrop.panel, &mut self.panel_blur) {
                 blur.source(&self.device, [width, height])
@@ -542,7 +497,11 @@ impl Renderer {
         let measured = timing
             .zip(work)
             .map(|((timer, _, pending), work)| (timer, pending, work));
-        self.submit(encoder, measured);
+        if let FinalPass::Upscale(output) = last {
+            self.encode_upscale(&mut encoder, output);
+            draw_calls += 1;
+        }
+        self.submit(encoder, measured, !matches!(last, FinalPass::Defer));
         Drawn { draw_calls }
     }
 
@@ -575,15 +534,16 @@ impl Renderer {
 /// Fills the part of the uniform buffer this frame reads and returns its length.
 fn write_uniforms(
     frame: &Frame,
-    width: u32,
-    height: u32,
+    size: SceneSize,
     lit: Option<&Lighting>,
     uniforms: &mut [u8; UNIFORM_BUFFER as usize],
 ) -> u64 {
     let mut baseline = [0.0_f32; (UNIFORMS / 4) as usize];
     baseline[..16].copy_from_slice(&frame.view_projection.to_cols_array());
+    let [width, height] = size.display;
     baseline[16..20].copy_from_slice(&[width as f32, height as f32, frame.shake.x, frame.shake.y]);
     baseline[20] = f32::from_bits(u32::from(frame.paints.masked));
+    baseline[22..24].copy_from_slice(&size.raster_per_display().recip().to_array());
     uniforms[..UNIFORMS as usize].copy_from_slice(bytemuck::cast_slice(&baseline));
     let mut written = UNIFORMS;
     if let Some(tuning) = lit {

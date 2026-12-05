@@ -16,7 +16,7 @@ use kit_ui::layout::FloatLook;
 
 use super::Client;
 use crate::FrameRates;
-use crate::settings::{FpsLimit, Graphics};
+use crate::settings::{FpsLimit, Graphics, RenderScale};
 
 impl Client {
     /// The graphics preference the player selected.
@@ -29,6 +29,12 @@ impl Client {
     #[must_use]
     pub fn fps_limit_setting(&self) -> FpsLimit {
         self.settings.fps_limit
+    }
+
+    /// The render scale the player selected for full screen.
+    #[must_use]
+    pub fn render_scale_setting(&self) -> RenderScale {
+        self.settings.render_scale
     }
 
     /// Lets the settings sheet show whether the host's renderer can draw Enhanced.

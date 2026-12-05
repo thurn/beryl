@@ -39,6 +39,8 @@ const RECORDED_WINDOW: Size = Size {
     height: 1080.0,
 };
 
+const HALF_SCALE_BOARD: &str = "stress-255-half";
+
 /// Draws `frame` into `target` and returns how many fragments it shaded and how many draw
 /// calls it took.
 fn count(renderer: &mut Renderer, frame: &Frame, target: &mut Target) -> (u64, u32) {
@@ -51,11 +53,17 @@ fn count(renderer: &mut Renderer, frame: &Frame, target: &mut Target) -> (u64, u
 
 /// The ranked frames of the gated board `name`, drawn in `tier`, and their counts.
 fn board(renderer: &mut Renderer, name: &str, tier: Tier) -> Option<Value> {
-    let ranked = gate::rank(name)?;
+    let (recording, percent) = if name == HALF_SCALE_BOARD {
+        ("stress-255", 50)
+    } else {
+        (name, 100)
+    };
+    let ranked = gate::rank(recording)?;
+    renderer.set_render_scale(percent);
     let [width, height] = gate::TARGET;
     let mut target = Target::offscreen(renderer, width, height);
     let mut frames = Vec::new();
-    let mut playback = Playback::new(name)?.with_tier(tier);
+    let mut playback = Playback::new(recording)?.with_tier(tier);
     while let Some(moment) = playback.moment() {
         playback.handle();
         let frame = playback.frame();
@@ -79,6 +87,7 @@ fn board(renderer: &mut Renderer, name: &str, tier: Tier) -> Option<Value> {
 
 /// Counts a panel over a high-contrast board at the same resolution as the played boards.
 fn backdrop_panel(renderer: &mut Renderer, tier: Tier, camera: CameraData) -> Value {
+    renderer.set_render_scale(100);
     let [width, height] = gate::TARGET;
     let size = Size {
         width: width as f32 / 2.0,
@@ -151,6 +160,7 @@ fn all_blended(frame: &Frame) -> Frame {
 
 /// One frame of the recording `name`, `at_ms` after its start, counted both ways, in Baseline.
 fn recorded(renderer: &mut Renderer, name: &str, at_ms: u64) -> Result<Value, String> {
+    renderer.set_render_scale(100);
     let mut page = pages::page(name, Side::You, SizeClass::Regular, RECORDED_WINDOW)?;
     page.step(Duration::from_millis(at_ms));
     let frame = page.frame().clone();
@@ -179,7 +189,7 @@ fn usage() -> ExitCode {
     eprintln!(
         "usage: fragments [--tier baseline|enhanced] [--board <name>]... \
          [--recorded <name> --at <ms>]...; \
-         the gated boards are {BOARDS:?}"
+         the gated boards are {BOARDS:?}, {HALF_SCALE_BOARD}, and backdrop-panel"
     );
     ExitCode::from(2)
 }
@@ -214,6 +224,7 @@ fn main() -> ExitCode {
     }
     if boards.is_empty() && recordings.is_empty() {
         boards = BOARDS.iter().map(|name| (*name).to_owned()).collect();
+        boards.push(HALF_SCALE_BOARD.to_owned());
         boards.push("backdrop-panel".to_owned());
     }
     let lighting = match beryl_inspect::data::checkout() {

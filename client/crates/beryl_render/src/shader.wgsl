@@ -7,13 +7,15 @@
 
 struct Uniforms {
     view_projection: mat4x4<f32>,
-    // The target's size in physical pixels.
+    // The frame's full size in display pixels.
     target_size: vec2<f32>,
     // How far the picture of the table is shaken, in physical pixels, x right and y down.
     shake: vec2<f32>,
-    // In x, 1 when a clip of the frame has a mask (`paints.masks`), or 0 when none does and the
-    // masks were not written this frame.
-    masked: vec4<u32>,
+    // 1 when the frame wrote clip masks (`paints.masks`).
+    masked: u32,
+    padding: u32,
+    // Convert the rasterized fragment's coordinates to the frame's display pixel coordinates.
+    display_per_raster: vec2<f32>,
 };
 
 // One gradient's stops (`GradientEntry`): eight colors as RGBA bytes, red in the low byte, not
@@ -216,7 +218,7 @@ fn vs(v: VertexIn) -> VertexOut {
     out.edge = v.edge;
     out.rect = v.rect;
     // The clip is bits 4 to 7 of the flags, the high byte.
-    out.masked_by = select(0u, (v.layer_material.y >> 12u) & 15u, u.masked.x != 0u);
+    out.masked_by = select(0u, (v.layer_material.y >> 12u) & 15u, u.masked != 0u);
     if (out.material == TABLE && v.params.w < 0.0) {
         out.uv = table_image_uv(position.xy);
         out.layers = vec2<u32>(v.layer_material.x);
@@ -290,7 +292,7 @@ fn shade_table(tint: vec4<f32>, params: vec4<f32>, fragment: vec2<f32>, picture:
     if (params.z == 0.0) {
         return vec4<f32>(tint.rgb * tint.a, tint.a);
     }
-    let at = fragment - u.shake;
+    let at = fragment * u.display_per_raster - u.shake;
     var surface = picture.rgb;
     if (params.w >= 0.0) {
         let from_middle = at / u.target_size * 2.0 - vec2<f32>(1.0);
@@ -581,7 +583,7 @@ fn shade_gradient(
     return gradient_at(layer & (RADIAL - 1u), t, step) * (tint.a * cover);
 }
 
-// How much the mask of clip entry `entry` keeps of a fragment at `fragment`, in physical pixels:
+// How much the mask of clip entry `entry` keeps of a fragment at `fragment`, in raster pixels:
 // its linear gradient's opacity there, 1 for a clip with no mask.
 fn mask_at(entry: u32, fragment: vec2<f32>) -> f32 {
     let mask = paints.masks[entry];
@@ -589,7 +591,7 @@ fn mask_at(entry: u32, fragment: vec2<f32>) -> f32 {
         return 1.0;
     }
     let size = mask.rect.zw;
-    let p = fragment - mask.rect.xy - size * 0.5;
+    let p = fragment * u.display_per_raster - mask.rect.xy - size * 0.5;
     let direction = vec2<f32>(sin(mask.line.x), -cos(mask.line.x));
     let line = max(dot(abs(direction), size), 1e-4);
     return gradient_at(u32(mask.line.y), dot(p, direction) / line + 0.5, 1.0 / line).a;

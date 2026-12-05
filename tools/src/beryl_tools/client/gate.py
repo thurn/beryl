@@ -15,9 +15,9 @@ import argparse
 import json
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, TypedDict, cast
+from typing import TYPE_CHECKING, NotRequired, TypedDict, cast
 
 from .. import paths as repo_paths
 from . import paths
@@ -45,6 +45,7 @@ class TrendLimits(TypedDict):
 
 class Budgets(TypedDict):
     boards: dict[str, dict[str, Budget]]
+    render_scale_boards: NotRequired[dict[str, str]]
     enhanced: dict[str, Budget]
     scaling: dict[str, Scaling]
     trend: TrendLimits
@@ -65,11 +66,14 @@ def profile_budgets(budgets: Budgets, profile: Profile) -> Budgets:
     if not isinstance(boards, dict) or not isinstance(scaling, dict):
         raise SetupError(f"{profile.verifier} has invalid frame budgets")
     limits = cast(dict[str, dict[str, Budget]], boards)
+    calibrated = {
+        name: board | limits.get(name, {}) for name, board in budgets["boards"].items()
+    }
+    # A reduced raster size shares the full-scale board's client work and calibration.
+    for name, original in budgets.get("render_scale_boards", {}).items():
+        calibrated[name] = calibrated[original] | calibrated[name]
     return Budgets(
-        boards={
-            name: board | limits.get(name, {})
-            for name, board in budgets["boards"].items()
-        },
+        boards=calibrated,
         enhanced=budgets["enhanced"],
         scaling=budgets["scaling"] | cast(dict[str, Scaling], scaling),
         trend=budgets["trend"],
@@ -352,6 +356,21 @@ def play(names: list[str], *, json_output: bool) -> tuple[list[Board], list[Tier
     return parse(done.stdout), parse_enhanced(done.stdout)
 
 
+def play_native(
+    names: list[str], variants: dict[str, str], *, json_output: bool
+) -> tuple[list[Board], list[Tiered]]:
+    """Measure each logical board once, including the boards shared by two raster sizes."""
+    originals = list(dict.fromkeys(variants.get(name, name) for name in names))
+    boards, enhanced = play(originals, json_output=json_output)
+    names = names or [board.name for board in boards] + list(variants)
+    by_name = {board.name: board for board in boards}
+    by_tier = {board.name: board for board in enhanced}
+    return (
+        [replace(by_name[variants.get(name, name)], name=name) for name in names],
+        [replace(by_tier[variants.get(name, name)], name=name) for name in names],
+    )
+
+
 def run_gate(args: argparse.Namespace) -> int:
     from .. import calibration
     from . import frame_profiles
@@ -369,12 +388,13 @@ def run_gate(args: argparse.Namespace) -> int:
 
         boards, _ = play(list(args.board), json_output=args.json)
         return counts.run(boards, budgets, json_output=args.json, wait=not args.if_free)
+    variants = budgets.get("render_scale_boards", {})
     try:
         budgets = profile_budgets(budgets, frame_profiles.native())
     except calibration.SetupError as error:
         print(f"gate: {error}", file=sys.stderr)
         return 2
-    boards, enhanced = play(list(args.board), json_output=args.json)
+    boards, enhanced = play_native(list(args.board), variants, json_output=args.json)
     particle_budget = budgets["enhanced"].get("particles")
     particles = particle_budget["max"] if particle_budget else None
     lines = failures(boards, budgets["boards"])

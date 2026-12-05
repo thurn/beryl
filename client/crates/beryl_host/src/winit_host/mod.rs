@@ -224,7 +224,6 @@ struct Running {
     clipboard: Clipboard,
     focus: Focus,
     gamepad: Option<Gamepad>,
-    fullscreen: bool,
     /// The mode the window was last put in, when it follows the saved setting
     /// (`Options::follow_saved_mode`).
     applied_mode: Option<app_client::settings::WindowMode>,
@@ -385,7 +384,6 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
             clipboard: Clipboard::default(),
             focus: Focus::new(self.options.mode != WindowMode::Background),
             gamepad,
-            fullscreen: is_fullscreen(&window),
             applied_mode: followed_opening.map(|_| saved_mode::of_window(&window)),
             sizing: followed_opening.map(windowed::Sizing::new),
             #[cfg(target_os = "macos")]
@@ -421,7 +419,10 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
         };
         let tier = running.frames.client().tier();
         sample_pointer(running);
-        running.screen.begin(tick);
+        let fullscreen = is_fullscreen(&running.window);
+        running
+            .screen
+            .begin(tick, running.frames.render_scale(fullscreen));
         let drawn = running.frames.tick_with_cadence(
             now,
             &mut running.screen,
@@ -436,7 +437,6 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
                     if let Some(sizing) = &mut running.sizing {
                         windowed::follow(&running.window, sizing, settings);
                     }
-                    running.fullscreen = is_fullscreen(&running.window);
                 }
                 if let Some(answer) = carry_out(&running.window, &mut running.clipboard, request) {
                     running.frames.handle(answer);
@@ -461,7 +461,7 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
                 submitted_ns: draw.submitted_ns,
                 cpu: drawn.map(|_| cpu),
                 render_size: running.screen.size(),
-                fullscreen: running.fullscreen,
+                fullscreen,
                 tier: tier.into(),
                 animating,
                 searching: false, // The app's feed adds its session status.
@@ -605,7 +605,6 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> ApplicationHandler<UserEvent> 
                 if is_fullscreen_key(*physical_key, modifiers.control, modifiers.command) {
                     if *state == ElementState::Pressed && !repeat {
                         let told = saved_mode::toggled(&running.window, &mut running.applied_mode);
-                        running.fullscreen = is_fullscreen(&running.window);
                         running.frames.handle(told);
                     }
                     return;

@@ -104,7 +104,7 @@ const VFX_MATERIALS: [(&str, &str); 57] = [
 /// tier, which reuses its functions and repeats its entry points; a deliberate change to it
 /// updates this constant in the same commit, after checking that the Enhanced shader still
 /// matches it.
-const BASELINE_SHADER_HASH: u64 = 0xda44_363e_ac96_bb35;
+const BASELINE_SHADER_HASH: u64 = 0x0b6e_94ec_1d6e_2bfa;
 
 /// A material's counts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

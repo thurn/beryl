@@ -4,6 +4,7 @@
 
 mod atlas;
 mod backdrop;
+mod blit;
 mod count;
 mod draw;
 mod enhanced;
@@ -16,6 +17,7 @@ mod panel_blur;
 mod pipeline;
 mod renderer;
 mod runs;
+mod scale;
 mod slots;
 mod surface;
 mod table_images;

@@ -1,4 +1,7 @@
 {
+  "render_scale_boards": {
+    "stress-255-half": "stress-255"
+  },
   "boards": {
     "backdrop-panel": {
       "baseline_fragment_screens": {
@@ -106,6 +109,16 @@
       "enhanced_fragment_screens": {
         "max": 4.0,
         "why": "Documented Enhanced ceiling of four screens across its render passes."
+      }
+    },
+    "stress-255-half": {
+      "baseline_fragment_screens": {
+        "max": 1.39,
+        "why": "Measured 1.259224 screens for the desktop board at half width and height including the upscale. Allow 10% headroom, rounded up."
+      },
+      "enhanced_fragment_screens": {
+        "max": 2.07,
+        "why": "Measured 1.877807 screens for the Enhanced desktop board at half width and height including the upscale. Allow 10% headroom, rounded up."
       }
     },
     "stress-1024": {

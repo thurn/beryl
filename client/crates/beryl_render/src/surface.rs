@@ -269,10 +269,10 @@ impl Renderer {
         // wait for the GPU to finish the frame three back, and a frame holding a drawable through
         // that wait left the next frame none (docs/beryl-3d.md, "Measurements"). The write counts
         // as rendering in `render_cpu`.
-        let (width, height) = (surface.config.width, surface.config.height);
+        let size = self.scene_size(surface.size());
         let write = Instant::now();
         self.fit_card_mesh(frame.card);
-        let kept = self.write_scene(frame, width, height);
+        let kept = self.write_scene(frame, size);
         let written = write.elapsed();
         let asked = Instant::now();
         let acquire = surface.surface.get_current_texture();
@@ -305,8 +305,7 @@ impl Renderer {
             frame,
             kept,
             &view,
-            width,
-            height,
+            size,
             timing.map(|(timer, tick)| (timer, tick, &mut gpu_in_flight)),
         );
         let render_cpu = written + render.elapsed();
@@ -323,8 +322,8 @@ impl Renderer {
     }
 
     /// Draws `frame` again, as `present` just did, into a texture the size of `surface` and
-    /// starts reading it back. The window's own drawable is gone by then, so a picture of what
-    /// the window shows is a second drawing of the same frame.
+    /// starts reading it back. The window's own drawable is gone by then, so this repeats the
+    /// same render scale and composition into a full-size target.
     ///
     /// # Errors
     ///

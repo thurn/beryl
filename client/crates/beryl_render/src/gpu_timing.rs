@@ -267,8 +267,9 @@ impl crate::Renderer {
         &mut self,
         mut encoder: wgpu::CommandEncoder,
         timing: Option<(&GpuTimer, &mut Option<u32>, Work)>,
+        finish_count: bool,
     ) {
-        if let Some(counter) = &self.counter {
+        if finish_count && let Some(counter) = &self.counter {
             counter.resolve(&mut encoder);
         }
         if let Some((_, _, work)) = &timing {
