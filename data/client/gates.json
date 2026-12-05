@@ -54,15 +54,15 @@
     },
     "card_lit": {
       "samples": 5,
-      "expressions": 305
+      "expressions": 362
     },
     "table_lit": {
       "samples": 5,
-      "expressions": 430
+      "expressions": 487
     },
     "particle": {
       "samples": 5,
-      "expressions": 213
+      "expressions": 270
     },
     "vfx_chevron": {
       "samples": 0,
@@ -150,7 +150,7 @@
     },
     "vfx_stack_copy": {
       "samples": 0,
-      "expressions": 303
+      "expressions": 311
     },
     "vfx_mythic_stack": {
       "samples": 0,
@@ -194,7 +194,7 @@
     },
     "vfx_life_up": {
       "samples": 0,
-      "expressions": 590
+      "expressions": 598
     },
     "vfx_mill": {
       "samples": 0,
@@ -266,7 +266,7 @@
     },
     "vfx_transform_flare": {
       "samples": 0,
-      "expressions": 483
+      "expressions": 491
     },
     "vfx_choice_flash": {
       "samples": 0,
@@ -274,7 +274,7 @@
     },
     "vfx_player_protection": {
       "samples": 0,
-      "expressions": 160
+      "expressions": 213
     },
     "vfx_defeat": {
       "samples": 0,
