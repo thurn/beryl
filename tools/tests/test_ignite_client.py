@@ -327,7 +327,9 @@ def test_interface_fault_digests_follow_only_each_scenes_allowance(
     faults = tmp_path / "data/client/test-faults.json"
     faults.parent.mkdir(parents=True)
     monkeypatch.setattr(adapter.paths, "REPO", tmp_path)
-    monkeypatch.setattr(adapter, "test_names", lambda: ["a/you/1", "b/you/1", "c/you/1"])
+    monkeypatch.setattr(
+        adapter, "test_names", lambda: ["a/you/1", "b/you/1", "c/you/1"]
+    )
     monkeypatch.setattr(adapter, "cards_by_recording", lambda: {})
 
     def listing(entries: dict[str, object]) -> dict[str, str]:
@@ -335,15 +337,23 @@ def test_interface_fault_digests_follow_only_each_scenes_allowance(
         return {item.check: item.digest for item in adapter.interface_list()}
 
     first = listing({"client:a/you/1": {"z": 2, "a": 1}, "client:b/you/1": {"x": 1}})
-    reordered = listing({"client:b/you/1": {"x": 1}, "client:a/you/1": {"a": 1, "z": 2}})
+    reordered = listing(
+        {"client:b/you/1": {"x": 1}, "client:a/you/1": {"a": 1, "z": 2}}
+    )
     assert first == reordered
-    assert first["client-interface:a/you/1"] == hashlib.sha256(b'{"a":1,"z":2}').hexdigest()
+    assert (
+        first["client-interface:a/you/1"]
+        == hashlib.sha256(b'{"a":1,"z":2}').hexdigest()
+    )
     assert first["client-interface:c/you/1"] == hashlib.sha256(b"null").hexdigest()
     removed = listing({"client:b/you/1": {"x": 1}})
-    assert {name for name in first if first[name] != removed[name]} == {"client-interface:a/you/1"}
+    assert {name for name in first if first[name] != removed[name]} == {
+        "client-interface:a/you/1"
+    }
     changed = listing({"client:b/you/1": {"x": 2}, "client:c/you/1": {"x": 1}})
     assert {name for name in removed if removed[name] != changed[name]} == {
-        "client-interface:b/you/1", "client-interface:c/you/1"
+        "client-interface:b/you/1",
+        "client-interface:c/you/1",
     }
 
 

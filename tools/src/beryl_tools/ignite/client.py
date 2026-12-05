@@ -349,13 +349,17 @@ def recording_of(test: str) -> str:
 def interface_list() -> list[Listed]:
     """List each scene with its card inputs and its own fault allowance digest."""
     cards = cards_by_recording()
-    faults = json.loads((paths.REPO / "data/client/test-faults.json").read_text())["tests"]
+    faults = json.loads((paths.REPO / "data/client/test-faults.json").read_text())[
+        "tests"
+    ]
     return [
         Listed(
             f"{INTERFACE_FAMILY}:{t}",
             cards.get(recording_of(t), []),
             digest=hashlib.sha256(
-                json.dumps(faults.get(f"client:{t}"), sort_keys=True, separators=(",", ":")).encode("utf-8")
+                json.dumps(
+                    faults.get(f"client:{t}"), sort_keys=True, separators=(",", ":")
+                ).encode("utf-8")
             ).hexdigest(),
         )
         for t in test_names()
