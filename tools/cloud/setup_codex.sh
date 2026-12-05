@@ -83,6 +83,11 @@ checksum() {
   esac
 }
 
+# Registry alias matching `tools/src/beryl_tools/cloud_pack.py` (`PACK_CARGO_HOME`) and
+# `tools/cloud/session_start.sh`. When `/tmp` is writable, pointing this alias at `$CARGO_HOME`
+# lets Cargo reuse the prebuilt pack's registry fingerprints without rewriting paths.
+CARGO_ALIAS=${BERYL_CLOUD_CARGO_ALIAS:-/tmp/ignite-cloud-cargo-home}
+
 # Prerequisites first, so that a container lacking one fails before it downloads anything.
 need() {
   local missing=()
@@ -231,10 +236,169 @@ install_nextest() {
   rm -f "$archive"
 }
 
-# The release `ignite` is built from `[repository] release` in `ignite.toml`, which moves at each
-# landing of Ignite's source, and falls back to `origin/master` when the ref cannot be fetched.
-# Only `ignite/` and the toolchain pin are exported from Git, so the build does not touch the
-# checkout's worktree list or its index.
+# The address the hub's public listener serves artifacts at, and the R2 mirror (`[hub.mirror] url`),
+# which holds each artifact as parts and an index.
+artifacts_url() {
+  local url project
+  url=$(sed -n '/^\[hub\]/,/^\[/s/^public_url *= *"\(.*\)"/\1/p' "$REPO/ignite.toml" | head -n 1)
+  project=$(sed -n '/^\[hub\]/,/^\[/s/^project *= *"\(.*\)"/\1/p' "$REPO/ignite.toml" | head -n 1)
+  if [ -n "$url" ] && [ -n "$project" ]; then
+    echo "${url%/}/$project/api/artifacts"
+  fi
+}
+
+mirror_url() {
+  sed -n '/^\[hub\.mirror\]/,/^\[/s/^url *= *"\(.*\)"/\1/p' "$REPO/ignite.toml" | head -n 1 || true
+}
+
+# Downloads the mirrored artifact `$1` to `$2`: validates the `.parts` index format and each
+# part's byte size (matching `ignite/crates/ignite_daemon/src/trees/seed_pack.rs`), fetches all
+# parts in parallel, and joins them in index order. Returns 1 when unconfigured or any check fails.
+fetch_mirrored() {
+  local url name out dir index part bytes got pids pid status=0
+  url=$(mirror_url)
+  [ -n "$url" ] || return 1
+  name=$1
+  out=$2
+  dir=$(mktemp -d "$WORK/mirror.XXXXXX") || return 1
+  index="$dir/index"
+  if ! curl -fsS --connect-timeout 15 --max-time 20 -o "$index" "${url%/}/$name.parts"; then
+    rm -rf "$dir"
+    return 1
+  fi
+  local parts=() sizes=()
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line#"${line%%[![:space:]]*}"}
+    line=${line%"${line##*[![:space:]]}"}
+    [ -n "$line" ] || continue
+    part=${line%% *}
+    bytes=${line#* }
+    bytes=${bytes#"${bytes%%[![:space:]]*}"}
+    case "$part" in
+      "$name".part-*)
+        local suffix=${part#"$name".part-}
+        if [ -z "$suffix" ] || [[ ! "$suffix" =~ ^[A-Za-z0-9]+$ ]] || [[ ! "$bytes" =~ ^[0-9]+$ ]]; then
+          rm -rf "$dir"
+          return 1
+        fi
+        ;;
+      *)
+        rm -rf "$dir"
+        return 1
+        ;;
+    esac
+    parts+=("$part")
+    sizes+=("$bytes")
+  done < "$index"
+  if [ "${#parts[@]}" -eq 0 ]; then
+    rm -rf "$dir"
+    return 1
+  fi
+  pids=()
+  for part in "${parts[@]}"; do
+    curl -fsS --retry 3 --connect-timeout 15 --max-time 600 -o "$dir/$part" "${url%/}/$part" &
+    pids+=("$!")
+  done
+  for pid in "${pids[@]}"; do
+    wait "$pid" || status=1
+  done
+  if [ "$status" -eq 0 ]; then
+    local i
+    for i in "${!parts[@]}"; do
+      got=$(wc -c < "$dir/${parts[$i]}" | tr -d '[:space:]')
+      if [ "$got" != "${sizes[$i]}" ]; then
+        status=1
+        break
+      fi
+    done
+  fi
+  if [ "$status" -eq 0 ]; then
+    : > "$out.part"
+    for part in "${parts[@]}"; do
+      cat "$dir/$part" >> "$out.part" || { status=1; break; }
+    done
+    if [ "$status" -eq 0 ]; then
+      mv "$out.part" "$out" || status=1
+    else
+      rm -f "$out.part"
+    fi
+  fi
+  rm -rf "$dir"
+  return "$status"
+}
+
+# Cargo settings for cloud containers only, matching `tools/cloud/setup.sh` so the build pack's
+# fingerprints match the worker's builds.
+CARGO_SETTINGS='# Written by tools/cloud/setup_codex.sh for cloud containers only.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.test]
+debug = "line-tables-only"
+
+[profile.test.build-override]
+debug = "line-tables-only"'
+
+configure_cargo() {
+  local config=$CARGO_HOME/config.toml
+  if [ -f "$config" ] && grep -qxF '# Written by tools/cloud/setup_codex.sh for cloud containers only.' "$config"; then
+    return 0
+  fi
+  mkdir -p "$(dirname "$config")" && printf '\n%s\n' "$CARGO_SETTINGS" >> "$config"
+}
+
+setup_cargo_alias() {
+  local real_cargo_home
+  real_cargo_home=$(cd "$CARGO_HOME" && pwd -P) || return 0
+  if [ "$real_cargo_home" != "$CARGO_ALIAS" ]; then
+    if [ ! -e "$CARGO_ALIAS" ] || [ -L "$CARGO_ALIAS" ]; then
+      if [ "$(readlink "$CARGO_ALIAS" 2> /dev/null)" != "$real_cargo_home" ]; then
+        ln -sfn "$real_cargo_home" "$CARGO_ALIAS" 2> /dev/null || true
+      fi
+    fi
+  fi
+  if [ "$(cd "$CARGO_ALIAS" 2> /dev/null && pwd -P)" != "$real_cargo_home" ] || [ ! -w "$CARGO_ALIAS" ]; then
+    log "warning: $CARGO_ALIAS cannot be linked to $real_cargo_home; using $CARGO_HOME"
+  fi
+}
+
+fetch_cargo() {
+  [ -f "$REPO/engine/Cargo.toml" ] || return 0
+  local lock_hash stamp
+  if [ -f "$REPO/engine/Cargo.lock" ]; then
+    lock_hash=$(sha256sum "$REPO/engine/Cargo.lock" | awk '{ print $1 }')
+  else
+    lock_hash=$(sha256sum "$REPO/engine/Cargo.toml" | awk '{ print $1 }')
+  fi
+  stamp="$STATE/.cargo-fetch-$lock_hash"
+  [ -f "$stamp" ] && return 0
+  log "cargo fetch"
+  PATH="$CARGO_HOME/bin:$PATH" cargo fetch --quiet --locked --manifest-path "$REPO/engine/Cargo.toml" \
+    || die "cargo fetch failed"
+  touch "$stamp"
+}
+
+# The release `ignite` is downloaded from the R2 mirror (`ignite-linux-<commit>.tar.zst`) when
+# available and compatible with the image's dynamic libraries (`ignite --version`), otherwise built
+# from `[repository] release` in `ignite.toml` (falling back to `origin/master`).
+fetch_ignite() {
+  local commit=$1 store=$2 archive=$WORK/ignite-$1.tar.zst unpack=$WORK/ignite-unpack
+  command -v zstd > /dev/null 2>&1 || return 1
+  fetch_mirrored "ignite-linux-$commit.tar.zst" "$archive" || return 1
+  rm -rf "$unpack" && mkdir -p "$unpack"
+  if tar --use-compress-program zstd -xf "$archive" -C "$unpack" ignite 2> /dev/null \
+    && "$unpack/ignite" --version > /dev/null 2>&1; then
+    mkdir -p "$store" || { rm -rf "$archive" "$unpack"; return 1; }
+    mv "$unpack/ignite" "$store/ignite.new" && mv "$store/ignite.new" "$store/ignite" \
+      || { rm -rf "$archive" "$unpack"; return 1; }
+    rm -rf "$archive" "$unpack"
+    log "ignite $commit downloaded from the mirror"
+    return 0
+  fi
+  rm -rf "$archive" "$unpack"
+  return 1
+}
+
 install_ignite() {
   [ -f "$REPO/ignite/Cargo.toml" ] || die "$REPO has no ignite/Cargo.toml"
   local release base=refs/remotes/origin/master commit store source
@@ -247,7 +411,7 @@ install_ignite() {
   fi
   commit=$(git -C "$REPO" rev-parse "$base") || die "no commit at $base in $REPO"
   store=$IGNITE_HOME/bin/$commit
-  if [ ! -x "$store/ignite" ]; then
+  if [ ! -x "$store/ignite" ] && ! fetch_ignite "$commit" "$store"; then
     log "ignite $commit"
     source=$WORK/ignite-source
     rm -rf "$source" && mkdir -p "$source"
@@ -405,30 +569,39 @@ download_oracle_archive() {
   return "$status"
 }
 
-fetch_oracles() {
-  local url project key cache archive
-  url=$(sed -n '/^\[hub\]/,/^\[/s/^public_url *= *"\(.*\)"/\1/p' "$REPO/ignite.toml")
-  project=$(sed -n '/^\[hub\]/,/^\[/s/^project *= *"\(.*\)"/\1/p' "$REPO/ignite.toml")
-  [ -n "$url" ] && [ -n "$project" ] || die "configure [hub] public_url and project to retrieve the oracle pack"
-  key=$(python3 -I "$REPO/tools/src/beryl_tools/oracle_pack.py" key) || die "cannot compute the oracle pack key"
-  cache=$BERYL_CACHE/oracles
-  mkdir -p "$cache"
-  [ -f "$cache/.oracles-$key" ] && return 0
-  log "oracles $key"
-  if ! command -v zstd > /dev/null 2>&1; then
+ensure_zstd() {
+  command -v zstd > /dev/null 2>&1 && return 0
+  if command -v apt-get > /dev/null 2>&1; then
     need apt-get dpkg-deb
     mkdir -p "$WORK/zstd"
     download_deb "$WORK/zstd" zstd "$WORK/apt-zstd.log" \
       && (cd "$WORK/zstd" && dpkg-deb -x zstd_*.deb .) \
       || die "zstd is missing and could not be extracted from APT"
     cp "$WORK/zstd/usr/bin/zstd" "$BIN/zstd"
+    chmod +x "$BIN/zstd"
     rm -rf "$WORK/zstd"
+    return 0
   fi
+  die "missing required command(s): zstd"
+}
+
+fetch_oracles() {
+  local url key cache archive
+  url=$(artifacts_url)
+  key=$(python3 -I "$REPO/tools/src/beryl_tools/oracle_pack.py" key) || die "cannot compute the oracle pack key"
+  cache=$BERYL_CACHE/oracles
+  mkdir -p "$cache"
+  [ -f "$cache/.oracles-$key" ] && return 0
+  log "oracles $key"
   archive=$WORK/oracles-$key.tar.zst
-  if [ ! -s "$archive" ] || [ ! -f "$archive.downloaded" ]; then
-    download_oracle_archive "${url%/}/$project/api/artifacts/oracles-$key.tar.zst" "$archive" \
-      || die "cannot download oracles-$key from the Ignite hub"
-    touch "$archive.downloaded"
+  if ! fetch_mirrored "oracles-$key.tar.zst" "$archive"; then
+    rm -f "$archive"
+    [ -n "$url" ] || die "configure [hub.mirror] url or [hub] public_url and project to retrieve the oracle pack"
+    if [ ! -s "$archive" ] || [ ! -f "$archive.downloaded" ]; then
+      download_oracle_archive "$url/oracles-$key.tar.zst" "$archive" \
+        || die "cannot download oracles-$key from the Ignite hub"
+      touch "$archive.downloaded"
+    fi
   fi
   if ! tar --use-compress-program zstd -xf "$archive" -C "$cache"; then
     rm -f "$archive" "$archive.downloaded"
@@ -445,7 +618,6 @@ write_env() {
   {
     echo "# Written by tools/cloud/setup_codex.sh."
     echo "export BERYL_CODEX_HOME='$STATE'"
-    echo "export CARGO_HOME='$CARGO_HOME'"
     echo "export RUSTUP_HOME='$RUSTUP_HOME'"
     echo "export IGNITE_HOME='$IGNITE_HOME'"
     echo "export IGNITE_CLOUD_DIR='$IGNITE_CLOUD_DIR'"
@@ -453,6 +625,28 @@ write_env() {
     echo "export UV_CACHE_DIR='$UV_CACHE_DIR'"
     echo "export UV_TOOL_DIR='$UV_TOOL_DIR'"
     echo "export TMPDIR='$TMPDIR'"
+    echo "_beryl_cargo_home='$CARGO_HOME'"
+    echo "_beryl_cargo_alias='${CARGO_ALIAS}'"
+    cat <<'EOF'
+if [ -d "$_beryl_cargo_home" ]; then
+  _beryl_cargo_real=$(cd "$_beryl_cargo_home" && pwd -P)
+  if [ "$_beryl_cargo_real" != "$_beryl_cargo_alias" ]; then
+    if [ ! -e "$_beryl_cargo_alias" ] || [ -L "$_beryl_cargo_alias" ]; then
+      if [ "$(cd "$_beryl_cargo_alias" 2> /dev/null && pwd -P)" != "$_beryl_cargo_real" ]; then
+        ln -sfn "$_beryl_cargo_real" "$_beryl_cargo_alias" 2> /dev/null || true
+      fi
+    fi
+  fi
+  if [ "$(cd "$_beryl_cargo_alias" 2> /dev/null && pwd -P)" = "$_beryl_cargo_real" ] && [ -w "$_beryl_cargo_alias" ]; then
+    export CARGO_HOME="$_beryl_cargo_alias"
+  else
+    export CARGO_HOME="$_beryl_cargo_home"
+  fi
+else
+  export CARGO_HOME="$_beryl_cargo_home"
+fi
+unset _beryl_cargo_home _beryl_cargo_alias _beryl_cargo_real
+EOF
     if [ -n "${JAVA_HOME:-}" ]; then
       echo "export JAVA_HOME='$JAVA_HOME'"
       cat <<'EOF'
@@ -472,12 +666,16 @@ EOF
 }
 
 install_toolchain
+configure_cargo
+setup_cargo_alias
+fetch_cargo
 install_just
 install_uv
 install_nextest
 export PATH="$BIN:$PATH"
 # Only Debian-family images have `apt-get`; the image's other packages are its own concern.
 if command -v apt-get > /dev/null 2>&1; then install_alsa; fi
+ensure_zstd
 if [ -f "$REPO/tools/src/beryl_tools/oracle_pack.py" ]; then
   need python3
   install_oracle_tools

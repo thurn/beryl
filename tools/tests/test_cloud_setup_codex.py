@@ -50,8 +50,9 @@ def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-# The fake `cargo` writes the executable that the script stores as the release `ignite`.
+# The fake `cargo` handles `fetch` and writes the executable that the script stores as the release `ignite`.
 FAKE_CARGO = """#!/bin/sh
+[ "$1" = fetch ] && exit 0
 dir=
 while [ $# -gt 0 ]; do
   [ "$1" = --target-dir ] && dir=$2
@@ -111,10 +112,10 @@ if [ -n "$FAKE_APT_NO_INDEX" ] && [ ! -f "$lists/fixture-packages" ]; then
   exit 100
 fi
 case "$2" in
-  libasound2-dev={ALSA_VERSION}) ;;
+  libasound2-dev={ALSA_VERSION}) cp "$FAKE_DEB_SOURCE" libasound2-dev_{ALSA_VERSION}_amd64.deb ;;
+  zstd) cp "$FAKE_ZSTD_DEB_SOURCE" zstd_1.5.5_amd64.deb ;;
   *) echo "E: no such version $2" >&2; exit 100 ;;
 esac
-cp "$FAKE_DEB_SOURCE" libasound2-dev_{ALSA_VERSION}_amd64.deb
 """
 
 FAKE_DPKG_QUERY = f"""#!/bin/sh
@@ -218,6 +219,14 @@ class Fixture:
             link.linkname = "libasound.so.2.0.0"
             archive.addfile(link)
         self.deb: Path = deb
+        zstd_deb = self.root / "zstd.deb"
+        with tarfile.open(zstd_deb, "w") as archive:
+            data = b'#!/bin/sh\nexec gzip -d "$@"\n'
+            info = tarfile.TarInfo("usr/bin/zstd")
+            info.size = len(data)
+            info.mode = 0o755
+            archive.addfile(info, io.BytesIO(data))
+        self.zstd_deb: Path = zstd_deb
         arch = "aarch64" if self.arm() else "x86_64"
         # Each file has the last part of the URL the script would download it from.
         rustup = executable(self.mirror / "rustup-init", FAKE_RUSTUP_INIT)
@@ -281,7 +290,9 @@ class Fixture:
             "CODEX_MIRROR": self.mirror.as_uri(),
             "CODEX_CHECKSUMS": str(self.checksums),
             "FAKE_DEB_SOURCE": str(self.deb),
+            "FAKE_ZSTD_DEB_SOURCE": str(self.zstd_deb),
             "FAKE_SYSTEM_PKGCONFIG": str(self.system_pc),
+            "BERYL_CLOUD_CARGO_ALIAS": str(self.root / "cargo-alias"),
         }
         env.update(extra)
         return env
@@ -321,6 +332,10 @@ def test_fresh_setup_then_repeat(fixture: Fixture) -> None:
     assert (state / "bin/just").is_file()
     assert (state / "bin/uv").is_file()
     assert (state / "bin/cargo-nextest").is_file()
+    assert (state / "bin/zstd").is_file()
+    assert (state / "cargo/config.toml").is_file()
+    assert 'debug = "line-tables-only"' in (state / "cargo/config.toml").read_text()
+    assert (fixture.root / "cargo-alias").resolve() == (state / "cargo").resolve()
     assert (state / "session").stat().st_mode & 0o777 == 0o700
     stored = state / "ignite/bin" / fixture.commit / "ignite"
     assert stored.is_file() and os.access(stored, os.X_OK)
@@ -547,3 +562,139 @@ def test_unwritable_directory_is_named(fixture: Fixture) -> None:
     assert result.returncode != 0
     assert f"{locked}/ignite/bin is not writable" in result.stderr
     assert "IGNITE_HOME" in result.stderr
+
+
+@pytest.mark.skipif(RUNS_AS_ROOT, reason="root can write any folder")
+def test_unavailable_alias_falls_back_to_writable_cargo_home(fixture: Fixture) -> None:
+    locked = fixture.root / "locked-alias"
+    locked.mkdir()
+    locked.chmod(0o500)
+    alias = locked / "cargo-alias"
+    try:
+        result = fixture.run(BERYL_CLOUD_CARGO_ALIAS=str(alias))
+        assert result.returncode == 0, result.stderr + result.stdout
+        assert "cannot be linked" in result.stdout
+        probe = subprocess.run(
+            ["bash", "-c", f'. "{fixture.state}/env.sh"; printf "%s\\n" "$CARGO_HOME"'],
+            env=fixture.env(BERYL_CLOUD_CARGO_ALIAS=str(alias)),
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        assert probe == str(fixture.state / "cargo")
+    finally:
+        locked.chmod(0o700)
+
+
+def test_mirror_serves_oracles_and_ignite_and_skips_incompatible_binary(
+    fixture: Fixture,
+) -> None:
+    executable(fixture.shims / "python3", "#!/bin/sh\necho fixture-key\n")
+    jdk = fixture.mirror / (
+        f"OpenJDK21U-jdk_{'aarch64' if fixture.arm() else 'x64'}_linux_hotspot_21.0.13.1_2.tar.gz"
+    )
+    maven = fixture.mirror / "apache-maven-3.9.12-bin.tar.gz"
+    tarball(jdk, {"jdk/bin/javac": b"#!/bin/sh\necho javac 21.0.13.1\n"})
+    tarball(maven, {"maven/bin/mvn": b"#!/bin/sh\necho Maven\n"})
+    arch = "aarch64" if fixture.arm() else "x86_64"
+    with fixture.checksums.open("a") as checksums:
+        checksums.write(f"temurin-{arch} {sha(jdk)}\nmaven {sha(maven)}\n")
+
+    oracle_archive = fixture.root / "oracles.tar.zst"
+    tarball(oracle_archive, {"forge/oracles.stamp": b"mirrored"})
+    oracle_bytes = oracle_archive.read_bytes()
+    split = len(oracle_bytes) // 2
+
+    ignite_ok = fixture.root / "ignite-ok.tar.zst"
+    tarball(ignite_ok, {"ignite": b"#!/bin/sh\necho ignite 1.0.0\n"})
+    ignite_ok_bytes = ignite_ok.read_bytes()
+
+    ignite_bad = fixture.root / "ignite-bad.tar.zst"
+    tarball(ignite_bad, {"ignite": b"#!/bin/sh\nexit 1\n"})
+    ignite_bad_bytes = ignite_bad.read_bytes()
+
+    files: dict[str, bytes] = {
+        "/oracles-fixture-key.tar.zst.part-00": oracle_bytes[:split],
+        "/oracles-fixture-key.tar.zst.part-01": oracle_bytes[split:],
+        "/oracles-fixture-key.tar.zst.parts": (
+            f"oracles-fixture-key.tar.zst.part-00 {split}\n"
+            f"oracles-fixture-key.tar.zst.part-01 {len(oracle_bytes) - split}\n"
+        ).encode(),
+        f"/ignite-linux-{fixture.commit}.tar.zst.part-00": ignite_ok_bytes,
+        f"/ignite-linux-{fixture.commit}.tar.zst.parts": (
+            f"ignite-linux-{fixture.commit}.tar.zst.part-00 {len(ignite_ok_bytes)}\n"
+        ).encode(),
+    }
+
+    class MirrorHandler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            data = files.get(self.path)
+            if data is None:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    executable(fixture.repo / "tools/src/beryl_tools/oracle_pack.py", "")
+    with HTTPServer(("127.0.0.1", 0), MirrorHandler) as server:
+        base = f"http://127.0.0.1:{server.server_port}"
+        with (fixture.repo / "ignite.toml").open("a") as config:
+            config.write(
+                f'\n[hub]\nproject = "sample"\npublic_url = "{base}/missing"\n'
+                f'\n[hub.mirror]\nurl = "{base}"\n'
+            )
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            first = fixture.run(NO_PROXY="127.0.0.1")
+            assert first.returncode == 0, first.stderr + first.stdout
+            assert (
+                fixture.state / "cache/oracles/forge/oracles.stamp"
+            ).read_text() == "mirrored"
+            assert f"ignite {fixture.commit} downloaded from the mirror" in first.stdout
+
+            # An incompatible mirrored binary (--version fails) is discarded and built from source.
+            (fixture.state / "ignite/bin" / fixture.commit / "ignite").unlink()
+            files[f"/ignite-linux-{fixture.commit}.tar.zst.part-00"] = ignite_bad_bytes
+            files[f"/ignite-linux-{fixture.commit}.tar.zst.parts"] = (
+                f"ignite-linux-{fixture.commit}.tar.zst.part-00 {len(ignite_bad_bytes)}\n"
+            ).encode()
+            second = fixture.run(NO_PROXY="127.0.0.1")
+            assert second.returncode == 0, second.stderr + second.stdout
+            assert "downloaded from the mirror" not in second.stdout
+            assert (fixture.state / "ignite/bin" / fixture.commit / "ignite").is_file()
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+def test_zstd_and_cargo_fetch_when_oracles_already_unpacked(fixture: Fixture) -> None:
+    executable(fixture.shims / "python3", "#!/bin/sh\necho fixture-key\n")
+    jdk = fixture.mirror / (
+        f"OpenJDK21U-jdk_{'aarch64' if fixture.arm() else 'x64'}_linux_hotspot_21.0.13.1_2.tar.gz"
+    )
+    maven = fixture.mirror / "apache-maven-3.9.12-bin.tar.gz"
+    tarball(jdk, {"jdk/bin/javac": b"#!/bin/sh\necho javac 21.0.13.1\n"})
+    tarball(maven, {"maven/bin/mvn": b"#!/bin/sh\necho Maven\n"})
+    arch = "aarch64" if fixture.arm() else "x86_64"
+    with fixture.checksums.open("a") as checksums:
+        checksums.write(f"temurin-{arch} {sha(jdk)}\nmaven {sha(maven)}\n")
+
+    executable(fixture.repo / "tools/src/beryl_tools/oracle_pack.py", "")
+    (fixture.repo / "engine").mkdir(parents=True)
+    (fixture.repo / "engine/Cargo.toml").write_text("[workspace]\n")
+    (fixture.repo / "engine/Cargo.lock").write_text("# lock\n")
+    (fixture.state / "cache/oracles").mkdir(parents=True)
+    (fixture.state / "cache/oracles/.oracles-fixture-key").write_text("")
+
+    first = fixture.run()
+    assert first.returncode == 0, first.stderr + first.stdout
+    assert (fixture.state / "bin/zstd").is_file()
+    assert "cargo fetch" in first.stdout
+
+    before = snapshot(fixture.state)
+    second = fixture.run()
+    assert second.returncode == 0, second.stderr + second.stdout
+    assert snapshot(fixture.state) == before

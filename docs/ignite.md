@@ -5146,35 +5146,51 @@ stay there so setup and the JVM can work when `/tmp` is read-only.
 `PKG_CONFIG_PATH` gets that folder in front of whatever it held, so lookups of
 other libraries are unchanged. Setup uses JDK 21 and Maven from the image when
 available and installs pinned user-local copies otherwise. It downloads the same
-pinned XMage and Forge archive as the Claude environment and resumes interrupted
-transfers from the partial file. The script is idempotent and reports failed
-steps by name.
+pinned XMage and Forge archive as the Claude environment—trying the R2 mirror
+(`fetch_mirrored`) first and resuming interrupted hub transfers from the partial
+file—as well as `ignite-linux-<commit>.tar.zst` from the R2 mirror when
+available and compatible with the image's dynamic libraries
+(`ignite --version`). It ensures `zstd` is installed in `bin/` even when the
+oracle archive was already unpacked so that build-pack extraction always has
+`zstd` available, writes the container Cargo profile settings
+(`debug = "line-tables-only"`) into `$CARGO_HOME/config.toml`, prefetches locked
+`engine/Cargo.toml` dependencies, and links `/tmp/ignite-cloud-cargo-home` to
+`$CARGO_HOME` when writable so Cargo reuses the pack's registry fingerprints.
+The script is idempotent and reports failed steps by name.
 
 The launcher can set `BERYL_CODEX_TOOLCHAIN_CACHE` to a saved image's Rust
 store. Setup reuses it when it has the pinned compiler, Rustfmt and Clippy.
 Rustup settings, Cargo downloads and build output stay in the writable worker
 state.
 
-It writes `$BERYL_CODEX_HOME/env.sh`. The saved `beryl` environment sets
-`BERYL_CODEX_HOME=/workspace/.beryl-codex` during setup. The launcher names that
-script in `[pool.cloud.codex] worker_env` and tells the worker to source it
-before using its code or running any Ignite command. The script gives the worker
-the same `PATH`, `CARGO_HOME`, `RUSTUP_HOME`, `IGNITE_HOME`, `IGNITE_CLOUD_DIR`,
-`BERYL_CACHE`, `UV_CACHE_DIR`, `UV_TOOL_DIR`, `JAVA_HOME` and `PKG_CONFIG_PATH`.
-It gives Ignite a private writable session directory and makes dev and test
-profiles keep line tables. At run time the session needs write access to all of
-those folders, to the leased checkout and its `.git` directory, and to the
-folder holding the checkout, because Ignite's command lock is a sibling file
-`.<checkout name>.commands.lock` (`command_lock` in
-`ignite/crates/ignite_daemon/src/trees/slots.rs`). A read-only file system at
-any of these makes `ignite check` exit before running a check. The owner of the
-managed environment saves and publishes its setup command. When a Codex turn
-ends before claiming, Ignite frees that launch reservation and revokes its
-credentials on the next launcher round. The Codex launcher's `worker_setup`
-fallback can prepare a separate checkout and activate the same setup inside its
-writable scratch directory. This allows a new worker to start while a published
-snapshot is stale. Each command uses the scratch write scope. The tests are
-`tools/tests/test_cloud_setup_codex.py`.
+It writes `$BERYL_CODEX_HOME/env.sh`. The saved `beryl` environment runs the
+publishable setup command
+`BERYL_CODEX_HOME=/workspace/.beryl-codex bash tools/cloud/setup_codex.sh`
+during its setup phase. The launcher names that script in
+`[pool.cloud.codex] worker_env` and tells the worker to source it before using
+its code or running any Ignite command. The script gives the worker the same
+`PATH`, `CARGO_HOME` (using `/tmp/ignite-cloud-cargo-home` when it resolves to
+the writable `$CARGO_HOME`, or falling back to `$BERYL_CODEX_HOME/cargo`),
+`RUSTUP_HOME`, `IGNITE_HOME`, `IGNITE_CLOUD_DIR`, `BERYL_CACHE`, `UV_CACHE_DIR`,
+`UV_TOOL_DIR`, `JAVA_HOME` and `PKG_CONFIG_PATH`. It gives Ignite a private
+writable session directory and makes dev and test profiles keep line tables. At
+run time the session needs write access to all of those folders, to the leased
+checkout and its `.git` directory, and to the folder holding the checkout,
+because Ignite's command lock is a sibling file `.<checkout name>.commands.lock`
+(`command_lock` in `ignite/crates/ignite_daemon/src/trees/slots.rs`). A
+read-only file system at any of these makes `ignite check` exit before running a
+check. At run time, the environment also needs outbound HTTPS egress to GitHub
+(`github.com`, for fetching `staging` and `release` refs), the Ignite hub
+(`jarvis.tail4b0774.ts.net`, for `/cloud/v1` and fallback artifacts), the R2
+mirror (`pub-a45aa68addc943848715f4b056649564.r2.dev`, for build packs, oracles,
+and release `ignite` parts), and `media.wizards.com` (for Comprehensive Rules
+checks). The owner of the managed environment saves and publishes its setup
+command. When a Codex turn ends before claiming, Ignite frees that launch
+reservation and revokes its credentials on the next launcher round. The Codex
+launcher's `worker_setup` fallback can prepare a separate checkout and activate
+the same setup inside its writable scratch directory. This allows a new worker
+to start while a published snapshot is stale. Each command uses the scratch
+write scope. The tests are `tools/tests/test_cloud_setup_codex.py`.
 
 ### Allocating workers
 
