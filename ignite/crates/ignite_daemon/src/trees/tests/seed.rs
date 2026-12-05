@@ -603,10 +603,7 @@ fn a_gate_in_a_tree_as_warm_as_every_donor_keeps_its_own_build() {
     write(&lease.path, "out/debug/deps/marker", "own");
     f.builds.hold(&lease.tree, "bin");
 
-    assert_eq!(
-        f.trees.seed_for_gate(&lease.tree, &f.tip(), &f.tip()),
-        None
-    );
+    assert_eq!(f.trees.seed_for_gate(&lease.tree, &f.tip(), &f.tip()), None);
 
     assert_eq!(
         fs::read_to_string(lease.path.join("out/debug/deps/marker")).unwrap(),
