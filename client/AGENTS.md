@@ -49,6 +49,15 @@ fixtures in `data/client/fixtures.json` and card spec moments.
 `just client corpus --sweep` checks card spec moments for signatures the corpus
 lacks.
 
+## Language and test locales
+
+The Gameplay settings' Language row selects a `Locale`; without a saved choice,
+the host's supported system language supplies the default. The inspector's
+`--locale en-US|doubled|japanese` selects English or a pseudo-locale for a
+scene. Interface tests also accept the `/doubled` and `/japanese` suffixes.
+These test locales exercise longer text and Japanese-shaped text, respectively;
+they are not translations. See [localization](../docs/beryl-3d-architecture.md#localization).
+
 ## Seeing the result
 
 `just client` lists the commands. `just client <command> --help` gives their

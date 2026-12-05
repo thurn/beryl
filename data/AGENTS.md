@@ -159,6 +159,12 @@ This adds to the root `AGENTS.md`, whose rules all apply here.
   variable, and a typed constructor on `Msg` for each id, so a new file needs no
   edit to code. A message whose variable nobody can supply, or which refers to a
   message no file defines, fails that build.
+- `words/<locale>/*.ftl`: translated messages loaded by the formatter from a
+  folder at run time, with English fallback per missing message. See the
+  [language file guide](../docs/beryl-3d-architecture.md#adding-a-language-file).
+- `fonts.json` lists optional script-font downloads, their update groups,
+  licences and hashes. `just fonts ja` downloads the Japanese font to
+  `data/fonts/ja/`; the static developer host registers fonts from that folder.
 
 ## The efficiency dashboard's files
 

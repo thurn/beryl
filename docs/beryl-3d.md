@@ -396,15 +396,16 @@ controls need more height than the safe area provides.
 
 ### Text
 
-`kit_text` shapes and breaks text with `parley` and the bundled fonts. Rules
-text uses styled runs and inline boxes for mana symbols, which wrap with
-surrounding words. Shaped results can be reused across frames. Text that is part
+`kit_text` shapes and breaks text with `parley`, the bundled fonts and
+registered script fonts. Rules text uses styled runs and inline boxes for mana
+symbols, which wrap with surrounding words. Shaped results can be reused across frames. Text that is part
 of a card face is composed into that face's texture.
 
 `beryl_assets` rasterizes glyphs for an atlas at the requested pixel scale.
 While a worker prepares another scale, an available glyph can be sampled at the
-new size. Its rasterization does not change the layout. A character missing from
-the bundled fonts uses the missing-character glyph.
+new size. Its rasterization does not change the layout. The fallback chain tries
+the chosen family, the symbols font and registered script fonts in order. A
+character missing from the chain uses the missing-character glyph.
 
 ## Rendering
 
@@ -998,7 +999,7 @@ boundary so upgrades stay local.
 
 - Screen-reader support and complete keyboard-only play. Named elements still
   carry roles for inspection and input.
-- Writing systems outside the bundled fonts.
+- Writing systems outside the bundled and registered script fonts.
 - Maintaining a second renderer or checking exact images for every board.
 - A physical floor-device test in the landing gate.
 

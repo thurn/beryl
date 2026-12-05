@@ -2,10 +2,9 @@
 //! shapes each text once, breaks it into lines at the width the layout gives it, and keeps the
 //! result as plain numbers, so `Client::frame` reads glyph positions and never calls parley.
 //!
-//! Only the bundled fonts are registered (`fonts`, `faces`), and parley is built without its
-//! `system` feature, so no system font is ever found or used. Each run is shaped with its
-//! font's fallback chain (`Font::chain`), and a character no font of the chain has is drawn as
-//! the font's missing-character glyph.
+//! Bundled fonts and registered script fonts are used (`fonts`, `faces`); parley is built
+//! without its `system` feature. Each run uses its family, then the symbols font, then
+//! registered script fonts. A character absent from the chain uses the missing-character glyph.
 
 pub use kit_base::typography::{TypeStyle, fonts};
 mod faces;

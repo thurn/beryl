@@ -133,6 +133,34 @@ Rules, each held by the `levels` check from `data/client/levels.json`:
   rows of plain rectangles and trees of plain elements, so a change to the
   protocol cannot break them.
 
+## Localization
+
+`beryl_messages` generates message IDs, argument names and typed `Msg`
+constructors from `data/words/en-US/*.ftl`. The engine and manual table send
+message values and arguments in the protocol; card names and other data remain
+text. `beryl_words` formats messages with Fluent and supplies locale-aware
+sorting, case, numbers and lists through ICU4X. English is compiled in; a
+folder loaded at run time falls back to English for each missing message.
+
+The inspector and interface tests have two pseudo-locales: `doubled` expands
+text to expose layout constraints, and `japanese` substitutes Japanese
+characters to exercise wrapping and script fonts. Neither is a translation.
+
+### Adding a language file
+
+1. Create `data/words/<locale>/` and add Fluent `.ftl` files with the IDs and
+   variables from `data/words/en-US/`. Translate values and plural forms while
+   preserving the arguments, nested messages and symbols. Missing messages fall
+   back to English. The English files' headers describe message conventions.
+2. Load the folder with `Words::load_folder(locale, path)` to exercise the
+   translation. Locale operations need the corresponding ICU data; adding a
+   locale outside the formatter's compiled data also requires generating that
+   data as described in `engine/crates/beryl_words/src/locale.rs`.
+3. Supply any needed script font and localized card-image table separately;
+   `data/AGENTS.md` describes the font manifest and printing tables. Integrating
+   a language into the app's settings and asset delivery is separate from
+   loading a Fluent folder.
+
 ## The scene: one tree
 
 Everything on screen is a **node**: a card, a pile, a row, a prompt bar, a

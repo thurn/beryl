@@ -26,6 +26,9 @@ heavy command.
   saves. `crates/beryl_table_session` projects each seat's view and script and
   runs solo, hosted and joined tables. Run their tests with
   `just test-rust -p beryl_table -p beryl_table_session`.
+- `crates/beryl_messages` generates message IDs and typed `Msg` constructors
+  from `data/words/en-US/`. The engine session, manual table and protocol send
+  `Msg` values and arguments; they do not format player-facing text.
 - `crates/beryl_words` is the formatter: it turns a `beryl_messages::Msg` into
   text from the Fluent files in `data/words/`, and does each locale's sorting,
   case, numbers, lists and possessives with ICU4X data for the six shipped
