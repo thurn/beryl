@@ -534,9 +534,9 @@ def test_cards_languages_rebuilds_only_language_tables(tmp_path: Path) -> None:
 def test_language_table_keeps_previous_file_if_replace_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    path = tmp_path / "cards-ja.bin"
-    previous = b"e" * 16 + b"a" * 16
-    replacement = b"e" * 16 + b"b" * 16
+    path: Path = tmp_path / "cards-ja.bin"
+    previous: bytes = b"e" * 16 + b"a" * 16
+    replacement: bytes = b"e" * 16 + b"b" * 16
     path.write_bytes(previous)
     pairs = {lang: {} for lang in card_images.LANGUAGES}
     pairs["ja"] = {replacement[:16]: replacement[16:]}
