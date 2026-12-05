@@ -31,6 +31,7 @@ mod settings;
 #[cfg(any(all(target_os = "macos", target_arch = "aarch64"), windows))]
 mod surface_window;
 mod swap;
+mod swap_mismatch;
 mod sweep;
 mod sync;
 mod telemetry;
