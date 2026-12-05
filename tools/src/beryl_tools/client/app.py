@@ -38,6 +38,12 @@ TARGET: Path = paths.WORKSPACE / "target"
 BINARY: Path = system.exe(TARGET / "debug" / "beryl")
 # What the app prints when its first frame is shown (`FIRST_SHOWN` in beryl_client's app.rs).
 FIRST_SHOWN = "beryl: first frame shown"
+# What the app prints at start, followed by where its card images download from (`IMAGES_STARTED`
+# in beryl_client's app.rs).
+IMAGES_STARTED = "images: "
+# The image origin of every windowless run: no request leaves the machine, and a card is drawn
+# without its scan.
+NO_IMAGES: tuple[str, str] = ("--images", "nowhere")
 # What it prints, followed by the path, when its live socket listens (`LIVE_SOCKET`).
 LIVE_SOCKET = "beryl: live socket"
 # What it prints, followed by the folder, about where a live game is saved (`data_dirs`).
@@ -226,7 +232,7 @@ def app_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--images",
-        help="where card images download from: live, nowhere or a stub server's URL (live)",
+        help="where card images download from: live, nowhere or a stub server's URL (nowhere with --window none, else live)",
     )
     parser.add_argument(
         "--window",
@@ -248,6 +254,9 @@ def run_app(args: argparse.Namespace) -> int:
     if not args.no_build and build() != 0:
         return deps.CANNOT_RUN
     command = [str(BINARY), "--window", window]
+    images = args.images
+    if images is None and window == "none":
+        images = NO_IMAGES[1]
     for option, value in (
         ("--fixture", args.fixture),
         ("--replay", args.replay),
@@ -266,7 +275,7 @@ def run_app(args: argparse.Namespace) -> int:
         ("--search-class", args.search_class),
         ("--tier", args.tier),
         ("--probe", args.probe),
-        ("--images", args.images),
+        ("--images", images),
     ):
         if value is not None:
             command += [option, value]
@@ -351,7 +360,12 @@ def start_screen() -> str:
     """Runs the app until its tree shows the start screen, then quits it and deletes its
     profile's folder. Gives the line saying the first frame was shown."""
     profile = f"client-smoke-{os.getpid()}"
-    command = [str(BINARY), "--window", "none", "--for", f"{SMOKE_LIMIT_S}s"]
+    command = [
+        str(BINARY),
+        *("--window", "none"),
+        *NO_IMAGES,
+        *("--for", f"{SMOKE_LIMIT_S}s"),
+    ]
     process = subprocess.Popen(
         command,
         stdin=subprocess.DEVNULL,
@@ -369,12 +383,14 @@ def start_screen() -> str:
     watchdog.start()
     drainer: threading.Thread | None = None
     seen: list[str] = []
-    socket_path, shown, data = None, None, None
+    socket_path, shown, data, images = None, None, None, None
     try:
         for line in output:
             seen.append(line.rstrip("\n"))
             if line.startswith(f"{LIVE_SOCKET} "):
                 socket_path = Path(line.strip().removeprefix(f"{LIVE_SOCKET} "))
+            elif line.startswith(IMAGES_STARTED):
+                images = line.strip().removeprefix(IMAGES_STARTED)
             elif line.startswith(DATA_IN):
                 data = Path(line.strip().removeprefix(DATA_IN))
             elif line.startswith(FIRST_SHOWN):
@@ -383,6 +399,11 @@ def start_screen() -> str:
         if shown is None or socket_path is None:
             raise SmokeError(
                 f"the app showed no frame (exit {process.poll()}):\n" + "\n".join(seen)
+            )
+        if images != NO_IMAGES[1]:
+            raise SmokeError(
+                f"the app started with images {images!r}, not {NO_IMAGES[1]!r}, so it may reach"
+                " a real image host:\n" + "\n".join(seen)
             )
         # Read on, so that the app never blocks on a full pipe.
         drainer = threading.Thread(target=output.read, daemon=True)

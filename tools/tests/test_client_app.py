@@ -1,7 +1,10 @@
 """`just client app` and `just client frames`: which window a run opens, and which frame log
 `frames` reads and how it prints one."""
 
+import argparse
 import json
+import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -287,3 +290,62 @@ def test_a_report_uses_the_last_summary_and_counts_causes_by_rate(
         "6",
         "12",
     ]
+
+
+class Captured(Exception):
+    """Stops a command builder once it has handed its argument list to `subprocess`."""
+
+    def __init__(self, command: list[str]) -> None:
+        super().__init__(command)
+        self.command = command
+
+
+def captured_command(
+    monkeypatch: pytest.MonkeyPatch, call: Callable[[], object]
+) -> list[str]:
+    def stop(command: list[str], *_args: object, **_kwargs: object) -> None:
+        raise Captured([str(part) for part in command])
+
+    monkeypatch.setattr(subprocess, "Popen", stop)
+    monkeypatch.setattr(subprocess, "run", stop)
+    with pytest.raises(Captured) as caught:
+        call()
+    return caught.value.command
+
+
+def test_every_command_that_starts_the_windowless_app_asks_for_no_images(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from beryl_tools.client import play, stand_in, table_pair, tiers
+
+    parser = argparse.ArgumentParser()
+    app.app_arguments(parser)
+    monkeypatch.setattr(app, "build", lambda: 0)
+    commands = {
+        "smoke": captured_command(monkeypatch, lambda: app.start_screen()),
+        "app": captured_command(
+            monkeypatch,
+            lambda: app.run_app(
+                parser.parse_args(["--window", "none", "--for", "1s", "--no-build"])
+            ),
+        ),
+        "play": captured_command(
+            monkeypatch, lambda: play.launch("greedy", 5, tmp_path / "log")
+        ),
+        "stand-in": captured_command(monkeypatch, lambda: stand_in.start("p")),
+        "table-pair": captured_command(
+            monkeypatch,
+            lambda: table_pair.client("p", True).__enter__(),
+        ),
+        "tiers": [str(app.BINARY), *tiers.COMMON],
+    }
+    for name, command in commands.items():
+        at = command.index("--images")
+        assert command[at + 1] == "nowhere", name
+
+
+def test_a_person_can_still_ask_for_live_images_or_a_window_gets_the_default() -> None:
+    parser = argparse.ArgumentParser()
+    app.app_arguments(parser)
+    assert parser.parse_args(["--images", "live"]).images == "live"
+    assert parser.parse_args([]).images is None

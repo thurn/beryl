@@ -271,7 +271,12 @@ class Running:
 
 
 def start(profile: str) -> Running:
-    command = [str(app.BINARY), "--window", "none", "--for", f"{RUN_LIMIT_S}s"]
+    command = [
+        str(app.BINARY),
+        *("--window", "none"),
+        *app.NO_IMAGES,
+        *("--for", f"{RUN_LIMIT_S}s"),
+    ]
     command += ["--offer", OPPONENT]
     process = subprocess.Popen(
         command,

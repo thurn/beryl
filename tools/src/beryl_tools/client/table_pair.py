@@ -23,7 +23,7 @@ def client(profile: str, headless: bool) -> Iterator[stand_in.Running]:
     window = "none" if headless else "foreground"
     command = [str(app.BINARY), "--window", window]
     if headless:
-        command += ["--for", "120s"]
+        command += [*app.NO_IMAGES, "--for", "120s"]
     process = subprocess.Popen(
         command,
         stdin=subprocess.DEVNULL,

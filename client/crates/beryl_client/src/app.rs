@@ -54,6 +54,9 @@ const SIZE: Size = Size {
 const WINDOWLESS_HZ: f32 = 60.0;
 /// The line the app prints when its first frame is shown, which `just client smoke` waits for.
 pub const FIRST_SHOWN: &str = "beryl: first frame shown";
+/// What the app prints at start, followed by the image origin it will download from: `live`,
+/// `nowhere` or a stub server's address.
+pub const IMAGES_STARTED: &str = "images: ";
 /// The line the app prints when it receives new tuning from `--watch`.
 pub const DATA_RELOADED: &str = "beryl: data reloaded";
 /// The line the app prints when a replayed recording's last script has ended.

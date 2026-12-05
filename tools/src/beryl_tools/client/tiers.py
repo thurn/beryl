@@ -36,7 +36,7 @@ DROP_WITHIN = 120
 # What the app prints, followed by the path, when it has written its frame log.
 FRAME_LOG = "frame log: "
 COMMON: tuple[str, ...] = (
-    *("--window", "none", "--fixture", "verbs-zones"),
+    *("--window", "none", "--fixture", "verbs-zones", *app.NO_IMAGES),
     *("--slow-gpu", "25ms", "--for", "8s"),
 )
 

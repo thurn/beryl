@@ -20,7 +20,8 @@ use beryl_session::protocol::Side;
 use super::LIVE_SOCKET;
 use super::installed::Installed;
 use super::{
-    AppFeed, Finish, Finished, Logged, SIZE, Source, WINDOWLESS_HZ, game, journal, saved, telemetry,
+    AppFeed, Finish, Finished, IMAGES_STARTED, Logged, SIZE, Source, WINDOWLESS_HZ, game, journal,
+    saved, telemetry,
 };
 #[cfg(feature = "tools")]
 use crate::fixture::Fixture;
@@ -94,9 +95,8 @@ pub fn run(options: &Options) -> Result<Finished, String> {
         #[cfg(all(feature = "tools", any(unix, windows)))]
         live: None,
     };
-    // Only a tools build lists the recordings, so only it needs `client` mutable.
-    #[cfg(feature = "tools")]
-    let client = list_recordings(client);
+    // Tools that start the app read this line to check that a smoke asked for no image host.
+    println!("{IMAGES_STARTED}{}", options.images.name());
     let hosted = match window {
         Window::None => {
             let host = Windowless::new(WindowlessOptions {
@@ -153,6 +153,8 @@ fn build_client(
     client.set_build_commit(env!("BERYL_COMMIT"));
     client.handle(Input::Stories(story_sources()));
     installed.hand_over(&mut client);
+    #[cfg(feature = "tools")]
+    let client = list_recordings(client);
     Ok(client)
 }
 

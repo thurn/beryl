@@ -42,6 +42,16 @@ impl ImageOrigin {
         }
     }
 
+    /// The word or base address that `parse` reads back as this origin.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Live => "live",
+            Self::At(base) => base,
+            Self::Nowhere => "nowhere",
+        }
+    }
+
     /// The hosts the art cache downloads from.
     #[must_use]
     pub fn origins(self) -> Origins<'static> {

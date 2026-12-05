@@ -56,7 +56,12 @@ def follow_up(pid: int, socket: Path) -> str:
 def launch(opponent: str, run_for: int, log: Path) -> subprocess.Popen[bytes]:
     """Starts the app apart from this command: its output goes to `log`, and it is in a
     session of its own, so it keeps running when this command returns."""
-    command = [str(app.BINARY), "--window", "none", "--for", f"{run_for}s"]
+    command = [
+        str(app.BINARY),
+        *("--window", "none"),
+        *app.NO_IMAGES,
+        *("--for", f"{run_for}s"),
+    ]
     if opponent != DEFAULT_OPPONENT:
         command += ["--offer", opponent]
     with log.open("wb") as output:
