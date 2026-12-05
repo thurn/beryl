@@ -9,7 +9,7 @@ use app_client::command::SessionCommand;
 use app_client::driver::Recording;
 use beryl_client::autoplay::{
     Autoplay, COMPACT_WINDOW, Driven, Failure, OPPONENT, RECORDING_NAME, REGULAR_WINDOW, Run,
-    SOFT_LOCK, SOFT_LOCK_TICKS, Why,
+    SOFT_LOCK, SOFT_LOCK_TICKS, Tick, Verdict, Why,
 };
 use beryl_client::sync::SyncSession;
 use beryl_protocol::protocol::Status;
@@ -100,6 +100,44 @@ fn a_fault_on_the_fifth_tick_fails_the_run_with_its_seed_and_tick() {
     assert!(printed.contains("seed 4"), "{printed}");
     assert!(printed.contains("tick 5"), "{printed}");
     assert!(printed.contains(&run.command()), "{printed}");
+}
+
+/// Ends a run at tick `.0`, so that a test checks only its first ticks.
+struct StopAt(u32);
+
+/// Why `StopAt` ends a run.
+const STOPPED: &str = "stopped by the test";
+
+impl Verdict for StopAt {
+    fn judge(&mut self, tick: &Tick<'_>) -> Option<String> {
+        (tick.number >= self.0).then(|| STOPPED.to_owned())
+    }
+}
+
+/// After the opening hand is kept, the table still shows the last opening view while the
+/// scripts after it wait to play. Seed 26 presses a hand card in that window, and while the
+/// click awaited the session's reply, the opening and the desktop hand held below the window
+/// under it came back for a frame, so the hand was drawn below the window and slid back up
+/// (`game_hud::screens::opening::shown`). A fixture can't hold this state, because it needs a
+/// click to await its reply while scripts still wait, so the run is played here. It keeps only
+/// the on-screen rule, which caught the fault at tick 118, so that a fault of another rule
+/// later in the run does not end it first.
+#[test]
+fn the_kept_hand_stays_in_the_window_while_a_click_awaits_its_reply() {
+    let run = run(26, Seat::P0, REGULAR_WINDOW);
+    let failure = Autoplay::new(run.clone())
+        .checking(Box::new(|frame, context| {
+            let mut faults = game_probe::agent::check(frame, context);
+            faults.retain(|fault| fault.rule == Rule::OnScreen);
+            faults
+        }))
+        .judged_by(Box::new(StopAt(130)))
+        .play()
+        .expect_err("the test stops the run");
+    assert!(
+        matches!(&failure.why, Why::Verdict(why) if why == STOPPED),
+        "{failure}"
+    );
 }
 
 /// A session that plays the real game but never offers the viewer a decision: each view in

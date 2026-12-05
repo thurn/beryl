@@ -381,8 +381,16 @@ fn the_opening_header_stays_clear_in_the_bug_report_picture() {
     check_header(client.frame(now + 48_000_000));
 
     client.handle(Input::Update(Box::new(view.update())));
-    client.frame(now + 64_000_000);
-    let frame = client.frame(now + 80_000_000);
+    // The opening is over as soon as the newest view leaves it, and the orbs fade back in with
+    // the screen's transition, so the frames run until the client asks for no more.
+    let mut at = now + 64_000_000;
+    while {
+        client.frame(at);
+        client.wake() != Wake::Never
+    } {
+        at += 16_000_000;
+    }
+    let frame = client.frame(at);
     let printed = tree(frame, &TreeOptions::default()).expect("a whole tree prints");
     assert!(!printed.contains("text \"Opening hand\""), "{printed}");
     assert!(printed.contains("player \"Opponent 20\""), "{printed}");

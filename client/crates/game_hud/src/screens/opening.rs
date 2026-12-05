@@ -115,9 +115,17 @@ pub(crate) fn choosing_start(input: &HudIn) -> bool {
 /// question the table asks, such as the card Gemstone Caverns exiles from the hand it began
 /// the game from, which Arena asks over the table with the hand at its foot ("(Gemstone
 /// Caverns) Exile a card.", `Jid9FrYiQSs 23:28.0`).
+///
+/// The opening is also over once the newest view has left it, even while the table still
+/// shows an opening view because the scripts after the kept hand wait to play. Otherwise the
+/// opening, and the desktop hand that waits below the window under it, came back for a frame
+/// whenever the newest view's prompt was withdrawn, as it is while a click awaits the
+/// session's reply, and the hand then slid up again from below the window.
 #[must_use]
 pub fn shown(input: &HudIn) -> bool {
-    opening_view(input).is_some() && !input.prompt.is_some_and(asked_on_table)
+    opening_view(input).is_some()
+        && input.view.is_none_or(in_opening)
+        && !input.prompt.is_some_and(asked_on_table)
 }
 
 /// Whether `prompt`, open in the opening, is asked over the table rather than on the opening
