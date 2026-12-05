@@ -290,6 +290,16 @@ impl Layer {
         self.refresh_edit();
     }
 
+    /// Updates the editor's font size while keeping the active edit intact.
+    pub(super) fn scale_editing(&mut self) {
+        if let Some(editing) = &mut self.editing
+            && let Some(node) = find_mut(&mut self.screen, editing.id)
+        {
+            self.text
+                .scale_editor(&mut editing.editor, node.element.style.text);
+        }
+    }
+
     /// Edits the focused field, if a text field has the focus.
     pub fn edit(&mut self, edit: Edit) -> Edited {
         let origin = (self.editing.as_ref()).and_then(|editing| self.text_origin(editing.id));

@@ -471,3 +471,29 @@ fn an_adventure_frame_draws_both_faces_and_distinguishes_the_active_adventure_bo
         "Adventure lower layout differs from an ordinary frame"
     );
 }
+
+#[test]
+fn interface_font_scale_keeps_printed_card_text_at_its_original_size() {
+    use kit_base::tokens::type_style;
+    use kit_text::text::Text;
+
+    let card = made_up(
+        "Counterspell",
+        &["U"],
+        FaceText {
+            mana_cost: Some("{U}{U}".to_owned()),
+            type_line: "Instant".to_owned(),
+            rules: Some("Counter target spell.".to_owned()),
+            ..FaceText::default()
+        },
+    );
+    let mut interface = Text::new();
+    let style = type_style::BODY;
+    let normal = interface.measure(&card.name, style, &[], None).0;
+    let printed = frame(&card, FaceSize::Full);
+
+    interface.set_font_scale(1.5);
+    let large = interface.measure(&card.name, style, &[], None).0;
+    assert!(large > normal);
+    assert_eq!(frame(&card, FaceSize::Full), printed);
+}

@@ -9,6 +9,7 @@
 
 pub use kit_base::typography::{TypeStyle, fonts};
 mod faces;
+mod font_scale;
 pub mod glyphs;
 mod symbols;
 mod truncate;
@@ -64,8 +65,8 @@ struct SpanKey {
     color: Option<[u8; 4]>,
 }
 
-/// What a laid-out text is cached by: its words, its style and its spans.
-type TextKey = (String, StyleKey, Vec<SpanKey>);
+/// What a laid-out text is cached by: its words, style, spans and font scale.
+type TextKey = (String, StyleKey, Vec<SpanKey>, u32);
 
 /// One text broken into lines at one width, in logical points from the top left corner of the
 /// box it was laid out for.
@@ -150,6 +151,7 @@ fn words_of<'a>(text: &'a str, tokens: &[Range<usize>], objects: &mut Vec<usize>
 /// The look of some of a block's glyphs.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Run {
+    /// The style at the logical size used for shaping and glyph rasterization.
     pub style: TypeStyle,
     /// Their color, or `None` for the color of the element that shows the text.
     pub color: Option<[u8; 4]>,
@@ -201,6 +203,7 @@ pub struct Text {
     layouts: LayoutContext<u16>,
     faces: Faces,
     icons: Option<IconResolver>,
+    font_scale: f32,
     shaped: BTreeMap<TextKey, Shaped>,
     /// Texts shaped since the counter was last taken.
     runs: u32,
@@ -235,6 +238,7 @@ impl Text {
             layouts: LayoutContext::new(),
             faces,
             icons,
+            font_scale: 1.0,
             shaped: BTreeMap::new(),
             runs: 0,
         }
@@ -285,12 +289,12 @@ impl Text {
         spans: &[Span],
         max_width: Option<f32>,
     ) -> &Block {
-        self.block_aligned(text, style, spans, max_width, false)
+        self.block_aligned(text, style, spans, max_width, false, self.font_scale)
     }
 
     /// Like `block`, with each line centered inside `width`.
     pub fn centered(&mut self, text: &str, style: TypeStyle, spans: &[Span], width: f32) -> &Block {
-        self.block_aligned(text, style, spans, Some(width), true)
+        self.block_aligned(text, style, spans, Some(width), true, self.font_scale)
     }
 
     fn block_aligned(
@@ -300,6 +304,7 @@ impl Text {
         spans: &[Span],
         max_width: Option<f32>,
         centered: bool,
+        font_scale: f32,
     ) -> &Block {
         let key = (
             text.to_owned(),
@@ -312,9 +317,10 @@ impl Text {
                     color: span.color,
                 })
                 .collect(),
+            font_scale.to_bits(),
         );
         if !self.shaped.contains_key(&key) {
-            let shaped = self.shape(text, style, spans);
+            let shaped = self.shape(text, style, spans, font_scale);
             self.shaped.insert(key.clone(), shaped);
         }
         let shaped = self.shaped.get_mut(&key).expect("inserted above");
@@ -355,8 +361,9 @@ impl Text {
     }
 
     /// A parley editor that lays a text field's text out in `style`, as `block` lays out every
-    /// other text: at a scale of 1 and with no rounding to whole pixels.
+    /// other interface text, with the current font scale and no rounding to whole pixels.
     pub fn editor(&self, style: TypeStyle) -> PlainEditor<u16> {
+        let style = font_scale::scaled_style(style, self.font_scale);
         let mut editor = PlainEditor::new(style.size);
         editor.set_quantize(false);
         let family = self.faces.owned_family(style.font);
@@ -379,6 +386,10 @@ impl Text {
     /// or inline icons.
     #[must_use]
     pub fn plain_block(&self, layout: &Layout<u16>, base: Run, max_width: Option<f32>) -> Block {
+        let base = Run {
+            style: font_scale::scaled_style(base.style, self.font_scale),
+            ..base
+        };
         plain_block(layout, &self.faces, base, max_width)
     }
 
@@ -403,8 +414,9 @@ impl Text {
 
     /// Shapes `text` with its spans in one paragraph. Each icon is replaced by one inline box
     /// the size of the current em, with its glyph shaped separately.
-    fn shape(&mut self, text: &str, style: TypeStyle, spans: &[Span]) -> Shaped {
+    fn shape(&mut self, text: &str, style: TypeStyle, spans: &[Span], font_scale: f32) -> Shaped {
         self.runs += 1;
+        let style = font_scale::scaled_style(style, font_scale);
         let tokens = self.icon_ranges(text);
         // Where each symbol's object character lands in `words`.
         let mut objects = Vec::with_capacity(tokens.len());
@@ -428,11 +440,13 @@ impl Text {
         let style_at = |offset: usize| {
             (spans.iter().rev())
                 .find(|span| (span.range.start as usize..span.range.end as usize).contains(&offset))
-                .map_or(style, |span| span.style)
+                .map_or(style, |span| {
+                    font_scale::scaled_style(span.style, font_scale)
+                })
         };
         let mut runs = Vec::with_capacity(spans.len() + tokens.len());
         runs.extend(spans.iter().map(|span| Run {
-            style: span.style,
+            style: font_scale::scaled_style(span.style, font_scale),
             color: span.color,
         }));
         let mut shaped_symbols = Vec::with_capacity(tokens.len());
@@ -461,7 +475,7 @@ impl Text {
             .map(|span| {
                 let range =
                     moved(span.range.start as usize, false)..moved(span.range.end as usize, true);
-                (range, span.style)
+                (range, font_scale::scaled_style(span.style, font_scale))
             })
             .collect();
         let mut builder = self.builder(&words, style, &ranges);

@@ -243,6 +243,7 @@ impl Client {
                 self.settings = settings;
                 self.apply_colourblind_setting();
                 self.apply_motion();
+                self.apply_font_scale();
                 if monitor_changed {
                     self.apply_frame_monitor_setting();
                 }

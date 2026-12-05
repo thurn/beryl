@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use app_client::driver::{
     Action, Checked, DriverError, Duration, Element, Mode, Moment, Name, Page, Recording, TICK,
-    settings_element_with_words,
+    settings_element_with_words, settings_story_font_scale,
 };
 use beryl_protocol::Seat;
 use beryl_protocol::protocol::Side;
@@ -29,7 +29,10 @@ pub enum Scene {
 
 enum Preview {
     Toolkit(Arc<stories::Story>),
-    Feature(Box<Widget>),
+    Feature {
+        element: Box<Widget>,
+        font_scale: f32,
+    },
 }
 
 impl Preview {
@@ -46,7 +49,15 @@ impl Preview {
                 };
                 Player::new(story, window, data)?
             }
-            Self::Feature(element) => Player::from_element(Widget::clone(element), window, data),
+            Self::Feature {
+                element,
+                font_scale,
+            } => Player::from_element_with_font_scale(
+                Widget::clone(element),
+                window,
+                data,
+                *font_scale,
+            ),
         };
         if let Some(font) = locale.font() {
             player
@@ -59,7 +70,10 @@ impl Preview {
 
 fn feature_preview(page: &mut Page, id: &str) -> Result<Preview, String> {
     page.feature_element(id)
-        .map(|element| Preview::Feature(Box::new(element)))
+        .map(|element| Preview::Feature {
+            element: Box::new(element),
+            font_scale: 1.0,
+        })
         .ok_or_else(|| format!("feature {id:?} has no standalone view at this moment"))
 }
 
@@ -172,9 +186,15 @@ impl Scene {
                         return Ok(Self::Recording(Box::new(page)));
                     }
                 }
-                Body::Settings(settings) => Preview::Feature(Box::new(
-                    settings_element_with_words(settings, window, &data, locale.words()),
-                )),
+                Body::Settings(settings) => Preview::Feature {
+                    element: Box::new(settings_element_with_words(
+                        settings,
+                        window,
+                        &data,
+                        locale.words(),
+                    )),
+                    font_scale: settings_story_font_scale(settings).factor(),
+                },
                 Body::Capture { feature, capture } => {
                     let mut page = open_capture(capture, Arc::clone(&data), window, tier, locale)?;
                     if let Some(id) = feature {

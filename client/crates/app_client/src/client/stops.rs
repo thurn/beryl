@@ -3,6 +3,7 @@
 use beryl_protocol::protocol::Step;
 use beryl_protocol::{GameUpdate, StopsSetting};
 use game_hud::hud::steps;
+use kit_frame::frame::Wake;
 
 use super::Client;
 use crate::command::{Request, SessionCommand};
@@ -29,12 +30,11 @@ impl Client {
             Setting::FpsMonitor(_) => self.apply_frame_monitor_setting(),
             Setting::Colourblind(_) => self.apply_colourblind_setting(),
             Setting::ReduceMotion(_) => self.apply_motion(),
+            Setting::FontScale(_) => self.apply_font_scale(),
             // Each of these is read from the saved settings that `Request::SaveSettings`
             // carries. The host's frame loop changes the tier now. Not read yet: the host's
             // window and frame loop the frame limit, window mode, render scale and window size; and
-            // it will send crash reports and game logs only while those are on. The client
-            // will choose its text's language by the locale and scale its text by the font
-            // scale.
+            // it will send crash reports and game logs only while those are on.
             Setting::Graphics(_)
             | Setting::FpsLimit(_)
             | Setting::WindowMode(_)
@@ -42,8 +42,13 @@ impl Client {
             | Setting::WindowSize(_)
             | Setting::CollectCrashReports(_)
             | Setting::CollectGameplayLogs(_)
-            | Setting::Locale(_)
-            | Setting::FontScale(_) => {}
+            | Setting::Locale(_) => {}
+        }
+    }
+
+    pub(super) fn apply_font_scale(&mut self) {
+        if self.layer.set_font_scale(self.settings.font_scale.factor()) {
+            self.wake = Wake::Now;
         }
     }
 

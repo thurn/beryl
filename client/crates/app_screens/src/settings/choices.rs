@@ -158,6 +158,12 @@ choice! {
 }
 
 impl FontScale {
+    /// Multiplier for logical font sizes.
+    #[must_use]
+    pub const fn factor(self) -> f32 {
+        self.percent() as f32 / 100.0
+    }
+
     /// The text's size as a share of the default, in percent.
     #[must_use]
     pub const fn percent(self) -> u32 {

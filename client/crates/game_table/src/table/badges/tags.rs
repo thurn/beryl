@@ -91,11 +91,11 @@ impl Tags {
                 && !self.lines.contains_key(said)
             {
                 // A line break would start a second line over the card's art.
-                let block = text.block(&said.replace('\n', " "), note_style, &[], None);
+                let block = text.unscaled_block(&said.replace('\n', " "), note_style);
                 let mut line = whole(block.clone());
                 if block.width > room {
                     let ellipsis = self.ellipsis.get_or_insert_with(|| {
-                        let ellipsis = text.block("\u{2026}", note_style, &[], None).clone();
+                        let ellipsis = text.unscaled_block("\u{2026}", note_style).clone();
                         wanted.want(&ellipsis, scale);
                         ellipsis
                     });
@@ -106,7 +106,7 @@ impl Tags {
             }
             if object.really.is_some() && self.copy.is_none() {
                 let label = words.format(&Msg::hud_control_copy());
-                let block = text.block(&label, copy_style(tuning), &[], None).clone();
+                let block = text.unscaled_block(&label, copy_style(tuning)).clone();
                 wanted.want(&block, scale);
                 self.copy = Some(whole(block));
             }

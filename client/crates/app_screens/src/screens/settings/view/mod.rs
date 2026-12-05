@@ -11,7 +11,7 @@ mod graphics;
 mod input;
 
 use super::{Info, Inputs, Message, State, Tab};
-use crate::settings::{FontScale, Setting};
+use crate::settings::Setting;
 use beryl_messages::Msg;
 use game_table::words::Words;
 use kit_base::tokens::{color, ratio, size, space, type_style};
@@ -146,7 +146,7 @@ fn tabs(open: Tab, input: &Inputs, width: f32) -> Element {
     let tab = |&tab: &Tab| {
         small_button(&words.format(&tab.label()), tab == open).on_press(Message::Tab(tab))
     };
-    let scale = input.settings.font_scale.percent() as f32 / FontScale::Normal.percent() as f32;
+    let scale = input.settings.font_scale.factor();
     let labels: f32 = shown
         .iter()
         .map(|tab| label_width(&words.format(&tab.label()), scale))

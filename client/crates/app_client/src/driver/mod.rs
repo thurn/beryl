@@ -43,7 +43,7 @@ pub use game_probe::driver::{
 pub use glyphs::stub_client_icons;
 pub use kit_probe::agent::Checked;
 pub use recording::{Answer, Recording, Responses};
-pub use story::{settings_element, settings_element_with_words};
+pub use story::{settings_element, settings_element_with_words, settings_story_font_scale};
 
 use self::cues::Cues;
 use game_play::play::record::Plant;

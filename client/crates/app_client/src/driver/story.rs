@@ -55,7 +55,7 @@ impl Page {
     }
 }
 
-pub use playback::{settings_element, settings_element_with_words};
+pub use playback::{settings_element, settings_element_with_words, settings_story_font_scale};
 
 mod playback {
     use std::sync::Arc;
@@ -188,6 +188,15 @@ mod playback {
         settings_element_with_words(input, window, data, game_table::words::english())
     }
 
+    /// Reads the interface font scale recorded in a settings story.
+    #[must_use]
+    pub fn settings_story_font_scale(input: &SettingsStory) -> crate::settings::FontScale {
+        input
+            .choice("font-scale")
+            .and_then(crate::settings::FontScale::from_name)
+            .unwrap_or_default()
+    }
+
     /// Draws an authored settings story formatting its labels with `words`.
     #[must_use]
     pub fn settings_element_with_words(
@@ -233,7 +242,7 @@ mod playback {
         settings.window_mode = chosen(input, "window-mode", settings.window_mode);
         settings.render_scale = chosen(input, "render-scale", settings.render_scale);
         settings.window_size = chosen(input, "window-size", settings.window_size);
-        settings.font_scale = chosen(input, "font-scale", settings.font_scale);
+        settings.font_scale = settings_story_font_scale(input);
         settings.reduce_motion = chosen(input, "reduce-motion", settings.reduce_motion);
         let screen = Screen::ALL
             .into_iter()

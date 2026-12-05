@@ -639,3 +639,35 @@ fn a_window_the_player_resized_is_saved_as_the_current_size() {
     let settings = saved(&mut client).expect("a save");
     assert_eq!(settings.window_size, WindowSize::Hd900);
 }
+
+#[test]
+fn choosing_font_scale_reflows_buttons_and_restores_from_saved_settings() {
+    use app_client::settings::FontScale;
+
+    let open_graphics = |client: &mut Client| {
+        click(client, Role::Button, "Settings");
+        click(client, Role::Button, "Graphics");
+    };
+    let width = |client: &mut Client| {
+        let frame = client.frame(1);
+        let (left, _, right, _) = edges(frame, find(frame, Role::Button, "Gameplay"));
+        right - left
+    };
+
+    let mut live = in_game();
+    open_graphics(&mut live);
+    let normal = width(&mut live);
+    click(&mut live, Role::Button, "Font Scale: 150%");
+    let large = width(&mut live);
+    assert!(large > normal + 8.0, "{large} vs {normal}");
+    let settings = saved(&mut live).expect("font scale was saved");
+    assert_eq!(settings.font_scale, FontScale::Percent150);
+
+    let mut restored = in_game();
+    restored.handle(Input::Settings(settings));
+    open_graphics(&mut restored);
+    assert!((width(&mut restored) - large).abs() < 0.01);
+
+    click(&mut live, Role::Button, "Font Scale: 100%");
+    assert!((width(&mut live) - normal).abs() < 0.01);
+}

@@ -125,3 +125,73 @@ fn plain_text_leaves_braces_in_the_line() {
     assert!(block.symbols.is_empty());
     assert_eq!(block.lines[0].words(words), words);
 }
+
+#[test]
+fn font_scale_changes_measurement_and_reuses_the_matching_block() {
+    let mut text = Text::new();
+    let words = "Counterspell";
+    text.set_font_scale(1.5);
+    let large = text.block(words, BODY, &[], None).clone();
+    assert_eq!(text.take_runs(), 1);
+
+    text.set_font_scale(1.0);
+    let (width, height) = text.measure(words, BODY, &[], None);
+    assert!(
+        (large.width - 1.5 * width).abs() < 1.0,
+        "{} vs {width}",
+        large.width
+    );
+    assert!(
+        (large.height - 1.5 * height).abs() < 1.0,
+        "{} vs {height}",
+        large.height
+    );
+    assert_eq!(text.take_runs(), 1);
+
+    text.set_font_scale(1.5);
+    assert_eq!(text.block(words, BODY, &[], None), &large);
+    assert_eq!(text.take_runs(), 0);
+}
+
+#[test]
+fn font_scale_reaches_spans_inline_icons_and_the_atlas() {
+    let mut text = Text::with_icons(Some(super::icon));
+    let spans = [Span {
+        range: 4..9,
+        style: TypeStyle { size: 24.0, ..BODY },
+        color: None,
+    }];
+    text.set_font_scale(1.5);
+    let block = text.block("Mix {A} X", BODY, &spans, None);
+    assert!((block.symbols[0].rect.width - 36.0).abs() < 0.01);
+    let mut glyphs = Glyphs::default();
+    glyphs.want(block, 2.0);
+    let mut sizes: Vec<_> = glyphs.drain_wanted().map(|key| key.size).collect();
+    sizes.sort_unstable();
+    sizes.dedup();
+    assert_eq!(sizes, [58, 60, 72]);
+}
+
+#[test]
+fn font_scale_applies_to_text_from_an_editor() {
+    use kit_text::text::Run;
+
+    let mut text = Text::new();
+    let mut editor = text.editor(BODY);
+    let words = "Counterspell";
+    editor.set_text(words);
+    text.set_font_scale(1.5);
+    text.scale_editor(&mut editor, BODY);
+    let (fonts, layouts) = text.contexts();
+    let layout = editor.layout(fonts, layouts);
+    let block = text.plain_block(
+        layout,
+        Run {
+            style: BODY,
+            color: None,
+        },
+        None,
+    );
+    let large = text.block(words, BODY, &[], None);
+    assert_eq!(&block, large);
+}

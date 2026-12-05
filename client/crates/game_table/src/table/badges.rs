@@ -129,7 +129,7 @@ impl Badges {
             let style = style(&sizes.tuning);
             self.pieces = GLYPHS
                 .into_iter()
-                .map(|piece| text.block(piece, style, &[], None).clone())
+                .map(|piece| text.unscaled_block(piece, style).clone())
                 .collect();
         }
         self.want(wanted);
@@ -223,7 +223,7 @@ impl Badges {
                 continue;
             };
             let block = text
-                .block(&counter_label(&counter.name), self.name_style(), &[], None)
+                .unscaled_block(&counter_label(&counter.name), self.name_style())
                 .clone();
             wanted.want(&block, self.scale);
             self.names.insert(at, (counter.name.as_str().into(), block));

@@ -135,8 +135,20 @@ impl Player {
     /// Plays a feature's own element through the toolkit's flat renderer.
     #[must_use]
     pub fn from_element(element: Element, window: Window, data: Arc<Data>) -> Self {
+        Self::from_element_with_font_scale(element, window, data, 1.0)
+    }
+
+    /// Plays a feature's own element at its authored interface font scale.
+    #[must_use]
+    pub fn from_element_with_font_scale(
+        element: Element,
+        window: Window,
+        data: Arc<Data>,
+        font_scale: f32,
+    ) -> Self {
         let mut layer = Layer::new();
         layer.resize(window);
+        layer.set_font_scale(font_scale);
         layer.show(Some(element));
         let nodes = layer
             .element_ids()

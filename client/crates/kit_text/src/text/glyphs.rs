@@ -109,8 +109,8 @@ impl Glyphs {
 }
 
 /// The key of glyph `glyph` of font file `font`, drawn at `style`'s weight and at its size in
-/// physical pixels. A laid-out glyph names its file (`PlacedGlyph::font`): the file parley chose
-/// for the style's weight and slant, or a later font of the style's chain.
+/// physical pixels. The block's run holds the size used for shaping. The glyph names the file
+/// parley chose for the style's weight and slant or from its fallback chain (`PlacedGlyph::font`).
 #[must_use]
 pub fn key(font: u8, style: TypeStyle, scale: f32, glyph: u16) -> GlyphKey {
     GlyphKey {

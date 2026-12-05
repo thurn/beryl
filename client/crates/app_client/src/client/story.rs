@@ -12,7 +12,9 @@ use kit_base::geometry::{Rect, Size, Window};
 use kit_frame::frame::{Frame, Inset};
 use kit_probe::story::{Header, Player, parse_header};
 
-use crate::driver::{Duration, Moment, Page, Recording, settings_element};
+use crate::driver::{
+    Duration, Moment, Page, Recording, settings_element, settings_story_font_scale,
+};
 use crate::stories::Source;
 
 use super::Client;
@@ -74,7 +76,12 @@ impl Playback {
         let player = match story.body {
             Body::Settings(settings) => {
                 let element = settings_element(&settings, window, &data);
-                Self::Flat(Box::new(Player::from_element(element, window, data)))
+                Self::Flat(Box::new(Player::from_element_with_font_scale(
+                    element,
+                    window,
+                    data,
+                    settings_story_font_scale(&settings).factor(),
+                )))
             }
             Body::Replay(messages) => {
                 let page = base(messages, beryl_protocol::protocol::Side::You)?.named(&source.name);
