@@ -596,3 +596,44 @@ fn a_busy_tree_waits_for_cleanup_when_the_volume_lacks_headroom() {
     task.unwrap();
     assert!(!output.exists());
 }
+
+#[test]
+fn prepare_build_preserves_built_commit_until_a_destructive_cleanup_pass() {
+    let f = Fixture::new(1, 1);
+    let lease = f.lease("T.1", false);
+    let profile = lease.path.join("out/debug");
+    write(&profile, ".fingerprint/pkg-aaaa/lib-pkg", "1234567890");
+    write(&profile, "deps/libpkg-aaaa.rlib", &"x".repeat(100));
+    write(
+        &profile,
+        "incremental/cache/s-session/query-cache.bin",
+        &"x".repeat(100),
+    );
+    store::release(
+        &f.trees.lock().db,
+        lease.tree.as_str(),
+        Some(f.tip().as_str()),
+        &f.trees.now(),
+    )
+    .unwrap();
+
+    // 210 bytes against a 150-byte ceiling (120-byte target): trimming the 100-byte incremental
+    // cache suffices, so the compiled outputs and `built_commit` stay intact.
+    f.trees
+        .prepare_build_with_headroom(&lease.tree, 150, true, &|| false)
+        .unwrap();
+    assert!(!profile.join("incremental/cache").exists());
+    assert!(profile.join("deps/libpkg-aaaa.rlib").is_file());
+    assert_eq!(
+        f.trees.row(&lease.tree).unwrap().built_commit.as_deref(),
+        Some(f.tip().as_str())
+    );
+
+    // 110 bytes against a 50-byte ceiling (40-byte target): deleting the profile is required,
+    // which invalidates the cached `built_commit`.
+    f.trees
+        .prepare_build_with_headroom(&lease.tree, 50, true, &|| false)
+        .unwrap();
+    assert!(!profile.exists());
+    assert_eq!(f.trees.row(&lease.tree).unwrap().built_commit, None);
+}

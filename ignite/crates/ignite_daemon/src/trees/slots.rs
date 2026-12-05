@@ -628,23 +628,29 @@ impl Trees {
             return Ok(());
         }
         let _step = crate::steps::during(format!("cleaning {tree} under its build ceiling"));
-        invalidate_artifacts(&mut guard)?;
-        // Clear cached successes before deleting anything, in case this process stops partway.
-        self.inner.builds.forget(tree);
-        {
-            let locked = self.lock();
-            if let Some(mut current) =
-                store::get(&locked.db, &row.id).map_err(|error| store_error(&error))?
-            {
-                current.built_commit = None;
-                store::upsert(&locked.db, &current).map_err(|error| store_error(&error))?;
-            }
-        }
-        disk::clean(&dirs, ceiling, &measured.fingerprints, |stage| {
-            self.report_cleanup(format!(
-                "cleaned {stage} in {tree} to enforce the build ceiling"
-            ));
-        })?;
+        disk::clean(
+            &dirs,
+            ceiling,
+            &measured.fingerprints,
+            || -> Result<()> {
+                invalidate_artifacts(&mut guard)?;
+                // Clear cached successes before deleting anything, in case this process stops partway.
+                self.inner.builds.forget(tree);
+                let locked = self.lock();
+                if let Some(mut current) =
+                    store::get(&locked.db, &row.id).map_err(|error| store_error(&error))?
+                {
+                    current.built_commit = None;
+                    store::upsert(&locked.db, &current).map_err(|error| store_error(&error))?;
+                }
+                Ok(())
+            },
+            |stage| {
+                self.report_cleanup(format!(
+                    "cleaned {stage} in {tree} to enforce the build ceiling"
+                ));
+            },
+        )?;
         Ok(())
     }
 

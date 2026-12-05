@@ -111,7 +111,7 @@ fn fingerprints(log: &Path) -> BTreeSet<PathBuf> {
     used
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Pass {
     Replaced,
     Unused,
@@ -121,6 +121,10 @@ enum Pass {
 }
 
 impl Pass {
+    fn invalidates_builds(self) -> bool {
+        matches!(self, Self::Unused | Self::Profiles | Self::All)
+    }
+
     fn label(self) -> &'static str {
         match self {
             Self::Replaced => "replaced objects and builds",
@@ -153,26 +157,35 @@ impl Pass {
     }
 }
 
-pub(in crate::trees) fn clean(
+pub(in crate::trees) fn clean<E: From<io::Error>>(
     dirs: &[PathBuf],
     ceiling: u64,
     used: &BTreeSet<PathBuf>,
+    mut before_invalidate: impl FnMut() -> Result<(), E>,
     mut log: impl FnMut(&str),
-) -> io::Result<()> {
+) -> Result<(), E> {
     let target = ceiling.saturating_sub(ceiling / 5);
     let mut before = size(dirs)?;
     if before <= ceiling {
         return Ok(());
     }
+    let mut invalidated = false;
     for pass in [
         Pass::Replaced,
-        Pass::Unused,
         Pass::Incremental,
+        Pass::Unused,
         Pass::Profiles,
         Pass::All,
     ] {
         if before < target {
             break;
+        }
+        if pass == Pass::Unused && used.is_empty() {
+            continue;
+        }
+        if pass.invalidates_builds() && !invalidated {
+            before_invalidate()?;
+            invalidated = true;
         }
         pass.clean(dirs, used, before - target + 1)?;
         let after = size(dirs)?;
