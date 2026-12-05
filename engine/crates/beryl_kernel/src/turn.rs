@@ -419,7 +419,8 @@ impl<L: Layout> State<L> {
         self.budgets
     }
 
-    /// Counts a decision offered this turn; [`State::begin_turn`] begins the count again.
+    /// Counts a decision made this turn, offered or answered silently; [`State::begin_turn`]
+    /// begins the count again.
     #[inline]
     pub fn count_decision(&mut self) {
         self.budgets.decisions += 1;

@@ -103,6 +103,12 @@ const fn bit(step: TurnStep) -> u16 {
 }
 
 /// The budgets whose exhaustion is `Outcome::Stalled` (architecture §12.3).
+///
+/// `decisions_per_turn` counts every decision of the turn, both those offered to a player and
+/// those the engine answers silently (a lone candidate, or priority away from a stop), so a
+/// run of silent decisions with nothing resolving is bounded too. A pass the engine makes
+/// without listing the options at all, because the player has no stop there, is not a decision
+/// and is not counted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Limits {
     pub decisions_per_turn: u16,

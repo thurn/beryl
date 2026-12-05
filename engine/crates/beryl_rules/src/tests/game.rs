@@ -88,3 +88,48 @@ fn search_keeps_the_default_budgets_until_a_player_game_passes_them() {
         d.state_based_iterations
     );
 }
+
+/// A decision the engine answers by itself counts toward the per-turn decision budget, so a
+/// run of them stalls the game even when the players are offered almost nothing.
+///
+/// No permanent is built here that returns the game to a forced decision with nothing
+/// resolving: every silent decision the engine makes either passes priority, which moves the
+/// game on to a resolution or the next step, or answers a choice made while casting, resolving
+/// or putting triggers on the stack, which itself ends in a resolution. So the test counts
+/// through `next` instead: under the exact stops, a land-and-pass game's lone priority passes
+/// are answered silently, and with a budget of a few decisions the game stalls in a turn in
+/// which fewer decisions than the budget were offered.
+#[test]
+fn silently_answered_decisions_count_toward_the_turn_budget() {
+    const BUDGET: u16 = 4;
+    let t = table([LANDS, LANDS]);
+    let profile = Profile {
+        limits: Limits {
+            decisions_per_turn: BUDGET,
+            ..Limits::DEFAULT
+        },
+        ..Profile::EXACT
+    };
+    let mut s = State::new(&t, 0, profile).unwrap();
+    // The turn number and the decisions offered in it, as of the last decision offered.
+    let mut offered = (u16::MAX, 0u16);
+    let outcome = play(&t, &mut s, land_go, |s, _| {
+        let turn = s.turn().number();
+        offered = if offered.0 == turn {
+            (turn, offered.1 + 1)
+        } else {
+            (turn, 1)
+        };
+    });
+    assert_eq!(outcome, Outcome::Stalled(StallReason::DecisionsPerTurn));
+    assert_eq!(s.budgets().decisions, BUDGET);
+    let in_last_turn = if offered.0 == s.turn().number() {
+        offered.1
+    } else {
+        0
+    };
+    assert!(
+        in_last_turn < BUDGET,
+        "{in_last_turn} decisions were offered in the turn that stalled",
+    );
+}

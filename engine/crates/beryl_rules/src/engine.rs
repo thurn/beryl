@@ -339,6 +339,14 @@ fn advance<L: Layout>(
             && !profile::asks_lone(s.profile(), s, &d);
         let silent = (forced || (priority && !profile::stops_for(s.profile(), s, d.player)))
             && !(priority && s.profile().asks_pass(*s.turn(), d.player));
+        // A decision answered silently counts toward the per-turn budget as one offered does,
+        // so a run of decisions the engine answers itself with nothing resolving between them
+        // stalls rather than running on: the mandatory-loop draw is checked only at resolutions.
+        if s.budgets().decisions >= s.profile().limits.decisions_per_turn {
+            stall(s, StallReason::DecisionsPerTurn);
+            continue;
+        }
+        s.count_decision();
         if silent {
             x.counts.silent += 1;
             let passes = s.turn().passes();
@@ -347,11 +355,6 @@ fn advance<L: Layout>(
             settled = priority && handed_over(s, passes);
             continue;
         }
-        if s.budgets().decisions >= s.profile().limits.decisions_per_turn {
-            stall(s, StallReason::DecisionsPerTurn);
-            continue;
-        }
-        s.count_decision();
         x.counts.decisions += 1;
         // Only a decision `next` returns needs its decider: one answered silently is answered
         // with its first candidate whoever answers it.

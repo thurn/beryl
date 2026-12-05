@@ -143,7 +143,7 @@ pub(crate) fn is_shared(zone: Zone) -> bool {
 /// Counters toward the budgets of the profile (architecture §12.3).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Budgets {
-    /// Decisions offered this turn.
+    /// Decisions made this turn, those the engine answered silently included.
     pub decisions: u16,
     /// State-based checks in a row that performed something.
     pub state_based_iterations: u8,
