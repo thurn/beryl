@@ -4,6 +4,8 @@ mod view;
 
 pub use view::{GEAR_INSET, corner};
 
+use std::sync::Arc;
+
 use super::Screen;
 use crate::settings::{ScreenSettings, Setting};
 use beryl_messages::Msg;
@@ -11,8 +13,9 @@ use game_hud::hud::log::{GameLog, Message as LogMessage};
 use game_table::profiles::Profile;
 use game_table::table::Window;
 use game_table::words::Words;
-use kit_base::data::profiles::SlotName;
-use kit_scene::{Context, Feature, Shortcut, SizeClass, Slot};
+use kit_base::data::{Data, profiles::SlotName};
+use kit_scene::rebinds::Overrides;
+use kit_scene::{Context, Feature, SizeClass, Slot};
 use kit_ui::element::{Action, Element};
 
 pub struct SettingsSheet;
@@ -97,7 +100,7 @@ pub enum Tab {
     Gameplay,
     Graphics,
     Audio,
-    /// The keys. A phone shows no Input tab.
+    /// The keyboard and controller bindings.
     Input,
 }
 
@@ -173,10 +176,10 @@ pub struct Inputs {
     pub settings: ScreenSettings,
     pub game_over: bool,
     pub layout: Layout,
-    /// Every keyboard shortcut the client's features declare, which the Input tab lists.
-    pub shortcuts: &'static [Shortcut],
+    /// Supplies the Input tab's default actions.
+    pub data: Arc<Data>,
     /// The player's saved shortcuts.
-    pub input: crate::settings::Overrides,
+    pub input: Overrides,
     /// Whether the keys are written as the Mac writes them.
     pub mac: bool,
 }
@@ -187,6 +190,7 @@ pub struct Layout {
     slot: Slot,
     size_class: SizeClass,
     quick_action_min_width: f32,
+    target_points: f32,
 }
 
 impl Layout {
@@ -197,6 +201,7 @@ impl Layout {
                 .slot(SlotName::SettingsSheet)
                 .expect("validated settings slot"),
             size_class: profile.size_class(),
+            target_points: profile.data().checks.target_points,
             quick_action_min_width: profile
                 .data()
                 .settings_quick_action_min_width

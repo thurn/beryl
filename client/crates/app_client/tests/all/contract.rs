@@ -356,7 +356,7 @@ mod milestone_three {
                         input.window,
                     ),
                 ),
-                shortcuts: app_client::Client::shortcuts(),
+                data: crate::test_data::data(),
                 input: settings.input,
                 mac: true,
             },

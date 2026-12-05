@@ -50,6 +50,7 @@ impl Client {
             self.routes.row_focus = None;
             self.layer
                 .move_focus(!key.modifiers.shift, self.features.layer_open);
+            self.reveal_layer_focus();
             return Some(KeyResponse::Handled);
         }
         if let Some(response) = self.control_key(key) {

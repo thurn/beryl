@@ -1,5 +1,5 @@
-//! The settings sheet, shown over any screen. A row of tabs (Gameplay, Graphics, Audio and, on
-//! the desktop, Input) sits under the title, the open tab's settings scroll under the tabs, and
+//! The settings sheet, shown over any screen. A row of tabs (Gameplay, Graphics, Audio and
+//! Input) sits under the title, the open tab's settings scroll under the tabs, and
 //! the foot stays in view on every tab: Concede in a game, Log and Report bug in a compact window
 //! on the game screen, the credits and the build's commit. It began as the web interface's gear
 //! panel (`Settings` in `ui/src/game/Corner.tsx`, `SoundPanel` and `Credits` in
@@ -26,7 +26,7 @@ pub const GEAR_INSET: f32 = size::SETTINGS_GEAR_INSET;
 
 /// The label of a tab or of a setting's value is the size of a small button's
 /// (`start_panel::small`), with half a button's padding, so that four tabs fit across the
-/// desktop's sheet and three across a phone's, and every value in a row is drawn at one size.
+/// sheet, and every value in a row is drawn at one size.
 /// The button keeps its full height, which a phone's press target needs.
 const TAB_TEXT: f32 = type_style::BUTTON.size * ratio::SMALL_SCALE;
 const TAB_PADDING: f32 = size::BUTTON_PADDING / 2.0;
@@ -71,9 +71,8 @@ pub fn corner(words: &Words, bug: bool, undo: Option<Action>) -> Element {
         }))
 }
 
-/// Whether the window is compact, as a phone's is, which leaves out the Input tab and the
-/// settings a phone's operating system decides (the window, the frame rate and muting in the
-/// background).
+/// Whether the window is compact, which leaves out the settings a phone's operating system
+/// decides (the window, the frame rate and muting in the background).
 fn compact(input: &Inputs) -> bool {
     input.layout.size_class == SizeClass::Compact
 }
@@ -83,11 +82,7 @@ fn compact(input: &Inputs) -> bool {
 pub(super) fn settings(state: &State, input: &Inputs) -> Element {
     let size = input.window.size;
     let bounds = input.layout.slot.rect;
-    let open = if compact(input) && state.tab == Tab::Input {
-        Tab::Gameplay
-    } else {
-        state.tab
-    };
+    let open = state.tab;
     let rows = match open {
         Tab::Gameplay => gameplay::rows(state, input),
         Tab::Graphics => graphics::rows(state, input),
@@ -146,11 +141,7 @@ pub(super) fn settings(state: &State, input: &Inputs) -> Element {
 /// open one shown as the primary button and marked selected. When the labels, at the player's
 /// font scale, would not fit in `width`, the tabs stand in rows of two.
 fn tabs(open: Tab, input: &Inputs, width: f32) -> Element {
-    let shown = if compact(input) {
-        &Tab::ALL[..3]
-    } else {
-        &Tab::ALL[..]
-    };
+    let shown = &Tab::ALL;
     let words = &input.words;
     let tab = |&tab: &Tab| {
         small_button(&words.format(&tab.label()), tab == open).on_press(Message::Tab(tab))

@@ -5,6 +5,7 @@ mod capture;
 mod source;
 mod table;
 
+use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::sync::Arc;
 
@@ -12,6 +13,7 @@ use beryl_protocol::ipc::FixtureMessage;
 use beryl_protocol::protocol::Side;
 use kit_base::geometry::Insets;
 use kit_probe::story::{Header, parse_header};
+use kit_scene::rebinds::Overrides;
 
 pub use source::Source;
 #[cfg(feature = "stories")]
@@ -43,6 +45,8 @@ pub struct SettingsStory {
     pub collect_crash_reports: Option<bool>,
     pub collect_gameplay_logs: Option<bool>,
     pub colourblind: Option<bool>,
+    /// The saved input overrides. A binding of `none` represents an explicitly unbound cell.
+    pub input: Overrides,
     /// The settings that take one of a few values, by key, each written as the settings
     /// file writes it, such as `fps-limit 60` or `window-size 1600x900`.
     pub choices: Vec<(String, String)>,
@@ -419,6 +423,15 @@ impl SettingsStory {
         for (key, value) in &self.choices {
             let _ = writeln!(text, "{key} {value}");
         }
+        for (key, bindings) in [
+            ("key-binding", &self.input.keyboard),
+            ("button-binding", &self.input.controller),
+        ] {
+            for (action, binding) in bindings {
+                let value = binding.as_deref().unwrap_or("none");
+                let _ = writeln!(text, "{key} {action} {value}");
+            }
+        }
         text
     }
 
@@ -507,6 +520,8 @@ impl SettingsStory {
             "collect-crash-reports" => self.collect_crash_reports = Some(boolean()?),
             "collect-gameplay-logs" => self.collect_gameplay_logs = Some(boolean()?),
             "colourblind" => self.colourblind = Some(boolean()?),
+            "key-binding" => set_binding(&mut self.input.keyboard, key, value)?,
+            "button-binding" => set_binding(&mut self.input.controller, key, value)?,
             _ => {
                 let Some(&(_, words)) = SETTINGS_CHOICES.iter().find(|(name, _)| *name == key)
                 else {
@@ -528,4 +543,20 @@ impl SettingsStory {
         }
         Ok(())
     }
+}
+
+fn set_binding(
+    bindings: &mut BTreeMap<String, Option<String>>,
+    key: &str,
+    value: &str,
+) -> Result<(), String> {
+    let (action, binding) = value
+        .split_once(' ')
+        .filter(|(action, binding)| !action.is_empty() && !binding.is_empty())
+        .ok_or_else(|| format!("{key} takes an action id and a binding or none"))?;
+    bindings.insert(
+        action.to_owned(),
+        (binding != "none").then(|| binding.to_owned()),
+    );
+    Ok(())
 }

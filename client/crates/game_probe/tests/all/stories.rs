@@ -92,7 +92,7 @@ script {script}
 
 #[test]
 fn a_settings_story_round_trips_editable_feature_inputs() {
-    let source = "story feature 393x759 phone\nfeature settings\nscreen game\nconfirm-concede true\ngame-over false\nmusic 19\nmuted true\ngraphics enhanced\nenhanced-available false\n";
+    let source = "story feature 393x759 phone\nfeature settings\nscreen game\nconfirm-concede true\ngame-over false\nmusic 19\nmuted true\ngraphics enhanced\nenhanced-available false\nkey-binding confirm none\nbutton-binding cancel south\n";
     let story = Story::parse(source).unwrap();
     let Body::Settings(settings) = &story.body else {
         panic!("expected settings");
@@ -106,6 +106,10 @@ fn a_settings_story_round_trips_editable_feature_inputs() {
             muted: Some(true),
             graphics: Some("enhanced".to_owned()),
             enhanced_available: Some(false),
+            input: kit_scene::rebinds::Overrides {
+                keyboard: [("confirm".to_owned(), None)].into(),
+                controller: [("cancel".to_owned(), Some("south".to_owned()))].into(),
+            },
             ..SettingsStory::default()
         }
     );

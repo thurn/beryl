@@ -58,6 +58,8 @@ impl Page {
 pub use playback::{settings_element, settings_element_with_words};
 
 mod playback {
+    use std::sync::Arc;
+
     use app_screens::screens::{
         Screen,
         settings::{self, SettingsSheet},
@@ -179,7 +181,7 @@ mod playback {
 
     /// Draws an authored settings story using the registered settings feature's view function.
     #[must_use]
-    pub fn settings_element(input: &SettingsStory, window: Window, data: &Data) -> Element {
+    pub fn settings_element(input: &SettingsStory, window: Window, data: &Arc<Data>) -> Element {
         settings_element_with_words(input, window, data, game_table::words::english())
     }
 
@@ -188,7 +190,7 @@ mod playback {
     pub fn settings_element_with_words(
         input: &SettingsStory,
         window: Window,
-        data: &Data,
+        data: &Arc<Data>,
         words: game_table::words::Words,
     ) -> Element {
         fn chosen<T: Named>(input: &SettingsStory, key: &str, default: T) -> T {
@@ -254,8 +256,8 @@ mod playback {
                 settings,
                 game_over: input.game_over,
                 layout: settings::Layout::new(Profile::for_window(&data.profiles, window)),
-                shortcuts: crate::Client::shortcuts(),
-                input: crate::settings::Overrides::default(),
+                data: Arc::clone(data),
+                input: input.input.clone(),
                 mac: true,
             },
         )

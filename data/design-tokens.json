@@ -1927,6 +1927,10 @@
         "value": 0.55,
         "note": "About how wide a character of a label is, as a share of its type's size: an estimate on the generous side, which decides only whether a row of labels fits, such as the settings sheet's tabs."
       },
+      "INPUT_ACTION_COLUMN": {
+        "value": 1.25,
+        "note": "The width of the action label column relative to either binding column in the settings Input tab."
+      },
       "SMALL_SCALE": {
         "value": 0.75,
         "note": "`button-small`: a small button is this share of a button's height and type size."

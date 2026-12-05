@@ -1,93 +1,164 @@
-//! The Input tab: every keyboard shortcut the client's features declare, with its keys, as a
-//! list to read. Until keys can be bound here, nothing on it can be changed.
+//! The Input tab lists the current keyboard and controller bindings by context.
 
-use super::super::Inputs;
-use super::small;
+use super::{Inputs, small, small_button};
 use beryl_messages::Msg;
 use game_manual::manual::bindings::{Bindings, TABLE};
-use game_manual::manual::commands::{self, COMMANDS, Scope};
+use game_manual::manual::commands::{COMMANDS, Scope};
 use game_table::words::describe_key;
-use kit_base::tokens::{space, type_style};
-use kit_scene::Keys;
-use kit_ui::element::{Align, Element, Justify, column, row, text};
+use kit_base::data::input::{CONTEXTS, InputAction};
+use kit_base::tokens::{ratio, space};
+use kit_scene::rebinds::{Device, Rebinds};
+use kit_ui::element::{Align, Display, Element, TextAlign, Track, row};
+use kit_ui::input::PadButton;
 
-/// One row for each thing a key does, with every key that does it, in the order the features
-/// declare them.
 pub(super) fn rows(input: &Inputs) -> Vec<Element> {
-    let mac = input.mac;
-    let describe = |binding: &str| describe_key(&input.words, binding, mac);
-    let bindings = Bindings::from_input(&input.input);
-    let mut table = Vec::new();
-    let mut shortcuts: Vec<(String, Vec<String>)> = Vec::new();
-    let mut add = |label: &str, keys: String| {
-        if let Some((_, all)) = shortcuts.iter_mut().find(|(seen, _)| seen == label) {
-            if !keys.is_empty() && !all.contains(&keys) {
-                all.push(keys);
-            }
-        } else {
-            shortcuts.push((
-                label.to_owned(),
-                Vec::from_iter((!keys.is_empty()).then_some(keys)),
-            ));
-        }
-    };
-    for shortcut in input.shortcuts {
-        let label = shortcut
-            .label
-            .text(|id| input.words.format(&Msg::Id(id, Vec::new())));
-        match shortcut.keys {
-            Keys::Binding(binding) => add(&label, describe(binding)),
-            Keys::Command(id) => {
-                let keys = commands::command(id)
-                    .and_then(|(_, command)| bindings.get(command, mac))
-                    .map(describe)
-                    .unwrap_or_default();
-                add(&label, keys);
-            }
-            Keys::Commands(TABLE) => {
-                for command in COMMANDS
-                    .iter()
-                    .filter(|command| command.scope == Scope::Table)
-                {
-                    let key = bindings.get(command, mac);
-                    if command.key.is_some() || key.is_some() {
-                        let label = command.label_text(&input.words);
-                        let keys = key
-                            .into_iter()
-                            .chain(bindings.keys(command).skip(1))
-                            .map(describe)
-                            .collect::<Vec<_>>()
-                            .join(", ");
-                        table.push(shortcut_row(&label, &keys));
-                    }
-                }
-            }
-            Keys::Commands(_) => {}
+    let keyboard = input.words.format(&Msg::screen_input_keyboard());
+    let controller = input.words.format(&Msg::screen_input_controller());
+    let mut rows = vec![
+        binding_row()
+            .child(row())
+            .child(small(&keyboard).text_align(TextAlign::Center))
+            .child(small(&controller).text_align(TextAlign::Center)),
+    ];
+    let rebinds = Rebinds::borrow(&input.data.input.actions, &input.input);
+    for &context in CONTEXTS {
+        let actions = rebinds
+            .actions()
+            .iter()
+            .filter(|action| action.context == context)
+            .map(|action| {
+                binding_row()
+                    .name(&action.id)
+                    .child(small(&action.label).min_width(0.0))
+                    .child(cell(input, &rebinds, action, Device::Keyboard, &keyboard))
+                    .child(cell(
+                        input,
+                        &rebinds,
+                        action,
+                        Device::Controller,
+                        &controller,
+                    ))
+            });
+        let table = (context == TABLE).then(|| table_rows(input));
+        let mut group = actions.chain(table.into_iter().flatten()).peekable();
+        if group.peek().is_some() {
+            rows.push(small(&input.words.format(&context_label(context))));
+            rows.extend(group);
         }
     }
-    let mut rows: Vec<_> = shortcuts
-        .into_iter()
-        .map(|(label, keys)| shortcut_row(&label, &keys.join(", ")))
-        .collect();
-    if !table.is_empty() {
-        let title = input.words.format(&Msg::table_command_group_table());
-        rows.push(
-            column()
-                .name(&title)
-                .gap(space::M)
-                .child(text(&title).style(type_style::TITLE))
-                .children(table),
-        );
-    }
+    // Reset is a direct child of the scroll column, so keep its full button height.
+    rows.push(
+        focus_button(&input.words.format(&Msg::screen_input_reset()))
+            .grow(0.0)
+            .shrink(0.0),
+    );
     rows
 }
 
-fn shortcut_row(label: &str, keys: &str) -> Element {
+/// Manual table shortcuts are edited in the command list. Show their current keys and aliases
+/// here under Table, using the same bindings as the command list.
+fn table_rows(input: &Inputs) -> impl Iterator<Item = Element> + '_ {
+    let bindings = Bindings::from_input(&input.input);
+    COMMANDS
+        .iter()
+        .filter(|command| command.scope == Scope::Table)
+        .filter_map(move |command| {
+            let key = bindings.get(command, input.mac);
+            if command.key.is_none() && key.is_none() {
+                return None;
+            }
+            let label = command.label_text(&input.words);
+            let keys = key
+                .into_iter()
+                .chain(bindings.keys(command).skip(1))
+                .map(|key| describe_key(&input.words, key, input.mac))
+                .collect::<Vec<_>>()
+                .join(", ");
+            Some(
+                binding_row()
+                    .name(command.id)
+                    .child(small(&label).min_width(0.0))
+                    .child(small(&keys).min_width(0.0).text_align(TextAlign::Center)),
+            )
+        })
+}
+
+fn binding_row() -> Element {
     row()
-        .name(label)
-        .gap(space::M)
+        .display(Display::Grid)
+        .grid_template_columns(vec![
+            Track::Fraction(ratio::INPUT_ACTION_COLUMN),
+            Track::Fraction(1.0),
+            Track::Fraction(1.0),
+        ])
+        .gap(space::S)
         .align_items(Align::Center)
-        .justify_content(Justify::SpaceBetween)
-        .child(text(label).shrink(1.0))
-        .child(small(keys))
+}
+
+fn cell(
+    input: &Inputs,
+    rebinds: &Rebinds<'_>,
+    action: &InputAction,
+    device: Device,
+    heading: &str,
+) -> Element {
+    let binding = rebinds.binding(&action.id, device);
+    let label = match device {
+        Device::Keyboard => binding
+            .map(|key| describe_key(&input.words, key, input.mac))
+            .filter(|key| !key.is_empty()),
+        Device::Controller => binding
+            .and_then(|name| {
+                PadButton::ALL
+                    .into_iter()
+                    .find(|button| button.name() == name)
+            })
+            .map(|button| input.words.format(&controller_label(button))),
+    }
+    .unwrap_or_else(|| input.words.format(&Msg::screen_input_unbound()));
+    let name = input
+        .words
+        .format(&Msg::screen_input_cell(action.label.as_str(), heading));
+    let mut button = focus_button(&label).name(&name);
+    button.style.padding = [0.0, space::S, 0.0, space::S];
+    button.min_width(input.layout.target_points)
+}
+
+fn focus_button(label: &str) -> Element {
+    let mut button = small_button(label, false);
+    button.focus = true;
+    button
+}
+
+fn context_label(context: &str) -> Msg {
+    match context {
+        "game" => Msg::screen_input_game(),
+        "manual" => Msg::screen_input_manual(),
+        TABLE => Msg::table_command_group_table(),
+        "sheet" => Msg::screen_input_sheet(),
+        "lobby" => Msg::screen_input_lobby(),
+        _ => Msg::screen_input_global(),
+    }
+}
+
+/// The button names refer to positions on an Xbox controller, wherever the player plays.
+fn controller_label(button: PadButton) -> Msg {
+    match button {
+        PadButton::South => Msg::screen_pad_a(),
+        PadButton::East => Msg::screen_pad_b(),
+        PadButton::West => Msg::screen_pad_x(),
+        PadButton::North => Msg::screen_pad_y(),
+        PadButton::LeftShoulder => Msg::screen_pad_left_shoulder(),
+        PadButton::RightShoulder => Msg::screen_pad_right_shoulder(),
+        PadButton::LeftTrigger => Msg::screen_pad_left_trigger(),
+        PadButton::RightTrigger => Msg::screen_pad_right_trigger(),
+        PadButton::Start => Msg::screen_pad_menu(),
+        PadButton::Select => Msg::screen_pad_view(),
+        PadButton::DPadUp => Msg::screen_pad_up(),
+        PadButton::DPadDown => Msg::screen_pad_down(),
+        PadButton::DPadLeft => Msg::screen_pad_left(),
+        PadButton::DPadRight => Msg::screen_pad_right(),
+        PadButton::LeftStick => Msg::screen_pad_left_stick(),
+        PadButton::RightStick => Msg::screen_pad_right_stick(),
+    }
 }

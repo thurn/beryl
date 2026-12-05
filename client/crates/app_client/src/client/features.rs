@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::fmt::Debug;
+use std::sync::Arc;
 
 use crate::command::Request;
 use app_screens::performance::FpsMonitor;
@@ -30,6 +31,7 @@ use game_manual::screens::table_entries::TableEntries;
 use game_table::faces::FaceList;
 use game_table::profiles::Profile;
 use game_table::table::Window;
+use kit_base::data::Data;
 use kit_scene::{Effect, FeatureSlot, StateUpdate};
 use kit_ui::element::{Action, Element};
 use kit_ui::layout::{FieldChange, Layer};
@@ -139,6 +141,7 @@ pub(super) struct ViewInputs<'a> {
     pub layer: &'a Layer,
     pub hud: &'a HudIn<'a>,
     pub input: &'a crate::settings::Overrides,
+    pub data: &'a Arc<Data>,
     pub faces: &'a FaceList,
     pub game_over: bool,
     pub settings: ScreenSettings,

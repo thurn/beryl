@@ -139,17 +139,16 @@ fn each_tab_shows_its_settings_and_concede_stays_on_every_tab() {
     click(&mut client, Role::Button, "Input");
     let names = controls(&mut client);
     assert!(names.contains(&"Concede".to_owned()), "{names:?}");
-    // The Input tab only lists the keys: it has no control of its own.
     for fields in WIDE_TABS.iter().flat_map(|(_, fields)| fields.iter()) {
         assert!(!names.contains(&(*fields).to_owned()), "{names:?}");
     }
     let frame = client.frame(1);
-    find(frame, Role::Text, "Report bug");
-    find(frame, Role::Text, "Press the orange button");
+    find(frame, Role::Text, "Keyboard");
+    find(frame, Role::Text, "Controller");
 }
 
 #[test]
-fn a_compact_window_shows_three_tabs_without_the_settings_its_system_decides() {
+fn a_compact_window_omits_the_settings_its_system_decides() {
     let mut client = in_game();
     client.handle(Input::Device(DeviceInput::Surface {
         size: Size {
@@ -161,10 +160,9 @@ fn a_compact_window_shows_three_tabs_without_the_settings_its_system_decides() {
     }));
     client.dispatch(&Action::new(SettingsMessage::Open));
     let names = controls(&mut client);
-    for tab in ["Gameplay", "Graphics", "Audio"] {
+    for tab in ["Gameplay", "Graphics", "Audio", "Input"] {
         assert!(names.contains(&tab.to_owned()), "{names:?}");
     }
-    assert!(!names.contains(&"Input".to_owned()), "{names:?}");
     click(&mut client, Role::Button, "Graphics");
     let names = controls(&mut client);
     assert!(
@@ -189,6 +187,93 @@ fn a_compact_window_shows_three_tabs_without_the_settings_its_system_decides() {
     for name in ["Log", "Report bug", "Concede"] {
         assert!(names.contains(&name.to_owned()), "{name}: {names:?}");
     }
+}
+
+#[test]
+fn tab_reaches_every_binding_cell_in_order_across_window_sizes() {
+    use kit_base::data::input::CONTEXTS;
+    use kit_scene::hit::{bounds, visible_bounds};
+
+    for (width, height, target) in [(1600.0, 900.0, 24.0), (390.0, 844.0, 40.0)] {
+        let mut client = in_game();
+        client.handle(Input::Device(DeviceInput::Surface {
+            size: Size { width, height },
+            scale: 2.0,
+            safe_area: Insets::default(),
+        }));
+        let mut expected: Vec<_> = CONTEXTS
+            .iter()
+            .flat_map(|&context| {
+                client
+                    .data()
+                    .input
+                    .actions
+                    .iter()
+                    .filter(move |action| action.context == context)
+            })
+            .flat_map(|action| {
+                ["Keyboard", "Controller"].map(|device| format!("{} ({device})", action.label))
+            })
+            .collect();
+        expected.push("Reset".to_owned());
+        client.dispatch(&Action::new(SettingsMessage::Open));
+        click(&mut client, Role::Button, "Input");
+        let frame = client.frame(1);
+        let reset = &frame.resolved[find(frame, Role::Button, "Reset")];
+        assert!(
+            !reset.interactive,
+            "the last row starts below the scroll area"
+        );
+        let mut seen = Vec::new();
+        // Close, the tabs and the sheet's quick actions can take focus too.
+        for now in 2..(expected.len() as u64 + 12) {
+            client.handle(Input::Device(DeviceInput::Key(Key {
+                code: KeyCode::Tab,
+                phase: KeyPhase::Down,
+                modifiers: Modifiers::default(),
+            })));
+            let frame = client.frame(now);
+            let Some(element) = frame.resolved.iter().find(|element| {
+                element.state.has(StateBits::FOCUSED) && element.role == Role::Button
+            }) else {
+                continue;
+            };
+            let name = frame.name(element.name);
+            if !expected.iter().any(|cell| cell == name) {
+                continue;
+            }
+            let rect = bounds(element);
+            assert!(
+                rect.width >= target && rect.height >= target,
+                "{name}: {rect:?}"
+            );
+            assert!(
+                visible_bounds(element).is_some_and(|shown| shown.height >= target),
+                "{name} in {width}x{height} is outside the scroll area"
+            );
+            seen.push(name.to_owned());
+            if name == "Reset" {
+                break;
+            }
+        }
+        assert_eq!(seen, expected, "{width}x{height}");
+    }
+}
+
+#[test]
+fn input_tab_still_shows_saved_manual_table_shortcuts() {
+    let mut client = in_game();
+    let mut settings = app_client::settings::Settings::default();
+    settings
+        .input
+        .keyboard
+        .insert("library.draw".to_owned(), Some("F11".to_owned()));
+    client.handle(Input::Settings(settings));
+    client.dispatch(&Action::new(SettingsMessage::Open));
+    click(&mut client, Role::Button, "Input");
+    let frame = client.frame(1);
+    find(frame, Role::Text, "Table");
+    find(frame, Role::Text, "F11");
 }
 
 #[test]

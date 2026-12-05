@@ -1,6 +1,8 @@
 //! How the client mounts the settings sheet: what its view reads, and what its concession and
 //! its requests to open, close and change settings do.
 
+use std::sync::Arc;
+
 use app_screens::screens::Sheet;
 use app_screens::screens::settings::{self, SettingsSheet};
 use kit_ui::element::Element;
@@ -17,7 +19,7 @@ impl Mounted for SettingsSheet {
             settings: inputs.settings,
             game_over: inputs.game_over,
             layout: settings::Layout::new(inputs.profile),
-            shortcuts: Client::shortcuts(),
+            data: Arc::clone(inputs.data),
             input: inputs.input.clone(),
             mac: inputs.mac,
         }))

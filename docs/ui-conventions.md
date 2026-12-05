@@ -1454,6 +1454,9 @@ recordings do not show them.
 - **Settings explanations.** A settings row with an explanation has an
   information button. Pressing it shows or hides a short line beneath the row;
   the button accepts pointer, touch and keyboard input.
+- **Settings input bindings.** The Input tab groups actions by where they apply
+  and shows each action's current keyboard and controller bindings in a
+  scrolling list. Each binding has its own button, and Reset is at the end.
 - **Shared piles.** A shared-deck table draws one shared library, one shared
   graveyard and one shared exile pile with the same card look, tilt and scale as
   per-player piles, placed from each profile's `shared_piles` data in one column

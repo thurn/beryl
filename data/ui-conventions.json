@@ -3026,6 +3026,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "Settings input bindings",
+      "rule": "The Input tab groups actions by where they apply and shows each action's current keyboard and controller bindings in a scrolling list. Each binding has its own button, and Reset is at the end."
+    },
+    {
+      "kind": "not-seen",
       "name": "Shared piles",
       "rule": "A shared-deck table draws one shared library, one shared graveyard and one shared exile pile with the same card look, tilt and scale as per-player piles, placed from each profile's `shared_piles` data in one column at the table's left edge on every layout: the library on the seam between the two players' creature rows, the graveyard above it and the exile pile below it. The battlefield rows beside the column start right of it, and the phone's prompt pill keeps clear of it. The per-player pile places stay empty."
     },

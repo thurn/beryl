@@ -312,6 +312,7 @@ impl Client {
             fps_monitor: Some(settings.fps_monitor),
             enhanced_available: Some(!sheet.enhanced_unavailable),
             graphics: Some(settings.graphics.name()),
+            input: self.settings.input.clone(),
             choices: choices
                 .into_iter()
                 .map(|(key, value)| (key.to_owned(), value))
@@ -376,6 +377,7 @@ impl Client {
             faces: self.show.faces().list(),
             game_over: view.is_some_and(|view| matches!(view.status, Status::Over { .. })),
             settings: self.screen_settings(),
+            data: self.show.table().data(),
             start: None,
             link_error: None,
         };

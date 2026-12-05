@@ -309,3 +309,45 @@ screen-analytics-title = Analytics
 
 # Composed: as the owner wrote it.
 screen-analytics-body = Is it ok if we collect anonymized crash reports and gameplay logs in order to help with debugging? You can change this at any time in the Settings.
+
+### The Input tab's column and context headings and controller button names.
+
+# Composed.
+screen-input-keyboard = Keyboard
+# Composed.
+screen-input-controller = Controller
+# Composed.
+screen-input-cell = { $action } ({ $device })
+# Composed.
+screen-input-unbound = None
+# Composed.
+screen-input-reset = Reset
+
+# Composed.
+screen-input-global = Global
+# Composed.
+screen-input-game = Game
+# Composed.
+screen-input-manual = Manual table
+# Composed.
+screen-input-sheet = Sheets
+# Composed.
+screen-input-lobby = Lobby
+
+# Composed from the positions and names of Xbox controller buttons.
+screen-pad-a = A
+screen-pad-b = B
+screen-pad-x = X
+screen-pad-y = Y
+screen-pad-left-shoulder = Left shoulder
+screen-pad-right-shoulder = Right shoulder
+screen-pad-left-trigger = Left trigger
+screen-pad-right-trigger = Right trigger
+screen-pad-menu = Menu
+screen-pad-view = View
+screen-pad-up = D-pad up
+screen-pad-down = D-pad down
+screen-pad-left = D-pad left
+screen-pad-right = D-pad right
+screen-pad-left-stick = Left stick
+screen-pad-right-stick = Right stick
