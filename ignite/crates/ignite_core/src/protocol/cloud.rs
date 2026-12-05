@@ -48,6 +48,7 @@ pub enum TokenScope {
 /// One route the cloud listener serves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CloudRoute {
+    pub kind: CloudRouteKind,
     pub method: &'static str,
     /// The path after [`CLOUD_PREFIX`]. A part written `{name}` matches any one nonempty part.
     pub path: &'static str,
@@ -55,68 +56,82 @@ pub struct CloudRoute {
     pub scope: Option<TokenScope>,
 }
 
-/// Every route the cloud listener serves. A route left out of this list answers 404.
-pub const CLOUD_ROUTES: &[CloudRoute] = &[
+// Declare route identities and their allowlist entries together so the hub can dispatch on
+// a registered identity without spelling the HTTP method and path again.
+macro_rules! cloud_routes {
+    ($($kind:ident => ($method:literal, $path:literal, $scope:expr),)*) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum CloudRouteKind {
+            $($kind,)*
+        }
+
+        /// Every route the cloud listener serves.
+        pub const CLOUD_ROUTES: &[CloudRoute] = &[
+            $(CloudRoute {
+                kind: CloudRouteKind::$kind,
+                method: $method,
+                path: $path,
+                scope: $scope,
+            },)*
+        ];
+    };
+}
+
+cloud_routes! {
     // Trades an `ExchangeRequest` for an `ExchangeReply`.
-    route("POST", "/exchange", None),
+    Exchange => ("POST", "/exchange", None),
     // Any ticket, as a `TicketDetail` with its comments and attachments.
-    route("GET", "/tickets/{id}", Some(TokenScope::Work)),
+    Ticket => ("GET", "/tickets/{id}", Some(TokenScope::Work)),
     // A `CloudComment` on any ticket, answered as the private `POST /batch` answers.
-    route("POST", "/comments", Some(TokenScope::Work)),
+    Comment => ("POST", "/comments", Some(TokenScope::Work)),
     // Files tickets: the private `POST /batch` body with only `create` operations, answered as
     // that route answers.
-    route("POST", "/tickets", Some(TokenScope::Work)),
+    CreateTicket => ("POST", "/tickets", Some(TokenScope::Work)),
     // A `CloudTell`, an `ignite tell` from the session, answered with a `CloudTold`.
-    route("POST", "/tells", Some(TokenScope::Work)),
+    Tell => ("POST", "/tells", Some(TokenScope::Work)),
     // The attachments of the ticket `?ticket=<id>` names (the token's own without it) and of
     // its ancestors, as a list of `Attachment`.
-    route("GET", "/attachments", Some(TokenScope::Work)),
+    Attachments => ("GET", "/attachments", Some(TokenScope::Work)),
     // One attachment's file, from the nearest ticket in that chain that has that name.
-    route("GET", "/attachments/{name}", Some(TokenScope::Work)),
+    Attachment => ("GET", "/attachments/{name}", Some(TokenScope::Work)),
     // The ticket's saved work as a git bundle in the body, answered with `BundleStored`. The hub
     // pushes it to the remote, because a container may push no ref but a branch.
-    route("PUT", "/bundle", Some(TokenScope::Work)),
+    Bundle => ("PUT", "/bundle", Some(TokenScope::Work)),
     // A `CloudClaim`: turns the cloud's reservation of the token's ticket into an assignment to
     // the session's machine, answered with the `TicketBrief`.
-    route("POST", "/claim", Some(TokenScope::Work)),
+    Claim => ("POST", "/claim", Some(TokenScope::Work)),
     // A `Landed` for the token's ticket, machine and session, answered with `LandedReply`.
-    route("POST", "/landed", Some(TokenScope::Work)),
+    Landed => ("POST", "/landed", Some(TokenScope::Work)),
     // A `CloudRelease`: gives the token's ticket back, with the work the last bundle saved.
-    route("POST", "/release", Some(TokenScope::Work)),
+    Release => ("POST", "/release", Some(TokenScope::Work)),
     // A `CloudDigest`, answered with `TranscriptAppendReply`.
-    route("POST", "/digest", Some(TokenScope::Report)),
+    Digest => ("POST", "/digest", Some(TokenScope::Report)),
     // A `CloudUsage`, answered with `UsageStored`.
-    route("POST", "/usage", Some(TokenScope::Report)),
+    Usage => ("POST", "/usage", Some(TokenScope::Report)),
     // The session's whole transcript file in the body, once, answered with `TranscriptStored`.
-    route("PUT", "/transcript", Some(TokenScope::Report)),
+    Transcript => ("PUT", "/transcript", Some(TokenScope::Report)),
     // A `DelegationRequest`: a command of `[pool.cloud.delegates]` for a fleet machine to run,
     // answered with `DelegationQueued` (see `protocol::delegation`).
-    route("POST", "/delegations", Some(TokenScope::Work)),
+    SubmitDelegation => ("POST", "/delegations", Some(TokenScope::Work)),
     // The result of one of the session's own delegated commands, once; 202 with a
     // `DelegationPending` until it has one.
-    route("GET", "/delegations/{id}", Some(TokenScope::Work)),
+    ReadDelegation => ("GET", "/delegations/{id}", Some(TokenScope::Work)),
     // A `LookupRequest`, answered with a `LookupReply` from the fleet's result cache, as the
     // private `POST /results/lookup` answers. The session only reads it: its own results stay in
     // the container, because the fleet does not trust what an unwatched container reports.
-    route("POST", "/results/lookup", Some(TokenScope::Work)),
+    LookupResults => ("POST", "/results/lookup", Some(TokenScope::Work)),
     // A family's check history, as the private `GET /checks/stats` answers, by which the gate
     // scores the checks it may leave to tip verification.
-    route("GET", "/checks/stats", Some(TokenScope::Work)),
+    CheckStats => ("GET", "/checks/stats", Some(TokenScope::Work)),
     // Recent fix outcomes of one check or of the products, as the private
     // `GET /checks/fix-outcomes` answers.
-    route("GET", "/checks/fix-outcomes", Some(TokenScope::Work)),
+    CheckFixOutcomes => ("GET", "/checks/fix-outcomes", Some(TokenScope::Work)),
     // A `RecordBatch` of the session's own commands, answered as the private `POST /records`
     // answers (`{"ids": [...]}`). Each record is stored under the session's machine,
     // `cloud-<session>`, its session and its ticket, whatever the body says.
-    route("POST", "/records", Some(TokenScope::Work)),
-];
-
-const fn route(method: &'static str, path: &'static str, scope: Option<TokenScope>) -> CloudRoute {
-    CloudRoute {
-        method,
-        path,
-        scope,
-    }
+    Records => ("POST", "/records", Some(TokenScope::Work)),
+    // The emergency in force as an `EmergencyReply`, read by cloud landings before they push.
+    Emergency => ("GET", "/emergency", Some(TokenScope::Work)),
 }
 
 /// The route in [`CLOUD_ROUTES`] that `method` and the full request path `path` name.

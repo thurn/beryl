@@ -39,7 +39,6 @@ fn call(
     let call = CloudCall {
         route: cloud::route_of(method, &full).unwrap(),
         path,
-        method,
         query: &[],
         grant: Some(grant),
         body,

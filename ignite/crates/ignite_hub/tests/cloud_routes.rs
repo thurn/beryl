@@ -19,6 +19,9 @@ mod support;
 #[path = "cloud_routes/busy.rs"]
 mod busy;
 
+#[path = "cloud_routes/registry.rs"]
+mod registry;
+
 use support::*;
 
 #[test]

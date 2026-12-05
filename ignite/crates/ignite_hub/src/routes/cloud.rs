@@ -39,8 +39,8 @@ use serde_json::json;
 
 use ignite_core::ids::MachineId;
 use ignite_core::protocol::cloud::{
-    CLOUD_PREFIX, CloudProvider, CloudRoute, CloudSessionRegister, CloudSessionRegistered,
-    ExchangeReply, ExchangeRequest, SESSIONS_ROUTE, cloud_route,
+    CLOUD_PREFIX, CloudProvider, CloudRoute, CloudRouteKind, CloudSessionRegister,
+    CloudSessionRegistered, ExchangeReply, ExchangeRequest, SESSIONS_ROUTE, cloud_route,
 };
 use ignite_core::time::Timestamp;
 use ignite_store::hub::cloud_launches;
@@ -97,7 +97,6 @@ pub struct CloudCall<'a> {
     pub route: &'static CloudRoute,
     /// The path after [`CLOUD_PREFIX`], such as `/tickets/T1.2`.
     pub path: &'a str,
-    pub method: &'a str,
     pub query: &'a [(String, String)],
     /// The token's grant; `None` only for the exchange, which takes no token.
     pub grant: Option<&'a Grant>,
@@ -175,41 +174,43 @@ pub fn handle(
     let Some(grant) = call.grant else {
         return exchange(conn, call.body, now);
     };
-    let path = call.path;
-    match (call.method, path) {
-        ("POST", "/comments") => cloud_work::comment(conn, grant, call.body, now),
-        ("POST", "/tickets") => cloud_work::create(conn, grant, call.body, now),
-        ("POST", "/tells") => cloud_work::tell(conn, grant, call.body, now),
-        ("GET", "/attachments") => cloud_work::attachments(conn, grant, call.query),
-        ("PUT", "/bundle") => cloud_work::bundle(conn, grant, call.body, files, now),
-        ("POST", "/claim") => cloud_work::claim(conn, grant, call.body, now),
-        ("POST", "/landed") => cloud_work::landed(conn, grant, call.body, files, now),
-        ("POST", "/release") => cloud_work::release(conn, grant, call.body, files, now),
-        ("POST", "/digest") => cloud_report::digest(conn, grant, call.body, now),
-        ("POST", "/usage") => cloud_report::usage(conn, grant, call.body, now),
-        ("POST", "/records") => cloud_work::records(conn, grant, call.body),
-        ("GET", "/emergency") => super::emergency_now::reply(conn, now),
-        ("POST", "/results/lookup") => {
+    match call.route.kind {
+        CloudRouteKind::Comment => cloud_work::comment(conn, grant, call.body, now),
+        CloudRouteKind::CreateTicket => cloud_work::create(conn, grant, call.body, now),
+        CloudRouteKind::Tell => cloud_work::tell(conn, grant, call.body, now),
+        CloudRouteKind::Attachments => cloud_work::attachments(conn, grant, call.query),
+        CloudRouteKind::Bundle => cloud_work::bundle(conn, grant, call.body, files, now),
+        CloudRouteKind::Claim => cloud_work::claim(conn, grant, call.body, now),
+        CloudRouteKind::Landed => cloud_work::landed(conn, grant, call.body, files, now),
+        CloudRouteKind::Release => cloud_work::release(conn, grant, call.body, files, now),
+        CloudRouteKind::Digest => cloud_report::digest(conn, grant, call.body, now),
+        CloudRouteKind::Usage => cloud_report::usage(conn, grant, call.body, now),
+        CloudRouteKind::Records => cloud_work::records(conn, grant, call.body),
+        CloudRouteKind::Emergency => super::emergency_now::reply(conn, now),
+        CloudRouteKind::LookupResults => {
             let Ok(request) = serde_json::from_slice(call.body) else {
                 return failure(400, "the body must be a lookup request");
             };
             checks::lookup(conn, &request, now).unwrap_or_else(|response| response)
         }
-        ("GET", "/checks/stats") => {
+        CloudRouteKind::CheckStats => {
             checks::stats(conn, call.query).unwrap_or_else(|response| response)
         }
-        ("GET", "/checks/fix-outcomes") => {
+        CloudRouteKind::CheckFixOutcomes => {
             checks::fixes(conn, call.query, now).unwrap_or_else(|response| response)
         }
-        ("GET", _) if path.starts_with("/tickets/") => {
-            let id = &path["/tickets/".len()..];
+        CloudRouteKind::Ticket => {
+            let id = call.path.trim_start_matches("/tickets/");
             cloud_work::ticket(conn, id, call.query, now)
         }
-        ("GET", _) if path.starts_with("/attachments/") => {
-            let name = &path["/attachments/".len()..];
+        CloudRouteKind::Attachment => {
+            let name = call.path.trim_start_matches("/attachments/");
             cloud_work::attachment(conn, grant, name, call.query, files.attachments)
         }
-        _ => unknown(),
+        CloudRouteKind::Exchange
+        | CloudRouteKind::Transcript
+        | CloudRouteKind::SubmitDelegation
+        | CloudRouteKind::ReadDelegation => unknown(),
     }
 }
 

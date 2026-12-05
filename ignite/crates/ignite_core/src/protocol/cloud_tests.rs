@@ -128,6 +128,10 @@ fn routes_match_only_their_method_and_shape() {
         assert_eq!(scope("POST", path), Some(Some(TokenScope::Work)), "{path}");
     }
     assert_eq!(
+        scope("GET", "/cloud/v1/emergency"),
+        Some(Some(TokenScope::Work))
+    );
+    assert_eq!(
         scope("PUT", "/cloud/v1/transcript"),
         Some(Some(TokenScope::Report))
     );

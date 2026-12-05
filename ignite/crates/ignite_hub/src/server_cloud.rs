@@ -15,6 +15,7 @@ use std::io::Read;
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
+use ignite_core::protocol::cloud::CloudRouteKind;
 use ignite_core::time::Timestamp;
 
 use super::{Shared, caught, failure};
@@ -88,7 +89,10 @@ pub(super) fn respond(
         return failure(429, "too many requests");
     }
     if let Some(grant) = &grant
-        && cloud::cloud_delegation::is_delegation(route.path)
+        && matches!(
+            route.kind,
+            CloudRouteKind::SubmitDelegation | CloudRouteKind::ReadDelegation
+        )
     {
         // These routes keep their state in memory, and a read may wait for a result, so the
         // connection goes back first.
@@ -117,9 +121,9 @@ pub(super) fn respond(
         target: state.target.as_ref(),
         test_paths: &shared.test_paths,
     };
-    let limit = match route.path {
-        "/transcript" => MAX_TRANSCRIPT_BYTES,
-        "/exchange" => MAX_EXCHANGE_BODY,
+    let limit = match route.kind {
+        CloudRouteKind::Transcript => MAX_TRANSCRIPT_BYTES,
+        CloudRouteKind::Exchange => MAX_EXCHANGE_BODY,
         _ => MAX_CLOUD_BODY,
     };
     if http
@@ -129,7 +133,7 @@ pub(super) fn respond(
         shared.give_back(conn);
         return failure(413, "the request body is too large");
     }
-    let (response, conn) = if let (Some(grant), "/transcript") = (&grant, route.path) {
+    let (response, conn) = if let (Some(grant), CloudRouteKind::Transcript) = (&grant, route.kind) {
         let body = http.as_reader();
         caught(conn, |conn| {
             cloud::store_transcript(conn, grant, body, &files, now)
@@ -145,7 +149,6 @@ pub(super) fn respond(
         let call = CloudCall {
             route,
             path: cloud::rest_of(path),
-            method: &method,
             query: &query,
             grant: grant.as_ref(),
             body: &body,
