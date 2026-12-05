@@ -10,6 +10,7 @@ use serde_json::json;
 
 use super::options::{Options, Usage};
 use super::{Printed, test};
+use crate::faults::Listed;
 use crate::{corpus, pages, recordings, runner};
 
 pub(super) const SNAPSHOT: &str = "--snapshot";
@@ -88,15 +89,17 @@ fn sweep(path: &Path) -> Result<Printed, String> {
             })
         })
         .collect();
+    let listed = Listed::read()?;
     for outcome in runner::run(&tests, Mode::EveryTick) {
-        if let Some(error) = outcome.error {
+        if let Some(ref error) = outcome.error {
             faults.push(format!("{}: {error}", outcome.test.name()));
         }
-        if let Some(first) = outcome.faults.first() {
+        let excess = listed.excess(&outcome);
+        if let Some(first) = excess.first() {
             faults.push(format!(
                 "{}: {} fault(s), first {} at {} ms: {}",
                 outcome.test.name(),
-                outcome.faults.len(),
+                excess.len(),
                 first.rule.word(),
                 first.at / 1_000_000,
                 first.message

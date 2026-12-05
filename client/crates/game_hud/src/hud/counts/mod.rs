@@ -224,9 +224,15 @@ impl CountFloats {
             life_style,
             table.data().verbs.count.drift,
         );
+        let mut total_offset = offset + drift;
+        // On a short desktop window, the opponent's orb sits near the top edge, so an upward
+        // life-gain drift can push the top-aligned float above the window (`y < 0`).
+        if life_style.change == LifeChange::BesideOrb && align.y == 0.0 {
+            total_offset.y = total_offset.y.max(-table.life_centre(side).y);
+        }
         layer.anchor_float(
             floats::LIFE_CHANGE[index(side)],
-            HudAnchor::Life(side).at(Vec2::ZERO, align, offset + drift),
+            HudAnchor::Life(side).at(Vec2::ZERO, align, total_offset),
             FloatLook {
                 opacity: number.opacity,
                 tint,

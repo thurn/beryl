@@ -2877,6 +2877,12 @@ unsubstantiate/returns-a-noncreature-spell-to-its-owners-hand
 unsubstantiate/returns-a-spell-on-the-stack-to-its-casters-hand
 unsubstantiate/returns-a-stolen-creature-to-the-hand-of-the-player-who-cast-it
 unsubstantiate/returns-an-uncounterable-spell-to-its-owners-hand
+unsummon/generated-1-cast-from-hand
+unsummon/generated-1-cast-from-hand-0
+unsummon/generated-2-cast-from-hand
+unsummon/generated-3-cast-from-hand-with-filter-partners
+unsummon/generated-4-cast-from-hand-with-filter-partners
+unsummon/generated-5-cast-from-hand-with-filter-partners
 upkeep-chasm-pay
 upkeep-chasm-theirs
 upkeep-tabernacle-order

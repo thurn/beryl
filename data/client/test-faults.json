@@ -227,6 +227,15 @@
     "client:late-game/you/375x647/doubled": {
       "text-overlap": 1
     },
+    "client:life-and-limb/a-basic-forest-is-a-creature-under-blood-moon/you/1024x640": {
+      "reachable": 1
+    },
+    "client:life-and-limb/blood-moon-coming-after-leaves-dryad-arbor-no-forest/you/1024x640": {
+      "reachable": 1
+    },
+    "client:life-and-limb/dryad-arbor-under-blood-moon-is-no-forest-for-it/you/1024x640": {
+      "reachable": 1
+    },
     "client:malevolent-rumble/takes-a-permanent-0/you/1024x640": {
       "text-overlap": 6
     },
