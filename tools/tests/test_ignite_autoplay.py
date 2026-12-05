@@ -1,19 +1,24 @@
 """The autoplay family keeps pinned runs stable and never reuses reserved seeds."""
 
-from beryl_tools.ignite import autoplay
+from pathlib import Path
+
+from beryl_tools.ignite import Listed, autoplay
 
 
-def test_pinned_checks_are_stable():
+def test_pinned_checks_are_stable() -> None:
     first = autoplay.pinned()
     assert first == autoplay.pinned()
     assert len({entry.check for entry in first}) == len(first)
 
 
-def test_exploration_reserves_distinct_seeds(tmp_path):
+def test_exploration_reserves_distinct_seeds(tmp_path: Path) -> None:
     state = tmp_path / "seeds.json"
     first = autoplay.next_checks(state)
     second = autoplay.next_checks(state)
-    seeds = lambda checks: {entry.check.split(":")[1].split("/")[0] for entry in checks}
+
+    def seeds(checks: list[Listed]) -> set[str]:
+        return {entry.check.split(":")[1].split("/")[0] for entry in checks}
+
     assert len(seeds(first)) == autoplay.BATCH
     assert seeds(first).isdisjoint(seeds(second))
     assert {

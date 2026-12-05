@@ -12,12 +12,12 @@ from pathlib import Path
 from .. import paths, system
 from . import Listed, Result, listed, report
 
-REGRESSION = "client-autoplay"
-EXPLORE = "client-autoplay-explore"
-DECKS = ("wu-control", "forgetful-fish")
-SEEDS = paths.REPO / "data/client/autoplay-seeds.json"
-BINARY = system.exe(paths.REPO / "client/target/debug/beryl")
-BATCH = 16
+REGRESSION: str = "client-autoplay"
+EXPLORE: str = "client-autoplay-explore"
+DECKS: tuple[str, ...] = ("wu-control", "forgetful-fish")
+SEEDS: Path = paths.REPO / "data/client/autoplay-seeds.json"
+BINARY: Path = system.exe(paths.REPO / "client/target/debug/beryl")
+BATCH: int = 16
 
 
 def name(family: str, seed: int, deck: str, seat: int) -> str:
