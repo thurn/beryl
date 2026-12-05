@@ -48,7 +48,9 @@ def native_runtime(packages: dict[str, str] | None = None) -> dict[str, str]:
                 text=True,
             )
         except (OSError, subprocess.CalledProcessError) as error:
-            raise calibration.SetupError(f"could not identify native packages: {error}") from error
+            raise calibration.SetupError(
+                f"could not identify native packages: {error}"
+            ) from error
         for line in output.splitlines():
             name, sep, version = line.partition("=")
             if sep:

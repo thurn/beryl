@@ -47,7 +47,9 @@ def test_cloud_shares_cygnus_frame_profiles_and_lists_a_digest(
     assert client_frame_counts.list_checks()[0].digest == ""
 
 
-def test_cloud_native_gate_checks_the_shared_package(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cloud_native_gate_checks_the_shared_package(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("IGNITE_MACHINE", "cloud-test")
     profile = frame_profiles.registered("native")
     monkeypatch.setattr(frame_profiles.platform, "system", lambda: "Linux")
@@ -56,11 +58,15 @@ def test_cloud_native_gate_checks_the_shared_package(monkeypatch: pytest.MonkeyP
         frame_profiles.subprocess,
         "check_output",
         lambda command, **_kwargs: (
-            profile.runtime["rustc"] if command[0] == "rustc" else "libc6=2.39-0ubuntu8.12\n"
+            profile.runtime["rustc"]
+            if command[0] == "rustc"
+            else "libc6=2.39-0ubuntu8.12\n"
         ),
     )
     assert frame_profiles.native() == profile
-    monkeypatch.setattr(frame_profiles.subprocess, "check_output", lambda *_a, **_k: "wrong")
+    monkeypatch.setattr(
+        frame_profiles.subprocess, "check_output", lambda *_a, **_k: "wrong"
+    )
     with pytest.raises(calibration.SetupError, match="incompatible"):
         frame_profiles.native()
 
