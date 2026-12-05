@@ -232,6 +232,7 @@ struct Running {
     /// windowed size (same condition as `applied_mode`).
     sizing: Option<windowed::Sizing>,
     /// Observes OS reduce-motion changes while the window is open.
+    #[cfg(target_os = "macos")]
     _motion_observer: crate::motion::MotionObserver,
 }
 
@@ -387,6 +388,7 @@ impl<S: FnOnce(&mut Renderer, Opening) -> Chosen> App<S> {
             fullscreen: is_fullscreen(&window),
             applied_mode: followed_opening.map(|_| saved_mode::of_window(&window)),
             sizing: followed_opening.map(windowed::Sizing::new),
+            #[cfg(target_os = "macos")]
             _motion_observer: crate::motion::observe_motion(&self.proxy),
             window,
         })

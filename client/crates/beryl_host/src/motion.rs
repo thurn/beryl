@@ -32,25 +32,13 @@ impl ReadReduceMotion for SystemMotion {
 /// Keeps any OS reduce-motion change observer alive while the window is open.
 #[cfg(all(feature = "winit", target_os = "macos"))]
 pub(crate) type MotionObserver = Option<crate::macos_motion::MotionObserver>;
-#[cfg(all(
-    feature = "winit",
-    not(any(target_os = "macos", target_os = "ios", target_os = "android"))
-))]
-pub(crate) type MotionObserver = ();
 
 /// Starts observing OS reduce-motion changes, forwarding updates to `proxy`.
-#[cfg(all(feature = "winit", not(any(target_os = "ios", target_os = "android"))))]
+#[cfg(all(feature = "winit", target_os = "macos"))]
 pub(crate) fn observe_motion(
     proxy: &winit::event_loop::EventLoopProxy<crate::winit_host::UserEvent>,
 ) -> MotionObserver {
-    #[cfg(target_os = "macos")]
-    {
-        crate::macos_motion::MotionObserver::new(proxy.clone())
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = proxy;
-    }
+    crate::macos_motion::MotionObserver::new(proxy.clone())
 }
 
 /// Converts a system reduce-motion flag into the device input the client expects.
