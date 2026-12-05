@@ -9,6 +9,7 @@
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
 
 use beryl_threads::{Handle, spawn_named};
@@ -86,6 +87,7 @@ pub struct IconSet {
 #[derive(Debug)]
 pub struct GlyphWorker {
     requests: Option<Sender<Message>>,
+    pending: Arc<AtomicUsize>,
     thread: Option<Handle<()>>,
 }
 
@@ -102,12 +104,15 @@ impl GlyphWorker {
         icons: IconSet,
     ) -> Self {
         let (requests, inbox) = mpsc::channel();
+        let pending = Arc::new(AtomicUsize::new(0));
+        let work = Arc::clone(&pending);
         let thread = spawn_named("beryl-glyphs", move || {
             start();
-            run(&inbox, &out, &wake, icons);
+            run(&inbox, &out, &wake, icons, &work);
         });
         Self {
             requests: Some(requests),
+            pending,
             thread: Some(thread),
         }
     }
@@ -119,11 +124,7 @@ impl GlyphWorker {
         if keys.is_empty() {
             return;
         }
-        if let Some(requests) = &self.requests {
-            // The worker only stops when this sender is dropped, or when the host has dropped
-            // the receiver of finished pages and wants none.
-            let _ = requests.send(Message::Keys(keys));
-        }
+        self.send(Message::Keys(keys));
     }
 
     /// Asks for glyphs ahead of time, so that text drawn in the first frames has them. Unlike
@@ -138,10 +139,7 @@ impl GlyphWorker {
         if keys.is_empty() {
             return;
         }
-        if let Some(requests) = &self.requests {
-            // As in `request`: the worker stops only when nobody wants its pages.
-            let _ = requests.send(Message::Prepare(keys));
-        }
+        self.send(Message::Prepare(keys));
     }
 
     /// Asks for the installed icons rasterized at `scale` physical
@@ -150,27 +148,35 @@ impl GlyphWorker {
     /// client's cells of the old scale, which it draws scaled until then. Asking for the scale
     /// asked for last does nothing.
     pub fn icons(&self, scale: f32) {
-        if let Some(requests) = &self.requests {
-            // As in `request`: the worker stops only when nobody wants its pages.
-            let _ = requests.send(Message::Icons(scale));
-        }
+        self.send(Message::Icons(scale));
     }
 
     /// Supplies coverage artwork for the current layout profiles.
     pub fn layers(&self, scale: f32, layers: Vec<CoverageLayer>) {
-        if let Some(requests) = &self.requests {
-            let _ = requests.send(Message::Layers(scale, layers));
-        }
+        self.send(Message::Layers(scale, layers));
     }
 
     /// Registers a script font file at run time under `index`, the file index shaping gave it,
     /// so later glyph requests for that index rasterize from `bytes`.
     pub fn register_font(&self, index: u8, bytes: impl Into<Arc<Vec<u8>>>) {
+        self.send(Message::Font {
+            index,
+            bytes: bytes.into(),
+        });
+    }
+
+    /// Whether all requests so far have been processed and their pages sent.
+    #[must_use]
+    pub fn idle(&self) -> bool {
+        self.pending.load(Ordering::Acquire) == 0
+    }
+
+    fn send(&self, message: Message) {
         if let Some(requests) = &self.requests {
-            let _ = requests.send(Message::Font {
-                index,
-                bytes: bytes.into(),
-            });
+            self.pending.fetch_add(1, Ordering::Relaxed);
+            if requests.send(message).is_err() {
+                self.pending.fetch_sub(1, Ordering::Release);
+            }
         }
     }
 
@@ -178,14 +184,10 @@ impl GlyphWorker {
     /// that a host drawing a picture of one moment, such as the headless host, can take every
     /// page it needs before it draws. A host drawing frames as they come never calls it.
     pub fn flush(&self) {
-        let Some(requests) = &self.requests else {
-            return;
-        };
         let (done, wait) = mpsc::sync_channel(1);
-        if requests.send(Message::Flush(done)).is_ok() {
-            // An error means the worker stopped, and has nothing left to send.
-            let _ = wait.recv();
-        }
+        self.send(Message::Flush(done));
+        // An error means the worker stopped, and has nothing left to send.
+        let _ = wait.recv();
     }
 }
 
@@ -221,14 +223,22 @@ impl Drop for GlyphWorker {
 /// of requests uploads each page once, sends the pages, and then answers the flushes that were
 /// waiting with them. The icons come first and glyphs asked for ahead of time last, so that
 /// what is on screen has room in the atlas before what may be.
-fn run(inbox: &Receiver<Message>, out: &Sender<Prepared>, wake: &dyn Fn(), mut icons: IconSet) {
+fn run(
+    inbox: &Receiver<Message>,
+    out: &Sender<Prepared>,
+    wake: &dyn Fn(),
+    mut icons: IconSet,
+    pending: &AtomicUsize,
+) {
     let mut atlas = Atlas::new();
     while let Ok(first) = inbox.recv() {
         let mut keys = Vec::new();
         let mut ahead = Vec::new();
         let mut scale = None;
         let mut flushes = Vec::new();
+        let mut processed = 0;
         for message in std::iter::once(first).chain(inbox.try_iter()) {
+            processed += 1;
             match message {
                 Message::Keys(more) => keys.extend(more),
                 Message::Prepare(more) => ahead.extend(more),
@@ -253,7 +263,8 @@ fn run(inbox: &Receiver<Message>, out: &Sender<Prepared>, wake: &dyn Fn(), mut i
                 return;
             }
         }
-        if sent {
+        let idle = pending.fetch_sub(processed, Ordering::Release) == processed;
+        if sent || idle {
             wake();
         }
         for done in flushes {

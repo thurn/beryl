@@ -107,6 +107,8 @@ pub(crate) fn surface_live_feed(
     journal::report_write_failures(inbox.clone());
     let telemetry = telemetry::Hooks::for_surface(dirs.data.clone(), stand_in.is_some());
     let replays = telemetry.replays();
+    let calibrate = installed.is_some() && stand_in.is_none();
+    let analytics = telemetry.calibration_recorder();
     let resolved = stand_in.map(|stand_in| {
         let deck = stand_in
             .deck
@@ -155,6 +157,11 @@ pub(crate) fn surface_live_feed(
                     Some((agent, deck, opponent, seed)) => live
                         .with_stand_in(agent, Some(deck), Some(opponent), Some(*seed))
                         .expect("validated stand-in deck"),
+                    None if calibrate => live.calibrating(
+                        settings.as_ref(),
+                        analytics.clone(),
+                        Box::new(|| Some(crate::calibration::measure())),
+                    ),
                     None => live,
                 }
             }

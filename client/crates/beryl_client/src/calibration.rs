@@ -6,7 +6,7 @@
 use beryl_cards::CARDS;
 use beryl_cards::decks::WU_CONTROL;
 use beryl_engine::{GameTable, State};
-use beryl_search::calibrate::first_searched;
+use beryl_search::calibrate::{self, CALIBRATION_STEPS, Calibration, Slider, first_searched};
 use beryl_session::{Format, ReplayFile, Seat, StartGame, StopsSetting};
 
 /// The seed the position is dealt from: the one the rollout benchmark's corpus games are
@@ -38,6 +38,21 @@ pub fn calibration_position() -> (GameTable, State) {
         .expect("the WU Control mirror deals");
     let state = first_searched(&table, &state, SEED).expect("the opening reaches a search");
     (table, state)
+}
+
+/// Measures the fixed opening with the start screen slider's range and step.
+pub(crate) fn measure() -> Calibration {
+    let step = kit_ui::widgets::STEP;
+    calibrate::run(
+        &calibration_position(),
+        CALIBRATION_STEPS,
+        SEED,
+        Slider {
+            step,
+            least: step,
+            most: 100,
+        },
+    )
 }
 
 #[cfg(test)]

@@ -270,6 +270,7 @@ mod tests {
                 encoded: ms * MS / 4,
                 presented: 0,
             }),
+            assets_idle: false,
             hz: 60.0,
             step: None,
         }

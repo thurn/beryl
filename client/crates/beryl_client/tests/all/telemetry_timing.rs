@@ -62,6 +62,7 @@ fn dummy_tick() -> Ticked {
         since_last: None,
         client: 0,
         shown: None,
+        assets_idle: false,
         hz: 60.0,
         step: None,
     }

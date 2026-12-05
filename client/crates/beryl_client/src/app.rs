@@ -144,13 +144,25 @@ type Logged = Result<FrameLog, String>;
 impl AppFeed {
     /// Connects the feed to the host's inbox: starts the session thread or the replay, and the
     /// live socket in a build that has one.
-    fn attach(&mut self, options: &Options, inbox: Inbox) -> Result<(), String> {
+    fn attach(
+        &mut self,
+        options: &Options,
+        inbox: Inbox,
+        window: crate::options::Window,
+        settings: Option<&app_client::settings::Settings>,
+    ) -> Result<(), String> {
         self.bugs.attach(inbox.clone());
         #[cfg(all(feature = "tools", any(unix, windows)))]
         {
             self.live = run::start_live(inbox.clone());
         }
-        self.source = Some(run::source(options, inbox, self.telemetry.replays())?);
+        self.source = Some(run::source(
+            options,
+            inbox,
+            &self.telemetry,
+            window,
+            settings,
+        )?);
         Ok(())
     }
 
@@ -341,6 +353,11 @@ impl Feed for AppFeed {
                 },
                 None => {}
             }
+        }
+        if ticked.assets_idle
+            && let Some(Source::Live(commands)) = &mut self.source
+        {
+            commands.start_screen_ready();
         }
         let mut summarize = false;
         if let Some(Source::Fixture(fixture)) = &mut self.source {

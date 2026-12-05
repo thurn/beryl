@@ -192,6 +192,12 @@ impl Client {
             .unwrap_or_default()
     }
 
+    /// Whether the frame is showing the start screen.
+    #[must_use]
+    pub fn start_screen_shown(&self) -> bool {
+        self.features.screen == Screen::Start
+    }
+
     /// Takes a session update, a pointer or key event, a new surface or another input. An
     /// input has no time of its own: what it starts begins at the `now` of the next `frame`.
     /// This is where screens are rebuilt and laid out, and where text is shaped.
@@ -265,7 +271,11 @@ impl Client {
             }
             Input::GameStopped(_) => self.show_failure(Failure::GameStopped),
             // A refusal raises no notice: the host journals it (`Feed::failed`).
-            Input::Reply(_) | Input::Nudge | Input::GameStarted { .. } | Input::AiMove { .. } => {}
+            Input::Reply(_)
+            | Input::Nudge
+            | Input::GameStarted { .. }
+            | Input::AiMove { .. }
+            | Input::Calibrated { .. } => {}
         }
         self.follow_entry();
         self.wake = Wake::Now;

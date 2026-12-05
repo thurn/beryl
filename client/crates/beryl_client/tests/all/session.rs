@@ -21,6 +21,8 @@ use beryl_session::{SessionError, SessionId};
 use kit_frame::frame::Frame;
 use kit_ui::input::Lifecycle;
 
+mod calibration;
+
 /// A stand-in for `Sessions` whose every call takes as long as the test holds it: it returns
 /// only when the test sends it a release.
 struct Held {
@@ -856,8 +858,18 @@ fn assert_launch_resumes_older(
     // At launch, a damaged newer save also leaves the older game available to resume.
     std::fs::write(bad, b"{broken on launch").unwrap();
     let (sender, inbox) = channel();
-    let mut live = session::Live::new(Some(dirs), Inbox::new(sender, || true));
+    let (calibrated, calls) = channel::<()>();
+    let mut live = session::Live::new(Some(dirs), Inbox::new(sender, || true)).calibrating(
+        None,
+        None,
+        Box::new(move || {
+            calibrated.send(()).unwrap();
+            None
+        }),
+    );
     live.begin();
+    live.start_screen_ready();
+    assert_eq!(calls.recv(), Err(std::sync::mpsc::RecvError));
     let (mut agents, mut notice, mut resumed) = (false, false, false);
     while !(notice && resumed) {
         match inbox

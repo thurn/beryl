@@ -32,7 +32,7 @@
 //! or a replayed recording) starts none, so it writes and sends nothing.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock, PoisonError};
+use std::sync::{Arc, OnceLock, PoisonError, Weak};
 use std::time::Instant;
 
 use app_client::command::{Reply, Request, SessionCommand};
@@ -101,7 +101,7 @@ pub fn marker(data: &Path) -> PathBuf {
     reason = "each flag is a separate fact about the run"
 )]
 pub struct Hooks {
-    telemetry: Option<Telemetry>,
+    telemetry: Option<Arc<Telemetry>>,
     /// Held, never read: panics are reported while it lives.
     _reporter: Option<Reporter>,
     /// The native crash handler, on a desktop run.
@@ -212,7 +212,7 @@ impl Hooks {
         *WRITES.lock().unwrap_or_else(PoisonError::into_inner) = Some(writes.clone());
         let hooks = Self {
             writes,
-            telemetry: Some(telemetry),
+            telemetry: Some(Arc::new(telemetry)),
             _reporter: reporter,
             consent,
             last_run_clean,
@@ -293,13 +293,17 @@ impl Hooks {
     /// The telemetry, when the run has one.
     #[must_use]
     pub fn telemetry(&self) -> Option<&Telemetry> {
-        self.telemetry.as_ref()
+        self.telemetry.as_deref()
+    }
+
+    pub(super) fn calibration_recorder(&self) -> Option<Weak<Telemetry>> {
+        self.telemetry.as_ref().map(Arc::downgrade)
     }
 
     /// The handle that uploads finished games' replays, when the run has telemetry.
     #[must_use]
     pub fn replays(&self) -> Option<beryl_telemetry::Replays> {
-        self.telemetry.as_ref().map(Telemetry::replays)
+        self.telemetry().map(Telemetry::replays)
     }
 
     /// Scans `folder` for completed bug reports without receipts and queues them for the Worker

@@ -23,6 +23,7 @@
 //! A session rebuilt this way starts with no game; the notice's Resume button then asks it to
 //! resume the newest unfinished game from its save.
 
+mod calibration;
 mod guard;
 
 use beryl_protocol::prompt::MsgText;
@@ -82,6 +83,9 @@ pub trait Session {
     /// Called once on the session thread before the first command: starts or resumes a game.
     fn begin(&mut self) {}
 
+    /// The start screen was drawn and the host's startup asset work finished.
+    fn start_screen_ready(&mut self) {}
+
     /// Calls the function of the session that `command` names, and returns its result.
     fn run(&mut self, command: SessionCommand) -> Reply;
 
@@ -104,6 +108,7 @@ pub trait Session {
 pub struct Commands {
     sender: Option<Sender<Work>>,
     thread: Option<Handle<()>>,
+    startup_sent: bool,
 }
 
 impl Commands {
@@ -113,6 +118,15 @@ impl Commands {
         // panicked, and the panic has already been printed.
         if let Some(sender) = &self.sender {
             let _ = sender.send(Work::Command(command));
+        }
+    }
+
+    /// Tells the session once that the start screen is ready.
+    pub fn start_screen_ready(&mut self) {
+        if !std::mem::replace(&mut self.startup_sent, true)
+            && let Some(sender) = &self.sender
+        {
+            let _ = sender.send(Work::StartScreenReady);
         }
     }
 
@@ -163,12 +177,14 @@ pub fn spawn<S: Session>(
     Commands {
         sender: Some(sender),
         thread: Some(thread),
+        startup_sent: false,
     }
 }
 
 /// What the session thread is sent.
 enum Work {
     Command(SessionCommand),
+    StartScreenReady,
     Bug(Box<Job>),
 }
 
@@ -183,6 +199,8 @@ pub struct Live {
     decks: Decks,
     /// The host's inbox, which `begin` sends the agents to.
     inbox: Inbox,
+    /// The pending or running startup search, when this launch can calibrate.
+    calibration: Option<calibration::Startup>,
     /// The game `begin` starts in place of resuming one (`--agent`), and the agent that answers
     /// for the viewer in it, if any.
     played_by: Option<(StartGame, Option<String>)>,
@@ -211,6 +229,7 @@ impl Live {
     /// without it.
     #[must_use]
     pub fn new(dirs: Option<Dirs>, inbox: Inbox) -> Self {
+        let calibration = dirs.is_some().then(calibration::Startup::default);
         let views = inbox.clone();
         let cards = CardFeed::new(inbox.clone());
         let by_view = Arc::new(AtomicBool::new(false));
@@ -284,6 +303,7 @@ impl Live {
             tables,
             decks,
             inbox,
+            calibration,
             played_by: None,
             resume: None,
             resume_table: None,
@@ -533,6 +553,7 @@ impl Session for Live {
     /// start screen when no game has sent a view.
     fn begin(&mut self) {
         let mut moved_aside = false;
+        let mut resumed = false;
         if let Some((start, agent)) = &self.played_by {
             if let Err(error) = self.sessions.start_game(start, agent.as_deref()) {
                 eprintln!("beryl: the game did not start: {error:?}");
@@ -554,7 +575,9 @@ impl Session for Live {
                 }
             }
         } else {
-            moved_aside = beryl_shell::resume_latest(&self.sessions).moved_aside > 0;
+            let restored = beryl_shell::resume_latest(&self.sessions);
+            moved_aside = restored.moved_aside > 0;
+            resumed = restored.session.is_some();
         }
         self.give_cards();
         // Before the agents, which open the start screen, so that its first frame lists the
@@ -569,9 +592,23 @@ impl Session for Live {
         if moved_aside {
             self.inbox.send(Input::Failure(Failure::SaveNotRestored));
         }
+        if resumed
+            || self.played_by.is_some()
+            || self.resume.is_some()
+            || self.resume_table.is_some()
+        {
+            self.calibration = None;
+        }
+    }
+
+    fn start_screen_ready(&mut self) {
+        if let Some(calibration) = &mut self.calibration {
+            calibration.start(&self.inbox);
+        }
     }
 
     fn run(&mut self, command: SessionCommand) -> Reply {
+        self.cancel_calibration_for(&command);
         let sessions = &self.sessions;
         match command {
             SessionCommand::Click(request) => Reply::Click(sessions.click(request)),
@@ -693,6 +730,7 @@ impl Session for Live {
     /// bug reports being filed: the session thread ends only once no game or report it started
     /// still runs. A conceded game still saves its result first.
     fn end(&mut self) {
+        self.calibration = None;
         self.tables.shutdown();
         self.sessions.close();
         // Only locally built desktop apps with `developer-filing` have a local filing queue.
@@ -719,75 +757,4 @@ impl Session for Live {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use beryl_protocol::ipc::{LobbyChange, LobbyView, TableLink};
-    use std::path::Path;
-    use std::sync::mpsc::Receiver;
-    use std::time::Duration;
-
-    fn profile(path: &Path) -> (Live, Receiver<Input>) {
-        let (send, receive) = channel();
-        let dirs = Dirs {
-            data: path.to_owned(),
-            logs: path.join("logs"),
-            bugs: path.join("bugs"),
-        };
-        (Live::new(Some(dirs), Inbox::new(send, || true)), receive)
-    }
-
-    fn joined_lobby(inbox: &Receiver<Input>) -> LobbyView {
-        loop {
-            match inbox
-                .recv_timeout(Duration::from_secs(10))
-                .expect("both seats receive the lobby after joining")
-            {
-                Input::Lobby(update) => {
-                    if let Some(view) = update.view
-                        && view.seats.iter().all(|seat| seat.name.is_some())
-                    {
-                        return view;
-                    }
-                }
-                Input::TableError(reason) => panic!("{}", MsgText(&reason)),
-                _ => {}
-            }
-        }
-    }
-
-    #[test]
-    fn the_native_host_and_guest_commands_open_the_same_iroh_table() {
-        let profiles = tempfile::tempdir().unwrap();
-        let (mut host, host_inbox) = profile(&profiles.path().join("host"));
-        let (mut guest, guest_inbox) = profile(&profiles.path().join("guest"));
-        host.tables = host.tables.with_iroh_loopback();
-
-        let reply = host.run(SessionCommand::TableHost {
-            link: TableLink::Iroh,
-            name: "Host".into(),
-        });
-        assert_eq!(reply, Reply::TableOpen(Ok(())));
-        let Reply::TableLobby(Ok(Some(lobby))) =
-            host.run(SessionCommand::TableLobby(LobbyChange::View))
-        else {
-            panic!("hosting opens the lobby");
-        };
-        let invite = lobby.view.unwrap().invite.unwrap();
-        assert!(invite.starts_with("beryl:"));
-
-        let reply = guest.run(SessionCommand::TableJoin {
-            invite,
-            name: "Guest".into(),
-        });
-        assert_eq!(reply, Reply::TableOpen(Ok(())));
-        let host_view = joined_lobby(&host_inbox);
-        let guest_view = joined_lobby(&guest_inbox);
-        assert_ne!(host_view.you, guest_view.you);
-        for view in [&host_view, &guest_view] {
-            let names: Vec<_> = view.seats.iter().map(|seat| seat.name.as_deref()).collect();
-            assert_eq!(names, [Some("Host"), Some("Guest")]);
-        }
-        guest.end();
-        host.end();
-    }
-}
+mod tests;

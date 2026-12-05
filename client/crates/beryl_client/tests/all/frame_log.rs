@@ -35,6 +35,7 @@ fn ticked(tick_ms: u64, since_last_ms: Option<u64>, shown: bool) -> Ticked {
             encoded: MS / 2,
             presented: 0,
         }),
+        assets_idle: false,
         hz: 120.0,
         step: None,
     }

@@ -5,6 +5,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use app_client::settings::Settings;
 use app_client::{Client, Config, Input};
 use beryl_host::{Inbox, Windowless, WindowlessOptions};
 #[cfg(all(
@@ -111,7 +112,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
             });
             #[cfg(feature = "tools")]
             let host = host.driven(drive).with_images(options.images);
-            feed.attach(options, host.inbox())?;
+            feed.attach(options, host.inbox(), window, settings.as_ref())?;
             #[cfg(feature = "tools")]
             let _watch = crate::data::start_watch(reload, host.inbox())?;
             host.run(client, Box::new(feed), setup)
@@ -134,7 +135,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
             let host = winit_host(options, window, saver_present, saved, pause_at, slow_gpu)?;
             #[cfg(feature = "tools")]
             let host = host.driven(drive);
-            feed.attach(options, host.inbox())?;
+            feed.attach(options, host.inbox(), window, settings.as_ref())?;
             #[cfg(feature = "tools")]
             let _watch = crate::data::start_watch(reload, host.inbox())?;
             host.run(client, Box::new(feed), setup)
@@ -267,7 +268,9 @@ fn finish_run(log: Option<Logged>, hosted: Result<(), String>) -> Result<Finishe
 pub(super) fn source(
     options: &Options,
     inbox: Inbox,
-    replays: Option<beryl_telemetry::Replays>,
+    telemetry: &telemetry::Hooks,
+    window: Window,
+    settings: Option<&Settings>,
 ) -> Result<Source, String> {
     #[cfg(feature = "tools")]
     if let Some(name) = &options.fixture {
@@ -289,6 +292,10 @@ pub(super) fn source(
         )
     });
     let offer = options.offer.clone();
+    let calibrate = window != Window::None && data.is_some();
+    let settings = settings.cloned();
+    let analytics = telemetry.calibration_recorder();
+    let replays = telemetry.replays();
     Ok(Source::Live(session::spawn(
         options.search_class,
         {
@@ -302,6 +309,13 @@ pub(super) fn source(
                 }
                 if let Some(path) = resume_table.clone() {
                     live = live.resuming_table(path);
+                }
+                if calibrate {
+                    live = live.calibrating(
+                        settings.as_ref(),
+                        analytics.clone(),
+                        Box::new(|| Some(crate::calibration::measure())),
+                    );
                 }
                 match &played_by {
                     Some((agent, opponent, deck, seed)) => live

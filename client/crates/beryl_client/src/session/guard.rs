@@ -37,16 +37,22 @@ pub(super) fn run<S: Session>(
         let step = match &work {
             Work::Command(_) => "run",
             Work::Bug(_) => "save_bug",
+            Work::StartScreenReady => "start_screen_ready",
         };
         let answer = catch_unwind(AssertUnwindSafe(|| {
             let session = session.as_mut().expect("session built");
             match work {
-                Work::Command(command) => Input::Reply(session.run(command)),
-                Work::Bug(job) => Input::BugSaved(session.save_bug(*job)),
+                Work::Command(command) => Some(Input::Reply(session.run(command))),
+                Work::Bug(job) => Some(Input::BugSaved(session.save_bug(*job))),
+                Work::StartScreenReady => {
+                    session.start_screen_ready();
+                    None
+                }
             }
         }));
         match answer {
-            Ok(input) => {
+            Ok(None) => {}
+            Ok(Some(input)) => {
                 if !inbox.send(input) {
                     break;
                 }

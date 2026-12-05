@@ -81,6 +81,8 @@ pub struct Ticked {
     pub client: u64,
     /// What drawing cost, or `None` when nothing was shown.
     pub shown: Option<Shown>,
+    /// Whether the start screen was shown and its startup artwork and text have been delivered.
+    pub assets_idle: bool,
     /// The rate the host had asked the display for when the tick came, in frames a second. A
     /// frame is late against this rate.
     pub hz: f32,
@@ -421,6 +423,7 @@ impl<T: Ticks> FrameLoop<T> {
             }
         }
         self.deliver_assets(draw, When::AfterFrame);
+        let assets_idle = shown.is_some() && self.start_screen_assets_idle(draw);
         let since_last = self.last.map(|last| now.saturating_sub(last));
         let hz = self.hz;
         let step = self.pace(since_last, client, shown);
@@ -430,6 +433,7 @@ impl<T: Ticks> FrameLoop<T> {
             since_last,
             client,
             shown,
+            assets_idle,
             hz,
             step,
         };
@@ -445,6 +449,14 @@ impl<T: Ticks> FrameLoop<T> {
         self.feed.after(&mut self.client, &ticked);
         self.cpu.feed_after_ns = feed.map_or(0, elapsed);
         Some(ticked)
+    }
+
+    fn start_screen_assets_idle(&mut self, draw: &mut impl Draw) -> bool {
+        self.client.start_screen_shown()
+            && match (&mut self.assets, draw.renderer()) {
+                (Some(assets), Some(renderer)) => assets.idle(renderer),
+                _ => true,
+            }
     }
 
     fn deliver_assets(&mut self, draw: &mut impl Draw, when: When) {

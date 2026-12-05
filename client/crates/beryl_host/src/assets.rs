@@ -202,6 +202,7 @@ pub struct Assets {
     light: Option<(Light, Own)>,
     glyphs: GlyphWorker,
     pages: Receiver<Prepared>,
+    next_page: Option<Prepared>,
     scale: Option<f32>,
     tuning: Option<Arc<Data>>,
     faces: Preparer,
@@ -260,6 +261,7 @@ impl Assets {
             light: None,
             glyphs,
             pages,
+            next_page: None,
             scale: None,
             tuning: None,
             faces,
@@ -426,6 +428,21 @@ impl Assets {
         }
     }
 
+    /// Whether startup's text and artwork have been prepared and uploaded. A page that
+    /// arrives after the frame is held for the next upload.
+    pub(crate) fn idle(&mut self, renderer: &Renderer) -> bool {
+        if !self.glyphs.idle() {
+            return false;
+        }
+        if self.next_page.is_none() {
+            self.next_page = self.pages.try_recv().ok();
+        }
+        self.next_page.is_none()
+            && self.placeholders.is_none()
+            && self.added.is_none()
+            && renderer.waiting() == 0
+    }
+
     pub(crate) fn low_memory(&mut self, renderer: &mut Renderer) {
         self.faces.forget_full();
         self.full.fill(None);
@@ -552,7 +569,7 @@ impl Assets {
     }
 
     fn upload_text(
-        &self,
+        &mut self,
         client: &mut Client,
         renderer: &mut Renderer,
         mut delivered: impl FnMut(&AssetReady),
@@ -563,8 +580,13 @@ impl Assets {
         });
     }
 
-    fn upload_glyphs(&self, renderer: &mut Renderer, mut deliver: impl FnMut(AssetReady)) {
-        for prepared in self.pages.try_iter() {
+    fn upload_glyphs(&mut self, renderer: &mut Renderer, mut deliver: impl FnMut(AssetReady)) {
+        for prepared in self
+            .next_page
+            .take()
+            .into_iter()
+            .chain(self.pages.try_iter())
+        {
             if renderer.upload_page(&prepared) {
                 deliver(prepared.ready);
             }

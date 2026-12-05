@@ -37,6 +37,12 @@ pub enum Input {
     TableError(Msg),
     /// The player's saved settings, which the host hands over at startup.
     Settings(Settings),
+    /// Search calibration chose a default effort for this processor and core count.
+    Calibrated {
+        level: u8,
+        brand: String,
+        cores: u32,
+    },
     /// The agents a person may play, in the order they are offered (`beryl_session::agents`).
     /// The client shows the start screen when they arrive before any view of a game.
     Agents(Vec<AgentView>),
