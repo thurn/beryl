@@ -173,6 +173,7 @@ fn a_tailscale_user_edits_tickets_on_the_private_listener_only() {
     assert!(private_page.contains("id=\"c-edit\""), "{private_page}");
     assert!(private_page.contains("data-edit=\"body\""));
     assert!(private_page.contains("data-action=\"close\""));
+    check_tell_option(private.address(), &id, &private_page);
     let (_, anonymous) = send(private.address(), "GET", &page, &[], "");
     assert!(!anonymous.contains("c-edit"));
     let (status, public_page) = send(public.address(), "GET", &page, &BROWSER[..1], "");
@@ -188,6 +189,26 @@ fn a_tailscale_user_edits_tickets_on_the_private_listener_only() {
     public.stop();
     private.stop();
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Only a ticket in progress offers to send a comment to its worker, as `ignite tell` does, with
+/// "Tell the worker" checked and "Now" not. `open_page` is the ticket's page while it is open.
+fn check_tell_option(address: SocketAddr, id: &str, open_page: &str) {
+    assert!(open_page.contains("data-composer"), "{open_page}");
+    assert!(!open_page.contains("name=\"tell\""), "{open_page}");
+    let start = json!({"ops": [{"op": "update", "id": id, "set": {"status": "in_progress"}}]});
+    let (status, reply) = send(
+        address,
+        "POST",
+        "/pj/api/batch",
+        BROWSER,
+        &start.to_string(),
+    );
+    assert_eq!(status, 200, "{reply}");
+    let (_, held) = send(address, "GET", &format!("/{id}"), &BROWSER[..1], "");
+    assert!(held.contains("name=\"tell\" checked"), "{held}");
+    assert!(held.contains("name=\"now\">"), "{held}");
+    assert!(held.contains("data-now-key=\"tell_now\""), "{held}");
 }
 
 const FLEET_PATH: &str = "/pj/api/fleet";

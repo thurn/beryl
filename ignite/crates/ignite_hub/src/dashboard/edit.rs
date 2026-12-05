@@ -17,6 +17,7 @@
 #![allow(clippy::format_collect, clippy::format_push_string)]
 
 use ignite_core::fleet::FleetSettings;
+use ignite_core::protocol::cli::TELL_NOW_KEY;
 use ignite_core::protocol::tickets::Status;
 
 use super::components::{self as c, Tone, esc};
@@ -211,9 +212,24 @@ pub fn actions(status: Status) -> String {
     )
 }
 
-/// The box under the comments that adds one.
-pub fn composer() -> String {
-    "<form class=\"c-edit-composer\" data-composer><textarea name=\"text\" rows=\"3\" placeholder=\"Add a comment\" aria-label=\"Comment\"></textarea><div class=\"c-edit-buttons\"><button type=\"submit\" class=\"c-edit-action c-primary\">Comment</button></div></form>".to_owned()
+/// The box under the comments that adds one. On a ticket in progress (`held`), the box also
+/// offers to send the comment to the worker that holds the ticket, as `ignite tell` does. A plain
+/// comment reaches that worker only as a `changed` line printed before its next `ignite`
+/// command's output, which it can skim past; a told comment starts its next turn. "Tell the
+/// worker" starts checked, since a person who comments on a ticket being worked usually means it
+/// for the worker. "Now" ends the worker's running turn instead of waiting for it, as
+/// `ignite tell --now` does.
+pub fn composer(held: bool) -> String {
+    let tell = if held {
+        "<label class=\"c-tell-now\"><input type=\"checkbox\" name=\"tell\" checked> Tell the worker</label>\
+             <label class=\"c-tell-now\"><input type=\"checkbox\" name=\"now\"> Now</label>\
+             <span class=\"c-edit-hint\">Sent after the worker's turn ends, or at once with Now.</span>"
+    } else {
+        ""
+    };
+    format!(
+        "<form class=\"c-edit-composer\" data-composer data-now-key=\"{TELL_NOW_KEY}\"><textarea name=\"text\" rows=\"3\" placeholder=\"Add a comment\" aria-label=\"Comment\"></textarea><div class=\"c-edit-buttons\"><button type=\"submit\" class=\"c-edit-action c-primary\">Comment</button>{tell}</div></form>"
+    )
 }
 
 /// The raw value of a status as the editor's options name it.

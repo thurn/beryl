@@ -5,7 +5,8 @@
 //   and its raw text in `<template class="c-edit-source">`;
 // - `[data-edit=<field>]` is the pencil that opens that value's editor;
 // - `[data-action]` buttons close or reopen the ticket, `[data-add]` buttons show an
-//   empty text section, and `form[data-composer]` adds a comment;
+//   empty text section, and `form[data-composer]` adds a comment, which on a ticket in progress
+//   it can also send to the worker;
 // - `#c-edit` holds the ticket's batch address and version. `#c-allocation-fleet` holds the
 //   fleet settings snapshot for edits to pool weights.
 // While an editor is open, `c-editing` keeps cirrus.js from replacing it. Closing the editor
@@ -400,17 +401,61 @@
             form.append(error);
         }
         error.textContent = "";
-        form.querySelectorAll("button, textarea").forEach((el) => (el.disabled = true));
+        const tell = form.querySelector("input[name=tell]")?.checked;
+        const now = form.querySelector("input[name=now]");
+        form.querySelectorAll("button, textarea, input").forEach((el) => (el.disabled = true));
         try {
-            await send([{ op: "comment", id, text: area.value.trim() }]);
+            if (tell) await tellWorker(form, id, area.value.trim(), now?.checked);
+            else await send([{ op: "comment", id, text: area.value.trim() }]);
             area.value = "";
+            if (now) now.checked = false;
             form.classList.remove("c-editing");
             flush(true);
         } catch (failure) {
             error.textContent = failure.message;
         } finally {
-            form.querySelectorAll("button, textarea").forEach((el) => (el.disabled = false));
+            form.querySelectorAll("button, textarea, input").forEach((el) => (el.disabled = false));
         }
+    }
+
+    // A comment the worker holding the ticket is sent, as `ignite tell` sends it: the ticket's
+    // `tell` metadata names the comment's number, which the holder's daemon delivers to the
+    // worker's next turn, and with `now` the same number under the form's `data-now-key` ends the
+    // running turn. The number is the one after the ticket's last comment, so the batch names the
+    // version it read; when someone commented in between, the hub answers 409 and this reads
+    // again.
+    async function tellWorker(form, id, text, now) {
+        const ctx = context();
+        const tickets = ctx.dataset.api.replace(/\/batch$/, "/tickets/");
+        for (let attempt = 0; attempt < 4; attempt++) {
+            let read;
+            try {
+                read = await fetch(`${tickets}${encodeURIComponent(id)}?comments=1`, {
+                    credentials: "same-origin",
+                    cache: "no-store",
+                });
+            } catch {
+                throw new Error("The hub could not be reached.");
+            }
+            const ticket = await read.json().catch(() => null);
+            if (!read.ok || !ticket) throw new Error(ticket?.error || "The ticket could not be read.");
+            const n = Math.max(0, ...(ticket.comments ?? []).map((comment) => comment.n)) + 1;
+            const meta = { tell: n };
+            if (now) meta[form.dataset.nowKey] = n;
+            try {
+                await send(
+                    [
+                        { op: "comment", id, text },
+                        { op: "update", id, set_meta: meta },
+                    ],
+                    ticket.version,
+                );
+                return;
+            } catch (failure) {
+                if (!(failure instanceof Conflict)) throw failure;
+            }
+        }
+        throw new Error("The ticket kept changing. Send it again.");
     }
 
     // ---- Wiring ---------------------------------------------------------------

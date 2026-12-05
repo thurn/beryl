@@ -5537,6 +5537,12 @@ ignite tell --all "The oracle engines are down until noon. Skip oracle checks."
   `ignite ticket show <ticket> --comments`.
 - `ignite tell <session>` does the same for the ticket that session holds, and
   `--all` for every ticket in progress, on every machine.
+- On the dashboard, the comment box of a ticket in progress has a "Tell the
+  worker" checkbox, checked by default, and a "Now" checkbox. A comment sent
+  with "Tell the worker" checked is an `ignite tell`, and with "Now" also
+  checked an `ignite tell --now`. Unchecked, it is a plain comment, which the
+  worker sees only as a `changed` line before its next `ignite` command's
+  output.
 - Another session can use it too. A worker that learns something the holder of
   another ticket needs says so with `ignite tell`.
 

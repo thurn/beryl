@@ -249,7 +249,7 @@ pub fn page(
             })
             .collect();
         if editable {
-            body.push_str(&edit::composer());
+            body.push_str(&edit::composer(card.status == Status::InProgress));
         }
         add("Comments", &body, Some(comments.len()));
     }
