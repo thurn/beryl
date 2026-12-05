@@ -72,8 +72,9 @@ def dockerfile(packages: dict[str, str]) -> str:
             *(f"{package}={version}" for package, version in sorted(packages.items())),
         ]
     )
+    # APT's unprivileged HTTPS method also needs to read the public CA bundle.
     return f"""FROM {DISTRO}:{RELEASE}
-RUN --mount=type=secret,id=proxy_ca,required=true \\
+RUN --mount=type=secret,id=proxy_ca,required=true,mode=0444 \\
     sed -i 's|http://|https://|g' /etc/apt/sources.list.d/ubuntu.sources && \\
     apt-get -o Acquire::https::CaInfo=/run/secrets/proxy_ca update && \\
     DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::https::CaInfo=/run/secrets/proxy_ca \\
@@ -154,6 +155,16 @@ def run(
         key: value for key, value in os.environ.items() if key not in DOCKER_SETTINGS
     }
     try:
+        # Buildx writes state even when the managed home and its cache are read-only.
+        # Keep the Docker configuration that supplies the provider's proxy and credentials.
+        state = Path(os.environ["BERYL_CODEX_HOME"])
+        for variable, folder in (
+            ("XDG_CACHE_HOME", state / "docker-cache"),
+            ("BUILDX_CONFIG", state / "docker-buildx"),
+            ("TMPDIR", state / "tmp"),
+        ):
+            folder.mkdir(parents=True, exist_ok=True)
+            env[variable] = str(folder)
         docker = docker_endpoint(env)
         image = image_for(root, docker, env)
         sysroot = subprocess.run(

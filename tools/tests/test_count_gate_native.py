@@ -372,7 +372,9 @@ def test_count_guest_seeds_a_local_target_and_uses_the_live_source(
     toolchain = tmp_path / "toolchain"
     toolchain.mkdir()
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("BERYL_CODEX_HOME", str(tmp_path / "setup"))
     monkeypatch.setenv("DOCKER_HOST", "unrelated-daemon")
+    monkeypatch.setenv("DOCKER_CONFIG", "/workspace/docker-config")
     monkeypatch.setattr(cloud_count_guest.platform, "machine", lambda: "x86_64")
     monkeypatch.setattr(cloud_count_guest, "docker_endpoint", lambda env: ["docker"])
     monkeypatch.setattr(cloud_count_guest, "image_for", lambda *_: "fixture-image")
@@ -380,6 +382,13 @@ def test_count_guest_seeds_a_local_target_and_uses_the_live_source(
 
     def command(argv: list[str], **kwargs) -> subprocess.CompletedProcess[str]:
         calls.append(argv)
+        if argv[0] == "docker":
+            env = kwargs["env"]
+            assert "DOCKER_HOST" not in env
+            assert env["DOCKER_CONFIG"] == "/workspace/docker-config"
+            assert env["XDG_CACHE_HOME"] == str(tmp_path / "setup/docker-cache")
+            assert env["BUILDX_CONFIG"] == str(tmp_path / "setup/docker-buildx")
+            assert env["TMPDIR"] == str(tmp_path / "setup/tmp")
         return subprocess.CompletedProcess(argv, 0, f"{toolchain}\n")
 
     monkeypatch.setattr(subprocess, "run", command)
