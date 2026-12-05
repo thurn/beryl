@@ -34,9 +34,6 @@
     "client:animate-dead/stifle-on-the-sacrifice-trigger-leaves-the-creature/opponent/375x647/doubled": {
       "text-overlap": 1
     },
-    "client:asphodel-wanderer/generated-2-activate-ability-0-on-the-battlefield-pass/you/375x647/doubled": {
-      "text-overlap": 1
-    },
     "client:atraxa-grand-unifier/atraxa-deals-deathtouch-damage-to-an-indestructible-creature/you/1024x640": {
       "text-fits": 1
     },
@@ -56,9 +53,6 @@
       "overlap": 1,
       "text-fits": 2
     },
-    "client:charge/gives-your-creatures-11-for-the-turn-0/you/375x647/doubled": {
-      "text-overlap": 1
-    },
     "client:choice-look/you/1024x640": {
       "text-overlap": 6
     },
@@ -71,23 +65,8 @@
     "client:combat-blockers/you/1024x640": {
       "reachable": 1
     },
-    "client:combat-blockers/you/375x647/doubled": {
-      "text-overlap": 1
-    },
     "client:companion-table/you/375x647/doubled": {
       "phone-sizes": 1
-    },
-    "client:counterspell/a-counterspell-offers-two-same-named-spells-with-different-targets-4/opponent/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:counterspell/a-counterspell-offers-two-same-named-spells-with-different-targets/opponent/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:crackling-triton/generated-7-cast-from-hand-with-filter-partners-pass/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:crackling-triton/generated-8-activate-ability-0-on-the-battlefield-with-filter-partners-pass/you/375x647/doubled": {
-      "text-overlap": 1
     },
     "client:crew/you/1024x640": {
       "reachable": 1
@@ -189,16 +168,10 @@
     "client:furnace-of-rath/doubles-trample-damage-after-assignment/you/1440x900/doubled": {
       "text-overlap": 1
     },
-    "client:glorious-anthem/anthems-apply-to-your-current-and-later-creatures/you/375x647/doubled": {
-      "text-overlap": 1
-    },
     "client:greedy-turn-9/you/1024x640": {
       "reachable": 2
     },
     "client:greedy-turn-9/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:harmonic-sliver/an-opponents-sliver-entering-triggers-for-the-opponent/opponent/375x647/doubled": {
       "text-overlap": 1
     },
     "client:hedge-maze/generated-1-play-from-hand-0/you/1024x640": {
@@ -219,25 +192,7 @@
     "client:humility/an-anthems-bonus-applies-on-top-of-the-base-11/you/1024x640": {
       "reachable": 1
     },
-    "client:humility/every-creature-is-11-on-both-sides/you/375x647/doubled": {
-      "text-overlap": 1
-    },
     "client:illusionary-mask/a-face-down-spell-cast-with-illusionary-mask-can-be-countered/opponent/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:jace-the-mind-sculptor/generated-25-cast-from-hand-with-filter-partners-pass/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:jace-the-mind-sculptor/generated-26-activate-ability-0-on-the-battlefield-with-filter-partners-pass/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:jace-the-mind-sculptor/generated-29-activate-ability-1-on-the-battlefield-with-filter-partners-pass/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:jace-the-mind-sculptor/generated-48-activate-ability-3-on-the-battlefield-with-filter-partners/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:jace-the-mind-sculptor/generated-49-activate-ability-3-on-the-battlefield-with-filter-partners-pass/you/375x647/doubled": {
       "text-overlap": 1
     },
     "client:kaito-bane-of-nightmares/0-draws-a-card-after-orcish-bowmasters-dealt-1-damage-to-the-opponent/you/375x647/doubled": {
@@ -273,23 +228,8 @@
     "client:late-game/you/375x647/doubled": {
       "text-overlap": 1
     },
-    "client:leonin-scimitar/generated-2-cast-from-hand-with-filter-partners-pass/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:lightning-bolt/any-target-includes-both-players-and-both-creatures/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:lightning-bolt/any-target-includes-the-caster/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:lightning-greaves/moves-between-creatures-before-its-host-dies-bounced-0/you/375x647/doubled": {
-      "text-overlap": 1
-    },
     "client:malevolent-rumble/takes-a-permanent-0/you/1024x640": {
       "text-overlap": 6
-    },
-    "client:marks-damage/you/375x647/doubled": {
-      "text-overlap": 1
     },
     "client:murktide-regent/delves-the-cards-its-caster-picks-0/you/1024x640": {
       "overlap": 1
@@ -309,38 +249,14 @@
     "client:nethergoyf/escapes-with-five-card-types-and-exiles-only-four-0/you/1024x640": {
       "text-fits": 1
     },
-    "client:ninjutsu-attacks/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:ninjutsu-cost/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:ninjutsu-ways/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:notion-thief/with-a-notion-thief-each-the-player-who-would-draw-draws/opponent/375x647/doubled": {
-      "text-overlap": 1
-    },
     "client:oko-thief-of-crowns/1s-elk-under-a-later-humility-is-11/you/1024x640": {
       "reachable": 1
     },
     "client:oko-thief-of-crowns/1s-elk-under-an-earlier-humility-is-33/you/1024x640": {
       "reachable": 1
     },
-    "client:oko-thief-of-crowns/1s-elk-under-an-earlier-humility-is-33/you/375x647/doubled": {
-      "text-overlap": 1
-    },
     "client:omniscience/with-thalia-a-free-noncreature-spell-costs-one/you/1024x640": {
       "reachable": 1
-    },
-    "client:opalescence/humility-after-both-opalescences-makes-all-creatures-11/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:opalescence/humility-before-both-opalescences-leaves-the-enchantments-44/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:opalescence/two-opalescences-make-each-other-creatures/you/375x647/doubled": {
-      "text-overlap": 1
     },
     "client:opponent-turn/you/1024x640": {
       "text-overlap": 6
@@ -357,17 +273,8 @@
     "client:polluted-delta/ability-0/you/1024x640": {
       "overlap": 1
     },
-    "client:psychic-frog/exiles-a-card-type-and-tarmogoyf-shrinks/you/375x647/doubled": {
-      "text-overlap": 1
-    },
     "client:psychic-frog/exiles-three-cards-to-fly-0/you/1024x640": {
       "text-fits": 1
-    },
-    "client:psychic-frog/loses-flying-at-the-end-of-the-turn-0/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:quantum-riddler/increases-a-draw-before-notion-thief-replaces-each-card/you/375x647/doubled": {
-      "text-overlap": 1
     },
     "client:reveal-by-type/you/1024x640": {
       "text-overlap": 5
@@ -377,12 +284,6 @@
     },
     "client:screen/table-assists/you/1024x640": {
       "reachable": 1
-    },
-    "client:shape-catalog-theirs/opponent/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:shape-divide-theirs/opponent/375x647/doubled": {
-      "text-overlap": 1
     },
     "client:shape-divide/you/1024x640": {
       "reachable": 3
@@ -402,28 +303,16 @@
     "client:shape-split/you/1024x640": {
       "overlap": 1
     },
-    "client:shape-surveil-theirs/opponent/375x647/doubled": {
-      "text-overlap": 1
-    },
     "client:shape-surveil/you/1024x640": {
       "text-fits": 1
     },
     "client:shape-surveil/you/1440x900/doubled": {
       "text-fits": 1
     },
-    "client:shape-yes-theirs/opponent/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:shape-zone-theirs/opponent/375x647/doubled": {
-      "text-overlap": 1
-    },
     "client:shape-zone/you/1024x640": {
       "overlap": 1,
       "text-fits": 1,
       "text-overlap": 6
-    },
-    "client:shared-verbs-piles-theirs/opponent/375x647/doubled": {
-      "text-overlap": 1
     },
     "client:sheoldreds-edict/opponent-chooses-a-nontoken-creature-to-sacrifice-0/you/1024x640": {
       "overlap": 2
@@ -485,27 +374,6 @@
     "client:stress-hand/you/1024x640": {
       "on-screen": 2
     },
-    "client:strip-mine/generated-15-play-from-hand-with-filter-partners-pass/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:strip-mine/generated-16-activate-ability-1-on-the-battlefield-with-filter-partners-pass/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:strip-mine/generated-2-play-from-hand-with-a-regeneration-shield-pass/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:strip-mine/generated-9-activate-ability-1-on-the-battlefield-with-a-regeneration-shield-pass/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:student-of-warfare/a-copy-of-a-leveled-student-of-warfare-is-a-11-pass/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:student-of-warfare/two-levels-make-student-of-warfare-a-33-with-first-strike-1/you/375x647/doubled": {
-      "text-overlap": 1
-    },
-    "client:sundial-of-the-infinite/sundial-skips-damage-after-blockers-and-the-combat-boost-expires-pass/you/375x647/doubled": {
-      "text-overlap": 1
-    },
     "client:tendrils-of-agony/countering-tendrils-of-agonys-storm-trigger-prevents-every-copy/opponent/375x647/doubled": {
       "text-overlap": 1
     },
@@ -560,14 +428,8 @@
     "client:vampiric-tutor/predict-names-the-card-put-on-top-by-vampiric-tutor-0/you/1024x640": {
       "overlap": 1
     },
-    "client:verbs-combat/you/375x647/doubled": {
-      "text-overlap": 3
-    },
     "client:verbs-dig/you/1024x640": {
       "overlap": 1
-    },
-    "client:verbs-piles-theirs/opponent/375x647/doubled": {
-      "text-overlap": 1
     },
     "client:walkers/you/1024x640": {
       "reachable": 5
