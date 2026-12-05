@@ -291,6 +291,44 @@ fn settings_with_invalid_utf8_are_recovered_and_kept_byte_for_byte() {
 }
 
 #[test]
+fn legacy_shortcuts_without_an_input_field_survive_rewriting() {
+    let dir = folder("legacy-shortcuts-no-input");
+    std::fs::write(
+        dir.join(settings::FILE),
+        r#"{"music": 20, "bindings": {"library.draw": "F1", "phase.second_main": null, "obsolete.command": "F4"}}"#,
+    )
+    .unwrap();
+
+    let loaded = settings::load(&dir);
+    assert_eq!(loaded.problem, None);
+    let read = loaded.settings.unwrap();
+    assert_eq!(read.music, 20);
+    let shortcuts = Bindings::from_input(&read.input);
+    for (id, expected) in [("library.draw", Some("F1")), ("phase.second_main", None)] {
+        let (_, command) = commands::command(id).unwrap();
+        for mac in [true, false] {
+            assert_eq!(shortcuts.get(command, mac), expected, "{id}");
+        }
+    }
+    assert!(!read.input.keyboard.contains_key("obsolete.command"));
+    settings::save(&dir, read.clone(), &loaded.unknown).unwrap();
+    let written: Value =
+        serde_json::from_slice(&std::fs::read(dir.join(settings::FILE)).unwrap()).unwrap();
+    assert!(written.get("bindings").is_none());
+    assert_eq!(
+        written["input"]["keyboard"]["phase.second_main"],
+        Value::Null
+    );
+    assert!(
+        written["input"]["keyboard"]
+            .get("phase.second_main")
+            .is_some()
+    );
+    assert_eq!(settings::load(&dir).settings, Some(read));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn old_table_shortcuts_move_into_the_input_map_and_survive_a_save() {
     let dir = folder("legacy-bindings");
     std::fs::write(
