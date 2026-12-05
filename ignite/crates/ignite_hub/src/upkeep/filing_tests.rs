@@ -74,7 +74,9 @@ fn new_evidence_within_the_window_reopens_a_ticket_a_worker_closed() {
     let comments = comment_count(&conn, &first.ticket);
 
     clock.advance(REOPEN_SECONDS - 3_600.0);
-    let back = file(&mut conn, UPKEEP, &report("boot-2"), clock.now()).unwrap();
+    let mut returning = report("boot-2");
+    returning.fields.title = Some("cygnus is unhealthy again".to_owned());
+    let back = file(&mut conn, UPKEEP, &returning, clock.now()).unwrap();
     assert_eq!(
         back,
         Filed {
@@ -83,7 +85,10 @@ fn new_evidence_within_the_window_reopens_a_ticket_a_worker_closed() {
         }
     );
     assert_eq!(ticket_count(&conn), 1);
-    assert_eq!(ticket(&conn, &first.ticket).status, Status::Open);
+    let reopened = ticket(&conn, &first.ticket);
+    assert_eq!(reopened.status, Status::Open);
+    assert_eq!(reopened.title, "cygnus is unhealthy again");
+    assert_eq!(reopened.body, "Seen in boot-2.");
     let texts = tickets::comments(&conn, &first.ticket).unwrap();
     assert_eq!(texts.len(), comments + 1);
     assert!(texts.last().unwrap().text.contains("Seen in boot-2."));

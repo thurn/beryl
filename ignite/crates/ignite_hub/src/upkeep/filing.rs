@@ -768,8 +768,10 @@ fn reopen(ticket: &Match, filing: &Filing, author: Author, now: Timestamp) -> Ve
         },
         Operation::Update {
             id: ticket.id.clone(),
-            set: status.map(|status| TicketFields {
-                status: Some(status),
+            set: Some(TicketFields {
+                status,
+                title: filing.fields.title.clone(),
+                body: filing.fields.body.clone(),
                 ..TicketFields::default()
             }),
             add_labels: Vec::new(),
