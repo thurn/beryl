@@ -78,3 +78,16 @@ fn feature_differences_ignore_feature_nodes_and_repeats() {
     assert!(feature_differences(whole, "x v1|a,b\ny v2|\n").is_empty());
     assert_eq!(feature_differences(whole, "x v1|a\n"), ["x"]);
 }
+
+/// Listing a family builds the whole workspace when it cannot reuse a listing, and running its
+/// uncached checks then asks for only those checks' packages. When their features match the whole
+/// workspace's, the binaries are already built and must not run or record a second build.
+#[test]
+fn a_subset_is_current_when_the_whole_workspace_is_already_current() {
+    let f = fixture("whole-covers-subset", false);
+    let whole = f.manager.ensure(&tree(), "tests", &[]);
+    assert!(matches!(whole, BuildResult::Built { .. }), "{whole:?}");
+    let subset = f.manager.ensure(&tree(), "tests", &names(&["a"]));
+    assert_eq!(subset, BuildResult::Current);
+    assert_eq!(f.launcher.builds().len(), 1);
+}

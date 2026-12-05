@@ -11,6 +11,64 @@ use crate::steps::waited::{BuildWait, waiting_with_progress};
 use crate::steps::{Activity, Kind, Waiting};
 
 impl BuildManager {
+    /// [`Builds::ensure`], building again whatever failure is remembered when `retry_failure`,
+    /// with its command drawing on `reserve`.
+    pub(super) fn ensure_retrying(
+        &self,
+        tree: &ignite_core::ids::TreeId,
+        product: &str,
+        packages: &[String],
+        retry_failure: bool,
+        reserve: Option<ignite_core::traits::Reserve>,
+    ) -> BuildResult {
+        // A tree whose lease is copying another tree's build has its target directories replaced.
+        self.run_before_compiling(tree, product);
+        let path = self.trees.path(tree);
+        if let Err(stopped) = path.map_or(Ok(()), |p| crate::trees::wait_until_seeded(&p)) {
+            return self.failure(product, &stopped);
+        }
+        let plan = match self.plan(tree, product, packages) {
+            Ok(plan) => Plan { reserve, ..plan },
+            Err(error) => {
+                // An operating-system failure says nothing about the change.
+                let marker = if matches!(error, ignite_core::traits::Error::Io(_)) {
+                    super::NOT_STARTED
+                } else {
+                    ""
+                };
+                return self.failure(product, &format!("{marker}cannot build {product}: {error}"));
+            }
+        };
+        match self.differing_features(&plan) {
+            Ok(differing) if differing.is_empty() => {
+                // When the whole workspace was already built for these inputs with the same
+                // features, every subset's binaries are already current in `outputs`.
+                if !plan.request.packages.is_empty()
+                    && self
+                        .plan(tree, product, &[])
+                        .is_ok_and(|w| self.is_current(&w))
+                {
+                    return BuildResult::Current;
+                }
+                self.build(&plan, retry_failure)
+            }
+            // Building the subset would enable other features on shared dependencies than the
+            // whole workspace does, so Cargo would rebuild them, and the next whole build would
+            // rebuild them back. The whole workspace is built instead: it holds the subset's
+            // binaries, built with the workspace's own features.
+            Ok(_) => match self.plan(tree, product, &[]) {
+                Ok(whole) => self.build(&Plan { reserve, ..whole }, retry_failure),
+                Err(error) => self.failure(product, &format!("cannot build {product}: {error}")),
+            },
+            Err(failed) => failed,
+        }
+    }
+
+    /// Whether `plan`'s exact request and input hash are already held in the tree.
+    pub(super) fn is_current(&self, plan: &Plan) -> bool {
+        lock(&self.state).held.get(&plan.request) == Some(&plan.hash)
+    }
+
     /// Runs the build, or joins or skips it, holding each output directory for one build. A
     /// remembered failure of the same inputs is answered again unless `retry_failure`.
     pub(super) fn build(&self, plan: &Plan, retry_failure: bool) -> BuildResult {

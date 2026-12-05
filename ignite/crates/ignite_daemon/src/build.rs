@@ -663,50 +663,6 @@ impl Builds for BuildManager {
     }
 }
 
-impl BuildManager {
-    /// [`Builds::ensure`], building again whatever failure is remembered when `retry_failure`,
-    /// with its command drawing on `reserve`.
-    fn ensure_retrying(
-        &self,
-        tree: &TreeId,
-        product: &str,
-        packages: &[String],
-        retry_failure: bool,
-        reserve: Option<Reserve>,
-    ) -> BuildResult {
-        // A tree whose lease is copying another tree's build has its target directories replaced.
-        self.run_before_compiling(tree, product);
-        let path = self.trees.path(tree);
-        if let Err(stopped) = path.map_or(Ok(()), |p| crate::trees::wait_until_seeded(&p)) {
-            return self.failure(product, &stopped);
-        }
-        let plan = match self.plan(tree, product, packages) {
-            Ok(plan) => Plan { reserve, ..plan },
-            Err(error) => {
-                // An operating-system failure says nothing about the change.
-                let marker = if matches!(error, Error::Io(_)) {
-                    NOT_STARTED
-                } else {
-                    ""
-                };
-                return self.failure(product, &format!("{marker}cannot build {product}: {error}"));
-            }
-        };
-        match self.differing_features(&plan) {
-            Ok(differing) if differing.is_empty() => self.build(&plan, retry_failure),
-            // Building the subset would enable other features on shared dependencies than the
-            // whole workspace does, so Cargo would rebuild them, and the next whole build would
-            // rebuild them back. The whole workspace is built instead: it holds the subset's
-            // binaries, built with the workspace's own features.
-            Ok(_) => match self.plan(tree, product, &[]) {
-                Ok(whole) => self.build(&Plan { reserve, ..whole }, retry_failure),
-                Err(error) => self.failure(product, &format!("cannot build {product}: {error}")),
-            },
-            Err(failed) => failed,
-        }
-    }
-}
-
 /// The input hash of a build: its inputs' object IDs and its command.
 fn hash_of(ids: &[(String, ignite_core::ids::Oid)], commands: &[String]) -> InputHash {
     input_hash(&HashParts {

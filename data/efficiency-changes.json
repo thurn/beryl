@@ -1460,5 +1460,10 @@
     "label": "Cloud packs use a writable fixed Cargo home alias and cloud setup fetches the engine's locked crates, so containers can reuse registry build artifacts without fetching their sources during the first build.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "When the whole workspace build is already current for the same inputs and features, requesting a subset of packages returns Current instead of running Cargo again and recording a duplicate `build rust-tests`.",
+    "metric": "repeated-command agent-hours a week for build rust-tests in tier:light",
+    "expect": "down"
   }
 ]
