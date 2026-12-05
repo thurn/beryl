@@ -10,6 +10,8 @@ use kit_frame::frame::{Frame, Place, Resolved, Role, StateBits, picking::Area};
 use kit_ui::input::{Rect, Size};
 use kit_ui::layout::{Layer, PointerTarget};
 
+mod coverage;
+pub(crate) use coverage::covered_at_least;
 mod margin;
 mod shear;
 use margin::near_card;
@@ -372,52 +374,6 @@ pub fn covered(frame: &Frame, index: u32) -> f32 {
     1.0 - open / inside
 }
 
-/// Whether coverage reaches `threshold`, using the same cell centres as `covered`. Once the
-/// measured exposed area exceeds the allowance, the remaining cells cannot change the result.
-pub(crate) fn covered_at_least(
-    frame: &Frame,
-    index: u32,
-    threshold: f32,
-    scratch: &mut Scratch,
-) -> bool {
-    let grid = &mut scratch.grid;
-    everything_into(frame, &mut scratch.near);
-    grid.build(
-        frame,
-        index,
-        &scratch.near,
-        Shear::NONE,
-        &mut scratch.overlapping,
-    );
-    let grid = &scratch.grid;
-    let element = &frame.resolved[index as usize];
-    if grid.alone && catches_anywhere(element) {
-        return 0.0 >= threshold;
-    }
-    let cells = || {
-        grid.ys.windows(2).flat_map(|ys| {
-            grid.xs.windows(2).filter_map(move |xs| {
-                let point = Vec2::new(f32::midpoint(xs[0], xs[1]), f32::midpoint(ys[0], ys[1]));
-                within(element, point).then_some((point, (xs[1] - xs[0]) * (ys[1] - ys[0])))
-            })
-        })
-    };
-    let inside: f32 = cells().map(|(_, area)| area).sum();
-    if inside <= 0.0 {
-        return 0.0 >= threshold;
-    }
-    let mut open = 0.0;
-    for (point, area) in cells() {
-        if grid.reaches(frame, index, point) {
-            open += area;
-            if 1.0 - open / inside < threshold {
-                return false;
-            }
-        }
-    }
-    true
-}
-
 /// The axis-aligned bounding box of an element's corners, in logical points.
 #[must_use]
 pub fn bounds(element: &Resolved) -> Rect {
@@ -766,9 +722,13 @@ impl Grid {
     /// descendants.
     fn reaches(&self, frame: &Frame, index: u32, point: Vec2) -> bool {
         let point = self.shear.to_screen(point);
-        frame
-            .pick_from(point, self.candidates.iter().copied(), catches_anywhere)
+        self.pick(frame, point)
             .is_some_and(|at| is_within(frame, redirect(frame, point, at), index))
+    }
+
+    /// Picks at a screen point among the candidates that can cover the measured element.
+    fn pick(&self, frame: &Frame, point: Vec2) -> Option<u32> {
+        frame.pick_from(point, self.candidates.iter().copied(), catches_anywhere)
     }
 
     /// Whether each cell is free, row by row. With `whole`, a press at the cell's centre and

@@ -1495,5 +1495,10 @@
     "label": "Focus target listing measures a shared target's press point once and stops coverage searches when they cannot change whether a target is listed",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "Focus coverage reuses a known opaque blocker at adjacent sample points to avoid picking every card in a crowded row",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]

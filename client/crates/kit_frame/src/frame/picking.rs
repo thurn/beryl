@@ -91,10 +91,7 @@ impl Frame {
         let written = cards
             .clone()
             .filter(|&(_, band)| opaque(band))
-            .map(|(index, _)| {
-                let (depth, center) = self.card_depths(node(index), point, band);
-                (ordered(depth), ordered(center), Reverse(index))
-            })
+            .map(|(index, _)| self.opaque_depth_key(index, point, band))
             .min();
         // Blended cards draw later with LessEqual and leave depth unchanged. The last card
         // passing the opaque depth test paints over the others, even at the same depth.
@@ -111,6 +108,38 @@ impl Frame {
             || written.map_or(first, |(.., Reverse(index))| index),
             |(.., index)| index,
         ))
+    }
+
+    /// Whether two opaque hits are in the same depth-tested band and `blocker` wins against
+    /// `target` at `point`. The caller supplies a point inside `target` and a `blocker` its
+    /// input predicate accepts. Other hits cannot make `target` win against this opaque hit.
+    #[must_use]
+    pub fn opaque_card_blocks(&self, target: u32, blocker: u32, point: Vec2) -> bool {
+        let opaque = |index| {
+            matches!(
+                self.depth_card_band(index),
+                Some(Band::Opaque | Band::MovingOpaque)
+            )
+        };
+        if !opaque(target) || !opaque(blocker) {
+            return false;
+        }
+        let band = PaintBand::of(&self.resolved[target as usize]);
+        let other = &self.resolved[blocker as usize];
+        PaintBand::of(other) == band
+            && Area::Quad(other.corners, other.clip).contains(point)
+            && self.opaque_depth_key(blocker, point, band)
+                < self.opaque_depth_key(target, point, band)
+    }
+
+    fn opaque_depth_key(
+        &self,
+        index: u32,
+        point: Vec2,
+        band: PaintBand,
+    ) -> (u32, u32, Reverse<u32>) {
+        let (depth, center) = self.card_depths(&self.resolved[index as usize], point, band);
+        (ordered(depth), ordered(center), Reverse(index))
     }
 
     /// Whether `a` could be picked ahead of `b` somewhere in their overlap. Cards in the
