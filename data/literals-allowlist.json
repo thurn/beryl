@@ -69,12 +69,8 @@
       "count": 1,
       "reason": "text that is data: names or recorded views passed through as final text"
     },
-    "engine/crates/beryl_session/src/prompt/held.rs": {
-      "count": 1,
-      "reason": "text that is data: names or recorded views passed through as final text"
-    },
     "engine/crates/beryl_session/src/prompt/number.rs": {
-      "count": 3,
+      "count": 2,
       "reason": "text that is data: names or recorded views passed through as final text"
     },
     "engine/crates/beryl_session/src/prompt/open.rs": {
@@ -83,14 +79,6 @@
     },
     "engine/crates/beryl_session/src/prompt/pay.rs": {
       "count": 2,
-      "reason": "text that is data: names or recorded views passed through as final text"
-    },
-    "engine/crates/beryl_session/src/prompt/pick.rs": {
-      "count": 3,
-      "reason": "text that is data: names or recorded views passed through as final text"
-    },
-    "engine/crates/beryl_session/src/prompt/pick/tabs.rs": {
-      "count": 4,
       "reason": "text that is data: names or recorded views passed through as final text"
     },
     "engine/crates/beryl_session/src/prompt/wording/said.rs": {
