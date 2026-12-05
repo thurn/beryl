@@ -423,8 +423,10 @@ fn a_permanent_picked_to_pay_turns_and_wears_a_tap_symbol() {
 }
 
 /// The "relations hold" check passes an outline the table drew round its card through a
-/// flight, and faults the same outline moved 10 millimetres to the right or drawn at seven
-/// tenths of its width, as the desktop app's outlines once were.
+/// flight. Once the card is at rest (the check does not judge an outline on a card in flight,
+/// whose projected box tilts while the outline stays square), it faults the same outline moved
+/// 10 millimetres to the right or drawn at seven tenths of its width, as the desktop app's
+/// outlines once were.
 #[test]
 fn the_marks_check_faults_an_outline_moved_off_its_card_or_narrower_than_it() {
     let (start, cards) = before();
@@ -450,6 +452,14 @@ fn the_marks_check_faults_an_outline_moved_off_its_card_or_narrower_than_it() {
             "the drawn outline is on its card at {} ms",
             t / MS
         );
+        let in_flight = frame.decorations.iter().any(|placement| {
+            frame.resolved[placement.element as usize]
+                .state
+                .has(StateBits::MOVING)
+        });
+        if in_flight {
+            continue;
+        }
         let mut moved = frame.clone();
         moved.rings[0].model[3] += 10.0;
         let mut narrowed = frame.clone();

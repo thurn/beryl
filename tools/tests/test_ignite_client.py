@@ -49,6 +49,14 @@ def test_each_jsonl_family_is_listed_and_run_by_its_own_name() -> None:
     for name, family in manifest()["family"].items():
         if family["adapter"] != "jsonl":
             continue
+        if name.startswith("client-autoplay"):
+            # The autoplay families list and run through their own module.
+            module = "beryl_tools.ignite.autoplay"
+            assert family["list"] == (
+                f"uv run --quiet --project tools python -m {module} {name} list"
+            )
+            assert str(family["run"]).endswith(f"{module} {name} run {{checks}}")
+            continue
         if family["kind"] == "exploration":
             assert str(family["next"]).endswith(f"client {name} next")
         # The corpus streams results through its own command dispatch.
@@ -61,11 +69,13 @@ def test_each_jsonl_family_is_listed_and_run_by_its_own_name() -> None:
 
 
 def test_the_programs_that_reread_their_grant_ask_for_one_that_grows() -> None:
-    """The recorder, replay checks and Nextest's parallel replay tests follow growing grants."""
+    """The recorder, replay checks, autoplay games and Nextest's parallel replay tests follow
+    growing grants."""
     loaded = manifest()
     assert loaded["product"]["client"].get("grows") is True
     growing = {n for n, f in loaded["family"].items() if f.get("grows")}
     assert growing == {
+        "client-autoplay",
         "client-interface",
         adapter.FRAME_LIMITS_FAMILY,
         "client-test",
