@@ -466,8 +466,8 @@ what to optimise:
   that builds before it runs. A command that prints several such lines has their
   seconds added together. When a heavy command has no `Finished` line — such as
   `ignite test` or `ignite wait`, which run builds on the worker pool — ingest
-  adds the `held_seconds` of the `build %` CPU leases joined to that call
-  inside its span, and splits background waits on that command the same way.
+  adds the `held_seconds` of the `build %` CPU leases joined to that call inside
+  its span, and splits background waits on that command the same way.
 - **Inside a push.** `enact push` rebases, runs the fast check and pushes. The
   `lane_runs` rows with the same worktree and a time inside the tool call give
   the seconds of each check lane. What remains is rebase, waiting and push. The
