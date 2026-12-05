@@ -281,7 +281,7 @@ fn always_when_narrows_the_always_set_to_changes_it_names() {
 fn gate_inputs_force_only_the_checks_whose_name_prefix_they_are_keyed_by() {
     let family = RUST.replacen(
         "needs = [\"rust-tests\"]\n",
-        "needs = [\"rust-tests\"]\n[family.rust.gate_inputs]\n\"rust:a::relink\" = [\"rust/Cargo.toml\"]\n",
+        "needs = [\"rust-tests\"]\ngate_inputs = { \"rust:a::relink\" = [\"rust/Cargo.toml\"] }\n",
         1,
     );
     let manifest = Manifest::from_files(&files(&[("checks/rust.toml", &family)])).unwrap();
