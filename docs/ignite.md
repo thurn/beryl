@@ -3701,8 +3701,10 @@ soon as the evidence is in, without waiting for an agent.
 - A flaky record does not count toward switching a check off when three or more
   unrelated checks flaked in the same command, or when three or more failed on
   that command's first try, even if fewer of them passed when run again. That is
-  one fault of the machine or its build, such as a full disk, and it gets one
-  ticket.
+  a fault of the machine or its build, such as a full disk. One such command
+  files no ticket, because its retry already gave every check its result. When
+  one machine has such a command three times within a day, the machine gets one
+  P1 ticket that lists them.
 - A flaky record whose failed try was ended by a signal or a cancellation, such
   as a test that cargo-nextest reports as `SIGTERM` when its run is cancelled,
   is kept but counts toward nothing: it switches no check off, joins no ticket
