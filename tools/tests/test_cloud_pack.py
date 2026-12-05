@@ -134,6 +134,67 @@ def test_a_skipped_family_outside_pack_ahead_does_not_build_its_product() -> Non
     assert "app" not in [b.product for b in got]
 
 
+@pytest.mark.parametrize("failed_product", ["app", "rust-tests"])
+def test_a_failed_client_build_can_be_omitted_from_the_uploaded_pack(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failed_product: str
+) -> None:
+    root = tmp_path / "beryl"
+    (root / "engine/target").mkdir(parents=True)
+    (root / "client/target").mkdir(parents=True)
+    checks = root / "ignite/checks"
+    checks.mkdir(parents=True)
+    (checks / "products.toml").write_text(CHECKS)
+    (root / "ignite.toml").write_text('[pool.cloud]\nskips.skipped = "too slow"\n')
+    commit = "a" * 40
+    cargo_home = tmp_path / "cargo-home"
+    built: list[str] = []
+    tar_command: list[str] = []
+    uploaded: list[str] = []
+
+    def build_product(step: str, *args: object) -> None:
+        built.append(step)
+        if step == failed_product:
+            raise cloud_pack.Failed(f"{step} exited with status 2", ["error[E0609]"])
+
+    def run(step: str, command: list[str], cwd: Path) -> None:
+        if step == "packing":
+            tar_command.extend(command)
+            Path(command[command.index("-cf") + 1]).touch()
+        else:
+            assert step == "ignite artifact put"
+            uploaded.append(command[-1])
+
+    monkeypatch.setattr(cloud_pack, "CLONE", root)
+    monkeypatch.setattr(cloud_pack, "CLEAN_SIZE", tmp_path / "clean-bytes")
+    monkeypatch.setattr(cloud_pack, "GATE_TARGET", tmp_path / cloud_pack.GATE_PACKED)
+    monkeypatch.setattr(cloud_pack, "green_commit", lambda: commit)
+    monkeypatch.setattr(
+        cloud_pack, "hub_has", lambda name: name == cloud_pack.ignite_name(commit)
+    )
+    monkeypatch.setattr(cloud_pack, "git", lambda *args: None)
+    monkeypatch.setattr(cloud_pack, "reexec_if_changed", lambda commit: None)
+    monkeypatch.setattr(cloud_pack, "ensure_pack_cargo_home", lambda: cargo_home)
+    monkeypatch.setattr(cloud_pack, "build_retrying_link", build_product)
+    monkeypatch.setattr(
+        cloud_pack, "build_gate", lambda *args: built.append("count gate")
+    )
+    monkeypatch.setattr(cloud_pack, "write_manifest", lambda *args: None)
+    monkeypatch.setattr(cloud_pack, "run", run)
+
+    if failed_product == "rust-tests":
+        with pytest.raises(cloud_pack.Failed, match="rust-tests exited with status 2"):
+            cloud_pack.build_once()
+        assert uploaded == []
+    else:
+        name = cloud_pack.pack_name(commit)
+        assert cloud_pack.build_once() == name
+        assert uploaded == [name]
+        assert built == ["app", "lints", "rust-tests", "count gate"]
+        assert "engine/target" in tar_command
+        assert "count-gate" in tar_command
+        assert "client/target" not in tar_command
+
+
 def test_the_engine_and_client_target_folders_are_packed() -> None:
     assert cloud_pack.under_packed("engine/target")
     assert cloud_pack.under_packed("client/target/debug")

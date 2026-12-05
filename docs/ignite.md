@@ -4928,6 +4928,10 @@ build is as new as the pack, when the pack's `rustc` differs from the
 checkout's, and on any failure. Each outcome is a line on the command's output
 that starts with `ignite: checkout`.
 
+If the client build fails, the producer logs the failure and publishes the
+engine and count gate builds. Cloud checks that need the client can build it
+locally, and the producer tries the client build again on the next green commit.
+
 The lease's pack can fall far behind before the worker's first build, and more
 so after `ignite land` or `ignite sync` rebases the tree onto a tip that has
 moved on: the gate's build then compiles every commit in between. So the lease

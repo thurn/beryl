@@ -508,40 +508,53 @@ def build_gate(root: Path, cargo_home: Path) -> None:
     )
 
 
-def run_builds(root: Path, cargo_home: Path) -> None:
+def run_builds(root: Path, cargo_home: Path) -> tuple[str, ...]:
+    """Builds the cache and returns the target folders to include in the archive."""
     targets = [root / p for p in PACKED]
     try:
         clean: int | None = int(CLEAN_SIZE.read_text())
     except (OSError, ValueError):
         clean = None
-    cold = not all(t.exists() for t in targets) or needs_clean(
+    cold = not (root / "engine/target").exists() or needs_clean(
         packed_bytes(root), clean
     )
-    if cold and any(t.exists() for t in targets):
-        print(
-            "cloud-pack: the packed folders have grown past their limit; building from cold"
-        )
+    if cold:
+        print("cloud-pack: building the packed folders from cold", flush=True)
         for target in targets:
             shutil.rmtree(target, ignore_errors=True)
-    if cold and GATE_TARGET.exists():
-        shutil.rmtree(GATE_TARGET)
+        if GATE_TARGET.exists():
+            shutil.rmtree(GATE_TARGET)
+    folders = PACKED
     for build in declared_builds(root):
+        target = "client/target" if build.dir == "client" else "engine/target"
+        if target not in folders:
+            continue
         started = time.monotonic()
         print(f"cloud-pack: {build.product}: {shlex.join(build.command)}", flush=True)
-        build_retrying_link(
-            build.product,
-            batch(build.command, {**CARGO_ENV, "CARGO_HOME": str(cargo_home)}),
-            root / build.dir,
-            None,
-            root / ("client/target" if build.dir == "client" else "engine/target"),
-        )
+        try:
+            build_retrying_link(
+                build.product,
+                batch(build.command, {**CARGO_ENV, "CARGO_HOME": str(cargo_home)}),
+                root / build.dir,
+                None,
+                root / target,
+            )
+        except Failed as failed:
+            if build.dir != "client":
+                raise
+            # Cloud checks can build the client locally. Keep the engine cache available
+            # even when the producer has only a partial client build for this commit.
+            print(f"cloud-pack: {failed.step}; omitting client/target", flush=True)
+            folders = ("engine/target",)
+            continue
         print(
             f"cloud-pack: {build.product} built in {time.monotonic() - started:.0f} s",
             flush=True,
         )
     build_gate(root, cargo_home)
-    if cold:
+    if cold or clean is None:
         CLEAN_SIZE.write_text(str(packed_bytes(root)))
+    return folders
 
 
 def ignite_name(commit: str) -> str:
@@ -607,11 +620,11 @@ def write_manifest(root: Path, commit: str, cargo_home: Path) -> None:
     (root / MANIFEST).write_text(json.dumps(manifest))
 
 
-def pack(root: Path, out: Path) -> None:
+def pack(root: Path, out: Path, folders: tuple[str, ...]) -> None:
     """Packs the packed target folders and the count gate's, without `incremental/`
     directories, and the manifest."""
     command = ["tar", "--use-compress-program", ZSTD, "-cf", str(out)]
-    command += ["--exclude=incremental", "-C", str(root), MANIFEST, *PACKED]
+    command += ["--exclude=incremental", "-C", str(root), MANIFEST, *folders]
     command += ["-C", str(GATE_TARGET.parent), GATE_PACKED]
     run("packing", command, root)
 
@@ -636,12 +649,12 @@ def build_once() -> str | None:
         return None
     started = time.monotonic()
     cargo_home = ensure_pack_cargo_home()
-    run_builds(CLONE, cargo_home)
+    folders = run_builds(CLONE, cargo_home)
     seconds = time.monotonic() - started
     write_manifest(CLONE, commit, cargo_home)
     out = CLONE.parent / f".{name}.part"
     try:
-        pack(CLONE, out)
+        pack(CLONE, out, folders)
         size = out.stat().st_size / 2**20
         print(f"cloud-pack: {name}: built in {seconds:.0f} s, {size:.0f} MiB")
         run(
