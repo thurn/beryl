@@ -46,6 +46,7 @@ mod actions;
 mod analytics;
 mod idle;
 mod input;
+mod input_tab;
 mod inspect;
 mod item_pickup;
 mod lobby;

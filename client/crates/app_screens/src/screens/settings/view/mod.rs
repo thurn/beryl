@@ -10,6 +10,8 @@ mod gameplay;
 mod graphics;
 mod input;
 
+pub use input::describe_binding;
+
 use super::{Info, Inputs, Message, State, Tab};
 use crate::settings::Setting;
 use beryl_messages::Msg;
@@ -99,6 +101,10 @@ pub(super) fn settings(state: &State, input: &Inputs) -> Element {
         .align_self(Align::Stretch)
         .overflow(Overflow::Scroll)
         .children(rows);
+    let notice = (open == Tab::Input)
+        .then_some(input.input_tab.notice.as_deref())
+        .flatten()
+        .map(small);
     let panel = column()
         .name("settings panel")
         .width(bounds.width)
@@ -118,6 +124,7 @@ pub(super) fn settings(state: &State, input: &Inputs) -> Element {
                 ),
         )
         .child(tabs(open, input, bounds.width - 2.0 * space::L))
+        .children(notice)
         .child(rows)
         .child(foot(state, input));
     let mut sheet = column()

@@ -1,10 +1,10 @@
 //! The Input tab lists the current keyboard and controller bindings by context.
 
-use super::{Inputs, small, small_button};
+use super::{Inputs, Message, small, small_button};
 use beryl_messages::Msg;
 use game_manual::manual::bindings::{Bindings, TABLE};
 use game_manual::manual::commands::{COMMANDS, Scope};
-use game_table::words::describe_key;
+use game_table::words::{Words, describe_key};
 use kit_base::data::input::{CONTEXTS, InputAction};
 use kit_base::tokens::{ratio, space};
 use kit_scene::rebinds::{Device, Rebinds};
@@ -48,7 +48,8 @@ pub(super) fn rows(input: &Inputs) -> Vec<Element> {
     }
     // Reset is a direct child of the scroll column, so keep its full button height.
     rows.push(
-        focus_button(&input.words.format(&Msg::screen_input_reset()))
+        focus_button(&input.words.format(&Msg::screen_input_reset()), false)
+            .on_press(Message::ResetInput)
             .grow(0.0)
             .shrink(0.0),
     );
@@ -109,30 +110,55 @@ fn cell(
     device: Device,
     heading: &str,
 ) -> Element {
-    let binding = rebinds.binding(&action.id, device);
-    let label = match device {
-        Device::Keyboard => binding
-            .map(|key| describe_key(&input.words, key, input.mac))
-            .filter(|key| !key.is_empty()),
-        Device::Controller => binding
-            .and_then(|name| {
-                PadButton::ALL
-                    .into_iter()
-                    .find(|button| button.name() == name)
-            })
-            .map(|button| input.words.format(&controller_label(button))),
-    }
-    .unwrap_or_else(|| input.words.format(&Msg::screen_input_unbound()));
+    let capturing = input
+        .input_tab
+        .capture
+        .as_ref()
+        .is_some_and(|(id, dev)| id == &action.id && *dev == device);
+    let conflicted = input
+        .input_tab
+        .conflict
+        .as_ref()
+        .is_some_and(|(id, dev)| id == &action.id && *dev == device);
+    let label = if capturing {
+        let prompt = match device {
+            Device::Keyboard => Msg::screen_input_press_key(),
+            Device::Controller => Msg::screen_input_press_button(),
+        };
+        input.words.format(&prompt)
+    } else {
+        rebinds
+            .binding(&action.id, device)
+            .and_then(|binding| describe_binding(&input.words, device, binding, input.mac))
+            .unwrap_or_else(|| input.words.format(&Msg::screen_input_unbound()))
+    };
     let name = input
         .words
         .format(&Msg::screen_input_cell(action.label.as_str(), heading));
-    let mut button = focus_button(&label).name(&name);
+    let mut button = focus_button(&label, capturing || conflicted)
+        .name(&name)
+        .on_press(Message::Bind {
+            action: action.id.clone(),
+            device,
+        });
     button.style.padding = [0.0, space::S, 0.0, space::S];
     button.min_width(input.layout.target_points)
 }
 
-fn focus_button(label: &str) -> Element {
-    let mut button = small_button(label, false);
+/// Formats a stored keyboard or controller binding for display.
+#[must_use]
+pub fn describe_binding(words: &Words, device: Device, binding: &str, mac: bool) -> Option<String> {
+    match device {
+        Device::Keyboard => Some(describe_key(words, binding, mac)).filter(|key| !key.is_empty()),
+        Device::Controller => PadButton::ALL
+            .into_iter()
+            .find(|button| button.name() == binding)
+            .map(|button| words.format(&controller_label(button))),
+    }
+}
+
+fn focus_button(label: &str, chosen: bool) -> Element {
+    let mut button = small_button(label, chosen);
     button.focus = true;
     button
 }

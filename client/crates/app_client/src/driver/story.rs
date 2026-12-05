@@ -253,6 +253,7 @@ mod playback {
             .into_iter()
             .find(|screen| Some(screen.name()) == input.screen.as_deref())
             .unwrap_or(Screen::Game);
+        let input_tab = settings_story_input_tab(input, &words);
         SettingsSheet::view(
             &settings::State {
                 confirm_concede: input.confirm_concede,
@@ -275,8 +276,34 @@ mod playback {
                 layout: settings::Layout::new(Profile::for_window(&data.profiles, window)),
                 data: Arc::clone(data),
                 input: input.input.clone(),
+                input_tab,
                 mac: true,
             },
         )
+    }
+
+    fn settings_story_input_tab(
+        input: &SettingsStory,
+        words: &game_table::words::Words,
+    ) -> settings::InputTabState {
+        use kit_scene::rebinds::Device;
+        match input.choice("input-state") {
+            Some("capture-key") => settings::InputTabState {
+                capture: Some(("inspect".into(), Device::Keyboard)),
+                ..Default::default()
+            },
+            Some("capture-button") => settings::InputTabState {
+                capture: Some(("inspect".into(), Device::Controller)),
+                ..Default::default()
+            },
+            Some("conflict") => settings::InputTabState {
+                conflict: Some(("inspect".into(), Device::Keyboard)),
+                notice: Some(words.format(&beryl_messages::Msg::screen_input_conflict(
+                    "Primary", "Space",
+                ))),
+                ..Default::default()
+            },
+            _ => settings::InputTabState::default(),
+        }
     }
 }

@@ -74,6 +74,10 @@ impl Client {
             self.features.navigation.carried = Some(event);
             return;
         }
+        if self.input_tab_nav(&event) {
+            self.features.navigation.carried = Some(event);
+            return;
+        }
         let nav = match event {
             DeviceInput::Nav(NavEvent { action, phase }) => {
                 (phase != NavPhase::Up).then_some(action)

@@ -32,7 +32,8 @@ impl Client {
     /// open overlays and the edited text field take a key first, then the navigation action the
     /// bindings give it (`nav_key`), and then the flat layer's focused control.
     fn focused_key(&mut self, key: Key) -> Option<KeyResponse<Action>> {
-        if self.bug_key(key)
+        if self.input_tab_key(key)
+            || self.bug_key(key)
             || (self.features.sheet.is_none() && self.table_overlay_key(key))
             || (self.features.sheet.is_none() && self.catalog_key(key))
             || (self.layer.edited_id().is_some() && self.field_key(key))

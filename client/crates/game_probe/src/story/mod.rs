@@ -70,6 +70,11 @@ pub const SETTINGS_CHOICES: &[(&str, &[&str])] = &[
     ("reduce-motion", &["system", "on", "off"]),
     // `shown` makes the sheet's foot show a sample commit, as a host's build supplies.
     ("build", &["shown"]),
+    // Transient Input-tab capture and conflict states.
+    (
+        "input-state",
+        &["capture-key", "capture-button", "conflict"],
+    ),
 ];
 
 /// Whether `value` is `<width>x<height>`, each a whole number above zero.

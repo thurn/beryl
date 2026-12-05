@@ -2,7 +2,7 @@
 
 mod view;
 
-pub use view::{GEAR_INSET, corner};
+pub use view::{GEAR_INSET, corner, describe_binding};
 
 use std::sync::Arc;
 
@@ -14,7 +14,7 @@ use game_table::profiles::Profile;
 use game_table::table::Window;
 use game_table::words::Words;
 use kit_base::data::{Data, profiles::SlotName};
-use kit_scene::rebinds::Overrides;
+use kit_scene::rebinds::{Device, Overrides};
 use kit_scene::{Context, Feature, SizeClass, Slot};
 use kit_ui::element::{Action, Element};
 
@@ -136,7 +136,7 @@ impl Tab {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Message {
     Open,
     Close,
@@ -152,6 +152,13 @@ pub enum Message {
     Concede,
     ShowLog,
     ReportBug,
+    /// Starts capturing a new binding for an Input tab cell, or confirms a pending conflict.
+    Bind {
+        action: String,
+        device: Device,
+    },
+    /// Restores the Input tab's keyboard and controller defaults.
+    ResetInput,
     /// Resets the confirmation when navigation replaces or closes the sheet.
     Reset,
 }
@@ -165,6 +172,20 @@ pub enum Request {
     Close,
     Change(Setting),
     ReportBug,
+    Bind { action: String, device: Device },
+    ResetInput,
+    ClearInput,
+}
+
+/// Transient Input-tab state supplied by the client for rendering.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct InputTabState {
+    /// The cell currently waiting for a key or controller button press.
+    pub capture: Option<(String, Device)>,
+    /// The cell with a pending conflict that a second press will confirm.
+    pub conflict: Option<(String, Device)>,
+    /// A conflict prompt or status notice shown at the top of the Input tab.
+    pub notice: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -180,6 +201,8 @@ pub struct Inputs {
     pub data: Arc<Data>,
     /// The player's saved shortcuts.
     pub input: Overrides,
+    /// Capture, conflict and notice state for the Input tab.
+    pub input_tab: InputTabState,
     /// Whether the keys are written as the Mac writes them.
     pub mac: bool,
 }
@@ -225,27 +248,30 @@ impl Feature for SettingsSheet {
         message: &Message,
         context: &mut Context<'_, Command, Request>,
     ) -> bool {
-        match *message {
+        match message {
             Message::Open => context.request(Request::Open),
             Message::Close => context.request(Request::Close),
             Message::Change(setting) => {
-                context.request(Request::Change(setting));
+                context.request(Request::Change(*setting));
                 // Choosing a language closes the list it was chosen from.
                 if matches!(setting, Setting::Locale(_)) {
                     return std::mem::take(&mut state.languages_open);
                 }
             }
             Message::EnhancedAvailable(available) => {
-                let unavailable = !available;
+                let unavailable = !*available;
                 return std::mem::replace(&mut state.enhanced_unavailable, unavailable)
                     != unavailable;
             }
             Message::Tab(tab) => {
                 state.languages_open = false;
-                return std::mem::replace(&mut state.tab, tab) != tab;
+                if *tab != Tab::Input {
+                    context.request(Request::ClearInput);
+                }
+                return std::mem::replace(&mut state.tab, *tab) != *tab;
             }
             Message::Info(info) => {
-                state.info = (state.info != Some(info)).then_some(info);
+                state.info = (state.info != Some(*info)).then_some(*info);
                 return true;
             }
             Message::Languages => {
@@ -265,6 +291,11 @@ impl Feature for SettingsSheet {
             }
             Message::ShowLog => context.send(GameLog::action(LogMessage::Toggle)),
             Message::ReportBug => context.request(Request::ReportBug),
+            Message::Bind { action, device } => context.request(Request::Bind {
+                action: action.clone(),
+                device: *device,
+            }),
+            Message::ResetInput => context.request(Request::ResetInput),
             // The open tab stays, so the sheet opens again where the player left it.
             Message::Reset => {
                 let languages = std::mem::take(&mut state.languages_open);
@@ -286,8 +317,8 @@ impl Feature for SettingsSheet {
 /// The level carried by a slider action, and the setting its next value changes.
 #[must_use]
 pub fn slider_setting(action: &Action) -> Option<Setting> {
-    let Message::Change(setting) = *action.downcast_ref::<Message>()? else {
+    let Message::Change(setting) = action.downcast_ref::<Message>()? else {
         return None;
     };
-    Some(setting)
+    Some(*setting)
 }

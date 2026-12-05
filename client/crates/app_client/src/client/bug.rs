@@ -67,6 +67,7 @@ impl Client {
         self.features.sheet = sheet;
         // Closing or changing the sheet resets the settings confirmation.
         self.features.reset_sheet();
+        self.features.input_tab.clear();
         if opening {
             self.features.bug_inspected = self.hovered_slot();
             self.layer.focus(None);

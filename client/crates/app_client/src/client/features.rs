@@ -247,6 +247,8 @@ pub(super) struct Features {
     /// Whether the host's window has lost focus.
     pub background: super::background::Background,
     pub hold: super::hold::Hold,
+    /// Capture, conflict and notice state for the settings sheet's Input tab.
+    pub input_tab: super::input_tab::InputTab,
     /// The supported language matching the host's system language (`DeviceInput::Language`),
     /// used while `settings.locale` is `None`.
     pub system_locale: Option<crate::settings::Locale>,
@@ -281,6 +283,7 @@ impl Default for Features {
             motion: super::motion::Motion::default(),
             background: super::background::Background::default(),
             hold: super::hold::Hold::default(),
+            input_tab: super::input_tab::InputTab::default(),
             system_locale: None,
         }
     }

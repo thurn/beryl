@@ -62,7 +62,11 @@ impl Client {
         match key.phase {
             KeyPhase::Up if hold.key == Some(key.code) => hold.key = None,
             KeyPhase::Repeat if hold.key == Some(key.code) => return true,
-            KeyPhase::Down if self.layer.edited_id().is_none() && self.is_hold_key(key) => {
+            KeyPhase::Down
+                if self.layer.edited_id().is_none()
+                    && !self.capturing_input()
+                    && self.is_hold_key(key) =>
+            {
                 hold.key = Some(key.code);
             }
             _ => return false,
@@ -79,7 +83,9 @@ impl Client {
         match pad {
             PadEvent::Up(button) if hold.button == Some(button) => hold.button = None,
             PadEvent::Down(button)
-                if self.rebinds().binding(ACTION, Device::Controller) == Some(button.name()) =>
+                if !self.capturing_input()
+                    && self.rebinds().binding(ACTION, Device::Controller)
+                        == Some(button.name()) =>
             {
                 hold.button = Some(button);
             }

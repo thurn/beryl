@@ -322,6 +322,18 @@ screen-input-cell = { $action } ({ $device })
 screen-input-unbound = None
 # Composed.
 screen-input-reset = Reset
+# Composed.
+screen-input-press-key = Press a key
+# Composed.
+screen-input-press-button = Press a button
+# Composed: shown when a captured key or button is already bound to another action in the same context.
+screen-input-conflict = { $action } uses { $binding }. Press again to take it.
+# Composed: the notice after a key or button was bound to an action.
+screen-input-saved = Binding saved.
+# Composed: the notice after a key or button was taken from the action `$action` for another.
+screen-input-lost = { $action } lost its binding.
+# Composed: the notice after the input bindings were restored to their defaults.
+screen-input-reset-notice = Bindings reset.
 
 # Composed.
 screen-input-global = Global
