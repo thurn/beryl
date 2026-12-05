@@ -224,8 +224,10 @@ dependencies = [
 name = "beryl_card_records"
 version = "0.1.0"
 dependencies = [
+ "beryl_art",
  "beryl_card_store",
  "beryl_protocol",
+ "beryl_test_files",
  "beryl_workspace_hack",
  "serde_json",
 ]

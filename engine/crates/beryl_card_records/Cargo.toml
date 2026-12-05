@@ -17,6 +17,11 @@ beryl_protocol = { path = "../beryl_protocol" }
 serde_json = "1.0.154"
 
 [dev-dependencies]
+# The downloader's check of an image path, which the image address test holds every printing's
+# addresses to.
+beryl_art = { path = "../beryl_art" }
+# Reads `data/card-store.tsv` and `data/card-printings.csv` from the repository.
+beryl_test_files = { path = "../beryl_test_files" }
 # Enables the embedded card store for tests; the library itself leaves the feature off so
 # desktop library builds can load `card-store.tsv` from their version folder.
 beryl_card_store = { path = "../beryl_card_store" }

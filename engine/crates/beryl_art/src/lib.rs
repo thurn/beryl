@@ -131,6 +131,14 @@ impl Image {
     }
 }
 
+/// Whether `path` is the path of one of Scryfall's images, as the client asks for it: a card's
+/// `/<version>/<side>/<id[0]>/<id[1]>/<id>.jpg`, or a card back's under `/backs`. This is the
+/// check the download queue makes before it fetches anything.
+#[must_use]
+pub fn is_image_path(path: &str) -> bool {
+    Image::parse(path).is_some()
+}
+
 /// Whether `<first>/<second>/<file>` names an image by a Scryfall id, filed under its first two
 /// characters: `0/a/0a1b….jpg`.
 fn named(first: &str, second: &str, file: &str) -> bool {
