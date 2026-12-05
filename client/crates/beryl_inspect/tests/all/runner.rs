@@ -58,12 +58,18 @@ fn a_tests_name_opens_its_recording_in_tree() {
             "client:verbs-zones/you/1600x900@2",
             "client:verbs-zones/you/1920x1080",
             "client:verbs-zones/you/2560x1080",
+            "client:verbs-zones/you/5120x1440",
+            "client:verbs-zones/you/1920x1080@1.25",
+            "client:verbs-zones/you/1920x1080@1.5",
             "client:verbs-zones/you/1180x820@2",
             "client:verbs-zones/you/1024x640",
             "client:verbs-zones/opponent/1440x900",
             "client:verbs-zones/opponent/1600x900@2",
             "client:verbs-zones/opponent/1920x1080",
             "client:verbs-zones/opponent/2560x1080",
+            "client:verbs-zones/opponent/5120x1440",
+            "client:verbs-zones/opponent/1920x1080@1.25",
+            "client:verbs-zones/opponent/1920x1080@1.5",
             "client:verbs-zones/opponent/1180x820@2",
             "client:verbs-zones/opponent/1024x640",
         ]
@@ -461,17 +467,19 @@ fn the_run_log_agrees_with_the_allowance_comparison() {
 fn a_retina_tests_name_opens_the_same_scale_in_test_tree_and_check() {
     let tests =
         runner::tests("pay-default/you/", Windows::Class(SizeClass::Regular)).expect("the tests");
-    let retina: Vec<&Test> = tests.iter().filter(|test| test.scale > 1.0).collect();
-    assert_eq!(retina.len(), 2, "{tests:?}");
-    for (test, expected) in retina.into_iter().zip([
-        "client:pay-default/you/1600x900@2",
-        "client:pay-default/you/1180x820@2",
+    let scaled: Vec<&Test> = tests.iter().filter(|test| test.scale > 1.0).collect();
+    assert_eq!(scaled.len(), 4, "{tests:?}");
+    for (test, (expected, expected_scale)) in scaled.into_iter().zip([
+        ("client:pay-default/you/1600x900@2", 2.0_f32),
+        ("client:pay-default/you/1920x1080@1.25", 1.25_f32),
+        ("client:pay-default/you/1920x1080@1.5", 1.5_f32),
+        ("client:pay-default/you/1180x820@2", 2.0_f32),
     ]) {
-        assert_eq!(test.scale.to_bits(), 2.0_f32.to_bits());
+        assert_eq!(test.scale.to_bits(), expected_scale.to_bits());
         let name = test.name();
         assert_eq!(name, expected);
         let page = test.page().expect("the page opens");
-        assert_eq!(page.scale().to_bits(), 2.0_f32.to_bits());
+        assert_eq!(page.scale().to_bits(), expected_scale.to_bits());
         for command in ["tree", "check"] {
             let spec = Spec {
                 recording: true,
@@ -481,7 +489,7 @@ fn a_retina_tests_name_opens_the_same_scale_in_test_tree_and_check() {
                 Options::parse(command, std::slice::from_ref(&name), spec).expect("a test's name");
             assert_eq!(
                 (options.name(), options.size, options.scale),
-                ("pay-default", test.size, 2.0)
+                ("pay-default", test.size, expected_scale)
             );
         }
     }
