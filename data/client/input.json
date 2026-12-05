@@ -22,7 +22,7 @@
     { "id": "settings", "label": "Settings", "context": "global", "key": null, "button": "start" },
     { "id": "undo", "label": "Undo", "context": "game", "key": "Cmd+Z", "button": "left_trigger" },
     { "id": "save_report", "label": "Save report", "context": "sheet", "key": "Cmd+Return", "button": null },
-    { "id": "start_play", "label": "Play", "context": "start", "key": "Enter", "button": null },
+    { "id": "start_play", "label": "Play", "context": "start", "key": "Return", "button": null },
     { "id": "start_gallery", "label": "Gallery", "context": "start", "key": "G", "button": null },
     { "id": "start_testing", "label": "Testing", "context": "start", "key": "T", "button": null },
     { "id": "start_back", "label": "Back", "context": "start", "key": "Escape", "button": null },

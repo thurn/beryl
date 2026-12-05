@@ -111,7 +111,7 @@ const OLD_DEFAULTS: [(&str, &[&str]); 14] = [
     ("primary", &["Space"]),
     ("confirm", &["Return"]),
     ("cancel", &["Escape"]),
-    ("start_play", &["Enter"]),
+    ("start_play", &["Return"]),
     ("start_gallery", &["G"]),
     ("start_testing", &["T"]),
     ("start_back", &["Escape"]),
