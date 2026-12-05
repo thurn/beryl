@@ -72,6 +72,8 @@ mod timeline;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub(crate) use tests::fakes::TestTrees;
 
 use std::sync::Arc;
 

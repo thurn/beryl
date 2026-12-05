@@ -13,12 +13,11 @@ use ignite_git::changed::CommitPaths;
 
 use super::{CachedTipSet, ListingPhase, TipCheck, TipLanding, TipRun, TipSet, TipWork};
 use crate::checks::{BUILD_FAILED, CheckRun, Checks, RunOptions, Scoring};
-use crate::land::env::LandTrees;
+use crate::land::env::{GateTree, LandTrees};
 use crate::server::Context;
 
 /// How long a tip round waits for a landing tree before it leaves a family's checks for a later
-/// round. Landings and a round's other families free their trees within minutes; a tree that
-/// stays busy longer is held by a run that died, which the daemon frees when it notices.
+/// round. A landing, another family or an attribution probe can free a tree in the meantime.
 const TREE_WAIT_S: f64 = 900.0;
 
 /// How often a tip round that waits for a landing tree asks for one again.
@@ -43,8 +42,8 @@ impl CheckTipWork {
     /// Leases that may be held at once need holders of their own: a lease owned by a handle is
     /// given back to the same handle and holder (see `crate::trees`). Among free trees it
     /// prefers the one that built the most of `products` nearest `commit`, so that a family's
-    /// build reuses what an earlier round built. While every landing tree is busy it waits for
-    /// one (see [`wait_for_tree`]).
+    /// build reuses what an earlier round built. It waits while no tree can be leased without
+    /// using the one reserved for landings (see [`wait_for_tree`]).
     fn at_for<T>(
         &self,
         ctx: &Context,
@@ -53,17 +52,9 @@ impl CheckTipWork {
         products: &[String],
         f: impl FnOnce(&TreeId) -> T,
     ) -> Result<T> {
-        let keep_free = self.keep_free();
         let lease = wait_for_tree(
             ctx.clock.as_ref(),
-            || {
-                if products.is_empty() {
-                    self.trees.lease_landing_keeping(holder, commit, keep_free)
-                } else {
-                    self.trees
-                        .lease_landing_for_products_keeping(holder, commit, products, keep_free)
-                }
-            },
+            || self.try_lease(holder, commit, products),
             || std::thread::sleep(TREE_POLL),
         )?;
         let value = f(&lease.tree);
@@ -71,13 +62,22 @@ impl CheckTipWork {
         Ok(value)
     }
 
-    /// How many other landing trees a lease leaves free. A tip round takes any free tree, and
-    /// leaves one for landings by running one family fewer than the machine has landing trees
-    /// ([`TipWork::parallel`]). Work in another class, a release candidate run, can run beside
-    /// a round, so it also takes a tree only while another stays free, unless the machine has
-    /// only one.
-    fn keep_free(&self) -> usize {
-        usize::from(self.class != Class::Tip && self.landing_trees > 1)
+    /// Attribution probes can hold trees while tip checks run. Reserve a tree when taking
+    /// each lease so that a replay recheck can still run. On a one-tree machine, tip checks
+    /// need the only tree to make progress.
+    fn try_lease(
+        &self,
+        holder: &str,
+        commit: &Commit,
+        products: &[String],
+    ) -> Result<Option<GateTree>> {
+        let keep_free = usize::from(self.landing_trees > 1);
+        if products.is_empty() {
+            self.trees.lease_landing_keeping(holder, commit, keep_free)
+        } else {
+            self.trees
+                .lease_landing_for_products_keeping(holder, commit, products, keep_free)
+        }
     }
 
     /// The products each family needs, by family name, to tell which build a check waits on.
@@ -111,10 +111,7 @@ impl TipWork for CheckTipWork {
     }
 
     fn cached_checks(&self, ctx: &Context, commit: &Commit) -> Result<Option<CachedTipSet>> {
-        let Some(lease) = self
-            .trees
-            .lease_landing(&format!("tip ancestor {commit}"), commit)?
-        else {
+        let Some(lease) = self.try_lease(&format!("tip ancestor {commit}"), commit, &[])? else {
             return Ok(None);
         };
         let listing = self.checks.cached_regression_checks(ctx, &lease.tree);
@@ -184,7 +181,7 @@ impl TipWork for CheckTipWork {
         self.checks.exploration_families()
     }
 
-    /// One fewer than the landing trees, so that a landing always finds a tree free.
+    /// Caps how many families start at once to match the most trees they can lease.
     fn parallel(&self) -> usize {
         self.landing_trees.saturating_sub(1).max(1)
     }
@@ -386,9 +383,11 @@ fn wait_for_tree<T>(
             return Ok(tree);
         }
         if clock.now().seconds_since(start) >= TREE_WAIT_S {
-            return Err(Error::Conflict("every landing tree is busy".to_owned()));
+            return Err(Error::Conflict(
+                "no landing tree became available for the check run".to_owned(),
+            ));
         }
-        crate::steps::step("waiting for a free landing tree");
+        crate::steps::step("waiting for an available landing tree");
         nap();
     }
 }
@@ -396,11 +395,63 @@ fn wait_for_tree<T>(
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
+    use std::path::PathBuf;
 
     use ignite_core::fakes::FakeClock;
     use ignite_core::time::Timestamp;
 
     use super::*;
+    use crate::checks::tip_test_runner;
+    use crate::land::TestTrees;
+
+    fn tip_work(landing_trees: usize) -> (Context, CheckTipWork) {
+        let (ctx, checks) = tip_test_runner();
+        let trees = TestTrees::default();
+        trees
+            .landing
+            .lock()
+            .unwrap()
+            .extend((1..=landing_trees).map(|i| {
+                let name = format!("landing-{i}");
+                GateTree {
+                    tree: name.parse().unwrap(),
+                    path: PathBuf::from("/ignite-test-trees").join(name),
+                }
+            }));
+        let work = CheckTipWork {
+            checks,
+            trees: Arc::new(trees),
+            landing_trees,
+            class: Class::Tip,
+        };
+        (ctx, work)
+    }
+
+    #[test]
+    fn a_tip_family_cannot_lease_the_last_free_tree_for_its_products() {
+        let (ctx, work) = tip_work(2);
+        let tip = ctx.git.tip("staging").unwrap();
+        let products = ["deps".to_owned()];
+
+        assert!(
+            work.try_lease("tip unit", &tip, &products)
+                .unwrap()
+                .is_some()
+        );
+        assert!(work.try_lease("tip rs", &tip, &products).unwrap().is_none());
+        assert!(work.trees.lease_landing("land", &tip).unwrap().is_some());
+    }
+
+    #[test]
+    fn tip_checks_run_on_a_machine_with_one_landing_tree() {
+        let (ctx, work) = tip_work(1);
+        let tip = ctx.git.tip("staging").unwrap();
+
+        let runs = work.run(&ctx, &tip, &["unit:a".parse().unwrap()], false, true);
+
+        assert_eq!(runs[0].outcome, Outcome::Pass);
+        assert!(work.cached_checks(&ctx, &tip).unwrap().is_some());
+    }
 
     #[test]
     fn a_round_waits_for_a_busy_landing_tree() {

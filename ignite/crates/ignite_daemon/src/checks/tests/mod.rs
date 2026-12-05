@@ -438,6 +438,11 @@ fn jsonl_world() -> World {
     world
 }
 
+pub(crate) fn tip_test_runner() -> (Context, Arc<Checks>) {
+    let world = jsonl_world();
+    (world.ctx, world.checks)
+}
+
 fn name(text: &str) -> CheckName {
     CheckName::new(text).unwrap()
 }

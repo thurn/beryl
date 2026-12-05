@@ -3,7 +3,7 @@
 mod base;
 mod cloud;
 mod express;
-mod fakes;
+pub(super) mod fakes;
 mod format;
 mod frozen;
 mod more;

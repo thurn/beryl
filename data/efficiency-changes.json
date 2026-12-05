@@ -1485,5 +1485,10 @@
     "label": "Merge `[product.cli]` and `[product.scenario-dump]` into one `[product.engine-bins]` that builds `beryl_cli` and `beryl_scenario` in a single Cargo invocation, so a run needing both takes one build lease instead of two. Over the 7 days to 2026-12-05 the two builds took 71.66 build-lease hours (23.90 agent-hours).",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Tip verification leaves the last landing tree free, so an overlapping replay can run its recheck on the first attempt even while historical attribution holds another tree.",
+    "metric": "bead.lead-minutes",
+    "expect": "down"
   }
 ]

@@ -9,8 +9,10 @@ use ignite_core::traits::Hub;
 
 use super::super::fakes::edits;
 use super::{World, base_of, checked_out, in_verdict_mode, store_verdict, world};
-use crate::checks::RunOptions;
-use crate::land::env::{GateTree, LandGate};
+use crate::checks::{BatchCallbacks, RunOptions, tip_test_runner};
+use crate::land::attribution;
+use crate::land::env::{GateTree, LandGate, LandTrees};
+use crate::tip::{CheckTipWork, TipWork};
 
 const OTHER_EDIT: &str = "top\nseparator\nextra bottom\nbottom\n";
 const BOTH_EDITS: &str = "top\nextra top\nseparator\nextra bottom\nbottom\n";
@@ -100,23 +102,64 @@ fn separately_passing_edits_that_fail_after_replay_leave_staging_alone() {
 }
 
 #[test]
-fn a_passing_overlapping_replay_pushes_the_commit_checked_in_the_landing_tree() {
+fn attribution_and_tip_checks_leave_a_tree_for_the_exact_replay_recheck() {
     let world = overlapping_replay("unit:a");
+    world.add_landing_tree("landing-2");
+    world.add_landing_tree("landing-3");
     let head = checked_out(&world);
+    let tip = world.git.tip_now();
+    let attribution = world
+        .trees
+        .lease_landing_keeping(attribution::NAME, &tip, 1)
+        .unwrap()
+        .unwrap();
+    let (ctx, checks) = tip_test_runner();
+    let work = CheckTipWork {
+        checks,
+        trees: world.trees.clone(),
+        landing_trees: 3,
+        class: Class::Tip,
+    };
+    let callbacks = BatchCallbacks {
+        claim: &|_| {
+            assert_eq!(world.trees.held.lock().unwrap().len(), 2);
+            assert!(work.cached_checks(&ctx, &tip).unwrap().is_none());
 
-    let reply = world.land_as("tree-01", "local_a");
+            let reply = world.land_as("tree-01", "local_a");
 
-    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
-    assert!(reply.text.contains("unit:a passed"), "{}", reply.text);
-    let runs = world.gate.checks_runs.lock().unwrap();
-    assert_eq!(runs.len(), 1);
-    assert_eq!(runs[0].1, ["unit:a"]);
-    let pushes = world.git.pushes();
-    assert_eq!(
-        world.git.repo.lock().unwrap().checked_out[&runs[0].0],
-        pushes[0].1
+            assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+            assert!(reply.text.contains("unit:a passed"), "{}", reply.text);
+            let runs = world.gate.checks_runs.lock().unwrap();
+            assert_eq!(runs.len(), 1);
+            assert_eq!(runs[0].0, PathBuf::from("/ignite-test-trees/landing-1"));
+            assert_eq!(runs[0].1, ["unit:a"]);
+            let pushes = world.git.pushes();
+            assert_eq!(pushes.len(), 1);
+            assert_eq!(
+                world.git.repo.lock().unwrap().checked_out[&runs[0].0],
+                pushes[0].1
+            );
+            assert_eq!(checked_out(&world), head);
+            true
+        },
+        failed: &|_| {},
+        stop: None,
+    };
+    let (runs, ran) = work.run_batches(
+        &ctx,
+        &tip,
+        "unit",
+        &[(0, vec!["unit:a".parse().unwrap()])],
+        &callbacks,
+        true,
     );
-    assert_eq!(checked_out(&world), head);
+
+    assert_eq!(ran, 1);
+    assert_eq!(runs[0].outcome, Outcome::Pass);
+    world
+        .trees
+        .release_landing(&attribution.tree, Some(&tip))
+        .unwrap();
 }
 
 #[test]
