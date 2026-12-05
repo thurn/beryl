@@ -96,7 +96,7 @@ fn closing_joins_a_finished_session_without_waiting_for_the_deadline() {
         Inbox::new(sender, || true),
     );
     let (closed, close_signal) = channel();
-    let closer = std::thread::spawn(move || {
+    let thread = std::thread::spawn(move || {
         commands.close_within(Duration::from_secs(60));
         closed.send(()).unwrap();
     });
@@ -106,7 +106,7 @@ fn closing_joins_a_finished_session_without_waiting_for_the_deadline() {
     end_signal
         .try_recv()
         .expect("the session ended before close returned");
-    closer.join().unwrap();
+    thread.join().unwrap();
 }
 
 struct NoTicks;
