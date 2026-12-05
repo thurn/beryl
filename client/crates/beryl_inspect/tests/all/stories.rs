@@ -245,3 +245,45 @@ fn an_authored_feature_story_uses_its_state_and_controls() {
     // The sheet opens on the Gameplay tab, whose switches the story's settings set.
     assert!(tree.contains("toggle \"Full control\""));
 }
+
+#[test]
+fn long_name_stories_use_the_longest_card_in_the_store() {
+    let bytes = beryl_test_files::read("data/card-store.tsv").unwrap();
+    let store = std::str::from_utf8(&bytes).unwrap();
+    let longest = store
+        .lines()
+        .filter_map(|line| {
+            let (key, value) = line.split_once('\t')?;
+            if !key.starts_with("card:") {
+                return None;
+            }
+            serde_json::from_str::<serde_json::Value>(value).unwrap()["name"]
+                .as_str()
+                .map(str::to_owned)
+        })
+        .max_by_key(|name| name.chars().count())
+        .unwrap();
+    assert_eq!(
+        beryl_card_store::STORE.card(&longest).unwrap().name,
+        longest
+    );
+    for place in ["log", "prompt", "stack", "chooser", "notice"] {
+        for suffix in ["", "-phone"] {
+            let path = format!("client/crates/game_hud/stories/long-name-{place}{suffix}.story");
+            let source = String::from_utf8(beryl_test_files::read(&path).unwrap()).unwrap();
+            assert!(source.contains(&format!("\"{longest}\"")), "{path}");
+            if place == "stack" {
+                assert!(
+                    source.contains(&format!("\"name\":\"{longest}\"")),
+                    "{path}"
+                );
+            }
+            if place == "prompt" {
+                assert!(
+                    source.contains(&format!("\"title\":\"{longest}\"")),
+                    "{path}"
+                );
+            }
+        }
+    }
+}
