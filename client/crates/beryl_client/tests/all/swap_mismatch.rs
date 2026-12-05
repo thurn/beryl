@@ -102,6 +102,8 @@ fn a_host_behind_its_channel_says_it_is_updating_and_swaps_when_ready() {
     let fake = FakeUpdater::behind("new-sha");
     let mut watch = SwapWatch::new(Box::new(fake.clone()), "old-sha", None);
     let mut client = client_on_start();
+    // The host reopens its saved table, whose lobby shows the invite.
+    client.apply_handoff(&json!({"table": {"host": {"invite": INVITE}}}));
     give(&mut client, &mut watch, Input::Lobby(Box::new(hosted_lobby())));
     client.frame(0);
     assert_eq!(client.screen(), Screen::Lobby);
