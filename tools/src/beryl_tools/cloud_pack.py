@@ -341,9 +341,7 @@ WAIT_LINE: re.Pattern[str] = re.compile(r"ignite wait (\S+)")
 
 def is_daemon_restart(code: int, lines: Iterable[str]) -> bool:
     """Whether `code` and `lines` are `ignite`'s reply when the daemon restarted mid-run."""
-    return code == INCOMPLETE_EXIT and any(
-        DAEMON_RESTARTED_MSG in line for line in lines
-    )
+    return code == INCOMPLETE_EXIT and any(DAEMON_RESTARTED_MSG in l for l in lines)
 
 
 def waiting_handle(lines: Iterable[str]) -> str | None:
@@ -381,13 +379,9 @@ def run_waiting(
     command: list[str], cwd: Path, env: dict[str, str] | None, tail: deque[str]
 ) -> int:
     """Runs `command` and, while it exits [`STILL_RUNNING`], waits on the handle it names
-    with `ignite wait`, which also returns [`STILL_RUNNING`] when its own wait runs out. On
-    2026-12-03 `ignite run` stopped waiting on a cold build of the command-line tool after
-    about nine minutes, while the daemon went on building it, and the pack's run counted that
-    as a failure. If the daemon restarts mid-run (`ignite` exits [`INCOMPLETE_EXIT`] with
-    [`DAEMON_RESTARTED_MSG`]), retries `command` up to [`MAX_RESTART_RETRIES`] times because
-    every `cloud-pack` build command is idempotent. Returns the command's final status.
-    """
+    with `ignite wait`, which also exits [`STILL_RUNNING`] when its own wait runs out. Retries
+    up to [`MAX_RESTART_RETRIES`] times if the daemon restarts mid-run (`ignite` exits
+    [`INCOMPLETE_EXIT`] with [`DAEMON_RESTARTED_MSG`]). Returns the final status."""
     code = 0
     for attempt in range(MAX_RESTART_RETRIES + 1):
         attempt_tail: deque[str] = deque(maxlen=OUTPUT_LINES)
