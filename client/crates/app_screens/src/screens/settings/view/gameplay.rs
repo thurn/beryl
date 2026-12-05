@@ -1,8 +1,8 @@
 //! The Gameplay tab: the automatic choices, full control, the language and what the app may
 //! send home.
 
-use super::super::{Inputs, Message, State};
-use super::{choice, labelled, switch};
+use super::super::{Info, Inputs, Message, State};
+use super::{choice, explained, labelled, switch};
 use crate::settings::{Locale, Setting};
 use beryl_messages::Msg;
 use game_table::words::Words;
@@ -16,23 +16,38 @@ pub(super) fn rows(state: &State, input: &Inputs) -> Vec<Element> {
     let words = &input.words;
     let said = |message: Msg| words.format(&message);
     let mut rows = vec![
-        switch(
-            words,
+        explained(
+            state,
+            Info::AutoTap,
             &said(Msg::screen_auto_tap()),
-            settings.auto_tap,
-            Setting::AutoTap,
+            switch(
+                words,
+                &said(Msg::screen_auto_tap()),
+                settings.auto_tap,
+                Setting::AutoTap,
+            ),
         ),
-        switch(
-            words,
+        explained(
+            state,
+            Info::AutoOrder,
             &said(Msg::screen_auto_order_triggers()),
-            settings.auto_order,
-            Setting::AutoOrder,
+            switch(
+                words,
+                &said(Msg::screen_auto_order_triggers()),
+                settings.auto_order,
+                Setting::AutoOrder,
+            ),
         ),
-        switch(
-            words,
+        explained(
+            state,
+            Info::AutoReplacement,
             &said(Msg::screen_auto_choose_replacements()),
-            settings.auto_replacement,
-            Setting::AutoReplacement,
+            switch(
+                words,
+                &said(Msg::screen_auto_choose_replacements()),
+                settings.auto_replacement,
+                Setting::AutoReplacement,
+            ),
         ),
         switch(
             words,
@@ -42,17 +57,27 @@ pub(super) fn rows(state: &State, input: &Inputs) -> Vec<Element> {
         ),
     ];
     rows.extend(language(words, state.languages_open, settings.locale));
-    rows.push(switch(
-        words,
+    rows.push(explained(
+        state,
+        Info::CrashReports,
         &said(Msg::screen_send_crash_reports()),
-        settings.collect_crash_reports,
-        Setting::CollectCrashReports,
+        switch(
+            words,
+            &said(Msg::screen_send_crash_reports()),
+            settings.collect_crash_reports,
+            Setting::CollectCrashReports,
+        ),
     ));
-    rows.push(switch(
-        words,
+    rows.push(explained(
+        state,
+        Info::GameplayLogs,
         &said(Msg::screen_send_gameplay_logs()),
-        settings.collect_gameplay_logs,
-        Setting::CollectGameplayLogs,
+        switch(
+            words,
+            &said(Msg::screen_send_gameplay_logs()),
+            settings.collect_gameplay_logs,
+            Setting::CollectGameplayLogs,
+        ),
     ));
     rows
 }

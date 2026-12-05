@@ -26,8 +26,68 @@ pub struct State {
     pub tab: Tab,
     /// Whether the list of languages is open under the language row.
     pub languages_open: bool,
+    pub info: Option<Info>,
     /// The commit the app was built from, which the host supplies, shown at the sheet's foot.
     pub build: Option<&'static str>,
+}
+
+/// A setting whose explanation can be opened.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Info {
+    AutoTap,
+    AutoOrder,
+    AutoReplacement,
+    Quality,
+    Resolution,
+    ReduceMotion,
+    Colourblind,
+    CrashReports,
+    GameplayLogs,
+}
+
+impl Info {
+    pub const ALL: [Self; 9] = [
+        Self::AutoTap,
+        Self::AutoOrder,
+        Self::AutoReplacement,
+        Self::Quality,
+        Self::Resolution,
+        Self::ReduceMotion,
+        Self::Colourblind,
+        Self::CrashReports,
+        Self::GameplayLogs,
+    ];
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::AutoTap => "auto-tap",
+            Self::AutoOrder => "auto-order",
+            Self::AutoReplacement => "auto-replacement",
+            Self::Quality => "quality",
+            Self::Resolution => "resolution",
+            Self::ReduceMotion => "reduce-motion",
+            Self::Colourblind => "colourblind",
+            Self::CrashReports => "crash-reports",
+            Self::GameplayLogs => "gameplay-logs",
+        }
+    }
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|info| info.name() == name)
+    }
+    const fn explanation(self) -> &'static str {
+        match self {
+            Self::AutoTap => "Pays mana costs for you.",
+            Self::AutoOrder => "Orders your simultaneous triggers.",
+            Self::AutoReplacement => "Applies replacement effects in order.",
+            Self::Quality => "Automatic picks what runs well.",
+            Self::Resolution => "Lower draws faster and softer.",
+            Self::ReduceMotion => "Shortens movement, removes effects.",
+            Self::Colourblind => "Adds shapes to colour cues.",
+            Self::CrashReports => "Sends anonymous crash details.",
+            Self::GameplayLogs => "Sends anonymous play and performance data.",
+        }
+    }
 }
 
 /// The sheet's tabs, each holding a group of settings, in the order the row of tabs shows them.
@@ -83,6 +143,7 @@ pub enum Message {
     Tab(Tab),
     /// Opens or closes the list of languages.
     Languages,
+    Info(Info),
     /// The commit the app was built from.
     Build(&'static str),
     Concede,
@@ -175,6 +236,10 @@ impl Feature for SettingsSheet {
             Message::Tab(tab) => {
                 state.languages_open = false;
                 return std::mem::replace(&mut state.tab, tab) != tab;
+            }
+            Message::Info(info) => {
+                state.info = (state.info != Some(info)).then_some(info);
+                return true;
             }
             Message::Languages => {
                 state.languages_open = !state.languages_open;

@@ -1,8 +1,8 @@
 //! The Graphics tab: the quality level, the frame limit, the window, the text's size, motion,
 //! the colourblind marks and the frame rate monitor.
 
-use super::super::{Inputs, State};
-use super::{choice, choices, compact, small, switch};
+use super::super::{Info, Inputs, State};
+use super::{choice, choices, compact, explained, small, switch};
 use crate::settings::{FontScale, FpsLimit, Graphics, ReduceMotion, RenderScale, Setting};
 use crate::settings::{WindowMode, WindowSize};
 use beryl_messages::{Arg, Msg};
@@ -50,7 +50,12 @@ pub(super) fn rows(state: &State, input: &Inputs) -> Vec<Element> {
                 )
             }),
         ));
-        rows.push(resolution(input));
+        rows.push(explained(
+            state,
+            Info::Resolution,
+            &said(Msg::screen_resolution()),
+            resolution(input),
+        ));
     }
     let label = &said(Msg::screen_font_scale());
     rows.push(choices(
@@ -66,23 +71,33 @@ pub(super) fn rows(state: &State, input: &Inputs) -> Vec<Element> {
         }),
     ));
     let label = &said(Msg::screen_reduce_motion());
-    rows.push(choices(
+    rows.push(explained(
+        state,
+        Info::ReduceMotion,
         label,
-        ReduceMotion::ALL.iter().map(|&motion| {
-            let value = said(match motion {
-                ReduceMotion::System => Msg::screen_motion_system(),
-                ReduceMotion::On => Msg::screen_on(),
-                ReduceMotion::Off => Msg::screen_off(),
-            });
-            let chosen = motion == settings.reduce_motion;
-            choice(label, &value, chosen, Setting::ReduceMotion(motion))
-        }),
+        choices(
+            label,
+            ReduceMotion::ALL.iter().map(|&motion| {
+                let value = said(match motion {
+                    ReduceMotion::System => Msg::screen_motion_system(),
+                    ReduceMotion::On => Msg::screen_on(),
+                    ReduceMotion::Off => Msg::screen_off(),
+                });
+                let chosen = motion == settings.reduce_motion;
+                choice(label, &value, chosen, Setting::ReduceMotion(motion))
+            }),
+        ),
     ));
-    rows.push(switch(
-        words,
+    rows.push(explained(
+        state,
+        Info::Colourblind,
         &said(Msg::screen_colourblind_indicators()),
-        settings.colourblind,
-        Setting::Colourblind,
+        switch(
+            words,
+            &said(Msg::screen_colourblind_indicators()),
+            settings.colourblind,
+            Setting::Colourblind,
+        ),
     ));
     rows.push(switch(
         words,
@@ -117,7 +132,12 @@ fn quality(words: &Words, state: &State, chosen: Graphics) -> Vec<Element> {
             element
         }
     });
-    let mut rows = vec![choices(label, options)];
+    let mut rows = vec![explained(
+        state,
+        Info::Quality,
+        label,
+        choices(label, options),
+    )];
     if !available {
         rows.push(small(&said(Msg::screen_enhanced_unavailable())));
     }

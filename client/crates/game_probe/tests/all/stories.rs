@@ -126,13 +126,14 @@ fn invalid_card_ids_report_the_responsible_line() {
 
 #[test]
 fn a_settings_story_round_trips_every_setting() {
-    let source = "story feature 1280x800 desktop\nfeature settings\nscreen start\ntab graphics\nconfirm-concede false\ngame-over false\nlanguages-open true\nmaster 40\nmusic 19\neffects 80\nmuted false\nmute-in-background false\nfull-control true\nauto-tap false\nauto-order false\nauto-replacement false\ncollect-crash-reports true\ncollect-gameplay-logs true\ncolourblind true\nfps-monitor true\ngraphics baseline\nlocale german\nfps-limit 60\nwindow-mode windowed\nrender-scale 85\nwindow-size 1500x1000\nfont-scale 150\nreduce-motion off\n";
+    let source = "story feature 1280x800 desktop\nfeature settings\nscreen start\ntab graphics\nconfirm-concede false\ngame-over false\ninfo quality\nlanguages-open true\nmaster 40\nmusic 19\neffects 80\nmuted false\nmute-in-background false\nfull-control true\nauto-tap false\nauto-order false\nauto-replacement false\ncollect-crash-reports true\ncollect-gameplay-logs true\ncolourblind true\nfps-monitor true\ngraphics baseline\nlocale german\nfps-limit 60\nwindow-mode windowed\nrender-scale 85\nwindow-size 1500x1000\nfont-scale 150\nreduce-motion off\n";
     let story = Story::parse(source).unwrap();
     let Body::Settings(settings) = &story.body else {
         panic!("expected settings");
     };
     assert_eq!(settings.tab.as_deref(), Some("graphics"));
     assert!(settings.languages_open);
+    assert_eq!(settings.info.as_deref(), Some("quality"));
     assert_eq!(settings.master, Some(40));
     assert_eq!(settings.mute_in_background, Some(false));
     for value in [

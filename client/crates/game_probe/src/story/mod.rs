@@ -27,6 +27,7 @@ pub struct SettingsStory {
     pub confirm_concede: bool,
     pub game_over: bool,
     pub languages_open: bool,
+    pub info: Option<String>,
     pub music: Option<u8>,
     pub effects: Option<u8>,
     pub muted: Option<bool>,
@@ -380,6 +381,9 @@ impl SettingsStory {
             "confirm-concede {}\ngame-over {}",
             self.confirm_concede, self.game_over
         );
+        if let Some(info) = &self.info {
+            let _ = writeln!(text, "info {info}");
+        }
         if self.languages_open {
             let _ = writeln!(text, "languages-open true");
         }
@@ -472,6 +476,23 @@ impl SettingsStory {
             "confirm-concede" => self.confirm_concede = boolean()?,
             "game-over" => self.game_over = boolean()?,
             "languages-open" => self.languages_open = boolean()?,
+            "info"
+                if matches!(
+                    value,
+                    "auto-tap"
+                        | "auto-order"
+                        | "auto-replacement"
+                        | "quality"
+                        | "resolution"
+                        | "reduce-motion"
+                        | "colourblind"
+                        | "crash-reports"
+                        | "gameplay-logs"
+                ) =>
+            {
+                self.info = Some(value.to_owned())
+            }
+            "info" => return Err("unknown settings explanation".to_owned()),
             "music" => self.music = Some(level()?),
             "effects" => self.effects = Some(level()?),
             "muted" => self.muted = Some(boolean()?),

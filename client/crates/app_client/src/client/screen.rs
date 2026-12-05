@@ -296,6 +296,7 @@ impl Client {
                 .latest()
                 .is_some_and(|update| matches!(update.view.status, Status::Over { .. })),
             languages_open: sheet.languages_open,
+            info: sheet.info.map(|info| info.name().to_owned()),
             master: Some(settings.master),
             music: Some(settings.music),
             effects: Some(settings.effects),

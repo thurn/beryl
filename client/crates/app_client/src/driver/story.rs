@@ -244,6 +244,7 @@ mod playback {
                     .and_then(settings::Tab::from_name)
                     .unwrap_or_default(),
                 languages_open: input.languages_open,
+                info: input.info.as_deref().and_then(settings::Info::from_name),
                 ..settings::State::default()
             },
             settings::Inputs {

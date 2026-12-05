@@ -19,6 +19,8 @@ pub const FULL_CONTROL: IconId = IconId(7);
 pub const PASS_ON: IconId = IconId(8);
 pub const PLUS: IconId = IconId(9);
 pub const MINUS: IconId = IconId(10);
+/// Information about a setting.
+pub const INFO: IconId = IconId(45);
 /// The bug report's button that reports the whole window: four corners of a frame.
 pub const WHOLE: IconId = IconId(40);
 /// The phone's menu button, which opens the settings: three bars.

@@ -192,6 +192,41 @@ fn a_compact_window_shows_three_tabs_without_the_settings_its_system_decides() {
 }
 
 #[test]
+fn explanation_toggles_with_pointer_and_keyboard() {
+    let mut client = in_game();
+    click(&mut client, Role::Button, "Settings");
+    let visible = |client: &mut Client| {
+        let frame = client.frame(1);
+        frame.resolved.iter().any(|element| {
+            element.role == Role::Text && frame.name(element.name) == "Pays mana costs for you."
+        })
+    };
+    assert!(!visible(&mut client));
+    click(&mut client, Role::Button, "Auto Tap info");
+    assert!(visible(&mut client));
+    click(&mut client, Role::Button, "Auto Tap info");
+    assert!(!visible(&mut client));
+    for _ in 0..30 {
+        let frame = client.frame(1);
+        let info = &frame.resolved[find(frame, Role::Button, "Auto Tap info")];
+        if info.state.has(StateBits::FOCUSED) {
+            break;
+        }
+        client.handle(super::elements::key(KeyCode::Tab, Modifiers::default()));
+    }
+    let frame = client.frame(1);
+    assert!(
+        frame.resolved[find(frame, Role::Button, "Auto Tap info")]
+            .state
+            .has(StateBits::FOCUSED)
+    );
+    client.handle(super::elements::key(KeyCode::Enter, Modifiers::default()));
+    assert!(visible(&mut client));
+    client.handle(super::elements::key(KeyCode::Enter, Modifiers::default()));
+    assert!(!visible(&mut client));
+}
+
+#[test]
 fn choosing_a_language_saves_it_and_closes_the_list() {
     use app_client::settings::Locale;
     let mut client = in_game();

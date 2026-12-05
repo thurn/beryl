@@ -327,6 +327,9 @@
       "at": "step:7.2.0",
       "still": false,
       "shows": "card \"Dread Return\" #10 exile.yours moving"
+    },
+    "Settings explanations": {
+      "open": "The settings explanation controls are not shown in the indexed gameplay recordings."
     }
   }
 }

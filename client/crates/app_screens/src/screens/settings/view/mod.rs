@@ -10,7 +10,7 @@ mod gameplay;
 mod graphics;
 mod input;
 
-use super::{Inputs, Message, State, Tab};
+use super::{Info, Inputs, Message, State, Tab};
 use crate::settings::{FontScale, Setting};
 use beryl_messages::Msg;
 use game_table::words::Words;
@@ -243,6 +243,23 @@ fn small(words: &str) -> Element {
     text(words)
         .style(type_style::MENU_HINT)
         .color(color::TEXT_DIM)
+}
+
+/// Adds a focusable explanation button and its open text to a setting.
+fn explained(state: &State, info: Info, label: &str, setting: Element) -> Element {
+    column()
+        .gap(space::S)
+        .child(
+            row()
+                .gap(space::S)
+                .align_items(Align::Center)
+                .child(setting.grow(1.0).shrink(1.0))
+                .child(
+                    icon_button(icons::INFO, &format!("{label} info"))
+                        .on_press(Message::Info(info)),
+                ),
+        )
+        .children((state.info == Some(info)).then(|| small(info.explanation())))
 }
 
 /// A setting's row: its label, and its control at the row's end.
