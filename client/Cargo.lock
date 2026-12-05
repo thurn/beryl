@@ -540,6 +540,7 @@ dependencies = [
  "kit_base",
  "kit_frame",
  "kit_probe",
+ "kit_scene",
  "kit_ui",
  "libc",
  "log",

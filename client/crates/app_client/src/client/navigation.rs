@@ -151,7 +151,7 @@ impl Client {
         })
     }
 
-    pub(crate) fn initial_focus_target(&self, targets: &[Target]) -> Option<usize> {
+    pub fn initial_focus_target(&self, targets: &[Target]) -> Option<usize> {
         initial_target(targets, &self.layer, &self.features.prompts)
     }
 

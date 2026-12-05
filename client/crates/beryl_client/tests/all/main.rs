@@ -25,6 +25,7 @@ mod mana_in_response;
 mod mobile_settings;
 #[cfg(target_os = "macos")]
 mod native_crash;
+mod nav_game;
 mod playground;
 mod session;
 mod settings;

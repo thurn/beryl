@@ -111,7 +111,8 @@ pub fn anchors_hold(frame: &Frame, context: &Context) -> Vec<Fault> {
 /// square with the profile's target size on a side, or as much of it
 /// as a card turned edge-on has, inside it, because a hand is held partly past the bottom edge,
 /// as Arena's and the web interface's are. A card the pointer holds is not at rest, and goes
-/// where the pointer takes it. An element a scrolling list cuts is judged by the part of it the
+/// where the pointer takes it, and a card that is moving (dealt into the hand from past the
+/// window's edge, say) is judged where it comes to rest, as "reachable" does. An element a scrolling list cuts is judged by the part of it the
 /// list shows, since only that part can be seen or pressed: a row half scrolled past a list
 /// that ends inside the safe area is on screen. A hovered card is raised to be read, so its top
 /// and sides must lie inside the safe area, though its foot may pass the bottom edge as the
@@ -130,7 +131,9 @@ pub fn on_screen(frame: &Frame, context: &Context) -> Vec<Fault> {
         .filter(|&index| {
             let element = &frame.resolved[index as usize];
             let rect = visible_bounds(element).unwrap_or_else(|| bounds(element));
-            if element.state.has(StateBits::HELD) {
+            if element.state.has(StateBits::HELD)
+                || (element.role == Role::Card && element.state.has(StateBits::MOVING))
+            {
                 false
             } else if element.role == Role::Card && element.state.has(StateBits::HOVERED) {
                 // Half a point of slack for rounding where a card meets the edge exactly.
@@ -539,6 +542,9 @@ pub fn relations_hold(frame: &Frame, context: &Context) -> Vec<Fault> {
     for placement in &frame.decorations {
         let node = &frame.resolved[placement.element as usize];
         let problem = match placement.anchor {
+            // A mark on something in flight is drawn square to the card's pose, while the card's
+            // projected box tilts with it, so it is judged where the card comes to rest.
+            ShapeAnchor::Outline(_) if node.state.has(StateBits::MOVING) => None,
             ShapeAnchor::Outline(id) => {
                 let target = frame.anchor_bounds(&NodeRef::Id(id));
                 let ring = frame

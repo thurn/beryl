@@ -196,13 +196,16 @@ fn lines(frame: &Frame, seen: &impl Fn(u32) -> bool) -> Vec<(u32, Rect)> {
 }
 
 /// The piles and cards on the table that are `seen` and at rest, each with its visible box and
-/// what it is. A card that moves, is held or is raised to be read is not at rest.
+/// what it is. A card that moves, is held or is raised to be read, or is easing back from it, is not at rest.
 fn table(frame: &Frame, seen: &impl Fn(u32) -> bool) -> Vec<(u32, Rect, Under)> {
     let still = |index: u32| {
         let state = frame.resolved[index as usize].state;
         !state.has(StateBits::MOVING)
             && !state.has(StateBits::HELD)
             && !state.has(StateBits::HOVERED)
+            // A card the pointer or focus has let go eases back into the fan over a few frames,
+            // raised and no longer hovered.
+            && !frame.lifted.iter().any(|lifted| lifted.element == index)
     };
     frame
         .resolved

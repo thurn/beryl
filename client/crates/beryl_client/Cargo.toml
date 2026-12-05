@@ -58,6 +58,9 @@ game_play.workspace = true
 kit_base.workspace = true
 kit_frame.workspace = true
 kit_probe.workspace = true
+# The focus group of a target, for the navigation-only autoplay policy. It replaces nothing:
+# app_client already depends on it.
+kit_scene.workspace = true
 kit_ui.workspace = true
 beryl_art = { path = "../../../engine/crates/beryl_art" }
 beryl_assets = { path = "../beryl_assets" }
