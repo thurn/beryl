@@ -490,7 +490,7 @@ impl SettingsStory {
                         | "gameplay-logs"
                 ) =>
             {
-                self.info = Some(value.to_owned())
+                self.info = Some(value.to_owned());
             }
             "info" => return Err("unknown settings explanation".to_owned()),
             "music" => self.music = Some(level()?),

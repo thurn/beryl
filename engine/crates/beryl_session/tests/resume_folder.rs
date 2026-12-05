@@ -240,10 +240,16 @@ fn truncated_replays_and_leftover_partials_never_panic_or_delete_files() {
         std::fs::create_dir_all(&beside_good).unwrap();
         std::fs::write(beside_good.join("1000-1.json"), &older_good).unwrap();
         std::fs::write(beside_good.join("2000-2.partial"), &bytes[..prefix]).unwrap();
-        let sessions = Sessions::new(&CARDS, Some(beside_good.clone()), |_| {});
+        let (sent, views) = channel();
+        let sessions = Sessions::new(&CARDS, Some(beside_good.clone()), move |view| {
+            sent.send(view).unwrap();
+        });
         let resumed = sessions.resume_latest();
-        drop(sessions);
         assert!(resumed.session.is_some(), "older good game resumes");
+        // Wait for the resumed game's decision before inspecting its replay files: its game
+        // thread can otherwise start writing after the session is dropped.
+        to_decision(&views);
+        drop(sessions);
         assert_eq!(resumed.moved_aside, 0);
         assert_eq!(
             files(&beside_good),
