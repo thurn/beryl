@@ -1,4 +1,4 @@
-use std::thread;
+use std::{thread, time::Duration};
 
 use beryl_link::{
     Invite, Link, LinkError, MAX_FRAME_SIZE, PING_INTERVAL, Route,
@@ -7,6 +7,7 @@ use beryl_link::{
     wire::{Hello, RefusalReason},
 };
 use beryl_link_iroh::{Identity, IrohHost, IrohLink, RelayChoice, RemoteInvite};
+use beryl_net::Limits;
 use data_encoding::BASE32_NOPAD;
 use serde_json::Value;
 
@@ -241,4 +242,26 @@ fn dropping_the_last_endpoint_shuts_down_and_restarts_the_runtime_cleanly() {
         drop(link);
         host.close().unwrap();
     }
+}
+
+#[test]
+fn the_table_relay_keeps_its_fifteen_second_connect_limit() {
+    let limits = beryl_net::registered("table-relay").expect("the table relay is registered");
+    assert_eq!(limits, Limits::TABLE_RELAY);
+    assert_eq!(limits.connect, Duration::from_secs(15));
+}
+
+#[test]
+fn a_guest_gives_up_on_a_host_that_has_closed_within_its_connect_limit() {
+    let directory = tempfile::tempdir().unwrap();
+    let host_key = Identity::open(directory.path().join("host")).unwrap();
+    let guest_key = Identity::open(directory.path().join("guest")).unwrap();
+    let (host, invite) = IrohHost::open(host_key, RelayChoice::Disabled).unwrap();
+    // The invite now names a loopback port nobody listens on.
+    host.close().unwrap();
+    let short = Limits::new(1, 1, 2);
+    assert!(matches!(
+        IrohLink::connect_within(guest_key, &invite, RelayChoice::Disabled, short),
+        Err(LinkError::Io(_))
+    ));
 }

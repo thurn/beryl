@@ -12,12 +12,12 @@ use std::time::{Duration, Instant};
 
 use crate::clock::Clock;
 use crate::missing::{self, Missing};
-use crate::{ArtError, Host, INTERVAL, Image, Origins, READ_TIMEOUT, Signal, touch};
+use beryl_net::Limits;
+
+use crate::{ArtError, Host, INTERVAL, Image, Origins, Signal, touch};
 
 /// Scryfall's images are a few hundred kilobytes; anything far larger is not one.
 const MAX_BYTES: u64 = 8 << 20;
-/// The longest the download thread waits for a connection to open.
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// How much of a body is read between two looks at the stop flag.
 const CHUNK: usize = 16 << 10;
 /// The delay after a job's first failed try, which doubles with each failure after it.
@@ -63,13 +63,14 @@ const TLS: ureq::tls::TlsProvider = ureq::tls::TlsProvider::NativeTls;
 #[cfg(target_os = "android")]
 const TLS: ureq::tls::TlsProvider = ureq::tls::TlsProvider::Rustls;
 
-/// An HTTP status is an answer here, not an error, so that a 429's `Retry-After` can be read.
-fn agent() -> ureq::Agent {
+/// The HTTP client, bounded by `limits` (`beryl_net::Limits::IMAGES` in a build). An HTTP
+/// status is an answer here, not an error, so that a 429's `Retry-After` can be read.
+pub(crate) fn agent(limits: Limits) -> ureq::Agent {
     ureq::Agent::config_builder()
         .user_agent(format!("ProjectBeryl/{}", env!("CARGO_PKG_VERSION")))
-        .timeout_global(Some(Duration::from_secs(30)))
-        .timeout_connect(Some(CONNECT_TIMEOUT))
-        .timeout_per_read(Some(READ_TIMEOUT))
+        .timeout_global(Some(limits.total))
+        .timeout_connect(Some(limits.connect))
+        .timeout_per_read(Some(limits.read))
         .http_status_as_error(false)
         .tls_config(ureq::tls::TlsConfig::builder().provider(TLS).build())
         .build()
@@ -101,14 +102,19 @@ pub(crate) struct Downloader {
 }
 
 impl Downloader {
-    pub(crate) fn new(dir: PathBuf, origins: Origins, clock: Arc<dyn Clock>) -> Self {
+    pub(crate) fn new(
+        dir: PathBuf,
+        origins: Origins,
+        limits: Limits,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
         let origin = |text: &str| (!text.is_empty()).then(|| text.to_owned());
         let missing = Missing::load(&dir, clock.unix());
         Self {
             dir,
             cards: origin(origins.cards),
             backs: origin(origins.backs),
-            agent: agent(),
+            agent: agent(limits),
             clock,
             missing: Arc::new(Mutex::new(missing)),
             answered: Arc::default(),

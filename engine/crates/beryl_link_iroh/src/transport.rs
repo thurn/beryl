@@ -1,6 +1,7 @@
 use std::{sync::Arc, time::Duration};
 
 use beryl_link::{Invite, Link, LinkError, LinkSender, MAX_FRAME_SIZE, PeerInfo, Route};
+use beryl_net::Limits;
 use iroh::{
     Endpoint,
     endpoint::{Connection, RecvStream, SendStream},
@@ -8,7 +9,7 @@ use iroh::{
 use tokio::sync::{Mutex, watch};
 
 use crate::{
-    ALPN, CONNECT_TIMEOUT, Identity, OwnedRuntime, RelayChoice, RemoteInvite, bind, io_error, wait,
+    ALPN, Identity, OwnedRuntime, RelayChoice, RemoteInvite, bind, io_error, wait, wait_within,
 };
 
 // QUIC only makes a newly opened stream visible when its first bytes are sent.
@@ -35,11 +36,23 @@ struct Shared {
 }
 
 impl IrohLink {
-    /// Dial the endpoint named by the invite. The table Hello verifies its secret.
+    /// Dial the endpoint named by the invite, within the table relay's registered limits. The
+    /// table Hello verifies its secret.
     pub fn connect(
         identity: Identity,
         invite: &Invite,
         relay: RelayChoice,
+    ) -> Result<Self, LinkError> {
+        Self::connect_within(identity, invite, relay, Limits::TABLE_RELAY)
+    }
+
+    /// Dial the endpoint named by the invite, waiting on the network at most as long as
+    /// `limits` says.
+    pub fn connect_within(
+        identity: Identity,
+        invite: &Invite,
+        relay: RelayChoice,
+        limits: Limits,
     ) -> Result<Self, LinkError> {
         let invite = RemoteInvite::decode(invite)?;
         if matches!(relay, RelayChoice::Disabled) != invite.relay().is_none() {
@@ -49,9 +62,9 @@ impl IrohLink {
         }
         let runtime = OwnedRuntime::acquire()?;
         let link_runtime = Arc::clone(&runtime);
-        wait(&runtime, async move {
+        wait_within(&runtime, limits, async move {
             let endpoint = bind(identity, relay, 0).await?;
-            tokio::time::timeout(CONNECT_TIMEOUT, async {
+            tokio::time::timeout(limits.connect, async {
                 let connection = endpoint
                     .connect(invite.endpoint_addr(), ALPN)
                     .await

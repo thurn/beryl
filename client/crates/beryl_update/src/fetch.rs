@@ -4,6 +4,8 @@
 use std::io::{self, Read};
 use std::time::Duration;
 
+use beryl_net::Limits;
+
 /// One GET request.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Request<'a> {
@@ -38,13 +40,10 @@ pub trait Http: Send {
     fn get(&self, request: &Request<'_>) -> io::Result<Response>;
 }
 
-/// The longest the updater waits for a connection to open.
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
-
 /// The longest one read of a body may wait. Closing the app joins the updater thread, which
 /// sees the stop flag only between reads, so this bounds how long a close can wait. A download
-/// cut off by it resumes where it stopped.
-pub const READ_TIMEOUT: Duration = Duration::from_secs(1);
+/// cut off by it resumes where it stopped. It is the updater's registered read limit.
+pub const READ_TIMEOUT: Duration = Limits::UPDATES.read;
 
 /// The TLS the downloads use: the system's, except on Android, which has none a Rust crate can
 /// link (Cargo.toml).
@@ -70,12 +69,20 @@ pub struct Ureq {
 }
 
 impl Ureq {
-    /// A client for the build of commit `sha`.
+    /// A client for the build of commit `sha`, within the updater's registered limits.
     pub fn new(sha: &str) -> Ureq {
+        Ureq::within(sha, Limits::UPDATES)
+    }
+
+    /// A client for the build of commit `sha` that waits on the network at most as long as
+    /// `limits` says. The total limit bounds the wait for a response's headers, not its body,
+    /// which only the read limit bounds (`Limits::UPDATES`).
+    pub fn within(sha: &str, limits: Limits) -> Ureq {
         let agent = ureq::Agent::config_builder()
             .user_agent(user_agent(sha))
-            .timeout_connect(Some(CONNECT_TIMEOUT))
-            .timeout_per_read(Some(READ_TIMEOUT))
+            .timeout_connect(Some(limits.connect))
+            .timeout_recv_response(Some(limits.total))
+            .timeout_per_read(Some(limits.read))
             // A 304 or a 416 is an answer the updater reads, not an error.
             .http_status_as_error(false)
             .tls_config(ureq::tls::TlsConfig::builder().provider(TLS).build())

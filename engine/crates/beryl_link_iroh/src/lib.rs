@@ -19,6 +19,7 @@ use std::{
 };
 
 use beryl_link::{Invite, LinkError};
+use beryl_net::Limits;
 use iroh::{
     Endpoint, RelayMode, Watcher,
     endpoint::{NetReportConfig, PortmapperConfig, presets},
@@ -28,7 +29,6 @@ use tokio::runtime::{Builder, Handle, Runtime};
 use crate::invite::{Address, relay_url};
 
 const ALPN: &[u8] = b"beryl/table/1";
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const RUNTIME_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(1);
 
 /// The Tokio runtime shared by all live `IrohHost` and `IrohLink` handles.
@@ -92,13 +92,24 @@ pub enum RelayChoice {
 pub struct IrohHost {
     endpoint: Endpoint,
     runtime: Arc<OwnedRuntime>,
+    limits: Limits,
 }
 
 impl IrohHost {
+    /// Open a table endpoint within the table relay's registered limits.
     pub fn open(identity: Identity, relay: RelayChoice) -> Result<(Self, Invite), LinkError> {
+        Self::open_within(identity, relay, Limits::TABLE_RELAY)
+    }
+
+    /// Open a table endpoint that waits on the network at most as long as `limits` says.
+    pub fn open_within(
+        identity: Identity,
+        relay: RelayChoice,
+        limits: Limits,
+    ) -> Result<(Self, Invite), LinkError> {
         let runtime = OwnedRuntime::acquire()?;
         let host_runtime = Arc::clone(&runtime);
-        wait(&runtime, async move {
+        wait_within(&runtime, limits, async move {
             let offline = matches!(relay, RelayChoice::Disabled);
             let endpoint = bind(identity, relay, 0).await?;
             let address = if offline {
@@ -109,7 +120,7 @@ impl IrohHost {
                     .port();
                 Address::Loopback(port)
             } else {
-                wait_for_relay(&endpoint).await?;
+                wait_for_relay(&endpoint, limits).await?;
                 let status = endpoint.home_relay_status().get();
                 let relay = status
                     .iter()
@@ -122,14 +133,26 @@ impl IrohHost {
                 Self {
                     endpoint,
                     runtime: host_runtime,
+                    limits,
                 },
                 invite,
             ))
         })
     }
 
-    /// Restore the endpoint at the address in its saved invite.
+    /// Restore the endpoint at the address in its saved invite, within the table relay's
+    /// registered limits.
     pub fn resume(identity: Identity, invite: &Invite) -> Result<Self, LinkError> {
+        Self::resume_within(identity, invite, Limits::TABLE_RELAY)
+    }
+
+    /// Restore the endpoint at the address in its saved invite, waiting on the network at most
+    /// as long as `limits` says.
+    pub fn resume_within(
+        identity: Identity,
+        invite: &Invite,
+        limits: Limits,
+    ) -> Result<Self, LinkError> {
         let invite = RemoteInvite::decode(invite)?;
         if invite.endpoint_id() != identity.endpoint_id() {
             return Err(LinkError::Refused(
@@ -142,15 +165,16 @@ impl IrohHost {
         };
         let runtime = OwnedRuntime::acquire()?;
         let host_runtime = Arc::clone(&runtime);
-        wait(&runtime, async move {
+        wait_within(&runtime, limits, async move {
             let online = !matches!(relay, RelayChoice::Disabled);
             let endpoint = bind(identity, relay, port).await?;
             if online {
-                wait_for_relay(&endpoint).await?;
+                wait_for_relay(&endpoint, limits).await?;
             }
             Ok(Self {
                 endpoint,
                 runtime: host_runtime,
+                limits,
             })
         })
     }
@@ -163,11 +187,11 @@ impl IrohHost {
         })
     }
 
-    /// Accept one connection. A client must open its table stream promptly.
+    /// Accept one connection. A client must open its table stream within the read limit.
     pub fn accept(&self) -> Result<IrohLink, LinkError> {
         wait(&self.runtime, async {
             let incoming = self.endpoint.accept().await.ok_or(LinkError::Closed)?;
-            tokio::time::timeout(CONNECT_TIMEOUT, async {
+            tokio::time::timeout(self.limits.read, async {
                 let connection = incoming.await.map_err(io_error)?;
                 let (send, receive) = connection.accept_bi().await.map_err(io_error)?;
                 // Read the stream marker, which makes open_bi visible before Hello.
@@ -186,8 +210,8 @@ impl IrohHost {
     }
 }
 
-async fn wait_for_relay(endpoint: &Endpoint) -> Result<(), LinkError> {
-    tokio::time::timeout(CONNECT_TIMEOUT, endpoint.online())
+async fn wait_for_relay(endpoint: &Endpoint, limits: Limits) -> Result<(), LinkError> {
+    tokio::time::timeout(limits.connect, endpoint.online())
         .await
         .map_err(|_| LinkError::Io("Beryl could not reach its relay.".into()))
 }
@@ -236,6 +260,19 @@ fn wait<T: Send>(
     } else {
         runtime.block_on(future)
     }
+}
+
+/// [`wait`] for `future`, giving up once it has taken longer than `limits.total`.
+fn wait_within<T: Send>(
+    runtime: &OwnedRuntime,
+    limits: Limits,
+    future: impl Future<Output = Result<T, LinkError>> + Send,
+) -> Result<T, LinkError> {
+    wait(runtime, async move {
+        tokio::time::timeout(limits.total, future)
+            .await
+            .map_err(|_| LinkError::Io("Beryl's connection took too long.".into()))?
+    })
 }
 
 fn io_error(error: impl std::fmt::Display) -> LinkError {

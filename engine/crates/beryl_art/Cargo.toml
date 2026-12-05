@@ -12,6 +12,9 @@ publish = false
 # `std::thread::Builder`, so that a host closing the client can see that it has ended.
 [dependencies]
 beryl_threads = { path = "../beryl_threads" }
+# The downloader's connect, read and total limits, from the one list of every network client's
+# limits, in place of constants of its own.
+beryl_net = { path = "../beryl_net" }
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 ureq = { version = "3", default-features = false, features = ["native-tls"] }

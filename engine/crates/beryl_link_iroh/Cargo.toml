@@ -10,6 +10,9 @@ workspace = true
 [dependencies]
 # Use the same frame transport interface as the in-memory and localhost links.
 beryl_link = { path = "../beryl_link" }
+# The table relay's connect, read and total limits, from the one list of every network client's
+# limits, in place of a constant of its own.
+beryl_net = { path = "../beryl_net" }
 # Drive iroh's async endpoint behind the blocking link interface.
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time"] }
 # Encode invite payloads in unpadded base32 without a custom codec.
