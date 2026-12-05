@@ -150,11 +150,12 @@ def test_native_profiles_relink_changed_path_dependencies_without_incremental_re
     assert build_and_run() == "2"
     incremental = target / "debug" / "incremental"
     caches = {path.name.rsplit("-", 1)[0] for path in incremental.iterdir()}
-    # The main-workspace dependencies compile in full, except the crates between the card
-    # crates and `record`, which every card edit recompiles.
-    assert caches == {"app_client", "beryl_inspect", "beryl_cli"}
-    # A second revision must rebuild and relink the main-workspace dependency chain,
-    # while an edited native member must continue to use its incremental cache.
+    # The wildcard keeps the card store non-incremental, while native workspace members
+    # keep their caches. Other dependencies may opt into incremental compilation.
+    assert "beryl_card_store" not in caches
+    assert {"app_client", "beryl_inspect"} <= caches
+    # Both non-incremental and incremental dependencies must rebuild and relink after edits.
+    (store / "src" / "lib.rs").write_text("pub fn value() -> u32 { 2 }\n")
     (kernel / "src" / "lib.rs").write_text("pub fn value() -> u32 { 20 }\n")
     (rules / "src" / "lib.rs").write_text(
         "pub fn value() -> u32 { beryl_kernel::value() + 3 }\n"
@@ -162,5 +163,7 @@ def test_native_profiles_relink_changed_path_dependencies_without_incremental_re
     (scene / "src" / "lib.rs").write_text(
         "pub fn value() -> u32 { beryl_card_store::value() + 4 }\n"
     )
-    assert build_and_run() == "28"
-    assert {path.name.rsplit("-", 1)[0] for path in incremental.iterdir()} == caches
+    assert build_and_run() == "29"
+    assert "beryl_card_store" not in {
+        path.name.rsplit("-", 1)[0] for path in incremental.iterdir()
+    }
