@@ -54,6 +54,9 @@ pub(super) fn tabs(prompt: &PromptView, input: &HudIn<'_>) -> Option<Element> {
                 // Keep both words readable when the stack leaves room for a narrow tab.
                 tab_button.style.text.size = metrics.button_text;
                 tab_button.style.fit = false;
+                // Two lines of this text fit in the tab; a longer translation ends in an
+                // ellipsis instead of wrapping past the tab's top and bottom edges.
+                tab_button = tab_button.line_clamp(2);
             }
             tab_button
         }));
