@@ -78,8 +78,20 @@ impl Ureq {
     /// `limits.total` bounds the wait for the response's headers, not the body (see
     /// `Limits::UPDATES`).
     pub fn within(sha: &str, limits: Limits) -> Ureq {
+        Ureq::with_transport(sha, limits, true)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn loopback(sha: &str) -> Ureq {
+        Ureq::with_transport(sha, Limits::UPDATES, false)
+    }
+
+    fn with_transport(sha: &str, limits: Limits, require_https: bool) -> Ureq {
         let agent = ureq::Agent::config_builder()
             .user_agent(user_agent(sha))
+            .https_only(require_https)
+            // The compiled update host is the only origin that receives updater requests.
+            .max_redirects(0)
             .timeout_connect(Some(limits.connect))
             .timeout_per_read(Some(limits.read))
             .timeout_recv_response(Some(limits.total))
@@ -119,6 +131,22 @@ impl Http for Ureq {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn requests_require_https_and_stay_on_the_update_host() {
+        let client = Ureq::new("sha");
+        let request = Request {
+            url: "http://127.0.0.1:1/manifest.json",
+            etag: None,
+            from: 0,
+        };
+        let error = client.get(&request).err().expect("HTTP must be refused");
+        assert!(matches!(
+            error.get_ref().and_then(|error| error.downcast_ref()),
+            Some(ureq::Error::RequireHttpsOnly(_))
+        ));
+        assert_eq!(client.agent.config().max_redirects(), 0);
+    }
 
     #[test]
     fn the_client_waits_as_long_as_the_registered_update_limits() {

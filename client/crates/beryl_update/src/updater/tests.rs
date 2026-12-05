@@ -509,7 +509,7 @@ fn closing_mid_download_stops_and_joins_the_thread_and_keeps_the_partial_file() 
     let (origin, requests) = holding(bytes, contents.len());
     let updater = Updater::start(
         config(dir.path(), &origin),
-        Box::new(Ureq::new(RUNNING)),
+        Box::new(Ureq::loopback(RUNNING)),
         || {},
     );
     let mut heads = Vec::new();
