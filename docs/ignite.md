@@ -5163,16 +5163,16 @@ oracle archive was already unpacked so that build-pack extraction always has
 The script is idempotent and reports failed steps by name.
 
 A Codex worker with a matching Ubuntu host measures on that host. The saved
-`beryl` environment has also booted Debian 13, where the native runtime does
-not match Cygnus's calibration. In that environment the setup preflight and
-the regular count check use Ubuntu 24.04 on x86-64 through Codex's managed
-Docker daemon. The image installs the package revisions from the existing
-cloud sharer profile and runs the same pinned compiler and Gungraun runner.
-The guest reads the current source at its existing paths and copies the
-packed count target into its own writable filesystem for Valgrind. The
-worker retains its Git credentials, Ignite session and checkout on the host.
-The gate still reports incomplete if the managed Docker runtime is
-unavailable or the observed packages do not match the profile.
+`beryl` environment has also booted Debian 13, where the native runtime does not
+match Cygnus's calibration. In that environment the setup preflight and the
+regular count check use Ubuntu 24.04 on x86-64 through Codex's managed Docker
+daemon. The image installs the package revisions from the existing cloud sharer
+profile and runs the same pinned compiler and Gungraun runner. The guest reads
+the current source at its existing paths and copies the packed count target into
+its own writable filesystem for Valgrind. The worker retains its Git
+credentials, Ignite session and checkout on the host. The gate still reports
+incomplete if the managed Docker runtime is unavailable or the observed packages
+do not match the profile.
 
 The launcher can set `BERYL_CODEX_TOOLCHAIN_CACHE` to a saved image's Rust
 store. Setup reuses it when it has the pinned compiler, Rustfmt and Clippy.
