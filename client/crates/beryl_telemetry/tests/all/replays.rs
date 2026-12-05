@@ -16,7 +16,7 @@ fn a_finished_game_is_put_gzipped_under_its_install_and_game() {
     let data = data_dir();
     let (origin, requests) = stub(vec![answer(204, "")]);
     let (telemetry, _clock) = start(&data.0, Consent::YES, &origin);
-    let file = data.0.join("1700000000-3.json");
+    let file = data.0.join("1700000000.123456789-3.json");
     std::fs::write(&file, REPLAY).unwrap();
     assert!(telemetry.replays().upload(&file));
     let request = requests.recv_timeout(PATIENCE).unwrap();
@@ -24,7 +24,7 @@ fn a_finished_game_is_put_gzipped_under_its_install_and_game() {
     assert_eq!(request.method, "PUT");
     assert_eq!(
         request.path,
-        format!("/replays/{}/1700000000-3", install.as_str())
+        format!("/replays/{}/1700000000.123456789-3", install.as_str())
     );
     assert_eq!(request.header("content-type"), Some("application/gzip"));
     assert_eq!(request.body[..2], [0x1f, 0x8b], "the gzip magic bytes");

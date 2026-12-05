@@ -9,15 +9,17 @@
 mod harness;
 
 use std::collections::BTreeMap;
-use std::io::Read as _;
+use std::io::{Cursor, Read as _};
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use beryl_shell::Scrubber;
 use beryl_telemetry::facts::Facts;
-use beryl_telemetry::{Consent, CrashReports, Kind, Reporter, Telemetry};
+use beryl_telemetry::{Consent, CrashReports, Event, Kind, Reporter, Telemetry};
 use flate2::read::GzDecoder;
 use serde_json::{Value, json};
+use zip::ZipArchive;
 
 use crate::harness::{
     COMMIT, PATIENCE, answer, data_dir, eventually, settle, spooled, start, stub,
@@ -415,4 +417,234 @@ fn a_panic_inside_attachment_gathering_does_not_hide_the_original() {
         "original panic"
     );
     assert!(parsed.attachments.contains_key("replay.json.gz"));
+}
+
+#[test]
+fn every_outbound_path_scrubs_planted_values() {
+    let _turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
+    let data = data_dir();
+    let (home, user, host) = (home(), user(), host());
+    let short_host = host.split('.').next().unwrap_or(&host).to_owned();
+    let (origin, requests) = stub(vec![
+        answer(200, "{}"),
+        answer(200, "{}"),
+        answer(204, ""),
+        answer(201, "{\"id\":\"r-1\"}"),
+    ]);
+    let (telemetry, _clock) = start(&data.0, Consent::YES, &origin);
+
+    // 1. Replay file with a live dotted stem carrying the planted user and host names.
+    let game_stem = format!("1700000000.123456789-{user}-{short_host}");
+    let replay_path = data.0.join("replays").join(format!("{game_stem}.json"));
+    std::fs::create_dir_all(replay_path.parent().unwrap()).unwrap();
+    std::fs::write(&replay_path, r#"{"seed":7,"decks":[[],[]],"log":[]}"#).unwrap();
+
+    // 2. Crash report with planted values in the panic message, journal record, frame log, and
+    //    replay attachment.
+    let frame_log = data.0.join("frames.jsonl");
+    std::fs::write(
+        &frame_log,
+        format!("{{\"run\":{{\"path\":\"{home}/frames.jsonl\",\"user\":\"{user}\",\"host\":\"{host}\"}}}}\n"),
+    )
+    .unwrap();
+    telemetry.set_frame_log(Some(frame_log));
+    telemetry.set_replay(Some(replay_path.clone()));
+
+    let scrubber = Scrubber::for_machine(&data.0);
+    let mut facts = Facts::machine();
+    facts.set_build(COMMIT, "test");
+    let (j_home, j_user, j_host) = (home.clone(), user.clone(), host.clone());
+    let _reporter = telemetry
+        .report_crashes(CrashReports {
+            commit: COMMIT.to_owned(),
+            channel: "test".to_owned(),
+            facts,
+            scrub: Arc::new(move |value| scrubber.scrub_json(value)),
+            recent: Arc::new(move || {
+                json!([{
+                    "message": format!("journal for {j_user} on {j_host}"),
+                    "data": { "path": format!("{j_home}/journal.jsonl") }
+                }])
+            }),
+        })
+        .expect("the stub is a destination");
+
+    panic_on_thread(
+        "pipeline-panic",
+        format!("crash at {home}/src/lib.rs for {user} on {host}"),
+    );
+
+    // 3. Analytics events with planted values in hardware text and the replay's file stem.
+    telemetry.update_facts(|facts| {
+        facts.set_build(COMMIT, "test");
+        facts.cpu_brand = Some(format!("CPU on {host}"));
+        facts.adapter_name = Some(format!("GPU for {user}"));
+    });
+    telemetry.record(&Event::MatchStarted {
+        decks: vec!["wu-control".to_owned(), "wu-control".to_owned()],
+        effort: "5".to_owned(),
+        game: Some(game_stem.clone()),
+    });
+    telemetry.record(&Event::GameFinished {
+        result: "win".to_owned(),
+        turns: 6,
+        duration_s: 42.0,
+        frame_ms: None,
+        late_frames: None,
+        decision_thinking_ms: None,
+        decision_wall_ms: None,
+        peak_memory_mb: None,
+        errors: BTreeMap::new(),
+        game: Some(game_stem),
+    });
+
+    // 4. Replay upload of the dotted filename.
+    assert!(telemetry.replays().upload(&replay_path));
+
+    // 5. Bug report with planted values in its folder id slug, report description path, and
+    //    every attached text file.
+    let bugs_dir = data.0.join("bugs");
+    let slug_of = |text: &str| {
+        text.split(|c: char| !c.is_ascii_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .map(str::to_ascii_lowercase)
+            .collect::<Vec<_>>()
+            .join("-")
+    };
+    let report_id = format!(
+        "20261204-120000-abcdef01-{}-{}",
+        slug_of(&user),
+        slug_of(&short_host)
+    );
+    let report_dir = bugs_dir.join(&report_id);
+    std::fs::create_dir_all(&report_dir).unwrap();
+    std::fs::write(
+        report_dir.join("report.md"),
+        format!("# Bug\n\nSaw a crash at {home}/Desktop/save.json for {user} on {host}\n"),
+    )
+    .unwrap();
+    std::fs::write(
+        report_dir.join("journal.jsonl"),
+        format!("{{\"msg\":\"opened {home}/journal.jsonl for {user} on {host}\"}}\n"),
+    )
+    .unwrap();
+    std::fs::write(
+        report_dir.join("tree.txt"),
+        format!("root {home}/tree for {user} on {host}\n"),
+    )
+    .unwrap();
+    std::fs::write(
+        report_dir.join("ui.json"),
+        format!("{{\"note\":\"{home}/ui for {user} on {host}\"}}"),
+    )
+    .unwrap();
+    assert_eq!(telemetry.queue_reports(&bugs_dir, COMMIT), 1);
+
+    telemetry.flush(Duration::from_secs(5));
+
+    let mut seen = BTreeMap::new();
+    for _ in 0..4 {
+        let req = requests.recv_timeout(PATIENCE).unwrap();
+        let kind = if req.path == "/api/1/envelope/" {
+            "envelope"
+        } else if req.path == "/batch/" {
+            "analytics"
+        } else if req.path.starts_with("/replays/") {
+            "replay"
+        } else if req.path == "/bug-reports" {
+            "bug-report"
+        } else {
+            panic!("unexpected request path: {}", req.path);
+        };
+        assert_none_planted(
+            &format!("{kind} path"),
+            &req.path,
+            &home,
+            &user,
+            &short_host,
+        );
+        for (name, value) in &req.headers {
+            assert_none_planted(
+                &format!("{kind} header {name}"),
+                value,
+                &home,
+                &user,
+                &short_host,
+            );
+        }
+        assert_none_planted(
+            &format!("{kind} raw body"),
+            &String::from_utf8_lossy(&req.body),
+            &home,
+            &user,
+            &short_host,
+        );
+        seen.insert(kind, req);
+    }
+    assert_eq!(
+        seen.keys().copied().collect::<Vec<_>>(),
+        vec!["analytics", "bug-report", "envelope", "replay"]
+    );
+
+    // Inspect decoded payloads for every path.
+    let analytics = seen["analytics"].json();
+    let batch = analytics["batch"].as_array().unwrap();
+    assert_eq!(batch.len(), 2);
+    for event in batch {
+        assert_eq!(event["properties"]["$ip"], Value::Null);
+        assert_eq!(event["properties"]["$geoip_disable"], Value::Bool(true));
+        assert_none_planted(
+            "analytics event",
+            &event.to_string(),
+            &home,
+            &user,
+            &short_host,
+        );
+    }
+
+    let envelope = parse_envelope(&seen["envelope"].body);
+    assert_none_planted(
+        "envelope event",
+        &envelope.event.to_string(),
+        &home,
+        &user,
+        &short_host,
+    );
+    for (name, text) in &envelope.attachments {
+        assert_none_planted(
+            &format!("envelope attachment {name}"),
+            text,
+            &home,
+            &user,
+            &short_host,
+        );
+    }
+
+    assert!(
+        seen["replay"].path.contains("1700000000.123456789-"),
+        "expected dotted replay stem in path: {}",
+        seen["replay"].path
+    );
+    let mut replay_text = String::new();
+    GzDecoder::new(&seen["replay"].body[..])
+        .read_to_string(&mut replay_text)
+        .unwrap();
+    assert_none_planted("replay body", &replay_text, &home, &user, &short_host);
+
+    let mut zip = ZipArchive::new(Cursor::new(&seen["bug-report"].body)).unwrap();
+    assert!(zip.len() >= 5, "expected manifest + scrubbed files in zip");
+    for i in 0..zip.len() {
+        let mut entry = zip.by_index(i).unwrap();
+        let entry_name = entry.name().to_owned();
+        assert_none_planted("zip entry name", &entry_name, &home, &user, &short_host);
+        let mut text = String::new();
+        entry.read_to_string(&mut text).unwrap();
+        assert_none_planted(
+            &format!("zip entry {entry_name}"),
+            &text,
+            &home,
+            &user,
+            &short_host,
+        );
+    }
 }

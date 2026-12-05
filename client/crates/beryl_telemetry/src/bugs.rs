@@ -187,12 +187,14 @@ fn already_queued(inner: &Inner) -> BTreeSet<String> {
     ids
 }
 
-/// Copies the known files of `folder` into a temporary directory named `id`, scrubbing the text
-/// files with `scrubber` and leaving the screenshots and other files unchanged, then writes a
-/// version 2 bundle through `archiver.write_one` and returns its ZIP bytes.
+/// Copies the known files of `folder` into a temporary directory named with a scrubbed report
+/// id, scrubbing the text files with `scrubber` and leaving the screenshots and other files
+/// unchanged, then writes a version 2 bundle through `archiver.write_one` and returns its ZIP
+/// bytes.
 fn bundle(folder: &Path, id: &str, scrubber: &Scrubber, archiver: Archiver) -> io::Result<Vec<u8>> {
     let temp = tempfile::tempdir()?;
-    let staged = temp.path().join(id);
+    let bundled_id = scrub_report_id(id, scrubber);
+    let staged = temp.path().join(&bundled_id);
     fs::create_dir(&staged)?;
     for name in SCRUBBED_FILES {
         let src = folder.join(name);
@@ -218,9 +220,31 @@ fn bundle(folder: &Path, id: &str, scrubber: &Scrubber, archiver: Archiver) -> i
             Ok(_) => return Err(io::Error::other(format!("invalid report file: {name}"))),
         }
     }
-    let destination = temp.path().join(format!("{id}.zip"));
+    let destination = temp.path().join(format!("{bundled_id}.zip"));
     (archiver.write_one)(&staged, &destination)?;
     fs::read(&destination)
+}
+
+/// Scrubs a report folder id (which ends with a slug of the report's title) so that the ZIP's
+/// `manifest.json` and entry paths never carry a user name or host name from the description.
+fn scrub_report_id(id: &str, scrubber: &Scrubber) -> String {
+    let cleaned: String = scrubber
+        .scrub(id)
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let trimmed = cleaned.trim_matches('-');
+    if trimmed.is_empty() {
+        "report".to_owned()
+    } else {
+        trimmed.to_owned()
+    }
 }
 
 /// Lists completed report folders at `root`, excluding `done/` and hidden or non-ID folders.

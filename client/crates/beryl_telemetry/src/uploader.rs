@@ -128,10 +128,11 @@ impl Sender for Analytics {
             let properties = event
                 .entry("properties")
                 .or_insert_with(|| Value::Object(Map::new()));
-            if let Some(properties) = properties.as_object_mut() {
-                properties.insert("$ip".to_owned(), Value::Null);
-                properties.insert("$geoip_disable".to_owned(), Value::Bool(true));
-            }
+            let Some(properties) = properties.as_object_mut() else {
+                return Outcome::Invalid("an event's properties are not a JSON object".to_owned());
+            };
+            properties.insert("$ip".to_owned(), Value::Null);
+            properties.insert("$geoip_disable".to_owned(), Value::Bool(true));
         }
         let body = json!({ "api_key": urls.posthog_key, "batch": events }).to_string();
         let url = format!("{}/batch/", urls.posthog_host.trim_end_matches('/'));
@@ -245,12 +246,15 @@ fn hex(text: &str, len: usize) -> bool {
     text.len() == len && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// Whether `text` can stand as one path segment of a URL as it is.
+/// Whether `text` can stand as one path segment of a URL as it is, matching the intake Worker's
+/// `[A-Za-z0-9._-]{1,128}` game id rule (a live replay file stem is `<secs>.<nanos>-<seed>`).
 fn path_safe(text: &str) -> bool {
-    (1..=64).contains(&text.len())
+    (1..=128).contains(&text.len())
+        && text != "."
+        && !text.contains("..")
         && text
             .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
 }
 
 #[cfg(test)]

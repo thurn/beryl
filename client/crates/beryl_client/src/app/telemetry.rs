@@ -227,10 +227,14 @@ impl Hooks {
     /// are read from, for a run in which the viewer plays.
     pub(super) fn for_run(options: &Options, settings: Option<&Settings>) -> Self {
         #[cfg(feature = "tools")]
-        if options.fixture.is_some() {
+        if options.fixture.is_some() || options.drive.is_some() {
             return Self::off();
         }
-        if options.agent.is_some() || options.replay.is_some() || options.table.is_some() {
+        if options.agent.is_some()
+            || options.replay.is_some()
+            || options.table.is_some()
+            || options.window == Some(crate::options::Window::None)
+        {
             return Self::off();
         }
         let Some(dirs) = beryl_shell::Dirs::for_installed_app(beryl_shell::Profile::current())

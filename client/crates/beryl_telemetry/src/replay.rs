@@ -50,6 +50,18 @@ impl Replays {
         let Some(game) = path.file_stem().and_then(|stem| stem.to_str()) else {
             return false;
         };
+        let game: String = inner
+            .scrubber
+            .scrub(game)
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.') {
+                    c
+                } else {
+                    '-'
+                }
+            })
+            .collect();
         let body = match std::fs::read(path).and_then(|bytes| gzip(&bytes)) {
             Ok(body) => body,
             Err(error) => {
@@ -63,7 +75,7 @@ impl Replays {
         };
         let mut headers = Headers::new();
         headers.insert("install".to_owned(), install.as_str().to_owned());
-        headers.insert("game".to_owned(), game.to_owned());
+        headers.insert("game".to_owned(), game);
         inner.spool(Kind::Replay, headers, body)
     }
 }

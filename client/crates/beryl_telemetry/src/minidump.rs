@@ -99,6 +99,11 @@ impl Telemetry {
                 (key, text)
             })
             .collect();
+        for key in ["cpu_brand", "adapter_name"] {
+            if let Some(value) = headers.get_mut(key) {
+                *value = self.inner.scrubber.scrub(value);
+            }
+        }
         if let Some(id) = lock(&self.inner.install_id).as_ref() {
             headers.insert("install".to_owned(), id.as_str().to_owned());
         }

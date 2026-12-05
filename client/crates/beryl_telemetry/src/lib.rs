@@ -102,6 +102,8 @@ struct Inner {
     clock: Arc<dyn Clock>,
     senders: Senders,
     journal: Journal,
+    /// Removes this machine's home folder, user name and host name from text-sourced fields.
+    scrubber: beryl_shell::Scrubber,
     /// Held while today's count of crash items is read and saved.
     crash_count: Mutex<()>,
     /// The frame log file written by this run, read without waiting by a panic hook.
@@ -261,6 +263,11 @@ impl Telemetry {
         };
         let mut properties = lock(&self.inner.facts).properties();
         properties.extend(event.properties());
+        for key in ["game", "cpu_brand", "adapter_name"] {
+            if let Some(Value::String(text)) = properties.get_mut(key) {
+                *text = self.inner.scrubber.scrub(text);
+            }
+        }
         properties.insert("$ip".to_owned(), Value::Null);
         properties.insert("$geoip_disable".to_owned(), Value::Bool(true));
         self.record_analytics(json!({
@@ -423,6 +430,7 @@ impl Inner {
     /// id yet.
     fn new(data: PathBuf, consent: Consent, urls: Urls, options: Options) -> Arc<Self> {
         let match_tenths = State::load(&data).match_tenths;
+        let scrubber = beryl_shell::Scrubber::for_machine(&data);
         Arc::new(Self {
             spool: Spool::new(&data, options.caps).with_journal(Arc::clone(&options.journal)),
             data,
@@ -434,6 +442,7 @@ impl Inner {
             clock: options.clock,
             senders: options.senders,
             journal: options.journal,
+            scrubber,
             crash_count: Mutex::new(()),
             frame_log: Mutex::new(None),
             replay: Mutex::new(None),
@@ -566,9 +575,8 @@ impl Inner {
             }
         }
         if !bug_folders.is_empty() {
-            let scrubber = beryl_shell::Scrubber::for_machine(&self.data);
             for (folder, commit, archiver) in bug_folders {
-                bugs::queue_reports_inner(self, &folder, &commit, &scrubber, archiver, true);
+                bugs::queue_reports_inner(self, &folder, &commit, &self.scrubber, archiver, true);
             }
         }
         if !batch.is_empty() && consent.may_write(Kind::Analytics) {
