@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use ignite_core::protocol::client::Request;
 use ignite_core::time::Timestamp;
 use ignite_os::Native;
-use ignite_os::service::Service;
+use ignite_os::service::{HubServiceStatus, Service};
 
 use super::storage::{self, RebootPolicy, StuckStorage};
 use super::{Machine, PROBE_TIMEOUT, justiciar, with_deadline};
@@ -99,6 +99,14 @@ impl Machine for NativeMachine {
 
     fn kickstart_hub(&self) -> std::io::Result<()> {
         Native.kickstart_hub()
+    }
+
+    fn hub_service_status(&self) -> HubServiceStatus {
+        Native.hub_service_status().unwrap_or_default()
+    }
+
+    fn reregister_hub(&self) -> std::io::Result<()> {
+        Native.reregister_hub()
     }
 
     fn refresh_daemon(&self) -> std::io::Result<bool> {

@@ -31,6 +31,27 @@ pub const HUB_VARIABLES: &[&str] = &[
 /// writable listener listens on, such as `127.0.0.1:7345`.
 pub const HUB_LISTEN_VARIABLE: &str = "IGNITE_HUB_LISTEN";
 
+/// What the login service reports about the hub's registration.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HubServiceStatus {
+    /// Whether the hub's login service is currently registered with the service manager.
+    pub registered: bool,
+    /// Whether the registered service currently has a running process ID.
+    pub has_pid: bool,
+    /// Whether the service manager reports a launch configuration failure (such as `EX_CONFIG`
+    /// on macOS).
+    pub config_failed: bool,
+}
+
+impl HubServiceStatus {
+    /// Whether the hub is registered, has no running process, and failed with a launch
+    /// configuration error, so validating and re-registering its configuration can clear the stuck
+    /// state.
+    pub fn stuck_in_config_failure(self) -> bool {
+        self.registered && !self.has_pid && self.config_failed
+    }
+}
+
 pub trait Service {
     /// Registers `executable args` to start at login, replacing an earlier registration.
     fn install(&self, executable: &Path, args: &[String]) -> io::Result<()>;
@@ -95,6 +116,19 @@ pub trait Service {
 
     /// Kills the hub process and starts it again through its login service.
     fn kickstart_hub(&self) -> io::Result<()> {
+        Err(unsupported())
+    }
+
+    /// What the service manager reports about the hub's registration. Platforms that do not
+    /// expose launch-configuration failure status return the default (not stuck).
+    fn hub_service_status(&self) -> io::Result<HubServiceStatus> {
+        Ok(HubServiceStatus::default())
+    }
+
+    /// Validates the hub's installed login-service configuration and re-registers it without
+    /// modifying the file. Fails with a diagnostic and leaves the existing registration loaded
+    /// when the configuration is missing, unreadable or malformed.
+    fn reregister_hub(&self) -> io::Result<()> {
         Err(unsupported())
     }
 

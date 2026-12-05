@@ -14,7 +14,10 @@
 //!   posts a notification, because a person or a repair session has to look;
 //! - on the hub's machine, where the hub is a login service of its own, kickstarts the hub when
 //!   two runs in a row got no HTTP answer from it ([`decide_hub`]). The login service already
-//!   restarts a hub that exits; this catches one that runs and does not answer;
+//!   restarts a hub that exits; this catches one that runs and does not answer. If the hub stays
+//!   down after a kickstart and the login service reports a launch configuration failure with no
+//!   running PID, the monitor validates the installed configuration and re-registers it at most
+//!   once per outage;
 //! - rewrites the daemon's login service when it was written by an older build
 //!   ([`Service::refresh_daemon`]), on a run where the daemon answered and the monitor runs the
 //!   daemon's own build. An update replaces the daemon's executable but not its login service:
@@ -48,6 +51,7 @@ use std::time::Duration;
 use ignite_core::protocol::client::{Exit, Reply};
 use ignite_core::time::{SystemClock, Timestamp};
 use ignite_core::traits::Clock;
+use ignite_os::service::HubServiceStatus;
 use serde::{Deserialize, Serialize};
 
 use crate::update::{CrashLoop, Home, StartRecord, detect_crash_loop, roll_back, start_log};
@@ -98,6 +102,11 @@ pub struct MonitorState {
     /// Runs in a row in which the hub, on the hub's machine, did not answer.
     pub hub_failures: u32,
     pub last_hub_kickstart: Option<Timestamp>,
+    /// Hub kickstarts since the current hub outage began.
+    pub hub_kickstarts: u32,
+    /// Whether the monitor has already re-registered the hub's login service during the current
+    /// hub outage.
+    pub hub_reregistered: bool,
     /// Since when a trees root has not answered; `None` while every root answers.
     pub storage_stuck_since: Option<Timestamp>,
     /// When a repair for a stuck trees root was last asked for.
@@ -208,24 +217,52 @@ pub fn decide(state: &mut MonitorState, seen: &Observation, now: Timestamp) -> V
     actions
 }
 
+/// What one run does about the hub on the hub's machine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HubAction {
+    /// Kill the hub and start it again through its login service.
+    Kickstart,
+    /// Validate the hub's installed login-service configuration and re-register it without
+    /// modifying the file, to clear a stuck launch configuration failure.
+    Reregister,
+}
+
 /// Updates `state` for a run at `now` that saw whether this machine has the hub's login service
-/// (`here`) and whether the hub answered, and says whether to kickstart the hub. Like the
-/// daemon, the hub is kickstarted at most every [`KICKSTART_GAP_S`] seconds, so one that is
-/// still starting is not killed.
-pub fn decide_hub(state: &mut MonitorState, here: bool, answered: bool, now: Timestamp) -> bool {
+/// (`here`), whether the hub answered (`answered`), and what the login service reported about the
+/// hub's registration (`status`), and returns what to do, if anything.
+///
+/// Like the daemon, the hub is recovered at most every [`KICKSTART_GAP_S`] seconds, so one that
+/// is still starting is not killed. The first recovery in an outage is always an ordinary
+/// kickstart. If the hub remains down after a kickstart and the login service reports that it is
+/// registered with no PID and a launch configuration failure, the monitor re-registers the
+/// unchanged service configuration at most once per outage.
+pub fn decide_hub(
+    state: &mut MonitorState,
+    here: bool,
+    answered: bool,
+    status: HubServiceStatus,
+    now: Timestamp,
+) -> Option<HubAction> {
     if !here || answered {
         state.hub_failures = 0;
-        return false;
+        state.hub_kickstarts = 0;
+        state.hub_reregistered = false;
+        return None;
     }
     state.hub_failures += 1;
     let rested = state
         .last_hub_kickstart
         .is_none_or(|last| seconds_since(last, now) >= KICKSTART_GAP_S);
-    if state.hub_failures >= HUB_FAILURES_BEFORE_KICKSTART && rested {
-        state.last_hub_kickstart = Some(now);
-        return true;
+    if state.hub_failures < HUB_FAILURES_BEFORE_KICKSTART || !rested {
+        return None;
     }
-    false
+    state.last_hub_kickstart = Some(now);
+    if state.hub_kickstarts > 0 && !state.hub_reregistered && status.stuck_in_config_failure() {
+        state.hub_reregistered = true;
+        return Some(HubAction::Reregister);
+    }
+    state.hub_kickstarts += 1;
+    Some(HubAction::Kickstart)
 }
 
 /// What the monitor observes and does outside the home folder's files.
@@ -244,6 +281,11 @@ pub trait Machine {
     fn probe_hub(&self) -> bool;
     /// Kills the hub and starts it again through its login service.
     fn kickstart_hub(&self) -> std::io::Result<()>;
+    /// What the login service reports about the hub's registration.
+    fn hub_service_status(&self) -> HubServiceStatus;
+    /// Validates the hub's installed login-service configuration and re-registers it without
+    /// modifying the file.
+    fn reregister_hub(&self) -> std::io::Result<()>;
     /// Rewrites and reloads the daemon's login service if an older build wrote it, and says
     /// whether it did ([`Service::refresh_daemon`]).
     fn refresh_daemon(&self) -> std::io::Result<bool>;
@@ -399,15 +441,46 @@ pub fn run_once(home: &Home, machine: &dyn Machine, now: Timestamp) -> Vec<Strin
         seen.running && seen.answered,
         now,
     ));
-    let hub_here = machine.hub_here();
-    if decide_hub(&mut state, hub_here, hub_here && machine.probe_hub(), now) {
-        done.push(match machine.kickstart_hub() {
-            Ok(()) => "the hub did not answer; kickstarted it".to_owned(),
-            Err(error) => format!("the hub did not answer; cannot kickstart it: {error}"),
-        });
-    }
+    recover_hub(machine, &mut state, now, &mut done);
     save(home, &state);
     done
+}
+
+/// Probes the hub on the hub's machine and carries out any recovery [`decide_hub`] asks for.
+fn recover_hub(
+    machine: &dyn Machine,
+    state: &mut MonitorState,
+    now: Timestamp,
+    done: &mut Vec<String>,
+) {
+    let hub_here = machine.hub_here();
+    let hub_answered = hub_here && machine.probe_hub();
+    let hub_status = if hub_here && !hub_answered {
+        machine.hub_service_status()
+    } else {
+        HubServiceStatus::default()
+    };
+    match decide_hub(state, hub_here, hub_answered, hub_status, now) {
+        Some(HubAction::Kickstart) => {
+            done.push(match machine.kickstart_hub() {
+                Ok(()) => "the hub did not answer; kickstarted it".to_owned(),
+                Err(error) => format!("the hub did not answer; cannot kickstart it: {error}"),
+            });
+        }
+        Some(HubAction::Reregister) => {
+            done.push(match machine.reregister_hub() {
+                Ok(()) => {
+                    "the hub launch agent was stuck in a configuration failure; re-registered it"
+                        .to_owned()
+                }
+                Err(error) => format!(
+                    "the hub launch agent is stuck in a configuration failure; cannot \
+                     re-register it: {error}"
+                ),
+            });
+        }
+        None => {}
+    }
 }
 
 /// The stuck trees root, if any, with the policy and boot time a stuck root needs, and the rest

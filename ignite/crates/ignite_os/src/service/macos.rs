@@ -16,6 +16,8 @@ use crate::Native;
 mod agent;
 #[path = "macos_launcher.rs"]
 mod launcher;
+#[path = "macos_recovery.rs"]
+mod recovery;
 
 pub use launcher::{LAUNCH_VERB, LAUNCHER, launch, launcher_for};
 
@@ -275,6 +277,20 @@ impl Service for Native {
     fn kickstart_hub(&self) -> io::Result<()> {
         revive(
             &SystemLaunchctl,
+            &domain(),
+            HUB_LABEL,
+            &plist_path(HUB_LABEL)?,
+        )
+    }
+
+    fn hub_service_status(&self) -> io::Result<super::HubServiceStatus> {
+        recovery::hub_status(&SystemLaunchctl, &domain(), HUB_LABEL)
+    }
+
+    fn reregister_hub(&self) -> io::Result<()> {
+        recovery::reregister(
+            &SystemLaunchctl,
+            &recovery::SystemPlistValidator,
             &domain(),
             HUB_LABEL,
             &plist_path(HUB_LABEL)?,

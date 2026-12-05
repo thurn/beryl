@@ -23,6 +23,10 @@ pub(crate) struct FakeMachine {
     pub(crate) answers: bool,
     /// On the hub's machine, whether its hub answers; `None` elsewhere.
     hub: Option<bool>,
+    /// What the fake login service reports about the hub's registration.
+    hub_status: HubServiceStatus,
+    /// If set, `reregister_hub` fails with this diagnostic.
+    hub_reregister_error: Option<String>,
     /// Whether an older build wrote the daemon's login service; a refresh makes it current.
     stale_service: Cell<bool>,
     /// The app the machine runs in CLI mode; `None` on a machine with none.
@@ -50,6 +54,8 @@ impl FakeMachine {
             running,
             answers,
             hub: None,
+            hub_status: HubServiceStatus::default(),
+            hub_reregister_error: None,
             stale_service: Cell::new(true),
             cli_app: None,
             turn_lock: Cell::new(false),
@@ -76,6 +82,16 @@ impl FakeMachine {
 
     fn with_hub(mut self, answers: bool) -> Self {
         self.hub = Some(answers);
+        self
+    }
+
+    fn with_hub_status(mut self, status: HubServiceStatus) -> Self {
+        self.hub_status = status;
+        self
+    }
+
+    fn with_hub_reregister_error(mut self, error: &str) -> Self {
+        self.hub_reregister_error = Some(error.to_owned());
         self
     }
 
@@ -107,6 +123,19 @@ impl Machine for FakeMachine {
     }
     fn kickstart_hub(&self) -> std::io::Result<()> {
         self.log.borrow_mut().push("kickstart hub".to_owned());
+        Ok(())
+    }
+    fn hub_service_status(&self) -> HubServiceStatus {
+        self.hub_status
+    }
+    fn reregister_hub(&self) -> std::io::Result<()> {
+        self.log.borrow_mut().push("reregister hub".to_owned());
+        if let Some(error) = &self.hub_reregister_error {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                error.clone(),
+            ));
+        }
         Ok(())
     }
     fn refresh_daemon(&self) -> std::io::Result<bool> {
@@ -428,13 +457,20 @@ fn a_hub_that_stops_answering_is_kickstarted_after_two_runs_and_then_rests() {
     assert!(!silent.log().contains(&"kickstart".to_owned()));
 }
 
+#[path = "monitor_hub_tests.rs"]
+mod hub;
+
 #[test]
 fn a_hub_that_answers_again_starts_the_count_over() {
     let mut state = MonitorState::default();
-    assert!(!decide_hub(&mut state, true, false, at(0.0)));
-    assert!(!decide_hub(&mut state, true, true, at(120.0)));
-    assert!(!decide_hub(&mut state, true, false, at(240.0)));
-    assert!(decide_hub(&mut state, true, false, at(360.0)));
+    let ok = HubServiceStatus::default();
+    assert_eq!(decide_hub(&mut state, true, false, ok, at(0.0)), None);
+    assert_eq!(decide_hub(&mut state, true, true, ok, at(120.0)), None);
+    assert_eq!(decide_hub(&mut state, true, false, ok, at(240.0)), None);
+    assert_eq!(
+        decide_hub(&mut state, true, false, ok, at(360.0)),
+        Some(HubAction::Kickstart)
+    );
 }
 
 #[test]
