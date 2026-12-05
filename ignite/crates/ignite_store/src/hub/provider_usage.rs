@@ -1,4 +1,5 @@
-//! The fleet's newest usage sample per provider and plan window.
+//! The fleet's newest usage sample per provider and plan window, and the monthly dollar window
+//! the hub derives for each provider with a budget.
 
 use std::collections::BTreeMap;
 
@@ -6,7 +7,7 @@ use rusqlite::{Connection, params};
 
 use ignite_core::fleet::{FleetSettings, ProviderSample};
 use ignite_core::ids::MachineId;
-use ignite_core::plan_usage::{Hold, hold};
+use ignite_core::plan_usage::{Hold, MONTHLY_LABEL, hold, is_monthly};
 use ignite_core::time::Timestamp;
 
 use super::rows;
@@ -68,16 +69,77 @@ pub fn latest(conn: &Connection) -> Result<Vec<ProviderSample>> {
         .collect()
 }
 
-/// The windows that still hold hand-offs, grouped by provider.
+/// The metrics source under which daemons post each CLI turn's cost (the daemon's
+/// `clid_health::TURN_SOURCE`). Each row names its provider as `app` and its cost as
+/// `cost_usd`.
+const TURN_SOURCE: &str = "cli_turn";
+
+/// The machine named on a monthly window, which the hub computes rather than any machine
+/// reporting it.
+const HUB_MACHINE: &str = "hub";
+
+/// One sample per provider with a monthly dollar budget: what its CLI turns have cost since
+/// midnight UTC on the first of `now`'s month, as a percentage of the budget, resetting on the
+/// first of the next month. The sum counts each turn once, by when the hub received its row, so
+/// a turn posted late after a month ends counts in the new month.
+///
+/// A provider with no budget costs nothing here, so the query runs only for providers that
+/// have one.
+pub fn monthly(
+    conn: &Connection,
+    settings: &FleetSettings,
+    now: Timestamp,
+) -> Result<Vec<ProviderSample>> {
+    let budgets: Vec<_> = settings
+        .providers
+        .iter()
+        .filter(|(_, setting)| setting.monthly_dollars > 0)
+        .collect();
+    if budgets.is_empty() {
+        return Ok(Vec::new());
+    }
+    let start = now.month_start().to_string();
+    let mut spent = conn.prepare_cached(
+        "SELECT COALESCE(SUM(json_extract(data, '$.cost_usd')), 0.0) FROM metrics \
+         WHERE source = ?1 AND at >= ?2 AND json_extract(data, '$.app') = ?3",
+    )?;
+    let machine = MachineId::new(HUB_MACHINE).map_err(|e| StoreError::Invalid(e.to_string()))?;
+    budgets
+        .into_iter()
+        .map(|(provider, setting)| {
+            let dollars: f64 =
+                spent.query_row(params![TURN_SOURCE, start, provider], |row| row.get(0))?;
+            let budget = f64::from(setting.monthly_dollars);
+            Ok(ProviderSample {
+                provider: provider.clone(),
+                at: now,
+                machine: machine.clone(),
+                status: "ok".to_owned(),
+                label: Some(MONTHLY_LABEL.to_owned()),
+                percent_used: Some(dollars / budget * 100.0),
+                resets_at: Some(now.next_month_start().to_string()),
+                note: Some(format!("${dollars:.2} of ${}", setting.monthly_dollars)),
+            })
+        })
+        .collect()
+}
+
+/// The windows that still hold hand-offs, grouped by provider: the newest sample of each plan
+/// window, and each provider's monthly dollar window.
 pub fn held(
     conn: &Connection,
     settings: &FleetSettings,
     now: Timestamp,
 ) -> Result<BTreeMap<String, Vec<Hold>>> {
     let mut holds = BTreeMap::<String, Vec<Hold>>::new();
-    for sample in latest(conn)? {
+    let mut samples = latest(conn)?;
+    samples.extend(monthly(conn, settings, now)?);
+    for sample in samples {
         let setting = settings.provider(&sample.provider);
-        if setting.ignore_usage_threshold && sample.status != "limit" {
+        // Continuing past the threshold leaves a plan's own limit to stop the provider. Nothing
+        // stops a dollar budget but this hold, so the switch does not apply to it.
+        let budget = sample.label.as_deref().is_some_and(is_monthly);
+        if setting.ignore_usage_threshold && sample.status != "limit" && !budget {
             continue;
         }
         if let Some(label) = sample.label.as_deref()
@@ -161,6 +223,69 @@ mod tests {
         record(&conn, &claude).unwrap();
         assert_eq!(latest(&conn).unwrap(), [lower, no_windows, codex]);
         assert!(held(&conn, &settings, then).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_monthly_budget_holds_at_its_dollars_until_the_month_ends() {
+        let conn = open_in_memory().unwrap();
+        let now = Timestamp::parse("2026-12-05T12:00:00Z").unwrap();
+        let turn = |app: &str, cost: f64, at: Timestamp| {
+            let row = serde_json::json!({"app": app, "turn": cost, "cost_usd": cost});
+            conn.execute(
+                "INSERT INTO metrics (machine, source, data, at) VALUES ('m-1', ?1, ?2, ?3)",
+                params![TURN_SOURCE, row.to_string(), at.to_string()],
+            )
+            .unwrap();
+        };
+        turn("api", 120.0, now);
+        // Last month's turns, another provider's and a turn with no cost count for nothing.
+        turn("api", 500.0, now.month_start().plus_seconds(-1.0));
+        turn("claude", 500.0, now);
+        conn.execute(
+            "INSERT INTO metrics (machine, source, data, at) VALUES ('m-1', ?1, ?2, ?3)",
+            params![TURN_SOURCE, r#"{"app":"api","turn":9}"#, now.to_string()],
+        )
+        .unwrap();
+        let mut settings = FleetSettings::default();
+        let mut api = ProviderSetting {
+            share: 10,
+            stop_percent: 50,
+            ignore_usage_threshold: true,
+            monthly_dollars: 200,
+            ..ProviderSetting::default()
+        };
+        settings.providers.insert("api".to_owned(), api);
+        settings
+            .providers
+            .insert("claude".to_owned(), ProviderSetting::default());
+
+        let samples = monthly(&conn, &settings, now).unwrap();
+        assert_eq!(samples.len(), 1);
+        assert_eq!(samples[0].provider, "api");
+        assert_eq!(samples[0].label.as_deref(), Some(MONTHLY_LABEL));
+        assert_eq!(samples[0].percent_used, Some(60.0));
+        assert_eq!(samples[0].note.as_deref(), Some("$120.00 of $200"));
+        assert_eq!(
+            samples[0].resets_at.as_deref(),
+            Some("2027-01-01T00:00:00.000Z")
+        );
+        // 60% is past the weekly stop percentage but short of the budget.
+        assert!(held(&conn, &settings, now).unwrap().is_empty());
+
+        turn("api", 80.0, now);
+        let holds = held(&conn, &settings, now).unwrap();
+        assert_eq!(holds["api"][0].label, MONTHLY_LABEL);
+        assert!(holds["api"][0].holds_model("claude-opus-5-5"));
+        // The next month starts from nothing.
+        assert!(
+            held(&conn, &settings, now.next_month_start())
+                .unwrap()
+                .is_empty()
+        );
+
+        api.monthly_dollars = 0;
+        settings.providers.insert("api".to_owned(), api);
+        assert!(monthly(&conn, &settings, now).unwrap().is_empty());
     }
 
     #[test]

@@ -20,6 +20,16 @@ pub fn is_five_hour(label: &str) -> bool {
     label == FIVE_HOUR_LABEL
 }
 
+/// The label of the window the hub derives for a provider with a monthly dollar budget
+/// (`ProviderSetting::monthly_dollars`): the dollars its CLI turns cost since the start of the
+/// UTC month, as a percentage of the budget. It has no `·`, so it holds every model.
+pub const MONTHLY_LABEL: &str = "Monthly budget";
+
+/// Whether the window labelled `label` is the hub's monthly dollar budget window.
+pub fn is_monthly(label: &str) -> bool {
+    label == MONTHLY_LABEL
+}
+
 /// One window of the plan whose newest sample holds hand-offs.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Hold {

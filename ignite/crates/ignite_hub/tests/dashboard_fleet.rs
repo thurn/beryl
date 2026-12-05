@@ -290,6 +290,7 @@ fn configure_providers(settings: &mut FleetSettings) {
                 five_hour_stop_percent,
                 ignore_usage_threshold: name == "codex",
                 fallback: name == "api",
+                monthly_dollars: if name == "api" { 200 } else { 0 },
             },
         );
     }
@@ -304,6 +305,7 @@ fn assert_provider_controls(body: &str) {
         // A provider saved before the 5-hour window had its own percentage uses the weekly one.
         r#"data-fleet-field="five_hour_stop_percent" aria-label="codex 5-hour stop percentage" min="1" max="100" step="1" required value="95""#,
         r#"aria-label="codex continue past usage threshold" checked"#,
+        r#"data-fleet-field="monthly_dollars" aria-label="codex monthly budget in dollars, 0 for none" min="0" max="1000000" step="1" required value="0""#,
         ">50%<",
     ] {
         assert!(codex.contains(expected), "expected {expected} in {codex}");
@@ -363,8 +365,32 @@ fn fleet_renders_provider_shares_usage_holds_and_workers() {
         .unwrap();
     }
 
+    // The API provider's turns cost $150 this month; a turn from last month does not count.
+    for (at, cost) in [
+        (now, 100.0),
+        (now, 50.0),
+        (now.month_start().plus_seconds(-1.0), 900.0),
+    ] {
+        let row = serde_json::json!({"app": "api", "session": "cli-api-1", "turn": cost, "cost_usd": cost});
+        conn.execute(
+            "INSERT INTO metrics (machine, source, data, at) VALUES ('m-j', 'cli_turn', ?1, ?2)",
+            rusqlite::params![row.to_string(), at.to_string()],
+        )
+        .unwrap();
+    }
+
     let body = page(&conn, "/fleet");
     assert_eq!(body.matches("data-fleet-provider=").count(), 5);
+    let api = provider_row(&body, "api");
+    for expected in [
+        "$200 a month",
+        r#"aria-label="Monthly budget usage, stop at 100%""#,
+        "width:75%",
+        "$150.00 of $200",
+    ] {
+        assert!(api.contains(expected), "expected {expected} in {api}");
+    }
+    assert!(!provider_row(&body, "codex").contains("Monthly budget usage"));
     let claude = provider_row(&body, "claude");
     for expected in [
         "50%",

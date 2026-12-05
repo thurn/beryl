@@ -72,7 +72,8 @@ pub(crate) fn view_in_snapshot(
             })
         })
         .collect::<Result<Vec<_>>>()?;
-    let usage = provider_usage::latest(conn)?;
+    let mut usage = provider_usage::latest(conn)?;
+    usage.extend(provider_usage::monthly(conn, &settings, now)?);
     let holds = provider_usage::held(conn, &settings, now)?;
     Ok(FleetView {
         settings,

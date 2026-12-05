@@ -67,6 +67,25 @@ impl Timestamp {
         format!("{year:04}-{month:02}-{day:02}")
     }
 
+    /// Midnight UTC on the first day of this moment's month.
+    #[must_use]
+    pub fn month_start(self) -> Self {
+        let (year, month, _) = civil_from_days(self.millis.div_euclid(MILLIS_PER_DAY));
+        Self::from_millis(days_from_civil(year, month, 1) * MILLIS_PER_DAY)
+    }
+
+    /// Midnight UTC on the first day of the month after this moment's.
+    #[must_use]
+    pub fn next_month_start(self) -> Self {
+        let (year, month, _) = civil_from_days(self.millis.div_euclid(MILLIS_PER_DAY));
+        let (year, month) = if month == 12 {
+            (year + 1, 1)
+        } else {
+            (year, month + 1)
+        };
+        Self::from_millis(days_from_civil(year, month, 1) * MILLIS_PER_DAY)
+    }
+
     /// Parses `YYYY-MM-DDTHH:MM:SS[.fff]Z`.
     pub fn parse(text: &str) -> Result<Self, TimeError> {
         let error = || TimeError(text.to_owned());
@@ -188,6 +207,20 @@ impl Clock for SystemClock {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn month_boundaries_are_utc_midnights() {
+        let at = |text: &str| Timestamp::parse(text).unwrap();
+        let december = at("2026-12-05T14:26:28.955Z");
+        assert_eq!(december.month_start(), at("2026-12-01T00:00:00Z"));
+        assert_eq!(december.next_month_start(), at("2027-01-01T00:00:00Z"));
+        let february = at("2028-02-29T23:59:59.999Z");
+        assert_eq!(february.next_month_start(), at("2028-03-01T00:00:00Z"));
+        assert_eq!(
+            at("2026-12-01T00:00:00Z").month_start(),
+            at("2026-12-01T00:00:00Z")
+        );
+    }
 
     #[test]
     fn round_trips_through_text() {

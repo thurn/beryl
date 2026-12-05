@@ -8,8 +8,8 @@ use clap::{Subcommand, ValueEnum};
 use serde_json::{Value, json};
 
 use ignite_core::fleet::{
-    CloudPolicy, FleetSettings, FleetUpdate, FleetView, MachineState, SESSION_STATE_HOURS,
-    TreeSpace, summary,
+    CloudPolicy, FleetSettings, FleetUpdate, FleetView, MachineState, ProviderSample,
+    SESSION_STATE_HOURS, TreeSpace, summary,
 };
 use ignite_core::machine_speed::Speed;
 use ignite_core::protocol::client::{Exit, Reply};
@@ -80,6 +80,10 @@ pub enum FleetCommand {
         /// provider is on a usage hold. Use it for a provider billed per token.
         #[arg(long, action = clap::ArgAction::Set)]
         fallback: Option<bool>,
+        /// Hold new work once the provider's CLI turns have cost this many dollars in the
+        /// current UTC month. Zero removes the budget. Use it for a provider billed per token.
+        #[arg(long)]
+        monthly_dollars: Option<u32>,
     },
     /// Show or set the General pool's weight, the share of workers for tickets under no epic
     /// relative to the epics' weights.
@@ -222,30 +226,19 @@ impl FleetCommand {
                 five_hour_stop_percent,
                 ignore_usage_threshold,
                 fallback,
+                monthly_dollars,
             } => {
-                if !*on
-                    && !*off
-                    && share.is_none()
-                    && stop_percent.is_none()
-                    && five_hour_stop_percent.is_none()
-                    && ignore_usage_threshold.is_none()
-                    && fallback.is_none()
-                {
-                    return;
-                }
-                let mut provider = settings.provider(name);
-                if *on || *off {
-                    provider.enabled = *on;
-                }
-                provider.share = share.unwrap_or(provider.share);
-                provider.stop_percent = stop_percent.unwrap_or(provider.stop_percent);
-                if five_hour_stop_percent.is_some() {
-                    provider.five_hour_stop_percent = *five_hour_stop_percent;
-                }
-                provider.ignore_usage_threshold =
-                    ignore_usage_threshold.unwrap_or(provider.ignore_usage_threshold);
-                provider.fallback = fallback.unwrap_or(provider.fallback);
-                settings.providers.insert(name.clone(), provider);
+                let edit = ProviderEdit {
+                    on: *on,
+                    off: *off,
+                    share: *share,
+                    stop_percent: *stop_percent,
+                    five_hour_stop_percent: *five_hour_stop_percent,
+                    ignore_usage_threshold: *ignore_usage_threshold,
+                    fallback: *fallback,
+                    monthly_dollars: *monthly_dollars,
+                };
+                edit.apply(settings, name);
             }
             Self::Pool { general } => {
                 if let Some(general) = general {
@@ -392,6 +385,72 @@ fn reply(text: String, json: Value) -> Reply {
     }
 }
 
+/// The fields `ignite fleet provider` changes; `None` leaves a field as it is.
+struct ProviderEdit {
+    on: bool,
+    off: bool,
+    share: Option<u32>,
+    stop_percent: Option<u32>,
+    five_hour_stop_percent: Option<u32>,
+    ignore_usage_threshold: Option<bool>,
+    fallback: Option<bool>,
+    monthly_dollars: Option<u32>,
+}
+
+impl ProviderEdit {
+    fn apply(&self, settings: &mut FleetSettings, name: &str) {
+        if !self.on
+            && !self.off
+            && self.share.is_none()
+            && self.stop_percent.is_none()
+            && self.five_hour_stop_percent.is_none()
+            && self.ignore_usage_threshold.is_none()
+            && self.fallback.is_none()
+            && self.monthly_dollars.is_none()
+        {
+            return;
+        }
+        let mut provider = settings.provider(name);
+        if self.on || self.off {
+            provider.enabled = self.on;
+        }
+        provider.share = self.share.unwrap_or(provider.share);
+        provider.stop_percent = self.stop_percent.unwrap_or(provider.stop_percent);
+        if self.five_hour_stop_percent.is_some() {
+            provider.five_hour_stop_percent = self.five_hour_stop_percent;
+        }
+        provider.ignore_usage_threshold = self
+            .ignore_usage_threshold
+            .unwrap_or(provider.ignore_usage_threshold);
+        provider.fallback = self.fallback.unwrap_or(provider.fallback);
+        provider.monthly_dollars = self.monthly_dollars.unwrap_or(provider.monthly_dollars);
+        settings.providers.insert(name.to_owned(), provider);
+    }
+}
+
+/// One usage window's line under its provider, such as
+/// `    Monthly budget: ok, 71% used, resets 2027-01-01T00:00:00.000Z, $142.10 of $200 (hub, ...)`.
+fn sample_line(sample: &ProviderSample) -> String {
+    let label = sample.label.as_deref().unwrap_or("Usage");
+    let mut line = format!("    {label}: {}", sample.status);
+    if let Some(percent) = sample.percent_used {
+        let _ = write!(line, ", {percent}% used");
+    }
+    if let Some(reset) = &sample.resets_at {
+        let _ = write!(line, ", resets {reset}");
+    }
+    // The monthly window's note says what its percentage is of.
+    if let Some(note) = sample
+        .note
+        .as_ref()
+        .filter(|_| ignite_core::plan_usage::is_monthly(label))
+    {
+        let _ = write!(line, ", {note}");
+    }
+    let _ = writeln!(line, " ({}, {})", sample.machine, sample.at);
+    line
+}
+
 fn render(view: &FleetView) -> String {
     let mut text = format!("Fleet settings version {}\n", view.settings.version);
     let machines: BTreeSet<_> = view
@@ -456,15 +515,7 @@ fn render(view: &FleetView) -> String {
             setting.usage_policy(),
         );
         for sample in view.usage.iter().filter(|sample| &sample.provider == name) {
-            let label = sample.label.as_deref().unwrap_or("Usage");
-            let _ = write!(text, "    {label}: {}", sample.status);
-            if let Some(percent) = sample.percent_used {
-                let _ = write!(text, ", {percent}% used");
-            }
-            if let Some(reset) = &sample.resets_at {
-                let _ = write!(text, ", resets {reset}");
-            }
-            let _ = writeln!(text, " ({}, {})", sample.machine, sample.at);
+            text.push_str(&sample_line(sample));
         }
         for hold in view.holds.get(name).into_iter().flatten() {
             let _ = writeln!(text, "    Held: {}", hold.describe());
@@ -630,6 +681,7 @@ mod tests {
             five_hour_stop_percent: None,
             ignore_usage_threshold: None,
             fallback: None,
+            monthly_dollars: None,
         };
         let mut current = FleetSettings {
             version: 2,

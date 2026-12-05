@@ -268,6 +268,18 @@ pub struct ProviderSetting {
     /// share, which weighs it against other fallback providers.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub fallback: bool,
+    /// Dollars the provider's CLI turns may cost in a UTC calendar month, or zero for no budget.
+    /// The hub adds up the `cost_usd` each turn reports and shows the total as the window
+    /// [`crate::plan_usage::MONTHLY_LABEL`], which holds new work at 100% of the budget even
+    /// when `ignore_usage_threshold` is set. This suits a provider billed per token, such as one
+    /// that runs the CLI with an API key.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub monthly_dollars: u32,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_zero(value: &u32) -> bool {
+    *value == 0
 }
 
 impl Default for ProviderSetting {
@@ -279,6 +291,7 @@ impl Default for ProviderSetting {
             five_hour_stop_percent: None,
             ignore_usage_threshold: false,
             fallback: false,
+            monthly_dollars: 0,
         }
     }
 }
@@ -315,7 +328,9 @@ impl ProviderSetting {
 
     /// The stop percentage of the window labelled `label`.
     pub fn stop_percent_for(self, label: &str) -> u32 {
-        if crate::plan_usage::is_five_hour(label) {
+        if crate::plan_usage::is_monthly(label) {
+            100
+        } else if crate::plan_usage::is_five_hour(label) {
             self.five_hour_stop()
         } else {
             self.stop_percent
@@ -323,7 +338,7 @@ impl ProviderSetting {
     }
 
     pub fn usage_policy(self) -> String {
-        if self.ignore_usage_threshold {
+        let policy = if self.ignore_usage_threshold {
             "continue past usage threshold".to_owned()
         } else if self.five_hour_stop() == self.stop_percent {
             format!("stop at {}%", self.stop_percent)
@@ -333,6 +348,11 @@ impl ProviderSetting {
                 self.five_hour_stop(),
                 self.stop_percent
             )
+        };
+        if self.monthly_dollars > 0 {
+            format!("{policy}, ${} a month", self.monthly_dollars)
+        } else {
+            policy
         }
     }
 }
@@ -403,6 +423,11 @@ impl FleetSettings {
         for (name, provider) in &self.providers {
             if provider.share > 1_000 {
                 return Err(format!("provider {name}: share must be at most 1,000"));
+            }
+            if provider.monthly_dollars > 1_000_000 {
+                return Err(format!(
+                    "provider {name}: monthly budget must be at most $1,000,000"
+                ));
             }
             if !(1..=100).contains(&provider.stop_percent)
                 || !(1..=100).contains(&provider.five_hour_stop())

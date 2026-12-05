@@ -6224,6 +6224,19 @@ covers the time while the plans are held and stays idle while they have room. A
 lane successor stays with its session's provider while that provider is
 eligible, so a fallback session can finish its lane after the plans recover.
 
+A provider billed per token can instead have a **monthly budget** in dollars
+(`ignite fleet provider <name> --monthly-dollars 200`, or the Fleet page's
+"Monthly budget" field; zero removes it). The hub adds up the `cost_usd` that
+each of the provider's CLI turns reported since midnight UTC on the first of the
+month, and shows the total as a "Monthly budget" usage window, such as 71% with
+"$142.10 of $200". The window holds the provider's new work at 100% of the
+budget, even when the provider continues past its usage threshold, and resets on
+the first of the next month. Such a provider takes an ordinary share of the mix
+while it has budget left, so credits that expire each month are spent through
+the month instead of only while the plans are held. The cost is the CLI's own
+estimate at list prices, not the bill, and turns already running when the hold
+starts still finish, so the month can end a little past the budget.
+
 ### Check families in dispatch
 
 The hub reads check manifests from the latest locally fetched staging commit. It

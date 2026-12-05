@@ -7,7 +7,7 @@ use rusqlite::Connection;
 
 use ignite_core::capacity::ProviderCapacity;
 use ignite_core::fleet::{FleetMachine, FleetView, ProviderSample, ProviderSetting};
-use ignite_core::plan_usage::{Hold, parse_resets_at};
+use ignite_core::plan_usage::{Hold, is_monthly, parse_resets_at};
 use ignite_store::hub::rows::Machine;
 
 use super::components::{self as c, esc};
@@ -122,10 +122,11 @@ fn settings_fields(
         five_hour_stop_percent: _,
         ignore_usage_threshold,
         fallback: _,
+        monthly_dollars,
     } = setting;
     let five_hour_stop = setting.five_hour_stop();
     let state = if enabled { "On" } else { "Off" };
-    let (state, share, five_hour, weekly, usage_policy) = if editable {
+    let (state, share, five_hour, weekly, usage_policy, monthly) = if editable {
         let name = esc(name);
         let checked = if enabled { " checked" } else { "" };
         let (ignore_checked, threshold_readonly) = if ignore_usage_threshold {
@@ -149,6 +150,9 @@ fn settings_fields(
             format!(
                 r#"<label class="c-fleet-switch"><input type="checkbox" autocomplete="off" data-fleet-field="ignore_usage_threshold" aria-label="{name} continue past usage threshold"{ignore_checked}>Continue past threshold</label>"#
             ),
+            format!(
+                r#"<div class="c-edit-form"><input type="number" autocomplete="off" data-fleet-field="monthly_dollars" aria-label="{name} monthly budget in dollars, 0 for none" min="0" max="1000000" step="1" required value="{monthly_dollars}"></div>"#
+            ),
         )
     } else {
         (
@@ -162,6 +166,7 @@ fn settings_fields(
                 "Stop at threshold"
             }
             .to_owned(),
+            monthly_budget(monthly_dollars),
         )
     };
     c::meta(&[
@@ -170,8 +175,25 @@ fn settings_fields(
         ("5-hour stop".to_owned(), five_hour),
         ("Weekly stop".to_owned(), weekly),
         ("Usage policy".to_owned(), usage_policy),
+        (
+            "Monthly budget".to_owned(),
+            if editable {
+                monthly + &c::muted(&monthly_budget(monthly_dollars))
+            } else {
+                monthly
+            },
+        ),
         ("Workers now".to_owned(), workers),
     ])
+}
+
+/// A monthly dollar budget in words: "$200 a month", or "None" for zero.
+fn monthly_budget(dollars: u32) -> String {
+    if dollars == 0 {
+        "None".to_owned()
+    } else {
+        format!("${dollars} a month")
+    }
 }
 
 fn hold_rows(
@@ -249,8 +271,10 @@ fn usage_rows(name: &str, setting: ProviderSetting, samples: &[ProviderSample]) 
         .iter()
         .filter(|sample| sample.provider == name)
         .filter_map(|sample| {
-            let stop = (!setting.ignore_usage_threshold)
-                .then(|| setting.stop_percent_for(sample.label.as_deref().unwrap_or_default()));
+            let label = sample.label.as_deref().unwrap_or_default();
+            // A dollar budget holds whatever the usage policy says (see `provider_usage::held`).
+            let stop = (!setting.ignore_usage_threshold || is_monthly(label))
+                .then(|| setting.stop_percent_for(label));
             usage_row(sample, stop)
         })
         .collect();
@@ -287,8 +311,13 @@ fn usage_row(sample: &ProviderSample, stop: Option<u32>) -> Option<String> {
         || c::muted("Reset unknown"),
         |at| format!("Resets {}", reset_time(at)),
     );
+    // The monthly window's note says what the percentage is of, such as "$142.10 of $200".
+    let spent = match &sample.note {
+        Some(note) if is_monthly(sample.label.as_deref()?) => c::muted(note),
+        _ => String::new(),
+    };
     Some(c::row(
-        &format!("<span>{label}</span>{usage}"),
+        &format!("<span>{label}</span>{usage}{spent}"),
         &reset,
         None,
     ))
