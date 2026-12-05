@@ -193,6 +193,44 @@ def test_the_engine_and_client_target_folders_are_packed() -> None:
     assert "client/target" in cloud_pack.TARGETS
 
 
+@pytest.mark.parametrize("fallback_fails", [False, True])
+def test_failed_upload_retries_with_engine_and_count_gate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fallback_fails: bool
+) -> None:
+    root = tmp_path / "beryl"
+    root.mkdir()
+    commit = "a" * 40
+    packs: list[tuple[str, ...]] = []
+    uploads: list[str] = []
+    monkeypatch.setattr(cloud_pack, "CLONE", root)
+    monkeypatch.setattr(cloud_pack, "green_commit", lambda: commit)
+    monkeypatch.setattr(cloud_pack, "hub_has", lambda name: name == cloud_pack.ignite_name(commit))
+    monkeypatch.setattr(cloud_pack, "git", lambda *args: None)
+    monkeypatch.setattr(cloud_pack, "reexec_if_changed", lambda commit: None)
+    monkeypatch.setattr(cloud_pack, "ensure_pack_cargo_home", lambda: tmp_path)
+    monkeypatch.setattr(cloud_pack, "run_builds", lambda *args: cloud_pack.PACKED)
+    monkeypatch.setattr(cloud_pack, "write_manifest", lambda *args: None)
+
+    def pack(root: Path, out: Path, folders: tuple[str, ...]) -> None:
+        packs.append(folders)
+        out.touch()
+
+    def upload(step: str, command: list[str], cwd: Path) -> None:
+        uploads.append(command[-1])
+        if len(uploads) == 1 or fallback_fails:
+            raise cloud_pack.Failed("upload failed", ["Broken pipe"])
+
+    monkeypatch.setattr(cloud_pack, "pack", pack)
+    monkeypatch.setattr(cloud_pack, "run", upload)
+    if fallback_fails:
+        with pytest.raises(cloud_pack.Failed, match="upload failed"):
+            cloud_pack.build_once()
+    else:
+        assert cloud_pack.build_once() == cloud_pack.pack_name(commit)
+    assert packs == [cloud_pack.PACKED, ("engine/target",)]
+    assert uploads == [cloud_pack.pack_name(commit)] * 2
+
+
 def test_the_hub_budget_holds_two_packs_and_the_oracles() -> None:
     config = tomllib.loads((REPO / "ignite.toml").read_text())
     assert config["hub"]["artifact_budget_gb"] == 16
