@@ -48,13 +48,7 @@ fn check_record(record: &Record) {
             let url = image(version, side, &record.scryfall_id);
             let dir = format!("/{version}/{side}");
             let path = url.strip_prefix("https://cards.scryfall.io").unwrap();
-            check_address(
-                &url,
-                "cards.scryfall.io",
-                &dir,
-                &record.scryfall_id,
-                path,
-            );
+            check_address(&url, "cards.scryfall.io", &dir, &record.scryfall_id, path);
         }
     }
 }
@@ -64,7 +58,13 @@ fn check_record(record: &Record) {
 fn check_back(id: &str) {
     let url = back(id);
     let path = url.strip_prefix("https://backs.scryfall.io").unwrap();
-    check_address(&url, "backs.scryfall.io", "/large", id, &format!("/backs{path}"));
+    check_address(
+        &url,
+        "backs.scryfall.io",
+        "/large",
+        id,
+        &format!("/backs{path}"),
+    );
 }
 
 #[test]
