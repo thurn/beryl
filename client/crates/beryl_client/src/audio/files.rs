@@ -14,6 +14,8 @@ use rodio::buffer::SamplesBuffer;
 use rodio::{Decoder, Source};
 use serde_json::Value;
 
+use super::voices::Priority;
+
 /// The native app's list of cues.
 const MANIFEST: &str = include_str!("../../../../../data/audio/manifest.json");
 /// The exact length of each variant of each looping track, in seconds.
@@ -96,6 +98,22 @@ pub struct Cue {
     pub voices: usize,
     /// How many files the cue has, one of which is chosen at random each time.
     pub variants: usize,
+    /// Whether the cue has ambient priority regardless of whose sound it is.
+    pub ambient: bool,
+}
+
+impl Cue {
+    /// The priority of this cue for the seat that made it.
+    #[must_use]
+    pub fn priority(self, theirs: bool) -> Priority {
+        if self.ambient {
+            Priority::Ambient
+        } else if theirs {
+            Priority::Theirs
+        } else {
+            Priority::Own
+        }
+    }
 }
 
 /// One music's entry in the manifest.
@@ -129,7 +147,8 @@ impl Manifest {
     ///
     /// # Errors
     ///
-    /// When manifest.json or loops.json lacks an entry the client needs.
+    /// When manifest.json or loops.json lacks an entry the client needs, or a sound has an
+    /// invalid priority.
     pub fn read() -> Result<Self, String> {
         let manifest: Value = serde_json::from_str(MANIFEST)
             .map_err(|error| format!("data/audio/manifest.json: {error}"))?;
@@ -146,12 +165,18 @@ impl Manifest {
             .iter()
             .map(|name| {
                 let entry = &manifest["sounds"][name];
+                let ambient = match entry.get("priority").map(Value::as_str) {
+                    None | Some(Some("own")) => false,
+                    Some(Some("ambient")) => true,
+                    _ => return Err(format!("manifest.json: {name} has an invalid priority")),
+                };
                 Ok(Cue {
                     gain: entry["gain"].as_f64().unwrap_or(0.0) as f32,
                     voices: entry["voices"]
                         .as_u64()
                         .map_or(VOICES, |voices| voices as usize),
                     variants: variants(entry, name)?,
+                    ambient,
                 })
             })
             .collect::<Result<_, String>>()?;

@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from beryl_tools import audio
 
 
@@ -8,6 +10,15 @@ def test_committed_audio_matches_the_manifest() -> None:
     # Every cue the UI can ask for has its file, none is left over, the loop lengths cover
     # the looping music, and the whole fits the budget.
     assert audio.problems(audio.load()) == []
+
+
+@pytest.mark.parametrize("priority", ["ambinet", "theirs", None])
+def test_load_rejects_invalid_sound_priority(tmp_path: Path, priority: object) -> None:
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps({"sounds": {"click": {"priority": priority}}}))
+
+    with pytest.raises(ValueError, match="click has an invalid priority"):
+        audio.load(path)
 
 
 def test_problems_name_missing_stray_and_unlooped(tmp_path: Path) -> None:

@@ -210,6 +210,7 @@
   },
   "sounds": {
     "click": {
+      "priority": "ambient",
       "gain": -6,
       "variants": [
         {
@@ -219,6 +220,7 @@
       ]
     },
     "toggle": {
+      "priority": "ambient",
       "gain": -6,
       "variants": [
         {
@@ -232,6 +234,7 @@
       ]
     },
     "tick": {
+      "priority": "ambient",
       "gain": -10,
       "voices": 1,
       "variants": [
@@ -242,6 +245,7 @@
       ]
     },
     "start": {
+      "priority": "ambient",
       "gain": -3,
       "voices": 1,
       "variants": [
@@ -252,6 +256,7 @@
       ]
     },
     "select": {
+      "priority": "ambient",
       "gain": -8,
       "variants": [
         {
@@ -265,6 +270,7 @@
       ]
     },
     "back": {
+      "priority": "ambient",
       "gain": -6,
       "variants": [
         {
@@ -278,6 +284,7 @@
       ]
     },
     "no": {
+      "priority": "ambient",
       "gain": -8,
       "voices": 1,
       "variants": [
@@ -288,6 +295,7 @@
       ]
     },
     "open": {
+      "priority": "ambient",
       "gain": -8,
       "voices": 1,
       "variants": [
@@ -537,6 +545,7 @@
       ]
     },
     "turn": {
+      "priority": "ambient",
       "gain": -14,
       "voices": 1,
       "variants": [
@@ -547,6 +556,7 @@
       ]
     },
     "step": {
+      "priority": "ambient",
       "gain": -16,
       "voices": 1,
       "variants": [

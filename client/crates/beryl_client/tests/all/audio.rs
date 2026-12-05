@@ -1,10 +1,80 @@
 //! Sound: every file the manifest lists decodes, the looping tracks are cut at loops.json's
-//! exact lengths, and an audio thread with no output starts and drops what it is sent.
+//! exact lengths, effects respect priority and the voice cap, and an audio thread with no
+//! output starts and drops what it is sent.
+
+use std::time::{Duration, Instant};
 
 use app_screens::screens::Music;
 use beryl_client::audio::files::{self, Manifest};
+use beryl_client::audio::voices::{Ask, Playing, Priority, choose};
 use beryl_client::audio::{Audio, Output};
 use kit_frame::frame::{Sound, SoundId};
+
+#[test]
+fn thirty_effects_keep_the_sixteen_highest_priority_and_newest() {
+    let priorities = [Priority::Ambient, Priority::Theirs, Priority::Own];
+    let asked: Vec<_> = (0..30)
+        .map(|id| Ask {
+            cue: SoundId(id),
+            priority: priorities[usize::from(id) % priorities.len()],
+        })
+        .collect();
+
+    let choice = choose(&asked, &[]);
+    let started: Vec<_> = choice.start.iter().map(|ask| ask.cue.0).collect();
+    assert_eq!(
+        started,
+        [2, 5, 8, 11, 13, 14, 16, 17, 19, 20, 22, 23, 25, 26, 28, 29]
+    );
+    assert!(choice.stop.is_empty());
+}
+
+#[test]
+fn a_full_mixer_replaces_the_oldest_voice_at_the_lowest_priority() {
+    let now = Instant::now();
+    let mut playing: Vec<_> = (0..16)
+        .map(|id| Playing {
+            id,
+            priority: Priority::Theirs,
+            started: now + Duration::from_millis(id),
+        })
+        .collect();
+    playing[9].priority = Priority::Ambient;
+    playing[12].priority = Priority::Ambient;
+    playing.reverse();
+
+    let own = Ask {
+        cue: SoundId(20),
+        priority: Priority::Own,
+    };
+    let choice = choose(&[own], &playing);
+    assert_eq!(choice.start, [own]);
+    assert_eq!(choice.stop, [9]);
+
+    let choice = choose(&[own, own], &playing);
+    assert_eq!(choice.stop, [9, 12]);
+
+    for voice in &mut playing {
+        voice.priority = Priority::Theirs;
+    }
+    let ambient = Ask {
+        cue: SoundId(21),
+        priority: Priority::Ambient,
+    };
+    let choice = choose(&[ambient], &playing);
+    assert!(choice.start.is_empty());
+    assert!(choice.stop.is_empty());
+}
+
+#[test]
+fn the_manifest_can_give_a_cue_ambient_priority_for_both_seats() {
+    let manifest = Manifest::read().unwrap();
+    let cue = |name| manifest.sounds[usize::from(game_play::sound::id(name).0)];
+    assert_eq!(cue("step").priority(false), Priority::Ambient);
+    assert_eq!(cue("step").priority(true), Priority::Ambient);
+    assert_eq!(cue("cast").priority(false), Priority::Own);
+    assert_eq!(cue("cast").priority(true), Priority::Theirs);
+}
 
 #[test]
 fn every_sound_effect_decodes() {

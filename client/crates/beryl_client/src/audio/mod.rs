@@ -11,10 +11,11 @@
 
 pub mod files;
 pub mod handoff;
+pub mod voices;
 
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -22,10 +23,11 @@ use app_screens::screens::Music;
 use beryl_host::{Handle, spawn_named};
 use kit_frame::frame::Sound;
 use rodio::mixer::Mixer;
-use rodio::source::Done;
-use rodio::{Player, Source};
+use rodio::source::UniformSourceIterator;
+use rodio::{ChannelCount, Player, SampleRate, Source};
 
 use files::{Clip, Manifest};
+use voices::{Ask, Done};
 
 /// How far each copy of a sound strays from the file, so that repeats are not identical: up to
 /// this fraction in pitch and this many decibels in level, as in `sound.ts`.
@@ -219,6 +221,8 @@ struct Device {
     #[cfg(not(target_os = "android"))]
     _sink: rodio::MixerDeviceSink,
     mixer: Mixer,
+    channels: ChannelCount,
+    sample_rate: SampleRate,
 }
 
 /// Opens the default output device.
@@ -228,8 +232,12 @@ fn open() -> Result<Device, String> {
         rodio::DeviceSinkBuilder::open_default_sink().map_err(|error| error.to_string())?;
     // Closing the device at the app's end is no news.
     sink.log_on_drop(false);
-    let mixer = sink.mixer().clone();
-    Ok(Device { _sink: sink, mixer })
+    Ok(Device {
+        mixer: sink.mixer().clone(),
+        channels: sink.config().channel_count(),
+        sample_rate: sink.config().sample_rate(),
+        _sink: sink,
+    })
 }
 
 /// On Android the Kotlin host is to play the sound, since `cpal` links `AAudio`, which API
@@ -258,14 +266,23 @@ struct Fading {
     started: Instant,
 }
 
+/// One effect sent to the mixer. Dropping its source sets the same flag as stopping it.
+struct EffectVoice {
+    playing: voices::Playing,
+    cue: usize,
+    finished: Arc<AtomicBool>,
+}
+
 /// The audio thread's state.
 struct Thread {
     manifest: Manifest,
     device: Option<Device>,
     sender: Sender<Message>,
     effects: Option<Vec<Vec<Clip>>>,
-    /// How many copies of each sound play now, which each copy lowers as it ends.
-    copies: Vec<Arc<AtomicUsize>>,
+    /// How many copies of each sound play now, updated when a voice is added or reaped.
+    copies: Vec<usize>,
+    voices: Vec<EffectVoice>,
+    next_voice: u64,
     levels: Levels,
     /// The music asked for last.
     wanted: Option<Music>,
@@ -324,9 +341,9 @@ fn run(
         })
     };
     let mut thread = Thread {
-        copies: (0..manifest.sounds.len())
-            .map(|_| Arc::new(AtomicUsize::new(0)))
-            .collect(),
+        copies: vec![0; manifest.sounds.len()],
+        voices: Vec::with_capacity(voices::LIMIT),
+        next_voice: 0,
         manifest,
         device,
         sender: sender.clone(),
@@ -432,28 +449,40 @@ impl Thread {
         self.below(2001) as f32 / 1000.0 - 1.0
     }
 
-    /// Plays a sound effect as `play` in `sound.ts` does: a variant at random, slightly varied
-    /// in pitch and level, unless the sound already plays at its most copies or effects are
-    /// off.
+    /// Plays an effect at varied pitch and level if it fits the copy and priority limits.
     fn play(&mut self, sound: Sound) {
         let Some(device) = &self.device else {
             self.dropped += 1;
             return;
         };
-        let mixer = device.mixer.clone();
         let id = usize::from(sound.id.0);
-        let (true, Some(cue), Some(copies)) = (
-            self.effects.is_some(),
-            self.manifest.sounds.get(id).copied(),
-            self.copies.get(id).map(Arc::clone),
-        ) else {
+        let Some(cue) = self.manifest.sounds.get(id).copied() else {
             return;
         };
-        if self.levels.effects <= 0.0 || copies.load(Ordering::Relaxed) >= cue.voices {
+        if self.effects.is_none() || self.levels.effects <= 0.0 {
             return;
         }
+        let mixer = device.mixer.clone();
+        let (channels, sample_rate) = (device.channels, device.sample_rate);
+        self.reap_voices();
+        if self.copies[id] >= cue.voices {
+            return;
+        }
+
+        let ask = Ask {
+            cue: sound.id,
+            priority: cue.priority(sound.theirs),
+        };
+        let playing: Vec<_> = self.voices.iter().map(|voice| voice.playing).collect();
+        let choice = voices::choose(&[ask], &playing);
+        if choice.start.is_empty() {
+            return;
+        }
+
         let variant = self.below(cue.variants);
-        let Some(buffer) = (self.effects.as_ref())
+        let Some(buffer) = self
+            .effects
+            .as_ref()
             .and_then(|effects| effects.get(id)?.get(variant))
             .map(|clip| clip.buffer.clone())
         else {
@@ -462,11 +491,43 @@ impl Thread {
         let speed = 1.0 + self.jitter() * PITCH_JITTER;
         let theirs = if sound.theirs { THEIRS_DB } else { 0.0 };
         let gain = from_db(cue.gain + theirs + self.jitter() * GAIN_JITTER_DB);
-        copies.fetch_add(1, Ordering::Relaxed);
-        mixer.add(Done::new(
-            buffer.speed(speed).amplify(self.levels.effects * gain),
-            copies,
-        ));
+        let input = buffer.speed(speed).amplify(self.levels.effects * gain);
+        // Convert before wrapping so the mixer's resampler cannot play buffered samples
+        // after the stop flag is set.
+        let input = UniformSourceIterator::new(input, channels, sample_rate);
+
+        if !choice.stop.is_empty() {
+            for voice in &self.voices {
+                if choice.stop.contains(&voice.playing.id) {
+                    voice.finished.store(true, Ordering::Relaxed);
+                }
+            }
+            self.reap_voices();
+        }
+
+        let finished = Arc::new(AtomicBool::new(false));
+        self.voices.push(EffectVoice {
+            playing: voices::Playing {
+                id: self.next_voice,
+                priority: ask.priority,
+                started: Instant::now(),
+            },
+            cue: id,
+            finished: Arc::clone(&finished),
+        });
+        self.next_voice += 1;
+        self.copies[id] += 1;
+        mixer.add(Done::new(input, finished));
+    }
+
+    fn reap_voices(&mut self) {
+        self.voices.retain(|voice| {
+            if voice.finished.load(Ordering::Relaxed) {
+                self.copies[voice.cue] -= 1;
+                return false;
+            }
+            true
+        });
     }
 
     /// Asks for `music`, or silence: a change crossfades, and the same music plays on.

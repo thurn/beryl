@@ -22,7 +22,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import NotRequired, TypedDict, cast
+from typing import Literal, NotRequired, TypedDict, cast
 
 from . import paths
 
@@ -61,6 +61,7 @@ class Cue(TypedDict):
     loop: NotRequired[bool]
     gain: NotRequired[float]
     voices: NotRequired[int]
+    priority: NotRequired[Literal["own", "ambient"]]
 
 
 class Manifest(TypedDict):
@@ -70,7 +71,12 @@ class Manifest(TypedDict):
 
 
 def load(path: Path = MANIFEST) -> Manifest:
-    return cast(Manifest, json.loads(path.read_text()))
+    manifest = cast(Manifest, json.loads(path.read_text()))
+    for cue, entry in manifest["sounds"].items():
+        priority = entry.get("priority", "own")
+        if priority not in ("own", "ambient"):
+            raise ValueError(f"{path}: {cue} has an invalid priority {priority!r}")
+    return manifest
 
 
 def outputs(manifest: Manifest) -> dict[str, tuple[Source, Variant]]:
