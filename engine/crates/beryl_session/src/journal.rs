@@ -239,6 +239,21 @@ pub fn recent(n: usize) -> Vec<Record> {
         .collect()
 }
 
+/// The latest `n` records, oldest first, without waiting on the ring's lock: returns empty when
+/// another thread holds the lock, so a panic hook never deadlocks on a thread that panicked or
+/// was writing while holding it.
+pub fn recent_nowait(n: usize) -> Vec<Record> {
+    let ring = match JOURNAL.ring.try_lock() {
+        Ok(guard) => guard,
+        Err(std::sync::TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+        Err(std::sync::TryLockError::WouldBlock) => return Vec::new(),
+    };
+    ring.iter()
+        .skip(ring.len().saturating_sub(n))
+        .cloned()
+        .collect()
+}
+
 /// Journals every panic, with its thread, place and a backtrace, then runs the hook that was
 /// installed before.
 pub fn install_panic_hook() {
@@ -347,5 +362,31 @@ mod tests {
         assert_eq!(record.level, Level::Error);
         assert_eq!(record.data["kind"], "ledger");
         assert_eq!(record.data["error"], "no space left on device");
+    }
+
+    #[test]
+    fn recent_nowait_returns_while_another_thread_holds_the_lock() {
+        info("nowait-test", "before lock", Value::Null);
+        let (locked_tx, locked_rx) = std::sync::mpsc::channel();
+        let (release_tx, release_rx) = std::sync::mpsc::channel();
+        let holder = std::thread::spawn(move || {
+            let _guard = lock(&JOURNAL.ring);
+            locked_tx.send(()).unwrap();
+            release_rx.recv().unwrap();
+        });
+        locked_rx.recv().unwrap();
+
+        let while_held = recent_nowait(10);
+        assert!(while_held.is_empty());
+
+        release_tx.send(()).unwrap();
+        holder.join().unwrap();
+
+        let after_release = recent_nowait(CAPACITY);
+        assert!(
+            after_release
+                .iter()
+                .any(|r| r.source == "nowait-test" && r.message == "before lock")
+        );
     }
 }

@@ -104,6 +104,10 @@ struct Inner {
     journal: Journal,
     /// Held while today's count of crash items is read and saved.
     crash_count: Mutex<()>,
+    /// The frame log file written by this run, read without waiting by a panic hook.
+    frame_log: Mutex<Option<PathBuf>>,
+    /// The current game's replay file on disk, read without waiting by a panic hook.
+    replay: Mutex<Option<PathBuf>>,
     pending: Mutex<Pending>,
     signal: Mutex<Signal>,
     wake: Condvar,
@@ -233,6 +237,16 @@ impl Telemetry {
         state.save(&self.inner.data)
     }
 
+    /// Records the path of this run's frame log file, so a crash report can attach its tail.
+    pub fn set_frame_log(&self, path: Option<PathBuf>) {
+        *lock(&self.inner.frame_log) = path;
+    }
+
+    /// Records the path of the current game's replay file, or `None` when no game is in
+    /// progress, so a crash report can attach it.
+    pub fn set_replay(&self, path: Option<PathBuf>) {
+        *lock(&self.inner.replay) = path;
+    }
     /// Queues `event` with the common properties, the install id as its `distinct_id`, and the
     /// properties that tell `PostHog` to store no IP address and look up no location. Nothing
     /// happens while gameplay logs are off, when analytics has no destination, when there is no
@@ -421,6 +435,8 @@ impl Inner {
             senders: options.senders,
             journal: options.journal,
             crash_count: Mutex::new(()),
+            frame_log: Mutex::new(None),
+            replay: Mutex::new(None),
             pending: Mutex::new(Pending::default()),
             signal: Mutex::new(Signal::default()),
             wake: Condvar::new(),

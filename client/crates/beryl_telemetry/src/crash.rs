@@ -15,16 +15,19 @@
 //! that crashes at every start cannot use up the month's allowance. Further ones are dropped and
 //! journaled.
 
-use std::sync::Arc;
+use std::cell::{Cell, RefCell};
+use std::path::Path;
+use std::sync::{Arc, Mutex, MutexGuard, Once, TryLockError, Weak};
 use std::time::Duration;
 
-use sentry::protocol::Thread;
+use sentry::protocol::{Attachment, EnvelopeItem, Thread};
 use sentry::{Client, ClientOptions, Envelope, Hub, Transport};
 use serde_json::{Map, Value, json};
 
 use crate::constants::MAX_CRASHES_PER_DAY;
 use crate::facts::Facts;
 use crate::journal::Level;
+use crate::replay::gzip;
 use crate::spool::{Headers, Kind};
 use crate::state::{State, day};
 use crate::{Inner, Telemetry, destination_on, lock};
@@ -34,11 +37,41 @@ use crate::{Inner, Telemetry, destination_on, lock};
 pub type Scrub = Arc<dyn Fn(&mut Value) + Send + Sync>;
 
 /// The journal's latest records, as a JSON array, from the app's journal
-/// (`beryl_session::journal::recent`).
+/// (`beryl_session::journal::recent_nowait`).
 pub type Recent = Arc<dyn Fn() -> Value + Send + Sync>;
 
-/// How many of the journal's latest records a crash event carries.
+/// How many of the journal's latest records a crash event carries in `extra.journal`.
 pub const JOURNAL_RECORDS: usize = 50;
+
+/// How many of the journal's latest records a crash report attaches in `journal.jsonl.gz`.
+pub const JOURNAL_ATTACHMENT_RECORDS: usize = 2000;
+
+/// How much of the frame log tail a crash report attaches, in milliseconds (two minutes).
+const FRAME_LOG_TAIL_MS: f64 = 120_000.0;
+
+/// What the panic hook needs to gather scrubbed attachments without blocking on other threads.
+struct AttachmentContext {
+    inner: Arc<Inner>,
+    scrub: Scrub,
+    recent: Recent,
+}
+
+/// The active crash reporter's attachment context, read with `try_lock` inside the panic hook.
+static ACTIVE: Mutex<Option<Weak<AttachmentContext>>> = Mutex::new(None);
+/// Ensures our attachment panic hook is installed at most once, after Sentry's hook.
+static HOOK_INSTALLED: Once = Once::new();
+
+thread_local! {
+    /// Set on the short-lived helper thread that gathers attachments, so a panic inside
+    /// attachment gathering unwinds into `catch_unwind` without invoking Sentry's hook.
+    static IN_HELPER: Cell<bool> = const { Cell::new(false) };
+    /// True on the panicking thread while our panic hook is running `previous(info)`.
+    static IN_PANIC_HOOK: Cell<bool> = const { Cell::new(false) };
+    /// The journal records already gathered on the helper thread for this panic, so
+    /// `SpoolTransport::add_context` reuses them instead of calling `recent` again on the
+    /// panicking thread.
+    static PENDING_JOURNAL: RefCell<Option<Value>> = const { RefCell::new(None) };
+}
 
 /// What crash events carry besides the panic, and how they are scrubbed.
 pub struct CrashReports {
@@ -49,7 +82,7 @@ pub struct CrashReports {
     /// The common properties every event carries as tags.
     pub facts: Facts,
     pub scrub: Scrub,
-    /// The journal's latest [`JOURNAL_RECORDS`] records.
+    /// The journal's latest [`JOURNAL_ATTACHMENT_RECORDS`] records.
     pub recent: Recent,
 }
 
@@ -57,10 +90,20 @@ pub struct CrashReports {
 /// and does nothing until another reporter starts.
 pub struct Reporter {
     client: Arc<Client>,
+    /// Kept alive so the panic hook can upgrade [`ACTIVE`] while this reporter lives.
+    attachments: Arc<AttachmentContext>,
 }
 
 impl Drop for Reporter {
     fn drop(&mut self) {
+        if let Ok(mut active) = ACTIVE.try_lock()
+            && active
+                .as_ref()
+                .and_then(Weak::upgrade)
+                .is_some_and(|current| Arc::ptr_eq(&current, &self.attachments))
+        {
+            *active = None;
+        }
         self.client.close(None);
     }
 }
@@ -79,8 +122,8 @@ impl Telemetry {
             inner: Arc::clone(&self.inner),
             commit: reports.commit.clone(),
             tags: reports.facts.properties(),
-            scrub: reports.scrub,
-            recent: reports.recent,
+            scrub: Arc::clone(&reports.scrub),
+            recent: Arc::clone(&reports.recent),
         });
         // `ClientOptions` cannot be built with a struct expression: its fields are set one by one.
         let mut options = ClientOptions::new();
@@ -115,7 +158,22 @@ impl Telemetry {
             hub.bind_client(Some(Arc::clone(&client)));
             hub.configure_scope(|scope| scope.set_user(None));
         }
-        client.is_enabled().then_some(Reporter { client })
+        if !client.is_enabled() {
+            return None;
+        }
+        let attachments = Arc::new(AttachmentContext {
+            inner: Arc::clone(&self.inner),
+            scrub: reports.scrub,
+            recent: reports.recent,
+        });
+        *lock(&ACTIVE) = Some(Arc::downgrade(&attachments));
+        // Installed after Sentry's panic hook so ours runs first, adds the scrubbed attachments
+        // to the scope, and then calls Sentry's hook.
+        install_attachment_hook();
+        Some(Reporter {
+            client,
+            attachments,
+        })
     }
 }
 
@@ -147,8 +205,18 @@ impl Transport for SpoolTransport {
         let mut event = Value::Object(event);
         // The last step: everything the event carries, whoever filled it in.
         (self.scrub)(&mut event);
-        self.inner
-            .spool_crash(Kind::Envelope, &Headers::new(), &envelope_bytes(&event));
+        let attachments: Vec<&Attachment> = envelope
+            .items()
+            .filter_map(|item| match item {
+                EnvelopeItem::Attachment(attachment) => Some(attachment),
+                _ => None,
+            })
+            .collect();
+        self.inner.spool_crash(
+            Kind::Envelope,
+            &Headers::new(),
+            &envelope_bytes(&event, &attachments),
+        );
     }
 
     fn flush(&self, _: Duration) -> bool {
@@ -183,17 +251,327 @@ impl SpoolTransport {
             .entry("extra")
             .or_insert_with(|| Value::Object(Map::new()));
         if let Value::Object(extra) = extra {
-            extra.insert("journal".to_owned(), (self.recent)());
+            let raw = PENDING_JOURNAL
+                .with(|slot| slot.borrow_mut().take())
+                .unwrap_or_else(|| {
+                    if IN_PANIC_HOOK.with(Cell::get) {
+                        Value::Array(Vec::new())
+                    } else {
+                        (self.recent)()
+                    }
+                });
+            let journal = match raw {
+                Value::Array(records) => {
+                    let start = records.len().saturating_sub(JOURNAL_RECORDS);
+                    Value::Array(records.into_iter().skip(start).collect())
+                }
+                other => other,
+            };
+            extra.insert("journal".to_owned(), journal);
         }
     }
 }
 
-/// An envelope of one event item: the envelope's header, the item's header and the event.
-fn envelope_bytes(event: &Value) -> Vec<u8> {
+/// An envelope of one event item followed by any attachment items.
+fn envelope_bytes(event: &Value, attachments: &[&Attachment]) -> Vec<u8> {
     let payload = event.to_string();
     let header = json!({ "event_id": event.get("event_id") });
     let item = json!({ "type": "event", "length": payload.len() });
-    format!("{header}\n{item}\n{payload}\n").into_bytes()
+    let mut bytes = format!("{header}\n{item}\n{payload}\n").into_bytes();
+    for attachment in attachments {
+        if attachment.to_writer(&mut bytes).is_ok() {
+            bytes.push(b'\n');
+        }
+    }
+    bytes
+}
+
+/// What the helper thread gathered for one panic: the scrubbed attachments and the raw journal
+/// records for `extra.journal`.
+struct Gathered {
+    attachments: Vec<Attachment>,
+    journal: Option<Value>,
+}
+
+/// Installs our panic hook once, wrapping Sentry's hook so ours adds the scrubbed attachments
+/// before Sentry captures the panic.
+fn install_attachment_hook() {
+    HOOK_INSTALLED.call_once(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            if IN_HELPER.with(Cell::get) {
+                // A panic inside our own attachment gathering runs on a helper thread with its
+                // own panic count of 0, so returning here lets `catch_unwind` catch it cleanly
+                // without aborting the process or reporting a second crash.
+                return;
+            }
+            // Gathering runs on a fresh helper thread: Rust aborts on any second panic on the
+            // panicking thread itself (even inside `catch_unwind`), whereas a panic on the helper
+            // thread unwinds cleanly and never hides the original panic.
+            let gathered = std::thread::Builder::new()
+                .name("crash-attach".to_owned())
+                .spawn(|| {
+                    IN_HELPER.with(|flag| flag.set(true));
+                    gather_attachments()
+                })
+                .ok()
+                .and_then(|handle| handle.join().ok())
+                .unwrap_or(Gathered {
+                    attachments: Vec::new(),
+                    journal: None,
+                });
+            let attached = !gathered.attachments.is_empty();
+            if attached {
+                Hub::current().configure_scope(|scope| {
+                    for attachment in gathered.attachments {
+                        scope.add_attachment(attachment);
+                    }
+                });
+            }
+            PENDING_JOURNAL.with(|slot| *slot.borrow_mut() = gathered.journal);
+            IN_PANIC_HOOK.with(|flag| flag.set(true));
+            previous(info);
+            IN_PANIC_HOOK.with(|flag| flag.set(false));
+            PENDING_JOURNAL.with(|slot| *slot.borrow_mut() = None);
+            if attached {
+                Hub::current().configure_scope(sentry::Scope::clear_attachments);
+            }
+        }));
+    });
+}
+
+fn try_lock_nowait<T>(mutex: &Mutex<T>) -> Option<MutexGuard<'_, T>> {
+    match mutex.try_lock() {
+        Ok(guard) => Some(guard),
+        Err(TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
+        Err(TryLockError::WouldBlock) => None,
+    }
+}
+
+/// Gathers the scrubbed, gzipped replay, journal and frame log tail attachments without blocking
+/// on any lock another thread may hold. A panic in one attachment does not prevent the others.
+fn gather_attachments() -> Gathered {
+    let empty = Gathered {
+        attachments: Vec::new(),
+        journal: None,
+    };
+    let Some(ctx) =
+        try_lock_nowait(&ACTIVE).and_then(|guard| guard.as_ref().and_then(Weak::upgrade))
+    else {
+        return empty;
+    };
+    if !ctx.inner.consent.get().may_write(Kind::Envelope) {
+        return empty;
+    }
+    let mut attachments = Vec::new();
+    if let Ok(Some(attachment)) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let path = try_lock_nowait(&ctx.inner.replay).and_then(|g| g.clone())?;
+        replay_attachment(&path, &ctx.scrub)
+    })) {
+        attachments.push(attachment);
+    }
+    let journal = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let raw = (ctx.recent)();
+        let attachment = journal_attachment_from(&raw, &ctx.scrub);
+        (raw, attachment)
+    })) {
+        Ok((raw, attachment)) => {
+            if let Some(attachment) = attachment {
+                attachments.push(attachment);
+            }
+            Some(raw)
+        }
+        Err(_) => None,
+    };
+    if let Ok(Some(attachment)) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let path = try_lock_nowait(&ctx.inner.frame_log).and_then(|g| g.clone())?;
+        frame_log_attachment(&path, &ctx.scrub)
+    })) {
+        attachments.push(attachment);
+    }
+    Gathered {
+        attachments,
+        journal,
+    }
+}
+
+fn scrub_text(text: &str, scrub: &Scrub) -> String {
+    let mut value = Value::String(text.to_owned());
+    scrub(&mut value);
+    match value {
+        Value::String(scrubbed) => scrubbed,
+        other => other.to_string(),
+    }
+}
+
+fn gzip_attachment(filename: &str, bytes: &[u8]) -> Option<Attachment> {
+    let buffer = gzip(bytes).ok()?;
+    Some(Attachment {
+        buffer,
+        filename: filename.to_owned(),
+        content_type: Some("application/gzip".to_owned()),
+        ty: None,
+    })
+}
+
+fn replay_attachment(path: &Path, scrub: &Scrub) -> Option<Attachment> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let scrubbed = match serde_json::from_str::<Value>(&text) {
+        Ok(mut value) => {
+            scrub(&mut value);
+            serde_json::to_string(&value).ok()?
+        }
+        Err(_) => scrub_text(&text, scrub),
+    };
+    gzip_attachment("replay.json.gz", scrubbed.as_bytes())
+}
+
+fn journal_attachment_from(raw: &Value, scrub: &Scrub) -> Option<Attachment> {
+    let mut value = raw.clone();
+    scrub(&mut value);
+    let Value::Array(records) = value else {
+        return None;
+    };
+    if records.is_empty() {
+        return None;
+    }
+    let mut lines = String::new();
+    for record in records {
+        if let Ok(line) = serde_json::to_string(&record) {
+            lines.push_str(&line);
+            lines.push('\n');
+        }
+    }
+    if lines.is_empty() {
+        return None;
+    }
+    gzip_attachment("journal.jsonl.gz", lines.as_bytes())
+}
+
+fn frame_log_attachment(path: &Path, scrub: &Scrub) -> Option<Attachment> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let tail = frame_log_tail(&text, FRAME_LOG_TAIL_MS, scrub);
+    if tail.is_empty() {
+        return None;
+    }
+    gzip_attachment("frames.jsonl.gz", tail.as_bytes())
+}
+
+/// Keeps the frame log's startup header lines (`run`, `tier`) and every line within `window_ms`
+/// of the latest timestamp in the file, scrubbing every kept line.
+fn frame_log_tail(text: &str, window_ms: f64, scrub: &Scrub) -> String {
+    enum FrameLine<'a> {
+        Json {
+            value: Value,
+            time_ms: Option<f64>,
+            header: bool,
+        },
+        Raw(&'a str),
+    }
+
+    let mut parsed = Vec::new();
+    let mut max_ms: Option<f64> = None;
+    for line in text.lines() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        match serde_json::from_str::<Value>(line) {
+            Ok(value) => {
+                let time_ms = frame_line_time_ms(&value);
+                if let Some(t) = time_ms {
+                    max_ms = Some(max_ms.map_or(t, |m| m.max(t)));
+                }
+                let header = is_frame_header(&value);
+                parsed.push(FrameLine::Json {
+                    value,
+                    time_ms,
+                    header,
+                });
+            }
+            Err(_) => parsed.push(FrameLine::Raw(line)),
+        }
+    }
+
+    let cutoff = max_ms.map(|m| m - window_ms);
+    let mut out = String::new();
+    let mut after_cutoff = cutoff.is_none();
+    for entry in parsed {
+        match entry {
+            FrameLine::Json {
+                mut value,
+                time_ms,
+                header,
+            } => {
+                let keep = if header {
+                    true
+                } else if let Some(t) = time_ms {
+                    let in_window = cutoff.is_none_or(|c| t >= c);
+                    if in_window {
+                        after_cutoff = true;
+                    }
+                    in_window
+                } else {
+                    after_cutoff
+                };
+                if keep {
+                    scrub(&mut value);
+                    if let Ok(line) = serde_json::to_string(&value) {
+                        out.push_str(&line);
+                        out.push('\n');
+                    }
+                }
+            }
+            FrameLine::Raw(line) => {
+                if after_cutoff {
+                    out.push_str(&scrub_text(line, scrub));
+                    out.push('\n');
+                }
+            }
+        }
+    }
+    out
+}
+
+fn is_frame_header(value: &Value) -> bool {
+    value
+        .as_object()
+        .is_some_and(|map| map.contains_key("run") || map.contains_key("tier"))
+}
+
+/// The timestamp of a frame log line in milliseconds since the run started, if it carries one.
+fn frame_line_time_ms(value: &Value) -> Option<f64> {
+    let map = value.as_object()?;
+    if let Some(late) = map.get("late") {
+        return late.get("at_ms").and_then(Value::as_f64);
+    }
+    if let Some(input) = map.get("input") {
+        return input.get("at_ms").and_then(Value::as_f64);
+    }
+    if let Some(summary) = map.get("summary") {
+        return summary
+            .get("seconds")
+            .and_then(Value::as_f64)
+            .map(|s| s * 1000.0);
+    }
+    if let Some(ms) = map.get("first_shown_ms").and_then(Value::as_f64) {
+        return Some(ms);
+    }
+    if let Some(ms) = map.get("lifecycle_shown_ms").and_then(Value::as_f64) {
+        return Some(ms);
+    }
+    if let Some(window) = map.get("timing_window") {
+        return window
+            .get("end_ns")
+            .and_then(Value::as_u64)
+            .map(|ns| ns as f64 / 1e6);
+    }
+    if let Some(change) = map.get("pacing_change") {
+        return change
+            .get("at_ns")
+            .and_then(Value::as_u64)
+            .map(|ns| ns as f64 / 1e6);
+    }
+    None
 }
 
 impl Inner {

@@ -43,7 +43,7 @@ use beryl_host::{Opened, Ticked};
 use beryl_session::SessionId;
 use beryl_session::protocol::OutcomeView;
 use beryl_telemetry::constants::EXIT_FLUSH;
-use beryl_telemetry::crash::JOURNAL_RECORDS;
+use beryl_telemetry::crash::JOURNAL_ATTACHMENT_RECORDS;
 use beryl_telemetry::facts::Facts;
 use beryl_telemetry::{
     Clock, Consent, CrashReports, Event, Options as TelemetryOptions, Reporter, SystemClock,
@@ -195,8 +195,10 @@ impl Hooks {
             facts,
             scrub: Arc::new(move |value| scrubber.scrub_json(value)),
             recent: Arc::new(|| {
-                serde_json::to_value(beryl_session::journal::recent(JOURNAL_RECORDS))
-                    .unwrap_or_default()
+                serde_json::to_value(beryl_session::journal::recent_nowait(
+                    JOURNAL_ATTACHMENT_RECORDS,
+                ))
+                .unwrap_or_default()
             }),
         });
         telemetry.update_facts(|facts| {
@@ -400,16 +402,19 @@ impl Hooks {
                 if let Some(telemetry) = &self.telemetry {
                     self.timing
                         .game_started(Some(telemetry), self.consent.gameplay_logs);
+                    telemetry.set_replay(beryl_session::Sessions::current_replay_nowait());
+                    if !*resumed && let Some(pending) = self.pending_start.take() {
+                        telemetry.record(&Event::MatchStarted {
+                            decks: pending.decks,
+                            effort: pending.effort,
+                            game: game.clone(),
+                        });
+                    }
                 }
-                if !*resumed
-                    && let Some(pending) = self.pending_start.take()
-                    && let Some(telemetry) = &self.telemetry
-                {
-                    telemetry.record(&Event::MatchStarted {
-                        decks: pending.decks,
-                        effort: pending.effort,
-                        game: game.clone(),
-                    });
+            }
+            Input::GameStopped(_) => {
+                if let Some(telemetry) = &self.telemetry {
+                    telemetry.set_replay(None);
                 }
             }
             Input::Update(update) => {
@@ -466,13 +471,14 @@ impl Hooks {
         }
     }
 
-    /// The host opened: notes the display's rate and the graphics adapter, and sends
-    /// `tier_chosen` when the startup measurement chose the tier.
-    pub fn opened(&mut self, opened: &Opened, tiered: Option<&Tiered>) {
+    /// The host opened: notes the display's rate, the graphics adapter and the frame log path,
+    /// and sends `tier_chosen` when the startup measurement chose the tier.
+    pub fn opened(&mut self, opened: &Opened, tiered: Option<&Tiered>, frame_log: Option<&Path>) {
         self.display_hz = opened.display_hz;
         let Some(telemetry) = &self.telemetry else {
             return;
         };
+        telemetry.set_frame_log(frame_log.map(Path::to_path_buf));
         telemetry.update_facts(|facts| {
             facts.adapter_name = Some(opened.adapter.clone());
             if let Some(display) = &mut facts.display {
@@ -568,6 +574,7 @@ impl Hooks {
         };
         self.timing
             .game_over(Some(telemetry), self.consent.gameplay_logs);
+        telemetry.set_replay(None);
         telemetry.record(&game_finished_event(
             outcome,
             turns,

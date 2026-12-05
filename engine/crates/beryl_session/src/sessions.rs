@@ -128,6 +128,9 @@ pub struct Sessions {
     inline: bool,
 }
 
+/// The replay file path of the game most recently launched, read without waiting by a panic hook.
+static CURRENT_REPLAY: Mutex<Option<PathBuf>> = Mutex::new(None);
+
 /// A game's replay as of its latest decision, which a bug report copies.
 pub(crate) type LatestReplay = Arc<Mutex<Option<ReplayFile>>>;
 
@@ -162,12 +165,26 @@ impl Current {
     fn retire(&mut self) {
         self.retired.retain(|thread| !thread.is_finished());
         if let Some((_, game)) = self.game.take() {
+            *CURRENT_REPLAY
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = None;
             self.retired.extend(game.retire());
         }
     }
 }
 
 impl Sessions {
+    /// The replay file path of the game currently in progress, if any, read without waiting on
+    /// the lock (for a panic hook). Returns `None` when no replay is active or another thread
+    /// holds the lock.
+    pub fn current_replay_nowait() -> Option<PathBuf> {
+        let guard = match CURRENT_REPLAY.try_lock() {
+            Ok(guard) => guard,
+            Err(std::sync::TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+            Err(std::sync::TryLockError::WouldBlock) => return None,
+        };
+        guard.clone()
+    }
     /// Sessions that play games with `cards`, write each game's replay into `replays`, if
     /// given, and send every view to `emit`.
     pub fn new(
@@ -513,6 +530,10 @@ impl Sessions {
             }
             _ => None,
         };
+        CURRENT_REPLAY
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone_from(&replay);
         if let Some(on_started) = &self.on_started {
             on_started(session, replay.as_deref(), first.is_some());
         }

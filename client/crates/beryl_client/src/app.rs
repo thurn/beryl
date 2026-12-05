@@ -270,7 +270,11 @@ impl Feed for AppFeed {
         let log = FrameLog::create(&self.log_dir, &self.run)
             .map_err(|error| format!("the frame log could not be written: {error}"));
         let tiered = self.tier.borrow_mut().take();
-        self.telemetry.opened(opened, tiered.as_ref());
+        self.telemetry.opened(
+            opened,
+            tiered.as_ref(),
+            log.as_ref().ok().map(FrameLog::path),
+        );
         if let (Ok(log), Some(tiered)) = (&log, tiered) {
             log.tier(tiered);
         }
