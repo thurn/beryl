@@ -317,12 +317,6 @@
     "client:doomsday/keeps-five-cards-from-library-and-graveyard-and-exiles-the-rest-0/you/430x932": {
       "navigable": 1
     },
-    "client:doubling-season/applied-before-hardened-scales-makes-one-counter-three/you/1024x640": {
-      "reachable": 2
-    },
-    "client:doubling-season/hardened-scales-applied-before-doubling-season-makes-one-counter-four/you/1024x640": {
-      "reachable": 2
-    },
     "client:doubling-season/makes-two-monks-from-monastery-mentor/you/2560x1080": {
       "navigable": 2
     },

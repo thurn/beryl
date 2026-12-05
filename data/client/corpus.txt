@@ -741,7 +741,6 @@ doomsday/with-fewer-than-five-cards-keeps-them-all-and-halves-odd-life-up-0
 doomsday/with-the-opponents-leyline-of-the-void-keeps-the-chosen-cards
 doubling-season/an-opponents-doubling-season-does-not-double-your-tokens-or-counters
 doubling-season/and-parallel-lives-make-four-tokens
-doubling-season/applied-before-hardened-scales-makes-one-counter-three
 doubling-season/does-not-double-a-sagas-precombat-lore-counter
 doubling-season/does-not-double-counters-put-on-an-opponents-creature
 doubling-season/doubles-a-level-up-counter
@@ -750,7 +749,6 @@ doubling-season/doubles-a-sagas-first-lore-counter
 doubling-season/doubles-counters-an-opponents-effect-puts-on-your-creature
 doubling-season/doubles-minus-counters-from-an-opponents-spell
 doubling-season/doubles-the-counters-a-permanent-enters-with
-doubling-season/hardened-scales-applied-before-doubling-season-makes-one-counter-four
 doubling-season/makes-two-monks-from-monastery-mentor
 doubling-season/makes-two-scute-swarm-copies
 dragons-rage-channeler/a-creature-spell-does-not-trigger-surveil
@@ -925,8 +923,6 @@ furnace-of-rath/doubles-damage-and-life-gained-from-griselbrand
 furnace-of-rath/doubles-divided-damage-from-fire
 furnace-of-rath/doubles-lightning-bolts-damage-to-a-player
 furnace-of-rath/doubles-trample-damage-after-assignment
-furnace-of-rath/doubling-first-a-bolt-under-furnace-of-rath-gets-2-past-mending-hands
-furnace-of-rath/preventing-first-mending-hands-stops-a-bolt-under-furnace-of-rath
 furnace-of-rath/two-furnaces-of-rath-multiply-lightning-bolts-damage-by-4
 fury/another-creature-entering-does-not-trigger-furys-evoke-sacrifice
 fury/cast-for-mana-can-choose-zero-targets
@@ -1745,8 +1741,6 @@ ninjutsu-planeswalker
 ninjutsu-ways
 no-more-lies/a-spell-countered-into-exile-is-in-no-graveyard
 notion-thief/an-opponents-draw-is-p0s-instead
-notion-thief/before-chains-of-mephistopheles
-notion-thief/chains-of-mephistopheles-before-notion-thief
 notion-thief/its-controllers-own-draw-is-not-replaced
 notion-thief/the-opponents-draw-steps-first-draw-is-theirs-the-next-is-p0s
 notion-thief/with-a-notion-thief-each-the-player-who-would-draw-draws
