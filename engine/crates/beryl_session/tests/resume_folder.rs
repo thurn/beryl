@@ -71,6 +71,12 @@ fn unreadable_saves_are_moved_aside_and_an_older_unfinished_game_resumes() {
     std::fs::write(dir.join("2000-2.json"), &unfinished).unwrap();
     std::fs::write(dir.join("3000-3.json"), &unfinished[..unfinished.len() / 2]).unwrap();
     std::fs::write(dir.join("4000-4.json"), &unfinished).unwrap();
+    std::fs::create_dir(dir.join("unreadable")).unwrap();
+    std::fs::write(
+        dir.join("unreadable/4000-4.json"),
+        b"an earlier unreadable save",
+    )
+    .unwrap();
     let version = format!("\"formatVersion\":{FORMAT_VERSION}");
     assert!(unfinished.contains(&version), "{version}");
     let newer = format!("\"formatVersion\":{}", FORMAT_VERSION + 1);
@@ -97,6 +103,7 @@ fn unreadable_saves_are_moved_aside_and_an_older_unfinished_game_resumes() {
             "5000-5.json",
             "unreadable/3000-3.json",
             "unreadable/4000-4.json",
+            "unreadable/4000-4.json.1",
         ]
         .map(PathBuf::from),
         "the truncated and panicking files are moved aside, the newer one left, none deleted"
@@ -108,7 +115,55 @@ fn unreadable_saves_are_moved_aside_and_an_older_unfinished_game_resumes() {
         newer_file,
         "the newer save's bytes are unchanged"
     );
+    assert_eq!(
+        std::fs::read(dir.join("unreadable/4000-4.json")).unwrap(),
+        b"an earlier unreadable save"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join("unreadable/4000-4.json.1")).unwrap(),
+        unfinished
+    );
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_panic_starting_a_resumed_game_leaves_other_saves_resumable() {
+    let (_, unfinished, stopped) = saved_games("resume-poisoned");
+    let dir = tempfile::tempdir().unwrap();
+    let older = dir.path().join("1000-1.json");
+    let newer = dir.path().join("2000-2.json");
+    std::fs::write(&older, &unfinished).unwrap();
+    std::fs::write(&newer, &unfinished).unwrap();
+    let (send, views) = channel();
+    let panic_for = newer.clone();
+    let sessions = Sessions::new(&CARDS, Some(dir.path().to_owned()), move |u| {
+        send.send(u).unwrap();
+    })
+    .with_started(move |_, path, _| {
+        assert_ne!(
+            path,
+            Some(panic_for.as_path()),
+            "a panic during session startup"
+        );
+    });
+
+    let resumed = sessions.resume_latest();
+    assert!(resumed.session.is_some());
+    assert_eq!(resumed.moved_aside, 1);
+    let view = to_decision(&views);
+    let (Status::Deciding { decision }, Status::Deciding { decision: saved }) =
+        (view.status, stopped.status)
+    else {
+        panic!("the older game should resume at its saved decision");
+    };
+    assert_eq!(decision.id.seq, saved.id.seq);
+    assert_eq!(decision.candidates, saved.candidates);
+    sessions.close();
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("unreadable/2000-2.json")).unwrap(),
+        unfinished
+    );
+    assert!(!newer.exists());
 }
 
 #[test]

@@ -515,7 +515,7 @@ impl Sessions {
         let latest_replay = seeded.then(|| Arc::new(Mutex::new(Some(game.replay().clone()))));
         let emit = Arc::clone(&self.emit);
         let latest = Arc::clone(&self.latest);
-        let ledger = if seeded && stand_in.is_none() {
+        let ledger = if seeded && stand_in.is_none() && (first.is_none() || replay.is_some()) {
             self.ledger.clone()
         } else {
             None
@@ -530,13 +530,13 @@ impl Sessions {
             }
             _ => None,
         };
+        if let Some(on_started) = &self.on_started {
+            on_started(session, replay.as_deref(), first.is_some());
+        }
         CURRENT_REPLAY
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone_from(&replay);
-        if let Some(on_started) = &self.on_started {
-            on_started(session, replay.as_deref(), first.is_some());
-        }
         let game = GameSession::start(
             game,
             first,
@@ -745,16 +745,16 @@ impl Sessions {
     /// Where a game's replay goes: the replay directory, by start time and seed.
     /// A concession can finish after the next game starts, even with the same seed.
     fn replay_path(&self, seed: u64) -> Option<PathBuf> {
+        static LAST: Mutex<std::time::Duration> = Mutex::new(std::time::Duration::ZERO);
         let dir = self.replays.as_ref()?;
-        if let Err(e) = std::fs::create_dir_all(dir) {
-            journal::error(
-                "session",
-                format!("no replay: {}: {e}", dir.display()),
-                serde_json::Value::Null,
-            );
-            return None;
-        }
-        let time = now();
+        let time = {
+            let mut last = LAST.lock().unwrap_or_else(PoisonError::into_inner);
+            // The system clock can repeat a timestamp or move backward while the previous
+            // game's writer still has a save pending.
+            let time = now().max(*last + std::time::Duration::from_nanos(1));
+            *last = time;
+            time
+        };
         Some(dir.join(format!(
             "{}.{:09}-{seed}.json",
             time.as_secs(),

@@ -120,24 +120,34 @@ impl Save {
             metadata,
         };
         if let Some(bytes) = reopened.migrated {
-            save.rewrite(&bytes)?;
+            save.rewrite(&bytes).inspect_err(|error| {
+                beryl_session::journal::write_failed(
+                    "table",
+                    &format!("{}: {error}", save.path.display()),
+                );
+            })?;
         }
         Ok((save, reopened.table, reopened.log, reopened.chance))
     }
 
-    /// Replaces the whole save with `bytes` atomically, as after a migration. If that fails,
-    /// the caller must not append: the old file is still in the older format.
+    /// Replaces the whole save with `bytes` atomically, as after a migration. The caller
+    /// may append only once the replacement is durable.
     fn rewrite(&mut self, bytes: &[u8]) -> Result<(), SaveError> {
-        let directory = self
-            .path
+        let path = self.path.clone();
+        let directory = path
             .parent()
-            .expect("save is inside the tables directory");
+            .ok_or_else(|| io::Error::other("the table save has no folder"))?;
         let mut staged = tempfile::NamedTempFile::new_in(directory)?;
         staged.write_all(bytes)?;
         staged.as_file().sync_all()?;
         self.replace_save(staged, |staged, path| {
             staged.persist(path).map_err(|error| error.error)
-        })
+        })?;
+        // Appending can sync the replacement file, but only syncing the directory makes
+        // its name durable after a power loss.
+        #[cfg(unix)]
+        File::open(directory)?.sync_all()?;
+        Ok(())
     }
 
     pub(super) fn id(&self) -> &str {

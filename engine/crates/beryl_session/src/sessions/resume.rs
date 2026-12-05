@@ -11,7 +11,7 @@ use serde_json::json;
 use super::Sessions;
 use crate::protocol::{SessionId, Status};
 use crate::replay::ReplayFile;
-use crate::{Game, SessionError, fault, journal};
+use crate::{Game, SessionError, journal};
 
 /// The folder inside the replay folder that saved games which cannot be restored are moved to.
 pub const UNREADABLE: &str = "unreadable";
@@ -96,23 +96,17 @@ impl Sessions {
 
     /// Resumes the saved game at `path` if it is unfinished. `Ok(None)` if it is over.
     fn try_resume(&self, path: &Path) -> Result<Option<SessionId>, Unusable> {
-        let file = ReplayFile::load(path, self.cards)?;
-        // Replayed apart first, so an ended game is left alone without a session.
-        let over = contained(|| {
-            fault::before_replay(path);
+        contained(|| {
+            // The oldest format migrations replay the game as part of loading it.
+            let file = ReplayFile::load(path, self.cards)?;
+            // Check whether it ended before starting a session that could rewrite it.
             let (_, view) =
                 Game::from_replay_with_budget(self.cards, &file, SessionId(0), self.budget)?;
-            Ok(matches!(view.status, Status::Over { .. }))
-        })?;
-        if over {
-            return Ok(None);
-        }
-        // `resume_file` replays the file again as it starts the game.
-        let session = contained(|| {
-            fault::before_replay(path);
-            self.resume_file(&file, path, Some(path))
-        })?;
-        Ok(Some(session))
+            if matches!(view.status, Status::Over { .. }) {
+                return Ok(None);
+            }
+            self.resume_file(&file, path, Some(path)).map(Some)
+        })
     }
 }
 

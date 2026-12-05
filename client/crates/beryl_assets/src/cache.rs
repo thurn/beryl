@@ -82,6 +82,9 @@ pub fn write(file: &Path, layer: &Layer) -> io::Result<()> {
 /// temporary files of `write` (extension `part-<pid>-<thread>`, or `partial`) that are older
 /// than a day at `now` and that a crash left behind. Returns how many entries it removed.
 pub fn remove_leftovers(dir: &Path, now: SystemTime) -> usize {
+    if !fs::symlink_metadata(dir).is_ok_and(|metadata| metadata.is_dir()) {
+        return 0;
+    }
     let Ok(entries) = fs::read_dir(dir) else {
         return 0;
     };

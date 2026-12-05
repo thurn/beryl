@@ -546,7 +546,9 @@ fn publish_view(
     emit: &mut impl FnMut(PlayerView),
 ) -> bool {
     let open = game.open();
-    let decides = open.is_some() || matches!(view.status, Status::Over { .. });
+    let over = matches!(view.status, Status::Over { .. });
+    let decides = open.is_some() || over;
+    let mut replay_saved = replay.is_none();
     if let Some(path) = replay
         && let Some(writer) = &shared.writer
         && decides
@@ -560,13 +562,8 @@ fn publish_view(
                 false
             }
         };
-        // The game's end is written before anyone hears that it is over.
-        if submitted
-            && matches!(view.status, Status::Over { .. })
-            && writer.flush()
-            && let Some(finished) = shared.finished.take()
-        {
-            finished(path);
+        if over {
+            replay_saved = submitted && writer.flush();
         }
     }
     if let Some(latest) = &shared.latest
@@ -574,8 +571,17 @@ fn publish_view(
     {
         *latest.lock().unwrap_or_else(PoisonError::into_inner) = Some(game.replay().clone());
     }
-    if let Some(ledger) = &shared.ledger {
-        ledger.record_end(game.replay(), &view);
+    // If the final save failed, the previous replay may resume this same game. Count the
+    // result only after the final replay is in place.
+    if over && replay_saved {
+        if let Some(ledger) = &shared.ledger {
+            ledger.record_end(game.replay(), &view);
+        }
+        if let Some(path) = replay
+            && let Some(finished) = shared.finished.take()
+        {
+            finished(path);
+        }
     }
     journal::debug("view", view_kind(&view), view_summary(game, &view));
     // A pending concession closes the current decision.

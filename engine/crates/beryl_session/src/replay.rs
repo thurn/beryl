@@ -330,6 +330,7 @@ impl ReplayFile {
         let file = serde_json::from_str(&text).map_err(|e| SessionError::BadReplay {
             reason: Msg::error_cause(e.to_string()),
         })?;
+        crate::fault::before_replay(path);
         migrate::to_current(file, cards)
     }
 

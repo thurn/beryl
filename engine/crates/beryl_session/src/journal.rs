@@ -27,9 +27,9 @@
 use std::collections::VecDeque;
 use std::fmt::Display;
 use std::fs::{File, OpenOptions};
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError, RwLock};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -91,10 +91,10 @@ static JOURNAL: LazyLock<Journal> = LazyLock::new(|| Journal {
 });
 
 /// What a failed write of the player's data calls, with its kind.
-type WriteFailedHook = Box<dyn Fn(&'static str) + Send + Sync>;
+type WriteFailedHook = dyn Fn(&'static str) + Send + Sync;
 
 /// The hook [`on_write_failed`] set, if any.
-static WRITE_FAILED: RwLock<Option<WriteFailedHook>> = RwLock::new(None);
+static WRITE_FAILED: RwLock<Option<Arc<WriteFailedHook>>> = RwLock::new(None);
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -143,17 +143,25 @@ pub fn record(level: Level, source: &str, message: impl Into<String>, data: Valu
     };
     if level >= Level::Warn {
         if record.data.is_null() {
-            eprintln!("beryl: {}: {}", record.source, record.message);
+            let _ = writeln!(io::stderr(), "beryl: {}: {}", record.source, record.message);
         } else {
-            eprintln!(
+            let _ = writeln!(
+                io::stderr(),
                 "beryl: {}: {} {}",
-                record.source, record.message, record.data
+                record.source,
+                record.message,
+                record.data
             );
         }
     }
     // A record that cannot be serialized still goes in the ring; only the file misses it.
     let line = serde_json::to_string(&record)
-        .inspect_err(|error| eprintln!("beryl: journal: a record did not serialize: {error}"))
+        .inspect_err(|error| {
+            let _ = writeln!(
+                io::stderr(),
+                "beryl: journal: a record did not serialize: {error}"
+            );
+        })
         .ok();
     {
         let mut ring = lock(&journal.ring);
@@ -168,7 +176,10 @@ pub fn record(level: Level, source: &str, message: impl Into<String>, data: Valu
         && let Err(e) = s.write(line)
     {
         // Journaling about the journal would recurse: say it once and stop writing.
-        eprintln!(
+        // Standard error can fail too. A panic here would reenter the journal with its
+        // sink locked when the panic hook records it.
+        let _ = writeln!(
+            io::stderr(),
             "beryl: journal: {}: {e}; no longer writing it",
             s.path.display()
         );
@@ -218,16 +229,23 @@ pub fn write_failed(kind: &'static str, error: &dyn Display) {
         format!("could not save the {kind}: {error}"),
         serde_json::json!({ "kind": kind, "error": error.to_string() }),
     );
-    let hook = WRITE_FAILED.read().unwrap_or_else(PoisonError::into_inner);
-    if let Some(hook) = hook.as_ref() {
+    let hook = WRITE_FAILED
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    if let Some(hook) = hook {
         hook(kind);
     }
 }
 
 /// Makes `hook` what [`write_failed`] calls from now on, in place of any hook set before. The
 /// app sets one when it starts; a test may set its own.
-pub fn on_write_failed(hook: WriteFailedHook) {
-    *WRITE_FAILED.write().unwrap_or_else(PoisonError::into_inner) = Some(hook);
+pub fn on_write_failed(hook: Box<WriteFailedHook>) {
+    let previous = WRITE_FAILED
+        .write()
+        .unwrap_or_else(PoisonError::into_inner)
+        .replace(Arc::from(hook));
+    drop(previous);
 }
 
 /// The latest `n` records, oldest first.
@@ -347,14 +365,18 @@ mod tests {
     #[test]
     fn a_failed_write_is_journaled_and_calls_the_hook_with_its_kind() {
         let (send, receive) = std::sync::mpsc::channel();
-        // Other tests may fail writes meanwhile, after this one has ended: the hook ignores a
-        // closed channel, and the test looks for its own kind among the calls.
+        // A hook can replace itself. Run it on a thread so the test can report a deadlock.
         on_write_failed(Box::new(move |kind| {
-            let _ = send.send(kind);
+            if kind == "ledger" {
+                on_write_failed(Box::new(|_| {}));
+                let _ = send.send(kind);
+            }
         }));
-        let error = std::io::Error::other("no space left on device");
-        write_failed("ledger", &error);
-        assert!(receive.try_iter().any(|kind| kind == "ledger"));
+        let worker = std::thread::spawn(|| {
+            write_failed("ledger", &io::Error::other("no space left on device"));
+        });
+        assert_eq!(receive.recv_timeout(Duration::from_secs(120)), Ok("ledger"));
+        worker.join().unwrap();
         let record = recent(CAPACITY)
             .into_iter()
             .rfind(|r| r.source == "write" && r.data["kind"] == "ledger")

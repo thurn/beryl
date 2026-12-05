@@ -35,10 +35,7 @@ fn only_old_encoders_old_partial_files_and_old_frame_logs_go() {
             .join(format!("{current}/board/full/x.face.part-1-2")),
         scans.faces.join(format!("{current}/x.partial")),
         scans.art.join("v1/a.jpg.7.part"),
-        replays.join("game.json.part"),
-        replays.join("game.partial"),
-        data.join("ledger.json.part"),
-        frames.join("old.jsonl"),
+        frames.join("1000-1.jsonl"),
     ];
     let kept = [
         scans.faces.join(format!("{current}/board/full/x.face")),
@@ -48,15 +45,22 @@ fn only_old_encoders_old_partial_files_and_old_frame_logs_go() {
         scans.art.join("v1/a.jpg"),
         scans.art.join("v1/b.jpg.8.part"),
         replays.join("game.json"),
-        replays.join("old.json"),
         replays.join("unreadable/bad.json"),
+        frames.join("2000-1.jsonl"),
+    ];
+    let old_saves = [
+        replays.join("old.json"),
+        replays.join("game.partial"),
         replays.join("unreadable/bad.json.part"),
-        frames.join("fresh.jsonl"),
+        data.join("ledger.json.part"),
+        data.join("decks/deck.json"),
+        data.join("tables/save.jsonl"),
+        frames.join("unrecognized.jsonl"),
     ];
     for path in &gone {
         file(
             path,
-            if path.ends_with("old.jsonl") {
+            if path.ends_with("1000-1.jsonl") {
                 15 * DAY
             } else {
                 old
@@ -64,11 +68,13 @@ fn only_old_encoders_old_partial_files_and_old_frame_logs_go() {
         );
     }
     for path in &kept {
-        let aged = path.ends_with("old.json") || path.to_string_lossy().contains("unreadable");
-        file(path, if aged { 30 * DAY } else { Duration::ZERO });
+        file(path, Duration::ZERO);
+    }
+    for path in &old_saves {
+        file(path, 30 * DAY);
     }
 
-    sweep(&scans, &data, &replays, &frames, SystemTime::now());
+    sweep(&scans, &frames, SystemTime::now());
 
     for path in &gone {
         assert!(!path.exists(), "{} should be removed", path.display());
@@ -77,7 +83,31 @@ fn only_old_encoders_old_partial_files_and_old_frame_logs_go() {
         !scans.faces.join("v0").exists(),
         "the old encoder's folder goes"
     );
-    for path in &kept {
+    for path in kept.iter().chain(&old_saves) {
         assert!(path.exists(), "{} should stay", path.display());
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_cache_path_linked_to_player_data_is_left_alone() {
+    use std::os::unix::fs::symlink;
+
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path().join("data");
+    let scan_partial = data.join("game.partial");
+    let old_face_dir = data.join("v0/save.jsonl");
+    file(&scan_partial, 30 * DAY);
+    file(&old_face_dir, 30 * DAY);
+
+    let scans = Scans::in_dir(&root.path().join("cache"));
+    let frames = root.path().join("frames");
+    fs::create_dir_all(scans.art.parent().unwrap()).unwrap();
+    for dir in [&scans.art, &scans.faces, &frames] {
+        symlink(&data, dir).unwrap();
+    }
+
+    assert_eq!(sweep(&scans, &frames, SystemTime::now()), 0);
+    assert!(scan_partial.is_file());
+    assert!(old_face_dir.is_file());
 }

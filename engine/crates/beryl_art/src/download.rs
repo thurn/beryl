@@ -427,6 +427,9 @@ pub const LEFTOVER_AGE: std::time::Duration = std::time::Duration::from_hours(24
 /// write (`<file>.<pid>.part`, or a `.partial` file) from the scan cache `dir` and every folder
 /// in it, when they are older than [`LEFTOVER_AGE`] at `now`. Returns how many it removed.
 pub fn remove_leftovers(dir: &Path, now: std::time::SystemTime) -> usize {
+    if !fs::symlink_metadata(dir).is_ok_and(|metadata| metadata.is_dir()) {
+        return 0;
+    }
     let Ok(entries) = fs::read_dir(dir) else {
         return 0;
     };

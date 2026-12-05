@@ -3,7 +3,10 @@ use std::time::Duration;
 
 use beryl_session::bugs::{self, BugReport, Images, PageInfo};
 use beryl_session::protocol::{OutcomeView, Side};
-use beryl_session::{CandidateIndex, GameUpdate, Seat, Sessions, StartGame, Status, StopsSetting};
+use beryl_session::{
+    CandidateIndex, Game, GameUpdate, ReplayFile, Seat, Sessions, StartGame, Status, StopsSetting,
+    fault,
+};
 use serde_json::{Value, json};
 
 fn next_decision(views: &Receiver<GameUpdate>) -> GameUpdate {
@@ -39,6 +42,86 @@ fn report() -> BugReport {
         playground: None,
         manual: None,
     }
+}
+
+#[test]
+fn a_failed_final_replay_is_not_counted_as_a_finished_game() {
+    let directory = tempfile::tempdir().unwrap();
+    let ledger = directory.path().join("games.jsonl");
+    let replays = directory.path().join("replays");
+    std::fs::write(&replays, "a file where the replay folder should be").unwrap();
+    let (send, views) = channel();
+    let sessions = Sessions::new(&beryl_cards::CARDS, Some(replays), move |update| {
+        send.send(update).unwrap();
+    })
+    .with_ledger(ledger.clone());
+    let session = sessions
+        .start_game(&super::sessions::start(11, StopsSetting::SMART), None)
+        .unwrap();
+    assert!(matches!(
+        next_decision(&views).view.status,
+        Status::Deciding { .. }
+    ));
+    sessions.concede(session).unwrap();
+    assert!(matches!(
+        next_decision(&views).view.status,
+        Status::Over { .. }
+    ));
+    sessions.close();
+    assert!(!ledger.exists());
+}
+
+#[test]
+fn a_detached_concession_has_its_own_final_replay_before_it_is_reported() {
+    let directory = tempfile::tempdir().unwrap();
+    let ledger = directory.path().join("games.jsonl");
+    let replays = directory.path().join("replays");
+    // Starting the first game must keep a replay path even if the directory cannot be made.
+    std::fs::write(&replays, "a file where the replay folder should be").unwrap();
+    let (release, released) = channel();
+    fault::before_next_game_plays(move || released.recv_timeout(Duration::from_secs(120)).unwrap());
+    let (send, views) = channel();
+    let (started, paths) = channel();
+    let (finished, results) = channel();
+    let sessions = Sessions::new(&beryl_cards::CARDS, Some(replays.clone()), move |update| {
+        send.send(update).unwrap();
+    })
+    .with_ledger(ledger.clone())
+    .with_started(move |_, path, _| started.send(path.map(std::path::Path::to_owned)).unwrap())
+    .with_finished(move |path| finished.send(path.to_owned()).unwrap());
+    let start = super::sessions::start(11, StopsSetting::SMART);
+    let old = sessions.start_game(&start, None).unwrap();
+    sessions.concede(old).unwrap();
+    std::fs::remove_file(&replays).unwrap();
+    let new = sessions.start_game(&start, None).unwrap();
+    assert_eq!(next_decision(&views).session, new);
+    release.send(()).unwrap();
+    sessions.close();
+
+    let [old_path, new_path] = [(); 2].map(|()| paths.try_recv().unwrap().unwrap());
+    assert_ne!(old_path, new_path);
+    assert_eq!(results.try_recv().unwrap(), old_path);
+    assert!(results.try_recv().is_err());
+    let replayed = |path, session| {
+        let file = ReplayFile::load(path, &beryl_cards::CARDS).unwrap();
+        Game::from_replay(&beryl_cards::CARDS, &file, session)
+            .unwrap()
+            .1
+            .status
+    };
+    assert!(matches!(replayed(&old_path, old), Status::Over { .. }));
+    assert!(matches!(replayed(&new_path, new), Status::Deciding { .. }));
+    let before = std::fs::read_to_string(&ledger).unwrap();
+    let entry: Value = serde_json::from_str(&before).unwrap();
+    assert_eq!(entry["result"], "concession");
+
+    sessions.resume_replay(&old_path).unwrap();
+    assert!(matches!(
+        next_decision(&views).view.status,
+        Status::Over { .. }
+    ));
+    sessions.close();
+    assert_eq!(std::fs::read_to_string(ledger).unwrap(), before);
 }
 
 #[test]

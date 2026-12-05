@@ -81,7 +81,12 @@ impl Queue {
 impl ReplayWriter {
     /// Starts a writer that writes each file to the file system ([`write_atomic`]).
     pub(crate) fn start() -> ReplayWriter {
-        ReplayWriter::with_sink(Box::new(write_atomic))
+        ReplayWriter::with_sink(Box::new(|path, bytes| {
+            if let Some(dir) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) {
+                std::fs::create_dir_all(dir)?;
+            }
+            write_atomic(path, bytes)
+        }))
     }
 
     /// Starts a writer that hands each file to `sink`.

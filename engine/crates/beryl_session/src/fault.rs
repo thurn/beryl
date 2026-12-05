@@ -21,16 +21,14 @@ thread_local! {
     static BEFORE_PLAY: Cell<Option<BeforePlay>> = const { Cell::new(None) };
 }
 
-/// Makes the next replay of the saved game at `path` that this thread runs to resume it
-/// panic, as a save that sets off an engine bug would. It panics once. Resume replays on the
-/// thread that asks for it ([`crate::Sessions::resume_latest`]), so the fault stays on this
-/// thread rather than going to a game thread.
+/// Makes the next load of the saved game at `path` panic before migration, as a save that
+/// sets off an engine bug while migrating would. It panics once on the thread loading it.
 pub fn panic_on_replay(path: &Path) {
     PANIC_ON_REPLAY.set(Some(path.to_owned()));
 }
 
 /// Panics if [`panic_on_replay`] armed a panic for `path` on this thread, and disarms it. The
-/// resume calls this before it replays a saved game.
+/// loader calls this before it migrates a saved game.
 pub(crate) fn before_replay(path: &Path) {
     let armed = PANIC_ON_REPLAY.with_borrow(|armed| armed.as_deref() == Some(path));
     if armed {
