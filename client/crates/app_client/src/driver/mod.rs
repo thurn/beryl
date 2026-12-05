@@ -22,7 +22,7 @@ mod setup;
 mod story;
 
 use crate::client;
-use client::{Client, Config, Input};
+use client::{Client, Config, Input, SessionCommand};
 use kit_ui::input::Input as DeviceInput;
 use std::fmt::{self, Write};
 use std::sync::Arc;
@@ -121,6 +121,7 @@ pub struct Page {
     /// Every step of the recording's scripts, once asked for.
     steps: Option<Vec<StepMoment>>,
     heard: Vec<(u64, Sound)>,
+    commands: Vec<SessionCommand>,
     /// The glyph pages a host has given (`give_glyphs`), given again whenever the client is
     /// made anew, so that its text keeps drawing after a seek back.
     glyphs: Vec<AssetReady>,
@@ -181,6 +182,11 @@ impl Page {
     /// method of the page that renders (`frame`, `step`, `press`) before it has read them.
     pub fn client_mut(&mut self) -> &mut Client {
         &mut self.client
+    }
+
+    /// The session commands the client has sent since the last call.
+    pub fn take_commands(&mut self) -> Vec<SessionCommand> {
+        std::mem::take(&mut self.commands)
     }
 
     /// The clock, in nanoseconds since the recording's start.
@@ -600,6 +606,7 @@ impl Page {
             self.heard.extend(sounds.iter().map(|s| (self.now, *s)));
             let mut answered = false;
             while let Some(command) = self.client.next_command() {
+                self.commands.push(command.clone());
                 let answer = match self.responses.answer(&command) {
                     Ok(answer) => answer,
                     Err(message) => panic!("{}", self.error(&message)),
@@ -707,6 +714,7 @@ impl Page {
             moments: Some(Vec::new()),
             steps: Some(Vec::new()),
             heard: Vec::new(),
+            commands: Vec::new(),
             glyphs: self.glyphs.clone(),
             fallback_font: self.fallback_font.clone(),
             missing_character: self.missing_character,

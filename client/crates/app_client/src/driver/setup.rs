@@ -106,6 +106,7 @@ impl Page {
             moments: None,
             steps: None,
             heard: Vec::new(),
+            commands: Vec::new(),
             glyphs: Vec::new(),
             fallback_font,
             missing_character: None,
@@ -236,6 +237,7 @@ impl Page {
         self.cues.next = 0;
         self.inputs.clear();
         self.given_at.clear();
+        self.commands.clear();
         self.begin()
             .expect("the replay font was already registered");
     }
