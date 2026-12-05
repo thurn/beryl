@@ -247,7 +247,8 @@ pub fn cloud_fit_refusal<'a>(
     refused(&ticket.files)
         .map(|file| CloudFitRefusal::RefusedPath(file.as_str()))
         .or_else(|| {
-            refused(&ticket.saved_files).map(|file| CloudFitRefusal::RefusedSavedPath(file.as_str()))
+            refused(&ticket.saved_files)
+                .map(|file| CloudFitRefusal::RefusedSavedPath(file.as_str()))
         })
 }
 

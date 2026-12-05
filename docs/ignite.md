@@ -5072,13 +5072,13 @@ file, or whose saved branch changes one, except a regression ticket, which keeps
 its own rule, and `ignite fleet cloud launch` refuses one and names the file. A
 release that saves a branch records the files it changes since it forked from
 the integration branch as the ticket's `saved_files`, and landing or closing the
-ticket clears them with the branch. A ticket can name no
-client file and still need client edits, so a cloud session's `ignite check` and
-`ignite land` also refuse, with exit 1, a change that touches a matching file:
-they list the files and tell the worker to commit and run
-`ignite release --needs macos`, so that a Mac lands it with the client families
-in its gate. `ignite manifest lint` refuses a pattern that matches no file. Once
-a container can run the client families, those paths come out of the list.
+ticket clears them with the branch. A ticket can name no client file and still
+need client edits, so a cloud session's `ignite check` and `ignite land` also
+refuse, with exit 1, a change that touches a matching file: they list the files
+and tell the worker to commit and run `ignite release --needs macos`, so that a
+Mac lands it with the client families in its gate. `ignite manifest lint`
+refuses a pattern that matches no file. Once a container can run the client
+families, those paths come out of the list.
 
 **Delegated commands.** Some commands only read files that exist on fleet
 machines, such as an index of recordings. `[pool.cloud.delegates.<name>]` lists

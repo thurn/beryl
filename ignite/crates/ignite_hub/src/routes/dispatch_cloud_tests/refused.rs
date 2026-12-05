@@ -34,7 +34,9 @@ fn a_ticket_whose_saved_branch_changes_a_refused_path_stays_off_the_cloud() {
     release["branch"] = json!(format!("ignite/{resumed}"));
     release["files"] = json!(saved);
     assert_eq!(post(&mut conn, "/release", &release, at(1.0)).0, 200);
-    let row = hub::tickets::load(&conn, resumed.as_str()).unwrap().unwrap();
+    let row = hub::tickets::load(&conn, resumed.as_str())
+        .unwrap()
+        .unwrap();
     assert_eq!(row.metadata["saved_files"], json!(saved));
 
     let reply = ask(&mut conn, "m-1", true, at(2.0));
@@ -42,7 +44,9 @@ fn a_ticket_whose_saved_branch_changes_a_refused_path_stays_off_the_cloud() {
     let (status, reply) = manual_launch(&mut conn, "thurn", &resumed, at(3.0));
     assert_eq!(status, 409, "{reply}");
     assert!(
-        reply.to_string().contains("saved branch changes refused/src/view.rs"),
+        reply
+            .to_string()
+            .contains("saved branch changes refused/src/view.rs"),
         "{reply}"
     );
     // A fleet machine still takes it.

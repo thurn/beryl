@@ -555,7 +555,9 @@ fn the_cloud_is_not_offered_a_ticket_whose_saved_branch_changes_a_refused_path()
     ];
     assert_eq!(
         super::cloud_fit_refusal(&resumed, Os::Linux, &cloud.families, &cloud.refuse_paths),
-        Some(super::CloudFitRefusal::RefusedSavedPath("client/app/src/x.rs"))
+        Some(super::CloudFitRefusal::RefusedSavedPath(
+            "client/app/src/x.rs"
+        ))
     );
     assert!(!super::platform_fits(&cloud, &resumed));
     assert_eq!(

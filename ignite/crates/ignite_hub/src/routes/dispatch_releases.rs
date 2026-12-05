@@ -36,8 +36,8 @@ use ignite_store::hub::{emergency, tickets};
 
 use super::landing_move::LANDING_MOVED;
 use super::{
-    Answer, Response, SAVED_BRANCH, SAVED_FILES, apply_in, done, failure, holds, load, set_columns, sql_failure,
-    store_failure,
+    Answer, Response, SAVED_BRANCH, SAVED_FILES, apply_in, done, failure, holds, load, set_columns,
+    sql_failure, store_failure,
 };
 use crate::upkeep::{freeze, regressions};
 

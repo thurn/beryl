@@ -85,8 +85,8 @@ impl TreeDesk for CloudTreeDesk {
             Ok(Some((saved, commits))) => {
                 // As at a fleet release, a failed diff leaves the saved files empty rather than
                 // failing a release whose work is about to be sent.
-                let files =
-                    ignite_git::changed::since_fork(&path, &base, &saved.commit).unwrap_or_default();
+                let files = ignite_git::changed::since_fork(&path, &base, &saved.commit)
+                    .unwrap_or_default();
                 send(&self.hub, &file, saved, commits, files)
             }
             Ok(None) => Ok(Saved::default()),
