@@ -25,11 +25,11 @@ use kit_ui::input::{
     Button, Input as DeviceInput, Modifiers, Pointer, PointerKind, PointerPhase, Size,
 };
 
-const DESKTOP: Size = Size {
+const WIDE_WINDOW: Size = Size {
     width: 1440.0,
     height: 900.0,
 };
-const PHONE: Size = Size {
+const NARROW_WINDOW: Size = Size {
     width: 375.0,
     height: 647.0,
 };
@@ -285,7 +285,7 @@ fn a_press_delivered_twice_or_ten_times_sends_one_command_on_every_prompt() {
     let mut played = 0;
     let mut submitting = 0;
     for (purpose, at) in shown() {
-        for (class, size) in [(SizeClass::Regular, DESKTOP), (SizeClass::Compact, PHONE)] {
+        for (class, size) in [(SizeClass::Regular, WIDE_WINDOW), (SizeClass::Compact, NARROW_WINDOW)] {
             let name = &at.recording;
             let mut first = open(name, class, size, at);
             // A prompt that takes several picks is meant to be pressed again: each reply opens
