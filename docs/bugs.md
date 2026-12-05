@@ -6,6 +6,17 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **A run of decisions the engine answered by itself had no bound.** In
+  `next` (`beryl_rules`' `engine.rs`), a decision with one candidate, or a
+  priority away from the player's stops, was performed before the check of
+  `Limits::decisions_per_turn` and never counted, so a sequence of such
+  decisions with nothing resolving between them could run without end: the
+  mandatory-loop draw of rule 104.4b is checked only at resolutions. No game was
+  seen doing this. Fixed: the budget check and `State::count_decision` come
+  before the silent branch, so every decision counts. The guard is the rules
+  test `silently_answered_decisions_count_toward_the_turn_budget`, which stalls
+  a land-and-pass game on silent decisions alone.
+
 - **Paying a spell's delve, convoke or improvise cost panicked with
   `derived read while dirty` when a cost-modifying permanent was on the
   battlefield.** Exiling cards for delve (`end_substitutes` in `beryl_rules`'

@@ -56,9 +56,9 @@ fn attacking_with_all_leaves_what_the_single_picks_leave() {
     single.finish_combat();
     assert!(bears.iter().all(|&b| all.s.object(b).is_tapped()));
     assert_eq!(all.life(all.defender()), 10);
-    // The one pick is fewer decisions this turn than the five it stands for and the attack
-    // targets the engine answers silently after each of them, and the count of them is all
-    // that differs.
+    // The one pick is fewer decisions this turn than the single picks it stands for, counting
+    // those the engine answers silently between them, and the count of them is all that
+    // differs.
     let fewer = single.s.budgets().decisions - all.s.budgets().decisions;
     assert_eq!(fewer, 9);
     for _ in 0..fewer {
