@@ -1505,5 +1505,10 @@
     "label": "Tip verification shares the landing tree for a phase's families and keeps more cores available for commands before master moves.",
     "metric": "ignite.local-tip-round-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Engine test builds use line tables instead of full debug information, reducing build directory size so trees that build both engine and client are less likely to exceed their build ceiling.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]
