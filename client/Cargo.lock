@@ -888,6 +888,7 @@ name = "beryl_telemetry"
 version = "0.1.0"
 dependencies = [
  "beryl_card_store",
+ "beryl_net",
  "beryl_protocol",
  "beryl_shell",
  "beryl_words",
@@ -919,6 +920,7 @@ name = "beryl_update"
 version = "0.1.0"
 dependencies = [
  "beryl_card_store",
+ "beryl_net",
  "beryl_protocol",
  "beryl_shell",
  "beryl_test_files",

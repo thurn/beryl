@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 
-use crate::constants::{REQUEST_TIMEOUT, Urls, platform};
+use crate::constants::{REQUEST_LIMITS, Urls, platform};
 use crate::minidump::Minidump;
 use crate::spool::{Item, Kind};
 
@@ -72,9 +72,17 @@ const TLS: ureq::tls::TlsProvider = ureq::tls::TlsProvider::Rustls;
 /// sender can read `Retry-After`.
 #[must_use]
 pub fn agent() -> ureq::Agent {
+    agent_within(REQUEST_LIMITS)
+}
+
+/// The same client bounded by `limits`, which a test makes short.
+#[must_use]
+pub fn agent_within(limits: beryl_net::Limits) -> ureq::Agent {
     ureq::Agent::config_builder()
         .user_agent(format!("ProjectBeryl/{}", env!("CARGO_PKG_VERSION")))
-        .timeout_global(Some(REQUEST_TIMEOUT))
+        .timeout_global(Some(limits.total))
+        .timeout_connect(Some(limits.connect))
+        .timeout_per_read(Some(limits.read))
         .http_status_as_error(false)
         .tls_config(ureq::tls::TlsConfig::builder().provider(TLS).build())
         .build()
@@ -243,4 +251,20 @@ fn path_safe(text: &str) -> bool {
         && text
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_agent_waits_as_long_as_the_registered_telemetry_limits() {
+        let limits = beryl_net::registered("telemetry").expect("the uploader is registered");
+        assert_eq!(limits, REQUEST_LIMITS);
+        let agent = agent();
+        let timeouts = agent.config().timeouts();
+        assert_eq!(timeouts.global, Some(limits.total));
+        assert_eq!(timeouts.connect, Some(limits.connect));
+        assert_eq!(agent.config().timeout_per_read(), Some(limits.read));
+    }
 }

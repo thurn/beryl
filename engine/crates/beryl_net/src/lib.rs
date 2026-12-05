@@ -15,9 +15,6 @@
 //! let client = Mine::new(address, beryl_net::Limits::MINE);
 //! ```
 //!
-//! The updater (`beryl_update`) and the telemetry uploader (`beryl_telemetry`) in the client's
-//! workspace still set their own limits. They must register here and read their limits from
-//! here, as the image downloader and the table relay do.
 
 use std::time::Duration;
 
@@ -53,6 +50,18 @@ impl Limits {
     /// and dialing the host. `read` bounds how long the host waits for an accepted guest to
     /// open its table stream. `total` bounds opening the endpoint and connecting, together.
     pub const TABLE_RELAY: Self = Self::new(15, 15, 30);
+
+    /// The updater (`beryl_update`). `total` bounds only the wait for a response's headers, not
+    /// reading its body: a new version's files take minutes to download, and `read` already ends
+    /// a body that stalls. `read` is one second because closing the app joins the updater
+    /// thread, which sees its stop flag only between reads. A cut-off download resumes where it
+    /// stopped.
+    pub const UPDATES: Self = Self::new(5, 1, 30);
+
+    /// The telemetry uploader (`beryl_telemetry`). `total` bounds one whole request, connection
+    /// to last byte, and stays under a minute because replays and bug reports run to a few
+    /// megabytes.
+    pub const TELEMETRY: Self = Self::new(5, 10, 59);
 }
 
 /// A network client of the app and the limits it uses.
@@ -71,6 +80,14 @@ pub const CLIENTS: &[Client] = &[
     Client {
         name: "table-relay",
         limits: Limits::TABLE_RELAY,
+    },
+    Client {
+        name: "updates",
+        limits: Limits::UPDATES,
+    },
+    Client {
+        name: "telemetry",
+        limits: Limits::TELEMETRY,
     },
 ];
 
