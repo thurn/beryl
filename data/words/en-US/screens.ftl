@@ -34,9 +34,6 @@ screen-concede = Concede
 # Composed.
 screen-concede-confirm = Confirm Concede
 
-# Composed: the first nine characters of the commit the app was built from.
-screen-build = Build { $commit }
-
 # Composed.
 screen-on = On
 

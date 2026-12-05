@@ -3056,6 +3056,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "The build at the Settings sheet's foot",
+      "rule": "The foot of the Settings sheet ends with one line of small, dim text holding the first seven characters of the commit the app was built from, with no label. A build whose commit is unknown shows nothing."
+    },
+    {
+      "kind": "not-seen",
       "name": "The companion action button",
       "rule": "The player's companion line shows the three-mana cost. Press the line to inspect the card and open the action when the player can pay. The card flies from the line into the hand, then the line goes away.",
       "arena": {

@@ -315,6 +315,7 @@ impl Client {
             input: self.settings.input.clone(),
             choices: choices
                 .into_iter()
+                .chain(sheet.build.map(|_| ("build", "shown".to_owned())))
                 .map(|(key, value)| (key.to_owned(), value))
                 .collect(),
         }

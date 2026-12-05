@@ -68,6 +68,8 @@ pub const SETTINGS_CHOICES: &[(&str, &[&str])] = &[
     ("window-size", &[]),
     ("font-scale", &["100", "115", "130", "150"]),
     ("reduce-motion", &["system", "on", "off"]),
+    // `shown` makes the sheet's foot show a sample commit, as a host's build supplies.
+    ("build", &["shown"]),
 ];
 
 /// Whether `value` is `<width>x<height>`, each a whole number above zero.

@@ -223,9 +223,11 @@ fn foot(state: &State, input: &Inputs) -> Element {
                     .format(&Msg::screen_credit_line(kinds, author, license)),
             )
         }))
-        .children(state.build.map(|commit| {
-            let short = commit.get(..9).unwrap_or(commit);
-            small(&input.words.format(&Msg::screen_build(short)))
+        .children(state.build.and_then(|commit| {
+            // The bare first seven characters: Arena shows no label, and a build with no known
+            // commit shows nothing.
+            let short = commit.get(..7)?;
+            (commit != "unknown").then(|| small(short))
         }))
 }
 
