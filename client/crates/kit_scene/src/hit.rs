@@ -144,15 +144,16 @@ pub fn uncovered_in(frame: &Frame, index: u32, scratch: &mut Scratch) -> Option<
     grid.search(free, Size::default(), false, open)
 }
 
-/// A press point measured in the same grid as `uncovered_in`. The sampled rectangle can
-/// include a point where a crossing card wins the depth test. When the centre misses, try
-/// the centres of the grid cells and use the full frame pick to verify the result.
+/// A point where the full frame pick reaches the target or one of its descendants. A
+/// crossing card can cover the centre of the sampled rectangle, and a narrow exposed edge
+/// may hold a press even when it holds no full cell. Try the cell centres in both cases.
 pub(crate) fn uncovered_point(frame: &Frame, index: u32, scratch: &mut Scratch) -> Option<Vec2> {
-    let rect = uncovered_in(frame, index, scratch)?;
-    let preferred = Vec2::new(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
     let reaches = |point| hit(frame, point).is_some_and(|at| is_within(frame, at, index));
-    if reaches(preferred) {
-        return Some(preferred);
+    if let Some(rect) = uncovered_in(frame, index, scratch) {
+        let centre = Vec2::new(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0);
+        if reaches(centre) {
+            return Some(centre);
+        }
     }
     let grid = &scratch.grid;
     for ys in grid.ys.windows(2) {
@@ -163,7 +164,7 @@ pub(crate) fn uncovered_point(frame: &Frame, index: u32, scratch: &mut Scratch) 
             }
         }
     }
-    Some(preferred)
+    None
 }
 
 /// The buffers `uncovered_in` measures an element in, kept between calls.

@@ -22,8 +22,7 @@ pub struct Target {
     pub index: u32,
     /// The part of it shown on screen, in logical points: its box cut to its clip.
     pub rect: Rect,
-    /// A point inside it where a press reaches it: the centre of its largest uncovered
-    /// rectangle (`hit::uncovered`), where the probe driver presses it.
+    /// A point where a press reaches it, or its centre if the object can only be read.
     pub press: Vec2,
     pub group: Group,
 }
@@ -234,7 +233,11 @@ fn add_table_object(
         targets[first].rect = combined;
         return;
     }
-    let press = uncovered_point(frame, index, &mut listing.scratch).unwrap_or_else(|| centre(rect));
+    let press = uncovered_point(frame, index, &mut listing.scratch);
+    if press.is_none() && element.interactive {
+        return;
+    }
+    let press = press.unwrap_or_else(|| centre(rect));
     targets.push(Target {
         id: element.id,
         place: element.place,
