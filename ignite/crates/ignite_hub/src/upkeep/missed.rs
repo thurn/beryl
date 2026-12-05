@@ -112,13 +112,14 @@ pub fn explain(evidence: &Evidence, check: &CheckName, tip: &str) -> Option<Miss
             ),
         });
     }
-    let count = |budget: &Option<ignite_core::tipround::RoundBudget>,
-                 of: fn(&ignite_core::tipround::RoundBudget) -> &BTreeMap<String, u32>| {
-        budget
-            .as_ref()
-            .and_then(|b| of(b).get(family).copied())
-            .filter(|n| *n > 0)
-    };
+    let count =
+        |budget: &Option<ignite_core::tipround::RoundBudget>,
+         of: fn(&ignite_core::tipround::RoundBudget) -> &BTreeMap<String, u32>| {
+            budget
+                .as_ref()
+                .and_then(|b| of(b).get(family).copied())
+                .filter(|n| *n > 0)
+        };
     // A round whose record has no budget, from a daemon built before it, says nothing about what
     // it left out. A round that left some of the family to other machines did not decide for
     // itself that the check was unchanged.
