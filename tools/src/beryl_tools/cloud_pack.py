@@ -1,9 +1,9 @@
-"""`by cloud-pack`: a prebuilt engine and Ignite build of the green commit for cloud workers.
+"""`by cloud-pack`: prebuilt engine, client and Ignite builds for cloud workers.
 
 A cloud container's first `rust-tests` build took 2,096 s from cold, which is most of the time
 a cloud worker had before its first check result. Cygnus runs Ubuntu, the same OS as a
 container, so it keeps one warm build of the green commit (`refs/ignite/green`) with the
-container's Cargo settings, packs `engine/target` as
+container's Cargo settings, packs `engine/target` and `client/target` as
 `cloud-target-<commit>.tar.zst`, and uploads it to the hub (`ignite artifact put`). The hub
 mirrors it to R2, and a cloud lease downloads and unpacks it, then builds only what changed.
 
@@ -65,16 +65,6 @@ TARGETS: tuple[str, ...] = ("engine/target", "client/target", "ignite/target")
 # built for the pack. `ignite/target` is not packed: a change to Ignite needs the `fleet`
 # capability, which the cloud does not offer, so no cloud worker builds Ignite's tests.
 PACKED: tuple[str, ...] = ("engine/target", "client/target")
-# Client families whose products are built into the pack before those families leave
-# `[pool.cloud] skips`, so that the pack already holds the client build when they do. The ticket
-# that removes them from `skips` deletes this constant.
-PACK_AHEAD: tuple[str, ...] = (
-    "client-validation",
-    "client-test",
-    "client-interface",
-    "client-gate",
-    "client-corpus",
-)
 # When the packed folders hold this many times their size after their last clean build, `build`
 # empties them and builds from cold. Cargo never deletes the units of earlier commits, so without
 # this the pack grew from 3,395 MiB to 4,088 MiB in two hours on 2026-12-03 and passed the hub's
@@ -156,11 +146,9 @@ def builds(
 ) -> list[Build]:
     """The builds a container would run, from the `[product.*]` and `[family.*]` tables of
     `ignite/checks/*.toml` and `[pool.cloud] skips` of `ignite.toml`: every product whose
-    outputs are all under a packed folder (`PACKED`) and that a regression family needs whose
-    platforms include Linux and that `skips` does not name, or that a family in `PACK_AHEAD`
-    needs. An exploration family, such as `fuzz`, runs
-    only on idle cores and never in a landing gate, so its optimized builds would only make
-    the pack larger.
+    outputs are all under a packed folder (`PACKED`) and that an unskipped Linux regression
+    family needs. Exploration families such as `fuzz` run on idle cores, outside the landing
+    gate.
 
     `{packages}` stands for the whole workspace, less the product's `exclude` list, as Ignite
     fills it in when a caller names no packages, so that the features Cargo resolves (and so
@@ -169,8 +157,7 @@ def builds(
     for name, family in families.items():
         platforms = family.get("platforms", "any")
         linux = platforms == "any" or "linux" in platforms
-        regression = linux and family.get("kind") == "regression" and name not in skips
-        if regression or name in PACK_AHEAD:
+        if linux and family.get("kind") == "regression" and name not in skips:
             needed.update(family.get("needs", []))
     out = []
     for name in sorted(needed):

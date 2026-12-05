@@ -4916,8 +4916,8 @@ container.
 **The build pack.** A container's first build of the engine's tests took 2,096 s
 on its 4 cores, so the cloud `ignite start` of a compiling ticket starts from a
 build that a fleet machine on the same operating system made. That machine
-builds each green commit with the container's Cargo settings and packs the
-repository's Cargo target directories, without `incremental/`, as the hub
+builds each green commit with the container's Cargo settings and packs
+`engine/target` and `client/target`, excluding `incremental/`, as the hub
 artifact `cloud-target-<commit>.tar.zst`. The pack also holds `cloud-pack.json`,
 which names the machine's checkout (`root`), its `CARGO_HOME`, its `rustc -V`,
 and the modification time of every file git lists and every directory of the
@@ -5037,48 +5037,44 @@ no stable timing, so work that needs those (including calibrated frame limits)
 stays on the fleet.
 
 **Which families a container runs.** A container runs every check family whose
-`platforms` include Linux, so a family added later is checked in the cloud
-unless something says why it cannot be. A family that cannot run in a container
-leaves Linux out of its `platforms`, as the iOS build and the frame families
-calibrated per GPU do. A family that runs on Linux but not in a container goes
-in `[pool.cloud] skips` with the reason, and `ignite manifest lint` refuses a
-skip with no reason, one that names no family, and one for a family that does
-not run on Linux anyway. A family the container does not run is left to tip
-verification after the landing, so a bug it would catch reaches `staging` first:
-that is why the cloud no longer lists the families it runs. For the same reason,
-dispatch offers the cloud a ticket whose files feed families a container does
-not run, except a regression ticket, which must run the family that regressed.
-The native app's families, which run only on macOS and Windows, take every
-engine file as input, so until 2026-12-02, when dispatch asked the cloud to run
-every family a ticket's files feed, no ticket that named an engine file was
-offered to it. That list held the families a research spike happened to run, and
-it left out the commit subject, Markdown and generated-file checks, the card
-text check and Pyre, all of which run on Linux. `defer_platforms = ["linux"]` on
-a family does not keep it out of a container's landing gate: it only means tip
-verification does not wait for the Linux fleet machine, cygnus. The client
-families that need the client built are skipped in the cloud for that reason
-together with the container's size: their Linux results are deferred, and
-building the client took a container 20 minutes and 14 GB of its disk, beside
-the engine's 17 GB.
+`platforms` include Linux unless `[pool.cloud] skips` names it. The client
+families use the `client` and `client-tests` builds from the pack. A container
+with a pack that lacks `client/target` builds the client from scratch. On
+2026-12-03 that build took 20 minutes and used 14 GB beside the engine's 17 GB.
+The cloud skips three families, which tip verification runs on the fleet.
 
-**Which tickets the cloud is refused.** Deferring the client families is safe
-for an engine change, whose client results tip verification still checks. It is
-not safe for a change to the client itself: those families exist to check it, so
-a cloud landing of client code would reach `staging` with no client test run on
-it, and macOS tip verification would find any breakage only after the landing.
-`[pool.cloud] refuse_paths` lists the paths that this applies to (`client/**`
-and `data/client/**`). Dispatch offers the cloud no ticket that names a matching
-file, or whose saved branch changes one, except a regression ticket, which keeps
-its own rule, and `ignite fleet cloud launch` refuses one and names the file. A
-release that saves a branch records the files it changes since it forked from
-the integration branch as the ticket's `saved_files`, and landing or closing the
-ticket clears them with the branch. A ticket can name no client file and still
-need client edits, so a cloud session's `ignite check` and `ignite land` also
-refuse, with exit 1, a change that touches a matching file: they list the files
-and tell the worker to commit and run `ignite release --needs macos`, so that a
-Mac lands it with the client families in its gate. `ignite manifest lint`
-refuses a pattern that matches no file. Once a container can run the client
-families, those paths come out of the list.
+- `client-clippy` has never failed on a change confined to the game's crates.
+  The client build already compiles the API the client calls.
+- `native-app` failed in 4 of 279 runs and cost a median of about 1,975 billion
+  instructions per run.
+- `native-android` needs the Android SDK and NDK, which are absent from the
+  container and take several GB to download.
+
+`ignite manifest lint` requires each skip to name a Linux family and give a
+reason. `defer_platforms = ["linux"]` lets tip verification proceed without
+results from cygnus, the Linux fleet machine. Cloud landing gates still use
+`platforms` and `skips` to choose families. A cloud worker can take a ticket
+whose files feed skipped families. A regression ticket requires the worker to
+run the family that regressed.
+
+The vizier watches the first five cloud landings that run the client families.
+If their median landing gate exceeds 45 minutes or any gate fails for lack of
+disk, the vizier files a ticket with the measurements to restore the client
+skips and the refusals for `client/**` and `data/client/**`.
+
+**Which tickets the cloud is refused.** Use `[pool.cloud] refuse_paths` for
+paths whose checks a cloud landing would skip. The list is empty while the cloud
+runs the client checks. Dispatch and `ignite fleet cloud launch` refuse an
+ordinary ticket that names a matching file or whose saved branch changes one.
+When a release saves a branch, the ticket's `saved_files` records the files the
+branch changed since it forked from the integration branch. Landing or closing
+the ticket clears the list with the saved branch. Regression tickets follow
+their check-family requirement.
+
+A cloud session's `ignite check` and `ignite land` also refuse a change that
+touches a matching file. They exit 1, list the files and tell the worker to
+commit and run `ignite release --needs macos` so a Mac can run the checks.
+`ignite manifest lint` requires each pattern to match a tracked file.
 
 **Delegated commands.** Some commands only read files that exist on fleet
 machines, such as an index of recordings. `[pool.cloud.delegates.<name>]` lists

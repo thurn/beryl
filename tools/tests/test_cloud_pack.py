@@ -93,14 +93,11 @@ needs = ["fuzz-tests"]
 """
 
 
-def test_builds_are_the_engine_products_of_regression_families_the_cloud_runs() -> None:
-    """Not Ignite's tests (a change to Ignite never reaches the cloud) and not the optimized
-    builds of an exploration family, which never gates a landing."""
+def test_builds_cover_packed_products_for_enabled_linux_regression_families() -> None:
     declared = tomllib.loads(CHECKS)
-    skips = {"skipped": "too slow in a container", "client-test": "deferred"}
+    skips = {"skipped": "too slow in a container"}
     got = cloud_pack.builds(declared["product"], declared["family"], skips)
     assert got == [
-        # `client-test` is skipped but in `PACK_AHEAD`, so its client build is packed.
         cloud_pack.Build("app", "client", ["cargo", "build"]),
         cloud_pack.Build("lints", ".", ["cargo", "clippy"]),
         cloud_pack.Build(
@@ -112,25 +109,18 @@ def test_builds_are_the_engine_products_of_regression_families_the_cloud_runs() 
     ]
 
 
-def test_declared_builds_cover_the_engine_tests() -> None:
+def test_declared_builds_cover_the_engine_and_client() -> None:
     names = [b.product for b in cloud_pack.declared_builds(REPO)]
     assert "rust-tests" in names and "clippy" in names
-    # The client families are still in `skips`, and `PACK_AHEAD` builds their products anyway.
     assert "client" in names and "client-tests" in names
     for absent in ["ignite-tests", "fuzz-tests", "exhaust-tests"]:
         assert absent not in names
 
 
-def test_a_skipped_family_outside_pack_ahead_does_not_build_its_product() -> None:
+def test_skipping_client_test_excludes_its_product() -> None:
     declared = tomllib.loads(CHECKS)
-    skips = {"client-test": "x", "skipped": "x"}
-    families = {k: dict(v) for k, v in declared["family"].items()}
-    families["client-test"] = {**families["client-test"], "needs": ["app"]}
-    cloud_pack.PACK_AHEAD, saved = (), cloud_pack.PACK_AHEAD
-    try:
-        got = cloud_pack.builds(declared["product"], families, skips)
-    finally:
-        cloud_pack.PACK_AHEAD = saved
+    skips = {"client-test": "deferred", "skipped": "too slow in a container"}
+    got = cloud_pack.builds(declared["product"], declared["family"], skips)
     assert "app" not in [b.product for b in got]
 
 
