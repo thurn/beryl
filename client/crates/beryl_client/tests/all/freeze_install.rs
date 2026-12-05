@@ -1,15 +1,26 @@
 //! `beryl --freeze-install` freezes a data folder with every kind of file the app keeps, and
 //! records the format numbers it was written with.
 
+use std::path::Path;
+
 use beryl_client::freeze_install::{self, Formats};
 use serde_json::Value;
 
+fn is_data_file(name: &str) -> bool {
+    if matches!(name, "settings.json" | "games.jsonl") {
+        return true;
+    }
+    let ext = Path::new(name).extension().and_then(|e| e.to_str());
+    matches!(
+        (name.split_once('/'), ext),
+        (Some(("decks" | "replays", _)), Some("json")) | (Some(("tables", _)), Some("jsonl"))
+    )
+}
+
 #[test]
 fn freezing_an_install_writes_every_kind_of_file_and_records_its_formats() {
-    let into =
-        std::env::temp_dir().join(format!("beryl-freeze-install-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&into);
-    let frozen = freeze_install::freeze(&into).expect("the folder freezes");
+    let into = tempfile::tempdir().expect("temp folder");
+    let frozen = freeze_install::freeze(into.path()).expect("the folder freezes");
     let files = freeze_install::open(&frozen.path).expect("the frozen folder opens");
     let in_folder = |folder: &str| -> Vec<&String> {
         files
@@ -27,20 +38,25 @@ fn freezing_an_install_writes_every_kind_of_file_and_records_its_formats() {
         3,
         "a finished, a conceded and an unfinished game"
     );
+    let tables = in_folder("tables/");
     assert!(
-        !in_folder("tables/").is_empty(),
+        !tables.is_empty(),
         "the manual table's save: {:?}",
         files.keys()
     );
+    let unexpected: Vec<&String> = files.keys().filter(|name| !is_data_file(name)).collect();
+    assert!(
+        unexpected.is_empty(),
+        "non-data files in frozen folder: {unexpected:?}"
+    );
 
-    // Each game's replay says whether it ended: exactly one has no ending.
     let settings: Value = serde_json::from_slice(&files["settings.json"]).unwrap();
     assert_eq!(
         settings["version"],
         Value::from(Formats::current().settings)
     );
 
-    let recorded = freeze_install::recorded(&into).expect("formats.json reads");
+    let recorded = freeze_install::recorded(into.path()).expect("formats.json reads");
     let name = frozen
         .path
         .file_name()
@@ -48,5 +64,4 @@ fn freezing_an_install_writes_every_kind_of_file_and_records_its_formats() {
         .to_string_lossy()
         .into_owned();
     assert_eq!(recorded.get(&name), Some(&Formats::current()));
-    let _ = std::fs::remove_dir_all(&into);
 }

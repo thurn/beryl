@@ -111,10 +111,15 @@ impl Frozen {
 /// When a game or a command fails, the folder cannot be read, `into` cannot be written, or a
 /// folder frozen from this commit on this date is there already.
 pub fn freeze(into: &Path) -> Result<Frozen, String> {
-    let data = std::env::temp_dir().join(format!("beryl-freeze-install-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&data);
-    let built = build(&data).and_then(|()| files(&data));
-    let _ = std::fs::remove_dir_all(&data);
+    let root = std::env::temp_dir().join(format!("beryl-freeze-install-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let dirs = Dirs {
+        data: root.join("data"),
+        logs: root.join("logs"),
+        bugs: root.join("bugs"),
+    };
+    let built = build(&dirs).and_then(|()| files(&dirs.data));
+    let _ = std::fs::remove_dir_all(&root);
     let files = built?;
     let commit: String = env!("BERYL_COMMIT").chars().take(12).collect();
     let name = format!("{}-{commit}.json.gz", beryl_session::corpus::today());
@@ -227,29 +232,23 @@ fn files(data: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
     Ok(found)
 }
 
-/// Writes every kind of file a data folder holds into `data`, from this build.
-///
-/// # Errors
-///
-/// When a game does not run as described in the module's text, or a file cannot be written.
-pub fn build(data: &Path) -> Result<(), String> {
-    settings::save(data, changed_settings(), &Unknown::new())?;
-    finished_game(data)?;
-    conceded_game(data)?;
-    unfinished_game(data)?;
-    decks_and_table(data)
+/// Writes every kind of file a data folder holds into `dirs.data`, from this build.
+fn build(dirs: &Dirs) -> Result<(), String> {
+    settings::save(&dirs.data, changed_settings(), &Unknown::new())?;
+    finished_game(dirs)?;
+    conceded_game(dirs)?;
+    unfinished_game(dirs)?;
+    decks_and_table(dirs)
 }
 
-/// A session over `data` and the views it sends. Only `data` is given: the journal and bug
-/// reports go nowhere.
-fn session(data: &Path) -> (Live, Receiver<Input>) {
-    let dirs = Dirs {
-        data: data.to_owned(),
-        logs: data.join("logs"),
-        bugs: data.join("bugs"),
-    };
+/// A session over `dirs` and the views it sends. `dirs.logs` and `dirs.bugs` sit beside
+/// `dirs.data`, so nothing written to them can enter the frozen data folder.
+fn session(dirs: &Dirs) -> (Live, Receiver<Input>) {
     let (sender, inbox) = channel();
-    (Live::new(Some(dirs), Inbox::new(sender, || true)), inbox)
+    (
+        Live::new(Some(dirs.clone()), Inbox::new(sender, || true)),
+        inbox,
+    )
 }
 
 /// Waits for inputs until `found` returns something.
@@ -282,8 +281,8 @@ fn over(inbox: &Receiver<Input>) -> Result<(), String> {
 }
 
 /// A game the agent plays for the person, to its end.
-fn finished_game(data: &Path) -> Result<(), String> {
-    let (live, inbox) = session(data);
+fn finished_game(dirs: &Dirs) -> Result<(), String> {
+    let (live, inbox) = session(dirs);
     let mut live = live.played_by(
         AGENT,
         AGENT,
@@ -298,8 +297,8 @@ fn finished_game(data: &Path) -> Result<(), String> {
 
 /// A game a person starts and concedes: the games ledger records only such games, as the
 /// person's.
-fn conceded_game(data: &Path) -> Result<(), String> {
-    let (mut live, inbox) = session(data);
+fn conceded_game(dirs: &Dirs) -> Result<(), String> {
+    let (mut live, inbox) = session(dirs);
     live.begin();
     let reply = live.run(SessionCommand::Start(StartRequest {
         agent: AGENT.to_owned(),
@@ -326,8 +325,8 @@ fn conceded_game(data: &Path) -> Result<(), String> {
 
 /// A game the agent plays until `VIEWS_BEFORE_STOP` views have been sent, and then stops, so
 /// that the replay it saved ends mid-game.
-fn unfinished_game(data: &Path) -> Result<(), String> {
-    let (live, inbox) = session(data);
+fn unfinished_game(dirs: &Dirs) -> Result<(), String> {
+    let (live, inbox) = session(dirs);
     let mut live = live.played_by(
         AGENT,
         AGENT,
@@ -346,33 +345,14 @@ fn unfinished_game(data: &Path) -> Result<(), String> {
         views += 1;
         (views >= VIEWS_BEFORE_STOP).then_some(Ok(()))
     });
-    drop(live);
+    live.end();
     stopped??;
-    settled(&data.join("replays"))
-}
-
-/// Waits until no file in `dir` changes: a stopped game's thread may write its last decision
-/// after the session is dropped.
-fn settled(dir: &Path) -> Result<(), String> {
-    let mut last = None;
-    for _ in 0..200 {
-        let now = files(dir)?;
-        if last.as_ref() == Some(&now) {
-            // Unchanged across two reads a short time apart.
-            std::thread::sleep(Duration::from_millis(250));
-            if files(dir)? == now {
-                return Ok(());
-            }
-        }
-        last = Some(now);
-        std::thread::sleep(Duration::from_millis(100));
-    }
-    Err(format!("{} kept changing", dir.display()))
+    Ok(())
 }
 
 /// Two saved decks, and a hosted manual table, whose save is in the folder.
-fn decks_and_table(data: &Path) -> Result<(), String> {
-    let (mut live, _inbox) = session(data);
+fn decks_and_table(dirs: &Dirs) -> Result<(), String> {
+    let (mut live, _inbox) = session(dirs);
     live.begin();
     for (name, text) in [
         ("Islands", "36 Island\n4 Counterspell\n\n8 Negate"),

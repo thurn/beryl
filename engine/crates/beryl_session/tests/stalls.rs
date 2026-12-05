@@ -1,11 +1,13 @@
 //! A player's game that passes a budget the engine ends a search's games at goes on, and the
 //! session journals the budget and records it in the replay for a report of the game.
 
+use beryl_cards::CARDS;
+use beryl_cards::decks::WU_CONTROL;
 use beryl_cards::names::ISLAND;
 use beryl_scenario::prelude::{P0, P1, Scenario, TurnStep};
-use beryl_session::journal;
 use beryl_session::protocol::{Candidate, Stall};
 use beryl_session::replay::StallReport;
+use beryl_session::{Format, Game, Seat, SessionId, StartGame, StopsSetting, journal, migrate};
 use serde_json::json;
 
 use crate::play::Play;
@@ -44,4 +46,44 @@ fn a_players_game_past_the_turn_budget_goes_on_and_reports_it() {
     // Playing on reports the budget no more.
     play.choose(|c| *c == Candidate::Pass);
     assert_eq!(play.game.stalls(), [report]);
+}
+
+/// A replay with the optional `stalls` field opens through migration and resumes with its
+/// reported stalls intact; a replay without the field omits it when serialized and defaults to
+/// none when loaded.
+#[test]
+fn a_replay_with_stalls_migrates_and_resumes() {
+    let deck: Vec<(u8, String)> = WU_CONTROL
+        .iter()
+        .map(|&(n, name)| (n, name.to_owned()))
+        .collect();
+    let start = StartGame {
+        format: Format::CONSTRUCTED,
+        seed: 7,
+        decks: [deck.clone(), deck],
+        human: Seat::P0,
+        opponent: "random".to_owned(),
+        stops: StopsSetting::EXACT,
+        sideboards: Default::default(),
+    };
+    let mut game = Game::new(&CARDS, &start, SessionId(1)).unwrap();
+    while game.next_view().is_some() {}
+    let mut saved = serde_json::to_value(game.replay()).unwrap();
+    assert!(
+        saved.get("stalls").is_none(),
+        "empty stalls are omitted from the replay"
+    );
+    let without = migrate::to_current(saved.clone(), &CARDS).unwrap();
+    assert!(without.stalls.is_empty());
+
+    saved["stalls"] = json!([{ "reason": "turns", "turn": 201 }]);
+    let loaded = migrate::to_current(saved, &CARDS).expect("replay with stalls migrates");
+    let report = StallReport {
+        reason: Stall::Turns,
+        turn: 201,
+    };
+    assert_eq!(loaded.stalls, [report]);
+    let (resumed, _) =
+        Game::from_replay(&CARDS, &loaded, SessionId(2)).expect("replay with stalls resumes");
+    assert_eq!(resumed.stalls(), [report]);
 }

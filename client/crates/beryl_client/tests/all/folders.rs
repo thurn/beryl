@@ -57,6 +57,17 @@ fn newest_frozen_folder_covers_current_formats() {
     }
 }
 
+fn is_data_file(name: &str) -> bool {
+    if matches!(name, "settings.json" | "games.jsonl") {
+        return true;
+    }
+    let ext = Path::new(name).extension().and_then(|e| e.to_str());
+    matches!(
+        (name.split_once('/'), ext),
+        (Some(("decks" | "replays", _)), Some("json")) | (Some(("tables", _)), Some("jsonl"))
+    )
+}
+
 /// Unpacks the frozen folder `name` into a new temporary folder.
 fn unpack(name: &str) -> Result<(tempfile::TempDir, PathBuf), String> {
     let source = beryl_test_files::root()
@@ -64,6 +75,10 @@ fn unpack(name: &str) -> Result<(tempfile::TempDir, PathBuf), String> {
         .join("client/crates/beryl_client/tests/folders")
         .join(name);
     let files = freeze_install::open(&source)?;
+    let unexpected: Vec<&String> = files.keys().filter(|file| !is_data_file(file)).collect();
+    if !unexpected.is_empty() {
+        return Err(format!("non-data files in frozen folder: {unexpected:?}"));
+    }
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
     let root = dir.path().to_owned();
     for (file, bytes) in files {
