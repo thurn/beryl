@@ -331,7 +331,19 @@ class Failed(Exception):
 # `ignite`'s exit status for a command it has handed to the daemon that is still running; its
 # last line names the handle, as `ignite wait <handle>`.
 STILL_RUNNING: int = 5
+# `ignite`'s exit status (`Exit::Conflict`) when `ignite run` or `ignite wait` could not finish
+# because the daemon restarted while the command ran.
+INCOMPLETE_EXIT: int = 3
+DAEMON_RESTARTED_MSG: str = "the daemon restarted while"
+MAX_RESTART_RETRIES: int = 3
 WAIT_LINE: re.Pattern[str] = re.compile(r"ignite wait (\S+)")
+
+
+def is_daemon_restart(code: int, lines: Iterable[str]) -> bool:
+    """Whether `code` and `lines` are `ignite`'s reply when the daemon restarted mid-run."""
+    return code == INCOMPLETE_EXIT and any(
+        DAEMON_RESTARTED_MSG in line for line in lines
+    )
 
 
 def waiting_handle(lines: Iterable[str]) -> str | None:
@@ -372,13 +384,23 @@ def run_waiting(
     with `ignite wait`, which also returns [`STILL_RUNNING`] when its own wait runs out. On
     2026-12-03 `ignite run` stopped waiting on a cold build of the command-line tool after
     about nine minutes, while the daemon went on building it, and the pack's run counted that
-    as a failure. Returns the command's final status."""
-    code = stream(command, cwd, env, tail)
-    while code == STILL_RUNNING:
-        handle = waiting_handle(tail)
-        if handle is None:
-            break
-        code = stream(["ignite", "wait", handle], cwd, env, tail)
+    as a failure. If the daemon restarts mid-run (`ignite` exits [`INCOMPLETE_EXIT`] with
+    [`DAEMON_RESTARTED_MSG`]), retries `command` up to [`MAX_RESTART_RETRIES`] times because
+    every `cloud-pack` build command is idempotent. Returns the command's final status.
+    """
+    code = 0
+    for attempt in range(MAX_RESTART_RETRIES + 1):
+        attempt_tail: deque[str] = deque(maxlen=OUTPUT_LINES)
+        code = stream(command, cwd, env, attempt_tail)
+        while code == STILL_RUNNING:
+            handle = waiting_handle(attempt_tail)
+            if handle is None:
+                break
+            code = stream(["ignite", "wait", handle], cwd, env, attempt_tail)
+        tail.extend(attempt_tail)
+        if not is_daemon_restart(code, attempt_tail) or attempt == MAX_RESTART_RETRIES:
+            return code
+        print("cloud-pack: daemon restarted mid-run; retrying", flush=True)
     return code
 
 

@@ -367,6 +367,42 @@ def test_a_run_that_fails_after_waiting_is_reported(tmp_path: Path) -> None:
     assert failed.value.output[-1] == "error: it broke"
 
 
+def test_a_run_retries_when_the_daemon_restarts_mid_wait(tmp_path: Path) -> None:
+    """When `ignite-daemon` restarts while `ignite wait` is waiting, `ignite wait` exits 3 with
+    `incomplete the daemon restarted while ...`; `run` retries the build command."""
+    fake = tmp_path / "ignite"
+    fake.write_text(
+        "#!/bin/sh\n"
+        f'n=$(cat "{tmp_path}/n" 2>/dev/null || echo 0); n=$((n + 1)); echo $n > "{tmp_path}/n"\n'
+        'echo "$@" >> "' + str(tmp_path) + '/calls"\n'
+        'if [ $n -eq 1 ]; then echo "next     ignite wait R-9"; exit 5; fi\n'
+        "if [ $n -eq 2 ]; then printf \"%s\\n\" 'incomplete the daemon restarted while `ignite run` (R-9) ran, and it cannot be run again safely'; exit 3; fi\n"
+        "exit 0\n"
+    )
+    fake.chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"}
+    cloud_pack.run("build", ["ignite", "run", "--", "cargo", "build"], tmp_path, env)
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert calls == ["run -- cargo build", "wait R-9", "run -- cargo build"]
+
+
+def test_a_non_restart_exit_3_is_not_retried(tmp_path: Path) -> None:
+    fake = tmp_path / "ignite"
+    fake.write_text(
+        "#!/bin/sh\n"
+        'echo "$@" >> "' + str(tmp_path) + '/calls"\n'
+        "echo conflict: some other error; exit 3\n"
+    )
+    fake.chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"}
+    with pytest.raises(cloud_pack.Failed) as failed:
+        cloud_pack.run(
+            "build", ["ignite", "run", "--", "cargo", "build"], tmp_path, env
+        )
+    assert "status 3" in failed.value.step
+    assert (tmp_path / "calls").read_text().splitlines() == ["run -- cargo build"]
+
+
 def test_the_count_gate_folder_is_where_a_containers_gate_builds() -> None:
     """A container's Ignite daemon moves the pack's `count-gate/` to `$HOME/<GATE_HOME>` and
     writes its checkout into the stamp, which must be the folder and stamp `bench.count_script`
