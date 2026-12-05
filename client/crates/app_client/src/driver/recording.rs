@@ -165,9 +165,9 @@ impl Recording {
                 mismatch.unwrap_or_default().to_owned(),
             ));
             match payload.get("check").and_then(Value::as_str) {
-                Some("updating") => inputs.push(client::Input::UpdateCheck(
-                    client::UpdateCheck::Updating,
-                )),
+                Some("updating") => {
+                    inputs.push(client::Input::UpdateCheck(client::UpdateCheck::Updating))
+                }
                 Some("current") => {
                     inputs.push(client::Input::UpdateCheck(client::UpdateCheck::Current));
                 }
