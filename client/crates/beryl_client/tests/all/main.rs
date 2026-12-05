@@ -19,6 +19,7 @@ mod frame_log;
 mod freeze_install;
 mod game_stopped;
 mod journal;
+mod lifecycle_game;
 mod live;
 mod mana_in_response;
 mod mobile_settings;
