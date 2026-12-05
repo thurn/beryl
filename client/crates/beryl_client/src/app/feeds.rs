@@ -147,10 +147,10 @@ pub(crate) fn surface_live_feed(
         {
             let inbox = inbox.clone();
             move || {
-                let live = Live::new(Some(dirs), inbox).uploading(replays);
-                match resolved {
+                let live = Live::new(Some(dirs.clone()), inbox.clone()).uploading(replays.clone());
+                match &resolved {
                     Some((agent, deck, opponent, seed)) => live
-                        .with_stand_in(&agent, Some(&deck), Some(&opponent), Some(seed))
+                        .with_stand_in(agent, Some(deck), Some(opponent), Some(*seed))
                         .expect("validated stand-in deck"),
                     None => live,
                 }

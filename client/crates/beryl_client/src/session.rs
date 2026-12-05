@@ -16,6 +16,14 @@
 //! AI runs below drawing and the asset workers (decision C9) with no hook in the session or the
 //! search, and as fast as the web app's session, which runs in the same class.
 //! `--search-class` puts it in another class, to compare them.
+//!
+//! If `Session::begin`, `Session::run` or `Session::save_bug` panics, the session thread catches
+//! the panic, writes it to the journal, sends `Input::Failure(Failure::GameStopped)` to the
+//! client, drops the broken session and rebuilds it on the same thread without calling `begin`.
+//! A session rebuilt this way starts with no game; the notice's Resume button then asks it to
+//! resume the newest unfinished game from its save.
+
+mod guard;
 
 use beryl_protocol::prompt::MsgText;
 use std::collections::BTreeSet;
@@ -135,31 +143,22 @@ pub const THREAD: &str = "session";
 
 /// Starts the session thread in `class`: `make` builds the session there, which `begin`s,
 /// runs each command sent, sending each reply to `inbox`, and `end`s when `Commands` is
-/// dropped.
+/// dropped. If `begin`, `run` or `save_bug` panics, the thread journals the panic, tells the
+/// client `Failure::GameStopped`, drops the broken session and calls `make` again without
+/// calling `begin`.
 ///
 /// # Panics
 ///
 /// When the system cannot start a thread.
 pub fn spawn<S: Session>(
     class: Class,
-    make: impl FnOnce() -> S + Send + 'static,
+    make: impl FnMut() -> S + Send + 'static,
     inbox: Inbox,
 ) -> Commands {
     let (sender, commands) = channel::<Work>();
     let thread = spawn_named(THREAD, move || {
         beryl_host::set_class(class);
-        let mut session = make();
-        session.begin();
-        for work in commands {
-            let answer = match work {
-                Work::Command(command) => Input::Reply(session.run(command)),
-                Work::Bug(job) => Input::BugSaved(session.save_bug(*job)),
-            };
-            if !inbox.send(answer) {
-                break;
-            }
-        }
-        session.end();
+        guard::run(make, commands, &inbox);
     });
     Commands {
         sender: Some(sender),

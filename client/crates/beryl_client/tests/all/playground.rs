@@ -50,7 +50,7 @@ impl Rig {
             Class::Utility,
             {
                 let inbox = inbox_end.clone();
-                move || Live::new(None, inbox)
+                move || Live::new(None, inbox.clone())
             },
             inbox_end,
         );

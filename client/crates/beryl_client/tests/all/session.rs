@@ -61,9 +61,12 @@ impl Draw for Counter {
 fn the_frame_loop_draws_every_tick_while_the_session_is_busy() {
     let (releases, held) = channel();
     let (sender, inbox) = channel();
+    let mut held = Some(held);
     let commands = session::spawn(
         Class::Utility,
-        move || Held { releases: held },
+        move || Held {
+            releases: held.take().expect("built once"),
+        },
         Inbox::new(sender, || true),
     );
     let client = Client::new(
@@ -106,9 +109,12 @@ fn the_frame_loop_draws_every_tick_while_the_session_is_busy() {
 fn a_fair_start_judged_on_the_session_thread_leaves_the_frame_loop_drawing() {
     let (releases, held) = channel();
     let (sender, inbox) = channel();
+    let mut held = Some(held);
     let commands = session::spawn(
         Class::Utility,
-        move || Held { releases: held },
+        move || Held {
+            releases: held.take().expect("built once"),
+        },
         Inbox::new(sender, || true),
     );
     let client = Client::new(
@@ -178,7 +184,7 @@ fn the_live_session_starts_a_solo_table_and_sends_its_view() {
         Class::Utility,
         {
             let inbox = Inbox::new(sender.clone(), || true);
-            move || session::Live::new(None, inbox)
+            move || session::Live::new(None, inbox.clone())
         },
         Inbox::new(sender, || true),
     );
@@ -257,7 +263,7 @@ fn the_live_session_opens_a_solo_lobby_loads_a_deck_and_starts_the_table() {
         Class::Utility,
         {
             let inbox = Inbox::new(sender.clone(), || true);
-            move || session::Live::new(None, inbox)
+            move || session::Live::new(None, inbox.clone())
         },
         Inbox::new(sender, || true),
     );
@@ -297,7 +303,7 @@ fn the_live_session_saves_a_pasted_decklist_and_lists_it() {
         Class::Utility,
         {
             let inbox = Inbox::new(sender.clone(), || true);
-            move || session::Live::new(Some(dirs), inbox)
+            move || session::Live::new(Some(dirs.clone()), inbox.clone())
         },
         Inbox::new(sender, || true),
     );
@@ -350,7 +356,7 @@ fn bug_report_at_a_manual_table_after_an_agent_game_records_that_table() {
         {
             let inbox = Inbox::new(sender.clone(), || true);
             move || {
-                session::Live::new(Some(dirs), inbox)
+                session::Live::new(Some(dirs.clone()), inbox.clone())
                     .played_by("random", "random", beryl_protocol::DECKS[0].key, 42)
                     .expect("agent game starts")
             }
@@ -463,7 +469,7 @@ fn assert_manual_table_report(
         {
             let inbox = Inbox::new(reopen_sender.clone(), || true);
             let table_path = folder.join("table.jsonl");
-            move || session::Live::new(None, inbox).resuming_table(table_path)
+            move || session::Live::new(None, inbox.clone()).resuming_table(table_path.clone())
         },
         Inbox::new(reopen_sender, || true),
     );
@@ -624,5 +630,85 @@ fn live_begin_on_stopped_write_states_reaches_start_screen_with_notice() {
             .join("truncated-settings")
             .join(beryl_client::settings::UNREADABLE)
             .is_file()
+    );
+}
+
+#[test]
+fn a_session_thread_panic_notifies_the_client_and_rebuilds_the_session() {
+    use app_client::Failure;
+    use beryl_session::journal::{self, Level};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct PanicOnce {
+        generation: usize,
+        begins: Arc<AtomicUsize>,
+    }
+
+    impl Session for PanicOnce {
+        fn begin(&mut self) {
+            self.begins.fetch_add(1, Ordering::SeqCst);
+        }
+
+        fn run(&mut self, command: SessionCommand) -> Reply {
+            assert!(self.generation > 0, "a test fault: session run panicked");
+            match command {
+                SessionCommand::Concede(session) => {
+                    Reply::Done(Err(SessionError::StaleSession { session }))
+                }
+                _ => Reply::Done(Ok(())),
+            }
+        }
+    }
+
+    let begins = Arc::new(AtomicUsize::new(0));
+    let built = Arc::new(AtomicUsize::new(0));
+    let (sender, inbox) = channel();
+    let commands = session::spawn(
+        Class::Utility,
+        {
+            let begins = Arc::clone(&begins);
+            let built = Arc::clone(&built);
+            move || {
+                let generation = built.fetch_add(1, Ordering::SeqCst);
+                PanicOnce {
+                    generation,
+                    begins: Arc::clone(&begins),
+                }
+            }
+        },
+        Inbox::new(sender, || true),
+    );
+
+    commands.send(SessionCommand::Concede(SessionId(1)));
+    let notice = inbox.recv().expect("the panic notifies the client");
+    assert_eq!(notice, Input::Failure(Failure::GameStopped));
+
+    commands.send(SessionCommand::Concede(SessionId(2)));
+    let reply = inbox.recv().expect("the rebuilt session answers");
+    assert_eq!(
+        reply,
+        Input::Reply(Reply::Done(Err(SessionError::StaleSession {
+            session: SessionId(2),
+        })))
+    );
+
+    commands.close();
+    assert_eq!(built.load(Ordering::SeqCst), 2, "rebuilt once");
+    assert_eq!(
+        begins.load(Ordering::SeqCst),
+        1,
+        "begin is not called on the rebuilt session"
+    );
+    assert!(
+        journal::recent(journal::CAPACITY).iter().any(|record| {
+            record.level == Level::Error
+                && record.source == "session"
+                && record.data["step"] == "run"
+                && record.data["panic"]
+                    .as_str()
+                    .is_some_and(|text| text.contains("session run panicked"))
+        }),
+        "the journal holds the session panic"
     );
 }

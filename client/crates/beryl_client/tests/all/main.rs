@@ -17,6 +17,7 @@ mod fixture;
 mod folders;
 mod frame_log;
 mod freeze_install;
+mod game_stopped;
 mod journal;
 mod live;
 mod mana_in_response;

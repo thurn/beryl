@@ -293,16 +293,18 @@ pub(super) fn source(
         {
             let inbox = inbox.clone();
             move || {
-                let mut live = Live::new(data, inbox).offering(&offer).uploading(replays);
-                if let Some(path) = resume {
+                let mut live = Live::new(data.clone(), inbox.clone())
+                    .offering(&offer)
+                    .uploading(replays.clone());
+                if let Some(path) = resume.clone() {
                     live = live.resuming(path);
                 }
-                if let Some(path) = resume_table {
+                if let Some(path) = resume_table.clone() {
                     live = live.resuming_table(path);
                 }
-                match played_by {
+                match &played_by {
                     Some((agent, opponent, deck, seed)) => live
-                        .played_by(&agent, &opponent, &deck, seed)
+                        .played_by(agent, opponent, deck, *seed)
                         .expect("validated deck"),
                     None => live,
                 }

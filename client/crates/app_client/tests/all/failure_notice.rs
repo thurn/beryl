@@ -4,7 +4,7 @@
 
 use app_client::command::{Reply, SessionCommand};
 use app_client::{Client, Config, Failure, Input};
-use beryl_protocol::SessionError;
+use beryl_protocol::{SessionError, SessionId};
 use glam::Vec2;
 use kit_frame::frame::{Frame, Role};
 use kit_ui::input::Input as DeviceInput;
@@ -147,4 +147,17 @@ fn a_refused_command_shows_no_notice() {
     let mut client = client_on_start();
     client.handle(Input::Reply(Reply::Done(Err(SessionError::NotDeciding))));
     assert!(named(&frame(&mut client, 1), Role::Region, NOTICE).is_none());
+}
+
+#[test]
+fn game_stopped_shows_the_notice_and_resume_queues_resume_once() {
+    let mut client = client_on_start();
+    client.handle(Input::GameStopped(SessionId(1)));
+    let shown = frame(&mut client, 1);
+    assert!(named(&shown, Role::Region, NOTICE).is_some());
+    assert!(reads(&shown, "The game stopped."));
+    let resume = named(&shown, Role::Button, "Resume").expect("a Resume button");
+    press(&mut client, middle(resume));
+    assert_eq!(resumes(&mut client), 1);
+    assert!(named(&frame(&mut client, 2), Role::Region, NOTICE).is_none());
 }

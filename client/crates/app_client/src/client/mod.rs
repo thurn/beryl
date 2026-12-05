@@ -255,13 +255,9 @@ impl Client {
                 let list = FaceList::from_records(&records);
                 self.show.faces_mut().replace(list);
             }
-            // A refusal raises no notice: the host journals it (`Feed::failed`). The client
-            // does not yet react to a game that stopped.
-            Input::Reply(_)
-            | Input::Nudge
-            | Input::GameStopped(_)
-            | Input::GameStarted { .. }
-            | Input::AiMove { .. } => {}
+            Input::GameStopped(_) => self.show_failure(Failure::GameStopped),
+            // A refusal raises no notice: the host journals it (`Feed::failed`).
+            Input::Reply(_) | Input::Nudge | Input::GameStarted { .. } | Input::AiMove { .. } => {}
         }
         self.follow_entry();
         self.wake = Wake::Now;
