@@ -300,3 +300,265 @@ fn folder_prefers_the_version_dir() {
     assert_ne!(files::folder_in(None), dir.join("audio"));
     assert_eq!(files::folder_in(None), files::folder());
 }
+
+#[derive(Clone, Copy)]
+struct Biquad {
+    b0: f64,
+    b1: f64,
+    b2: f64,
+    a1: f64,
+    a2: f64,
+    z1: f64,
+    z2: f64,
+}
+
+impl Biquad {
+    fn new(b0: f64, b1: f64, b2: f64, a1: f64, a2: f64) -> Self {
+        Self {
+            b0,
+            b1,
+            b2,
+            a1,
+            a2,
+            z1: 0.0,
+            z2: 0.0,
+        }
+    }
+
+    fn process(&mut self, x: f64) -> f64 {
+        let y = self.b0 * x + self.z1;
+        self.z1 = self.b1 * x - self.a1 * y + self.z2;
+        self.z2 = self.b2 * x - self.a2 * y;
+        y
+    }
+}
+
+/// Two-stage ITU-R BS.1770 K-weighting filters at `rate` Hz.
+fn k_weighting_filters(rate: f64) -> (Biquad, Biquad) {
+    let pi = std::f64::consts::PI;
+
+    // Stage 1: high-shelf pre-filter.
+    let f0 = 1681.974450955533;
+    let g = 3.999843853973347;
+    let q = 0.7071752369554196;
+    let k = (pi * f0 / rate).tan();
+    let vh = 10_f64.powf(g / 20.0);
+    let vb = vh.powf(0.4996667741545416);
+    let a0 = 1.0 + k / q + k * k;
+    let stage1 = Biquad::new(
+        (vh + vb * k / q + k * k) / a0,
+        2.0 * (k * k - vh) / a0,
+        (vh - vb * k / q + k * k) / a0,
+        2.0 * (k * k - 1.0) / a0,
+        (1.0 - k / q + k * k) / a0,
+    );
+
+    // Stage 2: RLB high-pass filter.
+    let f0 = 38.13547087602444;
+    let q = 0.5003270373238773;
+    let k = (pi * f0 / rate).tan();
+    let a0 = 1.0 + k / q + k * k;
+    let stage2 = Biquad::new(
+        1.0 / a0,
+        -2.0 / a0,
+        1.0 / a0,
+        2.0 * (k * k - 1.0) / a0,
+        (1.0 - k / q + k * k) / a0,
+    );
+
+    (stage1, stage2)
+}
+
+/// ITU-R BS.1770 integrated loudness (LUFS) for `clip`, scaled by `gain_db`.
+/// When `active_only` is true, only frames whose scaled sample magnitude exceeds -50 dBFS
+/// are included in the gated loudness average (after K-weighting the continuous signal).
+fn integrated_loudness(clip: &files::Clip, gain_db: f64, active_only: bool) -> (f64, f64) {
+    let channels = usize::from(rodio::Source::channels(&clip.buffer).get());
+    let rate = f64::from(rodio::Source::sample_rate(&clip.buffer).get());
+    let gain = 10_f64.powf(gain_db / 20.0);
+    let silence_threshold = 10_f64.powf(-50.0 / 20.0);
+
+    let samples: Vec<f64> = clip.buffer.clone().map(|s| f64::from(s) * gain).collect();
+    let peak = samples.iter().map(|s| s.abs()).fold(0.0_f64, f64::max);
+    let peak_db = if peak > 0.0 {
+        20.0 * peak.log10()
+    } else {
+        f64::NEG_INFINITY
+    };
+
+    let (s1, s2) = k_weighting_filters(rate);
+    let mut filters = vec![(s1, s2); channels];
+    let mut weighted_power = Vec::with_capacity(clip.frames);
+
+    for frame in samples.chunks_exact(channels) {
+        let mut active = !active_only;
+        let mut frame_power = 0.0;
+        for (ch, &sample) in frame.iter().enumerate() {
+            if active_only && sample.abs() >= silence_threshold {
+                active = true;
+            }
+            let (ref mut f1, ref mut f2) = filters[ch];
+            let y = f2.process(f1.process(sample));
+            frame_power += y * y;
+        }
+        if active {
+            weighted_power.push(frame_power);
+        }
+    }
+
+    let n = weighted_power.len();
+    assert!(n > 0, "clip has no non-silent samples");
+
+    let block_len = ((0.4 * rate).round() as usize).max(1);
+    let hop_len = ((0.1 * rate).round() as usize).max(1);
+    let mut block_powers = Vec::new();
+    if n < block_len {
+        let mean_power = weighted_power.iter().sum::<f64>() / n as f64;
+        block_powers.push(mean_power);
+    } else {
+        for start in (0..=n - block_len).step_by(hop_len) {
+            let mean_power =
+                weighted_power[start..start + block_len].iter().sum::<f64>() / block_len as f64;
+            block_powers.push(mean_power);
+        }
+    }
+
+    let power_to_lufs = |p: f64| {
+        if p > 0.0 {
+            -0.691 + 10.0 * p.log10()
+        } else {
+            f64::NEG_INFINITY
+        }
+    };
+
+    let abs_gated: Vec<f64> = block_powers
+        .into_iter()
+        .filter(|&p| power_to_lufs(p) > -70.0)
+        .collect();
+    assert!(!abs_gated.is_empty(), "all blocks below -70 LUFS");
+
+    let abs_mean = abs_gated.iter().sum::<f64>() / abs_gated.len() as f64;
+    let rel_threshold = power_to_lufs(abs_mean) - 10.0;
+
+    let rel_gated: Vec<f64> = abs_gated
+        .into_iter()
+        .filter(|&p| power_to_lufs(p) > rel_threshold)
+        .collect();
+    assert!(!rel_gated.is_empty(), "all blocks below relative gate");
+
+    let rel_mean = rel_gated.iter().sum::<f64>() / rel_gated.len() as f64;
+    (peak_db, power_to_lufs(rel_mean))
+}
+
+fn median(values: &[f64]) -> f64 {
+    let mut sorted = values.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let mid = sorted.len() / 2;
+    if sorted.len().is_multiple_of(2) {
+        (sorted[mid - 1] + sorted[mid]) / 2.0
+    } else {
+        sorted[mid]
+    }
+}
+
+/// Every effect's sample peak and gated loudness (after applying `Cue::gain`) and every music
+/// track's integrated loudness stay within the set's range of the median.
+///
+/// Measured medians on the committed set:
+/// - Effects (49 files): median peak -7.76 dBFS (max deviation 9.20 dB at `step-0`, limit 10.5 dB),
+///   median loudness -23.61 LUFS (max deviation 13.78 LU at `turn-0`, limit 15.0 LU).
+/// - Music (34 files): median loudness -18.33 LUFS (max deviation 4.33 LU at `game-17`, limit 5.5 LU).
+#[test]
+fn every_sound_and_track_is_within_loudness_range() {
+    let manifest = Manifest::read().unwrap();
+    let effects = files::decode_effects(&manifest).unwrap();
+
+    let mut effect_rows = Vec::new();
+    for (id, (clips, cue)) in effects.iter().zip(&manifest.sounds).enumerate() {
+        let name = game_play::sound::NAMES[id];
+        for (variant, clip) in clips.iter().enumerate() {
+            let (peak_db, lufs) = integrated_loudness(clip, f64::from(cue.gain), true);
+            effect_rows.push((format!("{name}-{variant}"), peak_db, lufs));
+        }
+    }
+
+    let mut variants = Vec::new();
+    for music in files::MUSIC {
+        for n in 0..manifest.track(music).variants {
+            variants.push((music, n));
+        }
+    }
+    let music_rows: Vec<_> = std::thread::scope(|scope| {
+        let workers: Vec<_> = variants
+            .chunks(variants.len().div_ceil(4))
+            .map(|chunk| {
+                scope.spawn(|| {
+                    chunk
+                        .iter()
+                        .map(|(music, n)| {
+                            let clip = files::decode_music(&manifest, *music, *n).unwrap();
+                            let (_peak_db, lufs) = integrated_loudness(&clip, 0.0, false);
+                            (format!("{}-{n}", files::music_name(*music)), lufs)
+                        })
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|worker| worker.join().unwrap())
+            .collect()
+    });
+
+    let effect_peaks: Vec<f64> = effect_rows.iter().map(|(_, peak, _)| *peak).collect();
+    let effect_lufs: Vec<f64> = effect_rows.iter().map(|(_, _, lufs)| *lufs).collect();
+    let music_lufs: Vec<f64> = music_rows.iter().map(|(_, lufs)| *lufs).collect();
+
+    let median_effect_peak = median(&effect_peaks);
+    let median_effect_lufs = median(&effect_lufs);
+    let median_music_lufs = median(&music_lufs);
+
+    println!(
+        "Effects ({} files): median peak = {median_effect_peak:.2} dBFS, median loudness = {median_effect_lufs:.2} LUFS",
+        effect_rows.len()
+    );
+    println!("{:<28} {:>10} {:>12}", "effect", "peak_dBFS", "loud_LUFS");
+    for (name, peak, lufs) in &effect_rows {
+        println!("{name:<28} {peak:>10.2} {lufs:>12.2}");
+    }
+
+    println!(
+        "\nMusic ({} files): median loudness = {median_music_lufs:.2} LUFS",
+        music_rows.len()
+    );
+    println!("{:<28} {:>12}", "track", "loud_LUFS");
+    for (name, lufs) in &music_rows {
+        println!("{name:<28} {lufs:>12.2}");
+    }
+
+    const EFFECT_PEAK_RANGE_DB: f64 = 10.5;
+    const EFFECT_LOUDNESS_RANGE_LU: f64 = 15.0;
+    const MUSIC_LOUDNESS_RANGE_LU: f64 = 5.5;
+
+    let mut failures = Vec::new();
+    for (name, peak, lufs) in &effect_rows {
+        if (peak - median_effect_peak).abs() > EFFECT_PEAK_RANGE_DB {
+            failures.push(format!(
+                "effect {name}: peak {peak:.2} dBFS differs from median {median_effect_peak:.2} dBFS by more than {EFFECT_PEAK_RANGE_DB:.1} dB"
+            ));
+        }
+        if (lufs - median_effect_lufs).abs() > EFFECT_LOUDNESS_RANGE_LU {
+            failures.push(format!(
+                "effect {name}: loudness {lufs:.2} LUFS differs from median {median_effect_lufs:.2} LUFS by more than {EFFECT_LOUDNESS_RANGE_LU:.1} LU"
+            ));
+        }
+    }
+    for (name, lufs) in &music_rows {
+        if (lufs - median_music_lufs).abs() > MUSIC_LOUDNESS_RANGE_LU {
+            failures.push(format!(
+                "music {name}: loudness {lufs:.2} LUFS differs from median {median_music_lufs:.2} LUFS by more than {MUSIC_LOUDNESS_RANGE_LU:.1} LU"
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
