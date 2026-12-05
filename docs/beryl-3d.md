@@ -467,6 +467,18 @@ and start Automatic in Baseline. Choosing Baseline or Enhanced explicitly fixes
 the tier when the renderer supports it. Settings disables Enhanced when the
 renderer cannot draw it, and the FPS monitor reports Baseline.
 
+### Supported hardware
+
+Beryl supports macOS 13 or later on any Apple Silicon Mac, and 64-bit Windows 10
+or 11 with a DirectX 12 graphics card (including integrated graphics), 4
+processor cores and 8 GB of memory. Intel Macs and Linux are not supported. The
+phone apps keep building but are not part of the supported hardware floor.
+
+The AI's default effort is calibrated so that a long decision takes about 4
+seconds on the machine. Size, startup and memory budgets are counts in
+`data/size-limits.json` and `data/client/budgets.json`; there is no lab check on
+weak hardware, so field analytics is the instrument.
+
 ## Card faces
 
 A prepared face is one composited texture. Using one sample for a face keeps the
