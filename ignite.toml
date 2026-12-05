@@ -495,6 +495,12 @@ skips.client-test = "its Linux results are deferred, and in a 4-core container w
 skips.client-interface = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
 skips.client-corpus = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
 skips.client-gate = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's test build takes 20 minutes and 14 GB beside the engine's 17 GB"
+# The three frame families also build the client. On 2026-12-05 two containers landing a
+# Python-only change were OOM-killed in that build (about 13 GB of a 15 GB container), so the
+# landing could not list them.
+skips.client-interface-frame-limits = "its Linux results are deferred, and building the client for it was OOM-killed in a 15 GB container"
+skips.client-frame-counts = "its Linux results are deferred, and building the client for it was OOM-killed in a 15 GB container"
+skips.client-frame-trend = "its Linux results are deferred, and building the client for it was OOM-killed in a 15 GB container"
 skips.native-app = "its Linux results are deferred, and in a 4-core container with about 70 GB of disk the client's build takes 20 minutes and 14 GB beside the engine's 17 GB"
 skips.native-android = "its Linux results are deferred, and a container has no Android SDK or NDK, whose `just mobile-setup` download is several GB"
 # The cloud is not offered a ticket that names a file under these paths, and a session's
