@@ -289,26 +289,23 @@ fn ceiling_cleanup_stops_after_the_first_stage_that_makes_room() {
     for (ceiling, expected) in [
         (870, vec!["replaced objects and builds"]),
         (
-            650,
-            vec![
-                "replaced objects and builds",
-                "stale Cargo fingerprint variants",
-            ],
+            780,
+            vec!["replaced objects and builds", "incremental caches"],
         ),
         (
             530,
             vec![
                 "replaced objects and builds",
-                "stale Cargo fingerprint variants",
                 "incremental caches",
+                "stale Cargo fingerprint variants",
             ],
         ),
         (
             420,
             vec![
                 "replaced objects and builds",
-                "stale Cargo fingerprint variants",
                 "incremental caches",
+                "stale Cargo fingerprint variants",
                 "remaining profiles",
             ],
         ),
@@ -317,8 +314,8 @@ fn ceiling_cleanup_stops_after_the_first_stage_that_makes_room() {
             150,
             vec![
                 "replaced objects and builds",
-                "stale Cargo fingerprint variants",
                 "incremental caches",
+                "stale Cargo fingerprint variants",
                 "remaining profiles",
                 "build directories",
             ],
@@ -374,10 +371,10 @@ fn ceiling_cleanup_stops_after_the_first_stage_that_makes_room() {
         )
         .unwrap();
         assert_eq!(stages, expected);
-        assert_eq!(invalidations, usize::from(stages.len() >= 2));
+        assert_eq!(invalidations, usize::from(stages.len() >= 3));
         assert_eq!(current.is_file(), stages.len() < 4);
-        assert_eq!(unused.is_file(), stages.len() < 2);
-        assert_eq!(profile.join("incremental/cache").exists(), stages.len() < 3);
+        assert_eq!(unused.is_file(), stages.len() < 3);
+        assert_eq!(profile.join("incremental/cache").exists(), stages.len() < 2);
         assert_eq!(target.0.join("other-output").exists(), stages.len() < 5);
         assert_eq!(target.0.exists(), stages.len() < 5);
     }
@@ -433,7 +430,8 @@ fn ceiling_cleanup_keeps_the_incremental_caches_compiled_last() {
 #[test]
 fn ceiling_cleanup_deletes_the_profile_built_longest_ago_and_keeps_the_rest() {
     let target = Target::new();
-    // Three profiles built at times 1, 2 and 3. The active one also has an incremental cache.
+    // Three profiles built at times 1, 2 and 3. The active one also has a small incremental
+    // cache, which goes first and does not make enough room.
     // iOS simulator profile sits under its target triple, as Cargo writes a cross build.
     let profiles = [
         ("aarch64-apple-ios-sim/debug", 1),
@@ -451,17 +449,18 @@ fn ceiling_cleanup_deletes_the_profile_built_longest_ago_and_keeps_the_rest() {
     }
     let cache = target.profile().join("incremental/app-aaaa");
     fs::create_dir_all(&cache).unwrap();
-    fs::write(cache.join("query-cache.bin"), vec![b'x'; 100]).unwrap();
+    fs::write(cache.join("query-cache.bin"), vec![b'x'; 10]).unwrap();
     for path in [target.profile().join("incremental"), target.profile()] {
         set_dir_modified(&path, 3);
     }
-    // 400 bytes against a ceiling of 380 and a target of 304: one profile must go.
+    // 310 bytes against a ceiling of 300 and a target of 240: the cache's 10 bytes are not
+    // enough, so one profile must go as well.
     let mut stages = Vec::new();
     let oldest = target.0.join("aarch64-apple-ios-sim/debug");
     let mut invalidations = 0;
     super::clean(
         std::slice::from_ref(&target.0),
-        380,
+        300,
         &BTreeSet::new(),
         Size::Logical,
         || -> io::Result<()> {
@@ -472,12 +471,18 @@ fn ceiling_cleanup_deletes_the_profile_built_longest_ago_and_keeps_the_rest() {
         |stage, bytes| stages.push((stage, bytes)),
     )
     .unwrap();
-    assert_eq!(stages, [("least recently built profiles", 100)]);
+    assert_eq!(
+        stages,
+        [
+            ("incremental caches", 10),
+            ("least recently built profiles", 100)
+        ]
+    );
     assert_eq!(invalidations, 1);
     assert!(!oldest.exists());
     assert!(target.0.join("release/deps/libpkg.rlib").is_file());
     assert!(target.0.join("debug/deps/libpkg.rlib").is_file());
-    assert!(cache.is_dir());
+    assert!(!cache.exists());
 }
 
 /// Sets a directory's modification time to `age` seconds after the epoch. Windows opens a

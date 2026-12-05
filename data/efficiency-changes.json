@@ -1520,5 +1520,10 @@
     "label": "Update client_workspace_hack for macOS, add Linux tables to both beryl_workspace_hack and client_workspace_hack, and test client workspace-hack in pytest so subset test builds do not fall back to --workspace. Predicted saving: ~110 agent build-hours/week.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "When a tree goes over its build ceiling, cleanup trims incremental caches before deleting any profile, so a newer clippy profile no longer causes the engine's debug profile to be deleted and cold-built again.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

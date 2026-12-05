@@ -249,11 +249,15 @@ pub(in crate::trees) fn clean<E: From<io::Error>>(
         }
         Ok(())
     };
+    // Incremental caches go before any profile. A profile holds recorded builds' outputs, and
+    // deleting one (for example `debug` when a newer `clippy` profile is the one kept) made the
+    // next build compile the workspace from scratch, while an incremental cache only speeds up
+    // a compile.
     for pass in [
         Pass::Replaced,
+        Pass::Incremental,
         Pass::Variants,
         Pass::Profiles,
-        Pass::Incremental,
         Pass::RemainingProfiles,
         Pass::All,
     ] {
