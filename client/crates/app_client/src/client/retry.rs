@@ -63,7 +63,7 @@ impl Client {
             (None, None) => None,
         };
         retry.reason = Some(reason.clone());
-        self.table_error(&Msg::literal(reason));
+        self.show_table_error(reason);
     }
 
     /// The updater's answer to a version mismatch: the updating line in place of the version
@@ -74,7 +74,7 @@ impl Client {
             UpdateCheck::Current => {
                 self.features.retry.reopen = None;
                 if let Some(reason) = self.features.retry.reason.take() {
-                    self.table_error(&Msg::literal(reason));
+                    self.show_table_error(reason);
                 }
             }
         }
