@@ -320,7 +320,7 @@ def test_cloud_counts_probe_and_measure_in_the_same_guest(
     monkeypatch.setattr(bench.paths, "worktree_names", list)
     monkeypatch.setattr(cloud_count_guest, "enabled", lambda: True)
     calls: list[Path] = []
-    runtime = {
+    runtime: dict[str, str] = {
         **CLOUD_RUNTIME,
         "arch": "x86_64",
         "valgrind": "v",
