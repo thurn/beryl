@@ -212,8 +212,23 @@ def time_segments(spans: list[timing.Span], start: float, end: float) -> list[Se
             found.append(Segment("model", "", "", low - start, high - low))
             continue
         if winner != "tool":
-            share = (high - low) / len(running)
             for span in running:
+                if winner == "background" and span.compile_seconds:
+                    compiled_until = span.start + span.compile_seconds
+                    edges = sorted(
+                        {low, high, *(t for t in (compiled_until,) if low < t < high)}
+                    )
+                    for left, right in zip(edges, edges[1:]):
+                        part = "compile" if right <= compiled_until else "run"
+                        share = (right - left) / len(running)
+                        s = Segment(winner, span.kind, part, left - start, share)
+                        call = span.call
+                        if call:
+                            s.calls.add(call)
+                            s.by_call[call] += share
+                        found.append(s)
+                    continue
+                share = (high - low) / len(running)
                 s = Segment(winner, span.kind, "", low - start, share)
                 call = span.call
                 if call:

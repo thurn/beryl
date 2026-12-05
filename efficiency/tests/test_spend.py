@@ -83,6 +83,96 @@ def test_a_window_becomes_time_and_dollar_segments_in_order(tmp_path: Path) -> N
     assert sum(int(s["r"]) for s in dollars) == 4
 
 
+def test_build_leases_split_tool_and_background_segments(tmp_path: Path) -> None:
+    (
+        Transcript(tmp_path / "projects" / PROJECT / "t1.jsonl")
+        .bash(at(0), "m1", "s", f"{ENACT} start by-a", model=OPUS)
+        .result(at(1), "s")
+        .request(
+            at(10),
+            "m2",
+            usage=(10, 90, 1000, 50),
+            model=OPUS,
+            tools=(("c", "Bash", {"command": "ignite test foo"}),),
+        )
+        .result(at(40), "c")
+        .request(
+            at(45),
+            "m3",
+            usage=(10, 90, 1000, 50),
+            model=OPUS,
+            tools=(
+                (
+                    "bg",
+                    "Bash",
+                    {"command": "ignite test bar", "run_in_background": True},
+                ),
+            ),
+        )
+        .result(at(46), "bg", stdout="started in the background")
+        .request(at(50), "m4", usage=(10, 90, 1000, 50), model=OPUS)
+        .prompt(
+            at(110),
+            "<task-notification><tool-use-id>bg</tool-use-id></task-notification>",
+            {"kind": "task-notification", "producer": "session-task"},
+        )
+        .request(at(112), "m5", usage=(10, 90, 1000, 50), model=OPUS)
+        .save()
+    )
+    db = ingested(tmp_path)
+    db.executemany(
+        "INSERT INTO leases (host, time, class, worktree, command, cores, wanted, "
+        "waited_seconds, held_seconds, wait_start, wait_end, provider, transcript, call) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+            (
+                HOST,
+                at(22),
+                "fast",
+                "tree",
+                "build client",
+                1,
+                1,
+                0.0,
+                12.0,
+                at(10),
+                at(10),
+                "claude",
+                "t1",
+                "c",
+            ),
+            (
+                HOST,
+                at(70),
+                "fast",
+                "tree",
+                "build rust-tests",
+                1,
+                1,
+                0.0,
+                20.0,
+                at(50),
+                at(50),
+                "claude",
+                "t1",
+                "bg",
+            ),
+        ],
+    )
+    [window] = spend.windows(db, HOST, None)
+    time = window["time"]
+    assert isinstance(time, list)
+    keys = [(s["c"], s["k"], s.get("p", "")) for s in time]
+    tool_at = keys.index(("tool", "ignite test", "compile"))
+    assert keys[tool_at + 1] == ("tool", "ignite test", "run")
+    assert time[tool_at]["s"] == pytest.approx(12.0)
+    assert time[tool_at + 1]["s"] == pytest.approx(18.0)
+    bg_at = keys.index(("background", "ignite test", "compile"))
+    assert keys[bg_at + 1] == ("background", "ignite test", "run")
+    assert time[bg_at]["s"] == pytest.approx(20.0)
+    assert time[bg_at + 1]["s"] == pytest.approx(40.0)
+
+
 def test_a_session_handed_its_ticket_is_credited_without_ignite_start(
     tmp_path: Path,
 ) -> None:

@@ -329,3 +329,132 @@ def test_commands_cut_before_here_documents_were_dropped_are_read_again(
     ).fetchone()
     assert stored.endswith("ignite land 2>&1")
     assert kind == "push"
+
+
+def test_build_leases_split_calls_and_background_waits_without_finished_lines(
+    tmp_path: Path,
+) -> None:
+    (
+        transcript(tmp_path)
+        .request(
+            at(0),
+            "m1",
+            tools=(
+                ("c1", "Bash", {"command": "ignite test a"}),
+                ("c2", "Bash", {"command": "ignite test b"}),
+            ),
+        )
+        .result(at(40), "c1")
+        .result(at(40), "c2", stderr=FINISHED)
+        .request(
+            at(45),
+            "m2",
+            tools=(
+                ("bg", "Bash", {"command": "ignite test c", "run_in_background": True}),
+            ),
+        )
+        .result(at(46), "bg", stdout="started in the background")
+        .request(at(50), "m3")
+        .prompt(
+            at(110),
+            "<task-notification><tool-use-id>bg</tool-use-id></task-notification>",
+            {"kind": "task-notification", "producer": "session-task"},
+        )
+        .request(at(112), "m4")
+        .save()
+    )
+    db = ingested(tmp_path)
+    # c1 has no Finished line: a build lease (10s inside its span, 5s before it) and a
+    # test lease (ignored for compile). c2 has a Finished line (6s), so its build lease is
+    # ignored. bg has a build lease (20s) during its background wait.
+    rows = [
+        (
+            HOST,
+            at(15),
+            "fast",
+            "tree",
+            "build client",
+            1,
+            1,
+            0.0,
+            20.0,
+            "2026-11-15T09:59:55.000Z",
+            "2026-11-15T09:59:55.000Z",
+            "claude",
+            "t1",
+            "c1",
+        ),
+        (
+            HOST,
+            at(35),
+            "fast",
+            "tree",
+            "test-rust",
+            1,
+            1,
+            0.0,
+            15.0,
+            at(20),
+            at(20),
+            "claude",
+            "t1",
+            "c1",
+        ),
+        (
+            HOST,
+            at(30),
+            "fast",
+            "tree",
+            "build rust-tests",
+            1,
+            1,
+            0.0,
+            25.0,
+            at(5),
+            at(5),
+            "claude",
+            "t1",
+            "c2",
+        ),
+        (
+            HOST,
+            at(80),
+            "fast",
+            "tree",
+            "build client",
+            1,
+            1,
+            0.0,
+            20.0,
+            at(60),
+            at(60),
+            "claude",
+            "t1",
+            "bg",
+        ),
+    ]
+    db.executemany(
+        "INSERT INTO leases (host, time, class, worktree, command, cores, wanted, "
+        "waited_seconds, held_seconds, wait_start, wait_end, provider, transcript, call) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        rows,
+    )
+    table, _ = kinds.load()
+    heavy = frozenset(k.kind for k in table if k.heavy)
+    timing.account(db, HOST, "claude", "t1", heavy)
+    found = split_of(db)
+    # c1 (15s compile of 40s) and c2 (6s compile of 40s) share 0-40s equally:
+    # (15/40 + 6/40) * 20 = 10.5s compile, 29.5s run; bg's 1s launch (45-46s) has no compile.
+    assert found[("tool", "ignite test", "compile")] == 10.5
+    assert found[("tool", "ignite test", "run")] == 29.5
+    assert found[("tool", "ignite test", "")] == 1.0
+    assert found[("background", "ignite test", "compile")] == 20.0
+    assert found[("background", "ignite test", "run")] == 40.0
+    assert window_lengths(db) == [(112.0, 112.0)]
+    stored = {
+        str(c): float(cs)
+        for c, cs in db.execute(
+            "SELECT call, compile_seconds FROM tool_calls WHERE compile_seconds IS NOT NULL"
+        )
+    }
+    assert stored == {"c1": 15.0, "c2": 6.0, "bg": 20.0}

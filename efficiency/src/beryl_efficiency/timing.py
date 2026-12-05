@@ -11,15 +11,17 @@ in this order wins:
   running in its tree). Leases that waited at once, such as two lanes of one fast check,
   count once.
 - `tool`: a tool call is running, by kind of command. Seconds when several run at once are
-  divided equally among them. A cargo command's seconds are split into `compile` and `run`
-  parts by the share its `Finished` lines name. A call with rows in `lock_waits` has
+  divided equally among them. A heavy command's seconds are split into `compile` and `run`
+  parts by the share its `Finished` lines name, or by the `build %` CPU leases joined to
+  it inside its span when it printed none. A call with rows in `lock_waits` has
   its waited and sync seconds moved to the kinds `enact lock wait` and `enact sync`, and
   its staging lease waits to `enact lease wait`. Only the history from before Ignite has
   such rows: nothing writes them now, but the store keeps them.
 - `model`: the model is generating. This is every second no other category claims.
 - `background`: the session ended its turn and the next prompt reports that a background
   command or another session finished, by the kind of that command (`session` for another
-  session).
+  session). A background wait on a heavy command splits into `compile` and `run` parts by
+  its `build %` leases inside the wait.
 - `idle`: the session ended its turn and the next prompt is anything else, such as a
   scheduled wake-up.
 
@@ -53,7 +55,7 @@ AGENT_CATEGORIES: frozenset[str] = frozenset({"queued", "tool", "model", "backgr
 QUESTION_TOOLS: frozenset[str] = frozenset({"AskUserQuestion"})
 # Raised whenever a change to this file changes the split, so that the next ingest gives
 # every call its kind and splits every window again, as it does when the kinds table changes.
-VERSION = 3
+VERSION = 4
 # Stop reasons of a request that ends a turn: anything but stopping to run a tool.
 TOOL_STOP = "tool_use"
 # The kinds a call's lock waits and syncs in the stored `lock_waits` rows move to.
@@ -99,18 +101,24 @@ def spans_of(
     key = (host, provider, transcript)
     found: list[Span] = []
     calls = db.execute(
-        """SELECT call, start, end, tool, coalesce(kind, ?), coalesce(compile_seconds, 0)
-        FROM tool_calls
-        WHERE host = ? AND provider = ? AND transcript = ? AND end IS NOT NULL""",
+        """SELECT c.call, c.start, c.end, c.tool, coalesce(c.kind, ?), r.compile_seconds
+        FROM tool_calls AS c
+        LEFT JOIN tool_results AS r ON r.host = c.host AND r.provider = c.provider
+            AND r.transcript = c.transcript AND r.call = c.call
+        WHERE c.host = ? AND c.provider = ? AND c.transcript = ? AND c.end IS NOT NULL""",
         (kinds.OTHER, *key),
     ).fetchall()
     waits: dict[str, list[tuple[float, float]]] = defaultdict(list)
-    for call, wait_start, wait_end in db.execute(
-        "SELECT call, wait_start, wait_end FROM leases WHERE host = ? AND provider = ? "
-        "AND transcript = ? AND call != ''",
+    builds: dict[str, list[tuple[float, float]]] = defaultdict(list)
+    for call, command, wait_start, wait_end, release in db.execute(
+        "SELECT call, command, wait_start, wait_end, time FROM leases "
+        "WHERE host = ? AND provider = ? AND transcript = ? AND call != ''",
         key,
     ):
-        waits[str(call)].append((seconds(str(wait_start)), seconds(str(wait_end))))
+        ws, we = seconds(str(wait_start)), seconds(str(wait_end))
+        waits[str(call)].append((ws, we))
+        if str(command).startswith("build "):
+            builds[str(call)].append((we, seconds(str(release))))
     locked: dict[str, tuple[float, float, float]] = {
         str(call): (float(ownership), float(sync), float(staging))
         for call, ownership, sync, staging in db.execute(
@@ -122,22 +130,29 @@ def spans_of(
         )
     }
     kind_of: dict[str, str] = {}
+    result_compiled: dict[str, float | None] = {}
     for call, start, end, tool, kind, compiled in calls:
-        kind_of[str(call)] = str(kind)
+        call_id = str(call)
+        kind_of[call_id] = str(kind)
+        result_compiled[call_id] = float(compiled) if compiled is not None else None
         low, high = seconds(str(start)), seconds(str(end))
         if high <= low:
             continue
         question = str(tool) in QUESTION_TOOLS
+        if compiled is not None:
+            call_compiled = float(compiled)
+        else:
+            call_compiled = covered(builds.get(call_id, []), low, high)
         found.append(
             Span(
                 low,
                 high,
                 "person" if question else "tool",
                 "question" if question else str(kind),
-                str(call),
-                float(compiled) if str(kind) in heavy else 0.0,
-                covered(waits.get(str(call), []), low, high),
-                *locked.get(str(call), (0.0, 0.0, 0.0)),
+                call_id,
+                call_compiled if str(kind) in heavy else 0.0,
+                covered(waits.get(call_id, []), low, high),
+                *locked.get(call_id, (0.0, 0.0, 0.0)),
             )
         )
     # Every record before a prompt, as (time, ends a turn).
@@ -182,7 +197,19 @@ def spans_of(
         if any(low < time < high for low, high in tools):
             continue  # A tool was still running: the turn had not ended.
         named = kind_of.get(str(detail), str(detail)) if kind == "background" else ""
-        found.append(Span(last[0], time, kind, named))
+        bg_call = (
+            str(detail) if kind == "background" and str(detail) in kind_of else None
+        )
+        bg_compiled = 0.0
+        if bg_call is not None and named in heavy:
+            from_result = result_compiled.get(bg_call)
+            if from_result is not None:
+                bg_compiled = from_result
+            else:
+                bg_compiled = covered(builds.get(bg_call, []), last[0], time)
+        found.append(
+            Span(last[0], time, kind, named, call=bg_call, compile_seconds=bg_compiled)
+        )
     return found
 
 
@@ -243,6 +270,11 @@ def split(spans: list[Span], start: float, end: float) -> dict[Key, float]:
         for span in running:
             if winner == "tool":
                 per_call[id(span)] += share
+            elif winner == "background" and span.compile_seconds:
+                length = span.end - span.start
+                compiled = share * min(span.compile_seconds / length, 1.0)
+                totals[(winner, span.kind, "compile")] += compiled
+                totals[(winner, span.kind, "run")] += share - compiled
             else:
                 totals[(winner, span.kind, "")] += share
     for span in spans:
@@ -287,6 +319,30 @@ def account(
         key,
     )
     found = spans_of(db, host, provider, transcript, heavy)
+    from_results = {
+        str(r[0])
+        for r in db.execute(
+            "SELECT call FROM tool_results WHERE host = ? AND provider = ? "
+            "AND transcript = ? AND compile_seconds IS NOT NULL",
+            key,
+        )
+    }
+    lease_compile: dict[str, float] = defaultdict(float)
+    for span in found:
+        call = span.call
+        if (
+            call is not None
+            and span.category in ("tool", "background")
+            and span.compile_seconds > 0
+            and call not in from_results
+        ):
+            lease_compile[call] += span.compile_seconds
+    for call, compiled in lease_compile.items():
+        db.execute(
+            "UPDATE tool_calls SET compile_seconds = ? "
+            "WHERE host = ? AND provider = ? AND transcript = ? AND call = ?",
+            (compiled, *key, call),
+        )
     written = 0
     for start, end in db.execute(
         "SELECT start, end FROM windows WHERE host = ? AND provider = ? AND transcript = ?",

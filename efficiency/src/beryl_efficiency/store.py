@@ -222,7 +222,8 @@ MIGRATIONS: tuple[str, ...] = (
     -- not stop for a tool.
     ALTER TABLE requests ADD COLUMN stop_reason TEXT;
     -- `chained` is 1 for a shell command that chains two or more heavy commands. Of a call's
-    -- seconds, `compile_seconds` were cargo building (from its `Finished ... in` lines) and
+    -- seconds, `compile_seconds` were cargo building (from its `Finished ... in` lines, or
+    -- from the `build %` CPU leases joined to it inside its span when it printed none) and
     -- `queued_seconds` were spent waiting for a CPU lease.
     ALTER TABLE tool_calls ADD COLUMN chained INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE tool_calls ADD COLUMN compile_seconds REAL;
