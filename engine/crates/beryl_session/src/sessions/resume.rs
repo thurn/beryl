@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use serde_json::json;
 
 use super::Sessions;
-use crate::protocol::{SessionId, Status};
+use crate::protocol::{OutcomeView, SessionId, Status};
 use crate::replay::ReplayFile;
 use crate::{Game, SessionError, journal};
 
@@ -59,7 +59,8 @@ impl Sessions {
     ///
     /// The first game found over ends the search. Starting a game concedes the one in progress,
     /// so a game older than an ended one is unfinished only if the app crashed, and looking for
-    /// one would mean replaying every game ever played.
+    /// one would mean replaying every game ever played. Pending ledger records are reconciled
+    /// before this search, including records for games older than the newest save.
     pub fn resume_latest(&self) -> Resumed {
         if let Some((session, _)) = &self.lock().game {
             return Resumed {
@@ -71,6 +72,9 @@ impl Sessions {
         let Some(dir) = self.replays.as_deref() else {
             return resumed;
         };
+        if let Some(ledger) = &self.ledger {
+            ledger.recover(dir, |path| self.verify_completion(path));
+        }
         for path in replay_candidates(dir) {
             match self.try_resume(&path) {
                 Ok(Some(session)) => {
@@ -92,6 +96,31 @@ impl Sessions {
             }
         }
         resumed
+    }
+
+    /// Confirms a staged completion from the saved decisions. A replay that diverges may
+    /// still resume from a checkpoint, but cannot establish whether this result was saved.
+    fn verify_completion(&self, path: &Path) -> Option<bool> {
+        match contained(|| {
+            let file = ReplayFile::load(path, self.cards)?;
+            let (_, view) = Game::replay_exactly(self.cards, &file, SessionId(0))?;
+            Ok(matches!(view.status, Status::Over { outcome }
+                if !matches!(outcome, OutcomeView::Stalled { .. })))
+        }) {
+            Ok(finished) => Some(finished),
+            Err(error) => {
+                let reason = match error {
+                    Unusable::Skip(error) => error.to_string(),
+                    Unusable::MoveAside(reason) => reason,
+                };
+                journal::info(
+                    "ledger",
+                    format!("a game completion could not be verified: {reason}"),
+                    json!({ "replay": path }),
+                );
+                None
+            }
+        }
     }
 
     /// Resumes the saved game at `path` if it is unfinished. `Ok(None)` if it is over.

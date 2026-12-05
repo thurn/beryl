@@ -1,11 +1,14 @@
+use std::fs;
+use std::path::Path;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 use beryl_session::bugs::{self, BugReport, Images, PageInfo};
 use beryl_session::protocol::{OutcomeView, Side};
+use beryl_session::replay::FORMAT_VERSION;
 use beryl_session::{
-    CandidateIndex, Game, GameUpdate, ReplayFile, Seat, Sessions, StartGame, Status, StopsSetting,
-    fault,
+    CandidateIndex, Game, GameUpdate, ReplayFile, Seat, SessionId, Sessions, StartGame, Status,
+    StopsSetting, fault,
 };
 use serde_json::{Value, json};
 
@@ -114,6 +117,11 @@ fn a_detached_concession_has_its_own_final_replay_before_it_is_reported() {
     let before = std::fs::read_to_string(&ledger).unwrap();
     let entry: Value = serde_json::from_str(&before).unwrap();
     assert_eq!(entry["result"], "concession");
+    assert_eq!(
+        entry["replay"],
+        old_path.file_name().unwrap().to_str().unwrap()
+    );
+    assert!(!old_path.with_extension("json.pending").exists());
 
     sessions.resume_replay(&old_path).unwrap();
     assert!(matches!(
@@ -122,6 +130,163 @@ fn a_detached_concession_has_its_own_final_replay_before_it_is_reported() {
     ));
     sessions.close();
     assert_eq!(std::fs::read_to_string(ledger).unwrap(), before);
+}
+
+fn completion_replays() -> (ReplayFile, ReplayFile) {
+    let start = super::sessions::start(11, StopsSetting::SMART);
+    let mut game = Game::new(&beryl_cards::CARDS, &start, SessionId(1)).unwrap();
+    assert!(
+        std::iter::from_fn(|| game.next_view())
+            .any(|view| matches!(view.status, Status::Deciding { .. }))
+    );
+    let unfinished = game.replay().clone();
+    assert!(matches!(
+        game.concede().unwrap().status,
+        Status::Over { .. }
+    ));
+    (unfinished, game.replay().clone())
+}
+
+fn completion_record(replay: &str) -> String {
+    json!({
+        "date": "2026-12-01", "commit": "test", "agent": "random", "result": "concession",
+        "turns": 0, "replay": replay,
+    })
+    .to_string()
+}
+
+fn ledger_sessions(replays: &Path, ledger: &Path) -> Sessions {
+    Sessions::new(&beryl_cards::CARDS, Some(replays.to_owned()), |_| {})
+        .with_ledger(ledger.to_owned())
+        .on_calling_thread()
+}
+
+#[test]
+fn a_pending_completion_before_replay_replacement_is_discarded_and_can_finish_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let ledger = dir.path().join("games.jsonl");
+    let replay = dir.path().join("1000-1.json");
+    let pending = replay.with_extension("json.pending");
+    let (unfinished, finished) = completion_replays();
+    unfinished.save(&replay).unwrap();
+    fs::write(
+        replay.with_extension("partial"),
+        finished.to_bytes().unwrap(),
+    )
+    .unwrap();
+    fs::write(&pending, completion_record("1000-1.json")).unwrap();
+
+    let sessions = ledger_sessions(dir.path(), &ledger);
+    let resumed = sessions.resume_latest().session.unwrap();
+    assert!(!ledger.exists());
+    assert!(!pending.exists());
+    sessions.concede(resumed).unwrap();
+    let entry: Value = serde_json::from_slice(&fs::read(&ledger).unwrap()).unwrap();
+    assert_eq!(entry["replay"], "1000-1.json");
+    assert_eq!(entry["result"], "concession");
+    assert!(!pending.exists());
+}
+
+#[test]
+fn a_replaced_final_replay_counts_once_before_during_or_after_ledger_append() {
+    let (_, finished) = completion_replays();
+    let completion = completion_record("1000-1.json");
+    let legacy =
+        r#"{"date":"2025-01-01","commit":"old","agent":"random","result":"loss","turns":12}"#;
+    for tail in ["", &completion[..completion.len() / 2], &completion] {
+        let dir = tempfile::tempdir().unwrap();
+        let ledger = dir.path().join("games.jsonl");
+        let replay = dir.path().join("1000-1.json");
+        let pending = replay.with_extension("json.pending");
+        finished.save(&replay).unwrap();
+        finished.save(&dir.path().join("2000-2.json")).unwrap();
+        fs::write(&pending, &completion).unwrap();
+        fs::write(&ledger, format!("{legacy}\n{tail}")).unwrap();
+
+        for _ in 0..2 {
+            let sessions = ledger_sessions(dir.path(), &ledger);
+            assert_eq!(sessions.resume_latest().session, None);
+            assert!(!pending.exists());
+            let text = fs::read_to_string(&ledger).unwrap();
+            assert_eq!(text.lines().next(), Some(legacy));
+            let valid: Vec<_> = text
+                .lines()
+                .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+                .collect();
+            assert_eq!(valid.len(), 2);
+            assert_eq!(valid[1].to_string(), completion);
+        }
+    }
+}
+
+#[test]
+fn future_and_unavailable_replays_keep_their_pending_completions_until_readable() {
+    let dir = tempfile::tempdir().unwrap();
+    let ledger = dir.path().join("games.jsonl");
+    let future = dir.path().join("2000-2.json");
+    let unavailable = dir.path().join("1000-1.json");
+    let pending = [&future, &unavailable].map(|replay| {
+        let path = replay.with_extension("json.pending");
+        fs::write(
+            &path,
+            completion_record(replay.file_name().unwrap().to_str().unwrap()),
+        )
+        .unwrap();
+        path
+    });
+    let (_, finished) = completion_replays();
+    let newer = json!({ "formatVersion": FORMAT_VERSION + 1, "unknownFields": [] });
+    fs::write(&future, newer.to_string()).unwrap();
+
+    assert_eq!(
+        ledger_sessions(dir.path(), &ledger).resume_latest().session,
+        None
+    );
+    assert!(future.exists());
+    assert!(pending.iter().all(|path| path.exists()));
+    assert!(!ledger.exists());
+
+    finished.save(&future).unwrap();
+    finished.save(&unavailable).unwrap();
+    assert_eq!(
+        ledger_sessions(dir.path(), &ledger).resume_latest().session,
+        None
+    );
+    assert!(pending.iter().all(|path| !path.exists()));
+    assert_eq!(fs::read_to_string(&ledger).unwrap().lines().count(), 2);
+}
+
+#[test]
+fn a_failed_ledger_append_leaves_the_saved_game_and_its_completion_for_startup() {
+    let dir = tempfile::tempdir().unwrap();
+    let ledger = dir.path().join("games.jsonl");
+    let replays = dir.path().join("replays");
+    fs::create_dir(&ledger).unwrap();
+    let sessions = ledger_sessions(&replays, &ledger);
+    let session = sessions
+        .start_game(&super::sessions::start(11, StopsSetting::SMART), None)
+        .unwrap();
+    sessions.concede(session).unwrap();
+    drop(sessions);
+
+    let replay = fs::read_dir(&replays)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.extension().is_some_and(|ext| ext == "json"))
+        .unwrap();
+    let pending = replay.with_extension("json.pending");
+    let staged = fs::read_to_string(&pending).unwrap();
+    let file = ReplayFile::load(&replay, &beryl_cards::CARDS).unwrap();
+    let (_, view) = Game::replay_exactly(&beryl_cards::CARDS, &file, session).unwrap();
+    assert!(matches!(view.status, Status::Over { .. }));
+
+    fs::remove_dir(&ledger).unwrap();
+    assert_eq!(
+        ledger_sessions(&replays, &ledger).resume_latest().session,
+        None
+    );
+    assert_eq!(fs::read_to_string(&ledger).unwrap().trim(), staged);
+    assert!(!pending.exists());
 }
 
 #[test]

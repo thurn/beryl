@@ -2,7 +2,7 @@
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Read as _, Seek as _, SeekFrom, Write as _};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::time::SystemTime;
 
@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use crate::protocol::{LossReason, OutcomeView, PlayerView, Side, Status};
+use crate::replay::write_atomic;
 use crate::{ReplayFile, journal};
 
 pub(crate) struct Ledger {
@@ -18,12 +19,14 @@ pub(crate) struct Ledger {
 }
 
 #[derive(Serialize, Deserialize)]
-struct FinishedGame {
+pub(crate) struct FinishedGame {
     date: String,
     commit: String,
     agent: String,
     result: String,
     turns: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    replay: Option<String>,
 }
 
 pub(crate) struct Counts {
@@ -31,17 +34,10 @@ pub(crate) struct Counts {
     pub(crate) since_report: usize,
 }
 
-impl Ledger {
-    pub(crate) fn new(path: PathBuf) -> Self {
-        Self {
-            path,
-            lock: Mutex::new(()),
-        }
-    }
-
-    pub(crate) fn record_end(&self, replay: &ReplayFile, view: &PlayerView) {
+impl FinishedGame {
+    pub(crate) fn new(path: Option<&Path>, replay: &ReplayFile, view: &PlayerView) -> Option<Self> {
         let Status::Over { outcome } = &view.status else {
-            return;
+            return None;
         };
         let result = match outcome {
             OutcomeView::Win {
@@ -53,32 +49,128 @@ impl Ledger {
             } => "concession",
             OutcomeView::Win { .. } => "loss",
             OutcomeView::Draw => "draw",
-            OutcomeView::Stalled { .. } => return,
+            OutcomeView::Stalled { .. } => return None,
         };
         let time = journal::utc(SystemTime::now());
-        let game = FinishedGame {
+        Some(Self {
             date: time[..10].to_owned(),
             commit: replay.commit.as_deref().unwrap_or("unknown").to_owned(),
             agent: replay.opponent.clone(),
             result: result.to_owned(),
             turns: view.turn.number,
-        };
-        let mut line = match serde_json::to_vec(&game) {
-            Ok(line) => line,
+            replay: path.and_then(replay_key).map(str::to_owned),
+        })
+    }
+}
+
+impl Ledger {
+    pub(crate) fn new(path: PathBuf) -> Self {
+        Self {
+            path,
+            lock: Mutex::new(()),
+        }
+    }
+
+    /// Records a result for a session configured without a replay directory.
+    pub(crate) fn record_end(&self, game: &FinishedGame) {
+        let _guard = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Err(error) = self.append(game) {
+            self.write_failed(&error);
+        }
+    }
+
+    /// Saves a final replay with a pending ledger record already on disk. A failure to stage
+    /// the record leaves the previous replay in place. Once the replay is saved, an append
+    /// failure leaves the pending record for the next startup.
+    pub(crate) fn save_finished(
+        &self,
+        replay: &Path,
+        game: &FinishedGame,
+        save_replay: impl FnOnce() -> io::Result<()>,
+    ) -> io::Result<()> {
+        let _guard = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
+        let pending = replay.with_extension("json.pending");
+        write_atomic(&pending, &serde_json::to_vec(game)?)
+            .map_err(|error| io::Error::other(format!("{}: {error}", pending.display())))?;
+        save_replay()?;
+        self.complete(&pending, game);
+        Ok(())
+    }
+
+    /// Reconciles only staged completions. `finished` returns `None` if the replay could not
+    /// be verified, so its pending record stays available for a later run.
+    pub(crate) fn recover(&self, dir: &Path, finished: impl Fn(&Path) -> Option<bool>) {
+        let _guard = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
+        let entries = match fs::read_dir(dir) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return,
             Err(error) => {
-                self.write_failed(&error);
+                warn(dir, &error);
                 return;
             }
         };
-        line.push(b'\n');
-        let _guard = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Err(error) = (|| {
-            fs::create_dir_all(self.directory())?;
-            let mut file = OpenOptions::new()
-                .create(true)
-                .read(true)
-                .append(true)
-                .open(&self.path)?;
+        for entry in entries {
+            let pending = match entry {
+                Ok(entry) => entry.path(),
+                Err(error) => {
+                    warn(dir, &error);
+                    continue;
+                }
+            };
+            if pending.extension().is_none_or(|ext| ext != "pending") {
+                continue;
+            }
+            let replay = pending.with_extension("");
+            if replay.extension().is_none_or(|ext| ext != "json") {
+                continue;
+            }
+            match read_pending(&pending, &replay) {
+                Ok(game) => match finished(&replay) {
+                    Some(true) => self.complete(&pending, &game),
+                    Some(false) => Self::retire(&pending),
+                    None => {}
+                },
+                Err(error) => warn(&pending, &error),
+            }
+        }
+    }
+
+    fn complete(&self, pending: &Path, game: &FinishedGame) {
+        match self.append(game) {
+            Ok(()) => Self::retire(pending),
+            Err(error) => self.write_failed(&error),
+        }
+    }
+
+    fn retire(pending: &Path) {
+        if let Err(error) = fs::remove_file(pending) {
+            journal::write_failed("ledger", &format!("{}: {error}", pending.display()));
+        }
+    }
+
+    /// The caller holds the ledger lock across the existence check and append. Even an
+    /// existing entry must be synced before retirement: the previous process might have
+    /// stopped just after writing it.
+    fn append(&self, game: &FinishedGame) -> io::Result<()> {
+        fs::create_dir_all(self.directory())?;
+        let mut file = OpenOptions::new()
+            .create(true)
+            .read(true)
+            .append(true)
+            .open(&self.path)?;
+        let mut exists = false;
+        if let Some(key) = &game.replay {
+            for line in BufReader::new(&file).split(b'\n') {
+                if serde_json::from_slice::<FinishedGame>(&line?)
+                    .is_ok_and(|entry| entry.replay.as_ref() == Some(key))
+                {
+                    exists = true;
+                    break;
+                }
+            }
+        }
+        if !exists {
+            let mut line = serde_json::to_vec(game)?;
             if file.metadata()?.len() != 0 {
                 file.seek(SeekFrom::End(-1))?;
                 let mut tail = [0];
@@ -88,11 +180,13 @@ impl Ledger {
                     line.insert(0, b'\n');
                 }
             }
+            line.push(b'\n');
             file.write_all(&line)?;
-            file.sync_data()
-        })() {
-            self.write_failed(&error);
         }
+        file.sync_data()?;
+        #[cfg(unix)]
+        File::open(self.directory())?.sync_all()?;
+        Ok(())
     }
 
     /// Publish the report and advance the local checkpoint under the same lock used to append
@@ -121,7 +215,7 @@ impl Ledger {
         let (total, counts) = match counts {
             Ok(counts) => counts,
             Err(error) => {
-                self.warn(&error);
+                warn(&self.path, &error);
                 return publish(None);
             }
         };
@@ -157,11 +251,11 @@ impl Ledger {
         Ok((total, against_agent))
     }
 
-    fn directory(&self) -> &std::path::Path {
+    fn directory(&self) -> &Path {
         self.path
             .parent()
             .filter(|dir| !dir.as_os_str().is_empty())
-            .unwrap_or_else(|| std::path::Path::new("."))
+            .unwrap_or_else(|| Path::new("."))
     }
 
     /// Reports that the ledger or its checkpoint could not be written. The message names the
@@ -169,8 +263,29 @@ impl Ledger {
     fn write_failed(&self, error: &dyn std::fmt::Display) {
         journal::write_failed("ledger", &format!("{}: {error}", self.path.display()));
     }
+}
 
-    fn warn(&self, error: &io::Error) {
-        journal::warn("ledger", error.to_string(), json!({ "path": self.path }));
+fn replay_key(path: &Path) -> Option<&str> {
+    path.file_name()?.to_str()
+}
+
+fn read_pending(pending: &Path, replay: &Path) -> io::Result<FinishedGame> {
+    let game: FinishedGame = serde_json::from_slice(&fs::read(pending)?)?;
+    if game
+        .replay
+        .as_deref()
+        .zip(replay_key(replay))
+        .is_some_and(|(key, name)| key == name)
+    {
+        Ok(game)
+    } else {
+        Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "completion key does not match its replay",
+        ))
     }
+}
+
+fn warn(path: &Path, error: &io::Error) {
+    journal::warn("ledger", error.to_string(), json!({ "path": path }));
 }

@@ -21,6 +21,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use beryl_threads::{Handle, spawn_named};
 
 use crate::journal;
+use crate::ledger::{FinishedGame, Ledger};
 use crate::replay::write_atomic;
 
 /// What the writer does with each file: the file system ([`write_atomic`]), or a test's stand-in.
@@ -51,9 +52,9 @@ struct Queue {
 
 #[derive(Default)]
 struct Pending {
-    /// The newest file submitted and not yet written: its path and its bytes. A file whose
-    /// write failed stays here until a newer one replaces it.
-    item: Option<(PathBuf, Vec<u8>)>,
+    /// The newest file submitted and not yet written. A file whose write failed stays here
+    /// until a newer one replaces it.
+    item: Option<Write>,
     /// How many files have been submitted.
     submitted: u64,
     /// The number, counted as `submitted` counts, of the newest file the thread has tried to
@@ -65,6 +66,25 @@ struct Pending {
     closed: bool,
     /// Set when the thread has ended, so that a flush never waits on a thread that is gone.
     ended: bool,
+}
+
+struct Write {
+    path: PathBuf,
+    bytes: Vec<u8>,
+    completion: Option<(Arc<Ledger>, FinishedGame)>,
+}
+
+impl Write {
+    fn save(&self, sink: &mut Sink) -> io::Result<()> {
+        if let Some(dir) = self.path.parent().filter(|dir| !dir.as_os_str().is_empty()) {
+            std::fs::create_dir_all(dir)?;
+        }
+        let mut save_replay = || sink(&self.path, &self.bytes);
+        match &self.completion {
+            Some((ledger, game)) => ledger.save_finished(&self.path, game, save_replay),
+            None => save_replay(),
+        }
+    }
 }
 
 impl Queue {
@@ -81,12 +101,7 @@ impl Queue {
 impl ReplayWriter {
     /// Starts a writer that writes each file to the file system ([`write_atomic`]).
     pub(crate) fn start() -> ReplayWriter {
-        ReplayWriter::with_sink(Box::new(|path, bytes| {
-            if let Some(dir) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) {
-                std::fs::create_dir_all(dir)?;
-            }
-            write_atomic(path, bytes)
-        }))
+        ReplayWriter::with_sink(Box::new(write_atomic))
     }
 
     /// Starts a writer that hands each file to `sink`.
@@ -110,14 +125,24 @@ impl ReplayWriter {
         }
     }
 
-    /// Queues a write in place of any file still pending. Returns false if the writer closed.
-    pub(crate) fn submit(&self, path: &Path, bytes: Vec<u8>) -> bool {
+    /// Queues a write and its ledger completion, if any, in place of any file still pending.
+    /// Returns false if the writer closed.
+    pub(crate) fn submit(
+        &self,
+        path: &Path,
+        bytes: Vec<u8>,
+        completion: Option<(Arc<Ledger>, FinishedGame)>,
+    ) -> bool {
         let queue = &self.owner.queue;
         let mut pending = queue.lock();
         if pending.closed {
             return false;
         }
-        pending.item = Some((path.to_owned(), bytes));
+        pending.item = Some(Write {
+            path: path.to_owned(),
+            bytes,
+            completion,
+        });
         pending.submitted += 1;
         queue.changed.notify_all();
         true
@@ -178,13 +203,13 @@ impl Drop for Ended<'_> {
 fn write_each(queue: &Queue, mut sink: Sink) {
     let _ended = Ended(queue);
     loop {
-        let (number, path, bytes) = {
+        let (number, item) = {
             let mut pending = queue.lock();
             loop {
                 if pending.tried < pending.submitted
                     && let Some(item) = pending.item.take()
                 {
-                    break (pending.submitted, item.0, item.1);
+                    break (pending.submitted, item);
                 }
                 if pending.closed {
                     return;
@@ -195,14 +220,14 @@ fn write_each(queue: &Queue, mut sink: Sink) {
                     .unwrap_or_else(PoisonError::into_inner);
             }
         };
-        let result = sink(&path, &bytes);
+        let result = item.save(&mut sink);
         if let Err(error) = &result {
-            journal::write_failed("replay", &format!("{}: {error}", path.display()));
+            journal::write_failed("replay", &format!("{}: {error}", item.path.display()));
         }
         let mut pending = queue.lock();
         // A failed file stays pending, unless a newer one arrived while it was being written.
         if result.is_err() && pending.item.is_none() {
-            pending.item = Some((path, bytes));
+            pending.item = Some(item);
         }
         pending.tried = number;
         pending.written = result.is_ok();
@@ -244,10 +269,10 @@ mod tests {
             }))
         };
         assert!(writer.flush(), "nothing submitted, nothing to wait for");
-        writer.submit(&path(0), vec![0]);
+        writer.submit(&path(0), vec![0], None);
         has_entered.recv().unwrap();
         for n in 1..=10 {
-            writer.submit(&path(n), vec![n]);
+            writer.submit(&path(n), vec![n], None);
         }
         release.send(()).unwrap();
         assert!(writer.flush());
@@ -272,21 +297,24 @@ mod tests {
                 }
             }))
         };
-        writer.submit(&path(1), vec![1]);
+        writer.submit(&path(1), vec![1], None);
         assert!(!writer.flush(), "the write failed");
-        assert_eq!(
-            writer.owner.queue.lock().item,
-            Some((path(1), vec![1])),
-            "the failed file stays pending"
-        );
+        {
+            let pending = writer.owner.queue.lock();
+            let item = pending
+                .item
+                .as_ref()
+                .expect("the failed file stays pending");
+            assert_eq!((&item.path, &item.bytes), (&path(1), &vec![1]));
+        }
         assert!(!writer.flush(), "a second flush does not retry it");
         assert_eq!(calls.lock().unwrap().len(), 1);
-        writer.submit(&path(2), vec![2]);
+        writer.submit(&path(2), vec![2], None);
         assert!(writer.flush());
         assert_eq!(
             *calls.lock().unwrap(),
             [(path(1), vec![1]), (path(2), vec![2])]
         );
-        assert_eq!(writer.owner.queue.lock().item, None);
+        assert!(writer.owner.queue.lock().item.is_none());
     }
 }

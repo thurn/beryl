@@ -19,7 +19,7 @@ use serde_json::json;
 
 use crate::game::{Answer, Game, OpenDecision};
 use crate::ipc::ChooseRequest;
-use crate::ledger::Ledger;
+use crate::ledger::{FinishedGame, Ledger};
 use crate::prompt::{ClickReply, ClickRequest};
 use crate::protocol::{DecisionId, PlayerView, SessionId, Status, StopsSetting};
 use crate::sessions::LatestReplay;
@@ -548,6 +548,10 @@ fn publish_view(
     let open = game.open();
     let over = matches!(view.status, Status::Over { .. });
     let decides = open.is_some() || over;
+    let mut completion = shared.ledger.as_ref().and_then(|ledger| {
+        let finished = FinishedGame::new(replay, game.replay(), &view)?;
+        Some((Arc::clone(ledger), finished))
+    });
     let mut replay_saved = replay.is_none();
     if let Some(path) = replay
         && let Some(writer) = &shared.writer
@@ -556,7 +560,7 @@ fn publish_view(
         // The writer thread writes the file while the view goes out, so the file on disk can
         // be a decision behind until the next flush (see `crate::writer`).
         let submitted = match game.replay().to_bytes() {
-            Ok(bytes) => writer.submit(path, bytes),
+            Ok(bytes) => writer.submit(path, bytes, completion.take()),
             Err(e) => {
                 journal::write_failed("replay", &e);
                 false
@@ -571,11 +575,11 @@ fn publish_view(
     {
         *latest.lock().unwrap_or_else(PoisonError::into_inner) = Some(game.replay().clone());
     }
-    // If the final save failed, the previous replay may resume this same game. Count the
-    // result only after the final replay is in place.
+    // The writer records games with replays once their final replay is in place. A session
+    // with no replay directory can record the result here.
     if over && replay_saved {
-        if let Some(ledger) = &shared.ledger {
-            ledger.record_end(game.replay(), &view);
+        if let Some((ledger, game)) = completion {
+            ledger.record_end(&game);
         }
         if let Some(path) = replay
             && let Some(finished) = shared.finished.take()
