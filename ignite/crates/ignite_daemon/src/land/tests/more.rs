@@ -37,6 +37,7 @@ fn write_pushing(world: &World, commit: &Commit, at: Option<Timestamp>) -> Landi
             harness_files: Vec::new(),
             switch_on: Vec::new(),
             retire: Vec::new(),
+            release: None,
         },
         commit: commit.clone(),
         state: RecordState::Pushing,

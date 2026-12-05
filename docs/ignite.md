@@ -852,6 +852,21 @@ How the executable is installed and kept current:
   `ignite/` trees match. On 2026-11-18 each of three hand pushes followed by a
   rebased landing left every daemon refusing new releases until someone moved
   the ref by hand and ran `ignite install`.
+- A cloud container's Git identity may push `staging` but not the release ref,
+  so a cloud landing's own push to it is refused. A landing whose release
+  verdict passed names the landed commit in its `Landed` message, and the hub
+  keeps a cloud landing's commit in the ticket's `release_pending` metadata, in
+  the same transaction that records the landing. Each fleet daemon's main loop
+  asks for that queue (`POST /releases/pending`) every 30 seconds and publishes
+  each commit, oldest landing first, by the rules above: no push when the
+  release ref already holds it, a refusal when it is no longer on `staging` or
+  the release ref holds a newer commit whose changes it lacks, and another try
+  next turn when the push fails. It reports each settled commit
+  (`POST /releases/settled`), and the hub drops the key and comments on the
+  ticket. A failed verdict sends no commit, and a fleet landing moves the
+  release itself, so neither is queued. On 2026-12-04 and 2026-12-05 two cloud
+  landings were refused with HTTP 403, and daemons ran the old release until a
+  fleet landing of Ignite's source moved the ref past them.
 - Each build is stored under its commit, so a new executable never replaces a
   file that is running. Supervisors and verb processes finish under the version
   that started them, except a landing that has not begun its push when the

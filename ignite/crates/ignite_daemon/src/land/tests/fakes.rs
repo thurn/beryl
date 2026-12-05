@@ -37,6 +37,10 @@ pub struct TestGit {
     pub push_refused: AtomicBool,
     /// Makes a push to any branch but the integration branch answer that the tip moved.
     pub other_branch_rejected: AtomicBool,
+    /// Makes a push or replace of any branch but the integration branch fail as the remote
+    /// refuses a Git identity that may not write it, as a cloud container's push to the release
+    /// ref is refused with HTTP 403.
+    pub other_branch_denied: AtomicBool,
     /// Makes every commit hold the changes of every other, as if each were a rebased copy.
     pub copies_hold: AtomicBool,
     /// Changes another machine lands just before each of the next pushes to the integration
@@ -164,6 +168,9 @@ impl Git for TestGit {
             if let Some(hook) = hook {
                 hook();
             }
+            if self.other_branch_denied.load(Ordering::SeqCst) {
+                return Err(denied(branch));
+            }
             if self.other_branch_rejected.load(Ordering::SeqCst) {
                 return Ok(Push::Rejected {
                     reason: "[rejected] (non-fast-forward)".to_owned(),
@@ -232,6 +239,9 @@ impl Git for TestGit {
         branch: &str,
         expected: &Commit,
     ) -> Result<Push> {
+        if self.other_branch_denied.load(Ordering::SeqCst) {
+            return Err(denied(branch));
+        }
         let mut repo = self.repo.lock().unwrap();
         repo.replaces
             .push((branch.to_owned(), commit.clone(), expected.clone()));
@@ -257,6 +267,13 @@ impl Git for TestGit {
     fn tree_id(&self, tree: &Path) -> Result<String> {
         Ok(self.repo.lock().unwrap().tree_id(tree))
     }
+}
+
+/// The error of a push the remote refuses for the pusher's identity.
+fn denied(branch: &str) -> Error {
+    Error::Conflict(format!(
+        "the remote refused the push to {branch}: The requested URL returned error: 403"
+    ))
 }
 
 /// Ticket trees in a map, and free landing trees in a list.

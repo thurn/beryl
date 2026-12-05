@@ -249,6 +249,10 @@ impl Parts {
                 if let Err(error) = attribution.drive(&ctx, &server, &mut search) {
                     eprintln!("ignite: landing attribution: {error}");
                 }
+                // Cloud landings cannot push the release ref (see `crate::land::publish`).
+                if let Err(error) = crate::land::publish::publish_queued(&ctx) {
+                    eprintln!("ignite: the release queue: {error}");
+                }
                 thread::sleep(MAIN_EVERY);
             }
         });

@@ -663,6 +663,21 @@ impl Hub for HubClient {
         self.post("/landing/move", ask)
     }
 
+    fn pending_releases(
+        &self,
+        ask: &ignite_core::protocol::hub::release_queue::PendingReleasesAsk,
+    ) -> Result<ignite_core::protocol::hub::release_queue::PendingReleases> {
+        self.post("/releases/pending", ask)
+    }
+
+    fn release_settled(
+        &self,
+        settled: &ignite_core::protocol::hub::release_queue::ReleaseSettled,
+    ) -> Result<()> {
+        self.post::<_, serde_json::Value>("/releases/settled", settled)
+            .map(|_| ())
+    }
+
     fn recover_release(&self, release: &ignite_core::protocol::hub::Release) -> Result<()> {
         self.post::<_, serde_json::Value>("/release/recover", release)
             .map(|_| ())

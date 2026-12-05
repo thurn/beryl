@@ -479,6 +479,7 @@ fn land_on_tip(world: &World, changes: &[(&str, &str)]) -> (Commit, TicketId) {
             harness_files: Vec::new(),
             switch_on: Vec::new(),
             retire: Vec::new(),
+            release: None,
         })
         .unwrap();
     (commit, ticket)

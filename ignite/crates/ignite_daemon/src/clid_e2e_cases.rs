@@ -649,6 +649,7 @@ fn cli_e2e_four_workers_on_two_providers_start_with_room_and_leave_at_landing() 
                 harness_files: Vec::new(),
                 switch_on: Vec::new(),
                 retire: Vec::new(),
+                release: None,
             })
             .unwrap();
         lock(&rig.host.holders).remove(&worker.session);

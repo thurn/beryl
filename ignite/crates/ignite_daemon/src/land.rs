@@ -64,6 +64,7 @@ mod frozen;
 pub(crate) mod lease;
 mod moving;
 mod passes;
+pub(crate) mod publish;
 pub mod records;
 mod release;
 mod replies;
@@ -614,7 +615,7 @@ impl Landing {
                 gated_base: None,
             };
             let settled = off.settle(&ticket)?;
-            let landed = by_verdict::landed_message(
+            let mut landed = by_verdict::landed_message(
                 ctx,
                 ticket.clone(),
                 session.clone(),
@@ -625,6 +626,10 @@ impl Landing {
                 settled.switch_on,
                 settled.retire,
             );
+            // The hub queues a commit that passed the release family for a fleet machine to
+            // publish, in case this landing's own push to the release ref is refused (see
+            // `release`).
+            landed.release = matches!(verdict, Some(Ok(()))).then(|| rebased.head.clone());
             let mut record = LandingRecord {
                 landed,
                 commit: rebased.head.clone(),
