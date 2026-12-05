@@ -5,6 +5,7 @@ Running the programs is left to the families' own runs, which need the `client` 
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -318,6 +319,38 @@ def test_interface_results_follow_each_tests_outcome() -> None:
         "client-interface:b/you/1440x900": "fail",
     }
     assert "reachable" in results[1].message
+
+
+def test_interface_fault_digests_follow_only_each_scenes_allowance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    faults = tmp_path / "data/client/test-faults.json"
+    faults.parent.mkdir(parents=True)
+    monkeypatch.setattr(adapter.paths, "REPO", tmp_path)
+    monkeypatch.setattr(adapter, "test_names", lambda: ["a/you/1", "b/you/1", "c/you/1"])
+    monkeypatch.setattr(adapter, "cards_by_recording", lambda: {})
+
+    def listing(entries: dict[str, object]) -> dict[str, str]:
+        faults.write_text(json.dumps({"tests": entries}))
+        return {item.check: item.digest for item in adapter.interface_list()}
+
+    first = listing({"client:a/you/1": {"z": 2, "a": 1}, "client:b/you/1": {"x": 1}})
+    reordered = listing({"client:b/you/1": {"x": 1}, "client:a/you/1": {"a": 1, "z": 2}})
+    assert first == reordered
+    assert first["client-interface:a/you/1"] == hashlib.sha256(b'{"a":1,"z":2}').hexdigest()
+    assert first["client-interface:c/you/1"] == hashlib.sha256(b"null").hexdigest()
+    removed = listing({"client:b/you/1": {"x": 1}})
+    assert {name for name in first if first[name] != removed[name]} == {"client-interface:a/you/1"}
+    changed = listing({"client:b/you/1": {"x": 2}, "client:c/you/1": {"x": 1}})
+    assert {name for name in removed if removed[name] != changed[name]} == {
+        "client-interface:b/you/1", "client-interface:c/you/1"
+    }
+
+
+def test_interface_fault_digest_inputs_are_required_in_the_gate() -> None:
+    family = manifest()["family"]["client-interface"]
+    assert family["digest_changes_run_in_gate"] is True
+    assert family["digest_inputs"] == ["data/client/test-faults.json"]
 
 
 def test_frame_limits_have_a_separate_native_family_with_all_card_inputs(

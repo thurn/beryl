@@ -94,6 +94,7 @@
       "client/crates/app_client/Cargo.toml",
       "client/crates/beryl_inspect/Cargo.toml",
       "client/crates/beryl_record/Cargo.toml",
+      "data/client/test-faults.json",
       "data/pytest-reads.json",
       "engine/cards/cards_1993/Cargo.toml",
       "engine/cards/cards_1994/Cargo.toml",
