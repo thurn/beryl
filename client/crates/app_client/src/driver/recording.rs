@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use game_hud::navigation::{Screen, Sheet};
-use game_probe::driver::{COLOURBLIND, FAILURE, HANDOFF, OPEN, RECORDINGS};
+use game_probe::driver::{COLOURBLIND, EFFORT, FAILURE, HANDOFF, OPEN, RECORDINGS};
 
 /// One recording's messages for one seat: the session's views, as `game-update` events, and
 /// its responses to commands. Other events are ignored.
@@ -135,6 +135,20 @@ impl Recording {
     pub(super) fn colourblind(&self) -> Option<bool> {
         self.0.iter().find_map(|message| match message {
             FixtureMessage::Event { event, payload } if event == COLOURBLIND => payload.as_bool(),
+            _ => None,
+        })
+    }
+
+    /// The saved effort levels its `EFFORT` event gives, the player's own and calibration's,
+    /// if it has one.
+    pub(super) fn effort(&self) -> Option<(Option<u8>, Option<u8>)> {
+        let level = |payload: &Value, key: &str| {
+            (payload.get(key).and_then(Value::as_u64)).and_then(|level| u8::try_from(level).ok())
+        };
+        self.0.iter().find_map(|message| match message {
+            FixtureMessage::Event { event, payload } if event == EFFORT => {
+                Some((level(payload, "own"), level(payload, "calibrated")))
+            }
             _ => None,
         })
     }

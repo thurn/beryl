@@ -92,6 +92,7 @@ mod settings_sheet;
 mod shadows;
 mod shortcuts;
 mod stack_aura;
+mod start_effort;
 mod table;
 mod testing_screen;
 mod text_field;

@@ -60,6 +60,10 @@ impl Mounted for StartScreen {
                 client.features.screen = Screen::Game;
                 true
             }
+            start::Request::SaveEffort(level) => {
+                client.save_own_effort(level);
+                false
+            }
         }
     }
 }

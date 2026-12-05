@@ -39,6 +39,7 @@ mod counters;
 mod decider_saves;
 mod declarations;
 mod divisions;
+mod effort_replay;
 mod extra_turn_button;
 mod face_down;
 mod fair;

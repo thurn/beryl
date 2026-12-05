@@ -107,7 +107,7 @@ pub(super) fn start(state: &State, input: &Inputs) -> Element {
     let panel = panel_look(panel)
         .children(heading)
         .child(decks)
-        .child(effort_row(words, state.effort, LABEL))
+        .child(effort_row(words, state.effort(), LABEL))
         .child(seed_row)
         .child(fair_box(words, state.fair))
         .child(buttons)
@@ -201,7 +201,7 @@ fn start_column(state: &State, input: &Inputs, layout: ScreenColumn) -> Element 
         size: metrics.label,
         ..LABEL
     };
-    let effort = effort_row(words, state.effort, label)
+    let effort = effort_row(words, state.effort(), label)
         .min_height(metrics.field)
         .shrink(0.0);
     let mut seed_row = seed_row(words, &seed_state, seed_ok);

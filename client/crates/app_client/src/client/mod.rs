@@ -7,6 +7,7 @@ mod bug;
 mod carry;
 mod data;
 mod editing;
+mod effort;
 mod event;
 mod explain;
 mod failure;
@@ -249,8 +250,14 @@ impl Client {
                     self.apply_frame_monitor_setting();
                 }
                 self.send_stops();
+                self.show_saved_effort();
                 self.show_screen();
             }
+            Input::Calibrated {
+                level,
+                brand,
+                cores,
+            } => self.take_calibration(level, brand, cores),
             Input::Agents(agents) => {
                 self.update_start(&start::Message::Agents(agents, self.views == 0));
                 self.show_screen();
@@ -273,11 +280,7 @@ impl Client {
             }
             Input::GameStopped(_) => self.show_failure(Failure::GameStopped),
             // A refusal raises no notice: the host journals it (`Feed::failed`).
-            Input::Reply(_)
-            | Input::Nudge
-            | Input::GameStarted { .. }
-            | Input::AiMove { .. }
-            | Input::Calibrated { .. } => {}
+            Input::Reply(_) | Input::Nudge | Input::GameStarted { .. } | Input::AiMove { .. } => {}
         }
         self.follow_entry();
         self.wake = Wake::Now;

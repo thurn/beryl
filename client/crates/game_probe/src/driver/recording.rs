@@ -25,6 +25,11 @@ pub const HANDOFF: &str = "beryl-client-handoff";
 /// A story's startup value for Colourblind indicators, as a JSON boolean.
 pub const COLOURBLIND: &str = "beryl-client-colourblind";
 
+/// A story's saved AI effort levels, as a JSON object with an optional `own` (the level the
+/// player chose, `Settings::effort`) and an optional `calibrated` (the level calibration
+/// measured, `Settings::calibrated_effort`), each from 5 to 100.
+pub const EFFORT: &str = "beryl-client-effort";
+
 /// Whether the session follows `update` with its next view unasked, because the game plays on
 /// without the viewer, as the fixture transport's `playsOn` says.
 #[must_use]

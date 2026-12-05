@@ -152,10 +152,16 @@ impl Page {
             self.client.enable_explanation();
         }
         self.client.set_catch_up(self.catch_up);
-        if let Some(colourblind) = self.recording.colourblind() {
+        let colourblind = self.recording.colourblind();
+        let effort = self.recording.effort();
+        if colourblind.is_some() || effort.is_some() {
+            let defaults = crate::settings::Settings::default();
+            let (own, calibrated) = effort.unwrap_or_default();
             self.give(Input::Settings(crate::settings::Settings {
-                colourblind,
-                ..crate::settings::Settings::default()
+                colourblind: colourblind.unwrap_or(defaults.colourblind),
+                effort: own,
+                calibrated_effort: calibrated,
+                ..defaults
             }));
         }
         for plant in &self.plants {

@@ -38,8 +38,11 @@ pub struct StartScreen;
 pub struct State {
     /// The agent the host offers first, which every game the screen starts is played against.
     agent: Option<String>,
-    /// The effort slider's level, from `LEAST_EFFORT` to 100.
-    effort: u8,
+    /// The effort level the player chose with the slider, saved in the settings, or `None`
+    /// until they move it.
+    own_effort: Option<u8>,
+    /// The effort level calibration measured for this machine, or `None` before it has run.
+    calibrated_effort: Option<u8>,
     /// The index into `DECKS` of the chosen deck.
     deck: usize,
     fair: bool,
@@ -73,7 +76,15 @@ pub enum Message {
     Open(Screen),
     Start(Option<SessionId>),
     /// Set the effort slider to this level. The slider's own press carries its current level.
+    /// The level becomes the player's own and is saved (`Request::SaveEffort`).
     Effort(u8),
+    /// The saved effort levels: the player's own and calibration's, as the settings hold them.
+    /// The slider shows the player's own level if there is one, else calibration's, else
+    /// `DEFAULT_EFFORT`.
+    SavedEffort {
+        own: Option<u8>,
+        calibrated: Option<u8>,
+    },
     /// Choose the deck at this index of `DECKS`.
     Deck(usize),
     FairDeal,
@@ -109,6 +120,8 @@ pub enum Request {
     EnterGame,
     /// Let the first session view show the resumed game.
     ResumeGame,
+    /// Save this level as the player's own effort (`Settings::effort`).
+    SaveEffort(u8),
 }
 
 #[derive(Clone, Copy)]
@@ -204,7 +217,7 @@ impl Feature for StartScreen {
                     seed,
                     fair,
                     deck: state.deck().key.to_owned(),
-                    work: Some(work(state.effort)),
+                    work: Some(work(state.effort())),
                 }));
                 state.confirming = false;
                 if fair {
@@ -215,7 +228,15 @@ impl Feature for StartScreen {
                     context.request(Request::EnterGame);
                 }
             }
-            Message::Effort(level) => state.effort = (*level).clamp(LEAST_EFFORT, 100),
+            Message::Effort(level) => {
+                let level = (*level).clamp(LEAST_EFFORT, 100);
+                state.own_effort = Some(level);
+                context.request(Request::SaveEffort(level));
+            }
+            Message::SavedEffort { own, calibrated } => {
+                state.own_effort = own.map(|level| level.clamp(LEAST_EFFORT, 100));
+                state.calibrated_effort = calibrated.map(|level| level.clamp(LEAST_EFFORT, 100));
+            }
             Message::Deck(at) => {
                 if *at < DECKS.len() {
                     state.deck = *at;
@@ -228,7 +249,12 @@ impl Feature for StartScreen {
                 if let Some(at) = DECKS.iter().position(|deck| deck.key == form.deck) {
                     state.deck = at;
                 }
-                state.effort = form.effort.clamp(LEAST_EFFORT, 100);
+                // The form the previous version showed is the level shown now. It is not saved:
+                // the previous version saved the player's own level when they set it.
+                let effort = form.effort.clamp(LEAST_EFFORT, 100);
+                if effort != state.effort() {
+                    state.own_effort = Some(effort);
+                }
                 state.fair = form.fair;
                 state.seed.clone_from(&form.seed);
             }
@@ -261,7 +287,8 @@ impl Default for State {
     fn default() -> Self {
         Self {
             agent: None,
-            effort: DEFAULT_EFFORT,
+            own_effort: None,
+            calibrated_effort: None,
             deck: 0,
             fair: true,
             confirming: false,
@@ -277,10 +304,20 @@ impl State {
     pub fn form(&self) -> Form {
         Form {
             deck: self.deck().key.to_owned(),
-            effort: self.effort,
+            effort: self.effort(),
             fair: self.fair,
             seed: self.seed.clone(),
         }
+    }
+
+    /// The level the effort slider shows and a game is started at: the player's own level if
+    /// they set one, else the level calibration measured for this machine, else
+    /// `DEFAULT_EFFORT`.
+    #[must_use]
+    pub fn effort(&self) -> u8 {
+        self.own_effort
+            .or(self.calibrated_effort)
+            .unwrap_or(DEFAULT_EFFORT)
     }
 
     /// The chosen deck.
