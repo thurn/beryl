@@ -194,6 +194,16 @@ impl Clock for SystemClock {
 pub struct Signals(Arc<Shared>);
 
 impl Signals {
+    /// The commit of a complete, verified version that the updater built or found on disk, and
+    /// that is not the running one.
+    pub fn ready(&self) -> Option<String> {
+        self.0
+            .ready
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
     /// Says whether a game is in progress. While one is, downloads pause between pieces.
     pub fn set_playing(&self, playing: bool) {
         self.0.playing.store(playing, Ordering::Relaxed);

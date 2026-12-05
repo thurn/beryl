@@ -39,14 +39,14 @@ impl Client {
     /// started (`take_lobby`).
     pub(super) fn take_session(&mut self, update: &GameUpdate) {
         self.session = Some(update.session);
+        self.features.table_connected = (update.view.table.as_ref())
+            .is_some_and(|table| matches!(table.link, LinkState::Connected { .. }));
         if update.view.table.is_none() {
             return;
         }
         // A connection that is up again ends the failure it reported, as the web's
         // `useTableLink` clears its error on a connected link.
-        if (update.view.table.as_ref())
-            .is_some_and(|table| matches!(table.link, LinkState::Connected { .. }))
-        {
+        if self.features.table_connected {
             self.update_lobby(&lobby::Message::LinkError(None));
         }
         self.features
@@ -447,6 +447,7 @@ impl Client {
         self.features.update_table(Change::Leave);
         self.update_lobby(&lobby::Message::Reset);
         self.features.lobby_view = None;
+        self.features.table_connected = false;
         self.commands.push_back(SessionCommand::TableLeave);
         self.features.screen = Screen::Start;
         self.change_sheet(None);

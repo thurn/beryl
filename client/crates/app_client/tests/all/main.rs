@@ -51,6 +51,7 @@ mod gesture;
 mod hand_cost;
 mod handoff;
 mod hud;
+mod idle;
 mod inspect;
 mod lobby;
 mod locale;

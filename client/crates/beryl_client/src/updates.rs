@@ -26,20 +26,21 @@ pub(crate) fn start(
     version_dir: Option<&Path>,
     locale: Locale,
     wake: Option<Wakeup>,
-) -> Option<Updater> {
+) -> Option<(Updater, Layout)> {
     let base = if data_dir.as_os_str().is_empty() {
         beryl_update::installed_base()?
     } else {
         data_dir.to_owned()
     };
+    let layout = Layout::new(&base);
     let sha = env!("BERYL_COMMIT");
     let config = Config::compiled(
-        Layout::new(&base),
+        layout.clone(),
         sha,
         running_serial(version_dir),
         BERYL_INTERFACE_MAJOR,
     )?;
-    Some(Updater::start_with_groups(
+    let updater = Updater::start_with_groups(
         config,
         Box::new(Ureq::new(sha)),
         beryl_host::utility_thread,
@@ -48,7 +49,8 @@ pub(crate) fn start(
             wanted: locale::groups(locale),
             wake,
         }),
-    ))
+    );
+    Some((updater, layout))
 }
 
 /// The manifest serial of the running version: the one in its folder's `manifest.json`, or

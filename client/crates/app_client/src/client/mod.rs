@@ -43,6 +43,7 @@ use std::sync::Arc;
 
 mod actions;
 mod analytics;
+mod idle;
 mod input;
 mod inspect;
 mod item_pickup;

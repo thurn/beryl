@@ -226,6 +226,8 @@ pub(super) struct Features {
     /// The route of the open sheet, shared by the settings and bug report.
     pub sheet: Option<Sheet>,
     pub lobby_view: Option<beryl_protocol::ipc::LobbyView>,
+    /// Whether the latest manual-table update had a connected link and the player has not left it.
+    pub table_connected: bool,
     /// Narration derived from the ordered session views, including views no
     /// longer available from playback. It is an input to the game log.
     pub log_history: Logged,
@@ -269,6 +271,7 @@ impl Default for Features {
             result_fx: game_hud::screens::game_over::fx::ResultFx::default(),
             sheet: None,
             lobby_view: None,
+            table_connected: false,
             log_history: Logged::default(),
             frame_times: BTreeSet::new(),
             focus_after_show: None,

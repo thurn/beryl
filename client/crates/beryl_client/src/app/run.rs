@@ -90,6 +90,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
         measures: crate::field::Measures::default(),
         clock: 0,
         tier,
+        swap: None,
         #[cfg(all(feature = "tools", any(unix, windows)))]
         live: None,
     };

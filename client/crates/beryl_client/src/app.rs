@@ -32,6 +32,7 @@ mod installed;
 pub mod journal;
 mod run;
 mod saved;
+pub mod swap;
 pub mod sweep;
 pub use saved::window_of;
 pub mod telemetry;
@@ -117,6 +118,9 @@ struct AppFeed {
     /// How the tier was chosen, which the host's setup writes before it opens and `opened`
     /// moves into the frame log.
     tier: crate::tier::Pending,
+    /// Watches for safe moments on the start screen to request a library swap, in desktop library
+    /// runs whose build has an updater.
+    swap: Option<swap::SwapWatch>,
     /// The socket `just client live` speaks to, in a build that has one.
     #[cfg(all(feature = "tools", any(unix, windows)))]
     live: Option<crate::live::Live>,
@@ -203,6 +207,9 @@ impl AppFeed {
         }
         self.telemetry.input(input);
         self.measures.input(input);
+        if let Some(swap) = &mut self.swap {
+            swap.input(input);
+        }
         if matches!(input, Input::GameStarted { .. })
             && matches!(self.source, Some(Source::Live(_)))
         {
@@ -324,6 +331,9 @@ impl Feed for AppFeed {
             .set_overlay(telemetry::overlay_shown(client.last_frame()));
         self.measures.frame(ticked);
         self.bugs.after(client);
+        if let Some(swap) = &mut self.swap {
+            swap.after(client, ticked.clock);
+        }
         for sound in client.sounds() {
             if let Some(audio) = &self.audio {
                 audio.play(*sound);
@@ -394,6 +404,13 @@ impl Feed for AppFeed {
         }
     }
 
+    fn platform_request(&mut self) -> Option<Request> {
+        if self.quit {
+            return None;
+        }
+        self.swap.as_mut().and_then(swap::SwapWatch::take_request)
+    }
+
     fn request(&mut self, request: &Request) {
         self.telemetry.request(request);
         match request {
@@ -412,7 +429,12 @@ impl Feed for AppFeed {
                     audio.levels(*master, *music, *effects, *muted);
                 }
             }
-            Request::Quit => self.quit = true,
+            Request::Quit => {
+                self.quit = true;
+                if let Some(swap) = &mut self.swap {
+                    swap.request(request);
+                }
+            }
             Request::SaveSettings(settings) => {
                 if let Some(saver) = &self.saver {
                     saver.save(settings.clone());
@@ -440,10 +462,12 @@ impl Feed for AppFeed {
         if self.live.as_ref().is_some_and(crate::live::Live::has_work) {
             return Wake::Now;
         }
-        match &self.source {
+        let fixture = match &self.source {
             Some(Source::Fixture(fixture)) => fixture.wake(),
             _ => Wake::Never,
-        }
+        };
+        let swap = self.swap.as_ref().map_or(Wake::Never, swap::SwapWatch::wake);
+        earlier(fixture, swap)
     }
 
     fn capture_wanted(&mut self) -> bool {
@@ -494,5 +518,15 @@ impl Feed for AppFeed {
             return true;
         }
         self.quit || (self.finish == Finish::GameOver && self.ended)
+    }
+}
+
+/// The sooner of two wakes.
+fn earlier(first: Wake, second: Wake) -> Wake {
+    match (first, second) {
+        (Wake::Now, _) | (_, Wake::Now) => Wake::Now,
+        (Wake::At(a), Wake::At(b)) => Wake::At(a.min(b)),
+        (Wake::At(at), Wake::Never) | (Wake::Never, Wake::At(at)) => Wake::At(at),
+        (Wake::Never, Wake::Never) => Wake::Never,
     }
 }

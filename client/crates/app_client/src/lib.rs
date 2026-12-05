@@ -7,6 +7,7 @@ pub mod settings;
 pub mod stories;
 
 pub use app_screens::performance::FrameRates;
+pub use app_screens::screens::Screen;
 pub use client::{
     Client, Config, Failure, FeatureInfo, Focus, Input, composed_features, registered_features,
 };

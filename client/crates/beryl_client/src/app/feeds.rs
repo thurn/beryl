@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use beryl_host::{Feed, Inbox};
 
-use super::{AppFeed, Finish, Installed, Source, StandIn, game, journal, telemetry};
+use super::{AppFeed, Finish, Installed, Source, StandIn, game, journal, swap, telemetry};
 use crate::audio::Audio;
 use crate::bugs::Bugs;
 use crate::fixture::Fixture;
@@ -42,6 +42,7 @@ pub(crate) fn surface_fixture_feed(
             audio: None,
             saver: None,
             tier: Rc::default(),
+            swap: None,
         },
     )
 }
@@ -70,6 +71,8 @@ pub(crate) struct Computer {
     pub(crate) installed: Installed,
     /// Where the host's setup leaves how it chose the tier, for the frame log.
     pub(crate) tier: crate::tier::Pending,
+    /// Watches for safe moments to request a library swap, when the updater is running.
+    pub(crate) swap: Option<swap::SwapWatch>,
 }
 
 /// The feed of an app that plays a live game: the session thread keeps its replays and its
@@ -83,7 +86,7 @@ pub(crate) fn surface_live_feed(
     resume: Option<crate::audio::Position>,
     inbox: Inbox,
 ) -> Box<dyn Feed> {
-    let (dirs, log_dir, installed, tier) = match place {
+    let (dirs, log_dir, installed, tier, swap) = match place {
         Place::Mobile {
             data_dir,
             installed,
@@ -92,6 +95,7 @@ pub(crate) fn surface_live_feed(
             data_dir,
             installed.map(|installed| *installed),
             Rc::default(),
+            None,
         ),
         Place::Computer(computer) => {
             let Computer {
@@ -99,8 +103,9 @@ pub(crate) fn surface_live_feed(
                 log_dir,
                 installed,
                 tier,
+                swap,
             } = *computer;
-            (dirs, log_dir, Some(installed), tier)
+            (dirs, log_dir, Some(installed), tier, swap)
         }
     };
     journal::open_player_dirs(&dirs);
@@ -150,6 +155,7 @@ pub(crate) fn surface_live_feed(
         audio,
         saver,
         tier,
+        swap,
     };
     let commands = session::spawn(
         beryl_host::Class::Default,
@@ -195,6 +201,8 @@ struct Parts {
     saver: Option<Saver>,
     /// How the tier was chosen, which the host's setup leaves for the frame log.
     tier: crate::tier::Pending,
+    /// Watches for safe moments to request a library swap, when the updater is running.
+    swap: Option<swap::SwapWatch>,
 }
 
 /// The feed of `source` that the C functions' host holds, writing its frame log in `log_dir`
@@ -214,6 +222,7 @@ fn surface_app_feed(
         audio,
         saver,
         tier,
+        swap,
     } = parts;
     Box::new(AppFeed {
         source: Some(source),
@@ -246,6 +255,7 @@ fn surface_app_feed(
         measures: crate::field::Measures::default(),
         clock: 0,
         tier,
+        swap,
         #[cfg(all(feature = "tools", any(unix, windows)))]
         live: None,
     })
