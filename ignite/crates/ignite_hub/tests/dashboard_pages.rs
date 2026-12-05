@@ -188,6 +188,34 @@ fn home_cards_show_the_reported_model_and_the_inherited_allocation() {
     );
 }
 
+/// An open ticket the cloud holds a live reservation of is starting in a cloud session that has
+/// not claimed it yet, so it shows among the active cards; one whose reservation expired does not.
+#[test]
+fn a_ticket_a_cloud_session_is_starting_for_is_active() {
+    let hub = seeded();
+    hub.conn
+        .execute_batch(
+            "INSERT INTO reservations (ticket, machine, session, expires_at, code, launched_at)
+             VALUES ('TROOT0150', 'cloud', 'reservation-1', '2026-11-17T12:20:00.000Z', 'abcd1234',
+                     '2026-11-17T11:50:00.000Z'),
+                    ('TROOT0151', 'cloud', 'reservation-2', '2026-11-17T11:00:00.000Z', 'efgh5678',
+                     NULL)",
+        )
+        .unwrap();
+    let home = hub.text("/");
+    let (active, rest) = home
+        .split_once("id=\"all\"")
+        .expect("the page has an all-tickets part after the active one");
+    assert!(active.contains("href=\"/TROOT0150\""), "{active}");
+    assert!(!active.contains("href=\"/TROOT0151\""), "{active}");
+    assert_eq!(count(active, ">Starting</span>"), 1, "{active}");
+    assert!(
+        active.contains("data-tip=\"Starting in the cloud\" tabindex=\"0\">Cloud</span>"),
+        "{active}"
+    );
+    assert!(rest.contains("href=\"/TROOT0151\""));
+}
+
 #[test]
 fn a_ticket_page_shows_its_sections_links_and_changelog() {
     let hub = seeded();

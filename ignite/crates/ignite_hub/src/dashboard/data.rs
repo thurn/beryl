@@ -16,6 +16,7 @@ use ignite_core::work_estimate::{EstimateDefault, WorkRemaining};
 use ignite_store::hub::{edges, schedules, tickets};
 
 use super::references::{mentions, ticket_paths};
+use crate::routes::dispatch::CLOUD_MACHINE;
 use crate::upkeep::filing::{SOURCE_FIELDS, allocation_source};
 use ignite_core::config::CLOUD_MACHINE_PREFIX;
 
@@ -75,6 +76,11 @@ pub struct HomeCard {
     /// [`CLOUD_MACHINE_PREFIX`] and the session ID. That name is no registered machine, so
     /// `machine` is `None` for it.
     pub cloud: bool,
+    /// Whether the cloud holds a live reservation of the open ticket: the launcher is starting a
+    /// session for it, or has started one that has not yet claimed it with `ignite start`. A
+    /// fresh cloud session needs minutes to clone and build before it claims, and without this
+    /// the ticket looked unworked while the Fleet page counted the session as open.
+    pub cloud_starting: bool,
     /// The allocation the ticket takes when it has none of its own.
     pub inherited_allocation: Option<u32>,
 }
@@ -255,8 +261,12 @@ fn forecasts(conn: &Connection, ids: &[String]) -> Result<Forecasts, ReadError> 
     })
 }
 
-/// The open tickets the home page can show, most recently updated first, with their forecasts.
-pub fn home_data(conn: &Connection) -> Result<(Vec<HomeCard>, Forecasts), ReadError> {
+/// The open tickets the home page can show at `now`, most recently updated first, with their
+/// forecasts.
+pub fn home_data(
+    conn: &Connection,
+    now: Timestamp,
+) -> Result<(Vec<HomeCard>, Forecasts), ReadError> {
     let mut statement = conn.prepare(&format!(
         "SELECT {CARD_FIELDS}, labels,
                 COALESCE(
@@ -272,13 +282,16 @@ pub fn home_data(conn: &Connection) -> Result<(Vec<HomeCard>, Forecasts), ReadEr
                    WHERE s.session = COALESCE(tickets.session, tickets.assignee)) END,
                 COALESCE(status = 'in_progress'
                   AND substr(machine, 1, {cloud_length}) = '{CLOUD_MACHINE_PREFIX}', 0),
+                status = 'open' AND EXISTS (SELECT 1 FROM reservations r
+                  WHERE r.ticket = tickets.id AND r.machine = '{CLOUD_MACHINE}'
+                    AND r.expires_at > ?1),
                 {SOURCE_FIELDS}
          FROM tickets
          WHERE status != 'closed'
            AND (parent IS NULL OR status IN ('in_progress', 'deferred') OR labels != '[]')",
         cloud_length = CLOUD_MACHINE_PREFIX.len(),
     ))?;
-    let rows = statement.query_map([], |row| {
+    let rows = statement.query_map([now.to_string()], |row| {
         Ok(HomeCard {
             card: card(row)?,
             labels: labels_of(&row.get::<_, String>(9)?),
@@ -286,7 +299,8 @@ pub fn home_data(conn: &Connection) -> Result<(Vec<HomeCard>, Forecasts), ReadEr
             provider: row.get(11)?,
             model: row.get(12)?,
             cloud: row.get(13)?,
-            source: allocation_source(row, 14)?,
+            cloud_starting: row.get(14)?,
+            source: allocation_source(row, 15)?,
             inherited_allocation: None,
         })
     })?;

@@ -23,6 +23,7 @@ fn ticket(id: &str, labels: &[&str]) -> HomeCard {
         provider: None,
         model: None,
         cloud: false,
+        cloud_starting: false,
         source: None,
         inherited_allocation: None,
     }
