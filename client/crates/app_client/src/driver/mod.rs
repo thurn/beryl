@@ -22,7 +22,7 @@ mod setup;
 mod story;
 
 use crate::client;
-use client::{Client, Config, Input, SessionCommand};
+use client::{Client, Config, Input};
 use kit_ui::input::Input as DeviceInput;
 use std::fmt::{self, Write};
 use std::sync::Arc;
@@ -562,102 +562,6 @@ impl Page {
                     .handle(Input::Device(DeviceInput::Assets(ready)));
             }
         }
-    }
-
-    /// Gives the client the recording's initial inputs and views. Text tools supply stub atlas
-    /// cells and face layers. A host that draws supplies the actual uploads.
-    fn begin(&mut self) -> Result<(), crate::FontError> {
-        if let Some(font) = &self.fallback_font {
-            self.client.register_font_bytes(Arc::clone(font))?;
-        }
-        self.client.set_words(self.words.clone());
-        if self.capture != Capture::None {
-            self.client.record();
-        }
-        if self.capture == Capture::Explanation {
-            self.client.enable_explanation();
-        }
-        self.client.set_catch_up(self.catch_up);
-        if let Some(colourblind) = self.recording.colourblind() {
-            self.give(Input::Settings(crate::settings::Settings {
-                colourblind,
-                ..crate::settings::Settings::default()
-            }));
-        }
-        for plant in &self.plants {
-            self.client.plant(*plant);
-        }
-        if self.tier != Tier::Baseline {
-            self.give(Input::Device(DeviceInput::Tier(self.tier)));
-        }
-        self.give(Input::Device(DeviceInput::Surface {
-            size: self.size,
-            scale: self.scale,
-            safe_area: self.safe_area,
-        }));
-        if let Some(cards) = &self.cards {
-            self.give(Input::Cards(Box::new(CardRecords::clone(cards))));
-            if self.stub_atlas {
-                let ready: Vec<AssetReady> = self.client.faces().all_ready().collect();
-                for ready in ready {
-                    self.give(Input::Device(DeviceInput::Assets(ready)));
-                }
-            }
-        }
-        if !self.stories.is_empty() {
-            self.give(Input::Stories(Arc::clone(&self.stories)));
-        }
-        if self.stub_atlas {
-            self.give(Input::Device(DeviceInput::Assets(
-                glyphs::stub_client_icons(self.scale, &self.client.data().profiles),
-            )));
-        }
-        for ready in self.glyphs.clone() {
-            self.give(Input::Device(DeviceInput::Assets(ready)));
-        }
-        if let Some(names) = self.recording.recordings() {
-            self.give(Input::Recordings(names));
-        }
-        for press in self.recording.opens() {
-            self.client.dispatch(&press);
-        }
-        if let Some(handoff) = self.recording.handoff() {
-            self.client.apply_handoff(handoff);
-        }
-        for lobby in self.recording.lobbies() {
-            self.give(Input::Lobby(Box::new(lobby)));
-        }
-        self.release();
-        // After the first views, as the live app sends them once it has resumed a game, so
-        // that a recording of a game stays on the game screen and one with no views shows the
-        // start screen. Every recording the web's fixtures share answers `list_agents`. The
-        // saved tables come first, as the live app sends them, so that the start screen's
-        // first frame lists them.
-        if let Ok(Some(agents)) = self.recording.agents() {
-            if let Ok(saved) = self.responses.answer(&SessionCommand::TableSaved) {
-                self.give(Input::Reply(saved.reply));
-            }
-            self.give(Input::Agents(agents));
-        }
-        for failure in self.recording.failures() {
-            self.give(Input::Failure(failure));
-        }
-        self.render();
-        Ok(())
-    }
-
-    fn restart(&mut self) {
-        self.client = Client::new(Arc::clone(self.client.data()), Config::LARGEST);
-        self.responses = Responses::shared(Arc::clone(&self.recording));
-        self.now = 0;
-        self.released = 0;
-        self.batch = 0;
-        self.rest_since = None;
-        self.cues.next = 0;
-        self.inputs.clear();
-        self.given_at.clear();
-        self.begin()
-            .expect("the replay font was already registered");
     }
 
     /// Gives the client the next view, and every view after it that follows unasked.
