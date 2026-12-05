@@ -512,6 +512,13 @@ impl Client {
         &self.frame
     }
 
+    /// Whether a click on a prompt has been sent and the session has not yet replied, during
+    /// which the prompt's controls wait for the reply.
+    #[must_use]
+    pub fn waiting_for_reply(&self) -> bool {
+        self.features.prompts.waiting_for_reply()
+    }
+
     /// The pointer on the table, for tests that read the held card's lean.
     #[must_use]
     pub fn pointer(&self) -> &game_play::pointer::Pointer {

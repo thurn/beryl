@@ -10,13 +10,24 @@
 //! of its seed, deck, seat and window.
 //!
 //! A run fails when the client or session panics, when a check finds a fault, when the session
-//! reports an illegal state or a stall
-//! (a default budget of the engine that the game passed), when a `Verdict` says so, or when the
-//! game has not ended after `MOST_TICKS`. The failure names the seed, the tick and the command
-//! that repeats the run, `beryl --autoplay`.
+//! reports an illegal state or a stall (a default budget of the engine that the game passed),
+//! when the game is soft-locked (`SoftLock`) or another `Verdict` says so, or when the game has
+//! not ended after `MOST_TICKS`. The failure names the seed, the tick, the deck, the seat, the
+//! window and the command that repeats the run, `beryl --autoplay`, and writes a recording of
+//! the views the run reached, which the `just client` tools open (`recording`).
+
+mod driven;
+mod recording;
+mod soft_lock;
+
+pub use driven::{Driven, Opens};
+
+pub use recording::{NAME as RECORDING_NAME, default_dir as default_recording_dir};
+pub use soft_lock::{SOFT_LOCK, SOFT_LOCK_TICKS, SoftLock};
 
 use std::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::PathBuf;
 
 use app_client::command::Reply;
 use app_client::driver::stub_client_icons;
@@ -38,8 +49,7 @@ use kit_ui::input::{
     Pointer, PointerKind, PointerPhase, Size,
 };
 
-use crate::session::Session;
-use crate::sync::SyncSession;
+use recording::Messages;
 
 /// The most ticks a run may take before it fails as unfinished: about five and a half minutes
 /// of the client's clock, far more than a game with the orange button pressed often needs.
@@ -122,6 +132,8 @@ pub struct Tick<'a> {
     pub pressable: &'a [Target],
     /// The latest view the session sent, if any.
     pub view: Option<&'a PlayerView>,
+    /// Whether a click the client sent awaits the session's reply.
+    pub waiting: bool,
 }
 
 /// A rule over the whole run that the frame checks cannot judge alone, such as a soft lock
@@ -174,11 +186,18 @@ pub struct Failure {
     /// The game's position at the failure (`beryl_session::Progress::state`), or 0 before the
     /// game began.
     pub hash: u64,
+    /// The recording of the views the run reached, or why it could not be written.
+    pub recording: Result<PathBuf, String>,
 }
 
 impl fmt::Display for Failure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Run { seed, .. } = &self.run;
+        let Run {
+            seed,
+            deck,
+            seat,
+            size,
+        } = &self.run;
         write!(f, "autoplay seed {seed} failed at tick {}: ", self.tick)?;
         match &self.why {
             Why::Faults(faults) => {
@@ -195,6 +214,22 @@ impl fmt::Display for Failure {
         }
         if let Some(last) = self.actions.last() {
             write!(f, "\n  last action: {last}")?;
+        }
+        write!(
+            f,
+            "\n  deck {deck}, seat {}, window {}x{}",
+            seat_number(*seat),
+            size.width,
+            size.height
+        )?;
+        match &self.recording {
+            Ok(path) => write!(
+                f,
+                "\n  recording: {}\n  open it: {}",
+                path.display(),
+                recording::open_command(path, &self.run)
+            )?,
+            Err(why) => write!(f, "\n  no recording: {why}")?,
         }
         write!(f, "\n  repeat: {}", self.run.command())
     }
@@ -266,17 +301,36 @@ pub struct Autoplay {
     run: Run,
     check: Check,
     verdicts: Vec<Box<dyn Verdict>>,
+    opens: Option<Opens>,
+    recordings: PathBuf,
 }
 
 impl Autoplay {
-    /// A run with the usual checks and no verdicts.
+    /// A run against a `SyncSession`, with the usual checks and the soft-lock rule, that writes
+    /// a failure's recording in `default_recording_dir`.
     #[must_use]
     pub fn new(run: Run) -> Self {
         Self {
             run,
             check: Box::new(game_probe::agent::check),
-            verdicts: Vec::new(),
+            verdicts: vec![Box::new(SoftLock::default())],
+            opens: Some(Box::new(driven::sync_session)),
+            recordings: recording::default_dir(),
         }
+    }
+
+    /// The same run against the session `opens` makes.
+    #[must_use]
+    pub fn against(mut self, opens: Opens) -> Self {
+        self.opens = Some(opens);
+        self
+    }
+
+    /// The same run, writing a failure's recording in `dir`.
+    #[must_use]
+    pub fn recording_to(mut self, dir: PathBuf) -> Self {
+        self.recordings = dir;
+        self
     }
 
     /// The same run with `check` in place of the frame checks.
@@ -297,8 +351,8 @@ impl Autoplay {
     ///
     /// # Errors
     ///
-    /// When the run fails, with the seed, the tick and the command that repeats it; or with
-    /// tick 0 when the deck is unknown or the app's data does not load.
+    /// When the run fails, with the seed, the tick, the command that repeats it and the path of
+    /// its recording; or with tick 0 when the deck is unknown or the app's data does not load.
     pub fn play(mut self) -> Result<Finished, Box<Failure>> {
         let mut trail = Trail::default();
         // The client and the session are dropped with a panic. Only the trail, which holds
@@ -316,12 +370,14 @@ impl Autoplay {
             Ok(Err(why)) => why,
             Err(panic) => Why::Panic(panic_message(panic.as_ref())),
         };
+        let recording = recording::write(&self.recordings, &self.run, trail.messages);
         Err(Box::new(Failure {
             run: self.run,
             tick: trail.tick,
             why,
             actions: trail.actions,
             hash: trail.hash,
+            recording,
         }))
     }
 
@@ -329,8 +385,8 @@ impl Autoplay {
     fn ticks(&mut self, trail: &mut Trail) -> Result<u16, Why> {
         let run = self.run.clone();
         let data = crate::data::embedded().map_err(Why::Illegal)?;
-        let mut session =
-            SyncSession::seated(&run.deck, OPPONENT, run.seed, run.seat).map_err(Why::Illegal)?;
+        let opens = self.opens.take().expect("a run is played once");
+        let mut session = opens(&run).map_err(Why::Illegal)?;
         let mut client = client(&data, run.size);
         let profile = data.profiles.for_size(run.size);
         let mut context = Context {
@@ -351,7 +407,12 @@ impl Autoplay {
         let ended = 'run: {
             for tick in 0..MOST_TICKS {
                 trail.tick = tick;
-                if let Err(why) = give_inputs(&mut session, &mut client, &mut latest) {
+                if let Err(why) = give_inputs(
+                    session.as_mut(),
+                    &mut client,
+                    &mut latest,
+                    &mut trail.messages,
+                ) {
                     break 'run Err(why);
                 }
                 if let Some(progress) = session.progress() {
@@ -368,6 +429,7 @@ impl Autoplay {
                 }
                 now += TICK;
                 context.at = now;
+                let waiting = client.waiting_for_reply();
                 let frame = draw(&mut client, now);
                 let mut faults = (self.check)(frame, &context);
                 faults.extend(lines_hold(&kept, frame, &context));
@@ -378,6 +440,7 @@ impl Autoplay {
                     frame,
                     pressable: &targets,
                     view: latest.as_ref(),
+                    waiting,
                 };
                 let verdict = self
                     .verdicts
@@ -420,11 +483,13 @@ impl Autoplay {
 /// Hands the client every input the session queued, keeping the latest view in `latest`, or
 /// stops at the first input that shows an illegal state.
 fn give_inputs(
-    session: &mut SyncSession,
+    session: &mut dyn Driven,
     client: &mut Client,
     latest: &mut Option<PlayerView>,
+    messages: &mut Messages,
 ) -> Result<(), Why> {
     for input in session.take() {
+        messages.keep(&input);
         if let Some(what) = illegal(&input) {
             return Err(Why::Illegal(what));
         }
@@ -460,6 +525,8 @@ struct Trail {
     tick: u32,
     actions: Vec<String>,
     hash: u64,
+    /// What the session sent, for the failure's recording.
+    messages: Messages,
 }
 
 /// What a panic said, when it said it with a string.

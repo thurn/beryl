@@ -180,6 +180,56 @@ pub fn ensure(dir: &Path, hash: &str, recorder: &dyn Recorder) -> Result<PathBuf
     Ok(pack)
 }
 
+/// Writes `recorded` as a pack at `path`, replacing any file there, for a pack made outside
+/// the cache's build, such as the recording of a failed autoplayer run, which the `client`
+/// tools open when `PACK_ENV` names it.
+///
+/// # Errors
+///
+/// When the folder or the file cannot be written.
+pub fn write(path: &Path, recorded: Vec<Recorded>) -> Result<(), String> {
+    /// Hands over recordings already made, once.
+    struct Made(Mutex<Vec<Recorded>>);
+    impl Recorder for Made {
+        fn record(&self, write: &(dyn Fn(Recorded) -> io::Result<()> + Sync)) -> io::Result<()> {
+            let made = std::mem::take(
+                &mut *self
+                    .0
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner),
+            );
+            made.into_iter().try_for_each(write)
+        }
+    }
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
+    let staging = path.with_extension("entries.tmp");
+    let written = write_pack(&staging, path, &Made(Mutex::new(recorded)));
+    let _ = fs::remove_file(&staging);
+    written
+        .map(drop)
+        .map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Every recording in the pack at `path`, with its messages.
+///
+/// # Errors
+///
+/// When the file cannot be read or is not a pack of this version.
+pub fn load(path: &Path) -> Result<Vec<Recorded>, String> {
+    let bytes = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let entries = read(&bytes).map_err(|why| format!("{}: {why}", path.display()))?;
+    Ok(entries
+        .iter()
+        .map(|entry| Recorded {
+            name: entry.name.to_owned(),
+            seat: entry.seat(),
+            messages: messages(entry),
+        })
+        .collect())
+}
+
 /// Where one serialized entry was written, and where it belongs in the finished pack.
 struct Staged {
     name: String,

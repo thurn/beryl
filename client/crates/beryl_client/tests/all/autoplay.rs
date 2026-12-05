@@ -1,9 +1,19 @@
 //! The autoplayer (`beryl_client::autoplay`) repeats a run exactly from its seed, plays seeded
-//! games in the desktop and phone windows until they end or a frame check finds a fault, and
-//! fails a run at the tick a check finds a fault, naming the seed and the tick.
+//! games in the desktop and phone windows until they end or a frame check finds a fault, fails
+//! a run at the tick a check finds a fault, naming the seed and the tick, fails a run against a
+//! session that leaves the game stuck as a soft lock, and leaves a failed run's recording where
+//! the `client` tools' loader opens it.
 
-use beryl_client::autoplay::{Autoplay, COMPACT_WINDOW, Failure, REGULAR_WINDOW, Run, Why};
-use beryl_session::Seat;
+use app_client::Input;
+use app_client::command::SessionCommand;
+use app_client::driver::Recording;
+use beryl_client::autoplay::{
+    Autoplay, COMPACT_WINDOW, Driven, Failure, OPPONENT, RECORDING_NAME, REGULAR_WINDOW, Run,
+    SOFT_LOCK, SOFT_LOCK_TICKS, Why,
+};
+use beryl_client::sync::SyncSession;
+use beryl_protocol::protocol::Status;
+use beryl_session::{Progress, Seat};
 use kit_probe::agent::{Fault, Rule};
 use kit_ui::input::Size;
 
@@ -90,4 +100,129 @@ fn a_fault_on_the_fifth_tick_fails_the_run_with_its_seed_and_tick() {
     assert!(printed.contains("seed 4"), "{printed}");
     assert!(printed.contains("tick 5"), "{printed}");
     assert!(printed.contains(&run.command()), "{printed}");
+}
+
+/// A session that plays the real game but never offers the viewer a decision: each view in
+/// which the viewer must decide says instead that the game is playing on, so the client shows
+/// no prompt and nothing comes after it.
+struct NeverOffers(SyncSession);
+
+impl Driven for NeverOffers {
+    fn send(&mut self, command: SessionCommand) {
+        self.0.send(command);
+    }
+
+    fn take(&mut self) -> Vec<Input> {
+        let mut inputs = self.0.take();
+        for input in &mut inputs {
+            if let Input::Update(update) = input
+                && matches!(update.view.status, Status::Deciding { .. })
+            {
+                update.view.status = Status::Playing;
+            }
+        }
+        inputs
+    }
+
+    fn progress(&self) -> Option<Progress> {
+        self.0.progress()
+    }
+
+    fn end(&mut self) {
+        Driven::end(&mut self.0);
+    }
+}
+
+/// A session that sends the game's first views and then never answers a command: no reply and
+/// no view.
+struct NeverAnswers(SyncSession);
+
+impl Driven for NeverAnswers {
+    fn send(&mut self, _: SessionCommand) {}
+
+    fn take(&mut self) -> Vec<Input> {
+        self.0.take()
+    }
+
+    fn progress(&self) -> Option<Progress> {
+        self.0.progress()
+    }
+
+    fn end(&mut self) {
+        Driven::end(&mut self.0);
+    }
+}
+
+fn seated(run: &Run) -> Result<SyncSession, String> {
+    SyncSession::seated(&run.deck, OPPONENT, run.seed, run.seat)
+}
+
+/// Plays `run` against `NeverOffers` or `NeverAnswers`, writing its recording in `dir`, and
+/// gives its failure.
+fn stuck(run: &Run, answers: bool, dir: &std::path::Path) -> Box<Failure> {
+    let autoplay = Autoplay::new(run.clone()).recording_to(dir.to_owned());
+    let autoplay = if answers {
+        autoplay.against(Box::new(|run| {
+            seated(run).map(|session| Box::new(NeverOffers(session)) as Box<dyn Driven>)
+        }))
+    } else {
+        autoplay.against(Box::new(|run| {
+            seated(run).map(|session| Box::new(NeverAnswers(session)) as Box<dyn Driven>)
+        }))
+    };
+    autoplay.play().expect_err("a stuck game fails the run")
+}
+
+fn assert_soft_lock(failure: &Failure, run: &Run) {
+    let printed = failure.to_string();
+    assert!(
+        matches!(&failure.why, Why::Verdict(why) if why.starts_with(SOFT_LOCK)),
+        "{printed}"
+    );
+    // Ticks count from 0, so the 120th stuck tick is tick 119 at the earliest.
+    assert!(failure.tick + 1 >= SOFT_LOCK_TICKS, "{printed}");
+    assert!(printed.contains(&run.command()), "{printed}");
+    assert!(printed.contains(&format!("deck {}", run.deck)), "{printed}");
+}
+
+#[test]
+fn a_session_that_never_offers_a_decision_fails_as_a_soft_lock() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let run = run(5, Seat::P0, REGULAR_WINDOW);
+    assert_soft_lock(&stuck(&run, true, dir.path()), &run);
+}
+
+#[test]
+fn a_session_that_never_answers_fails_as_a_soft_lock() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let run = run(6, Seat::P1, REGULAR_WINDOW);
+    assert_soft_lock(&stuck(&run, false, dir.path()), &run);
+}
+
+/// The recording a failed run writes is a pack the `client` tools' loader reads: one recording
+/// named `RECORDING_NAME` from the run's seat, with the card records and the views the run
+/// reached, and the failure prints its path and the command that opens it.
+#[test]
+fn a_failed_run_leaves_a_recording_the_client_tools_open() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let run = run(7, Seat::P1, REGULAR_WINDOW);
+    let failure = stuck(&run, false, dir.path());
+    let printed = failure.to_string();
+    let path = failure
+        .recording
+        .as_ref()
+        .expect("the recording is written");
+    assert!(path.starts_with(dir.path()), "{printed}");
+    assert!(printed.contains(&path.display().to_string()), "{printed}");
+    assert!(
+        printed.contains("just client info autoplay --seat opponent"),
+        "{printed}"
+    );
+    let recorded = beryl_inspect::pack::load(path).expect("the pack opens");
+    assert_eq!(recorded.len(), 1, "{printed}");
+    assert_eq!(recorded[0].name, RECORDING_NAME);
+    assert_eq!(recorded[0].seat, Seat::P1);
+    let recording = Recording(recorded[0].messages.clone().expect("the run was recorded"));
+    assert!(recording.card_records().expect("card records").is_some());
+    assert!(!recording.views().expect("views").is_empty());
 }

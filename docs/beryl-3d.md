@@ -608,10 +608,15 @@ the real client against a session that answers on the calling thread, and on
 each tick it presses, drags or types something chosen from a seed among what the
 frame lists as pressable (`kit_probe::agent::pressable`). It runs the frame
 checks on every frame and the motion checks on each finished script. A run stops
-at the first fault, panic, refused command or engine stall, and prints the seed,
-the tick and the command that repeats it,
+at the first fault, panic, refused command or engine stall, or at a soft lock:
+120 ticks in a row on which the player must decide and nothing on screen
+answers, or no one is deciding and so no view will come. It prints the seed, the
+tick, the deck, the seat, the window and the command that repeats it,
 `beryl --autoplay <seed> --deck <key> --seat <0|1> --window <width>x<height>`.
-The same seed always takes the same actions to the same position.
+It also writes the views the run reached as a recordings pack in
+`$BERYL_CACHE/autoplay`, and prints the `just client info` command that opens it
+with `BERYL_CLIENT_PACK`. The same seed always takes the same actions to the
+same position.
 
 ## Test speed
 
