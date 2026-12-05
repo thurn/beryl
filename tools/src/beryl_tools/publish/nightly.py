@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import shutil
 import subprocess
@@ -42,7 +43,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .. import paths, secrets, system
+from .. import fonts, paths, secrets, system
 from ..client import release_build
 from . import manifest, minisign, pack_macos, symbols as symbols_module
 from .manifest import FileEntry
@@ -212,6 +213,27 @@ def prepare_tree(n: Nightly, sha: str) -> Path:
     return tree
 
 
+def prepare_fonts(n: Nightly, tree: Path) -> None:
+    """Stages pinned optional font groups into `tree` after cleaning, before building."""
+    manifest_path = tree / "data" / "fonts.json"
+    if not manifest_path.is_file():
+        return
+    target_root = tree / "data" / "fonts"
+    cache_root = n.cache / "fonts"
+    try:
+        installed = fonts.install_group(
+            "ja",
+            manifest_path=manifest_path,
+            target_root=target_root,
+            cache_root=cache_root,
+        )
+    except (KeyError, ValueError, OSError, http.client.HTTPException) as error:
+        shutil.rmtree(target_root / "ja", ignore_errors=True)
+        n.step(f"optional group font-ja skipped: {error}")
+        return
+    n.step(f"staged optional group font-ja ({len(installed)} files)")
+
+
 def _debug(path: Path, built: Path) -> bool:
     parts = path.relative_to(built).parts
     return path.suffix == ".pdb" or any(p.endswith(".dSYM") for p in parts)
@@ -338,6 +360,7 @@ def publish(
     serial, bad = reserve(state, platform, dry_run)
     n.step(f"serial {serial} {'would be used' if dry_run else 'reserved'}")
     tree = prepare_tree(n, sha)
+    prepare_fonts(n, tree)
     built = n.root / "out" / sha[:12]
     if built.exists():
         shutil.rmtree(built)

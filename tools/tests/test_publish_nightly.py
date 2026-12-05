@@ -7,7 +7,9 @@ import argparse
 import hashlib
 import json
 import subprocess
+import threading
 from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from typing import Any
@@ -15,7 +17,8 @@ from typing import Any
 import pytest
 
 from beryl_tools import secrets
-from beryl_tools.publish import manifest, minisign, nightly
+from beryl_tools.client import release_build
+from beryl_tools.publish import manifest, minisign, nightly, pack_macos
 from beryl_tools.publish.state import ChannelState
 from beryl_tools.publish.store import MemoryStore
 from beryl_tools.publish.versions import Signer
@@ -298,3 +301,147 @@ def test_optional_groups_in_manifest_upload_size_report_and_dry_run(
     assert "  [font-ja]\n" in text
     assert "data/cards-ja.bin" in text
     assert "data/fonts/ja/NotoSansJP-VF.ttf" in text
+
+
+def _serve_bytes(payload: bytes) -> tuple[HTTPServer, str]:
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+        def log_message(self, format: str, *args: object) -> None:
+            return
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server, f"http://127.0.0.1:{server.server_port}/NotoSansJP-VF.ttf"
+
+
+def _seed_tree_with_font_manifest(tree: Path, url: str, sha256: str) -> None:
+    (tree / ".git").mkdir(parents=True, exist_ok=True)
+    (tree / "data" / "audio" / "assets").mkdir(parents=True, exist_ok=True)
+    (tree / "data" / "card-store.tsv").write_text("base\n")
+    (tree / "data" / "audio" / "assets" / "a.m4a").write_bytes(b"audio")
+    (tree / "data" / "fonts.json").write_text(
+        json.dumps(
+            {
+                "groups": {
+                    "ja": {
+                        "update_group": "font-ja",
+                        "files": [
+                            {
+                                "name": "NotoSansJP-VF.ttf",
+                                "url": url,
+                                "sha256": sha256,
+                            }
+                        ],
+                    }
+                }
+            }
+        )
+    )
+    assert not (tree / "data" / "fonts" / "ja").exists()
+
+
+def _stage_tree_build(commit: str, tree: Path, out: Path) -> dict[str, dict[str, Any]]:
+    out.mkdir(parents=True, exist_ok=True)
+    written: list[Path] = []
+    for name, data in (
+        ("libberyl_game.dylib", b"library " + commit.encode()),
+        ("beryl_desktop", b"host"),
+    ):
+        target = out / name
+        target.write_bytes(data)
+        written.append(target)
+    for source, dest in release_build.default_data_files(tree):
+        written += release_build.copy_into(source, out / dest)
+    return release_build.size_report(written, out)
+
+
+def test_nightly_stages_pinned_japanese_font_and_excludes_from_seed(
+    tmp_path: Path,
+) -> None:
+    font_bytes = b"pinned-japanese-font-bytes"
+    font_sha = hashlib.sha256(font_bytes).hexdigest()
+    server, url = _serve_bytes(font_bytes)
+    try:
+        n, _, _ = make(tmp_path, FakeRunner())
+        tree = n.root / "tree"
+        _seed_tree_with_font_manifest(tree, url, font_sha)
+        n.build = _stage_tree_build
+
+        icon: Path = tmp_path / "Beryl.icns"
+        icon.write_bytes(b"icns")
+        seed_dir = tmp_path / "app" / "Contents" / "Resources" / "seed"
+
+        def pack_with_seed(
+            commit: str, built: Path, body: bytes, signature: bytes
+        ) -> Path:
+            pack_macos._assemble_bundle(
+                tmp_path / "app",
+                commit,
+                built,
+                body,
+                signature,
+                icon=icon,
+                built_at=NOW,
+            )
+            return fake_pack(commit, built, body, signature)
+
+        n.packers = {MAC: pack_with_seed}
+        store = RecordingStore()
+        assert run(n, store) == 0
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    channel = manifest.channel_key("canary", MAC)
+    m = manifest.parse(store.get(channel)[0])  # type: ignore[index]
+    by_path = {f.path: f for f in m.files}
+    font_entry = by_path["data/fonts/ja/NotoSansJP-VF.ttf"]
+    assert font_entry.group == "font-ja"
+    assert font_entry.sha256 == font_sha
+    assert font_entry.size == len(font_bytes)
+    assert store.get(f"files/{font_sha}")[0] == font_bytes  # type: ignore[index]
+
+    assert (seed_dir / "manifest.json").is_file()
+    assert (seed_dir / "data" / "card-store.tsv").is_file()
+    assert not (seed_dir / "data" / "fonts" / "ja" / "NotoSansJP-VF.ttf").exists()
+
+    log = next((tmp_path / "cache" / "publish" / "log").iterdir()).read_text()
+    assert "staged optional group font-ja (1 files)" in log
+    assert "optional group font-ja not in tree" not in log
+
+
+def test_nightly_font_digest_mismatch_omits_group_and_logs_cause(
+    tmp_path: Path,
+) -> None:
+    served_bytes = b"unexpected-font-bytes"
+    expected_sha = hashlib.sha256(b"different-pinned-bytes").hexdigest()
+    server, url = _serve_bytes(served_bytes)
+    try:
+        n, _, _ = make(tmp_path, FakeRunner())
+        tree = n.root / "tree"
+        _seed_tree_with_font_manifest(tree, url, expected_sha)
+        n.build = _stage_tree_build
+        store = RecordingStore()
+        assert run(n, store) == 0
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    assert not (tree / "data" / "fonts" / "ja").exists()
+    assert not (n.cache / "fonts" / "ja" / "NotoSansJP-VF.ttf").exists()
+
+    channel = manifest.channel_key("canary", MAC)
+    m = manifest.parse(store.get(channel)[0])  # type: ignore[index]
+    assert [f for f in m.files if f.group == "font-ja"] == []
+
+    log = next((tmp_path / "cache" / "publish" / "log").iterdir()).read_text()
+    mismatch_idx = log.index("optional group font-ja skipped:")
+    assert "SHA-256 mismatch" in log
+    omitted_idx = log.index("optional group font-ja not in tree; left out")
+    assert mismatch_idx < omitted_idx
