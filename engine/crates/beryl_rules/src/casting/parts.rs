@@ -678,6 +678,7 @@ fn end_substitutes<L: Layout>(
         paying.chosen = Bitboard::EMPTY;
         c.step = CastStep::Objects(paying);
     }
+    crate::continuous::layers::refresh(s, t, sink)?;
     pay_mana(s, t, sink, c)
 }
 
@@ -732,6 +733,7 @@ pub(super) fn perform<L: Layout>(
                 }
             }
             c.step = CastStep::Objects(paying);
+            crate::continuous::layers::refresh(s, t, sink)?;
             if substitute_options(s, t, &c)?.is_empty() {
                 return end_substitutes(s, t, sink, c);
             }

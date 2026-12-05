@@ -6,6 +6,18 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
+- **Paying a spell's delve, convoke or improvise cost panicked with
+  `derived read while dirty` when a cost-modifying permanent was on the
+  battlefield.** Exiling cards for delve (`end_substitutes` in `beryl_rules`'
+  `casting/parts.rs`) or activating a mana ability or tapping a creature during
+  substitute payment dirtied the derived battlefield layer, and `pay_mana` or
+  `substitute_options` then recomputed `total_cost` and read
+  `permanents_with_derived` without refreshing layers first. Fixed:
+  `end_substitutes` and `perform` refresh layers before calling `pay_mana` or
+  `substitute_options`. The guard is the `derived read while dirty` assertion in
+  `State::permanents_with_derived` exercised by `beryl_search`'s
+  `a_sixty_card_game_round_trips_between_the_layouts`.
+
 - **A permanent that names a card as it enters moved a game of large decks to
   the `Large` layout.** "As this enters, choose a card name" (Pithing Needle)
   built one decision holding every card name of the game (`catalog::decision`),

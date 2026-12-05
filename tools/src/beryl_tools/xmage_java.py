@@ -495,7 +495,7 @@ def battlefield_card(
         lines.append(
             f"untapAtStart(playerA, {who}, PhaseStep.{STEPS[start]}, {quoted});"
         )
-    if cards.chooses_as_it_enters(name, "card name"):
+    if cards.chooses_as_it_enters(name, "card name", "nonland card name"):
         lines.append(f"setChoice({who}, {java_string(ANOTHER_CARD)});")
     elif cards.chooses_as_it_enters(name, "color", "creature type"):
         lines.append(f'setChoice({who}, "[choice_skip]");')
