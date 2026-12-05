@@ -34,9 +34,6 @@
     "client:animate-dead/stifle-on-the-sacrifice-trigger-leaves-the-creature/opponent/375x647/doubled": {
       "text-overlap": 1
     },
-    "client:atraxa-grand-unifier/atraxa-deals-deathtouch-damage-to-an-indestructible-creature/you/1024x640": {
-      "text-fits": 1
-    },
     "client:atraxa-grand-unifier/atraxa-reveals-cards-with-overlapping-types-0/you/1024x640": {
       "text-overlap": 5
     },
