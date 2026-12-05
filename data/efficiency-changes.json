@@ -1525,5 +1525,10 @@
     "label": "When a tree goes over its build ceiling, cleanup trims incremental caches before deleting any profile, so a newer clippy profile no longer causes the engine's debug profile to be deleted and cold-built again.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Cloud workers share Cygnus’s client frame calibrations, so client changes can pass their landing checks without returning to the fleet.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

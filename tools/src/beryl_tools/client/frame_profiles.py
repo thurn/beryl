@@ -24,7 +24,7 @@ def registered(mode: Mode) -> calibration.Profile:
     return calibration.registered(profiles, f"client-frame-{mode}/v1")
 
 
-def native_runtime() -> dict[str, str]:
+def native_runtime(packages: dict[str, str] | None = None) -> dict[str, str]:
     """The host and pinned Rust compiler that build the native frame gate."""
     try:
         rustc = subprocess.check_output(
@@ -34,15 +34,29 @@ def native_runtime() -> dict[str, str]:
         raise calibration.SetupError(
             f"could not identify the native Rust compiler: {error}"
         ) from error
-    return {
+    runtime = {
         "backend": "native",
         "os": platform.system(),
         "arch": platform.machine().lower(),
         "rustc": rustc,
     }
+    if packages:
+        try:
+            output = subprocess.check_output(
+                ["dpkg-query", "-W", "-f=${Package}=${Version}\n", *packages],
+                cwd=paths.REPO,
+                text=True,
+            )
+        except (OSError, subprocess.CalledProcessError) as error:
+            raise calibration.SetupError(f"could not identify native packages: {error}") from error
+        for line in output.splitlines():
+            name, sep, version = line.partition("=")
+            if sep:
+                runtime[f"{calibration.PACKAGE_PREFIX}{name}"] = version
+    return runtime
 
 
 def native() -> calibration.Profile:
     profile = registered("native")
-    calibration.require_runtime(profile, native_runtime())
+    calibration.require_runtime(profile, native_runtime(profile.packages))
     return profile

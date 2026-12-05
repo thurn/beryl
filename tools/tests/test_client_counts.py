@@ -7,9 +7,62 @@ from pathlib import Path
 import pytest
 
 from beryl_tools import calibration
-from beryl_tools.client import counts, gate, source, vm
+from beryl_tools.client import counts, frame_profiles, gate, source, vm
+from beryl_tools.ignite import client_frame_counts
 
 RANKED = (1, 2)
+
+
+def test_cloud_shares_cygnus_frame_profiles_and_lists_a_digest(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("IGNITE_MACHINE", "cloud-test")
+    native = frame_profiles.registered("native")
+    instructions = frame_profiles.registered("instructions")
+    assert (native.verifier, native.sharer) == ("m-7502c9a2", "cloud")
+    assert (instructions.verifier, instructions.sharer) == ("m-7502c9a2", "cloud")
+    assert instructions.packages == {
+        "libc6": "2.39-0ubuntu8.12",
+        "valgrind": "1:3.22.0-0ubuntu3",
+        "gcc-13": "13.3.0-6ubuntu2~24.04.1",
+    }
+    live = instructions.runtime | {
+        f"dpkg:{name}": version for name, version in instructions.packages.items()
+    }
+    monkeypatch.setattr(counts.vm_host, "NATIVE", True)
+    monkeypatch.setattr(vm, "start", lambda: 0)
+    monkeypatch.setattr(counts.bench, "toolchain", lambda: "stable")
+    monkeypatch.setattr(counts.bench, "vm_command", lambda *_args: [])
+    monkeypatch.setattr(
+        counts.subprocess,
+        "run",
+        lambda *_args, **_kwargs: subprocess.CompletedProcess(
+            [], 0, "".join(f"runtime {k}={v}\n" for k, v in live.items())
+        ),
+    )
+    monkeypatch.setattr(client_frame_counts, "cards_by_recording", lambda: {})
+    monkeypatch.setattr(client_frame_counts, "gate_boards", lambda: [])
+    assert client_frame_counts.list_checks()[0].digest == instructions.digest
+    live["dpkg:libc6"] = "different"
+    assert client_frame_counts.list_checks()[0].digest == ""
+
+
+def test_cloud_native_gate_checks_the_shared_package(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("IGNITE_MACHINE", "cloud-test")
+    profile = frame_profiles.registered("native")
+    monkeypatch.setattr(frame_profiles.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(frame_profiles.platform, "machine", lambda: "x86_64")
+    monkeypatch.setattr(
+        frame_profiles.subprocess,
+        "check_output",
+        lambda command, **_kwargs: (
+            profile.runtime["rustc"] if command[0] == "rustc" else "libc6=2.39-0ubuntu8.12\n"
+        ),
+    )
+    assert frame_profiles.native() == profile
+    monkeypatch.setattr(frame_profiles.subprocess, "check_output", lambda *_a, **_k: "wrong")
+    with pytest.raises(calibration.SetupError, match="incompatible"):
+        frame_profiles.native()
 
 
 def output(board: str, frames: list[int]) -> str:
