@@ -75,6 +75,10 @@ pub struct ReadyTicket {
     pub needs_build_slot: bool,
     /// The check families the worker must be able to run.
     pub families: Vec<RequiredFamily>,
+    /// Whether [`Self::families`] came from an active regression or structured check-repair data
+    /// rather than path inference. When true, even the cloud must run every family in
+    /// [`Self::families`] instead of deferring unavailable families to tip verification.
+    pub explicit_families: bool,
     /// The files it names.
     pub files: Vec<String>,
     /// An improvement ticket's estimated saving per week.
@@ -117,6 +121,12 @@ pub fn families_fit(required: &[RequiredFamily], os: Os, families: &[String]) ->
 }
 
 impl ReadyTicket {
+    /// Whether the worker itself must run [`Self::families`] rather than deferring unavailable
+    /// families to tip verification: true for active regressions and explicit check repairs.
+    pub fn must_run_families(&self) -> bool {
+        self.kind == TicketKind::Regression || self.explicit_families
+    }
+
     /// An empty machine family list represents every family supported on its OS.
     pub fn families_fit(&self, os: Os, families: &[String]) -> bool {
         families_fit(&self.families, os, families)
@@ -187,26 +197,56 @@ pub fn platform_fits(free: &MachineFree, ticket: &ReadyTicket) -> bool {
     os_and_families_fit(free, ticket) && ticket.unmet_need(free.offers.as_deref()).is_none()
 }
 
-/// Whether the machine has the operating system and check families the ticket requires.
+/// Why the cloud cannot run a ticket based on its operating system, required check families
+/// and `[pool.cloud] refuse_paths`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CloudFitRefusal<'a> {
+    NeedsOs(Os),
+    RefusedPath(&'a str),
+    UnfitFamilies(Vec<&'a str>),
+}
+
+/// Checks whether a cloud worker running `families` on `os` with `refuse_paths` can take
+/// `ticket`, or returns why it cannot.
 ///
-/// The cloud ([`MachineFree::cloud`]) is the exception for families: a cloud landing leaves a
-/// family the container does not run to tip verification (its `platforms` leave Linux out, or
-/// `[pool.cloud] skips` names it), so only a regression ticket, which must run the family that
-/// regressed, needs the cloud to run its families. Asking every ticket to fit kept off the cloud
-/// any ticket that named an engine or client file, since the native app's families, which run
-/// only on macOS and Windows, take every engine file as input.
-///
-/// The cloud is still refused a ticket that names a file matching `[pool.cloud] refuse_paths`
-/// ([`MachineFree::refuse_paths`]): those are the paths whose changes the skipped families exist
-/// to check, so a cloud landing of them would reach staging with none of those checks run.
-pub fn os_and_families_fit(free: &MachineFree, ticket: &ReadyTicket) -> bool {
-    if free.cloud && ticket.kind != TicketKind::Regression {
-        let refused = ticket.files.iter().any(|file| {
-            free.refuse_paths
+/// Ordinary tickets leave families the container does not run to tip verification (their
+/// `platforms` leave Linux out, or `[pool.cloud] skips` names them), and are refused only when
+/// they need another operating system or name a file matching `refuse_paths`. Regressions and
+/// explicit check repairs must run the families they repair, so the cloud must offer every
+/// required family on `os` and is not blocked by `refuse_paths`.
+pub fn cloud_fit_refusal<'a>(
+    ticket: &'a ReadyTicket,
+    os: Os,
+    families: &[String],
+    refuse_paths: &[String],
+) -> Option<CloudFitRefusal<'a>> {
+    if let Some(needed) = ticket.needs_os
+        && needed != os
+    {
+        return Some(CloudFitRefusal::NeedsOs(needed));
+    }
+    if ticket.must_run_families() {
+        let unfit = unfit_families(ticket, os, families);
+        return (!unfit.is_empty()).then_some(CloudFitRefusal::UnfitFamilies(unfit));
+    }
+    ticket
+        .files
+        .iter()
+        .find(|file| {
+            refuse_paths
                 .iter()
                 .any(|pattern| crate::inputs::path_matches(pattern, file))
-        });
-        return !refused && ticket.needs_os.is_none_or(|needed| needed == free.os);
+        })
+        .map(|file| CloudFitRefusal::RefusedPath(file.as_str()))
+}
+
+/// Whether the machine has the operating system and check families the ticket requires.
+///
+/// For the cloud ([`MachineFree::cloud`]), eligibility follows [`cloud_fit_refusal`], which is
+/// shared with manual cloud launch. Fleet machines must run every required family on their OS.
+pub fn os_and_families_fit(free: &MachineFree, ticket: &ReadyTicket) -> bool {
+    if free.cloud {
+        return cloud_fit_refusal(ticket, free.os, &free.families, &free.refuse_paths).is_none();
     }
     ticket.platform_fits(free.os, &free.families)
 }

@@ -22,7 +22,7 @@ use rusqlite::{Connection, TransactionBehavior};
 use serde_json::json;
 
 use ignite_core::config::{CloudPool, Os};
-use ignite_core::dispatch::TicketKind;
+use ignite_core::dispatch::{CloudFitRefusal, TicketKind};
 use ignite_core::ids::{MachineId, TicketId};
 use ignite_core::protocol::cloud::{
     CloudManualLaunch, CloudManualLaunched, CloudProvider, MANUAL_LAUNCH_ROUTE,
@@ -176,27 +176,32 @@ fn refusal(
             "{ticket} needs {capability}, which [pool.cloud] does not offer"
         )));
     }
-    // The paths whose checking families the cloud skips are refused it outright, as dispatch
-    // refuses them (`ignite_core::dispatch::os_and_families_fit`).
-    if ready.kind != TicketKind::Regression
-        && let Some(file) = cloud.refused(&ready.files).first()
-    {
-        return Ok(Some(format!(
-            "{ticket} names {file}, which matches [pool.cloud] refuse_paths: the cloud skips the \
-             families that check it"
-        )));
-    }
     let platforms = super::families::platforms(conn)?;
     let families = cloud.families(platforms.iter().map(|(name, p)| (name.as_str(), p)));
-    // Only a regression ticket must run its families here: a landing in the cloud leaves the
-    // families a container does not run to tip verification
-    // (`ignite_core::dispatch::os_and_families_fit`).
-    let unfit = ignite_core::dispatch::unfit_families(&ready, Os::Linux, &families);
-    if ready.kind == TicketKind::Regression && !unfit.is_empty() {
-        return Ok(Some(format!(
-            "{ticket} is a regression in check families the cloud cannot run on Linux: {}",
-            unfit.join(", ")
-        )));
+    // Share the cloud eligibility rule with automatic dispatch (`cloud_fit_refusal`): ordinary
+    // tickets defer unavailable families and are refused only on `refuse_paths`, while
+    // regressions and explicit check repairs must run their repaired families on Linux.
+    if let Some(refusal) =
+        ignite_core::dispatch::cloud_fit_refusal(&ready, Os::Linux, &families, &cloud.refuse_paths)
+    {
+        return Ok(Some(match refusal {
+            CloudFitRefusal::NeedsOs(os) => format!("{ticket} needs {}", os.as_str()),
+            CloudFitRefusal::RefusedPath(file) => format!(
+                "{ticket} names {file}, which matches [pool.cloud] refuse_paths: the cloud skips \
+                 the families that check it"
+            ),
+            CloudFitRefusal::UnfitFamilies(unfit) => {
+                let kind = if ready.kind == TicketKind::Regression {
+                    "is a regression in"
+                } else {
+                    "repairs"
+                };
+                format!(
+                    "{ticket} {kind} check families the cloud cannot run on Linux: {}",
+                    unfit.join(", ")
+                )
+            }
+        }));
     }
     Ok(None)
 }

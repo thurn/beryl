@@ -11,8 +11,11 @@ use ignite_core::dispatch_pressure::likely_compiles;
 use ignite_core::ids::CheckName;
 use ignite_core::inputs::path_matches;
 use ignite_core::manifest::{AnyPlatform, InputPattern, Kind, Manifest, Platforms, Product};
-use ignite_core::protocol::tickets::TicketType;
+use ignite_core::protocol::tickets::{Ticket, TicketType};
+use ignite_store::hub::flaky_triage;
 use ignite_store::{Result, StoreError};
+
+use crate::upkeep::filing::{CHECKS_KEY, FAULT_KEY};
 
 use super::queue::held;
 use routing::Routing;
@@ -118,6 +121,82 @@ fn declarations(conn: &Connection) -> Result<BTreeMap<String, Declaration>> {
         .unwrap_or_default())
 }
 
+/// The check families a ticket needs and whether they come from explicit check-repair data
+/// rather than path inference.
+pub(super) struct TicketFamilies {
+    pub(super) families: Vec<RequiredFamily>,
+    pub(super) explicit: bool,
+}
+
+/// Fault categories whose `ignite_fault.subject` names the check family (or a qualified check)
+/// that the ticket repairs.
+const FAMILY_FAULT_CATEGORIES: &[&str] = &[
+    "flaky",
+    "flaky-always",
+    "test-only-regression",
+    "incomplete",
+    "cannot-run",
+    "hung",
+    "invalid-entry",
+    "not-listed",
+    "missed",
+];
+
+/// The check families explicitly named by a ticket's structured check-repair data: its
+/// `check:<family>` labels, its `ignite_checks` metadata (excluding cross-family `flaky-triage`
+/// batches), and its `ignite_fault` metadata for check-repair categories.
+fn explicit_check_families(ticket: &Ticket) -> BTreeSet<String> {
+    let mut families = BTreeSet::new();
+    let fault = ticket.metadata.get(FAULT_KEY);
+    let category = fault
+        .and_then(|value| value.get("category"))
+        .and_then(serde_json::Value::as_str);
+    let subject = fault
+        .and_then(|value| value.get("subject"))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+
+    for label in &ticket.labels {
+        if let Some(family) = label.strip_prefix("check:")
+            && !family.is_empty()
+        {
+            families.insert(family.to_owned());
+        }
+    }
+
+    if category != Some(flaky_triage::CATEGORY)
+        && let Some(checks) = ticket
+            .metadata
+            .get(CHECKS_KEY)
+            .and_then(serde_json::Value::as_array)
+    {
+        for check in checks.iter().filter_map(serde_json::Value::as_str) {
+            if let Ok(parsed) = check.parse::<CheckName>() {
+                families.insert(parsed.family().to_owned());
+            }
+        }
+    }
+
+    if let Some(category) = category
+        && !subject.is_empty()
+    {
+        if category == "audit" {
+            if let Ok(parsed) = subject.parse::<CheckName>() {
+                families.insert(parsed.family().to_owned());
+            }
+        } else if FAMILY_FAULT_CATEGORIES.contains(&category) {
+            let family = subject
+                .split_once(':')
+                .map_or(subject, |(family, _)| family);
+            if !family.is_empty() {
+                families.insert(family.to_owned());
+            }
+        }
+    }
+
+    families
+}
+
 pub(super) struct Requirements {
     declarations: BTreeMap<String, Declaration>,
     regressions: HashMap<String, Vec<CheckName>>,
@@ -161,21 +240,25 @@ impl Requirements {
     /// and the pacing between build handoffs.
     pub(super) fn needs_build_slot(
         &self,
-        ticket: &str,
-        ticket_type: TicketType,
+        ticket: &Ticket,
         os: Option<Os>,
         cores: f64,
         files: &[String],
     ) -> bool {
-        ticket_type == TicketType::Bug
+        let explicit_builds = |name: &str| {
+            self.declarations
+                .get(name)
+                .is_some_and(|family| family.build_paths.is_some())
+        };
+        ticket.ticket_type == TicketType::Bug
             || likely_compiles(cores, files)
-            || self.regressions.get(ticket).is_some_and(|checks| {
-                checks.iter().any(|check| {
-                    self.declarations
-                        .get(check.family())
-                        .is_some_and(|family| family.build_paths.is_some())
-                })
-            })
+            || self
+                .regressions
+                .get(ticket.id.as_str())
+                .is_some_and(|checks| checks.iter().any(|check| explicit_builds(check.family())))
+            || explicit_check_families(ticket)
+                .iter()
+                .any(|family| explicit_builds(family))
             || self.declarations.values().any(|family| {
                 os.is_none_or(|os| family.platforms.supports(os))
                     && family
@@ -196,30 +279,50 @@ impl Requirements {
         self.routing.needs(conn, id, files)
     }
 
+    fn required_family(&self, name: &str) -> RequiredFamily {
+        RequiredFamily {
+            name: name.to_owned(),
+            platforms: self
+                .declarations
+                .get(name)
+                .map_or(Platforms::Any(AnyPlatform::Any), |declared| {
+                    declared.platforms.clone()
+                }),
+        }
+    }
+
     pub(super) fn for_ticket(
         &self,
-        ticket: &str,
+        ticket: &Ticket,
         os: Option<Os>,
         files: &[String],
-    ) -> Vec<RequiredFamily> {
-        if let Some(checks) = self.regressions.get(ticket) {
-            return checks
+    ) -> TicketFamilies {
+        if let Some(checks) = self.regressions.get(ticket.id.as_str()) {
+            let families = checks
                 .iter()
                 .map(CheckName::family)
                 .collect::<BTreeSet<_>>()
                 .into_iter()
-                .map(|name| RequiredFamily {
-                    name: name.to_owned(),
-                    platforms: self
-                        .declarations
-                        .get(name)
-                        .map_or(Platforms::Any(AnyPlatform::Any), |declared| {
-                            declared.platforms.clone()
-                        }),
-                })
+                .map(|name| self.required_family(name))
                 .collect();
+            return TicketFamilies {
+                families,
+                explicit: true,
+            };
         }
-        self.declarations
+        let explicit = explicit_check_families(ticket);
+        if !explicit.is_empty() {
+            let families = explicit
+                .iter()
+                .map(|name| self.required_family(name))
+                .collect();
+            return TicketFamilies {
+                families,
+                explicit: true,
+            };
+        }
+        let families = self
+            .declarations
             .iter()
             .filter(|(_, declared)| {
                 os.is_none_or(|os| declared.platforms.supports(os))
@@ -229,7 +332,11 @@ impl Requirements {
                 name: name.clone(),
                 platforms: declared.platforms.clone(),
             })
-            .collect()
+            .collect();
+        TicketFamilies {
+            families,
+            explicit: false,
+        }
     }
 }
 

@@ -18,6 +18,7 @@ fn ready() -> ReadyTicket {
             name: "native".into(),
             platforms: crate::manifest::Platforms::Any(crate::manifest::AnyPlatform::Any),
         }],
+        explicit_families: false,
         files: vec!["engine/src/main.rs".into(), "client/src/main.rs".into()],
         saving: None,
         pins: Pins::default(),

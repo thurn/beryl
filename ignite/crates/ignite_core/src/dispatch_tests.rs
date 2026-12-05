@@ -59,6 +59,7 @@ fn ticket(name: &str, epic: Option<&str>) -> ReadyTicket {
         expected_cores: 0.5,
         needs_build_slot: false,
         families: Vec::new(),
+        explicit_families: false,
         files: Vec::new(),
         saving: None,
         pins: crate::pins::Pins::default(),
@@ -535,4 +536,45 @@ fn the_cloud_is_not_offered_a_ticket_that_names_a_refused_path() {
     let mut linux = cloud.clone();
     linux.cloud = false;
     assert!(super::platform_fits(&linux, &client));
+}
+
+#[test]
+fn the_cloud_requires_repaired_families_for_explicit_check_repairs_only() {
+    let client_test = super::RequiredFamily {
+        name: "client-test".to_owned(),
+        platforms: crate::manifest::Platforms::Any(crate::manifest::AnyPlatform::Any),
+    };
+    let mut cloud = machine(Vec::new());
+    cloud.os = Os::Linux;
+    cloud.cloud = true;
+    cloud.families = vec!["rust".to_owned()];
+
+    // An ordinary ticket that happens to feed a skipped family still defers it on the cloud.
+    let mut ordinary = ticket("ordinary", None);
+    ordinary.families = vec![client_test.clone()];
+    assert!(super::platform_fits(&cloud, &ordinary));
+    assert_eq!(
+        super::cloud_fit_refusal(&ordinary, Os::Linux, &cloud.families, &cloud.refuse_paths),
+        None
+    );
+
+    // An explicit check repair (e.g. a flaky fault) stays ordinary in priority/order, but
+    // must run its repaired family on the cloud.
+    let mut repair = ticket("repair", None);
+    repair.families = vec![client_test];
+    repair.explicit_families = true;
+    assert_eq!(repair.kind, TicketKind::Ordinary);
+    assert!(!super::platform_fits(&cloud, &repair));
+    assert_eq!(
+        super::cloud_fit_refusal(&repair, Os::Linux, &cloud.families, &cloud.refuse_paths),
+        Some(super::CloudFitRefusal::UnfitFamilies(vec!["client-test"]))
+    );
+
+    // Once the cloud offers the repaired family, the repair fits.
+    cloud.families.push("client-test".to_owned());
+    assert!(super::platform_fits(&cloud, &repair));
+    assert_eq!(
+        super::cloud_fit_refusal(&repair, Os::Linux, &cloud.families, &cloud.refuse_paths),
+        None
+    );
 }

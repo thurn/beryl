@@ -188,7 +188,9 @@ fn target(
             });
         }
     }
-    let required = Requirements::load(conn)?.for_ticket(ticket.id.as_str(), None, &ask.files);
+    let required = Requirements::load(conn)?
+        .for_ticket(ticket, None, &ask.files)
+        .families;
     let (to, misfits) = choose(here, ticket.needs_os, &required, &peers);
     passed_over.extend(misfits);
     Ok((to, passed_over))

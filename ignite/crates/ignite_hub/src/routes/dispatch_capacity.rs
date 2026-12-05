@@ -84,13 +84,7 @@ pub(super) fn read<'a>(
                         .and_then(|text| Timestamp::parse(text).ok())
                         .map(|expiry| expiry.plus_seconds(-fleet::RESERVATION_SECONDS))
                 });
-            let build = requirements.needs_build_slot(
-                ticket.id.as_str(),
-                ticket.ticket_type,
-                ticket.needs_os,
-                cores,
-                &files,
-            );
+            let build = requirements.needs_build_slot(&ticket, ticket.needs_os, cores, &files);
             if capacity.budget.hold(&ticket.id, build, since) {
                 capacity.builds.push((id, since, claimed.is_some()));
             }

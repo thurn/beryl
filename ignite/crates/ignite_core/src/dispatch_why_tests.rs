@@ -48,6 +48,7 @@ fn ticket(name: &str, cores: f64) -> ReadyTicket {
         expected_cores: cores,
         needs_build_slot: false,
         families: Vec::new(),
+        explicit_families: false,
         files: Vec::new(),
         saving: None,
         pins: crate::pins::Pins::default(),

@@ -288,3 +288,62 @@ fn only_a_suitable_active_machine_blocks_checks_only_fallback() {
     assert_eq!(reserved["ticket"], ticket.as_str(), "{reserved}");
     assert_eq!(reserved["master_blocker"], true);
 }
+
+#[test]
+fn a_flaky_check_repair_requires_its_family_without_a_named_source_path() {
+    let mut conn = open();
+    let manifest = r#"
+[family.rust]
+kind = "regression"
+adapter = "jsonl"
+platforms = "any"
+list = "list"
+run = "run"
+inputs = ["engine/**"]
+
+[family.client-test]
+kind = "regression"
+adapter = "jsonl"
+platforms = "any"
+list = "list"
+run = "run"
+inputs = ["client/**"]
+"#;
+    let manifest =
+        Manifest::from_files(&[(PathBuf::from("checks.toml"), manifest.to_owned())]).unwrap();
+    publish(&conn, &manifest).unwrap();
+    register(&mut conn, "m-1", "linux", &["rust"]);
+
+    let flaky = file(
+        &mut conn,
+        &[(
+            "Always-set checks flake in client-test",
+            &["flaky", "check:client-test"],
+            &[],
+        )],
+    )
+    .remove(0);
+    let metadata = json!({
+        "ignite_fault": {"category": "flaky-always", "subject": "client-test", "platform": ""},
+        "ignite_checks": ["client-test:close::leaves_no_threads"],
+    });
+    conn.execute(
+        "UPDATE tickets SET body = 'Fix the flaky close check.', metadata = ?2 WHERE id = ?1",
+        rusqlite::params![flaky.as_str(), metadata.to_string()],
+    )
+    .unwrap();
+
+    let mut request = free("m-1", &["local_a"]);
+    request["os"] = json!("linux");
+    request["explain"] = json!(true);
+    let refused = ask(&mut conn, &request, at(1.0));
+    let reason = refused["nothing"].as_str().unwrap_or_default();
+    assert!(
+        reason.contains("client-test"),
+        "expected refusal to name client-test, got: {refused}"
+    );
+
+    heartbeat(&mut conn, "m-1", &["rust", "client-test"]);
+    let reserved = ask(&mut conn, &request, at(2.0));
+    assert_eq!(reserved["ticket"], flaky.as_str(), "{reserved}");
+}

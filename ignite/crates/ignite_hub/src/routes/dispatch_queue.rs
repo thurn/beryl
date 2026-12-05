@@ -638,20 +638,14 @@ impl Snapshot {
         let pinned = (pins.machine.as_deref())
             .and_then(|machine| self.machines.get(&machine.to_ascii_lowercase()));
         let os = ticket.needs_os.or_else(|| pinned.map(|(os, _)| *os));
-        let mut families = self
-            .requirements
-            .for_ticket(ticket.id.as_str(), os, &resolved);
-        if let Some((_, runs)) = pinned.filter(|_| !regression) {
-            pins::limit_to_pinned_machine(&mut families, runs);
+        let mut required = self.requirements.for_ticket(&ticket, os, &resolved);
+        if let Some((_, runs)) = pinned.filter(|_| !required.explicit) {
+            pins::limit_to_pinned_machine(&mut required.families, runs);
         }
         let expected_cores = expected_cores(&ticket, &resolved, history, now);
-        let needs_build_slot = self.requirements.needs_build_slot(
-            ticket.id.as_str(),
-            ticket.ticket_type,
-            os,
-            expected_cores,
-            &resolved,
-        );
+        let needs_build_slot =
+            self.requirements
+                .needs_build_slot(&ticket, os, expected_cores, &resolved);
         let saving = ticket
             .saving
             .as_ref()
@@ -678,7 +672,8 @@ impl Snapshot {
             created_at: ticket.created_at,
             expected_cores,
             needs_build_slot,
-            families,
+            families: required.families,
+            explicit_families: required.explicit,
             files,
             saving,
             labels: ticket.labels,

@@ -158,6 +158,25 @@ fn cannot_run(free: &MachineFree, in_order: &[&ReadyTicket], count: usize) -> St
             plural(count)
         );
     }
+    let missing: Vec<&str> = in_order
+        .iter()
+        .flat_map(|t| {
+            if free.cloud && !t.must_run_families() {
+                Vec::new()
+            } else {
+                super::unfit_families(t, free.os, &free.families)
+            }
+        })
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    if !missing.is_empty() {
+        return format!(
+            "{count} ready {} need check families this machine cannot run: {}",
+            plural(count),
+            missing.join(", ")
+        );
+    }
     format!(
         "{count} ready {} need an operating system or check families this machine cannot run",
         plural(count)
@@ -261,8 +280,27 @@ pub fn blocker_with(
     if let Some(reason) = worker_blocker() {
         return Some(reason);
     }
-    if !ticket.families_fit(free.os, &free.families) {
-        return Some("needs check families this machine cannot run".to_owned());
+    if free.cloud {
+        if let Some(refusal) =
+            crate::dispatch::cloud_fit_refusal(ticket, free.os, &free.families, &free.refuse_paths)
+        {
+            return Some(match refusal {
+                crate::dispatch::CloudFitRefusal::NeedsOs(os) => format!("needs {}", os.as_str()),
+                crate::dispatch::CloudFitRefusal::RefusedPath(file) => {
+                    format!("names {file}, which matches [pool.cloud] refuse_paths")
+                }
+                crate::dispatch::CloudFitRefusal::UnfitFamilies(unfit) => format!(
+                    "needs check families this machine cannot run: {}",
+                    unfit.join(", ")
+                ),
+            });
+        }
+    } else if !ticket.families_fit(free.os, &free.families) {
+        let unfit = crate::dispatch::unfit_families(ticket, free.os, &free.families);
+        return Some(format!(
+            "needs check families this machine cannot run: {}",
+            unfit.join(", ")
+        ));
     }
     if ticket.kind != TicketKind::Regression
         && !admission::fits(free.free_cores, ticket.expected_cores)
