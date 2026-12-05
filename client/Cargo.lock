@@ -1633,6 +1633,7 @@ dependencies = [
  "icu_provider",
  "indexmap",
  "libc",
+ "linux-raw-sys 0.12.1",
  "log",
  "memchr",
  "miniz_oxide 0.8.9",
@@ -1664,11 +1665,14 @@ dependencies = [
  "syn 2.0.119",
  "syn 3.0.10",
  "thiserror 2.0.21",
+ "time",
  "tinystr",
  "tracing",
  "tracing-core",
  "uuid",
+ "wayland-sys",
  "yoke",
+ "zerocopy",
  "zeroize",
 ]
 

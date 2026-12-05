@@ -53,7 +53,8 @@ MANIFEST: Path = paths.ENGINE / "crates" / HACK / "Cargo.toml"
 CLIENT_HACK = "client_workspace_hack"
 CLIENT_DIR: Path = paths.REPO / "client"
 CLIENT_MANIFEST: Path = CLIENT_DIR / "crates" / CLIENT_HACK / "Cargo.toml"
-NATIVE_TARGETS = {"darwin": "macos", "win32": "windows"}
+NATIVE_TARGETS = {"darwin": "macos", "win32": "windows", "linux": "linux"}
+PLATFORMS = ("macos", "windows", "linux")
 
 HEADER_TEMPLATE = """# Written by `just workspace-hack` (tools/src/beryl_tools/workspace_hack.py), which says why
 # this crate exists. Do not edit.
@@ -94,10 +95,11 @@ def feature_tree(
     tests: bool = True,
     update_lock: bool = False,
     workspace: Path = paths.ENGINE,
+    target: str = "host-tuple",
 ) -> Features:
-    """Read Cargo's resolved features for each package on each side of a native build."""
+    """Read Cargo's resolved features for each package on each side of a build."""
     edges = "normal,build,dev" if tests else "normal,build"
-    # Explicitly select the native target so Cargo does not fold identical host
+    # Explicitly select the target so Cargo does not fold identical host
     # and target nodes together when it deduplicates the tree.
     out = subprocess.run(
         [
@@ -105,7 +107,7 @@ def feature_tree(
             "tree",
             "--offline" if update_lock else "--locked",
             "--target",
-            "host-tuple",
+            target,
             "-e",
             edges,
             "--charset",
@@ -186,36 +188,42 @@ def compare(build: Features, whole: Features) -> Difference:
 
 
 def differences(
-    *, update_lock: bool = False, workspace: Path = paths.ENGINE
+    *,
+    update_lock: bool = False,
+    workspace: Path = paths.ENGINE,
+    target: str = "host-tuple",
 ) -> dict[str, Difference]:
     """Compare the resolved features of the workspace, the check's scope, and single-package
     test builds. Include iroh in the reference without making it a regular build root.
     """
     whole: Features = feature_tree(
-        ["--workspace"], update_lock=update_lock, workspace=workspace
+        ["--workspace"], update_lock=update_lock, workspace=workspace, target=target
     )
 
     def differ(package: str) -> tuple[str, Difference]:
         return package, compare(
-            feature_tree(["-p", package], workspace=workspace), whole
+            feature_tree(["-p", package], workspace=workspace, target=target), whole
         )
 
     threads = int(os.environ.get("IGNITE_CORES") or os.cpu_count() or 1)
     with ThreadPoolExecutor(max(1, threads)) as pool:
         found = dict(pool.map(differ, members(workspace)))
     found["workspace host vs. target"] = {
-        (side, package): (host, target)
+        (side, package): (host, target_feats)
         for (side, package), host in whole.items()
         if side == "host"
-        and (target := whole.get(("target", package))) is not None
-        and host != target
+        and (target_feats := whole.get(("target", package))) is not None
+        and host != target_feats
     }
     if workspace == paths.ENGINE:
         found["workspace without iroh"] = compare(
-            feature_tree(paths.BUILD_SCOPE, workspace=workspace), whole
+            feature_tree(paths.BUILD_SCOPE, workspace=workspace, target=target), whole
         )
         found["workspace libraries without iroh"] = compare(
-            feature_tree(paths.BUILD_SCOPE, tests=False, workspace=workspace), whole
+            feature_tree(
+                paths.BUILD_SCOPE, tests=False, workspace=workspace, target=target
+            ),
+            whole,
         )
     return {package: diff for package, diff in found.items() if diff}
 
@@ -267,14 +275,19 @@ def manifest(
     *,
     header: str = HEADER,
 ) -> str:
-    """Replace the native tables and keep the other platform's generated text."""
-    macos_header = table_header("macos", "dependencies")
-    windows_header = table_header("windows", "dependencies")
-    macos, windows_heading, windows = previous.partition(windows_header)
-    _, macos_heading, macos_body = macos.partition(macos_header)
-    tables = {"macos": macos_heading + macos_body, "windows": windows_heading + windows}
+    """Replace one platform's tables and keep the other platforms' generated text."""
+    positions: list[tuple[int, str]] = []
+    for platform in PLATFORMS:
+        idx = previous.find(table_header(platform, "dependencies"))
+        if idx != -1:
+            positions.append((idx, platform))
+    positions.sort()
+    tables: dict[str, str] = {platform: "" for platform in PLATFORMS}
+    for i, (start, platform) in enumerate(positions):
+        end = positions[i + 1][0] if i + 1 < len(positions) else len(previous)
+        tables[platform] = previous[start:end]
     tables[target_os] = dependency_tables(target_os, unions)
-    return header + "".join(tables.values())
+    return header + "".join(tables[platform] for platform in PLATFORMS)
 
 
 def write(
@@ -283,8 +296,9 @@ def write(
     workspace: Path = paths.ENGINE,
     manifest_path: Path = MANIFEST,
     header: str = HEADER,
+    target: str = "host-tuple",
 ) -> dict[str, Difference]:
-    """Start with empty native tables, then add differing crates.io features until they
+    """Start with empty tables for `target_os`, then add differing crates.io features until they
     agree. Features only grow in each round, so the rounds end. Starting with empty tables
     drops packages and versions that no longer differ. Return any differences left."""
     previous = manifest_path.read_text(encoding="utf-8")
@@ -295,9 +309,9 @@ def write(
             encoding="utf-8",
             newline="\n",
         )
-        # Let the first native tree record the manifest's dependencies in Cargo.lock at
+        # Let the first tree record the manifest's dependencies in Cargo.lock at
         # the versions it already holds. The other trees use that lockfile unchanged.
-        found = differences(update_lock=True, workspace=workspace)
+        found = differences(update_lock=True, workspace=workspace, target=target)
         grown = False
         for diff in found.values():
             for (_, package), (alone, whole) in diff.items():
@@ -327,7 +341,7 @@ def run(args: argparse.Namespace) -> int:
     del args
     target_os = NATIVE_TARGETS.get(sys.platform)
     if target_os is None:
-        print("run `just workspace-hack` on macOS or Windows", file=sys.stderr)
+        print("run `just workspace-hack` on macOS, Windows or Linux", file=sys.stderr)
         return 1
     left = write(target_os)
     client_left = write(

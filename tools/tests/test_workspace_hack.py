@@ -30,7 +30,10 @@ def test_a_feature_moving_from_the_host_to_the_target_changes_the_resolution() -
     }
 
 
-@pytest.mark.parametrize("native, other", [("macos", "windows"), ("windows", "macos")])
+@pytest.mark.parametrize(
+    "native, other",
+    [("macos", "windows"), ("windows", "macos"), ("linux", "macos")],
+)
 def test_regenerating_native_tables_preserves_the_other_platform(
     native: str, other: str
 ) -> None:
@@ -52,10 +55,21 @@ def test_regenerating_native_tables_preserves_the_other_platform(
 
 def test_every_package_alone_has_the_whole_workspaces_features() -> None:
     if sys.platform not in workspace_hack.NATIVE_TARGETS:
-        pytest.skip("the hack crate lists macOS and Windows dependencies")
+        pytest.skip("the hack crate lists macOS, Windows and Linux dependencies")
     found = workspace_hack.differences()
     assert found == {}, (
-        "these builds resolve host or target features differently from the whole workspace:"
-        " run `just workspace-hack`, which lists any that are workspace packages' own"
-        " features\n" + "\n".join(workspace_hack.describe(found))
+        "these engine builds resolve host or target features differently from the whole"
+        " workspace: run `just workspace-hack`, which lists any that are workspace"
+        " packages' own features\n" + "\n".join(workspace_hack.describe(found))
+    )
+
+
+def test_every_client_package_alone_has_the_whole_workspaces_features() -> None:
+    if sys.platform not in workspace_hack.NATIVE_TARGETS:
+        pytest.skip("the hack crate lists macOS, Windows and Linux dependencies")
+    found = workspace_hack.differences(workspace=workspace_hack.CLIENT_DIR)
+    assert found == {}, (
+        "these client builds resolve host or target features differently from the whole"
+        " workspace: run `just workspace-hack`, which lists any that are workspace"
+        " packages' own features\n" + "\n".join(workspace_hack.describe(found))
     )

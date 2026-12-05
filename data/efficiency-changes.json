@@ -1515,5 +1515,10 @@
     "label": "Before a verdict landing gates in its ticket tree, the tree copies a warmer tree's Cargo build when that leaves less to compile at the rebased commit.",
     "metric": "ignite.gate-seconds",
     "expect": "down"
+  },
+  {
+    "label": "Update client_workspace_hack for macOS, add Linux tables to both beryl_workspace_hack and client_workspace_hack, and test client workspace-hack in pytest so subset test builds do not fall back to --workspace. Predicted saving: ~110 agent build-hours/week.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

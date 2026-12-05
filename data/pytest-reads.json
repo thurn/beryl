@@ -229,6 +229,9 @@
       "tools/worker/intake/worker.mjs"
     ],
     "tools/src/beryl_tools/workspace_hack.py": [
+      "client/Cargo.lock",
+      "client/Cargo.toml",
+      "client/crates",
       "engine/Cargo.lock",
       "engine/Cargo.toml",
       "engine/cards",
