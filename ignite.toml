@@ -408,6 +408,13 @@ sonnet = "claude-sonnet-5-5"
 # The cheapest model, for the one short turn that starts a cloud session (`[pool.cloud]`).
 haiku = "claude-haiku-5-5"
 
+# The Claude CLI on an API key, billed per token, with the same models as `claude`.
+[pool.models.claude-api]
+high = "claude-opus-5-5"
+light = "claude-sonnet-5-5"
+opus = "claude-opus-5-5"
+sonnet = "claude-sonnet-5-5"
+
 # The newest Terra that Codex runs with a ChatGPT account is 6.1: `gpt-6.2-terra` is refused.
 [pool.models.codex]
 high = "gpt-6.2-sol"
@@ -435,6 +442,17 @@ sonnet = "claude-sonnet-5-5"
 [pool.cli.claude]
 program = "claude"
 args = ["--dangerously-skip-permissions"]
+
+# The Claude CLI billed per token instead of through the plan. `apiKeyHelper` makes the CLI use
+# the key that the helper prints ahead of the plan's login, and in `-p` mode without asking. Each
+# machine keeps the key in `~/.config/ignite/anthropic-api-key`, outside the repository; a machine
+# without the file fails the provider's CLI probe and takes none of its work. Its spending is
+# capped by the provider's monthly budget in the fleet settings
+# (`ignite fleet provider claude-api --monthly-dollars <dollars>`).
+[pool.cli.claude-api]
+program = "claude"
+dialect = "claude"
+args = ["--dangerously-skip-permissions", "--settings", '{"apiKeyHelper": "cat ~/.config/ignite/anthropic-api-key"}']
 
 [pool.cli.codex]
 program = "codex"
