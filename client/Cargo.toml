@@ -239,7 +239,9 @@ lto = "thin"
 # stay on, as `dev` has them.
 #
 # `lto = false` is Cargo's default, ThinLTO across each crate's own codegen units, which `dev`
-# turns off. Every interface test (`client test`) took 148 CPU-seconds with it and 195 without.
+# turns off. Every interface test (`client test`) took 148 CPU-seconds with it and 195 without, a
+# 47 CPU-second cost per run that the engine-side compile saving (about 16% of CPU on a
+# non-incremental rebuild) does not clearly outweigh, so `lto = "off"` was not adopted here.
 [profile.test]
 opt-level = 1
 lto = false

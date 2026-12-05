@@ -56,11 +56,17 @@ codegen-units = 1
 # the step took 44 s after a kernel change, most of the fast check's 60 s budget; at opt-level 1
 # they take 2.6 s and the step 17 s, with no slower build. Debug assertions and overflow checks
 # stay on, as `dev` has them.
+# `lto = "off"` turns off the ThinLTO that Cargo otherwise runs across a crate's own codegen units
+# at opt-level 1. Measured on `beryl_rules` (805 tests): a warm incremental rebuild after an edit
+# took 3.6 s with it and 3.5 s without, and the tests ran in 1.7 s with it and 1.6 s without. A
+# non-incremental rebuild (`CARGO_INCREMENTAL=0`) took 147 CPU-seconds with it and 123 without, 40 s
+# on the clock either way. The saving is CPU on builds that do not reuse incremental state.
 # Line tables still give file and line in backtraces (matching client/Cargo.toml and
 # .cargo/config.toml), while keeping engine/target/debug under half the size of full DWARF so
 # trees that build both engine and client stay under their build ceiling.
 [profile.test]
 opt-level = 1
+lto = "off"
 debug = "line-tables-only"
 
 # The card build helpers and their dependencies are both build-time and normal

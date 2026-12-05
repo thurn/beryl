@@ -1530,5 +1530,10 @@
     "label": "Cloud workers share Cygnus’s client frame calibrations, so client changes can pass their landing checks without returning to the fleet.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Engine test builds turn off ThinLTO across a crate's own codegen units, cutting about 16% of CPU on non-incremental rebuilds with no slower tests.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]
