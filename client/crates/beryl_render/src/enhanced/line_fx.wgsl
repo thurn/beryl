@@ -15,6 +15,13 @@ const LINE_STYLE_SOURCE: u32 = 5u;
 // The bit above the style byte that picks the colourblind palette. Must match
 // `kit_frame::frame::vfx::LINE_COLOURBLIND`.
 const LINE_COLOURBLIND: u32 = 256u;
+// Shape bit and padding from `kit_frame::frame::vfx`.
+const LINE_DASHED: u32 = 512u;
+const LINE_CHEVRON_PAD: f32 = 3.0;
+// Only the shader dispatch uses the combined kinds. The draw record still carries the mesh
+// kind (ribbon or head) and the shape flag separately.
+const VFX_DASHED_LINE_RIBBON: u32 = VFX_LINE_RIBBON | LINE_DASHED;
+const VFX_DOUBLE_CHEVRON_HEAD: u32 = VFX_LINE_HEAD | LINE_DASHED;
 
 // Must match `kit_frame::frame::vfx::LINE_HEAD_PAD`.
 const LINE_HEAD_PAD_X: f32 = 0.55;
@@ -227,6 +234,62 @@ fn shade_line_ribbon(
     ) * strength;
 
     return vec4<f32>(body_rgb + add_rgb, body_alpha);
+}
+
+fn shade_dashed_line_ribbon(
+    mesh_uv: vec2<f32>,
+    tint: vec4<f32>,
+    bits: u32,
+    params: vec4<f32>,
+) -> vec4<f32> {
+    // The vertex shader puts the shaft end, period and gap share in tint.rgb. Measuring back
+    // from the head gives a complete gap between the ribbon and the chevrons.
+    let v = mix(params.y, params.z, mesh_uv.x);
+    let back = tint.r - v;
+    let phase = fract(back / tint.g);
+    if (back <= 0.0 || phase <= tint.b) {
+        return vec4<f32>(0.0);
+    }
+    let edge = min(tint.b, 1.0 - tint.b) * 0.18;
+    let fade = tint.a * smoothstep(0.0, edge, min(phase - tint.b, 1.0 - phase));
+    return shade_line_ribbon(mesh_uv, fade, bits, params);
+}
+
+// Distance from one tapered wing in units of its local half-width. Mirroring across the
+// centreline in the caller gives the other wing of the chevron.
+fn line_chevron_distance(p: vec2<f32>, wing: vec2<f32>) -> f32 {
+    let t = clamp(dot(p, wing) / dot(wing, wing), 0.0, 1.0);
+    return length(p - t * wing) / mix(1.0, 0.35, t);
+}
+
+fn shade_double_chevron_head(
+    mesh_uv: vec2<f32>,
+    fade: f32,
+    bits: u32,
+    params: vec4<f32>,
+) -> vec4<f32> {
+    let pal = line_palette(bits);
+    let span = params.x;
+    let back = params.z;
+    let spacing = params.w;
+    let length = back + spacing;
+    let p = vec2<f32>(
+        (mesh_uv.x - 0.5) * (length + 2.0 * LINE_CHEVRON_PAD) - 0.5 * length,
+        abs(mesh_uv.y - 0.5) * 2.0 * (span + LINE_CHEVRON_PAD),
+    );
+    let wing = vec2<f32>(-back, span);
+    let d = min(
+        line_chevron_distance(p, wing),
+        line_chevron_distance(p + vec2<f32>(spacing, 0.0), wing),
+    );
+    let body = 1.0 - smoothstep(0.58, 1.15, d);
+    let core = 1.0 - smoothstep(0.12, 0.56, d);
+    let halo = 1.0 - smoothstep(0.5, 2.3, d);
+    let strength = pal.intensity * fade;
+    return strength * vec4<f32>(
+        pal.mid * body + pal.core * core + pal.outer * halo * 0.34,
+        body * 0.8,
+    );
 }
 
 // Faceted luminous spearhead seated at the tip of an Enhanced line. Uses an isotropic diamond

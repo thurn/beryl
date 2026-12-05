@@ -80,6 +80,14 @@
       "samples": 0,
       "expressions": 561
     },
+    "vfx_dashed_line_ribbon": {
+      "samples": 0,
+      "expressions": 573
+    },
+    "vfx_double_chevron_head": {
+      "samples": 0,
+      "expressions": 302
+    },
     "vfx_probe": {
       "samples": 0,
       "expressions": 217

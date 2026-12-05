@@ -23,6 +23,7 @@ struct VfxVertexIn {
     @location(5) row1: vec4<f32>,
     @location(6) row2: vec4<f32>,
     @location(7) rect: vec4<u32>,
+    @location(8) layer_and_flags: vec2<u32>,
     @location(9) tint: vec4<f32>,
     @location(10) params: vec4<f32>,
 };
@@ -39,8 +40,10 @@ struct VfxOut {
 @vertex
 fn vs_vfx(v: VfxVertexIn) -> VfxOut {
     let kind = v.rect.x;
+    let style = v.rect.w;
     var p = v.position;
     var kept = 1.0;
+    var tint = v.tint;
     if (kind == VFX_LINE_RIBBON) {
         let t_start = max(f32(v.rect.y & 255u) / 255.0, 1e-3);
         let t_end = max(f32((v.rect.y >> 8u) & 255u) / 255.0, 1e-3);
@@ -53,6 +56,12 @@ fn vs_vfx(v: VfxVertexIn) -> VfxOut {
         let across = length(vec3<f32>(v.row0.y, v.row1.y, v.row2.y));
         let long = max(length(vec3<f32>(v.row0.x, v.row1.x, v.row2.x)), 1e-6);
         p.x += p.y * mix(s_start, s_end, along) * across / long;
+        if ((style & LINE_DASHED) != 0u) {
+            // `Draw::with_line_dashes` stores the pattern in the unused atlas layer and RGB
+            // bytes. Decode it here, once per vertex, and keep the original opacity.
+            let period = (v.tint.r + v.tint.g * 256.0) / 257.0;
+            tint = vec4<f32>(f32(v.layer_and_flags.x) / 65535.0, period, v.tint.b, v.tint.a);
+        }
     }
     let local = vec4<f32>(p, 0.0, 1.0);
     let position = vec3<f32>(dot(v.row0, local), dot(v.row1, local), dot(v.row2, local));
@@ -66,22 +75,24 @@ fn vs_vfx(v: VfxVertexIn) -> VfxOut {
     var out: VfxOut;
     out.clip = clip / kept;
     out.mesh_uv = v.uv;
-    out.tint = v.tint;
-    out.kind = kind;
-    // The style byte, and for a line the palette bit above it (`LINE_COLOURBLIND`). No other
-    // effect sets a bit above its style byte.
-    out.style = v.rect.w & 511u;
+    out.tint = tint;
+    // The dashed shape has its own fragment paths. The palette remains part of the style.
+    out.kind = kind | (style & LINE_DASHED);
+    out.style = style & 511u;
     out.params = v.params;
     return out;
 }
 
 fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
     let uv = in.mesh_uv;
-    let time_s = in.params.x;
-    let fade = in.params.y * in.tint.a;
-    let seed = in.params.z;
-    let aspect = in.params.w;
-    let tint = vec4<f32>(in.tint.rgb, fade);
+    let style = in.style;
+    let params = in.params;
+    let color = in.tint;
+    let time_s = params.x;
+    let fade = params.y * color.a;
+    let seed = params.z;
+    let aspect = params.w;
+    let tint = vec4<f32>(color.rgb, fade);
     switch in.kind {
         case VFX_CHEVRON: {
             return shade_attacker_chevron(uv, fade, time_s, seed, aspect, false);
@@ -93,10 +104,16 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
             return shade_blocker_shield(uv, fade, time_s, seed, aspect);
         }
         case VFX_LINE_RIBBON: {
-            return shade_line_ribbon(uv, in.tint.a, in.style, in.params);
+            return shade_line_ribbon(uv, color.a, style, params);
         }
         case VFX_LINE_HEAD: {
-            return shade_line_head(uv, fade, in.style, in.params);
+            return shade_line_head(uv, fade, style, params);
+        }
+        case VFX_DASHED_LINE_RIBBON: {
+            return shade_dashed_line_ribbon(uv, color, style, params);
+        }
+        case VFX_DOUBLE_CHEVRON_HEAD: {
+            return shade_double_chevron_head(uv, fade, style, params);
         }
         case VFX_PROBE: {
             return shade_probe(uv, time_s, seed, aspect, tint);
@@ -120,13 +137,13 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
             return shade_shield_remove(uv, time_s, seed, aspect, tint);
         }
         case VFX_SETTLE: {
-            return shade_settle(uv, time_s, seed, aspect, tint, in.style);
+            return shade_settle(uv, time_s, seed, aspect, tint, style);
         }
         case VFX_HIGHLIGHT_SHIMMER: {
-            return shade_highlight_shimmer(uv, time_s, seed, aspect, tint, in.style);
+            return shade_highlight_shimmer(uv, time_s, seed, aspect, tint, style);
         }
         case VFX_HIGHLIGHT_POP: {
-            return shade_highlight_pop(uv, time_s, seed, aspect, tint, in.style);
+            return shade_highlight_pop(uv, time_s, seed, aspect, tint, style);
         }
         case VFX_MYTHIC_ARRIVAL: {
             return shade_mythic_arrival(uv, time_s, seed, aspect, tint);
@@ -177,13 +194,13 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
             return shade_loyalty_down(uv, time_s, seed, aspect, tint);
         }
         case VFX_COMBAT_HIT: {
-            return shade_combat_hit(uv, time_s, seed, aspect, tint, in.style);
+            return shade_combat_hit(uv, time_s, seed, aspect, tint, style);
         }
         case VFX_LIFE_LOSS: {
             return shade_life_loss(uv, time_s, seed, aspect, tint);
         }
         case VFX_DEFEAT: {
-            return shade_defeat(in.mesh_uv, time_s, seed, aspect, tint, in.style);
+            return shade_defeat(uv, time_s, seed, aspect, tint, style);
         }
         case VFX_MILL: {
             return shade_mill(uv, time_s, seed, aspect, tint);
@@ -207,10 +224,10 @@ fn dispatch_vfx(in: VfxOut) -> vec4<f32> {
             return shade_scry_end(uv, time_s, seed, aspect, tint);
         }
         case VFX_LIFE_UP: {
-            return shade_life_up(uv, time_s, seed, aspect, tint, in.style);
+            return shade_life_up(uv, time_s, seed, aspect, tint, style);
         }
         case VFX_TURN_FRAME: {
-            return shade_turn_frame(uv, time_s, seed, aspect, tint, in.style);
+            return shade_turn_frame(uv, time_s, seed, aspect, tint, style);
         }
         case VFX_DECISION_GLOW: {
             return shade_decision_glow(uv, time_s, seed, aspect, tint);
@@ -271,7 +288,7 @@ fn vfx_bloom_gain(kind: u32, style: u32) -> f32 {
         case VFX_CHEVRON_BLOCKED, VFX_SHIELD_DOME: {
             return BLOOM_GAIN_GOLDEN;
         }
-        case VFX_LINE_RIBBON, VFX_LINE_HEAD: {
+        case VFX_LINE_RIBBON, VFX_LINE_HEAD, VFX_DASHED_LINE_RIBBON, VFX_DOUBLE_CHEVRON_HEAD: {
             return line_bloom_gain(style);
         }
         case VFX_PROBE: {

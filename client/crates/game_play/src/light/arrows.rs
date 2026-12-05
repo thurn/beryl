@@ -30,7 +30,7 @@ use kit_frame::frame::{
     ShapeAnchor, StateBits,
 };
 use kit_frame::frame::{Sprite, sprites};
-use kit_fx::effects::line_vfx::{self, LineDraw, Section, sections, slant};
+use kit_fx::effects::line_vfx::{self, ArrowCues, LineDraw, Section, sections, slant};
 use kit_space::camera::Camera;
 
 /// How many pieces an arrow's ribbon is cut into, each a quad of its body and halo and a quad of
@@ -255,17 +255,25 @@ impl Drawn {
                 reason = "wrapped animation clock in seconds fits an f32's precision"
             )]
             let time_s = (self.now % 1_000_000_000_000) as f32 / 1e9;
+            let style = line_style(self.arrow, aiming);
+            let unit_scale = k * scale;
+            let dashes =
+                (style == LineStyle::HostileTarget && builder.colourblind()).then_some(ArrowCues {
+                    tuning: &light.arrow,
+                    half_width: light.wide.target * unit_scale,
+                });
             line_vfx::write(
                 camera,
                 &LineDraw {
                     points: ribbon,
-                    style: line_style(self.arrow, aiming),
-                    unit_scale: k * scale,
+                    style,
+                    unit_scale,
                     opacity,
                     time_s,
                     turn_weight: light.glow.turn_weight,
                     seed_id: self.id,
                     band,
+                    dashes,
                 },
                 builder,
             );

@@ -471,7 +471,7 @@ fn a_target_ribbon_has_screen_sized_glow_and_one_tapered_tip() {
 }
 
 #[test]
-fn enhanced_arrows_emit_vfx_ribbons_and_spearheads_in_layer_cover() {
+fn enhanced_arrows_emit_vfx_ribbons_and_heads_in_layer_cover() {
     let cases = [
         ("source line", Arrow::Source, LineStyle::Source),
         (
@@ -492,48 +492,55 @@ fn enhanced_arrows_emit_vfx_ribbons_and_spearheads_in_layer_cover() {
         let act = point(Span::Begin, arrow, card(cards.angel), card(cards.island));
         played.play(pointed(&start, vec![(act, point_timing(case))]), |_, _| {});
 
-        let mut enhanced_buf = empty_frame();
-        let mut builder = FrameBuilder::new(
-            &mut enhanced_buf,
-            Tier::Enhanced,
-            crate::test_data::data().card.size(),
-        );
-        played.show.frame(played.now, &mut builder);
-        let enhanced = builder.finish();
-        assert!(
-            enhanced.ambient_motion,
-            "{case}: enhanced arrows request continuous animation"
-        );
+        for colourblind in [false, true] {
+            let mut enhanced_buf = empty_frame();
+            enhanced_buf.set_colourblind(colourblind);
+            let mut builder = FrameBuilder::new(
+                &mut enhanced_buf,
+                Tier::Enhanced,
+                crate::test_data::data().card.size(),
+            );
+            played.show.frame(played.now, &mut builder);
+            let enhanced = builder.finish();
+            assert!(
+                enhanced.ambient_motion,
+                "{case}: enhanced arrows request continuous animation"
+            );
 
-        let band = Band::LayerCover as usize;
-        let cover_draws =
-            &enhanced.draws[enhanced.bands[band] as usize..enhanced.bands[band + 1] as usize];
-        let ribbons = cover_draws
-            .iter()
-            .filter(|draw| {
-                draw.material == Material::Vfx as u8
-                    && draw.uv[0] == Vfx::LineRibbon as u16
-                    && draw.tint[3] > 0
-                    && draw.uv[3] == u16::from(expected_style as u8)
-            })
-            .count();
-        let heads = cover_draws
-            .iter()
-            .filter(|draw| {
-                draw.material == Material::Vfx as u8
-                    && draw.uv[0] == Vfx::LineHead as u16
-                    && draw.tint[3] > 0
-                    && draw.uv[3] == u16::from(expected_style as u8)
-            })
-            .count();
-        assert_eq!(
-            ribbons, RIBBON,
-            "{case}: expected {RIBBON} Vfx::LineRibbon segments in LayerCover"
-        );
-        assert_eq!(
-            heads, 1,
-            "{case}: expected one Vfx::LineHead spearhead in LayerCover"
-        );
+            let dashed = colourblind && arrow == Arrow::HostileTarget;
+            let mut style = u16::from(expected_style as u8);
+            if colourblind {
+                style |= vfx::LINE_COLOURBLIND;
+            }
+            if dashed {
+                style |= vfx::LINE_DASHED;
+            }
+            let band = Band::LayerCover as usize;
+            let cover =
+                &enhanced.draws[enhanced.bands[band] as usize..enhanced.bands[band + 1] as usize];
+            let count_line = |kind: Vfx| {
+                cover
+                    .iter()
+                    .filter(|draw| draw.is_vfx() && draw.uv[0] == kind as u16 && draw.tint[3] > 0)
+                    .inspect(|draw| {
+                        assert_eq!(draw.uv[3], style, "{case}: wrong style for {kind:?}");
+                    })
+                    .count()
+            };
+            let ribbons = count_line(Vfx::LineRibbon);
+            if dashed {
+                assert!(
+                    (1..RIBBON).contains(&ribbons),
+                    "{case}: {ribbons} ribbon pieces"
+                );
+                let faults =
+                    kit_probe::agent::arrow_overlap::arrow_overlap(enhanced, &regular_context());
+                assert!(faults.is_empty(), "{case}: {faults:?}");
+            } else {
+                assert_eq!(ribbons, RIBBON, "{case}: full ribbon");
+            }
+            assert_eq!(count_line(Vfx::LineHead), 1, "{case}: one head");
+        }
     }
 }
 
@@ -655,11 +662,29 @@ fn colourblind_setting_recolours_a_hostile_target_arrow() {
     );
     played.show.frame(played.now, &mut builder);
     let enhanced = builder.finish();
-    let style = u16::from(LineStyle::HostileTarget as u8) | vfx::LINE_COLOURBLIND;
-    let lines = enhanced
+    let style =
+        u16::from(LineStyle::HostileTarget as u8) | vfx::LINE_COLOURBLIND | vfx::LINE_DASHED;
+    let ribbons = enhanced
         .draws
         .iter()
-        .filter(|draw| draw.material == Material::Vfx as u8 && draw.uv[3] == style)
+        .filter(|draw| {
+            draw.material == Material::Vfx as u8
+                && draw.uv[0] == Vfx::LineRibbon as u16
+                && draw.uv[3] == style
+        })
         .count();
-    assert_eq!(lines, RIBBON + 1, "every ribbon segment and the head");
+    let heads = enhanced
+        .draws
+        .iter()
+        .filter(|draw| {
+            draw.material == Material::Vfx as u8
+                && draw.uv[0] == Vfx::LineHead as u16
+                && draw.uv[3] == style
+        })
+        .count();
+    assert!(
+        (1..RIBBON).contains(&ribbons),
+        "dashed shaft stops before the chevrons, got {ribbons}"
+    );
+    assert_eq!(heads, 1, "one double-chevron head");
 }

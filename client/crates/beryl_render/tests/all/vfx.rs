@@ -162,6 +162,79 @@ fn render_layer_vfx(renderer: &mut beryl_render::Renderer, draw: Draw) -> Pictur
     draw_in(Tier::Enhanced, renderer, overhead(), (200, 200), &records).0
 }
 
+/// The interface audit sees the arrow's curve. Render it to check that the shader actually
+/// leaves dark pixels between consecutive dashes and draws two pairs of luminous wings.
+#[test]
+fn opposing_enhanced_target_arrow_has_gaps_and_two_chevrons_with_colourblind_indicators() {
+    let mut renderer = enhanced();
+    let style = LineStyle::HostileTarget;
+    let transform = |x, width, height| {
+        Affine3A::from_scale_rotation_translation(
+            Vec3::new(width, height, 1.0),
+            Quat::IDENTITY,
+            Vec3::new(x, 0.0, 1.0),
+        )
+    };
+    let shaft = Draw::vfx_line_ribbon(
+        transform(0.0, 160.0, 44.0),
+        1.0,
+        style,
+        [1.0; 2],
+        [0.0; 2],
+        [0.5, 0.0, 1.0, 8.0],
+    );
+    let spearhead = Draw::vfx_line_head(
+        transform(61.0, 59.0, 34.0),
+        1.0,
+        style,
+        [0.5, 1.0, 0.2, vfx::LINE_HEAD_ASPECT],
+    );
+    let mut dashes = shaft.with_line_dashes(0.75, 0.15, 0.5);
+    let mut chevrons =
+        Draw::vfx_line_chevrons(transform(68.75, 37.5, 35.0), 1.0, style, [4.0, 4.0, 5.0]);
+    dashes.uv[3] |= vfx::LINE_COLOURBLIND;
+    chevrons.uv[3] |= vfx::LINE_COLOURBLIND;
+    let mut arrow = |shaft, head| {
+        let records = [
+            (Band::Opaque, black_table()),
+            (Band::LayerCover, shaft),
+            (Band::LayerCover, head),
+        ];
+        draw_in(
+            Tier::Enhanced,
+            &mut renderer,
+            overhead(),
+            (200, 200),
+            &records,
+        )
+        .0
+    };
+    let off = arrow(shaft, spearhead);
+    let on = arrow(dashes, chevrons);
+    for x in [-38.0, -14.0, 10.0, 34.0] {
+        let gap = on.overhead(x, 0.0)[0];
+        assert!(gap < 30, "gap at {x} should be dark, got {gap}");
+        assert!(
+            on.overhead(x - 12.0, 0.0)[0] > 140,
+            "dash before {x} should be bright"
+        );
+        assert!(
+            off.overhead(x, 0.0)[0] > 140,
+            "default ribbon should stay solid at {x}"
+        );
+    }
+    for x in [62.5, 75.0] {
+        let centre = on.overhead(x, 0.0)[0];
+        for y in [-5.0, 5.0] {
+            let wing = on.overhead(x, y)[0];
+            assert!(
+                wing > 140 && wing.saturating_sub(centre) > 50,
+                "wing at ({x}, {y}) should stand out from the centre: wing {wing}, centre {centre}"
+            );
+        }
+    }
+}
+
 #[test]
 fn enhanced_line_ribbons_and_spearheads_render_distinct_arena_palettes_in_layer_cover() {
     let mut renderer = enhanced();

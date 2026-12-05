@@ -2,6 +2,7 @@
 //! `Vfx::LineHead`), emitted in screen-space overlay coordinates from a cubic Bezier curve.
 
 use glam::Vec2;
+use kit_base::data::light::Arrow;
 use kit_frame::frame::{Band, Draw, FrameBuilder, LineStyle, vfx};
 use kit_space::camera::Camera;
 
@@ -13,7 +14,7 @@ const FINE: usize = 32;
 
 /// Inputs for emitting one procedural Enhanced-tier luminous line along a cubic Bezier curve.
 #[derive(Clone, Copy, Debug)]
-pub struct LineDraw {
+pub struct LineDraw<'a> {
     pub points: [Vec2; 4],
     pub style: LineStyle,
     pub unit_scale: f32,
@@ -22,6 +23,53 @@ pub struct LineDraw {
     pub turn_weight: f32,
     pub seed_id: u32,
     pub band: Band,
+    pub dashes: Option<ArrowCues<'a>>,
+}
+
+/// Dash and double-chevron tuning, measured from the same ribbon width as Baseline.
+#[derive(Clone, Copy, Debug)]
+pub struct ArrowCues<'a> {
+    pub tuning: &'a Arrow,
+    pub half_width: f32,
+}
+
+impl ArrowCues<'_> {
+    fn measure(mut self, whole: f32) -> Self {
+        // On a tight curve, leave enough room behind the head for one complete dash and gap.
+        let units = self.head_length() + self.period();
+        self.half_width = self.half_width.min(whole / units);
+        self
+    }
+
+    fn head_length(self) -> f32 {
+        self.tuning.chevron_back + self.tuning.chevron_spacing
+    }
+
+    fn period(self) -> f32 {
+        2.0 * (self.tuning.dash + self.tuning.gap)
+    }
+
+    fn head(self, camera: &Camera, tip: Vec2, way: Vec2, line: &LineDraw<'_>) -> Draw {
+        let arrow = self.tuning;
+        let pad = vfx::LINE_CHEVRON_PAD * arrow.chevron_width;
+        let length = self.head_length() * self.half_width;
+        let size = Vec2::new(
+            length + 2.0 * pad * self.half_width,
+            2.0 * (arrow.chevron_span + pad) * self.half_width,
+        );
+        let centre = tip - way * (0.5 * length);
+        Draw::vfx_line_chevrons(
+            camera.screen_transform(centre, size, way),
+            line.opacity,
+            line.style,
+            [
+                arrow.chevron_span,
+                arrow.chevron_back,
+                arrow.chevron_spacing,
+            ]
+            .map(|value| value / arrow.chevron_width),
+        )
+    }
 }
 
 /// Reference `(ribbon_half_width, head_width)` in logical desktop points for each Enhanced line
@@ -55,9 +103,9 @@ fn taper(style: LineStyle, s: f32) -> f32 {
 }
 
 /// Writes an Enhanced-tier procedural line ribbon (`RIBBON` tapered, mitred `Vfx::LineRibbon`
-/// segments) plus one faceted glowing spearhead (`Vfx::LineHead`) at the tip, in the palette
-/// the builder's Colourblind indicators setting picks (`vfx::LINE_COLOURBLIND`).
-pub fn write(camera: &Camera, line: &LineDraw, builder: &mut FrameBuilder<'_>) {
+/// segments) plus a glowing head (`Vfx::LineHead`) at the tip. `LineDraw::dashes` gives the
+/// ribbon gaps and the head two chevrons.
+pub fn write(camera: &Camera, line: &LineDraw<'_>, builder: &mut FrameBuilder<'_>) {
     if line.opacity <= 0.0 {
         return;
     }
@@ -74,7 +122,21 @@ pub fn write(camera: &Camera, line: &LineDraw, builder: &mut FrameBuilder<'_>) {
     let head_len = head_w * vfx::LINE_HEAD_ASPECT;
     let half_scale = ribbon_half * shrink.sqrt();
 
-    let tip_dir = seat_head(&mut cuts, whole, head_len);
+    let dashes = line
+        .dashes
+        .filter(|cues| cues.half_width > 0.0)
+        .map(|cues| cues.measure(whole));
+    let tip_dir = seat_head(
+        &mut cuts,
+        whole,
+        dashes.map_or(head_len, |cues| cues.head_length() * cues.half_width),
+    );
+    let pattern = dashes.map(|cues| {
+        let shaft_end = 1.0 - cues.head_length() * cues.half_width / whole;
+        let period = cues.period() * cues.half_width / whole;
+        let gap_share = 2.0 * cues.tuning.gap / cues.period();
+        (shaft_end, period, gap_share)
+    });
     let ribbon_sections = sections(cuts.map(|(at, _, mult)| (at, half_scale * mult)));
     let len_ratio = (whole / half_scale.max(1.0)).max(1.0);
     let palette = if builder.colourblind() {
@@ -102,6 +164,9 @@ pub fn write(camera: &Camera, line: &LineDraw, builder: &mut FrameBuilder<'_>) {
         let centre = from.at.lerp(to.at, 0.5);
         let v_start = cuts[index].1 / whole;
         let v_end = cuts[index + 1].1 / whole;
+        if pattern.is_some_and(|(shaft_end, _, _)| v_start >= shaft_end) {
+            break;
+        }
         let mut draw = Draw::vfx_line_ribbon(
             camera.screen_transform(centre, Vec2::new(long, 2.0 * half), way),
             line.opacity,
@@ -110,12 +175,21 @@ pub fn write(camera: &Camera, line: &LineDraw, builder: &mut FrameBuilder<'_>) {
             [slant(way, from.tangent), slant(way, to.tangent)],
             [line.time_s, v_start, v_end, len_ratio],
         );
+        if let Some((shaft_end, period, gap_share)) = pattern {
+            draw = draw.with_line_dashes(shaft_end, period, gap_share);
+        }
         draw.uv[3] |= palette;
         builder.draw(line.band, draw);
     }
 
     if let Some(tip_dir) = tip_dir {
         let tip = cuts[RIBBON].0;
+        if let Some(cues) = dashes {
+            let mut draw = cues.head(camera, tip, tip_dir, line);
+            draw.uv[3] |= palette;
+            builder.draw(line.band, draw);
+            return;
+        }
         let head_centre = tip - tip_dir * (0.5 * head_len);
         let quad_size = Vec2::new(
             head_len * (1.0 + vfx::LINE_HEAD_PAD[0]),

@@ -32,6 +32,10 @@ pub enum LineStyle {
 /// target arrow in the colourblind palette's blue or orange (`Palette::COLOURBLIND`) instead of
 /// green or red. Must match `LINE_COLOURBLIND` in `line_fx.wgsl`.
 pub const LINE_COLOURBLIND: u16 = 1 << 8;
+/// The line has a dashed ribbon and a double-chevron head. Must match `LINE_DASHED` in WGSL.
+pub const LINE_DASHED: u16 = 1 << 9;
+/// Padding around a double-chevron head in units of its stroke half-width. Must match WGSL.
+pub const LINE_CHEVRON_PAD: f32 = 3.0;
 
 /// `[side, bottom, top]` quad padding around a chevron (`Vfx::Chevron`, `Vfx::ChevronBlocked`).
 pub const CHEVRON_PAD: [f32; 3] = [0.20, 0.05, 0.24];
@@ -157,6 +161,26 @@ impl Draw {
         draw
     }
 
+    /// Masks a line ribbon back from `shaft_end`, starting with a gap. `shaft_end` and
+    /// `period` are fractions of the whole curve. `gap_share` is a fraction of the period.
+    #[must_use]
+    pub fn with_line_dashes(mut self, shaft_end: f32, period: f32, gap_share: f32) -> Self {
+        debug_assert_eq!(self.uv[0], Vfx::LineRibbon as u16);
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "the values are clamped to the normalized integer range before casting"
+        )]
+        let unorm16 = |value: f32| (value.clamp(0.0, 1.0) * f32::from(u16::MAX)).round() as u16;
+        self.uv[3] |= LINE_DASHED;
+        // The ribbon uses neither an atlas layer nor an RGB tint. The vertex shader reads these
+        // fields as the end of the shaft, the dash period, and the share of the period unlit.
+        self.layer = unorm16(shaft_end);
+        let [lo, hi] = unorm16(period).max(1).to_le_bytes();
+        self.tint[..3].copy_from_slice(&[lo, hi, alpha_byte(gap_share).clamp(1, 254)]);
+        self
+    }
+
     /// A procedural Enhanced-tier faceted glowing spearhead (`Vfx::LineHead`) seated at the tip
     /// of a luminous line. `params` is `[time_s, fade, seed, aspect]`.
     #[must_use]
@@ -175,6 +199,20 @@ impl Draw {
         );
         draw.uv = [Vfx::LineHead as u16, 0, 0, u16::from(style as u8)];
         draw.params = params;
+        draw
+    }
+
+    /// A double-chevron head with `[span, back, spacing]` in units of its stroke half-width.
+    /// Its transform includes `LINE_CHEVRON_PAD` on every side.
+    #[must_use]
+    pub fn vfx_line_chevrons(
+        transform: Affine3A,
+        opacity: f32,
+        style: LineStyle,
+        [span, back, spacing]: [f32; 3],
+    ) -> Self {
+        let mut draw = Self::vfx_line_head(transform, opacity, style, [span, 1.0, back, spacing]);
+        draw.uv[3] |= LINE_DASHED;
         draw
     }
 }
