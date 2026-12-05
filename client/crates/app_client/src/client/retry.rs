@@ -83,7 +83,9 @@ impl Client {
     /// Writes the table to open again, if a version mismatch left one.
     pub(super) fn handoff_table(&self, handoff: &mut Map<String, Value>) {
         let table = match &self.features.retry.reopen {
-            Some(Reopen::Join { invite, name }) => json!({"join": {"invite": invite, "name": name}}),
+            Some(Reopen::Join { invite, name }) => {
+                json!({"join": {"invite": invite, "name": name}})
+            }
             Some(Reopen::Host { invite }) => json!({"host": {"invite": invite}}),
             None => return,
         };

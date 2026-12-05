@@ -20,8 +20,8 @@ mod features;
 mod handoff;
 mod hold;
 mod retry;
-pub use retry::UpdateCheck;
 pub use features::{FeatureInfo, composed_features, registered_features};
+pub use retry::UpdateCheck;
 
 use kit_ui::input::Input as DeviceInput;
 use std::collections::VecDeque;
