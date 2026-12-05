@@ -81,18 +81,20 @@ fn row(entry: &LogEntry, before: usize, (last, first): (bool, bool), words: &Wor
 
 /// The log as a sheet over the table while it is open (`LogSheet` in
 /// `ui/src/stage/PhoneChrome.tsx`): the column's width, between the opponent's strip and the hand,
-/// with its heading and a button that closes it over the list, which scrolls to its foot as the
-/// desktop's does.
+/// with its heading and close button. The list appears once there are entries and scrolls to
+/// the newest entry.
 pub(super) fn sheet(entries: &[LogEntry], area: Rect, words: &Words) -> Element {
     let heading = flex_row()
         .align_items(Align::Center)
         .justify_content(Justify::SpaceBetween)
         .child(text("Log").style(type_style::TITLE))
         .child(icon_button(icons::CLOSE, "Close log").on_press(Message::Toggle));
-    let list = panel(entries, words)
-        .grow(1.0)
-        .shrink(1.0)
-        .min_height(size::ICON_BUTTON);
+    let list = (!entries.is_empty()).then(|| {
+        panel(entries, words)
+            .grow(1.0)
+            .shrink(1.0)
+            .min_height(size::ICON_BUTTON)
+    });
     let mut sheet = column()
         .name("log sheet")
         .width(area.width)
@@ -103,7 +105,7 @@ pub(super) fn sheet(entries: &[LogEntry], area: Rect, words: &Words) -> Element 
         .border((color::METAL, size::BORDER))
         .radius(size::PANEL_RADIUS)
         .child(heading)
-        .child(list);
+        .children(list);
     sheet.anchor = Some(Anchor::Point(Vec2::new(area.x, area.y), Vec2::ZERO));
     sheet
 }

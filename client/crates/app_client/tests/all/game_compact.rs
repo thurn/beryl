@@ -11,7 +11,7 @@ use app_client::driver::{Duration, Page, Recording};
 use beryl_card_records::{TokenMakers, fixture_message};
 use beryl_protocol::ipc::FixtureMessage;
 use beryl_protocol::prompt::{ButtonId, Click, ClickRequest};
-use beryl_protocol::protocol::{ManaPool, Side, ZoneName};
+use beryl_protocol::protocol::{GameEvent, ManaPool, Side, ZoneName};
 use beryl_protocol::script::{Act, Notice, Table as Played, Tally, time_script};
 use beryl_protocol::testing::{ScriptBuilder, ViewBuilder};
 use game_table::profiles::Profile;
@@ -262,36 +262,41 @@ fn asked_with(stack: &[&str], permanents: &[&str]) -> Input {
     Input::Update(update)
 }
 
-// The generic checks cannot tell whether the log has entries or the close button works.
+// The generic checks cannot tell whether an empty log draws a blank list or closes when pressed.
 #[test]
 fn empty_log_sheet_can_be_closed() {
     let mut view = ViewBuilder::new().update();
     view.view.events.clear();
-    let mut page = Page::new(
-        crate::test_data::data(),
-        Recording(vec![FixtureMessage::game_update(&view)]).into(),
-        Side::You,
-        Size {
-            width: 393.0,
-            height: 759.0,
-        },
-    )
-    .unwrap()
-    .with_safe_area(SAFE);
-    page.still();
-    page.press("button \"Menu\"");
-    page.press("button \"Log\"");
-    page.still();
-    page.find("button \"Close log\"");
-    page.check();
-    page.press("button \"Close log\"");
-    page.find("button \"Menu\"");
+    for (width, height) in PHONES {
+        let mut page = Page::new(
+            crate::test_data::data(),
+            Recording(vec![FixtureMessage::game_update(&view)]).into(),
+            Side::You,
+            Size { width, height },
+        )
+        .unwrap()
+        .with_safe_area(SAFE);
+        page.still();
+        page.press("button \"Menu\"");
+        page.press("button \"Log\"");
+        page.still();
+        assert!(!has(page.frame(), Role::List, "Game log"));
+        page.check();
+        page.press("button \"Close log\"");
+        assert!(!has(page.frame(), Role::Button, "Close log"));
+        page.find("button \"Menu\"");
+    }
 }
 
 #[test]
 fn the_menu_opens_the_settings_with_the_log_and_the_bug_report() {
     let mut client = compact(393.0, 759.0);
-    client.handle(waiting());
+    let mut update = ViewBuilder::sample().update();
+    update.view.events.push(GameEvent::LifeGain {
+        player: Side::You,
+        amount: 2,
+    });
+    client.handle(Input::Update(Box::new(update)));
     press(&mut client, 0, Role::Button, "Menu");
     let frame = client.frame(MS);
     assert!(has(frame, Role::Button, "Report bug"));
