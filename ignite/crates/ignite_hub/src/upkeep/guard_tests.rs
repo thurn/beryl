@@ -99,8 +99,11 @@ fn an_always_set_check_that_flakes_once_stays_on_and_gets_one_p1() {
     assert_eq!(all_tickets(&conn, clock.now()).len(), 1);
 }
 
+/// One command in which many checks flaked switches none of them off and files nothing: its
+/// retry already gave every check its result. A machine that does it in three commands within a
+/// day gets one ticket.
 #[test]
-fn many_checks_flaking_in_one_command_switch_none_off_and_file_one_machine_ticket() {
+fn many_checks_flaking_again_and_again_switch_none_off_and_file_one_machine_ticket() {
     let clock = start();
     let mut conn = hub::open_in_memory().unwrap();
     let mut upkeep = Upkeep::new(None).unwrap();
@@ -109,31 +112,55 @@ fn many_checks_flaking_in_one_command_switch_none_off_and_file_one_machine_ticke
     for name in names {
         list_check(&mut conn, name);
     }
+    let burst = |conn: &mut Connection, upkeep: &mut Upkeep, commit: &str, command: &str, now| {
+        for name in names {
+            checks::record_flaky(conn, &flaky(name, commit, command), now).unwrap();
+        }
+        upkeep.pass(conn, now).unwrap()
+    };
 
-    for name in names {
-        checks::record_flaky(&conn, &flaky(name, "aaaa", "m-1:run-1"), clock.now()).unwrap();
+    // A burst that is more than a day older than the next two takes no part.
+    let report = burst(&mut conn, &mut upkeep, "aaaa", "m-1:run-0", clock.now());
+    assert!(report.tickets_filed.is_empty());
+    clock.advance(2.0 * 86_400.0);
+    for (commit, command) in [("aaa1", "m-1:run-1"), ("aaa2", "m-1:run-2")] {
+        clock.advance(600.0);
+        let report = burst(&mut conn, &mut upkeep, commit, command, clock.now());
+        assert!(report.checks_switched_off.is_empty());
+        assert!(report.tickets_filed.is_empty());
     }
-    let report = upkeep.pass(&mut conn, clock.now()).unwrap();
+    clock.advance(600.0);
+    let report = burst(&mut conn, &mut upkeep, "aaa3", "m-1:run-3", clock.now());
+    assert!(report.checks_switched_off.is_empty());
     assert_eq!(report.tickets_filed.len(), 1);
     let machine = ticket(&conn, &report.tickets_filed[0]);
     assert_eq!(machine.priority, 1);
     assert!(machine.labels.contains(&"machine:jarvis".to_owned()));
+    assert!(
+        machine.body.contains("In 3 separate commands"),
+        "{}",
+        machine.body
+    );
     assert!(machine.body.contains("ui:a, ui:b"));
+    assert!(!machine.body.contains("m-1:run-0"));
 
-    // The same machine does it again on another commit: still no check is switched off, and
-    // the machine's ticket gets a comment instead of a second ticket.
+    // The same machine does it three more times: still no check is switched off, and the
+    // machine's ticket gets a comment instead of a second ticket.
     clock.advance(86_400.0);
-    for name in names {
-        checks::record_flaky(&conn, &flaky(name, "bbbb", "m-1:run-2"), clock.now()).unwrap();
+    for (commit, command) in [
+        ("bbb1", "m-1:run-4"),
+        ("bbb2", "m-1:run-5"),
+        ("bbb3", "m-1:run-6"),
+    ] {
+        clock.advance(600.0);
+        let report = burst(&mut conn, &mut upkeep, commit, command, clock.now());
+        assert!(report.checks_switched_off.is_empty());
     }
-    let report = upkeep.pass(&mut conn, clock.now()).unwrap();
-    assert!(report.checks_switched_off.is_empty());
-    assert_eq!(report.tickets_filed, vec![machine.id.to_string()]);
     assert_eq!(comment_count(&conn, machine.id.as_str()), 1);
 
     // One of them flaking alone later is its first record that counts.
     clock.advance(86_400.0);
-    checks::record_flaky(&conn, &flaky("ui:a", "cccc", "m-1:run-3"), clock.now()).unwrap();
+    checks::record_flaky(&conn, &flaky("ui:a", "cccc", "m-1:run-7"), clock.now()).unwrap();
     let report = upkeep.pass(&mut conn, clock.now()).unwrap();
     assert_eq!(report.checks_switched_off, ["ui:a"]);
     assert_eq!(check_state(&conn, "ui:a"), "off");
@@ -166,8 +193,8 @@ fn an_interrupted_flake_is_kept_and_counts_toward_nothing() {
     assert!(kept[0].interrupted);
 }
 
-/// A broken run failed 27 checks at once and only one passed on retry. That one flake is filed
-/// as a fault of the machine, not as evidence against its check.
+/// A broken run failed 27 checks at once and only one passed on retry. That one flake is a
+/// fault of the machine, not evidence against its check, and three such runs file a ticket.
 #[test]
 fn one_flake_from_a_command_where_many_checks_failed_is_a_machine_fault() {
     let clock = start();
@@ -176,23 +203,32 @@ fn one_flake_from_a_command_where_many_checks_failed_is_a_machine_fault() {
     register(&conn, "m-1", "jarvis", Os::Macos, clock.now());
     list_check(&mut conn, "ui:a");
 
-    let report = FlakyReport {
-        failed_in_command: 27,
-        ..flaky("ui:a", "aaaa", "m-1:run-1")
-    };
-    checks::record_flaky(&conn, &report, clock.now()).unwrap();
-    let pass = upkeep.pass(&mut conn, clock.now()).unwrap();
-    assert!(pass.checks_switched_off.is_empty());
-    assert_eq!(check_state(&conn, "ui:a"), "on");
-    assert_eq!(pass.tickets_filed.len(), 1);
-    let machine = ticket(&conn, &pass.tickets_filed[0]);
+    let mut filed = Vec::new();
+    for (commit, command) in [
+        ("aaa1", "m-1:run-1"),
+        ("aaa2", "m-1:run-2"),
+        ("aaa3", "m-1:run-3"),
+    ] {
+        let report = FlakyReport {
+            failed_in_command: 27,
+            ..flaky("ui:a", commit, command)
+        };
+        checks::record_flaky(&conn, &report, clock.now()).unwrap();
+        let pass = upkeep.pass(&mut conn, clock.now()).unwrap();
+        assert!(pass.checks_switched_off.is_empty());
+        assert_eq!(check_state(&conn, "ui:a"), "on");
+        assert!(checks::pending_flakes(&conn).unwrap().is_empty());
+        filed = pass.tickets_filed;
+        clock.advance(600.0);
+    }
+    assert_eq!(filed.len(), 1);
+    let machine = ticket(&conn, &filed[0]);
     assert!(machine.labels.contains(&"machine:jarvis".to_owned()));
     assert!(
         machine.body.contains("27 checks failed on the first try"),
         "{}",
         machine.body
     );
-    assert!(checks::pending_flakes(&conn).unwrap().is_empty());
 }
 
 /// A daemon from before the interrupted and failed-in-command fields still has its reports read,

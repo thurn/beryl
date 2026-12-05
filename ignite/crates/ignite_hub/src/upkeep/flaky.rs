@@ -1,7 +1,8 @@
 //! An ordinary flake with a known command quarantines its check and joins the pending
 //! investigation batch.
 //! Always-set checks stay on. When several checks flake in one command, or many fail on its first
-//! try, the machine gets a separate ticket and every check in that command stays on. A flake whose
+//! try, every check in that command stays on, and the machine gets a separate ticket once that
+//! has happened in several commands within a day. A flake whose
 //! failed try was ended by a signal or a cancellation is kept but counts toward nothing.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -287,69 +288,104 @@ fn reference(report: &FlakyEvidence) -> String {
     format!("{}@{}:{}", report.check, report.commit, report.hash)
 }
 
-/// One P1 ticket per command in which [`checks::MACHINE_FAULT_CHECKS`] or more checks flaked, or failed
-/// on the first try, and whose records have no ticket yet. Interrupted records take no part.
-/// Repeats on the same machine comment on its open ticket.
+/// How many separate commands on one machine must each have many checks flake at once, within
+/// [`MACHINE_FAULT_WINDOW_SECONDS`], before the machine gets a ticket.
+///
+/// Until 2026-12 one such command filed a ticket. Workers closed three of them in a row with
+/// nothing to fix: twice ten renderer checks on one machine failed within 20 ms and passed on
+/// the retry in the same command, a graphics device failure that 300 stress runs never showed
+/// again, and once the cause, a full disk, had already been repaired under another ticket. The
+/// retry had already given every check its right result, so a single burst leaves a worker
+/// nothing to do. The burst's records still count toward nothing (see
+/// [`checks::not_machine_fault`]). A machine that keeps needing such retries is the fault
+/// worth a ticket.
+pub(super) const MACHINE_FAULT_COMMANDS: usize = 3;
+
+/// The span in which [`MACHINE_FAULT_COMMANDS`] bursts must come. A burst older than this that
+/// was never filed is left as history.
+pub(super) const MACHINE_FAULT_WINDOW_SECONDS: f64 = 86_400.0;
+
+/// One P1 ticket per machine on which [`MACHINE_FAULT_COMMANDS`] or more commands, each started
+/// within the last [`MACHINE_FAULT_WINDOW_SECONDS`], had [`checks::MACHINE_FAULT_CHECKS`] or more
+/// checks flake or fail on the first try, and whose records have no ticket yet. Interrupted
+/// records take no part. Repeats on the same machine comment on its open ticket.
 fn machine_faults(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
-    let commands: Vec<String> = {
+    let since = now.plus_seconds(-MACHINE_FAULT_WINDOW_SECONDS).to_string();
+    let mut by_machine: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    {
         let mut select = conn.prepare(&format!(
-            "SELECT command FROM flaky WHERE command != '' AND interrupted = 0
+            "SELECT MIN(machine), command FROM flaky WHERE command != '' AND interrupted = 0
              GROUP BY command
-             HAVING ({}) AND COUNT(*) > COUNT(filed)
+             HAVING ({}) AND COUNT(*) > COUNT(filed) AND MIN(at) >= ?1
              ORDER BY MIN(at)",
             checks::machine_fault_having()
         ))?;
-        select
-            .query_map([], |row| row.get(0))?
-            .collect::<rusqlite::Result<_>>()?
-    };
+        let rows = select.query_map([&since], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })?;
+        for row in rows {
+            let (machine, command) = row?;
+            by_machine.entry(machine).or_default().push(command);
+        }
+    }
     let mut filed = Vec::new();
-    for command in commands {
-        let records = checks::command_flakes(conn, &command)?;
-        let Some(first) = records.first() else {
+    for (machine, commands) in by_machine {
+        if commands.len() < MACHINE_FAULT_COMMANDS {
             continue;
-        };
-        let name = machines::name(conn, first.machine.as_str())?;
-        let mut names: Vec<&str> = records
-            .iter()
-            .filter(|e| !e.interrupted)
-            .map(|e| e.check.as_str())
-            .collect();
-        names.sort_unstable();
-        names.dedup();
-        let first_try_failures = records
-            .iter()
-            .filter(|e| !e.interrupted)
-            .map(|e| e.failed_in_command as usize)
-            .max()
-            .unwrap_or(0);
-        let what = if first_try_failures > names.len() {
-            format!(
-                "{first_try_failures} checks failed on the first try of one command, and {} of them then \
-                 passed at once on the same inputs,",
-                names.len()
-            )
-        } else {
-            format!(
-                "{} checks failed and then passed at once on the same inputs in one command",
-                names.len()
-            )
-        };
+        }
+        let name = machines::name(conn, &machine)?;
+        let mut all_names = BTreeSet::new();
+        let mut lines = String::new();
+        let mut newest = None;
+        for command in &commands {
+            let records = checks::command_flakes(conn, command)?;
+            let Some(first) = records.first() else {
+                continue;
+            };
+            let names: BTreeSet<&str> = records
+                .iter()
+                .filter(|e| !e.interrupted)
+                .map(|e| e.check.as_str())
+                .collect();
+            let first_try_failures = records
+                .iter()
+                .filter(|e| !e.interrupted)
+                .map(|e| e.failed_in_command as usize)
+                .max()
+                .unwrap_or(0)
+                .max(names.len());
+            let _ = write!(
+                lines,
+                "\n- Command `{command}` at {} (commit {}): {first_try_failures} checks failed \
+                 on the first try and {} passed on the retry: {}.",
+                first.at,
+                first.commit,
+                names.len(),
+                names.iter().copied().collect::<Vec<_>>().join(", ")
+            );
+            all_names.extend(names.into_iter().map(str::to_owned));
+            newest = Some(first.output.clone());
+        }
         let body = format!(
-            "{what} on {name} ({}), at commit {}. That many at once is a fault of the machine \
-             or its build, such as a full disk or a stuck browser page, so none of these \
-             records counts toward switching a check off.\n\nchecks: {}\n\noutput (last \
-             {OUTPUT_LINES} lines):\n{}",
-            first.machine,
-            first.commit,
-            names.join(", "),
-            tail(&first.output, OUTPUT_LINES)
+            "In {} separate commands on {name} ({machine}) within {} hours, many checks failed \
+             and then passed at once on the same inputs. One such command can be a passing \
+             hiccup that its retry already repaired; this many in a day point at the machine \
+             or its build, such as a full disk, a failing graphics device or a stuck browser \
+             page. None of these records counts toward switching a check off. Look for what \
+             the commands share before closing this as transient.\n{lines}\n\noutput of the \
+             newest command (last {OUTPUT_LINES} lines):\n{}",
+            commands.len(),
+            MACHINE_FAULT_WINDOW_SECONDS / 3600.0,
+            tail(newest.as_deref().unwrap_or(""), OUTPUT_LINES)
         );
+        let names: Vec<String> = all_names.into_iter().collect();
         let filing = Filing {
-            signature: Signature::of_subject(first.machine.as_str(), "machine-flaky"),
-            evidence: command.clone(),
+            signature: Signature::of_subject(&machine, flaky_triage::MACHINE_CATEGORY),
+            evidence: commands.last().cloned().unwrap_or_default(),
             fields: TicketFields {
-                title: Some(format!("Many checks flaked at once on {name}")),
+                title: Some(format!(
+                    "Many checks flaked at once, again and again, on {name}"
+                )),
                 body: Some(body),
                 ticket_type: Some(TicketType::Bug),
                 priority: Some(1),
@@ -361,10 +397,12 @@ fn machine_faults(conn: &mut Connection, now: Timestamp) -> Result<Vec<Filed>> {
             released: false,
         };
         let one = filing::file(conn, UPKEEP, &filing, now)?;
-        conn.execute(
-            "UPDATE flaky SET filed = ?2 WHERE command = ?1 AND filed IS NULL",
-            params![command, one.ticket],
-        )?;
+        for command in &commands {
+            conn.execute(
+                "UPDATE flaky SET filed = ?2 WHERE command = ?1 AND filed IS NULL",
+                params![command, one.ticket],
+            )?;
+        }
         filed.push(one);
     }
     Ok(filed)

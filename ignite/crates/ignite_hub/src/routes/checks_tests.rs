@@ -361,17 +361,51 @@ fn flaky_reports_are_deduplicated_by_check_hash_and_commit() {
     assert_eq!(rows, 2, "the same report twice is one row");
 }
 
-#[test]
-fn one_batch_of_flakes_files_a_machine_fault_and_leaves_its_checks_on() {
-    let hub = TestHub::start("flaky-batch");
-    let names = ["rust:a", "rust:b", "rust:c"];
-    let reports = names.map(|check| {
+/// Posts one command in which three checks flaked at once on machine `m-1`.
+/// Each burst needs its own `input`, because the hub keeps one record per check, input and commit.
+fn post_burst(hub: &TestHub, command: &str, input: usize) {
+    let reports = ["rust:a", "rust:b", "rust:c"].map(|check| {
         json!({
-            "check": check, "hash": digest(1), "commit": "abcd", "machine": "m-1",
-            "command": "m-1:command", "output": "machine was out of disk space",
+            "check": check, "hash": digest(input), "commit": "abcd", "machine": "m-1",
+            "command": command, "output": "machine was out of disk space",
         })
     });
     hub.post("/flaky/batch", &json!(reports));
+}
+
+#[test]
+fn one_burst_of_flakes_files_nothing_and_leaves_its_checks_on() {
+    // A single command in which many checks flaked was already repaired by its retry, and the
+    // workers given such tickets found nothing to do.
+    let hub = TestHub::start("flaky-burst");
+    post_burst(&hub, "m-1:command", 1);
+
+    let mut conn = hub.conn.lock().unwrap();
+    let report = crate::upkeep::Upkeep::new(None)
+        .unwrap()
+        .pass(&mut conn, at(1.0))
+        .unwrap();
+    assert!(report.checks_switched_off.is_empty());
+    assert!(
+        report.tickets_filed.is_empty(),
+        "{:?}",
+        report.tickets_filed
+    );
+    for name in ["rust:a", "rust:b", "rust:c"] {
+        use ignite_core::protocol::hub::CheckState;
+        assert_eq!(
+            ignite_store::hub::check_state::state(&conn, name).unwrap(),
+            Some(CheckState::On),
+        );
+    }
+}
+
+#[test]
+fn repeated_bursts_of_flakes_file_one_machine_fault() {
+    let hub = TestHub::start("flaky-bursts");
+    for (input, command) in ["m-1:one", "m-1:two", "m-1:three"].into_iter().enumerate() {
+        post_burst(&hub, command, input);
+    }
 
     let mut conn = hub.conn.lock().unwrap();
     let report = crate::upkeep::Upkeep::new(None)
@@ -384,13 +418,9 @@ fn one_batch_of_flakes_files_a_machine_fault_and_leaves_its_checks_on() {
         .unwrap()
         .unwrap();
     assert_eq!(ticket.priority, 1);
-    assert!(ticket.title.starts_with("Many checks flaked at once on "));
-    for name in names {
-        use ignite_core::protocol::hub::CheckState;
-        assert_eq!(
-            ignite_store::hub::check_state::state(&conn, name).unwrap(),
-            Some(CheckState::On),
-        );
+    assert!(ticket.title.starts_with("Many checks flaked at once"));
+    for command in ["m-1:one", "m-1:two", "m-1:three"] {
+        assert!(ticket.body.contains(command), "{}", ticket.body);
     }
 }
 
