@@ -15,8 +15,8 @@ use beryl_engine::event::{Event, Sink};
 use beryl_engine::state::StackEntry;
 use beryl_engine::two_player::TwoPlayerSeat;
 use beryl_engine::{
-    Candidates, Choice, Decision, DecisionKind, Format, GameTable, Opt, Profile, Replay, Scratch,
-    Seat, Slot, State, Step, TurnStep, Zone, ZoneKey, apply, next,
+    Choice, Decision, DecisionKind, Format, GameTable, Opt, Profile, Replay, Scratch, Seat, Slot,
+    State, Step, TurnStep, Zone, ZoneKey, apply, next,
 };
 use beryl_scenario::Live;
 use beryl_scenario::prelude::{ME, Resolve, THEM};
@@ -67,15 +67,12 @@ impl Game {
             if done(&self.s) {
                 return d;
             }
-            let options: &[Opt] = match &d.candidates {
-                Candidates::Options(o) => o.as_slice(),
-                Candidates::Objects(_) => &[],
-            };
+            let options = || d.candidates.options();
             let pick = wanted(&self.s, &d)
-                .and_then(|opt| options.iter().position(|&o| o == opt))
+                .and_then(|opt| options().position(|o| o == opt))
                 .or_else(|| {
                     (d.kind == DecisionKind::Priority)
-                        .then(|| options.iter().position(|&o| o == Opt::Pass))
+                        .then(|| options().position(|o| o == Opt::Pass))
                         .flatten()
                 })
                 .unwrap_or(0);
@@ -92,13 +89,9 @@ impl Game {
 
     /// The option to cast the card in `slot`, if the decision offers one.
     fn cast(d: &Decision, slot: Slot) -> Option<Opt> {
-        match &d.candidates {
-            Candidates::Options(o) => o
-                .iter()
-                .copied()
-                .find(|o| matches!(o, Opt::Cast { slot: s, .. } if *s == slot)),
-            Candidates::Objects(_) => None,
-        }
+        d.candidates
+            .options()
+            .find(|o| matches!(o, Opt::Cast { slot: s, .. } if *s == slot))
     }
 
     /// The controller of the spell on the stack whose card is in `slot`, if there is one.

@@ -12,8 +12,7 @@
 use beryl_cards::CARDS;
 use beryl_engine::layout::Queue as _;
 use beryl_engine::{
-    Candidates, Choice, Decision, GameTable, Layout, Observation, Opt, Replay, Scratch, Seat,
-    State, Step, next,
+    Choice, Decision, GameTable, Layout, Observation, Opt, Replay, Scratch, Seat, State, Step, next,
 };
 use beryl_scenario::Scenario;
 use beryl_search::{Agent, AgentDecision, Budget, GameAgent};
@@ -223,12 +222,10 @@ pub struct Casts;
 
 impl<L: Layout> Agent<L> for Casts {
     fn choose(&mut self, _: Observation<'_, L>, d: &Decision<L>, _: AgentDecision) -> Choice {
-        let cast = match &d.candidates {
-            Candidates::Options(options) => {
-                (options.iter()).position(|o| matches!(o, Opt::Cast { .. }))
-            }
-            Candidates::Objects(_) => None,
-        };
+        let cast = d
+            .candidates
+            .options()
+            .position(|o| matches!(o, Opt::Cast { .. }));
         Choice(cast.unwrap_or(0) as u16)
     }
 }

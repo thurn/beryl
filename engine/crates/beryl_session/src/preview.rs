@@ -116,9 +116,10 @@ fn targets<L: Layout>(s: &State<L>, t: &GameTable, d: &Decision<L>) -> Vec<Vec<T
                             slot: ObjectId(slot.num()),
                         })
                         .collect(),
-                    Candidates::Options(opts) => opts
-                        .iter()
-                        .filter_map(|o| match *o {
+                    Candidates::Options(_) | Candidates::Catalog(_) => next
+                        .candidates
+                        .options()
+                        .filter_map(|o| match o {
                             Opt::Player(p) => Some(TargetRef::Player { player: side(p) }),
                             // "Any target" lists the permanents it can choose after the players.
                             Opt::Object(slot) => Some(TargetRef::Object {

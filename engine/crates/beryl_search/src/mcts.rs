@@ -569,7 +569,7 @@ where
 fn names<L: Layout>(d: &Decision<L>, c: Choice) -> Option<L::Slot> {
     match d.candidates {
         Candidates::Objects(_) => d.candidates.object(c),
-        Candidates::Options(_) => match d.candidates.option(c)? {
+        Candidates::Options(_) | Candidates::Catalog(_) => match d.candidates.option(c)? {
             Opt::Cast { slot, .. }
             | Opt::PlayLand(slot)
             | Opt::Activate { slot, .. }

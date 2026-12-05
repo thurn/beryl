@@ -792,5 +792,9 @@ fn for_each<L: Layout>(d: &Decision<L>, mut f: impl FnMut(usize, Candidate<L>)) 
             .iter()
             .enumerate()
             .for_each(|(i, &opt)| f(i, Candidate::Option(opt))),
+        Candidates::Catalog(page) => page
+            .numbers()
+            .enumerate()
+            .for_each(|(i, n)| f(i, Candidate::Option(Opt::Number(n)))),
     }
 }

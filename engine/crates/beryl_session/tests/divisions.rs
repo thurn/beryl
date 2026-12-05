@@ -14,10 +14,9 @@ use beryl_cards::names::{
     BEZA_THE_BOUNDING_SPRING, ELITE_SPELLBINDER, ISLAND, JACE_VRYNS_PRODIGY, THUNDERTRAP_TRAINER,
     TRINKET_MAGE,
 };
-use beryl_engine::layout::Queue as _;
 use beryl_engine::{
-    Candidates, CardTable, Choice, Decision, DecisionKind, Layout, OPTIONS, Observation, Opt,
-    Replay, Scratch, Seat, Slot, SlotId as _, Small, Step, TurnStep, apply, next,
+    CardTable, Choice, Decision, DecisionKind, Layout, OPTIONS, Observation, Opt, Replay, Scratch,
+    Seat, Slot, SlotId as _, Small, Step, TurnStep, apply, next,
 };
 use beryl_scenario::{P0, P1, Permanent, Scenario};
 use beryl_search::{Agent, AgentDecision};
@@ -51,12 +50,10 @@ struct BlockAll;
 
 impl<L: Layout> Agent<L> for BlockAll {
     fn choose(&mut self, _: Observation<'_, L>, d: &Decision<L>, _: AgentDecision) -> Choice {
-        let block = match &d.candidates {
-            Candidates::Options(options) => {
-                (options.iter()).position(|o| matches!(o, Opt::Block(_)))
-            }
-            Candidates::Objects(_) => None,
-        };
+        let block = d
+            .candidates
+            .options()
+            .position(|o| matches!(o, Opt::Block(_)));
         Choice(block.unwrap_or(0) as u16)
     }
 }

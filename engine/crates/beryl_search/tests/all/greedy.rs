@@ -5,9 +5,8 @@ use crate::common::{fingerprint, mirror, play};
 use beryl_cards::{CARDS, names};
 use beryl_engine::card::{ObjectAbility, Purpose};
 use beryl_engine::{
-    Answers, Candidates, Choice, Decision, DecisionKind, Format, GameTable, Observation, Opt,
-    Outcome, Profile, Replay, Scratch, Seat, Small, State, Step, TurnStep, Zone, apply, next,
-    observe,
+    Answers, Choice, Decision, DecisionKind, Format, GameTable, Observation, Opt, Outcome, Profile,
+    Replay, Scratch, Seat, Small, State, Step, TurnStep, Zone, apply, next, observe,
 };
 use beryl_scenario::{Action, Live, P0, P1, Permanent, Scenario};
 use beryl_search::{
@@ -235,10 +234,10 @@ fn a_rollout_scry_keeps_the_card_worth_drawing() {
         let Step::Decide(d) = next(&mut s, &t, &mut x, &mut inline) else {
             panic!("the game ended");
         };
-        let offered = match &d.candidates {
-            Candidates::Options(o) => o.iter().position(|&o| o == waterbend),
-            Candidates::Objects(_) => None,
-        };
+        let offered = d
+            .candidates
+            .options()
+            .position(|option| option == waterbend);
         let c = match offered {
             Some(i) if !activated && d.kind == DecisionKind::Priority => {
                 activated = true;

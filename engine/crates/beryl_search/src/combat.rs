@@ -448,7 +448,7 @@ impl<'a, L: Layout, J: Judgments<L>> Sim<'a, L, J> {
     /// What the creature just declared attacks, or blocks, with no plan to follow.
     fn follow_up(&mut self, start: &State<L>, d: &Decision<L>) -> Option<Choice> {
         let candidates: Vec<Opt<L>> = match &d.candidates {
-            Candidates::Options(o) => o.iter().copied().collect(),
+            Candidates::Options(_) | Candidates::Catalog(_) => d.candidates.options().collect(),
             Candidates::Objects(_) => d.object_candidates().map(Opt::Object).collect(),
         };
         let mut top = (0, i32::MIN);
@@ -781,7 +781,9 @@ fn attacking<L: Layout>(s: &State<L>, me: Seat) -> Vec<L::Slot> {
 /// The choice naming `want` among a decision's candidates.
 fn option<L: Layout>(d: &Decision<L>, want: Opt<L>) -> Option<Choice> {
     match &d.candidates {
-        Candidates::Options(o) => o.iter().position(|&o| o == want),
+        Candidates::Options(_) | Candidates::Catalog(_) => {
+            d.candidates.options().position(|o| o == want)
+        }
         Candidates::Objects(_) => match want {
             Opt::Object(slot) => d.object_candidates().position(|s| s == slot),
             _ => None,

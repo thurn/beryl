@@ -538,7 +538,7 @@ impl Run {
 pub(crate) fn options<L: Layout>(d: &Decision<L>) -> Vec<Opt<L>> {
     match &d.candidates {
         Candidates::Objects(_) => d.object_candidates().map(Opt::Object).collect(),
-        Candidates::Options(options) => options.iter().copied().collect(),
+        Candidates::Options(_) | Candidates::Catalog(_) => d.candidates.options().collect(),
     }
 }
 

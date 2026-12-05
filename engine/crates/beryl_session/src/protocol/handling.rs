@@ -18,6 +18,7 @@ pub(crate) fn shown<L: Layout>(d: &Decision<L>) -> Option<L::Slot> {
             Opt::Object(slot) => Some(slot),
             _ => None,
         }),
+        Candidates::Catalog(_) => None,
     })
 }
 

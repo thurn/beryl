@@ -75,9 +75,10 @@ fn decisions(scenarios: &[Scenario], mut each: impl FnMut(&str, &State, &Decisio
 fn offered<L: Layout>(d: &Decision<L>) -> Bitboard<L::Slot> {
     match &d.candidates {
         Candidates::Objects(cards) => *cards,
-        Candidates::Options(opts) => opts
-            .iter()
-            .filter_map(|&o| match o {
+        Candidates::Options(_) | Candidates::Catalog(_) => d
+            .candidates
+            .options()
+            .filter_map(|o| match o {
                 Opt::Object(slot) => Some(slot),
                 _ => None,
             })

@@ -8,6 +8,7 @@ mod collapse;
 pub use collapse::{collapse, collapse_in_order, interchangeable};
 
 use crate::bitboard::{Bitboard, Slots};
+use crate::chosen::ANOTHER;
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue, Small};
@@ -149,6 +150,19 @@ impl<L: Layout> Decision<L> {
         }
     }
 
+    /// A catalog page whose last choice opens another page.
+    pub fn catalog_page(player: Seat, prompt: Prompt, page: CatalogPage) -> Decision<L> {
+        Decision {
+            player,
+            decider: player,
+            kind: DecisionKind::ChooseObject,
+            candidates: Candidates::Catalog(page),
+            prompt,
+            about: Bitboard::EMPTY,
+            filter: None,
+        }
+    }
+
     /// The objects this decision offers, in the order a [`Choice`] counts them. Empty for
     /// option candidates.
     ///
@@ -196,6 +210,8 @@ impl<L: Layout> Decision<L> {
 pub enum Candidates<L: Layout = Small> {
     Objects(Bitboard<L::Slot>),
     Options(L::Queue<Opt<L>, OPTIONS>),
+    /// A page of numeric choices with more values after it.
+    Catalog(CatalogPage),
 }
 
 impl Copy for Candidates<Small> {}
@@ -218,6 +234,7 @@ impl<L: Layout> Candidates<L> {
                 usize::try_from(b.count()).expect("a bit count fits in usize")
             }
             Candidates::Options(o) => o.len(),
+            Candidates::Catalog(_) => OPTIONS,
         }
     }
 
@@ -233,7 +250,7 @@ impl<L: Layout> Candidates<L> {
     pub(crate) fn objects(&self) -> Slots<L::Slot> {
         match self {
             Candidates::Objects(b) => b.iter(),
-            Candidates::Options(_) => Bitboard::EMPTY.iter(),
+            Candidates::Options(_) | Candidates::Catalog(_) => Bitboard::EMPTY.iter(),
         }
     }
 
@@ -241,7 +258,7 @@ impl<L: Layout> Candidates<L> {
     pub fn object(&self, c: Choice) -> Option<L::Slot> {
         match self {
             Candidates::Objects(b) => b.nth(usize::from(c.0)),
-            Candidates::Options(_) => None,
+            Candidates::Options(_) | Candidates::Catalog(_) => None,
         }
     }
 
@@ -250,7 +267,53 @@ impl<L: Layout> Candidates<L> {
         match self {
             Candidates::Objects(_) => None,
             Candidates::Options(o) => o.as_slice().get(usize::from(c.0)).copied(),
+            Candidates::Catalog(page) => page.numbers().nth(usize::from(c.0)).map(Opt::Number),
         }
+    }
+
+    /// The options in choice order. Empty for a decision among objects.
+    pub fn options(&self) -> impl Iterator<Item = Opt<L>> + '_ {
+        let listed = match self {
+            Candidates::Options(options) => options.as_slice(),
+            Candidates::Objects(_) | Candidates::Catalog(_) => &[],
+        };
+        let catalog = match self {
+            Candidates::Catalog(page) => Some(page.numbers().map(Opt::Number)),
+            Candidates::Objects(_) | Candidates::Options(_) => None,
+        };
+        listed.iter().copied().chain(catalog.into_iter().flatten())
+    }
+}
+
+/// A full page of a catalog with more values after it. All values are numbers, so the
+/// offered values and a set of all later ones fit in the space of a list of general options.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct CatalogPage {
+    offered: [u8; OPTIONS - 1],
+    later: [u64; 4],
+}
+
+impl CatalogPage {
+    pub fn new(offered: [u8; OPTIONS - 1], later: impl Iterator<Item = u8>) -> Self {
+        let mut words = [0; 4];
+        for n in later.map(usize::from) {
+            words[n / 64] |= 1 << (n % 64);
+        }
+        Self {
+            offered,
+            later: words,
+        }
+    }
+
+    /// The options in choice order. The last opens the next page.
+    pub fn numbers(&self) -> impl Iterator<Item = u8> + '_ {
+        self.offered.iter().copied().chain(std::iter::once(ANOTHER))
+    }
+
+    /// Whether the catalog offers this number on any later page.
+    pub fn offers_later(&self, number: u8) -> bool {
+        let n = usize::from(number);
+        self.later[n / 64] & (1 << (n % 64)) != 0
     }
 }
 

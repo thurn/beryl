@@ -440,6 +440,7 @@ impl<L: Layout> Relayout for Candidates<L> {
         match self {
             &Candidates::Objects(b) => Candidates::Objects(bits(b)),
             Candidates::Options(o) => Candidates::Options(queue(o.as_slice(), Opt::relayout)),
+            &Candidates::Catalog(page) => Candidates::Catalog(page),
         }
     }
 }

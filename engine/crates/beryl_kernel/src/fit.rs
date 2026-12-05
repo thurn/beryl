@@ -472,7 +472,9 @@ impl<L: Layout> State<L> {
         };
         let listed = capacity(|c: &Candidates<M>| match c {
             Candidates::Options(options) => options,
-            Candidates::Objects(_) => unreachable!("asked for its type alone"),
+            Candidates::Objects(_) | Candidates::Catalog(_) => {
+                unreachable!("asked for its type alone")
+            }
         });
         room("a decision's options", options.len(), listed)?;
         for option in options.iter() {

@@ -31,7 +31,9 @@ pub fn labels(t: &GameTable, s: &State, d: &Decision) -> Vec<String> {
         Candidates::Objects(_) => (d.object_candidates())
             .map(|slot| candidate(t, s, slot))
             .collect(),
-        Candidates::Options(o) => o.iter().map(|&o| option(t, s, o)).collect(),
+        Candidates::Options(_) | Candidates::Catalog(_) => {
+            d.candidates.options().map(|o| option(t, s, o)).collect()
+        }
     }
 }
 
@@ -40,7 +42,9 @@ pub fn label(t: &GameTable, s: &State, d: &Decision, c: Choice) -> String {
     let index = usize::from(c.0);
     match &d.candidates {
         Candidates::Objects(_) => candidate(t, s, d.object_candidates().nth(index).unwrap()),
-        Candidates::Options(o) => option(t, s, o.as_slice()[index]),
+        Candidates::Options(_) | Candidates::Catalog(_) => {
+            option(t, s, d.candidates.option(c).unwrap())
+        }
     }
 }
 

@@ -11,8 +11,7 @@ use beryl_cards::names::{
     THUNDERTRAP_TRAINER, TRINKET_MAGE,
 };
 use beryl_engine::card::Purpose;
-use beryl_engine::layout::Queue as _;
-use beryl_engine::{Candidates, Choice, Decision, Layout, Observation, Opt, TurnStep};
+use beryl_engine::{Choice, Decision, Layout, Observation, Opt, TurnStep};
 use beryl_scenario::{P0, P1, Permanent, Scenario};
 use beryl_search::{Agent, AgentDecision};
 use beryl_session::prompt::{ButtonId, Click};
@@ -44,12 +43,10 @@ struct AttackAll;
 
 impl<L: Layout> Agent<L> for AttackAll {
     fn choose(&mut self, _: Observation<'_, L>, d: &Decision<L>, _: AgentDecision) -> Choice {
-        let attack = match &d.candidates {
-            Candidates::Options(options) => {
-                (options.iter()).position(|o| matches!(o, Opt::Attack { .. }))
-            }
-            Candidates::Objects(_) => None,
-        };
+        let attack = d
+            .candidates
+            .options()
+            .position(|o| matches!(o, Opt::Attack { .. }));
         Choice(attack.unwrap_or(0) as u16)
     }
 }

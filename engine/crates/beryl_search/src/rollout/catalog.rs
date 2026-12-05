@@ -5,10 +5,10 @@
 //!
 //! [`DecisionKind::ChooseObject`]: beryl_engine::DecisionKind::ChooseObject
 
-use beryl_engine::card::{ChosenKind, Purpose, Subtypes, TextWord};
+use beryl_engine::card::{Purpose, Subtypes, TextWord};
 use beryl_engine::chosen::{ANOTHER, ChosenValue};
 use beryl_engine::two_player::TwoPlayerSeat as _;
-use beryl_engine::{Choice, Decision, Layout, OPTIONS, Opt, SlotId, Zone, ZoneKey};
+use beryl_engine::{Candidates, Decision, Layout, Opt, SlotId, Zone, ZoneKey};
 
 use super::Candidate;
 use super::policy::Policy;
@@ -42,7 +42,7 @@ impl Catalog {
                     .all(|slot| p.obs.controller(slot) == p.me),
                 present: presence(p),
             },
-            Purpose::CardName => Catalog::CardName(on_page(p, d, card_name(p))),
+            Purpose::CardName => Catalog::CardName(on_page(d, card_name(p))),
             Purpose::CardNameOfKind => Catalog::CardName(seen_in_hand(p, d)),
             _ => return None,
         })
@@ -158,71 +158,39 @@ fn card_name<L: Layout>(p: &Policy<'_, L>) -> u8 {
     best.1
 }
 
-/// The number of the card name of a kind to choose ([`Purpose::CardNameOfKind`]), as Cabal
-/// Therapy's: the name of the first card of an opponent's hand the player knows, in slot order,
-/// that `d` offers, else the first name `d` offers. On a page of a long catalog that offers no
-/// such name, "another card" ([`ANOTHER`]), which opens the next page, while the name of a
-/// known card comes later in the catalog than the page's last name. It reads only the cards the
-/// player knows.
-///
-/// Out of line: only a game with a card that names a card of a kind asks it.
+/// The number of a name the player knows in the opponent's hand, in slot order. A
+/// known name on this page takes precedence. If one is on a later page, choose the
+/// option that opens the next page. Otherwise take the first option.
 #[cold]
 #[inline(never)]
 fn seen_in_hand<L: Layout>(p: &Policy<'_, L>, d: &Decision<L>) -> u8 {
     let offered = || {
-        (0..d.len() as u16).filter_map(|i| match d.candidates.option(Choice(i)) {
-            Some(Opt::Number(n)) => Some(n),
+        d.candidates.options().filter_map(|opt| match opt {
+            Opt::Number(n) => Some(n),
             _ => None,
         })
     };
-    let Some(first) = offered().next() else {
-        return ANOTHER;
-    };
+    let first = offered().next().unwrap_or(ANOTHER);
     let hand = p.obs.zone(ZoneKey::Of(p.me.opponent(), Zone::Hand));
-    let known = (L::Slot::all())
+    let known = L::Slot::all()
         .filter(|&slot| hand.contains(slot) && p.obs.knows(slot))
         .filter_map(|slot| p.obs.card(slot))
         .map(|card| ChosenValue::<L>::Name(Some(card)).number());
     let mut later = false;
     for name in known {
-        if offered().any(|n| n == name) {
+        if name != ANOTHER && offered().any(|n| n == name) {
             return name;
         }
-        later |= paged_past(p, d, name);
+        later |= offers_later(d, name);
     }
     if later { ANOTHER } else { first }
 }
 
-/// The option to take of a card-name decision `d` for the name numbered `name`: the name
-/// itself, unless `d` is a page of a long catalog ([`paged_past`]) whose values come before
-/// it, where "another card" ([`ANOTHER`]) opens the next page.
-fn on_page<L: Layout>(p: &Policy<'_, L>, d: &Decision<L>, name: u8) -> u8 {
-    if d.len() == OPTIONS && paged_past(p, d, name) {
-        ANOTHER
-    } else {
-        name
-    }
+/// The preferred name or the option that opens the next page toward it.
+fn on_page<L: Layout>(d: &Decision<L>, name: u8) -> u8 {
+    if offers_later(d, name) { ANOTHER } else { name }
 }
 
-/// Whether `d` is a page of a long catalog of card names, a full decision with "another card"
-/// ([`ANOTHER`]) last, that does not offer the name numbered `name` because the name comes
-/// later in the catalog than the page's last value.
-///
-/// Out of line: only a game whose decks hold more names than a decision does pages.
-#[cold]
-#[inline(never)]
-fn paged_past<L: Layout>(p: &Policy<'_, L>, d: &Decision<L>, name: u8) -> bool {
-    let offered = || {
-        (0..d.len() as u16).filter_map(|i| match d.candidates.option(Choice(i)) {
-            Some(Opt::Number(n)) => Some(n),
-            _ => None,
-        })
-    };
-    if d.len() != OPTIONS || offered().last() != Some(ANOTHER) || offered().any(|n| n == name) {
-        return false;
-    }
-    let place =
-        |n: u8| ChosenValue::<L>::candidates(p.t, ChosenKind::CardName).position(|c| c == n);
-    let last = offered().filter(|&n| n != ANOTHER).last();
-    last.is_some_and(|last| place(name) > place(last))
+fn offers_later<L: Layout>(d: &Decision<L>, name: u8) -> bool {
+    matches!(&d.candidates, Candidates::Catalog(page) if page.offers_later(name))
 }

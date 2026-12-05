@@ -21,7 +21,7 @@ use beryl_kernel::chosen::{ANOTHER, ChosenValue};
 
 use crate::bitboard::Bitboard;
 use crate::card::Prompt;
-use crate::decision::{Decision, DecisionKind, OPTIONS, Opt};
+use crate::decision::{CatalogPage, Decision, DecisionKind, OPTIONS, Opt};
 use crate::fixed::Full;
 use crate::ids::Seat;
 use crate::layout::{Layout, Queue};
@@ -99,6 +99,15 @@ pub(crate) fn page<L: Layout>(
     let another = ChosenValue::<L>::candidates(t, kind).any(|n| n == ANOTHER) && keep(ANOTHER);
     let left = values().skip(start).count();
     let more = another && left + 1 > OPTIONS;
+    if more && kind == ChosenKind::CardName {
+        let mut names = values().skip(start);
+        let offered = std::array::from_fn(|_| names.next().expect("a full catalog page"));
+        let page = CatalogPage::new(offered, names);
+        return Ok((
+            Decision::catalog_page(player, prompt, page).about(about),
+            true,
+        ));
+    }
     let mut options: L::Queue<Opt<L>, OPTIONS> = Default::default();
     for n in values().skip(start).take(if more { PAGE } else { left }) {
         options.push(Opt::Number(n))?;

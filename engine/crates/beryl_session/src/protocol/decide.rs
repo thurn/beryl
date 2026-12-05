@@ -43,10 +43,11 @@ pub(super) fn decision_view<L: Layout>(
                 targets: Vec::new(),
             })
             .collect(),
-        Candidates::Options(opts) => {
-            let mut candidates: Vec<_> = opts
-                .iter()
-                .map(|&o| {
+        Candidates::Options(_) | Candidates::Catalog(_) => {
+            let mut candidates: Vec<_> = d
+                .candidates
+                .options()
+                .map(|o| {
                     let mut view = candidate(t, obs, o);
                     if let Some(label) = catalog_label(t, obs, d, o) {
                         view.label = Msg::literal(label);
@@ -54,7 +55,9 @@ pub(super) fn decision_view<L: Layout>(
                     view
                 })
                 .collect();
-            if d.kind == DecisionKind::Priority {
+            if d.kind == DecisionKind::Priority
+                && let Candidates::Options(opts) = &d.candidates
+            {
                 cast_choice_rules(t, obs, opts.as_slice(), &mut candidates);
             }
             candidates

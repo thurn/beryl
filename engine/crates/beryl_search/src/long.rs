@@ -1073,7 +1073,7 @@ fn totals<L: Layout>(trees: &[Tree<L>]) -> (Vec<u32>, Vec<f64>) {
 fn names<L: Layout>(d: &Decision<L>, c: Choice) -> Option<L::Slot> {
     match d.candidates {
         Candidates::Objects(_) => d.candidates.object(c),
-        Candidates::Options(_) => match d.candidates.option(c)? {
+        Candidates::Options(_) | Candidates::Catalog(_) => match d.candidates.option(c)? {
             Opt::Cast { slot, .. }
             | Opt::PlayLand(slot)
             | Opt::Activate { slot, .. }
@@ -1987,7 +1987,7 @@ fn keys<L: Layout>(
                 0u8.hash(&mut h);
                 named(d.candidates.object(c).expect("an object"), false).hash(&mut h);
             }
-            Candidates::Options(_) => {
+            Candidates::Options(_) | Candidates::Catalog(_) => {
                 let opt = d.candidates.option(c).expect("an option");
                 1u8.hash(&mut h);
                 match names_slot(opt) {
