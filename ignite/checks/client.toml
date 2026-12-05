@@ -247,6 +247,7 @@ inputs = [
 # The source rules of tools/src/beryl_tools/client/purity.py inspect the checkout without
 # building the client. One check per rule, with the checkout paths it reads
 # declared by its listing. The shared inputs cover the adapter and its imports.
+# Includes locked Cargo dependency resolution without a client build, including on Linux.
 [family.client-source]
 kind = "regression"
 adapter = "jsonl"

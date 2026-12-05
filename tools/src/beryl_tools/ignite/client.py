@@ -681,10 +681,21 @@ def budget_sample_run(family: str, check: str) -> Result:
 SOURCE_RULES: dict[str, Callable[[Path], list[str]]] = {
     **purity.SOURCE_RULES,
     "recording-inputs": recording_inputs,
+    "lockfile": client_validation.lockfile_problems,
 }
 
 SOURCE_INPUTS: dict[str, list[str]] = {
     **purity.SOURCE_INPUTS,
+    "lockfile": [
+        "client/Cargo.lock",
+        "client/Cargo.toml",
+        "client/crates/*/Cargo.toml",
+        "engine/Cargo.toml",
+        "engine/crates/*/Cargo.toml",
+        "engine/cards/*/Cargo.toml",
+        ".cargo/config.toml",
+        "rust-toolchain.toml",
+    ],
     "recording-inputs": [
         "ignite/checks/client.toml",
         "data/pytest-reads.json",

@@ -124,6 +124,63 @@ def test_client_level_rules_have_their_own_listed_inputs() -> None:
     assert listed["client-source:profile-words"] == ["client/crates/**/*.rs"]
 
 
+def test_locked_client_resolution_catches_transitive_path_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    family = manifest()["family"]["client-source"]
+    assert family["always"] is True and family["platforms"] == "any"
+    assert family["needs"] == ["python-env"]
+    inputs = {entry.check: entry.inputs for entry in adapter.LISTS["client-source"]()}
+    assert inputs["client-source:lockfile"] == [
+        "client/Cargo.lock",
+        "client/Cargo.toml",
+        "client/crates/*/Cargo.toml",
+        "engine/Cargo.toml",
+        "engine/crates/*/Cargo.toml",
+        "engine/cards/*/Cargo.toml",
+        ".cargo/config.toml",
+        "rust-toolchain.toml",
+    ]
+
+    def write(name: str, content: str) -> None:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+
+    def crate(name: str, dependencies: str = "") -> None:
+        write(
+            f"{name}/Cargo.toml",
+            f'[package]\nname = "{Path(name).name}"\nversion = "0.1.0"\n'
+            f'edition = "2021"\n{dependencies}',
+        )
+        write(f"{name}/src/lib.rs", "")
+
+    write("engine/Cargo.toml", '[workspace]\nmembers = ["crates/*"]\nresolver = "2"\n')
+    crate("engine/crates/base")
+    crate("engine/crates/extra")
+    crate("client", '[dependencies]\nbase = { path = "../engine/crates/base" }\n')
+    monkeypatch.setattr(adapter.paths, "REPO", tmp_path)
+    monkeypatch.setenv("CARGO_NET_OFFLINE", "true")
+    subprocess.run(
+        ["cargo", "generate-lockfile", "--offline"],
+        cwd=tmp_path / "client",
+        check=True,
+        capture_output=True,
+    )
+    assert adapter.source_run(["client-source:lockfile"])[0].outcome == "pass"
+    crate("engine/crates/base", '[dependencies]\nextra = { path = "../extra" }\n')
+    stale = adapter.source_run(["client-source:lockfile"])[0]
+    assert stale.outcome == "fail" and "client/Cargo.lock" in stale.message
+    subprocess.run(
+        ["cargo", "generate-lockfile", "--offline"],
+        cwd=tmp_path / "client",
+        check=True,
+        capture_output=True,
+    )
+    assert adapter.source_run(["client-source:lockfile"])[0].outcome == "pass"
+    assert not (tmp_path / "client/target").exists()
+
+
 def test_frame_budgets_are_advisory_and_client_expectations_are_test_paths() -> None:
     families = manifest()["family"]
     for name in (adapter.FRAME_LIMITS_FAMILY, "client-gate"):

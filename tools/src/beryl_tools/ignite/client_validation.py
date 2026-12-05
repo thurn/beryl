@@ -55,3 +55,26 @@ def run(debug: Path, requested: list[str]) -> list[Result]:
             Result(f"{FAMILY}:{name}", "fail" if found else "pass", "\n".join(found))
         )
     return results
+
+
+def lockfile_problems(repo: Path) -> list[str]:
+    """Resolve all client dependencies without compiling or changing its lockfile."""
+    try:
+        done = subprocess.run(
+            ["cargo", "metadata", "--format-version", "1", "--locked"],
+            cwd=repo / "client",
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+    except OSError as error:
+        return [f"Could not check client/Cargo.lock: {error}"]
+    if done.returncode == 0:
+        return []
+    detail = (
+        done.stderr.strip() or f"cargo metadata exited with status {done.returncode}"
+    )
+    return [
+        f"Could not resolve client/Cargo.lock with --locked. Refresh client/Cargo.lock if it is stale.\n{detail}"
+    ]
