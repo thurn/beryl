@@ -9,8 +9,9 @@
 //! reserved, needing no capability that `[pool.cloud] offers` lacks, and changing no file whose
 //! check families the cloud does not run: those that do not run on Linux and those that
 //! `[pool.cloud] skips` names. A ticket that names a file matching `[pool.cloud] refuse_paths`
-//! is refused, with the file. Only the operator, an incident commander or a justiciar may ask,
-//! as for the cloud policy itself.
+//! is refused, with the file. Only the operator, an incident commander, a justiciar or a worker
+//! on a graph-repair ticket may ask. A graph-repair worker follows the justiciar guide, and
+//! launching a ticket pinned to the cloud is how it unblocks an epic waiting on one.
 //!
 //! The request may name the provider to start the session with ([`CloudProvider`], Claude when
 //! it names none). For Codex, `[pool.cloud.codex]` must name a driver this Ignite can run, or
@@ -27,7 +28,7 @@ use ignite_core::protocol::cloud::{
     CloudManualLaunch, CloudManualLaunched, CloudProvider, MANUAL_LAUNCH_ROUTE,
 };
 use ignite_core::protocol::emergency::has_emergency_label;
-use ignite_core::protocol::tickets::Status;
+use ignite_core::protocol::tickets::{GRAPH_REPAIR_LABEL, Status};
 use ignite_core::time::Timestamp;
 use ignite_store::hub::{cloud_launches, fleet, tickets};
 use ignite_store::{Result, StoreError};
@@ -98,8 +99,8 @@ fn launch(conn: &mut Connection, request: &Request, now: Timestamp) -> Answer {
 }
 
 /// Whether `actor` may launch a ticket in the cloud: the operator, whose request comes from no
-/// session holding a ticket, or a session that holds an in-progress incident or justiciar
-/// ticket. A worker on an ordinary ticket may not.
+/// session holding a ticket, or a session that holds an in-progress incident, justiciar or
+/// graph-repair ticket. A worker on an ordinary ticket may not.
 fn may_launch(conn: &Connection, actor: &str) -> Result<std::result::Result<(), String>> {
     let mut statement = conn.prepare_cached(
         "SELECT labels FROM tickets
@@ -112,14 +113,15 @@ fn may_launch(conn: &Connection, actor: &str) -> Result<std::result::Result<(), 
     for labels in held {
         let labels: Vec<String> = serde_json::from_str(&labels)
             .map_err(|error| StoreError::Invalid(format!("ticket labels: {error}")))?;
-        emergency |= has_emergency_label(&labels);
+        emergency |=
+            has_emergency_label(&labels) || labels.iter().any(|label| label == GRAPH_REPAIR_LABEL);
     }
     Ok(if emergency {
         Ok(())
     } else {
         Err(format!(
-            "{actor} holds an ordinary ticket; only the operator, an incident commander or a \
-             justiciar launches a ticket in the cloud"
+            "{actor} holds an ordinary ticket; only the operator, an incident commander, a \
+             justiciar or a graph-repair worker launches a ticket in the cloud"
         ))
     })
 }

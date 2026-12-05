@@ -17,6 +17,10 @@ pub const JUSTICIAR_LABEL: &str = "justiciar";
 /// The label on the ticket held by an operator-appointed incident commander.
 pub const INCIDENT_LABEL: &str = "incident";
 
+/// The label on a ticket the hub files when nothing in an epic can start. Its worker is briefed
+/// with the justiciar guide.
+pub const GRAPH_REPAIR_LABEL: &str = "graph-repair";
+
 /// A ticket's type.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]

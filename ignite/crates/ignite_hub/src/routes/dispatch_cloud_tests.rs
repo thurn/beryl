@@ -562,9 +562,9 @@ fn a_manual_launch_is_refused_with_the_reason_for_a_ticket_dispatch_would_not_se
     let (status, reason) = refused(&mut conn, "local_w", &free, 4.0);
     assert_eq!(status, 403);
     assert!(reason.contains("only the operator"), "{reason}");
-    // A justiciar may.
+    // A graph-repair worker may, as a justiciar does.
     conn.execute(
-        "UPDATE tickets SET labels = '[\"justiciar\"]' WHERE id = ?1",
+        "UPDATE tickets SET labels = '[\"graph-repair\"]' WHERE id = ?1",
         [claimed.as_str()],
     )
     .unwrap();

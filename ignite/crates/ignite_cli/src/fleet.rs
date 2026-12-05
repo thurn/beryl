@@ -115,7 +115,7 @@ pub enum FleetCommand {
 pub enum CloudCommand {
     /// Start a cloud session for one ticket whether the cloud is on or off, as a trial before
     /// turning it on. The ticket must be one dispatch could send to the cloud. For the operator,
-    /// incident commanders and justiciars.
+    /// incident commanders, justiciars and graph-repair workers.
     Launch {
         ticket: String,
         /// The service to start the session in. Codex starts a native Codex Cloud thread in the
