@@ -251,7 +251,6 @@ mod playback {
                 languages_open: input.languages_open,
                 info: input.info.as_deref().and_then(settings::Info::from_name),
                 build: (input.choice("build") == Some("shown")).then_some(SAMPLE_COMMIT),
-                ..settings::State::default()
             },
             settings::Inputs {
                 window,
