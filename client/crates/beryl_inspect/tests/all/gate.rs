@@ -1,7 +1,7 @@
 //! The frames `rank` picks for the instruction-count gate, and a playback's shape.
 
-use beryl_inspect::gate::{Phase, REST_FRAMES, play, rank};
-use kit_frame::frame::{Frame, Role};
+use beryl_inspect::gate::{Phase, REST_FRAMES, play, rank, total};
+use kit_frame::frame::{Frame, Role, Work};
 
 #[test]
 fn rank_picks_the_frames_with_the_most_work() {
@@ -22,29 +22,27 @@ fn rank_picks_the_frames_with_the_most_work() {
 }
 
 #[test]
-fn rank_sees_the_frame_that_places_the_most_objects() {
+fn rank_counts_the_objects_a_frame_places() {
     // A view whose script moves cards between zones is compiled step by step, and each step
-    // places the rows it changed again. Only `Work::placed` counts that work, and it costs more
-    // instructions than any other frame of `verbs-zones`, so the frame doing the most of it
-    // must rank. A frame at rest places nothing.
-    let mut most = (0, 0);
+    // places the rows it changed again. Only `Work::placed` counts that work, so a frame that
+    // places objects must weigh more than the same frame would without them. Whether such a
+    // frame is among the ranked ones depends on what else the board does in other frames, such
+    // as listing focus targets, so the test compares weights and not ranks. A frame at rest
+    // places nothing.
+    let mut most = None;
     let mut at_rest = 0;
     assert!(play("verbs-zones", |moment, frame| {
-        if frame.work.placed > most.0 {
-            most = (frame.work.placed, moment.frame);
+        if most.is_none_or(|work: Work| frame.work.placed > work.placed) {
+            most = Some(frame.work);
         }
         if moment.phase == Phase::Rest {
             at_rest += frame.work.placed;
         }
     }));
-    assert!(most.0 > 0, "no frame of verbs-zones placed an object");
-    let ranked = rank("verbs-zones").expect("verbs-zones is a gated board");
-    assert!(
-        ranked.contains(&most.1),
-        "frame {} places {} objects, but rank picks {ranked:?}",
-        most.1,
-        most.0
-    );
+    let work = most.expect("verbs-zones plays frames");
+    assert!(work.placed > 0, "no frame of verbs-zones placed an object");
+    let without = Work { placed: 0, ..work };
+    assert!(total(work) > total(without), "placed objects add no weight");
     assert_eq!(at_rest, 0, "frames at rest placed objects");
 }
 
