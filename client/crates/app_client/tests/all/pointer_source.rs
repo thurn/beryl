@@ -124,11 +124,13 @@ fn element(frame: &Frame, role: Role, name: impl Fn(&str) -> bool) -> (ElementId
     (element.id, element.place, press)
 }
 
-/// What a press changed: the commands queued, and the names of what the next frame draws.
+/// What a press changed: the commands queued, and the names of what the next frame draws,
+/// excluding the focus highlight mark that Confirm shows while a mouse click does not.
 fn outcome(client: &mut Client, now: u64) -> (Vec<SessionCommand>, Vec<String>) {
     let commands = std::iter::from_fn(|| client.next_command()).collect();
     let frame = tick(client, now);
     let mut names: Vec<String> = (frame.resolved.iter())
+        .filter(|element| !(element.role == Role::Mark && frame.name(element.name) == "focused"))
         .map(|element| frame.name(element.name).to_owned())
         .collect();
     names.sort();
