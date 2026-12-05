@@ -59,18 +59,9 @@ pub const PIECE: usize = 256 << 10;
 pub const PLAYING_PAUSE: Duration = Duration::from_millis(250);
 
 /// The largest manifest or signature the updater reads. A real manifest is a few kilobytes.
-const MAX_MANIFEST_BYTES: u64 = 1 << 20;
+const MAX_MANIFEST_BYTES: u64 = crate::verify::MAX_MANIFEST_BYTES;
 
-/// The platform name of this build in a manifest, or `None` on a platform that has no updates.
-pub fn platform() -> Option<&'static str> {
-    if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
-        Some("macos-arm64")
-    } else if cfg!(all(windows, target_arch = "x86_64")) {
-        Some("windows-x64")
-    } else {
-        None
-    }
-}
+pub use crate::verify::platform;
 
 /// What the updater needs to know: where to poll, which key to trust, where versions go, and
 /// which version runs now.
@@ -617,7 +608,7 @@ fn revalidate_version(
     expected_signature: &[u8],
 ) -> io::Result<bool> {
     let manifest_rel = Layout::version_rel(&manifest.sha, MANIFEST);
-    let sig_rel = Layout::version_rel(&manifest.sha, "manifest.sig");
+    let sig_rel = Layout::version_rel(&manifest.sha, crate::paths::MANIFEST_SIG);
     let installed_manifest = match layout.read_confined(&manifest_rel) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
@@ -643,10 +634,7 @@ fn revalidate_version(
     Ok(true)
 }
 
-/// Whether `text` is a SHA-256 in lowercase hex.
-fn is_sha256(text: &str) -> bool {
-    text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-}
+use crate::verify::is_sha256;
 
 #[cfg(test)]
 mod tests;

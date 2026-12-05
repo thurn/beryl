@@ -16,6 +16,7 @@ home folder so the real `update/` folder is never touched, and runs the swap cas
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -29,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import audio, paths as repo_paths, system
+from ..publish import minisign
 from . import paths, phone_build
 
 COMMIT_FIRST = "1111111111111111111111111111111111111111"
@@ -38,6 +40,14 @@ COMMIT_STUB = "0000000000000000000000000000000000000000"
 
 BUNDLE_ID = "ca.thurn.beryl"
 CARD_STORE: Path = repo_paths.REPO / "data" / "card-store.tsv"
+CLIENT_HEADER: Path = (
+    repo_paths.REPO
+    / "client"
+    / "crates"
+    / "beryl_client"
+    / "include"
+    / "beryl_client.h"
+)
 # Matches `DEFAULT_EFFORT` in `client/crates/app_screens/src/screens/start/mod.rs`.
 DEFAULT_EFFORT = 75
 AFTER_FRAMES = 30
@@ -178,6 +188,16 @@ def link_or_copy(src: Path, dst: Path) -> None:
         shutil.copy2(src, dst)
 
 
+def interface_version() -> list[int]:
+    """Reads `[BERYL_INTERFACE_MAJOR, BERYL_INTERFACE_MINOR]` from `beryl_client.h`."""
+    text = CLIENT_HEADER.read_text(encoding="utf-8")
+    major = re.search(r"^#define\s+BERYL_INTERFACE_MAJOR\s+(\d+)", text, re.MULTILINE)
+    minor = re.search(r"^#define\s+BERYL_INTERFACE_MINOR\s+(\d+)", text, re.MULTILINE)
+    if major is None or minor is None:
+        raise SwapCheckError(f"could not read interface version from {CLIENT_HEADER}")
+    return [int(major.group(1)), int(minor.group(1))]
+
+
 def install_version(
     data_dir: Path,
     sha: str,
@@ -185,24 +205,12 @@ def install_version(
     library: Path,
     *,
     with_assets: bool,
+    secret_key: minisign.SecretKey,
 ) -> Path:
-    """Creates `update/versions/<sha>/` with its library, unsigned manifest, and assets."""
+    """Creates `update/versions/<sha>/` with its library, assets, and signed manifest."""
     version_dir = data_dir / "update" / "versions" / sha
     version_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(library, version_dir / library_filename())
-    manifest = {
-        "format": 1,
-        "serial": serial,
-        "sha": sha,
-        "built_at": "2026-12-01T00:00:00Z",
-        "platform": platform_name(),
-        "interface": [1, 1],
-        "save_format": 1,
-        "files": [],
-    }
-    (version_dir / "manifest.json").write_text(
-        json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
-    )
     if with_assets:
         link_or_copy(CARD_STORE, version_dir / "card-store.tsv")
         shutil.copytree(
@@ -210,6 +218,43 @@ def install_version(
             version_dir / "audio",
             copy_function=link_or_copy,
         )
+    files: list[dict[str, Any]] = []
+    for file_path in sorted(p for p in version_dir.rglob("*") if p.is_file()):
+        rel = file_path.relative_to(version_dir).as_posix()
+        if rel in ("manifest.json", "manifest.sig"):
+            continue
+        digest = hashlib.sha256()
+        size = 0
+        with file_path.open("rb") as handle:
+            for chunk in iter(lambda: handle.read(1 << 16), b""):
+                size += len(chunk)
+                digest.update(chunk)
+        files.append(
+            {
+                "path": rel,
+                "sha256": digest.hexdigest(),
+                "size": size,
+                "group": "base",
+            }
+        )
+    manifest = {
+        "format": 1,
+        "serial": serial,
+        "sha": sha,
+        "built_at": "2026-12-01T00:00:00Z",
+        "platform": platform_name(),
+        "interface": interface_version(),
+        "save_format": 1,
+        "files": files,
+    }
+    manifest_bytes = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
+    signature = minisign.sign(
+        secret_key,
+        manifest_bytes,
+        trusted_comment=f"timestamp:1764669600\tfile:manifest.json",
+    )
+    (version_dir / "manifest.sig").write_bytes(signature)
+    (version_dir / "manifest.json").write_bytes(manifest_bytes)
     return version_dir
 
 
@@ -322,17 +367,35 @@ def check_happy_swap(
     home: Path,
     *,
     layer: bool,
+    secret_key: minisign.SecretKey,
+    public_key_path: Path,
 ) -> int | None:
     """Case 1: swap from `COMMIT_FIRST` to `COMMIT_SECOND` and verify build info, handoff,
     unchanged `settings.json`, and zero closed threads."""
     label = "layer" if layer else "offscreen"
     data_dir = data_dir_for_home(home)
     settings_before = write_settings(data_dir)
-    install_version(data_dir, COMMIT_FIRST, 1, lib_first, with_assets=True)
-    install_version(data_dir, COMMIT_SECOND, 2, lib_second, with_assets=True)
+    install_version(
+        data_dir,
+        COMMIT_FIRST,
+        1,
+        lib_first,
+        with_assets=True,
+        secret_key=secret_key,
+    )
+    install_version(
+        data_dir,
+        COMMIT_SECOND,
+        2,
+        lib_second,
+        with_assets=True,
+        secret_key=secret_key,
+    )
     write_current(data_dir, COMMIT_FIRST, serial=1)
 
     args = [
+        "--public-key",
+        str(public_key_path),
         "--offscreen",
         *(["--layer"] if layer else []),
         "--for",
@@ -379,16 +442,40 @@ def check_happy_swap(
     return result.swap_ms
 
 
-def check_null_start(host: Path, lib_first: Path, stub_null: Path, home: Path) -> None:
+def check_null_start(
+    host: Path,
+    lib_first: Path,
+    stub_null: Path,
+    home: Path,
+    *,
+    secret_key: minisign.SecretKey,
+    public_key_path: Path,
+) -> None:
     """Case 2: second library returns NULL on start; host falls back to the first library and
     marks the failing commit `bad` in `current.json`."""
     data_dir = data_dir_for_home(home)
     write_settings(data_dir)
-    install_version(data_dir, COMMIT_FIRST, 1, lib_first, with_assets=True)
-    install_version(data_dir, COMMIT_STUB, 2, stub_null, with_assets=False)
+    install_version(
+        data_dir,
+        COMMIT_FIRST,
+        1,
+        lib_first,
+        with_assets=True,
+        secret_key=secret_key,
+    )
+    install_version(
+        data_dir,
+        COMMIT_STUB,
+        2,
+        stub_null,
+        with_assets=False,
+        secret_key=secret_key,
+    )
     write_current(data_dir, COMMIT_FIRST, serial=1)
 
     args = [
+        "--public-key",
+        str(public_key_path),
         "--offscreen",
         "--for",
         str(SWAP_RUN_MS),
@@ -423,20 +510,42 @@ def check_null_start(host: Path, lib_first: Path, stub_null: Path, home: Path) -
 
 
 def check_abort_recovery(
-    host: Path, lib_first: Path, stub_abort: Path, home: Path
+    host: Path,
+    lib_first: Path,
+    stub_abort: Path,
+    home: Path,
+    *,
+    secret_key: minisign.SecretKey,
+    public_key_path: Path,
 ) -> None:
     """Case 3: second library aborts on its first frame, leaving `pending` set; the next
     launch marks it `bad` and runs `current`."""
     data_dir = data_dir_for_home(home)
     write_settings(data_dir)
-    install_version(data_dir, COMMIT_FIRST, 1, lib_first, with_assets=True)
-    install_version(data_dir, COMMIT_STUB, 2, stub_abort, with_assets=False)
+    install_version(
+        data_dir,
+        COMMIT_FIRST,
+        1,
+        lib_first,
+        with_assets=True,
+        secret_key=secret_key,
+    )
+    install_version(
+        data_dir,
+        COMMIT_STUB,
+        2,
+        stub_abort,
+        with_assets=False,
+        secret_key=secret_key,
+    )
     write_current(data_dir, COMMIT_FIRST, serial=1)
 
     crash = run_host(
         host,
         home,
         [
+            "--public-key",
+            str(public_key_path),
             "--offscreen",
             "--for",
             str(SWAP_RUN_MS),
@@ -456,7 +565,17 @@ def check_abort_recovery(
             f"abort case: expected pending == {COMMIT_STUB} after crash, got {after_crash!r}"
         )
 
-    recovery = run_host(host, home, ["--offscreen", "--for", str(RECOVERY_RUN_MS)])
+    recovery = run_host(
+        host,
+        home,
+        [
+            "--public-key",
+            str(public_key_path),
+            "--offscreen",
+            "--for",
+            str(RECOVERY_RUN_MS),
+        ],
+    )
     if recovery.returncode != 0:
         raise SwapCheckError(
             f"abort recovery exited with status {recovery.returncode}:\n{recovery.output}"
@@ -481,11 +600,82 @@ def check_abort_recovery(
         )
 
 
+def check_tampered_swap(
+    host: Path,
+    lib_first: Path,
+    stub_abort: Path,
+    home: Path,
+    *,
+    secret_key: minisign.SecretKey,
+    public_key_path: Path,
+) -> None:
+    """Case 4: swap target has an invalid signature (even with an aborting library); host refuses
+    it before calling the loader, marks it `bad`, and falls back to `COMMIT_FIRST`."""
+    data_dir = data_dir_for_home(home)
+    write_settings(data_dir)
+    install_version(
+        data_dir,
+        COMMIT_FIRST,
+        1,
+        lib_first,
+        with_assets=True,
+        secret_key=secret_key,
+    )
+    bad_dir = install_version(
+        data_dir,
+        COMMIT_STUB,
+        2,
+        stub_abort,
+        with_assets=False,
+        secret_key=secret_key,
+    )
+    (bad_dir / "manifest.sig").unlink()
+    write_current(data_dir, COMMIT_FIRST, serial=1)
+
+    result = run_host(
+        host,
+        home,
+        [
+            "--public-key",
+            str(public_key_path),
+            "--offscreen",
+            "--for",
+            str(SWAP_RUN_MS),
+            "--swap-to",
+            COMMIT_STUB,
+            "--after-frames",
+            str(AFTER_FRAMES),
+        ],
+    )
+    if result.returncode != 0:
+        raise SwapCheckError(
+            f"tampered swap exited with status {result.returncode}:\n{result.output}"
+        )
+    if result.build_info is None or result.build_info.get("commit") != COMMIT_FIRST:
+        raise SwapCheckError(
+            f"tampered swap: expected fallback to {COMMIT_FIRST}, "
+            f"got {result.build_info!r}:\n{result.output}"
+        )
+    current = read_current(data_dir)
+    if current.get("current") != COMMIT_FIRST or current.get("pending") is not None:
+        raise SwapCheckError(
+            f"tampered swap: unexpected current.json state: {current!r}"
+        )
+    if COMMIT_STUB not in current.get("bad", []):
+        raise SwapCheckError(
+            f"tampered swap: expected {COMMIT_STUB} in bad, got {current!r}"
+        )
+
+
 def run() -> None:
     """Builds the host and two distinct game libraries and runs all swap check cases."""
     host = build_host()
     with tempfile.TemporaryDirectory(prefix="beryl-swap-check-") as scratch_str:
         scratch = Path(scratch_str)
+        secret_key = minisign.generate()
+        public_key_path = scratch / "public.key"
+        public_key_path.write_text(secret_key.public().file_text(), encoding="utf-8")
+
         lib_first = build_game_library(
             COMMIT_FIRST, scratch / f"first-{library_filename()}"
         )
@@ -501,6 +691,8 @@ def run() -> None:
             lib_second,
             scratch / "case-offscreen",
             layer=False,
+            secret_key=secret_key,
+            public_key_path=public_key_path,
         )
         layer_ms: int | None = None
         if sys.platform == "darwin":
@@ -510,12 +702,32 @@ def run() -> None:
                 lib_second,
                 scratch / "case-layer",
                 layer=True,
+                secret_key=secret_key,
+                public_key_path=public_key_path,
             )
         check_null_start(
-            host.executable, lib_first, host.stub_null_start, scratch / "case-null"
+            host.executable,
+            lib_first,
+            host.stub_null_start,
+            scratch / "case-null",
+            secret_key=secret_key,
+            public_key_path=public_key_path,
         )
         check_abort_recovery(
-            host.executable, lib_first, host.stub_abort_frame, scratch / "case-abort"
+            host.executable,
+            lib_first,
+            host.stub_abort_frame,
+            scratch / "case-abort",
+            secret_key=secret_key,
+            public_key_path=public_key_path,
+        )
+        check_tampered_swap(
+            host.executable,
+            lib_first,
+            host.stub_abort_frame,
+            scratch / "case-tampered",
+            secret_key=secret_key,
+            public_key_path=public_key_path,
         )
 
         timings = [f"offscreen swap {offscreen_ms} ms"]

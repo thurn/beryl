@@ -58,7 +58,7 @@ fn sign(bytes: &[u8]) -> Vec<u8> {
 }
 
 fn sha256(bytes: &[u8]) -> String {
-    crate::download::hex(&Sha256::digest(bytes))
+    crate::verify::hex(&Sha256::digest(bytes))
 }
 
 /// A manifest for version [`SHA`] at `serial` listing `files` as `(path, contents)`.

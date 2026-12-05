@@ -4,16 +4,16 @@
 #![expect(unsafe_code, reason = "calls into the loaded library")]
 
 use std::ffi::{CStr, CString, c_void};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::events::Event;
 use crate::ffi::{
     Api, BERYL_MODE_COMPUTER, BERYL_STATUS_FAILED, BerylClient, BerylConfig, BerylInsets,
     BerylRequest, BerylWake,
 };
-use crate::library::Located;
+use crate::library::Validator;
 use crate::requests::Request;
-use crate::swap::{Library, build_commit, same_commit};
+use crate::swap::{Library, Version, build_commit, same_commit};
 use crate::wake::{WakeCell, wake};
 
 /// What a client is started with.
@@ -265,9 +265,17 @@ pub fn library_commit(api: &Api) -> Option<String> {
     build_commit(&unsafe { CStr::from_ptr(info) }.to_string_lossy())
 }
 
+/// A library that passed pre-load validation and was loaded by [`Api::load`], together with its
+/// resolved version folder.
+pub struct LoadedLibrary {
+    pub api: Api,
+    pub version_dir: Option<PathBuf>,
+}
+
 /// The swap's calls on real libraries, for one window or offscreen target, which `attach`
 /// gives a new client.
 pub struct Libraries<'a, A> {
+    pub validator: &'a Validator,
     pub data_dir: &'a Path,
     pub fixture: Option<&'a str>,
     pub display_hz: f32,
@@ -280,7 +288,7 @@ pub struct Libraries<'a, A> {
 }
 
 impl<A: FnMut(&mut Client) -> Result<(), String>> Library for Libraries<'_, A> {
-    type Loaded = Api;
+    type Loaded = LoadedLibrary;
     type Client = Client;
 
     fn handoff(&mut self, client: &mut Client) -> Option<Vec<u8>> {
@@ -297,8 +305,9 @@ impl<A: FnMut(&mut Client) -> Result<(), String>> Library for Libraries<'_, A> {
         self.wake.advance()
     }
 
-    fn load(&mut self, version: &Located, commit: Option<&str>) -> Result<Api, String> {
-        let api = Api::load(&version.library)?;
+    fn load(&mut self, version: &Version, commit: Option<&str>) -> Result<LoadedLibrary, String> {
+        let validated = self.validator.validate(&version.source)?;
+        let api = Api::load(&validated)?;
         if self.check_commit
             && let Some(commit) = commit
         {
@@ -309,22 +318,25 @@ impl<A: FnMut(&mut Client) -> Result<(), String>> Library for Libraries<'_, A> {
                 ));
             }
         }
-        Ok(api)
+        Ok(LoadedLibrary {
+            api,
+            version_dir: validated.version_dir().map(Path::to_path_buf),
+        })
     }
 
     fn start(
         &mut self,
-        api: Api,
-        version: &Located,
+        loaded: LoadedLibrary,
+        _version: &Version,
         handoff: Option<&[u8]>,
         generation: u64,
     ) -> Result<Client, String> {
         debug_assert_eq!(generation, self.wake.generation());
         Client::start(
-            api,
+            loaded.api,
             &Start {
                 data_dir: self.data_dir,
-                version_dir: version.version_dir.as_deref(),
+                version_dir: loaded.version_dir.as_deref(),
                 fixture: self.fixture,
                 display_hz: self.display_hz,
                 wake: self.wake,

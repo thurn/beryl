@@ -104,11 +104,21 @@ impl Library for Fake {
         self.generation
     }
 
-    fn load(&mut self, version: &Located, commit: Option<&str>) -> Result<String, String> {
-        let name = Fake::name(version);
-        assert_eq!(version.library.parent(), version.version_dir.as_deref());
+    fn load(&mut self, version: &Version, commit: Option<&str>) -> Result<String, String> {
+        let name = Fake::name(&version.located);
+        assert_eq!(
+            version.located.library.parent(),
+            version.located.version_dir.as_deref()
+        );
         if let Some(commit) = commit {
-            assert!(version.version_dir.as_ref().unwrap().ends_with(commit));
+            assert!(
+                version
+                    .located
+                    .version_dir
+                    .as_ref()
+                    .unwrap()
+                    .ends_with(commit)
+            );
         }
         let call = format!("load {name}");
         self.calls.push(call.clone());
@@ -119,7 +129,7 @@ impl Library for Fake {
     fn start(
         &mut self,
         loaded: String,
-        _version: &Located,
+        _version: &Version,
         handoff: Option<&[u8]>,
         generation: u64,
     ) -> Result<Client, String> {
@@ -169,6 +179,7 @@ fn setup(scratch: &Scratch) -> (Layout, Swapper, Fake, Client) {
         .unwrap();
     let dir = layout.version(OLD);
     let running = Version {
+        source: Source::Version(OLD.into()),
         located: Located {
             library: dir.join(LIBRARY),
             version_dir: Some(dir),

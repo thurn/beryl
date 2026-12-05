@@ -12,7 +12,8 @@
 )]
 
 use std::ffi::{c_char, c_void};
-use std::path::Path;
+
+use crate::library::ValidatedLibrary;
 
 /// The interface major this host speaks. A library with another major is refused.
 pub const INTERFACE_MAJOR: u32 = 2;
@@ -286,11 +287,13 @@ api! {
 }
 
 impl Api {
-    /// Opens the library at `path`, checks that its interface major is [`INTERFACE_MAJOR`] and
+    /// Opens the validated library, checks that its interface major is [`INTERFACE_MAJOR`] and
     /// resolves its functions. The library stays loaded until the process ends.
-    pub fn load(path: &Path) -> Result<Api, String> {
-        // SAFETY: loading runs the library's initializers. The library is Beryl's, which the
-        // signature checks of the system's loader (and, later, the guard) vouch for.
+    pub fn load(validated: &ValidatedLibrary) -> Result<Api, String> {
+        let path = validated.library();
+        // SAFETY: loading runs the library's initializers. `ValidatedLibrary` guarantees that a
+        // downloaded version passed manifest signature, base-file integrity, and path-containment
+        // checks, and that a packaged seed resolved inside its platform install anchor.
         let library = unsafe { libloading::Library::new(path) }
             .map_err(|error| format!("{} did not load: {error}", path.display()))?;
         // SAFETY: every version of the library exports `beryl_interface_version` taking nothing

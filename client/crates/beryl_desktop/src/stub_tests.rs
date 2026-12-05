@@ -1,16 +1,14 @@
-#[path = "../tests/support.rs"]
-mod support;
-
-use std::path::PathBuf;
+use std::path::Path;
 use std::process::Command;
 
 use beryl_update::manifest::parse;
-use beryl_update::{Layout, Version};
+use beryl_update::{Current, Layout, Version};
 
-use crate::client::{Client, Start, library_commit};
+use crate::client::{Client, Libraries, Start, library_commit};
 use crate::ffi::{Api, BERYL_WAKE_NEVER, INTERFACE_MAJOR};
-use crate::guard::Run;
-use crate::library::{Located, locate, version};
+use crate::library::{LIBRARY, SeedAnchor, Source, ValidatedLibrary, Validator, seed_anchor};
+use crate::support::{self, SignedSpec};
+use crate::swap::{Kind, Swapper, Version as SwapVersion};
 use crate::wake::WakeCell;
 
 const ABORT_CHILD_ENV: &str = "BERYL_STUB_ABORT_CHILD";
@@ -19,10 +17,14 @@ fn test_wake() -> &'static WakeCell {
     WakeCell::leak(|| {})
 }
 
+fn explicit(path: &Path) -> ValidatedLibrary {
+    ValidatedLibrary::for_test_path(path.to_path_buf(), None)
+}
+
 #[test]
 fn ok_stub_loads_and_runs_frames() {
     let scratch = support::Scratch::new("ok");
-    let api = Api::load(support::stub_ok()).expect("load ok stub");
+    let api = Api::load(&explicit(support::stub_ok())).expect("load ok stub");
     assert_eq!(
         library_commit(&api).as_deref(),
         Some("0000000000000000000000000000000000000000")
@@ -49,7 +51,7 @@ fn ok_stub_loads_and_runs_frames() {
 
 #[test]
 fn bad_major_stub_is_refused() {
-    let Err(error) = Api::load(support::stub_bad_major()) else {
+    let Err(error) = Api::load(&explicit(support::stub_bad_major())) else {
         panic!("bad major stub should be refused");
     };
     assert!(
@@ -61,7 +63,7 @@ fn bad_major_stub_is_refused() {
 #[test]
 fn null_start_stub_fails_to_start() {
     let scratch = support::Scratch::new("null-start");
-    let api = Api::load(support::stub_null_start()).expect("load null_start stub");
+    let api = Api::load(&explicit(support::stub_null_start())).expect("load null_start stub");
     let result = Client::start(
         api,
         &Start {
@@ -80,7 +82,7 @@ fn null_start_stub_fails_to_start() {
 fn abort_frame_stub_aborts_child_process() {
     if std::env::var_os(ABORT_CHILD_ENV).is_some() {
         let scratch = support::Scratch::new("abort-child");
-        let api = Api::load(support::stub_abort_frame()).expect("load abort_frame stub");
+        let api = Api::load(&explicit(support::stub_abort_frame())).expect("load abort_frame stub");
         let mut client = Client::start(
             api,
             &Start {
@@ -127,19 +129,34 @@ fn abort_frame_stub_aborts_child_process() {
 fn install_version_helper_writes_selectable_version_and_refuses_bad_major() {
     let scratch = support::Scratch::new("install");
     let layout = Layout::new(scratch.path());
-    let good_dir = support::install_version(
+    let signer = support::TestSigner::new(11);
+    let validator = Validator::with_keys(layout.clone(), signer.keys());
+
+    let good_dir = support::install_signed_version(
         scratch.path(),
-        "1111111good",
-        2,
-        INTERFACE_MAJOR,
-        support::stub_ok(),
+        &SignedSpec {
+            dir_sha: "1111111good",
+            manifest_sha: "1111111good",
+            serial: 2,
+            interface_major: INTERFACE_MAJOR,
+            platform: support::PLATFORM,
+            library: support::stub_ok(),
+            extra_base: &[("assets/cards.txt", b"cards")],
+        },
+        &signer,
     );
-    let bad_dir = support::install_version(
+    let bad_dir = support::install_signed_version(
         scratch.path(),
-        "2222222bad",
-        3,
-        INTERFACE_MAJOR + 1,
-        support::stub_bad_major(),
+        &SignedSpec {
+            dir_sha: "2222222bad",
+            manifest_sha: "2222222bad",
+            serial: 3,
+            interface_major: INTERFACE_MAJOR + 1,
+            platform: support::PLATFORM,
+            library: support::stub_bad_major(),
+            extra_base: &[],
+        },
+        &signer,
     );
     let good_manifest =
         parse(&std::fs::read(layout.manifest("1111111good")).unwrap()).expect("parse good");
@@ -150,21 +167,271 @@ fn install_version_helper_writes_selectable_version_and_refuses_bad_major() {
     assert_eq!(bad_manifest.serial, 3);
     assert_eq!(bad_manifest.interface, [INTERFACE_MAJOR + 1, 1]);
 
-    let seed = Located {
-        library: PathBuf::from("seed-library"),
-        version_dir: None,
-    };
-
-    assert_eq!(version(&layout, "1111111good"), Version::Ready);
-    let located = locate(
-        scratch.path(),
-        &Run::Version("1111111good".into()),
-        seed.clone(),
+    assert_eq!(validator.version_status("1111111good"), Version::Ready);
+    let validated = validator
+        .validate(&Source::Version("1111111good".into()))
+        .expect("validate signed ok stub");
+    assert_eq!(
+        validated.version_dir(),
+        Some(std::fs::canonicalize(&good_dir).unwrap().as_path())
     );
-    assert_eq!(located.version_dir.as_deref(), Some(good_dir.as_path()));
-    Api::load(&located.library).expect("load installed ok stub");
+    assert_eq!(validated.commit(), Some("1111111good"));
+    assert_eq!(validated.serial(), Some(2));
+    Api::load(&validated).expect("load installed ok stub");
 
     assert_eq!(bad_dir, layout.version("2222222bad"));
-    assert_eq!(version(&layout, "2222222bad"), Version::Incompatible);
-    assert_eq!(locate(scratch.path(), &Run::Seed, seed.clone()), seed);
+    assert_eq!(
+        validator.version_status("2222222bad"),
+        Version::Incompatible
+    );
+    assert!(
+        validator
+            .validate(&Source::Version("2222222bad".into()))
+            .is_err()
+    );
+}
+
+#[test]
+fn downloaded_version_validation_refuses_unsigned_altered_incomplete_or_mismatched() {
+    let scratch = support::Scratch::new("refuse");
+    let layout = Layout::new(scratch.path());
+    let signer = support::TestSigner::new(22);
+    let other_signer = support::TestSigner::new(23);
+    let validator = Validator::with_keys(layout.clone(), signer.keys());
+
+    let sha = "3333333good";
+    support::install_signed_version(
+        scratch.path(),
+        &SignedSpec {
+            dir_sha: sha,
+            manifest_sha: sha,
+            serial: 5,
+            interface_major: INTERFACE_MAJOR,
+            platform: support::PLATFORM,
+            library: support::stub_ok(),
+            extra_base: &[("card-store.tsv", b"cards-v1")],
+        },
+        &signer,
+    );
+    assert!(validator.validate(&Source::Version(sha.into())).is_ok());
+
+    // Production validator has no compiled release key yet and must refuse downloaded versions.
+    let production = Validator::production(layout.clone());
+    assert!(production.validate(&Source::Version(sha.into())).is_err());
+
+    // Wrong key.
+    let wrong_key_validator = Validator::with_keys(layout.clone(), other_signer.keys());
+    assert!(
+        wrong_key_validator
+            .validate(&Source::Version(sha.into()))
+            .is_err()
+    );
+
+    // Altered base file.
+    std::fs::write(layout.version(sha).join("card-store.tsv"), b"tampered").unwrap();
+    assert!(validator.validate(&Source::Version(sha.into())).is_err());
+
+    // Missing base file.
+    std::fs::remove_file(layout.version(sha).join("card-store.tsv")).unwrap();
+    assert!(validator.validate(&Source::Version(sha.into())).is_err());
+
+    // Restore base file, then corrupt and remove signature.
+    std::fs::write(layout.version(sha).join("card-store.tsv"), b"cards-v1").unwrap();
+    std::fs::write(layout.signature(sha), b"corrupt").unwrap();
+    assert!(validator.validate(&Source::Version(sha.into())).is_err());
+    std::fs::remove_file(layout.signature(sha)).unwrap();
+    assert!(validator.validate(&Source::Version(sha.into())).is_err());
+
+    // Mismatched directory commit vs manifest.sha.
+    support::install_signed_version(
+        scratch.path(),
+        &SignedSpec {
+            dir_sha: "4444444dir",
+            manifest_sha: "5555555manifest",
+            serial: 6,
+            interface_major: INTERFACE_MAJOR,
+            platform: support::PLATFORM,
+            library: support::stub_ok(),
+            extra_base: &[],
+        },
+        &signer,
+    );
+    assert!(
+        validator
+            .validate(&Source::Version("4444444dir".into()))
+            .is_err()
+    );
+
+    // Wrong platform.
+    let wrong_platform = if cfg!(target_os = "macos") {
+        "windows-x64"
+    } else {
+        "macos-arm64"
+    };
+    support::install_signed_version(
+        scratch.path(),
+        &SignedSpec {
+            dir_sha: "6666666plat",
+            manifest_sha: "6666666plat",
+            serial: 7,
+            interface_major: INTERFACE_MAJOR,
+            platform: wrong_platform,
+            library: support::stub_ok(),
+            extra_base: &[],
+        },
+        &signer,
+    );
+    assert!(
+        validator
+            .validate(&Source::Version("6666666plat".into()))
+            .is_err()
+    );
+}
+
+#[test]
+fn packaged_seed_runs_inside_its_anchor_and_refuses_escape() {
+    let scratch = support::Scratch::new("seed");
+    let layout = Layout::new(scratch.path());
+    let production = Validator::production(layout);
+
+    let exe = if cfg!(target_os = "macos") {
+        scratch
+            .path()
+            .join("Beryl.app")
+            .join("Contents")
+            .join("MacOS")
+            .join("Beryl")
+    } else {
+        scratch.path().join("Beryl").join("Beryl.exe")
+    };
+    let anchor: SeedAnchor = seed_anchor(&exe);
+    std::fs::create_dir_all(&anchor.library_dir).unwrap();
+    std::fs::create_dir_all(&anchor.version_dir).unwrap();
+    std::fs::copy(support::stub_ok(), anchor.library_dir.join(LIBRARY)).unwrap();
+
+    let validated = production
+        .validate(&Source::Seed(anchor.clone()))
+        .expect("valid packaged seed should pass production validation");
+    assert_eq!(
+        validated.library(),
+        std::fs::canonicalize(anchor.library_dir.join(LIBRARY)).unwrap()
+    );
+    Api::load(&validated).expect("load validated seed");
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::symlink;
+        let outside = support::Scratch::new("seed-outside");
+        let outside_lib = outside.path().join(LIBRARY);
+        std::fs::copy(support::stub_ok(), &outside_lib).unwrap();
+        let seed_lib = anchor.library_dir.join(LIBRARY);
+        std::fs::remove_file(&seed_lib).unwrap();
+        symlink(&outside_lib, &seed_lib).unwrap();
+        assert!(
+            production.validate(&Source::Seed(anchor)).is_err(),
+            "symlinked seed library resolving outside its anchor must be refused"
+        );
+    }
+}
+
+#[test]
+fn live_swap_and_reload_validate_before_loading_and_fall_back_on_tampered_target() {
+    let scratch = support::Scratch::new("live-swap");
+    let layout = Layout::new(scratch.path());
+    let signer = support::TestSigner::new(33);
+    let validator = Validator::with_keys(layout.clone(), signer.keys());
+
+    let old = "1111111old";
+    let bad = "2222222bad";
+    support::install_signed_version(
+        scratch.path(),
+        &SignedSpec {
+            dir_sha: old,
+            manifest_sha: old,
+            serial: 10,
+            interface_major: INTERFACE_MAJOR,
+            platform: support::PLATFORM,
+            library: support::stub_ok(),
+            extra_base: &[("card-store.tsv", b"cards-old")],
+        },
+        &signer,
+    );
+    support::install_signed_version(
+        scratch.path(),
+        &SignedSpec {
+            dir_sha: bad,
+            manifest_sha: bad,
+            serial: 11,
+            interface_major: INTERFACE_MAJOR,
+            platform: support::PLATFORM,
+            library: support::stub_ok(),
+            extra_base: &[("card-store.tsv", b"cards-new")],
+        },
+        &signer,
+    );
+    // Tamper with the swap target's base file before swap is requested.
+    std::fs::write(layout.version(bad).join("card-store.tsv"), b"corrupted").unwrap();
+    Current::new(old.into(), 10, "public".into())
+        .write(&layout.current_file())
+        .unwrap();
+
+    let validated = validator
+        .validate(&Source::Version(old.into()))
+        .expect("validate old");
+    let api = Api::load(&validated).expect("load old");
+    let wake = test_wake();
+    let mut client = Client::start(
+        api,
+        &Start {
+            data_dir: scratch.path(),
+            version_dir: validated.version_dir(),
+            fixture: None,
+            display_hz: 60.0,
+            wake,
+            handoff: None,
+        },
+    )
+    .expect("start old");
+    client.offscreen(800, 600).expect("attach old");
+
+    let mut swapper = Swapper::new(
+        layout.clone(),
+        SwapVersion {
+            source: Source::Version(old.into()),
+            located: validated.located(),
+            commit: Some(old.into()),
+        },
+    );
+    let mut libraries = Libraries {
+        validator: &validator,
+        data_dir: scratch.path(),
+        fixture: None,
+        display_hz: 60.0,
+        wake,
+        check_commit: false,
+        attach: |client: &mut Client| client.offscreen(800, 600),
+    };
+
+    // Swapping to the tampered target fails pre-load validation, marks it bad, and falls back
+    // to `old` (re-validating `old` as well).
+    swapper
+        .request(&mut libraries, &mut client, Kind::Swap(bad.into()), 0)
+        .expect("swap falls back to valid old version");
+    let current = Current::read(&layout.current_file()).unwrap().unwrap();
+    assert_eq!(current.current, old);
+    assert_eq!(current.pending, None);
+    assert!(current.bad.contains(&bad.to_owned()));
+
+    // Reloading `old` succeeds while `old` is intact, and fails if `old` is tampered with.
+    swapper
+        .request(&mut libraries, &mut client, Kind::Reload, 1)
+        .expect("reload intact old version");
+    std::fs::write(layout.version(old).join("card-store.tsv"), b"tampered-old").unwrap();
+    assert!(
+        swapper
+            .request(&mut libraries, &mut client, Kind::Reload, 2)
+            .is_err(),
+        "reload must refuse a version that was altered on disk"
+    );
+    client.close();
 }

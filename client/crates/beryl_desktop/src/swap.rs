@@ -17,10 +17,13 @@
 //! The library's calls are behind the [`Library`] trait, so that tests can follow the
 //! sequence without a real library.
 
+use std::path::Path;
+
 use beryl_update::manifest::parse;
+use beryl_update::verify::read_anchored_file;
 use beryl_update::{Current, Layout, is_name};
 
-use crate::library::{LIBRARY, Located};
+use crate::library::{LIBRARY, Located, Source};
 
 /// How long, in nanoseconds of the host's clock, a new version draws without failing before it
 /// becomes the current one.
@@ -52,16 +55,16 @@ pub trait Library {
     fn close(&mut self, client: &mut Self::Client);
     /// Raises the wake generation and returns the new one.
     fn advance(&mut self) -> u64;
-    /// Loads the library of `version`, refusing one whose interface major is not the host's.
-    /// With `commit`, a test build also refuses a library whose `beryl_build_info` names
-    /// another commit.
-    fn load(&mut self, version: &Located, commit: Option<&str>) -> Result<Self::Loaded, String>;
+    /// Validates and loads the library of `version`, refusing one that fails pre-load
+    /// verification or whose interface major is not the host's. With `commit`, a test build also
+    /// refuses a library whose `beryl_build_info` names another commit.
+    fn load(&mut self, version: &Version, commit: Option<&str>) -> Result<Self::Loaded, String>;
     /// `beryl_client_new` with the window's current size and scale, the version's folder,
     /// `handoff` and `generation`.
     fn start(
         &mut self,
         loaded: Self::Loaded,
-        version: &Located,
+        version: &Version,
         handoff: Option<&[u8]>,
         generation: u64,
     ) -> Result<Self::Client, String>;
@@ -71,10 +74,11 @@ pub trait Library {
     fn failed(&mut self, client: &mut Self::Client) -> bool;
 }
 
-/// A version the host can run: its library and files, and the commit it was built from when
-/// that is known.
+/// A version the host can run: where it comes from, its library and files, and the commit it
+/// was built from when that is known.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Version {
+    pub source: Source,
     pub located: Located,
     pub commit: Option<String>,
 }
@@ -148,6 +152,7 @@ impl Swapper {
             Some(commit) => {
                 let dir = self.layout.version(commit);
                 Version {
+                    source: Source::Version(commit.clone()),
                     located: Located {
                         library: dir.join(LIBRARY),
                         version_dir: Some(dir),
@@ -295,10 +300,11 @@ impl Swapper {
     }
 }
 
-/// The serial in the manifest of `version`, if it has a readable one.
+/// The serial in the manifest of `version`, read without following symbolic links or reparse
+/// points, if it has a readable one.
 fn serial(version: &Version) -> Option<u64> {
     let dir = version.located.version_dir.as_ref()?;
-    let bytes = std::fs::read(dir.join(beryl_update::paths::MANIFEST)).ok()?;
+    let bytes = read_anchored_file(dir, Path::new(beryl_update::paths::MANIFEST)).ok()?;
     parse(&bytes).ok().map(|manifest| manifest.serial)
 }
 
@@ -314,12 +320,11 @@ fn start<L: Library + ?Sized>(
     handoff: Option<Vec<u8>>,
 ) -> Result<(), Failed> {
     let generation = library.advance();
-    let loaded = match library.load(&version.located, commit) {
+    let loaded = match library.load(version, commit) {
         Ok(loaded) => loaded,
         Err(error) => return Err(Failed { error, handoff }),
     };
-    let mut started = match library.start(loaded, &version.located, handoff.as_deref(), generation)
-    {
+    let mut started = match library.start(loaded, version, handoff.as_deref(), generation) {
         Ok(started) => started,
         Err(error) => return Err(Failed { error, handoff }),
     };

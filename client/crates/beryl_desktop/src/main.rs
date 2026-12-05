@@ -11,7 +11,8 @@
 //! this one was ported.
 //!
 //! A build with the `test-hooks` feature also takes these flags, which no release build has:
-//! `--library <path>` loads that library in place of the installed version, `--data-dir <path>`
+//! `--library <path>` loads that library in place of the installed version, `--public-key <path>`
+//! injects a minisign public key file for verifying signed test updates, `--data-dir <path>`
 //! and `--fixture <name>` set the client's data folder and recording, `--offscreen` with
 //! `--for <milliseconds>` draws offscreen with no window for that long and exits, `--layer`
 //! (macOS only) attaches a standalone `CAMetalLayer` instead of an offscreen target, and
@@ -31,6 +32,9 @@ mod requests;
 #[cfg(test)]
 #[path = "stub_tests.rs"]
 mod stub_tests;
+#[cfg(test)]
+#[path = "../tests/support.rs"]
+mod support;
 mod swap;
 mod wake;
 mod window;
@@ -41,18 +45,22 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use beryl_update::Layout;
-use beryl_update::manifest::parse;
+#[cfg(feature = "test-hooks")]
+use beryl_update::{Keys, PublicKey};
 
 use crate::client::library_commit;
 use crate::ffi::Api;
-use crate::guard::Files;
-use crate::library::{Located, locate, seed, seed_facts};
+use crate::guard::{Files, Run};
+use crate::library::{Source, Validator, seed_anchor, seed_facts};
 use crate::swap::Version;
 
 /// What the command line asked for.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct Options {
+    #[cfg(feature = "test-hooks")]
     library: Option<PathBuf>,
+    #[cfg(feature = "test-hooks")]
+    public_key: Option<PathBuf>,
     data_dir: Option<PathBuf>,
     fixture: Option<String>,
     offscreen: bool,
@@ -112,6 +120,7 @@ fn test_flag(
     };
     match flag {
         "--library" => options.library = Some(PathBuf::from(value()?)),
+        "--public-key" => options.public_key = Some(PathBuf::from(value()?)),
         "--data-dir" => options.data_dir = Some(PathBuf::from(value()?)),
         "--fixture" => options.fixture = Some(value()?),
         "--offscreen" => options.offscreen = true,
@@ -148,44 +157,28 @@ fn main() -> ExitCode {
 
 fn run() -> Result<(), String> {
     let options = options(std::env::args().skip(1))?;
-    let data_dir = match options.data_dir {
-        Some(dir) => dir,
+    let data_dir = match options.data_dir.as_ref() {
+        Some(dir) => dir.clone(),
         None => beryl_update::installed_base().ok_or("no home folder")?,
     };
+    let validator = make_validator(Layout::new(&data_dir), &options)?;
     // The launch to mark in the launch log once it has run, when the guard chose the version.
     let mut guarded = None;
-    let located = if let Some(library) = options.library {
-        Located {
-            library,
-            version_dir: None,
-        }
-    } else {
-        let exe = std::env::current_exe().map_err(|error| format!("no executable: {error}"))?;
-        let seed = seed(&exe);
-        let mut files = Files {
-            layout: Layout::new(&data_dir),
-        };
-        let chosen = guard::guard(
-            &mut files,
-            &seed_facts(&seed),
-            options.channel.as_deref(),
-            guard::now_ms(),
-        );
-        for note in &chosen.notes {
-            eprintln!("guard: {note}");
-        }
-        mark_after(files.clone(), chosen.started_ms);
-        guarded = Some((files, chosen.started_ms));
-        locate(&data_dir, &chosen.run, seed)
-    };
-    let api = Api::load(&located.library)?;
+    let source = choose_source(&validator, &options, &mut guarded)?;
+    let validated = validator.validate(&source)?;
+    let api = Api::load(&validated)?;
     let version = Version {
-        commit: commit(&located, &api),
-        located,
+        commit: validated
+            .commit()
+            .map(str::to_owned)
+            .or_else(|| library_commit(&api)),
+        located: validated.located(),
+        source,
     };
     let result = if options.offscreen {
         offscreen::run(
             api,
+            &validator,
             &data_dir,
             version,
             options.fixture.as_deref(),
@@ -199,6 +192,7 @@ fn run() -> Result<(), String> {
     } else {
         window::run(window::Launch {
             api,
+            validator,
             data_dir,
             version,
             fixture: options.fixture,
@@ -214,6 +208,61 @@ fn run() -> Result<(), String> {
     result
 }
 
+/// Builds the host's pre-load validator. Shipped builds always use the compiled release keys.
+#[cfg(not(feature = "test-hooks"))]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the same signature as the test-hooks build's"
+)]
+fn make_validator(layout: Layout, _options: &Options) -> Result<Validator, String> {
+    Ok(Validator::production(layout))
+}
+
+/// Builds the host's pre-load validator, allowing `--public-key` in `test-hooks` builds.
+#[cfg(feature = "test-hooks")]
+fn make_validator(layout: Layout, options: &Options) -> Result<Validator, String> {
+    let Some(path) = &options.public_key else {
+        return Ok(Validator::production(layout));
+    };
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| format!("--public-key {} could not be read: {error}", path.display()))?;
+    let key = PublicKey::parse(&text)
+        .map_err(|error| format!("--public-key {} is invalid: {error}", path.display()))?;
+    Ok(Validator::with_keys(layout, Keys { release: Some(key) }))
+}
+
+/// Picks the library source to validate and load at startup.
+fn choose_source(
+    validator: &Validator,
+    options: &Options,
+    guarded: &mut Option<(Files, u64)>,
+) -> Result<Source, String> {
+    #[cfg(feature = "test-hooks")]
+    if let Some(library) = &options.library {
+        return Ok(Source::Explicit(library.clone()));
+    }
+    let exe = std::env::current_exe().map_err(|error| format!("no executable: {error}"))?;
+    let anchor = seed_anchor(&exe);
+    let mut files = Files {
+        validator: validator.clone(),
+    };
+    let chosen = guard::guard(
+        &mut files,
+        &seed_facts(&anchor),
+        options.channel.as_deref(),
+        guard::now_ms(),
+    );
+    for note in &chosen.notes {
+        eprintln!("guard: {note}");
+    }
+    mark_after(files.clone(), chosen.started_ms);
+    *guarded = Some((files, chosen.started_ms));
+    Ok(match chosen.run {
+        Run::Version(sha) => Source::Version(sha),
+        Run::Seed => Source::Seed(anchor),
+    })
+}
+
 /// Marks the launch started at `started_ms` as having run once [`guard::RAN_MS`] has passed,
 /// from a thread of its own, so that the window's loop is not involved. If the process dies
 /// first, the entry stays unmarked and counts as a crash.
@@ -224,18 +273,6 @@ fn mark_after(mut files: Files, started_ms: u64) {
             eprintln!("guard: launches.json could not be written: {error}");
         }
     });
-}
-
-/// The commit the version `located` was built from: the one its manifest names, else the one
-/// the loaded library reports, as for a library a test build names with `--library`.
-fn commit(located: &Located, api: &Api) -> Option<String> {
-    located
-        .version_dir
-        .as_deref()
-        .and_then(|dir| std::fs::read(dir.join(beryl_update::paths::MANIFEST)).ok())
-        .and_then(|bytes| parse(&bytes).ok())
-        .map(|manifest| manifest.sha)
-        .or_else(|| library_commit(api))
 }
 
 /// The hidden offscreen mode the check families use: the client draws into an offscreen
@@ -250,6 +287,7 @@ mod offscreen {
     use crate::client::{Client, Libraries, Start};
     use crate::ffi::Api;
     use crate::frames::{self, Clock, plan};
+    use crate::library::Validator;
     use crate::requests::{Clipboard, Outcome, carry_out};
     use crate::swap::{Kind, Swapper, Version};
     use crate::wake::WakeCell;
@@ -311,6 +349,7 @@ mod offscreen {
 
     pub fn run(
         api: Api,
+        validator: &Validator,
         data_dir: &Path,
         version: Version,
         fixture: Option<&str>,
@@ -344,6 +383,7 @@ mod offscreen {
         let mut swapper = Swapper::new(Layout::new(data_dir), version);
         // A test build checks that a swapped-to library was built from its folder's commit.
         let mut libraries = Libraries {
+            validator,
             data_dir,
             fixture,
             display_hz: HZ,
@@ -439,5 +479,8 @@ mod tests {
         let channel = parse(&["--channel", "canary", "--offscreen"]).unwrap();
         assert_eq!(channel.channel.as_deref(), Some("canary"));
         assert!(parse(&["--channel", "beta"]).is_err());
+        let key = parse(&["--public-key", "/tmp/pub.key", "--offscreen"]).unwrap();
+        assert_eq!(key.public_key, Some(PathBuf::from("/tmp/pub.key")));
+        assert!(parse(&["--public-key"]).is_err());
     }
 }

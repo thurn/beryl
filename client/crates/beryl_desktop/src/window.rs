@@ -13,10 +13,11 @@ use winit::event::{ElementState, KeyEvent, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::window::{Window, WindowId};
 
-use crate::client::{Client, Libraries, Start};
+use crate::client::{Client, Libraries, LoadedLibrary, Start};
 use crate::events::{Event, Translator, is_fullscreen_key};
 use crate::ffi::{Api, BERYL_LOW_MEMORY, BERYL_RESUMED, BERYL_SUSPENDED};
 use crate::frames::{Clock, Plan, plan};
+use crate::library::Validator;
 use crate::requests::{Clipboard, Outcome, carry_out};
 use crate::swap::{Kind, Library, Swapper, Version};
 use crate::wake::WakeCell;
@@ -37,6 +38,7 @@ pub enum UserEvent {
 /// What the window's client is started with.
 pub struct Launch {
     pub api: Api,
+    pub validator: Validator,
     pub data_dir: PathBuf,
     /// The version `api` was loaded from.
     pub version: Version,
@@ -246,7 +248,7 @@ impl Running {
         &mut self,
         launch: &Launch,
         wake: &'static WakeCell,
-        f: impl FnOnce(&mut dyn Library<Loaded = Api, Client = Client>, &mut Client) -> R,
+        f: impl FnOnce(&mut dyn Library<Loaded = LoadedLibrary, Client = Client>, &mut Client) -> R,
     ) -> R {
         let Running {
             client,
@@ -257,6 +259,7 @@ impl Running {
         } = self;
         let display_hz = display_hz(window);
         let mut libraries = Libraries {
+            validator: &launch.validator,
             data_dir: &launch.data_dir,
             fixture: launch.fixture.as_deref(),
             display_hz,

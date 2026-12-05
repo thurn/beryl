@@ -1,8 +1,6 @@
 //! Where the update folder and the files in it are.
 
-use std::fs;
-#[cfg(feature = "updater")]
-use std::fs::File;
+use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -51,6 +49,11 @@ impl Layout {
     /// one is complete.
     pub fn manifest(&self, sha: &str) -> PathBuf {
         self.version(sha).join(MANIFEST)
+    }
+
+    /// `update/versions/<sha>/manifest.sig`, the detached minisign signature of the manifest.
+    pub fn signature(&self, sha: &str) -> PathBuf {
+        self.version(sha).join(MANIFEST_SIG)
     }
 
     /// Whether the folder of version `sha` is complete: its manifest has been written as a
@@ -103,7 +106,6 @@ impl Layout {
         confined::ensure_dir(&self.root, rel)
     }
 
-    #[cfg(feature = "updater")]
     pub(crate) fn open_read_confined(&self, rel: &Path) -> io::Result<File> {
         confined::open_read(&self.root, rel)
     }
@@ -111,6 +113,18 @@ impl Layout {
     #[cfg(feature = "updater")]
     pub(crate) fn read_confined(&self, rel: &Path) -> io::Result<Vec<u8>> {
         confined::read_bytes(&self.root, rel)
+    }
+
+    pub(crate) fn read_confined_capped(&self, rel: &Path, max_bytes: u64) -> io::Result<Vec<u8>> {
+        confined::read_bytes_capped(&self.root, rel, max_bytes)
+    }
+
+    pub(crate) fn resolve_file_confined(&self, rel: &Path) -> io::Result<PathBuf> {
+        confined::resolve_file(&self.root, rel)
+    }
+
+    pub(crate) fn resolve_dir_confined(&self, rel: &Path) -> io::Result<PathBuf> {
+        confined::resolve_dir(&self.root, rel)
     }
 
     pub(crate) fn metadata_confined(&self, rel: &Path) -> io::Result<fs::Metadata> {
@@ -150,6 +164,9 @@ impl Layout {
 
 /// The name of a version's manifest in its folder.
 pub const MANIFEST: &str = "manifest.json";
+
+/// The name of a version's detached minisign signature in its folder.
+pub const MANIFEST_SIG: &str = "manifest.sig";
 
 /// Whether `name` can name a version or a stored file: 1 to 128 ASCII letters and digits. A
 /// name read from `current.json` or a manifest is checked with this before it becomes a path, so

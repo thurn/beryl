@@ -13,7 +13,7 @@ workspace = true
 default = ["updater"]
 # The updater thread, its downloads and their dependencies, which only the library needs. The
 # host links this crate without it.
-updater = ["dep:beryl_net", "dep:beryl_threads", "dep:sha2", "dep:ureq"]
+updater = ["dep:beryl_net", "dep:beryl_threads", "dep:ureq"]
 
 # Both the host and the library link this crate. Without `updater` it depends on no Beryl
 # crate.
@@ -31,9 +31,9 @@ beryl_net = { path = "../../../engine/crates/beryl_net", optional = true }
 # Starts the updater thread through the registry of the threads the client starts, so that a
 # host closing the library can see that it has ended. It has no dependencies of its own.
 beryl_threads = { path = "../../../engine/crates/beryl_threads", optional = true }
-# Checks each downloaded file's SHA-256 in place of a hand-written hash. The release
-# ed25519-dalek already brings.
-sha2 = { version = "0.11.1", optional = true }
+# Checks each downloaded or installed file's SHA-256 in place of a hand-written hash. The
+# release ed25519-dalek already brings.
+sha2 = "0.11.1"
 
 # The updater's HTTP client. It replaces nothing in this crate: it is the client, release and
 # TLS that `beryl_art` downloads card images with, the system's TLS except on Android, which has

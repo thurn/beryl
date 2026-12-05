@@ -6,9 +6,7 @@
 //! `update/` is traversed without following symlinks or Windows reparse points.
 
 use std::fs::{self, File, OpenOptions};
-#[cfg(feature = "updater")]
-use std::io::Read;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -274,6 +272,77 @@ pub(crate) fn read_bytes(root: &Path, rel: &Path) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
     Ok(bytes)
+}
+
+/// Reads an existing regular file at `rel` under `root` without following symlinks or reparse
+/// points, refusing files larger than `max_bytes`.
+pub(crate) fn read_bytes_capped(root: &Path, rel: &Path, max_bytes: u64) -> io::Result<Vec<u8>> {
+    let mut file = open_read(root, rel)?;
+    let len = file.metadata()?.len();
+    if len > max_bytes {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!(
+                "{} is {len} bytes, over the {max_bytes}-byte limit",
+                rel.display()
+            ),
+        ));
+    }
+    let mut bytes = Vec::with_capacity(usize::try_from(len).unwrap_or(0));
+    file.read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
+/// Resolves an existing regular file at `rel` under `root` without following symlinks or reparse
+/// points at `root`'s leaf or any component of `rel`, and verifies the canonicalized file path
+/// stays inside the canonicalized `root`.
+pub(crate) fn resolve_file(root: &Path, rel: &Path) -> io::Result<PathBuf> {
+    let (parents, leaf) = split_leaf(rel)?;
+    let root_dir = walk_dirs(root, &[], false)?;
+    let dir = walk_dirs(root, &parents, false)?;
+    let target = dir.join(leaf);
+    let meta = fs::symlink_metadata(&target)?;
+    if is_link_or_reparse(&meta) {
+        return Err(link_error(&target));
+    }
+    if !meta.file_type().is_file() {
+        return Err(not_file_error(&target));
+    }
+    let resolved_root = fs::canonicalize(&root_dir)?;
+    let resolved_target = fs::canonicalize(&target)?;
+    if !resolved_target.starts_with(&resolved_root) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!(
+                "{} resolves outside {}",
+                target.display(),
+                root_dir.display()
+            ),
+        ));
+    }
+    Ok(resolved_target)
+}
+
+/// Resolves an existing directory at `rel` under `root` (or `root` itself when `rel` is empty)
+/// without following symlinks or reparse points at `root`'s leaf or any component of `rel`, and
+/// verifies the canonicalized directory stays inside the canonicalized `root`.
+pub(crate) fn resolve_dir(root: &Path, rel: &Path) -> io::Result<PathBuf> {
+    let parts = normal_components(rel)?;
+    let root_dir = walk_dirs(root, &[], false)?;
+    let target_dir = walk_dirs(root, &parts, false)?;
+    let resolved_root = fs::canonicalize(&root_dir)?;
+    let resolved_target = fs::canonicalize(&target_dir)?;
+    if !resolved_target.starts_with(&resolved_root) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!(
+                "{} resolves outside {}",
+                target_dir.display(),
+                root_dir.display()
+            ),
+        ));
+    }
+    Ok(resolved_target)
 }
 
 /// Returns the metadata of `rel` under `root` without following symlinks or reparse points at

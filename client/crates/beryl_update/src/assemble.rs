@@ -6,7 +6,7 @@ use std::path::Path;
 
 use crate::confined;
 use crate::manifest::validate_paths;
-use crate::paths::{Layout, MANIFEST, is_name};
+use crate::paths::{Layout, MANIFEST, MANIFEST_SIG, is_name};
 
 /// Puts the stored file `from` at `to`: a hard link where the filesystem allows one, and
 /// otherwise a copy. A regular file already at `to` is replaced atomically. Refuses symbolic
@@ -115,7 +115,7 @@ where
         .map_err(|path| invalid(format!("bad file path {path:?}")))?;
 
     let manifest_rel = Layout::version_rel(sha, MANIFEST);
-    let sig_rel = Layout::version_rel(sha, "manifest.sig");
+    let sig_rel = Layout::version_rel(sha, MANIFEST_SIG);
     layout.remove_file_confined(&manifest_rel)?;
     for &(relative, hash) in files {
         let from_rel = Layout::stored_rel(hash);

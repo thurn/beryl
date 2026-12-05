@@ -2,16 +2,14 @@
 //! what an earlier try left there, then checked, renamed into `store/<sha256>`, and verified in
 //! its final store path.
 
-use std::fs::File;
 use std::io::{self, Read, Write};
 use std::path::Path;
-
-use sha2::{Digest, Sha256};
 
 use crate::fetch::Request;
 use crate::manifest::File as Listed;
 use crate::paths::Layout;
 use crate::updater::{FIRST_RETRY, MAX_RETRY, PIECE, PLAYING_PAUSE, Poller};
+pub(crate) use crate::verify::{hash_bytes, hash_confined, hash_open, verify_confined};
 
 /// How a download ended.
 #[derive(Debug, PartialEq, Eq)]
@@ -218,36 +216,6 @@ fn fill(body: &mut dyn Read, piece: &mut [u8]) -> io::Result<usize> {
     Ok(filled)
 }
 
-/// Verifies that `rel` under `layout` is a regular file (without traversing links or reparse
-/// points) whose size is `expected_size` and whose SHA-256 is `expected_sha256`.
-///
-/// Returns `Ok(false)` when the file is missing or its size or hash differs. Returns `Err` when
-/// an update-controlled path traverses a link/reparse point, is not a regular file, or cannot be
-/// read.
-pub(crate) fn verify_confined(
-    layout: &Layout,
-    rel: &Path,
-    expected_size: u64,
-    expected_sha256: &str,
-) -> io::Result<bool> {
-    let meta = match layout.metadata_confined(rel) {
-        Ok(meta) => meta,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
-        Err(error) => return Err(error),
-    };
-    if !meta.file_type().is_file() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!("{} is not a regular file", rel.display()),
-        ));
-    }
-    if meta.len() != expected_size {
-        return Ok(false);
-    }
-    let (size, hash) = hash_confined(layout, rel)?;
-    Ok(size == expected_size && hash == expected_sha256)
-}
-
 /// Reads and verifies `rel` under `layout`, returning `Ok(Some(bytes))` when its size and
 /// SHA-256 match, `Ok(None)` when it is missing or its size/hash differs, and `Err` on link or
 /// reparse-point traversal or non-file I/O errors.
@@ -276,43 +244,4 @@ pub(crate) fn read_verified_confined(
         (bytes.len() as u64 == expected_size && hash_bytes(&bytes) == expected_sha256)
             .then_some(bytes),
     )
-}
-
-/// The byte length and SHA-256 (in lowercase hex) of `rel` under `layout`, opened without
-/// following links or reparse points.
-pub(crate) fn hash_confined(layout: &Layout, rel: &Path) -> io::Result<(u64, String)> {
-    let mut file = layout.open_read_confined(rel)?;
-    hash_open(&mut file)
-}
-
-/// The byte length and SHA-256 (in lowercase hex) of an already-opened file.
-pub(crate) fn hash_open(file: &mut File) -> io::Result<(u64, String)> {
-    let mut hasher = Sha256::new();
-    let mut buffer = vec![0; PIECE];
-    let mut total = 0u64;
-    loop {
-        let read = file.read(&mut buffer)?;
-        if read == 0 {
-            break;
-        }
-        total += read as u64;
-        hasher.update(&buffer[..read]);
-    }
-    Ok((total, hex(&hasher.finalize())))
-}
-
-/// The SHA-256 of `bytes`, in lowercase hex.
-pub(crate) fn hash_bytes(bytes: &[u8]) -> String {
-    hex(&Sha256::digest(bytes))
-}
-
-/// `bytes` in lowercase hex.
-pub(crate) fn hex(bytes: &[u8]) -> String {
-    const DIGITS: &[u8; 16] = b"0123456789abcdef";
-    let mut text = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        text.push(char::from(DIGITS[usize::from(byte >> 4)]));
-        text.push(char::from(DIGITS[usize::from(byte & 0xf)]));
-    }
-    text
 }

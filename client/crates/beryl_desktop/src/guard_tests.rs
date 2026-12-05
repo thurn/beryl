@@ -229,3 +229,45 @@ fn the_channel_flag_is_written_and_the_launch_goes_on() {
         "the next launch still runs the seed, and quietly"
     );
 }
+
+#[test]
+fn real_files_refuse_unsigned_or_altered_versions_and_accept_signed_ones() {
+    use crate::support::{self, SignedSpec};
+
+    let scratch = support::Scratch::new("guard-files");
+    let layout = beryl_update::Layout::new(scratch.path());
+    let signer = support::TestSigner::new(44);
+    let sha = "7777777signed";
+    support::install_signed_version(
+        scratch.path(),
+        &SignedSpec {
+            dir_sha: sha,
+            manifest_sha: sha,
+            serial: 45,
+            interface_major: crate::ffi::INTERFACE_MAJOR,
+            platform: support::PLATFORM,
+            library: support::stub_ok(),
+            extra_base: &[("card-store.tsv", b"cards")],
+        },
+        &signer,
+    );
+    Current::new(sha.into(), 45, "public".into())
+        .write(&layout.current_file())
+        .unwrap();
+
+    // With the matching key, the guard selects the signed version.
+    let mut files = Files {
+        validator: Validator::with_keys(layout.clone(), signer.keys()),
+    };
+    assert_eq!(guard(&mut files, &SEED, None, 100).run, version(sha));
+
+    // Without the key (production with empty key) or when a base file is altered, the guard
+    // refuses the downloaded version and falls back to the seed.
+    let mut prod_files = Files {
+        validator: Validator::production(layout.clone()),
+    };
+    assert_eq!(guard(&mut prod_files, &SEED, None, 200).run, Run::Seed);
+
+    std::fs::write(layout.version(sha).join("card-store.tsv"), b"altered").unwrap();
+    assert_eq!(guard(&mut files, &SEED, None, 300).run, Run::Seed);
+}

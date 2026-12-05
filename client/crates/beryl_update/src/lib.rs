@@ -35,6 +35,7 @@ pub mod paths;
 pub mod select;
 #[cfg(feature = "updater")]
 pub mod updater;
+pub mod verify;
 
 pub use crate::assemble::{assemble, link_or_copy};
 pub use crate::atomic::write_atomic;
@@ -49,3 +50,4 @@ pub use crate::select::{Choice, Reason, Seed, Version, select};
 pub use crate::updater::{
     Config, GroupOptions, ReadyFile, ReadyGroup, Signals, UPDATE_HOST, Updater,
 };
+pub use crate::verify::{VerifiedVersion, VerifyError, platform, verify_installed_version};

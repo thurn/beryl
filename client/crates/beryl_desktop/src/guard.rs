@@ -14,7 +14,9 @@
 //! The files are behind the [`Disk`] trait and the time is an argument, so that tests follow
 //! the rules without a real folder or clock.
 
-use beryl_update::{Choice, Current, Launch, Launches, Layout, Reason, Seed, Version, select};
+use beryl_update::{Choice, Current, Launch, Launches, Reason, Seed, Version, select};
+
+use crate::library::Validator;
 
 /// How many launches in a row that crashed early make the next one fall back a step: to
 /// `previous` after this many, to the seed after twice as many.
@@ -213,35 +215,35 @@ fn write_new(disk: &mut impl Disk, seed: &SeedFacts, channel: &str, notes: &mut 
     }
 }
 
-/// The real files, under the update folder `layout`.
+/// The real files, validated through `validator`.
 #[derive(Clone, Debug)]
 pub struct Files {
-    pub layout: Layout,
+    pub validator: Validator,
 }
 
 impl Disk for Files {
     fn read_current(&self) -> Result<Option<Current>, String> {
-        Current::read(&self.layout.current_file())
+        Current::read(&self.validator.layout().current_file())
     }
 
     fn write_current(&mut self, current: &Current) -> Result<(), String> {
         current
-            .write(&self.layout.current_file())
+            .write(&self.validator.layout().current_file())
             .map_err(|error| error.to_string())
     }
 
     fn read_launches(&self) -> Launches {
-        Launches::read(&self.layout.launches_file())
+        Launches::read(&self.validator.layout().launches_file())
     }
 
     fn write_launches(&mut self, launches: &Launches) -> Result<(), String> {
         launches
-            .write(&self.layout.launches_file())
+            .write(&self.validator.layout().launches_file())
             .map_err(|error| error.to_string())
     }
 
     fn version(&self, sha: &str) -> Version {
-        crate::library::version(&self.layout, sha)
+        self.validator.version_status(sha)
     }
 }
 
