@@ -1,11 +1,13 @@
 //! Reads game controllers on a dedicated thread and forwards `PadEvent`s through the host's
 //! `Inbox`.
 //!
-//! Production runs use `gilrs` (`GilrsSource`), while tests inject a fake `PadSource` and
-//! `PadClock` so button presses, stick quantisation, direction repeats, right-stick scrolling
-//! and disconnects are verified deterministically without hardware.
+//! Supported desktop runs use `gilrs` (`GilrsSource`); Linux has no controller source. Tests
+//! inject a fake `PadSource` and `PadClock` so button presses, stick quantisation, direction
+//! repeats, right-stick scrolling and disconnects are verified deterministically without hardware.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
+#[cfg(not(target_os = "linux"))]
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -83,11 +85,13 @@ impl PadClock for SystemClock {
 }
 
 /// Production `PadSource` backed by `gilrs`.
+#[cfg(not(target_os = "linux"))]
 struct GilrsSource {
     gilrs: gilrs::Gilrs,
     pending: VecDeque<RawPadEvent>,
 }
 
+#[cfg(not(target_os = "linux"))]
 impl GilrsSource {
     fn new() -> Result<Self, String> {
         let gilrs = gilrs::Gilrs::new().map_err(|error| format!("gilrs init failed: {error}"))?;
@@ -101,6 +105,7 @@ impl GilrsSource {
     }
 }
 
+#[cfg(not(target_os = "linux"))]
 impl PadSource for GilrsSource {
     fn next_event(&mut self, timeout: Duration) -> Option<RawPadEvent> {
         if let Some(event) = self.pending.pop_front() {
@@ -120,6 +125,7 @@ impl PadSource for GilrsSource {
     }
 }
 
+#[cfg(not(target_os = "linux"))]
 fn translate_gilrs(event: gilrs::Event) -> Option<RawPadEvent> {
     let id = PadId(usize::from(event.id));
     match event.event {
@@ -138,6 +144,7 @@ fn translate_gilrs(event: gilrs::Event) -> Option<RawPadEvent> {
     }
 }
 
+#[cfg(not(target_os = "linux"))]
 fn map_button(button: gilrs::Button) -> Option<PadButton> {
     Some(match button {
         gilrs::Button::South => PadButton::South,
@@ -163,6 +170,7 @@ fn map_button(button: gilrs::Button) -> Option<PadButton> {
     })
 }
 
+#[cfg(not(target_os = "linux"))]
 fn map_axis(axis: gilrs::Axis) -> Option<PadAxis> {
     Some(match axis {
         gilrs::Axis::LeftStickX => PadAxis::LeftX,
@@ -171,6 +179,16 @@ fn map_axis(axis: gilrs::Axis) -> Option<PadAxis> {
         gilrs::Axis::RightStickY => PadAxis::RightY,
         _ => return None,
     })
+}
+
+#[cfg(target_os = "linux")]
+struct NoPadSource;
+
+#[cfg(target_os = "linux")]
+impl PadSource for NoPadSource {
+    fn next_event(&mut self, _timeout: Duration) -> Option<RawPadEvent> {
+        None
+    }
 }
 
 /// The running controller reader thread. Dropping it stops and joins the thread.
@@ -182,11 +200,14 @@ pub struct Gamepad {
 }
 
 impl Gamepad {
-    /// Starts the production controller thread backed by `gilrs`. If `gilrs` cannot initialize
-    /// (for example when no HID subsystem is available), the thread exits quietly without failing
-    /// window startup.
+    /// Starts the controller thread. On Linux, or if `gilrs` cannot initialize, the thread exits
+    /// quietly without failing window startup.
     pub fn start(inbox: Inbox, pad: Pad) -> Self {
-        Self::start_with(inbox, pad, SystemClock::new(), GilrsSource::new)
+        #[cfg(not(target_os = "linux"))]
+        let source = GilrsSource::new;
+        #[cfg(target_os = "linux")]
+        let source = || -> Result<NoPadSource, String> { Err("no Linux controller backend".into()) };
+        Self::start_with(inbox, pad, SystemClock::new(), source)
     }
 
     /// Starts the controller thread with a caller-supplied `PadClock` and `PadSource` factory,

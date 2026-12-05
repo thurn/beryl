@@ -89,7 +89,9 @@ winit = { version = "0.30.13", optional = true }
 # The system clipboard that a text field copies to and pastes from (src/clipboard.rs), in place of
 # hand-written pasteboard calls. Without its default `image-data` feature: only text is copied.
 arboard = { version = "3.4.1", default-features = false, optional = true }
-# Reads game controllers on desktop (src/gamepad.rs) in place of hand-written HID and XInput calls.
+# Reads game controllers on supported desktops (src/gamepad.rs) in place of hand-written HID and
+# XInput calls. Linux is a build host, and gilrs there requires the libudev development package.
+[target.'cfg(not(any(target_os = "ios", target_os = "android", target_os = "linux")))'.dependencies]
 gilrs = { version = "0.11.2", optional = true }
 
 # The display link that asks macOS for the display's highest refresh rate (src/macos.rs): winit
