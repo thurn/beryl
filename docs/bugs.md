@@ -6,9 +6,9 @@ bugs do not belong here. Each entry gives a short description of the bug, how a
 similar bug could be prevented, and the fixing commit when it was not found and
 fixed in the same session. Newest first.
 
-- **A run of decisions the engine answered by itself had no bound.** In
-  `next` (`beryl_rules`' `engine.rs`), a decision with one candidate, or a
-  priority away from the player's stops, was performed before the check of
+- **A run of decisions the engine answered by itself had no bound.** In `next`
+  (`beryl_rules`' `engine.rs`), a decision with one candidate, or a priority
+  away from the player's stops, was performed before the check of
   `Limits::decisions_per_turn` and never counted, so a sequence of such
   decisions with nothing resolving between them could run without end: the
   mandatory-loop draw of rule 104.4b is checked only at resolutions. No game was
