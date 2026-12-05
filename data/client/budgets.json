@@ -453,8 +453,8 @@
         "why": "Measured 0.66358042 screens with 50% headroom, rounded up."
       },
       "handle_allocations": {
-        "max": 3906,
-        "why": "Set at 2,604 measured with 50% headroom, rounded up. Measured 3,201 since keyboard focus lists focus targets when a prompt or sheet opens, which measures each control's press point in buffers it reuses."
+        "max": 6054,
+        "why": "Measured 4,036 on Linux (3,661 on macOS, which allocates less here) with 50% headroom, rounded up. Keyboard focus lists focus targets when a prompt or sheet opens, which measures each control's press point in buffers it reuses."
       },
       "worst_frame_instructions": {
         "max": 3000000,
@@ -649,8 +649,8 @@
         "why": "Measured 0.01710425 screens with 50% headroom, rounded up."
       },
       "handle_allocations": {
-        "max": 1706,
-        "why": "Measured 1,137 with 50% headroom, rounded up."
+        "max": 2742,
+        "why": "Measured 1,828 on macOS and Linux alike with 50% headroom, rounded up. It was 1,137 before keyboard focus listed focus targets on this board."
       },
       "worst_frame_instructions": {
         "max": 2000000,
