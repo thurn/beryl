@@ -1510,5 +1510,10 @@
     "label": "Engine test builds use line tables instead of full debug information, reducing build directory size so trees that build both engine and client are less likely to exceed their build ceiling.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Before a verdict landing gates in its ticket tree, the tree copies a warmer tree's Cargo build when that leaves less to compile at the rebased commit.",
+    "metric": "ignite.gate-seconds",
+    "expect": "down"
   }
 ]

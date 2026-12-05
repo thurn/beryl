@@ -293,6 +293,9 @@ pub struct TestTrees {
     pub deleted: Mutex<Vec<TicketId>>,
     /// What [`LandTrees::ticket_builds_less`] answers.
     pub ticket_builds_less: std::sync::atomic::AtomicBool,
+    /// Each [`LandTrees::seed_for_gate`] call: the tree, the commit its build matches and the
+    /// commit the gate judges.
+    pub seeds: Mutex<Vec<(TreeId, Commit, Commit)>>,
 }
 
 impl LandTrees for TestTrees {
@@ -361,6 +364,11 @@ impl LandTrees for TestTrees {
             self.git.check_out(&tree.path, at);
         }
         Ok(tree)
+    }
+    fn seed_for_gate(&self, tree: &TreeId, built: &Commit, at: &Commit) -> Option<String> {
+        let mut seeds = self.seeds.lock().unwrap();
+        seeds.push((tree.clone(), built.clone(), at.clone()));
+        None
     }
     fn release_landing(&self, tree: &TreeId, _built_at: Option<&Commit>) -> Result<()> {
         self.held.lock().unwrap().retain(|(_, t)| t.tree != *tree);

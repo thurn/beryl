@@ -105,6 +105,13 @@ pub trait LandTrees: Send + Sync {
     ) -> Result<Option<GateTree>> {
         self.lease_landing_keeping(holder, at, keep_free)
     }
+    /// Copies into the ticket tree `tree`, checked out at `at` for a gate, another tree's build
+    /// when it leaves strictly less to compile at `at` than the tree's own, which matches
+    /// `built` (see [`Trees::seed_for_gate`]). Returns a line saying what was copied, or `None`
+    /// when nothing was.
+    fn seed_for_gate(&self, _tree: &TreeId, _built: &Commit, _at: &Commit) -> Option<String> {
+        None
+    }
     /// Frees a landing tree; `built_at` is the commit its builds now match.
     fn release_landing(&self, tree: &TreeId, built_at: Option<&Commit>) -> Result<()>;
     /// Whether a landing that changes `change` builds less at `head` in its ticket tree, whose
@@ -321,6 +328,12 @@ impl LandTrees for MachineTrees {
 
     fn release_landing(&self, tree: &TreeId, built_at: Option<&Commit>) -> Result<()> {
         self.trees.release_landing(tree, built_at)
+    }
+
+    fn seed_for_gate(&self, tree: &TreeId, built: &Commit, at: &Commit) -> Option<String> {
+        self.trees
+            .seed_for_gate(tree, built, at)
+            .map(|seeded| seeded.describe(at))
     }
 
     fn ticket_builds_less(

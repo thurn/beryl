@@ -68,7 +68,7 @@ use rusqlite::Connection;
 use serde::Serialize;
 
 pub(crate) use elastic::ticket_tree_number;
-pub use seed::{Seeding, wait_for_seed_on_disk, wait_until_seeded, wait_until_seeded_or};
+pub use seed::{Seeded, Seeding, wait_for_seed_on_disk, wait_until_seeded, wait_until_seeded_or};
 pub(crate) use seed_pack::pack_cargo_home;
 pub use seed_pack::{Outcome as PackOutcome, fetch as fetch_from_mirror};
 pub use setup::Unfinished;

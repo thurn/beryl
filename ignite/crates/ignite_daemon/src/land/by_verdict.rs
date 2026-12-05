@@ -256,6 +256,9 @@ impl Landing {
             base,
             mut changed,
         } = start;
+        // The commit the ticket tree's build is taken to match: the session built its own edits
+        // there, and each gate pass builds the commit it judges.
+        let mut built = head.clone();
         let mut at = Rebased {
             onto: base,
             head,
@@ -327,6 +330,11 @@ impl Landing {
                 Some(earlier) => earlier.carried(ctx, &at.head, &changed).map_err(io)?,
                 None => None,
             };
+            // Another tree's build may leave less to compile at the rebased commit, or hold a
+            // product the gate needs that this tree never built (see `trees/seed_gate.rs`).
+            if let Some(seeded) = self.trees.seed_for_gate(&held.tree, &built, &at.head) {
+                steps::step(format!("{} starts from a copy of {seeded}", held.tree));
+            }
             steps::step(format!("running the gate in {}", held.tree));
             let pass = super::base::Pass {
                 holder: &holder,
@@ -339,6 +347,7 @@ impl Landing {
                 onto_tip: at.onto == tip,
             };
             let result = self.gate_pass(ctx, &pass, &mut excused);
+            built = at.head.clone();
             if steps::stop_requested() {
                 return Err(stopped());
             }

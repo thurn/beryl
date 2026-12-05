@@ -69,7 +69,7 @@ use super::{Kind, LeaseRequest, Trees, store_error};
 pub(super) use copy::clone_dir;
 use copy::clone_target;
 pub use swap::wait_for_seed_on_disk;
-use swap::{clear, delete, move_dir, set_aside, staging, swap_in, tree_locks, tree_profiles};
+use swap::{clear, move_dir, staging, swap_in, tree_locks, tree_profiles};
 
 /// The lock files Cargo holds in a profile directory while it builds there: Cargo 1.98 holds the
 /// build and artifact locks exclusively for the whole build, and older versions `.cargo-lock`.
@@ -311,48 +311,7 @@ impl Trees {
             let _finished = FinishPrebuild(activity.clone());
             let _entered = activity.enter();
             if let Some(seeding) = seeding {
-                let started = trees.inner.clock.now();
-                let seeded = trees.take_build_slot(&tree, &[], false).and_then(|slot| {
-                    if let Some(_slot) = slot {
-                        let seeded = trees.seed(&seeding, &tree, &tip)?;
-                        if seeded.is_some() {
-                            trees.measure_build(&tree, None);
-                        }
-                        Ok(seeded)
-                    } else {
-                        Ok(None)
-                    }
-                });
-                // Set aside before the mark is dropped, so a build that starts once it is gone
-                // finds no seed directory, and deleted after, so no build waits for that.
-                let left = set_aside(&staging(&seeding.0));
-                drop(seeding);
-                match left {
-                    Ok(Some(left)) => delete(left),
-                    Ok(None) => {}
-                    Err(error) => eprintln!("ignite: {tree}'s seed directory stays: {error}"),
-                }
-                let took = trees.inner.clock.now().seconds_since(started);
-                match seeded {
-                    Ok(Some(seeded)) => eprintln!(
-                        "ignite: {tree} starts from a copy of {}'s {} (built at {}, {} commits \
-                         and {} files behind {tip}, {}), made in {took:.1} s",
-                        seeded.donor,
-                        seeded.dirs.join(", "),
-                        seeded.built,
-                        seeded.behind,
-                        seeded.changed,
-                        if seeded.missing.is_empty() {
-                            "holding every product another tree holds".to_owned()
-                        } else {
-                            format!("never built {}", seeded.missing.join(", "))
-                        },
-                    ),
-                    Ok(None) => {}
-                    Err(error) => {
-                        eprintln!("ignite: {tree} was not seeded from another tree: {error}");
-                    }
-                }
+                trees.seed_marked(seeding, &tree, &tip, None);
             }
             if !crate::steps::stop_requested() && !trees.inner.config.prebuild.get().is_empty() {
                 trees.build(&tree, &at, &files);
@@ -360,13 +319,18 @@ impl Trees {
         });
     }
 
-    /// Copies the build that leaves the least to compile at `tip` into `tree`, if one leaves
-    /// less than `tree`'s own ([`Trees::take_donor`]). Returns what was copied, or `None` when
-    /// nothing was.
-    /// `seeding` marks `tree` for as long as the copy runs.
-    /// A donor whose Cargo lock is already held is passed over for the next.
-    fn seed(&self, seeding: &Seeding, tree: &TreeId, tip: &Commit) -> Result<Option<Seeded>> {
-        for ranked in self.donors(tree, tip)? {
+    /// Copies the build that leaves the least to compile at `tip` into `tree`, if one leaves less
+    /// than `tree`'s own build, which matches `built` (its row's recorded commit when `None`).
+    /// Returns what was copied, or `None` when nothing was. `seeding` marks `tree` for as long as
+    /// the copy runs. A donor whose Cargo lock is already held is passed over for the next.
+    fn seed(
+        &self,
+        seeding: &Seeding,
+        tree: &TreeId,
+        tip: &Commit,
+        built: Option<&Commit>,
+    ) -> Result<Option<Seeded>> {
+        for ranked in self.donors(tree, tip, built)? {
             let row = if ranked.free {
                 match self.take_for_sweep(&ranked.row.id)? {
                     Some(row) => row,
@@ -413,10 +377,16 @@ impl Trees {
     /// a leased tree records the commit it was leased at, so its ticket's edits were invisible,
     /// and a tree that never built a product (one ticket's tree builds only what its checks
     /// need) passed it on to be built cold.
-    fn donors(&self, tree: &TreeId, tip: &Commit) -> Result<Vec<Donor>> {
+    ///
+    /// `built` is the commit `tree`'s own build is taken to match, and its row's recorded commit
+    /// when `None`.
+    fn donors(&self, tree: &TreeId, tip: &Commit, built: Option<&Commit>) -> Result<Vec<Donor>> {
         let rows = store::all(&self.lock().db).map_err(|e| store_error(&e))?;
         let own_row = rows.iter().find(|row| row.id == tree.as_str());
-        let own = own_row.and_then(|row| self.candidate(row, false, tip));
+        let own = own_row.and_then(|row| match built {
+            Some(built) => self.candidate_at(row, false, built.clone(), tip),
+            None => self.candidate(row, false, tip),
+        });
         let candidates: Vec<Candidate> = rows
             .iter()
             .filter(|row| row.id != tree.as_str())
@@ -481,7 +451,6 @@ impl Trees {
         leased: bool,
         tip: &Commit,
     ) -> Option<Candidate<'a>> {
-        let id = id_of(row).ok()?;
         let path = Path::new(&row.path);
         let recorded = Commit::new(row.built_commit.as_deref()?).ok()?;
         let base = if leased {
@@ -489,6 +458,19 @@ impl Trees {
         } else {
             recorded
         };
+        self.candidate_at(row, leased, base, tip)
+    }
+
+    /// `row`'s tree measured against `tip`, taking its build to match `base`.
+    fn candidate_at<'a>(
+        &self,
+        row: &'a rows::Tree,
+        leased: bool,
+        base: Commit,
+        tip: &Commit,
+    ) -> Option<Candidate<'a>> {
+        let id = id_of(row).ok()?;
+        let path = Path::new(&row.path);
         let mut changed: HashSet<String> = changed::between(&self.inner.config.repo, &base, tip)
             .ok()?
             .into_iter()
@@ -806,6 +788,8 @@ fn file_times(from: &Path, to: &Path) -> Result<Vec<(String, SystemTime, SystemT
 
 #[path = "seed_copy.rs"]
 mod copy;
+#[path = "seed_gate.rs"]
+mod gate;
 #[path = "seed_resume.rs"]
 mod resume;
 #[path = "seed_swap.rs"]

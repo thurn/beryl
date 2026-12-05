@@ -152,3 +152,27 @@ fn a_failed_gate_after_a_lost_race_frees_the_kept_landing_tree() {
     assert_eq!(world.trees.landing.lock().unwrap().len(), 1);
     assert!(world.git.pushes().is_empty());
 }
+
+/// A verdict-mode landing whose base is older than the limit rebases its ticket tree and gates
+/// there. Before the gate, the tree is offered a warmer build: its own is taken to match the
+/// commit the session had checked out, and donors are measured against the rebased commit.
+#[test]
+fn a_rebased_verdict_landing_offers_its_tree_a_warmer_build_before_the_gate() {
+    let mut world = world_with_checks(vec![("fa:a", vec!["a.txt"])]);
+    world.ctx.config.land.mode = ignite_core::config::LandMode::Verdict;
+    world.hold("tree-01", "t.1", "local_a", &[("a.txt", "mine")]);
+    let tree = PathBuf::from("/ignite-test-trees/tree-01");
+    let before = world.git.repo.lock().unwrap().checked_out[&tree].clone();
+    world.clock.advance(13.0 * 3600.0);
+    world.git.land_other(&[("c.txt", "later")]);
+
+    let reply = world.land_as("tree-01", "local_a");
+
+    assert_eq!(reply.exit, Exit::Success, "{}", reply.text);
+    let rebased = world.git.repo.lock().unwrap().checked_out[&tree].clone();
+    assert_ne!(rebased, before);
+    assert_eq!(
+        *world.trees.seeds.lock().unwrap(),
+        [(TreeId::new("tree-01").unwrap(), before, rebased)]
+    );
+}

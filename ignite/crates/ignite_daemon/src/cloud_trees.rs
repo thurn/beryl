@@ -378,6 +378,10 @@ impl LandTrees for CloudLandTrees {
         self.inner.is_ancestor(path, ancestor, descendant)
     }
 
+    fn seed_for_gate(&self, tree: &TreeId, built: &Commit, at: &Commit) -> Option<String> {
+        self.inner.seed_for_gate(tree, built, at)
+    }
+
     /// There is no landing tree, so every pass gates in the ticket tree, and a landing that
     /// needs a second tree for a moment borrows the checkout (see [`CloudLandTrees`]).
     fn lease_landing_keeping(

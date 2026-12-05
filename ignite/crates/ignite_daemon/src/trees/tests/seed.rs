@@ -550,3 +550,85 @@ fn a_seed_a_restart_cut_short_is_started_again() {
         "a tree not leased to a ticket is not seeded"
     );
 }
+
+/// A ticket tree leased without a seed and holding no build, as a ticket's tree whose target
+/// directory the build ceiling cleared, and a free landing tree that holds a build at the tip.
+/// Returns the fixture and the ticket tree's lease.
+fn bare_ticket_tree_beside_a_warm_landing_tree() -> (Fixture, TreeLease) {
+    let f = Fixture::new(1, 2);
+    let lease = f.lease("T.1", false);
+    let landing = f.repo.join(".worktrees/landing-1");
+    fake_target(&landing);
+    write(&landing, "out/debug/deps/marker", "landing-1");
+    f.trees.record_build(&id("landing-1"), &f.tip()).unwrap();
+    f.builds.hold(&id("landing-1"), "bin");
+    (f, lease)
+}
+
+/// A landing's gate needed a product its ticket tree never built and compiled it from nothing,
+/// while a free tree held a build of it at the commit the gate judged. The gate's seed copies
+/// that build in first.
+#[test]
+fn a_gate_in_a_tree_without_a_build_starts_from_a_warmer_tree() {
+    if !copies_are_clones_here() {
+        return;
+    }
+    let (f, lease) = bare_ticket_tree_beside_a_warm_landing_tree();
+
+    let seeded = f
+        .trees
+        .seed_for_gate(&lease.tree, &f.commits[0], &f.tip())
+        .unwrap();
+
+    assert_eq!(seeded.donor, id("landing-1"));
+    assert_eq!(seeded.dirs, ["out"]);
+    assert_eq!(
+        fs::read_to_string(lease.path.join("out/debug/deps/marker")).unwrap(),
+        "landing-1"
+    );
+    let held = f.builds.held_in(&lease.tree, &[]);
+    assert_eq!(held.into_iter().collect::<Vec<_>>(), ["bin"]);
+    assert!(!f.repo.join(".worktrees/.tree-01.seeding").exists());
+}
+
+/// A ticket tree whose own build matches the commit the gate judges and holds every product
+/// keeps its build: a donor as warm leaves no less to compile.
+#[test]
+fn a_gate_in_a_tree_as_warm_as_every_donor_keeps_its_own_build() {
+    if !copies_are_clones_here() {
+        return;
+    }
+    let (f, lease) = bare_ticket_tree_beside_a_warm_landing_tree();
+    fake_target(&lease.path);
+    write(&lease.path, "out/debug/deps/marker", "own");
+    f.builds.hold(&lease.tree, "bin");
+
+    assert_eq!(
+        f.trees.seed_for_gate(&lease.tree, &f.tip(), &f.tip()),
+        None
+    );
+
+    assert_eq!(
+        fs::read_to_string(lease.path.join("out/debug/deps/marker")).unwrap(),
+        "own"
+    );
+}
+
+/// Where copies are not clones, a copy would write every byte of the donor's build again, so
+/// the gate's seed leaves the tree as it is.
+#[test]
+fn a_gate_where_copies_are_not_clones_seeds_nothing() {
+    use ignite_os::clones::Clones as _;
+    if ignite_os::Native.copies_are_clones(&ignite_core::test_files::temp_dir()) {
+        eprintln!("skipped: copies in the temporary directory are clones");
+        return;
+    }
+    let (f, lease) = bare_ticket_tree_beside_a_warm_landing_tree();
+
+    assert_eq!(
+        f.trees.seed_for_gate(&lease.tree, &f.commits[0], &f.tip()),
+        None
+    );
+
+    assert!(!lease.path.join("out").exists());
+}
