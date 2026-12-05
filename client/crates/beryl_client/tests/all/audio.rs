@@ -338,7 +338,7 @@ fn k_weighting_filters(rate: f64) -> (Biquad, Biquad) {
     let pi = std::f64::consts::PI;
 
     // Stage 1: high-shelf pre-filter.
-    let f0 = 1681.974450955533;
+    let f0 = 1_681.974_450_955_533;
     let g = 3.999_843_853_973_347;
     let q = 0.707_175_236_955_419_6;
     let k = (pi * f0 / rate).tan();
