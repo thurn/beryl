@@ -796,5 +796,11 @@
   "trend": {
     "adjacent_percent": 5,
     "weekly_percent": 10
+  },
+  "memory": {
+    "peak_bytes": {
+      "max": 35340536,
+      "why": "Measured 32,127,760 live bytes on the frame thread while playing verbs-zones in the windowless host with empty scans and no network, plus 10% headroom."
+    }
   }
 }

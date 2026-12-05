@@ -11,7 +11,8 @@ profiles.
 - `../size-limits.json` records release artifact and nightly base download size
   limits.
 - `budgets.json` sets each gated board's worst-frame and total work limits,
-  handle allocations, peak draws and fragment limits for both visual tiers. Each
+  handle allocations, peak draws and fragment limits for both visual tiers, and
+  `memory.peak_bytes` for the peak live heap bytes of a recorded game. Each
   limit has a `max` and a `why`.
 - `frame-calibration.json` records each registered verifier's reference revision
   and runtime for the native and Callgrind frame gates. See
