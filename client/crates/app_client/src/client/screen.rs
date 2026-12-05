@@ -569,7 +569,10 @@ impl Client {
     /// Takes back the viewer's latest answer, one for each press of undo or Cmd+Z, across the
     /// opponent's turns: the session undoes it and sends the views from there.
     pub(super) fn undo(&mut self) {
-        if let Some(decision) = self.undoable() {
+        if let Some(decision) = self
+            .undoable()
+            .and_then(|decision| self.features.prompts.begin_decision_action(decision))
+        {
             self.commands.push_back(SessionCommand::Undo(decision));
         }
     }

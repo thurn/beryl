@@ -89,6 +89,11 @@ pub enum SessionCommand {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reply {
     Click(Result<ClickReply, SessionError>),
+    /// The result of a Cancel or Undo. A refusal lets the client retry that decision.
+    DecisionAction {
+        decision: DecisionId,
+        result: Result<(), SessionError>,
+    },
     Done(Result<(), SessionError>),
     /// The session a solo table started, or why it did not start.
     TableSolo(Result<SessionId, TableRefused>),

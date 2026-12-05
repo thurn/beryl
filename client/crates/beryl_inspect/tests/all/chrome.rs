@@ -149,6 +149,7 @@ fn undo_shows_under_the_bug_button_and_takes_back_the_open_decisions_answer() {
         [SessionCommand::Undo(table.decision)],
         "the button"
     );
+    let mut table = Table::new("teferi-timing", false);
     for phase in [KeyPhase::Down, KeyPhase::Up] {
         table.client.handle(Input::Device(DeviceInput::Key(Key {
             code: KeyCode::Z,

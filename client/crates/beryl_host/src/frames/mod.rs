@@ -297,7 +297,13 @@ impl<T: Ticks> FrameLoop<T> {
             Some(stamped) => self.feed.stamped_input(&input, stamped),
             None => self.feed.input(&input),
         }
-        if let Input::Reply(Reply::Done(Err(error))) = &input {
+        if let Input::Reply(
+            Reply::Done(Err(error))
+            | Reply::DecisionAction {
+                result: Err(error), ..
+            },
+        ) = &input
+        {
             self.feed.failed(error);
         }
         if let Some(assets) = &mut self.assets {

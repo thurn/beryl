@@ -589,8 +589,14 @@ impl Session for Live {
                 Reply::Done(Ok(()))
             }
             SessionCommand::Choose(request) => Reply::Done(sessions.choose_request(request)),
-            SessionCommand::Cancel(decision) => Reply::Done(sessions.cancel(decision)),
-            SessionCommand::Undo(decision) => Reply::Done(sessions.undo(decision)),
+            SessionCommand::Cancel(decision) => Reply::DecisionAction {
+                decision,
+                result: sessions.cancel(decision),
+            },
+            SessionCommand::Undo(decision) => Reply::DecisionAction {
+                decision,
+                result: sessions.undo(decision),
+            },
             SessionCommand::PassOn(decision) => Reply::Done(sessions.pass_on(decision)),
             SessionCommand::SetStops(session, stops) => {
                 Reply::Done(sessions.set_stops(session, stops))

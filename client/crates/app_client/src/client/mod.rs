@@ -204,6 +204,14 @@ impl Client {
             Input::Reply(Reply::CardSearch(text, hits)) => self.take_token_hits(text, hits),
             Input::Reply(Reply::TableAct(reply)) => self.take_table_reply(reply),
             Input::Reply(Reply::Click(reply)) => self.take_click_reply(reply),
+            Input::Reply(Reply::DecisionAction {
+                decision,
+                result: Err(_),
+            }) => {
+                if self.features.prompts.decision_action_rejected(decision) {
+                    self.show_screen();
+                }
+            }
             Input::Lobby(update) => self.take_lobby(*update),
             Input::Reply(Reply::TableLobby(lobby)) => self.take_lobby_reply(lobby),
             Input::Reply(reply @ (Reply::TableOpen(_) | Reply::TableSaved(_))) => {

@@ -4,7 +4,7 @@
 
 use crate::reference;
 use app_client::Input;
-use app_client::command::SessionCommand;
+use app_client::command::{Reply, SessionCommand, SessionError};
 use app_client::{Client, Config};
 use app_screens::screens::settings::{Message as SettingsMessage, Tab};
 use beryl_card_records::{TokenMakers, card_records_among};
@@ -254,12 +254,58 @@ fn a_return_cost_cancel_button_takes_back_the_cast() {
     client.handle(deciding(&ViewBuilder::new(), question, Vec::new()));
     let frame = client.frame(0);
     let cancel = centre(frame, find(frame, Role::Button, "Cancel"));
+    for phase in [
+        PointerPhase::Down,
+        PointerPhase::Up,
+        PointerPhase::Down,
+        PointerPhase::Up,
+    ] {
+        client.handle(pointer(phase, cancel));
+    }
+    assert_eq!(
+        client.next_command(),
+        Some(SessionCommand::Cancel(decision()))
+    );
+    assert_eq!(client.next_command(), None);
+
+    client.handle(Input::Reply(Reply::DecisionAction {
+        decision: decision(),
+        result: Err(SessionError::NotCancellable),
+    }));
     client.handle(pointer(PointerPhase::Down, cancel));
     client.handle(pointer(PointerPhase::Up, cancel));
     assert_eq!(
         client.next_command(),
         Some(SessionCommand::Cancel(decision()))
     );
+}
+
+#[test]
+fn pass_on_is_submitted_once_while_waiting_for_its_reply() {
+    let mut client = client();
+    let mut priority = prompt(
+        Purpose::Priority,
+        "",
+        vec![
+            button(ButtonId::Decline, "Next", true, true),
+            button(ButtonId::PassOn, "To End Turn", false, true),
+        ],
+        ShapeBody::Candidates,
+    );
+    let builder = ViewBuilder::new();
+    client.handle(deciding(&builder, priority.clone(), Vec::new()));
+    let frame = client.frame(0);
+    let pass_on = centre(frame, find(frame, Role::Button, "To End Turn"));
+    let click = Click::Button {
+        button: ButtonId::PassOn,
+    };
+    assert_eq!(press(&mut client, pass_on), Some(click));
+    assert_eq!(press(&mut client, pass_on), None);
+
+    priority.revision += 1;
+    client.handle(deciding(&builder, priority, Vec::new()));
+    client.frame(MS);
+    assert_eq!(press(&mut client, pass_on), None);
 }
 
 #[test]
@@ -1288,4 +1334,141 @@ fn free_mulligan_hides_the_regular_mulligan_by_kind_not_words() {
             "{labels:?}"
         );
     }
+}
+
+#[test]
+fn duplicate_clicks_on_one_revision_are_dropped_while_distinct_picks_are_kept() {
+    use beryl_protocol::prompt::{ClickReply, Marked};
+    use beryl_protocol::script::{Mark, Subject};
+
+    let mut builder = ViewBuilder::sample();
+    builder.script(ScriptBuilder::reset().build());
+    let first = builder
+        .card(ZoneName::Graveyard, Side::You, "Brainstorm")
+        .slot;
+    let second = builder.card(ZoneName::Graveyard, Side::You, "Ponder").slot;
+    let mut choose = prompt(
+        Purpose::Move,
+        "Choose two cards.",
+        vec![button(ButtonId::Confirm, "Submit 0", true, false)],
+        ShapeBody::Pick {
+            tray: vec![first, second],
+            least: 2,
+            most: 2,
+            picked: Vec::new(),
+            warned: Vec::new(),
+            blocked: Vec::new(),
+        },
+    );
+    choose.marks = vec![
+        Marked {
+            on: Subject::Object { slot: first },
+            mark: Mark::Eligible,
+        },
+        Marked {
+            on: Subject::Object { slot: second },
+            mark: Mark::Eligible,
+        },
+    ];
+    let mut client = client();
+    client.handle(Input::Update(Box::new(builder.update())));
+    client.frame(0);
+    client.handle(deciding(&builder, choose.clone(), Vec::new()));
+    client.frame(MS);
+    client.frame(5_000 * MS);
+    let frame = client.frame(10_000 * MS);
+    let first_at = card_centre(frame, first);
+    let second_at = card_centre(frame, second);
+
+    // Two identical clicks on the same decision and revision before a reply produce one command.
+    for _ in 0..2 {
+        client.handle(pointer(PointerPhase::Down, first_at));
+        client.handle(pointer(PointerPhase::Up, first_at));
+    }
+    // A second pick on a different card before the reply has a different click value and is kept.
+    client.handle(pointer(PointerPhase::Down, second_at));
+    client.handle(pointer(PointerPhase::Up, second_at));
+    let queued: Vec<_> = std::iter::from_fn(|| client.next_command()).collect();
+    assert_eq!(
+        queued,
+        [
+            SessionCommand::Click(ClickRequest {
+                decision: decision(),
+                revision: 2,
+                click: Click::On {
+                    on: Subject::Object { slot: first },
+                },
+            }),
+            SessionCommand::Click(ClickRequest {
+                decision: decision(),
+                revision: 2,
+                click: Click::On {
+                    on: Subject::Object { slot: second },
+                },
+            }),
+        ]
+    );
+
+    // Once a reply advances the revision, clicking the first card again is accepted.
+    let mut next = choose;
+    next.revision = 3;
+    client.handle(Input::Reply(Reply::Click(Ok(ClickReply::Open {
+        prompt: Box::new(next),
+    }))));
+    client.frame(10_001 * MS);
+    client.handle(pointer(PointerPhase::Down, first_at));
+    client.handle(pointer(PointerPhase::Up, first_at));
+    assert_eq!(
+        client.next_command(),
+        Some(SessionCommand::Click(ClickRequest {
+            decision: decision(),
+            revision: 3,
+            click: Click::On {
+                on: Subject::Object { slot: first },
+            },
+        }))
+    );
+}
+
+#[test]
+fn undo_is_submitted_once_per_open_decision() {
+    let mut client = client();
+    let Input::Update(mut update) = priority_button("Next", "To Main 2", true) else {
+        unreachable!("priority_button returns a view update");
+    };
+    let Status::Deciding { decision: open } = &mut update.view.status else {
+        unreachable!("priority_button is a decision");
+    };
+    open.undo = 1;
+    let mut next = update.clone();
+    let Status::Deciding { decision: open } = &mut next.view.status else {
+        unreachable!("the view has a decision");
+    };
+    open.id.seq += 1;
+    let next_id = open.id;
+    let undo = |client: &mut Client| {
+        for phase in [KeyPhase::Down, KeyPhase::Up] {
+            client.handle(Input::Device(DeviceInput::Key(Key {
+                code: KeyCode::Z,
+                phase,
+                modifiers: Modifiers {
+                    command: true,
+                    ..Modifiers::default()
+                },
+            })));
+        }
+        client.next_command()
+    };
+    client.handle(Input::Update(update));
+    client.frame(0);
+    assert_eq!(undo(&mut client), Some(SessionCommand::Undo(decision())));
+    client.handle(Input::Reply(Reply::DecisionAction {
+        decision: decision(),
+        result: Ok(()),
+    }));
+    assert_eq!(undo(&mut client), None);
+
+    client.handle(Input::Update(next));
+    client.frame(MS);
+    assert_eq!(undo(&mut client), Some(SessionCommand::Undo(next_id)));
 }

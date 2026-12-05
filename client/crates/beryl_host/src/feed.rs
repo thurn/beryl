@@ -27,9 +27,8 @@ pub trait Feed {
         self.input(input);
     }
 
-    /// Sees the error of each `Reply::Done` the session refused or could not carry out, before
-    /// the client is given the reply. The client raises no notice for it, so this is where an
-    /// app writes it down.
+    /// Sees a refused `Reply::Done` or `Reply::DecisionAction` before the client gets
+    /// the reply. The app can record the error here.
     fn failed(&mut self, _error: &SessionError) {}
 
     /// Called on a tick before the frame is made, with the client's clock.

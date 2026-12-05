@@ -516,7 +516,13 @@ fn illegal(input: &Input) -> Option<String> {
         Input::Update(update) if matches!(update.view.status, Status::Stopped) => {
             Some("a game that stopped while the agent was deciding".to_owned())
         }
-        Input::Reply(Reply::Click(Err(error)) | Reply::Done(Err(error))) => refused(error),
+        Input::Reply(
+            Reply::Click(Err(error))
+            | Reply::DecisionAction {
+                result: Err(error), ..
+            }
+            | Reply::Done(Err(error)),
+        ) => refused(error),
         _ => None,
     }
 }

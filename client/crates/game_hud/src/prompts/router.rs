@@ -3,7 +3,9 @@
 use std::collections::VecDeque;
 
 use beryl_protocol::GameUpdate;
-use beryl_protocol::prompt::{Click, ClickReply, ClickRequest, PromptView, Purpose, ShapeBody};
+use beryl_protocol::prompt::{
+    ButtonId, Click, ClickReply, ClickRequest, PromptView, Purpose, ShapeBody,
+};
 use beryl_protocol::protocol::{DecisionId, ObjectId, Side, Status};
 use beryl_protocol::script::{Arrow, OwnStep, OwnTimings, Subject, Verb};
 use game_play::light::Aim;
@@ -29,6 +31,8 @@ pub struct Router {
     /// Each reply consumes the oldest click, even if its decision has closed.
     /// Keep those entries when a view opens the next decision.
     clicks: VecDeque<ClickRequest>,
+    /// The decision awaiting a `Cancel` or `Undo`. A refusal or a new decision clears it.
+    decision_action: Option<DecisionId>,
     /// The hand card clicked or dropped at a priority, until the answer's script arrives.
     hand_play: Option<(DecisionId, ObjectId)>,
     record: Option<Vec<prompts::OwnRecord>>,
@@ -229,6 +233,9 @@ impl Router {
     /// `usePaying` does: a button that goes while the pointer is on it never says the pointer
     /// left.
     fn set_prompt(&mut self, prompt: Option<(DecisionId, PromptView)>, views: usize, show: &Show) {
+        if self.decision_action != prompt.as_ref().map(|(decision, _)| *decision) {
+            self.decision_action = None;
+        }
         let changed = self.prompt != prompt;
         if self.browser_hidden {
             let same_browser = self.prompt.as_ref().zip(prompt.as_ref()).is_some_and(
@@ -306,20 +313,29 @@ impl Router {
 
     /// A click names the decision and revision the player saw. The reply is
     /// associated with that decision even if a newer view arrives first.
+    /// Drop duplicates while the original is in flight. Pass On answers the whole
+    /// decision, so it only needs the decision and button to match. The engine's
+    /// `SessionError::StalePrompt` refusal remains the backstop.
     pub fn click(&mut self, click: Click, show: &mut Show) -> Option<ClickRequest> {
         let (decision, prompt) = self.prompt.as_ref()?;
-        // Play and Draw both commit the same decision. A second press while the first is in
-        // flight cannot change the starting player.
-        if prompt.is(Purpose::PlayOrDraw)
-            && self.clicks.iter().any(|click| click.decision == *decision)
-        {
-            return None;
-        }
         let request = ClickRequest {
             decision: *decision,
             revision: prompt.revision,
             click,
         };
+        let pass_on = matches!(
+            click,
+            Click::Button {
+                button: ButtonId::PassOn
+            }
+        );
+        if self.clicks.iter().any(|sent| {
+            sent.decision == request.decision
+                && sent.click == click
+                && (pass_on || sent.revision == request.revision)
+        }) {
+            return None;
+        }
         if self.hand_play.is_none()
             && prompt.is(Purpose::Priority)
             && let Click::On {
@@ -333,9 +349,37 @@ impl Router {
         Some(request)
     }
 
+    /// Claims a `Cancel` when the open decision's cancel button is enabled.
+    pub fn cancel(&mut self) -> Option<DecisionId> {
+        let (decision, prompt) = self.prompt.as_ref()?;
+        prompt
+            .buttons
+            .iter()
+            .any(|button| button.id == ButtonId::Cancel && button.enabled)
+            .then_some(*decision)
+            .and_then(|decision| self.begin_decision_action(decision))
+    }
+
+    /// Claims a `Cancel` or `Undo` for the open decision. Both close the decision on
+    /// success. The engine's `StaleDecision` refusal remains the backstop.
+    pub fn begin_decision_action(&mut self, decision: DecisionId) -> Option<DecisionId> {
+        if self.decision_action.is_some() || self.decision() != Some(decision) {
+            return None;
+        }
+        self.decision_action = Some(decision);
+        Some(decision)
+    }
+
+    /// A refusal allows another attempt if the same decision is still open.
+    pub fn decision_action_rejected(&mut self, decision: DecisionId) -> bool {
+        self.decision_action
+            .take_if(|pending| *pending == decision)
+            .is_some()
+    }
+
     #[must_use]
     pub fn waiting_for_reply(&self) -> bool {
-        !self.clicks.is_empty()
+        !self.clicks.is_empty() || self.decision_action.is_some()
     }
 
     /// Accepts the prompt sent with a view. A view can replace a decision while

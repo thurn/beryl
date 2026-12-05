@@ -57,14 +57,7 @@ impl Client {
                 button: ButtonId::Cancel
             }
         ) {
-            let prompts = &self.features.prompts;
-            if prompts.current().is_some_and(|prompt| {
-                prompt
-                    .buttons
-                    .iter()
-                    .any(|button| button.id == ButtonId::Cancel && button.enabled)
-            }) && let Some(decision) = prompts.decision()
-            {
+            if let Some(decision) = self.features.prompts.cancel() {
                 self.commands.push_back(SessionCommand::Cancel(decision));
             }
             return;
