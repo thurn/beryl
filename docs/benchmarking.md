@@ -77,21 +77,22 @@ just bench -p beryl_bench --bench example_timing
 
 - A profile can list sharers, `[profile.<verifier>.sharers.<name>]`:
   environments that count exactly what that verifier counts and so judge against
-  its limits. A sharer must run the same tools as the profile's runtime
-  (`guest`, `arch`, `valgrind`, `rustc`, and `gungraun`), except `backend`, and
-  have exactly the distribution package versions the table names (`dpkg-query`
-  of `valgrind`; because the count benchmarks are static musl binaries, neither
-  `libc` nor a host C compiler is pinned). Claude Code cloud containers are the
-  sharer `cloud` of cygnus's profile: both are Ubuntu 24.04 on x86-64 with the
-  same Valgrind package. Counts on two such machines differ only by a few
-  hundred instructions, which come from the checkout's path and the
-  environment's strings. A container is named `cloud` when `IGNITE_MACHINE` is
-  `cloud-<session>` or, run by hand, when `CLAUDE_CODE_REMOTE` is `true`. Its
-  run is one count, against two builds and two counts for `--relative`: the
-  cloud pack (`by cloud-pack`) holds the gate's build of a recent green commit,
-  which a container's Ignite daemon unpacks to `$HOME/targets/count-gate`. When
-  cygnus's runtime changes, count at its new revision in a container and update
-  the sharer's table, or drop it.
+  its limits. The count benchmarks are static musl binaries, and each cloud
+  sharer pins its distribution's Valgrind package. Claude Code cloud workers on
+  x86-64 Ubuntu 24.04 use the `cloud` sharer of Cygnus's profile. Codex Cloud
+  workers on x86-64 Debian 13 count directly on the host and use the
+  `cloud:debian 13` sharer, which specifies Debian 13 and Valgrind 3.24.0. Both
+  sharers use Cygnus's limits. Counts can differ by a few hundred instructions
+  because of the checkout path and environment strings.
+
+  Ignite recognizes a cloud worker when `IGNITE_MACHINE` is `cloud-<session>`.
+  For manual Claude Code runs, `CLAUDE_CODE_REMOTE=true` also enables cloud
+  profile selection. The build pack from `by cloud-pack` supplies the count
+  build from a recent green commit at `$HOME/targets/count-gate` when that
+  target fits. Cargo rebuilds units whose inputs differ. The calibrated gate
+  counts once against the profile's limit. A `--relative` run builds and counts
+  both revisions. When Cygnus's runtime changes, count at its new revision on
+  each cloud runtime before keeping that sharer's entry.
 
 - `just count-gate --relative [<base>] [--family <name>]...` counts the base
   commit and this checkout on the same host, then prints the rollout count
