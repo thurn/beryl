@@ -345,6 +345,10 @@ screen-input-manual = Manual table
 screen-input-sheet = Sheets
 # Composed.
 screen-input-lobby = Lobby
+# Composed.
+screen-input-start = Start screen
+# Composed.
+screen-input-testing = Testing
 
 # Composed from the positions and names of Xbox controller buttons.
 screen-pad-a = A

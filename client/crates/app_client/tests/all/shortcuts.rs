@@ -2,16 +2,23 @@
 //! registered feature, and none is matched by the client itself.
 
 use app_client::Client;
+use app_client::Input;
+use app_client::settings::Settings;
+use app_screens::screens::Screen;
+use beryl_messages::Msg;
+use beryl_protocol::AgentView;
 use game_manual::features::table;
 use game_manual::manual::bindings::Bindings;
 use game_manual::manual::commands::{COMMANDS, Scope};
 use game_table::words::key_part;
+use kit_scene::rebinds::{Device, Rebinds};
 use kit_scene::{Keys, Reach};
 use kit_ui::element::Chord;
+use kit_ui::input::{Input as DeviceInput, Key, KeyCode, KeyPhase, Modifiers};
 
-/// Whether a registered feature declares the binding `binding`.
-fn declares_binding(binding: &'static str) -> bool {
-    (Client::shortcuts().iter()).any(|shortcut| shortcut.keys == Keys::Binding(binding))
+/// Whether a registered feature declares the keys of the input row `id`.
+fn declares_action(id: &'static str) -> bool {
+    (Client::shortcuts().iter()).any(|shortcut| shortcut.keys == Keys::Action(id))
 }
 
 /// Whether a registered feature declares the keys of the command `id`.
@@ -24,8 +31,21 @@ fn every_shortcut_of_the_web_interface_is_declared_by_a_feature() {
     // The game's keys: the bug report (`ui/src/components/bugReportKeys.ts`), undo and Escape
     // (`ui/src/stage/StageBoard.tsx`), and Enter on the start screen
     // (`ui/src/screens/StartScreen.tsx`).
-    for binding in ["Cmd+B", "Cmd+Shift+B", "Cmd+Z", "Enter"] {
-        assert!(declares_binding(binding), "{binding} is declared");
+    for id in [
+        "bug_report",
+        "save_report",
+        "undo",
+        "primary",
+        "confirm",
+        "cancel",
+    ] {
+        assert!(declares_action(id), "{id} is declared");
+    }
+    for id in ["start_play", "start_gallery", "start_testing", "start_back"] {
+        assert!(declares_action(id), "{id} is declared");
+    }
+    for id in ["dock_next", "dock_previous", "dock_restart", "settings"] {
+        assert!(declares_action(id), "{id} is declared");
     }
     // The lobby's keys (`ui/src/screens/Lobby.tsx`) and the start screen's host key
     // (`ui/src/table/lobby/TableEntries.tsx`), which `ui/src/table/shortcuts.ts` resolves from
@@ -68,30 +88,137 @@ fn every_shortcut_of_the_web_interface_is_declared_by_a_feature() {
 
 #[test]
 fn the_bug_report_and_undo_answer_on_every_screen() {
-    let reach = |binding: &'static str| {
+    let reach = |id: &'static str| {
         (Client::shortcuts().iter())
-            .find(|shortcut| shortcut.keys == Keys::Binding(binding))
+            .find(|shortcut| shortcut.keys == Keys::Action(id))
             .map(|shortcut| shortcut.reach)
     };
-    assert_eq!(reach("Cmd+B"), Some(Reach::App));
-    assert_eq!(reach("Cmd+Z"), Some(Reach::App));
-    assert_eq!(reach("Enter"), Some(Reach::Shown));
+    assert_eq!(reach("bug_report"), Some(Reach::App));
+    assert_eq!(reach("undo"), Some(Reach::App));
+    assert_eq!(reach("settings"), Some(Reach::App));
+    assert_eq!(reach("start_play"), Some(Reach::Shown));
+}
+
+/// The keys each declared row had when they were written into the source, which the table
+/// keeps as defaults.
+const OLD_DEFAULTS: [(&str, &[&str]); 14] = [
+    (
+        "bug_report",
+        &["Cmd+B", "Ctrl+B", "Cmd+Shift+B", "Ctrl+Shift+B"],
+    ),
+    ("save_report", &["Cmd+Return"]),
+    ("undo", &["Cmd+Z"]),
+    ("primary", &["Space"]),
+    ("confirm", &["Return"]),
+    ("cancel", &["Escape"]),
+    ("start_play", &["Enter"]),
+    ("start_gallery", &["G"]),
+    ("start_testing", &["T"]),
+    ("start_back", &["Escape"]),
+    ("dock_next", &["]"]),
+    ("dock_previous", &["["]),
+    ("dock_restart", &["R"]),
+    ("settings", &[]),
+];
+
+#[test]
+fn every_declared_row_keeps_the_key_it_had() {
+    let data = crate::test_data::data();
+    let rebinds = Rebinds::new(&data.input.actions);
+    for (id, old) in OLD_DEFAULTS {
+        let keys: Vec<&str> = rebinds.keys(id).collect();
+        assert_eq!(keys, old, "{id}");
+    }
+    assert_eq!(
+        rebinds.binding("undo", Device::Controller),
+        Some("left_trigger")
+    );
+    assert_eq!(
+        rebinds.binding("settings", Device::Controller),
+        Some("start")
+    );
+}
+
+fn press(client: &mut Client, code: KeyCode, modifiers: Modifiers) {
+    client.handle(Input::Device(DeviceInput::Key(Key {
+        code,
+        phase: KeyPhase::Down,
+        modifiers,
+    })));
+}
+
+/// A client on the start screen whose player has bound `id` to `key`, if given.
+fn on_start(rebound: Option<(&str, &str)>) -> Client {
+    let mut client = super::flat_layer::client();
+    let mut settings = Settings::default();
+    if let Some((id, key)) = rebound {
+        settings
+            .input
+            .keyboard
+            .insert(id.to_owned(), Some(key.to_owned()));
+    }
+    client.handle(Input::Settings(settings));
+    // An agent to play makes the start screen the one shown.
+    client.handle(Input::Agents(vec![AgentView {
+        name: "random".to_owned(),
+        title: Msg::literal("Random"),
+        description: Msg::literal("Plays at random"),
+    }]));
+    client
 }
 
 #[test]
-fn a_declared_binding_describes_itself_for_menus_and_tooltips() {
+fn a_rebound_start_key_answers_and_the_old_key_does_not() {
+    let mut client = on_start(None);
+    assert_eq!(client.screen(), Screen::Start);
+    press(&mut client, KeyCode::G, Modifiers::default());
+    assert_eq!(client.screen(), Screen::Gallery, "G is the default");
+
+    let mut client = on_start(Some(("start_gallery", "H")));
+    press(&mut client, KeyCode::G, Modifiers::default());
+    assert_eq!(
+        client.screen(),
+        Screen::Start,
+        "the old key no longer answers"
+    );
+    press(&mut client, KeyCode::H, Modifiers::default());
+    assert_eq!(client.screen(), Screen::Gallery, "the new key answers");
+}
+
+#[test]
+fn a_key_bound_to_settings_opens_the_settings_sheet() {
+    let opened = |client: &mut Client| {
+        let frame = client.frame(1);
+        (frame.resolved.iter()).any(|element| frame.name(element.name) == "Gameplay")
+    };
+    let mut client = on_start(None);
+    press(&mut client, KeyCode::S, Modifiers::default());
+    assert!(
+        !opened(&mut client),
+        "Settings has no key until one is bound"
+    );
+    let mut client = on_start(Some(("settings", "S")));
+    press(&mut client, KeyCode::S, Modifiers::default());
+    assert!(opened(&mut client));
+}
+
+#[test]
+fn a_menu_row_shows_the_key_the_player_bound() {
+    let data = crate::test_data::data();
     let undo = (Client::shortcuts().iter())
-        .find(|shortcut| shortcut.keys == Keys::Binding("Cmd+Z"))
+        .find(|shortcut| shortcut.keys == Keys::Action("undo"))
         .expect("undo is declared");
     let words = game_table::words::english();
-    assert_eq!(
-        undo.describe(true, &|part| key_part(&words, true, part)),
-        "Cmd+Z"
-    );
-    assert_eq!(
-        undo.describe(false, &|part| key_part(&words, false, part)),
-        "Ctrl+Z"
-    );
+    let describe = |rebinds: &Rebinds<'_>, mac: bool| {
+        undo.describe(rebinds, mac, &|part| key_part(&words, mac, part))
+    };
+    let defaults = Rebinds::new(&data.input.actions);
+    assert_eq!(describe(&defaults, true), "Cmd+Z");
+    assert_eq!(describe(&defaults, false), "Ctrl+Z");
+    let mut rebound = Rebinds::new(&data.input.actions);
+    rebound.bind("undo", Device::Keyboard, "Cmd+Y", true);
+    assert_eq!(describe(&rebound, true), "Cmd+Y");
+    assert_eq!(describe(&rebound, false), "Ctrl+Y");
 }
 
 #[test]

@@ -15,11 +15,11 @@ use crate::screens::Screen;
 
 /// The shortcuts, in the order `press` reads their indexes.
 pub const SHORTCUTS: [Shortcut; 5] = [
-    Shortcut::binding_said("Enter", MessageId::ScreenPlay),
-    Shortcut::binding_said("G", MessageId::ScreenGallery),
-    Shortcut::binding_said("T", MessageId::ScreenTesting),
+    Shortcut::action_said("start_play", MessageId::ScreenPlay),
+    Shortcut::action_said("start_gallery", MessageId::ScreenGallery),
+    Shortcut::action_said("start_testing", MessageId::ScreenTesting),
     Shortcut::command_said(HOST, MessageId::ScreenHostATable),
-    Shortcut::binding_said("Escape", MessageId::ScreenBack),
+    Shortcut::action_said("start_back", MessageId::ScreenBack),
 ];
 
 /// What the start screen and the gallery show that their keys read.

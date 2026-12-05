@@ -17,7 +17,18 @@
     { "id": "group_5", "label": "Go to players", "context": "global", "key": "5", "button": null },
     { "id": "scroll_up", "label": "Scroll up", "context": "global", "key": "PageUp", "button": null },
     { "id": "scroll_down", "label": "Scroll down", "context": "global", "key": "PageDown", "button": null },
-    { "id": "full_control_hold", "label": "Hold Full Control", "context": "global", "key": "Control", "button": "right_trigger" }
+    { "id": "full_control_hold", "label": "Hold Full Control", "context": "global", "key": "Control", "button": "right_trigger" },
+    { "id": "bug_report", "label": "Report bug", "context": "global", "key": "Cmd+B", "key_aliases": ["Ctrl+B", "Cmd+Shift+B", "Ctrl+Shift+B"], "button": null },
+    { "id": "settings", "label": "Settings", "context": "global", "key": null, "button": "start" },
+    { "id": "undo", "label": "Undo", "context": "game", "key": "Cmd+Z", "button": "left_trigger" },
+    { "id": "save_report", "label": "Save report", "context": "sheet", "key": "Cmd+Return", "button": null },
+    { "id": "start_play", "label": "Play", "context": "start", "key": "Enter", "button": null },
+    { "id": "start_gallery", "label": "Gallery", "context": "start", "key": "G", "button": null },
+    { "id": "start_testing", "label": "Testing", "context": "start", "key": "T", "button": null },
+    { "id": "start_back", "label": "Back", "context": "start", "key": "Escape", "button": null },
+    { "id": "dock_next", "label": "Next example", "context": "testing", "key": "]", "button": null },
+    { "id": "dock_previous", "label": "Previous example", "context": "testing", "key": "[", "button": null },
+    { "id": "dock_restart", "label": "Restart example", "context": "testing", "key": "R", "button": null }
   ],
   "pad": {
     "dead_zone": 0.35,

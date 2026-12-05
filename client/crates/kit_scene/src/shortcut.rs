@@ -7,6 +7,8 @@
 use beryl_messages::MessageId;
 use kit_ui::element::{Chord, Part, describe};
 
+use crate::rebinds::Rebinds;
+
 /// The words that name what a shortcut does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Label {
@@ -39,6 +41,10 @@ pub enum Keys {
     /// Every command of the app's group of commands with this name, each on its keys as
     /// `Command` finds them.
     Commands(&'static str),
+    /// The keys of the row of `data/client/input.json` with this id, as the player's bindings
+    /// have them (`Rebinds::keys`): its default key and aliases until the player rebinds it,
+    /// and then only the key they chose.
+    Action(&'static str),
 }
 
 /// When a declared shortcut is asked about a key.
@@ -78,6 +84,17 @@ impl Shortcut {
     pub const fn command_said(id: &'static str, label: MessageId) -> Self {
         Self {
             keys: Keys::Command(id),
+            label: Label::Message(label),
+            reach: Reach::Shown,
+        }
+    }
+
+    /// The keys of the input row `id`, which does what the message `label` says while its
+    /// feature is shown.
+    #[must_use]
+    pub const fn action_said(id: &'static str, label: MessageId) -> Self {
+        Self {
+            keys: Keys::Action(id),
             label: Label::Message(label),
             reach: Reach::Shown,
         }
@@ -134,22 +151,32 @@ impl Shortcut {
     }
 
     /// Whether `chord` presses this shortcut's binding on the Mac if `mac`. Always `false` for
-    /// command keys, which the app looks up in its list of commands.
+    /// command and action keys, which the app looks up in its lists.
     #[must_use]
     pub fn pressed_by(&self, chord: Chord, mac: bool) -> bool {
         match self.keys {
             Keys::Binding(binding) => Chord::parse(binding, mac) == Some(chord),
-            Keys::Command(_) | Keys::Commands(_) => false,
+            Keys::Command(_) | Keys::Commands(_) | Keys::Action(_) => false,
         }
     }
 
     /// The words a menu row or tooltip shows for this shortcut's binding on the Mac if `mac`,
-    /// such as `Shift+Cmd+B` (`element::describe`); empty for command keys, whose binding the
-    /// app's list of commands holds.
+    /// such as `Shift+Cmd+B` (`element::describe`). For an input row it is the key the player's
+    /// `rebinds` give the row now, so a menu row follows a rebound key; empty for a row with no
+    /// key, and for command keys, whose binding the app's list of commands holds.
     #[must_use]
-    pub fn describe(&self, mac: bool, say: &dyn Fn(Part<'_>) -> String) -> String {
+    pub fn describe(
+        &self,
+        rebinds: &Rebinds<'_>,
+        mac: bool,
+        say: &dyn Fn(Part<'_>) -> String,
+    ) -> String {
         match self.keys {
             Keys::Binding(binding) => describe(binding, mac, say),
+            Keys::Action(id) => rebinds
+                .keys(id)
+                .next()
+                .map_or_else(String::new, |key| describe(key, mac, say)),
             Keys::Command(_) | Keys::Commands(_) => String::new(),
         }
     }

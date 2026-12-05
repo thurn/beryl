@@ -14,6 +14,7 @@ use game_manual::features::{lobby, table};
 use game_manual::manual::commands::COMMANDS;
 use game_manual::manual::link;
 use kit_scene::input::KeyResponse;
+use kit_scene::rebinds::{Overrides, Rebinds};
 use kit_scene::{Keys, Pressed, Reach, Shortcut};
 use kit_ui::element::{Action, Chord};
 use kit_ui::input::{Key, KeyPhase};
@@ -31,23 +32,51 @@ pub(super) fn none(_: &mut Client, _: Pressed) -> Option<KeyResponse<Action>> {
     None
 }
 
-/// Cmd+B and Ctrl+B open the bug report on every screen, the manual table included, where
-/// moving cards to the bottom of the library uses Cmd+Option+B. The Shift forms open it too.
-/// Cmd+Return saves the report.
-pub(super) const BUG_REPORT_KEYS: [Shortcut; 5] = [
-    Shortcut::binding_said("Cmd+B", MessageId::ScreenReportBug).on_every_screen(),
-    Shortcut::binding_said("Ctrl+B", MessageId::ScreenReportBug).on_every_screen(),
-    Shortcut::binding_said("Cmd+Shift+B", MessageId::ScreenReportBug).on_every_screen(),
-    Shortcut::binding_said("Ctrl+Shift+B", MessageId::ScreenReportBug).on_every_screen(),
-    Shortcut::binding_said("Cmd+Return", MessageId::ScreenShortcutSaveReport),
+/// The `bug_report` row (Cmd+B and Ctrl+B, and the Shift forms) opens the bug report on every
+/// screen, the manual table included, where moving cards to the bottom of the library uses
+/// Cmd+Option+B. The `save_report` row (Cmd+Return) saves the report.
+pub(super) const BUG_REPORT_KEYS: [Shortcut; 2] = [
+    Shortcut::action_said("bug_report", MessageId::ScreenReportBug).on_every_screen(),
+    Shortcut::action_said("save_report", MessageId::ScreenShortcutSaveReport),
 ];
 
+/// The `settings` row opens the settings sheet, as the gear does. It has no key until the player
+/// binds one, and Start on a controller (`Client::pad_app_action`).
+pub(super) const SETTINGS_KEYS: [Shortcut; 1] =
+    [Shortcut::action_said("settings", MessageId::ScreenSettings).on_every_screen()];
+
+pub(super) fn settings(client: &mut Client, pressed: Pressed) -> Option<KeyResponse<Action>> {
+    if !pressed.first {
+        return None;
+    }
+    client.settings_press().map(KeyResponse::Action)
+}
+
+impl Client {
+    /// The press that opens the settings sheet, unless it is already open.
+    fn settings_press(&self) -> Option<Action> {
+        (self.features.sheet != Some(Sheet::Settings))
+            .then(|| Action::new(app_screens::screens::settings::Message::Open))
+    }
+
+    /// What a controller button does that is an app action rather than navigation: Undo on the
+    /// game screen, and opening the settings sheet. `None` for every other button.
+    pub(in crate::client) fn pad_app_action(&self, button: &str) -> Option<Action> {
+        let rebinds = self.rebinds();
+        match rebinds.action_for_button(self.nav_context(), button)? {
+            "undo" if self.features.screen == Screen::Game => Some(Action::new(bar::Message::Undo)),
+            "settings" => self.settings_press(),
+            _ => None,
+        }
+    }
+}
+
 /// The index in `BUG_REPORT_KEYS` of the key that saves the description.
-const SAVE: usize = 4;
+const SAVE: usize = 1;
 
 pub(super) fn bug_report(client: &mut Client, pressed: Pressed) -> Option<KeyResponse<Action>> {
     match pressed.index {
-        0..=3 if pressed.first => Some(KeyResponse::Action(Action::new(bug_report::Message::Open))),
+        0 if pressed.first => Some(KeyResponse::Action(Action::new(bug_report::Message::Open))),
         SAVE if client.bug_open()
             && matches!(client.features.bug().stage, BugStage::Describe { .. }) =>
         {
@@ -67,12 +96,12 @@ pub(super) fn bug_report(client: &mut Client, pressed: Pressed) -> Option<KeyRes
 /// to the Primary and Confirm navigation actions first (`Client::nav_key`); these rows answer
 /// when no binding does.
 pub(super) const PROMPT_BAR: [Shortcut; 3] = [
-    Shortcut::binding_said("Cmd+Z", MessageId::ScreenUndo).on_every_screen(),
-    Shortcut::binding_said("Space", MessageId::ScreenShortcutPressOrange),
-    Shortcut::binding_said("Return", MessageId::ScreenShortcutPressOrange),
+    Shortcut::action_said("undo", MessageId::ScreenUndo).on_every_screen(),
+    Shortcut::action_said("primary", MessageId::ScreenShortcutPressOrange),
+    Shortcut::action_said("confirm", MessageId::ScreenShortcutPressOrange),
 ];
 
-/// The index in `PROMPT_BAR` of Return.
+/// The index in `PROMPT_BAR` of the Confirm row, whose key is Return.
 const RETURN: usize = 2;
 
 pub(super) fn prompt_bar(client: &mut Client, pressed: Pressed) -> Option<KeyResponse<Action>> {
@@ -128,10 +157,10 @@ impl Client {
     }
 }
 
-/// The manual table's keys: Escape clears the selection, and the keys of every table command
+/// The manual table's keys: the Cancel row (Escape) clears the selection, and the keys of every table command
 /// of `data/table-commands.json` (`table::shortcut`).
 pub(super) const TABLE: [Shortcut; 2] = [
-    Shortcut::binding_said("Escape", MessageId::ScreenShortcutClearSelection),
+    Shortcut::action_said("cancel", MessageId::ScreenShortcutClearSelection),
     Shortcut::commands_said("table", MessageId::ScreenShortcutTableCommand),
 ];
 
@@ -245,10 +274,14 @@ impl Client {
                 mac,
                 first,
             };
-            if asked(shortcut)
-                && presses(&self.settings.input, shortcut.keys, pressed)
-                && let Some(response) = on_key(self, pressed)
-            {
+            let hit = asked(shortcut)
+                && presses(
+                    &self.rebinds(),
+                    &self.settings.input,
+                    shortcut.keys,
+                    pressed,
+                );
+            if hit && let Some(response) = on_key(self, pressed) {
                 return Some(response);
             }
         }
@@ -268,13 +301,16 @@ impl Client {
     }
 }
 
-/// Whether the key of `pressed` presses `keys`: a binding's chord, or one of the keys of a
-/// command in the player's `bindings`. Every key may press a group of commands, which the
-/// feature looks up among its commands.
-fn presses(input: &crate::settings::Overrides, keys: Keys, pressed: Pressed) -> bool {
+/// Whether the key of `pressed` presses `keys`: a binding's chord, one of the keys of an input
+/// row in the player's `rebinds`, or one of the keys of a command in their manual bindings. Every
+/// key may press a group of commands, which the feature looks up among its commands.
+fn presses(rebinds: &Rebinds<'_>, input: &Overrides, keys: Keys, pressed: Pressed) -> bool {
     let chord = Some(pressed.chord);
     match keys {
         Keys::Binding(binding) => Chord::parse(binding, pressed.mac) == chord,
+        Keys::Action(id) => rebinds
+            .keys(id)
+            .any(|key| Chord::parse(key, pressed.mac) == chord),
         Keys::Command(id) => COMMANDS
             .iter()
             .find(|command| command.id == id)

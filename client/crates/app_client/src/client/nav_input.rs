@@ -78,6 +78,13 @@ impl Client {
             self.features.navigation.carried = Some(event);
             return;
         }
+        if let DeviceInput::Pad(PadEvent::Down(button)) = event
+            && let Some(action) = self.pad_app_action(button.name())
+        {
+            self.features.navigation.carried = Some(event);
+            self.dispatch(&action);
+            return;
+        }
         let nav = match event {
             DeviceInput::Nav(NavEvent { action, phase }) => {
                 (phase != NavPhase::Up).then_some(action)
@@ -143,7 +150,7 @@ impl Client {
     }
 
     /// The context whose bindings apply now (`kit_base::data::input::CONTEXTS`).
-    fn nav_context(&self) -> &'static str {
+    pub(super) fn nav_context(&self) -> &'static str {
         let open = self.features.layer_open;
         if self.features.sheet.is_some() || Scope::of(&self.layer, open) != Scope::Screen {
             return "sheet";

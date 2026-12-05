@@ -61,7 +61,8 @@ use slots::{SlotOwner, Slots};
 
 pub(super) const BUG_REPORT: &str = "bug-report";
 const REGISTRY: &[Registration] = &[
-    Registration::of::<SettingsSheet>("settings", Placement::Sheet(Sheet::Settings)),
+    Registration::of::<SettingsSheet>("settings", Placement::Sheet(Sheet::Settings))
+        .keys(&keys::SETTINGS_KEYS, keys::settings),
     Registration::of::<GameLog>("game-log", Placement::GameLog),
     Registration::of::<StartScreen>("start", Placement::Screen(Screen::Start))
         .keys(&start::SHORTCUTS, keys::start),

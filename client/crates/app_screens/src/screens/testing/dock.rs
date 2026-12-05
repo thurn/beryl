@@ -27,9 +27,9 @@ pub const ENTRIES: &str = "playground examples";
 
 /// The dock's keys, in `Message` order: next, previous, restart.
 pub const SHORTCUTS: [Shortcut; 3] = [
-    Shortcut::binding_said("]", MessageId::ScreenNextExample),
-    Shortcut::binding_said("[", MessageId::ScreenPreviousExample),
-    Shortcut::binding_said("R", MessageId::ScreenRestartExample),
+    Shortcut::action_said("dock_next", MessageId::ScreenNextExample),
+    Shortcut::action_said("dock_previous", MessageId::ScreenPreviousExample),
+    Shortcut::action_said("dock_restart", MessageId::ScreenRestartExample),
 ];
 
 /// How far below the dock's top the open list or an error stands: the button's height and a

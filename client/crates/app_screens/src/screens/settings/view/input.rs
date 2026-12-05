@@ -170,6 +170,8 @@ fn context_label(context: &str) -> Msg {
         TABLE => Msg::table_command_group_table(),
         "sheet" => Msg::screen_input_sheet(),
         "lobby" => Msg::screen_input_lobby(),
+        "start" => Msg::screen_input_start(),
+        "testing" => Msg::screen_input_testing(),
         _ => Msg::screen_input_global(),
     }
 }

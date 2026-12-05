@@ -9,8 +9,12 @@ use super::tuning::{fraction, positive_fraction, read};
 
 /// The contexts an action can belong to. A key or button gives at most one action of a
 /// context, and a default may use the same key in two contexts. An action of `global` is given
-/// in every context where no action of that context has the same key or button.
-pub const CONTEXTS: &[&str] = &["global", "game", "manual", "table", "sheet", "lobby"];
+/// in every context where no action of that context has the same key or button. `start` and
+/// `testing` hold the keys of the start screen and of the testing screen's playground dock, which
+/// the navigation stage never reads, so they cannot take a key from a navigation action.
+pub const CONTEXTS: &[&str] = &[
+    "global", "game", "manual", "table", "sheet", "lobby", "start", "testing",
+];
 
 /// The controller buttons a binding can name, by their position on the pad rather than the
 /// letter or symbol printed on them, so that one name means the same place on every brand of
