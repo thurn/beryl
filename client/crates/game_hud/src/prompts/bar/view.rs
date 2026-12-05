@@ -279,18 +279,19 @@ fn floating_bar(
         } else {
             0.0
         };
-        let strip = rect(right - width, over - tall, width, tall);
         let (slot, placed) = slots.place(
             "stacked prompt controls",
             "prompt.stacked",
-            strip,
-            slots.stacked_middles(right - beside - width, width, tall),
+            rect(right - width, over - tall, width, tall),
+            slots.stacked_middles(right - beside - width, width, tall, controls_size.is_none()),
         );
         match slot {
-            1 | 3 | 4 => beside_right = right - placed.x,
+            1 | 3 | 4 | 7 | 8 => beside_right = right - placed.x,
             2 | 5 | 6 => beside_left = placed.x + placed.width - left,
             _ => {}
         }
+        // The narrowed places (`stacked_middles`) hold the buttons to their width.
+        more.style.width = (slot >= 7).then_some(placed.width);
         more.anchor = Some(Anchor::Point(
             Vec2::new(placed.x + placed.width, placed.y + placed.height),
             Vec2::ONE,
@@ -538,8 +539,24 @@ impl<'a> PromptSlots<'a> {
     /// right-hand one starting at `right_at`: each side, centred, then with the box's foot, or
     /// its top, on the band's, which reaches past only one edge of the band and so clears the
     /// creatures' row wherever the cards there leave a gap.
-    fn stacked_middles(&self, right_at: f32, width: f32, height: f32) -> [Option<Rect>; 6] {
+    ///
+    /// Last, for controls that are only buttons (`buttons_only`) and too wide for every place
+    /// before, the same two heights at the right end, narrowed to the room right of the cards
+    /// there. The buttons then shrink their words to fit, as the waiting label does. Number
+    /// steps and other controls keep their size.
+    fn stacked_middles(
+        &self,
+        right_at: f32,
+        width: f32,
+        height: f32,
+        buttons_only: bool,
+    ) -> [Option<Rect>; 8] {
         let start = self.middle_start();
+        let narrowed = |up| {
+            buttons_only
+                .then(|| self.narrowed_middle(width, height, up))
+                .flatten()
+        };
         [
             self.middle(right_at, width, height),
             self.middle(start, width, height),
@@ -547,7 +564,33 @@ impl<'a> PromptSlots<'a> {
             self.middle_shifted(right_at, width, height, false),
             self.middle_shifted(start, width, height, true),
             self.middle_shifted(start, width, height, false),
+            narrowed(true),
+            narrowed(false),
         ]
+    }
+
+    /// Like `middle_shifted` at the room's right end, but narrower than `width`: as wide as the
+    /// room right of every card whose box crosses it, if that room is at least a button's least
+    /// width and less than `width`.
+    fn narrowed_middle(&self, width: f32, height: f32, up: bool) -> Option<Rect> {
+        let top = self
+            .middle_shifted(self.middle_end() - width, width, height, up)?
+            .y;
+        let overlap = self.metrics.overlap;
+        let occupied = (self.scene.into_iter())
+            .flat_map(|scene| {
+                [Group::YourRows, Group::TheirRows, Group::Stack]
+                    .into_iter()
+                    .flat_map(|group| scene.group(group))
+            })
+            .filter(|card| card.y < top + height - overlap && card.y + card.height > top + overlap)
+            .map(|card| card.x + card.width)
+            .fold(self.middle_start(), f32::max);
+        let room = self.middle_end() - occupied - self.metrics.gap;
+        (self.metrics.button_min_width..width)
+            .contains(&room)
+            .then(|| self.middle_shifted(self.middle_end() - room, room, height, up))
+            .flatten()
     }
 
     /// Extend one edge into the play area so a tall stack can use an empty side of a row.

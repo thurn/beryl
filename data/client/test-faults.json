@@ -62,9 +62,6 @@
       "overlap": 1,
       "text-fits": 2
     },
-    "client:cast-oculus/opponent/1024x640": {
-      "overlap": 2
-    },
     "client:charge/gives-your-creatures-11-for-the-turn-0/you/375x647/doubled": {
       "text-overlap": 1
     },
@@ -197,9 +194,6 @@
     },
     "client:furnace-of-rath/doubles-trample-damage-after-assignment/you/1440x900/doubled": {
       "text-overlap": 1
-    },
-    "client:gemrazer/over-a-face-down-creature-a-face-up-gemrazer-its-card-hidden/opponent/1024x640": {
-      "overlap": 1
     },
     "client:glorious-anthem/anthems-apply-to-your-current-and-later-creatures/you/375x647/doubled": {
       "text-overlap": 1
@@ -515,20 +509,11 @@
     "client:student-of-warfare/two-levels-make-student-of-warfare-a-33-with-first-strike-1/you/375x647/doubled": {
       "text-overlap": 1
     },
-    "client:sundial-of-the-infinite/sundial-ends-the-turn-in-response-to-an-upkeep-trigger-bounced-1/you/1024x640": {
-      "overlap": 2
-    },
-    "client:sundial-of-the-infinite/sundial-ends-the-turn-in-response-to-an-upkeep-trigger/you/1024x640": {
-      "overlap": 2
-    },
     "client:sundial-of-the-infinite/sundial-skips-damage-after-blockers-and-the-combat-boost-expires-pass/you/375x647/doubled": {
       "text-overlap": 1
     },
     "client:tendrils-of-agony/countering-tendrils-of-agonys-storm-trigger-prevents-every-copy/opponent/375x647/doubled": {
       "text-overlap": 1
-    },
-    "client:the-tabernacle-at-pendrell-vale/three-different-creatures-paying-for-two-destroys-the-third/you/1024x640": {
-      "overlap": 1
     },
     "client:thundertrap-trainer/an-unaffordable-offspring-cost-is-not-offered/you/1024x640": {
       "text-overlap": 6
