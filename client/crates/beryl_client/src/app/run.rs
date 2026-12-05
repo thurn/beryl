@@ -96,11 +96,7 @@ pub fn run(options: &Options) -> Result<Finished, String> {
     };
     // Only a tools build lists the recordings, so only it needs `client` mutable.
     #[cfg(feature = "tools")]
-    let client = {
-        let mut client = client;
-        list_recordings(&mut client);
-        client
-    };
+    let client = list_recordings(client);
     let hosted = match window {
         Window::None => {
             let host = Windowless::new(WindowlessOptions {
@@ -221,11 +217,12 @@ fn winit_host(
 
 /// A tools build lists the recordings, so its start screen offers the testing screen.
 #[cfg(feature = "tools")]
-fn list_recordings(client: &mut Client) {
+fn list_recordings(mut client: Client) -> Client {
     match beryl_inspect::recordings::listed() {
         Ok(names) => client.handle(Input::Recordings(names)),
         Err(error) => eprintln!("beryl: the testing screen has no recordings: {error}"),
     }
+    client
 }
 
 #[cfg(feature = "tools")]

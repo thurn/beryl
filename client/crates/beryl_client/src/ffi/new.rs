@@ -107,18 +107,10 @@ impl BerylClient {
         );
         // The desktop updater starts with the saved locale already applied.
         let locale = client.locale();
-        let started = (computer && fixture.is_none())
+        let (updater, swap) = (computer && fixture.is_none())
             .then(|| updates::start(&data_dir, version_dir.as_deref(), locale, wake.clone()))
-            .flatten();
-        // The swap watch asks the host to change to the version the updater has ready.
-        let swap = started.as_ref().map(|(updater, layout)| {
-            crate::app::swap::SwapWatch::new(
-                Box::new(updater.signals()),
-                env!("BERYL_COMMIT"),
-                Some(layout.current_file()),
-            )
-        });
-        let updater = started.map(|(updater, _)| updater);
+            .flatten()
+            .unzip();
         let (setup, tier) = crate::tier::setup(
             installed
                 .as_ref()

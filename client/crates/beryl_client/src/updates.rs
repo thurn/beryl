@@ -15,18 +15,19 @@ use beryl_update::{Config, GroupOptions, Layout, Updater};
 mod locale;
 pub(crate) use locale::LocaleAssets;
 
+use crate::app::swap::SwapWatch;
 use crate::ffi::BERYL_INTERFACE_MAJOR;
 
 /// The updater for a desktop host whose data folder is `data_dir` (or the installed app's when
 /// the host named none, as the host itself chooses) and whose running version's files are in
 /// `version_dir`. `None` when this build has no update host or key, or the platform has no
-/// updates.
+/// updates. With it comes the watch that asks the host to swap to the version it has ready.
 pub(crate) fn start(
     data_dir: &Path,
     version_dir: Option<&Path>,
     locale: Locale,
     wake: Option<Wakeup>,
-) -> Option<(Updater, Layout)> {
+) -> Option<(Updater, SwapWatch)> {
     let base = if data_dir.as_os_str().is_empty() {
         beryl_update::installed_base()?
     } else {
@@ -50,7 +51,13 @@ pub(crate) fn start(
             wake,
         }),
     );
-    Some((updater, layout))
+    // The swap watch asks the host to change to the version the updater has ready.
+    let swap = SwapWatch::new(
+        Box::new(updater.signals()),
+        sha,
+        Some(layout.current_file()),
+    );
+    Some((updater, swap))
 }
 
 /// The manifest serial of the running version: the one in its folder's `manifest.json`, or

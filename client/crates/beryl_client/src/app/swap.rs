@@ -39,10 +39,6 @@ impl UpdateSource for beryl_update::Signals {
 }
 
 /// Decides when the library may ask the host to swap to a downloaded version.
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each flag tracks one independent condition of the swap state machine"
-)]
 pub struct SwapWatch {
     source: Box<dyn UpdateSource>,
     /// The commit of the running build; a ready version with this commit is never swapped to.
