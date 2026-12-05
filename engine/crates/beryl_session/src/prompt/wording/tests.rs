@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use beryl_engine::Zone;
 use beryl_engine::card::{Part, Place, Prompt, Purpose, Shape};
 
-use beryl_messages::Msg;
+use beryl_messages::{Arg, ArgName, MessageId, Msg};
 use beryl_words::Words;
 
 use super::{
@@ -355,46 +355,90 @@ fn listed_as_composed() -> BTreeSet<String> {
     listed
 }
 
+/// Every id of the English prompt files that has text to format: each message and each of its
+/// attributes (`prompt-discard-optional.title`).
+fn prompt_message_ids() -> Vec<MessageId> {
+    let mut ids = Vec::new();
+    for file in prompt_files() {
+        let mut message = "";
+        for line in file.lines() {
+            let column_zero = line.starts_with(|c: char| c.is_ascii_alphabetic());
+            if column_zero {
+                message = line.split('=').next().unwrap_or(line).trim();
+                ids.extend(MessageId::parse(message));
+            } else if let Some(attribute) = line.trim_start().strip_prefix('.')
+                && !message.is_empty()
+                && let Some((name, _)) = attribute.split_once('=')
+            {
+                ids.extend(MessageId::parse(&format!("{message}.{}", name.trim())));
+            }
+        }
+    }
+    ids
+}
+
+/// The texts that the English prompt files can say, every message and attribute formatted
+/// with sample arguments.
+///
+/// Every variable is given once as a number (1 and then 2, so a plural selector takes each of
+/// its branches) and once as text that names the variable itself, `{count}`, so that the
+/// formatted text is how the conventions' entries write a hole. The conventions write the
+/// number's words as `{most:words}` where the files nest `prompt-number-word`, and call a
+/// candidate's card `{name}` where the files call it `$card`, so each of those is a second
+/// way to fill the variable.
+fn formatted_prompt_texts() -> BTreeSet<String> {
+    let words = Words::english();
+    let mut texts = BTreeSet::new();
+    let literal = |name: ArgName, most_words: bool, card_is_name: bool| {
+        let text = match name.as_str() {
+            "most" if most_words => "{most:words}".to_owned(),
+            "card" if card_is_name => "{name}".to_owned(),
+            other => format!("{{{other}}}"),
+        };
+        Arg::Text(text)
+    };
+    for id in prompt_message_ids() {
+        let mut texts_of = |args: Vec<(ArgName, Arg)>| {
+            texts.insert(words.format(&Msg::Id(id, args)));
+        };
+        for number in [1, 2] {
+            texts_of(
+                ArgName::ALL
+                    .iter()
+                    .map(|&n| (n, Arg::Number(number)))
+                    .collect(),
+            );
+        }
+        for (most_words, card_is_name) in
+            [(false, false), (true, false), (false, true), (true, true)]
+        {
+            texts_of(
+                ArgName::ALL
+                    .iter()
+                    .map(|&n| (n, literal(n, most_words, card_is_name)))
+                    .collect(),
+            );
+        }
+    }
+    texts
+}
+
 /// A phrase that an entry of `data/ui-conventions.json` quotes as words Arena does not show is
-/// in the English prompt files: a composed string added or reworded there is reworded in that
-/// entry. Those entries may also quote Arena's own words beside the composed ones, as
-/// "Decline" beside "Pay {cost}".
+/// the whole text of a message or attribute in the English prompt files: a composed string added
+/// or reworded there is reworded in that entry. Those entries may also quote Arena's own words
+/// beside the composed ones, as "Decline" beside "Pay {cost}".
 #[test]
 fn ui_conventions_quotes_every_composed_word() {
     let listed = listed_as_composed();
     assert!(!listed.is_empty(), "no entry lists the composed words");
-    // The words are in the English file, where a hole is a variable or the number's words.
-    let english = prompt_files().join("\n");
-    let in_file = |phrase: &str| {
-        // A candidate's name calls the card it names `$card`; a target prompt's, `$name`.
-        let names = ["{ $card }", "{ $name }"];
-        names.iter().any(|name| {
-            let message = [
-                ("{most:words}", "{ prompt-number-word }"),
-                ("{most}", "{ $most }"),
-                ("{what}", "{ $what }"),
-                ("{from}", "{ $from }"),
-                ("{source}", "{ $source }"),
-                ("{count}", "{ $count }"),
-                ("{mana}", "{ $mana }"),
-                ("{name}", name),
-                ("{n}", "{ $n }"),
-                ("{cost}", "{ $cost }"),
-                ("{have}", "{ $have }"),
-                ("{need}", "{ $need }"),
-                ("{0}", "{ \"{0}\" }"),
-            ]
-            .iter()
-            .fold(phrase.to_owned(), |text, (hole, variable)| {
-                text.replace(hole, variable)
-            });
-            english.contains(&message)
-        })
-    };
-    let unknown: Vec<&String> = listed.iter().filter(|words| !in_file(words)).collect();
+    let texts = formatted_prompt_texts();
+    let unknown: Vec<&String> = listed
+        .iter()
+        .filter(|words| !texts.contains(*words))
+        .collect();
     assert!(
         unknown.is_empty(),
-        "data/ui-conventions.json quotes words no prompt has: {unknown:?}"
+        "data/ui-conventions.json quotes words that no prompt message says in full: {unknown:?}"
     );
 }
 
