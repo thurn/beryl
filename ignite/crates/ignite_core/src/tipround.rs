@@ -360,6 +360,34 @@ pub struct TipCosts {
     pub costs: BTreeMap<String, f64>,
 }
 
+/// The most frozen costs the hub includes in one page.
+pub const TIP_COSTS_PAGE_SIZE: usize = 65_536;
+
+/// A cost request with optional pagination. Without `limit` the hub answers in the original
+/// unpaged format. An older hub ignores both pagination fields.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TipCostsPageRequest {
+    #[serde(flatten)]
+    pub request: TipCostsRequest,
+    pub limit: Option<usize>,
+    pub after: Option<TipCostsCursor>,
+}
+
+/// Identifies the last check in a page and the frozen snapshot it came from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TipCostsCursor {
+    pub check: CheckName,
+    pub frozen_at: Timestamp,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TipCostsPage {
+    #[serde(flatten)]
+    pub costs: TipCosts,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_after: Option<TipCostsCursor>,
+}
+
 impl TipCosts {
     /// Costs that cut every family as one nobody has measured. A round that cannot reach the
     /// hub uses these, which every machine in the same position cuts alike.

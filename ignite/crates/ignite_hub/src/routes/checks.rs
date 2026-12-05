@@ -107,7 +107,7 @@ fn route(conn: &mut Connection, request: &Request, now: Timestamp) -> Result<Res
         "/results/store" => store(conn, request, &body(request)?, now),
         "/flaky" => record_flakes(conn, &[body(request)?], now),
         "/flaky/batch" => record_flakes(conn, &body::<Vec<FlakyReport>>(request)?, now),
-        "/checks/stats" => stats(conn, &request.query),
+        "/checks/stats" => super::check_page::stats(conn, &request.query),
         "/checks/fix-outcomes" => fixes(conn, &request.query, now),
         "/regressions/open" => open_regressions(conn),
         "/tips/candidate" => {
@@ -253,11 +253,11 @@ fn done() -> Response {
     Response::json(200, &json!({ "ok": true }))
 }
 
-fn failure(status: u16, message: &str) -> Response {
+pub(super) fn failure(status: u16, message: &str) -> Response {
     Response::json(status, &json!({ "error": message }))
 }
 
-fn store_failure(error: &StoreError) -> Response {
+pub(super) fn store_failure(error: &StoreError) -> Response {
     failure(500, &error.to_string())
 }
 
@@ -485,28 +485,6 @@ fn record_cost(
             ),
         }),
     )
-}
-
-/// `GET /checks/stats?family=[&area=...]`, which the cloud listener's `/checks/stats` also
-/// answers.
-pub(crate) fn stats(conn: &Connection, query: &[(String, String)]) -> Result<Response, Response> {
-    let family = query
-        .iter()
-        .find(|(key, _)| key == "family")
-        .map(|(_, value)| value.as_str())
-        .ok_or_else(|| failure(400, "missing the family parameter"))?;
-    // Each `area` parameter names an area whose runs and failures to send; with none, every
-    // area's are sent. The gate needs only the areas its change touches, and a tip listing
-    // passes an empty `area=` when it only needs each check's state: `client-interface` has
-    // thousands of checks, and loading every area's counts exceeded the 30 s HTTP timeout.
-    let areas: Vec<&str> = query
-        .iter()
-        .filter(|(key, _)| key == "area")
-        .map(|(_, value)| value.as_str())
-        .collect();
-    let filter = (!areas.is_empty()).then_some(areas.as_slice());
-    let reply = checks::stats_for(conn, family, filter).map_err(|e| store_failure(&e))?;
-    Ok(Response::json(200, &json!(reply)))
 }
 
 /// The recent outcomes of one check by name, or of all checks for scoring

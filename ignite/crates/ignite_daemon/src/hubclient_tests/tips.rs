@@ -61,3 +61,80 @@ fn an_older_hub_does_not_receive_a_fallback_through_the_ordinary_route() {
     assert_eq!(seen.len(), 1);
     assert_eq!(seen[0].url, "/test/api/tips/candidate/fallback");
 }
+
+#[test]
+fn verifiers_cut_identical_batches_from_frozen_cost_pages() {
+    use std::sync::Mutex;
+
+    use ignite_core::protocol::hub::CHECK_PAGE_BYTES;
+    use ignite_core::time::Timestamp;
+    use ignite_core::tipround::{self, TipCostsPageRequest, TipCostsRequest};
+    use ignite_hub::auth::Writer;
+    use ignite_hub::routes::{Request, tip_rounds};
+    use ignite_store::hub::{self, checks};
+
+    let conn = hub::open_in_memory().unwrap();
+    let names: Vec<_> = ["unit:a", "unit:b", "unit:c", "unit:d", "unit:e"]
+        .map(|name| name.parse().unwrap())
+        .into();
+    for (name, cost) in ["unit:a", "unit:b", "unit:c", "unit:d", "unit:e"]
+        .into_iter()
+        .zip([45.0, 20.0, 30.0, 40.0, 10.0])
+    {
+        checks::add_cost(&conn, name, cost, "cpu_s").unwrap();
+    }
+    let conn = Mutex::new(conn);
+    let hub = FakeHttpHub::start(move |method, path, body| {
+        assert_eq!(path, "/test/api/tips/costs");
+        let mut asked: TipCostsPageRequest = serde_json::from_str(body).unwrap();
+        assert_eq!(asked.limit, Some(tipround::TIP_COSTS_PAGE_SIZE));
+        asked.limit = Some(2);
+        let request = Request {
+            method: method.to_owned(),
+            path: "/tips/costs".to_owned(),
+            query: Vec::new(),
+            writer: Some(Writer {
+                machine: MachineId::new("m-1").unwrap(),
+                actor: "tester".to_owned(),
+            }),
+            body: serde_json::to_vec(&asked).unwrap(),
+            headers: Vec::new(),
+        };
+        let mut conn = conn.lock().unwrap();
+        let response = tip_rounds::handle(&mut conn, &request, Timestamp::EPOCH).unwrap();
+        assert!(response.body.len() <= CHECK_PAGE_BYTES);
+        if asked.after.is_none() {
+            // New live costs recorded after the first page must never affect later pages.
+            conn.execute("UPDATE check_costs SET costs = '[100.0]'", [])
+                .unwrap();
+        }
+        (response.status, String::from_utf8(response.body).unwrap())
+    });
+    let request = TipCostsRequest {
+        commit: Commit::new("abcd").unwrap(),
+        family: "unit".to_owned(),
+        claim_seconds: 60.0,
+    };
+    let first = hub.client().tip_costs(&request).unwrap();
+    let second = hub
+        .client()
+        .tip_costs(&TipCostsRequest {
+            claim_seconds: 15.0,
+            ..request
+        })
+        .unwrap();
+    assert_eq!(hub.seen().len(), 6);
+    assert_eq!(first.costs.len(), names.len());
+    assert_eq!(first.costs.get("unit:e"), Some(&10.0));
+    assert_eq!(first, second);
+    let batches = tipround::cut(&names, &first);
+    assert_eq!(
+        batches,
+        [
+            names[..2].to_vec(),
+            names[2..4].to_vec(),
+            names[4..].to_vec()
+        ]
+    );
+    assert_eq!(tipround::cut(&names, &second), batches);
+}

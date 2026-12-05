@@ -632,6 +632,7 @@ fn tip_costs_rounds_the_last_round_and_rates_use_their_routes() {
     use ignite_core::tipround::{TipCostsRequest, TipRound};
     let hub = FakeHttpHub::start(|_, url, _| {
         if url.ends_with("/tips/costs") {
+            // An older hub ignores the pagination fields and sends the whole snapshot.
             (
                 200,
                 r#"{"claim_seconds": 60.0, "costs": {"unit:a": 0.5}}"#.to_owned(),

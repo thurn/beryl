@@ -21,6 +21,8 @@ use crate::auth::Writer;
 
 #[path = "checks_tests/open_regressions.rs"]
 mod open_regressions;
+#[path = "checks_tests/paging.rs"]
+mod paging;
 #[path = "checks_tests/unclaimed.rs"]
 mod unclaimed;
 

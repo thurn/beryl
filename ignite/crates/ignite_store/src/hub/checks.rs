@@ -4,8 +4,9 @@ use std::collections::HashMap;
 
 use rusqlite::{Connection, TransactionBehavior, params};
 
+use ignite_core::ids::CheckName;
 use ignite_core::protocol::hub::{
-    AreaStats, CheckState, CheckStats, CheckStatsReply, FlakyEvidence, FlakyReport,
+    AreaStats, CheckState, CheckStats, CheckStatsPage, CheckStatsReply, FlakyEvidence, FlakyReport,
 };
 use ignite_core::score;
 use ignite_core::time::Timestamp;
@@ -272,29 +273,70 @@ pub fn stats_for(
     family: &str,
     filter: Option<&[&str]>,
 ) -> Result<CheckStatsReply> {
+    Ok(stats_range(conn, family, filter, None, None)?.reply)
+}
+
+/// A page of names strictly after `after`, with area counts for those checks and the same
+/// family-wide totals as the unpaged reply.
+pub fn stats_page(
+    conn: &Connection,
+    family: &str,
+    filter: Option<&[&str]>,
+    after: Option<&CheckName>,
+    limit: usize,
+) -> Result<CheckStatsPage> {
+    stats_range(conn, family, filter, after, Some(limit))
+}
+
+fn stats_range(
+    conn: &Connection,
+    family: &str,
+    filter: Option<&[&str]>,
+    after: Option<&CheckName>,
+    limit: Option<usize>,
+) -> Result<CheckStatsPage> {
     let mut select = conn.prepare(
         "WITH names AS (
-           SELECT name FROM checks WHERE family = ?1
+           SELECT name FROM checks WHERE family = ?1 AND name > ?2
            UNION SELECT check_name FROM check_costs
-             WHERE check_name > ?1 || ':' AND check_name < ?1 || ';'
+             WHERE check_name > MAX(?2, ?1 || ':') AND check_name < ?1 || ';'
            UNION SELECT check_name FROM check_stats
-             WHERE check_name > ?1 || ':' AND check_name < ?1 || ';')
+             WHERE check_name > MAX(?2, ?1 || ':') AND check_name < ?1 || ';'
+           ORDER BY 1 LIMIT ?3)
          SELECT n.name, COALESCE(c.state, 'on'), k.median, k.unit FROM names n
          LEFT JOIN checks c ON c.name = n.name
          LEFT JOIN check_costs k ON k.check_name = n.name
          ORDER BY n.name",
     )?;
-    let listed = select
-        .query_map(params![family], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, Option<f64>>(2)?,
-                row.get::<_, Option<String>>(3)?,
-            ))
-        })?
+    let fetch = limit.map_or(-1, |limit| limit as i64 + 1);
+    let mut listed = select
+        .query_map(
+            params![family, after.map_or("", CheckName::as_str), fetch],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, Option<f64>>(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                ))
+            },
+        )?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    let (all_runs, all_failures, mut areas_by_check) = family_areas(conn, family, filter)?;
+    let has_more = limit.is_some_and(|limit| listed.len() > limit);
+    if has_more {
+        listed.pop();
+    }
+
+    let (runs, failures) = conn.query_row(
+        "SELECT COALESCE(SUM(runs), 0), COALESCE(SUM(failures), 0)
+         FROM check_stats WHERE check_name > ?1 || ':' AND check_name < ?1 || ';'",
+        params![family],
+        |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
+    )?;
+    let mut areas_by_check = match (listed.first(), listed.last()) {
+        (Some(first), Some(last)) => family_areas(conn, family, filter, &first.0, &last.0)?,
+        _ => HashMap::new(),
+    };
     let mut checks = Vec::with_capacity(listed.len());
     for (name, state, median_cost, unit) in listed {
         let areas = areas_by_check.remove(&name).unwrap_or_default();
@@ -307,65 +349,61 @@ pub fn stats_for(
             unit: unit.unwrap_or_default(),
         });
     }
-    let family_rate = if all_runs == 0 {
+    let family_rate = if runs <= 0 {
         0.0
     } else {
-        all_failures as f64 / all_runs as f64
+        failures.max(0) as f64 / runs as f64
     };
     let startup = startup(conn, family)?;
-    Ok(CheckStatsReply {
-        family: family.to_owned(),
-        family_rate,
-        runs: Some(all_runs),
-        checks,
-        startup_billions: startup.billions,
-        startup_cpu_s: startup.cpu_s,
+    let next_after = checks
+        .last()
+        .filter(|_| has_more)
+        .map(|row| row.check.clone());
+    Ok(CheckStatsPage {
+        reply: CheckStatsReply {
+            family: family.to_owned(),
+            family_rate,
+            runs: Some(runs.max(0) as u64),
+            checks,
+            startup_billions: startup.billions,
+            startup_cpu_s: startup.cpu_s,
+        },
+        next_after,
     })
 }
 
-/// Reads a family's `check_stats` in one range scan instead of one query per check. When `filter`
-/// matches no area name, SQLite sums the family totals directly without materializing any rows.
+/// Reads the requested checks' area counts in one range scan.
 fn family_areas(
     conn: &Connection,
     family: &str,
     filter: Option<&[&str]>,
-) -> Result<(u64, u64, HashMap<String, Vec<AreaStats>>)> {
-    let want_none = filter.is_some_and(|areas| areas.iter().all(|a| a.is_empty()));
-    if want_none {
-        let (runs, failures): (i64, i64) = conn.query_row(
-            "SELECT COALESCE(SUM(runs), 0), COALESCE(SUM(failures), 0)
-             FROM check_stats
-             WHERE check_name > ?1 || ':' AND check_name < ?1 || ';'",
-            params![family],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )?;
-        return Ok((runs.max(0) as u64, failures.max(0) as u64, HashMap::new()));
+    first: &str,
+    last: &str,
+) -> Result<HashMap<String, Vec<AreaStats>>> {
+    if filter.is_some_and(|areas| areas.iter().all(|a| a.is_empty())) {
+        return Ok(HashMap::new());
     }
     let mut select = conn.prepare(
         "SELECT check_name, area, runs, failures
          FROM check_stats
-         WHERE check_name > ?1 || ':' AND check_name < ?1 || ';'
+         WHERE check_name >= ?2 AND check_name <= ?3
+           AND check_name > ?1 || ':' AND check_name < ?1 || ';'
          ORDER BY check_name, area",
     )?;
-    let mut rows = select.query(params![family])?;
-    let (mut all_runs, mut all_failures) = (0_u64, 0_u64);
+    let mut rows = select.query(params![family, first, last])?;
     let mut by_check: HashMap<String, Vec<AreaStats>> = HashMap::new();
     while let Some(row) = rows.next()? {
-        let runs: u32 = row.get(2)?;
-        let failures: u32 = row.get(3)?;
-        all_runs += u64::from(runs);
-        all_failures += u64::from(failures);
         let area: String = row.get(1)?;
         if filter.is_none_or(|wanted| wanted.contains(&area.as_str())) {
             let check_name: String = row.get(0)?;
             by_check.entry(check_name).or_default().push(AreaStats {
                 area,
-                runs,
-                failures,
+                runs: row.get(2)?,
+                failures: row.get(3)?,
             });
         }
     }
-    Ok((all_runs, all_failures, by_check))
+    Ok(by_check)
 }
 
 /// When this many different checks flaked in one command run, or failed on its first try, the

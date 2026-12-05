@@ -51,6 +51,7 @@ mod dispatch;
 mod failure_log;
 mod response;
 mod ticket_query;
+mod tip_costs;
 pub use failure_log::{FailureLog, HUB_WRITES};
 use response::decode;
 pub use response::{READ_ONLY, TOO_LARGE, read_only, too_large};
@@ -799,7 +800,7 @@ impl Hub for HubClient {
     }
 
     fn tip_costs(&self, request: &TipCostsRequest) -> Result<TipCosts> {
-        self.post("/tips/costs", request)
+        self.read_tip_costs(request)
     }
 
     fn tip_round(&self, round: &TipRound) -> Result<TipRoundFiled> {

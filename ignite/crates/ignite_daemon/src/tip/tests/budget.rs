@@ -56,6 +56,84 @@ fn named_check(family: &str, text: &str, hash: char) -> TipCheck {
 }
 
 #[test]
+fn paged_history_keeps_known_checks_in_the_tip_budget() {
+    use crate::checks::{CheckHistory, HubHistory};
+    use crate::hubclient::tests::FakeHttpHub;
+    use serde_json::json;
+
+    let hub = FakeHttpHub::start(|_, url, _| {
+        assert!(url.contains("&area=src"));
+        let (check, failures, next) = match url.split_once("&after=").map(|(_, after)| after) {
+            None => ("unit:a", 9, Some("unit:a")),
+            Some("unit%3Aa") => ("unit:b", 1, Some("unit:b")),
+            Some("unit%3Ab") => ("unit:c", 0, None),
+            after => panic!("unexpected history cursor {after:?}"),
+        };
+        let page = json!({
+            "family": "unit", "family_rate": 1.0 / 6.0, "runs": 60,
+            "checks": [{
+                "check": check, "family": "unit", "state": "on",
+                "areas": [{"area": "src", "runs": 20, "failures": failures}],
+                "median_cost": 100.0, "unit": "instructions"
+            }],
+            "next_after": next
+        });
+        (200, page.to_string())
+    });
+    let history = HubHistory {
+        base: format!("http://127.0.0.1:{}/test/api", hub.port),
+        token: "secret".to_owned(),
+    };
+    let areas = vec!["src".to_owned()];
+    let reply = history.stats_in("unit", &areas).unwrap();
+    let mut scoring: Vec<_> = reply
+        .checks
+        .iter()
+        .map(|row| scored(row.check.as_str(), row.areas[0].failures))
+        .collect();
+    let mut always = scored("unit:e", 0);
+    always.always = true;
+    let mut regression = scored("unit:f", 0);
+    regression.regression = Some(ticket("tk.31"));
+    scoring.extend([always, regression]);
+
+    let world = World::new();
+    let mut ctx = world.ctx("m-1");
+    ctx.config.tip.seconds = 150.0 / DEFAULT_TIP_RATE;
+    *world.work.scoring.lock().unwrap() = Some(Scoring {
+        areas,
+        checks: scoring,
+    });
+    let tip = commit("bbbb000");
+    world.land(&tip);
+    world.work.add_landing("tk.30", &["bbbb000"], &["src/a"]);
+    world.work.set_checks(
+        &tip,
+        ('a'..='f')
+            .map(|suffix| check(&suffix.to_string(), suffix))
+            .collect(),
+    );
+
+    assert_eq!(
+        world.verifier().verify(&ctx, &tip).unwrap(),
+        TipOutcome::Verified
+    );
+    let mut before: Vec<_> = world
+        .work
+        .pre_move
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(_, before)| *before)
+        .map(|(name, _)| name.clone())
+        .collect();
+    before.sort();
+    assert_eq!(before, ["unit:a", "unit:d", "unit:e", "unit:f"].map(name));
+    let budget = world.hub.tip_rounds().pop().unwrap().budget.unwrap();
+    assert_eq!((budget.within, budget.after, budget.forced), (1, 2, 3));
+}
+
+#[test]
 fn master_moves_once_the_budgeted_checks_pass_and_a_later_failure_holds_it() {
     let world = World::new();
     let mut ctx = world.ctx("m-1");

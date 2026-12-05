@@ -8,7 +8,9 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use ignite_core::score::BILLIONS_PER_CPU_SECOND;
 use ignite_core::time::Timestamp;
-use ignite_core::tipround::{TipActivity, TipCosts, TipCostsRequest, TipRound};
+use ignite_core::tipround::{
+    TipActivity, TipCosts, TipCostsCursor, TipCostsPage, TipCostsRequest, TipRound,
+};
 
 use crate::hub::results::parse;
 use crate::hub::{checks, meta};
@@ -44,8 +46,61 @@ pub fn activity(conn: &Connection, machine: &str) -> Result<Option<TipActivity>>
 /// length named); every later request gets the same answer, whatever costs were recorded since.
 /// Frozen costs older than [`COSTS_KEPT_SECONDS`] are deleted.
 pub fn costs(conn: &Connection, request: &TipCostsRequest, now: Timestamp) -> Result<TipCosts> {
-    if let Some(frozen) = frozen(conn, request)? {
-        return Ok(frozen);
+    Ok(snapshot(conn, request, now, None)?.1)
+}
+
+/// Pages the same saved costs as the legacy route. A continuation can only read the snapshot
+/// that issued its cursor, even if an old snapshot expires between requests.
+pub fn costs_page(
+    conn: &Connection,
+    request: &TipCostsRequest,
+    now: Timestamp,
+    after: Option<&TipCostsCursor>,
+    limit: usize,
+) -> Result<TipCostsPage> {
+    use std::ops::Bound::{Excluded, Unbounded};
+
+    let (frozen_at, costs) = snapshot(conn, request, now, after)?;
+    let start = after.map_or(Unbounded, |cursor| Excluded(cursor.check.as_str()));
+    let mut rows = costs.costs.range::<str, _>((start, Unbounded));
+    let page: BTreeMap<_, _> = rows
+        .by_ref()
+        .take(limit)
+        .map(|(name, cost)| (name.clone(), *cost))
+        .collect();
+    let next_after = page
+        .last_key_value()
+        .filter(|_| rows.next().is_some())
+        .map(|(name, _)| {
+            Ok::<_, StoreError>(TipCostsCursor {
+                check: parse("check name", name)?,
+                frozen_at,
+            })
+        })
+        .transpose()?;
+    Ok(TipCostsPage {
+        costs: TipCosts {
+            claim_seconds: costs.claim_seconds,
+            costs: page,
+        },
+        next_after,
+    })
+}
+
+fn snapshot(
+    conn: &Connection,
+    request: &TipCostsRequest,
+    now: Timestamp,
+    after: Option<&TipCostsCursor>,
+) -> Result<(Timestamp, TipCosts)> {
+    let current = frozen(conn, request)?;
+    if let Some(cursor) = after {
+        return current
+            .filter(|(at, _)| *at == cursor.frozen_at)
+            .ok_or_else(|| StoreError::Rejected("the frozen cost snapshot expired".to_owned()));
+    }
+    if let Some(saved) = current {
+        return Ok(saved);
     }
     let fresh = TipCosts {
         claim_seconds: claim_seconds(conn, request)?,
@@ -69,25 +124,28 @@ pub fn costs(conn: &Connection, request: &TipCostsRequest, now: Timestamp) -> Re
             now.to_string()
         ],
     )?;
-    Ok(frozen(conn, request)?.unwrap_or(fresh))
+    Ok(frozen(conn, request)?.unwrap_or((now, fresh)))
 }
 
-fn frozen(conn: &Connection, request: &TipCostsRequest) -> Result<Option<TipCosts>> {
-    let row: Option<(f64, String)> = conn
+fn frozen(conn: &Connection, request: &TipCostsRequest) -> Result<Option<(Timestamp, TipCosts)>> {
+    let row: Option<(String, f64, String)> = conn
         .query_row(
-            "SELECT claim_seconds, costs FROM tip_costs WHERE commit_sha = ?1 AND family = ?2",
+            "SELECT at, claim_seconds, costs FROM tip_costs WHERE commit_sha = ?1 AND family = ?2",
             params![request.commit.as_str(), request.family],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .optional()?;
-    row.map(|(claim_seconds, json)| {
+    row.map(|(at, claim_seconds, json)| {
         let costs = serde_json::from_str(&json).map_err(|error| {
             StoreError::Invalid(format!("frozen costs of {}: {error}", request.family))
         })?;
-        Ok(TipCosts {
-            claim_seconds,
-            costs,
-        })
+        Ok((
+            parse("frozen cost time", &at)?,
+            TipCosts {
+                claim_seconds,
+                costs,
+            },
+        ))
     })
     .transpose()
 }

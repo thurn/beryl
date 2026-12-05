@@ -3,12 +3,14 @@
 //! real implementations.
 
 use std::path::{Path, PathBuf};
-
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use ignite_core::ids::{Commit, TreeId};
 use ignite_core::inputs::CrateGraph;
-use ignite_core::protocol::hub::{CheckFix, CheckStatsReply, MAX_BODY_BYTES};
+use ignite_core::protocol::hub::{
+    CHECK_STATS_PAGE_SIZE, CheckFix, CheckStatsPage, CheckStatsReply, MAX_BODY_BYTES,
+};
 use ignite_core::traits::{Error, Result};
 use ignite_git::changed::{self, WorktreeChanges};
 
@@ -149,15 +151,10 @@ impl CheckHistory for HubHistory {
         self.stats_in(family, &[])
     }
 
-    /// Names each area in an `area` parameter, so the hub sends only those. A hub too old to
-    /// know the parameter sends every area, which only costs time.
     fn stats_in(&self, family: &str, areas: &[String]) -> Result<CheckStatsReply> {
-        let mut url = format!("{}/checks/stats?family={}", self.base, encoded(family));
-        for area in areas {
-            url.push_str("&area=");
-            url.push_str(&encoded(area));
-        }
-        self.get(&url)
+        read_stats(family, areas, |path| {
+            self.get(&format!("{}{path}", self.base))
+        })
     }
 
     fn fix_outcomes(&self, check: &str) -> Result<Vec<CheckFix>> {
@@ -176,22 +173,68 @@ impl CheckHistory for HubHistory {
     }
 }
 
+/// Reads all pages with the requested areas and keeps the summary from the first page.
+pub(crate) fn read_stats(
+    family: &str,
+    areas: &[String],
+    get: impl Fn(&str) -> Result<CheckStatsPage>,
+) -> Result<CheckStatsReply> {
+    let mut path = format!(
+        "/checks/stats?family={}&limit={CHECK_STATS_PAGE_SIZE}",
+        encoded(family)
+    );
+    for area in areas {
+        path.push_str("&area=");
+        path.push_str(&encoded(area));
+    }
+
+    let first = get(&path)?;
+    let mut reply = first.reply;
+    let mut next = first.next_after;
+    while let Some(after) = next {
+        if reply.checks.last().is_none_or(|row| row.check != after) {
+            return Err(Error::Invalid(format!(
+                "invalid history cursor for {family}"
+            )));
+        }
+        let page = get(&format!("{path}&after={}", encoded(after.as_str())))?;
+        if page.reply.family != family
+            || page
+                .reply
+                .checks
+                .first()
+                .is_some_and(|row| row.check <= after)
+            || page
+                .next_after
+                .as_ref()
+                .is_some_and(|cursor| *cursor <= after)
+        {
+            return Err(Error::Invalid(format!(
+                "invalid history page after {after}"
+            )));
+        }
+        reply.checks.extend(page.reply.checks);
+        next = page.next_after;
+    }
+    Ok(reply)
+}
+
 impl HubHistory {
     fn get<T: serde::de::DeserializeOwned>(&self, url: &str) -> Result<T> {
-        // An agent with a timeout, so that a connection the hub never answers cannot hang the
-        // caller (tip verification, the gate) forever.
-        let agent = ureq::Agent::new_with_config(
-            ureq::Agent::config_builder()
-                .timeout_global(Some(REQUEST_TIMEOUT))
-                .build(),
-        );
-        let mut response = agent
+        // Share connections across pages and keep the timeout per request.
+        static AGENT: LazyLock<ureq::Agent> = LazyLock::new(|| {
+            ureq::Agent::new_with_config(
+                ureq::Agent::config_builder()
+                    .timeout_global(Some(REQUEST_TIMEOUT))
+                    .build(),
+            )
+        });
+        let mut response = AGENT
             .get(url)
             .header("Authorization", &format!("Bearer {}", self.token))
             .call()
             .map_err(|e| Error::Unreachable(e.to_string()))?;
-        // A large family's per-area history can exceed ureq's default body limit. Apply
-        // Ignite's payload limit so an ordinary stats response can still inform the tip budget.
+        // An older hub may still send a whole family's history in one reply.
         let bytes = response
             .body_mut()
             .with_config()

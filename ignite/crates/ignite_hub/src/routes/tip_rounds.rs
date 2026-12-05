@@ -22,8 +22,9 @@ use serde_json::json;
 use ignite_core::protocol::tickets::{TicketFields, TicketType};
 use ignite_core::time::Timestamp;
 use ignite_core::tipround::{
-    LastTipRound, OVERHEAD_SHARE, TipCostsRequest, TipRound, TipRoundFiled,
+    LastTipRound, OVERHEAD_SHARE, TIP_COSTS_PAGE_SIZE, TipCostsPageRequest, TipRound, TipRoundFiled,
 };
+use ignite_store::StoreError;
 use ignite_store::hub::{rates, tip_rounds};
 
 use super::{Request, Response};
@@ -54,11 +55,7 @@ pub fn handle(conn: &mut Connection, request: &Request, now: Timestamp) -> Optio
         return Some(failure(401, "writes need a registered machine's token"));
     }
     let answer = match request.path.as_str() {
-        "/tips/costs" => body::<TipCostsRequest>(request).and_then(|asked| {
-            tip_rounds::costs(conn, &asked, now)
-                .map(|costs| Response::json(200, &json!(costs)))
-                .map_err(|e| failure(500, &e.to_string()))
-        }),
+        "/tips/costs" => body(request).and_then(|asked| costs(conn, &asked, now)),
         "/tips/rounds" => body::<TipRound>(request).and_then(|round| {
             let author = writer.map_or(filing::UPKEEP, |w| Author {
                 actor: &w.actor,
@@ -76,6 +73,29 @@ pub fn handle(conn: &mut Connection, request: &Request, now: Timestamp) -> Optio
             .map_err(|e| failure(500, &e.to_string())),
     };
     Some(answer.unwrap_or_else(|response| response))
+}
+
+fn costs(
+    conn: &Connection,
+    asked: &TipCostsPageRequest,
+    now: Timestamp,
+) -> Result<Response, Response> {
+    let Some(requested) = asked.limit else {
+        return tip_rounds::costs(conn, &asked.request, now)
+            .map(|costs| Response::json(200, &json!(costs)))
+            .map_err(|e| failure(500, &e.to_string()));
+    };
+    super::check_page::reply(
+        super::check_page::limit(requested, TIP_COSTS_PAGE_SIZE)?,
+        |limit| {
+            tip_rounds::costs_page(conn, &asked.request, now, asked.after.as_ref(), limit).map_err(
+                |error| match error {
+                    StoreError::Rejected(reason) => failure(409, &reason),
+                    other => failure(500, &other.to_string()),
+                },
+            )
+        },
+    )
 }
 
 /// Stores the round, and files or finds the improvement ticket a slow round asks for.
@@ -182,7 +202,7 @@ fn body<T: DeserializeOwned>(request: &Request) -> Result<T, Response> {
 #[cfg(test)]
 mod tests {
     use ignite_core::ids::{Commit, MachineId};
-    use ignite_core::tipround::TipCosts;
+    use ignite_core::tipround::{TipCosts, TipCostsRequest};
     use ignite_store::hub;
 
     use super::*;
@@ -327,6 +347,55 @@ mod tests {
         anonymous.writer = None;
         let refused = handle(&mut conn, &anonymous, Timestamp::EPOCH).unwrap();
         assert_eq!(refused.status, 401);
+    }
+
+    #[test]
+    fn a_cost_cursor_cannot_read_a_recreated_snapshot() {
+        use ignite_core::tipround::TipCostsPage;
+
+        let mut conn = hub::open_in_memory().unwrap();
+        for name in ["unit:a", "unit:b"] {
+            hub::checks::add_cost(&conn, name, 3.0, "cpu_s").unwrap();
+        }
+        let now = Timestamp::EPOCH;
+        let mut asked = TipCostsPageRequest {
+            request: TipCostsRequest {
+                commit: Commit::new("abcd").unwrap(),
+                family: "unit".to_owned(),
+                claim_seconds: 60.0,
+            },
+            limit: Some(1),
+            after: None,
+        };
+        let first = handle(&mut conn, &request("POST", "/tips/costs", &asked), now).unwrap();
+        assert_eq!(first.status, 200);
+        let first: TipCostsPage = serde_json::from_slice(&first.body).unwrap();
+        asked.after = Some(first.next_after.unwrap());
+
+        let legacy = request("POST", "/tips/costs", &asked.request);
+        let full = handle(&mut conn, &legacy, now).unwrap();
+        let full: TipCosts = serde_json::from_slice(&full.body).unwrap();
+        assert_eq!(full.costs.len(), 2);
+        assert_eq!(first.costs.costs.get("unit:a"), full.costs.get("unit:a"));
+
+        let later = now.plus_seconds(tip_rounds::COSTS_KEPT_SECONDS + 1.0);
+        let other_tip = TipCostsRequest {
+            commit: Commit::new("beef").unwrap(),
+            ..asked.request.clone()
+        };
+        assert_eq!(
+            handle(
+                &mut conn,
+                &request("POST", "/tips/costs", &other_tip),
+                later
+            )
+            .unwrap()
+            .status,
+            200
+        );
+        assert_eq!(handle(&mut conn, &legacy, later).unwrap().status, 200);
+        let stale = handle(&mut conn, &request("POST", "/tips/costs", &asked), later).unwrap();
+        assert_eq!(stale.status, 409);
     }
 
     /// The gate and tip verification convert their budgets with the rates the hub answers. With

@@ -259,6 +259,20 @@ pub struct CheckStatsReply {
     pub startup_cpu_s: Option<f64>,
 }
 
+/// The most history rows the hub includes in one page.
+pub const CHECK_STATS_PAGE_SIZE: usize = 8192;
+
+/// A paged history reply. Older hubs ignore the page parameters and return the full history
+/// without a cursor.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CheckStatsPage {
+    #[serde(flatten)]
+    pub reply: CheckStatsReply,
+    /// Pass this check name as `after` to request the next page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_after: Option<CheckName>,
+}
+
 /// `POST /checks/state`: switches a check on or off by hand (`ignite flaky on|off`). The hub
 /// records who did it, and comments on the check's flaky ticket if it has one.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

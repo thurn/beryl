@@ -27,6 +27,9 @@ use crate::time::Timestamp;
 /// against this before sending it.
 pub const MAX_BODY_BYTES: u64 = 100 * 1024 * 1024;
 
+/// History and cost pages must fit clients that use the default 10 MiB HTTP response limit.
+pub const CHECK_PAGE_BYTES: usize = 8 * 1024 * 1024;
+
 /// `POST /machines/register`, sent once by `ignite install`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MachineRegister {

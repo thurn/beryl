@@ -562,16 +562,8 @@ impl crate::checks::sources::CheckHistory for CloudHistory {
         self.stats_in(family, &[])
     }
 
-    /// Names each area in an `area` parameter, so the hub sends only those, as
-    /// `HubHistory::stats_in` does.
     fn stats_in(&self, family: &str, areas: &[String]) -> Result<CheckStatsReply> {
-        use crate::checks::sources::encoded;
-        let mut path = format!("/checks/stats?family={}", encoded(family));
-        for area in areas {
-            path.push_str("&area=");
-            path.push_str(&encoded(area));
-        }
-        self.0.get(&path)
+        crate::checks::sources::read_stats(family, areas, |path| self.0.get(path))
     }
 
     fn fix_outcomes(&self, check: &str) -> Result<Vec<CheckFix>> {
