@@ -375,7 +375,9 @@ if [ ! -x "$HOME/.cargo/bin/rustup" ] && ! command -v rustup >/dev/null; then
     | sh -s -- -y --quiet --profile minimal --default-toolchain none
 fi
 if [ -f "$HOME/.cargo/env" ]; then . "$HOME/.cargo/env"; fi
-rustup toolchain install {channel} --profile minimal >/dev/null 2>&1
+if ! rustup run {channel} rustc --version >/dev/null 2>&1; then
+  rustup toolchain install {channel} --profile minimal >/dev/null 2>&1
+fi
 """
     if runner is None:
         return script

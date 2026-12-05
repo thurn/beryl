@@ -387,6 +387,26 @@ def test_fresh_setup_then_repeat(fixture: Fixture) -> None:
     assert snapshot(state) == before
 
 
+def test_worker_setup_survives_a_count_preflight_mismatch(fixture: Fixture) -> None:
+    module = fixture.repo / "tools/src/beryl_tools/cloud_count_setup.py"
+    module.parent.mkdir(parents=True)
+    module.touch()
+    executable(
+        fixture.shims / "python3",
+        """#!/bin/sh
+[ "$*" = "-B -m beryl_tools.cloud_count_setup" ] || exit 2
+[ -x "$CARGO_HOME/bin/cargo" ] && command -v ignite >/dev/null || exit 2
+echo 'count preflight: incompatible calibration for debian 13'
+exit 125
+""",
+    )
+    result = fixture.run()
+    assert result.returncode == 0, result.stderr + result.stdout
+    assert "incompatible calibration for debian 13" in result.stdout
+    assert "count preflight incomplete" in result.stdout
+    assert (fixture.state / "env.sh").is_file()
+
+
 def test_reuses_the_pinned_toolchain_from_a_saved_image(fixture: Fixture) -> None:
     snapshot_dir = fixture.root / "snapshot"
     arch = "aarch64" if fixture.arm() else "x86_64"

@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import platform
 import shlex
 import shutil
@@ -262,15 +263,15 @@ PROBED_PACKAGES = ("libc6", "valgrind", "gcc-13")
 
 def observe_runtime(root: Path) -> dict[str, str]:
     """Read the tool versions inside the guest that actually runs the counts. A Linux host,
-    such as a new cloud container, first installs what `bench.provision_script` provides, with
-    its output kept off the probe's."""
+    except a Codex Cloud worker provisioned by `setup_codex.sh`, first installs what
+    `bench.provision_script` provides, with its output kept off the probe's."""
     vm_ready()
     channel = tomllib.loads((root / "rust-toolchain.toml").read_text())["toolchain"][
         "channel"
     ]
     runner = bench.locked_version((root / "engine/Cargo.lock").read_text(), "gungraun")
     provision = ""
-    if vm_host.NATIVE and runner is not None:
+    if vm_host.NATIVE and runner is not None and not os.environ.get("BERYL_CODEX_HOME"):
         provision = f"{{\n{bench.provision_script(channel, runner)}\n}} >&2\n"
     packages = " ".join(PROBED_PACKAGES)
     script = f"""set -e

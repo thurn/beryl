@@ -685,4 +685,12 @@ fi
 # a release that moved during provisioning does not make the first claim build Ignite again.
 install_ignite
 write_env
+# A worker can still run its other checks when its image cannot share the count calibration.
+if [ -f "$REPO/tools/src/beryl_tools/cloud_count_setup.py" ]; then
+  (
+    . "$STATE/env.sh"
+    cd "$REPO"
+    PYTHONPATH="$REPO/tools/src" python3 -B -m beryl_tools.cloud_count_setup
+  ) || log "count preflight incomplete; the worker setup is available"
+fi
 log "done; source $STATE/env.sh in the worker session"

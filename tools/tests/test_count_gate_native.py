@@ -8,7 +8,13 @@ from pathlib import Path
 
 import pytest
 
-from beryl_tools import bench, count_gate, count_relative
+from beryl_tools import (
+    bench,
+    calibration,
+    cloud_count_setup,
+    count_gate,
+    count_relative,
+)
 
 GATE = count_gate.Gate("rollout_counts::cube_rollout::rollouts", 0, 1.0)
 BARS = {"surveil": count_gate.FamilyBar("surveil", 1.25)}
@@ -260,6 +266,10 @@ def test_a_cloud_container_judges_against_the_profile_it_shares(
         match=r"cloud \(sharing cygnus's\).*dpkg:libc6",
     ):
         count_gate.load_gate(tmp_path)
+    monkeypatch.setattr(count_gate.paths, "REPO", tmp_path)
+    assert (
+        count_gate.count_gate(gate_args("--measure", "unused")) == count_gate.CANNOT_RUN
+    )
 
     # The tools must still match the owner's, other than how the guest is reached.
     other = {**CLOUD_RUNTIME, "guest": "ubuntu 26.04"}
@@ -284,3 +294,86 @@ def test_the_checked_in_cloud_sharer_names_every_probed_package() -> None:
     ]
     assert len(shared) == 1
     assert set(shared[0]) == set(count_gate.PROBED_PACKAGES)
+
+
+@pytest.fixture
+def cloud_profile(monkeypatch: pytest.MonkeyPatch) -> calibration.Profile:
+    gate = tomllib.loads((bench.paths.REPO / count_gate.GATE_FILE).read_text())
+    monkeypatch.setenv("IGNITE_MACHINE", "cloud-test")
+    monkeypatch.setattr(cloud_count_setup.platform, "machine", lambda: "x86_64")
+    monkeypatch.setattr(
+        cloud_count_setup.platform,
+        "freedesktop_os_release",
+        lambda: {"ID": "ubuntu", "VERSION_ID": "24.04"},
+    )
+    return calibration.registered(gate["profile"], gate["fixture"])
+
+
+def test_codex_refuses_a_debian_image_before_reading_packages(
+    tmp_path: Path, cloud_profile: calibration.Profile, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        cloud_count_setup.platform,
+        "freedesktop_os_release",
+        lambda: {"ID": "debian", "VERSION_ID": "13"},
+    )
+    packages: list[str] = []
+    monkeypatch.setattr(cloud_count_setup, "installed_version", packages.append)
+    with pytest.raises(calibration.SetupError, match="debian 13.*ubuntu 24.04"):
+        cloud_count_setup.provision(tmp_path, cloud_profile)
+    assert packages == []
+
+
+def test_codex_installs_the_locked_tools_only_when_missing(
+    tmp_path: Path, cloud_profile: calibration.Profile, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pins = cloud_profile.packages
+    assert pins is not None
+    installed = {**pins, "valgrind": ""}
+    runner = tmp_path / "bin/gungraun-runner"
+    commands: list[list[str]] = []
+    monkeypatch.setenv("CARGO_HOME", str(tmp_path))
+    monkeypatch.setattr(cloud_count_setup, "installed_version", installed.__getitem__)
+    monkeypatch.setattr(cloud_count_setup.shutil, "which", lambda _: None)
+    monkeypatch.setattr(cloud_count_setup.os, "geteuid", lambda: 0, raising=False)
+    monkeypatch.setattr(cloud_count_setup.os, "access", lambda *_: True)
+    monkeypatch.setattr(subprocess, "run", lambda argv, **_: commands.append(argv))
+    (tmp_path / "engine").mkdir()
+    (tmp_path / "engine/Cargo.lock").write_text(
+        '[[package]]\nname = "gungraun"\nversion = "0.99.1"\n'
+        '[[package]]\nname = "gungraun-runner"\nversion = "0.99.1"\n'
+    )
+    (tmp_path / "rust-toolchain.toml").write_text('[toolchain]\nchannel = "1.99.1"\n')
+
+    cloud_count_setup.provision(tmp_path, cloud_profile)
+    helper = cloud_count_setup.PACKAGE_INSTALLER
+    assert commands[:2] == [
+        [helper, "update"],
+        [helper, "install", *(f"{p}={v}" for p, v in pins.items())],
+    ]
+    assert commands[2] == [
+        "cargo",
+        "+1.99.1",
+        "install",
+        "--locked",
+        "--force",
+        "--root",
+        str(tmp_path),
+        "--version",
+        "=0.99.1",
+        "gungraun-runner",
+    ]
+
+    commands.clear()
+    installed.update(pins)
+    monkeypatch.setattr(cloud_count_setup.shutil, "which", lambda _: str(runner))
+    monkeypatch.setattr(bench, "output", lambda *_: "gungraun-runner 0.99.1\n")
+    cloud_count_setup.provision(tmp_path, cloud_profile)
+    assert commands == []
+
+    installed["libc6"] += ".1"
+    with pytest.raises(
+        calibration.SetupError, match="incompatible calibration for libc6"
+    ):
+        cloud_count_setup.provision(tmp_path, cloud_profile)
+    assert commands == []
