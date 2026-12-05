@@ -500,6 +500,15 @@ pub struct RoundBudget {
     /// listed it. These checks are not in [`RoundBudget::unrun`]: another machine runs them.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub elsewhere: BTreeMap<String, u32>,
+    /// For each family, how many of the checks listed at the tip the round left out because
+    /// their platform's results were deferred: the platform's family is in `defer_platforms`,
+    /// or the fleet had the platform's machines off, checks-only or waited for, and no stored
+    /// pass answered the check. A deferred check is not run by this round on any machine, and
+    /// is not in [`RoundBudget::unrun`]. The platform catches up after `master` moves. The hub
+    /// reads it so that a round which deferred a check is not taken for one that found the
+    /// check unchanged.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub deferred: BTreeMap<String, u32>,
     /// The newer `staging` tip that ended the round before it ran every check it set out to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended_by: Option<Commit>,

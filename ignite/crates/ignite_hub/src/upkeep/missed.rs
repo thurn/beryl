@@ -11,6 +11,11 @@
 //!   the check's family's checks unrun, and left none of them to other machines. It did not have
 //!   the check to run: by the inputs the check declares nothing changed since the last verified
 //!   commit, so an earlier pass stood.
+//! - [`Kind::Deferred`]: a round finished at one of them having dropped checks of the family
+//!   because their platform's results are deferred (`defer_platforms`, or the platform's
+//!   machines off, checks-only or waited for). Such a round did not decide the check was
+//!   unchanged: it ran the family on no machine, and the platform catches up after `master`
+//!   moves, which is later than a landing's gate runs the check.
 //! - [`Kind::Elsewhere`]: a round finished at one of them having left some of the family's
 //!   checks to other machines, which held their claims or had stored results. The check was
 //!   probably among them, and no machine ran it.
@@ -25,6 +30,7 @@
 //! hub files one `hub`-labelled ticket for the family, matched by signature, so each later miss
 //! adds a comment to it instead of a second ticket.
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use rusqlite::Connection;
@@ -57,6 +63,7 @@ pub enum Kind {
     Skipped,
     NotRun,
     Elsewhere,
+    Deferred,
 }
 
 impl Kind {
@@ -67,6 +74,7 @@ impl Kind {
             Kind::Skipped => "skipped",
             Kind::NotRun => "not-run",
             Kind::Elsewhere => "elsewhere",
+            Kind::Deferred => "deferred",
         }
     }
 }
@@ -104,23 +112,23 @@ pub fn explain(evidence: &Evidence, check: &CheckName, tip: &str) -> Option<Miss
             ),
         });
     }
-    let left = |budget: &Option<ignite_core::tipround::RoundBudget>| {
+    let count = |budget: &Option<ignite_core::tipround::RoundBudget>,
+                 of: fn(&ignite_core::tipround::RoundBudget) -> &BTreeMap<String, u32>| {
         budget
             .as_ref()
-            .and_then(|b| b.unrun.get(family).copied())
+            .and_then(|b| of(b).get(family).copied())
             .filter(|n| *n > 0)
     };
     // A round whose record has no budget, from a daemon built before it, says nothing about what
     // it left out. A round that left some of the family to other machines did not decide for
     // itself that the check was unchanged.
-    let elsewhere = |budget: &Option<ignite_core::tipround::RoundBudget>| {
-        budget
-            .as_ref()
-            .and_then(|b| b.elsewhere.get(family).copied())
-            .filter(|n| *n > 0)
-    };
+    let left = |budget: &Option<_>| count(budget, |b| &b.unrun);
+    let elsewhere = |budget: &Option<_>| count(budget, |b| &b.elsewhere);
+    // A round that dropped the family's checks as deferred ran none of them, so it says nothing
+    // about whether they were unchanged.
+    let deferred = |budget: &Option<_>| count(budget, |b| &b.deferred);
     let complete = |(_, b): &&(String, Option<ignite_core::tipround::RoundBudget>)| {
-        b.is_some() && left(b).is_none() && elsewhere(b).is_none()
+        b.is_some() && left(b).is_none() && elsewhere(b).is_none() && deferred(b).is_none()
     };
     if let Some((commit, _)) = evidence.rounds.iter().find(complete) {
         return Some(Miss {
@@ -130,6 +138,23 @@ pub fn explain(evidence: &Evidence, check: &CheckName, tip: &str) -> Option<Miss
                  of the {family} checks unrun. It did not have the check to run: by the inputs \
                  the check declares, nothing it reads changed since the last verified commit, \
                  so an earlier pass stood.",
+                at(commit)
+            ),
+        });
+    }
+    if let Some((commit, budget)) = evidence
+        .rounds
+        .iter()
+        .find(|(_, b)| left(b).is_none() && elsewhere(b).is_none() && deferred(b).is_some())
+    {
+        let n = deferred(budget).unwrap_or_default();
+        return Some(Miss {
+            kind: Kind::Deferred,
+            reason: format!(
+                "The tip verification round {} dropped {n} {family} checks because their \
+                 platform's results are deferred, so no machine ran this check there: the \
+                 platform runs deferred checks after `master` moves, and the landing's gate \
+                 got to it first.",
                 at(commit)
             ),
         });
