@@ -4,6 +4,7 @@ long-builds."""
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from collections import defaultdict
 
 from . import kinds
@@ -176,21 +177,88 @@ def build_class(
     return NOT_COMPILING
 
 
+# The hub records of a tree's own history (verbs of `ignite_records`). `seed` has the family
+# `clone` or `pack`, `clean` the comma-separated cleanup passes, `tree-create` no family.
+TREE_EVENTS = ("seed", "clean", "tree-create")
+NO_EVENT = "no known event"
+Events = dict[tuple[str, str], tuple[list[float], list[str]]]
+
+
+def tree_events(c: Context) -> Events:
+    """Each (machine, tree)'s tree events as parallel lists, the times in ascending order and
+    what each was (`after seed clone`, `after clean <passes>`, `after new tree`). Events are
+    read from all time, not the scope's range, so a build at the range's start still finds
+    the event just before it. Trees are named per machine, so the machine is part of the key.
+    """
+    found: dict[tuple[str, str], list[tuple[float, str]]] = defaultdict(list)
+    for machine, tree, verb, family, at in c.db.execute(
+        f"""SELECT machine, tree, verb, family, at FROM ignite_records
+        WHERE verb IN ({", ".join("?" for _ in TREE_EVENTS)}) AND tree IS NOT NULL
+        AND tree != ''""",
+        TREE_EVENTS,
+    ):
+        label = {
+            "seed": f"after seed {family or ''}".rstrip(),
+            "clean": f"after clean {family or ''}".rstrip(),
+            "tree-create": "after new tree",
+        }[str(verb)]
+        found[(str(machine), str(tree))].append((seconds(str(at)), label))
+    return {
+        key: ([t for t, _ in sorted(events)], [w for _, w in sorted(events)])
+        for key, events in found.items()
+    }
+
+
+def preceding_event(
+    events: Events,
+    machine: str,
+    tree: str | None,
+    start: float,
+) -> str:
+    """What the latest event on the machine's tree at or before `start` was, else
+    `no known event`. An event after the build began is never its cause."""
+    times, labels = events.get((machine, tree or ""), ([], []))
+    index = bisect_right(times, start)
+    return labels[index - 1] if index else NO_EVENT
+
+
 def long_builds(c: Context) -> list[Item]:
-    """Agents' builds over 5 minutes, by product and class. Reference: each at 5 minutes."""
+    """Agents' builds over 5 minutes, by product and class, with a cold build's class
+    followed by the tree event before it. Reference: each at 5 minutes."""
     clause, given = bounds("r.at", c.scope, provider=False)
     keep = wanted(c.facts, c.scope)
+    events: Events = tree_events(c)
+
+    def named(
+        family: object,
+        machine: object,
+        tree: object,
+        wall: float,
+        cpu: float,
+        cold: float | None,
+        warm: float | None,
+        low: int | None,
+        at: object,
+    ) -> str:
+        klass = build_class(cpu, cold, warm, low)
+        if klass != COLD:
+            return f"{family}: {klass}"
+        start = seconds(str(at)) - wall
+        event = preceding_event(events, str(machine), str(tree or ""), start)
+        return f"{family}: {klass}, {event}"
+
     return grouped(
         (
-            f"{family}: {build_class(float(cpu), cold, warm, low)}",
+            named(family, machine, tree, float(wall), float(cpu), cold, warm, low, at),
             ticket,
             float(wall) / HOUR,
             LONG_BUILD_SECONDS / HOUR,
             (float(wall) - LONG_BUILD_SECONDS) / HOUR,
         )
-        for family, ticket, wall, cpu, cold, warm, low in c.db.execute(
-            f"""SELECT coalesce(r.family, r.verb), r.ticket, r.wall_seconds, r.cpu_seconds,
-            u.cold_cpu_seconds, u.warm_cpu_seconds, u.low_recompiled
+        for family, ticket, machine, tree, wall, cpu, cold, warm, low, at in c.db.execute(
+            f"""SELECT coalesce(r.family, r.verb), r.ticket, r.machine, r.tree,
+            r.wall_seconds, r.cpu_seconds, u.cold_cpu_seconds, u.warm_cpu_seconds,
+            u.low_recompiled, r.at
             FROM ignite_records AS r LEFT JOIN ignite_build_units AS u ON u.id = r.id
             WHERE r.class = 'agent' AND r.verb = 'build'
             AND r.wall_seconds > {LONG_BUILD_SECONDS}{clause}""",

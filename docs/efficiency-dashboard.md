@@ -1048,7 +1048,11 @@ The rules, each with its unit and its reference:
   product and by class of what they compiled, from the hub's compile units.
   `cold`: more than half the CPU compiled crates the tree had never held, as in
   a new tree, a seed that missed, or a cleanup under the build ceiling that
-  deleted them. `recompile after a low crate`: more than half recompiled crates
+  deleted them. A cold build's class names the latest `seed` (`clone` or `pack`),
+  `clean` (its passes) or `tree-create` record on the same machine and tree at or
+  before the build's start, as `cold, after seed clone`, or `cold, no known event`
+  when there is none. Events are read from all time, and one after the build
+  began is ignored. `recompile after a low crate`: more than half recompiled crates
   the tree had built, and `beryl_kernel` or a card crate was one of them.
   `recompile`: the same with no such crate. `not compiling`: the compiler used
   less than half the CPU (linking, build scripts, the recordings pack, waiting

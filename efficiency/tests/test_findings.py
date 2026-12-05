@@ -396,13 +396,16 @@ def build(
     cpu: float,
     units: tuple[float, float, int] | None = None,
     klass: str = "agent",
+    machine: str = "m-1",
+    tree: str | None = None,
 ) -> None:
-    """An Ignite build record, with its compile units' (cold, warm, low recompiled) sums."""
+    """An Ignite build record ending at 11:00 on the 10th, with its compile units' (cold,
+    warm, low recompiled) sums."""
     db.execute(
-        "INSERT INTO ignite_records (host, machine, id, ticket, verb, class, family, "
+        "INSERT INTO ignite_records (host, machine, id, ticket, tree, verb, class, family, "
         "queued_seconds, wall_seconds, cpu_seconds, peak_mb, at) "
-        "VALUES (?, 'm-1', ?, 'by-a', 'build', ?, ?, 0, ?, ?, 100, ?)",
-        (HOST, id, klass, family, wall, cpu, at(10, 11)),
+        "VALUES (?, ?, ?, 'by-a', ?, 'build', ?, ?, 0, ?, ?, 100, ?)",
+        (HOST, machine, id, tree, klass, family, wall, cpu, at(10, 11)),
     )
     if units is not None:
         cold, warm, low = units
@@ -424,18 +427,96 @@ def test_long_builds_are_classed_by_what_they_compiled(db: sqlite3.Connection) -
     found = run(db)["long-builds"]
     items = {i.name: i for i in found.items}
     assert set(items) == {
-        "client: cold",
+        "client: cold, no known event",
         "rust-tests: recompile after a low crate",
         "rust-tests: recompile",
         "rust-tests: not compiling",
         "cli: unmeasured",
     }
-    assert items["client: cold"].count == 2
-    assert items["client: cold"].cost_per_week == pytest.approx(1500 / 3600, abs=0.05)
+    assert items["client: cold, no known event"].count == 2
+    assert items["client: cold, no known event"].cost_per_week == pytest.approx(
+        1500 / 3600, abs=0.05
+    )
     assert measured(db, "long-builds") == pytest.approx(
         (900 + 600 + 400 + 400 + 360 + 330 - 6 * 300) / 3600
     )
     assert found.examples == ["by-a"]
+
+
+def tree_event(
+    db: sqlite3.Connection,
+    id: int,
+    verb: str,
+    family: str | None,
+    when: str,
+    machine: str = "m-1",
+    tree: str = "t-1",
+) -> None:
+    """A hub record of a tree's own history: a `seed`, a `clean` or a `tree-create`."""
+    db.execute(
+        "INSERT INTO ignite_records (host, machine, id, tree, verb, class, family, "
+        "queued_seconds, wall_seconds, cpu_seconds, peak_mb, at) "
+        "VALUES (?, ?, ?, ?, ?, 'ignite', ?, 0, 0, 0, 0, ?)",
+        (HOST, machine, id, tree, verb, family, when),
+    )
+
+
+def cold_names(db: sqlite3.Connection) -> set[str]:
+    return {i.name for i in run(db)["long-builds"].items}
+
+
+def test_a_cold_build_is_split_by_the_latest_event_before_it(
+    db: sqlite3.Connection,
+) -> None:
+    bead(db, "by-a")
+    cold = (900.0, 0.0, 0)
+    # Builds start at 10:45 (900 s before 11:00).
+    tree_event(db, 100, "tree-create", None, at(9, 8))
+    tree_event(db, 101, "seed", "pack", at(10, 9))
+    tree_event(db, 102, "clean", "target,incremental", at(10, 10))
+    build(db, 1, "client", 900.0, 1000.0, cold, tree="t-1")
+    assert cold_names(db) == {"client: cold, after clean target,incremental"}
+    tree_event(db, 103, "seed", "clone", at(10, 10, 30), tree="t-2")
+    build(db, 2, "client", 900.0, 1000.0, cold, tree="t-2")
+    tree_event(db, 104, "tree-create", None, at(10, 10), tree="t-3")
+    build(db, 3, "client", 900.0, 1000.0, cold, tree="t-3")
+    build(db, 4, "client", 900.0, 1000.0, cold, tree="t-4")
+    assert cold_names(db) == {
+        "client: cold, after clean target,incremental",
+        "client: cold, after seed clone",
+        "client: cold, after new tree",
+        "client: cold, no known event",
+    }
+
+
+def test_events_outside_the_range_count_but_future_events_do_not(
+    db: sqlite3.Connection,
+) -> None:
+    bead(db, "by-a")
+    # The week's range starts after this seed, but it still precedes the build.
+    tree_event(db, 100, "seed", "pack", at(1, 0))
+    # A cleanup that began after the build started did not cause it.
+    tree_event(db, 101, "clean", "target", at(10, 10, 50))
+    build(db, 1, "client", 900.0, 1000.0, (900.0, 0.0, 0), tree="t-1")
+    assert cold_names(db) == {"client: cold, after seed pack"}
+
+
+def test_events_on_another_machine_are_not_joined_by_tree_name(
+    db: sqlite3.Connection,
+) -> None:
+    bead(db, "by-a")
+    tree_event(db, 100, "seed", "clone", at(10, 10), machine="m-2")
+    build(db, 1, "client", 900.0, 1000.0, (900.0, 0.0, 0), tree="t-1")
+    assert cold_names(db) == {"client: cold, no known event"}
+
+
+def test_warm_builds_keep_their_class_whatever_the_event(
+    db: sqlite3.Connection,
+) -> None:
+    bead(db, "by-a")
+    tree_event(db, 100, "seed", "clone", at(10, 10))
+    build(db, 1, "rust-tests", 3600.0, 3000.0, (100.0, 2700.0, 0), tree="t-1")
+    assert cold_names(db) == {"rust-tests: recompile"}
 
 
 def test_short_builds_and_other_classes_are_not_long_builds(
