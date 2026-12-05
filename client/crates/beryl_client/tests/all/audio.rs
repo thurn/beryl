@@ -339,11 +339,11 @@ fn k_weighting_filters(rate: f64) -> (Biquad, Biquad) {
 
     // Stage 1: high-shelf pre-filter.
     let f0 = 1681.974450955533;
-    let g = 3.999843853973347;
-    let q = 0.7071752369554196;
+    let g = 3.999_843_853_973_347;
+    let q = 0.707_175_236_955_419_6;
     let k = (pi * f0 / rate).tan();
     let vh = 10_f64.powf(g / 20.0);
-    let vb = vh.powf(0.4996667741545416);
+    let vb = vh.powf(0.499_666_774_154_541_6);
     let a0 = 1.0 + k / q + k * k;
     let stage1 = Biquad::new(
         (vh + vb * k / q + k * k) / a0,
@@ -354,8 +354,8 @@ fn k_weighting_filters(rate: f64) -> (Biquad, Biquad) {
     );
 
     // Stage 2: RLB high-pass filter.
-    let f0 = 38.13547087602444;
-    let q = 0.5003270373238773;
+    let f0 = 38.135_470_876_024_44;
+    let q = 0.500_327_037_323_877_3;
     let k = (pi * f0 / rate).tan();
     let a0 = 1.0 + k / q + k * k;
     let stage2 = Biquad::new(
@@ -455,7 +455,7 @@ fn median(values: &[f64]) -> f64 {
     sorted.sort_by(f64::total_cmp);
     let mid = sorted.len() / 2;
     if sorted.len().is_multiple_of(2) {
-        (sorted[mid - 1] + sorted[mid]) / 2.0
+        f64::midpoint(sorted[mid - 1], sorted[mid])
     } else {
         sorted[mid]
     }
