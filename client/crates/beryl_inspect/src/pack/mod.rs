@@ -18,8 +18,9 @@
 pub mod sources;
 
 use std::fs::{self, File};
-use std::io::Write as _;
+use std::io::{Read as _, Seek as _, Write as _};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 
 use beryl_protocol::Seat;
@@ -62,8 +63,8 @@ pub struct Recorded {
 
 /// What makes recordings: `beryl_cli`'s fixture and spec recorders, or a test's stand-in.
 pub trait Recorder: Sync {
-    /// Every recording, in any order.
-    fn record(&self) -> Vec<Recorded>;
+    /// Deliver each recording as it finishes, in any order.
+    fn record(&self, emit: &(dyn Fn(Recorded) + Sync));
 }
 
 /// One recording as the pack holds it.
@@ -150,22 +151,25 @@ pub fn ensure(dir: &Path, hash: &str, recorder: &dyn Recorder) -> Result<PathBuf
         return Ok(pack);
     }
     let started = Instant::now();
-    let bytes = encode(recorder.record());
     let temporary = dir.join(format!("recordings-{hash}.bin.{}.tmp", std::process::id()));
-    let written = File::create(&temporary)
-        .and_then(|mut file| {
-            file.write_all(&bytes)?;
-            file.sync_all()
-        })
-        .and_then(|()| fs::rename(&temporary, &pack));
-    if let Err(e) = written {
-        let _ = fs::remove_file(&temporary);
-        return Err(format!("{}: {e}", pack.display()));
-    }
+    let spool = dir.join(format!(
+        "recordings-{hash}.spool.{}.tmp",
+        std::process::id()
+    ));
+    let result = build_pack(&temporary, &spool, recorder)
+        .and_then(|size| fs::rename(&temporary, &pack).map(|()| size));
+    let _ = fs::remove_file(&spool);
+    let size = match result {
+        Ok(size) => size,
+        Err(e) => {
+            let _ = fs::remove_file(&temporary);
+            return Err(format!("{}: {e}", pack.display()));
+        }
+    };
     eprintln!(
         "recordings: built {} ({} KB) in {:.1} s",
         pack.display(),
-        bytes.len() / 1024,
+        size / 1024,
         started.elapsed().as_secs_f64()
     );
     prune(dir, &pack);
@@ -173,35 +177,68 @@ pub fn ensure(dir: &Path, hash: &str, recorder: &dyn Recorder) -> Result<PathBuf
     Ok(pack)
 }
 
-/// The pack's bytes for `recorded`, sorted by name and seat.
-fn encode(mut recorded: Vec<Recorded>) -> Vec<u8> {
-    recorded.sort_by(|a, b| (&a.name, a.seat).cmp(&(&b.name, b.seat)));
-    // Each recording's messages as deflated JSON, if it was made.
-    let deflated: Vec<Option<Vec<u8>>> = recorded
-        .iter()
-        .map(|r| {
-            let json = serde_json::to_vec(r.messages.as_ref().ok()?).expect("messages serialize");
-            Some(miniz_oxide::deflate::compress_to_vec(&json, DEFLATE_LEVEL))
-        })
-        .collect();
-    let file = Contents {
-        version: VERSION,
-        entries: recorded
-            .iter()
-            .zip(&deflated)
-            .map(|(r, deflated)| Entry {
-                name: &r.name,
-                seat: r.seat.get(),
-                views: r.messages.as_ref().map_or(0, |messages| views(messages)),
-                messages: match (&r.messages, deflated) {
-                    (Ok(_), Some(bytes)) => Ok(bytes),
-                    (Err(why), _) => Err(why),
-                    (Ok(_), None) => unreachable!("a made recording is deflated"),
-                },
-            })
-            .collect(),
-    };
-    postcard::to_stdvec(&file).expect("a pack serializes")
+/// Spool each compressed entry immediately, then copy entries in the pack's sorted order.
+/// Only the index and one recording per worker remain in memory during recording.
+fn build_pack(temporary: &Path, spool: &Path, recorder: &dyn Recorder) -> std::io::Result<u64> {
+    let file = File::options()
+        .create(true)
+        .truncate(true)
+        .read(true)
+        .write(true)
+        .open(spool)?;
+    let state = Mutex::new((file, Vec::new(), None));
+    recorder.record(&|recorded| {
+        let json = recorded.messages.as_ref().ok().map(|messages| {
+            let json = serde_json::to_vec(messages).expect("messages serialize");
+            miniz_oxide::deflate::compress_to_vec(&json, DEFLATE_LEVEL)
+        });
+        let entry = Entry {
+            name: &recorded.name,
+            seat: recorded.seat.get(),
+            views: recorded
+                .messages
+                .as_ref()
+                .map_or(0, |messages| views(messages)),
+            messages: match (&recorded.messages, &json) {
+                (Ok(_), Some(bytes)) => Ok(bytes),
+                (Err(why), _) => Err(why),
+                (Ok(_), None) => unreachable!("a made recording is deflated"),
+            },
+        };
+        let bytes = postcard::to_stdvec(&entry).expect("an entry serializes");
+        let mut state = state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if state.2.is_some() {
+            return;
+        }
+        let result = state.0.stream_position().and_then(|offset| {
+            state.0.write_all(&bytes)?;
+            Ok(offset)
+        });
+        match result {
+            Ok(offset) => state
+                .1
+                .push((recorded.name, recorded.seat, offset, bytes.len() as u64)),
+            Err(error) => state.2 = Some(error),
+        }
+    });
+    let (mut source, mut entries, error) = state
+        .into_inner()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(error) = error {
+        return Err(error);
+    }
+    entries.sort_by(|a, b| (&a.0, a.1).cmp(&(&b.0, b.1)));
+    let mut output = File::create(temporary)?;
+    output.write_all(&postcard::to_stdvec(&VERSION).expect("version serializes"))?;
+    output.write_all(&postcard::to_stdvec(&entries.len()).expect("length serializes"))?;
+    for (_, _, offset, len) in entries {
+        source.seek(std::io::SeekFrom::Start(offset))?;
+        std::io::copy(&mut (&mut source).take(len), &mut output)?;
+    }
+    output.sync_all()?;
+    output.stream_position()
 }
 
 /// How many `game-update` events `messages` holds.

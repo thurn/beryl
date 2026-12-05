@@ -19,7 +19,7 @@ struct Counting {
 }
 
 impl Recorder for Counting {
-    fn record(&self) -> Vec<Recorded> {
+    fn record(&self, emit: &(dyn Fn(Recorded) + Sync)) {
         self.calls.fetch_add(1, Ordering::SeqCst);
         if let Some(log) = &self.log {
             use std::io::Write as _;
@@ -30,7 +30,9 @@ impl Recorder for Counting {
                 .unwrap();
             writeln!(file, "{}", std::process::id()).unwrap();
         }
-        recordings()
+        for recording in recordings() {
+            emit(recording);
+        }
     }
 }
 
@@ -74,6 +76,42 @@ fn files(dir: &Path, suffix: &str) -> Vec<String> {
         .collect();
     names.sort();
     names
+}
+
+#[test]
+fn streamed_pack_matches_the_original_postcard_encoding() {
+    #[derive(serde::Serialize)]
+    struct Contents<'a> {
+        version: u32,
+        entries: Vec<pack::Entry<'a>>,
+    }
+    let mut recorded = recordings();
+    recorded.sort_by(|a, b| (&a.name, a.seat).cmp(&(&b.name, b.seat)));
+    let compressed: Vec<_> = recorded
+        .iter()
+        .map(|r| {
+            r.messages.as_ref().ok().map(|messages| {
+                miniz_oxide::deflate::compress_to_vec(&serde_json::to_vec(messages).unwrap(), 6)
+            })
+        })
+        .collect();
+    let entries = recorded.iter().zip(&compressed).map(|(r, bytes)| pack::Entry {
+        name: &r.name,
+        seat: r.seat.get(),
+        views: r.messages.as_ref().map_or(0, |messages| messages.iter().filter(|m| matches!(m, FixtureMessage::Event { event, .. } if event == "game-update")).count() as u32),
+        messages: match (&r.messages, bytes) {
+            (Ok(_), Some(bytes)) => Ok(bytes.as_slice()),
+            (Err(error), _) => Err(error.as_str()),
+            _ => unreachable!(),
+        },
+    }).collect();
+    let expected = postcard::to_stdvec(&Contents {
+        version: pack::VERSION,
+        entries,
+    })
+    .unwrap();
+    let path = pack::ensure(&scratch("encoding"), "encoding", &Counting::default()).unwrap();
+    assert_eq!(std::fs::read(path).unwrap(), expected);
 }
 
 #[test]

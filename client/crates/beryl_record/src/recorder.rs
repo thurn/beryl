@@ -2,7 +2,6 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use beryl_cli::specs::{self, Moment, View};
@@ -110,14 +109,13 @@ impl Recorder for Cli {
     /// Ignite grants. A fixture that has one viewer (a manual table,
     /// or a board with a prop, which stands only in its human's view) is recorded from that
     /// seat alone ([`fixture::Definition::seats`]).
-    fn record(&self) -> Vec<Recorded> {
+    fn record(&self, emit: &(dyn Fn(Recorded) + Sync)) {
         let source = self.root.join(FIXTURE_DEFINITIONS);
-        let mut done = Vec::new();
         let definitions = match fixture::definitions(&source) {
             Ok(definitions) => definitions,
             Err(why) => {
                 // No fixture can be named, so the failure is a recording of its own.
-                done.push(Recorded {
+                emit(Recorded {
                     name: "fixtures".to_owned(),
                     seat: Seat::P0,
                     messages: Err(why),
@@ -157,7 +155,7 @@ impl Recorder for Cli {
         {
             match def.seats() {
                 Ok(seats) => jobs.extend(seats.into_iter().map(|seat| Job::Fixture(def, seat))),
-                Err(why) => done.push(Recorded {
+                Err(why) => emit(Recorded {
                     name: def.name().to_owned(),
                     seat: Seat::P0,
                     messages: Err(format!("fixture {}: {why}", def.name())),
@@ -174,20 +172,13 @@ impl Recorder for Cli {
                 }
             }
         }
-        let recorded = Mutex::new(done);
         let next = AtomicUsize::new(0);
         beryl_inspect::runner::spread(jobs.len(), &next, || {
             while let Some(job) = jobs.get(next.fetch_add(1, Ordering::Relaxed)) {
                 let one = record(&CATALOG, job, &source);
-                recorded
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .push(one);
+                emit(one);
             }
         });
-        recorded
-            .into_inner()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 }
 
