@@ -33,11 +33,11 @@ use beryl_protocol::protocol::PlayerView;
 use beryl_protocol::script::{StepTiming, Table as Played};
 use self_cell::self_cell;
 
+use super::Show;
 use super::compile::{Compiled, Compiling, STEPS_PER_ADVANCE};
 use super::ended::{ended, numbered};
 use super::playing::{Waiting, timings_of};
 use super::step::numbers_of;
-use super::{Show, rate_for};
 use game_table::table::{Objects, Table};
 
 /// What a script compiled in parts is compiled from: the view it is played from, its own
@@ -310,7 +310,7 @@ impl Show {
         };
         let count = self.waiting.len();
         for index in 0..count {
-            let rate = rate_for(count - index, self.table.data().catch_up);
+            let rate = self.rate_for(count - index);
             self.begin(index, now, (start, rate));
             let waiting = &self.waiting[index];
             let end = waiting.compiled.end;

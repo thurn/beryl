@@ -4,12 +4,13 @@ use serde::Deserialize;
 
 use super::tuning::{fraction, nonnegative, nonzero_count, positive, read};
 
-/// How many queued updates start playback at twice or four times the usual speed.
+/// Queue thresholds for faster playback and the playback rate under reduced motion.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct CatchUp {
     pub double: usize,
     pub quadruple: usize,
+    pub reduced: u64,
 }
 
 impl CatchUp {
@@ -17,6 +18,9 @@ impl CatchUp {
         let catch_up: Self = read("catch-up.json", text)?;
         if catch_up.quadruple < catch_up.double {
             return Err("catch-up.json: quadruple must be at least double".to_owned());
+        }
+        if catch_up.reduced == 0 {
+            return Err("catch-up.json: reduced must be at least 1".to_owned());
         }
         Ok(catch_up)
     }

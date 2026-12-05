@@ -35,10 +35,11 @@ impl Client {
         }
     }
 
-    /// Gives frame builders the reduced-motion preference, which effects that honor it read.
+    /// Supplies the same reduced-motion preference to frame builders and script playback.
     fn set_reduced_motion(&mut self, enabled: bool) {
         self.features.motion.reduced = enabled;
         self.frame.set_reduced_motion(enabled);
+        self.show.set_reduced_motion(enabled);
         self.wake = Wake::Now;
     }
 }

@@ -16,6 +16,11 @@ impl Show {
         self.catch_up = catch_up;
     }
 
+    /// Whether scripts starting from the next frame use the rate for reduced motion.
+    pub fn set_reduced_motion(&mut self, reduced_motion: bool) {
+        self.reduce_motion = reduced_motion;
+    }
+
     /// From now on, keeps a record of every script the show is given (`history`).
     pub fn record(&mut self) {
         if self.history.is_none() {

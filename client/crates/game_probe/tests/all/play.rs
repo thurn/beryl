@@ -118,6 +118,50 @@ fn a_script_of_three_beats_plays_to_its_end() {
 }
 
 #[test]
+fn reduced_motion_plays_travel_in_a_quarter_of_the_time() {
+    let (start, cards) = before();
+    let (after, timings) = three_beats(&start, cards);
+    let (next, discard_timing) = discard(&after, cards);
+    let mut scratch = empty_frame();
+    let mut play = |reduced, rate| {
+        let mut show = show();
+        show.record();
+        show.set_catch_up(false);
+        show.set_reduced_motion(reduced);
+        show.push(Box::new(start.clone()), Vec::new());
+        show.push(Box::new(after.clone()), timings.clone());
+        frame(&mut show, &mut scratch, 0);
+        show.push(Box::new(next.clone()), discard_timing.clone());
+
+        let first_end = 870 * MS / rate;
+        frame(&mut show, &mut scratch, first_end - 1);
+        assert_eq!(show.shown(), Some(&start));
+        frame(&mut show, &mut scratch, first_end);
+        assert_eq!(show.shown(), Some(&after));
+
+        let end = first_end + 400 * MS / rate;
+        frame(&mut show, &mut scratch, end - 1);
+        assert!(!show.settled(), "the discard is still in flight");
+        frame(&mut show, &mut scratch, end);
+        assert!(show.settled(), "the discard has landed");
+        assert_eq!(show.shown(), Some(&next));
+        at_rest(&show, &next, end);
+        for script in &show.history()[1..] {
+            assert_eq!(script.rate, rate);
+        }
+        show
+    };
+
+    let normal = play(false, 1);
+    let reduced = play(true, 4);
+    for (normal, reduced) in normal.history().iter().zip(reduced.history()) {
+        assert_eq!(normal.steps, reduced.steps);
+        assert_eq!(normal.segments, reduced.segments);
+        assert_eq!(normal.finals, reduced.finals);
+    }
+}
+
+#[test]
 fn a_moment_drawn_directly_equals_the_same_moment_after_every_tick() {
     let (mut direct, ..) = three_beat_show();
     let (mut stepped, ..) = three_beat_show();

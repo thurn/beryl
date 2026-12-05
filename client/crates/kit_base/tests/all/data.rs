@@ -90,6 +90,13 @@ fn the_repository_tuning_loads() {
 }
 
 #[test]
+fn reduced_motion_requires_a_nonzero_playback_rate() {
+    let invalid = r#"{"double": 10, "quadruple": 40, "reduced": 0}"#;
+    let why = parse(Some(("catch-up.json", invalid))).unwrap_err();
+    assert_eq!(why, "catch-up.json: reduced must be at least 1");
+}
+
+#[test]
 fn an_unknown_key_names_its_file_and_path() {
     let mut space: Value = serde_json::from_str(VERBS).unwrap();
     let fly = space["verbs"]["fly"].as_object_mut().unwrap();

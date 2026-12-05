@@ -11,6 +11,7 @@
 //! - When more than `catch_up.double` updates are waiting as a script starts, it plays twice as
 //!   fast, and past `catch_up.quadruple` four times as fast (`data/client/catch-up.json`), so that
 //!   the table catches up with a session that runs ahead of it.
+//! - With reduced motion on, every script starts at `catch_up.reduced` times the usual speed.
 //! - When the window changes shape or a row scrolls, every resting place is worked out again
 //!   and the playing script is compiled again for it. A segment under way keeps its start and
 //!   duration and takes the new end pose, and its start pose is changed so that the object's
@@ -79,7 +80,6 @@ use game_table::faces::Faces;
 use game_table::table::badges::{BadgeSizes, Badges};
 use game_table::table::{PILE_SLOTS, Table, ability_track, pile_names};
 use game_table::words::Words;
-use kit_base::data::playback::CatchUp;
 use kit_base::pose::Pose;
 use kit_frame::frame::FrameBuilder;
 use kit_fx::effects::{self, EffectRun};
@@ -104,6 +104,7 @@ pub struct Show {
     waiting: VecDeque<Waiting>,
     /// Whether a script plays faster while many updates wait (`rate_for`).
     catch_up: bool,
+    reduce_motion: bool,
     /// The table the last script given ends with, which the next is played from. The scripts
     /// number the abilities on the stack and later steps name them by those numbers, which a
     /// table made from a view alone does not know.
@@ -185,6 +186,7 @@ impl Show {
             playing: None,
             waiting: VecDeque::new(),
             catch_up: true,
+            reduce_motion: false,
             played: None,
             unplaced: 0,
             compiled: Cell::new(0),
@@ -573,11 +575,7 @@ impl Show {
                 self.finish();
             }
             let start = ended.unwrap_or(now);
-            let rate = if self.catch_up {
-                rate_for(self.waiting.len(), self.table.data().catch_up)
-            } else {
-                1
-            };
+            let rate = self.rate_for(self.waiting.len());
             // Begun in `prepare` unless it did not foresee this start; this may allocate.
             self.begin(0, now, (start, rate));
             let Some(mut waiting) = self.waiting.pop_front() else {
@@ -774,15 +772,17 @@ impl Show {
         self.reported |= bit(verb);
         Some(verb)
     }
-}
 
-/// How many times faster than real time a script plays as it starts with `waiting` scripts,
-/// itself among them, waiting to play: twice past `catch_up.double` and four times past
-/// `catch_up.quadruple`, so that the table catches up with a session that runs ahead of it.
-fn rate_for(waiting: usize, catch_up: CatchUp) -> u64 {
-    match waiting {
-        n if n > catch_up.quadruple => 4,
-        n if n > catch_up.double => 2,
-        _ => 1,
+    /// The rate a script starts with, counting itself among the `waiting` scripts.
+    fn rate_for(&self, waiting: usize) -> u64 {
+        let catch_up = self.table.data().catch_up;
+        if self.reduce_motion {
+            return catch_up.reduced;
+        }
+        match waiting {
+            n if self.catch_up && n > catch_up.quadruple => 4,
+            n if self.catch_up && n > catch_up.double => 2,
+            _ => 1,
+        }
     }
 }
