@@ -321,6 +321,9 @@ impl Live {
                 TableEvent::Error(reason) => {
                     events.send(Input::TableError(reason));
                 }
+                TableEvent::VersionMismatch(reason) => {
+                    events.send(Input::VersionMismatch(reason));
+                }
                 TableEvent::Link(_) => {}
             },
         );

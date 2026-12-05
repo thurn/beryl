@@ -194,7 +194,10 @@ impl Mounted for LobbyScreen {
             lobby::Command::Change(change) => SessionCommand::TableLobby(change),
             lobby::Command::SavedTables => SessionCommand::TableSaved,
             lobby::Command::Host { name, link } => SessionCommand::TableHost { name, link },
-            lobby::Command::Join { invite, name } => SessionCommand::TableJoin { invite, name },
+            lobby::Command::Join { invite, name } => {
+                client.features.retry.joined = Some((invite.clone(), name.clone()));
+                SessionCommand::TableJoin { invite, name }
+            }
             lobby::Command::Resume(id) => SessionCommand::TableResume(id),
             lobby::Command::SavedDecks => SessionCommand::DeckList,
             lobby::Command::Import(request) => SessionCommand::DeckImport(request),

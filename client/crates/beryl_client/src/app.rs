@@ -340,6 +340,10 @@ impl Feed for AppFeed {
         if let Some(swap) = &mut self.swap {
             swap.after(client, ticked.clock);
         }
+        let told = self.swap.as_mut().map(swap::SwapWatch::take_inputs);
+        for input in told.into_iter().flatten() {
+            self.give(client, input);
+        }
         for sound in client.sounds() {
             if let Some(audio) = &self.audio {
                 audio.play(*sound);

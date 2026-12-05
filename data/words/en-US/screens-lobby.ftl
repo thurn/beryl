@@ -182,5 +182,9 @@ screen-lobby-won-game = { $name } won game { $game }
 # Composed: shown while the second seat has no name.
 screen-lobby-waiting-for-guest = Waiting for guest…
 
+# Composed: shown where the version error would be while the app downloads the newer version
+# that lets both players join, before it restarts on it.
+screen-lobby-updating = Updating Beryl…
+
 # Composed: why the lobby change was refused.
 screen-lobby-refused = Could not update the lobby.

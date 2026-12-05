@@ -327,7 +327,7 @@ impl TableConnections {
             return Ok(TableHostReply { invite });
         }
         check_hosting(platform)?;
-        let invite_text = self.tables.saved_invite(&request.id).map_err(error)?;
+        let (id, invite_text) = self.saved_table(&request.id)?;
         let (incoming, links) = match ConnectionInvite::parse(&invite_text)? {
             ConnectionInvite::Link(invite @ Invite::Local { .. }) => {
                 Incoming::tcp(TcpHost::resume(&invite).map_err(error)?)
@@ -349,11 +349,29 @@ impl TableConnections {
             }
         }
         .map_err(error)?;
-        self.tables.resume(&request.id, links).map_err(error)?;
+        self.tables.resume(&id, links).map_err(error)?;
         *listener = Some(incoming);
         Ok(TableHostReply {
             invite: invite_text,
         })
+    }
+
+    /// The id and invite of the saved table that `id_or_invite` names, by its id or by its
+    /// invite text. A library that took over after the app updated itself while a hosted
+    /// table's lobby was open knows only the invite the lobby showed, and reopens the table
+    /// with it, so that the guest's copy of the invite still works.
+    fn saved_table(&self, id_or_invite: &str) -> Result<(String, String), TableConnectionError> {
+        let missing = match self.tables.saved_invite(id_or_invite) {
+            Ok(invite) => return Ok((id_or_invite.to_owned(), invite)),
+            Err(missing) => missing,
+        };
+        let saved = self.tables.list_saved().map_err(error)?;
+        (saved.into_iter())
+            .find_map(|table| {
+                let invite = self.tables.saved_invite(&table.id).ok()?;
+                (invite == id_or_invite).then_some((table.id, invite))
+            })
+            .ok_or_else(|| error(missing))
     }
 
     pub fn saved(&self, platform: Platform) -> Result<Vec<SavedTable>, TableConnectionError> {
