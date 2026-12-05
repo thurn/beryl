@@ -11,7 +11,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-from . import bench, calibration, count_gate, paths
+from . import bench, calibration, cloud_count_guest, count_gate, paths
 from .deps import CANNOT_RUN
 
 PACKAGE_INSTALLER = "/usr/local/bin/cloud-agent-packages"
@@ -115,7 +115,8 @@ def main() -> int:
         root = paths.REPO
         gate = tomllib.loads((root / count_gate.GATE_FILE).read_text(encoding="utf-8"))
         profile = calibration.registered(gate["profile"], gate["fixture"])
-        provision(root, profile)
+        if not cloud_count_guest.enabled():
+            provision(root, profile)
         live = count_gate.observe_runtime(root)
         calibration.require_runtime(profile, live)
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
