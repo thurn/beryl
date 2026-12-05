@@ -64,7 +64,7 @@ CLIPPY: list[str] = [
     f'{CLIPPY_FLAGS}=["--cap-lints=warn"]',
 ]
 
-# Where the `scenario-dump` product leaves `beryl_scenario`, relative to `rust/`: it builds in
+# Where the `engine-bins` product leaves `beryl_scenario`, relative to `rust/`: it builds in
 # the `test` profile (paths.CLI_BUILD), whose binaries land in target/debug.
 SCENARIO_BINARY: Path = Path("target") / "debug" / "beryl_scenario"
 

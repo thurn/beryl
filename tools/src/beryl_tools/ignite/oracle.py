@@ -19,7 +19,7 @@ A check's `digest` is the input of its own that Ignite adds to its input hash: a
 Java method and Forge JSON the exporters prepared for it (or their reasons for refusing it), the oracles' pins and the
 Java harnesses. Here it also covers the engine and the entries of `data/oracle-divergences.json`
 and `data/oracle-exporter-gaps.json` that name the scenario for that engine, since they turn a
-failure into a pass. Ignite also hashes the inputs of the `scenario-dump` product, so an edit to
+failure into a pass. Ignite also hashes the inputs of the `engine-bins` product, so an edit to
 a card or the rules gives every check a new hash.
 
 A random scenario's line also names, as its `inputs`, the card files its setup draws. The
@@ -222,7 +222,7 @@ def lines(
 
 
 def binary(repo: Path) -> Path:
-    """The `beryl_scenario` binary the `scenario-dump` build product makes."""
+    """The `beryl_scenario` binary the `engine-bins` build product makes."""
     return system.exe(repo / "engine" / "target" / "debug" / "beryl_scenario")
 
 

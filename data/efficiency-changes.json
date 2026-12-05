@@ -1480,5 +1480,10 @@
     "label": "Build cleanup counts private APFS blocks when disk headroom permits, keeps units outside a partial Cargo trace and discards old profiles before incremental caches. Cold builds had accounted for 64.2 agent hours in the week to 2026-12-04.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Merge `[product.cli]` and `[product.scenario-dump]` into one `[product.engine-bins]` that builds `beryl_cli` and `beryl_scenario` in a single Cargo invocation, so a run needing both takes one build lease instead of two. Over the 7 days to 2026-12-05 the two builds took 71.66 build-lease hours (23.90 agent-hours).",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]

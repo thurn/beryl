@@ -13,7 +13,7 @@
 kind = "regression"
 adapter = "jsonl"
 platforms = "any"
-needs = ["cli", "python-env"]
+needs = ["engine-bins", "python-env"]
 list = "uv run --quiet --project tools python -m beryl_tools.ignite.script list script"
 # The listing comes from `specs-check` and from the card names each card file's code holds;
 # script.py's `code_only` leaves comments out of the second, so a change that edits only

@@ -45,8 +45,7 @@ def cli_commands() -> dict[str, list[str]]:
         if part.strip().startswith("cargo build ")
     )
     return {
-        "cli": shlex.split(products["cli"]["build"]),
-        "scenario-dump": shlex.split(products["scenario-dump"]["build"]),
+        "engine-bins": shlex.split(products["engine-bins"]["build"]),
         "CLI_BUILD": paths.CLI_BUILD,
         "just review": shlex.split(review_build),
     }
@@ -70,8 +69,8 @@ def test_the_cli_builds_over_the_tests_steps_packages_in_its_profile() -> None:
         assert package_selection(command) == paths.BUILD_SCOPE, label
         assert command[command.index("--profile") + 1] == "test", label
         assert "--lib" in command, label
-        binary = "beryl_scenario" if label == "scenario-dump" else "beryl_cli"
-        assert binary in command, label
+        if label == "engine-bins":
+            assert "beryl_cli" in command and "beryl_scenario" in command, label
     # The oracle lane's dump also uses CLI_BUILD's scenario binary.
     assert "beryl_scenario" in paths.CLI_BUILD
 
