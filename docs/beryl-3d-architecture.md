@@ -139,8 +139,8 @@ Rules, each held by the `levels` check from `data/client/levels.json`:
 constructors from `data/words/en-US/*.ftl`. The engine and manual table send
 message values and arguments in the protocol; card names and other data remain
 text. `beryl_words` formats messages with Fluent and supplies locale-aware
-sorting, case, numbers and lists through ICU4X. English is compiled in; a
-folder loaded at run time falls back to English for each missing message.
+sorting, case, numbers and lists through ICU4X. English is compiled in; a folder
+loaded at run time falls back to English for each missing message.
 
 The inspector and interface tests have two pseudo-locales: `doubled` expands
 text to expose layout constraints, and `japanese` substitutes Japanese

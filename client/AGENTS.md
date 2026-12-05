@@ -56,7 +56,8 @@ the host's supported system language supplies the default. The inspector's
 `--locale en-US|doubled|japanese` selects English or a pseudo-locale for a
 scene. Interface tests also accept the `/doubled` and `/japanese` suffixes.
 These test locales exercise longer text and Japanese-shaped text, respectively;
-they are not translations. See [localization](../docs/beryl-3d-architecture.md#localization).
+they are not translations. See
+[localization](../docs/beryl-3d-architecture.md#localization).
 
 ## Seeing the result
 

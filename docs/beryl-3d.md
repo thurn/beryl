@@ -398,8 +398,8 @@ controls need more height than the safe area provides.
 
 `kit_text` shapes and breaks text with `parley`, the bundled fonts and
 registered script fonts. Rules text uses styled runs and inline boxes for mana
-symbols, which wrap with surrounding words. Shaped results can be reused across frames. Text that is part
-of a card face is composed into that face's texture.
+symbols, which wrap with surrounding words. Shaped results can be reused across
+frames. Text that is part of a card face is composed into that face's texture.
 
 `beryl_assets` rasterizes glyphs for an atlas at the requested pixel scale.
 While a worker prepares another scale, an available glyph can be sampled at the
