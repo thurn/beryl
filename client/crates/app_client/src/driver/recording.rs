@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use game_hud::navigation::{Screen, Sheet};
-use game_probe::driver::{COLOURBLIND, EFFORT, FAILURE, HANDOFF, OPEN, RECORDINGS};
+use game_probe::driver::{COLOURBLIND, EFFORT, FAILURE, HANDOFF, OPEN, RECORDINGS, VERSION};
 
 /// One recording's messages for one seat: the session's views, as `game-update` events, and
 /// its responses to commands. Other events are ignored.
@@ -160,6 +160,35 @@ impl Recording {
             FixtureMessage::Event { event, payload } if event == HANDOFF => Some(payload),
             _ => None,
         })
+    }
+
+    /// The inputs its `VERSION` events stand for, in order: a version mismatch, and the
+    /// updater's answer to it when the event gives one.
+    #[must_use]
+    pub fn version_checks(&self) -> Vec<client::Input> {
+        let mut inputs = Vec::new();
+        for message in self.0.iter() {
+            let FixtureMessage::Event { event, payload } = message else {
+                continue;
+            };
+            if event != VERSION {
+                continue;
+            }
+            let mismatch = payload.get("mismatch").and_then(Value::as_str);
+            inputs.push(client::Input::VersionMismatch(
+                mismatch.unwrap_or_default().to_owned(),
+            ));
+            match payload.get("check").and_then(Value::as_str) {
+                Some("updating") => inputs.push(client::Input::UpdateCheck(
+                    client::UpdateCheck::Updating,
+                )),
+                Some("current") => {
+                    inputs.push(client::Input::UpdateCheck(client::UpdateCheck::Current));
+                }
+                _ => {}
+            }
+        }
+        inputs
     }
 
     /// The failures its `FAILURE` events name, in order.
