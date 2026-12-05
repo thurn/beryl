@@ -163,3 +163,18 @@ fn japanese_text_wraps_without_spaces() {
     assert!(narrow.glyphs.iter().all(|glyph| glyph.glyph != 0));
     assert!(narrow.width <= 65.0, "{}", narrow.width);
 }
+
+#[test]
+fn bundled_subset_shapes_language_names_and_rare_card_characters() {
+    let mut text = Text::new();
+    for sample in ["日本語", "꞉ˣ"] {
+        let chosen = fonts(text.block(sample, BODY, &[], None));
+        assert_eq!(chosen.len(), sample.chars().count(), "{sample}: {chosen:?}");
+        assert!(
+            chosen
+                .iter()
+                .all(|&(file, glyph)| file == Font::LocaleNames as u8 && glyph != 0),
+            "{sample}: {chosen:?}"
+        );
+    }
+}

@@ -6,6 +6,7 @@
 mod test_scans;
 
 mod cache_cap;
+mod card_glyph_coverage;
 mod faces;
 mod frame;
 mod glyphs;

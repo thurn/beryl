@@ -35,13 +35,15 @@ pub enum Font {
     /// Times New Roman's metrics. Tinos is not variable, so it has a regular, a bold, an italic
     /// and a bold italic file, and [`Font::face`] picks one.
     Serif,
+    /// The subset used for language names and rare card characters.
+    LocaleNames,
 }
 
 /// The index in [`ALL`] of the serif face's bold file, which no [`Font`] names.
-const SERIF_BOLD: u8 = 5;
+const SERIF_BOLD: u8 = 6;
 
 /// The index in [`ALL`] of the serif face's italic file; its bold italic file follows it.
-const SERIF_ITALIC: u8 = 6;
+const SERIF_ITALIC: u8 = 7;
 
 impl Font {
     /// The font's family name as the web interface's CSS names it, without the `Variable`
@@ -54,6 +56,7 @@ impl Font {
             Self::OpenSans => "Open Sans",
             Self::Symbols => "Symbols",
             Self::Serif => SERIF_FAMILY,
+            Self::LocaleNames => "Beryl Locale Names",
         }
     }
 
@@ -87,34 +90,46 @@ impl Font {
     }
 
     /// The fonts a run in this font is shaped with, in order: the font itself, then the symbols
-    /// font. Parley takes each character from the first of them that has it, so a character
-    /// the font lacks is drawn from a later one rather than as its missing-character box. A
+    /// font, then the locale names subset. Parley takes each character from the first font that
+    /// has it, so a character the font lacks is drawn from a later one instead of a missing box. A
     /// script font registered at run time follows these (`kit_text`'s `Faces`).
     #[must_use]
     pub const fn chain(self) -> &'static [Font] {
         match self {
-            Self::Cinzel => &[Self::Cinzel, Self::Symbols],
-            Self::CrimsonPro => &[Self::CrimsonPro, Self::Symbols],
-            Self::OpenSans => &[Self::OpenSans, Self::Symbols],
-            Self::Symbols => &[Self::Symbols],
-            Self::Serif => &[Self::Serif, Self::Symbols],
+            Self::Cinzel => &[Self::Cinzel, Self::Symbols, Self::LocaleNames],
+            Self::CrimsonPro => &[Self::CrimsonPro, Self::Symbols, Self::LocaleNames],
+            Self::OpenSans => &[Self::OpenSans, Self::Symbols, Self::LocaleNames],
+            Self::Symbols => &[Self::Symbols, Self::LocaleNames],
+            Self::Serif => &[Self::Serif, Self::Symbols, Self::LocaleNames],
+            Self::LocaleNames => &[Self::LocaleNames],
         }
     }
 }
 
+/// The six supported languages, each named in its own language, in settings order.
+pub const LOCALE_NAMES: [&str; 6] = [
+    "English",
+    "日本語",
+    "Français",
+    "Italiano",
+    "Deutsch",
+    "Español",
+];
+
 /// Every [`Font`], in its order.
-pub const FONTS: [Font; 5] = [
+pub const FONTS: [Font; 6] = [
     Font::Cinzel,
     Font::CrimsonPro,
     Font::OpenSans,
     Font::Symbols,
     Font::Serif,
+    Font::LocaleNames,
 ];
 
 /// Every embedded font file: each [`Font`]'s regular file in the order of [`Font`], then the
 /// serif face's bold, italic and bold italic. A [`GlyphKey`](crate::atlas::GlyphKey) names its
 /// file by its index here.
-pub static ALL: [FontFile; 8] = [
+pub static ALL: [FontFile; 9] = [
     FontFile {
         font: Font::Cinzel,
         file: "Cinzel.ttf",
@@ -139,6 +154,19 @@ pub static ALL: [FontFile; 8] = [
         font: Font::Serif,
         file: SERIF_REGULAR_FILE,
         data: SERIF_REGULAR,
+    },
+    // This subset combines Noto Sans JP 2.004 (SHA-256 f4b373b226668ee33a6e54b02823dcd2d1209f17159f777421ae8c2275160369)
+    // and Noto Sans (SHA-256 bfb7bb691513f12e734dc346c03a03f784912432d7e3fa8e56efcf906fe86b3d).
+    // Instantiate each at weight 400 (and Noto Sans width 100) with `uvx --from fonttools
+    // fonttools varLib.instancer`, then `uvx --from fonttools pyftsubset` the JP font with
+    // `--text='English日本語FrançaisItalianoDeutschEspañol'` and the Latin font with
+    // `--text='꞉ˣ'`. For each pass `--no-hinting --layout-features=''` and
+    // `--drop-tables+=BASE,STAT,vhea,vmtx,GPOS,GSUB,GDEF,gasp`. Merge the results with
+    // `uvx --from fonttools fonttools merge`, then rename the family to Beryl Locale Names.
+    FontFile {
+        font: Font::LocaleNames,
+        file: "LocaleNames.ttf",
+        data: include_bytes!("../../fonts/LocaleNames.ttf"),
     },
     FontFile {
         font: Font::Serif,

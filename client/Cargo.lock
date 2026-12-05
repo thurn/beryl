@@ -371,6 +371,7 @@ dependencies = [
  "kit_frame",
  "kit_text",
  "parley",
+ "serde_json",
  "swash",
  "tiny-skia",
 ]

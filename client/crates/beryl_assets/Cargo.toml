@@ -36,6 +36,8 @@ swash = "=0.2.10"
 tiny-skia = { version = "=0.11.4", default-features = false, features = ["std", "simd"] }
 
 [dev-dependencies]
+# Parses the card store records in the font coverage test.
+serde_json.workspace = true
 # Opens repository files and records each read, so Ignite reruns the tests when one changes.
 beryl_test_files = { path = "../../../engine/crates/beryl_test_files" }
 # Unifies shared dependency features so building this package's tests alone reuses the
