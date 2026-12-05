@@ -15,6 +15,8 @@ use objc2::runtime::AnyObject;
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{NSAutoresizingMaskOptions, NSView};
 use objc2_foundation::{NSObject, NSPoint, NSRunLoop, NSRunLoopCommonModes};
+#[cfg(feature = "test-hooks")]
+use objc2_foundation::{NSRect, NSSize};
 use objc2_quartz_core::{CADisplayLink, CAFrameRateRange, CAMetalLayer};
 use winit::dpi::PhysicalPosition;
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -197,4 +199,42 @@ pub fn pointer_now(window: &Window) -> Option<PhysicalPosition<f64>> {
     let in_view = view.convertPoint_fromView(in_window, None);
     let scale = window.scale_factor();
     Some(PhysicalPosition::new(in_view.x * scale, in_view.y * scale))
+}
+
+/// A standalone `CAMetalLayer` with no window, used by `--layer` under `test-hooks` so a
+/// headless swap exercises a real Metal surface rather than an offscreen texture.
+#[cfg(feature = "test-hooks")]
+pub struct HeadlessLayer {
+    layer: Retained<CAMetalLayer>,
+}
+
+#[cfg(feature = "test-hooks")]
+impl HeadlessLayer {
+    /// Creates a `CAMetalLayer` sized to `width` by `height` pixels at scale 1.
+    pub fn new(width: u32, height: u32) -> Self {
+        let size = NSSize::new(f64::from(width), f64::from(height));
+        let layer = CAMetalLayer::new();
+        layer.setFrame(NSRect::new(NSPoint::new(0.0, 0.0), size));
+        layer.setContentsScale(1.0);
+        layer.setDrawableSize(size);
+        Self { layer }
+    }
+
+    /// Gives `client` this layer via `beryl_client_surface_window`.
+    pub fn attach(
+        &self,
+        client: &mut crate::client::Client,
+        size: (u32, u32),
+    ) -> Result<(), String> {
+        let ptr = Retained::as_ptr(&self.layer).cast_mut().cast();
+        // SAFETY: `self.layer` is a live `CAMetalLayer` that outlives `client` in `offscreen::run`.
+        unsafe {
+            client.surface_window(
+                crate::ffi::BERYL_WINDOW_APPKIT_VIEW,
+                (ptr, std::ptr::null_mut()),
+                size,
+                1.0,
+            )
+        }
+    }
 }

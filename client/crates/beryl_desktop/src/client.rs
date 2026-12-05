@@ -121,6 +121,30 @@ impl Client {
         }
     }
 
+    /// The JSON string `beryl_build_info` returns for this client's library.
+    #[cfg(feature = "test-hooks")]
+    pub fn build_info(&self) -> Option<String> {
+        // SAFETY: the function takes nothing and returns NULL or a static NUL-terminated string.
+        let info = unsafe { (self.api.beryl_build_info)() };
+        if info.is_null() {
+            return None;
+        }
+        // SAFETY: as above.
+        Some(
+            unsafe { CStr::from_ptr(info) }
+                .to_string_lossy()
+                .into_owned(),
+        )
+    }
+
+    /// How many threads this client's library still has in its thread registry. May be called
+    /// after `close`.
+    #[cfg(feature = "test-hooks")]
+    pub fn threads_running(&self) -> u32 {
+        // SAFETY: `beryl_threads_running` takes no client and may be called after close.
+        unsafe { (self.api.beryl_threads_running)() }
+    }
+
     /// Gives the client a window to draw in: `kind` is `BERYL_WINDOW_APPKIT_VIEW` with a
     /// `CAMetalLayer`, or `BERYL_WINDOW_WIN32` with an `HWND` and its `HINSTANCE`.
     ///
@@ -265,6 +289,8 @@ impl<A: FnMut(&mut Client) -> Result<(), String>> Library for Libraries<'_, A> {
 
     fn close(&mut self, client: &mut Client) {
         client.close();
+        #[cfg(feature = "test-hooks")]
+        println!("test-hook: closed-threads {}", client.threads_running());
     }
 
     fn advance(&mut self) -> u64 {

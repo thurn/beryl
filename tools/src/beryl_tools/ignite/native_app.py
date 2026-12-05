@@ -6,11 +6,12 @@ import subprocess
 import sys
 from collections.abc import Callable
 
-from ..client import app, phone_build
+from ..client import app, phone_build, swap_check
 from . import Listed, Result, listed, report
 
 CHECKS = {
     "native-app": "native-app:smoke",
+    "native-swap": "native-swap:swap",
     "native-ios": "native-ios:simulator-build",
     "native-android": "native-android:arm64-build",
 }
@@ -19,6 +20,10 @@ CHECKS = {
 def desktop() -> None:
     if app.smoke() != 0:
         raise RuntimeError("native desktop smoke failed")
+
+
+def swap() -> None:
+    swap_check.run()
 
 
 def ios() -> None:
@@ -35,6 +40,7 @@ def android() -> None:
 
 RUN: dict[str, Callable[[], None]] = {
     "native-app": desktop,
+    "native-swap": swap,
     "native-ios": ios,
     "native-android": android,
 }

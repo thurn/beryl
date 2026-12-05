@@ -31,29 +31,37 @@ def worker_limit(flag: str) -> list[str]:
     return [flag, cores] if cores else []
 
 
-def library(target: str, crate_type: str, release: bool, env: dict[str, str]) -> Path:
-    """Builds beryl_client's library for `target` as a `staticlib` or `cdylib`, and returns the
-    file. Cargo leaves a crate type the manifest does not declare in `deps`, so its path is
-    read from cargo's messages."""
+def library(
+    target: str | None,
+    crate_type: str,
+    release: bool,
+    env: dict[str, str],
+    *,
+    no_default_features: bool = False,
+) -> Path:
+    """Builds beryl_client's library for `target` (or the host when `None`) as a `staticlib`
+    or `cdylib`, and returns the file. Cargo leaves a crate type the manifest does not declare
+    in `deps`, so its path is read from cargo's messages."""
     command = [
         *["cargo", "rustc", "-p", "beryl_client", "--lib", "--crate-type", crate_type],
-        *[
-            "--locked",
-            "--target",
-            target,
-            "--message-format",
-            "json-render-diagnostics",
-        ],
+        *(["--no-default-features"] if no_default_features else []),
+        "--locked",
+        *(["--target", target] if target is not None else []),
+        "--message-format",
+        "json-render-diagnostics",
         *(["--release"] if release else []),
     ]
+    label = target or "host"
     started = time.monotonic()
     with system.file_lock(paths.build_lock()):
         built = subprocess.run(
             command, cwd=paths.WORKSPACE, env=env, stdout=subprocess.PIPE, text=True
         )
     if built.returncode != 0:
-        raise SystemExit(f"cargo could not build the library for {target}")
-    suffix = ".a" if crate_type == "staticlib" else ".so"
+        raise SystemExit(f"cargo could not build the library for {label}")
+    suffixes = (
+        (".a", ".lib") if crate_type == "staticlib" else (".dylib", ".dll", ".so")
+    )
     found = None
     for line in built.stdout.splitlines():
         message: dict[str, Any] = json.loads(line)
@@ -61,12 +69,14 @@ def library(target: str, crate_type: str, release: bool, env: dict[str, str]) ->
             message.get("reason") == "compiler-artifact"
             and message.get("target", {}).get("name") == "beryl_client"
         ):
-            found = next((f for f in message["filenames"] if f.endswith(suffix)), found)
+            found = next(
+                (f for f in message["filenames"] if f.endswith(suffixes)), found
+            )
     if found is None:
-        raise SystemExit(f"cargo built no {suffix} for {target}")
+        raise SystemExit(f"cargo built no {'/'.join(suffixes)} for {label}")
     size = Path(found).stat().st_size / 1e6
     print(
-        f"library: {target} {crate_type}, {size:.1f} MB,"
+        f"library: {label} {crate_type}, {size:.1f} MB,"
         f" built in {time.monotonic() - started:.0f} s",
         flush=True,
     )

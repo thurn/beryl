@@ -121,6 +121,64 @@ inputs = [
   "tools/src/beryl_tools/client/pointer_gaps.py",
 ]
 
+# Build the desktop host with test-hooks and two game libraries with different commits, then
+# swap between them headlessly (offscreen, and with a standalone CAMetalLayer on macOS) and
+# exercise the startup-failure and abort recovery paths of the launch guard.
+# Windows is deferred because no fleet machine runs Windows.
+[family.native-swap]
+kind = "regression"
+adapter = "jsonl"
+platforms = ["macos", "windows"]
+defer_platforms = ["windows"]
+needs = ["python-env"]
+list = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app list native-swap"
+run = "uv run --quiet --project tools python -m beryl_tools.ignite.native_app run native-swap {checks}"
+inputs = [
+  ".cargo/config.toml",
+  "client/**",
+  "engine/crates/**",
+  "engine/cards/**",
+  "engine/Cargo.toml",
+  "data/client/*.json",
+  "data/client/effects/**",
+  "data/client/profiles/**",
+  "data/design-tokens.json",
+  "data/card-store.tsv",
+  "data/catalogs.json",
+  "data/set-groups.json",
+  "data/table-commands.json",
+  "data/save-breaks.json",
+  "data/ui-conventions.json",
+  "data/words/**",
+  "docs/sample-decks/**",
+  "data/audio/**",
+  "tools/src/beryl_tools/__init__.py",
+  "tools/src/beryl_tools/android_sdk.py",
+  "tools/src/beryl_tools/audio.py",
+  "tools/src/beryl_tools/oracle_linux.py",
+  "tools/src/beryl_tools/client/__init__.py",
+  "tools/src/beryl_tools/client/app.py",
+  "tools/src/beryl_tools/client/cargo.py",
+  "tools/src/beryl_tools/client/command.py",
+  "tools/src/beryl_tools/client/frame_trace.py",
+  "tools/src/beryl_tools/client/live.py",
+  "tools/src/beryl_tools/client/packaging.py",
+  "tools/src/beryl_tools/client/paths.py",
+  "tools/src/beryl_tools/client/phone_build.py",
+  "tools/src/beryl_tools/client/swap_check.py",
+  "tools/src/beryl_tools/bugs.py",
+  "tools/src/beryl_tools/deps.py",
+  "tools/src/beryl_tools/ignite/__init__.py",
+  "tools/src/beryl_tools/ignite/native_app.py",
+  "tools/src/beryl_tools/mobile_sdk.py",
+  "tools/src/beryl_tools/paths.py",
+  "tools/src/beryl_tools/system.py",
+  "tools/src/beryl_tools/bug_bundles.py",
+  "tools/src/beryl_tools/bug_receiver.py",
+  "tools/src/beryl_tools/client/key_delays.py",
+  "tools/src/beryl_tools/client/pointer_gaps.py",
+]
+
 # Build the unsigned arm64 Simulator app with Xcode and check for its executable.
 # Not on Linux: it needs a host that Linux cannot provide (iOS needs macOS).
 [family.native-ios]

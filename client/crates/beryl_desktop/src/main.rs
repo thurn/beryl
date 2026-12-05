@@ -13,7 +13,8 @@
 //! A build with the `test-hooks` feature also takes these flags, which no release build has:
 //! `--library <path>` loads that library in place of the installed version, `--data-dir <path>`
 //! and `--fixture <name>` set the client's data folder and recording, `--offscreen` with
-//! `--for <milliseconds>` draws offscreen with no window for that long and exits, and
+//! `--for <milliseconds>` draws offscreen with no window for that long and exits, `--layer`
+//! (macOS only) attaches a standalone `CAMetalLayer` instead of an offscreen target, and
 //! `--swap-to <commit>` with `--after-frames <n>` swaps the offscreen client to the version of
 //! that commit in the update folder after its `n`th frame, as if the library had asked.
 #![cfg_attr(windows, windows_subsystem = "windows")]
@@ -55,6 +56,7 @@ struct Options {
     data_dir: Option<PathBuf>,
     fixture: Option<String>,
     offscreen: bool,
+    layer: bool,
     for_ms: Option<u64>,
     swap_to: Option<String>,
     after_frames: Option<u64>,
@@ -113,6 +115,7 @@ fn test_flag(
         "--data-dir" => options.data_dir = Some(PathBuf::from(value()?)),
         "--fixture" => options.fixture = Some(value()?),
         "--offscreen" => options.offscreen = true,
+        "--layer" => options.layer = true,
         "--for" => {
             let text = value()?;
             let ms = text
@@ -188,6 +191,7 @@ fn run() -> Result<(), String> {
             options.fixture.as_deref(),
             offscreen::Plan {
                 for_ms: options.for_ms.unwrap_or(2000),
+                layer: options.layer,
                 swap_to: options.swap_to,
                 after_frames: options.after_frames.unwrap_or(60),
             },
@@ -258,9 +262,51 @@ mod offscreen {
     /// How long to run, and the swap to make on the way.
     pub struct Plan {
         pub for_ms: u64,
+        /// On macOS, attach a standalone `CAMetalLayer` with no window instead of offscreen.
+        pub layer: bool,
         /// The commit to swap to after frame `after_frames`.
         pub swap_to: Option<String>,
         pub after_frames: u64,
+    }
+
+    /// Either an offscreen target or, on macOS under `test-hooks`, a standalone `CAMetalLayer`.
+    enum Target {
+        Offscreen,
+        #[cfg(all(target_os = "macos", feature = "test-hooks"))]
+        Layer(crate::macos::HeadlessLayer),
+    }
+
+    impl Target {
+        #[cfg_attr(
+            all(target_os = "macos", feature = "test-hooks"),
+            expect(
+                clippy::unnecessary_wraps,
+                reason = "non-macOS and release builds return Err for --layer"
+            )
+        )]
+        fn new(layer: bool) -> Result<Target, String> {
+            if !layer {
+                return Ok(Target::Offscreen);
+            }
+            #[cfg(all(target_os = "macos", feature = "test-hooks"))]
+            {
+                Ok(Target::Layer(crate::macos::HeadlessLayer::new(
+                    SIZE.0, SIZE.1,
+                )))
+            }
+            #[cfg(not(all(target_os = "macos", feature = "test-hooks")))]
+            {
+                Err("--layer is only supported on macOS test-hooks builds".into())
+            }
+        }
+
+        fn attach(&self, client: &mut Client) -> Result<(), String> {
+            match self {
+                Target::Offscreen => client.offscreen(SIZE.0, SIZE.1),
+                #[cfg(all(target_os = "macos", feature = "test-hooks"))]
+                Target::Layer(layer) => layer.attach(client, SIZE),
+            }
+        }
     }
 
     pub fn run(
@@ -270,6 +316,8 @@ mod offscreen {
         fixture: Option<&str>,
         mut run: Plan,
     ) -> Result<(), String> {
+        // Declared before `client` so that `client` always drops while any layer is still alive.
+        let target = Target::new(run.layer)?;
         let woken = Arc::new((Mutex::new(false), Condvar::new()));
         let cell = WakeCell::leak({
             let woken = Arc::clone(&woken);
@@ -292,7 +340,7 @@ mod offscreen {
                 handoff: None,
             },
         )?;
-        client.offscreen(SIZE.0, SIZE.1)?;
+        target.attach(&mut client)?;
         let mut swapper = Swapper::new(Layout::new(data_dir), version);
         // A test build checks that a swapped-to library was built from its folder's commit.
         let mut libraries = Libraries {
@@ -301,7 +349,7 @@ mod offscreen {
             display_hz: HZ,
             wake: cell,
             check_commit: true,
-            attach: |client: &mut Client| client.offscreen(SIZE.0, SIZE.1),
+            attach: |client: &mut Client| target.attach(client),
         };
         let clock = Clock::start();
         let end = Instant::now() + Duration::from_millis(run.for_ms);
@@ -335,7 +383,7 @@ mod offscreen {
                 return Err("the library failed; its error log says why".into());
             }
             let until = match plan(wake, now, HZ) {
-                _ if swapper.on_trial() => Instant::now() + tick,
+                _ if swapper.on_trial() || run.swap_to.is_some() => Instant::now() + tick,
                 frames::Plan::Run => Instant::now() + tick,
                 frames::Plan::Pause => end,
                 frames::Plan::PauseUntil(at) => clock.instant(at),
@@ -350,6 +398,15 @@ mod offscreen {
                     .0;
             }
             *signalled = false;
+        }
+        #[cfg(feature = "test-hooks")]
+        {
+            if let Some(info) = client.build_info() {
+                println!("test-hook: build-info {info}");
+            }
+            if let Some(handoff) = client.handoff() {
+                println!("test-hook: handoff {}", String::from_utf8_lossy(&handoff));
+            }
         }
         drop(client);
         println!("offscreen: {frames} frames in {} ms", run.for_ms);
@@ -374,9 +431,10 @@ mod tests {
         assert!(parse(&["--for", "soon"]).is_err());
         assert!(parse(&["--library"]).is_err());
         assert!(parse(&["--swap"]).is_err());
-        let swap = parse(&["--swap-to", "abc123", "--after-frames", "30"]).unwrap();
+        let swap = parse(&["--swap-to", "abc123", "--after-frames", "30", "--layer"]).unwrap();
         assert_eq!(swap.swap_to.as_deref(), Some("abc123"));
         assert_eq!(swap.after_frames, Some(30));
+        assert!(swap.layer);
         assert!(parse(&["--after-frames", "many"]).is_err());
         let channel = parse(&["--channel", "canary", "--offscreen"]).unwrap();
         assert_eq!(channel.channel.as_deref(), Some("canary"));
