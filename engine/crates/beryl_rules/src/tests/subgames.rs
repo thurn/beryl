@@ -204,11 +204,18 @@ fn the_turn_budget_counts_the_suspended_game() {
 #[test]
 fn opening_decisions_share_the_parent_turn_budget() {
     let table = table(1, 14, 14);
-    let mut profile = Profile::EXACT;
-    profile.limits.decisions_per_turn = 3;
-    let mut state = position(&table, profile).widen();
+    let mut state = position(&table, Profile::EXACT).widen();
     let mut scratch = Scratch::new();
     cast_from_position(&mut state, &table, &mut scratch);
+    // The budget is the decisions the turn has counted at the first opening decision, those
+    // answered silently on the way included: room for that one opening decision and no more.
+    let mut probe = state.clone();
+    let Step::Decide(_) = next(&mut probe, &table, &mut Scratch::new(), &mut Replay) else {
+        panic!("the subgame needs its opening decisions");
+    };
+    let mut profile = state.profile();
+    profile.limits.decisions_per_turn = probe.budgets().decisions;
+    state.set_profile(profile);
     let Step::Decide(keep) = next(&mut state, &table, &mut scratch, &mut Replay) else {
         panic!("the budget has room for one opening decision");
     };
