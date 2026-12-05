@@ -323,14 +323,7 @@ fn auto_replacement_controls_the_choice_among_replacement_effects() {
             },
         );
         let swarm = grow_swarm(&mut play);
-        if !auto_replacement {
-            assert!(play.decision().prompt.is(Purpose::Replace));
-            assert_eq!(play.decision().candidates.len(), 2);
-            replays(&play);
-            let first = play.decision().candidates[0].option.clone();
-            play.choose(|c| *c == first);
-            first_count = Some(counters(&play, swarm));
-        } else {
+        if auto_replacement {
             assert!(!play.decision().prompt.is(Purpose::Replace));
             assert!(
                 play.game
@@ -342,6 +335,13 @@ fn auto_replacement_controls_the_choice_among_replacement_effects() {
             );
             // The effect listed first applied, as the human's first candidate did.
             assert_eq!(Some(counters(&play, swarm)), first_count);
+        } else {
+            assert!(play.decision().prompt.is(Purpose::Replace));
+            assert_eq!(play.decision().candidates.len(), 2);
+            replays(&play);
+            let first = play.decision().candidates[0].option.clone();
+            play.choose(|c| *c == first);
+            first_count = Some(counters(&play, swarm));
         }
         assert!(matches!(counters(&play, swarm), 3 | 4));
         replays(&play);
