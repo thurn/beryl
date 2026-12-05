@@ -48,6 +48,7 @@
 use app_screens::screens::Screen;
 use game_hud::hud::inspector::Message as InspectorMessage;
 use game_manual::features::table;
+use game_manual::manual::bindings::Bindings;
 use kit_frame::frame::{Place, Wake};
 use kit_scene::focus_search::{self, Direction};
 use kit_scene::input::KeyResponse;
@@ -116,7 +117,12 @@ impl Client {
         let chord = Chord::of(&key);
         if nav != Nav::Cancel
             && self.screen_shown(Screen::Table)
-            && table::shortcut(&self.settings.bindings, chord, self.mac()).is_some()
+            && table::shortcut(
+                &Bindings::from_input(&self.settings.input),
+                chord,
+                self.mac(),
+            )
+            .is_some()
         {
             return None;
         }
@@ -128,8 +134,8 @@ impl Client {
     }
 
     /// The player's bindings over the defaults of the input table.
-    pub(super) fn rebinds(&self) -> Rebinds {
-        Rebinds::from_overrides(&self.data().input.actions, self.settings.input.clone())
+    pub(super) fn rebinds(&self) -> Rebinds<'_> {
+        Rebinds::borrow(&self.data().input.actions, &self.settings.input)
     }
 
     /// The context whose bindings apply now (`kit_base::data::input::CONTEXTS`).

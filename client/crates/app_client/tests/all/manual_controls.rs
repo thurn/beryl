@@ -288,3 +288,74 @@ fn on_a_compact_the_mana_button_opens_a_sheet_that_adds_and_removes_mana() {
         "Done closes the sheet"
     );
 }
+
+#[test]
+fn migrated_shortcuts_drive_the_table_and_can_be_captured_and_reset() {
+    use super::manual::{saved, type_in};
+    use app_client::{Input, settings::Settings};
+    use game_manual::manual::bindings::Bindings;
+    use kit_ui::input::{KeyCode, Modifiers};
+    use serde_json::json;
+
+    let mut settings = Settings::default();
+    let legacy = json!({"library.draw": "F1", "library.shuffle": "Cmd+F1"});
+    Bindings::migrate_legacy(&mut settings.input, serde_json::from_value(legacy).unwrap());
+    settings
+        .input
+        .keyboard
+        .insert("inspect".into(), Some("O".into()));
+    settings
+        .input
+        .controller
+        .insert("cancel".into(), Some("select".into()));
+
+    let (mut client, _) = client_at_table(&table_view());
+    client.handle(Input::Settings(settings));
+    let draw = action(json!({"draw": {"seat": 0, "count": 1}}));
+    let shuffle = action(json!({"shuffle": {"seat": 0, "portion": "all"}}));
+    let no_modifiers = Modifiers::default();
+    client.handle(key(KeyCode::F1, no_modifiers));
+    client.handle(key(KeyCode::F1, cmd()));
+    assert_eq!(acts(&mut client), [draw, shuffle.clone()]);
+
+    client.handle(key(KeyCode::K, cmd()));
+    type_in(&mut client, "shuf");
+    client.handle(key(
+        KeyCode::Enter,
+        Modifiers {
+            alt: true,
+            ..no_modifiers
+        },
+    ));
+    // Space is an alias of Next phase. Taking it also clears that command's primary key.
+    client.handle(key(KeyCode::Space, no_modifiers));
+    let frame = client.frame(1);
+    assert!(
+        frame
+            .resolved
+            .iter()
+            .any(|element| { frame.name(element.name) == "Next phase lost its shortcut." })
+    );
+    let captured = saved(&mut client).expect("the captured shortcut is saved");
+    assert_eq!(captured.input.keyboard["phase.next"], None);
+    assert_eq!(
+        captured.input.keyboard["library.shuffle"].as_deref(),
+        Some("Space")
+    );
+    assert_eq!(
+        captured.input.keyboard["library.draw"].as_deref(),
+        Some("F1")
+    );
+    client.handle(key(KeyCode::Escape, no_modifiers));
+    client.handle(key(KeyCode::Space, no_modifiers));
+    assert_eq!(acts(&mut client), [shuffle]);
+
+    client.handle(key(KeyCode::K, cmd()));
+    type_in(&mut client, "shortcuts");
+    client.handle(key(KeyCode::Enter, no_modifiers));
+    client.handle(key(KeyCode::Enter, no_modifiers));
+    let reset = saved(&mut client).expect("reset is saved");
+    assert_eq!(reset.input.keyboard.len(), 1);
+    assert_eq!(reset.input.keyboard["inspect"].as_deref(), Some("O"));
+    assert_eq!(reset.input.controller, captured.input.controller);
+}

@@ -126,7 +126,6 @@ impl Mounted for TableScreen {
             drag_threshold: inputs.drag_threshold,
             hud: *inputs.hud,
             fields: inputs.fields,
-            bindings: inputs.bindings,
             link_error: inputs.link_error,
             next_slot: turn::next_slot(inputs.hud),
             log,

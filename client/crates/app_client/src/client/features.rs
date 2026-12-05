@@ -26,7 +26,6 @@ use game_hud::prompts::{self, bar::PromptBar};
 mod prompt;
 mod slots;
 use game_hud::screens::game_over::{self, GameOver};
-use game_manual::manual::bindings::Bindings;
 use game_manual::screens::table_entries::TableEntries;
 use game_table::faces::FaceList;
 use game_table::profiles::Profile;
@@ -139,7 +138,7 @@ pub(super) struct ViewInputs<'a> {
     pub fields: &'a Fields,
     pub layer: &'a Layer,
     pub hud: &'a HudIn<'a>,
-    pub bindings: &'a Bindings,
+    pub input: &'a crate::settings::Overrides,
     pub faces: &'a FaceList,
     pub game_over: bool,
     pub settings: ScreenSettings,

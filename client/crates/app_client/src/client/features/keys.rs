@@ -144,7 +144,11 @@ pub(super) fn table(client: &mut Client, pressed: Pressed) -> Option<KeyResponse
     if !client.screen_shown(Screen::Table) || frozen {
         return None;
     }
-    let message = table::shortcut(&client.settings.bindings, pressed.chord, pressed.mac)?;
+    let message = table::shortcut(
+        &Bindings::from_input(&client.settings.input),
+        pressed.chord,
+        pressed.mac,
+    )?;
     // While a context menu or an overlay is open, its keys move through its rows. Table
     // commands take each key once even when the host sends repeats.
     if client.features.menu().is_some() || client.features.overlay_open() {
@@ -242,7 +246,7 @@ impl Client {
                 first,
             };
             if asked(shortcut)
-                && presses(&self.settings.bindings, shortcut.keys, pressed)
+                && presses(&self.settings.input, shortcut.keys, pressed)
                 && let Some(response) = on_key(self, pressed)
             {
                 return Some(response);
@@ -267,14 +271,15 @@ impl Client {
 /// Whether the key of `pressed` presses `keys`: a binding's chord, or one of the keys of a
 /// command in the player's `bindings`. Every key may press a group of commands, which the
 /// feature looks up among its commands.
-fn presses(bindings: &Bindings, keys: Keys, pressed: Pressed) -> bool {
+fn presses(input: &crate::settings::Overrides, keys: Keys, pressed: Pressed) -> bool {
     let chord = Some(pressed.chord);
     match keys {
         Keys::Binding(binding) => Chord::parse(binding, pressed.mac) == chord,
-        Keys::Command(id) => (COMMANDS.iter())
-            .filter(|command| command.id == id)
-            .any(|command| {
-                bindings
+        Keys::Command(id) => COMMANDS
+            .iter()
+            .find(|command| command.id == id)
+            .is_some_and(|command| {
+                Bindings::from_input(input)
                     .keys(command)
                     .any(|key| Chord::parse(key, pressed.mac) == chord)
             }),

@@ -327,7 +327,6 @@ mod milestone_three {
                         drag_threshold: input.data.pointer.drag_threshold_points,
                         hud: input.hud(),
                         fields: &FIELDS,
-                        bindings: &settings.bindings,
                         link_error: None,
                         next_slot: None,
                         log: None,
@@ -358,6 +357,7 @@ mod milestone_three {
                     ),
                 ),
                 shortcuts: app_client::Client::shortcuts(),
+                input: settings.input,
                 mac: true,
             },
         );

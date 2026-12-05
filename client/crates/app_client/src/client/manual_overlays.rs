@@ -22,7 +22,7 @@ use game_manual::features::{
 };
 use game_manual::manual::Target;
 use game_manual::manual::ask::{self, Ask, Confirmed};
-use game_manual::manual::bindings::binding_for;
+use game_manual::manual::bindings::{Bindings, binding_for};
 use game_manual::manual::commands::{self, COMMANDS};
 use game_manual::manual::menus;
 use game_manual::manual::order::LibraryOrder;
@@ -222,7 +222,9 @@ impl Client {
             return;
         };
         if row.command == RESET {
-            self.settings.bindings.reset();
+            let mut bindings = Bindings::from_input(&self.settings.input);
+            bindings.reset();
+            self.settings.input = bindings.into_input();
             self.bindings_changed(palette::reset_notice(self.words()));
             return;
         }
@@ -419,8 +421,11 @@ impl Client {
             return;
         };
         let mac = self.mac();
-        let displaced = self.settings.bindings.bind(command, &binding, mac);
+        let mut bindings = Bindings::from_input(&self.settings.input);
+        let displaced = bindings.bind(command, &binding, mac);
+        self.settings.input = bindings.into_input();
         let label = displaced
+            .as_deref()
             .and_then(commands::command)
             .map(|(_, command)| command.label_text(self.words()));
         let notice = self

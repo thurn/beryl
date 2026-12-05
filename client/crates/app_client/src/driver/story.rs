@@ -255,6 +255,7 @@ mod playback {
                 game_over: input.game_over,
                 layout: settings::Layout::new(Profile::for_window(&data.profiles, window)),
                 shortcuts: crate::Client::shortcuts(),
+                input: crate::settings::Overrides::default(),
                 mac: true,
             },
         )

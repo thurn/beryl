@@ -1,8 +1,7 @@
 //! The player's settings as the host saves them: everything on the settings sheet, the stops,
-//! the table's key bindings, the keys and buttons bound to actions, and a few values the app keeps without showing them.
+//! the keys and buttons bound to actions, and a few values the app keeps without showing them.
 
 use beryl_protocol::StopsSetting;
-use game_manual::manual::bindings::Bindings;
 use kit_scene::rebinds::Overrides;
 
 use super::{
@@ -32,10 +31,8 @@ pub struct Settings {
     /// Where the player stops with the stack empty, and the three automatic choices (Auto Tap,
     /// trigger order and replacement effects), which the session makes.
     pub stops: StopsSetting,
-    /// The keys the player bound to the manual table's commands.
-    pub bindings: Bindings,
-    /// The keys and controller buttons the player bound to the actions of
-    /// `data/client/input.json`, by action id and device.
+    /// The keys and controller buttons the player bound to input actions and manual
+    /// table commands, by action id and device.
     pub input: Overrides,
     /// The language of the app's text, or `None` until the player picks one (so the host's
     /// system language chooses the default).
@@ -92,7 +89,6 @@ impl Default for Settings {
             mute_in_background: true,
             full_control: false,
             stops: StopsSetting::SMART,
-            bindings: Bindings::new(),
             input: Overrides::default(),
             locale: None,
             collect_crash_reports: false,

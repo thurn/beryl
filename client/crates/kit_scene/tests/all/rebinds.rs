@@ -12,8 +12,9 @@ fn shipped() -> Input {
     Input::parse(INPUT).expect("repository input table")
 }
 
-fn rebinds() -> Rebinds {
-    Rebinds::new(&shipped().actions)
+fn rebinds() -> Rebinds<'static> {
+    static INPUT: std::sync::LazyLock<Input> = std::sync::LazyLock::new(shipped);
+    Rebinds::new(&INPUT.actions)
 }
 
 fn press(code: KeyCode, modifiers: Modifiers) -> Key {
@@ -145,7 +146,8 @@ fn an_unknown_id_survives_a_round_trip() {
         ]),
         controller: BTreeMap::from([("another_later_action".to_owned(), None)]),
     };
-    let mut rebinds = Rebinds::from_overrides(&shipped().actions, overrides.clone());
+    let input = shipped();
+    let mut rebinds = Rebinds::from_overrides(&input.actions, overrides.clone());
     assert_eq!(rebinds.overrides(), &overrides);
     assert_eq!(rebinds.binding("confirm", Device::Keyboard), None);
     assert_eq!(rebinds.binding("a_later_action", Device::Keyboard), None);

@@ -52,10 +52,10 @@ use tokens::TokenChoice;
 /// what they show: whether it runs on the Mac, which writes keys its own way; the keys the
 /// player bound (`bindings`); the last token the player made, which Create another token
 /// makes again; and the selected cards, for each of which a command given to one of them acts.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Context<'a> {
     pub mac: bool,
-    pub bindings: &'a Bindings,
+    pub bindings: Bindings<'a>,
     /// The formatter that writes the keys' names.
     pub words: &'a Words,
     pub last_token: Option<&'a TokenChoice>,
@@ -70,7 +70,7 @@ impl<'a> Context<'a> {
     /// The context with the player's `bindings`, on the Mac if `mac`, and no token made yet,
     /// writing keys with `words`.
     #[must_use]
-    pub const fn new(mac: bool, bindings: &'a Bindings, words: &'a Words) -> Self {
+    pub const fn new(mac: bool, bindings: Bindings<'a>, words: &'a Words) -> Self {
         Self {
             mac,
             bindings,

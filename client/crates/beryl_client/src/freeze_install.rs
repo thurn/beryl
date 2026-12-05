@@ -34,7 +34,7 @@ use beryl_protocol::protocol::Status;
 use beryl_shell::Dirs;
 use flate2::Compression;
 use flate2::write::GzEncoder;
-use game_manual::manual::commands;
+use game_manual::manual::{bindings::Bindings, commands};
 use serde::{Deserialize, Serialize};
 
 use crate::session::{Live, Session};
@@ -422,10 +422,12 @@ pub fn changed_settings() -> Settings {
     // A new key bound to Draw, then Untap all's key bound to Draw, which leaves Untap all with
     // none: both kinds of entry are saved.
     let (_, draw) = commands::command("library.draw").expect("a command");
-    changed.bindings.bind(draw, "Cmd+Shift+F9", true);
+    let mut bindings = Bindings::from_input(&changed.input);
+    bindings.bind(draw, "Cmd+Shift+F9", true);
     let (_, untap) = commands::command("table.untap_all").expect("a command");
     let own = untap.key.expect("a key").mac;
-    changed.bindings.bind(draw, own, true);
+    bindings.bind(draw, own, true);
+    changed.input = bindings.into_input();
     let keyboard = &mut changed.input.keyboard;
     keyboard.insert("inspect".to_owned(), Some("F2".to_owned()));
     keyboard.insert("a_later_action".to_owned(), None);

@@ -286,7 +286,7 @@ impl Client {
     pub(super) fn table_context(&self) -> Context<'_> {
         Context {
             mac: self.platform == Platform::Mac,
-            bindings: &self.settings.bindings,
+            bindings: game_manual::manual::bindings::Bindings::from_input(&self.settings.input),
             words: &self.words,
             last_token: self.features.table().last_token.as_ref(),
             selected: &self.features.table().selection,

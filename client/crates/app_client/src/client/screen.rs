@@ -372,7 +372,7 @@ impl Client {
             fields: self.layer.fields(),
             layer: &self.layer,
             hud: &hud,
-            bindings: &self.settings.bindings,
+            input: &self.settings.input,
             faces: self.show.faces().list(),
             game_over: view.is_some_and(|view| matches!(view.status, Status::Over { .. })),
             settings: self.screen_settings(),

@@ -175,6 +175,8 @@ pub struct Inputs {
     pub layout: Layout,
     /// Every keyboard shortcut the client's features declare, which the Input tab lists.
     pub shortcuts: &'static [Shortcut],
+    /// The player's saved shortcuts.
+    pub input: crate::settings::Overrides,
     /// Whether the keys are written as the Mac writes them.
     pub mac: bool,
 }

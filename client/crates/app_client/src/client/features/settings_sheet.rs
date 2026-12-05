@@ -18,6 +18,7 @@ impl Mounted for SettingsSheet {
             game_over: inputs.game_over,
             layout: settings::Layout::new(inputs.profile),
             shortcuts: Client::shortcuts(),
+            input: inputs.input.clone(),
             mac: inputs.mac,
         }))
     }

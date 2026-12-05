@@ -941,9 +941,10 @@ restore the old behavior.
   filters commands by label as you type. Results are grouped by what they act on
   and show their shortcuts. Up and Down move between results, Return runs the
   selected command, Option+Return captures a new shortcut. The list reports when
-  another command loses the key. Escape closes the list, and Shortcuts in the
-  settings menu offers Reset shortcuts. On a phone, the search button opens the
-  list full screen with a Close button and without key hints. Typed table
+  another command loses the key. On desktop, the Table group of the Input tab in
+  Settings shows the current shortcuts. Escape closes the list, and Shortcuts in
+  the settings menu offers Reset shortcuts. On a phone, the search button opens
+  the list full screen with a Close button and without key hints. Typed table
   prompts open at the top so the keyboard leaves the field visible.
 - **Context menu.** The manual table's context menu names the card or pile and
   whose it is. It lists commands as plain labeled rows with key hints, check

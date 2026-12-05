@@ -131,6 +131,7 @@ fn check_settings(dir: &Path) -> Result<(), String> {
     let text = std::fs::read_to_string(dir.join("settings.json"))
         .map_err(|e| format!("settings.json: {e}"))?;
     let frozen: Value = serde_json::from_str(&text).map_err(|e| format!("settings.json: {e}"))?;
+    let frozen = settings::migrate(frozen).map_err(|e| format!("settings.json: {e}"))?;
     let loaded = settings::load(dir);
     if let Some(problem) = loaded.problem {
         return Err(format!("settings.json: {problem}"));
@@ -138,7 +139,7 @@ fn check_settings(dir: &Path) -> Result<(), String> {
     let Some(read) = loaded.settings else {
         return Err("settings.json: no settings were read".to_owned());
     };
-    // The read settings, written again, hold every value the frozen file did.
+    // The read settings, written again, hold every value in the migrated frozen file.
     let again = dir.join("again");
     settings::save(&again, read, &loaded.unknown).map_err(|e| format!("settings.json: {e}"))?;
     let written = std::fs::read_to_string(again.join("settings.json"))

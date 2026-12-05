@@ -8,7 +8,7 @@ use app_client::settings::{
     WindowMode, WindowSize,
 };
 use beryl_client::settings::{self, Loaded, Saver, Unknown};
-use game_manual::manual::commands;
+use game_manual::manual::{bindings::Bindings, commands};
 use serde_json::{Value, json};
 
 #[test]
@@ -53,10 +53,12 @@ fn settings_written_read_back_equal() {
     // A new key bound to Draw, then Untap all's key bound to Draw, which leaves Untap all with
     // none: both kinds of entry are saved.
     let (_, draw) = commands::command("library.draw").unwrap();
-    changed.bindings.bind(draw, "Cmd+Shift+F9", true);
+    let mut bindings = Bindings::from_input(&changed.input);
+    bindings.bind(draw, "Cmd+Shift+F9", true);
     let (_, untap) = commands::command("table.untap_all").unwrap();
     let own = untap.key.unwrap().mac;
-    changed.bindings.bind(draw, own, true);
+    bindings.bind(draw, own, true);
+    changed.input = bindings.into_input();
     // An action's key and button, one taken from another action, and an action of a later
     // version that this one does not know.
     changed
@@ -74,7 +76,7 @@ fn settings_written_read_back_equal() {
     settings::save(&dir, changed.clone(), &Unknown::new()).unwrap();
     let written: Value =
         serde_json::from_str(&std::fs::read_to_string(dir.join(settings::FILE)).unwrap()).unwrap();
-    assert_eq!(written["version"], json!(2));
+    assert_eq!(written["version"], json!(settings::VERSION));
     let loaded = settings::load(&dir);
     assert_eq!(loaded.settings, Some(changed));
     assert_eq!(loaded.problem, None);
@@ -155,15 +157,15 @@ fn migrate_gives_an_unversioned_file_the_version_and_keeps_every_value() {
     let old =
         json!({"music": 20, "graphics": "baseline", "input": {"keyboard": {"inspect": "F2"}}});
     let mut expected = old.clone();
-    expected["version"] = json!(2);
+    expected["version"] = json!(settings::VERSION);
     assert_eq!(settings::migrate(old), Ok(expected));
-    let later = json!({"version": 3, "music": 20});
+    let later = json!({"version": settings::VERSION + 1, "music": 20});
     assert_eq!(settings::migrate(later.clone()), Ok(later));
     assert!(settings::migrate(json!([1, 2])).is_err());
 }
 
 #[test]
-fn an_unversioned_file_keeps_every_old_value_and_is_rewritten_as_version_two() {
+fn an_unversioned_file_keeps_every_old_value_and_is_rewritten_at_the_current_version() {
     let dir = folder("unversioned");
     std::fs::write(
         dir.join(settings::FILE),
@@ -181,7 +183,7 @@ fn an_unversioned_file_keeps_every_old_value_and_is_rewritten_as_version_two() {
     let text = std::fs::read_to_string(dir.join(settings::FILE)).unwrap();
     assert_eq!(
         serde_json::from_str::<Value>(&text).unwrap()["version"],
-        json!(2)
+        json!(settings::VERSION)
     );
     assert_eq!(settings::load(&dir).settings, Some(read));
     let _ = std::fs::remove_dir_all(&dir);
@@ -286,6 +288,62 @@ fn settings_with_invalid_utf8_are_recovered_and_kept_byte_for_byte() {
         std::fs::read(dir.join(settings::UNREADABLE)).unwrap(),
         damaged
     );
+}
+
+#[test]
+fn old_table_shortcuts_move_into_the_input_map_and_survive_a_save() {
+    let dir = folder("legacy-bindings");
+    std::fs::write(
+        dir.join(settings::FILE),
+        r#"{
+            "version": 2,
+            "bindings": {
+                "library.draw": "F1",
+                "library.shuffle": "Cmd+F1",
+                "phase.second_main": null,
+                "library.search": "Unreadable",
+                "lobby.change_deck": "F2",
+                "obsolete.command": "F4"
+            },
+            "input": {
+                "keyboard": {"inspect": "O", "lobby.change_deck": null},
+                "controller": {"cancel": "select"}
+            }
+        }"#,
+    )
+    .unwrap();
+
+    let loaded = settings::load(&dir);
+    let read = loaded.settings.unwrap();
+    assert_eq!(loaded.problem, None);
+    let shortcuts = Bindings::from_input(&read.input);
+    for (id, expected) in [
+        ("library.draw", Some("F1")),
+        ("library.shuffle", Some("Cmd+F1")),
+        ("phase.second_main", None),
+        ("library.search", Some("F3")),
+        ("lobby.change_deck", None),
+    ] {
+        let (_, command) = commands::command(id).unwrap();
+        for mac in [true, false] {
+            assert_eq!(shortcuts.get(command, mac), expected, "{id}");
+        }
+    }
+    assert!(!read.input.keyboard.contains_key("obsolete.command"));
+    assert_eq!(read.input.keyboard["inspect"].as_deref(), Some("O"));
+    assert_eq!(read.input.controller["cancel"].as_deref(), Some("select"));
+
+    settings::save(&dir, read.clone(), &loaded.unknown).unwrap();
+    let written: Value =
+        serde_json::from_str(&std::fs::read_to_string(dir.join(settings::FILE)).unwrap()).unwrap();
+    assert!(written.get("bindings").is_none());
+    assert_eq!(written["input"]["keyboard"]["library.draw"], json!("F1"));
+    assert_eq!(
+        written["input"]["keyboard"]["library.shuffle"],
+        json!("Cmd+F1")
+    );
+    assert_eq!(settings::load(&dir).settings, Some(read));
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

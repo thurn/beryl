@@ -36,7 +36,7 @@ pub const UNREADABLE: &str = "settings.json.unreadable";
 /// an older library misread a newer file, such as a field that changes its shape or meaning,
 /// and that change adds a step to `migrate`. The updater reads it to tell whether two versions
 /// may share the file.
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 const LOCK: &str = "settings.json.lock";
 
@@ -74,8 +74,6 @@ struct Saved {
     full_control: bool,
     /// The stops and the three automatic choices, in the wire's camel case.
     stops: SavedStops,
-    /// The table commands whose keys the player changed, by command id (`Bindings`).
-    bindings: BTreeMap<String, Option<String>>,
     /// The keys and controller buttons the player bound to actions (`Settings::input`).
     input: SavedInput,
     #[serde(
@@ -206,7 +204,6 @@ impl From<Settings> for Saved {
                 settings: settings.stops,
                 unknown: Map::new(),
             },
-            bindings: settings.bindings.overrides().clone(),
             input: SavedInput {
                 keyboard: settings.input.keyboard,
                 controller: settings.input.controller,
@@ -244,7 +241,6 @@ impl From<Saved> for Settings {
             mute_in_background: saved.mute_in_background,
             full_control: saved.full_control,
             stops: saved.stops.settings,
-            bindings: Bindings::from_overrides(saved.bindings),
             input: Overrides {
                 keyboard: saved.input.keyboard,
                 controller: saved.input.controller,
@@ -270,14 +266,13 @@ impl From<Saved> for Settings {
     }
 }
 
-/// Turns the contents of a settings file of any version into the shape of `VERSION`, keeping
-/// every value. A file with no `"version"` is version 1. Version 1 differs from version 2 only
-/// in lacking the version, so its step only adds it. A file of a later version than this build
-/// knows is left as it is: `load` reads the fields it knows and keeps the rest (`Unknown`).
+/// Upgrades the contents of a settings file to the current shape. A file with no
+/// `"version"` is version 1. Manual shortcuts in the old `bindings` field move into
+/// `input.keyboard`, wherever the old field appears. The version of a later file is kept.
 ///
 /// # Errors
 ///
-/// When `value` is not an object, or its version is not a number.
+/// When the file or its legacy bindings do not have the expected shape.
 pub fn migrate(mut value: Value) -> Result<Value, String> {
     let Some(object) = value.as_object_mut() else {
         return Err("the file is not an object".to_owned());
@@ -288,10 +283,34 @@ pub fn migrate(mut value: Value) -> Result<Value, String> {
             .as_u64()
             .ok_or_else(|| format!("the version {version} is not a number"))?,
     };
-    if version < 2 {
-        object.insert("version".to_owned(), Value::from(2));
+    if let Some(bindings) = object.remove("bindings") {
+        migrate_bindings(object, bindings)?;
+    }
+    if version < u64::from(VERSION) {
+        object.insert("version".to_owned(), Value::from(VERSION));
     }
     Ok(value)
+}
+
+/// Moves the legacy shortcuts into the keyboard map while keeping the rest of `input`.
+fn migrate_bindings(object: &mut Map<String, Value>, bindings: Value) -> Result<(), String> {
+    let bindings = serde_json::from_value(bindings).map_err(|error| error.to_string())?;
+    let input = object
+        .entry("input")
+        .or_insert_with(|| Value::Object(Map::new()))
+        .as_object_mut()
+        .ok_or_else(|| "input is not an object".to_owned())?;
+    let keyboard = input
+        .entry("keyboard")
+        .or_insert_with(|| Value::Object(Map::new()));
+    let mut overrides = Overrides {
+        keyboard: serde_json::from_value(std::mem::take(keyboard))
+            .map_err(|error| error.to_string())?,
+        controller: BTreeMap::new(),
+    };
+    Bindings::migrate_legacy(&mut overrides, bindings);
+    *keyboard = serde_json::to_value(overrides.keyboard).map_err(|error| error.to_string())?;
+    Ok(())
 }
 
 /// What `load` found in the data folder.

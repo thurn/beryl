@@ -2,7 +2,7 @@
 
 use super::{Message, State};
 use crate::manual::bindings::Bindings;
-use crate::manual::commands::{COMMANDS, Scope};
+use crate::manual::commands::{self, COMMANDS, Scope};
 use crate::manual::pile_viewer::table_viewer;
 use crate::manual::viewers::SEARCH;
 use crate::manual::{assists, drop, link, opening, pools, quit, selection, turn};
@@ -20,7 +20,6 @@ pub struct Inputs<'a> {
     pub drag_threshold: f32,
     pub hud: HudIn<'a>,
     pub fields: &'a Fields,
-    pub bindings: &'a Bindings,
     pub link_error: Option<&'a str>,
     pub next_slot: Option<Rect>,
     pub log: Option<Element>,
@@ -41,7 +40,6 @@ pub struct ViewKey {
     view: Option<PlayerView>,
     link_error: Option<String>,
     next_slot: Option<Rect>,
-    bindings: Bindings,
     viewing: Option<Viewed>,
     viewer: Option<(FieldState, Option<FaceList>, Vec<RevealedFace>)>,
     overlay_open: bool,
@@ -61,7 +59,6 @@ impl ViewKey {
             view: hud.view.cloned(),
             link_error: input.link_error.map(str::to_owned),
             next_slot: input.next_slot,
-            bindings: input.bindings.clone(),
             viewing: hud.viewing,
             viewer: hud.viewing.map(|_| {
                 (
@@ -220,21 +217,20 @@ fn table_steps(input: &HudIn, size_class: SizeClass) -> Option<Element> {
 /// `ui/src/table/keyboard.ts`). The unshifted bindings are looked at first, so a command bound
 /// to the shifted chord keeps it.
 #[must_use]
-pub fn shortcut(bindings: &Bindings, chord: Chord, mac: bool) -> Option<Message> {
-    let table =
-        || (COMMANDS.iter().enumerate()).filter(|(_, command)| command.scope == Scope::Table);
-    let index = |at: usize| u16::try_from(at).ok();
-    for (at, command) in table() {
-        if (bindings.keys(command)).any(|key| Chord::parse(key, mac) == Some(chord)) {
-            return Some(Message::Shortcut(index(at)?, false));
-        }
+pub fn shortcut(bindings: &Bindings<'_>, chord: Chord, mac: bool) -> Option<Message> {
+    if let Some((index, _)) = bindings.table_owner(chord, mac).and_then(commands::command) {
+        return Some(Message::Shortcut(index, false));
     }
-    for (at, command) in table().filter(|(_, command)| command.id.starts_with("token.")) {
+    for (at, command) in COMMANDS
+        .iter()
+        .enumerate()
+        .filter(|(_, command)| command.scope == Scope::Table && command.id.starts_with("token."))
+    {
         let shifted = (bindings.keys(command))
             .filter(|key| !key.split('+').any(|part| part == "Shift"))
             .any(|key| Chord::parse(&format!("Shift+{key}"), mac) == Some(chord));
         if shifted {
-            return Some(Message::Shortcut(index(at)?, true));
+            return Some(Message::Shortcut(u16::try_from(at).ok()?, true));
         }
     }
     None

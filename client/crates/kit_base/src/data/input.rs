@@ -10,7 +10,7 @@ use super::tuning::{fraction, positive_fraction, read};
 /// The contexts an action can belong to. A key or button gives at most one action of a
 /// context, and a default may use the same key in two contexts. An action of `global` is given
 /// in every context where no action of that context has the same key or button.
-pub const CONTEXTS: &[&str] = &["global", "game", "manual", "sheet", "lobby"];
+pub const CONTEXTS: &[&str] = &["global", "game", "manual", "table", "sheet", "lobby"];
 
 /// The controller buttons a binding can name, by their position on the pad rather than the
 /// letter or symbol printed on them, so that one name means the same place on every brand of
@@ -57,6 +57,9 @@ pub struct InputAction {
     /// The default key, written as `kit_ui::element::Chord::parse` reads it, with `Cmd` for
     /// the Mac's Command key and Control elsewhere; `None` for no key.
     pub key: Option<String>,
+    /// Alternative default keys, which stop applying when the player changes the key.
+    #[serde(default)]
+    pub key_aliases: Vec<String>,
     /// The default controller button, one of `BUTTONS`; `None` for no button.
     pub button: Option<String>,
 }
