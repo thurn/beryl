@@ -204,3 +204,86 @@ fn a_saved_deferral_does_not_excuse_a_failure_or_an_open_regression() {
         );
     }
 }
+
+#[test]
+fn a_verifier_that_cannot_list_a_family_leaves_the_platform_split_to_one_that_can() {
+    let world = World::new();
+    let previous = world.master();
+    let tip = commit("bbbb000");
+    world.land(&tip);
+    // Two Macs, as multivac and jarvis. 150 billion: one check of 100 billion fits.
+    let mut lister = world.ctx("m-1");
+    lister.config.machine.get_mut("local").unwrap().os = Some(Os::Macos);
+    lister.config.tip.seconds = 150.0 / DEFAULT_TIP_RATE;
+    let mut waiter = world.ctx("m-2");
+    waiter.config.clone_from(&lister.config);
+    let mac = |family, text, hash| {
+        let mut check = named_check(family, text, hash);
+        check.key.platform = Some(Os::Macos);
+        check
+    };
+    let quick = mac("tests", "quick", 'a');
+    let wide = mac("interface", "wide", 'b');
+    let narrow = mac("interface", "narrow", 'c');
+    *world.work.scoring.lock().unwrap() = Some(Scoring {
+        areas: vec!["src".to_owned()],
+        checks: vec![
+            scored(quick.check.as_str(), 9),
+            scored(wide.check.as_str(), 1),
+            scored(narrow.check.as_str(), 0),
+        ],
+    });
+
+    // The first Mac cannot list the interface family and waits for one that can. Its split
+    // has none of that family's checks, so it saves no macOS decision.
+    world.work.set_checks(&tip, vec![quick.clone()]);
+    world.work.unlisted.lock().unwrap().insert(
+        tip.clone(),
+        vec![Unlisted {
+            name: name("interface:listing"),
+            family: "interface".to_owned(),
+            message: "listed by another machine".to_owned(),
+            reportable: false,
+            platforms: vec![Os::Macos],
+        }],
+    );
+    let outcome = world
+        .verifier()
+        .with_host("local")
+        .verify(&waiter, &tip)
+        .unwrap();
+    assert!(matches!(outcome, TipOutcome::Waiting { .. }), "{outcome:?}");
+    let saved = world.hub.tip_selection(&tip).unwrap();
+    assert!(
+        saved
+            .as_ref()
+            .is_none_or(|saved| !saved.native.contains_key(&Os::Macos)),
+        "{saved:?}"
+    );
+
+    // The Mac that lists the family splits the platform itself: one interface check runs
+    // before `master` moves and the other after, not the whole family before.
+    world.work.unlisted.lock().unwrap().clear();
+    world
+        .work
+        .set_checks(&tip, vec![quick.clone(), wide.clone(), narrow.clone()]);
+    assert_eq!(
+        world
+            .verifier()
+            .with_host("local")
+            .verify(&lister, &tip)
+            .unwrap(),
+        TipOutcome::Verified
+    );
+    assert_eq!(world.master(), tip);
+    assert_eq!(
+        ran_with_master(&world),
+        [
+            (vec![quick.check.to_string()], previous.clone()),
+            (vec![wide.check.to_string()], previous),
+            (vec![narrow.check.to_string()], tip.clone()),
+        ]
+    );
+    let saved = world.hub.tip_selection(&tip).unwrap().unwrap();
+    assert_eq!(saved.native[&Os::Macos], vec![narrow.key.clone()]);
+}

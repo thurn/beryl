@@ -3047,7 +3047,13 @@ How a daemon verifies a tip:
   - **After `master` moves:** the rest.
 
   Builds are outside the budget, and a tip round builds what it needs, cold
-  builds included.
+  builds included. The first machine to split a candidate saves the split at the
+  hub, and every later round of that candidate reuses it, running first each
+  check the split did not put after `master` moves. A machine that could not
+  list one of the families still splits for its own round, but does not save
+  that split: on 2026-12-05 multivac, which waits for jarvis to list
+  `client-interface`, saved a macOS split without those checks, and jarvis then
+  ran all 93,000 of them before `master` could move.
 
 - The machine keeps `tip_build_cores` cores for the round's work before `master`
   moves: one third of the physical cores, rounded to the nearest integer and

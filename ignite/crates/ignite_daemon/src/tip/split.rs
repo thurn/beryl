@@ -5,7 +5,8 @@
 //!   split at the candidate before running them. Portable checks and that platform's checks
 //!   share `[tip] seconds` at the `tip` class's rate. Other platforms reuse the portable
 //!   selection and spend what is left on their native checks. Retries reuse both decisions
-//!   even as cache hits arrive.
+//!   even as cache hits arrive. A verifier that could not list one of a decision's families
+//!   uses its split for its own round and leaves the decision to one that lists them all.
 //! - Some checks run before `master` moves whatever the budget: a cached failure being run
 //!   again, an always check, a check with an open regression ticket, and a check with no hub
 //!   record. Portable and platform-keyed checks share the budget. A reported failure among
@@ -42,7 +43,7 @@ use super::coverage::Scope;
 use super::families::{Elsewhere, RunPhase};
 use super::meter::Tally;
 use super::verify::RunPlan;
-use super::{TipCheck, TipRun, TipVerifier, candidate, settle_runs};
+use super::{TipCheck, TipRun, TipVerifier, Unlisted, candidate, settle_runs};
 use crate::checks::plan::class_rates;
 use crate::server::Context;
 
@@ -123,6 +124,8 @@ impl<'a> Split<'a> {
 impl TipVerifier {
     /// Keeps the candidate's selection fixed even when its selected verdicts arrive on
     /// different rounds. A racing proposal has to reuse the winning portable decision.
+    /// `unlisted` holds the families this round could not list, whose checks it cannot decide.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn split<'a>(
         &self,
         ctx: &Context,
@@ -131,6 +134,7 @@ impl TipVerifier {
         plan: &RunPlan<'a>,
         scope: &Scope<'_>,
         regressions: &HashSet<CheckName>,
+        unlisted: &[Unlisted],
     ) -> Result<Split<'a>> {
         if scope.catch_up_only() {
             return Ok(Split::unbudgeted(&plan.queued, &plan.recheck));
@@ -189,6 +193,18 @@ impl TipVerifier {
                     .filter(|key| key.platform.is_some() && key.platform == scope.local)
                     .cloned()
                     .collect(),
+            };
+            let Some(update) = publishable(&update, unlisted, saved.is_some()) else {
+                // The decision holds for this round only, beside any portable decision saved.
+                return Ok(match saved {
+                    None => split,
+                    Some(saved) => Split::reuse(
+                        plan,
+                        &update.apply(Some(saved)).expect("new platform"),
+                        scope.local,
+                        regressions,
+                    ),
+                });
             };
             match ctx.hub.update_tip_selection(&update)? {
                 None => return Ok(split), // An older hub still uses the local split.
@@ -305,6 +321,40 @@ impl TipVerifier {
         self.blame_failed(ctx, last, tip, &HashSet::new(), &entries, false)?;
         Ok(())
     }
+}
+
+/// The part of `update` that may be saved as the candidate's selection, or `None` when nothing
+/// can be. A saved decision lists only the keys that wait until after promotion, and every
+/// verifier that reuses it runs each other check first. So a decision made while a family is
+/// unlisted here would put that whole family before promotion on every machine that can list
+/// it. On 2026-12-05 multivac, which waits for jarvis to list `client-interface`, saved the
+/// macOS decision first, and jarvis then ran all 93,000 interface checks before `master` could
+/// move, for 70 to 120 minutes a round instead of about 25. A part with a family unlisted here
+/// is left for a verifier that lists them all. `saved` says whether the portable decision is
+/// already fixed, since a platform's decision can only be added beside it.
+fn publishable(
+    update: &TipSelectionUpdate,
+    unlisted: &[Unlisted],
+    saved: bool,
+) -> Option<TipSelectionUpdate> {
+    let mut update = update.clone();
+    if unlisted.iter().any(|missing| missing.platforms.is_empty()) {
+        update.portable = None;
+    }
+    if update.platform.is_some_and(|os| {
+        unlisted
+            .iter()
+            .any(|missing| missing.platforms.contains(&os))
+    }) {
+        update.platform = None;
+        update.native_after.clear();
+    }
+    let adds = if saved {
+        update.platform.is_some()
+    } else {
+        update.portable.is_some()
+    };
+    adds.then_some(update)
 }
 
 /// These checks cannot move after promotion, even if their keys are in a saved split.

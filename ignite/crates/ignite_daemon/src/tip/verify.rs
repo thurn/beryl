@@ -247,7 +247,7 @@ impl TipVerifier {
         if last != tip {
             observe_failed_verdicts(ctx, tip, checks.iter(), &verdicts);
         }
-        let split = self.split(ctx, last, tip, &plan, scope, &regressions)?;
+        let split = self.split(ctx, last, tip, &plan, scope, &regressions, &unlisted)?;
         require_running()?;
         let runnable_failure = |verdicts: &HashMap<ResultKey, TipRun>,
                                 regressions: &HashSet<CheckName>| {

@@ -1545,5 +1545,10 @@
     "label": "Tip verification reads check history and frozen costs in bounded pages so large families stay within the promotion budget and retain their measured batch sizes.",
     "metric": "ignite.local-tip-round-minutes",
     "expect": "down"
+  },
+  {
+    "label": "A tip verifier that cannot list one of a platform's families no longer saves that platform's budget split, so jarvis stops running every client-interface check before master moves when multivac split macOS first.",
+    "metric": "ignite.local-tip-round-minutes",
+    "expect": "down"
   }
 ]
