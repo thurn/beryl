@@ -177,7 +177,24 @@ impl Game {
             {
                 on_board!(&self.board, b => plain_plan(&b.state, &self.table, &d.relayout()))
             }
-            DecisionKind::YesNo if Self::searches_unasked(d) => (0..d.len() as u16)
+            // Two or more replacement effects apply to one event and the human chooses which
+            // applies first ([CR 616.1]): "If two or more replacement and/or prevention
+            // effects are attempting to modify the way an event affects an object or player,
+            // the affected object's controller (or its owner if it has no controller) or the
+            // affected player chooses one to apply". With "Choose replacement effects" on,
+            // the session takes the effect the engine lists first. A replay plays the
+            // recorded answer, so it is not chosen again there. Dredge and skipping a turn
+            // ask with `ChooseUpTo`, a choice to decline, and stay asked.
+            //
+            // [CR 616.1]: https://yawgatog.com/resources/magic-rules/#R6161
+            DecisionKind::ChooseObject
+                if self.stops.auto_replacement
+                    && !replaying
+                    && d.prompt.purpose == Purpose::Replace =>
+            {
+                Some(Choice(0))
+            }
+            DecisionKind::YesNo if Self::searches_unasked(d) =>(0..d.len() as u16)
                 .map(Choice)
                 .find(|&c| d.candidates.option(c) == Some(Opt::Yes)),
             DecisionKind::YesNo => self.may_at_targets_answer(d),

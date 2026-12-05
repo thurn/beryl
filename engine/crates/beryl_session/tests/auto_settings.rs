@@ -1,16 +1,17 @@
-//! The gameplay switches decide whether the human answers payments and trigger orders.
+//! The gameplay switches decide whether the human answers payments, trigger orders and the
+//! choice among replacement effects.
 
 use beryl_cards::CARDS;
 use beryl_cards::names::{
-    DANDAN, FOREST, HALIMAR_DEPTHS, ISLAND, MAGICAL_HACK, MOUNTAIN, PLAINS, SCUTE_SWARM, STASIS,
-    SVYELUNITE_TEMPLE, SWAMP,
+    DANDAN, DOUBLING_SEASON, FOREST, HALIMAR_DEPTHS, HARDENED_SCALES, ISLAND, MAGICAL_HACK, MOUNTAIN, PLAINS, SCUTE_SWARM, STASIS,
+    SVYELUNITE_TEMPLE, SWAMP, THE_WANDERING_EMPEROR,
 };
 use beryl_engine::card::Purpose;
 use beryl_engine::{CardIx, Seat, TurnStep};
 use beryl_scenario::{P0, P1, Scenario};
 use beryl_session::checkpoint::Checkpoint;
 use beryl_session::prompt::{ButtonId, ShapeBody};
-use beryl_session::protocol::{Candidate, Side, ZoneName};
+use beryl_session::protocol::{Candidate, ObjectId, Side, ZoneName};
 use beryl_session::replay::Entry;
 use beryl_session::save::Kind;
 use beryl_session::{Game, ReplayFile, Status, StopsSetting};
@@ -259,4 +260,76 @@ fn auto_tap_can_change_while_a_resolving_ability_asks_for_mana() {
         1
     );
     replays(&play);
+}
+
+/// Hardened Scales and Doubling Season both apply to the +1/+1 counter The Wandering Emperor
+/// puts on Scute Swarm, and their order changes the count: doubling first gives three, the
+/// addition first gives four.
+const TWO_REPLACEMENTS: Scenario = Scenario::new("Choose replacement effects")
+    .at(3, P0, TurnStep::Upkeep)
+    .battlefield(
+        P0,
+        &[HARDENED_SCALES, DOUBLING_SEASON, THE_WANDERING_EMPEROR, SCUTE_SWARM],
+    )
+    .library(P0, &[ISLAND; 8])
+    .library(P1, &[PLAINS; 8]);
+
+/// How many counters the object in `slot` has: here only +1/+1 counters.
+fn counters(play: &Play, slot: ObjectId) -> i32 {
+    play.object(slot).counters.iter().map(|c| c.count).sum()
+}
+
+/// Activates the Emperor's +1 at Scute Swarm and plays on until the replacement choice is open
+/// or the ability has resolved.
+fn grow_swarm(play: &mut Play) -> ObjectId {
+    let emperor = play.named(THE_WANDERING_EMPEROR, ZoneName::Battlefield, Side::You)[0];
+    let swarm = play.named(SCUTE_SWARM, ZoneName::Battlefield, Side::You)[0];
+    play.choose(|c| matches!(c, Candidate::Activate { slot, ability: 1, .. } if *slot == emperor));
+    while !play.decision().prompt.is(Purpose::Replace) && counters(play, swarm) == 0 {
+        let targets = (play.decision().candidates.iter())
+            .any(|c| c.option == Candidate::Object { slot: swarm });
+        if targets {
+            play.choose(|c| *c == Candidate::Object { slot: swarm });
+        } else {
+            play.choose(|c| *c == Candidate::Pass);
+        }
+    }
+    swarm
+}
+
+#[test]
+fn auto_replacement_controls_the_choice_among_replacement_effects() {
+    let mut first_count = None;
+    for auto_replacement in [false, true] {
+        let mut play = start(
+            &TWO_REPLACEMENTS,
+            StopsSetting {
+                auto_replacement,
+                ..StopsSetting::SMART
+            },
+        );
+        let swarm = grow_swarm(&mut play);
+        if !auto_replacement {
+            assert!(play.decision().prompt.is(Purpose::Replace));
+            assert_eq!(play.decision().candidates.len(), 2);
+            replays(&play);
+            let first = play.decision().candidates[0].option.clone();
+            play.choose(|c| *c == first);
+            first_count = Some(counters(&play, swarm));
+        } else {
+            assert!(!play.decision().prompt.is(Purpose::Replace));
+            assert!(
+                play.game
+                    .replay()
+                    .log
+                    .iter()
+                    .any(|e| matches!(e, Entry::Auto(c)
+                        if c.what.as_ref().is_some_and(|w| w.kind == Kind::ChooseObject)))
+            );
+            // The effect listed first applied, as the human's first candidate did.
+            assert_eq!(Some(counters(&play, swarm)), first_count);
+        }
+        assert!(matches!(counters(&play, swarm), 3 | 4));
+        replays(&play);
+    }
 }
