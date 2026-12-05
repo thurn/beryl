@@ -278,10 +278,10 @@ The sources use data that other tools already record.
   Each record becomes an `ignite_records` row, a `leases` row, `cpu` and
   `cpu_minutes` rows, and for a check family `checks` and `lane_runs` rows. A
   record's compile units (each compiler process, and whether the tree held the
-  unit's output before) are summed into an `ignite_build_units` row. The
-  hub's regressions (each failing check's repair ticket and the commits between
-  which it broke) become `ignite_regressions` rows, which `failures` uses to
-  find the failing tip run and the time behind.
+  unit's output before) are summed into an `ignite_build_units` row. The hub's
+  regressions (each failing check's repair ticket and the commits between which
+  it broke) become `ignite_regressions` rows, which `failures` uses to find the
+  failing tip run and the time behind.
 - **The hub over the network**, on a machine without the hub database
   (`fleet.py`). The hub's private listener serves the same records, the rows
   other machines posted, and its tickets, tips, hand-offs, workers and
