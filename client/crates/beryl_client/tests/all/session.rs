@@ -478,3 +478,151 @@ fn assert_manual_table_report(
     }
     reopen.close();
 }
+
+fn run_stopped_write_case(
+    scratch: &std::path::Path,
+    name: &str,
+    setup: &dyn Fn(&std::path::Path),
+    expected_notice: Option<(app_client::Failure, &str)>,
+) {
+    use app_client::{Client, Config, Failure};
+    use beryl_client::session::Session as _;
+    use kit_frame::frame::Role;
+    use kit_ui::input::{Input as DeviceInput, Insets, Size};
+
+    let data = scratch.join(name);
+    std::fs::create_dir_all(&data).unwrap();
+    setup(&data);
+    let dirs = beryl_shell::Dirs {
+        data: data.clone(),
+        logs: data.join("logs"),
+        bugs: data.join("bugs"),
+    };
+
+    let mut client = Client::new(crate::test_data::data(), Config::LARGEST);
+    client.handle(Input::Device(DeviceInput::Surface {
+        size: Size {
+            width: 1600.0,
+            height: 900.0,
+        },
+        scale: 2.0,
+        safe_area: Insets::default(),
+    }));
+
+    let loaded = beryl_client::settings::load(&dirs.data);
+    if let Some(settings) = loaded.settings {
+        client.handle(Input::Settings(settings));
+    }
+    if loaded.problem.is_some() && !dirs.data.join(beryl_client::settings::BACKUP).is_file() {
+        client.handle(Input::Failure(Failure::SettingsReset));
+    }
+
+    let (sender, inbox) = channel();
+    let mut live = session::Live::new(Some(dirs), Inbox::new(sender, || true));
+    live.begin();
+    for input in inbox.try_iter() {
+        if let Some((expected_failure, _)) = expected_notice
+            && let Input::Failure(failure) = &input
+        {
+            assert_eq!(*failure, expected_failure, "{name}");
+        }
+        client.handle(input);
+    }
+    live.end();
+
+    let frame = client.frame(2_000_000_000);
+    let has_notice = frame.resolved.iter().any(|element| {
+        element.role == Role::Region && frame.name(element.name) == "failure notice"
+    });
+    match expected_notice {
+        Some((_, words)) => {
+            assert!(has_notice, "{name}: missing failure notice on start screen");
+            assert!(
+                frame
+                    .resolved
+                    .iter()
+                    .any(|element| frame.name(element.name) == words),
+                "{name}: missing notice words {words:?}"
+            );
+        }
+        None => assert!(!has_notice, "{name}: unexpected failure notice"),
+    }
+}
+
+#[test]
+fn live_begin_on_stopped_write_states_reaches_start_screen_with_notice() {
+    use app_client::Failure;
+
+    let scratch = tempfile::tempdir().unwrap();
+    let run_case =
+        |name, setup, expected| run_stopped_write_case(scratch.path(), name, setup, expected);
+
+    run_case(
+        "truncated-replay",
+        &|data| {
+            let replays = data.join("replays");
+            std::fs::create_dir_all(&replays).unwrap();
+            std::fs::write(replays.join("1000-1.json"), b"{\"formatVersion\":1").unwrap();
+        },
+        Some((
+            Failure::SaveNotRestored,
+            "A saved game could not be restored.",
+        )),
+    );
+    assert!(
+        scratch
+            .path()
+            .join("truncated-replay/replays/unreadable/1000-1.json")
+            .is_file()
+    );
+
+    run_case(
+        "empty-replay",
+        &|data| {
+            let replays = data.join("replays");
+            std::fs::create_dir_all(&replays).unwrap();
+            std::fs::write(replays.join("1000-1.json"), b"").unwrap();
+        },
+        Some((
+            Failure::SaveNotRestored,
+            "A saved game could not be restored.",
+        )),
+    );
+    assert!(
+        scratch
+            .path()
+            .join("empty-replay/replays/unreadable/1000-1.json")
+            .is_file()
+    );
+
+    run_case(
+        "only-partial-replay",
+        &|data| {
+            let replays = data.join("replays");
+            std::fs::create_dir_all(&replays).unwrap();
+            std::fs::write(replays.join("1000-1.partial"), b"{\"formatVersion\":1").unwrap();
+        },
+        None,
+    );
+    assert!(
+        scratch
+            .path()
+            .join("only-partial-replay/replays/1000-1.partial")
+            .is_file()
+    );
+
+    run_case(
+        "truncated-settings",
+        &|data| {
+            std::fs::write(data.join(beryl_client::settings::FILE), b"{\"version\":2").unwrap();
+        },
+        Some((Failure::SettingsReset, "Settings were reset.")),
+    );
+    assert!(
+        scratch
+            .path()
+            .join("truncated-settings")
+            .join(beryl_client::settings::UNREADABLE)
+            .is_file()
+    );
+}

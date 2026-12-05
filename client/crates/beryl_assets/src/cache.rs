@@ -99,3 +99,37 @@ fn parse(bytes: &[u8]) -> Option<Layer> {
         levels,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn face_cache_cut_at_every_length_returns_none_and_ignores_partials() {
+        let dir =
+            std::env::temp_dir().join(format!("beryl-face-cache-truncated-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("face.face");
+        let layer = Layer {
+            format: Format::Rgba8,
+            width: 4,
+            height: 4,
+            levels: vec![vec![0xAB; 64], vec![0xCD; 16]],
+        };
+        write(&file, &layer).unwrap();
+        let bytes = fs::read(&file).unwrap();
+
+        for len in 0..bytes.len() {
+            fs::write(&file, &bytes[..len]).unwrap();
+            assert_eq!(read(&file, Format::Rgba8), None, "truncated at {len} bytes");
+        }
+
+        fs::write(&file, &bytes).unwrap();
+        let partial = file.with_extension("part-1-1");
+        fs::write(&partial, &bytes[..bytes.len() / 2]).unwrap();
+        assert_eq!(read(&file, Format::Rgba8), Some(layer));
+        assert!(partial.is_file());
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

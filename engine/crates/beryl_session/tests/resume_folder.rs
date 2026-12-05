@@ -128,3 +128,93 @@ fn a_finished_newest_game_stops_the_search() {
     );
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn truncated_replays_and_leftover_partials_never_panic_or_delete_files() {
+    let (_, older_good, _) = saved_games("resume-truncated-older");
+    let scratch = tempfile::tempdir().unwrap();
+    let record_dir = scratch.path().join("record");
+    let (sent, views) = channel();
+    let sessions = Sessions::new(&CARDS, Some(record_dir.clone()), move |u| {
+        sent.send(u).unwrap();
+    });
+    sessions
+        .start_game(&start(11, StopsSetting::SMART), None)
+        .unwrap();
+    let view = to_decision(&views);
+    answer(&sessions, &views, view, 8);
+    drop(sessions);
+    let bytes = std::fs::read(only_replay(&record_dir)).unwrap();
+
+    // Every byte length when the file is small; otherwise every 7th byte, every JSON token
+    // boundary, and the last 64 bytes.
+    let mut lengths: Vec<usize> = if bytes.len() <= 8192 {
+        (0..=bytes.len()).collect()
+    } else {
+        (0..=bytes.len())
+            .filter(|&i| {
+                i % 7 == 0
+                    || i + 64 >= bytes.len()
+                    || (i > 0
+                        && matches!(
+                            bytes[i - 1],
+                            b'{' | b'}' | b'[' | b']' | b':' | b',' | b'"' | b' ' | b'\n' | b'\t'
+                        ))
+            })
+            .collect()
+    };
+    if *lengths.last().unwrap() != bytes.len() {
+        lengths.push(bytes.len());
+    }
+
+    let case = tempfile::tempdir().unwrap();
+    for len in lengths {
+        let dir = case.path().join("truncated");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("2000-2.json"), &bytes[..len]).unwrap();
+
+        let sessions = Sessions::new(&CARDS, Some(dir.clone()), |_| {});
+        let resumed = sessions.resume_latest();
+        drop(sessions);
+        if len < bytes.len() {
+            assert_eq!(resumed.session, None, "truncated at {len} bytes");
+            assert_eq!(resumed.moved_aside, 1, "truncated at {len} bytes");
+            assert_eq!(
+                files(&dir),
+                [PathBuf::from("unreadable/2000-2.json")],
+                "truncated at {len} bytes"
+            );
+        } else {
+            assert!(resumed.session.is_some(), "full replay resumes");
+            assert_eq!(resumed.moved_aside, 0);
+            assert_eq!(files(&dir), [PathBuf::from("2000-2.json")]);
+        }
+    }
+
+    for prefix in [0, 1, bytes.len() / 2, bytes.len() - 1, bytes.len()] {
+        let only_partial = case.path().join("only-partial");
+        let _ = std::fs::remove_dir_all(&only_partial);
+        std::fs::create_dir_all(&only_partial).unwrap();
+        std::fs::write(only_partial.join("2000-2.partial"), &bytes[..prefix]).unwrap();
+        let sessions = Sessions::new(&CARDS, Some(only_partial.clone()), |_| {});
+        assert_eq!(sessions.resume_latest(), Resumed::default());
+        drop(sessions);
+        assert_eq!(files(&only_partial), [PathBuf::from("2000-2.partial")]);
+
+        let beside_good = case.path().join("beside-good");
+        let _ = std::fs::remove_dir_all(&beside_good);
+        std::fs::create_dir_all(&beside_good).unwrap();
+        std::fs::write(beside_good.join("1000-1.json"), &older_good).unwrap();
+        std::fs::write(beside_good.join("2000-2.partial"), &bytes[..prefix]).unwrap();
+        let sessions = Sessions::new(&CARDS, Some(beside_good.clone()), |_| {});
+        let resumed = sessions.resume_latest();
+        drop(sessions);
+        assert!(resumed.session.is_some(), "older good game resumes");
+        assert_eq!(resumed.moved_aside, 0);
+        assert_eq!(
+            files(&beside_good),
+            ["1000-1.json", "2000-2.partial"].map(PathBuf::from)
+        );
+    }
+}

@@ -24,8 +24,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
 
-use app_client::Input;
 use app_client::command::{Reply, SessionCommand};
+use app_client::{Failure, Input};
 use beryl_host::{Class, Handle, Inbox, spawn_named};
 use beryl_protocol::AgentView;
 use beryl_protocol::ipc::{
@@ -553,8 +553,8 @@ impl Session for Live {
                     self.give_deck(&deck.main, &deck.side);
                 }
             }
-        } else {
-            beryl_shell::resume_latest(&self.sessions);
+        } else if beryl_shell::resume_latest(&self.sessions).moved_aside > 0 {
+            self.inbox.send(Input::Failure(Failure::SaveNotRestored));
         }
         self.give_cards();
         // Before the agents, which open the start screen, so that its first frame lists the
@@ -578,7 +578,9 @@ impl Session for Live {
                 Reply::Done(started)
             }
             SessionCommand::Resume => {
-                beryl_shell::resume_latest(sessions);
+                if beryl_shell::resume_latest(sessions).moved_aside > 0 {
+                    self.inbox.send(Input::Failure(Failure::SaveNotRestored));
+                }
                 self.give_cards();
                 Reply::Done(Ok(()))
             }

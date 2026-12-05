@@ -293,3 +293,56 @@ fn a_settings_write_that_fails_calls_the_failure_hook_and_does_not_panic() {
     assert!(failures[0].contains("inside"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn settings_cut_at_every_length_and_leftover_partials_never_panic_or_delete() {
+    let scratch = tempfile::tempdir().unwrap();
+    let seed_dir = scratch.path().join("seed");
+    let mut changed = Settings::default();
+    changed.apply(Setting::Music(12));
+    changed.apply(Setting::Graphics(Graphics::Enhanced));
+    settings::save(&seed_dir, changed.clone(), &Unknown::new()).unwrap();
+    let bytes = std::fs::read(seed_dir.join(settings::FILE)).unwrap();
+
+    for len in 0..=bytes.len() {
+        let dir = scratch.path().join("case");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(settings::FILE), &bytes[..len]).unwrap();
+
+        let loaded = settings::load(&dir);
+        if len < bytes.len() {
+            assert_eq!(loaded.settings, None, "truncated at {len} bytes");
+            assert!(loaded.problem.is_some(), "truncated at {len} bytes");
+            // Either moved aside to `.unreadable` or left at `settings.json` when invalid UTF-8
+            // failed `read_to_string`; never deleted.
+            assert!(
+                dir.join(settings::UNREADABLE).is_file() || dir.join(settings::FILE).is_file(),
+                "truncated at {len} bytes was deleted"
+            );
+        } else {
+            assert_eq!(loaded.settings, Some(changed.clone()));
+            assert_eq!(loaded.problem, None);
+        }
+    }
+
+    let partial_name = format!("{}.partial", settings::FILE);
+    for prefix in [0, 1, bytes.len() / 2, bytes.len() - 1, bytes.len()] {
+        let only_partial = scratch.path().join("only-partial");
+        let _ = std::fs::remove_dir_all(&only_partial);
+        std::fs::create_dir_all(&only_partial).unwrap();
+        std::fs::write(only_partial.join(&partial_name), &bytes[..prefix]).unwrap();
+        assert_eq!(settings::load(&only_partial), Loaded::default());
+        assert!(only_partial.join(&partial_name).is_file());
+
+        let beside_good = scratch.path().join("beside-good");
+        let _ = std::fs::remove_dir_all(&beside_good);
+        std::fs::create_dir_all(&beside_good).unwrap();
+        std::fs::write(beside_good.join(settings::FILE), &bytes).unwrap();
+        std::fs::write(beside_good.join(&partial_name), &bytes[..prefix]).unwrap();
+        let loaded = settings::load(&beside_good);
+        assert_eq!(loaded.settings, Some(changed.clone()));
+        assert_eq!(loaded.problem, None);
+        assert!(beside_good.join(&partial_name).is_file());
+    }
+}
