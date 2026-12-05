@@ -1,7 +1,7 @@
 //! Prepared life totals, mana pools and changes to life.
 
 use beryl_protocol::prompt::Click;
-use beryl_protocol::protocol::{ManaPool, Side};
+use beryl_protocol::protocol::{ManaPool, NamedCounter, Side};
 use beryl_protocol::script::Subject;
 use glam::Vec2;
 
@@ -16,6 +16,7 @@ use kit_ui::element::{Element, FloatId, floats};
 use kit_ui::input::Tier;
 use kit_ui::layout::{FloatLook, Layer};
 use std::convert::Infallible;
+use std::rc::Rc;
 
 pub use game_play::hud::counts::{Count, CountChange, Counts, PlayerCounts, index};
 
@@ -54,6 +55,18 @@ pub struct CountFloats {
     /// How many characters each prepared life change has once formatted, so that a frame that
     /// places a change reads its width without formatting it again.
     change_widths: Vec<(i32, usize)>,
+
+    /// The values collected when preparing each player's floats. Keep the buffers so that
+    /// preparing the next group of script steps can reuse their capacity.
+    upcoming: [Upcoming; 2],
+}
+
+#[derive(Debug, Default)]
+struct Upcoming {
+    lives: Vec<i32>,
+    changes: Vec<i32>,
+    pools: Vec<ManaPool>,
+    rows: Vec<Rc<[NamedCounter<i64>]>>,
 }
 
 /// Selects a player as the target of the open prompt.
@@ -105,13 +118,7 @@ impl Feature for CountFloats {
     }
 
     fn view(_: &Self, input: Inputs<'_>) -> Element {
-        match input.kind {
-            Kind::Total(side, life, target, passes, style) => {
-                life_total(side, life, (target, passes, style))
-            }
-            Kind::Change(side, by) => life_change(side, by, input.words),
-            Kind::Pool(pool) => pool_text(pool),
-        }
+        Self::build(input.kind, input.words)
     }
 }
 
@@ -192,8 +199,14 @@ impl StateUpdate<CountFloats> for Draw<'_> {
 
 impl CountFloats {
     /// The element that shows `kind`.
-    fn build(&self, kind: Kind, words: &Words) -> Element {
-        Self::view(self, Inputs { kind, words })
+    fn build(kind: Kind, words: &Words) -> Element {
+        match kind {
+            Kind::Total(side, life, target, passes, style) => {
+                life_total(side, life, (target, passes, style))
+            }
+            Kind::Change(side, by) => life_change(side, by, words),
+            Kind::Pool(pool) => pool_text(pool),
+        }
     }
 
     /// Anchors the float of `side`'s life change `by`, which `number` samples, beside the orb.
@@ -245,22 +258,18 @@ impl CountFloats {
         (targets, style): ([bool; 2], LifeText),
         words: &Words,
     ) {
-        // What each player's floats will show, as the scripts play out.
-        let mut lives: [Vec<i32>; 2] = Default::default();
-        let mut changes: [Vec<i32>; 2] = Default::default();
-        let mut pools: [Vec<ManaPool>; 2] = Default::default();
-        let mut rows: [Vec<_>; 2] = Default::default();
+        let upcoming = &mut self.upcoming;
         let mut note = |state: &Counts| {
             for side in [Side::You, Side::Opponent] {
                 if let Some(counts) = state.player(side) {
-                    let at = index(side);
-                    lives[at].push(counts.life);
-                    changes[at].push(counts.change);
-                    pools[at].push(counts.pool);
+                    let values = &mut upcoming[index(side)];
+                    values.lives.push(counts.life);
+                    values.changes.push(counts.change);
+                    values.pools.push(counts.pool);
                     if self.pools
                         && let Some(row) = &counts.counters
                     {
-                        rows[at].push(std::rc::Rc::clone(row));
+                        values.rows.push(Rc::clone(row));
                     }
                 }
             }
@@ -278,59 +287,53 @@ impl CountFloats {
         }
         for side in [Side::You, Side::Opponent] {
             let at = index(side);
+            let Upcoming {
+                lives,
+                changes,
+                pools,
+                rows,
+            } = &mut upcoming[at];
             let id = floats::LIFE[at];
             layer.forget_prepared(id, |key| {
-                (lives[at].iter()).any(|&life| {
+                (lives.iter()).any(|&life| {
                     [false, true]
                         .map(|t| total_key(life, t, self.passes, style))
                         .contains(&key)
                 })
             });
-            for &life in &lives[at] {
+            for &life in lives.iter() {
                 for target in [false, true] {
                     if target && !targets[at] {
                         continue;
                     }
                     let passes = self.passes;
                     layer.prepare(id, total_key(life, target, passes, style), || {
-                        Self::view(
-                            self,
-                            Inputs {
-                                kind: Kind::Total(side, life, target, passes, style),
-                                words,
-                            },
-                        )
+                        Self::build(Kind::Total(side, life, target, passes, style), words)
                     });
                 }
             }
             let id = floats::LIFE_CHANGE[at];
-            layer.forget_prepared(id, |key| changes[at].iter().any(|&by| life_key(by) == key));
-            for &by in &changes[at] {
+            layer.forget_prepared(id, |key| changes.iter().any(|&by| life_key(by) == key));
+            for &by in changes.iter() {
                 if !self.change_widths.iter().any(|&(known, _)| known == by) {
                     let width = change_text(by, words).chars().count();
                     self.change_widths.push((by, width));
                 }
                 layer.prepare(id, life_key(by), || {
-                    self.build(Kind::Change(side, by), words)
+                    Self::build(Kind::Change(side, by), words)
                 });
             }
-            counters::prepare(layer, side, &rows[at]);
+            counters::prepare(layer, side, rows);
             let id = floats::POOL[at];
-            pools[at].retain(|pool| *pool != ManaPool::default());
-            layer.forget_prepared(id, |key| {
-                pools[at].iter().any(|&pool| pool_key(pool) == key)
-            });
-            for &pool in &pools[at] {
-                layer.prepare(id, pool_key(pool), || {
-                    Self::view(
-                        self,
-                        Inputs {
-                            kind: Kind::Pool(pool),
-                            words,
-                        },
-                    )
-                });
+            pools.retain(|pool| *pool != ManaPool::default());
+            layer.forget_prepared(id, |key| pools.iter().any(|&pool| pool_key(pool) == key));
+            for &pool in pools.iter() {
+                layer.prepare(id, pool_key(pool), || Self::build(Kind::Pool(pool), words));
             }
+            lives.clear();
+            changes.clear();
+            pools.clear();
+            rows.clear();
         }
     }
 
@@ -386,7 +389,7 @@ impl CountFloats {
                     want.life.map(|(life, t, p)| total_key(life, t, p, style)),
                     || {
                         want.life.map(|(life, target, passes)| {
-                            self.build(Kind::Total(side, life, target, passes, style), words)
+                            Self::build(Kind::Total(side, life, target, passes, style), words)
                         })
                     },
                 );
@@ -394,21 +397,14 @@ impl CountFloats {
             if want.pool != shown.pool {
                 let id = floats::POOL[at];
                 show(layer, id, want.pool.map(pool_key), || {
-                    want.pool.map(|pool| self.build(Kind::Pool(pool), words))
+                    want.pool.map(|pool| Self::build(Kind::Pool(pool), words))
                 });
             }
             if want.change != shown.change {
                 let id = floats::LIFE_CHANGE[at];
                 show(layer, id, want.change.map(life_key), || {
-                    want.change.map(|by| {
-                        Self::view(
-                            self,
-                            Inputs {
-                                kind: Kind::Change(side, by),
-                                words,
-                            },
-                        )
-                    })
+                    want.change
+                        .map(|by| Self::build(Kind::Change(side, by), words))
                 });
             }
             let art_offset = orb::face_offset(side) * life_style.orb_scale;

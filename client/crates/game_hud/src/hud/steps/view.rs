@@ -31,7 +31,10 @@
 //! [CR 502.4]: https://yawgatog.com/resources/magic-rules/#R5024
 //! [CR 514.3]: https://yawgatog.com/resources/magic-rules/#R5143
 
+use std::cell::OnceCell;
+
 use super::{Inputs, Message};
+use crate::hud::counts::index;
 use beryl_messages::Msg;
 use beryl_protocol::protocol::{Side, Step, StepSet, TurnView};
 use game_table::words::Words;
@@ -53,57 +56,57 @@ use kit_ui::widgets::{hover_tip, icons};
 /// One icon of the twelve: its label and the steps a stop at it stops in, or none for a step
 /// that is never a stop. The order is the web's `STEP_STOPS`, which `icons::STEPS` follows.
 struct StepStop {
-    label: &'static str,
+    names: [&'static str; 2],
     steps: &'static [Step],
 }
 
 const STEP_STOPS: [StepStop; 12] = [
     StepStop {
-        label: "untap",
+        names: ["Your untap", "Opponent's untap"],
         steps: &[],
     },
     StepStop {
-        label: "upkeep",
+        names: ["Your upkeep", "Opponent's upkeep"],
         steps: &[Step::Upkeep],
     },
     StepStop {
-        label: "draw",
+        names: ["Your draw", "Opponent's draw"],
         steps: &[Step::Draw],
     },
     StepStop {
-        label: "main 1",
+        names: ["Your main 1", "Opponent's main 1"],
         steps: &[Step::PrecombatMain],
     },
     StepStop {
-        label: "beginning of combat",
+        names: ["Your beginning of combat", "Opponent's beginning of combat"],
         steps: &[Step::BeginningOfCombat],
     },
     StepStop {
-        label: "attackers",
+        names: ["Your attackers", "Opponent's attackers"],
         steps: &[Step::DeclareAttackers],
     },
     StepStop {
-        label: "blockers",
+        names: ["Your blockers", "Opponent's blockers"],
         steps: &[Step::DeclareBlockers],
     },
     StepStop {
-        label: "damage",
+        names: ["Your damage", "Opponent's damage"],
         steps: &[Step::FirstStrikeDamage, Step::CombatDamage],
     },
     StepStop {
-        label: "end of combat",
+        names: ["Your end of combat", "Opponent's end of combat"],
         steps: &[Step::EndOfCombat],
     },
     StepStop {
-        label: "main 2",
+        names: ["Your main 2", "Opponent's main 2"],
         steps: &[Step::PostcombatMain],
     },
     StepStop {
-        label: "end step",
+        names: ["Your end step", "Opponent's end step"],
         steps: &[Step::End],
     },
     StepStop {
-        label: "cleanup",
+        names: ["Your cleanup", "Opponent's cleanup"],
         steps: &[],
     },
 ];
@@ -114,7 +117,7 @@ const NEVER: [(usize, Step); 2] = [(0, Step::Untap), (11, Step::Cleanup)];
 /// What the game screen shows for the steps: both players' stops, once a game has a view, on
 /// the desktop layout, while no pile's viewer is open.
 #[must_use]
-fn steps(input: &Inputs) -> Option<Element> {
+fn steps(input: &Inputs, tips: &StopTips) -> Option<Element> {
     if !input.visible() {
         return None;
     }
@@ -135,7 +138,11 @@ fn steps(input: &Inputs) -> Option<Element> {
                     (active, step, number),
                     centre,
                     input.tuning,
-                    ((!input.opening).then_some(input.tooltip), &input.words),
+                    (
+                        (!input.opening).then_some(input.tooltip),
+                        &input.words,
+                        tips,
+                    ),
                 )
             }),
         ),
@@ -181,17 +188,13 @@ fn panel(input: &Inputs, (active, step): (Side, Step), corner: Vec2) -> Element 
             .grid_column((1, 7))
             .grid_row((line, line + 1));
         panel = panel.child(title);
-        let whose = match side_of {
-            Side::You => "Your",
-            Side::Opponent => "Opponent's",
-        };
         let lit = active == side_of;
         for (at, stop) in STEP_STOPS.iter().enumerate() {
             let here = lit && (stop.steps.contains(&step) || NEVER.contains(&(at, step)));
-            let name = format!("{whose} {}", stop.label);
+            let name = stop.names[index(side_of)];
             #[expect(clippy::cast_possible_truncation, reason = "twelve icons")]
             let (column, row) = ((at % 6) as i16 + 1, line + 1 + (at / 6) as i16);
-            let icon = icon(at, &name, side_of, set, here, input.tuning)
+            let icon = icon(at, name, side_of, set, here, input.tuning)
                 .width(side)
                 .height(side)
                 .align_items(Align::Center)
@@ -205,7 +208,7 @@ fn panel(input: &Inputs, (active, step): (Side, Step), corner: Vec2) -> Element 
             });
             let tip = hover_tip(
                 input.words.format(&drawer_step_title(icon_step)),
-                &name,
+                name,
                 input.tooltip,
                 TipPlacement {
                     target: icon.role,
@@ -227,6 +230,7 @@ pub fn table_tracks(
     press: fn(usize, bool) -> Action,
 ) -> Element {
     let mode = Mode::Table { lit, press };
+    let tips = StopTips::default();
     holder()
         .name("steps")
         .children([Side::You, Side::Opponent].map(|side| {
@@ -236,7 +240,7 @@ pub fn table_tracks(
                 (turn.active, turn.step, turn.own_number),
                 face_centre(side, input.profile),
                 input.data.hud.steps,
-                (Some(input.data.flat.tooltip), input.words),
+                (Some(input.data.flat.tooltip), input.words, &tips),
             )
         }))
 }
@@ -259,11 +263,11 @@ fn rows(
     (active, step, number): (Side, Step, u16),
     centre: Vec2,
     tuning: StepTrack,
-    (tooltip, words): (Option<Tooltip>, &Words),
+    (tooltip, words, tips): (Option<Tooltip>, &Words, &StopTips),
 ) -> Element {
-    let whose = match side {
-        Side::You => "Your",
-        Side::Opponent => "Opponent's",
+    let name = match side {
+        Side::You => "Your steps",
+        Side::Opponent => "Opponent's steps",
     };
     let active = active == side;
     // The columns are `STEP_GAP` apart and the rows `STEP_ROW_GAP`, but a grid here has one gap
@@ -279,7 +283,7 @@ fn rows(
     );
     let row = Track::Points(size::STEP);
     let mut element = Element::new(Role::Region)
-        .name(&format!("{whose} steps"))
+        .name(name)
         .display(Display::Grid)
         .gap(size::STEP_ROW_GAP)
         .grid_template_columns(vec![column, column, column, orb, column, column, column])
@@ -291,16 +295,16 @@ fn rows(
                 Mode::Stops(_) => stop.steps.contains(&step) || NEVER.contains(&(at, step)),
                 Mode::Table { lit, .. } => at == lit,
             };
-        let name = format!("{whose} {}", stop.label);
+        let name = stop.names[index(side)];
         let icon = match mode {
-            Mode::Stops(set) => icon(at, &name, side, set, here, tuning),
-            Mode::Table { press, .. } => track_icon(at, &name, here, press(at, active), tuning),
+            Mode::Stops(set) => icon(at, name, side, set, here, tuning),
+            Mode::Table { press, .. } => track_icon(at, name, here, press(at, active), tuning),
         };
         let tip = tooltip.map(|metrics| {
             let tip_words = if here {
                 words.format(&Msg::hud_steps_current(i64::from(number), step_title(step)))
             } else {
-                stop_tip(words, side, at)
+                tips.format(words, side, at)
             };
             let side = match side {
                 Side::You => TipSide::Above,
@@ -308,7 +312,7 @@ fn rows(
             };
             hover_tip(
                 tip_words,
-                &name,
+                name,
                 metrics,
                 TipPlacement {
                     target: icon.role,
@@ -378,13 +382,22 @@ fn stop_label(at: usize) -> Msg {
     LABELS[at]()
 }
 
-/// The tooltip that names the stop at `at` in `side`'s rows.
-fn stop_tip(words: &Words, side: Side, at: usize) -> String {
-    let whose = match side {
-        Side::You => Msg::hud_steps_owner_you(),
-        Side::Opponent => Msg::hud_steps_owner_opponent(),
-    };
-    words.format(&Msg::hud_steps_stop_of(whose, stop_label(at)))
+/// The messages of the phase row's inactive icons. Keep their arguments with the
+/// row so successive layouts reuse them while formatting in the current locale.
+#[derive(Debug, Default)]
+pub(super) struct StopTips([[OnceCell<Msg>; STEP_STOPS.len()]; 2]);
+
+impl StopTips {
+    fn format(&self, words: &Words, side: Side, at: usize) -> String {
+        let message = self.0[index(side)][at].get_or_init(|| {
+            let owner = match side {
+                Side::You => Msg::hud_steps_owner_you(),
+                Side::Opponent => Msg::hud_steps_owner_opponent(),
+            };
+            Msg::hud_steps_stop_of(owner, stop_label(at))
+        });
+        words.format(message)
+    }
 }
 
 /// The grid lines the icon at `at` spans across: the first three columns for the left rows,
@@ -518,8 +531,8 @@ fn inert(mut element: Element) -> Element {
 /// under it. The client builds it again on its own as the table reaches a step of the turn
 /// (`Layer::replace`).
 #[must_use]
-pub(crate) fn game_steps(input: &Inputs) -> Option<Element> {
-    let steps = steps(input)?;
+pub(super) fn game_steps(input: &Inputs, tips: &StopTips) -> Option<Element> {
+    let steps = steps(input, tips)?;
     Some(if input.opening {
         inert(steps).opacity(ratio::OPENING_HUD_OPACITY)
     } else {

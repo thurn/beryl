@@ -22,8 +22,8 @@ use crate::screens::opening;
 use game_table::words::Words;
 
 mod view;
-use view::game_steps;
 pub use view::table_tracks;
+use view::{StopTips, game_steps};
 
 /// A stop toggle or a press that opens or closes the phone's phase drawer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +39,7 @@ pub struct State {
     pub turn: Option<Turn>,
     ahead: Vec<(Turn, Element)>,
     coming: Vec<Turn>,
+    stop_tips: StopTips,
     from: Option<RowsFrom>,
     outstanding: VecDeque<StopsSetting>,
     pending_at: Option<(SessionId, DecisionId)>,
@@ -90,8 +91,8 @@ impl Feature for StepRow {
         (input.from(), input.current())
     }
 
-    fn view(_: &State, input: Inputs) -> Element {
-        game_steps(&input).unwrap_or_else(row)
+    fn view(state: &State, input: Inputs) -> Element {
+        game_steps(&input, &state.stop_tips).unwrap_or_else(row)
     }
 }
 
@@ -195,7 +196,7 @@ fn lit(turn: Turn) -> Lit {
 /// The step row as it appears within the game screen.
 #[must_use]
 pub fn steps(input: &HudIn<'_>) -> Option<Element> {
-    game_steps(&Inputs::new(input))
+    game_steps(&Inputs::new(input), &StopTips::default())
 }
 
 /// Synchronizes the settings sent and acknowledged at the open decision.
@@ -309,7 +310,7 @@ impl State {
                 turn: Some(turn),
                 ..input.clone()
             };
-            if let Some(steps) = game_steps(&variant) {
+            if let Some(steps) = game_steps(&variant, &self.stop_tips) {
                 self.ahead.push((turn, steps));
             }
         }
@@ -333,10 +334,13 @@ impl State {
             .position(|(turn, _)| Some(lit(*turn)) == shows)
         {
             Some(index) => Some(self.ahead.swap_remove(index).1),
-            None => game_steps(&Inputs {
-                turn,
-                ..input.clone()
-            }),
+            None => game_steps(
+                &Inputs {
+                    turn,
+                    ..input.clone()
+                },
+                &self.stop_tips,
+            ),
         };
         if let Some(steps) = steps {
             layer.replace(steps);

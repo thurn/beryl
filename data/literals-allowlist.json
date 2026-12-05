@@ -29,10 +29,6 @@
       "count": 1,
       "reason": "text that is data: names or recorded views passed through as final text"
     },
-    "client/crates/game_hud/src/hud/steps/view.rs": {
-      "count": 1,
-      "reason": "text that is data: names or recorded views passed through as final text"
-    },
     "client/crates/game_hud/src/hud/viewer/view.rs": {
       "count": 2,
       "reason": "text that is data: names or recorded views passed through as final text"
