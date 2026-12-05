@@ -252,6 +252,116 @@ fn serve(body: Vec<u8>) -> String {
     address
 }
 
+/// Counts requests while serving the same response to each one.
+fn counted_server(body: Vec<u8>) -> (String, Arc<std::sync::atomic::AtomicUsize>) {
+    use std::io::{Read, Write};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let count = Arc::new(AtomicUsize::new(0));
+    let seen = Arc::clone(&count);
+    std::thread::spawn(move || {
+        for mut stream in listener.incoming().flatten() {
+            let mut request = [0; 4096];
+            let _ = stream.read(&mut request);
+            seen.fetch_add(1, Ordering::SeqCst);
+            let _ = write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            let _ = stream.write_all(&body);
+        }
+    });
+    (origin, count)
+}
+
+fn corrupt_scan_recovers(body: &[u8], valid: bool) {
+    use std::sync::atomic::Ordering;
+    let scratch = Scratch::new(if valid { "corrupt-good" } else { "corrupt-bad" });
+    let faces = test_faces(1);
+    cache_every_scan(&scratch.0, &faces);
+    let file = scratch.0.join("art").join(&faces.faces[1].scan[1..]);
+    fs::write(&file, b"broken cache").unwrap();
+    let (origin, requests) = counted_server(body.to_owned());
+    let (wake, wakes) = std::sync::mpsc::channel();
+    let mut assets = Preparer::new(Config {
+        art: Arc::new(ArtCache::new(
+            scratch.0.join("art"),
+            Origins {
+                cards: &origin,
+                backs: &origin,
+            },
+        )),
+        faces_dir: scratch.0.join("faces"),
+        workers: 1,
+        wake: Arc::new(move || {
+            let _ = wake.send(());
+        }),
+        start: || {},
+    });
+    let results = assets.prepare_match(faces.clone(), &[Format::Rgba8]);
+    let first = receive(&results, 2);
+    assert_eq!(
+        face_layer(
+            first
+                .iter()
+                .find(|p| matches!(
+                    p.ready,
+                    AssetReady::Face {
+                        face: FaceId(1),
+                        ..
+                    }
+                ))
+                .unwrap()
+        )
+        .1,
+        Source::Drawn
+    );
+    // Both initial deliveries and the late success or terminal decode failure wake the host.
+    for _ in 0..3 {
+        wakes.recv_timeout(HANG).unwrap();
+    }
+    if valid {
+        assert_eq!(
+            face_layer(&results.recv_timeout(HANG).unwrap()).1,
+            Source::Encoded
+        );
+    }
+    assert_eq!(fs::read(&file).unwrap(), body);
+    // A later match rechecks the scan and must not request a third copy of broken data.
+    let again = assets.prepare_match(faces, &[Format::Rgba8]);
+    let second = receive(&again, 2);
+    let source = face_layer(
+        second
+            .iter()
+            .find(|p| {
+                matches!(
+                    p.ready,
+                    AssetReady::Face {
+                        face: FaceId(1),
+                        ..
+                    }
+                )
+            })
+            .unwrap(),
+    )
+    .1;
+    assert_eq!(source, if valid { Source::Cache } else { Source::Drawn });
+    drop(assets);
+    assert_eq!(requests.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_corrupt_cached_scan_is_replaced_by_a_valid_download() {
+    corrupt_scan_recovers(&scan(), true);
+}
+
+#[test]
+fn a_scan_that_is_corrupt_twice_is_not_requested_again() {
+    corrupt_scan_recovers(b"broken download", false);
+}
+
 #[test]
 fn a_drawn_face_is_sent_again_from_its_scan_once_the_scan_downloads() {
     let scratch = Scratch::new("late");

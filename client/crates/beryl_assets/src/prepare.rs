@@ -25,7 +25,11 @@
 //! Dropping the `Preparer` stops and joins every thread it started, so that none calls the
 //! host's `wake` after the drop returns.
 
+mod retry;
+
+use retry::retry_scan;
 use std::cell::Cell;
+use std::collections::HashSet;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -167,6 +171,8 @@ struct Job {
 struct Shared {
     jobs: Mutex<Receiver<Work>>,
     art: Arc<ArtCache>,
+    /// Serializes recovery for a scan shared by several face jobs.
+    retried_scans: Mutex<HashSet<String>>,
     faces_dir: PathBuf,
     wake: Arc<dyn Fn() + Send + Sync>,
     /// The number of the match being prepared. Jobs of an earlier match are dropped.
@@ -212,6 +218,7 @@ impl Preparer {
         let shared = Arc::new(Shared {
             jobs: Mutex::new(queue),
             art: config.art,
+            retried_scans: Mutex::new(HashSet::new()),
             faces_dir: config.faces_dir,
             wake: config.wake,
             current: AtomicU64::new(0),
@@ -571,8 +578,7 @@ fn watch(shared: &Shared, waiting: &Receiver<Late>) {
     }
 }
 
-/// Sends the face of `job` again from `path`, if it is still wanted. Returns a new late scan
-/// to watch if that file was evicted and needs to download again.
+/// Sends the face again from its scan, or watches a replacement if it needs downloading.
 fn from_landed_scan(shared: &Shared, job: Job, path: PathBuf, fallback: bool) -> Option<Late> {
     if !shared.wanted(&job) {
         return None;
@@ -586,11 +592,21 @@ fn from_landed_scan(shared: &Shared, job: Job, path: PathBuf, fallback: bool) ->
         (face.scan.as_str(), face.key.as_str())
     };
     let state = match fs::read(path) {
-        Ok(bytes) => encode_scan(&bytes, &job, face, &cache_file(shared, &job, key)),
+        Ok(bytes) => encode_scan(
+            shared,
+            scan,
+            &bytes,
+            &job,
+            face,
+            &cache_file(shared, &job, key),
+        ),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             try_scan(shared, &job, face, scan, key)
         }
-        Err(_) => ScanState::Failed,
+        Err(error) => {
+            eprintln!("beryl_assets: could not read scan {scan}: {error}");
+            ScanState::Failed
+        }
     };
     match state {
         ScanState::Ready(layer, source) => deliver(shared, &job, layer, source),
@@ -601,7 +617,10 @@ fn from_landed_scan(shared: &Shared, job: Job, path: PathBuf, fallback: bool) ->
             });
         }
         ScanState::Missing if !fallback => return fallback_after_missing(shared, job),
-        ScanState::Missing | ScanState::Failed => {}
+        ScanState::Missing | ScanState::Failed => {
+            FAILED_IMAGES.fetch_add(1, Ordering::Relaxed);
+            (shared.wake)();
+        }
     }
     None
 }
@@ -697,12 +716,15 @@ fn try_scan(shared: &Shared, job: &Job, face: &MatchFace, scan: &str, key: &str)
     loop {
         match shared.art.request(scan) {
             Ok(Fetch::Cached(path)) => match fs::read(path) {
-                Ok(bytes) => return encode_scan(&bytes, job, face, &file),
+                Ok(bytes) => return encode_scan(shared, scan, &bytes, job, face, &file),
                 // The cache was trimmed between finding this scan and opening it.
                 Err(error) if !retried && error.kind() == io::ErrorKind::NotFound => {
                     retried = true;
                 }
-                Err(_) => return ScanState::Failed,
+                Err(error) => {
+                    eprintln!("beryl_assets: could not read scan {scan}: {error}");
+                    return ScanState::Failed;
+                }
             },
             Ok(Fetch::Queued(answer)) => return ScanState::Queued(answer),
             Err(ArtError::Missing) => return ScanState::Missing,
@@ -711,10 +733,19 @@ fn try_scan(shared: &Shared, job: &Job, face: &MatchFace, scan: &str, key: &str)
     }
 }
 
-fn encode_scan(bytes: &[u8], job: &Job, face: &MatchFace, file: &Path) -> ScanState {
-    match from_scan(bytes, face, job.size)
-        .and_then(|pixels| compress(&pixels, job, face, Some(file)))
-    {
+fn encode_scan(
+    shared: &Shared,
+    scan: &str,
+    bytes: &[u8],
+    job: &Job,
+    face: &MatchFace,
+    file: &Path,
+) -> ScanState {
+    let Some(pixels) = from_scan(bytes, face, job.size) else {
+        eprintln!("beryl_assets: could not decode scan {scan}");
+        return retry_scan(shared, scan).map_or(ScanState::Failed, ScanState::Queued);
+    };
+    match compress(&pixels, job, face, Some(file)) {
         Some(layer) => ScanState::Ready(layer, Source::Encoded),
         None => ScanState::Failed,
     }

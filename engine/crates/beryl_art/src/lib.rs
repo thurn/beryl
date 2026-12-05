@@ -256,6 +256,16 @@ impl ArtCache {
         self.queue(path, true)
     }
 
+    /// Removes a cached image, accepting an already absent file.
+    pub fn discard(&self, path: &str) -> Result<(), ArtError> {
+        let image = Image::parse(path).ok_or(ArtError::NotAnImage)?;
+        match fs::remove_file(image.file(&self.dir)) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(ArtError::Io(error)),
+        }
+    }
+
     /// The image at `path`, from the cache or, on a miss, downloaded. Blocks until it has it,
     /// and answers the first download failure.
     pub fn get(&self, path: &str) -> Result<Vec<u8>, ArtError> {
