@@ -14,8 +14,8 @@ does. These are the rules for its code.
   HTTP server and dashboard), `ignite_daemon` (one per machine) and `ignite_cli`
   (the `ignite` executable).
 - Check it with `cd ignite && cargo nextest run -p <crate>` for one crate, or
-  `ignite test ignite: ignite-lint:` for every test (the `ignite` family),
-  formatting and clippy (the `ignite-lint` family).
+  `ignite test ignite: ignite-lint: ignite-clippy:` for every test (the `ignite` family),
+  formatting (`ignite-lint`) and clippy (`ignite-clippy`).
 - After changing Ignite's Rust code, run
   `cargo clippy -p <crate> --all-targets -- -D warnings` in `ignite/` in your
   tree before `ignite test` or `ignite land`; it takes seconds, and a clippy

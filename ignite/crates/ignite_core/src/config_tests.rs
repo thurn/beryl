@@ -198,6 +198,7 @@ fn the_repository_configuration_parses() {
                 "oracle-generated",
                 "client-clippy",
                 "ignite-lint",
+                "ignite-clippy",
                 "rust-format",
                 "client-format",
                 "black",

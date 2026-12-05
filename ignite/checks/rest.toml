@@ -341,16 +341,21 @@ ignite_cli = [
 ]
 ignite_daemon = ["ignite.toml", "ignite/.config/**", ".gitignore"]
 
-# Formatting and clippy over Ignite's workspace, as `ignite-lint:fmt` and `ignite-lint:clippy`.
-# Neither reads the test build, so they need only the Python environment and run while
-# `ignite-tests` builds. Clippy compiles the workspace's crates once more in its own check
-# mode, which cargo cannot share with the test build; on a warm tree after an edit that took
-# about 4 s.
+# Formatting and clippy over Ignite's workspace, as `ignite-lint:fmt` (`ignite-lint`) and
+# `ignite-clippy:clippy` (`ignite-clippy`). Neither reads the test build, so they need only the
+# Python environment and run while `ignite-tests` builds.
 #
-# In the always set, like every other format and lint family: a change that touches Ignite and
-# also Beryl files takes the Beryl gate, whose instruction budget would otherwise leave clippy
-# to tip verification, and a lint failure then landed on `staging` that an Ignite-only change
-# would have caught. It still runs only when its inputs change.
+# Clippy is split into its own family with `platforms = ["macos", "linux"]` (with Linux deferred
+# like other Linux families until cygnus is trusted to hold `master` back): cross-target clippy
+# from one OS cannot build Ignite's C dependencies (`zstd-sys`, `libsqlite3-sys`, `ring`) for a
+# foreign target, so both OSes must run native clippy in tip verification to catch
+# `#[cfg(target_os = ...)]`-gated lints. On a warm tree after an edit, the extra clippy pass on
+# the second OS costs about 4 to 9 s. Formatting stays `platforms = "any"` in `ignite-lint`.
+#
+# Both are in the always set, like every other format and lint family: a change that touches
+# Ignite and also Beryl files takes the Beryl gate, whose instruction budget would otherwise
+# leave clippy to tip verification, and a lint failure then landed on `staging` that an
+# Ignite-only change would have caught. They still run only when their inputs change.
 [family.ignite-lint]
 kind = "regression"
 adapter = "jsonl"
@@ -359,6 +364,28 @@ needs = ["python-env"]
 always = true
 list = "uv run --quiet --project tools python -m beryl_tools.ignite.rest list ignite-lint"
 run = "uv run --quiet --project tools python -m beryl_tools.ignite.rest run ignite-lint {checks}"
+inputs = [
+  "ignite/**",
+  "tools/src/beryl_tools/ignite/rest.py",
+  "tools/src/beryl_tools/__init__.py",
+  "tools/src/beryl_tools/count_trend.py",
+  "tools/src/beryl_tools/ignite/__init__.py",
+  "tools/src/beryl_tools/ignite/python.py",
+  "tools/src/beryl_tools/ignite/names.py",
+  "tools/src/beryl_tools/ignite/script.py",
+  "tools/src/beryl_tools/paths.py",
+  "tools/src/beryl_tools/system.py",
+]
+
+[family.ignite-clippy]
+kind = "regression"
+adapter = "jsonl"
+platforms = ["macos", "linux"]
+defer_platforms = ["linux"]
+needs = ["python-env"]
+always = true
+list = "uv run --quiet --project tools python -m beryl_tools.ignite.rest list ignite-clippy"
+run = "uv run --quiet --project tools python -m beryl_tools.ignite.rest run ignite-clippy {checks}"
 inputs = [
   "ignite/**",
   "tools/src/beryl_tools/ignite/rest.py",

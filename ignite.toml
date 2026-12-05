@@ -109,7 +109,7 @@ commands = [
   # 37 to 72 s on 6, 14 to 17 s on 12 and 12 s on 18.
   "cargo nextest run --locked --cargo-quiet --workspace --profile express --build-jobs default --test-threads=num-cpus --status-level=fail --final-status-level=fail",
 ]
-families = ["ignite", "ignite-lint"]
+families = ["ignite", "ignite-lint", "ignite-clippy"]
 # Files no express command builds or runs: the design document, which the Markdown check only
 # checks the formatting of after the landing's formatters rewrote it, the efficiency log, and
 # the Ignite check repair skill. Nearly every Ignite change edits the design or log, so a landing
@@ -371,6 +371,7 @@ protected = [
   "oracle-generated",
   "client-clippy",
   "ignite-lint",
+  "ignite-clippy",
   "rust-format",
   "client-format",
   "black",
@@ -634,7 +635,7 @@ os = "macos"
 # and `~/arena`), so multivac runs the `video` delegate for cloud sessions.
 lacks = ["person"]
 families = [
-  "rust", "doctests", "clippy", "rust-format", "ignite", "ignite-lint", "source", "markdown",
+  "rust", "doctests", "clippy", "rust-format", "ignite", "ignite-lint", "ignite-clippy", "source", "markdown",
   "repository", "commit", "black", "pytest", "pyre", "client-format", "client-source", "ignite-platform",
   "native-app", "native-swap", "native-ios", "native-android",
   "allocations", "card-text", "script", "scale", "iroh", "fuzz", "exhaust",
@@ -673,7 +674,7 @@ os = "linux"
 lacks = ["person"]
 tip_build_cores = 6
 families = [
-  "rust", "doctests", "clippy", "rust-format", "ignite", "ignite-lint", "source", "markdown",
+  "rust", "doctests", "clippy", "rust-format", "ignite", "ignite-lint", "ignite-clippy", "source", "markdown",
   "repository", "commit", "black", "pytest", "pyre", "client-format", "client-source", "ignite-platform",
   "native-app", "native-android",
   "counts", "allocations", "card-text", "script", "scale", "iroh", "fuzz", "exhaust",
@@ -682,7 +683,7 @@ families = [
   "client-gate", "client-interface-frame-limits", "client-frame-trend", "client-frame-counts",
 ]
 tip_families = [
-  "counts", "ignite-platform", "native-app", "native-android", "pyre",
+  "counts", "ignite-platform", "ignite-clippy", "native-app", "native-android", "pyre",
   "client-clippy", "client-validation", "client-test", "client-interface", "client-corpus",
   "client-gate", "client-interface-frame-limits", "client-frame-trend", "client-frame-counts",
 ]
