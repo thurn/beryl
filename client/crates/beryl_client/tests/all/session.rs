@@ -8,6 +8,7 @@
 use kit_ui::input::Input as DeviceInput;
 use std::collections::BTreeSet;
 use std::sync::mpsc::{Receiver, channel};
+use std::time::Duration;
 
 use app_client::Input;
 use app_client::command::{Reply, SessionCommand};
@@ -42,6 +43,70 @@ impl Session for Held {
             _ => panic!("the test sends only concessions and starts"),
         }
     }
+}
+
+#[test]
+fn closing_with_zero_wait_returns_while_a_session_command_is_blocked() {
+    struct Blocked {
+        entered: std::sync::mpsc::Sender<()>,
+        release: Receiver<()>,
+    }
+    impl Session for Blocked {
+        fn run(&mut self, _: SessionCommand) -> Reply {
+            self.entered.send(()).unwrap();
+            let _ = self.release.recv();
+            Reply::Done(Ok(()))
+        }
+    }
+
+    let (entered, running) = channel();
+    let (release, blocked) = channel();
+    let (sender, _inbox) = channel();
+    let mut blocked = Some(blocked);
+    let commands = session::spawn(
+        Class::Utility,
+        move || Blocked {
+            entered: entered.clone(),
+            release: blocked.take().unwrap(),
+        },
+        Inbox::new(sender, || true),
+    );
+    commands.send(SessionCommand::Concede(SessionId(1)));
+    running.recv().unwrap();
+    commands.close_within(Duration::ZERO);
+    release.send(()).unwrap();
+}
+
+#[test]
+fn closing_joins_a_finished_session_without_waiting_for_the_deadline() {
+    struct Ending(std::sync::mpsc::Sender<()>);
+    impl Session for Ending {
+        fn run(&mut self, _: SessionCommand) -> Reply {
+            Reply::Done(Ok(()))
+        }
+        fn end(&mut self) {
+            self.0.send(()).unwrap();
+        }
+    }
+    let (ended, end_signal) = channel();
+    let (sender, _inbox) = channel();
+    let commands = session::spawn(
+        Class::Utility,
+        move || Ending(ended.clone()),
+        Inbox::new(sender, || true),
+    );
+    let (closed, close_signal) = channel();
+    let closer = std::thread::spawn(move || {
+        commands.close_within(Duration::from_secs(60));
+        closed.send(()).unwrap();
+    });
+    close_signal
+        .recv_timeout(Duration::from_secs(10))
+        .expect("closing returns when the session ends");
+    end_signal
+        .try_recv()
+        .expect("the session ended before close returned");
+    closer.join().unwrap();
 }
 
 struct NoTicks;

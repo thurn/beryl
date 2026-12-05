@@ -32,6 +32,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, channel};
+use std::time::{Duration, Instant};
 
 use app_client::command::{Reply, SessionCommand};
 use app_client::{Failure, Input};
@@ -104,7 +105,7 @@ pub trait Session {
 }
 
 /// The frame thread's end of the session thread: where commands go. Dropping it ends the
-/// session thread once it has run every command sent so far, and waits for it.
+/// session thread once it has run every command sent so far, and waits briefly for it.
 pub struct Commands {
     sender: Option<Sender<Work>>,
     thread: Option<Handle<()>>,
@@ -137,18 +138,43 @@ impl Commands {
         }
     }
 
-    /// Ends the session thread once it has run every command sent so far, and waits for it.
+    /// Ends the session thread once it has run every command sent so far, and waits briefly.
     pub fn close(self) {
         drop(self);
     }
+
+    /// Closes the command channel and waits at most `wait` for the session thread.
+    pub fn close_within(mut self, wait: Duration) {
+        self.finish_within(wait);
+    }
+
+    fn finish_within(&mut self, wait: Duration) {
+        drop(self.sender.take());
+        let Some(thread) = self.thread.take() else {
+            return;
+        };
+        let start = Instant::now();
+        while !thread.is_finished() {
+            let remaining = wait.saturating_sub(start.elapsed());
+            if remaining.is_zero() {
+                beryl_session::journal::warn(
+                    "session",
+                    "session thread did not finish while closing",
+                    serde_json::json!({ "wait_ms": wait.as_millis() }),
+                );
+                return;
+            }
+            std::thread::sleep(remaining.min(Duration::from_millis(10)));
+        }
+        let _ = thread.join();
+    }
 }
+
+const CLOSE_WAIT: Duration = Duration::from_secs(2);
 
 impl Drop for Commands {
     fn drop(&mut self) {
-        drop(self.sender.take());
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
+        self.finish_within(CLOSE_WAIT);
     }
 }
 
