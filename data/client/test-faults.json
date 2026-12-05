@@ -159,7 +159,8 @@
       "overlap": 1
     },
     "client:final-fortune/skipping-final-fortunes-extra-turn-prevents-its-loss-trigger-1/you/1024x640": {
-      "overlap": 1
+      "overlap": 1,
+      "reachable": 1
     },
     "client:furnace-of-rath/doubles-damage-and-life-gained-from-griselbrand/you/1440x900/doubled": {
       "text-overlap": 1
