@@ -69,7 +69,7 @@ pub(in crate::mana) fn plans<L: Layout>(
             // Whether the plan is wasteful costs far more to ask than the rest, so it is asked last.
             let candidate = PlanRef {
                 plan: &entry,
-                sequence: Some(&sequence),
+                sequence: Some(sequence),
             };
             let outcome = sources.outcome(candidate);
             let same = out
@@ -94,6 +94,7 @@ pub(in crate::mana) fn plans<L: Layout>(
             if wasteful || !accepted(candidate) {
                 return;
             }
+            let sequence = std::mem::take(sequence);
             if let Some((pos, _)) = same {
                 out.replace_rich(pos, entry, sequence);
             } else if out.push_rich(entry, sequence).is_err() {
@@ -135,7 +136,7 @@ pub(in crate::mana) fn each_plan<L: Layout>(
                 *full = true;
                 return;
             };
-            if !wasteful && !on_plan(entry, sequence) {
+            if !wasteful && !on_plan(entry, std::mem::take(sequence)) {
                 *stop = true;
             }
         },
@@ -147,7 +148,7 @@ fn run_search<L: Layout>(
     player: Seat,
     cost: ManaCost<impl beryl_kernel::UnsignedNumber>,
     sources: &Sources<L>,
-    on_plan: &mut impl FnMut(Plan<L>, Sequence<L::Mana>, &[u8; CLASSES], &mut bool, &mut bool),
+    on_plan: &mut impl FnMut(Plan<L>, &mut Sequence<L::Mana>, &[u8; CLASSES], &mut bool, &mut bool),
 ) -> Result<(), Full> {
     if sources.extras.is_empty() || !pays_with_sources(s, player, cost, sources)? {
         return Ok(());
@@ -176,6 +177,7 @@ fn run_search<L: Layout>(
         cost: cost.map_generic(beryl_kernel::UnsignedNumber::to_u32),
         sources,
         options,
+        sequence: Sequence::default(),
         on_plan,
         full: false,
         stop: false,
@@ -198,19 +200,22 @@ struct Priced<M> {
 struct PlanSearch<
     'a,
     L: Layout,
-    F: FnMut(Plan<L>, Sequence<L::Mana>, &[u8; CLASSES], &mut bool, &mut bool),
+    F: FnMut(Plan<L>, &mut Sequence<L::Mana>, &[u8; CLASSES], &mut bool, &mut bool),
 > {
     init_pool: [L::Mana; KINDS],
     cost: ManaCost<u32>,
     sources: &'a Sources<L>,
     /// Every activation of every extra with a priced ability, for each thing it can make.
     options: Vec<Priced<L::Mana>>,
+    // The callback takes this sequence only when it accepts the candidate. The next
+    // candidate can reuse the allocations of a rejected sequence.
+    sequence: Sequence<L::Mana>,
     on_plan: &'a mut F,
     full: bool,
     stop: bool,
 }
 
-impl<L: Layout, F: FnMut(Plan<L>, Sequence<L::Mana>, &[u8; CLASSES], &mut bool, &mut bool)>
+impl<L: Layout, F: FnMut(Plan<L>, &mut Sequence<L::Mana>, &[u8; CLASSES], &mut bool, &mut bool)>
     PlanSearch<'_, L, F>
 {
     fn done(&self) -> bool {
@@ -382,16 +387,15 @@ impl<L: Layout, F: FnMut(Plan<L>, Sequence<L::Mana>, &[u8; CLASSES], &mut bool, 
             colors: 0,
             sequence: None,
         };
-        let sequence = Sequence {
-            plain: ch.plain.clone(),
-            steps: steps.to_vec(),
-            final_spend,
-            restricted_spend,
-        };
+        self.sequence.plain.clone_from(&ch.plain);
+        self.sequence.steps.clear();
+        self.sequence.steps.extend_from_slice(steps);
+        self.sequence.final_spend = final_spend;
+        self.sequence.restricted_spend = restricted_spend;
         // The walk began from the members the priced activations use.
         (self.on_plan)(
             found,
-            sequence,
+            &mut self.sequence,
             &ch.extra_used,
             &mut self.full,
             &mut self.stop,

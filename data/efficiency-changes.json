@@ -1535,5 +1535,10 @@
     "label": "Engine test builds turn off ThinLTO across a crate's own codegen units, cutting about 16% of CPU on non-incremental rebuilds with no slower tests.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Rich mana payment skips color assignments for tap counts that cannot cover the cost and reuses sequence buffers when candidates are rejected.",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]

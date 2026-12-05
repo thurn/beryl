@@ -79,7 +79,7 @@ pub(super) struct Step<M> {
 }
 
 /// The sequence of activations a rich [`Plan`] performs.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub(crate) struct Sequence<M> {
     /// `(class_index, color_index)` for each plain source tapped before the sequence.
     pub(super) plain: Vec<(u8, u8)>,

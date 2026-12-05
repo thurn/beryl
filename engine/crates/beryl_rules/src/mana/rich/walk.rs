@@ -278,17 +278,22 @@ impl<'a, L: Layout> Walk<'a, L> {
     ) -> bool {
         let c = &self.sources.classes()[ci];
         let avail = avail_class(self.sources, &ch.taps, ci);
+        let amount = u64::from(c.amount);
         // The initial bound counted both alternatives of a twin. Keep the original
         // contribution here even when earlier taps have taken some of its members.
-        let remaining = remaining - u64::from(c.count()) * u64::from(c.amount);
+        let remaining = remaining - u64::from(c.count()) * amount;
         let max_taps = u64::from(avail).min(self.cost.exact_total - must);
         let base_len = ch.plain.len();
         for n in 0..=max_taps {
+            // Test the total before enumerating color assignments for this many taps.
+            let more = have_max + n * amount;
+            if more + remaining < self.cost.exact_total {
+                continue;
+            }
             let n_u8 = u8::try_from(n).expect("fits u8");
             ch.taps[ci] += n_u8;
             let ci_u8 = u8::try_from(ci).expect("fits u8");
             let keep_going = choose_class_colors(ci_u8, c.kinds, 0, n_u8, ch, &mut |ch| {
-                let more = have_max + n * u64::from(c.amount);
                 self.walk(pos + 1, must + n, more, remaining, n > 0, ch, f)
             });
             ch.plain.truncate(base_len);
