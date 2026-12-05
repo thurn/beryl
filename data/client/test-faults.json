@@ -102,6 +102,9 @@
     "client:choice-look/you/1024x640": {
       "text-overlap": 6
     },
+    "client:choice-many-search/you/1024x640": {
+      "overlap": 2
+    },
     "client:choice-trigger-order/you/1024x640": {
       "overlap": 1
     },

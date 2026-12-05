@@ -929,6 +929,18 @@
       "where": ["resolving Demonic Tutor"]
     },
     {
+      "name": "choice-many-search",
+      "board": "choice-many-search",
+      "until": "first chooseObject decision for seat 0",
+      "where": ["resolving Demonic Tutor"]
+    },
+    {
+      "name": "choice-many-target",
+      "board": "choice-many-target",
+      "until": "first target decision for seat 0",
+      "where": ["casting Oust"]
+    },
+    {
       "name": "choice-pay",
       "board": "choice-pay",
       "until": "first yesNo decision for seat 0",

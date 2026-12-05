@@ -437,6 +437,8 @@ choice-library-search
 choice-look
 choice-loot
 choice-loot-full
+choice-many-search
+choice-many-target
 choice-overload
 choice-pay
 choice-pile-order

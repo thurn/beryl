@@ -5,6 +5,7 @@
 
 mod choices;
 mod combat;
+mod many;
 mod script;
 mod shapes;
 mod shared;
@@ -26,6 +27,7 @@ pub const BOARDS: &[&[Scenario]] = &[
     stack::STACK,
     targets::TARGETS,
     choices::CHOICES,
+    many::MANY,
     table::TABLE,
     verbs::VERBS,
     shapes::SHAPES,
