@@ -244,6 +244,11 @@ fn describe(
             .color(color::TYPE),
     ];
     panel_children.push(description);
+    panel_children.push(
+        text(&words.format(&Msg::screen_bug_sends()))
+            .style(HINT)
+            .color(color::TEXT),
+    );
     if let Some(error) = error {
         panel_children.push(text(error).style(ERROR).color(color::STAT_DOWN));
     }

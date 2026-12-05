@@ -250,6 +250,9 @@ screen-drag-to-select = Drag to select
 # Composed: the bug report field's placeholder.
 screen-what-went-wrong = What went wrong?
 
+# Composed: the line under the bug report's description field.
+screen-bug-sends = Sends this report to Beryl's developer.
+
 # Composed.
 screen-saving = Saving…
 

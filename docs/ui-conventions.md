@@ -1155,6 +1155,10 @@ recordings do not show them.
   enters, with its power and toughness in its lower-right corner, and shows
   summoning sickness as any creature does. It is placed by the rule for an
   animated land ("A land that is a creature"), with no mark of its own.
+- **A line under the bug report's description.** The bug report sheet shows
+  "Sends this report to Beryl's developer." under the description field, in the
+  sheet's hint type, because filing the report sends it whatever the analytics
+  switches say. Arena's recordings show no bug report sheet.
 - **A linked exile returning.** The exiled card returns as its source departs,
   moving with it. No exiling permanent is seen leaving with its card returning
   (by-esr2).

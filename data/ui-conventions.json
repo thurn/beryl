@@ -2597,6 +2597,11 @@
     },
     {
       "kind": "not-seen",
+      "name": "A line under the bug report's description",
+      "rule": "The bug report sheet shows \"Sends this report to Beryl's developer.\" under the description field, in the sheet's hint type, because filing the report sends it whatever the analytics switches say. Arena's recordings show no bug report sheet."
+    },
+    {
+      "kind": "not-seen",
       "name": "A linked exile returning",
       "rule": "The exiled card returns as its source departs, moving with it. No exiling permanent is seen leaving with its card returning.",
       "reports": [
