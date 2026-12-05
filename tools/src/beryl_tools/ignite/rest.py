@@ -62,7 +62,15 @@ RESULTS_ENV = "IGNITE_RESULTS"
 # resources"). Only a run in this one verifies a commit.
 CLASS_ENV = "IGNITE_CLASS"
 VERIFYING_CLASS = "tip"
-FAMILIES = ("counts", "fuzz", "exhaust", "scale", "ignite-lint", "ignite")
+FAMILIES = (
+    "counts",
+    "fuzz",
+    "exhaust",
+    "scale",
+    "ignite-lint",
+    "ignite-clippy",
+    "ignite",
+)
 EXPLORING = ("fuzz", "exhaust")
 # The longest message a result carries.
 MESSAGE_LIMIT = 300
@@ -222,9 +230,12 @@ def list_checks(family: str, root: Path) -> list[dict[str, Any]]:
     if family == "scale":
         return scale_checks(root)
     if family == "ignite-lint":
-        return [
-            {"check": f"ignite-lint:{name}", "inputs": []} for name in IGNITE_COMMANDS
-        ]
+        manifest = root / IGNITE_DIR / "checks" / "rest.toml"
+        split = manifest.is_file() and "[family.ignite-clippy]" in manifest.read_text()
+        names: Iterable[str] = ("fmt",) if split else IGNITE_COMMANDS
+        return [{"check": f"ignite-lint:{n}", "inputs": []} for n in names]
+    if family == "ignite-clippy":
+        return [{"check": "ignite-clippy:clippy", "inputs": []}]
     if family == LEGACY_IGNITE:
         return [
             {"check": f"ignite:{name}", "inputs": []} for name in LEGACY_IGNITE_COMMANDS
@@ -751,6 +762,7 @@ def run_checks(family: str, names: Sequence[str], root: Path, results: Path) -> 
         "exhaust": run_exhaust,
         "scale": run_scale,
         "ignite-lint": run_ignite,
+        "ignite-clippy": run_ignite,
         LEGACY_IGNITE: run_ignite,
     }
     runners[family](names, root, results)

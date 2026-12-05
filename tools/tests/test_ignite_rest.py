@@ -33,7 +33,7 @@ def manifest() -> dict[str, dict[str, dict[str, object]]]:
 
 def test_the_manifest_declares_the_families_and_products() -> None:
     declared = manifest()
-    assert set(declared["family"]) == {
+    expected_families = {
         "counts",
         "fuzz",
         "exhaust",
@@ -43,6 +43,9 @@ def test_the_manifest_declares_the_families_and_products() -> None:
         "ignite-platform",
         "ignite-lint",
     }
+    if "ignite-clippy" in declared["family"]:
+        expected_families.add("ignite-clippy")
+    assert set(declared["family"]) == expected_families
     assert set(declared["product"]) == {
         "fuzz-tests",
         "exhaust-tests",
@@ -119,7 +122,10 @@ def test_a_change_under_ignite_selects_only_ignites_families() -> None:
             for i in family["inputs"]
         ):
             selected.add(name)
-    assert selected == {"ignite", "ignite-platform", "ignite-lint"}
+    expected = {"ignite", "ignite-platform", "ignite-lint"}
+    if any("ignite-clippy" in d.get("family", {}) for d in declared):
+        expected.add("ignite-clippy")
+    assert selected == expected
 
 
 def card(name: str) -> str:
@@ -173,6 +179,23 @@ def test_the_ignite_lint_family_lists_fmt_and_clippy(tmp_path: Path) -> None:
     assert [c["check"] for c in adapter.list_checks("ignite-lint", tmp_path)] == [
         "ignite-lint:fmt",
         "ignite-lint:clippy",
+    ]
+    manifest = tmp_path / "ignite" / "checks" / "rest.toml"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text("[family.ignite-lint]\n")
+    assert [c["check"] for c in adapter.list_checks("ignite-lint", tmp_path)] == [
+        "ignite-lint:fmt",
+        "ignite-lint:clippy",
+    ]
+    manifest.write_text("[family.ignite-lint]\n[family.ignite-clippy]\n")
+    assert [c["check"] for c in adapter.list_checks("ignite-lint", tmp_path)] == [
+        "ignite-lint:fmt",
+    ]
+
+
+def test_the_ignite_clippy_family_lists_clippy(tmp_path: Path) -> None:
+    assert [c["check"] for c in adapter.list_checks("ignite-clippy", tmp_path)] == [
+        "ignite-clippy:clippy",
     ]
 
 
