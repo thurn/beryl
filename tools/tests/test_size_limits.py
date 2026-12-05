@@ -1,0 +1,38 @@
+"""The publish size gate checks shipped base files and reports every breach."""
+
+from beryl_tools.publish import limits
+
+
+def test_sizes_and_missing_artifacts() -> None:
+    policy = {
+        "limits": [{"name": "game", "raw_bytes": 10, "why": "measured"}],
+        "nightly_base_gzip_bytes": {"max": 8, "why": "measured"},
+    }
+    report = {
+        "game": {"raw": 10, "gzip": 8, "group": "base"},
+        "optional": {"raw": 1000, "gzip": 1000, "group": "font-ja"},
+        "game.dSYM/file": {"raw": 1000, "gzip": 1000, "group": "base"},
+    }
+    assert limits.check_sizes(report, policy) == []
+    report["game"]["raw"] = 11
+    report["game"]["gzip"] = 9
+    breaches = limits.check_sizes(report, policy)
+    assert len(breaches) == 2
+    assert "game" in breaches[0] and "11" in breaches[0] and "10" in breaches[0]
+    assert "9" in breaches[1] and "8" in breaches[1]
+    del report["game"]
+    assert "game" in limits.check_sizes(report, policy)[0]
+
+
+def test_committed_limits_have_reasons(capsys) -> None:
+    policies = limits.load_limits()["platforms"]
+    mac = policies["macos-arm64"]
+    assert {item["name"] for item in mac["limits"]} == {
+        "beryl_desktop",
+        "libberyl_game.dylib",
+    }
+    assert all(item["why"] and item["raw_bytes"] > 0 for item in mac["limits"])
+    assert mac["nightly_base_gzip_bytes"]["why"]
+    assert policies["windows-x64"]["unmeasured"]["why"]
+    assert limits.check_sizes({}, policies["windows-x64"]) == []
+    assert "unmeasured" in capsys.readouterr().out

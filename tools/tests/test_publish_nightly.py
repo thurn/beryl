@@ -445,3 +445,22 @@ def test_nightly_font_digest_mismatch_omits_group_and_logs_cause(
     assert "SHA-256 mismatch" in log
     omitted_idx = log.index("optional group font-ja not in tree; left out")
     assert mismatch_idx < omitted_idx
+
+
+def test_size_breaches_stop_before_upload(tmp_path: Path) -> None:
+    n, build, out = make(tmp_path, FakeRunner())
+    original = build.__call__
+
+    def oversized(commit: str, tree: Path, built: Path) -> dict[str, dict[str, Any]]:
+        report = original(commit, tree, built)
+        report["libberyl_game.dylib"]["raw"] = 999_999_999
+        report["beryl_desktop"]["raw"] = 999_999_999
+        return report
+
+    n.build = oversized
+    store = RecordingStore()
+    with pytest.raises(nightly.Stop) as error:
+        run(n, store)
+    assert "libberyl_game.dylib" in str(error.value)
+    assert "beryl_desktop" in str(error.value)
+    assert [key for key in store.writes if key != "channel/state.json"] == []

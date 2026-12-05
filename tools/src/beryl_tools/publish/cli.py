@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import json
 import os
 import sys
 import time
@@ -12,6 +13,7 @@ from typing import Callable
 
 from .. import secrets
 from . import (
+    limits,
     minisign,
     nightly,
     pack_macos as pack_macos_module,
@@ -335,6 +337,25 @@ def page_command(args: argparse.Namespace) -> int:
     return _with_store(run)
 
 
+def size_check(args: argparse.Namespace) -> int:
+    platform = args.platform or nightly.this_platform()
+    available = limits.load_limits()["platforms"]
+    if platform not in available:
+        print("publish size-check: specify a supported --platform", file=sys.stderr)
+        return 1
+    try:
+        report = json.loads(Path(args.report).read_text())
+        breaches = limits.check_sizes(report, available[platform])
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print(f"publish size-check: {e}", file=sys.stderr)
+        return 1
+    for breach in breaches:
+        print(breach)
+    if not breaches and not available[platform].get("unmeasured"):
+        print(f"{platform}: size check passed")
+    return 1 if breaches else 0
+
+
 def not_implemented(args: argparse.Namespace) -> int:
     print(f"publish {args.verb}: not implemented")
     return 1
@@ -357,6 +378,10 @@ COMMANDS: dict[str, Callable[[argparse.Namespace], int]] = {
 def register(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     p = sub.add_parser("publish", help="build, sign and publish the app's channels")
     verbs = p.add_subparsers(dest="verb", required=True)
+    v = verbs.add_parser("size-check", help="check a release size report")
+    v.add_argument("report")
+    v.add_argument("--platform", choices=("macos-arm64", "windows-x64"))
+    v.set_defaults(func=size_check)
     v = verbs.add_parser("check-secrets", help="which secrets keys are present")
     v.set_defaults(func=check_secrets)
     stubs: list[tuple[str, str, list[tuple[str, dict[str, object]]]]] = [

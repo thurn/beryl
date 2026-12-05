@@ -1,0 +1,27 @@
+{
+  "platforms": {
+    "macos-arm64": {
+      "limits": [
+        {
+          "name": "beryl_desktop",
+          "raw_bytes": 1198068,
+          "why": "Measured 1089152 raw bytes on 2026-12-05; allows 10% headroom, rounded up."
+        },
+        {
+          "name": "libberyl_game.dylib",
+          "raw_bytes": 74559127,
+          "why": "Measured 67781024 raw bytes on 2026-12-05; allows 10% headroom, rounded up."
+        }
+      ],
+      "nightly_base_gzip_bytes": {
+        "max": 51011549,
+        "why": "Measured 46374135 gzip bytes on 2026-12-05, including the host and excluding debug and optional files; allows 10% headroom, rounded up."
+      }
+    },
+    "windows-x64": {
+      "unmeasured": {
+        "why": "Windows release artifacts have not been measured."
+      }
+    }
+  }
+}

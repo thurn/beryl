@@ -45,7 +45,7 @@ from typing import Any
 
 from .. import fonts, paths, secrets, system
 from ..client import release_build
-from . import manifest, minisign, pack_macos, symbols as symbols_module
+from . import limits, manifest, minisign, pack_macos, symbols as symbols_module
 from .manifest import FileEntry
 from .promote import CANARY, format_time, system_clock
 from .state import ChannelState
@@ -366,6 +366,9 @@ def publish(
         shutil.rmtree(built)
     report = n.build(sha, tree, built)
     n.step(f"built {len(report)} files into {built}")
+    breaches = limits.check_sizes(report, limits.load_limits()["platforms"][platform])
+    if breaches:
+        raise Stop("size limits exceeded:\n" + "\n".join(breaches))
     library = built / manifest.LIBRARY_NAMES[platform]
     if not library.exists():
         raise Stop(f"the release build has no {library.name}")

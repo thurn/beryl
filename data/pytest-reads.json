@@ -198,6 +198,9 @@
       "data/phase-coverage-82bf5613ea79a221.json.gz",
       "data/phase-data.json"
     ],
+    "tools/src/beryl_tools/publish/limits.py": [
+      "data/size-limits.json"
+    ],
     "tools/src/beryl_tools/publish/pack_macos.py": [
       "client/crates/beryl_client/macos/icon.icns"
     ],
