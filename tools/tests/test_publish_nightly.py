@@ -449,7 +449,7 @@ def test_nightly_font_digest_mismatch_omits_group_and_logs_cause(
 
 def test_size_breaches_stop_before_upload(tmp_path: Path) -> None:
     n, build, out = make(tmp_path, FakeRunner())
-    original = build.__call__
+    original: nightly.Builder = build.__call__
 
     def oversized(commit: str, tree: Path, built: Path) -> dict[str, dict[str, Any]]:
         report = original(commit, tree, built)

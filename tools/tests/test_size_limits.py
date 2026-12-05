@@ -1,5 +1,7 @@
 """The publish size gate checks shipped base files and reports every breach."""
 
+import pytest
+
 from beryl_tools.publish import limits
 
 
@@ -24,7 +26,7 @@ def test_sizes_and_missing_artifacts() -> None:
     assert "game" in limits.check_sizes(report, policy)[0]
 
 
-def test_committed_limits_have_reasons(capsys) -> None:
+def test_committed_limits_have_reasons(capsys: pytest.CaptureFixture[str]) -> None:
     policies = limits.load_limits()["platforms"]
     mac = policies["macos-arm64"]
     assert {item["name"] for item in mac["limits"]} == {
