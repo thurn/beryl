@@ -131,6 +131,9 @@ int beryl_client_header_test(const char *data_dir, const char *short_dir) {
     if (beryl_client_next_request(app, &request)) {
         return 2; /* no surface yet, so nothing to ask */
     }
+    if (beryl_client_reduce_motion(app, false) != BERYL_STATUS_OK) {
+        return 27; /* the preference may be passed before the first surface */
+    }
     if (beryl_client_language(app, "fr-CA") != BERYL_STATUS_OK ||
         beryl_client_language(app, NULL) != BERYL_STATUS_OK) {
         return 17; /* language may be passed before the first surface */

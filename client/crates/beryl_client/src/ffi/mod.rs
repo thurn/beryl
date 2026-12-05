@@ -213,6 +213,22 @@ pub unsafe fn shows(app: *mut BerylClient, name: &str) -> bool {
     }
 }
 
+/// Whether the last frame follows reduced motion, for tests of host inputs.
+///
+/// # Safety
+///
+/// `app` must be NULL or come from `beryl_client_new`, not yet closed.
+#[cfg(feature = "tools")]
+#[allow(unsafe_code)]
+pub unsafe fn reduced_motion(app: *mut BerylClient) -> bool {
+    // SAFETY: the caller's promise, passed on.
+    unsafe {
+        with_client(app, false, |client| {
+            client.surface_host.client().last_frame().reduced_motion()
+        })
+    }
+}
+
 /// Sends `input` to the client of `app`, which takes it at the next frame, for a test of an
 /// input that no C function carries yet, such as a desktop window entering full screen. Does
 /// nothing when `app` is NULL or has failed.

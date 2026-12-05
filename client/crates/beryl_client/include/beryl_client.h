@@ -31,7 +31,7 @@
 #include <stdint.h>
 
 #define BERYL_INTERFACE_MAJOR 2
-#define BERYL_INTERFACE_MINOR 1
+#define BERYL_INTERFACE_MINOR 2
 
 enum {
     BERYL_STATUS_OK = 0,
@@ -352,6 +352,9 @@ uint32_t beryl_client_text_preedit(BerylClient *app, const char *utf8);
 
 /* The clipboard's text, UTF-8, the answer to BERYL_REQUEST_PASTE. */
 uint32_t beryl_client_paste(BerylClient *app, const char *utf8);
+
+/* The system accessibility preference. May be sent before the first surface. */
+uint32_t beryl_client_reduce_motion(BerylClient *app, bool reduced);
 
 /* BERYL_SUSPENDED, BERYL_RESUMED or BERYL_LOW_MEMORY. */
 uint32_t beryl_client_lifecycle(BerylClient *app, uint32_t event);

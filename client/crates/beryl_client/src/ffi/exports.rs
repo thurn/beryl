@@ -246,6 +246,24 @@ pub unsafe extern "C" fn beryl_client_surface_lost(app: *mut BerylClient) -> u32
     }
 }
 
+/// Sends the system's reduce-motion preference, including before a surface is attached.
+///
+/// # Safety
+///
+/// `app` must come from `beryl_client_new` and be used on its owning thread.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn beryl_client_reduce_motion(app: *mut BerylClient, reduced: bool) -> u32 {
+    // SAFETY: the caller's promise, passed on.
+    unsafe {
+        with_client(app, BERYL_STATUS_FAILED, |app| {
+            app.surface_host
+                .send(beryl_host::reduce_motion_input(reduced));
+            BERYL_STATUS_OK
+        })
+    }
+}
+
 /// The app was suspended (`BERYL_SUSPENDED`), resumed (`BERYL_RESUMED`), or memory is low
 /// (`BERYL_LOW_MEMORY`). Any other value is ignored.
 ///

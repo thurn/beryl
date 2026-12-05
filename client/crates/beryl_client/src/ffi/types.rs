@@ -17,7 +17,7 @@ use kit_ui::input::{
 pub const BERYL_INTERFACE_MAJOR: u32 = 2;
 /// The interface's minor version: raised for each new function. A host looks up every function
 /// added after minor 0 by name, so it works with a library of a higher minor.
-pub const BERYL_INTERFACE_MINOR: u32 = 1;
+pub const BERYL_INTERFACE_MINOR: u32 = 2;
 
 /// Returned by a function that did what it was asked.
 pub const BERYL_STATUS_OK: u32 = 0;

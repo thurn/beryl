@@ -87,12 +87,16 @@ final class TableController: UIViewController {
         if let app, let language = Locale.preferredLanguages.first {
             language.withCString { _ = beryl_client_language(app, $0) }
         }
+        reduceMotionChanged()
         let link = CADisplayLink(target: self, selector: #selector(tick))
         active = UIApplication.shared.applicationState == .active
         link.isPaused = !active
         link.add(to: .main, forMode: .common)
         self.link = link
         let center = NotificationCenter.default
+        center.addObserver(
+            self, selector: #selector(reduceMotionChanged),
+            name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
         center.addObserver(
             self, selector: #selector(background),
             name: UIApplication.didEnterBackgroundNotification, object: nil)
@@ -274,6 +278,12 @@ final class TableController: UIViewController {
         guard let app else { return }
         beryl_client_lifecycle(app, UInt32(BERYL_RESUMED))
         attach()
+        resume()
+    }
+
+    @objc private func reduceMotionChanged() {
+        guard let app else { return }
+        beryl_client_reduce_motion(app, UIAccessibility.isReduceMotionEnabled)
         resume()
     }
 

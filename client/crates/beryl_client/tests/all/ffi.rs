@@ -16,9 +16,9 @@ use beryl_client::ffi::{
     BERYL_WAKE_NEVER, BERYL_WHEEL_LINES, BerylClient, BerylConfig, BerylKey, BerylPointer,
     BerylRequest, KEY_CODES, beryl_client_close, beryl_client_frame, beryl_client_handoff,
     beryl_client_key, beryl_client_lifecycle, beryl_client_new, beryl_client_next_request,
-    beryl_client_offscreen, beryl_client_paste, beryl_client_pointer_wheel, beryl_client_status,
-    beryl_client_text_insert, beryl_client_text_preedit, beryl_interface_version, field,
-    panic_on_next_call,
+    beryl_client_offscreen, beryl_client_paste, beryl_client_pointer_wheel,
+    beryl_client_reduce_motion, beryl_client_status, beryl_client_text_insert,
+    beryl_client_text_preedit, beryl_interface_version, field, panic_on_next_call, reduced_motion,
 };
 use beryl_client::fixture;
 use beryl_client::frame_log::{self, InputLine};
@@ -187,6 +187,28 @@ fn replay_config(data_dir: &CString) -> BerylConfig {
         handoff: std::ptr::null(),
         handoff_len: 0,
         wake_generation: 0,
+    }
+}
+
+#[test]
+#[allow(unsafe_code)]
+fn system_reduce_motion_reaches_the_frame_through_c() {
+    let dir = folder("ffi-reduce-motion");
+    fixture::write("verbs-zones", &dir.join("verbs-zones.json")).expect("the recording writes");
+    let path = CString::new(dir.to_string_lossy().as_bytes()).expect("no NUL in the path");
+    let config = replay_config(&path);
+    // SAFETY: the config's strings live for the call; the app stays on this thread and is closed.
+    unsafe {
+        let app = beryl_client_new(&raw const config);
+        assert!(!app.is_null());
+        assert_eq!(beryl_client_reduce_motion(app, true), BERYL_STATUS_OK);
+        assert_eq!(beryl_client_offscreen(app, 800, 600), BERYL_STATUS_OK);
+        beryl_client_frame(app, 1_000_000_000);
+        assert!(reduced_motion(app));
+        assert_eq!(beryl_client_reduce_motion(app, false), BERYL_STATUS_OK);
+        beryl_client_frame(app, 1_016_666_667);
+        assert!(!reduced_motion(app));
+        beryl_client_close(app);
     }
 }
 
