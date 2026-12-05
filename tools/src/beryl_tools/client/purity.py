@@ -80,6 +80,7 @@ SCENE_DEPENDENCIES: set[str] = SCENE_CRATES | {
     "glam",
     "taffy",
     "parley",
+    "read-fonts",  # Reads OpenType tables from byte slices supplied by the host.
     "serde",
     "serde_json",
     "serde_path_to_error",
