@@ -440,7 +440,9 @@ def check_happy_swap(
         )
     # Startup calibration may rewrite the file (it saves the measured level, processor and
     # core count, and the build migrates the version), so compare what the player chose.
-    settings_after = json.loads((data_dir / "settings.json").read_text(encoding="utf-8"))
+    settings_after = json.loads(
+        (data_dir / "settings.json").read_text(encoding="utf-8")
+    )
     for key in ("effort", "analytics_answered"):
         if settings_after.get(key) != settings_before.get(key):
             raise SwapCheckError(
