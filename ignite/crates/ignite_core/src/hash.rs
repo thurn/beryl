@@ -108,10 +108,20 @@ pub fn commands(family: &Family, manifest: &Manifest) -> Vec<String> {
 /// check that needs it, not only the build command's text.
 pub fn input_patterns(family: &Family, manifest: &Manifest) -> Vec<InputPattern> {
     let mut patterns = family.inputs.clone();
-    for product in family.needs.iter().filter_map(|n| manifest.products.get(n)) {
-        patterns.extend(product.inputs.iter().cloned());
-    }
+    patterns.extend(product_patterns(family, manifest));
     patterns
+}
+
+/// The input patterns a family inherits from the products it needs, in the order of `needs`.
+/// A check whose `digest` is computed from the family's `digest_inputs` hashes these without
+/// the files `digest_inputs` names (see `Family::digest_inputs`).
+pub fn product_patterns(family: &Family, manifest: &Manifest) -> Vec<InputPattern> {
+    family
+        .needs
+        .iter()
+        .filter_map(|n| manifest.products.get(n))
+        .flat_map(|product| product.inputs.iter().cloned())
+        .collect()
 }
 
 fn count(hasher: &mut Sha256, n: usize) {

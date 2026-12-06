@@ -1930,7 +1930,13 @@ The fields:
 - `digest_inputs` names the files a check's `digest` is computed from, beyond
   `inputs` and the inputs of the products in `needs`. With them declared, the
   family's listing is kept under a hash that covers them, and a landing that
-  touches none of them leaves the family out of scope.
+  touches none of them leaves the family out of scope. A check that carries a
+  `digest` also leaves these files out of its own input hash where it would only
+  inherit them from a product it needs, since its digest already says what of
+  them it reads. A product input that is a directory holding them is then hashed
+  by its other files, so a sibling file's edit still changes every check's key.
+  The product's build, the listing, checks without a digest, and the family's
+  `inputs`, `package_inputs` and each check's own inputs still hash them whole.
 - `own_inputs_run_in_gate = true` runs a check in the landing gate, outside the
   budget, when the change touches one of the inputs its list line names for
   itself. See [Where regression checks run](#where-regression-checks-run).
@@ -2063,7 +2069,9 @@ not hash file contents itself:
   package that holds it, the inputs its own `list` line names, and the inputs of
   the products its family needs. A `nextest` family's checks take only the crate
   patterns of its products' inputs, and add what their builds were observed to
-  read (see [Observed inputs](#observed-inputs)).
+  read (see [Observed inputs](#observed-inputs)). A check with a `digest` takes
+  its products' inputs without the files its family's `digest_inputs` names (see
+  [Declaring a family](#declaring-a-family)).
 - The input hash is SHA-256 over the sorted inputs, the family's commands, the
   toolchain version and, for a check that is not `platforms = "any"`, the
   operating system.

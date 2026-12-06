@@ -156,6 +156,13 @@ pub struct Family {
     pub package_inputs: BTreeMap<String, Vec<InputPattern>>,
     /// Files beyond the family and product inputs that fully determine an ordinary listing's
     /// digests. Declaring them lets Ignite cache the listing and use it to scope the gate.
+    ///
+    /// A listed check that carries a `digest` does not hash these files when it only inherits
+    /// them from the inputs of a product in `needs`: its digest says what of them it depends
+    /// on. A product input that resolves to a directory holding both these files and others is
+    /// hashed by the largest paths below it that hold none of these files. The product's build
+    /// and the family's listing still hash them, as do checks without a digest and the
+    /// family's `inputs`, `package_inputs` and each check's own inputs where they name them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub digest_inputs: Vec<InputPattern>,
     /// A check whose own inputs (the `inputs` of its list line) the change adds, edits or

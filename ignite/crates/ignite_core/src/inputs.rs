@@ -496,6 +496,67 @@ fn toolchain_file(workspace: &str, tracked: &[String]) -> Option<String> {
     None
 }
 
+/// `paths` without what the path patterns in `covered` name. A path that holds no covered file
+/// is kept whole. A covered file is dropped. A directory that holds both covered and uncovered
+/// files is replaced by the largest paths below it that hold no covered file, so that its other
+/// files are still hashed by the tree IDs of their own directories. Crate patterns in `covered`
+/// name nothing. `tracked` lists every file git tracks in the checkout.
+///
+/// A check whose `digest` is computed from a family's `digest_inputs` hashes the paths it
+/// inherits from its products through this, since its digest already says what of those files
+/// it depends on.
+pub fn uncovered(paths: &[String], covered: &[InputPattern], tracked: &[String]) -> Vec<String> {
+    let globs: Vec<&str> = covered
+        .iter()
+        .filter_map(|pattern| match pattern {
+            InputPattern::Path(glob) => Some(glob.as_str()),
+            InputPattern::Crate(_) | InputPattern::CrateClosure => None,
+        })
+        .collect();
+    let is_covered = |file: &str| globs.iter().any(|glob| path_matches(glob, file));
+    // Every covered file and every directory above one: a path in this set cannot be hashed
+    // whole.
+    let mut mixed: BTreeSet<&str> = BTreeSet::new();
+    for file in tracked.iter().filter(|f| is_covered(f)) {
+        mixed.insert(file);
+        let mut rest = file.as_str();
+        while let Some((dir, _)) = rest.rsplit_once('/') {
+            mixed.insert(dir);
+            rest = dir;
+        }
+        // The checkout's root, which an empty path names.
+        mixed.insert("");
+    }
+    if mixed.is_empty() {
+        return paths.to_vec();
+    }
+    let mut kept = BTreeSet::new();
+    for path in paths {
+        if !mixed.contains(path.as_str()) {
+            kept.insert(path.clone());
+            continue;
+        }
+        // The highest path below `path`, on the way to each uncovered file, that holds no
+        // covered file.
+        for file in tracked
+            .iter()
+            .filter(|f| is_within(f, path) && !is_covered(f))
+        {
+            let mut start = if path.is_empty() { 0 } else { path.len() + 1 };
+            let largest = loop {
+                let end = file[start..].find('/').map_or(file.len(), |at| start + at);
+                let prefix = &file[..end];
+                if !mixed.contains(prefix) {
+                    break prefix;
+                }
+                start = end + 1;
+            };
+            kept.insert(largest.to_owned());
+        }
+    }
+    outermost(kept)
+}
+
 /// The paths with every path inside another of them removed.
 pub fn outermost(paths: BTreeSet<String>) -> Vec<String> {
     let mut kept: Vec<String> = Vec::new();

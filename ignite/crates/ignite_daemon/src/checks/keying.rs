@@ -41,7 +41,7 @@ impl Checks {
         // Checks of one package share every family and package pattern, and matching patterns
         // against every tracked file is the costly part, so each package's base paths are
         // resolved once and any per-check `listed.inputs` are merged on top.
-        let mut memo: HashMap<Option<String>, Vec<String>> = HashMap::new();
+        let mut memo: HashMap<(Option<String>, bool), Vec<String>> = HashMap::new();
         let tracked_set: HashSet<&str> = tree.tracked.iter().map(String::as_str).collect();
         // The observed reads that are tracked in this tree: a file the build read that is gone
         // now names no path, which changes the hash.
@@ -130,7 +130,15 @@ impl Checks {
     /// The paths a check's input hash covers: its family's inputs, the family's
     /// `package_inputs` for the check's package, the check's own inputs and, where the listing
     /// carries observed reads, what the packages of the check's closure were observed to read.
-    /// `memo` holds the base paths already resolved for a package, excluding `listed.inputs`.
+    /// `memo` holds the base paths already resolved for a package, excluding `listed.inputs`,
+    /// apart for checks with and without a digest.
+    ///
+    /// A check with a `digest`, in a family that declares `digest_inputs`, hashes the paths it
+    /// inherits from its products without the files `digest_inputs` names: its digest already
+    /// says what of those files it depends on. A client build embeds every scene's interface
+    /// profile and fault allowance, so hashing those files whole made one scene's edit change
+    /// the key of every scene's check, not only the one whose digest changed. Paths named by the family's own
+    /// inputs, its `package_inputs` or the check's own inputs are hashed whole as before.
     fn key_paths(
         &self,
         tree: &OpenTree,
@@ -138,21 +146,34 @@ impl Checks {
         listed: &Listed,
         reads: Option<&observed::Reads>,
         tracked_set: &HashSet<&str>,
-        memo: &mut HashMap<Option<String>, Vec<String>>,
+        memo: &mut HashMap<(Option<String>, bool), Vec<String>>,
     ) -> Result<Vec<String>> {
-        let base = if let Some(paths) = memo.get(&listed.package) {
+        let digested = listed.digest.is_some() && !family.digest_inputs.is_empty();
+        let memo_key = (listed.package.clone(), digested);
+        let base = if let Some(paths) = memo.get(&memo_key) {
             paths.clone()
         } else {
-            let mut patterns = self.check_patterns(family, reads.is_some());
-            patterns.extend_from_slice(family.package_patterns(listed.package.as_deref()));
-            let mut paths = inputs::resolve(
-                &patterns,
-                listed.package.as_deref(),
-                &tree.graph,
-                &tree.tracked,
-            )
-            .map_err(|e| Error::Invalid(e.to_string()))?;
-            if let (Some(reads), Some(package)) = (reads, listed.package.as_deref()) {
+            let package = listed.package.as_deref();
+            let resolve = |patterns: &[InputPattern]| {
+                inputs::resolve(patterns, package, &tree.graph, &tree.tracked)
+                    .map_err(|e| Error::Invalid(e.to_string()))
+            };
+            let (mut own, inherited) = self.split_patterns(family, reads.is_some());
+            own.extend_from_slice(family.package_patterns(package));
+            let mut paths = if digested {
+                let mut paths: BTreeSet<String> = resolve(&own)?.into_iter().collect();
+                let inherited = resolve(&inherited)?;
+                paths.extend(inputs::uncovered(
+                    &inherited,
+                    &family.digest_inputs,
+                    &tree.tracked,
+                ));
+                inputs::outermost(paths)
+            } else {
+                own.extend(inherited);
+                resolve(&own)?
+            };
+            if let (Some(reads), Some(package)) = (reads, package) {
                 // A package the crate graph does not hold has no compile units of its own to read.
                 let closure = inputs::closure(package, &tree.graph)
                     .unwrap_or_else(|_| vec![package.to_owned()]);
@@ -160,7 +181,7 @@ impl Checks {
                 paths.sort();
                 paths.dedup();
             }
-            memo.insert(listed.package.clone(), paths.clone());
+            memo.insert(memo_key, paths.clone());
             paths
         };
         if listed.inputs.is_empty() {
@@ -211,21 +232,23 @@ impl Checks {
     /// patterns kept: a product lists the files its build reads so that it is rebuilt when they
     /// change, and the observed reads already name every repository file a Cargo build read.
     pub(super) fn check_patterns(&self, family: &Family, observed: bool) -> Vec<InputPattern> {
-        let manifest = &self.settings.manifest;
-        if !observed {
-            return hash::input_patterns(family, manifest);
-        }
-        let mut patterns = family.inputs.clone();
-        for product in family.needs.iter().filter_map(|n| manifest.products.get(n)) {
-            patterns.extend(
-                product
-                    .inputs
-                    .iter()
-                    .filter(|p| !matches!(p, InputPattern::Path(_)))
-                    .cloned(),
-            );
-        }
+        let (mut patterns, inherited) = self.split_patterns(family, observed);
+        patterns.extend(inherited);
         patterns
+    }
+
+    /// [`Self::check_patterns`] in two parts: the family's own inputs, and those it inherits
+    /// from the products it needs.
+    fn split_patterns(
+        &self,
+        family: &Family,
+        observed: bool,
+    ) -> (Vec<InputPattern>, Vec<InputPattern>) {
+        let mut inherited = hash::product_patterns(family, &self.settings.manifest);
+        if observed {
+            inherited.retain(|p| !matches!(p, InputPattern::Path(_)));
+        }
+        (family.inputs.clone(), inherited)
     }
 
     /// The check's key from the object IDs of its paths, sorted by path.

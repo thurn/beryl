@@ -1575,5 +1575,10 @@
     "label": "Engine test builds use unpacked split debuginfo and x86_64 Linux links compress ELF debug sections with zstd, cutting engine test binaries from 5.42 GB to 2.01 GB and client binaries from 0.76 GB to 0.44 GB so Linux trees stay under the 75 GB build ceiling.",
     "metric": "bead.agent-minutes",
     "expect": "down"
+  },
+  {
+    "label": "A check with a digest no longer hashes the files its family's `digest_inputs` names when it inherits them from a product it needs, so one interface profile or fault allowance edit reruns only the scenes whose digests changed instead of every replay of the client build.",
+    "metric": "ignite.gate-seconds",
+    "expect": "down"
   }
 ]

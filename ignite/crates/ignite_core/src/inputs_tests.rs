@@ -368,3 +368,37 @@ fn windows_paths_from_cargo_are_inside_a_checkout_named_with_slashes() {
     windows.add_workspace(&metadata, "D:/repo").unwrap();
     assert_eq!(windows.packages.len(), graph().packages.len());
 }
+
+/// A check whose digest covers some files of a directory it inherits from a product hashes the
+/// directory's other files by the largest paths below it that hold none of them.
+#[test]
+fn uncovered_splits_a_directory_around_covered_files() {
+    let paths: Vec<String> = ["web", "tools/tests", "README.md"]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect();
+    assert_eq!(
+        super::uncovered(&paths, &patterns(&["web/src/stage/*.ts"]), &tracked()),
+        [
+            "README.md",
+            "tools/tests",
+            "web/shots.json",
+            "web/src/main.ts"
+        ]
+    );
+    assert_eq!(
+        super::uncovered(&paths, &patterns(&["README.md", "web/**"]), &tracked()),
+        ["tools/tests"],
+        "a covered file and a wholly covered directory are dropped"
+    );
+    assert_eq!(
+        super::uncovered(&paths, &patterns(&["crate:core"]), &tracked()),
+        paths,
+        "crate patterns cover nothing"
+    );
+    assert_eq!(
+        super::uncovered(&[String::new()], &patterns(&["web/**"]), &tracked()),
+        ["README.md", "rust-toolchain.toml", "tools", "ws"],
+        "the checkout's root is split as well"
+    );
+}

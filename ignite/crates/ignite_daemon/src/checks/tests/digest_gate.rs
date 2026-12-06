@@ -1,5 +1,7 @@
 //! Per-check digest-change gating and required-platform enforcement across Linux and macOS.
 
+use ignite_core::ids::InputHash;
+use ignite_core::manifest::InputPattern;
 use ignite_core::protocol::hub::{ListingKey, StoredListing};
 
 use super::*;
@@ -205,4 +207,154 @@ fn linux_origin_landing_requires_macos_pass_for_changed_scene_only() {
     assert!(passed.run.passed(), "{:?}", passed.run.failures);
     assert_eq!(passed.run.outcomes, [(name("ui:scene-a"), Outcome::Pass)]);
     assert_eq!(passed.left, 1);
+}
+
+/// Two scenes whose digests come from their own profile files, a client build that embeds the
+/// whole profile directory, and a layout file beside the profiles that every scene reads.
+const PROFILE_MANIFEST: &str = r#"
+[product.client]
+build = "build-client"
+inputs = ["data/client/**"]
+outputs = ["out"]
+
+[family.ui]
+kind = "regression"
+adapter = "jsonl"
+platforms = "any"
+needs = ["client"]
+digest_inputs = ["data/client/a.json", "data/client/b.json"]
+list = "lister"
+run = "runner {checks}"
+inputs = ["src"]
+"#;
+
+const PROFILE_FILES: [&str; 4] = [
+    "src/a.py",
+    "data/client/a.json",
+    "data/client/b.json",
+    "data/client/layout.toml",
+];
+
+/// A world on `manifest` whose tree tracks the profile files, with each file and directory at
+/// object `0…`, and a daemon on it.
+fn profile_world(manifest: &str) -> (World, Arc<Checks>) {
+    let w = world(manifest, &[], FakeHistory::default());
+    for path in PROFILE_FILES.iter().copied().chain(["data/client"]) {
+        w.git.set_object(path, Oid::new("0".repeat(40)).unwrap());
+    }
+    let mut trees = FakeTrees::new(&w.dir, &[]);
+    trees.tracked = PROFILE_FILES.map(str::to_owned).to_vec();
+    let checks = daemon(&w, ignite_store::local::open_in_memory().unwrap(), trees);
+    (w, checks)
+}
+
+/// Lists the scenes with these digests (`None` for a line without one) and returns each
+/// scene's result key and the paths it hashes.
+fn profile_keys(
+    w: &World,
+    checks: &Checks,
+    digests: [Option<&str>; 2],
+) -> HashMap<String, (InputHash, Vec<String>)> {
+    let lines: Vec<String> = ["ui:scene-a", "ui:scene-b"]
+        .iter()
+        .zip(digests)
+        .map(|(check, digest)| match digest {
+            Some(digest) => format!(r#"{{"check": "{check}", "digest": "{digest}"}}"#),
+            None => format!(r#"{{"check": "{check}"}}"#),
+        })
+        .collect();
+    *w.launcher.listing.lock().unwrap() = lines.join("\n");
+    let tree = checks
+        .open(&w.ctx, &TreeId::new("tree-01").unwrap())
+        .unwrap()
+        .1;
+    let mut probe = CheckRun::default();
+    let prepared = checks.prepare(&w.ctx, &tree, &["ui"], &options(false), &mut probe);
+    assert_eq!(prepared.len(), 1, "{probe:?}");
+    prepared[0]
+        .keyed
+        .iter()
+        .map(|keyed| {
+            let paths = keyed.inputs.iter().map(|(p, _)| p.clone()).collect();
+            (
+                keyed.listed.check.to_string(),
+                (keyed.key.hash.clone(), paths),
+            )
+        })
+        .collect()
+}
+
+fn edit(w: &World, path: &str, c: char) {
+    let oid = Oid::new(c.to_string().repeat(40)).unwrap();
+    w.git.set_object(path, oid.clone());
+    // The directory's tree ID changes with any file in it.
+    w.git.set_object("data/client", oid);
+}
+
+/// A client build embeds every scene's profile, so each check inherited the whole profile
+/// directory from it and one profile edit changed every scene's key. A check with a digest
+/// now hashes the inherited directory without the files its digest covers, while the build
+/// and the listing still cover them.
+#[test]
+fn a_digest_input_edit_changes_only_the_key_of_the_check_whose_digest_changed() {
+    let (w, checks) = profile_world(PROFILE_MANIFEST);
+    let before = profile_keys(&w, &checks, [Some("a1"), Some("b1")]);
+    assert_eq!(
+        before["ui:scene-a"].1,
+        ["data/client/layout.toml", "src"],
+        "the directory is hashed by its uncovered file"
+    );
+    let listing_keys = w.hub.listing_keys().len();
+    let listers = w.launcher.commands("lister").len();
+    // The listing and the build still read the profiles.
+    let product = &checks.settings.manifest.products["client"];
+    assert_eq!(
+        product.inputs,
+        [InputPattern::from("data/client/**".to_owned())]
+    );
+
+    edit(&w, "data/client/a.json", 'a');
+    let after = profile_keys(&w, &checks, [Some("a2"), Some("b1")]);
+    assert_eq!(
+        w.launcher.commands("lister").len(),
+        listers + 1,
+        "listed again"
+    );
+    assert!(
+        w.hub.listing_keys().len() > listing_keys,
+        "under a new listing key"
+    );
+    assert_ne!(after["ui:scene-a"].0, before["ui:scene-a"].0);
+    assert_eq!(after["ui:scene-b"].0, before["ui:scene-b"].0, "reused");
+
+    edit(&w, "data/client/layout.toml", 'b');
+    let sibling = profile_keys(&w, &checks, [Some("a2"), Some("b1")]);
+    assert_ne!(sibling["ui:scene-a"].0, after["ui:scene-a"].0);
+    assert_ne!(sibling["ui:scene-b"].0, after["ui:scene-b"].0);
+}
+
+/// A check without a digest, or a family that names a digest input among its own inputs,
+/// still hashes the file whole.
+#[test]
+fn explicit_inputs_and_checks_without_a_digest_still_hash_digest_inputs() {
+    let (w, checks) = profile_world(PROFILE_MANIFEST);
+    let before = profile_keys(&w, &checks, [Some("a1"), None]);
+    assert_eq!(before["ui:scene-b"].1, ["data/client", "src"]);
+    edit(&w, "data/client/a.json", 'a');
+    let after = profile_keys(&w, &checks, [Some("a1"), None]);
+    assert_eq!(after["ui:scene-a"].0, before["ui:scene-a"].0);
+    assert_ne!(after["ui:scene-b"].0, before["ui:scene-b"].0, "no digest");
+
+    let manifest = PROFILE_MANIFEST.replace(
+        "inputs = [\"src\"]",
+        "inputs = [\"src\", \"data/client/a.json\"]",
+    );
+    let (w, checks) = profile_world(&manifest);
+    let before = profile_keys(&w, &checks, [Some("a1"), Some("b1")]);
+    edit(&w, "data/client/a.json", 'a');
+    let after = profile_keys(&w, &checks, [Some("a1"), Some("b1")]);
+    assert_ne!(
+        after["ui:scene-b"].0, before["ui:scene-b"].0,
+        "an explicit family input"
+    );
 }
