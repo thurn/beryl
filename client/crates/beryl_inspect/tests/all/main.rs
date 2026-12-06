@@ -37,6 +37,7 @@ mod prompts_order;
 mod prompts_pick;
 mod prompts_split;
 mod recorded;
+mod reduced_motion;
 mod relabel;
 mod replay;
 mod resize_animation;
