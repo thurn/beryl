@@ -627,8 +627,7 @@ fn open_capture(
         locale,
     )?;
     if let Some(locator) = &capture.end_press {
-        page.set_end_press(locator)
-            .map_err(|error| error.to_string())?;
+        pages::set_end_press(&mut page, locator, locale)?;
     }
     page = page.with_catch_up(capture.catch_up).with_tier(tier);
     let moment = Moment::At(Duration(capture.at));

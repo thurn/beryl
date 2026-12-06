@@ -255,10 +255,18 @@ pub(crate) fn page_with_profile(
     if seat == Side::You
         && let Some(locator) = client_end_presses()?.get(name)
     {
-        page.set_end_press(locator)
-            .map_err(|error| error.to_string())?;
+        set_end_press(&mut page, locator, locale)?;
     }
     Ok(page)
+}
+
+pub(crate) fn set_end_press(page: &mut Page, locator: &str, locale: Locale) -> Result<(), String> {
+    let translated = locale.translate_locator(locator);
+    if translated != locator && page.set_end_press(&translated).is_ok() {
+        return Ok(());
+    }
+    page.set_end_press(locator)
+        .map_err(|error| error.to_string())
 }
 
 fn client_end_presses() -> Result<&'static BTreeMap<String, String>, String> {

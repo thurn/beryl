@@ -710,10 +710,12 @@ fn place_floating_dock(
         dock(forward, pass_on, slots)
     };
     dock.style.height = matches!(prompt.body, ShapeBody::Catalog { .. }).then_some(height);
+    let pass_on_width = pass_on.map_or(0.0, |_| height + gap);
     let width = forward_candidate.map_or(0.0, |b| slots.button_width(&b.label) + gap)
         + forward.map_or(0.0, |b| slots.label_width(b) + gap)
         + pass_on.map_or(0.0, |_| height);
     let (placed, slot) = slots.dock("dock", width, None, None);
+    let placed = narrow::fit_dock(slots, slot, placed, &mut dock, pass_on_width);
     if slot != 0 {
         *beside_right = right - placed.x;
     } else {

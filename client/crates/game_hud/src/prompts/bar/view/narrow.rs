@@ -2,7 +2,7 @@
 //! they stand next to.
 
 use kit_base::geometry::Rect;
-use kit_ui::element::Element;
+use kit_ui::element::{Element, holder};
 
 use super::{Group, PromptSlots};
 
@@ -84,5 +84,55 @@ fn wrap_buttons(more: &mut Element, width: f32, text_size: f32) {
     for button in &mut more.children {
         button.style.fit = false;
         button.style.text.size = text_size * (2.0 / 3.0); // scene-literals: 3.0 gives two readable lines room in the button.
+    }
+}
+
+/// Narrows and wraps the dock's primary button when placed in slot 0 and overlapping a pile or
+/// the viewer's controls, keeping the button clear of them.
+pub(super) fn fit_dock(
+    slots: &PromptSlots,
+    slot: usize,
+    placed: Rect,
+    dock: &mut Element,
+    pass_on_width: f32,
+) -> Rect {
+    if slot != 0 {
+        return placed;
+    }
+    let Some(scene) = slots.scene else {
+        return placed;
+    };
+    let overlap = slots.metrics.overlap;
+    let right = placed.x + placed.width;
+    let obstacle_right = scene
+        .group(Group::Piles)
+        .into_iter()
+        .chain(scene.viewer_controls_bounds())
+        .filter(|rect| {
+            placed.y + overlap < rect.y + rect.height
+                && rect.y + overlap < placed.y + placed.height
+                && placed.x + overlap < rect.x + rect.width
+                && rect.x + overlap < right
+        })
+        .map(|rect| rect.x + rect.width)
+        .fold(f32::NEG_INFINITY, f32::max);
+    if !obstacle_right.is_finite() {
+        return placed;
+    }
+    let width = right - obstacle_right - slots.metrics.gap;
+    let min_width = slots.metrics.button_min_width + pass_on_width;
+    if !(width >= min_width && width < placed.width) {
+        return placed;
+    }
+    if let Some(button) = dock.children.first_mut() {
+        button.style.width = Some(width - pass_on_width);
+        button.style.fit = false;
+        button.style.text.size = slots.metrics.button_text * (2.0 / 3.0); // scene-literals: 3.0 gives two readable lines room in the button.
+        *button = std::mem::replace(button, holder()).line_clamp(2);
+    }
+    Rect {
+        x: right - width,
+        width,
+        ..placed
     }
 }
