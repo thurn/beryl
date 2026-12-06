@@ -324,7 +324,7 @@ pub fn present(shown: &Presentation, profile: Profile, style: OpeningStyle) -> E
         row()
     }
     .name("coin")
-    .height(sizes.coin_height)
+    .min_height(sizes.coin_height)
     .align_items(Align::Center);
     coin_row.style.margin = [0.0, 0.0, sizes.coin_gap, 0.0];
     if let Some(first) = shown.coin {

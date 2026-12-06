@@ -111,6 +111,14 @@ impl Profiles {
                     "{file}: test_matrix contains a window that selects another profile"
                 ));
             }
+            if profile
+                .font_scale_windows()
+                .any(|entry| !std::ptr::eq(profile, profiles.for_size(entry.window.size)))
+            {
+                return Err(format!(
+                    "{file}: font_scale_windows contains a window that selects another profile"
+                ));
+            }
         }
         profiles.touch = Touch::Never;
         Ok(profiles)
@@ -181,7 +189,11 @@ impl Profiles {
             Touch::TestWindows => self
                 .iter()
                 .filter(|profile| profile.touch)
-                .flat_map(ProfileData::test_windows)
+                .flat_map(|profile| {
+                    profile
+                        .test_windows()
+                        .chain(profile.font_scale_windows().map(|entry| entry.window))
+                })
                 .any(|window| window.size == size),
         }
     }

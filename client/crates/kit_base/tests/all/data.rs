@@ -330,3 +330,49 @@ fn card_and_badge_files_reject_bad_keys() {
         "{why}"
     );
 }
+
+#[test]
+fn font_scale_windows_parse_and_validate() {
+    let data = parse(None).expect("repository tuning");
+    let regular = data.profiles.for_size(kit_base::geometry::Size {
+        width: 1440.0,
+        height: 900.0,
+    });
+    let regular_variants: Vec<_> = regular.font_scale_windows().collect();
+    assert_eq!(regular_variants.len(), 1);
+    assert_eq!(regular_variants[0].percent, 150);
+    assert!((regular_variants[0].window.size.width - 1440.0).abs() < f32::EPSILON);
+    assert!((regular_variants[0].window.size.height - 900.0).abs() < f32::EPSILON);
+
+    let compact = data.profiles.for_size(kit_base::geometry::Size {
+        width: 375.0,
+        height: 647.0,
+    });
+    let compact_variants: Vec<_> = compact.font_scale_windows().collect();
+    assert_eq!(compact_variants.len(), 1);
+    assert_eq!(compact_variants[0].percent, 150);
+    assert!((compact_variants[0].window.size.width - 375.0).abs() < f32::EPSILON);
+    assert!((compact_variants[0].window.size.height - 647.0).abs() < f32::EPSILON);
+
+    let (file, text) = SHIPPED[2];
+    let mut bad_percent: Value = serde_json::from_str(text).unwrap();
+    bad_percent["font_scale_windows"] = serde_json::json!([[1440, 900, 1, 125]]);
+    let why = profiles::Profiles::parse(
+        &[SHIPPED[0], SHIPPED[1], (file, &bad_percent.to_string())],
+        card(),
+    )
+    .unwrap_err();
+    assert!(why.contains("font_scale_windows[0]"), "{why}");
+
+    let mut wrong_profile: Value = serde_json::from_str(text).unwrap();
+    wrong_profile["font_scale_windows"] = serde_json::json!([[375, 647, 1, 150]]);
+    let why = profiles::Profiles::parse(
+        &[SHIPPED[0], SHIPPED[1], (file, &wrong_profile.to_string())],
+        card(),
+    )
+    .unwrap_err();
+    assert!(
+        why.contains("font_scale_windows contains a window that selects another profile"),
+        "{why}"
+    );
+}

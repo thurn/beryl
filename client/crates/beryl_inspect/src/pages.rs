@@ -515,6 +515,7 @@ pub fn check_recording(name: &str) -> Checked {
                 scale: window.scale,
                 profile: None,
                 locale: Locale::English,
+                font_scale: app_client::settings::FontScale::Normal,
             };
             let allowed = listed.tests.get(&test.name()).cloned().unwrap_or_default();
             let mut page = test.page().unwrap_or_else(|why| panic!("{why}"));

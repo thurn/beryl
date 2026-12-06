@@ -317,11 +317,15 @@ def client_text(arguments: list[str]) -> str:
 # The interface tests.
 
 
-INTERFACE_LOCALES = ("doubled", "japanese")
+INTERFACE_VARIANTS: dict[str, tuple[str, ...]] = {
+    "doubled": ("--locale", "doubled"),
+    "japanese": ("--locale", "japanese"),
+    "@150": ("--font-scale", "150"),
+}
 
 
-def _list_tests(extra: list[str] | None = None) -> list[str]:
-    done = run_out([str(exe(DEBUG / "client")), "test", "--list", *(extra or [])])
+def _list_tests(extra: tuple[str, ...] = ()) -> list[str]:
+    done = run_out([str(exe(DEBUG / "client")), "test", "--list", *extra])
     if done.returncode != 0:
         raise SystemExit(
             done.stderr.strip() or f"client test --list: exit {done.returncode}"
@@ -330,24 +334,25 @@ def _list_tests(extra: list[str] | None = None) -> list[str]:
 
 
 def test_names() -> list[str]:
-    """Every interface test's name, including each pseudo-locale variant."""
-    return _list_tests() + [
+    """Every interface test's name, including each pseudo-locale and font-scale variant."""
+    return [
         name
-        for locale in INTERFACE_LOCALES
-        for name in _list_tests(["--locale", locale])
+        for flags in ((), *INTERFACE_VARIANTS.values())
+        for name in _list_tests(flags)
     ]
 
 
-def split_locale(test: str) -> tuple[str, str]:
-    """The test's name without the locale suffix, and the locale flag's value if needed."""
+def split_variant(test: str) -> tuple[str, tuple[str, ...]]:
+    """The test's name without any variant suffix, and the CLI flags for that variant."""
     base, _, suffix = test.rpartition("/")
-    return (base, suffix) if suffix in INTERFACE_LOCALES else (test, "")
+    flags = INTERFACE_VARIANTS.get(suffix)
+    return (base, flags) if flags else (test, ())
 
 
 def recording_of(test: str) -> str:
-    """The recording an interface test plays: its name without the seat, window and any locale
+    """The recording an interface test plays: its name without the seat, window and any
     variant suffix."""
-    return split_locale(test)[0].rsplit("/", 2)[0]
+    return split_variant(test)[0].rsplit("/", 2)[0]
 
 
 def load_test_faults(root: Path | None = None) -> dict[str, object]:
@@ -375,7 +380,7 @@ def interface_list() -> list[Listed]:
             f"{INTERFACE_FAMILY}:{t}",
             cards.get(recording_of(t), []),
             digest=profiles.digest(
-                split_locale(t)[0].rsplit("/", 1)[1], faults.get(f"client:{t}")
+                split_variant(t)[0].rsplit("/", 1)[1], faults.get(f"client:{t}")
             ),
         )
         for t in test_names()
@@ -427,7 +432,7 @@ def interface_run(checks: list[str]) -> list[Result]:
     wanted = asked(INTERFACE_FAMILY, checks)
     if not wanted:
         return []
-    # One process plays the whole batch, whatever its recordings and locales.
+    # One process plays the whole batch, whatever its recordings and variants.
     output = replay_output(["--tests-file", "-"], "\n".join(wanted))
     return interface_results(output, wanted) if output is not None else []
 

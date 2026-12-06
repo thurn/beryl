@@ -6,6 +6,7 @@ use app_client::driver::{
     Action, Checked, DriverError, Duration, Element, Mode, Moment, Name, Page, Recording, TICK,
     settings_element_with_words, settings_story_font_scale,
 };
+use app_client::settings::FontScale;
 use beryl_protocol::Seat;
 use beryl_protocol::protocol::Side;
 use game_probe::story::{Body, Capture};
@@ -41,22 +42,29 @@ impl Preview {
         window: Window,
         data: Arc<kit_base::data::Data>,
         locale: Locale,
+        font_scale: FontScale,
     ) -> Result<Player, String> {
         let mut player = match self {
             Self::Toolkit(source) => {
                 let stories::Story::Toolkit(story) = source.as_ref() else {
                     unreachable!("this preview only holds toolkit stories");
                 };
-                Player::new(story, window, data)?
+                let mut player = Player::new(story, window, data)?;
+                player.set_font_scale(font_scale.factor());
+                player
             }
             Self::Feature {
                 element,
-                font_scale,
+                font_scale: authored,
             } => Player::from_element_with_font_scale(
                 Widget::clone(element),
                 window,
                 data,
-                *font_scale,
+                if font_scale == FontScale::Normal {
+                    *authored
+                } else {
+                    font_scale.factor()
+                },
             ),
         };
         if let Some(font) = locale.font() {
@@ -84,6 +92,7 @@ pub struct StoryScene {
     player: Player,
     context: Context,
     locale: Locale,
+    font_scale: FontScale,
     scale: f32,
     tier: Tier,
 }
@@ -134,14 +143,53 @@ impl Scene {
         tier: Tier,
         locale: Locale,
     ) -> Result<Self, String> {
+        Self::open_with_settings(
+            name,
+            seat,
+            size_class,
+            size,
+            scale,
+            tier,
+            locale,
+            FontScale::Normal,
+        )
+    }
+
+    /// Opens a scene in the requested visual tier, locale and font scale before playing any story
+    /// actions.
+    ///
+    /// # Errors
+    ///
+    /// When the scene cannot be opened in the given seat.
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+    pub fn open_with_settings(
+        name: &str,
+        seat: Side,
+        size_class: Option<SizeClass>,
+        size: Size,
+        scale: f32,
+        tier: Tier,
+        locale: Locale,
+        font_scale: FontScale,
+    ) -> Result<Self, String> {
         if !stories::is_story(name) {
             return pages::page_with_profile(name, seat, size, scale, size_class, None, locale)
-                .map(|page| Self::Recording(Box::new(page.with_tier(tier))));
+                .map(|page| {
+                    Self::Recording(Box::new(page.with_tier(tier).with_font_scale(font_scale)))
+                });
         }
         if seat != Side::You {
             return Err(format!("story {name:?} has one view; use --seat you"));
         }
         let source = stories::open(name)?;
+        let effective_font_scale = if font_scale == FontScale::Normal {
+            source
+                .font_scale()
+                .and_then(crate::font_scale::from_percent)
+                .unwrap_or_default()
+        } else {
+            font_scale
+        };
         let profile = source
             .profile()
             .map(pages::inspection_profile)
@@ -162,7 +210,11 @@ impl Scene {
                     return pages::page_with_messages(
                         name, recording, seat, data, window, None, locale,
                     )
-                    .map(|page| Self::Recording(Box::new(page.with_tier(tier))));
+                    .map(|page| {
+                        Self::Recording(Box::new(
+                            page.with_tier(tier).with_font_scale(effective_font_scale),
+                        ))
+                    });
                 }
                 Body::Table(table) => {
                     let mut page = pages::page_with_messages(
@@ -174,7 +226,8 @@ impl Scene {
                         None,
                         locale,
                     )?
-                    .with_tier(tier);
+                    .with_tier(tier)
+                    .with_font_scale(effective_font_scale);
                     page.story_actions(&table.actions)?;
                     if let Some(id) = table.feature.as_deref() {
                         feature_preview(&mut page, id)?
@@ -193,10 +246,21 @@ impl Scene {
                         &data,
                         locale.words(),
                     )),
-                    font_scale: settings_story_font_scale(settings).factor(),
+                    font_scale: if effective_font_scale == FontScale::Normal {
+                        settings_story_font_scale(settings).factor()
+                    } else {
+                        effective_font_scale.factor()
+                    },
                 },
                 Body::Capture { feature, capture } => {
-                    let mut page = open_capture(capture, Arc::clone(&data), window, tier, locale)?;
+                    let mut page = open_capture(
+                        capture,
+                        Arc::clone(&data),
+                        window,
+                        tier,
+                        locale,
+                        effective_font_scale,
+                    )?;
                     if let Some(id) = feature {
                         feature_preview(&mut page, id)?
                     } else {
@@ -207,7 +271,7 @@ impl Scene {
             },
         };
         let mut player = source
-            .player(window, data, locale)
+            .player(window, data, locale, effective_font_scale)
             .map_err(|error| format!("{name}: {error}"))?;
         player.stub_atlas();
         player.set_tier(tier);
@@ -225,6 +289,7 @@ impl Scene {
                 at: 0,
             },
             locale,
+            font_scale: effective_font_scale,
             scale,
             tier,
         })))
@@ -495,6 +560,7 @@ impl Scene {
                         },
                         scene.player.data().clone(),
                         scene.locale,
+                        scene.font_scale,
                     )
                     .expect("this story has already opened with the same tuning");
                 scene.player.set_tier(scene.tier);
@@ -616,6 +682,7 @@ fn open_capture(
     window: Window,
     tier: Tier,
     locale: Locale,
+    font_scale: FontScale,
 ) -> Result<Page, String> {
     let mut page = pages::page_with_messages(
         &capture.source,
@@ -629,7 +696,10 @@ fn open_capture(
     if let Some(locator) = &capture.end_press {
         pages::set_end_press(&mut page, locator, locale)?;
     }
-    page = page.with_catch_up(capture.catch_up).with_tier(tier);
+    page = page
+        .with_catch_up(capture.catch_up)
+        .with_tier(tier)
+        .with_font_scale(font_scale);
     let moment = Moment::At(Duration(capture.at));
     page.seek(&moment).map_err(|error| error.to_string())?;
     page.story_actions(&capture.actions)?;

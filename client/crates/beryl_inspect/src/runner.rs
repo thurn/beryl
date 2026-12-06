@@ -14,6 +14,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use app_client::driver::{Mode, Page};
+use app_client::settings::FontScale;
 use beryl_protocol::Seat;
 use beryl_protocol::protocol::Side;
 use kit_base::data::profiles::SizeClass;
@@ -39,12 +40,13 @@ pub struct Test {
     pub scale: f32,
     pub profile: Option<&'static InspectionProfile>,
     pub locale: Locale,
+    pub font_scale: FontScale,
 }
 
 impl Test {
     /// `client:<recording>/<seat>/<width>x<height>`, with `@<scale>` after the size when the scale
-    /// is not 1 and `/<locale>` for non-English variants, which every other `just client` command
-    /// takes in place of a recording's name.
+    /// is not 1, `/<locale>` for non-English variants, and `/@<percent>` for font-scale variants,
+    /// which every other `just client` command takes in place of a recording's name.
     #[must_use]
     pub fn name(&self) -> String {
         test_name(
@@ -53,6 +55,7 @@ impl Test {
             self.size,
             self.scale,
             self.locale,
+            self.font_scale,
         )
     }
 
@@ -72,6 +75,7 @@ impl Test {
             self.profile,
             self.locale,
         )
+        .map(|page| page.with_font_scale(self.font_scale))
     }
 }
 
@@ -81,6 +85,7 @@ pub(crate) fn test_name(
     size: Size,
     scale: f32,
     locale: Locale,
+    font_scale: FontScale,
 ) -> String {
     use crate::cli::options::{seat_word, size_text};
 
@@ -93,6 +98,9 @@ pub(crate) fn test_name(
         let _ = write!(name, "@{scale}");
     }
     if let Some(suffix) = locale.suffix() {
+        let _ = write!(name, "/{suffix}");
+    }
+    if let Some(suffix) = crate::font_scale::suffix(font_scale) {
         let _ = write!(name, "/{suffix}");
     }
     name
@@ -153,39 +161,30 @@ pub fn tests_in_locale(
     windows: Windows,
     locale: Locale,
 ) -> Result<Vec<Test>, String> {
+    tests_with_options(filter, windows, locale, FontScale::Normal)
+}
+
+/// Every test in `locale` and `font_scale` whose name starts with `filter`.
+///
+/// # Errors
+///
+/// When the pack cannot be built or read.
+pub fn tests_with_options(
+    filter: &str,
+    windows: Windows,
+    locale: Locale,
+    font_scale: FontScale,
+) -> Result<Vec<Test>, String> {
     let filter = full_name(filter);
     let prefix = filter.strip_prefix(PREFIX).unwrap_or_default();
     if locale != Locale::English {
-        let recording_windows: Vec<_> = pages::pseudo_windows()
-            .into_iter()
-            .filter(|window| match windows {
-                Windows::Class(class) => window.size_class == Some(class),
-                Windows::All | Windows::Profile(_) => true,
-            })
-            .collect();
-        let names: Vec<_> = recordings::entries()?
-            .iter()
-            .map(|entry| (entry.name.to_owned(), entry.seat()))
-            .collect();
-        let mut tests = Vec::new();
-        for (recording, seat) in names {
-            for window in &recording_windows {
-                let test = Test {
-                    recording: recording.clone(),
-                    seat: side_of(seat),
-                    size: window.size,
-                    scale: window.scale,
-                    profile: None,
-                    locale,
-                };
-                if test.name().starts_with(&filter) {
-                    tests.push(test);
-                }
-            }
-        }
-        return Ok(tests);
+        return crate::font_scale::locale_tests(&filter, windows, locale);
     }
-    let recording_windows = windows.windows();
+    let recording_windows = if font_scale == FontScale::Normal {
+        windows.windows()
+    } else {
+        crate::font_scale::windows(windows, font_scale)
+    };
     let (profile, names) = if let Windows::Profile(profile) = windows {
         let fixtures = crate::corpus::fixtures()?;
         let names = recordings::names()?
@@ -209,6 +208,8 @@ pub fn tests_in_locale(
                 .map_or(SizeClass::Regular, |story| story.header().size_class);
             if class == SizeClass::Regular && windows == Windows::Class(SizeClass::Compact) {
                 Vec::new()
+            } else if font_scale != FontScale::Normal {
+                crate::font_scale::story_windows(story.as_deref(), class, font_scale)
             } else if let Some(name) = story.as_ref().and_then(|story| story.profile())
                 && let Ok(profile) = crate::pages::inspection_profile(name)
             {
@@ -233,6 +234,7 @@ pub fn tests_in_locale(
                 scale: window.scale,
                 profile,
                 locale,
+                font_scale,
             };
             if test.name().starts_with(&filter) {
                 tests.push(test);
@@ -319,7 +321,7 @@ fn play(test: Test, mode: Mode, check_page: impl FnOnce(Page) -> Checked) -> Out
     let started = Instant::now();
     let ran = caught(|| {
         if test.recording.starts_with(crate::stories::PREFIX) {
-            crate::scene::Scene::open_in_locale(
+            crate::scene::Scene::open_with_settings(
                 &test.recording,
                 test.seat,
                 None,
@@ -327,6 +329,7 @@ fn play(test: Test, mode: Mode, check_page: impl FnOnce(Page) -> Checked) -> Out
                 test.scale,
                 kit_ui::input::Tier::Baseline,
                 test.locale,
+                test.font_scale,
             )
             .map(|mut scene| scene.check_all(mode))
         } else {
@@ -763,6 +766,7 @@ mod tests {
                 size: Windows::Class(SizeClass::Regular).windows()[0].size,
                 scale: 1.0,
                 locale: crate::locale::Locale::English,
+                font_scale: app_client::settings::FontScale::Normal,
             })
             .collect();
         assert!(run_until(&tests, Mode::AtCheckTimes, Some(Instant::now())).is_empty());

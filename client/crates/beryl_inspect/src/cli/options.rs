@@ -11,6 +11,7 @@
 use std::fmt::Write;
 
 use app_client::driver::{Action, Moment};
+use app_client::settings::FontScale;
 use beryl_protocol::Seat;
 use beryl_protocol::protocol::Side;
 use kit_base::data::profiles::SizeClass;
@@ -64,6 +65,7 @@ pub struct Options {
     pub scale: f32,
     pub tier: Tier,
     pub locale: Locale,
+    pub font_scale: FontScale,
     pub at: Moment,
     pub actions: Vec<Action>,
     /// Each action as it was written, for the printed command and a story's `action` lines.
@@ -91,7 +93,7 @@ pub enum Pace {
 pub(super) const PROFILE: &str = "--profile";
 
 /// The common options and the form of their values.
-const COMMON: [(&str, &str); 11] = [
+const COMMON: [(&str, &str); 12] = [
     ("--seat", "you|opponent"),
     ("--layout", "desktop|phone"),
     (PROFILE, "<name>"),
@@ -99,6 +101,7 @@ const COMMON: [(&str, &str); 11] = [
     ("--scale", "<number>"),
     ("--tier", "baseline|enhanced"),
     ("--locale", "en-US|doubled|japanese"),
+    ("--font-scale", "100|115|130|150"),
     ("--at", "<moment>"),
     ("--do", "<action>"),
     ("--json", ""),
@@ -124,6 +127,7 @@ impl Options {
             scale: 1.0,
             tier: Tier::Baseline,
             locale: Locale::English,
+            font_scale: FontScale::Normal,
             at: Moment::Named {
                 name: app_client::driver::Name::Start,
                 offset: app_client::driver::Offset::default(),
@@ -286,6 +290,9 @@ impl Options {
         if self.recording.is_none() && self.locale != Locale::English {
             let _ = write!(out, " --locale {}", self.locale.name());
         }
+        if self.recording.is_none() && self.font_scale != FontScale::Normal {
+            let _ = write!(out, " --font-scale {}", self.font_scale.percent());
+        }
         for (flag, value) in &self.own {
             if flag == PROFILE && self.recording.is_some() {
                 continue;
@@ -331,6 +338,9 @@ impl Options {
         if self.locale != Locale::English {
             let _ = write!(out, " --locale {}", self.locale.name());
         }
+        if self.font_scale != FontScale::Normal {
+            let _ = write!(out, " --font-scale {}", self.font_scale.percent());
+        }
         if self.pace == Pace::RealTime {
             out.push_str(" --no-catch-up");
         }
@@ -367,6 +377,9 @@ impl Options {
             "--locale" => {
                 self.locale = Locale::parse(&value).map_err(Usage)?;
             }
+            "--font-scale" => {
+                self.font_scale = crate::font_scale::parse(&value).map_err(Usage)?;
+            }
             "--at" => {
                 self.at = value
                     .parse()
@@ -395,6 +408,10 @@ impl Options {
         let Some(test) = name.strip_prefix("client:") else {
             return Ok(name.to_owned());
         };
+        let (test, font_scale) = crate::font_scale::from_test_name(test);
+        if font_scale != FontScale::Normal {
+            self.font_scale = font_scale;
+        }
         let (test, locale) = Locale::from_test_name(test);
         if locale != Locale::English {
             self.locale = locale;

@@ -126,6 +126,9 @@ pub struct Story {
     /// `safe <top> <right> <bottom> <left>` in logical points, such as a notched laptop's top
     /// inset. Without one, the window takes its profile's test inset.
     pub safe_area: Option<Insets>,
+    /// The interface font scale percent carried into the client's settings for the run, from a
+    /// line `font-scale <percent>` (`100`, `115`, `130` or `150`).
+    pub font_scale: Option<u32>,
     pub body: Body,
 }
 
@@ -159,17 +162,21 @@ impl Story {
         };
         let lines = &lines[usize::from(safe_area.is_some())..];
         let colourblind = match lines.first() {
-            Some(&(index, line)) if line.starts_with("colourblind ") => {
-                let value = match line["colourblind ".len()..].trim() {
-                    "on" | "true" => true,
-                    "off" | "false" => false,
-                    _ => return Err(format!("line {index}: write colourblind <on|off>")),
-                };
-                Some(value)
-            }
+            Some(&(index, line)) if line.starts_with("colourblind ") => Some(
+                parse_colourblind(&line["colourblind ".len()..])
+                    .ok_or_else(|| format!("line {index}: write colourblind <on|off>"))?,
+            ),
             _ => None,
         };
         let lines = &lines[usize::from(colourblind.is_some())..];
+        let font_scale = match lines.first() {
+            Some(&(index, line)) if line.starts_with("font-scale ") => Some(
+                parse_font_scale(&line["font-scale ".len()..])
+                    .ok_or_else(|| format!("line {index}: write font-scale <100|115|130|150>"))?,
+            ),
+            _ => None,
+        };
+        let lines = &lines[usize::from(font_scale.is_some())..];
         let (feature, inputs) = match kind {
             "table" => (None, lines),
             "feature" => {
@@ -228,8 +235,29 @@ impl Story {
             header,
             profile,
             safe_area,
+            font_scale,
             body,
         })
+    }
+}
+
+/// A colourblind setting in a story header (`on`, `off`, `true` or `false`).
+fn parse_colourblind(word: &str) -> Option<bool> {
+    match word.trim() {
+        "on" | "true" => Some(true),
+        "off" | "false" => Some(false),
+        _ => None,
+    }
+}
+
+/// An interface font scale percent in a story header (`100`, `115`, `130` or `150`).
+fn parse_font_scale(word: &str) -> Option<u32> {
+    match word.trim() {
+        "100" => Some(100),
+        "115" => Some(115),
+        "130" => Some(130),
+        "150" => Some(150),
+        _ => None,
     }
 }
 

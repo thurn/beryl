@@ -180,7 +180,6 @@ fn a_settings_story_round_trips_every_setting() {
         assert!(Story::parse(&bad).is_err(), "{line}");
     }
 }
-
 #[test]
 fn table_story_accepts_colourblind_header_key() {
     let source = "story table 1440x900 desktop\ncolourblind on\ncard \"Serra Angel\" #8 battlefield.yours.creatures stats(4/4)\n";
@@ -194,4 +193,15 @@ fn table_story_accepts_colourblind_header_key() {
             if event == "beryl-client-colourblind" && payload == &serde_json::Value::Bool(true)
     )));
     assert!(Story::parse("story table 1440x900 desktop\ncolourblind maybe\n").is_err());
+}
+
+#[test]
+fn story_header_accepts_font_scale() {
+    let source = "story feature 1280x800 desktop\nfont-scale 150\nfeature settings\nscreen start\n";
+    let story = Story::parse(source).expect("valid font-scale header");
+    assert_eq!(story.font_scale, Some(150));
+
+    let bad = "story feature 1280x800 desktop\nfont-scale 125\nfeature settings\nscreen start\n";
+    let why = Story::parse(bad).unwrap_err();
+    assert!(why.contains("font-scale"), "{why}");
 }

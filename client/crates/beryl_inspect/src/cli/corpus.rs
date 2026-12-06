@@ -86,6 +86,7 @@ fn sweep(path: &Path) -> Result<Printed, String> {
                 scale: window.scale,
                 profile: None,
                 locale: crate::locale::Locale::English,
+                font_scale: app_client::settings::FontScale::Normal,
             })
         })
         .collect();

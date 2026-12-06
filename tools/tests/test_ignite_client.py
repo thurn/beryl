@@ -715,6 +715,8 @@ def test_pseudo_locale_checks_share_the_batch_process(
     assert (
         adapter.recording_of("card/moment/opponent/375x647/japanese") == "card/moment"
     )
+    assert adapter.recording_of("a/you/1440x900/@150") == "a"
+    assert adapter.recording_of("card/moment/opponent/375x647/@150") == "card/moment"
     seen: list[tuple[list[str], str | None]] = []
 
     def fake(
@@ -736,12 +738,13 @@ def test_pseudo_locale_checks_share_the_batch_process(
         "client-interface:a/you/1440x900",
         "client-interface:a/you/1440x900/doubled",
         "client-interface:a/you/1440x900/japanese",
+        "client-interface:a/you/1440x900/@150",
     ]
     assert adapter.main(["client-interface", "run", *checks]) == 0
     assert seen == [
         (
             ["test", "--tests-file", "-", "--json"],
-            "a/you/1440x900\na/you/1440x900/doubled\na/you/1440x900/japanese",
+            "a/you/1440x900\na/you/1440x900/doubled\na/you/1440x900/japanese\na/you/1440x900/@150",
         )
     ]
     assert [json.loads(line) for line in output.read_text().splitlines()] == [

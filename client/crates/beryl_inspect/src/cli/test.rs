@@ -7,6 +7,7 @@ use std::io::Write as _;
 use std::time::{Duration, Instant};
 
 use app_client::driver::Mode;
+use app_client::settings::FontScale;
 use kit_base::data::profiles::SizeClass;
 use kit_probe::agent::{Judged, Rule};
 use serde_json::{Value, json};
@@ -100,19 +101,35 @@ pub(super) fn test(options: &Options) -> Result<Printed, Usage> {
     }
 }
 
-fn audit(options: &Options, prefix: &str) -> Result<Printed, Usage> {
-    let (mode, windows) = switches(options)?;
-    let locale = match Locale::from_test_name(prefix).1 {
+fn resolve_variant(options: &Options, prefix: &str) -> Result<(Locale, FontScale), Usage> {
+    let (prefix_base, prefix_scale) = crate::font_scale::from_test_name(prefix);
+    let font_scale = match prefix_scale {
+        FontScale::Normal => options.font_scale,
+        scale => scale,
+    };
+    let locale = match Locale::from_test_name(prefix_base).1 {
         Locale::English => options.locale,
         locale => locale,
     };
+    if locale != Locale::English && font_scale != FontScale::Normal {
+        return Err(Usage(
+            "cannot combine --locale with --font-scale".to_owned(),
+        ));
+    }
+    Ok((locale, font_scale))
+}
+
+#[allow(clippy::too_many_lines)]
+fn audit(options: &Options, prefix: &str) -> Result<Printed, Usage> {
+    let (mode, windows) = switches(options)?;
+    let (locale, font_scale) = resolve_variant(options, prefix)?;
     let default_matrix = windows == Windows::All;
     let stop = stop(options)?;
     let all = options.switch(ALL);
     let named = options.value(TESTS_FILE);
     let tests = match named {
         Some(path) => named_tests(path)?,
-        None => selected_tests(prefix, windows, all, locale)?,
+        None => selected_tests(prefix, windows, all, locale, font_scale)?,
     };
     if options.switch(LIST) {
         return Ok(list_tests(&tests));
@@ -120,6 +137,7 @@ fn audit(options: &Options, prefix: &str) -> Result<Printed, Usage> {
     // The limits are medians over the whole default matrix, which a chosen list is not.
     let limits = if named.is_none()
         && locale == Locale::English
+        && font_scale == FontScale::Normal
         && mode == Mode::AtCheckTimes
         && !matches!(windows, Windows::Profile(_))
     {
@@ -151,7 +169,7 @@ fn audit(options: &Options, prefix: &str) -> Result<Printed, Usage> {
         }
         changes = Some(done);
     }
-    let update = update_command(prefix, all, locale);
+    let update = update_command(prefix, all, locale, font_scale);
     let comparison = listed
         .as_ref()
         .map(|listed| listed.compare(&outcomes, every_test, &update));
@@ -202,13 +220,17 @@ fn audit(options: &Options, prefix: &str) -> Result<Printed, Usage> {
 }
 
 /// The command that lowers the fault list to what a run of this prefix found.
-fn update_command(prefix: &str, all: bool, locale: Locale) -> String {
+fn update_command(prefix: &str, all: bool, locale: Locale, font_scale: FontScale) -> String {
     let locale_flag = match locale {
         Locale::English => String::new(),
         locale => format!(" --locale {}", locale.name()),
     };
+    let scale_flag = match font_scale {
+        FontScale::Normal => String::new(),
+        scale => format!(" --font-scale {}", scale.percent()),
+    };
     format!(
-        "just client test{}{locale_flag} {UPDATE}",
+        "just client test{}{locale_flag}{scale_flag} {UPDATE}",
         if prefix.is_empty() && all {
             format!(" {ALL}")
         } else if prefix.is_empty() {
@@ -236,13 +258,14 @@ fn frame_limits(options: &Options, prefix: &str) -> Result<Printed, Usage> {
         || stop(options)?.is_some()
         || mode != Mode::AtCheckTimes
         || options.locale != Locale::English
+        || options.font_scale != FontScale::Normal
         || options.switch(UPDATE)
     {
         return Err(Usage(format!(
             "{FRAME_LIMITS} needs the default test matrix"
         )));
     }
-    let tests = selected_tests(prefix, windows, false, Locale::English)?;
+    let tests = selected_tests(prefix, windows, false, Locale::English, FontScale::Normal)?;
     if options.switch(LIST) {
         return Ok(list_tests(&tests));
     }
@@ -303,6 +326,11 @@ fn reject_with_tests_file(options: &Options) -> Result<(), Usage> {
             "{TESTS_FILE} does not go with --locale; end a name with /doubled or /japanese"
         )));
     }
+    if options.font_scale != FontScale::Normal {
+        return Err(Usage(format!(
+            "{TESTS_FILE} does not go with --font-scale; end a name with /@150"
+        )));
+    }
     Ok(())
 }
 
@@ -332,16 +360,19 @@ fn named_tests(path: &str) -> Result<Vec<Test>, Usage> {
     if names.is_empty() {
         return Err(Usage(format!("{TESTS_FILE} {path} names no test")));
     }
-    // Each locale's whole list is built once, however many names it serves.
+    // Each variant's whole list is built once, however many names it serves.
     let mut by_name = std::collections::HashMap::new();
-    let mut seen: Vec<Locale> = Vec::new();
+    let mut seen: Vec<(Locale, FontScale)> = Vec::new();
     for name in &names {
-        let locale = Locale::from_test_name(name).1;
-        if seen.contains(&locale) {
+        let (base, font_scale) = crate::font_scale::from_test_name(name);
+        let locale = Locale::from_test_name(base).1;
+        if seen.contains(&(locale, font_scale)) {
             continue;
         }
-        seen.push(locale);
-        for test in runner::tests_in_locale("", Windows::All, locale).map_err(Usage)? {
+        seen.push((locale, font_scale));
+        for test in
+            runner::tests_with_options("", Windows::All, locale, font_scale).map_err(Usage)?
+        {
             by_name.insert(test.name(), test);
         }
     }
@@ -373,8 +404,10 @@ fn selected_tests(
     windows: Windows,
     all: bool,
     locale: Locale,
+    font_scale: FontScale,
 ) -> Result<Vec<Test>, Usage> {
-    let mut tests = runner::tests_in_locale(prefix, windows, locale).map_err(Usage)?;
+    let mut tests =
+        runner::tests_with_options(prefix, windows, locale, font_scale).map_err(Usage)?;
     if prefix.is_empty() && !all && !matches!(windows, Windows::Profile(_)) {
         let corpus = crate::corpus::read().map_err(Usage)?;
         tests.retain(|test| {

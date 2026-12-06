@@ -10,6 +10,7 @@ pub mod corpus;
 pub mod data;
 pub mod faults;
 pub mod fixture_file;
+pub mod font_scale;
 pub mod gate;
 pub mod locale;
 pub mod pack;

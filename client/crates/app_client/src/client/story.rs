@@ -15,6 +15,7 @@ use kit_probe::story::{Header, Player, parse_header};
 use crate::driver::{
     Duration, Moment, Page, Recording, settings_element, settings_story_font_scale,
 };
+use crate::settings::Named;
 use crate::stories::Source;
 
 use super::Client;
@@ -57,6 +58,9 @@ impl Playback {
             ));
         }
         let story = Story::parse(&source.text)?;
+        let header_font_scale = story
+            .font_scale
+            .and_then(|percent| crate::settings::FontScale::from_name(&percent.to_string()));
         let (data, window, profile) =
             story_window(story.header, story.profile.as_deref(), original, scale)?;
         let base = |messages, seat| {
@@ -67,20 +71,27 @@ impl Playback {
                 window.size,
             )
             .map(|page| {
-                page.with_host_atlas()
+                let page = page
+                    .with_host_atlas()
                     .with_scale(scale)
-                    .with_safe_area(window.safe_area)
+                    .with_safe_area(window.safe_area);
+                match header_font_scale {
+                    Some(font_scale) => page.with_font_scale(font_scale),
+                    None => page,
+                }
             })
             .map_err(|why| why.to_string())
         };
         let player = match story.body {
             Body::Settings(settings) => {
                 let element = settings_element(&settings, window, &data);
+                let font_scale =
+                    header_font_scale.unwrap_or_else(|| settings_story_font_scale(&settings));
                 Self::Flat(Box::new(Player::from_element_with_font_scale(
                     element,
                     window,
                     data,
-                    settings_story_font_scale(&settings).factor(),
+                    font_scale.factor(),
                 )))
             }
             Body::Replay(messages) => {

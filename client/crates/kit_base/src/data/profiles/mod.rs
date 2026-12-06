@@ -373,6 +373,13 @@ struct Matrix {
     windows: Vec<[f32; 3]>,
 }
 
+/// A window and interface font scale percent tested as a font-scale variant.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FontScaleWindow {
+    pub window: Window,
+    pub percent: u32,
+}
+
 /// Dimensions of manual table controls that replace rows in a compact layout.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -424,6 +431,9 @@ pub struct ProfileData {
     pub manual: Option<ManualControls>,
     pub settings_quick_action_min_width: Option<f32>,
     test_matrix: Matrix,
+    /// Width, height, scale and font-scale percent tested as font-scale variants.
+    #[serde(default)]
+    font_scale_windows: Vec<[f32; 4]>,
 }
 
 impl ProfileData {
@@ -447,6 +457,16 @@ impl ProfileData {
             .map(|&points| self.test_window(points))
     }
 
+    /// The windows and font-scale percents this profile is tested in as font-scale variants.
+    pub fn font_scale_windows(&self) -> impl ExactSizeIterator<Item = FontScaleWindow> + '_ {
+        self.font_scale_windows
+            .iter()
+            .map(|&[width, height, scale, percent]| FontScaleWindow {
+                window: self.test_window([width, height, scale]),
+                percent: percent as u32,
+            })
+    }
+
     /// The window used when inspecting this profile without an explicit size.
     #[must_use]
     pub fn usual_window(&self) -> Window {
@@ -460,6 +480,25 @@ impl ProfileData {
             safe_area: self.test_safe_area(),
             size_class: Some(self.size_class),
         }
+    }
+
+    fn validate_font_scale_windows(&self) -> Result<(), String> {
+        for (index, &[width, height, scale, percent]) in self.font_scale_windows.iter().enumerate()
+        {
+            let window = self.test_window([width, height, scale]);
+            let inset = window.safe_area;
+            let valid_percent = percent.is_finite()
+                && percent.fract() == 0.0
+                && matches!(percent as u32, 100 | 115 | 130 | 150);
+            if !valid_percent
+                || !is_positive(window.scale)
+                || !is_positive(window.size.width - inset.left - inset.right)
+                || !is_positive(window.size.height - inset.top - inset.bottom)
+            {
+                return Err(format!("invalid font_scale_windows[{index}]"));
+            }
+        }
+        Ok(())
     }
 
     fn validate(&self) -> Result<(), String> {
@@ -503,6 +542,7 @@ impl ProfileData {
                 return Err(format!("invalid test_matrix.windows[{index}]"));
             }
         }
+        self.validate_font_scale_windows()?;
         self.table.camera.validate()?;
         for (name, row) in [
             ("creatures", self.table.creatures),

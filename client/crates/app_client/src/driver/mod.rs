@@ -104,6 +104,7 @@ pub struct Page {
     safe_area: Insets,
     /// The visual tier the client is told of whenever it is made anew ([`Page::with_tier`]).
     tier: Tier,
+    font_scale: crate::settings::FontScale,
     words: game_table::words::Words,
     tick: Duration,
     cues: Cues,
@@ -172,6 +173,16 @@ impl Page {
         assert!(scale.is_finite() && scale > 0.0, "a scale is positive");
         if (scale - self.scale).abs() > f32::EPSILON {
             self.scale = scale;
+            self.restart();
+        }
+        self
+    }
+
+    /// The same page at its start, with the interface font scale applied through settings.
+    #[must_use]
+    pub fn with_font_scale(mut self, font_scale: crate::settings::FontScale) -> Self {
+        if font_scale != self.font_scale {
+            self.font_scale = font_scale;
             self.restart();
         }
         self
@@ -736,6 +747,7 @@ impl Page {
             scale: self.scale,
             safe_area: self.safe_area,
             tier: self.tier,
+            font_scale: self.font_scale,
             words: self.words.clone(),
             tick: self.tick,
             cues: self.cues.fresh(),

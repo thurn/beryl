@@ -206,6 +206,13 @@ impl Player {
         Ok(())
     }
 
+    /// Sets the interface font scale multiplier and lays out the story again when it changes.
+    pub fn set_font_scale(&mut self, factor: f32) {
+        if self.layer.set_font_scale(factor) {
+            self.dirty = true;
+        }
+    }
+
     /// Delivers every requested glyph and the toolkit icons as placeholder cells for checks.
     pub fn stub_atlas(&mut self) {
         self.give(stub_icons(self.window.scale, []));

@@ -133,7 +133,7 @@ fn inventories_cover_their_owning_registries() {
             Rule::ALL
                 .into_iter()
                 .map(Rule::word)
-                .chain(["doubled", "japanese"])
+                .chain(["doubled", "japanese", "@150"])
                 .collect(),
         ),
     ];

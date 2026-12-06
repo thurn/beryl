@@ -180,6 +180,7 @@ fn a_compact_tests_name_opens_the_same_profile_and_insets_in_test_tree_and_check
         size,
         scale: 1.0,
         locale: beryl_inspect::locale::Locale::English,
+        font_scale: app_client::settings::FontScale::Normal,
     };
     assert_eq!(test.name(), name);
     let insets = pages::safe_area(SizeClass::Compact);
@@ -321,6 +322,7 @@ fn outcome(recording: &str, frames: usize) -> Outcome {
             },
             scale: 1.0,
             locale: beryl_inspect::locale::Locale::English,
+            font_scale: app_client::settings::FontScale::Normal,
         },
         faults: Vec::new(),
         frames,
@@ -548,7 +550,6 @@ fn replay_audit_rejects_missing_characters_even_when_the_stub_supplies_an_atlas_
         checked.faults
     );
 }
-
 /// A batch of tests from several recordings and locales plays in one run, and a name no test has
 /// is a usage error that names it.
 #[test]
@@ -607,6 +608,7 @@ fn a_tests_file_does_not_go_with_the_other_ways_to_choose_tests() {
         &["--frame-limits"],
         &["--update"],
         &["--locale", "doubled"],
+        &["--font-scale", "150"],
     ] {
         let mut line = vec!["test", "--tests-file", "-"];
         line.extend_from_slice(extra);
@@ -614,4 +616,74 @@ fn a_tests_file_does_not_go_with_the_other_ways_to_choose_tests() {
         assert_eq!(ran.code, 2, "{extra:?}: {}{}", ran.stdout, ran.stderr);
         assert!(ran.stderr.contains("--tests-file"), "{}", ran.stderr);
     }
+}
+
+#[test]
+fn font_scale_variant_names_and_minimum_text_size_use_drawn_size() {
+    use app_client::settings::FontScale;
+    use kit_base::data::profiles::Checks;
+    use kit_base::geometry::Insets;
+    use kit_probe::agent::{Context, Rule, checks};
+    use kit_probe::story::Player;
+
+    let test = Test {
+        profile: None,
+        recording: "pay-default".to_owned(),
+        seat: Side::You,
+        size: Size {
+            width: 375.0,
+            height: 647.0,
+        },
+        scale: 1.0,
+        locale: beryl_inspect::locale::Locale::English,
+        font_scale: FontScale::Percent150,
+    };
+    assert_eq!(test.name(), "client:pay-default/you/375x647/@150");
+
+    let spec = Spec {
+        recording: true,
+        ..Spec::default()
+    };
+    let parsed = beryl_inspect::cli::options::Options::parse("check", &[test.name()], spec)
+        .expect("font-scale test name parses");
+    assert_eq!(parsed.font_scale, FontScale::Percent150);
+    assert_eq!(parsed.recording.as_deref(), Some("pay-default"));
+
+    let mut label = kit_ui::element::text("Small");
+    label.style.text.size = 8.0;
+    let window = pages::Window {
+        size: Size {
+            width: 375.0,
+            height: 647.0,
+        },
+        scale: 1.0,
+        safe_area: Insets::default(),
+        size_class: Some(SizeClass::Compact),
+    };
+    let data = beryl_inspect::data::checkout().unwrap();
+    let context = Context {
+        size_class: SizeClass::Compact,
+        audit: data.audit,
+        checks: Checks {
+            target_points: 40.0,
+            text_points: Some(11.0),
+        },
+        size: window.size,
+        safe_area: Insets::default(),
+        at: 0,
+    };
+
+    let mut normal = Player::from_element_with_font_scale(label.clone(), window, data.clone(), 1.0);
+    let faults_100 = checks::minimum_sizes(normal.frame(), &context);
+    assert!(
+        faults_100.iter().any(|f| f.rule == Rule::MinimumSizes),
+        "8pt text at 100% must fail 11pt minimum: {faults_100:?}"
+    );
+
+    let mut scaled = Player::from_element_with_font_scale(label, window, data, 1.5);
+    let faults_150 = checks::minimum_sizes(scaled.frame(), &context);
+    assert!(
+        faults_150.is_empty(),
+        "8pt text at 150% (12pt drawn) must pass 11pt minimum: {faults_150:?}"
+    );
 }

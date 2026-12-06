@@ -1,0 +1,930 @@
+{
+  "tests": {
+    "client:abhorrent-oculus/a-face-down-permanent-leaving-the-battlefield-is-revealed/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:abhorrent-oculus/a-face-down-permanent-leaving-the-battlefield-is-revealed/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:abhorrent-oculus/exiles-six-of-seven-graveyard-cards-as-its-cast-0/you/1440x900/@150": {
+      "text-overlap": 3
+    },
+    "client:ad-nauseam/three-reveals-then-the-player-stops-yes-3/opponent/1440x900/@150": {
+      "text-overlap": 8
+    },
+    "client:adventurous-eater-have-a-bite/a-prepared-permanent-retains-its-spell-after-it-stops-being-a-creature/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:adventurous-eater-have-a-bite/a-token-copy-enters-prepared-and-its-originals-copy-ceases-to-exist/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:adventurous-eater-have-a-bite/have-a-bite-remains-on-the-stack-when-adventurous-eater-leaves/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:adventurous-eater-have-a-bite/have-a-bite-remains-on-the-stack-when-adventurous-eater-leaves/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:adventurous-eater-have-a-bite/losing-all-abilities-does-not-unprepare-adventurous-eater/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:adventurous-eater-have-a-bite/the-new-controller-can-cast-an-existing-prepare-spell-copy/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:adventurous-eater-have-a-bite/the-new-controller-can-cast-an-existing-prepare-spell-copy/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:angels-feather/generated-10-cast-a-matching-spell-on-the-battlefield/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:angels-feather/generated-10-cast-a-matching-spell-on-the-battlefield/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:angels-feather/generated-12-cast-a-sorcery-on-the-battlefield-with-filter-partners/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:angels-feather/generated-12-cast-a-sorcery-on-the-battlefield-with-filter-partners/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:angels-feather/generated-13-cast-a-sorcery-on-the-battlefield-with-filter-partners/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:angels-feather/generated-13-cast-a-sorcery-on-the-battlefield-with-filter-partners/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:angels-feather/generated-14-cast-a-sorcery-on-the-battlefield-with-filter-partners/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:angels-feather/generated-14-cast-a-sorcery-on-the-battlefield-with-filter-partners/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:angels-feather/generated-15-cast-a-sorcery-on-the-battlefield-with-filter-partners/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:angels-feather/generated-15-cast-a-sorcery-on-the-battlefield-with-filter-partners/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:angels-feather/generated-16-cast-a-sorcery-on-the-battlefield-with-filter-partners/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:angels-feather/generated-2-cast-a-sorcery-on-the-battlefield-no-2/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:angels-feather/generated-2-cast-a-sorcery-on-the-battlefield/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:angels-feather/generated-2-cast-a-sorcery-on-the-battlefield/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:angels-feather/generated-3-cast-a-sorcery-on-the-battlefield/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:angels-feather/generated-3-cast-a-sorcery-on-the-battlefield/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:angels-feather/generated-4-cast-a-sorcery-on-the-battlefield-yes-2/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:angels-feather/generated-4-cast-a-sorcery-on-the-battlefield-yes-2/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:angels-feather/generated-4-cast-a-sorcery-on-the-battlefield/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:angels-feather/generated-5-cast-a-matching-spell-on-the-battlefield/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:angels-feather/generated-5-cast-a-matching-spell-on-the-battlefield/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:angels-feather/generated-6-cast-a-matching-spell-on-the-battlefield/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:angels-feather/generated-6-cast-a-matching-spell-on-the-battlefield/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:angels-feather/generated-7-cast-a-matching-spell-on-the-battlefield/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:angels-feather/generated-8-cast-a-matching-spell-on-the-battlefield/opponent/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:angels-feather/generated-8-cast-a-matching-spell-on-the-battlefield/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:angels-feather/generated-9-cast-a-matching-spell-on-the-battlefield/opponent/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:angels-feather/generated-9-cast-a-matching-spell-on-the-battlefield/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:atraxa-grand-unifier/atraxa-deals-deathtouch-damage-to-an-indestructible-creature/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:atraxa-grand-unifier/atraxa-deals-deathtouch-damage-to-an-indestructible-creature/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:atraxa-grand-unifier/atraxa-reveals-cards-with-overlapping-types-0/you/1440x900/@150": {
+      "text-overlap": 6
+    },
+    "client:attack-token/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:batterskull/creates-one-germ/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:beza-the-bounding-spring/beza-with-every-comparison-true/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:beza-the-bounding-spring/beza-with-every-comparison-true/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:blood-artist/can-target-its-own-controller/opponent/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:blood-artist/can-target-its-own-controller/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:blood-artist/dying-with-two-others-triggers-three-times/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:blood-artist/dying-with-two-others-triggers-three-times/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:blood-artist/triggers-when-a-token-creature-dies/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:blood-artist/triggers-when-an-opponents-creature-dies/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:blood-artist/triggers-when-an-opponents-creature-dies/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:brisela-voice-of-nightmares/brisela-attacks-with-flying-first-strike-vigilance-and-lifelink/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:brisela-voice-of-nightmares/brisela-attacks-with-flying-first-strike-vigilance-and-lifelink/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:burning-wish/bring-in-a-sorcery-and-cast-it/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:burning-wish/bring-in-a-sorcery-and-cast-it/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:cast-exile-choice/you/1440x900/@150": {
+      "text-overlap": 6
+    },
+    "client:cavern-of-souls/mana-pays-for-a-changeling-of-the-chosen-type-0/you/1440x900/@150": {
+      "text-fits": 1
+    },
+    "client:caves-of-chaos-adventurer/attacking-after-completing-a-dungeon-exiles-a-card-that-may-be-played-for-free/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:choice-look/you/1440x900/@150": {
+      "text-overlap": 6
+    },
+    "client:combat-attackers/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:combat-blockers/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:combat-double-block/you/1440x900/@150": {
+      "text-overlap": 3
+    },
+    "client:companion-monarch/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:counterspell/a-counterspell-offers-two-same-named-spells-with-different-targets/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:curate/surveil-puts-both-copies-into-the-graveyard-before-drawing-0/you/1440x900/@150": {
+      "text-overlap": 6
+    },
+    "client:curate/surveil-reorders-both-kept-cards-before-drawing-ask-2/you/1440x900/@150": {
+      "text-overlap": 6
+    },
+    "client:deathrite-shaman/exile-an-opponents-creature-card-to-gain-life-bounced-0/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:deathrite-shaman/exile-an-opponents-creature-card-to-gain-life-bounced-0/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:deathrite-shaman/exile-an-opponents-creature-card-to-gain-life/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:dismember/paid-with-mana-0/you/1440x900/@150": {
+      "text-fits": 2
+    },
+    "client:dragons-rage-channeler/rest-in-peace-exiles-the-card-surveilled-by-channeler-ask-1/you/1440x900/@150": {
+      "text-overlap": 6
+    },
+    "client:dragons-rage-channeler/tormods-crypt-removes-delirium-before-blockers/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:drudge-skeletons/a-shield-removes-an-attacker-from-combat/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:emrakul-the-aeons-torn/a-colored-spell-cant-target-emrakul/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:emrakul-the-aeons-torn/annihilator-6-lets-the-defender-choose-six-of-seven-different-permanents-ask-2/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:era-of-enlightenment/a-single-faced-copy-of-a-transforming-saga-stays-in-exile-ask-2/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:era-of-enlightenment/a-single-faced-copy-of-a-transforming-saga-stays-in-exile/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:era-of-enlightenment/a-single-faced-copy-of-a-transforming-saga-stays-in-exile/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:exalted-angel/a-face-down-creature-attacks-before-it-turns-face-up-1/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:first-target/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:first-target/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:furnace-of-rath/doubles-damage-and-life-gained-from-griselbrand/opponent/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:furnace-of-rath/doubles-damage-and-life-gained-from-griselbrand/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:game-over/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:gemrazer/glasspool-mimic-copying-gemrazers-merged-creature-has-both-cards-abilities/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:gemrazer/glasspool-mimic-copying-gemrazers-merged-creature-has-both-cards-abilities/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:gemrazer/over-platinum-emperion-p0s-life-total-cant-change/opponent/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:gemrazer/over-platinum-emperion-p0s-life-total-cant-change/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:gemrazer/s-merged-creature-dies-both-cards-go-a-dies-trigger-once/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:gemrazer/s-merged-creature-dies-both-cards-go-a-dies-trigger-once/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:gemrazer/s-target-gone-it-enters-as-a-creature-and-does-not-mutate/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:gemrazer/s-target-gone-it-enters-as-a-creature-and-does-not-mutate/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:glacial-chasm/does-not-prevent-tendrils-of-agonys-life-loss-ask-1/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:glacial-chasm/does-not-prevent-tendrils-of-agonys-life-loss/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:glacial-chasm/does-not-prevent-tendrils-of-agonys-life-loss/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:guide-of-souls/three-creatures-provide-energy-for-an-attacking-angel-ask-11/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:guide-of-souls/three-creatures-provide-energy-for-an-attacking-angel-no-11/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:guide-of-souls/three-creatures-provide-energy-for-an-attacking-angel/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:guide-of-souls/three-creatures-provide-energy-for-an-attacking-angel/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:guide-of-souls/two-energy-cannot-be-paid-on-attack/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:guide-of-souls/two-energy-cannot-be-paid-on-attack/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:guide-of-souls/with-doubling-season-doubles-the-11-counters-but-not-energy/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:guide-of-souls/with-doubling-season-doubles-the-11-counters-but-not-energy/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:guide-of-souls/with-hardened-scales-puts-three-11-counters-on-the-attacker/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:guide-of-souls/with-hardened-scales-puts-three-11-counters-on-the-attacker/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:hedge-maze/generated-1-play-from-hand-0/you/1440x900/@150": {
+      "text-overlap": 6
+    },
+    "client:immolating-glare/allows-its-target-to-regenerate/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:immolating-glare/targets-declared-and-entering-attackers-3/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:immolating-glare/targets-declared-and-entering-attackers/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:kaito-bane-of-nightmares/ability-3/you/1440x900/@150": {
+      "text-overlap": 6
+    },
+    "client:leyline-of-the-void/a-token-still-dies-under-leyline-of-the-void-and-ceases-to-exist/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:leyline-of-the-void/a-token-still-dies-under-leyline-of-the-void-and-ceases-to-exist/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:lightning-greaves/prevents-oust-and-another-equipment-from-targeting-the-equipped-creature/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:lightning-greaves/prevents-oust-and-another-equipment-from-targeting-the-equipped-creature/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:malevolent-rumble/takes-a-permanent-0/you/1440x900/@150": {
+      "text-overlap": 6
+    },
+    "client:mindslaver/an-extra-turn-of-the-controlled-players-is-the-controlled-one-next-turn/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:mindslaver/an-extra-turn-of-the-controlled-players-is-the-controlled-one-pass/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:mindslaver/an-extra-turn-of-the-controlled-players-is-the-controlled-one/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:mindslaver/an-extra-turn-of-the-controlled-players-is-the-controlled-one/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:mindslaver/the-control-ends-with-the-turn/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:mindslaver/the-control-ends-with-the-turn/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:mindslaver/the-controller-casts-the-opponents-spell-at-the-opponents-creature/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:mindslaver/the-controller-casts-the-opponents-spell-at-the-opponents-creature/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:mindslaver/the-controllers-extra-turn-comes-before-the-controlled-turn/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:mindslaver/the-controllers-extra-turn-comes-before-the-controlled-turn/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:mindslaver/the-last-player-controlling-effect-works/opponent/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:mindslaver/the-last-player-controlling-effect-works/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:mogg-flunkies/and-another-blocker-can-block-different-attackers-ask-3/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:mogg-flunkies/silent-arbiter-prevents-mogg-flunkies-from-attacking/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:narset-parter-of-veils/narsets-minus-two-takes-a-noncreature-nonland-card-0/you/1440x900/@150": {
+      "text-overlap": 6
+    },
+    "client:narset-parter-of-veils/narsets-minus-two-takes-a-noncreature-nonland-card-bounced-0/you/1440x900/@150": {
+      "text-overlap": 6
+    },
+    "client:nethergoyf/escapes-with-five-card-types-and-exiles-only-four-0/you/1440x900/@150": {
+      "text-overlap": 3
+    },
+    "client:ninjutsu-cost/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:ninjutsu-ways/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:oko-thief-of-crowns/2-creates-a-food-which-gains-3-life-next-turn/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:oko-thief-of-crowns/2-creates-a-food-which-gains-3-life-next-turn/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:oko-thief-of-crowns/2-creates-a-food-which-gains-3-life-pass/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:oko-thief-of-crowns/2-creates-a-food-which-gains-3-life-pass/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:oko-thief-of-crowns/2-creates-a-food-which-gains-3-life/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:opponent-turn/you/1440x900/@150": {
+      "text-overlap": 6
+    },
+    "client:order-long/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:oust/a-permanent-put-on-top-of-the-shared-library-is-drawn-and-owned-by-the-other-player/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:oust/a-permanent-put-on-top-of-the-shared-library-is-drawn-and-owned-by-the-other-player/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:oust/generated-1-cast-from-hand/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:oust/generated-2-cast-from-hand/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:oust/generated-3-cast-from-hand-with-a-stolen-creature/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:oust/generated-4-cast-from-hand-with-a-stolen-creature/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:oust/generated-5-cast-from-hand-with-a-stolen-creature/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:oust/generated-6-cast-from-hand-with-a-stolen-creature/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:oust/generated-7-cast-from-hand-with-filter-partners/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:oust/generated-8-cast-from-hand-with-filter-partners/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:oust/generated-9-cast-from-hand-with-filter-partners/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:oust/puts-the-creature-second-from-the-top-and-its-controller-gains-3/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:painters-servant/makes-an-artifact-trigger-angels-feather/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:painters-servant/makes-an-artifact-trigger-angels-feather/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:palace-guard/blocks-two-attackers-and-its-controller-chooses-which-one-dies-ask-4/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:phantasmal-image/the-copys-enters-ability-triggers/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:phantasmal-image/the-copys-enters-ability-triggers/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:phantasmal-image/two-images-of-a-legendary-creature-meet-the-legend-rule/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:phantasmal-image/two-images-of-a-legendary-creature-meet-the-legend-rule/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:phyrexian-altar/blood-artist-triggers-after-a-creature-pays-for-a-spell/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:plains/generated-4-cast-oust-paying-beside-plains/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:platinum-emperion/lifelink-damage-to-its-controller-still-gains-life/opponent/1440x900/@150": {
+      "text-overlap": 3
+    },
+    "client:platinum-emperion/lifelink-damage-to-its-controller-still-gains-life/you/1440x900/@150": {
+      "text-overlap": 3
+    },
+    "client:platinum-emperion/lightning-bolt-to-its-controller-changes-no-life-total/opponent/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:platinum-emperion/lightning-bolt-to-its-controller-changes-no-life-total/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:psychic-frog/exiles-three-cards-to-fly-0/you/1440x900/@150": {
+      "text-overlap": 3
+    },
+    "client:quicksilver-gargantuan/the-gargantuan-enters-as-a-77-copy/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:quicksilver-gargantuan/the-gargantuan-enters-as-a-77-copy/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:ragavan-nimble-pilferer/combat-damage-exiles-a-spell-that-may-be-cast-until-end-of-turn/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:reveal-by-type/you/1440x900/@150": {
+      "text-overlap": 6
+    },
+    "client:screen/lobby/you/1440x900/@150": {
+      "text-fits": 3
+    },
+    "client:shahrazad/a-nested-subgame-concession-affects-only-its-own-parent-game-0/opponent/1440x900/@150": {
+      "text-overlap": 3
+    },
+    "client:shahrazad/a-nested-subgame-concession-affects-only-its-own-parent-game-0/you/1440x900/@150": {
+      "text-overlap": 3
+    },
+    "client:shahrazad/a-nested-subgame-concession-affects-only-its-own-parent-game/opponent/1440x900/@150": {
+      "text-overlap": 3
+    },
+    "client:shahrazad/a-nested-subgame-concession-affects-only-its-own-parent-game/you/1440x900/@150": {
+      "text-overlap": 3
+    },
+    "client:shahrazad/a-player-with-fewer-than-seven-library-cards-loses-the-subgame-0/opponent/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:shahrazad/a-player-with-fewer-than-seven-library-cards-loses-the-subgame-0/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:shahrazad/a-player-with-fewer-than-seven-library-cards-loses-the-subgame/opponent/1440x900/@150": {
+      "text-overlap": 5
+    },
+    "client:shahrazad/a-player-with-fewer-than-seven-library-cards-loses-the-subgame/you/1440x900/@150": {
+      "text-overlap": 5
+    },
+    "client:shahrazad/both-players-lose-half-their-life-when-the-subgame-is-a-draw/opponent/1440x900/@150": {
+      "text-overlap": 4
+    },
+    "client:shahrazad/both-players-lose-half-their-life-when-the-subgame-is-a-draw/you/1440x900/@150": {
+      "text-overlap": 4
+    },
+    "client:shape-declare-theirs/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:shape-declare/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:shape-pick-theirs/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:shape-pick-theirs/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:shape-pick/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:shape-pick/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:shape-surveil/you/1440x900/@150": {
+      "text-overlap": 6
+    },
+    "client:shape-zone/you/1440x900/@150": {
+      "text-overlap": 9
+    },
+    "client:shared-verbs-piles/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:shared-verbs-reveal-theirs/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:shared-verbs-reveal-theirs/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:shared-verbs-reveal/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:shared-verbs-reveal/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:sink-into-stupor/generated-11-cast-in-response-to-oust-from-hand/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:sink-into-stupor/generated-9-cast-in-response-to-oust-from-hand/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:skullclamp/on-young-pyromancers-token-with-blood-artist-triggers-both/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:skullclamp/on-young-pyromancers-token-with-blood-artist-triggers-both/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:solitude/another-creature-entering-does-not-trigger-solitudes-evoke-sacrifice/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:solitude/another-creature-entering-does-not-trigger-solitudes-evoke-sacrifice/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:solitude/cast-for-mana-exiles-a-creature-and-its-controller-gains-life/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:solitude/cast-for-mana-exiles-a-creature-and-its-controller-gains-life/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:solitude/evoked-exiles-a-white-card-and-is-sacrificed/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:solitude/evoked-exiles-a-white-card-and-is-sacrificed/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:solitude/gives-life-to-the-exiled-creatures-controller/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:solitude/gives-life-to-the-exiled-creatures-controller/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:soul-warden/and-blood-artist-see-a-token-enter-and-die/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:soul-warden/and-blood-artist-see-a-token-enter-and-die/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:soul-warden/sees-an-opponents-creature-enter/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:soul-warden/sees-an-opponents-creature-enter/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:soul-warden/sees-three-creatures-returning-alongside-it/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:soul-warden/sees-three-creatures-returning-alongside-it/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:stifle/counters-a-storm-trigger/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:storm-nine/opponent/1440x900/@150": {
+      "text-overlap": 3
+    },
+    "client:storm-nine/you/1440x900/@150": {
+      "text-overlap": 3
+    },
+    "client:storm-thirty/opponent/1440x900/@150": {
+      "text-overlap": 3
+    },
+    "client:storm-thirty/you/1440x900/@150": {
+      "text-overlap": 3
+    },
+    "client:story/game_hud/choose-impending/you/1440x900/@150": {
+      "text-fits": 2,
+      "text-overlap": 1
+    },
+    "client:story/game_hud/choose-improvise/you/1440x900/@150": {
+      "text-fits": 2,
+      "text-overlap": 1
+    },
+    "client:story/game_hud/choose-kicker/you/1440x900/@150": {
+      "text-fits": 2,
+      "text-overlap": 1
+    },
+    "client:story/game_hud/phase-hover-life-gain/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:story/game_manual/lobby-updating/you/1440x900/@150": {
+      "text-fits": 3
+    },
+    "client:story/game_play/attack-and-block/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:story/game_table/big-numbers/you/1440x900/@150": {
+      "text-overlap": 4
+    },
+    "client:story/game_table/predict-catalog-scroll/you/1440x900/@150": {
+      "text-fits": 4
+    },
+    "client:surgical-extraction/exiles-the-cards-in-all-three-zones-0/you/1440x900/@150": {
+      "text-fits": 1
+    },
+    "client:teferi-time-raveler/1-lets-a-sorcery-be-cast-on-the-opponents-turn-until-the-next-pass/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:teferi-time-raveler/1-lets-a-sorcery-be-cast-on-the-opponents-turn-until-the-next/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:teferi-time-raveler/1-lets-a-sorcery-be-cast-on-the-opponents-turn-until-the-next/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:teferi-time-raveler/a-rule-changed-by-an-effect-is-changed-in-the-turn-it-resolves/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:teferis-protection/stops-bezas-life-gain-while-other-effects-resolve/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:teferis-protection/unpreventable-combat-damage-still-triggers-lifelink-while-life-cant-change/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:teferis-protection/unpreventable-combat-damage-still-triggers-lifelink-while-life-cant-change/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:tendrils-of-agony/countered-under-its-storm-trigger-is-still-copied-ask-4/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:tendrils-of-agony/countered-under-its-storm-trigger-is-still-copied/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:tendrils-of-agony/countered-under-its-storm-trigger-is-still-copied/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:tendrils-of-agony/countering-tendrils-of-agonys-storm-trigger-prevents-every-copy/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:tendrils-of-agony/counts-a-countered-spell-cast-from-the-graveyard/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:tendrils-of-agony/counts-a-countered-spell-cast-from-the-graveyard/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:tendrils-of-agony/counts-the-opponents-spell/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:tendrils-of-agony/counts-the-opponents-spell/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:tendrils-of-agony/does-not-count-storm-copies/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:tendrils-of-agony/does-not-count-storm-copies/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:tendrils-of-agony/storm-asks-for-twenty-targets-and-puts-twenty-copies-on-the-stack/you/1440x900/@150": {
+      "text-overlap": 7
+    },
+    "client:tendrils-of-agony/with-storm-2/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:terminus/as-the-first-card-brainstorm-draws-on-the-opponents-turn-ask-4/you/1440x900/@150": {
+      "text-fits": 2,
+      "text-overlap": 1
+    },
+    "client:terminus/cast-for-its-miracle-cost-as-the-first-draw-ask-1/you/1440x900/@150": {
+      "text-fits": 2,
+      "text-overlap": 1
+    },
+    "client:terminus/drawn-first-and-not-revealed-stays-in-hand-yes-0/you/1440x900/@150": {
+      "text-fits": 2,
+      "text-overlap": 1
+    },
+    "client:the-one-ring/prevents-lightning-bolt-targeting-and-combat-damage/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:the-wandering-emperor/flashed-in-during-combat-2-exiles-the-tapped-attacker-1/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:the-wandering-emperor/flashed-in-during-combat-2-exiles-the-tapped-attacker-bounced-2/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:the-wandering-emperor/flashed-in-during-combat-2-exiles-the-tapped-attacker-bounced-2/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:the-wandering-emperor/flashed-in-during-combat-2-exiles-the-tapped-attacker-pass/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:the-wandering-emperor/flashed-in-during-combat-2-exiles-the-tapped-attacker/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:the-wandering-emperor/flashed-in-during-combat-2-exiles-the-tapped-attacker/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:thundertrap-trainer/an-unaffordable-offspring-cost-is-not-offered/you/1440x900/@150": {
+      "text-overlap": 6
+    },
+    "client:thundertrap-trainer/takes-a-spell-0/you/1440x900/@150": {
+      "text-overlap": 6
+    },
+    "client:ugin-eye-of-the-storms/ability-2/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:ugin-eye-of-the-storms/bounced/opponent/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:ugin-eye-of-the-storms/bounced/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:ugin-eye-of-the-storms/ugins-2-gains-3-life-and-draws-a-card-next-turn/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:ugin-eye-of-the-storms/ugins-2-gains-3-life-and-draws-a-card-next-turn/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:ugin-eye-of-the-storms/ugins-2-gains-3-life-and-draws-a-card-pass/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:ugin-eye-of-the-storms/ugins-2-gains-3-life-and-draws-a-card-pass/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:ugin-eye-of-the-storms/ugins-2-gains-3-life-and-draws-a-card/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:undercity-sewers/surveil-puts-the-top-card-into-the-graveyard-0/you/1440x900/@150": {
+      "text-overlap": 6
+    },
+    "client:underworld-breach/an-escaped-sorcery-returns-to-the-graveyard/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:underworld-breach/an-escaped-sorcery-returns-to-the-graveyard/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:underworld-breach/escape-or-flashback-the-one-chosen-applies/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:underworld-breach/escape-or-flashback-the-one-chosen-applies/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:uro-titan-of-natures-wrath/stifle-counters-the-sacrifice-trigger-of-uro-cast-from-hand-yes-1/opponent/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:uro-titan-of-natures-wrath/stifle-counters-the-sacrifice-trigger-of-uro-cast-from-hand-yes-1/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:uro-titan-of-natures-wrath/tormods-crypt-cannot-undo-uros-paid-escape-cost-0/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:uro-titan-of-natures-wrath/tormods-crypt-cannot-undo-uros-paid-escape-cost-ask-2/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:uro-titan-of-natures-wrath/tormods-crypt-cannot-undo-uros-paid-escape-cost-no-3/opponent/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:uro-titan-of-natures-wrath/tormods-crypt-cannot-undo-uros-paid-escape-cost/opponent/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:uro-titan-of-natures-wrath/tormods-crypt-cannot-undo-uros-paid-escape-cost/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:uro-titan-of-natures-wrath/uro-cast-from-hand-gains-life-and-is-sacrificed/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:uro-titan-of-natures-wrath/uro-cast-from-hand-gains-life-and-is-sacrificed/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:uro-titan-of-natures-wrath/uro-escapes-by-exiling-five-of-six-cards-0/you/1440x900/@150": {
+      "text-overlap": 5
+    },
+    "client:uro-titan-of-natures-wrath/uro-escapes-by-exiling-five-of-six-cards/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:uro-titan-of-natures-wrath/uro-escapes-by-exiling-five-of-six-cards/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:uro-titan-of-natures-wrath/uro-puts-a-land-onto-the-battlefield-after-a-land-was-played-no-2/opponent/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:uro-titan-of-natures-wrath/uro-puts-a-land-onto-the-battlefield-after-a-land-was-played-no-2/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:uro-titan-of-natures-wrath/uro-puts-a-land-onto-the-battlefield-after-a-land-was-played/opponent/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:uro-titan-of-natures-wrath/uro-puts-a-land-onto-the-battlefield-after-a-land-was-played/you/1440x900/@150": {
+      "text-overlap": 2
+    },
+    "client:verbs-cast-stops/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:verbs-cast-theirs-stops/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:verbs-combat-theirs/opponent/1440x900/@150": {
+      "text-overlap": 3
+    },
+    "client:verbs-combat-theirs/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:verbs-combat/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:verbs-combat/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:verbs-piles/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:verbs-place-theirs/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:verbs-place-theirs/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:verbs-place/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:verbs-place/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:verbs-reveal-theirs/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:verbs-reveal-theirs/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:verbs-reveal/opponent/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:verbs-reveal/you/1440x900/@150": {
+      "text-overlap": 1
+    },
+    "client:ways-daze/you/1440x900/@150": {
+      "text-fits": 2,
+      "text-overlap": 1
+    },
+    "client:ways-force-of-will/you/1440x900/@150": {
+      "text-fits": 2,
+      "text-overlap": 1
+    }
+  }
+}

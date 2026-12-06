@@ -88,6 +88,7 @@ impl Page {
             scale: window.scale,
             safe_area: window.safe_area,
             tier: Tier::Baseline,
+            font_scale: crate::settings::FontScale::Normal,
             words,
             tick: TICK,
             cues: Cues::default(),
@@ -156,11 +157,15 @@ impl Page {
         self.client.set_catch_up(self.catch_up);
         let colourblind = self.recording.colourblind();
         let effort = self.recording.effort();
-        if colourblind.is_some() || effort.is_some() {
+        if colourblind.is_some()
+            || effort.is_some()
+            || self.font_scale != crate::settings::FontScale::Normal
+        {
             let defaults = crate::settings::Settings::default();
             let (own, calibrated) = effort.unwrap_or_default();
             self.give(Input::Settings(crate::settings::Settings {
                 colourblind: colourblind.unwrap_or(defaults.colourblind),
+                font_scale: self.font_scale,
                 effort: own,
                 calibrated_effort: calibrated,
                 ..defaults

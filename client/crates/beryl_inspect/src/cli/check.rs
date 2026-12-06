@@ -57,6 +57,7 @@ pub(super) fn check(options: &Options) -> Result<Printed, Usage> {
         options.size,
         options.scale,
         options.locale,
+        options.font_scale,
     );
     let repro = options.recording_command("tree");
     let seconds = started.elapsed().as_secs_f64();

@@ -430,6 +430,9 @@
       [430, 932, 1]
     ]
   },
+  "font_scale_windows": [
+    [375, 647, 1, 150]
+  ],
   "settings_quick_action_min_width": 84,
   "manual": {
     "menu_preview_width": 144,

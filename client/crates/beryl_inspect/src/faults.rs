@@ -10,11 +10,19 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use app_client::settings::FontScale;
 use kit_probe::agent::Fault;
 
+use crate::font_scale;
 use crate::locale::Locale;
 use crate::recordings;
 use crate::runner::Outcome;
+
+fn test_variant(name: &str) -> (Locale, FontScale) {
+    let (base, font_scale) = font_scale::from_test_name(name);
+    let (_, locale) = Locale::from_test_name(base);
+    (locale, font_scale)
+}
 
 /// The count of faults of each rule, by the rule's word.
 pub type Counts = BTreeMap<String, usize>;
@@ -254,12 +262,13 @@ impl Listed {
             }
         }
         if every_test {
-            let locale = outcomes
+            let variant = outcomes
                 .first()
-                .map_or_else(Locale::default, |o| o.test.locale);
+                .map_or((Locale::default(), FontScale::Normal), |o| {
+                    (o.test.locale, o.test.font_scale)
+                });
             for (name, entry) in &self.tests {
-                if Locale::from_test_name(name).1 == locale
-                    && !outcomes.iter().any(|o| o.test.name() == *name)
+                if test_variant(name) == variant && !outcomes.iter().any(|o| o.test.name() == *name)
                 {
                     comparison.high.push((
                         name.clone(),
@@ -338,13 +347,15 @@ impl Listed {
             }
         }
         if every_test {
-            let locale = outcomes
+            let variant = outcomes
                 .first()
-                .map_or_else(Locale::default, |o| o.test.locale);
+                .map_or((Locale::default(), FontScale::Normal), |o| {
+                    (o.test.locale, o.test.font_scale)
+                });
             let ran: Vec<String> = outcomes.iter().map(|o| o.test.name()).collect();
             let before = self.tests.len();
             self.tests
-                .retain(|name, _| Locale::from_test_name(name).1 != locale || ran.contains(name));
+                .retain(|name, _| test_variant(name) != variant || ran.contains(name));
             changes.removed += before - self.tests.len();
         }
         changes

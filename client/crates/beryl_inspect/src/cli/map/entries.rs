@@ -338,6 +338,11 @@ pub(super) fn checks() -> Vec<Entry> {
         crate_path("beryl_inspect/src/runner.rs"),
         "Japanese fallback and line breaking on 1440x900 and 375x647",
     ));
+    entries.push(Entry::new(
+        "@150",
+        crate_path("beryl_inspect/src/runner.rs"),
+        "150% interface font scale variant on 1440x900 and 375x647",
+    ));
     entries
 }
 
