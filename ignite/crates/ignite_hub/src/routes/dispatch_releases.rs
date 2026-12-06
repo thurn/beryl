@@ -16,7 +16,11 @@
 //! hub moved the ticket's landing to a faster machine is not counted either, and its saved work
 //! is a landing retry too. A release with `--hold-until` is not counted: the worker was told to
 //! pause, and the hold keeps the ticket from the pool until it ends (see
-//! `crate::upkeep::freeze_holds`).
+//! `crate::upkeep::freeze_holds`). Nor is a release from a machine or provider that the
+//! ticket's `machine:` or `provider:` pin excludes: dispatch sent it to the wrong worker, and
+//! the worker it is pinned to does not meet that obstacle. In December 2026 the hub dropped a
+//! `machine:cloud` pin and sent a cloud-only ticket to two workers on a fleet machine; each gave
+//! it back within a minute, and the two releases held the ticket back and filed a justiciar.
 
 use std::collections::BTreeMap;
 
@@ -34,9 +38,10 @@ use ignite_core::protocol::tickets::{Operation, Status, Ticket, TicketFields};
 use ignite_core::time::Timestamp;
 use ignite_store::StoreError;
 use ignite_store::hub::releases::{self, Releases};
-use ignite_store::hub::{emergency, tickets};
+use ignite_store::hub::{emergency, pins, tickets};
 
 use super::landing_move::LANDING_MOVED;
+use super::{CLOUD_MACHINE, CLOUD_MACHINE_PREFIX};
 use super::{
     Answer, Response, SAVED_BRANCH, SAVED_FILES, apply_in, done, failure, holds, load, set_columns,
     sql_failure, store_failure,
@@ -312,7 +317,11 @@ fn count(
     now: Timestamp,
 ) -> Result<Option<Releases>, StoreError> {
     // A worker told to release because its landing moved to a faster machine met no obstacle.
-    if !release.cause.counts() || holds || moved_from(ticket, &release.machine) {
+    if !release.cause.counts()
+        || holds
+        || moved_from(ticket, &release.machine)
+        || misrouted(tx, ticket, release)?
+    {
         return Ok(None);
     }
     let waiting = ticket.defer_until.is_some_and(|until| until > now);
@@ -338,6 +347,20 @@ fn count(
         now,
     )?;
     Ok(releases.held_back().then_some(releases))
+}
+
+/// Whether the releasing worker's machine or provider is one the ticket's pins exclude. A cloud
+/// session's machine is `cloud-<session>`, which the `machine:cloud` pin names as `cloud`.
+fn misrouted(tx: &Connection, ticket: &Ticket, release: &Release) -> Result<bool, StoreError> {
+    let pins = pins::of(tx, ticket.id.as_str())?;
+    let machine = release.machine.as_str();
+    let name = if machine.starts_with(CLOUD_MACHINE_PREFIX) {
+        CLOUD_MACHINE.to_owned()
+    } else {
+        crate::upkeep::machines::name(tx, machine)?
+    };
+    let provider = ignite_core::protocol::tickets::cli_provider(&release.session);
+    Ok(!pins.admits_machine(&name) || provider.is_some_and(|p| !pins.admits_provider(p)))
 }
 
 /// Files or comments on the justiciar ticket for a ticket that is held back. The release has

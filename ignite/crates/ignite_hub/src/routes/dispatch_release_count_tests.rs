@@ -206,6 +206,25 @@ fn a_release_at_the_plan_limit_or_with_needs_is_not_counted() {
     );
 }
 
+/// Dispatch once sent a `machine:cloud` ticket to fleet workers, which gave it back at once.
+/// Those releases say nothing about the ticket, so they must not hold it back.
+#[test]
+fn releases_by_workers_its_pins_exclude_are_not_counted() {
+    let mut conn = open();
+    let id = file(&mut conn, &[("cloud only", &["machine:cloud"], &[])]).remove(0);
+    let id = id.as_str();
+    work_and_release(&mut conn, id, "local_a", "wrong machine", None, at(0.0));
+    work_and_release(&mut conn, id, "local_b", "wrong machine", None, at(10.0));
+    let other = file(&mut conn, &[("codex only", &["provider:codex"], &[])]).remove(0);
+    let other = other.as_str();
+    for (n, session) in ["cli-claude-0000000a", "cli-claude-0000000b"].iter().enumerate() {
+        work_and_release(&mut conn, other, session, "wrong provider", None, at(20.0 + 10.0 * n as f64));
+    }
+    assert!(justiciar_tickets(&conn).is_empty());
+    assert!(shown(&mut conn, id)["held_back"].is_null());
+    assert!(shown(&mut conn, other)["held_back"].is_null());
+}
+
 #[test]
 fn a_ticket_deferred_before_its_release_is_not_held_back() {
     let mut conn = open();
