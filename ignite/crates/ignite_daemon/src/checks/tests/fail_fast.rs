@@ -106,12 +106,21 @@ fn a_failing_no_build_check_refuses_the_gate_before_any_build_starts() {
 /// A check reports failures in both a fast family and a family that needs a build.
 #[test]
 fn check_reports_failures_across_fast_and_built_families() {
-    let manifest = [DEPS.to_owned(), family("unit", "\"deps\""), family("zlint", "")].join("\n");
+    let manifest = [
+        DEPS.to_owned(),
+        family("unit", "\"deps\""),
+        family("zlint", ""),
+    ]
+    .join("\n");
     let world = world(&manifest, &["src/a.py"], FakeHistory::default());
     *world.launcher.listing.lock().unwrap() =
         "{\"check\": \"unit:a\"}\n{\"check\": \"zlint:b\"}\n".to_owned();
-    world.launcher.script("unit:a", &[Some("fail"), Some("fail")]);
-    world.launcher.script("zlint:b", &[Some("fail"), Some("fail")]);
+    world
+        .launcher
+        .script("unit:a", &[Some("fail"), Some("fail")]);
+    world
+        .launcher
+        .script("zlint:b", &[Some("fail"), Some("fail")]);
     let mut options = landing();
     options.verb = "check".to_owned();
 
@@ -119,7 +128,13 @@ fn check_reports_failures_across_fast_and_built_families() {
 
     assert_eq!(gated.run.failures.len(), 2, "{gated:?}");
     assert!(gated.run.failures.iter().any(|f| f.check == name("unit:a")));
-    assert!(gated.run.failures.iter().any(|f| f.check == name("zlint:b")));
+    assert!(
+        gated
+            .run
+            .failures
+            .iter()
+            .any(|f| f.check == name("zlint:b"))
+    );
     assert_eq!(gated.run.skipped, 0);
     assert!(gated.run.unlisted.is_empty());
     let text = verbs::render(&verbs::gate_lines(&gated));

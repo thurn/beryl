@@ -405,13 +405,12 @@ The verbs an agent uses while working:
 
 - `ignite check` runs what the landing gate would run on the tree as it is, and
   is what a change needs before landing. It runs every selected check even after
-  a confirmed check failure. When the gate passes with nothing
-  incomplete, it stores a verdict for the tree (see [Processes](#processes)) and
-  says so on a `verdict  stored for this tree` line, or
-  `verdict  not stored: <reason>`. Its express path stores none. In verdict mode
-  it first refuses a change that mixes Ignite's own source with files outside
-  the `[express] paths`, as `ignite land` does (see
-  [Landing by verdict](#landing-by-verdict)).
+  a confirmed check failure. When the gate passes with nothing incomplete, it
+  stores a verdict for the tree (see [Processes](#processes)) and says so on a
+  `verdict  stored for this tree` line, or `verdict  not stored: <reason>`. Its
+  express path stores none. In verdict mode it first refuses a change that mixes
+  Ignite's own source with files outside the `[express] paths`, as `ignite land`
+  does (see [Landing by verdict](#landing-by-verdict)).
 
   In a clean ticket tree, if confirmed check failures are the gate's only
   faults, the reply directs the worker to `ignite land` for comparison with the
@@ -2676,8 +2675,8 @@ for listing faults, but runs every selected check after check failures:
 - It starts every family at once, each on a thread of its own, in order of cost
   per expected failure, cheapest first, with families answered wholly from the
   cache first.
-- Once a check's failure is confirmed by its rerun, a landing starts no further command
-  in any family. What already passed stays in the result cache, and the
+- Once a check's failure is confirmed by its rerun, a landing starts no further
+  command in any family. What already passed stays in the result cache, and the
   `stopped` line says how many checks it did not run.
 - Its output ends, as `ignite test`'s does, with a `slow` line and a `took` line
   that splits its time into opening the tree, finding the scope, listing,
