@@ -374,6 +374,8 @@ pub trait HitSink: Send + Sync {
     fn hit(&self, cached: &CachedResult, commit: &Commit);
 }
 
+pub type BeforeFamily = Box<dyn Fn(&TreeId, &str) + Send + Sync>;
+
 /// Runs checks in build trees. See the module documentation.
 ///
 /// A runner opened on a tree ([`Checks::open`]) is a view of this one with the families and
@@ -406,6 +408,7 @@ pub struct Shared {
     foreign_listings: Mutex<HashMap<String, (InputHash, Foreign)>>,
     next_file: AtomicU64,
     hits: OnceLock<Arc<dyn HitSink>>,
+    before_family: OnceLock<BeforeFamily>,
 }
 
 impl std::ops::Deref for Checks {
@@ -444,6 +447,7 @@ impl Checks {
                 foreign_listings: Mutex::new(HashMap::new()),
                 next_file: AtomicU64::new(0),
                 hits: OnceLock::new(),
+                before_family: OnceLock::new(),
             }),
             fresh_reads: Mutex::default(),
         }

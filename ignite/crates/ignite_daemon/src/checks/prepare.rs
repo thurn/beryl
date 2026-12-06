@@ -21,8 +21,23 @@ use super::time_lines::Stopwatch;
 
 /// The landing gate's test for a family it leaves unlisted, given its name and declaration.
 pub(crate) type Cold<'a> = &'a dyn Fn(&str, &Family) -> bool;
-use super::{CheckRun, Checks, Final, Keyed, ListError, OpenTree, Prepared, RunOptions};
+use super::{
+    BeforeFamily, CheckRun, Checks, Final, Keyed, ListError, OpenTree, Prepared, RunOptions,
+};
 use crate::server::Context;
+
+impl Checks {
+    /// Registers a step run before executing uncached checks of a family in a tree.
+    pub fn before_family(&self, step: BeforeFamily) {
+        let _ = self.before_family.set(step);
+    }
+
+    pub(super) fn run_before_family(&self, tree: &ignite_core::ids::TreeId, family: &str) {
+        if let Some(step) = self.before_family.get() {
+            step(tree, family);
+        }
+    }
+}
 
 /// Inputs deleted or edited since their check hashes were computed. If Git cannot read the
 /// current object IDs, every input counts as changed.

@@ -166,6 +166,7 @@ impl BuildManager {
                 .map(Some),
             _ if self.room.is_some() => self
                 .wait_for_room(
+                    None,
                     &plan.request.tree,
                     Some(&key),
                     || {
@@ -196,6 +197,7 @@ impl BuildManager {
         let (_, settings) = trees.build_volume();
         trees.prepare_build(tree, ceiling_bytes(&settings), stopped)?;
         self.wait_for_room(
+            Some(trees),
             tree,
             own,
             || {
@@ -301,6 +303,7 @@ impl BuildManager {
     /// process and so reserves nothing.
     fn wait_for_room(
         &self,
+        trees: Option<&Trees>,
         tree: &TreeId,
         own: Option<&FlightKey>,
         volume: impl Fn() -> (std::path::PathBuf, u64),
@@ -310,6 +313,7 @@ impl BuildManager {
         let product = own.map_or("the express build", |(request, _)| request.product.as_str());
         let cold = own.is_some_and(|(request, _)| !self.outputs_present(&request.tree, product));
         let mut waiting = None;
+        let mut reclaimed = false;
         let result = loop {
             let (root, fallback) = volume();
             let free = probe.available(&root);
@@ -337,6 +341,15 @@ impl BuildManager {
                 |_| format!("what {product} has recently needed"),
             );
             if !state.others_running(own) {
+                if !reclaimed
+                    && let Some(trees) = trees
+                {
+                    reclaimed = true;
+                    let deficit = needed.saturating_sub(free);
+                    drop(state);
+                    let _ = trees.reclaim_for_room(tree, deficit);
+                    continue;
+                }
                 if let Some(measured) = estimate.measured.filter(|measured| free < *measured) {
                     if let Some(own) = own {
                         state.waiting_for_room.remove(own);

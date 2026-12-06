@@ -218,6 +218,27 @@ impl Repack {
         builds.before_compiling(Box::new(move |tree| repack.before_build(tree)));
     }
 
+    /// Unpacks deferred `outside` folders from the mirror at `url` right before a check family
+    /// that needs them executes uncached checks.
+    pub fn attach_outside(checks: &crate::checks::Checks, trees: &Trees, url: String) {
+        let control = trees.build_control();
+        checks.before_family(Box::new(move |tree, family| {
+            let Some(trees) = control.trees() else {
+                return;
+            };
+            if !trees.has_deferred_outside(tree, family) {
+                return;
+            }
+            let started = std::time::Instant::now();
+            report(
+                tree,
+                &trees.unpack_cloud_outside(tree, &url, family, &trees::fetch_from_mirror),
+                started,
+                &format!("unpacked {family} from"),
+            );
+        }));
+    }
+
     fn before_build(&self, tree: &TreeId) {
         let Some(trees) = self.trees.trees() else {
             return;

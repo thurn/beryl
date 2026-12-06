@@ -391,3 +391,43 @@ fn a_build_alone_records_its_growth_and_one_beside_another_does_not() {
     let manager = manager.with_store(ignite_store::local::open(&db).unwrap());
     assert_eq!(manager.growth_of("tests"), [6 * GB]);
 }
+
+/// On a lone tree below the disk threshold, the daemon cleans the tree's own reclaimable outputs
+/// (incremental caches and replaced builds) and proceeds without waiting, or fails at once naming
+/// the space needed if measured growth still cannot fit.
+#[test]
+fn a_lone_tree_below_disk_threshold_reclaims_outputs_and_proceeds_or_fails_at_once() {
+    let trees = crate::trees::tests::Fixture::new(1, 1);
+    let lease = trees.lease("T.1", false);
+    let incremental = lease.path.join("target/debug/incremental/crate-a");
+    fs::create_dir_all(&incremental).unwrap();
+    fs::create_dir_all(lease.path.join("target/debug/.fingerprint")).unwrap();
+    let cache_file = incremental.join("cache.bin");
+    fs::write(&cache_file, vec![b'x'; 4096]).unwrap();
+
+    let room = FakeRoom::new(&[Some(10 * GB), Some(25 * GB)]);
+    let git = fixture("room-lone-reclaim-inputs", false).git;
+    let mut f = manager_in(lease.path.clone(), git, false);
+    let manager = Arc::try_unwrap(f.manager).ok().unwrap();
+    f.manager = Arc::new(manager.with_room(Arc::clone(&room) as Arc<dyn DiskRoom>));
+    f.manager.attach_trees(&trees.trees);
+
+    let result = f.manager.ensure(&lease.tree, "tests", &[]);
+    assert!(matches!(result, BuildResult::Built { .. }), "{result:?}");
+    assert!(!cache_file.exists(), "incremental cache should be reclaimed");
+    assert_eq!(room.pauses(), 0);
+
+    // If measured growth still exceeds free space even after reclaiming, fail at once without
+    // waiting.
+    f.manager.seed_growth("lint", &[12 * GB, 10 * GB]);
+    room.set(&[Some(5 * GB)]);
+    let failed = f.manager.ensure(&lease.tree, "lint", &[]);
+    let BuildResult::Failed { output, .. } = failed else {
+        panic!("{failed:?}");
+    };
+    let text = fs::read_to_string(output).unwrap();
+    assert!(text.starts_with(NOT_STARTED), "{text}");
+    assert!(text.contains("needs 12.0 GB free"), "{text}");
+    assert!(text.contains("free 7.0 GB more"), "{text}");
+    assert_eq!(room.pauses(), 0);
+}

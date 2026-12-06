@@ -276,6 +276,38 @@ pub(in crate::trees) fn clean<E: From<io::Error>>(
     Ok(())
 }
 
+/// Reclaims non-destructive outputs ([`Pass::Replaced`] and [`Pass::Incremental`]) from `dirs`
+/// until `needed` bytes have been freed or both passes have run. Never invalidates recorded
+/// builds. Returns the total bytes freed.
+pub(in crate::trees) fn reclaim(
+    dirs: &[PathBuf],
+    needed: u64,
+    used: &BTreeSet<PathBuf>,
+    size: Size,
+    mut log: impl FnMut(&'static str, u64),
+) -> io::Result<u64> {
+    if needed == 0 {
+        return Ok(0);
+    }
+    let start = size.measure(dirs)?;
+    let target = start.saturating_sub(needed);
+    let mut before = start;
+    let mut noop = || -> io::Result<()> { Ok(()) };
+    for pass in [Pass::Replaced, Pass::Incremental] {
+        if before <= target {
+            break;
+        }
+        let result = pass.clean(dirs, used, before - target, size, &mut noop);
+        let after = size.measure(dirs)?;
+        if after < before || !matches!(result, Ok(false)) {
+            log(pass.label(), before.saturating_sub(after));
+        }
+        result?;
+        before = after;
+    }
+    Ok(start.saturating_sub(before))
+}
+
 /// Deletes the incremental caches used longest ago until `excess` bytes are gone.
 ///
 /// Every edit recompiles the crates it touches, and rustc writes a new session directory in

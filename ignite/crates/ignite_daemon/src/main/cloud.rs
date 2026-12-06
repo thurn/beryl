@@ -74,6 +74,9 @@ impl Daemon {
             Arc::new(crate::land::express::SchedulerLender(scheduler.clone())),
             |live| Box::new(live),
         )?;
+        if let Some(mirror) = &base.config.hub.mirror {
+            Repack::attach_outside(&checks, &trees, mirror.url.clone());
+        }
         // The timing of each verb, and the waits of a landing, go to the hub as records, as a
         // fleet daemon's do. Without them the hub had no record of when a cloud landing's gate
         // started, as with one that reached `staging` during the emergency of 2026-12-04.
@@ -199,20 +202,17 @@ fn machinery(base: &Base) -> Result<Machinery> {
         )
         .with_store(base.open()?),
     );
-    if let Some(ceiling) = base
+    let ceiling = base
         .config
         .pool
         .cloud
         .as_ref()
         .and_then(|cloud| cloud.tree_ceiling_gb)
-    {
-        // A container hears no fleet notice from the hub, so the ceiling the build waits and
-        // cleans by comes from `[pool.cloud]` (see `CloudPool::tree_ceiling_gb`).
-        let mut notice = crate::fleet_notice::read(&base.open()?).unwrap_or_default();
-        notice.trees.tree_ceiling_gb = ceiling;
-        crate::fleet_notice::write(&base.open()?, &notice)
-            .map_err(|error| Error::Io(format!("the cloud tree ceiling: {error}")))?;
-    }
+        .unwrap_or(ignite_core::fleet::DEFAULT_TREE_CEILING_GB);
+    // A container hears no fleet notice from the hub, so the ceiling the build waits and
+    // cleans by comes from `[pool.cloud]` (see `CloudPool::tree_ceiling_gb`). Always write it
+    // so a stale ceiling left in the local database cannot survive a config change.
+    apply_cloud_tree_ceiling(&base.open()?, ceiling)?;
     let config = TreeConfig::checkout_only(&base.options.repo, &base.config, &base.manifest);
     let trees = Trees::new(config, base.open()?, base.clock.clone(), builds.clone())
         .with_tree_records(
@@ -232,6 +232,14 @@ fn machinery(base: &Base) -> Result<Machinery> {
         );
     }
     Ok((scheduler, launcher, builds, trees))
+}
+
+/// Writes `ceiling` as the cloud session's tree ceiling in the local database's fleet notice.
+fn apply_cloud_tree_ceiling(conn: &rusqlite::Connection, ceiling: u32) -> Result<()> {
+    let mut notice = crate::fleet_notice::read(conn).unwrap_or_default();
+    notice.trees.tree_ceiling_gb = ceiling;
+    crate::fleet_notice::write(conn, &notice)
+        .map_err(|error| Error::Io(format!("the cloud tree ceiling: {error}")))
 }
 
 /// `[pool.cloud] repack_paths`: the paths whose change makes a newer build pack worth taking,
@@ -318,5 +326,97 @@ pub fn cloud_options(repo: PathBuf, ignite: PathBuf, version: String) -> DaemonO
         ignite,
         version,
         feed_wait_s: 0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ignite_core::capacity::BYTES_PER_GB;
+    use ignite_core::config::Config;
+    use ignite_core::fakes::{FakeClock, FakeGit, FakeLauncher};
+    use ignite_core::fleet::DEFAULT_TREE_CEILING_GB;
+    use ignite_core::manifest::Manifest;
+    use ignite_core::time::Timestamp;
+    use crate::trees::ceiling_bytes;
+
+    #[test]
+    fn cloud_tree_uses_configured_tree_ceiling_gb() {
+        let dir = ignite_core::test_files::temp_dir()
+            .join(format!("ignite-cloud-ceiling-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db_path = dir.join("daemon.db");
+        let conn = ignite_store::local::open(&db_path).unwrap();
+
+        // Seed a stale ceiling (such as 55 GB from an earlier config) and verify the cloud
+        // daemon overwrites it with `[pool.cloud] tree_ceiling_gb = 40`.
+        apply_cloud_tree_ceiling(&conn, 55).unwrap();
+        let config = Config::parse(
+            "ignite.toml",
+            "[repository]\n\
+             remote = \"origin\"\n\
+             staging = \"staging\"\n\
+             master = \"master\"\n\
+             trees = \".worktrees\"\n\
+             checks = \"checks\"\n\
+             [hub]\n\
+             url = \"http://127.0.0.1:1\"\n\
+             project = \"demo\"\n\
+             [gate]\n\
+             threshold = 0.004\n\
+             seconds = 60\n\
+             [machine.m1]\n\
+             os = \"linux\"\n\
+             [pool.cloud]\n\
+             launcher = \"m1\"\n\
+             environment = \"env_1\"\n\
+             repository = \"https://example.invalid/repo\"\n\
+             launch_tier = \"haiku\"\n\
+             tree_ceiling_gb = 40\n",
+        )
+        .unwrap();
+        let ceiling = config
+            .pool
+            .cloud
+            .as_ref()
+            .and_then(|cloud| cloud.tree_ceiling_gb)
+            .unwrap_or(DEFAULT_TREE_CEILING_GB);
+        apply_cloud_tree_ceiling(&conn, ceiling).unwrap();
+
+        let manifest = Manifest::default();
+        let builds = Arc::new(BuildManager::new(
+            BuildSettings {
+                manifest: manifest.clone().into(),
+                checks: PathBuf::from("checks"),
+                records: dir.join("records"),
+                cores: 4,
+                class: Class::Agent,
+                ignite: PathBuf::from("ignite"),
+                shims: dir.join("shims"),
+            },
+            Arc::new(FakeLauncher::default()),
+            Arc::new(FakeGit::default()),
+            Arc::new(crate::build::DirectoryTrees {
+                db: Arc::new(Mutex::new(ignite_store::local::open(&db_path).unwrap())),
+            }),
+        ));
+        let trees = Trees::new(
+            TreeConfig::checkout_only(&dir, &config, &manifest),
+            ignite_store::local::open(&db_path).unwrap(),
+            Arc::new(FakeClock::new(Timestamp::from_millis(1_000))),
+            builds,
+        );
+
+        let (_, settings) = trees.build_volume();
+        assert_eq!(settings.tree_ceiling_gb, 40);
+        assert_eq!(ceiling_bytes(&settings), 40 * BYTES_PER_GB);
+
+        // When `tree_ceiling_gb` is removed from `[pool.cloud]`, the default is restored.
+        apply_cloud_tree_ceiling(&conn, DEFAULT_TREE_CEILING_GB).unwrap();
+        let (_, reset) = trees.build_volume();
+        assert_eq!(reset.tree_ceiling_gb, DEFAULT_TREE_CEILING_GB);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

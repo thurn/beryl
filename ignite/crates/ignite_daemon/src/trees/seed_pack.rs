@@ -56,7 +56,6 @@ use serde::Deserialize;
 use super::Trees;
 use super::seed::{Seeding, path_pair, rewrite_target, set_modified};
 pub use fit::Shortfall;
-use fit::{Fit, fit};
 use stream::Stream;
 
 /// How many first-parent ancestors of the leased commit are tried for a pack after the commit
@@ -92,7 +91,7 @@ struct Manifest {
 }
 
 /// A folder of the pack that goes under the home directory rather than into the checkout.
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 struct Outside {
     /// The folder at the pack's root.
     dir: String,
@@ -103,6 +102,9 @@ struct Outside {
     /// Files in it, relative to it, whose whole content is the checkout that built it.
     #[serde(default)]
     stamps: Vec<String>,
+    /// Check families that use this folder; when non-empty, deferred until one of them runs.
+    #[serde(default)]
+    families: Vec<String>,
 }
 
 /// What a pack seed did.
@@ -344,20 +346,14 @@ pub(super) fn unpack_in(pack: &Pack, found: &Found, staging: &Path) -> Result<Ou
         Err(reason) => return Ok(Outcome::Skipped(reason)),
     };
     let targets = outermost(pack.dirs);
-    let shortfall = match fit(
-        &manifest.sizes,
-        &targets,
-        pack.required,
-        (pack.free)(staging),
-    ) {
-        Fit::All => None,
-        Fit::Without(shortfall) => Some(shortfall),
-        Fit::Nothing(reason) => return Ok(Outcome::Skipped(reason)),
+    let outside::FitPlan {
+        deferred,
+        left_out,
+        shortfall,
+    } = match outside::plan_fit(&manifest, &targets, pack.required, (pack.free)(staging)) {
+        Ok(planned) => planned,
+        Err(reason) => return Ok(Outcome::Skipped(reason)),
     };
-    let left_out: Vec<String> = shortfall
-        .iter()
-        .flat_map(|s| s.left_out.iter().map(|(dir, _)| dir.clone()))
-        .collect();
     let new = staging.join("new");
     fs::create_dir_all(&new).map_err(|e| format!("{}: {e}", new.display()))?;
     let bytes = stream.extract_rest(&new, &left_out)?;
@@ -415,6 +411,7 @@ pub(super) fn unpack_in(pack: &Pack, found: &Found, staging: &Path) -> Result<Ou
     } else {
         let _ = fs::remove_file(&cargo_home_record);
     }
+    outside::save_deferred(checkout, &found.commit, &deferred)?;
     Ok(Outcome::Unpacked {
         commit: found.commit.clone(),
         behind: found.behind,
@@ -757,6 +754,9 @@ pub(super) fn home() -> Result<PathBuf, String> {
 
 #[path = "seed_repack.rs"]
 mod repack;
+
+#[path = "seed_outside.rs"]
+mod outside;
 
 #[path = "seed_stream.rs"]
 mod stream;

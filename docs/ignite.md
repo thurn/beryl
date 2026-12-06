@@ -5028,18 +5028,25 @@ build scripts' output, as a seed from another tree does: the pack's `root`
 becomes the checkout, and its `CARGO_HOME` becomes this machine's
 (`$HOME/.cargo` when unset). The manifest's `outside` list names folders that go
 under the home directory instead of into the checkout, such as the count gate's
-build, which Beryl keeps at `$HOME/targets/count-gate`. Each entry gives the
-folder in the pack, its path under the home directory, the path it was built at,
-which is rewritten to that path as well, and its `stamps`: files whose whole
-content names the checkout that built it, which are rewritten to name this
-checkout. Each such folder replaces what is at its path. Only then are the
-checkout's target directories swapped for the unpacked ones by renames. The
-unpack runs before `ignite start` returns, about a minute, because the session's
-daemon ends with the command that started it, and builds in that daemon wait for
-it. It changes nothing, and leaves a normal cold build, when no pack is found,
-when the checkout's recorded build is as new as the pack, when the pack's
-`rustc` differs from the checkout's, and on any failure. Each outcome is a line
-on the command's output that starts with `ignite: checkout`.
+build, which Beryl keeps at `$HOME/targets/count-gate` (about 2.0 GB unpacked on
+`cygnus`, beside `engine/target`'s 21.3 GB). Each entry gives the folder in the
+pack, its path under the home directory, the path it was built at, which is
+rewritten to that path as well, its `stamps` (files whose whole content names
+the checkout that built it, rewritten to name this checkout), and optionally
+`families`: check families that use the folder. When `families` is non-empty
+(Beryl sets `["counts"]` for `count-gate`), the initial lease unpack and any
+repack leave the folder out of the extraction and record it beside the checkout
+in `.<checkout>.cloud-pack-outside.json`. It is unpacked only when one of those
+families has uncached checks to run, after checking its unpacked size plus the 4
+GB margin against free disk, so sessions whose gates never run `counts` pay no
+disk for it. Only then are the checkout's target directories swapped for the
+unpacked ones by renames. The unpack runs before `ignite start` returns, about a
+minute, because the session's daemon ends with the command that started it, and
+builds in that daemon wait for it. It changes nothing, and leaves a normal cold
+build, when no pack is found, when the checkout's recorded build is as new as
+the pack, when the pack's `rustc` differs from the checkout's, and on any
+failure. Each outcome is a line on the command's output that starts with
+`ignite: checkout`.
 
 If the client build fails, the producer logs the failure and publishes the
 engine and count gate builds. Cloud checks that need the client can build it
@@ -5208,7 +5215,11 @@ there is no login service and nothing is registered. That daemon is the machine
 `[pool.cloud] skips` names. Its one tree is the container's checkout, which is also where a
 landing gates. Its tree ceiling is `[pool.cloud] tree_ceiling_gb`, because a
 container hears no fleet notice and the fleet default would make a build wait
-for more free disk than a container has beside its tree. When a landing needs a second tree for a moment, to run the
+for more free disk than a container has beside its tree. When a lone build sees
+less free disk than its estimate, the daemon first reclaims the tree's own
+non-destructive outputs (replaced objects and builds, then incremental caches)
+before checking whether to proceed or fail at once with the space needed, rather
+than waiting for another build that does not exist. When a landing needs a second tree for a moment, to run the
 `[land] recheck_on_overlap` checks on a replay onto a tip that moved or to rerun
 a failing check at the tip, the clean checkout is lent: it is detached at that
 commit and put back on its branch afterward. Without that, on 2026-12-03 a

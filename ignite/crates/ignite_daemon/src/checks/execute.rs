@@ -134,6 +134,7 @@ impl Checks {
             run.skipped += u32::try_from(pending.len()).unwrap_or(u32::MAX);
             return;
         }
+        self.run_before_family(&tree.id, name);
         let mut packages: Vec<String> = pending
             .iter()
             .filter_map(|k| k.listed.package.clone())

@@ -72,6 +72,48 @@ impl Trees {
         self.serve_waiters();
         result.map_err(|error| store_error(&error))
     }
+
+    /// Reclaims non-destructive outputs (replaced objects/builds and incremental caches) from
+    /// `tree` when the volume is short of disk and no other build is running to free space.
+    /// Returns the bytes freed, or `0` if another command currently holds the tree's cleanup lock.
+    pub(crate) fn reclaim_for_room(&self, tree: &TreeId, needed: u64) -> Result<u64> {
+        if needed == 0 {
+            return Ok(0);
+        }
+        let (row, dirs) = {
+            let locked = self.lock();
+            let row = store::get(&locked.db, tree.as_str())
+                .map_err(|error| store_error(&error))?
+                .ok_or_else(|| Error::NotFound(format!("build tree {tree}")))?;
+            let dirs = self.directories(&locked, &row);
+            (row, dirs)
+        };
+        let _guard = match self.probe_cleanup_lock(tree, &row, "")? {
+            super::slots::CleanupLock::Acquired(guard) => guard,
+            super::slots::CleanupLock::Busy { .. } => return Ok(0),
+        };
+        let _step = crate::steps::during(format!("reclaiming outputs in {tree} for disk space"));
+        let mut passes = Vec::new();
+        let mut released = 0_u64;
+        let freed = reclaim(
+            &dirs,
+            needed,
+            &BTreeSet::new(),
+            Size::Logical,
+            |stage, bytes| {
+                passes.push(stage);
+                released = released.saturating_add(bytes);
+                self.report_cleanup(format!(
+                    "cleaned {stage} in {tree} to make room for the build ({bytes} bytes)"
+                ));
+            },
+        )?;
+        if released > 0 {
+            let family = (!passes.is_empty()).then(|| passes.join(","));
+            self.record_tree_event(&self.lock(), tree, "clean", family, Some(released), None);
+        }
+        Ok(freed)
+    }
 }
 
 pub(super) fn id_of(row: &rows::Tree) -> Result<TreeId> {
@@ -448,4 +490,4 @@ fn newest_write(folder: &Path) -> SystemTime {
 }
 
 mod ceiling;
-pub(super) use ceiling::{Measurement, Size, clean, directories, size};
+pub(super) use ceiling::{Measurement, Size, clean, directories, reclaim, size};

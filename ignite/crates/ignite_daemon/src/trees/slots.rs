@@ -251,7 +251,7 @@ impl Trees {
         volume_space(&root).is_none_or(|disk| disk.available >= ceiling_bytes(&settings) / 2)
     }
 
-    fn directories(&self, locked: &Locked, row: &rows::Tree) -> Vec<PathBuf> {
+    pub(super) fn directories(&self, locked: &Locked, row: &rows::Tree) -> Vec<PathBuf> {
         let mut outputs = self.config().compiled_outputs.get().as_ref().clone();
         if let Ok(tree) = disk::id_of(row)
             && let Some(known) = locked.build_space.outputs.get(&tree)
@@ -678,7 +678,7 @@ impl Trees {
         volume_space(&root).is_none_or(|disk| disk.available >= ceiling)
     }
 
-    fn probe_cleanup_lock(
+    pub(super) fn probe_cleanup_lock(
         &self,
         tree: &TreeId,
         row: &rows::Tree,
@@ -751,13 +751,13 @@ impl Trees {
         }
     }
 
-    fn report_cleanup(&self, text: String) {
+    pub(super) fn report_cleanup(&self, text: String) {
         eprintln!("ignite: {text}");
         self.lock().build_space.last_cleanup = Some((self.inner.clock.now(), text));
     }
 }
 
-enum CleanupLock {
+pub(super) enum CleanupLock {
     Acquired(File),
     Busy {
         reason: String,
