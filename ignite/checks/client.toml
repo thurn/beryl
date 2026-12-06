@@ -264,6 +264,14 @@ kind = "regression"
 adapter = "jsonl"
 platforms = ["linux"]
 defer_platforms = ["linux"]
+# A worker needs this family only when its ticket edits the cross-build itself. Tip verification
+# runs it on cygnus for every other change to its inputs. Without this list, every ticket that
+# named a file under `engine/` or `client/` required a Linux-only family, so dispatch offered it
+# only to cygnus and the Macs sat idle with no eligible ticket.
+dispatch_paths = [
+  "tools/src/beryl_tools/ignite/client_windows.py",
+  "tools/src/beryl_tools/windows_cross.py",
+]
 needs = ["python-env"]
 always = true
 # A build check: a failure means the code does not type-check, so `green` does not move.
