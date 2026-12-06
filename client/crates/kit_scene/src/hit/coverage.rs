@@ -1,7 +1,7 @@
 //! Coverage queries for listing focus targets.
 
 use glam::Vec2;
-use kit_frame::frame::{Frame, StateBits};
+use kit_frame::frame::Frame;
 
 use super::{Scratch, Shear, catches_anywhere, grid_area, is_within, redirect, within};
 
@@ -30,6 +30,7 @@ pub(crate) fn covered_at_least(
     scratch
         .grid
         .build_cells(frame, index, area, scratch.near.len(), Shear::NONE);
+    scratch.grid.prepare_pick(frame, index);
     let grid = &scratch.grid;
     let cells = || {
         grid.ys.windows(2).flat_map(|ys| {
@@ -43,30 +44,26 @@ pub(crate) fn covered_at_least(
     if inside <= 0.0 {
         return 0.0 >= threshold;
     }
-    let can_reuse_blocker = grid.candidates.iter().all(|&other| {
-        let node = &frame.resolved[other as usize];
-        other == index
-            || !catches_anywhere(node)
-            || (!is_within(frame, other, index) && !node.state.has(StateBits::SHOWN))
-    });
-    let mut blocked_by = None;
     let mut open = 0.0;
-    for (point, area) in cells() {
-        // If an opaque card blocks the next sample too, a full pick could only find the
-        // same blocker or another one. Descendants must still get a chance to win.
-        if can_reuse_blocker
-            && blocked_by.is_some_and(|other| frame.opaque_card_blocks(index, other, point))
-        {
-            continue;
+    if grid.pick_table.can_fast_path() {
+        let mut last_blocker = None;
+        for (point, area) in cells() {
+            if grid.pick_table.target_reached_at(point, &mut last_blocker) {
+                open += area;
+                if 1.0 - open / inside < threshold {
+                    return false;
+                }
+            }
         }
-        let picked = grid.pick(frame, point);
+        return true;
+    }
+    for (point, area) in cells() {
+        let picked = grid.pick_table.pick(point);
         if picked.is_some_and(|at| is_within(frame, redirect(frame, point, at), index)) {
             open += area;
             if 1.0 - open / inside < threshold {
                 return false;
             }
-        } else {
-            blocked_by = picked;
         }
     }
     true

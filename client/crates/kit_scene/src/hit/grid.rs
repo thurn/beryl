@@ -1,7 +1,7 @@
 //! The cell grid used to measure uncovered area and press targets on an element.
 
 use glam::Vec2;
-use kit_frame::frame::{Frame, StateBits};
+use kit_frame::frame::{Frame, StateBits, picking::PickTable};
 use kit_ui::input::{Rect, Size};
 
 use super::{
@@ -25,6 +25,10 @@ pub(super) struct Grid {
     cell: Vec2,
     /// The frame the grid's cells and boxes are measured in.
     shear: Shear,
+    /// The area in `shear` coordinates that this grid covers.
+    area: Rect,
+    /// Precomputed hit-test and depth-plane data for `candidates`.
+    pub(super) pick_table: PickTable,
 }
 
 /// The largest side of a cell, in logical points, and the most cuts a grid makes along one
@@ -115,6 +119,7 @@ impl Grid {
             .sort_unstable_by(|&a, &b| frame.compare_paint(b, a));
         self.alone = alone;
         self.shear = shear;
+        self.area = area;
     }
 
     /// Whether `index` is unobstructed inside `area` so the entire `area` is free without
@@ -294,17 +299,45 @@ impl Grid {
         best.map(|(_, rect)| rect)
     }
 
-    /// Whether a press at `point`, in the grid's frame, reaches element `index` or one of its
-    /// descendants.
-    pub(super) fn reaches(&self, frame: &Frame, index: u32, point: Vec2) -> bool {
-        let point = self.shear.to_screen(point);
-        self.pick(frame, point)
-            .is_some_and(|at| is_within(frame, redirect(frame, point, at), index))
+    /// Builds the precomputed hit-test and depth-plane table for `self.candidates` and
+    /// specializes it for repeated reachability queries against `index` over `self.area`.
+    pub(super) fn prepare_pick(&mut self, frame: &Frame, index: u32) {
+        frame.fill_pick_table(
+            self.candidates.iter().copied(),
+            catches_anywhere,
+            &mut self.pick_table,
+        );
+        let has_descendants_or_shown = self.candidates.iter().any(|&other| {
+            let node = &frame.resolved[other as usize];
+            catches_anywhere(node)
+                && ((other != index && is_within(frame, other, index))
+                    || node.state.has(StateBits::SHOWN))
+        });
+        let area_corners = [
+            self.shear.to_screen(Vec2::new(self.area.x, self.area.y)),
+            self.shear
+                .to_screen(Vec2::new(self.area.x + self.area.width, self.area.y)),
+            self.shear.to_screen(Vec2::new(
+                self.area.x + self.area.width,
+                self.area.y + self.area.height,
+            )),
+            self.shear
+                .to_screen(Vec2::new(self.area.x, self.area.y + self.area.height)),
+        ];
+        self.pick_table
+            .specialize_for_target(index, area_corners, has_descendants_or_shown);
     }
 
-    /// Picks at a screen point among the candidates that can cover the measured element.
-    pub(super) fn pick(&self, frame: &Frame, point: Vec2) -> Option<u32> {
-        frame.pick_from(point, self.candidates.iter().copied(), catches_anywhere)
+    /// Whether a press at `point`, in the grid's frame, reaches element `index` or one of its
+    /// descendants. Requires `prepare_pick` (or `free_cells`) to have been called for this grid.
+    pub(super) fn reaches(&self, frame: &Frame, index: u32, point: Vec2) -> bool {
+        let point = self.shear.to_screen(point);
+        if self.pick_table.can_fast_path() {
+            return self.pick_table.target_reached_at(point, &mut None);
+        }
+        self.pick_table
+            .pick(point)
+            .is_some_and(|at| is_within(frame, redirect(frame, point, at), index))
     }
 
     /// Whether each cell is free, row by row. With `whole`, a press at the cell's centre and
@@ -313,15 +346,49 @@ impl Grid {
     ///
     /// Returns how many points it tested for a press, which is what the work costs.
     pub(super) fn free_cells(
-        &self,
+        &mut self,
         frame: &Frame,
         index: u32,
         whole: bool,
         free: &mut Vec<bool>,
     ) -> u64 {
+        self.prepare_pick(frame, index);
         let mut probes = 0;
         free.clear();
         free.reserve((self.xs.len() - 1) * (self.ys.len() - 1));
+        if self.pick_table.can_fast_path() {
+            let mut last_blocker = None;
+            for ys in self.ys.windows(2) {
+                for xs in self.xs.windows(2) {
+                    let center = self.shear.to_screen(Vec2::new(
+                        f32::midpoint(xs[0], xs[1]),
+                        f32::midpoint(ys[0], ys[1]),
+                    ));
+                    if !whole {
+                        probes += 1;
+                        free.push(self.pick_table.target_reached_at(center, &mut last_blocker));
+                        continue;
+                    }
+                    let inset = 0.01_f32
+                        .min((xs[1] - xs[0]) / 4.0)
+                        .min((ys[1] - ys[0]) / 4.0);
+                    let (left, right) = (xs[0] + inset, xs[1] - inset);
+                    let (top, bottom) = (ys[0] + inset, ys[1] - inset);
+                    let corners = [
+                        self.shear.to_screen(Vec2::new(left, top)),
+                        self.shear.to_screen(Vec2::new(right, top)),
+                        self.shear.to_screen(Vec2::new(right, bottom)),
+                        self.shear.to_screen(Vec2::new(left, bottom)),
+                    ];
+                    let (reached, tested) =
+                        self.pick_table
+                            .cell_reached_whole(center, corners, &mut last_blocker);
+                    probes += tested;
+                    free.push(reached);
+                }
+            }
+            return probes;
+        }
         for ys in self.ys.windows(2) {
             for xs in self.xs.windows(2) {
                 let center = Vec2::new(f32::midpoint(xs[0], xs[1]), f32::midpoint(ys[0], ys[1]));

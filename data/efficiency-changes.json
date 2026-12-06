@@ -1645,5 +1645,10 @@
     "label": "The client stops listing every table object on each frame while a sheet without a layer of its own keeps keyboard focus pending, which crowded-board interface tests such as storm-nine paid for on every frame",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "Hit-grid probing (`kit_scene::hit::grid::Grid::free_cells` and `covered_at_least`) precomputes each candidate's linear depth plane and screen bounding box once per grid (`kit_frame::frame::picking::PickTable`), prunes candidates strictly behind the target across the grid, caches blocking candidates between adjacent cells, skips redundant corner picks on cells with no crossing depth planes, and reuses the focus listing in `app_client::driver::check` when consecutive frames have the same scene. `storm-nine/you/1920x1080` dropped from ~25 to 3.31 CPU-seconds and `storm-thirty/you/1440x900` dropped from ~143 to 15.11 CPU-seconds with identical JSON output.",
+    "metric": "ignite.cpu-per-work",
+    "expect": "down"
   }
 ]

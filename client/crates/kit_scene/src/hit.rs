@@ -259,7 +259,7 @@ impl Scratch {
 /// slightly too large.
 #[must_use]
 pub fn free_rect(frame: &Frame, index: u32, min: Size) -> Option<Rect> {
-    let grid = Grid::new(frame, index, &everything(frame), Shear::NONE);
+    let mut grid = Grid::new(frame, index, &everything(frame), Shear::NONE);
     let free = &mut Vec::new();
     grid.free_cells(frame, index, true, free);
     grid.search(free, min, false, &mut Vec::new())
@@ -278,12 +278,17 @@ pub fn free_rect(frame: &Frame, index: u32, min: Size) -> Option<Rect> {
 /// line across it and `min.height` tall.
 #[must_use]
 pub fn has_free_rect(frame: &Frame, overlaps: &Overlaps, index: u32, min: Size) -> bool {
-    let grid = Grid::new(
-        frame,
-        index,
-        &overlaps.near(grid_area(frame, index)),
-        Shear::NONE,
-    );
+    let area = grid_area(frame, index);
+    let mut near = Vec::new();
+    overlaps.near_into(area, &mut near);
+    let mut grid = Grid::default();
+    let mut overlapping = Vec::new();
+    grid.build_candidates(frame, index, &near, area, Shear::NONE, &mut overlapping);
+    if area.width >= min.width && area.height >= min.height && grid.clear_whole(frame, index, area)
+    {
+        return true;
+    }
+    grid.build_cells(frame, index, area, near.len(), Shear::NONE);
     if grid.clear_square(frame, index, min) {
         return true;
     }
@@ -297,7 +302,8 @@ pub fn has_free_rect(frame: &Frame, overlaps: &Overlaps, index: u32, min: Size) 
         return false;
     }
     let area = shear.screen_bounds(shear.bounds(&frame.resolved[index as usize]));
-    let grid = Grid::new(frame, index, &overlaps.near(area), shear);
+    overlaps.near_into(area, &mut near);
+    grid.build(frame, index, &near, shear, &mut overlapping);
     grid.free_cells(frame, index, true, free);
     grid.search(free, min, true, open).is_some()
 }
@@ -425,7 +431,7 @@ pub fn covering(frame: &Frame, overlaps: &Overlaps, index: u32) -> Vec<u32> {
 /// the same cells as `free_rect`, each counted by its centre.
 #[must_use]
 pub fn covered(frame: &Frame, index: u32) -> f32 {
-    let grid = Grid::new(frame, index, &everything(frame), Shear::NONE);
+    let mut grid = Grid::new(frame, index, &everything(frame), Shear::NONE);
     let element = &frame.resolved[index as usize];
     if grid.alone && catches_anywhere(element) {
         // Nothing but the element and its descendants overlaps it, and the element catches a

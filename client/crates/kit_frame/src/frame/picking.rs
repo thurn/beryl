@@ -7,6 +7,9 @@ use kit_base::geometry::Rect;
 
 use super::{Band, ElementId, Frame, FrameBuilder, PaintBand, Resolved, order::ordered};
 
+mod table;
+pub use table::{PickTable, PickingSnapshot};
+
 /// A layout region reached by a drop on otherwise empty space.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DropRegion {
