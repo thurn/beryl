@@ -4,7 +4,7 @@ use kit_base::data::profiles::SlotName;
 use std::marker::PhantomData;
 
 use beryl_protocol::prompt::{Click, PromptView};
-use beryl_protocol::protocol::{Side, Step};
+use beryl_protocol::protocol::{CandidateIndex, Side, Step};
 use beryl_protocol::script::Subject;
 use game_table::table::TraySpace;
 use kit_base::data::profiles::{FloatingPrompt, Piece};
@@ -59,6 +59,9 @@ pub(super) enum Details {
         /// across the middle of the table (`bar::heading`).
         in_hand: bool,
         mode_faces: Vec<Option<FaceId>>,
+        /// Labels of candidate buttons and whether Cancel is offered for `ShapeBody::Candidates`.
+        candidates: Vec<String>,
+        cancellable: bool,
         /// Right edge of the viewer's step stops, which the dock keeps clear.
         stops_right: Option<f32>,
     },
@@ -132,6 +135,7 @@ impl<F> Message<F> {
 /// Effects that prompt controls pass to the session router.
 pub enum Command {
     Click(Click),
+    Choose(CandidateIndex),
     Undo,
     ToggleBrowser,
 }

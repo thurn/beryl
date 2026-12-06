@@ -146,14 +146,20 @@ impl Client {
         {
             return None;
         }
-        let button = prompts
-            .current()?
-            .buttons
-            .iter()
-            .find(|button| button.primary)?;
-        button
-            .enabled
-            .then(|| Action::new(bar::Message::Button(button.id)))
+        let prompt = prompts.current()?;
+        if let Some(button) = prompt.buttons.iter().find(|button| button.primary) {
+            return button
+                .enabled
+                .then(|| Action::new(bar::Message::Button(button.id)));
+        }
+        (prompt.body == beryl_protocol::prompt::ShapeBody::Candidates
+            && prompt.buttons.is_empty()
+            && prompts.candidate_count() > 0)
+            .then(|| {
+                Action::new(game_hud::prompts::candidates::Message::Choose(
+                    beryl_protocol::protocol::CandidateIndex(0),
+                ))
+            })
     }
 }
 

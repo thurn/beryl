@@ -89,7 +89,7 @@ pub enum SessionCommand {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reply {
     Click(Result<ClickReply, SessionError>),
-    /// The result of a Cancel or Undo. A refusal lets the client retry that decision.
+    /// The result of a Choose, Cancel or Undo. A refusal lets the client retry that decision.
     DecisionAction {
         decision: DecisionId,
         result: Result<(), SessionError>,

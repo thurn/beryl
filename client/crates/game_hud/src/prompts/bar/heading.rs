@@ -92,6 +92,43 @@ pub(super) fn action_button(b: &PromptButton, words: &Words, force_primary: bool
         .on_press(Message::Button(b.id))
 }
 
+pub(super) fn candidate_button(
+    b: &crate::prompts::candidates::CandidateButton,
+    force_primary: bool,
+) -> Element {
+    let widget = if force_primary || b.primary {
+        primary
+    } else {
+        button
+    };
+    widget(&b.label).on_press(b.message)
+}
+
+pub(super) fn candidate_dock(
+    candidates: &[crate::prompts::candidates::CandidateButton],
+    title: Option<Element>,
+    subtitle: Option<Element>,
+    controls: Option<super::Controls>,
+    input: &HudIn,
+) -> Element {
+    let forward = candidates.iter().find(|b| b.primary);
+    let others = candidates
+        .iter()
+        .filter(|b| !b.primary)
+        .rev()
+        .map(|b| super::dock_sized(candidate_button(b, false)));
+    super::question::bar_column(input.profile)
+        .children(title)
+        .children(subtitle)
+        .children(others)
+        .children(controls.map(|controls| controls.element))
+        .children(
+            forward.map(|b| {
+                super::turn_action(super::dock_sized(candidate_button(b, true)), None, "")
+            }),
+        )
+}
+
 /// Crew and similar instructions stand between the creature rows, as they do during crew in
 /// Arena (`RwKoGGUmw2k` at 23:07.5). Mana payment titles stay with Auto Pay in the dock. Project
 /// the table's middle with the same camera that places the cards.

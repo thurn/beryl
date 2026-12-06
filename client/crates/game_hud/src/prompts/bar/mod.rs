@@ -54,6 +54,7 @@ impl Feature for PromptBar {
 
     fn view_key((): &(), inputs: &Inputs<'_>) -> ViewKey {
         let view = inputs.hud.view;
+        let (candidates, cancellable) = super::candidates::bar_details(&inputs.hud);
         let details = Details::Bar {
             browser_hidden: inputs.hud.browser_hidden,
             acting_for: view.is_some_and(acting_for),
@@ -70,6 +71,8 @@ impl Feature for PromptBar {
                     Some(super::mode::modal_faces(prompt, selection, &inputs.hud))
                 })
                 .unwrap_or_default(),
+            candidates,
+            cancellable,
             stops_right: question::stops_right(inputs.hud.profile),
         };
         ViewKey::new(inputs, details)

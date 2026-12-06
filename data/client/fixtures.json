@@ -1066,6 +1066,12 @@
       "clicks": ["Mana Crypt", "last Plains"]
     },
     {
+      "name": "pay-candidates",
+      "stops": { "fullControl": true },
+      "board": "pay-candidates",
+      "until": "first paymentPlan decision for seat 0"
+    },
+    {
       "name": "stack-tall",
       "seed": 1,
       "decks": ["wu-control", "wu-control"],

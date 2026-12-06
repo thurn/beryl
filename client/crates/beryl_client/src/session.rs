@@ -654,7 +654,10 @@ impl Session for Live {
                 }
                 Reply::Done(Ok(()))
             }
-            SessionCommand::Choose(request) => Reply::Done(sessions.choose_request(request)),
+            SessionCommand::Choose(request) => Reply::DecisionAction {
+                decision: request.decision,
+                result: sessions.choose_request(request),
+            },
             SessionCommand::Cancel(decision) => Reply::DecisionAction {
                 decision,
                 result: sessions.cancel(decision),

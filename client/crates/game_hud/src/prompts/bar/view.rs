@@ -8,7 +8,7 @@ use beryl_protocol::prompt::{ButtonId, PromptButton, PromptView, Purpose, ShapeB
 use glam::Vec2;
 
 use super::question::{bar_column, question_title};
-use super::{Message, acting_for, dock_sized, opponent_acts, title};
+use super::{Message, acting_for, dock_sized, title};
 use crate::hud::HudIn;
 use crate::hud::phase::{clear_of_shared_piles, phase_box};
 use crate::hud::placement_scene::{Group, PlacementScene, inset, rect};
@@ -20,12 +20,15 @@ use kit_base::tokens::{shadow, size, type_style};
 use kit_scene::NodeQuery;
 use kit_text::text::TypeStyle;
 use kit_ui::element::{Align, Anchor, Element, LayerDepth, TextAlign, column, holder, row, text};
-use kit_ui::widgets::{self, button, icon_button, icons};
+use kit_ui::widgets::{self, icon_button, icons};
 
 mod modes;
 mod narrow;
 mod pill;
+mod waiting;
 use pill::{PillPlace, pill};
+pub use waiting::OPPONENTS_TURN;
+pub(super) use waiting::waiting;
 
 /// Controls a prompt adds to its bar, such as a number's steps, and about how large they are
 /// drawn, in logical points: an estimate on the generous side, as `button_width` makes, which
@@ -73,7 +76,7 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
         return modes::view(prompt, &asks, slots.as_ref(), input);
     }
     if let Some(slots) = slots {
-        let mut bar = floating_bar(prompt, &asks, controls, &slots, held_up);
+        let mut bar = floating_bar(prompt, &asks, controls, &slots, held_up, input);
         if question && held_up {
             bar.layer_depth = LayerDepth::AboveCards;
         }
@@ -114,6 +117,9 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
     let subtitle = (payment_heading.is_none() && !opening_writes)
         .then(|| subtitle(prompt, input.words, type_style::BODY.size))
         .flatten();
+    if let Some(candidates) = crate::prompts::candidates::bar_buttons(prompt, input) {
+        return super::heading::candidate_dock(&candidates, title, subtitle, controls, input);
+    }
     let buttons: Vec<&PromptButton> = bar_buttons(prompt).collect();
     // Retargeting puts Decline above Submit (`3SEgIYXJgdQ 44:57.5`).
     let forward = buttons
@@ -152,20 +158,7 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
     dock
 }
 
-/// The line under the title of `prompt` that says how to answer, where the session sends one,
-/// in body type `size` points high: Arena draws "Click an option below to select it." under
-/// "Choose One" (`SN9QFe2kM4Y 14:02.5`).
-pub(super) fn subtitle(prompt: &PromptView, words: &Words, size: f32) -> Option<Element> {
-    (!prompt.subtitle.is_empty()).then(|| {
-        text(&words.format(&prompt.subtitle))
-            .style(TypeStyle {
-                size,
-                ..type_style::BODY
-            })
-            .text_align(TextAlign::Center)
-            .passes(true)
-    })
-}
+pub(super) use super::question::subtitle;
 
 /// Place the optional pass button, with its label, at the turn action's left and its caption
 /// below.
@@ -210,55 +203,53 @@ fn floating_bar(
     controls: Option<Controls>,
     slots: &PromptSlots,
     held_up: bool,
+    input: &HudIn,
 ) -> Element {
+    let candidate_buttons = crate::prompts::candidates::bar_buttons(prompt, input);
     let buttons: Vec<&PromptButton> = bar_buttons(prompt).collect();
-    let forward = buttons
+    let forward = buttons.iter().copied().find(|b| b.primary);
+    let forward_candidate = candidate_buttons
+        .as_deref()
+        .and_then(|l| l.iter().find(|b| b.primary));
+    let pass_on = buttons
         .iter()
         .copied()
-        .find(|button_view| button_view.primary);
-    let pass_on = (buttons.iter().copied())
-        .find(|button_view| button_view.id == ButtonId::PassOn && !button_view.primary);
+        .find(|b| b.id == ButtonId::PassOn && !b.primary);
     let others = (buttons.iter().copied())
-        .filter(|button_view| Some(button_view.id) != forward.map(|b| b.id))
-        .filter(|button_view| Some(button_view.id) != pass_on.map(|b| b.id));
-    let gap = slots.metrics.gap;
-    let height = slots.dock.height;
-    let left = slots.bar.x;
-    let right = slots.dock.x + slots.dock.width;
-    let mut beside_right = 0.0;
-    let mut beside_left = 0.0;
-    let mut dock_bottom = slots.dock_bottom();
-    let dock = (forward.is_some() || pass_on.is_some()).then(|| {
-        let mut dock = dock(forward, pass_on, slots);
-        dock.style.height = matches!(prompt.body, ShapeBody::Catalog { .. }).then_some(height);
-        let width =
-            forward.map_or(0.0, |b| slots.label_width(b) + gap) + pass_on.map_or(0.0, |_| height);
-        let (placed, slot) = slots.dock("dock", width, None, None);
-        if slot != 0 {
-            beside_right = right - placed.x;
-        } else {
-            dock_bottom = placed.y + placed.height;
-        }
-        dock.anchor = Some(Anchor::Point(
-            Vec2::new(placed.x + placed.width, placed.y + height / 2.0),
-            Vec2::new(1.0, 0.5),
-        ));
-        dock
-    });
+        .filter(|b| Some(b.id) != forward.map(|f| f.id) && Some(b.id) != pass_on.map(|p| p.id));
+    let other_candidates = candidate_buttons
+        .as_deref()
+        .into_iter()
+        .flatten()
+        .filter(|b| !b.primary);
+    let (gap, height) = (slots.metrics.gap, slots.dock.height);
+    let (mut beside_right, mut beside_left, mut dock_bottom) = (0.0, 0.0, slots.dock_bottom());
+    let dock = place_floating_dock(
+        prompt,
+        forward,
+        forward_candidate,
+        pass_on,
+        slots,
+        &mut beside_right,
+        &mut dock_bottom,
+    );
     let controls_size = controls.as_ref().map(|controls| controls.size);
-    let mut more = column()
+    let more = column()
         .name("more")
         .gap(gap)
         .align_items(Align::Stretch)
         .children(controls.map(|controls| controls.element))
-        .children(others.clone().map(|button| slots.button(button)));
+        .children(others.clone().map(|button| slots.button(button)))
+        .children(
+            other_candidates
+                .clone()
+                .map(|b| slots.sized(super::heading::candidate_button(b, false))),
+        );
     let strip_over = if slots.opening {
         dock_bottom - height - gap
     } else if beside_right > 0.0 {
         slots.strip_top() - gap
     } else {
-        // The strip may stand on the play area's foot itself: a gap there only lifts it over
-        // a permanent in the lowest row, leaving that card less than a press's square above it.
         (dock_bottom - height - gap).min(slots.strip_top())
     };
     let over = if held_up && dock.is_none() {
@@ -267,36 +258,24 @@ fn floating_bar(
         strip_over
     };
     let more = (!more.children.is_empty()).then(|| {
-        let (width, tall) = others
+        let size = others
             .map(|b| (slots.label_width(b), height))
+            .chain(other_candidates.map(|b| (slots.button_width(&b.label), height)))
             .chain(controls_size)
             .fold(
                 (slots.metrics.button_min_width, -gap),
-                |(width, tall), (w, h)| (width.max(w), tall + h + gap),
+                |(w, t), (bw, bh)| (w.max(bw), t + bh + gap),
             );
-        more.style.height = matches!(prompt.body, ShapeBody::Catalog { .. }).then_some(tall);
-        let beside = if beside_right > 0.0 {
-            beside_right + gap
-        } else {
-            0.0
-        };
-        let (slot, mut placed) = slots.place(
-            "stacked prompt controls",
-            "prompt.stacked",
-            rect(right - width, over - tall, width, tall),
-            slots.stacked_middles(right - beside - width, width, tall, controls_size.is_none()),
-        );
-        match slot {
-            1 | 3 | 4 | 7 | 8 => beside_right = right - placed.x,
-            2 | 5 | 6 | 9 | 10 => beside_left = placed.x + placed.width - left,
-            _ => {}
-        }
-        placed = narrow::fit(slots, slot, placed, &mut more, controls_size.is_none());
-        more.anchor = Some(Anchor::Point(
-            Vec2::new(placed.x + placed.width, placed.y + placed.height),
-            Vec2::ONE,
-        ));
-        more
+        place_floating_more(
+            prompt,
+            more,
+            size,
+            over,
+            controls_size.is_none(),
+            slots,
+            &mut beside_left,
+            &mut beside_right,
+        )
     });
     let pill = (!asks.is_empty()).then(|| {
         let place = PillPlace::beside_controls(slots.held, strip_over, beside_left, beside_right);
@@ -660,6 +639,93 @@ fn table_rows() -> Vec<NodeQuery> {
     ]
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "places stacked floating bar controls"
+)]
+fn place_floating_more(
+    prompt: &PromptView,
+    mut more: Element,
+    (width, tall): (f32, f32),
+    over: f32,
+    buttons_only: bool,
+    slots: &PromptSlots,
+    beside_left: &mut f32,
+    beside_right: &mut f32,
+) -> Element {
+    let (gap, left, right) = (
+        slots.metrics.gap,
+        slots.bar.x,
+        slots.dock.x + slots.dock.width,
+    );
+    more.style.height = matches!(prompt.body, ShapeBody::Catalog { .. }).then_some(tall);
+    let beside = if *beside_right > 0.0 {
+        *beside_right + gap
+    } else {
+        0.0
+    };
+    let (slot, mut placed) = slots.place(
+        "stacked prompt controls",
+        "prompt.stacked",
+        rect(right - width, over - tall, width, tall),
+        slots.stacked_middles(right - beside - width, width, tall, buttons_only),
+    );
+    match slot {
+        1 | 3 | 4 | 7 | 8 => *beside_right = right - placed.x,
+        2 | 5 | 6 | 9 | 10 => *beside_left = placed.x + placed.width - left,
+        _ => {}
+    }
+    placed = narrow::fit(slots, slot, placed, &mut more, buttons_only);
+    more.anchor = Some(Anchor::Point(
+        Vec2::new(placed.x + placed.width, placed.y + placed.height),
+        Vec2::ONE,
+    ));
+    more
+}
+
+fn place_floating_dock(
+    prompt: &PromptView,
+    forward: Option<&PromptButton>,
+    forward_candidate: Option<&crate::prompts::candidates::CandidateButton>,
+    pass_on: Option<&PromptButton>,
+    slots: &PromptSlots,
+    beside_right: &mut f32,
+    dock_bottom: &mut f32,
+) -> Option<Element> {
+    if forward.is_none() && forward_candidate.is_none() && pass_on.is_none() {
+        return None;
+    }
+    let (gap, height, right) = (
+        slots.metrics.gap,
+        slots.dock.height,
+        slots.dock.x + slots.dock.width,
+    );
+    let mut dock = if let Some(b) = forward_candidate {
+        row()
+            .name("dock")
+            .gap(gap)
+            .align_items(Align::Center)
+            .child(slots.sized(super::heading::candidate_button(b, true)))
+    } else {
+        dock(forward, pass_on, slots)
+    };
+    dock.style.height = matches!(prompt.body, ShapeBody::Catalog { .. }).then_some(height);
+    let width = forward_candidate.map_or(0.0, |b| slots.button_width(&b.label) + gap)
+        + forward.map_or(0.0, |b| slots.label_width(b) + gap)
+        + pass_on.map_or(0.0, |_| height);
+    let (placed, slot) = slots.dock("dock", width, None, None);
+    if slot != 0 {
+        *beside_right = right - placed.x;
+    } else {
+        *dock_bottom = placed.y + placed.height;
+    }
+    dock.anchor = Some(Anchor::Point(
+        Vec2::new(placed.x + placed.width, placed.y + height / 2.0),
+        Vec2::new(1.0, 0.5),
+    ));
+    Some(dock)
+}
+
 /// The dock: the button a prompt puts forward, drawn as the primary button, and the one that
 /// passes on beside it.
 fn dock(
@@ -728,54 +794,4 @@ impl PromptSlots<'_> {
         element.style.padding = [0.0, padding, 0.0, padding];
         element
     }
-}
-
-/// The words on the turn button's place while the opponent acts, Arena's label, which the
-/// web's dock shows the same way (`waitingLabel` in `ui/src/stage/PromptBar.tsx`).
-pub const OPPONENTS_TURN: &str = "Opponent's Turn";
-
-/// What stands where the prompt's buttons do while no prompt is open and the opponent acts: a
-/// disabled button saying "Opponent's Turn". The opponent acts while they decide, or while their
-/// turn plays on without the viewer, as the web's `opponentActing` says. `None` at any other time.
-#[must_use]
-pub(super) fn waiting(input: &HudIn) -> Option<Element> {
-    let view = input.view?;
-    if !opponent_acts(view) || input.prompt.is_some() {
-        return None;
-    }
-    let label = button(OPPONENTS_TURN).enabled(false);
-    let Some(slots) = PromptSlots::new(input, false) else {
-        return Some(bar_column(input.profile).child(turn_action(dock_sized(label), None, "")));
-    };
-    // It stands where the dock would, raised over a hand whose back row stands in the strip. Where
-    // that would cover a permanent of the viewer's back row and the label is too wide for the
-    // middle band beside the phase icon or stack, it narrows to the room there and shrinks its
-    // words to fit.
-    let wide = slots.button_width(OPPONENTS_TURN);
-    let line = slots.middle.y + slots.middle.height / 2.0;
-    let half = slots.dock.height / 2.0;
-    let occupied_right = slots
-        .scene
-        .into_iter()
-        .flat_map(|scene| scene.group(Group::Stack))
-        .filter(|item| item.y < line + half && item.y + item.height > line - half)
-        .map(|item| item.x + item.width)
-        .fold(slots.middle_start(), f32::max);
-    // In the middle band, the label stays within the room beside the phase icon.
-    let right = (slots.dock.x + slots.dock.width).min(slots.middle_end());
-    let room = right - occupied_right - slots.metrics.gap;
-    let narrow = (slots.metrics.button_min_width..wide)
-        .contains(&room)
-        .then_some(room);
-    // The waiting label can extend past the middle band if the table is empty on its left.
-    let left = slots.middle_start();
-    let spare = (left + wide <= right).then(|| rect(left, line - half, wide, 2.0 * half));
-    let (placed, slot) = slots.dock(OPPONENTS_TURN, wide, narrow, spare);
-    let mut label = slots.sized(label);
-    label.style.width = narrow.filter(|_| slot == 2);
-    label.anchor = Some(Anchor::Point(
-        Vec2::new(placed.x + placed.width, placed.y + placed.height / 2.0),
-        Vec2::new(1.0, 0.5),
-    ));
-    Some(holder().name("prompt").child(label))
 }

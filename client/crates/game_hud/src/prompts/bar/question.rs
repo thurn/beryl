@@ -2,10 +2,13 @@
 
 use super::captioned_dock;
 use crate::hud::players::face_centre;
+use beryl_protocol::prompt::PromptView;
 use beryl_protocol::protocol::Side;
 use game_table::profiles::Profile;
+use game_table::words::Words;
 use kit_base::data::profiles::{Piece, SlotName};
 use kit_base::tokens::{color, shadow, size, space, type_style};
+use kit_text::text::TypeStyle;
 use kit_ui::element::{Element, TextAlign, text};
 use kit_ui::layout::{DOCK_BOTTOM, DOCK_RIGHT};
 
@@ -77,4 +80,19 @@ pub(super) fn stops_right(profile: Profile) -> Option<f32> {
         .table
         .contains(&Piece::StepStops)
         .then(|| face_centre(Side::You, profile).x + size::STEPS_WIDTH / 2.0)
+}
+
+/// The line under the title of `prompt` that says how to answer, where the session sends one,
+/// in body type `size` points high: Arena draws "Click an option below to select it." under
+/// "Choose One" (`SN9QFe2kM4Y 14:02.5`).
+pub(super) fn subtitle(prompt: &PromptView, words: &Words, size: f32) -> Option<Element> {
+    (!prompt.subtitle.is_empty()).then(|| {
+        text(&words.format(&prompt.subtitle))
+            .style(TypeStyle {
+                size,
+                ..type_style::BODY
+            })
+            .text_align(TextAlign::Center)
+            .passes(true)
+    })
 }

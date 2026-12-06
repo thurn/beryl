@@ -556,6 +556,26 @@ pub(super) const STACK: &[Scenario] = &[
         .permanents(P1, &[ISLAND_, PLAINS_])
         .library(P1, LANDS)
         .actions(&[Action::cast(P0, STAFF_OF_THE_STORYTELLER)]),
+    // With {C} and {B}{B}{B} floating and no untapped lands, casting Leonin Scimitar ({1})
+    // offers two payment plans that tap the same permanents (none), so the session leaves
+    // the prompt unheld (`ShapeBody::Candidates`) with candidate buttons.
+    Scenario::new("pay-candidates")
+        .at(3, P0, TurnStep::PrecombatMain)
+        .permanents(P0, &[Permanent::new(MANA_CRYPT)])
+        .hand(
+            P0,
+            &[CURRENCY_CONVERTER, SWAMP, DARK_RITUAL, LEONIN_SCIMITAR],
+        )
+        .library(P0, LANDS)
+        .permanents(P1, &[ISLAND_, PLAINS_])
+        .library(P1, LANDS)
+        .actions(&[
+            Action::cast(P0, CURRENCY_CONVERTER),
+            play_land(P0, SWAMP),
+            Action::cast(P0, DARK_RITUAL),
+            Action::Resolve,
+            Action::cast(P0, LEONIN_SCIMITAR),
+        ]),
     // With exactly six cards in the graveyard, Oculus pays its exile cost without a choice.
     Scenario::new("cast-oculus")
         .at(3, P0, TurnStep::PrecombatMain)

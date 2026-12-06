@@ -3,7 +3,7 @@
 #[macro_use]
 mod feature;
 pub mod bar;
-mod candidates;
+pub mod candidates;
 pub mod catalog;
 mod declare;
 mod divide;
@@ -259,8 +259,6 @@ fn own_shape(shown: Option<Shown>, was: Option<Shown>, steps: &mut Steps) {
         ShapeBody::Divide { .. } => Divide::own(shown, was, steps),
     }
 }
-
-fn no_steps(_shown: Option<Shown>, _was: Option<Shown>, _steps: &mut Steps) {}
 
 /// Makes the marks on the table those of `shown` where they were those of `was`: the marks
 /// `was` had and `shown` has not end, then the tray lifts the cards `shown` holds up or lets

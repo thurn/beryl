@@ -1,7 +1,7 @@
 //! Routes prompt clicks and delivers released table cards to the manual table, prompt or inspector.
 
 use beryl_protocol::prompt::{ButtonId, Click, Purpose, ShapeBody};
-use beryl_protocol::protocol::{Candidate, DecisionId, ObjectId, Side, ZoneName};
+use beryl_protocol::protocol::{Candidate, CandidateIndex, DecisionId, ObjectId, Side, ZoneName};
 use beryl_protocol::script::{OwnStep, Subject};
 use glam::Vec2;
 
@@ -64,6 +64,16 @@ impl Client {
         }
         if let Some(request) = self.features.prompts.click(click, &mut self.show) {
             self.commands.push_back(SessionCommand::Click(request));
+        }
+    }
+
+    /// Answers an unheld (`ShapeBody::Candidates`) decision with the chosen candidate.
+    pub(super) fn choose(&mut self, index: CandidateIndex) {
+        if self.features.prompts.browser_hidden() {
+            return;
+        }
+        if let Some(request) = self.features.prompts.choose(index) {
+            self.commands.push_back(SessionCommand::Choose(request));
         }
     }
 

@@ -10,13 +10,14 @@ use app_screens::screens::settings::{Message as SettingsMessage, Tab};
 use beryl_card_records::{TokenMakers, card_records_among};
 use beryl_messages::Msg;
 use beryl_protocol::GameUpdate;
+use beryl_protocol::ipc::ChooseRequest;
 use beryl_protocol::prompt::{
     ButtonId, Click, ClickRequest, CostSymbol, Phyrexian, PromptButton, PromptView, Purpose,
     ShapeBody,
 };
 use beryl_protocol::protocol::{
-    Candidate, CandidateView, DecisionView, Kind, ObjectId, PassTo, SessionId, Side, Status, Step,
-    ZoneName,
+    Candidate, CandidateIndex, CandidateView, DecisionView, Kind, ObjectId, PassTo, SessionId,
+    Side, Status, Step, ZoneName,
 };
 use beryl_protocol::testing::{self, ScriptBuilder, ViewBuilder};
 use glam::Vec2;
@@ -1488,4 +1489,117 @@ fn undo_is_submitted_once_per_open_decision() {
     client.handle(Input::Update(next));
     client.frame(MS);
     assert_eq!(undo(&mut client), Some(SessionCommand::Undo(next_id)));
+}
+
+fn plan_candidate(index: u16, label: &str) -> CandidateView {
+    CandidateView {
+        label: Msg::literal(label),
+        option: Candidate::Plan { index },
+        payments: Vec::new(),
+        blocks: Vec::new(),
+        nth: None,
+        text: None,
+        targets: Vec::new(),
+    }
+}
+
+#[test]
+fn unheld_payment_plan_offers_candidate_and_cancel_controls() {
+    let mut client = client();
+    let mut view = ViewBuilder::new().build();
+    let mut unheld = prompt(Purpose::Mana, "Pay {1}.", Vec::new(), ShapeBody::Candidates);
+    unheld.words.cancel = Msg::literal("Cancel");
+    view.status = Status::Deciding {
+        decision: DecisionView {
+            id: decision(),
+            kind: Kind::PaymentPlan,
+            candidates: vec![
+                plan_candidate(0, "Payment 1"),
+                plan_candidate(1, "Payment 2"),
+            ],
+            resolving: None,
+            prompt: Box::new(unheld),
+            pass_to: None,
+            pass_on: None,
+            source: None,
+            halt: false,
+            cancellable: true,
+            undo: 0,
+            undo_depth: 0,
+            refused: Vec::new(),
+            acting_for: None,
+        },
+    };
+    client.handle(Input::Update(Box::new(GameUpdate {
+        session: SessionId(1),
+        view,
+    })));
+    let frame = client.frame(0);
+    let plan1 = centre(frame, find(frame, Role::Button, "Payment 1"));
+    let plan2 = centre(frame, find(frame, Role::Button, "Payment 2"));
+    let cancel = centre(frame, find(frame, Role::Button, "Cancel"));
+
+    // Pressing the first candidate sends Choose(0) once while waiting for its reply.
+    client.handle(pointer(PointerPhase::Down, plan1));
+    client.handle(pointer(PointerPhase::Up, plan1));
+    client.handle(pointer(PointerPhase::Down, plan1));
+    client.handle(pointer(PointerPhase::Up, plan1));
+    assert_eq!(
+        client.next_command(),
+        Some(SessionCommand::Choose(ChooseRequest {
+            decision: decision(),
+            index: CandidateIndex(0),
+            continuation: None,
+        }))
+    );
+    assert_eq!(client.next_command(), None);
+
+    // A refused decision action lets the player choose another plan.
+    client.handle(Input::Reply(Reply::DecisionAction {
+        decision: decision(),
+        result: Err(SessionError::StaleDecision {
+            decision: decision(),
+            open: decision(),
+        }),
+    }));
+    client.handle(pointer(PointerPhase::Down, plan2));
+    client.handle(pointer(PointerPhase::Up, plan2));
+    assert_eq!(
+        client.next_command(),
+        Some(SessionCommand::Choose(ChooseRequest {
+            decision: decision(),
+            index: CandidateIndex(1),
+            continuation: None,
+        }))
+    );
+
+    // Cancel answers through SessionCommand::Cancel.
+    client.handle(Input::Reply(Reply::DecisionAction {
+        decision: decision(),
+        result: Err(SessionError::NotCancellable),
+    }));
+    client.handle(pointer(PointerPhase::Down, cancel));
+    client.handle(pointer(PointerPhase::Up, cancel));
+    assert_eq!(
+        client.next_command(),
+        Some(SessionCommand::Cancel(decision()))
+    );
+
+    // Primary navigation (Space) answers with the default (first) candidate.
+    client.handle(Input::Reply(Reply::DecisionAction {
+        decision: decision(),
+        result: Err(SessionError::NotCancellable),
+    }));
+    client.handle(Input::Device(DeviceInput::Nav(kit_ui::input::NavEvent {
+        action: kit_ui::input::Nav::Primary,
+        phase: kit_ui::input::NavPhase::Down,
+    })));
+    assert_eq!(
+        client.next_command(),
+        Some(SessionCommand::Choose(ChooseRequest {
+            decision: decision(),
+            index: CandidateIndex(0),
+            continuation: None,
+        }))
+    );
 }

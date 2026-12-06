@@ -3,10 +3,11 @@
 use std::collections::VecDeque;
 
 use beryl_protocol::GameUpdate;
+use beryl_protocol::ipc::ChooseRequest;
 use beryl_protocol::prompt::{
     ButtonId, Click, ClickReply, ClickRequest, PromptView, Purpose, ShapeBody,
 };
-use beryl_protocol::protocol::{DecisionId, ObjectId, Side, Status};
+use beryl_protocol::protocol::{CandidateIndex, DecisionId, ObjectId, Side, Status};
 use beryl_protocol::script::{Arrow, OwnStep, OwnTimings, Subject, Verb};
 use game_play::light::Aim;
 use game_play::play::{PlacedLetGo, Show};
@@ -31,8 +32,10 @@ pub struct Router {
     /// Each reply consumes the oldest click, even if its decision has closed.
     /// Keep those entries when a view opens the next decision.
     clicks: VecDeque<ClickRequest>,
-    /// The decision awaiting a `Cancel` or `Undo`. A refusal or a new decision clears it.
+    /// The decision awaiting a `Choose`, `Cancel` or `Undo`. A refusal or a new decision clears it.
     decision_action: Option<DecisionId>,
+    /// Candidate count and cancellability of the open decision, for unheld (`ShapeBody::Candidates`) prompts.
+    unheld: Unheld,
     /// The hand card clicked or dropped at a priority, until the answer's script arrives.
     hand_play: Option<(DecisionId, ObjectId)>,
     record: Option<Vec<prompts::OwnRecord>>,
@@ -66,6 +69,12 @@ pub struct Router {
 struct Suggesting {
     now: bool,
     was: bool,
+}
+
+#[derive(Default)]
+struct Unheld {
+    candidates: usize,
+    cancellable: bool,
 }
 
 impl Router {
@@ -355,18 +364,41 @@ impl Router {
         Some(request)
     }
 
-    /// Claims a `Cancel` when the open decision's cancel button is enabled.
+    /// Claims a `Choose` for an unheld (`ShapeBody::Candidates`) decision.
+    pub fn choose(&mut self, index: CandidateIndex) -> Option<ChooseRequest> {
+        let (decision, prompt) = self.prompt.as_ref()?;
+        if prompt.body != ShapeBody::Candidates || usize::from(index.0) >= self.unheld.candidates {
+            return None;
+        }
+        let decision = self.begin_decision_action(*decision)?;
+        Some(ChooseRequest {
+            decision,
+            index,
+            continuation: None,
+        })
+    }
+
+    /// How many candidates the open decision offers.
+    #[must_use]
+    pub fn candidate_count(&self) -> usize {
+        self.unheld.candidates
+    }
+
+    /// Claims a `Cancel` when the open decision's cancel button is enabled, or when an unheld
+    /// (`ShapeBody::Candidates`) decision is cancellable.
     pub fn cancel(&mut self) -> Option<DecisionId> {
         let (decision, prompt) = self.prompt.as_ref()?;
-        prompt
+        let cancellable = prompt
             .buttons
             .iter()
             .any(|button| button.id == ButtonId::Cancel && button.enabled)
+            || (prompt.body == ShapeBody::Candidates && self.unheld.cancellable);
+        cancellable
             .then_some(*decision)
             .and_then(|decision| self.begin_decision_action(decision))
     }
 
-    /// Claims a `Cancel` or `Undo` for the open decision. Both close the decision on
+    /// Claims a `Choose`, `Cancel` or `Undo` for the open decision. All close the decision on
     /// success. The engine's `StaleDecision` refusal remains the backstop.
     pub fn begin_decision_action(&mut self, decision: DecisionId) -> Option<DecisionId> {
         if self.decision_action.is_some() || self.decision() != Some(decision) {
@@ -393,8 +425,13 @@ impl Router {
     pub fn take_view(&mut self, update: &GameUpdate, views: usize, show: &mut Show) {
         let prompt = if let Status::Deciding { decision } = &update.view.status {
             self.source = decision.source;
+            self.unheld = Unheld {
+                candidates: decision.candidates.len(),
+                cancellable: decision.cancellable,
+            };
             Some((decision.id, (*decision.prompt).clone()))
         } else {
+            self.unheld = Unheld::default();
             None
         };
         let next = prompt.as_ref().map(|(decision, _)| *decision);
