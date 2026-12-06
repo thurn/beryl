@@ -16,7 +16,7 @@ use ignite_core::ids::{Commit, TreeId};
 use serde::{Deserialize, Serialize};
 
 use super::super::Trees;
-use super::fit::{Fit, Shortfall, fit};
+use super::fit::{Fit, Shortfall, fit, is_required};
 use super::stream::Stream;
 use super::{
     Fetch, MANIFEST, Manifest, Outcome, Outside, Pack, cargo_home, clear, find, free_bytes, home,
@@ -52,13 +52,16 @@ pub(super) fn plan_fit<'a>(
         .filter(|(dir, _)| !deferred_dirs.contains(dir.as_str()))
         .cloned()
         .collect();
-    let mut droppable = targets.to_vec();
-    for entry in &manifest.outside {
-        if entry.families.is_empty() && !droppable.contains(&entry.dir) {
-            droppable.push(entry.dir.clone());
-        }
-    }
-    let shortfall = match fit(&active_sizes, &droppable, required, free) {
+    // Every active folder in the pack may be left out when disk is short except checkout target
+    // directories whose workspace `required` names. Active `outside` folders (whose names have no
+    // `/`, so `is_required` would mistake them for a root workspace target) and any pack folder
+    // not listed in `targets` stay droppable.
+    let droppable: Vec<String> = active_sizes
+        .iter()
+        .filter(|(dir, _)| !(targets.contains(dir) && is_required(dir, required)))
+        .map(|(dir, _)| dir.clone())
+        .collect();
+    let shortfall = match fit(&active_sizes, &droppable, free) {
         Fit::All => None,
         Fit::Without(shortfall) => Some(shortfall),
         Fit::Nothing(reason) => return Err(reason),
@@ -200,7 +203,7 @@ fn unpack_outside_in(
         .collect();
     // Check that the requested outside folder(s) fit in free space before writing anything.
     // Nothing is droppable here because we are extracting only what this family asked for.
-    if let Fit::Nothing(reason) = fit(&wanted_sizes, &[], &[], (pack.free)(staging)) {
+    if let Fit::Nothing(reason) = fit(&wanted_sizes, &[], (pack.free)(staging)) {
         return Ok(Outcome::Skipped(reason));
     }
     // Exclude every folder in the pack except the requested outside folder(s).

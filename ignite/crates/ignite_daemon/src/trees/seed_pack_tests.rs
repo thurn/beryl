@@ -480,7 +480,7 @@ fn a_disk_too_short_for_the_required_target_is_skipped_with_the_numbers() {
     };
     assert_eq!(
         reason,
-        "even without ignite/target, the pack needs 15.0 GB, and the disk has 12.0 GB free \
+        "even without ignite/target, gate, the pack needs 14.0 GB, and the disk has 12.0 GB free \
          (35.0 GB for the whole pack, with a margin of 4.0 GB)"
     );
     assert_eq!(fs::read_to_string(own).unwrap(), "own");
@@ -554,6 +554,117 @@ fn family_gated_outside_folder_is_deferred_until_its_family_runs_and_checked_for
     assert_eq!(outside, vec![f.home.join("targets/gate")]);
     assert!(f.home.join("targets/gate/.owner").is_file());
     assert!(super::outside::load_deferred(&f.clone).is_none());
+}
+
+#[test]
+fn a_short_disk_leaves_out_client_target_and_outside_folder_for_fresh_checkout() {
+    let f = Fixture::new("fresh-client", false, RUSTC);
+    let donor = f.clone.with_file_name("donor");
+    let dir = f.clone.parent().unwrap().to_path_buf();
+    make_pack_with_client(&donor, &dir, &f.mirror, &f.packed, RUSTC);
+
+    // Fresh checkout: neither `client/target` nor `engine/target` exists yet.
+    assert!(!f.clone.join("client/target").exists());
+    assert!(!f.clone.join("engine/target").exists());
+
+    // Pack holds `engine/target` (10 GB), `client/target` (20 GB), and active top-level `outside`
+    // folder `gate` (4 GB) — 38 GB with the 4 GB margin. Even when `pack.dirs` omits
+    // `client/target`, both `client/target` and `gate` are dropped so `engine/target` fits in
+    // 15 GB free.
+    let url = format!("file://{}", f.mirror.display());
+    let dirs = vec!["engine/target".to_owned()];
+    let required: Vec<String> = REQUIRED.iter().map(|d| (*d).to_owned()).collect();
+    let outcome = unpack(&Pack {
+        url: &url,
+        checkout: &f.clone,
+        dirs: &dirs,
+        rustc: RUSTC,
+        cargo_home: &f.cargo_home,
+        home: &f.home,
+        built: None,
+        required: &required,
+        free: &|_| Some(15 * GB),
+    })
+    .unwrap();
+    let Outcome::Unpacked {
+        dirs,
+        outside,
+        shortfall,
+        ..
+    } = outcome
+    else {
+        panic!("not unpacked: {outcome:?}");
+    };
+    assert_eq!(dirs, vec!["engine/target".to_owned()]);
+    assert!(outside.is_empty());
+    let shortfall = shortfall.expect("a shortfall");
+    assert_eq!(
+        shortfall.to_string(),
+        "left out client/target (20.0 GB), gate (4.0 GB) for lack of space: 15.0 GB free, 38.0 GB needed"
+    );
+    assert!(f.clone.join("engine/target/debug/libkept.rlib").is_file());
+    assert!(!f.clone.join("client/target").exists());
+    assert!(!f.home.join("targets/gate").exists());
+}
+
+fn make_pack_with_client(donor: &Path, dir: &Path, mirror: &Path, packed: &Commit, rustc: &str) {
+    let donor_home = dir.join("donor-cargo-home");
+    let fingerprint = donor.join("engine/target/debug/.fingerprint/kept-0123");
+    fs::create_dir_all(&fingerprint).unwrap();
+    let kept = format!("{}/src/kept.rs", donor.display());
+    fs::write(fingerprint.join("dep-lib-kept"), dep_info(&[&kept])).unwrap();
+    write(&donor.join("engine/target/debug/libkept.rlib"), "lib");
+    write(&donor.join("client/target/debug/client"), "binary");
+    let built_at = dir.join("donor-gate");
+    let gate = donor.join("gate");
+    write(&gate.join(".owner"), &format!("{}\n", donor.display()));
+    let mut paths: Vec<String> = git(donor, &["ls-files"])
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    paths.extend(["", "src", "data", "data/cards", "data/new"].map(str::to_owned));
+    paths.sort();
+    let times: Vec<(String, u64)> = paths.into_iter().map(|p| (p, RECORDED)).collect();
+    let manifest = serde_json::json!({
+        "version": 1,
+        "commit": packed.as_str(),
+        "root": donor.display().to_string(),
+        "cargo_home": donor_home.display().to_string(),
+        "rustc": rustc,
+        "times": times,
+        "outside": [{
+            "dir": "gate",
+            "home": "targets/gate",
+            "built_at": built_at.display().to_string(),
+            "stamps": [".owner"],
+        }],
+        "sizes": [
+            ["engine/target", 10 * GB],
+            ["client/target", 20 * GB],
+            ["gate", 4 * GB],
+        ],
+    });
+    fs::write(donor.join(MANIFEST), manifest.to_string()).unwrap();
+    let out = Command::new("sh")
+        .env("COPYFILE_DISABLE", "1")
+        .current_dir(donor)
+        .args([
+            "-c",
+            "tar --format ustar -c -f - cloud-pack.json engine/target client/target gate | zstd -3 -q -c",
+        ])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    fs::remove_file(donor.join(MANIFEST)).unwrap();
+    fs::remove_dir_all(&gate).unwrap();
+    let name = name(packed);
+    let part_name = format!("{name}.part-00");
+    fs::write(mirror.join(&part_name), &out.stdout).unwrap();
+    fs::write(
+        mirror.join(format!("{name}.parts")),
+        format!("{part_name} {}\n", out.stdout.len()),
+    )
+    .unwrap();
 }
 
 fn make_pack_with_families(

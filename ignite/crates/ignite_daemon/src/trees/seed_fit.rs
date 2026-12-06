@@ -62,14 +62,9 @@ pub(super) enum Fit {
 }
 
 /// Which of the pack's folders to leave out. `sizes` are the manifest's (folder and unpacked
-/// bytes), `targets` the checkout's target directories that may be left out unless `required`
-/// names their workspace, and `free` the staging volume's free bytes, `None` when unknown.
-pub(super) fn fit(
-    sizes: &[(String, u64)],
-    targets: &[String],
-    required: &[String],
-    free: Option<u64>,
-) -> Fit {
+/// bytes), `droppable` the folders that may be left out when the disk is short, and `free` the
+/// staging volume's free bytes, `None` when unknown.
+pub(super) fn fit(sizes: &[(String, u64)], droppable: &[String], free: Option<u64>) -> Fit {
     let Some(free) = free else {
         return Fit::All;
     };
@@ -84,14 +79,14 @@ pub(super) fn fit(
     if needed <= free {
         return Fit::All;
     }
-    let mut droppable: Vec<&(String, u64)> = sizes
+    let mut candidates: Vec<&(String, u64)> = sizes
         .iter()
-        .filter(|(dir, _)| targets.contains(dir) && !is_required(dir, required))
+        .filter(|(dir, _)| droppable.contains(dir))
         .collect();
-    droppable.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    candidates.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     let mut left = needed;
     let mut left_out = Vec::new();
-    for (dir, bytes) in droppable {
+    for (dir, bytes) in candidates {
         if left <= free {
             break;
         }
@@ -126,7 +121,7 @@ pub(super) fn fit(
 
 /// Whether a pattern of `required` lies in the workspace of the target directory `dir`, which
 /// is the directory holding it.
-fn is_required(dir: &str, required: &[String]) -> bool {
+pub(super) fn is_required(dir: &str, required: &[String]) -> bool {
     let workspace = dir.rsplit_once('/').map_or("", |(parent, _)| parent);
     required
         .iter()
