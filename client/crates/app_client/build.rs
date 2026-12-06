@@ -10,7 +10,13 @@ use game_probe::story::{Body, Capture, Story};
 
 fn main() {
     let crates = Path::new("..");
-    println!("cargo:rerun-if-changed={}", crates.display());
+    // Cargo scans a watched directory recursively, so watching `client/crates` would rerun this
+    // script, and rebuild `app_client`, after every Rust edit in any crate. Instead `collect`
+    // watches each `stories` directory (which holds only stories and their subdirectories) and
+    // each story file, and this watches each crate manifest. A story added to a `stories`
+    // directory that already exists, and any edit, rename or removal, reruns the script. A
+    // `stories` directory in a crate that had none is found the next time any watched input
+    // changes, and by the story-catalog test in `beryl_inspect`, which fails until then.
     let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
     let mut catalog = BTreeMap::new();
     for entry in fs::read_dir(crates).expect("workspace crates") {
@@ -18,6 +24,10 @@ fn main() {
         let package = entry.file_name();
         let path = entry.path();
         if path.join("Cargo.toml").is_file() {
+            println!(
+                "cargo:rerun-if-changed={}",
+                path.join("Cargo.toml").display()
+            );
             collect(&package.to_string_lossy(), &path, None, &mut catalog);
         }
     }
@@ -28,7 +38,7 @@ fn main() {
         let (text, plays) =
             compile(&name, text).unwrap_or_else(|why| panic!("{}: {why}", path.display()));
         let file = out.join(format!("{index}.story"));
-        fs::write(&file, text).expect("write embedded story");
+        write_if_changed(&file, &text);
         let file = file.to_str().expect("the Cargo output path is UTF-8");
         let _ = writeln!(
             includes,
@@ -36,7 +46,16 @@ fn main() {
         );
     }
     includes.push_str("]\n");
-    fs::write(out.join("stories.rs"), includes).expect("write story catalog");
+    write_if_changed(&out.join("stories.rs"), &includes);
+}
+
+/// Leaves a file's modification time alone when its text is unchanged, so the compiler's
+/// `include_str!` dependency on it stays fresh.
+fn write_if_changed(path: &Path, text: &str) {
+    if fs::read_to_string(path).is_ok_and(|old| old == text) {
+        return;
+    }
+    fs::write(path, text).unwrap_or_else(|why| panic!("{}: {why}", path.display()));
 }
 
 fn collect(
@@ -52,6 +71,9 @@ fn collect(
         if kind.is_dir() && entry.file_name() != "target" {
             let root =
                 stories.or_else(|| (entry.file_name() == "stories").then_some(path.as_path()));
+            if stories.is_none() && root.is_some() {
+                println!("cargo:rerun-if-changed={}", path.display());
+            }
             collect(package, &path, root, catalog);
         } else if let Some(root) = stories
             && kind.is_file()
@@ -66,6 +88,7 @@ fn collect(
                     .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == b'-'),
                 "invalid story name {slug}"
             );
+            println!("cargo:rerun-if-changed={}", path.display());
             let name = format!("story/{package}/{slug}");
             let feature = path
                 .parent()

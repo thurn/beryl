@@ -1565,5 +1565,10 @@
     "label": "Client interface checks hash each scene’s fault allowance separately, so changing one allowance no longer invalidates the shared cache for every replay.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "The app_client build script watches story directories, story files and crate manifests instead of all of client/crates, so a Rust edit in an unrelated crate no longer reruns it: the warm app_client build after such an edit went from rebuilding the build unit (6.6 s of cargo time) to 0.23 s, while story edits, additions, renames and removals still rebuild it in 5 to 6 s.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]
