@@ -35,6 +35,11 @@ pub(super) enum Action {
     Disconnect {
         held: bool,
     },
+    /// The controller connects again, with the card picked up before it went still held, or
+    /// with none.
+    Reconnect {
+        held: bool,
+    },
     /// A press on the settings button; Escape closes the sheet `SETTINGS_OPEN` ticks later.
     Settings(Target),
 }
@@ -53,6 +58,8 @@ impl fmt::Display for Action {
             Self::Pad(event) => write!(f, "pad {event:?}"),
             Self::Disconnect { held: true } => write!(f, "pad Disconnected with a card held"),
             Self::Disconnect { held: false } => write!(f, "pad Disconnected"),
+            Self::Reconnect { held: true } => write!(f, "pad Connected with a card held"),
+            Self::Reconnect { held: false } => write!(f, "pad Connected"),
             Self::Settings(target) => write!(f, "settings {}", target.locator),
         }
     }
@@ -191,6 +198,9 @@ pub(super) fn deliver(client: &mut Client, action: &Action, touch: bool) {
         }
         Action::Disconnect { .. } => {
             client.handle(Input::Device(DeviceInput::Pad(PadEvent::Disconnected)));
+        }
+        Action::Reconnect { .. } => {
+            client.handle(Input::Device(DeviceInput::Pad(PadEvent::Connected)));
         }
         Action::Pad(event) => client.handle(Input::Device(DeviceInput::Pad(*event))),
         Action::Key(code) => {

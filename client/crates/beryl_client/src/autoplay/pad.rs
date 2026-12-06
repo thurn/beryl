@@ -11,16 +11,16 @@
 //! - The controller connects before the first event. Once `DISCONNECT_AFTER` ticks have passed
 //!   it disconnects the first time a card is picked up (`StateBits::HELD`), or after
 //!   `DISCONNECT_BY` ticks if none has been, and connects again `RECONNECT_AFTER` ticks later,
-//!   so the game is finished across a disconnect that happens with the card still in the hand.
+//!   saying whether a card is picked up then, so that the game is finished across a disconnect
+//!   and a card picked up before it is still picked up after it.
 
 use app_client::Client;
 use kit_base::data::input::Input as Bindings;
-use kit_frame::frame::StateBits;
 use kit_scene::targets::Group;
 use kit_ui::input::{Nav, PadButton, PadDirection, PadEvent, PadStick};
 
 use super::actions::Action;
-use super::nav::Navigator;
+use super::nav::{Navigator, held};
 
 /// The tick after which the controller disconnects when a card is picked up.
 const DISCONNECT_AFTER: usize = 30;
@@ -104,7 +104,7 @@ impl Pad {
         if let Some(at) = self.away {
             if tick >= at + RECONNECT_AFTER {
                 self.away = None;
-                return Action::Pad(PadEvent::Connected);
+                return Action::Reconnect { held: held(client) };
             }
             // Nothing arrives while the controller is away.
             return Action::Wait;
@@ -175,9 +175,4 @@ impl Pad {
             Nav::ScrollUp | Nav::ScrollDown => Action::Wait,
         }
     }
-}
-
-/// Whether a card is drawn as held in the client's latest frame.
-fn held(client: &Client) -> bool {
-    (client.last_frame().resolved.iter()).any(|element| element.state.has(StateBits::HELD))
 }
