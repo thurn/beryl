@@ -359,3 +359,41 @@ fn exiled_card_inspector_shows_turn_and_duration_and_hand_orders_castable_zones(
     page.find("text \"Entered Exile this turn.\"");
     page.find("text \"May Play Until End of Turn\"");
 }
+
+#[test]
+fn opening_the_game_log_hides_the_inspector_so_the_log_stays_reachable() {
+    let mut update = table().update();
+    update.view.events = vec![beryl_protocol::protocol::GameEvent::LifeGain {
+        player: Side::You,
+        amount: 2,
+    }];
+    let mut messages = vec![FixtureMessage::game_update(&update)];
+    messages.insert(0, fixture_message(&messages, TokenMakers::NONE));
+    let mut page = Page::new(
+        crate::test_data::data(),
+        Recording(messages).into(),
+        Side::You,
+        WINDOW,
+    )
+    .expect("the view can be read");
+    page.still();
+    page.press("button \"Show log\"");
+    page.find("list \"Game log\"");
+    hover(&mut page, "card \"Serra Angel\" #8");
+    assert_eq!(inspector(&mut page), None);
+    let data = crate::test_data::data();
+    let context = kit_probe::agent::Context {
+        size_class: crate::REGULAR,
+        audit: data.audit,
+        checks: data.profiles.for_size_class(crate::REGULAR).checks,
+        size: WINDOW,
+        safe_area: kit_ui::input::Insets::default(),
+        at: 0,
+    };
+    let faults = kit_probe::agent::checks::reachable(page.frame(), &context);
+    assert!(faults.is_empty(), "{faults:?}");
+
+    page.press("button \"Hide log\"");
+    hover(&mut page, "card \"Serra Angel\" #8");
+    assert!(inspector(&mut page).is_some());
+}

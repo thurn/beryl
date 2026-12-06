@@ -39,9 +39,7 @@ impl Client {
         };
         let visible = matches!(self.features.screen, Screen::Game | Screen::Table)
             && (self.features.sheet.is_none() || self.bug_open())
-            && !(self.features.game_log_open()
-                && self.show.table().profile().size_class()
-                    == kit_base::data::profiles::SizeClass::Compact);
+            && !self.features.game_log_open();
         let decision = self.open_decision().map(|decision| decision.id);
         let view = self
             .show

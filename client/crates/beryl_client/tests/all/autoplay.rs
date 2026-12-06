@@ -140,6 +140,26 @@ fn the_kept_hand_stays_in_the_window_while_a_click_awaits_its_reply() {
     );
 }
 
+/// Seed 2 opens the game log and hovers a card at tick 417; the inspector stays hidden while
+/// the log is open so the game log list remains reachable.
+#[test]
+fn the_game_log_stays_reachable_when_hovering_a_card() {
+    let run = run(2, Seat::P0, REGULAR_WINDOW);
+    let failure = Autoplay::new(run)
+        .checking(Box::new(|frame, context| {
+            let mut faults = game_probe::agent::check(frame, context);
+            faults.retain(|fault| fault.rule == Rule::Reachable);
+            faults
+        }))
+        .judged_by(Box::new(StopAt(430)))
+        .play()
+        .expect_err("the test stops the run");
+    assert!(
+        matches!(&failure.why, Why::Verdict(why) if why == STOPPED),
+        "{failure}"
+    );
+}
+
 /// A session that plays the real game but never offers the viewer a decision: each view in
 /// which the viewer must decide says instead that the game is playing on, so the client shows
 /// no prompt and nothing comes after it.
