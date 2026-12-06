@@ -63,8 +63,23 @@ def test_the_cli_builds_over_the_tests_steps_packages_in_its_profile() -> None:
     profile = tomllib.loads((paths.ENGINE / "Cargo.toml").read_text())["profile"][
         "test"
     ]
-    for setting in ("opt-level", "debug"):
-        assert profile["build-override"][setting] == profile[setting], setting
+    assert profile["opt-level"] == 0
+    assert profile["build-override"]["debug"] == profile["debug"]
+    packages = profile["package"]
+    for name in ("*", "beryl_card_build", "beryl_card_store"):
+        assert (
+            packages[name]["opt-level"] == profile["build-override"]["opt-level"]
+        ), name
+    for name in (
+        "beryl_card",
+        "beryl_cards",
+        "beryl_kernel",
+        "beryl_rules",
+        "beryl_scenario",
+        "beryl_search",
+        "beryl_search_frozen",
+    ):
+        assert packages[name]["opt-level"] == 1, name
     for label, command in cli_commands().items():
         assert package_selection(command) == paths.BUILD_SCOPE, label
         assert command[command.index("--profile") + 1] == "test", label

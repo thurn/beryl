@@ -1630,5 +1630,10 @@
     "label": "Shared client and engine tickets can use Cygnus when only the desktop swap check kept them on macOS, which accounted for 24 potential handoffs during sampled spare capacity in the day ending 2026-12-06 at 14:29 UTC.",
     "metric": "ignite.worker-wait-percent",
     "expect": "down"
+  },
+  {
+    "label": "`engine/Cargo.toml`'s `[profile.test]` now defaults to `opt-level = 0` while keeping `[profile.test.build-override]`, third-party dependencies (`package.\"*\"`), and the core engine, search, card, and scenario crates (`beryl_card`, `beryl_card_build`, `beryl_card_store`, `beryl_cards`, `beryl_kernel`, `beryl_rules`, `beryl_scenario`, `beryl_search`, `beryl_search_frozen`) at `opt-level = 1`. Upper-layer crates (`beryl_session`, `beryl_table_session`, `beryl_cli`, `beryl_table`, `beryl_protocol`, `beryl_bench`) accounted for 162.9 of 385.3 CPU-hours/week in `rust-tests` builds; a non-incremental rebuild of those six packages after touching `beryl_protocol/src/lib.rs` dropped from 506.0 CPU-seconds to 264.5 CPU-seconds (-47.7%).",
+    "metric": "bead.core-minutes",
+    "expect": "down"
   }
 ]
