@@ -242,6 +242,30 @@ fn a_panic_in_a_call_fails_the_client_instead_of_reaching_the_host() {
             wake.kind, BERYL_WAKE_NEVER,
             "a failed client wants no frame"
         );
+        assert_eq!(
+            wake.hz.to_bits(),
+            0.0_f32.to_bits(),
+            "a failed client requests no frame rate"
+        );
+        assert_eq!(
+            beryl_client_handoff(app, std::ptr::null_mut(), 0),
+            0,
+            "a failed client hands off nothing"
+        );
+        assert_eq!(
+            beryl_client_reduce_motion(app, true),
+            BERYL_STATUS_FAILED,
+            "a failed client rejects reduce-motion updates"
+        );
+        assert_eq!(
+            beryl_client_lifecycle(app, BERYL_SUSPENDED),
+            BERYL_STATUS_FAILED,
+            "a failed client rejects lifecycle events"
+        );
+        assert!(
+            request_kinds(app).is_empty(),
+            "a failed client emits no requests"
+        );
         beryl_client_close(app);
     }
 }

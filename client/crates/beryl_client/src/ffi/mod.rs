@@ -21,7 +21,8 @@ use std::ffi::{CStr, CString, c_char};
 use std::io::Write;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 
 use beryl_host::NativeSurface;
 
@@ -35,19 +36,21 @@ pub use types::*;
 /// nowhere, so errors and panics are written here too, for `just client android-smoke` to read.
 static ERRORS: OnceLock<PathBuf> = OnceLock::new();
 
-/// Prints `message` and adds it to the error log.
+/// Prints `message` and adds it to the error log without panicking.
 fn report(message: &str) {
-    eprintln!("beryl: {message}");
-    let Some(path) = ERRORS.get() else {
-        return;
-    };
-    if let Ok(mut file) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-    {
-        let _ = writeln!(file, "{message}");
-    }
+    shielded((), || {
+        let _ = writeln!(std::io::stderr(), "beryl: {message}");
+        let Some(path) = ERRORS.get() else {
+            return;
+        };
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+        {
+            let _ = writeln!(file, "{message}");
+        }
+    });
 }
 
 /// Writes the warnings and errors of the libraries that report through the `log` crate (wgpu
@@ -112,6 +115,9 @@ pub struct BerylClient {
     /// Whether a call panicked. Every later call does nothing and returns its failure value,
     /// since the client's state may be half changed.
     failed: bool,
+    /// Gates the host's wake callback: cleared when the client fails or closes so no worker can
+    /// invoke the host callback afterwards.
+    wake_enabled: Arc<AtomicBool>,
     /// The updater, which a desktop host's live app runs when this build has an update host
     /// and key. Dropping the client stops its thread and waits for it.
     updater: Option<beryl_update::Updater>,
@@ -127,14 +133,42 @@ pub struct BerylClient {
     window: Option<android::Window>,
 }
 
+impl BerylClient {
+    /// Disables host wake callbacks and stops and joins every worker thread and subsystem,
+    /// isolating each step in its own panic guard so a failure in one cannot leave other workers
+    /// running after close.
+    pub(super) fn shutdown_workers(&mut self) {
+        self.wake_enabled.store(false, Ordering::Release);
+        shielded((), || drop(self.updater.take()));
+        shielded((), || drop(self.locale_assets.take()));
+        shielded((), || self.surface_host.shutdown_workers());
+        #[cfg(target_os = "android")]
+        shielded((), || drop(self.window.take()));
+    }
+}
+
+/// Drops a caught panic payload inside a second `catch_unwind`, leaking a nested panic payload
+/// rather than letting a panicking `Drop` unwind across an `extern "C"` boundary.
+fn drop_panic_payload(payload: Box<dyn std::any::Any + Send>) {
+    if let Err(nested) = catch_unwind(AssertUnwindSafe(move || drop(payload))) {
+        std::mem::forget(nested);
+    }
+}
+
 /// Runs `body`, or returns `fallback` if it panics, for a function that takes no client.
 fn shielded<T>(fallback: T, body: impl FnOnce() -> T) -> T {
-    catch_unwind(AssertUnwindSafe(body)).unwrap_or(fallback)
+    match catch_unwind(AssertUnwindSafe(body)) {
+        Ok(value) => value,
+        Err(payload) => {
+            drop_panic_payload(payload);
+            fallback
+        }
+    }
 }
 
 /// Runs `body` with the client `app` and returns what it returns. Returns `fallback` without
-/// running it when `app` is NULL or has failed. A panic in `body` fails the client, is written
-/// to the error log, and returns `fallback`.
+/// running it when `app` is NULL or has failed. A panic in `body` fails the client, disables
+/// host wakes, is written to the error log, and returns `fallback`.
 ///
 /// # Safety
 ///
@@ -160,11 +194,16 @@ unsafe fn with_client<T>(
         );
         body(client)
     }));
-    caught.unwrap_or_else(|_| {
-        client.failed = true;
-        report("a call into the library panicked, and its client does nothing from now on");
-        fallback
-    })
+    match caught {
+        Ok(value) => value,
+        Err(payload) => {
+            client.failed = true;
+            client.wake_enabled.store(false, Ordering::Release);
+            drop_panic_payload(payload);
+            report("a call into the library panicked, and its client does nothing from now on");
+            fallback
+        }
+    }
 }
 
 /// Makes the next call with `app` panic inside its guard, for the test that a panic fails the
@@ -256,4 +295,33 @@ unsafe fn optional(string: *const c_char) -> Option<String> {
             .to_string_lossy()
             .into_owned()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct PanickingPayload;
+
+    impl Drop for PanickingPayload {
+        fn drop(&mut self) {
+            std::panic::panic_any(NestedPanickingPayload);
+        }
+    }
+
+    struct NestedPanickingPayload;
+
+    impl Drop for NestedPanickingPayload {
+        fn drop(&mut self) {
+            panic!("nested payload drop panicked");
+        }
+    }
+
+    #[test]
+    fn shielded_contains_panicking_payload_drop() {
+        let value = shielded(BERYL_STATUS_FAILED, || -> u32 {
+            std::panic::panic_any(PanickingPayload);
+        });
+        assert_eq!(value, BERYL_STATUS_FAILED);
+    }
 }

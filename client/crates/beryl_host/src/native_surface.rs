@@ -326,6 +326,26 @@ impl NativeSurface {
         }
     }
 
+    /// Stops and joins every worker owned by the feed, asset service and renderer, and releases
+    /// the surface and GPU device. Each subsystem is dropped inside its own panic guard so a
+    /// failure in one cannot prevent the others from stopping.
+    pub fn shutdown_workers(&mut self) {
+        crate::frames::drop_contained(self.setup.take());
+        match std::mem::replace(&mut self.state, State::Moving) {
+            State::Waiting(waiting) => {
+                let (client, feed) = *waiting;
+                crate::frames::drop_contained(feed);
+                crate::frames::drop_contained(client);
+            }
+            State::Running(running) => {
+                let Running { frames, screen } = *running;
+                frames.shutdown_workers();
+                crate::frames::drop_contained(screen);
+            }
+            State::Moving => {}
+        }
+    }
+
     /// The app was suspended or resumed, or memory is low. On low memory the renderer frees
     /// its full-size faces at once, beside the client forgetting them at its next input
     /// (docs/beryl-3d.md, "Hosts": "Low memory"). Before the platform has passed a surface

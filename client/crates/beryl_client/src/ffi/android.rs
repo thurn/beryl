@@ -8,6 +8,7 @@ use std::ffi::{CStr, c_void};
 use std::path::PathBuf;
 use std::ptr::NonNull;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use beryl_host::Wakeup;
 use beryl_render::Native;
@@ -18,7 +19,7 @@ use jni_sys::{
 
 use super::{
     BERYL_REQUEST_HAPTIC, BERYL_WAKE_AT, BERYL_WAKE_NOW, BerylClient, BerylInsets, BerylKey,
-    BerylPointer, Start, start_client, with_client,
+    BerylPointer, Start, shielded, start_client, with_client,
 };
 
 /// An `ANativeWindow` the app holds a reference to, released when dropped.
@@ -104,6 +105,7 @@ struct Waker {
     vm: *mut JavaVM,
     object: jobject,
     method: jmethodID,
+    enabled: Arc<AtomicBool>,
 }
 
 // SAFETY: a `JavaVM`, a global reference and a method id are valid on every thread; each call
@@ -122,15 +124,21 @@ impl Waker {
     /// `env` must be the calling thread's JNI environment, and `waker` a live object with a
     /// `void wake()` method.
     #[allow(unsafe_code)]
-    unsafe fn new(env: *mut JNIEnv, waker: jobject) -> Option<Self> {
+    unsafe fn new(env: *mut JNIEnv, waker: jobject, enabled: Arc<AtomicBool>) -> Option<Self> {
+        if env.is_null() || waker.is_null() {
+            return None;
+        }
         // SAFETY: the JVM's function table is valid for the call.
         unsafe {
             let table = &**env;
             let mut vm: *mut JavaVM = std::ptr::null_mut();
-            if waker.is_null() || (table.GetJavaVM?)(env, &raw mut vm) != 0 {
+            if (table.GetJavaVM?)(env, &raw mut vm) != 0 {
                 return None;
             }
             let class = (table.GetObjectClass?)(env, waker);
+            if class.is_null() {
+                return None;
+            }
             let method = (table.GetMethodID?)(env, class, c"wake".as_ptr(), c"()V".as_ptr());
             (table.DeleteLocalRef?)(env, class);
             if method.is_null() {
@@ -138,7 +146,15 @@ impl Waker {
                 return None;
             }
             let object = (table.NewGlobalRef?)(env, waker);
-            Some(Self { vm, object, method })
+            if object.is_null() {
+                return None;
+            }
+            Some(Self {
+                vm,
+                object,
+                method,
+                enabled,
+            })
         }
     }
 
@@ -148,22 +164,27 @@ impl Waker {
     /// detaching. Later calls on the same thread reuse the attachment, so no call leaks one.
     #[allow(unsafe_code)]
     fn wake(&self) {
-        // SAFETY: the JVM, the global reference and the method id stay valid while the app
-        // lives, which is the process's life; the thread is attached before the call.
-        unsafe {
-            let Some(env) = self.env() else {
-                return;
-            };
-            let table = &**env;
-            if let Some(call) = table.CallVoidMethodA {
-                call(env, self.object, self.method, std::ptr::null());
-            }
-            if let (Some(check), Some(clear)) = (table.ExceptionCheck, table.ExceptionClear)
-                && check(env) != 0
-            {
-                clear(env);
-            }
+        if !self.enabled.load(Ordering::Acquire) {
+            return;
         }
+        shielded((), || {
+            // SAFETY: the JVM, the global reference and the method id stay valid while the app
+            // lives, which is the process's life; the thread is attached before the call.
+            unsafe {
+                let Some(env) = self.env() else {
+                    return;
+                };
+                let table = &**env;
+                if let Some(call) = table.CallVoidMethodA {
+                    call(env, self.object, self.method, std::ptr::null());
+                }
+                if let (Some(check), Some(clear)) = (table.ExceptionCheck, table.ExceptionClear)
+                    && check(env) != 0
+                {
+                    clear(env);
+                }
+            }
+        });
     }
 
     /// This thread's JNI environment, attaching the thread first if the JVM does not know it.
@@ -232,34 +253,41 @@ pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_create(
     display_hz: jfloat,
     waker: jobject,
 ) -> jlong {
-    // SAFETY: the JVM's call, as documented.
-    let (fixture, data_dir, stand_in, stand_in_deck, stand_in_opponent, waker) = unsafe {
-        (
-            optional(env, fixture),
-            string(env, data_dir),
-            optional(env, stand_in),
-            optional(env, stand_in_deck),
-            optional(env, stand_in_opponent),
-            Waker::new(env, waker),
-        )
-    };
-    let wake = waker.map(|waker| Arc::new(move || waker.wake()) as Wakeup);
-    let stand_in = stand_in.map(|agent| crate::app::StandIn {
-        agent,
-        deck: stand_in_deck,
-        opponent: stand_in_opponent,
-        seed: (stand_in_seed != 0).then_some(stand_in_seed as u64),
-    });
-    start_client(Start {
-        fixture,
-        data_dir: Some(PathBuf::from(data_dir)),
-        version_dir: None,
-        computer: false,
-        stand_in,
-        display_hz,
-        wake,
-        handoff: None,
-    }) as jlong
+    shielded(0, || {
+        if env.is_null() {
+            return 0;
+        }
+        let wake_enabled = Arc::new(AtomicBool::new(true));
+        // SAFETY: the JVM's call, as documented.
+        let (fixture, data_dir, stand_in, stand_in_deck, stand_in_opponent, waker) = unsafe {
+            (
+                optional(env, fixture),
+                optional(env, data_dir).unwrap_or_default(),
+                optional(env, stand_in),
+                optional(env, stand_in_deck),
+                optional(env, stand_in_opponent),
+                Waker::new(env, waker, Arc::clone(&wake_enabled)),
+            )
+        };
+        let wake = waker.map(|waker| Arc::new(move || waker.wake()) as Wakeup);
+        let stand_in = stand_in.map(|agent| crate::app::StandIn {
+            agent,
+            deck: stand_in_deck,
+            opponent: stand_in_opponent,
+            seed: (stand_in_seed != 0).then_some(stand_in_seed as u64),
+        });
+        start_client(Start {
+            fixture,
+            data_dir: Some(PathBuf::from(data_dir)),
+            version_dir: None,
+            computer: false,
+            stand_in,
+            display_hz,
+            wake,
+            wake_enabled,
+            handoff: None,
+        }) as jlong
+    })
 }
 
 /// `beryl_client_surface`, with a `Surface` from the host's `SurfaceHolder`.
@@ -286,6 +314,9 @@ pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_surface(
     // window behind a live `Surface`, which `Window` releases when the surface is lost.
     unsafe {
         with_client(app as *mut BerylClient, (), |app| {
+            if env.is_null() || surface.is_null() {
+                return;
+            }
             let Some(window) = NonNull::new(ndk_sys::ANativeWindow_fromSurface(env, surface))
             else {
                 super::report("the Surface has no ANativeWindow");
@@ -358,25 +389,30 @@ pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_frame(
     app: jlong,
     now: jlong,
 ) -> jlongArray {
-    // SAFETY: the JVM supplies its environment and `app` came from `create`.
-    unsafe {
-        let wake = super::beryl_client_frame(app as *mut BerylClient, now as u64);
-        let at = match wake.kind {
-            BERYL_WAKE_NOW => 0,
-            BERYL_WAKE_AT => wake.at as jlong,
-            _ => -1,
-        };
-        let table = &**env;
-        let (Some(new), Some(set)) = (table.NewLongArray, table.SetLongArrayRegion) else {
-            return std::ptr::null_mut();
-        };
-        let result = new(env, 2);
-        if !result.is_null() {
-            let values = [at, jlong::from(wake.hz.to_bits())];
-            set(env, result, 0, 2, values.as_ptr());
+    shielded(std::ptr::null_mut(), || {
+        // SAFETY: the JVM supplies its environment and `app` came from `create`.
+        unsafe {
+            let wake = super::beryl_client_frame(app as *mut BerylClient, now as u64);
+            if env.is_null() {
+                return std::ptr::null_mut();
+            }
+            let at = match wake.kind {
+                BERYL_WAKE_NOW => 0,
+                BERYL_WAKE_AT => wake.at as jlong,
+                _ => -1,
+            };
+            let table = &**env;
+            let (Some(new), Some(set)) = (table.NewLongArray, table.SetLongArrayRegion) else {
+                return std::ptr::null_mut();
+            };
+            let result = new(env, 2);
+            if !result.is_null() {
+                let values = [at, jlong::from(wake.hz.to_bits())];
+                set(env, result, 0, 2, values.as_ptr());
+            }
+            result
         }
-        result
-    }
+    })
 }
 
 /// `beryl_client_pointer`.
@@ -454,9 +490,12 @@ pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_text(
 ) {
     // SAFETY: the JVM's call, as documented.
     unsafe {
-        let text = utf16(env, text);
         with_client(app as *mut BerylClient, (), |app| {
-            app.surface_host.text(text)
+            if env.is_null() || text.is_null() {
+                return;
+            }
+            let text = utf16(env, text);
+            app.surface_host.text(text);
         });
     }
 }
@@ -476,8 +515,11 @@ pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_language(
 ) {
     // SAFETY: the JVM's call, as documented.
     unsafe {
-        let tag = utf16(env, tag);
         with_client(app as *mut BerylClient, (), |app| {
+            if env.is_null() || tag.is_null() {
+                return;
+            }
+            let tag = utf16(env, tag);
             app.surface_host.language(tag);
         });
     }
@@ -523,23 +565,25 @@ pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_nextRequest(
 ) -> jint {
     // SAFETY: the JVM's call, as documented.
     unsafe {
-        let request = with_client(app as *mut BerylClient, None, |app| {
+        with_client(app as *mut BerylClient, -1, |app| {
+            if env.is_null() || rect.is_null() {
+                return -1;
+            }
             let request = app.next_request();
             app.request_has_text = request.is_some_and(|request| !request.text.is_null());
-            request
-        });
-        let Some(request) = request else {
-            return -1;
-        };
-        let values: [jfloat; 4] = if request.kind == BERYL_REQUEST_HAPTIC {
-            [request.haptic as jfloat, 0.0, 0.0, 0.0]
-        } else {
-            [request.x, request.y, request.width, request.height]
-        };
-        if let Some(set) = (**env).SetFloatArrayRegion {
-            set(env, rect, 0, values.len() as jsize, values.as_ptr());
-        }
-        request.kind as jint
+            let Some(request) = request else {
+                return -1;
+            };
+            let values: [jfloat; 4] = if request.kind == BERYL_REQUEST_HAPTIC {
+                [request.haptic as jfloat, 0.0, 0.0, 0.0]
+            } else {
+                [request.x, request.y, request.width, request.height]
+            };
+            if let Some(set) = (**env).SetFloatArrayRegion {
+                set(env, rect, 0, values.len() as jsize, values.as_ptr());
+            }
+            request.kind as jint
+        })
     }
 }
 
@@ -557,20 +601,15 @@ pub unsafe extern "C" fn Java_ca_thurn_beryl_Native_requestText(
 ) -> jstring {
     // SAFETY: the JVM's call, as documented.
     unsafe {
-        let units = with_client(app as *mut BerylClient, None, |app| {
-            app.request_has_text.then(|| {
-                app.request_text
-                    .to_string_lossy()
-                    .encode_utf16()
-                    .collect::<Vec<u16>>()
-            })
-        });
-        let Some(units) = units else {
-            return std::ptr::null_mut();
-        };
-        match (**env).NewString {
-            Some(new) => new(env, units.as_ptr(), units.len() as jsize),
-            None => std::ptr::null_mut(),
-        }
+        with_client(app as *mut BerylClient, std::ptr::null_mut(), |app| {
+            if env.is_null() || !app.request_has_text {
+                return std::ptr::null_mut();
+            }
+            let units: Vec<u16> = app.request_text.to_string_lossy().encode_utf16().collect();
+            match (**env).NewString {
+                Some(new) => new(env, units.as_ptr(), units.len() as jsize),
+                None => std::ptr::null_mut(),
+            }
+        })
     }
 }

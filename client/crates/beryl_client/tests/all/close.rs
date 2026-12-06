@@ -9,8 +9,9 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use beryl_client::ffi::{
-    BERYL_MODE_COMPUTER, BERYL_STATUS_OK, BerylConfig, beryl_client_close, beryl_client_frame,
-    beryl_client_new, beryl_client_offscreen, beryl_client_status, beryl_threads_running,
+    BERYL_MODE_COMPUTER, BERYL_STATUS_FAILED, BERYL_STATUS_OK, BERYL_WAKE_NEVER, BerylConfig,
+    beryl_client_close, beryl_client_frame, beryl_client_handoff, beryl_client_new,
+    beryl_client_offscreen, beryl_client_status, beryl_threads_running, panic_on_next_call,
 };
 use beryl_protocol::SessionIds;
 use beryl_protocol::ipc::{
@@ -212,4 +213,105 @@ fn close_leaves_no_threads_and_a_second_client_starts_cleanly() {
     let root = tempfile::tempdir().expect("temp dir for close test");
     run_client_cycle(&root.path().join("first"), 1);
     run_client_cycle(&root.path().join("second"), 2);
+}
+
+#[test]
+#[allow(unsafe_code)]
+fn closing_a_failed_client_stops_all_workers_and_wakes() {
+    let _hook = super::write_failures::hook_lock();
+    let root = tempfile::tempdir().expect("temp dir for failed close test");
+    let app_dir = root.path().join("failed-app");
+    std::fs::create_dir_all(&app_dir).expect("app data dir is created");
+    let path = CString::new(app_dir.to_string_lossy().as_bytes()).expect("no NUL in path");
+    let (first_tx, first_rx) = channel();
+    let generation = 11;
+    let recorder = WakeRecorder {
+        calls: AtomicUsize::new(0),
+        expected_generation: generation,
+        wrong_generation: AtomicUsize::new(0),
+        first: first_tx,
+    };
+    let config = BerylConfig {
+        size: u32::try_from(size_of::<BerylConfig>()).expect("config size fits in u32"),
+        fixture: std::ptr::null(),
+        data_dir: path.as_ptr(),
+        stand_in: c"random".as_ptr(),
+        stand_in_deck: std::ptr::null(),
+        stand_in_opponent: c"random".as_ptr(),
+        stand_in_seed: generation,
+        display_hz: 60.0,
+        wake: Some(record_wake),
+        context: std::ptr::from_ref(&recorder).cast_mut().cast(),
+        mode: BERYL_MODE_COMPUTER,
+        version_dir: std::ptr::null(),
+        handoff: std::ptr::null(),
+        handoff_len: 0,
+        wake_generation: generation,
+    };
+    // SAFETY: `config` and its strings live for the call, and `recorder` outlives `close`.
+    let app = unsafe { beryl_client_new(&raw const config) };
+    assert!(!app.is_null(), "desktop client starts");
+    let first_gen = first_rx
+        .recv_timeout(Duration::from_secs(120))
+        .expect("the stand-in game wakes the host");
+    assert_eq!(first_gen, generation);
+
+    // SAFETY: `app` came from `beryl_client_new` and is used on this thread only.
+    unsafe {
+        assert_eq!(beryl_client_offscreen(app, 1280, 720), BERYL_STATUS_OK);
+        let mut now = 0u64;
+        for _ in 0..8 {
+            now += 16_666_667;
+            beryl_client_frame(app, now);
+        }
+        assert!(
+            beryl_threads_running() > 0,
+            "workers are running before the caught panic"
+        );
+
+        panic_on_next_call(app);
+        now += 16_666_667;
+        let wake = beryl_client_frame(app, now);
+        assert_eq!(
+            wake.kind, BERYL_WAKE_NEVER,
+            "panicking frame returns NO_WAKE"
+        );
+        assert_eq!(
+            wake.hz.to_bits(),
+            0.0_f32.to_bits(),
+            "panicking frame requests no frame rate"
+        );
+        assert_eq!(beryl_client_status(app), BERYL_STATUS_FAILED);
+        assert_eq!(beryl_client_offscreen(app, 1280, 720), BERYL_STATUS_FAILED);
+        assert_eq!(beryl_client_handoff(app, std::ptr::null_mut(), 0), 0);
+
+        beryl_client_close(app);
+    }
+
+    let wakes_at_close = recorder.calls.load(Ordering::SeqCst);
+    assert!(wakes_at_close > 0, "at least one wake arrived before close");
+    assert_eq!(
+        recorder.wrong_generation.load(Ordering::SeqCst),
+        0,
+        "every wake carried generation {generation}"
+    );
+    let left = beryl_host::registry::running();
+    assert!(
+        left.is_empty(),
+        "registered threads were still running after closing a failed client: {left:?}"
+    );
+    assert_eq!(
+        beryl_threads_running(),
+        0,
+        "beryl_threads_running reports zero after closing a failed client"
+    );
+    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(
+        recorder.calls.load(Ordering::SeqCst),
+        wakes_at_close,
+        "no wake call may arrive after closing a failed client"
+    );
+
+    // A healthy client still starts, draws and closes cleanly after a failed client closed.
+    run_client_cycle(&root.path().join("after-failure"), 12);
 }

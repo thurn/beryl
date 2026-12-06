@@ -5,6 +5,7 @@
 //! the time, and a wake that names an older generation is ignored.
 
 use std::ffi::c_void;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// The wake context: what to do on a wake, and the current generation.
@@ -45,14 +46,19 @@ impl WakeCell {
 /// `context` is a [`WakeCell::context`].
 #[expect(unsafe_code, reason = "a C callback reading its context")]
 pub unsafe extern "C" fn wake(context: *mut c_void, generation: u64) {
-    if context.is_null() {
-        return;
-    }
-    // SAFETY: the context is a leaked `WakeCell`, which lives for the process and is only
-    // read through shared references.
-    let cell = unsafe { &*context.cast::<WakeCell>() };
-    if generation == cell.generation() {
-        (cell.send)();
+    if let Err(payload) = catch_unwind(AssertUnwindSafe(|| {
+        if context.is_null() {
+            return;
+        }
+        // SAFETY: the context is a leaked `WakeCell`, which lives for the process and is only
+        // read through shared references.
+        let cell = unsafe { &*context.cast::<WakeCell>() };
+        if generation == cell.generation() {
+            (cell.send)();
+        }
+    })) && let Err(nested) = catch_unwind(AssertUnwindSafe(move || drop(payload)))
+    {
+        std::mem::forget(nested);
     }
 }
 
@@ -92,5 +98,24 @@ mod tests {
         // SAFETY: as above.
         unsafe { wake(cell.context(), second) };
         assert_eq!(woken.load(Ordering::Relaxed), 2);
+    }
+
+    struct PanickingPayload;
+
+    impl Drop for PanickingPayload {
+        fn drop(&mut self) {
+            panic!("payload drop panicked");
+        }
+    }
+
+    #[test]
+    #[expect(unsafe_code, reason = "calling the C callback as the library would")]
+    fn a_panicking_wake_callback_is_contained() {
+        let cell = WakeCell::leak(|| {
+            std::panic::panic_any(PanickingPayload);
+        });
+        let generation = cell.generation();
+        // SAFETY: the context is the cell's.
+        unsafe { wake(cell.context(), generation) };
     }
 }

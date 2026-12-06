@@ -503,6 +503,9 @@ pub unsafe extern "C" fn beryl_client_next_request(
     // SAFETY: `app` is the host's pointer from `beryl_client_new`, used on one thread.
     unsafe {
         with_client(app, false, |app| {
+            if out.is_null() {
+                return false;
+            }
             let Some(request) = app.next_request() else {
                 return false;
             };
@@ -573,8 +576,8 @@ pub unsafe extern "C" fn beryl_client_offscreen(
 }
 
 /// Ends the app. Its frame log is finished and written, and the last settings it was asked to
-/// save are on disk, before this returns. A failed client is not freed, since its state may be
-/// half changed and freeing it could panic again.
+/// save are on disk, before this returns. Even after a caught panic, every worker thread and
+/// updater is stopped and joined and host wake callbacks are disabled before this returns.
 ///
 /// # Safety
 ///
@@ -582,15 +585,13 @@ pub unsafe extern "C" fn beryl_client_offscreen(
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn beryl_client_close(app: *mut BerylClient) {
-    // SAFETY: `app` is the host's pointer from `beryl_client_new`, given up here.
-    let Some(client) = (unsafe { app.as_mut() }) else {
-        return;
-    };
-    if client.failed {
-        return;
-    }
     shielded((), || {
-        // SAFETY: as above; nothing uses `app` after this.
-        drop(unsafe { Box::from_raw(app) });
+        // SAFETY: `app` is the host's pointer from `beryl_client_new`, given up here.
+        let Some(client) = (unsafe { app.as_mut() }) else {
+            return;
+        };
+        client.shutdown_workers();
+        // SAFETY: as above; nothing uses `app` after this, and every worker has already stopped.
+        shielded((), || drop(unsafe { Box::from_raw(app) }));
     });
 }

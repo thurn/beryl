@@ -652,6 +652,35 @@ impl<T: Ticks> FrameLoop<T> {
             Wake::Never => false,
         }
     }
+
+    /// Stops and joins the feed and asset workers, then drops pending readbacks and the client,
+    /// isolating each drop in its own panic guard so a failure in one subsystem cannot prevent
+    /// the remaining workers from stopping.
+    pub fn shutdown_workers(self) {
+        let Self {
+            client,
+            feed,
+            assets,
+            readbacks,
+            ..
+        } = self;
+        drop_contained(feed);
+        drop_contained(assets);
+        drop_contained(readbacks);
+        drop_contained(client);
+    }
+}
+
+/// Drops `value` inside a panic guard, and drops any caught panic payload inside a second guard
+/// so a panicking `Drop` cannot unwind.
+pub(crate) fn drop_contained<T>(value: T) {
+    if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+        drop(value);
+    })) && let Err(nested) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+        drop(payload);
+    })) {
+        std::mem::forget(nested);
+    }
 }
 
 /// The sooner of two wakes.

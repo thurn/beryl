@@ -5,6 +5,7 @@ use std::ffi::{CString, c_void};
 use std::mem::MaybeUninit;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use app_client::{Client, Config};
 use beryl_host::{NativeSurface, Wakeup};
@@ -38,6 +39,7 @@ pub(super) struct Start {
     pub(super) stand_in: Option<StandIn>,
     pub(super) display_hz: f32,
     pub(super) wake: Option<Wakeup>,
+    pub(super) wake_enabled: Arc<AtomicBool>,
     /// The state the previous version of the library handed over (`beryl_client_handoff`).
     pub(super) handoff: Option<serde_json::Value>,
 }
@@ -47,6 +49,7 @@ struct HostWake {
     wake: unsafe extern "C" fn(*mut c_void, u64),
     context: *mut c_void,
     generation: u64,
+    enabled: Arc<AtomicBool>,
 }
 
 // SAFETY: the header requires the callback to be callable with its context from any thread.
@@ -59,6 +62,9 @@ unsafe impl Sync for HostWake {}
 impl HostWake {
     #[allow(unsafe_code)]
     fn call(&self) {
+        if !self.enabled.load(Ordering::Acquire) {
+            return;
+        }
         // SAFETY: the host gave this callback and context to be called from any thread.
         unsafe { (self.wake)(self.context, self.generation) };
     }
@@ -76,6 +82,7 @@ impl BerylClient {
             stand_in,
             display_hz,
             wake,
+            wake_enabled,
             handoff,
         } = start;
         let dirs = computer
@@ -161,6 +168,7 @@ impl BerylClient {
             computer,
             request_text: CString::default(),
             failed: false,
+            wake_enabled,
             locale_assets: updater.as_ref().map(|_| LocaleAssets::new(locale)),
             updater,
             #[cfg(feature = "tools")]
@@ -325,8 +333,8 @@ unsafe fn read_config(config: *const BerylConfig) -> Option<BerylConfig> {
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn beryl_client_new(config: *const BerylConfig) -> *mut BerylClient {
-    crate::app::telemetry::process_started();
     shielded(std::ptr::null_mut(), || {
+        crate::app::telemetry::process_started();
         // SAFETY: the host's config, as documented.
         let Some(config) = (unsafe { read_config(config) }) else {
             report("beryl_client_new: the config is NULL");
@@ -357,11 +365,13 @@ pub unsafe extern "C" fn beryl_client_new(config: *const BerylConfig) -> *mut Be
                 ));
             }
         }
+        let wake_enabled = Arc::new(AtomicBool::new(true));
         let wake = config.wake.map(|wake| {
             let host = HostWake {
                 wake,
                 context: config.context,
                 generation: config.wake_generation,
+                enabled: Arc::clone(&wake_enabled),
             };
             Arc::new(move || host.call()) as Wakeup
         });
@@ -381,6 +391,7 @@ pub unsafe extern "C" fn beryl_client_new(config: *const BerylConfig) -> *mut Be
             stand_in,
             display_hz: config.display_hz,
             wake,
+            wake_enabled,
             handoff,
         })
     })
@@ -389,11 +400,16 @@ pub unsafe extern "C" fn beryl_client_new(config: *const BerylConfig) -> *mut Be
 /// The app `start` describes, as a pointer for the host, or NULL after writing why to the error
 /// log, including when starting panics.
 pub(super) fn start_client(start: Start) -> *mut BerylClient {
-    shielded(std::ptr::null_mut(), || match BerylClient::new(start) {
+    let wake_enabled = Arc::clone(&start.wake_enabled);
+    let client = shielded(std::ptr::null_mut(), || match BerylClient::new(start) {
         Ok(app) => Box::into_raw(Box::new(app)),
         Err(error) => {
             report(&error);
             std::ptr::null_mut()
         }
-    })
+    });
+    if client.is_null() {
+        wake_enabled.store(false, Ordering::Release);
+    }
+    client
 }
