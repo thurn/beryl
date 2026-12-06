@@ -4,7 +4,7 @@ use glam::Vec2;
 use kit_ui::element::{Anchor, Element, holder};
 use kit_ui::widgets::button;
 
-use super::super::question::bar_column;
+use super::super::question::{bar_column, scale_short_dock};
 use super::super::{dock_sized, opponent_acts};
 use super::{PromptSlots, turn_action};
 use crate::hud::HudIn;
@@ -25,7 +25,8 @@ pub(in crate::prompts::bar) fn waiting(input: &HudIn) -> Option<Element> {
     }
     let label = button(OPPONENTS_TURN).enabled(false);
     let Some(slots) = PromptSlots::new(input, false) else {
-        return Some(bar_column(input.profile).child(turn_action(dock_sized(label), None, "")));
+        let dock = bar_column(input.profile).child(turn_action(dock_sized(label), None, ""));
+        return Some(scale_short_dock(dock, input.profile));
     };
     // It stands where the dock would, raised over a hand whose back row stands in the strip. Where
     // that would cover a permanent of the viewer's back row and the label is too wide for the

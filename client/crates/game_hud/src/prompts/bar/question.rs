@@ -6,10 +6,11 @@ use beryl_protocol::prompt::PromptView;
 use beryl_protocol::protocol::Side;
 use game_table::profiles::Profile;
 use game_table::words::Words;
+use glam::Vec2;
 use kit_base::data::profiles::{Piece, SlotName};
 use kit_base::tokens::{color, shadow, size, space, type_style};
 use kit_text::text::TypeStyle;
-use kit_ui::element::{Element, TextAlign, text};
+use kit_ui::element::{Anchor, Element, TextAlign, column, text};
 use kit_ui::layout::{DOCK_BOTTOM, DOCK_RIGHT};
 
 /// The question wraps above the standard-width dock. Long questions extend to its left.
@@ -40,22 +41,21 @@ pub(super) fn bar_column(profile: Profile) -> Element {
     if let Some(slot) = profile.slot(SlotName::PromptBar) {
         let bounds = slot.rect;
         let window = profile.window();
+        let scale = (window.size.height / size::SHORT_WINDOW_HEIGHT).min(1.0);
+        if scale < 1.0 {
+            let corner_x = bounds.x + bounds.width + DOCK_RIGHT * (1.0 - scale);
+            let width = if let Some(stops_right) = stops_right(profile) {
+                let available = (corner_x - stops_right - space::M) / scale;
+                bounds.width.min(available.max(size::BUTTON_WIDTH))
+            } else {
+                bounds.width
+            };
+            return dock.max_width(width);
+        }
         let root_right = window.size.width - window.safe_area.right - DOCK_RIGHT;
         let root_bottom = window.size.height - window.safe_area.bottom - DOCK_BOTTOM;
         let left = bounds.x + bounds.width - root_right;
-        // On desktop windows shorter than `DOCK_SHORT_WINDOW_HEIGHT`, the fixed bottom inset
-        // lifts a multi-row prompt bar over the lower-right battlefield and the opening hand.
-        // Drop the dock toward `DOCK_SHORT_BOTTOM` (leaving room for the turn-action caption
-        // under the primary button) on short windows without moving taller ones.
-        let short_drop = if window.size.height < size::DOCK_SHORT_WINDOW_HEIGHT {
-            let span = size::DOCK_SHORT_WINDOW_HEIGHT - size::DOCK_MIN_WINDOW_HEIGHT;
-            let fraction =
-                ((size::DOCK_SHORT_WINDOW_HEIGHT - window.size.height) / span).clamp(0.0, 1.0);
-            fraction * (DOCK_BOTTOM - size::DOCK_SHORT_BOTTOM)
-        } else {
-            0.0
-        };
-        let top = bounds.y + bounds.height - root_bottom + short_drop;
+        let top = bounds.y + bounds.height - root_bottom;
         // Keep the column in the root's flex layout so its title wraps with the buttons.
         // The desktop's phase stops stay beside the life total even when a smaller window
         // brings them close to the action dock. Wrap the dock before it reaches those stops.
@@ -71,6 +71,47 @@ pub(super) fn bar_column(profile: Profile) -> Element {
             .inset([Some(top), None, None, Some(left)]);
     }
     dock
+}
+
+/// On short windows (< `size::SHORT_WINDOW_HEIGHT`), wraps `dock` in an unscaled holder so
+/// the dock itself scales down into the bottom-right corner without pulling or scaling any
+/// anchored prompt controls (such as divide steppers or pile overlays) later added as siblings.
+pub(super) fn scale_short_dock(mut dock: Element, profile: Profile) -> Element {
+    let Some(slot) = profile.slot(SlotName::PromptBar) else {
+        return dock;
+    };
+    let window = profile.window();
+    let scale = (window.size.height / size::SHORT_WINDOW_HEIGHT).min(1.0);
+    if scale >= 1.0 {
+        return dock;
+    }
+    let bounds = slot.rect;
+    let t = ((size::SHORT_WINDOW_HEIGHT - window.size.height)
+        / (size::SHORT_WINDOW_HEIGHT - size::MIN_WINDOW_HEIGHT))
+        .clamp(0.0, 1.0);
+    let bottom_inset = DOCK_BOTTOM * scale - t * size::SHORT_DOCK_BOTTOM_TIGHTEN;
+    let corner = Vec2::new(
+        bounds.x + bounds.width + DOCK_RIGHT * (1.0 - scale),
+        bounds.y + bounds.height + DOCK_BOTTOM - bottom_inset,
+    );
+    // Because the scaled dock is anchored, Taffy lays it out under `MaxContent` width; give
+    // unconstrained text children the dock's `max_width` so long titles wrap during measurement
+    // and reserve their full multi-line height.
+    if let Some(max_width) = dock.style.max_width {
+        for child in &mut dock.children {
+            if child.text.is_some()
+                && child.style.width.is_none()
+                && child.style.max_width.is_none()
+            {
+                child.style.max_width = Some(max_width);
+            }
+        }
+    }
+    dock.anchor = Some(Anchor::Point(corner, Vec2::ONE));
+    dock.style.inset = [None; 4];
+    dock.style.scale = scale;
+    dock.style.scale_origin = Vec2::ONE;
+    column().name("prompt").width(0.0).height(0.0).child(dock)
 }
 
 pub(super) fn stops_right(profile: Profile) -> Option<f32> {

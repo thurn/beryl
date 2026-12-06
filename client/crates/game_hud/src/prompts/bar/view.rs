@@ -152,10 +152,10 @@ pub(super) fn bar(prompt: &PromptView, input: &HudIn, controls: Option<Controls>
                 widgets::tooltip(&label, &label, input.data.flat.tooltip)
             }))
         }));
-    if fitted_dock {
+    if fitted_dock && input.profile.fitted_stage().is_some() {
         return widgets::fit_dock_to_stage(dock, input.profile.fitted_stage());
     }
-    dock
+    super::question::scale_short_dock(dock, input.profile)
 }
 
 pub(super) use super::question::subtitle;

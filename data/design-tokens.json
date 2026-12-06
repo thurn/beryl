@@ -1577,18 +1577,6 @@
         "value": 460,
         "note": "The most room the desktop's action dock takes across: `.dock`'s `max-width` in `ui/src/screens/styles/controls.css`."
       },
-      "DOCK_SHORT_WINDOW_HEIGHT": {
-        "value": 820,
-        "note": "Desktop window height below which the action dock drops toward `DOCK_SHORT_BOTTOM` so multi-row prompt bars clear lower-right permanents and hand cards."
-      },
-      "DOCK_MIN_WINDOW_HEIGHT": {
-        "value": 640,
-        "note": "Minimum desktop window height at which the action dock reaches `DOCK_SHORT_BOTTOM`."
-      },
-      "DOCK_SHORT_BOTTOM": {
-        "value": 36,
-        "note": "Bottom inset of the action dock at `DOCK_MIN_WINDOW_HEIGHT`, leaving room for the turn-action caption under the primary button."
-      },
       "LONG_QUESTION_EXTENSION": {
         "value": 110,
         "note": "How far a long question extends to the left of the action dock."
@@ -1632,6 +1620,18 @@
       "GALLERY_FIELD_RADIUS": {
         "value": 4,
         "note": "The radius of a gallery prompt's field."
+      },
+      "SHORT_WINDOW_HEIGHT": {
+        "value": 820,
+        "note": "The window height below which regular-profile HUD elements scale or tuck to keep permanents and phase stops reachable without moving taller windows."
+      },
+      "MIN_WINDOW_HEIGHT": {
+        "value": 640,
+        "note": "The minimum regular-profile window height at which short-window dock tightening reaches its full amount."
+      },
+      "SHORT_DOCK_BOTTOM_TIGHTEN": {
+        "value": 20,
+        "note": "How many points the prompt dock's bottom margin tightens at `MIN_WINDOW_HEIGHT` beyond scaling `DOCK_BOTTOM`, leaving room for the turn button's caption while clearing the back row."
       }
     },
     "color": {
@@ -2051,6 +2051,10 @@
       "DIVIDE_SHARE_ANCHOR_X": {
         "value": 0.25,
         "note": "The point across a divide control that aligns with the target card's centre, leaving the card pressable on the left."
+      },
+      "DIVIDE_SHARE_SHORT_ANCHOR_X": {
+        "value": -0.05,
+        "note": "The point across a divide control that aligns with the target card's centre on windows shorter than `SHORT_WINDOW_HEIGHT`, leaving the left half of narrowed cards pressable."
       },
       "PASS_ON_GLYPH_ASPECT": {
         "value": 0.6667,

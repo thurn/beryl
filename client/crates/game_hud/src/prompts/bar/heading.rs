@@ -117,7 +117,7 @@ pub(super) fn candidate_dock(
         .filter(|b| !b.primary)
         .rev()
         .map(|b| super::dock_sized(candidate_button(b, false)));
-    super::question::bar_column(input.profile)
+    let dock = super::question::bar_column(input.profile)
         .children(title)
         .children(subtitle)
         .children(others)
@@ -126,7 +126,8 @@ pub(super) fn candidate_dock(
             forward.map(|b| {
                 super::turn_action(super::dock_sized(candidate_button(b, true)), None, "")
             }),
-        )
+        );
+    super::question::scale_short_dock(dock, input.profile)
 }
 
 /// Crew and similar instructions stand between the creature rows, as they do during crew in

@@ -51,7 +51,7 @@ pub(super) fn view(prompt: &PromptView, input: &HudIn, bar: Element) -> Element 
         if let Some(edge) = edge {
             edge_share(share, left, input, (edge, side), &mut steppers)
         } else {
-            share_control(share, left, input.words)
+            share_control(share, left, input)
         }
     });
     bar.children(controls.flatten())
@@ -60,11 +60,14 @@ pub(super) fn view(prompt: &PromptView, input: &HudIn, bar: Element) -> Element 
 /// The control over a recipient that is an object: a column of the button that gives it one
 /// more, its share, and the button that takes one away. The column sits just right of the
 /// card's centre so that even on a narrow table there is room to press the card on its left.
-fn share_control(share: Share, left: u8, words: &Words) -> Option<Vec<Element>> {
+/// On windows shorter than `size::SHORT_WINDOW_HEIGHT`, cards narrow enough that the default
+/// offset leaves too little room on the left for a press target, so shift the column closer
+/// to the card's right edge without moving taller windows.
+fn share_control(share: Share, left: u8, input: &HudIn) -> Option<Vec<Element>> {
     let Subject::Object { slot } = share.on else {
         return None;
     };
-    let (more, less) = steps(share, left, size::SHARE_STEP, words);
+    let (more, less) = steps(share, left, size::SHARE_STEP, input.words);
     let mut control = column()
         .name(&format!("share {}", slot.0))
         .align_items(Align::Center)
@@ -72,9 +75,14 @@ fn share_control(share: Share, left: u8, words: &Words) -> Option<Vec<Element>> 
         .child(more)
         .child(amount(share.amount))
         .child(less);
+    let anchor_x = if input.window.size.height < size::SHORT_WINDOW_HEIGHT {
+        ratio::DIVIDE_SHARE_SHORT_ANCHOR_X
+    } else {
+        ratio::DIVIDE_SHARE_ANCHOR_X
+    };
     control.anchor = Some(Anchor::Object(
         anchor_target(share.on),
-        Vec2::new(ratio::DIVIDE_SHARE_ANCHOR_X, 0.5),
+        Vec2::new(anchor_x, 0.5),
     ));
     Some(vec![control])
 }

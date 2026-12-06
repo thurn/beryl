@@ -287,9 +287,15 @@ pub fn labels(
                 }));
             // In the compact layout the label straddles the card's top edge. This leaves
             // room to press both the card and the one above it. Larger cards have room
-            // for the label in the middle.
+            // for the label in the middle; on windows shorter than `SHORT_WINDOW_HEIGHT`,
+            // cards are too short to leave a target-sized strip above and below a centred
+            // button, so the label straddles the top edge there too.
+            let short_window_card = matches!(subject, Subject::Object { .. })
+                && profile.window().size.height < size::SHORT_WINDOW_HEIGHT;
             tags.anchor = Some(if let Some(manual) = manual {
                 Anchor::Above(anchor_target(subject), -manual.label_overlap)
+            } else if short_window_card {
+                Anchor::Above(anchor_target(subject), -space::S)
             } else {
                 Anchor::Object(anchor_target(subject), Vec2::splat(0.5))
             });
