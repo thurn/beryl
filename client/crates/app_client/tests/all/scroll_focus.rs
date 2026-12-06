@@ -143,12 +143,12 @@ fn every_card_of_a_scrolled_hand_can_be_focused_in_turn() {
             (0..walk.len()).collect::<Vec<_>>(),
             "each move right focuses the next card in a {size:?} window"
         );
-        // The phone's hand stands in two fans, one over the other. Once the hand has
-        // scrolled to its end, the cards after the upper fan's last are reached by moving
-        // down to the lower fan and along it to the left.
+        // The phone's hand can end in two rows. The next row can be above or below
+        // the end of the rightward walk, depending on how the hand clears the piles.
         if walk.len() < count {
-            while let Some(next) =
-                moved(&mut page, Nav::Down, &walk).or_else(|| moved(&mut page, Nav::Left, &walk))
+            while let Some(next) = moved(&mut page, Nav::Up, &walk)
+                .or_else(|| moved(&mut page, Nav::Down, &walk))
+                .or_else(|| moved(&mut page, Nav::Left, &walk))
             {
                 walk.push(next);
             }

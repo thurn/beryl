@@ -4,6 +4,7 @@ use beryl_protocol::protocol::{ObjectView, Side, ZoneName};
 use glam::{Quat, Vec2};
 use kit_base::data::presentation::Jolt;
 use kit_base::pose::Pose;
+use kit_frame::frame::picking::Area;
 use kit_space::arrange::{
     CentredFan, Container, Fan, Item, Limits, Policy, Region, Solved, arrange,
 };
@@ -35,7 +36,15 @@ pub(super) fn hand(
         data.back_left = None;
     }
     let strip = layout.strip;
-    let arrange = || fan_rests(count, yours, data, strip, camera, scroll);
+    let arrange = || {
+        let mut centred = data;
+        centred.back_left = None;
+        let solved = fan_rests(count, yours, centred, strip, camera, scroll);
+        if data.back_left.is_some() && covers_pile(&solved, layout, camera) {
+            return fan_rests(count, yours, data, strip, camera, scroll);
+        }
+        solved
+    };
     let fresh;
     let solved = if let Some(cache) = cache.filter(|_| count <= HandFits::MAX_CACHED && scroll == 0)
     {
@@ -92,6 +101,22 @@ pub(super) fn hand(
             place_card(placement, object, laid);
         }
     }
+}
+
+/// The phone's piles need a press point even when the back row rises into their strip.
+fn covers_pile(fan: &Solved, layout: &Layout, camera: &Camera) -> bool {
+    let piles = [ZoneName::Library, ZoneName::Graveyard, ZoneName::Exile];
+    let mut centres = piles
+        .into_iter()
+        .zip(layout.piles[0])
+        .filter(|(zone, _)| layout.pile_visible(*zone))
+        .map(|(_, anchor)| camera.to_screen(camera.on_table(anchor).extend(0.0)));
+    centres.any(|centre| {
+        fan.items.iter().filter(|card| card.in_view).any(|card| {
+            let corners = camera.card_corners(card.pose.transform());
+            Area::Quad(corners, None).contains(centre)
+        })
+    })
 }
 
 /// Fan layouts by card count in a single script, whose camera and hand regions stay fixed.
