@@ -50,6 +50,7 @@ from . import (
     vm,
 )
 from .command import Command
+from .pack import pack_selection
 
 # Exit code for a command line `just client` cannot run, as argparse uses.
 USAGE = 2
@@ -175,85 +176,6 @@ def run_record(args: argparse.Namespace) -> int:
     if args.cards is not None:
         return record("--cards", *args.cards)
     return record()
-
-
-# The valued options may precede the recording in the native CLI.
-RECORDING_OPTIONS = {
-    "--seat",
-    "--layout",
-    "--size",
-    "--scale",
-    "--tier",
-    "--locale",
-    "--font-scale",
-    "--at",
-    "--do",
-    "--from",
-    "--to",
-    "--within",
-    "--role",
-    "--crop",
-    "--frames",
-    "--every",
-    "--stop-after",
-    "--only",
-}
-
-
-def pack_selection(arguments: list[str]) -> tuple[str, ...]:
-    """The recorder arguments for an explicit local request, or the default corpus."""
-    if not arguments or "--help" in arguments or "-h" in arguments:
-        return ()
-    command, *args = arguments
-    if command in {"test", "timeline"} and "--all" in args:
-        return ("--all",)
-    if command == "corpus":
-        if "--snapshot" in args or "--against" in args:
-            return ()
-        prefixes = [arg for arg in args if not arg.startswith("--")]
-        return ("--prefix", prefixes[0]) if len(prefixes) == 1 else ("--all",)
-    positionals: list[str] = []
-    only = ""
-    remaining = iter(args)
-    for arg in remaining:
-        flag, eq, value = arg.partition("=")
-        if flag in RECORDING_OPTIONS:
-            value = value if eq else next(remaining, "")
-            if flag == "--only":
-                only = value
-        elif not arg.startswith("--"):
-            positionals.append(arg)
-    if command == "export" and not only:
-        return ("--all",)
-    name = only if command == "export" else next(iter(positionals), "")
-    if command == "list":
-        return ("--prefix", name) if name else ("--all",)
-    if command == "test" and name:
-        return ("--prefix", name)
-    if command in {
-        "info",
-        "tree",
-        "explain",
-        "diff",
-        "check",
-        "timeline",
-        "png",
-        "film",
-        "moment",
-        "export",
-    }:
-        # A story file or a fixture file, such as a bug report's `fixture.json`, holds its
-        # own messages and needs no recording from the pack.
-        if Path(name).suffix.lower() in {".story", ".json"}:
-            return ()
-        if name.startswith("client:"):
-            base = re.sub(r"/(?:doubled|japanese)$", "", name.removeprefix("client:"))
-            name = base.rsplit("/", 2)[0]
-        if "/" in name and not name.startswith("story/"):
-            names = (paths.DATA / "corpus.txt").read_text().splitlines()
-            if name not in names:
-                return ("--prefix", f"{name}/")
-    return ()
 
 
 def linked(name: str) -> Path:

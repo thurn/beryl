@@ -31,8 +31,9 @@ test(/^light::every_arrow_line_and_fight_mark_the_tree_lists_is_drawn_/)
 threads-required = "num-test-threads"
 
 # Heavy multi-fixture and replay tests observed up to 106.2 s (`specs`, `recorded::verbs_zones`,
-# `enhanced_effects`, `replay`, and `light::every_arrow_line_and_fight_mark_the_tree_lists_is_drawn_*`)
-# get 10 minutes so they have >5x headroom under load.
+# `enhanced_effects`, `replay`, `prompts_double_press`, and
+# `light::every_arrow_line_and_fight_mark_the_tree_lists_is_drawn_*`) get 10 minutes so they have
+# >5x headroom under load.
 [[profile.ignite.overrides]]
 filter = """
 test(=specs::every_card_spec_moment_opens_and_plays_to_its_end) |
@@ -40,6 +41,7 @@ test(=recorded::every_recorded_script_finds_what_its_steps_name) |
 test(=recorded::verbs_zones_passes_every_check_on_every_tick) |
 test(=enhanced_effects::enhanced_effect_fixtures_pass_every_tick) |
 test(=replay::every_script_replays_to_its_view) |
+test(/^prompts_double_press::/) |
 test(/^light::every_arrow_line_and_fight_mark_the_tree_lists_is_drawn_/)
 """
 slow-timeout = { period = "60s", terminate-after = 10 }

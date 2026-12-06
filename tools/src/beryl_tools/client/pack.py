@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import subprocess
 import zlib
 from collections.abc import Iterable
@@ -186,3 +187,127 @@ def check_corpus(data: Path, current: Path) -> list[str]:
     """Check the corpus against the current pack, including derived spec names."""
     text = (data / "corpus.txt").read_text(encoding="utf-8")
     return corpus_errors(text, {entry.name for entry in read(current.read_bytes())})
+
+
+# The valued options may precede the recording in the native CLI.
+RECORDING_OPTIONS = {
+    "--seat",
+    "--layout",
+    "--size",
+    "--scale",
+    "--tier",
+    "--locale",
+    "--font-scale",
+    "--at",
+    "--do",
+    "--from",
+    "--to",
+    "--within",
+    "--role",
+    "--crop",
+    "--frames",
+    "--every",
+    "--stop-after",
+    "--only",
+    "--tests-file",
+}
+
+
+def _tests_file_pack_selection(tests_file: str) -> tuple[str, ...]:
+    """The minimal recorder selection for `--tests-file`, or `()` for the default corpus."""
+    if tests_file == "-":
+        return ()
+    file_path = Path(tests_file)
+    if not file_path.is_file():
+        return ()
+    recordings: set[str] = set()
+    for raw in file_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        base = re.sub(r"/(?:doubled|japanese)$", "", line.removeprefix("client:"))
+        if base.count("/") >= 2:
+            base = base.rsplit("/", 2)[0]
+        recordings.add(base)
+    if not recordings:
+        return ()
+    if len(recordings) == 1:
+        return ("--prefix", f"{next(iter(recordings))}/")
+    if all("/" in rec and not rec.startswith("story/") for rec in recordings):
+        slugs = {rec.split("/", 1)[0] for rec in recordings}
+        if len(slugs) == 1:
+            return ("--prefix", f"{next(iter(slugs))}/")
+    corpus_names = set((paths.DATA / "corpus.txt").read_text().splitlines())
+    if any(
+        "/" in rec and not rec.startswith("story/") and rec not in corpus_names
+        for rec in recordings
+    ):
+        return ("--all",)
+    return ()
+
+
+def pack_selection(arguments: list[str]) -> tuple[str, ...]:
+    """The recorder arguments for an explicit local request, or the default corpus."""
+    if not arguments or "--help" in arguments or "-h" in arguments:
+        return ()
+    command, *args = arguments
+    if (
+        command == "test"
+        and "--all" in args
+        or command == "timeline"
+        and "--all" in args
+    ):
+        return ("--all",)
+    if command == "corpus":
+        if "--snapshot" in args or "--against" in args:
+            return ()
+        prefixes = [arg for arg in args if not arg.startswith("--")]
+        return ("--prefix", prefixes[0]) if len(prefixes) == 1 else ("--all",)
+    positionals: list[str] = []
+    only = ""
+    tests_file = ""
+    remaining = iter(args)
+    for arg in remaining:
+        flag, eq, value = arg.partition("=")
+        if flag in RECORDING_OPTIONS:
+            value = value if eq else next(remaining, "")
+            if flag == "--only":
+                only = value
+            elif flag == "--tests-file":
+                tests_file = value
+        elif not arg.startswith("--"):
+            positionals.append(arg)
+    if command == "export" and not only:
+        return ("--all",)
+    name = only if command == "export" else next(iter(positionals), "")
+    if command == "list":
+        return ("--prefix", name) if name else ("--all",)
+    if command == "test":
+        if tests_file:
+            return _tests_file_pack_selection(tests_file)
+        if name:
+            return ("--prefix", name)
+    if command in {
+        "info",
+        "tree",
+        "explain",
+        "diff",
+        "check",
+        "timeline",
+        "png",
+        "film",
+        "moment",
+        "export",
+    }:
+        # A story file or a fixture file, such as a bug report's `fixture.json`, holds its
+        # own messages and needs no recording from the pack.
+        if Path(name).suffix.lower() in {".story", ".json"}:
+            return ()
+        if name.startswith("client:"):
+            base = re.sub(r"/(?:doubled|japanese)$", "", name.removeprefix("client:"))
+            name = base.rsplit("/", 2)[0]
+        if "/" in name and not name.startswith("story/"):
+            names = (paths.DATA / "corpus.txt").read_text().splitlines()
+            if name not in names:
+                return ("--prefix", f"{name}/")
+    return ()

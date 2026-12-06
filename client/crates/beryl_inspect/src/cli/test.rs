@@ -310,7 +310,7 @@ fn frame_limits(options: &Options, prefix: &str) -> Result<Printed, Usage> {
 
 /// Flags that choose tests by another route, which `--tests-file` replaces.
 fn reject_with_tests_file(options: &Options) -> Result<(), Usage> {
-    for flag in [ALL, COMPACT_ONLY, FRAME_LIMITS, UPDATE] {
+    for flag in [ALL, COMPACT_ONLY, FRAME_LIMITS] {
         if options.switch(flag) {
             return Err(Usage(format!("{TESTS_FILE} does not go with {flag}")));
         }

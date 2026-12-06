@@ -668,3 +668,39 @@ def test_a_named_spec_uses_a_cached_local_pack(
     )
     assert cli.pack_selection(["corpus", "--update", "island/", "dandn/"]) == ("--all",)
     assert cli.pack_selection(["corpus", "--update"]) == ("--all",)
+
+    single_file = tmp_path / "single.txt"
+    single_file.write_text(
+        f"client:{name}/you/1440x900\nclient:{name}/opponent/375x647/japanese\n"
+    )
+    assert cli.pack_selection(
+        ["test", "--tests-file", str(single_file), "--update"]
+    ) == (
+        "--prefix",
+        f"{name}/",
+    )
+
+    same_card_file = tmp_path / "same-card.txt"
+    same_card_file.write_text(
+        f"client:{name}/you/1440x900\nclient:counterspell/resolve/you/1440x900\n"
+    )
+    assert cli.pack_selection(
+        ["test", "--tests-file", str(same_card_file), "--update"]
+    ) == ("--prefix", "counterspell/")
+
+    corpus_file = tmp_path / "corpus-only.txt"
+    corpus_file.write_text(
+        "client:counterspell/other-moment/you/1440x900\nclient:verbs-zones/you/1440x900\n"
+    )
+    assert (
+        cli.pack_selection(["test", "--tests-file", str(corpus_file), "--update"]) == ()
+    )
+
+    mixed_file = tmp_path / "mixed.txt"
+    mixed_file.write_text(
+        f"client:{name}/you/1440x900\nclient:verbs-zones/you/1440x900\n"
+    )
+    assert cli.pack_selection(
+        ["test", "--tests-file", str(mixed_file), "--update"]
+    ) == ("--all",)
+    assert cli.pack_selection(["test", "--tests-file", "-", "--update"]) == ()

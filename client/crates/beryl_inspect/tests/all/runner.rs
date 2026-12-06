@@ -599,6 +599,84 @@ fn a_tests_file_plays_the_named_tests_across_recordings_and_locales() {
 }
 
 #[test]
+fn a_tests_file_updates_only_the_listed_tests_in_the_fault_list() {
+    let dir = std::env::temp_dir().join(format!("tests-file-update-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("directory");
+    let faults_file = dir.join("test-faults.json");
+    let listed_test = "client:pay-default/you/1440x900";
+    let unrelated_test = "client:verbs-zones/you/1440x900";
+    std::fs::write(
+        &faults_file,
+        serde_json::json!({
+            "tests": {
+                listed_test: { "overlap": 2 },
+                unrelated_test: { "overlap": 5 }
+            }
+        })
+        .to_string(),
+    )
+    .expect("faults file");
+
+    let tests_file = dir.join("names.txt");
+    std::fs::write(&tests_file, format!("{listed_test}\n")).expect("tests file");
+
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_client"))
+        .args([
+            "test",
+            "--tests-file",
+            tests_file.to_str().expect("path"),
+            "--update",
+            "--json",
+        ])
+        .env(PATH_VARIABLE, &faults_file)
+        .output()
+        .expect("client runs");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stdout}{stderr}");
+    let value: Value = serde_json::from_str(&stdout).expect("JSON");
+    assert_eq!(value["tests"], 1, "{stdout}");
+
+    let updated = beryl_inspect::faults::Listed::read_from(&faults_file).expect("updated list");
+    assert!(
+        !updated.tests.contains_key(listed_test),
+        "listed test should be removed when its faults drop to zero: {:?}",
+        updated.tests
+    );
+    assert_eq!(
+        updated
+            .tests
+            .get(unrelated_test)
+            .and_then(|rules| rules.get("overlap"))
+            .copied(),
+        Some(5),
+        "unrelated entry must stay untouched: {:?}",
+        updated.tests
+    );
+
+    let raise_output = std::process::Command::new(env!("CARGO_BIN_EXE_client"))
+        .args([
+            "test",
+            "--tests-file",
+            tests_file.to_str().expect("path"),
+            "--update",
+            "--raise",
+            "--json",
+        ])
+        .env(PATH_VARIABLE, &faults_file)
+        .output()
+        .expect("client runs");
+    assert!(
+        raise_output.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&raise_output.stdout),
+        String::from_utf8_lossy(&raise_output.stderr)
+    );
+
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
 fn a_tests_file_does_not_go_with_the_other_ways_to_choose_tests() {
     for extra in [
         &["verbs-zones/"][..],
@@ -606,7 +684,6 @@ fn a_tests_file_does_not_go_with_the_other_ways_to_choose_tests() {
         &["--phone-only"],
         &["--profile", "phone"],
         &["--frame-limits"],
-        &["--update"],
         &["--locale", "doubled"],
         &["--font-scale", "150"],
     ] {
