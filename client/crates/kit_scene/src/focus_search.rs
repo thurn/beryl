@@ -8,6 +8,7 @@
 //! list never changes the answer.
 
 use glam::Vec2;
+use kit_base::geometry::Rect;
 use kit_base::ids::ElementId;
 
 use crate::targets::{Group, Target};
@@ -29,7 +30,16 @@ const SIDEWAYS: f32 = 2.0;
 /// The index of the target that a move in `direction` from `from` lands on, or `None` when
 /// there is none that way or nothing is focused (the caller then uses `initial`).
 ///
-/// First it looks in `from`'s own group at the targets in the same row or column: those whose
+/// First it looks at the targets of `from`'s group whose rectangles overlap `from`'s and whose
+/// centre lies within 45 degrees of the direction, and takes the one whose centre is least far
+/// along it. Cards crowded into a row or crossing during an animation overlap, and there the
+/// score below would let one neighbour win every move towards both, so that no key reached the
+/// other. Overlapping targets with the same centre, such as two cards moving together, are taken
+/// in id order: Right and Down go to the next, Left and Up to the previous. Other groups are left
+/// out, so that a card of a chooser drawn over the table never moves to a table card partly
+/// hidden behind it.
+///
+/// Then it looks in `from`'s own group at the targets in the same row or column: those whose
 /// centre lies within 45 degrees of the direction, such as the next card of a hand fan or the
 /// object just above in the row over it. If there is none, it looks at every target whose
 /// centre lies beyond `from`'s centre that way, in any group, which reaches the neighbouring
@@ -38,6 +48,9 @@ const SIDEWAYS: f32 = 2.0;
 #[must_use]
 pub fn nearest(targets: &[Target], from: Option<&Target>, direction: Direction) -> Option<usize> {
     let from = from?;
+    if let Some(index) = overlapping(targets, from, direction) {
+        return Some(index);
+    }
     let origin = centre(from);
     let offsets = |target: &Target| {
         let delta = centre(target) - origin;
@@ -59,6 +72,39 @@ pub fn nearest(targets: &[Target], from: Option<&Target>, direction: Direction) 
     };
     best(&|target, along, sideways| target.group == from.group && sideways <= along)
         .or_else(|| best(&|_, _, _| true))
+}
+
+/// The overlapping target a move in `direction` from `from` lands on first (`nearest`).
+fn overlapping(targets: &[Target], from: &Target, direction: Direction) -> Option<usize> {
+    let origin = centre(from);
+    let forward = matches!(direction, Direction::Right | Direction::Down);
+    let key = |target: &Target| target.id;
+    let ahead = |target: &Target| {
+        let delta = centre(target) - origin;
+        let (along, sideways) = match direction {
+            Direction::Up => (-delta.y, delta.x.abs()),
+            Direction::Down => (delta.y, delta.x.abs()),
+            Direction::Left => (-delta.x, delta.y.abs()),
+            Direction::Right => (delta.x, delta.y.abs()),
+        };
+        let coincident = delta == Vec2::ZERO && (key(target) > key(from)) == forward;
+        ((along > 0.0 && sideways <= along) || coincident).then_some(along.max(0.0))
+    };
+    (targets.iter().enumerate())
+        .filter(|(_, target)| target.group == from.group && target.id != from.id)
+        .filter(|(_, target)| overlap(target.rect, from.rect))
+        .filter_map(|(index, target)| ahead(target).map(|along| (index, along)))
+        .min_by(|(a, a_along), (b, b_along)| {
+            let (a, b) = (key(&targets[*a]), key(&targets[*b]));
+            let order = if forward { a.cmp(&b) } else { b.cmp(&a) };
+            a_along.total_cmp(b_along).then(order)
+        })
+        .map(|(index, _)| index)
+}
+
+/// Whether two rectangles share some area.
+fn overlap(a: Rect, b: Rect) -> bool {
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 }
 
 /// The index of the target that the next group key (or, if not `forward`, the previous one)
@@ -336,5 +382,35 @@ mod tests {
             next_group(targets, from, true).map(|index| targets[index].id.0)
         };
         assert_eq!(jump(&forward), jump(&reverse));
+    }
+
+    #[test]
+    fn two_cards_in_the_same_place_are_both_reached() {
+        // Two hand cards moving together share one box, with a third card to their right.
+        let cards = vec![
+            target(10, HAND, 500.0, 400.0, 100.0, 140.0),
+            target(11, HAND, 500.0, 400.0, 100.0, 140.0),
+            target(12, HAND, 700.0, 400.0, 100.0, 140.0),
+        ];
+        assert_eq!(step(&cards, 10, Direction::Right), Some(11));
+        assert_eq!(step(&cards, 11, Direction::Right), Some(12));
+        assert_eq!(step(&cards, 11, Direction::Left), Some(10));
+        assert_eq!(step(&cards, 12, Direction::Left), Some(10));
+        assert_eq!(step(&cards, 10, Direction::Left), None);
+    }
+
+    #[test]
+    fn a_card_crowded_into_a_row_is_reached_from_its_neighbours() {
+        // A card entering a crowded row sits a little above it, overlapping the two cards it
+        // falls between. A move along the row from either side stops on it.
+        let row = vec![
+            target(87, MINE, 660.0, 326.0, 53.0, 63.0),
+            target(23, MINE, 691.0, 307.0, 53.0, 64.0),
+            target(91, MINE, 701.0, 334.0, 73.0, 45.0),
+        ];
+        assert_eq!(step(&row, 87, Direction::Right), Some(23));
+        assert_eq!(step(&row, 23, Direction::Right), Some(91));
+        assert_eq!(step(&row, 91, Direction::Left), Some(23));
+        assert_eq!(step(&row, 23, Direction::Left), Some(87));
     }
 }

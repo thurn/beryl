@@ -64,9 +64,9 @@ fn a_press_point_under_a_panel_is_a_fault() {
 }
 
 #[test]
-fn a_control_centred_on_another_is_never_reached() {
-    // The inner button's centre is the outer one's, so no move key goes from one to the other,
-    // and a group key lands on the one with the lower id.
+fn a_control_centred_on_another_is_reached_from_it() {
+    // The inner button's centre is the outer one's. Moves between controls with the same
+    // centre go in id order, so Right from the outer button reaches the inner one.
     let faults = faults(
         concat!(
             "story element 360x240 desktop\n",
@@ -75,15 +75,7 @@ fn a_control_centred_on_another_is_never_reached() {
         ),
         |_| {},
     );
-    assert_eq!(faults.len(), 1, "{faults:#?}");
-    assert_eq!(faults[0].rule, Rule::Navigable);
-    assert!(
-        faults[0]
-            .message
-            .starts_with("no focus key reaches button \"Inner\""),
-        "{}",
-        faults[0].message
-    );
+    assert!(faults.is_empty(), "{faults:#?}");
 }
 
 #[test]

@@ -77,30 +77,12 @@
       "on-screen": 4,
       "text-fits": 4
     },
-    "client:choice-untap/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:choice-untap/you/2560x1080": {
-      "navigable": 1
-    },
     "client:combat-blockers/you/1024x640": {
       "reachable": 1
-    },
-    "client:combat-declare/opponent/430x932": {
-      "navigable": 1
-    },
-    "client:combat-declare/you/1600x900@2": {
-      "navigable": 1
-    },
-    "client:combat-declare/you/1920x1080": {
-      "navigable": 1
     },
     "client:combat-declare/you/375x647/japanese": {
       "on-screen": 1,
       "text-fits": 1
-    },
-    "client:combat-declare/you/852x393@3": {
-      "navigable": 1
     },
     "client:converter-choose/you/375x647/japanese": {
       "on-screen": 1,
@@ -134,24 +116,6 @@
       "on-screen": 1,
       "text-fits": 1
     },
-    "client:days-undoing/cast-on-an-opponents-turn-goes-to-the-graveyard-and-does-not-end-the-turn/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:days-undoing/cast-on-an-opponents-turn-goes-to-the-graveyard-and-does-not-end-the-turn/you/2560x1080": {
-      "navigable": 1
-    },
-    "client:days-undoing/draw-triggers-from-days-undoing-cease-to-exist-when-the-turn-ends-2/you/2560x1080": {
-      "navigable": 1
-    },
-    "client:days-undoing/draw-triggers-from-days-undoing-cease-to-exist-when-the-turn-ends/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:days-undoing/draw-triggers-from-days-undoing-cease-to-exist-when-the-turn-ends/you/2560x1080": {
-      "navigable": 1
-    },
-    "client:doubling-season/makes-two-monks-from-monastery-mentor/you/2560x1080": {
-      "navigable": 2
-    },
     "client:dragons-rage-channeler/rest-in-peace-exiles-the-card-surveilled-by-channeler-ask-1/you/375x647/japanese": {
       "text-overlap": 1
     },
@@ -181,24 +145,6 @@
       "overlap": 1,
       "reachable": 1
     },
-    "client:fork/copies-time-spiral-which-exiles-the-copy-first-1/opponent/2560x1080": {
-      "navigable": 2
-    },
-    "client:fork/copies-time-spiral-which-exiles-the-copy-first-1/you/2560x1080": {
-      "navigable": 1
-    },
-    "client:fork/copies-time-spiral-which-exiles-the-copy-first/opponent/2560x1080": {
-      "navigable": 2
-    },
-    "client:fork/copies-time-spiral-which-exiles-the-copy-first/you/2560x1080": {
-      "navigable": 2
-    },
-    "client:fork/targets-itself-with-a-copy-of-counterspell-3/opponent/667x375@2": {
-      "navigable": 1
-    },
-    "client:fork/targets-itself-with-a-copy-of-counterspell/opponent/667x375@2": {
-      "navigable": 1
-    },
     "client:furnace-of-rath/doubles-damage-and-life-gained-from-griselbrand/you/1440x900/japanese": {
       "text-overlap": 1
     },
@@ -213,12 +159,6 @@
     },
     "client:helm-of-awakening/and-trinisphere-the-reduction-comes-before-the-minimum/you/1024x640": {
       "reachable": 1
-    },
-    "client:high-tide/makes-untapped-islands-add-two-each-again-after-time-spiral/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:high-tide/makes-untapped-islands-add-two-each-again-after-time-spiral/you/2560x1080": {
-      "navigable": 1
     },
     "client:humility/an-anthems-bonus-applies-on-top-of-the-base-11/you/1024x640": {
       "reachable": 1
@@ -258,32 +198,8 @@
     "client:malevolent-rumble/takes-a-permanent-0/you/1024x640": {
       "text-overlap": 6
     },
-    "client:monastery-mentor/a-monk-token-has-prowess-and-the-bonuses-end-at-end-of-turn/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:monastery-mentor/a-monk-token-has-prowess-and-the-bonuses-end-at-end-of-turn/you/2560x1080": {
-      "navigable": 1
-    },
-    "client:monastery-mentor/a-noncreature-spell-pumps-monastery-mentor-and-makes-a-monk/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:monastery-mentor/a-noncreature-spell-pumps-monastery-mentor-and-makes-a-monk/you/2560x1080": {
-      "navigable": 1
-    },
-    "client:monastery-swiftspear/prowess-bonus-on-monastery-swiftspear-ends-at-end-of-turn/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:monastery-swiftspear/prowess-bonus-on-monastery-swiftspear-ends-at-end-of-turn/you/2560x1080": {
-      "navigable": 1
-    },
     "client:murktide-regent/delves-the-cards-its-caster-picks-0/you/1024x640": {
       "overlap": 1
-    },
-    "client:murktide-regent/grows-as-instants-and-sorceries-leave-your-graveyard/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:murktide-regent/grows-as-instants-and-sorceries-leave-your-graveyard/you/2560x1080": {
-      "navigable": 1
     },
     "client:mystic-confluence/counter-a-spell-return-a-creature-and-draw-2/opponent/1024x640": {
       "overlap": 5
@@ -306,17 +222,11 @@
     "client:oko-thief-of-crowns/1s-elk-under-an-earlier-humility-is-33/you/1024x640": {
       "reachable": 1
     },
-    "client:omniscience/casts-a-noncreature-spell-from-hand-for-free/you/2560x1080": {
-      "navigable": 1
-    },
     "client:omniscience/with-thalia-a-free-noncreature-spell-costs-one/you/1024x640": {
       "reachable": 1
     },
     "client:opponent-turn/you/1024x640": {
       "text-overlap": 6
-    },
-    "client:phantasmal-image/a-returning-image-can-only-copy-the-creature-already-there/opponent/393x759": {
-      "navigable": 1
     },
     "client:phone-attack/you/1024x640": {
       "reachable": 4
@@ -330,9 +240,6 @@
     "client:psychic-frog/exiles-three-cards-to-fly-0/you/1024x640": {
       "text-fits": 1
     },
-    "client:quicksilver-gargantuan/a-returning-gargantuan-can-only-copy-the-creature-already-there/opponent/393x759": {
-      "navigable": 1
-    },
     "client:reveal-by-type/you/1024x640": {
       "text-overlap": 5
     },
@@ -342,21 +249,12 @@
     "client:screen/table-assists/you/1024x640": {
       "reachable": 1
     },
-    "client:seachrome-coast/with-two-other-lands-enters-untapped/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:seachrome-coast/with-two-other-lands-enters-untapped/you/2560x1080": {
-      "navigable": 2
-    },
     "client:shape-divide/you/1024x640": {
       "reachable": 3
     },
     "client:shape-order/you/375x647/japanese": {
       "on-screen": 1,
       "text-fits": 1
-    },
-    "client:shape-pay-theirs/opponent/393x759": {
-      "navigable": 1
     },
     "client:shape-pay/you/1024x640": {
       "reachable": 2
@@ -393,12 +291,6 @@
     "client:sheoldreds-edict/you-choose-a-nontoken-creature-to-sacrifice-0/opponent/1024x640": {
       "overlap": 2
     },
-    "client:skullclamp/on-young-pyromancers-token-with-blood-artist-triggers-both/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:skullclamp/on-young-pyromancers-token-with-blood-artist-triggers-both/you/2560x1080": {
-      "navigable": 1
-    },
     "client:sneak-attack/puts-a-creature-onto-the-battlefield-and-sacrifices-it-0/you/375x647/japanese": {
       "on-screen": 1,
       "text-fits": 1
@@ -416,33 +308,6 @@
     "client:storm-nine/you/375x647/japanese": {
       "on-screen": 1,
       "text-fits": 1
-    },
-    "client:stormchasers-talent/level-3-stormchasers-talent-with-monastery-mentor-makes-an-otter-and-a-monk-pass/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:stormchasers-talent/level-3-stormchasers-talent-with-monastery-mentor-makes-an-otter-and-a-monk/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:stormchasers-talent/level-3-stormchasers-talent-with-monastery-mentor-makes-an-otter-and-a-monk/you/2560x1080": {
-      "navigable": 1
-    },
-    "client:stormchasers-talent/stormchasers-otter-has-prowess-until-end-of-turn-next-turn/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:stormchasers-talent/stormchasers-otter-has-prowess-until-end-of-turn-next-turn/you/2560x1080": {
-      "navigable": 1
-    },
-    "client:stormchasers-talent/stormchasers-otter-has-prowess-until-end-of-turn-pass/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:stormchasers-talent/stormchasers-otter-has-prowess-until-end-of-turn-pass/you/2560x1080": {
-      "navigable": 1
-    },
-    "client:stormchasers-talent/stormchasers-otter-has-prowess-until-end-of-turn/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:stormchasers-talent/stormchasers-otter-has-prowess-until-end-of-turn/you/2560x1080": {
-      "navigable": 1
     },
     "client:story/app_client/failure-game-stopped/you/1024x640": {
       "overlap": 8,
@@ -501,32 +366,8 @@
     "client:story/game_table/big-numbers-phone/you/430x932": {
       "text-overlap": 1
     },
-    "client:stress-1024/you/1024x640": {
-      "navigable": 1
-    },
-    "client:stress-1024/you/1180x820@2": {
-      "navigable": 2
-    },
-    "client:stress-1024/you/1440x900": {
-      "navigable": 2
-    },
-    "client:stress-1024/you/1600x900@2": {
-      "navigable": 2
-    },
-    "client:stress-1024/you/1920x1080": {
-      "navigable": 4
-    },
-    "client:stress-1024/you/2560x1080": {
-      "navigable": 1
-    },
     "client:stress-hand/you/1024x640": {
       "on-screen": 2
-    },
-    "client:stress-verbs/you/1180x820@2": {
-      "navigable": 1
-    },
-    "client:stress-verbs/you/1920x1080": {
-      "navigable": 1
     },
     "client:sylvan-library/declined-yes-1/you/375x647/japanese": {
       "on-screen": 1,
@@ -570,120 +411,6 @@
     "client:thundertrap-trainer/takes-a-spell-0/you/1024x640": {
       "text-overlap": 6
     },
-    "client:time-spiral/generated-1-cast-from-hand-0/you/2560x1080": {
-      "navigable": 2
-    },
-    "client:time-spiral/generated-1-cast-from-hand/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-1-cast-from-hand/you/2560x1080": {
-      "navigable": 2
-    },
-    "client:time-spiral/generated-10-cast-from-hand-with-filter-partners/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-10-cast-from-hand-with-filter-partners/you/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-11-cast-from-hand-with-filter-partners/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-11-cast-from-hand-with-filter-partners/you/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-12-cast-from-hand-with-filter-partners/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-12-cast-from-hand-with-filter-partners/you/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-13-cast-from-hand-with-filter-partners/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-13-cast-from-hand-with-filter-partners/you/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-14-cast-from-hand-with-filter-partners/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-14-cast-from-hand-with-filter-partners/you/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-15-cast-from-hand-with-filter-partners/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-15-cast-from-hand-with-filter-partners/you/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-16-cast-from-hand-with-filter-partners/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-16-cast-from-hand-with-filter-partners/you/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-17-cast-from-hand-with-filter-partners/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-17-cast-from-hand-with-filter-partners/you/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-18-cast-from-hand-with-filter-partners/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-18-cast-from-hand-with-filter-partners/you/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-2-cast-from-hand/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-2-cast-from-hand/you/2560x1080": {
-      "navigable": 2
-    },
-    "client:time-spiral/generated-3-cast-from-hand/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-3-cast-from-hand/you/2560x1080": {
-      "navigable": 2
-    },
-    "client:time-spiral/generated-4-cast-from-hand/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-4-cast-from-hand/you/2560x1080": {
-      "navigable": 2
-    },
-    "client:time-spiral/generated-5-cast-from-hand/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-5-cast-from-hand/you/2560x1080": {
-      "navigable": 2
-    },
-    "client:time-spiral/generated-6-cast-from-hand/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-6-cast-from-hand/you/2560x1080": {
-      "navigable": 2
-    },
-    "client:time-spiral/generated-7-cast-from-hand/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-7-cast-from-hand/you/2560x1080": {
-      "navigable": 2
-    },
-    "client:time-spiral/generated-8-cast-from-hand/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-8-cast-from-hand/you/2560x1080": {
-      "navigable": 2
-    },
-    "client:time-spiral/generated-9-cast-from-hand/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:time-spiral/generated-9-cast-from-hand/you/2560x1080": {
-      "navigable": 2
-    },
-    "client:time-stop/a-forked-time-stop-exiles-an-ability-on-the-stack/opponent/667x375@2": {
-      "navigable": 1
-    },
     "client:time-vault/enters-tapped-and-skips-a-turn-to-untap-0/you/1024x640": {
       "overlap": 1,
       "reachable": 1
@@ -704,21 +431,6 @@
       "overlap": 1,
       "reachable": 1
     },
-    "client:timetwister/each-players-hand-and-graveyard-are-shuffled-into-their-own-library/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:timetwister/each-players-hand-and-graveyard-are-shuffled-into-their-own-library/you/2560x1080": {
-      "navigable": 1
-    },
-    "client:timetwister/generated-1-cast-from-hand/you/2560x1080": {
-      "navigable": 2
-    },
-    "client:timetwister/with-empty-graveyards/opponent/2560x1080": {
-      "navigable": 1
-    },
-    "client:timetwister/with-empty-graveyards/you/2560x1080": {
-      "navigable": 1
-    },
     "client:tokens/you/1024x640": {
       "reachable": 2
     },
@@ -734,30 +446,6 @@
     },
     "client:vampiric-tutor/predict-names-the-card-put-on-top-by-vampiric-tutor-0/you/1024x640": {
       "overlap": 1
-    },
-    "client:verbs-cast-theirs-stops/opponent/430x932": {
-      "navigable": 1
-    },
-    "client:verbs-cast-theirs-stops/you/1600x900@2": {
-      "navigable": 1
-    },
-    "client:verbs-cast-theirs-stops/you/1920x1080": {
-      "navigable": 1
-    },
-    "client:verbs-cast-theirs-stops/you/852x393@3": {
-      "navigable": 1
-    },
-    "client:verbs-cast-theirs/opponent/430x932": {
-      "navigable": 1
-    },
-    "client:verbs-cast-theirs/you/1600x900@2": {
-      "navigable": 1
-    },
-    "client:verbs-cast-theirs/you/1920x1080": {
-      "navigable": 1
-    },
-    "client:verbs-cast-theirs/you/852x393@3": {
-      "navigable": 1
     },
     "client:verbs-dig/you/1024x640": {
       "overlap": 1
@@ -780,27 +468,6 @@
     "client:waterbend-tap/you/375x647/japanese": {
       "on-screen": 1,
       "text-fits": 1
-    },
-    "client:worldgorger-dragon/a-second-creature-card-lets-animate-dead-end-the-loop-ask-2/you/1180x820@2": {
-      "navigable": 1
-    },
-    "client:worldgorger-dragon/a-second-creature-card-lets-animate-dead-end-the-loop-ask-2/you/1600x900@2": {
-      "navigable": 1
-    },
-    "client:worldgorger-dragon/a-second-creature-card-lets-animate-dead-end-the-loop-ask-2/you/1920x1080": {
-      "navigable": 1
-    },
-    "client:worldgorger-dragon/a-second-creature-card-lets-animate-dead-end-the-loop/you/1180x820@2": {
-      "navigable": 1
-    },
-    "client:worldgorger-dragon/a-second-creature-card-lets-animate-dead-end-the-loop/you/1600x900@2": {
-      "navigable": 1
-    },
-    "client:worldgorger-dragon/a-second-creature-card-lets-animate-dead-end-the-loop/you/1920x1080": {
-      "navigable": 1
-    },
-    "client:worldgorger-dragon/permanents-with-static-abilities-come-back-together/opponent/430x932": {
-      "navigable": 1
     }
   }
 }
