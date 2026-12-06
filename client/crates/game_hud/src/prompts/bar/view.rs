@@ -292,9 +292,6 @@ fn floating_bar(
             _ => {}
         }
         placed = narrow::fit(slots, slot, placed, &mut more, controls_size.is_none());
-        if let Some(scene) = slots.scene {
-            scene.register_prompt_stack(placed);
-        }
         more.anchor = Some(Anchor::Point(
             Vec2::new(placed.x + placed.width, placed.y + placed.height),
             Vec2::ONE,

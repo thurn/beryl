@@ -24,7 +24,12 @@ pub(super) fn fit(
         let placed = narrowed.unwrap_or(placed);
         wrap_buttons(more, placed.width, slots.metrics.button_text);
     }
-    narrowed.unwrap_or(placed)
+    let placed = narrowed.unwrap_or(placed);
+    // The controls that a prompt places after these, such as a division's steppers, keep clear of them.
+    if let Some(scene) = slots.scene {
+        scene.register_prompt_stack(placed);
+    }
+    placed
 }
 
 /// The box for stacked buttons that no place could keep clear of the table, so that they stand
