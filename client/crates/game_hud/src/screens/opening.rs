@@ -31,6 +31,7 @@ mod sizes;
 
 use sizes::{Fan, Sizes};
 
+use beryl_messages::Msg;
 use beryl_protocol::PlayerView;
 use beryl_protocol::prompt::{PromptButton, PromptView, Purpose};
 use beryl_protocol::protocol::{CardHandling, Declaration, ObjectId, Side, Status, ZoneName};
@@ -39,6 +40,7 @@ use glam::Vec2;
 
 use crate::hud::HudIn;
 use game_table::profiles::Profile;
+use game_table::words::Words;
 use kit_base::data::Card;
 use kit_base::data::hud::OpeningStyle;
 use kit_base::paint::Shadow;
@@ -177,7 +179,7 @@ pub fn opening(input: &HudIn) -> Option<Element> {
     } else {
         0
     };
-    let title = title(view, starting, picking.is_some());
+    let title = title(view, starting, picking.is_some(), input.words);
     let actions = if picking.is_some() {
         1
     } else {
@@ -196,13 +198,14 @@ pub fn opening(input: &HudIn) -> Option<Element> {
         .flat_map(|prompt| &prompt.buttons)
         .map(|button| (button, input.words.format(&button.label)))
         .collect();
+    let note = note(view, input.words);
     Some(present(
         &Presentation {
             view,
             starting,
             coin: Some(starting == Some(Side::You) || choosing_first),
             title: &title,
-            note: note(view),
+            note: note.as_deref(),
             hand: &shown,
             hand_hidden: starting.is_none(),
             rows: hand.len(),
@@ -544,20 +547,24 @@ fn waiting(metrics: OpeningStyle) -> Element {
 }
 
 /// The title, as the web's `Opening` words it, given who starts as the opening shows it.
-fn title(view: &PlayerView, starting: Option<Side>, picking: bool) -> String {
+fn title(view: &PlayerView, starting: Option<Side>, picking: bool, words: &Words) -> String {
     let you = &view.players.you;
-    match starting {
-        None if view.turn.flip_winner == Some(Side::You) => "You won the flip".to_owned(),
-        None => "Opponent won the flip".to_owned(),
-        Some(_) if picking => "Put on the bottom".to_owned(),
-        Some(_) if you.mulligan == Declaration::WillFreeMulligan => "Free Mulligan".to_owned(),
-        Some(_) if you.mulligan == Declaration::WillMulligan => "Mulligan".to_owned(),
-        Some(_) if you.mulligans == 0 => "Opening hand".to_owned(),
-        Some(_) => format!(
-            "Mulligan to {}",
-            STARTING_HAND.saturating_sub(usize::from(you.mulligans))
+    let message = match starting {
+        None if view.turn.flip_winner == Some(Side::You) => Msg::hud_opening_you_won_flip(),
+        None => Msg::hud_opening_opponent_won_flip(),
+        Some(_) if picking => Msg::hud_opening_put_on_bottom(),
+        Some(_) if you.mulligan == Declaration::WillFreeMulligan => {
+            Msg::hud_opening_free_mulligan()
+        }
+        Some(_) if you.mulligan == Declaration::WillMulligan => Msg::hud_opening_mulligan(),
+        Some(_) if you.mulligans == 0 => Msg::hud_opening_hand(),
+        Some(_) => Msg::hud_opening_mulligan_to(
+            STARTING_HAND
+                .saturating_sub(usize::from(you.mulligans))
+                .to_string(),
         ),
-    }
+    };
+    words.format(&message)
 }
 
 /// The line under the title about the opponent's declaration, if it has one to say. Arena's
@@ -566,9 +573,9 @@ fn title(view: &PlayerView, starting: Option<Side>, picking: bool) -> String {
 /// hand, which taking a free mulligan reveals, looked like hidden information shown by
 /// mistake.
 #[must_use]
-pub fn note(view: &PlayerView) -> Option<&'static str> {
+pub fn note(view: &PlayerView, words: &Words) -> Option<String> {
     (view.players.opponent.mulligan == Declaration::WillFreeMulligan)
-        .then_some("Your opponent has taken a free mulligan")
+        .then(|| words.format(&Msg::hud_opening_opponent_free_mulligan()))
 }
 
 /// Whether the session marks the card in `slot` picked in `prompt`.

@@ -1,5 +1,14 @@
 {
   "tests": {
+    "client:converter-choose/you/375x647/japanese": {
+      "phone-sizes": 2
+    },
+    "client:converter-exiled/you/375x647/japanese": {
+      "phone-sizes": 1
+    },
+    "client:converter-may-exile/you/375x647/japanese": {
+      "phone-sizes": 1
+    },
     "client:curate/surveil-puts-both-copies-into-the-graveyard-before-drawing-0/you/375x647/japanese": {
       "text-overlap": 1
     },

@@ -98,10 +98,13 @@ impl Client {
             return;
         }
         let compact = self.window.size_class == Some(SizeClass::Compact);
-        let monitor = self.features.fps_monitor_view(MonitorView {
-            compact,
-            tier: self.tier,
-        });
+        let monitor = self.features.fps_monitor_view(
+            MonitorView {
+                compact,
+                tier: self.tier,
+            },
+            &self.words,
+        );
         self.layer.float(floats::FRAME_RATES, Some(monitor));
         self.place_frame_rates(compact);
     }

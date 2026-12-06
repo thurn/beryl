@@ -5,6 +5,7 @@
 //! bounded scrolling list, matching Arena's card-name chooser (`xc8o0M3H124 8:47.0`). Short
 //! catalogs (colors, Magical Hack's words) stay a plain scrolling column.
 
+use beryl_messages::Msg;
 use beryl_protocol::prompt::{Click, PromptView, ShapeBody};
 use glam::Vec2;
 
@@ -121,7 +122,7 @@ fn searchable_panel(
 
     let rows: Vec<Element> = if matched.is_empty() {
         vec![
-            text("No matching names")
+            text(&input.words.format(&Msg::hud_remaining_no_matching_names()))
                 .style(type_style::BODY)
                 .color(color::TEXT_DIM),
         ]

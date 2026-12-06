@@ -1,3 +1,4 @@
+use beryl_messages::Msg;
 use game_table::table::{PILE_SLOTS, PileShown, pile_name};
 use game_table::words::Words;
 use kit_ui::element::Element;
@@ -13,7 +14,9 @@ pub(super) fn count_text(index: usize, count: usize, words: &Words) -> Element {
     let (side, zone) = PileShown::of_index(index);
     // The tip names the zone alone, as a shared pile is named.
     let zone_name = pile_name(words, None, zone);
-    let mut element = tip_label(format!("{zone_name} \u{b7} {count}")).passes(true);
+    let mut element =
+        tip_label(words.format(&Msg::hud_remaining_pile_tip(zone_name, count.to_string())))
+            .passes(true);
     element.name = format!("{} {count}", pile_name(words, side, zone));
     element
 }
