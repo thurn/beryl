@@ -38,6 +38,14 @@ pub(super) fn toggle(prompt: &PromptView, input: &HudIn<'_>) -> Option<Element> 
         .height(height)
         .on_press(Message::ToggleBrowser);
         toggle.style.padding = [0.0, space::S * 2.0, 0.0, space::S * 2.0];
+        if let Some(metrics) = input.profile.data().hud.floating_prompt {
+            // Keep the toggle's two-word label readable inside the narrow phone slot instead of
+            // shrinking it to one line below `checks.text_points`: two lines at two thirds of
+            // `button_text` fit the slot height, with an ellipsis for longer translations.
+            toggle.style.text.size = metrics.button_text * (2.0 / 3.0); // scene-literals: 3.0 gives two readable lines room in the button.
+            toggle.style.fit = false;
+            toggle = toggle.line_clamp(2);
+        }
         toggle.anchor = Some(Anchor::Point(Vec2::new(slot.x, y), Vec2::ZERO));
         toggle.layer_depth = LayerDepth::AboveCards;
         toggle
