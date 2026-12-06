@@ -385,33 +385,42 @@ mod tests {
     use super::*;
     use crate::proc::Processes;
 
-    /// A shell loop of a fixed number of iterations: the same instructions on every run.
+    /// The fixed loop that the other tests run.
     const WORK: &str = "i=0; while [ $i -lt 100000 ]; do i=$((i+1)); done";
 
-    fn run_work() -> ProcessUsage {
-        let mut child = Command::new("/bin/sh").args(["-c", WORK]).spawn().unwrap();
+    /// A shell loop of `iterations` iterations.
+    fn work(iterations: u32) -> String {
+        format!("i=0; while [ $i -lt {iterations} ]; do i=$((i+1)); done")
+    }
+
+    fn run_work(iterations: u32) -> ProcessUsage {
+        let mut child = Command::new("/bin/sh")
+            .args(["-c", &work(iterations)])
+            .spawn()
+            .unwrap();
         let (status, usage) = Native.reap(&mut child).unwrap();
         assert_eq!(status.code(), Some(0));
         usage
     }
 
+    /// The hardware counter behind `ri_instructions` is not exact: two runs of the same loop
+    /// have differed by 24% on a loaded machine, so the test compares runs whose work differs
+    /// tenfold, where that error cannot hide the difference.
     #[test]
-    fn a_fixed_amount_of_work_reports_the_same_instructions() {
-        let first = run_work();
-        let second = run_work();
+    fn ten_times_the_work_reports_many_more_instructions() {
+        let small = run_work(10_000);
+        let large = run_work(100_000);
         let (a, b) = (
-            first.instructions.unwrap() as f64,
-            second.instructions.unwrap() as f64,
+            small.instructions.unwrap() as f64,
+            large.instructions.unwrap() as f64,
         );
-        assert!(a > 10_000_000.0, "too few instructions: {a}");
-        let difference = (a - b).abs() / a.max(b);
+        assert!(a > 1_000_000.0, "too few instructions: {a}");
         assert!(
-            difference < 0.02,
-            "{a} and {b} differ by {:.2}%",
-            difference * 100.0
+            b > 5.0 * a,
+            "ten times the work gave {a} then {b} instructions"
         );
-        assert!(first.cpu_s > 0.0);
-        assert!(first.peak_bytes > 0);
+        assert!(large.cpu_s > 0.0);
+        assert!(large.peak_bytes > 0);
     }
 
     #[test]
