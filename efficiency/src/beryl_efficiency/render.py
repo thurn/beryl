@@ -115,6 +115,12 @@ FIELDS: dict[str, str] = {
     "fewer than five samples on a side the verdict is too few samples",
     "strip": "the ticket's windows end to end: what each stretch of wall-clock time went to, "
     "and the context of each request",
+    "fleet_cpu": "all fleet CPU in trillions of instructions retired per estimated agent-hour "
+    "of delivered work (excluding repairs, faults and vizier rounds)",
+    "fleet_cpu_parts": "fleet CPU broken into tip verification, the landing gate (ignite land "
+    "and ignite check), the development loop (ignite test and builds outside a gate) and the rest",
+    "fleet_cpu_weeks": "non-overlapping 7-day weeks ending at the range's end, each with its "
+    "total and 4-part decomposition per estimated agent-hour",
 }
 
 

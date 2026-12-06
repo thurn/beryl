@@ -28,6 +28,7 @@ from . import (
     failures,
     findings,
     fleet,
+    fleet_cpu,
     ignite,
     ignite_metrics,  # registers its series
     ingest,
@@ -535,10 +536,6 @@ def run_cards(args: argparse.Namespace) -> Result:
     return answer(args, lambda db, f, s: cards.report(db, f, s, str(args.by)))
 
 
-def run_machine(args: argparse.Namespace) -> Result:
-    return answer(args, machine.report)
-
-
 def run_ci(args: argparse.Namespace) -> Result:
     def query(db: sqlite3.Connection, f: facts.Facts, s: Scope) -> Result:
         script = args.script or "ci"
@@ -614,7 +611,11 @@ QUERIES: dict[str, tuple[str, Callable[[argparse.Namespace], Result]]] = {
     ),
     "machine": (
         "cores in use, saturation, time queued for cores, shared CPU, capacity",
-        run_machine,
+        lambda a: answer(a, machine.report),
+    ),
+    "cpu": (
+        "fleet CPU instructions per unit of delivered work, by part and week",
+        lambda a: answer(a, fleet_cpu.query),
     ),
     "ci": (
         "CI's cost, catches and flakiness by script, check lane, family and check",
@@ -662,6 +663,7 @@ SCOPED: dict[str, str] = {
     "metrics": "7d",
     "cards": "7d",
     "machine": "7d",
+    "cpu": "7d",
     "ci": "7d",
     "pushes": "7d",
     "failures": "7d",

@@ -21,6 +21,8 @@ applies to dispatch cost, the one series made of model requests.
 - `ignite.gate-instructions`, `ignite.gate-seconds`, `ignite.gate-wait-seconds`: each landing's
   gate (the `land` records of one ticket and commit), in billions of instructions, seconds
   run, and seconds waiting for cores apart.
+- `ignite.cpu-per-work`: each day, all fleet CPU in trillions of instructions retired per
+  estimated agent-hour of delivered work (excluding repairs, faults and vizier rounds).
 """
 
 from __future__ import annotations
@@ -30,7 +32,7 @@ from collections import defaultdict
 from collections.abc import Callable
 from datetime import datetime
 
-from . import ticket_ids
+from . import fleet_cpu, ticket_ids
 from .facts import Facts
 from .metrics import Metric, Points, register
 from .rollups import day_of
@@ -282,6 +284,13 @@ for metric in (
         "seconds",
         0,
         gate_part(3),
+    ),
+    Metric(
+        "ignite.cpu-per-work",
+        "trillions of fleet CPU instructions per estimated agent-hour of delivered work",
+        "T-instructions",
+        1,
+        fleet_cpu.daily_points,
     ),
 ):
     register(metric)

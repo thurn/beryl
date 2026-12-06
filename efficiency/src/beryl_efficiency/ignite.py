@@ -541,7 +541,14 @@ STATE_TABLES: tuple[str, ...] = (
 )
 # The columns of each list in the hub's state, in the order the hub sends them.
 STATE_COLUMNS = {
-    "tickets": ("id", "created_at", "claimed_at", "landed_at", "repair"),
+    "tickets": (
+        "id",
+        "created_at",
+        "claimed_at",
+        "landed_at",
+        "repair",
+        "estimate_minutes",
+    ),
     "tips": ("commit", "seen", "verified", "state"),
     "handoffs": ("seq", "machine", "ticket", "kind", "at"),
     "workers": ("machine", "session", "role"),
@@ -556,6 +563,10 @@ REGRESSION_COLUMNS = (
 )
 
 
+def has_column(db: sqlite3.Connection, table: str, column: str) -> bool:
+    return any(r[1] == column for r in db.execute(f"PRAGMA table_info({table})"))
+
+
 def state_rows(found: dict[str, list[object]]) -> list[Row]:
     """The `ignite_*` rows of the hub's state: lists of values for tickets, tips, hand-offs
     and workers, and an object per regression."""
@@ -563,7 +574,8 @@ def state_rows(found: dict[str, list[object]]) -> list[Row]:
     for table, names in STATE_COLUMNS.items():
         for values in found[table]:
             assert isinstance(values, list)
-            rows.append((f"ignite_{table}", dict(zip(names, values))))
+            padded = [*values, *([None] * max(0, len(names) - len(values)))]
+            rows.append((f"ignite_{table}", dict(zip(names, padded))))
     for regression in found.get("regressions", []):
         assert isinstance(regression, dict)
         rows.append(
@@ -592,12 +604,24 @@ class Hub(SnapshotSource):
                     "SELECT ticket FROM handoffs WHERE kind = 'regression'"
                 )
             }
+            est_col = (
+                "estimate_minutes"
+                if has_column(hub, "tickets", "estimate_minutes")
+                else "NULL AS estimate_minutes"
+            )
             found = {
                 "tickets": [
-                    [r["id"], r["created_at"], r["claimed_at"], r["landed_at"]]
-                    + [int(r["id"] in repairs)]
+                    [
+                        r["id"],
+                        r["created_at"],
+                        r["claimed_at"],
+                        r["landed_at"],
+                        int(r["id"] in repairs),
+                        r["estimate_minutes"],
+                    ]
                     for r in hub.execute(
-                        "SELECT id, created_at, claimed_at, landed_at FROM tickets"
+                        "SELECT id, created_at, claimed_at, landed_at, "
+                        f"{est_col} FROM tickets"
                     )
                 ],
                 "tips": [list(r) for r in hub.execute("SELECT * FROM tips")],
@@ -648,11 +672,17 @@ class HubTickets(SnapshotSource):
             aliases: dict[str, list[str]] = {}
             for alias, ticket in hub.execute("SELECT alias, id FROM aliases"):
                 aliases.setdefault(str(ticket), []).append(str(alias))
+            est_col = (
+                "estimate_minutes"
+                if has_column(hub, "tickets", "estimate_minutes")
+                else "NULL AS estimate_minutes"
+            )
             found = [
                 {**dict(r), "aliases": sorted(aliases.get(str(r["id"]), []))}
                 for r in hub.execute(
                     "SELECT id, parent, title, type, status, priority, labels, metadata, "
-                    "created_at, claimed_at, closed_at, tree, session, landed FROM tickets"
+                    f"created_at, claimed_at, closed_at, tree, session, landed, {est_col} "
+                    "FROM tickets"
                 )
             ]
         except sqlite3.Error as e:
@@ -684,6 +714,7 @@ class HubTickets(SnapshotSource):
                         "enact_commits": " ".join(landed.get("commits") or []),
                         "enact_worktree": r["tree"],
                         "enact_session": r["session"],
+                        "estimate_minutes": r.get("estimate_minutes"),
                     }
                 )
                 parent = r["parent"]
@@ -736,6 +767,7 @@ class MirrorTickets(HubTickets):
                             "landed_at",
                             "tree",
                             "session",
+                            "estimate_minutes",
                         )
                     }
                     ticket["aliases"] = sorted(whole.get("aliases", []))
@@ -768,6 +800,7 @@ class MirrorTickets(HubTickets):
                         "repair": int(
                             "regression" in json.loads(ticket["labels"] or "[]")
                         ),
+                        "estimate_minutes": ticket.get("estimate_minutes"),
                     },
                 )
             )

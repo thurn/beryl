@@ -687,6 +687,13 @@ MIGRATIONS: tuple[str, ...] = (
         low_recompiled INTEGER NOT NULL
     );
     """,
+    """
+    -- Store each ticket's pre-work estimate in minutes (`tickets.estimate_minutes` on the
+    -- hub), so fleet CPU efficiency can weight delivered work by a size fixed before a
+    -- worker claims it. Replay the hub and mirror ticket sources once to backfill it.
+    ALTER TABLE ignite_tickets ADD COLUMN estimate_minutes INTEGER;
+    DELETE FROM sources WHERE source IN ('ignite-hub', 'ignite-beads', 'ignite-mirror');
+    """,
 )
 
 

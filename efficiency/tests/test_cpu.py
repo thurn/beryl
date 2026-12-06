@@ -10,7 +10,18 @@ from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import claude, cli, cpu, facts, ingest, machine, paths, store
+from beryl_efficiency import (
+    claude,
+    cli,
+    cpu,
+    facts,
+    fleet_cpu,
+    ingest,
+    machine,
+    metrics,
+    paths,
+    store,
+)
 from tests.legacy_sources import Beads, Leases, Samples, leases_path, samples_path
 from beryl_efficiency.scope import Scope
 from tests.synthetic import CHECKOUT, PROJECT, Transcript, listing
@@ -254,3 +265,328 @@ def test_a_minute_sampled_over_the_cores_counts_as_all_busy(tmp_path: Path) -> N
     assert data["peak_cores"] == CORES
     assert data["cores_in_use"] == 2.5
     assert data["saturation"] == 50.0
+
+
+def _seed_record(
+    conn: sqlite3.Connection,
+    rec_id: int,
+    *,
+    host: str = "jarvis",
+    machine: str = "m-mac",
+    ticket: str | None = None,
+    session: str | None = None,
+    verb: str = "test",
+    klass: str = "agent",
+    family: str | None = "rust",
+    queued_s: float = 0.0,
+    wall_s: float = 10.0,
+    cpu_s: float = 100.0,
+    instructions: float | None = 1e12,
+    at_time: str = "2026-12-01T10:00:00Z",
+) -> None:
+    conn.execute(
+        """INSERT INTO ignite_records
+        (host, machine, id, ticket, session, tree, verb, class, family,
+         queued_seconds, wall_seconds, cpu_seconds, instructions, peak_mb,
+         outcome, "commit", at)
+        VALUES (?, ?, ?, ?, ?, 'tree-01', ?, ?, ?, ?, ?, ?, ?, 100, 'ok', 'abc', ?)""",
+        (
+            host,
+            machine,
+            rec_id,
+            ticket,
+            session,
+            verb,
+            klass,
+            family,
+            queued_s,
+            wall_s,
+            cpu_s,
+            instructions,
+            at_time,
+        ),
+    )
+
+
+def _seed_ticket(
+    conn: sqlite3.Connection,
+    tid: str,
+    *,
+    landed_at: str = "2026-12-01T12:00:00Z",
+    repair: int = 0,
+    estimate_minutes: int | None = 60,
+    labels: tuple[str, ...] = (),
+) -> None:
+    bead_id = f"by-{tid.lower()}"
+    conn.execute(
+        "INSERT INTO ignite_tickets (id, created_at, claimed_at, landed_at, repair, estimate_minutes) "
+        "VALUES (?, '2026-12-01T08:00:00Z', '2026-12-01T09:00:00Z', ?, ?, ?)",
+        (tid, landed_at, repair, estimate_minutes),
+    )
+    conn.execute(
+        "INSERT INTO beads (id, title, issue_type, status, created_at, closed_at) "
+        "VALUES (?, ?, 'task', 'closed', '2026-12-01T08:00:00Z', ?)",
+        (bead_id, f"Ticket {tid}", landed_at),
+    )
+    conn.execute(
+        "INSERT INTO ticket_aliases (alias, bead) VALUES (?, ?)", (tid, bead_id)
+    )
+    for label in labels:
+        conn.execute("INSERT INTO labels (bead, label) VALUES (?, ?)", (bead_id, label))
+
+
+def test_fleet_cpu_numerator_conversion_exclusion_and_decomposition(
+    tmp_path: Path, cache: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Covers all 5 record classes, CPU-seconds conversion at fleet IPS, repair/fault/vizier
+    exclusion, `estimate_minutes` weighting (with 30m default), and Pitfall 1 (multiple rows
+    from one `ignite check`, start time = `at - wall_seconds - queued_seconds`)."""
+    conn = store.open_store(paths.store())
+    with conn:
+        # 2 delivered tickets: 120m (2.0h) and unestimated (default 30m = 0.5h) -> 2.5 work h.
+        _seed_ticket(conn, "T1", estimate_minutes=120, labels=("tier:high",))
+        _seed_ticket(conn, "T2", estimate_minutes=None, labels=("tier:light",))
+        # Excluded: repair, justiciar fault, vizier -> 0 delivered work, CPU still counted.
+        _seed_ticket(conn, "TREP", repair=1, estimate_minutes=60)
+        _seed_ticket(conn, "TFLT", estimate_minutes=60, labels=("justiciar",))
+        _seed_ticket(conn, "TVIZ", estimate_minutes=60, labels=("vizier",))
+
+        # Mac machine reports instructions: 10e12 instr over 1000s -> 10 B instr/s fleet rate.
+        # Pitfall 1: one `ignite check` writes a build row + 2 check rows whose start times
+        # (at - wall - queued) meet within 15s, so the build couples to `gate`.
+        _seed_record(
+            conn,
+            1,
+            session="s1",
+            klass="agent",
+            verb="build",
+            wall_s=30.0,
+            queued_s=5.0,
+            cpu_s=200.0,
+            instructions=2e12,
+            at_time="2026-12-01T10:01:00Z",
+        )
+        _seed_record(
+            conn,
+            2,
+            session="s1",
+            klass="agent",
+            verb="check",
+            family="rust",
+            wall_s=20.0,
+            queued_s=5.0,
+            cpu_s=100.0,
+            instructions=1e12,
+            at_time="2026-12-01T10:01:30Z",  # started 10:01:05, 5s after build ended
+        )
+        _seed_record(
+            conn,
+            3,
+            session="s1",
+            klass="agent",
+            verb="check",
+            family="client-test",
+            wall_s=25.0,
+            queued_s=5.0,
+            cpu_s=100.0,
+            instructions=1e12,
+            at_time="2026-12-01T10:01:35Z",
+        )
+        # Landing gate via `ignite land`: 2.0 T instr.
+        _seed_record(
+            conn,
+            4,
+            ticket="by-t1",
+            session="s1",
+            klass="land",
+            verb="land",
+            cpu_s=200.0,
+            instructions=2e12,
+            at_time="2026-12-01T10:05:00Z",
+        )
+        # Dev loop: standalone build + test (well separated from any check): 2.0 T instr.
+        _seed_record(
+            conn,
+            5,
+            session="s2",
+            klass="agent",
+            verb="build",
+            cpu_s=100.0,
+            instructions=1e12,
+            at_time="2026-12-01T10:20:00Z",
+        )
+        _seed_record(
+            conn,
+            6,
+            session="s2",
+            klass="agent",
+            verb="test",
+            cpu_s=100.0,
+            instructions=1e12,
+            at_time="2026-12-01T10:21:00Z",
+        )
+        # Tip verification: 2.0 T instr.
+        _seed_record(
+            conn,
+            7,
+            klass="tip",
+            verb="tip",
+            cpu_s=200.0,
+            instructions=2e12,
+            at_time="2026-12-01T11:00:00Z",
+        )
+        # Windows machine (no instructions): 250 cpu_s across idle + batch -> 2.5 T at 10 B/s.
+        _seed_record(
+            conn,
+            8,
+            host="cygnus",
+            machine="m-win",
+            klass="idle",
+            verb="audit",
+            cpu_s=150.0,
+            instructions=None,
+            at_time="2026-12-01T11:10:00Z",
+        )
+        _seed_record(
+            conn,
+            9,
+            host="cygnus",
+            machine="m-win",
+            klass="batch",
+            verb="fuzz",
+            cpu_s=100.0,
+            instructions=0.0,
+            at_time="2026-12-01T11:20:00Z",
+        )
+    conn.close()
+
+    # Total = 10.0 T (mac) + 2.5 T (win converted) = 12.5 T across 2.5 work h -> 5.0 T / work h.
+    found = query(capsys, "cpu")
+    assert found["total_t_instructions"] == 12.5
+    assert found["converted_percent"] == 20.0
+    assert found["fleet_b_instructions_per_second"] == 10.0
+    assert found["delivered_work_hours"] == 2.5
+    assert found["delivered_landings"] == 2
+    assert found["excluded_landings"] == 3
+    assert found["estimated_landings"] == 1
+    assert found["t_instructions_per_work_hour"] == 5.0
+    assert found["t_instructions_per_landing"] == 6.2
+    parts = {p["name"]: p for p in found["parts"]}  # type: ignore[union-attr]
+    assert parts["tip"]["t_instructions"] == 2.0
+    assert parts["gate"]["t_instructions"] == 6.0  # build(2) + 2 checks(2) + land(2)
+    assert parts["dev"]["t_instructions"] == 2.0  # standalone build(1) + test(1)
+    assert parts["rest"]["t_instructions"] == 2.5  # idle(1.5) + batch(1.0)
+
+    # Series registration: ignite.cpu-per-work reports the same 5.0 T / work h point.
+    series = query(capsys, "metrics", "ignite.cpu-per-work")
+    assert series["count"] == 1
+    assert series["median"] == 5.0
+
+    # Text rendering succeeds and prints decomposition + weekly trend.
+    assert cli.main(["cpu", "--since", "all", "--no-ingest"]) == 0
+    text = capsys.readouterr().out
+    assert "fleet efficiency  5.0 T instr / est work h" in text
+    assert "decomposition" in text
+    assert "weekly trend" in text
+
+
+def test_fleet_cpu_pitfall3_agent_rows_attributed_via_session_windows(
+    tmp_path: Path, cache: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Pitfall 3: `agent` rows carry no ticket, so cohort filtering attributes them via
+    `windows` built from each session's `ignite start` commands."""
+    conn = store.open_store(paths.store())
+    with conn:
+        _seed_ticket(conn, "THIGH", estimate_minutes=60, labels=("tier:high",))
+        _seed_ticket(conn, "TLIGHT", estimate_minutes=60, labels=("tier:light",))
+        # One session works on THIGH from 10:00..10:30, then TLIGHT from 10:30..11:00.
+        conn.executemany(
+            """INSERT INTO windows
+            (host, provider, session, transcript, start, end, kind, bead)
+            VALUES ('jarvis', 'claude', 'sess-1', 't1.jsonl', ?, ?, 'bead', ?)""",
+            [
+                ("2026-12-01T10:00:00Z", "2026-12-01T10:30:00Z", "by-thigh"),
+                ("2026-12-01T10:30:00Z", "2026-12-01T11:00:00Z", "by-tlight"),
+            ],
+        )
+        # Agent record with ticket=None inside THIGH's window: 4.0 T instr.
+        _seed_record(
+            conn,
+            1,
+            ticket=None,
+            session="sess-1",
+            klass="agent",
+            verb="test",
+            wall_s=30.0,
+            cpu_s=400.0,
+            instructions=4e12,
+            at_time="2026-12-01T10:15:00Z",
+        )
+        # Agent record with ticket=None inside TLIGHT's window: 1.0 T instr.
+        _seed_record(
+            conn,
+            2,
+            ticket=None,
+            session="sess-1",
+            klass="agent",
+            verb="test",
+            wall_s=30.0,
+            cpu_s=100.0,
+            instructions=1e12,
+            at_time="2026-12-01T10:45:00Z",
+        )
+    conn.close()
+
+    high = query(capsys, "cpu", "--tier", "high")
+    assert high["total_t_instructions"] == 4.0
+    assert high["delivered_work_hours"] == 1.0
+    assert high["t_instructions_per_work_hour"] == 4.0
+
+    light = query(capsys, "cpu", "--tier", "light")
+    assert light["total_t_instructions"] == 1.0
+    assert light["t_instructions_per_work_hour"] == 1.0
+
+
+def test_fleet_cpu_pitfall4_tip_cpu_is_per_round_not_per_landing(
+    tmp_path: Path, cache: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Pitfall 4: tip verification CPU runs per tip round, so when week 2 lands 5x as much
+    work on the same tip CPU, `tip` per work-hour drops by 5x."""
+    conn = store.open_store(paths.store())
+    with conn:
+        # Week 1 (2026-11-24): 1 tip round (10 T) and 1 delivered ticket (1.0 work h).
+        _seed_ticket(conn, "W1A", landed_at="2026-11-24T12:00:00Z", estimate_minutes=60)
+        _seed_record(
+            conn,
+            1,
+            klass="tip",
+            verb="tip",
+            cpu_s=1000.0,
+            instructions=10e12,
+            at_time="2026-11-24T13:00:00Z",
+        )
+        # Week 2 (2026-12-01): same 1 tip round (10 T), but 5 delivered tickets (5.0 work h).
+        for idx in range(5):
+            _seed_ticket(
+                conn,
+                f"W2{idx}",
+                landed_at=f"2026-12-01T1{idx}:00:00Z",
+                estimate_minutes=60,
+            )
+        _seed_record(
+            conn,
+            2,
+            klass="tip",
+            verb="tip",
+            cpu_s=1000.0,
+            instructions=10e12,
+            at_time="2026-12-01T16:00:00Z",
+        )
+    conn.close()
+
+    found = query(capsys, "cpu")
+    weeks = found["weeks"]
+    assert isinstance(weeks, list) and len(weeks) == 2
+    assert weeks[0]["tip"] == 10.0
+    assert weeks[1]["tip"] == 2.0
+    assert fleet_cpu.daily_points is metrics.METRICS["ignite.cpu-per-work"].points

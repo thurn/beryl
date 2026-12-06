@@ -748,6 +748,87 @@ capacity  cores per session 0.9 mean, 1.6 p90 over 83 beads; parallel capacity 1
   multiplied by the tokens the command wanted. Under it the query lists the
   commands by class, and then those that got fewer tokens than they wanted.
 
+### Fleet CPU efficiency
+
+Total fleet CPU rises and falls with how much work is running, so a drop in
+core-hours can mean less work rather than cheaper work. The fleet CPU efficiency
+metric measures **trillions of instructions retired per estimated agent-hour of
+delivered work** (`ignite.cpu-per-work`), reported with its decomposition and
+weekly trend by one command:
+
+```text
+just efficiency cpu
+```
+
+- **Numerator (all fleet CPU):** every row of `ignite_records` across all
+  classes (`agent`, `land`, `tip`, `idle`, `batch`). Where a machine records
+  hardware instruction counts (`instructions > 0`), those are used directly
+  because instructions retired hold steady under load while CPU seconds drift
+  with clock speed and contention (`docs/ignite.md`). Where a machine reports
+  only `cpu_seconds` (cloud workers and Windows machines such as `cygnus`),
+  `cpu_seconds` is converted at that machine's measured instructions-per-second
+  rate if it has any instruction records, otherwise at the fleet's measured
+  rate (`sum(instructions) / sum(cpu_seconds)` over all records that report
+  both; 8.33 billion instructions/s on the fleet as of 2026-12-06, with
+  `jarvis` at 8.89 B/s and `multivac` at 7.29 B/s). A store with no instruction
+  records at all falls back to 8.30 B/s.
+- **Denominator (delivered work):** landed tickets in `ignite_tickets`,
+  excluding non-deliverable overhead: regression repairs (`repair = 1` or label
+  `regression`), fleet faults (`justiciar`, `fault`) and vizier rounds
+  (`vizier`, `role:vizier`). Their CPU remains in the numerator, so repairs and
+  faults worsen the metric instead of inflating delivered work.
+- **Weighting:** each delivered ticket contributes `estimate_minutes / 60`
+  estimated agent-hours. `estimate_minutes` is fixed before a worker claims the
+  ticket and cannot be inflated by the worker. Delivered tickets with no
+  `estimate_minutes` (mostly small `adhoc` tickets and tickets from before
+  2026-11-21) default to 30 minutes (`0.5` estimated agent-hours), which matches
+  their empirical CPU (15.7 T mean, 9.7 T median across 581 unestimated
+  non-repair tickets, beside 19.1 T mean / 11.9 T median for estimated tickets
+  of 20 minutes or less and 36.6 T mean / 25.2 T median for all 1,204 estimated
+  tickets).
+- **Why `estimate_minutes` over `tier` or plain landing count:** on 1,785
+  non-repair landed tickets with attributed CPU (using `ignite_records.ticket`
+  and session-window attribution for `agent` rows with no ticket),
+  `estimate_minutes` predicts CPU monotonically across size buckets (11.9 T
+  median for 1–20 min, 17.6 T for 21–45 min, 24.3 T for 46–90 min, 29.4 T for
+  91–180 min, 49.2 T for 181–360 min; Spearman rank correlation 0.321). By
+  contrast, `tier` (`tier:high`/`opus`/`fable` vs `tier:light`/`sonnet`) barely
+  separates CPU (34.1 T vs 30.9 T mean, 1.10x ratio; Spearman 0.104 on
+  estimated tickets, OLS R² 0.002), because tier reflects model difficulty
+  rather than build and test CPU. Plain landing count ignores ticket size
+  altogether: between 2026-11-21..27 and 2026-11-28..12-04, average ticket size
+  grew and CPU per plain landing jumped +34.4% (47.4 to 63.7 T/landing), while
+  CPU per estimated work-hour moved +11.3% (41.7 to 46.5 T/est work h).
+- **Decomposition:** every `ignite_records` row falls into one of four buckets:
+  - `tip`: `class = 'tip'` (tip verification builds and checks; tip
+    verification runs per tip round rather than per landing, so its cost per
+    work-hour falls as more work lands per round).
+  - `gate`: `class = 'land'` (`ignite land` builds and checks), `class = 'agent'`
+    with `verb = 'check'`, and `agent/build` rows whose interval
+    `[at - wall_seconds - queued_seconds, at]` overlaps or ends within 15
+    seconds of an `agent/check` row in the same `(machine, session)`.
+  - `dev`: `class = 'agent'` with `verb = 'test'`, plus `agent/build` rows
+    outside a gate.
+  - `rest`: `idle`, `batch`, `agent/why` and any other class or verb.
+- **Backtest and noise level:** backtested across the 15 full days of Ignite
+  history from 2026-11-21 to 2026-12-05:
+  - Single-day values are noisy (daily CV 41.4%) because landings and heavy
+    builds cluster unevenly across days; decisions should use 7-day windows.
+  - Across rolling 7-day windows on the stable two-week stretch (2026-11-21 to
+    2026-12-04, before the 2026-12-05 `cygnus` test surge), the metric stayed
+    between 41.7 and 48.4 T instructions per estimated work-hour (CV 4.9%), and
+    the two non-overlapping weeks differed by 11.3% (41.7 vs 46.5). Treat a
+    week-to-week move below ~12% as noise and a sustained move above ~15% as a
+    real change.
+  - Known change check: after `fc33db2c` on 2026-11-25 (making commands wait
+    for a tree's build seed before starting), cold compiler CPU in
+    `ignite_build_units` fell from 42.8 h (76% of build CPU) on 2026-11-24 to
+    23.7 h (19%) on 2026-11-26, and the daily metric dropped to its lowest
+    point in the history. Conversely, when cold builds climbed to 101–139 h/day
+    on 2026-12-03..05 alongside the `cygnus` test surge, both the daily metric
+    and the 7-day window rose immediately, with the decomposition pointing to
+    `dev` and `gate`.
+
 ## CI accounting
 
 CI is the largest shared cost, and the question is not only what it costs but
@@ -1199,6 +1280,7 @@ just efficiency time --by kind --where tier=sonnet
 just efficiency dollars --by source --epic by-bajq
 just efficiency cards --by tier
 just efficiency machine --since 7d
+just efficiency cpu
 just efficiency ci --lane oracle
 just efficiency pushes --since 24h
 just efficiency failures --since 7d
@@ -1216,6 +1298,9 @@ just efficiency coverage
 - `time` takes `--by` with any of: `kind`, `model`, `tier`, `role`, `lane`,
   `epic`, `day`. `dollars` takes those and `class`, `source` and `purpose`.
 - `machine` shows cores in use, saturation, queued core hours and shared CPU.
+- `cpu` shows [fleet CPU efficiency](#fleet-cpu-efficiency) (trillions of
+  instructions per estimated agent-hour of delivered work) for the last 7 days,
+  its 4-part decomposition (`tip`, `gate`, `dev`, `rest`), and its weekly trend.
 - `ci` shows the tree described under [CI accounting](#ci-accounting).
 - `pushes` shows [the fast check](#the-fast-check) per push, and `failures`
   shows [what each slow-CI failure costs](#what-a-slow-ci-failure-costs).
