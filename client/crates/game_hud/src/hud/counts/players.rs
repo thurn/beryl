@@ -31,9 +31,8 @@ use crate::screens::opening;
 use game_table::profiles::Profile;
 use kit_base::data::hud::IncomingStyle;
 use kit_base::data::profiles::Incoming;
-use kit_base::tokens::{ratio, size};
+use kit_base::tokens::{ratio, size, type_style};
 use kit_text::text::TypeStyle;
-use kit_text::text::fonts::Font;
 use kit_ui::element::{
     Anchor, Element, Position, Shadow, Shown, TextAlign, TipPlacement, TipSide, holder, text,
 };
@@ -243,13 +242,11 @@ fn incoming_text(
             "{damage} combat damage{}",
             if lethal { ", lethal" } else { "" }
         ))
+        // The size and line height come from `data/client/hud.json`.
         .style(TypeStyle {
-            font: Font::OpenSans,
-            weight: 700,
-            italic: false,
             size: text_size,
             line_height: style.line,
-            letter_spacing: 0.0,
+            ..type_style::DAMAGE_BADGE
         })
         .text_align(TextAlign::Center)
         .position(Position::Absolute)

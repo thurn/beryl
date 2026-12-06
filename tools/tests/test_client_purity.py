@@ -371,3 +371,34 @@ def test_bundled_fonts_rejects_external_font_paths_in_build_scripts(
         f"{build}:4",
         f"{build}:5",
     ]
+
+
+def test_a_type_style_literal_must_start_from_a_token(tmp_path: Path) -> None:
+    write(tmp_path, "data/client/type-style-literals.json", '{"files": {}}')
+    view = f"{CRATES}/game_hud/src/view.rs"
+    spread = "fn a() -> TypeStyle {\n    TypeStyle { size: 1.0, ..type_style::BODY }\n}\n"
+    write(tmp_path, view, spread)
+    assert purity.type_style_literals(tmp_path) == []
+    # A literal that names every field is a size the scale would miss.
+    bare = "fn a() {\n    let s = TypeStyle {\n        size: 1.0,\n        weight: 400,\n    };\n}\n"
+    write(tmp_path, view, bare)
+    (found,) = purity.type_style_literals(tmp_path)
+    assert found.startswith(f"{view}:2: a `TypeStyle` literal") and "type_style" in found
+    # Tests and `kit_base` build literals on purpose.
+    write(tmp_path, view, f"#[cfg(test)]\nmod tests {{\n{bare}}}\n")
+    write(tmp_path, f"{CRATES}/kit_base/src/lib.rs", bare)
+    assert purity.type_style_literals(tmp_path) == []
+    write(tmp_path, f"{CRATES}/game_hud/tests/all/a.rs", bare)
+    assert purity.type_style_literals(tmp_path) == []
+
+
+def test_the_type_style_allowlist_counts_must_match(tmp_path: Path) -> None:
+    view = f"{CRATES}/game_hud/src/view.rs"
+    write(tmp_path, view, "let s = TypeStyle { size: 1.0 };\n")
+    entry = {"count": 1, "reason": "data"}
+    allow = tmp_path / "data/client/type-style-literals.json"
+    write(tmp_path, "data/client/type-style-literals.json", json.dumps({"files": {view: entry}}))
+    assert purity.type_style_literals(tmp_path) == []
+    allow.write_text(json.dumps({"files": {view: {**entry, "count": 2}}}))
+    (found,) = purity.type_style_literals(tmp_path)
+    assert "lists 2 literals but holds 1" in found

@@ -808,6 +808,27 @@
         "line_height": 1,
         "note": "The labels of the buttons on the gallery's scry overlay: the buttons' 24 points at the 0.35 the overlay is drawn at."
       },
+      "BADGE_NUMERAL": {
+        "font": "CrimsonPro",
+        "weight": 700,
+        "size": 17,
+        "line_height": 1,
+        "note": "A permanent's badge numbers (`BadgeTuning::numeral_points`): the card font's bold. The size is the tuning's, which is data."
+      },
+      "BADGE_LABEL": {
+        "font": "OpenSans",
+        "weight": 700,
+        "size": 9,
+        "line_height": 1,
+        "note": "A badge's words: a counter's name, a note, a chosen value or a copy label, in the interface font's bold. The size is `BadgeTuning`'s, which is data."
+      },
+      "DAMAGE_BADGE": {
+        "font": "OpenSans",
+        "weight": 700,
+        "size": 12,
+        "line_height": 1,
+        "note": "The combat damage badge beside a player's orb. Its size and line height come from `data/client/hud.json`."
+      },
       "GALLERY_TITLE_NUMBER": {
         "font": "Serif",
         "weight": 700,

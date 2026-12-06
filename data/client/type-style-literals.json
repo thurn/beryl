@@ -1,0 +1,9 @@
+{
+  "note": "Files where a `TypeStyle { .. }` literal names every field instead of starting from a design token (`..type_style::NAME`). Each count is how many such literals the file holds, and only goes down. The `type-style-literals` source rule holds it.",
+  "files": {
+    "client/crates/kit_text/src/text/mod.rs": {
+      "count": 1,
+      "reason": "An inline icon's glyph is shaped from the size of the text around it, always upright at weight 400, so it is a style of its own and not a token's."
+    }
+  }
+}

@@ -598,6 +598,12 @@ def client_state(root: Path) -> list[str]:
     return check(root)
 
 
+def type_style_literals(root: Path) -> list[str]:
+    from .type_literals import type_style_literals as check
+
+    return check(root)
+
+
 def report(name: str, found: list[str]) -> int:
     for line in found:
         print(f"{name}: {line}")
@@ -618,6 +624,7 @@ SOURCE_RULES: dict[str, Callable[[Path], list[str]]] = {
     "profile-words": profile_words,
     "bundled-fonts": bundled_fonts,
     "guides": guides,
+    "type-style-literals": type_style_literals,
 }
 CRATE_MANIFESTS = "client/crates/*/Cargo.toml"
 CRATE_RUST = "client/crates/**/*.rs"
@@ -647,6 +654,11 @@ SOURCE_INPUTS: dict[str, list[str]] = {
         "client/crates/*/build.rs",
         "client/crates/*/build/**/*.rs",
         "tools/src/beryl_tools/client/purity.py",
+    ],
+    "type-style-literals": [
+        "client/crates/*/src/**/*.rs",
+        "data/client/type-style-literals.json",
+        "tools/src/beryl_tools/client/type_literals.py",
     ],
     "guides": [
         LEVELS_FILE,

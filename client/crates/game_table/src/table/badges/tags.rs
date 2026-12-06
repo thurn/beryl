@@ -16,9 +16,8 @@ use glam::{Affine3A, Vec2};
 
 use super::{Badges, On, Plate, panel};
 use kit_base::data::BadgeTuning;
-use kit_base::tokens::{badge, color};
+use kit_base::tokens::{badge, color, type_style};
 use kit_frame::frame::FrameBuilder;
-use kit_text::text::fonts::Font;
 use kit_text::text::{Block, Glyphs, Text, TypeStyle};
 
 use crate::words::Words;
@@ -26,13 +25,10 @@ use crate::words::Words;
 /// The style a note or a chosen value is shaped in: the interface font's bold
 /// (`.card-note`'s `font`), at `note.points`.
 fn note_style(tuning: &BadgeTuning) -> TypeStyle {
+    // The size comes from the badge tuning data; the token supplies the rest.
     TypeStyle {
-        font: Font::OpenSans,
-        weight: 700,
-        italic: false,
         size: tuning.note.points,
-        line_height: 1.0,
-        letter_spacing: 0.0,
+        ..type_style::BADGE_LABEL
     }
 }
 

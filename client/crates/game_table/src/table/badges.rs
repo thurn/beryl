@@ -19,9 +19,8 @@ use crate::faces::ListedFace;
 use crate::words::Words;
 use kit_base::data::{BadgeTuning, Card, Data};
 use kit_base::pose::Pose;
-use kit_base::tokens::{badge, color};
+use kit_base::tokens::{badge, color, type_style};
 use kit_frame::frame::{Band, Draw, FrameBuilder, RECORDS_PER_OBJECT, Sprite};
-use kit_text::text::fonts::Font;
 use kit_text::text::{Block, Glyphs, PlacedGlyph, Text, TypeStyle, glyph_key};
 use kit_ui::input::{GlyphCell, IconCell};
 use kit_ui::widgets::icons::{BOOK, LOCK, LOCK_SIDE, WARP};
@@ -30,13 +29,10 @@ use kit_ui::widgets::icons::{BOOK, LOCK, LOCK_SIDE, WARP};
 /// plaque's numerals have on a battlefield card of the web interface (`numeral_points`).
 #[must_use]
 pub fn style(tuning: &BadgeTuning) -> TypeStyle {
+    // The size comes from the badge tuning data; the token supplies the rest.
     TypeStyle {
-        font: Font::CrimsonPro,
-        weight: 700,
-        italic: false,
         size: tuning.numeral_points,
-        line_height: 1.0,
-        letter_spacing: 0.0,
+        ..type_style::BADGE_NUMERAL
     }
 }
 
@@ -46,8 +42,8 @@ pub fn style(tuning: &BadgeTuning) -> TypeStyle {
 #[must_use]
 pub fn name_style(tuning: &BadgeTuning) -> TypeStyle {
     TypeStyle {
-        font: Font::OpenSans,
-        ..style(tuning)
+        size: tuning.numeral_points,
+        ..type_style::BADGE_LABEL
     }
 }
 
