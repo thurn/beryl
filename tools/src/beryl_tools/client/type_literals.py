@@ -11,9 +11,9 @@ from .purity import non_test_lines
 ALLOWLIST = "data/client/type-style-literals.json"
 TOKENS = "data/design-tokens.json"
 # `TypeStyle {` that builds a value, not `struct TypeStyle {`, `-> TypeStyle {` or `impl .. for TypeStyle {`.
-LITERAL = re.compile(r"(?<!struct )(?<!-> )(?<!for )\bTypeStyle\s*\{")
+LITERAL: re.Pattern[str] = re.compile(r"(?<!struct )(?<!-> )(?<!for )\bTypeStyle\s*\{")
 # `..base` at the start of the literal's body or after a comma: a struct update from another style.
-SPREAD = re.compile(r"(?:^|[,{])\s*\.\.[A-Za-z_(]")
+SPREAD: re.Pattern[str] = re.compile(r"(?:^|[,{])\s*\.\.[A-Za-z_(]")
 
 
 def literals(path: Path) -> list[tuple[int, bool]]:
