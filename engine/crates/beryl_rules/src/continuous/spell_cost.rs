@@ -22,7 +22,7 @@ use crate::table::{Capability, GameTable};
 /// cast, "this" of its own abilities. While the game's cards make no such change, one test
 /// and `cost` as it was.
 #[inline]
-pub(crate) fn spell_cost<L: Layout>(
+pub fn spell_cost<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,

@@ -9,7 +9,7 @@ mod color_definitions;
 mod copied;
 mod dependency;
 mod emblems;
-pub(crate) mod entering;
+pub mod entering;
 mod granted;
 mod merged;
 mod other_zones;
@@ -174,11 +174,7 @@ struct Begun<L: Layout> {
 /// [`Full`] if an effect that applies had no place in the list of them: the results are
 /// stored without it, so nothing reads a stale one before the caller stalls the game, as it
 /// must.
-pub(crate) fn refresh<L: Layout>(
-    s: &mut State<L>,
-    t: &GameTable,
-    sink: &mut Sink<L>,
-) -> Result<(), Full> {
+pub fn refresh<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> Result<(), Full> {
     if s.is_derived_stale() {
         sink.work.layer_recomputes += 1;
         return recompute(s, t, &mut sink.work.dependency_trials);

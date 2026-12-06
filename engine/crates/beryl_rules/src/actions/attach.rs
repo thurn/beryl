@@ -29,12 +29,7 @@ use crate::table::GameTable;
 ///
 /// [CR 303.4d](https://yawgatog.com/resources/magic-rules/#R3034d): "An Aura can't enchant
 /// itself. ... An Aura that's also a creature can't enchant anything."
-pub(crate) fn may_enchant<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    aura: L::Slot,
-    host: L::Slot,
-) -> bool {
+pub fn may_enchant<L: Layout>(s: &State<L>, t: &GameTable, aura: L::Slot, host: L::Slot) -> bool {
     if aura == host || is_creature(s, aura) {
         return false;
     }

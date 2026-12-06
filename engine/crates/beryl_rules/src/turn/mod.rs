@@ -5,7 +5,7 @@
 mod end;
 pub(crate) use end::end_the_turn;
 
-pub(crate) mod paused_step;
+pub mod paused_step;
 pub(crate) mod stops;
 
 use beryl_kernel::format::FirstDraw;
@@ -56,7 +56,7 @@ fn needs_attackers(step: TurnStep) -> bool {
 /// Begins the next turn: the starting player's first, then alternating
 /// ([CR 103.8](https://yawgatog.com/resources/magic-rules/#R1038)): "The starting player takes
 /// their first turn."
-pub(crate) fn begin_turn<L: Layout>(
+pub fn begin_turn<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
@@ -144,7 +144,7 @@ fn take_turn<L: Layout>(
 /// [CR 500.6](https://yawgatog.com/resources/magic-rules/#R5006): "When a phase or step
 /// begins, any abilities that trigger 'at the beginning of' that phase or step trigger. They
 /// are put on the stack the next time a player would receive priority."
-pub(crate) fn begin_step<L: Layout>(
+pub fn begin_step<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
@@ -253,7 +253,7 @@ fn untap_all<L: Layout, const RESTRICTED: bool>(
 ///
 /// [CR 500.5](https://yawgatog.com/resources/magic-rules/#R5005): "As a step or phase ends ...
 /// any unspent mana left in a player's mana pool empties."
-pub(crate) fn end_step<L: Layout>(
+pub fn end_step<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
@@ -267,7 +267,7 @@ pub(crate) fn end_step<L: Layout>(
 
 /// [`end_step`] up to the turn-based actions of the step it begins ([`step_actions`]).
 /// Returns whether the caller still has step actions to run.
-pub(crate) fn end_step_before_actions<L: Layout>(
+pub fn end_step_before_actions<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
@@ -481,7 +481,7 @@ fn cleanup<L: Layout>(s: &mut State<L>, t: &GameTable) {
 
 /// How many cards the active player still has to discard in the cleanup step (CR 514.1): the
 /// cards in their hand over their maximum hand size.
-pub(crate) fn cleanup_discards<L: Layout>(s: &State<L>, t: &GameTable) -> u32 {
+pub fn cleanup_discards<L: Layout>(s: &State<L>, t: &GameTable) -> u32 {
     let active = s.turn().active();
     // Excess cards to discard in cleanup; a hand at or below the maximum discards 0.
     s.hand_size(active)

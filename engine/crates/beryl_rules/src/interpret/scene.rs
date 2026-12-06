@@ -150,7 +150,7 @@ impl<L: Layout> Default for Registers<L> {
 }
 
 /// What an expression is read against.
-pub(crate) struct Scene<'s, L: Layout> {
+pub struct Scene<'s, L: Layout> {
     pub(crate) s: &'s State<L>,
     pub(crate) t: &'s GameTable,
     /// The ability, as the trigger it would be: its source, card, controller and what it

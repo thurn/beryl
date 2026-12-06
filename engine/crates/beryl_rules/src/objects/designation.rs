@@ -83,7 +83,7 @@ pub(crate) fn withhold<L: Layout>(
 /// [CR 603.10]: https://yawgatog.com/resources/magic-rules/#R60310
 /// [CR 720.3a]: https://yawgatog.com/resources/magic-rules/#R7203a
 #[cold]
-pub(crate) fn resolve<L: Layout>(
+pub fn resolve<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,

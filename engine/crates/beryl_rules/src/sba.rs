@@ -36,11 +36,7 @@ use beryl_card::Regeneration;
 ///
 /// The legend rule asks its controller first, so it follows the other actions of the same
 /// check, in the repeated check, rather than with them.
-pub(crate) fn check<L: Layout>(
-    s: &mut State<L>,
-    t: &GameTable,
-    sink: &mut Sink<L>,
-) -> Result<bool, Full> {
+pub fn check<L: Layout>(s: &mut State<L>, t: &GameTable, sink: &mut Sink<L>) -> Result<bool, Full> {
     if check_losses(s, t.format(), sink) {
         return Ok(true);
     }

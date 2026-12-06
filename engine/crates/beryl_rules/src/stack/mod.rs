@@ -8,8 +8,8 @@
 //! [CR 405.4]: https://yawgatog.com/resources/magic-rules/#R4054
 
 pub mod delayed_triggers;
-pub(crate) mod resolve;
-pub(crate) mod trigger;
+pub mod resolve;
+pub mod trigger;
 
 use crate::bitboard::Bitboard;
 use crate::casting;

@@ -32,7 +32,7 @@ use crate::table::{Capability, GameTable};
 /// [CR 509.1b]: https://yawgatog.com/resources/magic-rules/#R5091b
 /// [CR 509.1c]: https://yawgatog.com/resources/magic-rules/#R5091c
 #[inline]
-pub(crate) fn combat_rules_on<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> Rules {
+pub fn combat_rules_on<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> Rules {
     if !t.can(Capability::CombatRequirements) {
         return Rules::NONE;
     }
@@ -116,7 +116,7 @@ pub(crate) fn blocks_only_allows<L: Layout>(
 /// [CR 508.1c]: https://yawgatog.com/resources/magic-rules/#R5081c
 /// [CR 508.1h]: https://yawgatog.com/resources/magic-rules/#R5081h
 #[inline]
-pub(crate) fn combat_rules_for<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Rules {
+pub fn combat_rules_for<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> Rules {
     if !t.can(Capability::CombatRequirements) {
         return Rules::NONE;
     }

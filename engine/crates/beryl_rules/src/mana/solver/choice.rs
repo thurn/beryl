@@ -16,10 +16,10 @@ use super::{KINDS, Taps};
 /// One way to pay a cost: the floating mana spent by kind, how many sources of each class
 /// are tapped, and the mana left floating afterwards.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub(crate) struct Plan<L: Layout = Small> {
+pub struct Plan<L: Layout = Small> {
     pub(in crate::mana) spend: [L::Mana; KINDS],
     pub(in crate::mana) taps: Taps<L>,
-    pub(crate) left: [L::Mana; KINDS],
+    pub left: [L::Mana; KINDS],
     /// The mana that remembers it spends, a bit per entry of `Sources::remembered`.
     pub(in crate::mana) remembered: u8,
     /// Of a payment for a spell that reads the colors of mana spent to cast it
@@ -45,7 +45,7 @@ impl<L: Layout> Default for Plan<L> {
 
 /// The ordinary plan fields paired with their activation sequence, if any.
 #[derive(Clone, Copy)]
-pub(crate) struct PlanRef<'a, L: Layout> {
+pub struct PlanRef<'a, L: Layout> {
     pub(in crate::mana) plan: &'a Plan<L>,
     pub(in crate::mana) sequence: Option<&'a Sequence<L::Mana>>,
 }
@@ -75,7 +75,7 @@ impl<L: Layout> Deref for PlanRef<'_, L> {
 
 /// The offered plans. Keeping sequences together means the fixed queue copies and drops no
 /// heap-owned sequence when a game has only ordinary sources.
-pub(crate) struct Plans<L: Layout> {
+pub struct Plans<L: Layout> {
     pub(in crate::mana) entries: L::Queue<Plan<L>, 64>,
     pub(in crate::mana) sequences: Vec<Sequence<L::Mana>>,
 }
@@ -90,29 +90,29 @@ impl<L: Layout> Default for Plans<L> {
 }
 
 impl<L: Layout> Plans<L> {
-    pub(crate) fn len(&self) -> usize {
+    pub fn len(&self) -> usize {
         self.entries.len()
     }
 
-    pub(crate) fn is_empty(&self) -> bool {
+    pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
-    pub(crate) fn get(&self, index: usize) -> Option<PlanRef<'_, L>> {
+    pub fn get(&self, index: usize) -> Option<PlanRef<'_, L>> {
         self.entries
             .as_slice()
             .get(index)
             .map(|entry| PlanRef::resolve(entry, &self.sequences))
     }
 
-    pub(crate) fn only(&self) -> Option<PlanRef<'_, L>> {
+    pub fn only(&self) -> Option<PlanRef<'_, L>> {
         let [entry] = self.entries.as_slice() else {
             return None;
         };
         Some(PlanRef::resolve(entry, &self.sequences))
     }
 
-    pub(crate) fn iter(&self) -> impl Iterator<Item = PlanRef<'_, L>> {
+    pub fn iter(&self) -> impl Iterator<Item = PlanRef<'_, L>> {
         self.entries
             .iter()
             .map(|entry| PlanRef::resolve(entry, &self.sequences))

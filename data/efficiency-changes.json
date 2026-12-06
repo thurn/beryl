@@ -1595,5 +1595,10 @@
     "label": "Ignite supports `crate-lib:<package>` inputs that exclude dev-dependencies and `tests/`, `benches/` and `examples/` directories, and binary-only client families use it for `beryl_inspect` and `beryl_record` so test-only edits do not invalidate their cached checks.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
+  },
+  {
+    "label": "The 795 facade tests of beryl_rules run as the integration test binary tests/all instead of inside the library's test build, so an edit to a test file recompiles only that binary and not the 60,000-line library with them, and the library's test build holds only its small private-access unit tests.",
+    "metric": "fast-check.cpu-seconds",
+    "expect": "down"
   }
 ]

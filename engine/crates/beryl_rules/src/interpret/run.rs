@@ -26,7 +26,7 @@ pub(crate) use instructions::no_primitive;
 
 /// One resolution of an ability written as data: the game, what is resolving in it, and
 /// what it keeps between instructions.
-pub(crate) struct Run<'c, 'a, L: Layout> {
+pub struct Run<'c, 'a, L: Layout> {
     game: &'c mut Game<'a, L>,
     resolving: &'c mut Resolution<'a, L>,
     subject: PendingTrigger<L>,
@@ -35,7 +35,7 @@ pub(crate) struct Run<'c, 'a, L: Layout> {
 
 impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
     /// Begins resolving the ability `resolving` is of, in `game`.
-    pub(crate) fn new(game: &'c mut Game<'a, L>, resolving: &'c mut Resolution<'a, L>) -> Self {
+    pub fn new(game: &'c mut Game<'a, L>, resolving: &'c mut Resolution<'a, L>) -> Self {
         let legal = resolving.legal.clone();
         let entry = &resolving.entry;
         let (ability, controller) = match entry.item {
@@ -125,7 +125,7 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
     }
 
     /// What the ability's expressions are read against, as the game is now.
-    pub(crate) fn scene(&self) -> Scene<'_, L> {
+    pub fn scene(&self) -> Scene<'_, L> {
         let entry = &self.resolving.entry;
         Scene {
             s: self.game.state,
@@ -151,7 +151,7 @@ impl<'c, 'a, L: Layout> Run<'c, 'a, L> {
     /// the spell or ability follows its instructions in the order written." The outcome is
     /// what the instruction after reads, and the events of an instruction that acts on
     /// several objects at once are kept together in the sink ([`at_once`]).
-    pub(crate) fn carry_out(&mut self, effect: &'static Effect) -> Flow {
+    pub fn carry_out(&mut self, effect: &'static Effect) -> Flow {
         // For the bar of a library entry: one hand-written scenario carries it out.
         crate::coverage::hit(effect);
         let together = self.game.sink.records() && at_once(effect);

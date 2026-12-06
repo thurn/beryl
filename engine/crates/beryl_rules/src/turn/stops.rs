@@ -18,7 +18,7 @@ use crate::table::GameTable;
 use crate::turn::any_attacking;
 
 /// Whether `player`'s priority now is a decision, given they have a legal action.
-pub(crate) fn stops_for<L: Layout>(profile: Profile, s: &State<L>, player: Seat) -> bool {
+pub fn stops_for<L: Layout>(profile: Profile, s: &State<L>, player: Seat) -> bool {
     match profile.stops {
         Stops::Exact | Stops::Forced => true,
         Stops::Smart => is_smart_stop(s, player, profile.step_stops[player.index()]),

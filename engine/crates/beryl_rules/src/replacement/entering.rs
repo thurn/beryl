@@ -521,7 +521,7 @@ pub(crate) fn pay_life_to_enter<L: Layout>(
 
 /// The life an entering replacement of the object in `slot` asks for as it enters as
 /// `entry` says, if any ([`kept_entering`]).
-pub(crate) fn life_to_enter<L: Layout>(
+pub fn life_to_enter<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     slot: L::Slot,

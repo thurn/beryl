@@ -73,7 +73,7 @@ fn exile_and_link<L: Layout>(
 /// the object whose ability moved them. A source that has left its zone since is a new object
 /// (see [CR 400.7](https://yawgatog.com/resources/magic-rules/#R4007)), so nothing is linked
 /// to it.
-pub(crate) fn link<L: Layout>(
+pub fn link<L: Layout>(
     game: &mut Game<'_, L>,
     moved: Bitboard<L::Slot>,
     source: ObjectRef<L>,

@@ -26,7 +26,7 @@ use super::sources::{Class, Sources};
 use super::{CLASSES, KINDS, Taps, units::Supply};
 pub(super) use choice::RankedPlans;
 use choice::Rating;
-pub(crate) use choice::{Plan, PlanRef, Plans};
+pub use choice::{Plan, PlanRef, Plans};
 use costly::{costliest_last, drop_costlier, same_price};
 use floating::floats_for_nothing;
 
@@ -537,7 +537,7 @@ fn offer_colors<L: Layout>(
 /// The human's payment ([`crate::Profile::taps_mana`]) offers the same plans, each tapping
 /// the sources [`looking_ahead`] picks.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn plans<L: Layout>(
+pub fn plans<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,

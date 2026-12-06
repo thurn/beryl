@@ -34,7 +34,7 @@ use super::sources::{allowed, can_tap};
 /// What a payment is for, as mana whose restriction reads it sees it: the spell it casts, if
 /// it casts one, or the permanent whose activated ability it activates.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Paying<L: Layout = Small> {
+pub struct Paying<L: Layout = Small> {
     /// The spell's card and the face it is cast as.
     spell: Option<(L::Card, FaceIx)>,
     /// The spell on the stack, which a rider changes: none while the rules check whether a
@@ -53,7 +53,7 @@ pub(crate) struct Paying<L: Layout = Small> {
 impl<L: Layout> Paying<L> {
     /// A payment for no spell: an ability's cost, or one an effect asks for. Restricted mana
     /// pays none of it.
-    pub(crate) const NOTHING: Paying<L> = Paying {
+    pub const NOTHING: Paying<L> = Paying {
         spell: None,
         object: None,
         abilities: 0,
@@ -75,7 +75,7 @@ impl<L: Layout> Paying<L> {
     /// nothing. Mana whose restriction lets it pay for "abilities of colorless Eldrazi" pays
     /// for no ability of an Eldrazi card in a graveyard, which is no permanent.
     #[inline]
-    pub(crate) fn activating(s: &State<L>, t: &GameTable, slot: L::Slot) -> Paying<L> {
+    pub fn activating(s: &State<L>, t: &GameTable, slot: L::Slot) -> Paying<L> {
         if !t.can(Capability::RemembersMana) || !s.object(slot).on_battlefield() {
             return Paying::NOTHING;
         }
@@ -85,7 +85,7 @@ impl<L: Layout> Paying<L> {
     /// A payment for casting the card in `slot` as its face `face`, not yet on the stack: in a
     /// game whose cards make no restricted mana, one for nothing, which reads nothing.
     #[inline]
-    pub(crate) fn casting(s: &State<L>, t: &GameTable, slot: L::Slot, face: FaceIx) -> Paying<L> {
+    pub fn casting(s: &State<L>, t: &GameTable, slot: L::Slot, face: FaceIx) -> Paying<L> {
         if !t.can(Capability::RemembersMana) {
             return Paying::NOTHING;
         }

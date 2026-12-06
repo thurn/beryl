@@ -36,7 +36,7 @@ pub(crate) use named::{prohibitions, unprohibited};
 /// allows or directs something to happen, and another effect states that it can't happen,
 /// the "can't" effect takes precedence."
 #[inline]
-pub(crate) fn cast_only_as_sorcery<L: Layout>(
+pub fn cast_only_as_sorcery<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
@@ -49,12 +49,7 @@ pub(crate) fn cast_only_as_sorcery<L: Layout>(
 /// they could cast an instant, as "You may cast sorcery spells as though they had flash."
 /// does (see [CR 702.8a](https://yawgatog.com/resources/magic-rules/#R7028a)).
 #[inline]
-pub(crate) fn cast_as_instant<L: Layout>(
-    s: &State<L>,
-    t: &GameTable,
-    player: Seat,
-    face: &Face,
-) -> bool {
+pub fn cast_as_instant<L: Layout>(s: &State<L>, t: &GameTable, player: Seat, face: &Face) -> bool {
     governs_cast(s, t, RuleKind::CastAsInstant, player, face)
 }
 
@@ -112,7 +107,7 @@ pub fn protected_from_everything<L: Layout>(s: &State<L>, t: &GameTable, player:
 ///
 /// [CR 514.1]: https://yawgatog.com/resources/magic-rules/#R5141
 #[inline]
-pub(crate) fn maximum_hand<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> u32 {
+pub fn maximum_hand<L: Layout>(s: &State<L>, t: &GameTable, player: Seat) -> u32 {
     if player_rule(s, t, player, PlayerRules::NO_MAXIMUM_HAND_SIZE) {
         u32::MAX
     } else {
@@ -340,7 +335,7 @@ fn accepts_composed(filter: Filter, face: &Face) -> bool {
 /// any color to activate abilities of creatures you control." does. One test while no card in
 /// the game makes such a change.
 #[inline]
-pub(crate) fn spends_as_any_color<L: Layout>(
+pub fn spends_as_any_color<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
@@ -386,7 +381,7 @@ fn spends_as_any_color_slow<L: Layout>(
 ///
 /// [CR 606.3]: https://yawgatog.com/resources/magic-rules/#R6063
 #[inline]
-pub(crate) fn loyalty_as_instant<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
+pub fn loyalty_as_instant<L: Layout>(s: &State<L>, t: &GameTable, slot: L::Slot) -> bool {
     own_rule_holds(s, t, slot, RuleKind::LoyaltyAsInstant)
 }
 
@@ -681,7 +676,8 @@ pub(super) fn own_condition_holds<L: Layout>(
     holds
 }
 
-pub(crate) use super::spell_cost::{SpellCosts, spell_cost};
+pub(crate) use super::spell_cost::SpellCosts;
+pub use super::spell_cost::spell_cost;
 
 /// The static ability of the permanent in `slot` that makes the rule change `id`, and its
 /// place among the permanent's abilities: one of the face that is up, or of a card under a

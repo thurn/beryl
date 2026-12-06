@@ -79,7 +79,7 @@ pub(super) fn check_objects<L: Layout>(
     clippy::disallowed_methods,
     reason = "reads the face a reference cast pays for"
 )]
-pub(crate) fn reference_pays_with_objects<L: Layout>(
+pub fn reference_pays_with_objects<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,

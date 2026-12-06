@@ -26,7 +26,7 @@ use crate::table::GameTable;
 
 /// The delayed ability and its source as the spell or ability that creates it resolves
 /// (see CR 603.7d and CR 603.7e).
-pub(crate) fn source<L: Layout>(
+pub fn source<L: Layout>(
     resolution: &Resolution<'_, L>,
     ability: AbilityIx,
 ) -> AbilityRef<L, TriggeredAbility> {

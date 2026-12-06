@@ -337,7 +337,7 @@ fixed in the same session. Newest first.
 - **A kicked spell could miss its cast trigger.** The trigger checked the paid
   costs of a permanent, but its source was still a spell. A trigger of the spell
   being cast now keeps the costs from the cast event and reads them again at
-  resolution. The regression in `beryl_rules/src/tests/triggers.rs` checks
+  resolution. The regression in `beryl_rules/tests/all/triggers.rs` checks
   kicked and unkicked casts and resolves the ability after the source spell is
   countered.
 
@@ -353,7 +353,7 @@ fixed in the same session. Newest first.
 - **A copy could not inherit haste from a copy exception on a back face.** The
   exception path expected granted abilities to come from a front face. Keyword
   copy exceptions now add the keyword directly to the copiable values. The
-  regression in `beryl_rules/src/tests/delayed.rs` creates a copy from a back
+  regression in `beryl_rules/tests/all/delayed.rs` creates a copy from a back
   face, removes the token's abilities, and checks that a further copy still has
   haste.
 
@@ -361,7 +361,7 @@ fixed in the same session. Newest first.
   delayed ability saved only the first token from the creation instruction. It
   now uses `State::delay_trigger`, which takes the full set, captures each
   incarnation and stores one trigger. The Kiki-Jiki scenario and the regression
-  in `beryl_rules/src/tests/delayed.rs` check that the end step sacrifices both
+  in `beryl_rules/tests/all/delayed.rs` check that the end step sacrifices both
   tokens.
 
 - **An Eldrazi Spawn could not pay for a spell or ability.** The table required
@@ -424,7 +424,7 @@ fixed in the same session. Newest first.
   mana of a kind.** The rich mana solver treated overflow while combining the
   ability's product and triggered mana as the end of enumeration. The solver now
   returns `Full` and uses the layout's mana width for evaluated products and
-  payment plans. A regression in `beryl_rules/src/tests/payment.rs` checks
+  payment plans. A regression in `beryl_rules/tests/all/payment.rs` checks
   overflow from multiplication and from a triggered addition, then pays the cost
   after widening. The session regression in `beryl_session/tests/promotion.rs`
   activates Cabal Coffers at priority, checks that promotion preserves all 256
@@ -437,7 +437,7 @@ fixed in the same session. Newest first.
   production under CR 106.12a, and the independent payment reference checks the
   same rule. Wild Growth's rules-library scenario checks whether the Pool's
   controller can cast a spell that costs `{G}`. The priority activation test in
-  `beryl_rules/src/tests/payment.rs` checks the mana pool after the tap.
+  `beryl_rules/tests/all/payment.rs` checks the mana pool after the tap.
 
 - **Players could not choose which mana a filter land produced at priority.**
   The standalone activation took the first kind from each product term. The
@@ -457,7 +457,7 @@ fixed in the same session. Newest first.
   still be paid. A replacement plan could also inherit the score of the plan it
   replaced. The solver counts sacrifices from both plain and rich sources.
   `RankedPlans` owns the rating cache and updates it with every replacement. The
-  casting tests in `beryl_rules/src/tests/payment.rs` check that lands can pay
+  casting tests in `beryl_rules/tests/all/payment.rs` check that lands can pay
   without losing the Treasure, that it can only pay one part of a spell's cost,
   and that the solver uses the replacement plan's score to drop a redundant
   sacrifice.
@@ -468,7 +468,7 @@ fixed in the same session. Newest first.
   the mana solver read only the first 255 mana of each kind. Counter proposals,
   numeric triggers, combat damage and mana payments now keep the layout's widths
   from evaluation through application. The tests in
-  `beryl_rules/src/tests/widths.rs` check the resulting quantities on both
+  `beryl_rules/tests/all/widths.rs` check the resulting quantities on both
   layouts. A seeded game attacks six times with Kalonian Hydra and Doubling
   Season in `beryl_search/tests/all/outgrow.rs`. The session test
   `combat_replays_wide_counter_replacements_after_promotion` starts in `Small`,
@@ -482,7 +482,7 @@ fixed in the same session. Newest first.
   error. Joining a band now checks what its target would cost with the joiner
   included. The search counts interchangeable mana sources and bounds each
   branch by the most requirements it could obey. Regression tests in
-  `beryl_rules/src/tests/combat/attack_cost.rs` play a band under an attack cost
+  `beryl_rules/tests/all/combat/attack_cost.rs` play a band under an attack cost
   and finish a declaration with thirteen mana creatures available.
 
 - **A text change to "Plains" rendered as "Plainses".** After Magical Hack
@@ -904,9 +904,9 @@ fixed in the same session. Newest first.
   the permanent was tapped. Fixed: all three ask `can_tap`, which now has the
   haste exception. Guard: the one query,
   `a_hasty_creature_taps_for_restricted_mana_the_turn_it_arrives` in
-  `beryl_rules/src/tests/remembered_mana.rs` and
+  `beryl_rules/tests/all/remembered_mana.rs` and
   `a_summoning_sick_creature_offers_no_instant_mana_ability` in
-  `beryl_rules/src/tests/payment.rs`. A review found a fourth reader: the
+  `beryl_rules/tests/all/payment.rs`. A review found a fourth reader: the
   automatic payment's estimate of the costs a player may still pay this turn
   (`mana::lookahead`) counted a summoning-sick creature's {T} ability, so a
   payment kept mana open for an ability that could not be activated, and it
@@ -914,7 +914,7 @@ fixed in the same session. Newest first.
   estimates now read the same list, `lookahead::activations`, which asks
   `can_tap`. Guard:
   `a_payment_keeps_mana_only_for_a_tap_ability_that_can_be_activated` in
-  `beryl_rules/src/tests/payment.rs`.
+  `beryl_rules/tests/all/payment.rs`.
 
 - **A search for any card let the player find nothing.** Searching a library
   with `Filter::Any` (no stated quality) offered `Opt::Done` on every pick, even

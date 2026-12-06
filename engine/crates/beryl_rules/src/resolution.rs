@@ -40,10 +40,10 @@ pub struct Resolution<'a, L: Layout = Small> {
     /// same record, in the order the questions come.
     answers: Option<&'a mut dyn Answers<L>>,
     /// The question that paused this run.
-    pub(crate) question: Option<Decision<L>>,
+    pub question: Option<Decision<L>>,
     /// For a mana ability that can produce more than one kind of mana, the kind its
     /// activator chose.
-    pub(crate) mana: ManaColor,
+    pub mana: ManaColor,
     /// The wording chosen before an immediate mana activation pays its costs.
     pub(crate) direct_words: Option<Words>,
     /// The filter of the ability that chose the candidates of the questions being asked, set
@@ -55,7 +55,7 @@ pub struct Resolution<'a, L: Layout = Small> {
 impl<'a, L: Layout> Resolution<'a, L> {
     /// The resolution of `entry`, whose ability is `ability`, answering from the sink's
     /// record and then `answers`.
-    pub(crate) fn new(
+    pub fn new(
         entry: StackEntry<L>,
         ability: &'static Ability,
         legal: TargetPlaces<L>,
@@ -78,7 +78,7 @@ impl<'a, L: Layout> Resolution<'a, L> {
     /// The resolution of `ability` as what `trigger` describes, with no targets and no
     /// answer source: a question pauses it. A mana ability resolves so, never having been
     /// on the stack (see [CR 605.3b](https://yawgatog.com/resources/magic-rules/#R6053b)).
-    pub(crate) fn of_trigger(trigger: &PendingTrigger<L>, ability: &'static Ability) -> Self {
+    pub fn of_trigger(trigger: &PendingTrigger<L>, ability: &'static Ability) -> Self {
         let entry = StackEntry {
             // Never on the stack: its words are its source's as they are now.
             words: crate::state::READ_NOW,

@@ -69,7 +69,7 @@ pub(crate) fn controls_outlet<L: Layout>(s: &State<L>, t: &GameTable, player: Se
 /// Whether `player` can pay `cost` (X announced) for what `paying` is for by activating any of
 /// their mana abilities, outlets included, in any order. `None` where the board is more than
 /// the brute force tries, or has an outlet or a mana ability it does not read.
-pub(crate) fn reference_outlets<L: Layout>(
+pub fn reference_outlets<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,

@@ -35,7 +35,7 @@ use super::sources::{Class, Sources, allowed};
 ///
 /// Returns how much of each kind of mana it spent, by [`ManaColor`] index.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn pay<L: Layout>(
+pub fn pay<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
@@ -528,7 +528,7 @@ fn push_hybrid<L: Layout>(hybrid: Hybrid, symbols: &mut L::Queue<u8, 64>) -> Res
 /// restricted mana ability otherwise ([`remembered`]), whose mana remembers its restriction.
 /// Of its unrestricted mana abilities, it activates one that doesn't sacrifice it if it has
 /// one ([`activate_consuming`]).
-pub(crate) fn activate<L: Layout>(
+pub fn activate<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,

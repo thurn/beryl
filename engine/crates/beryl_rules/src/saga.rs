@@ -161,7 +161,7 @@ pub(crate) fn match_arrivals<L: Layout>(
 /// [CR 715.3c]: https://yawgatog.com/resources/magic-rules/#R7153c
 #[cold]
 #[inline(never)]
-pub(crate) fn advance<L: Layout>(
+pub fn advance<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,

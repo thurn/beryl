@@ -44,7 +44,9 @@ pub(crate) use state::match_states;
 pub(super) use step::begins;
 use subject::MatchSubject;
 use times::times;
-pub(crate) use waiting::{next_to_stack, put_on_stack, same_trigger_again, waiting_or_on_stack};
+pub use waiting::next_to_stack;
+pub use waiting::put_on_stack;
+pub(crate) use waiting::{same_trigger_again, waiting_or_on_stack};
 
 /// The triggered ability a waiting trigger or stack entry names: one of its face's own, or one
 /// of its grants that a copy exception gives ([`Copiable::given_abilities`]).
@@ -147,11 +149,7 @@ pub(crate) fn away<L: Layout>(s: &State<L>, t: &GameTable) -> Bitboard<L::Slot> 
 ///
 /// [CR 114.4]: https://yawgatog.com/resources/magic-rules/#R1144
 /// [CR 603.6a]: https://yawgatog.com/resources/magic-rules/#R6036a
-pub(crate) fn match_event<L: Layout>(
-    s: &mut State<L>,
-    t: &GameTable,
-    e: &Event<L>,
-) -> Result<(), Full> {
+pub fn match_event<L: Layout>(s: &mut State<L>, t: &GameTable, e: &Event<L>) -> Result<(), Full> {
     let Some(k) = e.kind() else {
         return Ok(());
     };

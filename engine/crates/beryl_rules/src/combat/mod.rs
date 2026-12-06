@@ -29,10 +29,10 @@ pub mod damage;
 mod finish;
 pub(crate) mod requirements;
 
+pub use assignment::first_strike_step;
 pub use assignment::{assigner, preferred_damage};
-pub(crate) use assignment::{
-    begin_damage, divide, division_decision, exact_decision, first_strike_step,
-};
+pub use assignment::{begin_damage, divide};
+pub(crate) use assignment::{division_decision, exact_decision};
 use finish::finish_attack;
 
 fn has<L: Layout>(s: &State<L>, slot: L::Slot, keyword: Keywords) -> bool {
@@ -89,7 +89,7 @@ fn eligible_attackers<'a, L: Layout, const NEW_COMBAT: bool>(
 
 /// Whether the active player has a creature that can attack now, so that declaring attackers
 /// is a decision.
-pub(crate) fn can_declare_attackers<L: Layout>(s: &State<L>, t: &GameTable) -> bool {
+pub fn can_declare_attackers<L: Layout>(s: &State<L>, t: &GameTable) -> bool {
     eligible_attackers::<L, false>(s, t).next().is_some()
 }
 
@@ -154,7 +154,7 @@ pub(crate) fn begin_attackers<L: Layout>(s: &mut State<L>, t: &GameTable) {
 /// which player, planeswalker, or battle each of the chosen creatures is attacking." Offered only
 /// when the defending player controls a planeswalker; otherwise the one candidate is applied
 /// silently (§7.2).
-pub(crate) fn attack_decision<L: Layout>(
+pub fn attack_decision<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     attacker: Option<L::Slot>,
@@ -347,7 +347,7 @@ fn declare_attacker<L: Layout>(
 ///
 /// See [CR 702.16f](https://yawgatog.com/resources/magic-rules/#R70216f): "Attacking creatures with
 /// protection can’t be blocked by creatures that have the stated quality."
-pub(crate) fn can_block<L: Layout>(
+pub fn can_block<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     blocker: L::Slot,
@@ -475,7 +475,7 @@ pub(crate) fn begin_blockers<L: Layout>(s: &mut State<L>, t: &GameTable) {
 /// chosen, the attacker it blocks. Evasion prunes both. If the game has extra
 /// blocking restrictions or requirements, each pick must leave a legal completion
 /// that obeys the most requirements (see CR 509.1b, see CR 509.1c).
-pub(crate) fn block_decision<L: Layout>(
+pub fn block_decision<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     blocker: Option<L::Slot>,
@@ -537,7 +537,7 @@ pub(crate) fn block_decision<L: Layout>(
 /// "The defending player chooses which creatures they control, if any, will block."
 ///
 /// [CR 509.1a]: https://yawgatog.com/resources/magic-rules/#R5091a
-pub(crate) fn choose_blocker<L: Layout>(
+pub fn choose_blocker<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
@@ -596,7 +596,7 @@ fn block_with<L: Layout>(s: &mut State<L>, blocker: Permanent<L>) {
 /// or more creatures declared as blockers for it becomes a blocked creature". It becomes blocked as
 /// soon as its first blocker is chosen, so a blocked and an unblocked attacker are never offered as
 /// interchangeable to the next blocker.
-pub(crate) fn block_attacker<L: Layout>(
+pub fn block_attacker<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     attacker: L::Slot,
@@ -632,7 +632,7 @@ pub(crate) fn block_attacker<L: Layout>(
 /// [CR 509.1c]: https://yawgatog.com/resources/magic-rules/#R5091c
 /// [CR 509.1i]: https://yawgatog.com/resources/magic-rules/#R5091i
 /// [CR 702.22h]: https://yawgatog.com/resources/magic-rules/#R70222h
-pub(crate) fn finish_blocks<L: Layout>(
+pub fn finish_blocks<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,

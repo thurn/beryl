@@ -359,7 +359,7 @@ pub(super) fn pay_with<L: Layout>(
     clippy::disallowed_methods,
     reason = "the face a reference cast pays for"
 )]
-pub(crate) fn card_pays<L: Layout>(
+pub fn card_pays<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,

@@ -372,7 +372,7 @@ pub(crate) fn replay_to_question<'a, L: Layout>(
 /// ([CR 608.2b](https://yawgatog.com/resources/magic-rules/#R6082b)): "If the spell or ability
 /// specifies targets, it checks whether the targets are still legal." Found once: whether it
 /// resolves at all and what effect data may act on both read this.
-pub(crate) fn legal_targets<L: Layout>(
+pub fn legal_targets<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     entry: &StackEntry<L>,

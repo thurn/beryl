@@ -31,7 +31,7 @@ use crate::zone::Place;
 ///
 /// [`Full`] if the copy ran out of room as the object entered or as the layers applied, as
 /// the real move would.
-pub(crate) fn as_it_would_exist<L: Layout>(
+pub fn as_it_would_exist<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     slot: L::Slot,

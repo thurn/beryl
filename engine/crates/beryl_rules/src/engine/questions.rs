@@ -32,7 +32,7 @@ use super::{act, collapse};
 /// player's to answer: `next` gives it to the player controlling them, if one does
 /// ([`controlled`]).
 #[allow(clippy::too_many_lines)]
-pub(crate) fn decision<L: Layout>(
+pub fn decision<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,

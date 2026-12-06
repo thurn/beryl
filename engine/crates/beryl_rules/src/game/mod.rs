@@ -28,20 +28,16 @@ use crate::table::GameTable;
 /// lends them with [`Game::state`] and [`Game::table`]. A card's body gets the state to read
 /// and no other way to it: it changes the game through the library alone.
 pub struct Game<'a, L: Layout = Small> {
-    pub(crate) state: &'a mut State<L>,
+    pub state: &'a mut State<L>,
     pub(crate) table: &'a GameTable,
-    pub(crate) sink: &'a mut Sink<L>,
+    pub sink: &'a mut Sink<L>,
 }
 
 impl<'a, L: Layout> Game<'a, L> {
     /// The game of a state, its tables and its sink, for code of the engine that still holds
     /// the three apart.
     #[inline]
-    pub(crate) fn new(
-        state: &'a mut State<L>,
-        table: &'a GameTable,
-        sink: &'a mut Sink<L>,
-    ) -> Self {
+    pub fn new(state: &'a mut State<L>, table: &'a GameTable, sink: &'a mut Sink<L>) -> Self {
         Game { state, table, sink }
     }
 

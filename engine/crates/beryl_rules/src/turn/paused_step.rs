@@ -121,7 +121,7 @@ pub(crate) fn step_actions<L: Layout>(
 /// Replays a step's paused turn-based actions into the scratch state up to their question, so
 /// a viewer sees the position the question is asked in. Their events go to `seen` with their
 /// tags if given.
-pub(crate) fn replay_to_question<'a, L: Layout>(
+pub fn replay_to_question<'a, L: Layout>(
     s: &State<L>,
     t: &GameTable,
     x: &'a mut Scratch<L>,

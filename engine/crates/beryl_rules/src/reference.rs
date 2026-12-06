@@ -40,13 +40,11 @@ mod payment;
 mod refusal;
 mod sequences;
 
-#[cfg(test)]
-pub(crate) use combat::verify_all_paths;
-#[cfg(test)]
-pub(crate) use objects::reference_pays_with_objects;
-pub(crate) use outlets::reference_outlets;
+pub use combat::verify_all_paths;
+pub use objects::reference_pays_with_objects;
+pub use outlets::reference_outlets;
 use payment::{reference_payment, unrestricted_units, uses_sequences};
-pub(crate) use sequences::reference_sequences;
+pub use sequences::reference_sequences;
 
 fn check(ok: bool, what: &'static str, at: Option<At>) -> Result<(), Violation> {
     if ok {
@@ -335,8 +333,7 @@ fn check_outlets<L: Layout>(
 /// Whether `player` can pay `cost` (X announced) for no spell from their pool and one tap of
 /// each of their sources, as [`reference_pays`] matches it: `None` where [`unrestricted_units`]
 /// cannot say the units.
-#[cfg(test)]
-pub(crate) fn reference_payable<L: Layout>(
+pub fn reference_payable<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,

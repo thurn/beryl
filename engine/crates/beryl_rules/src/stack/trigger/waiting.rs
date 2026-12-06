@@ -42,7 +42,7 @@ pub(crate) fn waiting_or_on_stack<L: Layout>(
 ///
 /// [CR 603.3b](https://yawgatog.com/resources/magic-rules/#R6033b): "each player, in APNAP order,
 /// puts each triggered ability they control ... on the stack in any order they choose."
-pub(crate) fn next_to_stack<L: Layout>(
+pub fn next_to_stack<L: Layout>(
     s: &State<L>,
     t: &GameTable,
 ) -> Option<(Seat, L::Queue<L::Index, 64>)> {
@@ -220,7 +220,7 @@ fn same_last_known<L: Layout>(
 /// object on the stack." Then its targets are chosen, through the casting machine (CR 603.3d).
 ///
 /// [CR 603.3]: https://yawgatog.com/resources/magic-rules/#R6033
-pub(crate) fn put_on_stack<L: Layout>(
+pub fn put_on_stack<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,

@@ -34,13 +34,15 @@ use crate::zones::piles;
 
 mod shared;
 
+pub use shared::move_batch_by;
+pub(crate) use shared::move_batch_to_by;
+pub use shared::move_one_by;
 use shared::{assert_none_taken, claim_taken, disown_unmoved, match_shared, putters};
-pub(crate) use shared::{move_batch_by, move_batch_to_by, move_one_by};
 
 /// How a permanent enters, as decided by whatever puts it onto the battlefield, before the
 /// replacement effects of §8.2 apply.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub(crate) struct Entry<L: Layout = Small> {
+pub struct Entry<L: Layout = Small> {
     pub tapped: bool,
     /// Put onto the battlefield attacking this player or planeswalker
     /// (see [CR 508.4](https://yawgatog.com/resources/magic-rules/#R5084)).
@@ -72,7 +74,7 @@ pub(crate) struct Entry<L: Layout = Small> {
 
 /// The preparation designation an entry replacement can give an arriving permanent.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub(crate) enum Preparation {
+pub enum Preparation {
     #[default]
     Unprepared,
     Prepared,
@@ -149,7 +151,7 @@ fn remember_chosen<L: Layout>(s: &mut State<L>, sink: &mut Sink<L>) -> Result<()
 /// Executes the remaining steps of the pipeline for an event its primitive has executed:
 /// a layer refresh so nothing reads `derived` dirty, trigger matching (§8.2, step 5), and
 /// the sink.
-pub(crate) fn settle<L: Layout>(
+pub fn settle<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
@@ -162,7 +164,7 @@ pub(crate) fn settle<L: Layout>(
 }
 
 /// Moves one object.
-pub(crate) fn move_one<L: Layout>(
+pub fn move_one<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
@@ -206,7 +208,7 @@ pub(crate) fn move_one<L: Layout>(
 /// The events of all of it are kept as one group ([`Sink::push_joined`]): the batch is one
 /// event, and no player can act between it and the return the rules make "immediately
 /// after" it, which is told from it by its [`Reason::Return`].
-pub(crate) fn move_batch<L: Layout>(
+pub fn move_batch<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
@@ -327,7 +329,7 @@ pub(crate) fn discard_in_order<L: Layout>(
 /// Moves permanents simultaneously as state-based actions, preserving which were sacrificed.
 #[cold]
 #[inline(never)]
-pub(crate) fn move_state_based<L: Layout>(
+pub fn move_state_based<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,

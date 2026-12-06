@@ -14,10 +14,10 @@ use beryl_kernel::chosen::ChosenValue;
 use beryl_kernel::reference::{Permanent, Permanents};
 
 pub(crate) mod arrival_timestamps;
-pub(crate) mod combat_rules;
+pub mod combat_rules;
 pub(crate) mod land_plays;
-pub(crate) mod layers;
-pub(crate) mod rule_change;
+pub mod layers;
+pub mod rule_change;
 pub(crate) mod spell_cost;
 pub(crate) mod text;
 

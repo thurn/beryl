@@ -143,7 +143,7 @@ fn has_mana_priced<L: Layout>(
 /// (§7.2), not of each class of sources: a player taps the permanent they mean, an Island
 /// rather than the Mox Sapphire that makes the same mana. A list these would fill takes as
 /// many as fit: tapping ahead is never needed, as a payment taps for itself.
-pub(crate) fn standalone_options<L: Layout>(
+pub fn standalone_options<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
@@ -179,7 +179,7 @@ pub(crate) fn standalone_options<L: Layout>(
 /// whose cards have none pays one test of the table.
 ///
 /// [CR 117.1a]: https://yawgatog.com/resources/magic-rules/#R1171a
-pub(crate) fn instant_options<L: Layout>(
+pub fn instant_options<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,

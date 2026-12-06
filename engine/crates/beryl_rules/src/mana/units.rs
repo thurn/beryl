@@ -17,7 +17,7 @@ use crate::layout::{Large, Layout, Small, Table, UnsignedNumber};
 /// {W} is one unit of `{W}`, an untapped Tundra one unit of `{W, U}`, a Mana Crypt two units
 /// of `{C}`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct Units<N: Number = u16> {
+pub struct Units<N: Number = u16> {
     by_kinds: [N; 1 << KINDS],
     /// A bit per set of kinds with a unit, so reading the units skips the empty sets.
     some: u64,
@@ -73,7 +73,7 @@ impl<N: Number> Units<N> {
     };
 
     /// Adds `n` units. The caller bounds the supply by its sources and pool.
-    pub(crate) fn add(&mut self, kinds: u8, n: N) {
+    pub fn add(&mut self, kinds: u8, n: N) {
         let k = &mut self.by_kinds[usize::from(kinds)];
         debug_assert!(
             n >= N::ZERO && k.checked_add(n).is_some(),
@@ -115,7 +115,7 @@ impl<N: Number> Units<N> {
     }
 
     /// Whether these units can pay `cost` (X already announced): [`pays`].
-    pub(crate) fn pays(&self, cost: ManaCost<impl UnsignedNumber>) -> bool {
+    pub fn pays(&self, cost: ManaCost<impl UnsignedNumber>) -> bool {
         pays(cost, self.total(), |mask, need| {
             covers(self.nonempty(), mask, need)
         })

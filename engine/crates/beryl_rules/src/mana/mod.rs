@@ -45,28 +45,34 @@ pub(crate) use add::{
     add_in_any_combination_instruction, add_instruction, add_of_kind_instruction,
     add_product_instruction,
 };
-#[cfg(test)]
-pub(crate) use colors::{assign as color_assign, choices_with_stats as color_choices_with_stats};
 pub(crate) use hand::activate as activate_in_hand;
-pub(crate) use manual::{manual_candidates, manual_float, manual_options, manual_pay};
+pub use manual::manual_options;
+pub use manual::manual_pay;
+pub(crate) use manual::{manual_candidates, manual_float};
 pub(crate) use outlet::{activate_paid as activate_outlet, answer_outlet, outlet_decision};
-pub(crate) use pay::{activate, pay, pay_from_sources};
-pub(crate) use pool::{
-    CastingSources, Funds, helps, life_symbols, pay_unit, payable, payable_without_outlets,
-};
+pub use pay::activate;
+pub use pay::pay;
+pub(crate) use pay::pay_from_sources;
+pub use pool::Funds;
+pub use pool::payable;
+pub(crate) use pool::{CastingSources, helps, life_symbols, pay_unit, payable_without_outlets};
 pub use printed::{FixedPayment, FixedSource, FixedTap, fixed_payment};
+pub use priority::instant_options;
+pub use priority::standalone_options;
 pub(crate) use priority::{
-    activate_chosen, begin_instant, instant_options, is_instant, is_standalone_activate,
-    mana_price_decision, pay_mana_price, standalone_options, waterbend_mana_options,
+    activate_chosen, begin_instant, is_instant, is_standalone_activate, mana_price_decision,
+    pay_mana_price, waterbend_mana_options,
 };
 pub(crate) use production::choose_mana_type;
-pub(crate) use remembered::{Paying, RESTRICTED, Restricted, restricted_sources};
+pub use remembered::Paying;
+pub(crate) use remembered::{RESTRICTED, Restricted, restricted_sources};
 pub(crate) use rich::{Outlet, outlets};
-pub(crate) use solver::{PlanRef, Plans, plans, plans_accepting};
+pub use solver::PlanRef;
+pub use solver::plans;
+pub(crate) use solver::{Plans, plans_accepting};
 pub(crate) use sources::colors_available;
 pub use sources::mana_contribution;
-#[cfg(test)]
-pub(crate) use units::Units;
+pub use units::Units;
 
 /// Whether mana of the kinds and amounts of `amounts`, by [`ManaColor`] index, pays `cost`
 /// (X already announced): each of its symbols by mana of a kind it accepts, and the generic

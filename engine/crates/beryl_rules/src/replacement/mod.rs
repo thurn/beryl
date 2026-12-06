@@ -48,11 +48,12 @@ mod paid_entry;
 pub(crate) mod protection;
 pub(crate) mod turns;
 
-pub(crate) use draws::{DrawReplacement, draw, draw_count, dredge, dredges};
+pub use draws::dredges;
+pub(crate) use draws::{DrawReplacement, draw, draw_count, dredge};
 pub(crate) use enchant::{Enchants, enchants};
+pub use entering::life_to_enter;
 pub(crate) use entering::{
-    chosen_to_enter, controls_at_least, entering_player, few_other_lands, life_to_enter,
-    pay_life_to_enter,
+    chosen_to_enter, controls_at_least, entering_player, few_other_lands, pay_life_to_enter,
 };
 use entering::{entering, entering_copy, entering_destinations, entering_values, selected_copy};
 pub use paid_entry::entering_cost;

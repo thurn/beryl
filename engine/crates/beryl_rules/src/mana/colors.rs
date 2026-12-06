@@ -303,3 +303,87 @@ pub(crate) fn assign(
 ) -> Option<Vec<usize>> {
     Search::new(cost, units).assign(units.len(), colors)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::amounts_pay;
+    use super::{assign, choices_with_stats};
+
+    /// One source that makes W or B followed by six sources that each make W, U, R or G has 4^6
+    /// leaves under unit-by-unit search with unit 0 as W, so a fixed leaf cutoff misses B and
+    /// WUBRG. The grouped memoized search offers the five-color plan and spends all five colors.
+    #[test]
+    fn five_color_plan_is_found_with_many_multicolor_sources() {
+        const WB: u8 = (1 << 0) | (1 << 2);
+        const WURG: u8 = (1 << 0) | (1 << 1) | (1 << 3) | (1 << 4);
+        const WUBRG: u8 = (1 << 5) - 1;
+
+        let cost = beryl_card::mana("{6}{W}");
+        let units = [
+            (WB, 1),
+            (WURG, 1),
+            (WURG, 1),
+            (WURG, 1),
+            (WURG, 1),
+            (WURG, 1),
+            (WURG, 1),
+        ];
+        let (choices, _) = choices_with_stats(cost, &units);
+        assert_ne!(choices & (1 << WUBRG), 0, "WUBRG must be offered");
+        let picks = assign(cost, &units, WUBRG).expect("WUBRG must be assignable");
+        assert_eq!(picks.len(), units.len());
+        let mut amounts = [0_u32; 6];
+        let mut mask = 0_u8;
+        for (&(allowed, n), &kind) in units.iter().zip(picks.iter()) {
+            assert_ne!(allowed & (1 << kind), 0);
+            amounts[kind] += n;
+            if kind < 5 {
+                mask |= 1 << kind;
+            }
+        }
+        assert_eq!(mask, WUBRG);
+        assert!(amounts_pay(amounts, cost));
+    }
+
+    /// Seven sources that each make any color reach every non-empty color mask compatible with
+    /// the cost, and grouping identical units keeps the search bounded by multiset splits
+    /// (C(11, 4) = 330 leaves and 1 memo entry) instead of 5^7 = 78,125 unit-by-unit leaves.
+    #[test]
+    fn seven_any_color_sources_reach_every_mask_in_few_steps() {
+        const ALL_FIVE: u8 = (1 << 5) - 1;
+        let units = [(ALL_FIVE, 1); 7];
+
+        // Cost {6}{W}: every 5-bit mask containing W (bit 0) is reachable (16 masks).
+        let cost_w = beryl_card::mana("{6}{W}");
+        let expected_w: u32 = (1_u8..32)
+            .filter(|m| m & 1 != 0)
+            .fold(0, |acc, m| acc | (1 << m));
+        let (choices_w, stats_w) = choices_with_stats(cost_w, &units);
+        assert_eq!(choices_w, expected_w);
+        assert_eq!(stats_w.memo_entries, 1);
+        assert_eq!(stats_w.leaves, 330);
+
+        // Cost {7}: every non-empty 5-bit mask is reachable (31 masks).
+        let cost_generic = beryl_card::mana("{7}");
+        let expected_generic: u32 = u32::MAX ^ 1;
+        let (choices_generic, stats_generic) = choices_with_stats(cost_generic, &units);
+        assert_eq!(choices_generic, expected_generic);
+        assert_eq!(stats_generic.memo_entries, 1);
+        assert_eq!(stats_generic.leaves, 330);
+
+        for mask in 1_u8..32 {
+            let picks = assign(cost_generic, &units, mask)
+                .expect("every non-empty mask must be assignable");
+            assert_eq!(picks.len(), 7);
+            let mut amounts = [0_u32; 6];
+            let mut got_mask = 0_u8;
+            for &kind in &picks {
+                assert!(kind < 5);
+                amounts[kind] += 1;
+                got_mask |= 1 << kind;
+            }
+            assert_eq!(got_mask, mask);
+            assert!(amounts_pay(amounts, cost_generic));
+        }
+    }
+}

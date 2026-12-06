@@ -103,7 +103,7 @@ impl Activation {
 /// price, which [`SKIPPED`] counts.
 ///
 /// [CR 605.3a]: https://yawgatog.com/resources/magic-rules/#R6053a
-pub(crate) fn reference_sequences<L: Layout>(
+pub fn reference_sequences<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,

@@ -23,7 +23,7 @@ use crate::zone::Place;
 // the test of the format must cost it no call.
 #[inline(always)]
 #[allow(clippy::inline_always)]
-pub(crate) fn move_one_by<L: Layout>(
+pub fn move_one_by<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
@@ -45,7 +45,7 @@ pub(crate) fn move_one_by<L: Layout>(
 // the test of the format must cost it no call.
 #[inline(always)]
 #[allow(clippy::inline_always, clippy::too_many_arguments)]
-pub(crate) fn move_batch_by<L: Layout>(
+pub fn move_batch_by<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,

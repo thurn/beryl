@@ -589,9 +589,8 @@ impl<L: Layout> BlockEnv<L> {
 /// verifies that every sequence of offered picks ends in a declaration the enumerating
 /// reference calls legal and maximal, and that every such declaration (modulo `collapse`
 /// equivalence) is reachable.
-#[cfg(test)]
 #[allow(clippy::too_many_lines)]
-pub(crate) fn verify_all_paths<L: Layout>(s: &State<L>, t: &GameTable) {
+pub fn verify_all_paths<L: Layout>(s: &State<L>, t: &GameTable) {
     use std::collections::BTreeSet;
 
     let class_of = |slots: &[L::Slot]| -> Vec<usize> {

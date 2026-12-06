@@ -26,7 +26,7 @@ use super::{CLASSES, KINDS, Taps};
 ///
 /// Floating mana of a kind is one option, whether it is unrestricted or mana that remembers
 /// the payment accepts: [`manual_pay`] spends the unrestricted first.
-pub(crate) fn manual_options<L: Layout, N: beryl_kernel::UnsignedNumber>(
+pub fn manual_options<L: Layout, N: beryl_kernel::UnsignedNumber>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,
@@ -163,7 +163,7 @@ fn list<L: Layout, N: beryl_kernel::UnsignedNumber>(
 /// Performs a manual payment option, returning what remains to pay and the kind of the mana
 /// it paid with, or `None` when the option only added mana to the pool (such as activating a
 /// priced mana source or floating mana for its price).
-pub(crate) fn manual_pay<L: Layout, N: beryl_kernel::UnsignedNumber>(
+pub fn manual_pay<L: Layout, N: beryl_kernel::UnsignedNumber>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,

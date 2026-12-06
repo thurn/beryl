@@ -37,7 +37,7 @@ const STRIKES_FIRST: Keywords = Keywords::FIRST_STRIKE.union(Keywords::DOUBLE_ST
 /// with first strike or double strike."
 ///
 /// [CR 510.4]: https://yawgatog.com/resources/magic-rules/#R5104
-pub(crate) fn first_strike_step<L: Layout>(s: &State<L>) -> bool {
+pub fn first_strike_step<L: Layout>(s: &State<L>) -> bool {
     s.battlefield()
         .iter()
         .any(|&slot| in_combat_now(s, slot) && s.derived(slot).keywords.intersects(STRIKES_FIRST))
@@ -216,7 +216,7 @@ fn turn_up_assigners<L: Layout>(
 
 /// Records the first-step participants before any damage changes the battlefield. If every
 /// assignment is determined, deals the damage immediately (CR 510.1 and CR 510.2).
-pub(crate) fn begin_damage<L: Layout>(
+pub fn begin_damage<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,
@@ -327,7 +327,7 @@ pub fn preferred_damage<L: Layout>(s: &State<L>, d: &Decision<L>) -> Option<(Cho
 }
 
 /// Applies a pick and deals the damage once every division is made.
-pub(crate) fn divide<L: Layout>(
+pub fn divide<L: Layout>(
     s: &mut State<L>,
     t: &GameTable,
     sink: &mut Sink<L>,

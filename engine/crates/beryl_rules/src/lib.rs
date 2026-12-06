@@ -262,21 +262,21 @@ pub mod casting;
 pub mod combat;
 pub mod continuous;
 pub mod coverage;
-mod engine;
+pub mod engine;
 pub mod game;
-mod interpret;
+pub mod interpret;
 pub mod keywords;
 pub mod mana;
 pub mod objects;
-mod reference;
+pub mod reference;
 pub mod replacement;
 pub mod resolution;
-mod saga;
+pub mod saga;
 pub use saga::saga_chapters;
-mod sba;
-mod scratch;
+pub mod sba;
+pub mod scratch;
 pub mod stack;
-mod turn;
+pub mod turn;
 pub mod zones;
 
 // The game state and everything that writes it are the kernel's (`beryl_kernel`).
@@ -296,8 +296,9 @@ pub mod layout {
 
 /// The kernel's restriction profiles, and where they stop a player in a game.
 pub mod profile {
+    pub(crate) use crate::turn::stops::asks_lone;
+    pub use crate::turn::stops::stops_for;
     pub use crate::turn::stops::{NextStop, can_declare_blockers, next_step_stop, next_stop};
-    pub(crate) use crate::turn::stops::{asks_lone, stops_for};
     pub use beryl_kernel::profile::*;
 }
 
@@ -321,27 +322,3 @@ pub use mana::mana_contribution;
 pub use reference::check_references;
 pub use resolution::Resolution;
 pub use zones::drawing::wins_instead_of_drawing;
-
-// The tests set games up as a caller of the facade does, with the kernel's names at the root.
-#[cfg(test)]
-pub(crate) use beryl_kernel::{
-    bitboard::Bitboard,
-    decision::{
-        Answers, Candidates, Choice, Decision, DecisionKind, Opt, Outcome, Replay, StallReason,
-        Step,
-    },
-    ids::{Seat, Slot},
-    layout::{Large, Layout},
-    observation::Observation,
-    profile::{Payment, Profile},
-    rng,
-    state::{State, TurnStep},
-    table::{CardTable, Decklist, GameTable},
-};
-
-#[cfg(test)]
-#[allow(
-    clippy::disallowed_methods,
-    reason = "tests build their positions from the printed faces of the cards they name"
-)]
-mod tests;

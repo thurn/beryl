@@ -244,7 +244,7 @@ impl<L: Layout> Scene<'_, L> {
     /// ([CR 107.1b](https://yawgatog.com/resources/magic-rules/#R1071b)): "If a calculation
     /// that would determine the result of an effect yields a negative number, zero is used
     /// instead".
-    pub(crate) fn amount(&self, amount: Amount) -> Result<L::Count, Full> {
+    pub fn amount(&self, amount: Amount) -> Result<L::Count, Full> {
         L::Count::try_from_i64(self.value(amount)?.max(0)).ok_or(Full::here())
     }
 

@@ -74,7 +74,7 @@ pub(crate) type CastingSources<L> = OnceCell<Option<Box<Sources<L>>>>;
 /// depend on which others a check excludes, so [`Funds::pays`] answers as [`payable`] does,
 /// taking an excluded source's units back out of the whole.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Funds<L: Layout = Small> {
+pub struct Funds<L: Layout = Small> {
     player: Seat,
     /// A source outside the plain scan may contribute, or an outlet may be payable.
     may_have_rich: bool,
@@ -103,7 +103,7 @@ impl<L: Layout> FreeSubstitutes<L> {
 }
 
 impl<L: Layout> Funds<L> {
-    pub(crate) fn of(s: &State<L>, t: &GameTable, player: Seat) -> Result<Funds<L>, Full> {
+    pub fn of(s: &State<L>, t: &GameTable, player: Seat) -> Result<Funds<L>, Full> {
         let mut units = Supply::<L>::NONE;
         for (k, &n) in s.player(player).mana().amounts().iter().enumerate() {
             units.add(1 << k, n.into());
@@ -239,7 +239,7 @@ impl<L: Layout> Funds<L> {
     /// mana abilities or products of several terms, the rich path's answer
     /// (`mana::rich::pays`). Restricted mana and those sources only add to what pays.
     #[inline]
-    pub(crate) fn pays_for(
+    pub fn pays_for(
         &self,
         s: &State<L>,
         t: &GameTable,
@@ -542,7 +542,7 @@ impl<L: Layout> Funds<L> {
     ///
     /// [CR 701.67a]: https://yawgatog.com/resources/magic-rules/#R70167a
     #[inline]
-    pub(crate) fn sources_for(
+    pub fn sources_for(
         &self,
         s: &State<L>,
         t: &GameTable,
@@ -574,7 +574,7 @@ pub(crate) enum Outlets {
 }
 
 /// The payability prefilter: whether `player` can pay `cost` for what `paying` is for at all.
-pub(crate) fn payable<L: Layout>(
+pub fn payable<L: Layout>(
     s: &State<L>,
     t: &GameTable,
     player: Seat,

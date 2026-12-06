@@ -32,7 +32,8 @@ use crate::state::TriggeredAbility;
 use crate::state::{AbilityRef, ObjectRef, PendingTrigger, State, Tracker, TriggerInfo, ZoneKey};
 use crate::table::GameTable;
 
-pub(crate) use run::{Run, no_primitive};
+pub use run::Run;
+pub(crate) use run::no_primitive;
 pub(crate) use scene::Outcome;
 use scene::Registers;
 pub(crate) use scene::Scene;
@@ -41,10 +42,7 @@ pub(crate) use scene::Scene;
 /// ([CR 608.2c](https://yawgatog.com/resources/magic-rules/#R6082c)): "The controller of the
 /// spell or ability follows its instructions in the order written."
 #[inline]
-pub(crate) fn resolve<'a, L: Layout>(
-    game: &mut Game<'a, L>,
-    resolution: &mut Resolution<'a, L>,
-) -> Flow {
+pub fn resolve<'a, L: Layout>(game: &mut Game<'a, L>, resolution: &mut Resolution<'a, L>) -> Flow {
     if game.table.can(crate::table::Capability::ModalSpells)
         && let Some(modes) = resolution.ability.modes()
     {
@@ -93,7 +91,7 @@ pub(crate) fn instead_of_drawing<'a, L: Layout>(
 /// whether it paused at a question, or [`Full`] if a capacity ran out: the one place a
 /// resolution's `Full` becomes the engine's (the crate's contract, "How a resolution stops").
 #[inline]
-pub(crate) fn finish<L: Layout>(game: &mut Game<'_, L>, flow: Flow) -> Result<bool, Full> {
+pub fn finish<L: Layout>(game: &mut Game<'_, L>, flow: Flow) -> Result<bool, Full> {
     layers::refresh(game.state, game.table, game.sink)?;
     match flow {
         Ok(()) | Err(Stop::EndTurn | Stop::RestartGame) => Ok(false),
