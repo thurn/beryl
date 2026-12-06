@@ -146,10 +146,10 @@ scale *args:
 # finish even when the machine has no idle cores.
 efficiency_priority := if env_var_or_default("IGNITE_CORES", "") == "" { low } else { "" }
 
-# Where agent time, CPU and tokens go, per ticket (ingest [--rebuild], sql '<query>', coverage; --json, --no-ingest; serve runs at normal priority)
+# Where agent time, CPU and tokens go, per ticket (ingest [--rebuild], sql '<query>', coverage; --json, --no-ingest)
 [group('bench')]
 efficiency *args:
-    @{{ if args =~ '^serve( |$)' { "" } else { efficiency_priority } }} uv run --quiet --no-dev --project efficiency beryl-efficiency "$@"
+    @{{ efficiency_priority }} uv run --quiet --no-dev --project efficiency beryl-efficiency "$@"
 
 # Model trials: compare two models on copies of real tickets (new, candidates, pair, grade, review, report; see the model-trial skill)
 [group('bench')]

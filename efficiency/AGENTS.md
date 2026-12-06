@@ -26,8 +26,8 @@ store" and "Isolation" before changing anything here.
   deleted. Rows written by the tools that Ignite replaced stay in the store, and
   tables and queries keep the name `bead` for a ticket.
 - A query returns a typed dataclass whose numbers are already rounded. Its
-  renderer and the page only format them, and `--json` prints the same
-  dataclass, so the text, the page and the JSON cannot disagree.
+  renderer only formats them, and `--json` prints the same dataclass, so the
+  text and the JSON cannot disagree.
 - Derived rows are derived again for every transcript when their table changes:
   kinds and time splits when `data/efficiency-command-kinds.json` changes, and
   dollars when `data/efficiency-prices.json` changes.
@@ -35,8 +35,6 @@ store" and "Isolation" before changing anything here.
   direct cost and never summed into it.
 - An export (`just efficiency export`) holds commands and paths. Copy it between
   your own machines and never commit or publish it.
-- A page request never waits for an ingest: the server answers from the store as
-  it is.
 - Nothing assumes `/` as the path separator or a location that exists on only
   one operating system. `paths.py` finds the cache and the providers'
   directories on each.
@@ -74,10 +72,9 @@ module's header comment says what it reads and writes.
   in `dollar_rules.py`, `time_rules.py` or `cpu_rules.py`, built on the types in
   `finding.py`.
 - Output: `render.py` (the `Result`, the field descriptions and the text
-  tables), `cli.py` (the command), `exchange.py` (`export` and `import` between
-  machines), and the local page in `serve.py`, `page.py`, `views.py` and
-  `ci_views.py`. `shot.mjs` renders an address of the page to a PNG and is in no
-  check.
+  tables), `cli.py` (the command) and `exchange.py` (`export` and `import`
+  between machines). Ignite's dashboard draws the fleet metrics and each
+  ticket's efficiency section from results that the daemon posts to the hub.
 
 ## Running and checking
 

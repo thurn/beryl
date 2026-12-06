@@ -1,6 +1,6 @@
-"""`just efficiency fleet [<metric>]`, the Fleet view (docs/efficiency-dashboard.md, "The fleet
-view"): the fleet's headline efficiency metrics for CPU and tokens, each as a daily series of
-trailing 7-day values, with one metric's whole trend on its own page.
+"""`just efficiency fleet [<metric>]`, the fleet metrics (docs/efficiency-dashboard.md, "The fleet
+metrics"): the fleet's headline efficiency metrics for CPU and tokens, each as a daily series
+of trailing 7-day values. Ignite's dashboard draws them on its Efficiency page.
 
 Each day's value covers the 7 days that end at that day's start (UTC), so a point is as steady
 as the weekly figures of `just efficiency cpu` and `just efficiency tokens` while the line

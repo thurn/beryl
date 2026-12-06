@@ -5,23 +5,18 @@ landed in its first week. This document designs a tool that shows where those
 sessions' time, the machine's CPU and the LLM tokens go, for every unit of work,
 so that the project can be made faster and cheaper on evidence.
 
-The tool has two faces over one set of numbers:
+The tool is a command, `just efficiency`, whose output an agent or a person can
+read. Ignite's dashboard draws some of its results, the fleet metrics and each
+ticket's efficiency section, from reports that the daemon posts to the hub.
 
-- A command, `just efficiency`, whose output an agent can read.
-- A local web page that draws the same results for a person, with detail hidden
-  until it is opened.
-
-Three requirements shape everything below:
+Two requirements shape everything below:
 
 - **Collection must cost agents nothing noticeable.** Almost every number is
   derived afterwards from logs that already exist. Only two things are added:
   one field on a log line that is already written, and one appended line each
   time a build or test command finishes using its share of the CPU.
-- **The page shows nothing the command cannot print.** Every section of the page
-  is a rendering of one query, and the same query is a command with a `--json`
-  flag.
-- **The page is quiet.** It shows a few numbers and bars. Words, tables and
-  per-request detail appear only when the reader opens a section.
+- **Every result is one query.** The text a query prints and its `--json` output
+  are renderings of the same result, so they cannot disagree.
 
 The examples are output of the shipped tool on the main development Mac, from
 the dates given. Their figures change as work continues; the shape of each
@@ -191,9 +186,8 @@ HTML.
   long-term record, because providers delete old transcripts.
 - **Queries** are functions from a time range and filters to a result. A result
   is plain data: numbers, rows and the names of the queries that drill into it.
-- **Renderers** turn a result into a text table, JSON or an HTML fragment.
-  Because both the command and the page render the same result, they cannot
-  disagree.
+- **Renderers** turn a result into a text table or JSON. Because both render the
+  same result, they cannot disagree.
 - **Findings** are rules that run queries and report the largest sources of
   waste, each with an estimate of what fixing it would save.
 
@@ -972,9 +966,9 @@ checks and failures.
 
 ### Cost and value of checks
 
-Checks form a tree that the page and the command drill into: script, check lane,
-**family**, check. A family groups related checks, and is derived from the
-check's name by these rules:
+Checks form a tree that the command drills into: script, check lane, **family**,
+check. A family groups related checks, and is derived from the check's name by
+these rules:
 
 - A name beginning `rust:` belongs to the family `rust:<binary>`, the text up to
   the first `::`.
@@ -1359,7 +1353,7 @@ Ingest behaviour:
   first and then finds nothing to do.
 - Ingest runs at background priority and takes no CPU tokens.
 - A query runs an ingest first when the store is more than 60 seconds old. The
-  flag `--no-ingest` skips that, and the page shows the age of its data.
+  flag `--no-ingest` skips that.
 - A malformed line is skipped and counted. `coverage` reports the count per
   source. Ingest never stops for one bad line.
 - `just efficiency ingest --rebuild` recreates the store from the sources. It
@@ -1376,7 +1370,7 @@ Privacy:
 ## The command
 
 `just efficiency <query>` prints a compact text table. `--json` prints the query
-result as JSON, which is exactly what the page renders. All queries take
+result as JSON, which holds every number the text shows. All queries take
 `--since` (for example `24h`, `7d`, `all`, or a date) and cohort filters
 (`--where key=value` for the label `key:value`, `--epic`, `--role`, `--tier`,
 `--host`, `--provider`). Roll-ups default to the last 7 days and drill-downs
@@ -1406,7 +1400,7 @@ just efficiency metrics request.context-tokens
 just efficiency coverage
 ```
 
-- `summary` is the first screen: tickets closed, the four per-bead medians with
+- `summary` is the overview: tickets closed, the four per-bead medians with
   their trends, the time split, the dollar split and the epics.
 - `epic`, `bead` and `session` are the drill-down levels. `session` lists each
   request and tool call in order.
@@ -1427,8 +1421,7 @@ just efficiency coverage
   `findings` ranks waste, and `findings --rule <rule>` prints one rule's items.
 - `sql '<query>'` runs a read-only SQL query against the store, for questions no
   named query answers.
-- `serve` starts the page. `ingest` updates the store. `export` and `import`
-  move rows between machines.
+- `ingest` updates the store. `export` and `import` move rows between machines.
 
 Text output is written for a model to read as well as a person. This is the
 `bead` query, on 2026-11-16:
@@ -1460,83 +1453,30 @@ more: efficiency session local_ce2b4aa8-b291-4649-9a86-f3862695d15f --ticket by-
 ```
 
 Every result ends with a `more:` line naming the queries that drill into it. The
-JSON carries the same list, and the page turns each into a section that can be
-opened. The JSON also carries `fields`, a description of each field that the
-page shows on hover. Every number in the text is a number in the JSON, already
-rounded; a sum that includes a model with no price is marked `+`, and an unknown
-value prints as `-`.
+JSON carries the same list, and also `fields`, a description of each field.
+Every number in the text is a number in the JSON, already rounded; a sum that
+includes a model with no price is marked `+`, and an unknown value prints as
+`-`.
 
-## The page
+## The fleet metrics
 
-`just efficiency serve` starts a server that listens on `127.0.0.1` only and
-serves one page. Python renders all HTML and draws the charts as inline SVG.
-
-- The server answers `GET` requests only and changes nothing except the store,
-  through ingest.
-- Each address is a query: `/bead/by-bajq.6.9?since=7d` renders the same result
-  as `just efficiency ticket by-bajq.6.9 --since 7d`.
-- The same address with `.json` appended returns the JSON.
-- The page needs no build step and no JavaScript beyond one small script that
-  fetches a section's content the first time it is opened.
-
-What the first screen shows, top to bottom:
-
-- A time range control with three choices: 24 hours, 7 days, all. It applies to
-  everything on the page.
-- Tickets closed in the range.
-- Four numbers, each a per-bead median with a small trend line under it: agent
-  minutes, core minutes, dollars, and rework as a share of direct cost.
-- One horizontal bar showing where agent time went, and one showing where
-  dollars went, by source. Segments are labelled only when wide enough. The rest
-  are named on hover.
-- The epics active in the range, one line each: id, title, tickets closed out of
-  total, dollars, agent hours. "(no ticket)" and "orchestration" are lines too.
-- Words that lead to the other views: Fleet, Cards, Machine, CI, Changes,
-  Findings.
-
-Rules that keep the page quiet:
-
-- A number is shown without a sentence around it. Its column or row heading is
-  the only label.
-- Nothing is explained on screen. Each heading has a definition that appears on
-  hover, taken from the query's own description.
-- Every line that has more detail opens in place when clicked. Opening an epic
-  shows its time bar, its dollar bar and its tickets. Opening a ticket shows its
-  bars, a strip of its timeline and its sessions. Opening a session shows its
-  requests and commands.
-- A trend line that has an efficiency change on it shows a mark at that commit.
-  The mark's label and the before and after medians appear on hover.
-- Each opened section has one small control that copies the equivalent command,
-  so the reader can hand the same view to an agent.
-- Unknown values are shown as a dash, never as zero.
-- The page follows the system's light or dark appearance and uses one accent
-  colour per category, the same colour for a category everywhere.
-
-The ticket view's timeline strip is one bar, as wide as the ticket's wall-clock
-time, coloured by category from left to right. Under it, a line shows the
-context size at each request. Together they show at a glance a session that sat
-in a long test run, or one whose context climbed to the limit and was compacted.
-
-### The fleet view
-
-`/fleet` answers whether the fleet as a whole is getting more efficient. It is
-the same result as `just efficiency fleet`, and shows five tiles. The same
-metrics are on Ignite's dashboard at `/efficiency`, which can be read from any
-device: the hub's machine runs `just efficiency fleet --json` after each export
-and posts the report to the hub (`[metrics]` `fleet` in `ignite.toml`). Each
-tile has a metric's latest value, its change since 7 days earlier, and a small
-trend line. The change is in bold, with "beyond noise", when it is at least the
-metric's weekly noise level from the backtests in
+`just efficiency fleet` answers whether the fleet as a whole is getting more
+efficient. Ignite's dashboard draws the same metrics on its Efficiency page at
+`/efficiency`: the hub's machine runs `just efficiency fleet --json` after each
+export and posts the report to the hub (`[metrics]` `fleet` in `ignite.toml`).
+Each metric has its latest value, its change since 7 days earlier, and its daily
+series. The change counts as beyond noise when it is at least the metric's
+weekly noise level from the backtests in
 [Fleet CPU efficiency](#fleet-cpu-efficiency) and
 [Fleet token efficiency](#fleet-token-efficiency).
 
-| Metric                   | Address                      | What it is                                                                                              |
-| ------------------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------- |
-| CPU price index          | `/fleet/cpu-price`           | The unit cost of a fixed basket of build and check operations, 100 at the first full week. Noise 10%.   |
-| CPU per landing          | `/fleet/cpu-per-landing`     | All fleet CPU in trillions of instructions per delivered landing.                                       |
-| Token price index        | `/fleet/token-price`         | Dollars per request at a fixed mix of models, 100 at the first full week. Noise 5%.                     |
-| Dollars per landing      | `/fleet/dollars-per-landing` | All model dollars at API prices per delivered landing.                                                  |
-| Repairs per 100 landings | `/fleet/repairs-per-100`     | Regression repairs per 100 delivered landings, the guard against work made cheaper by being made worse. |
+| Metric                   | Query                       | What it is                                                                                              |
+| ------------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------- |
+| CPU price index          | `fleet cpu-price`           | The unit cost of a fixed basket of build and check operations, 100 at the first full week. Noise 10%.   |
+| CPU per landing          | `fleet cpu-per-landing`     | All fleet CPU in trillions of instructions per delivered landing.                                       |
+| Token price index        | `fleet token-price`         | Dollars per request at a fixed mix of models, 100 at the first full week. Noise 5%.                     |
+| Dollars per landing      | `fleet dollars-per-landing` | All model dollars at API prices per delivered landing.                                                  |
+| Repairs per 100 landings | `fleet repairs-per-100`     | Regression repairs per 100 delivered landings, the guard against work made cheaper by being made worse. |
 
 These five were chosen so that each pair says why a cost moved. A per-landing
 cost is its price index times a volume, so a per-landing cost that moves while
@@ -1548,22 +1488,18 @@ as steady as a weekly figure, and the line still moves every day. The price
 indexes chain each trailing week to the one a day earlier, using the same Fisher
 step as `just efficiency cpu` and `just efficiency tokens`. The series starts at
 the first whole day covered by both CPU records and model requests, and its
-first point is a week after that. The range control does not apply to this view,
+first point is a week after that. `--since` does not apply to this query,
 because every value is already a trailing week.
 
-A tile leads to its metric's page. That page shows the metric's definition, the
-latest value with its change, and a chart of every day's value. The chart has
-round gridlines, a dashed line at 100 for an index, the first, middle and last
-dates, and each point's date and value on hover. Under the chart, a table lists
-the value every seventh day, newest first, so that its weeks do not overlap. The
-chart's labels are text in the page rather than in the SVG, so they keep their
-size on a narrow screen.
+On the hub, each metric's card leads to `/efficiency/<metric>`, which shows the
+metric's definition, a chart of every day's value, and a table of the value
+every seventh day, newest first, so that its weeks do not overlap.
 
 ## Ticket pages on the hub
 
 Each ticket's page on Ignite's dashboard has an efficiency section, between its
-comments and its changelog, that shows the same accounting for that ticket
-without opening this page.
+comments and its changelog, that shows the same accounting for that ticket as
+`just efficiency ticket`.
 
 - `just efficiency spend --since <date> --out <file>` writes each ticket window
   of this host that ended since the date as one JSON line: the window's ticket,
@@ -1618,9 +1554,9 @@ their local mirror, and measurements from their local daemons and transcripts.
 The dashboard must be changeable without risk to anything else, and changes to
 anything else must not run its checks.
 
-- Its code, its tests and its page live in one directory that nothing else
-  imports. It reads other tools' files by their documented formats and does not
-  import their modules.
+- Its code and its tests live in one directory that nothing else imports. It
+  reads other tools' files by their documented formats and does not import their
+  modules.
 - It has one check lane of its own. The lane runs only when a file in that
   directory, or one of its three data files, changes. A change confined to those
   files runs no other check lane except the repository-wide formatting checks.
@@ -1637,20 +1573,10 @@ What the lane's tests cover, all against small synthetic sources:
 - **Sums**: for every ticket in the fixture, the six time categories sum to the
   window length, the three context parts sum to each request's context, and each
   of the three dollar splits sums to the ticket's dollars.
-- **Parity**: for every query, each number in the rendered HTML and in the text
-  output equals the number in the JSON.
-- **Pages**: every page and every section renders as well-formed HTML for the
-  fixture, including the empty store.
+- **Parity**: for every query, each number in the text output equals the number
+  in the JSON.
 - **Data files**: the price table, the command kinds and the efficiency changes
   are valid.
-
-For looking at the page while developing it, `just efficiency shot <address>`
-renders one address to a PNG with headless Playwright. The command uses an
-installed Playwright package, including one installed under
-`$BERYL_CACHE/efficiency/node_modules`. Set `PLAYWRIGHT_NODE_MODULES` to use a
-specific installation. Install Chromium or WebKit for that package and set
-`PLAYWRIGHT_BROWSERS_PATH` if its browsers live outside the Beryl or default
-Playwright cache.
 
 ## Alternatives considered
 
@@ -1681,8 +1607,6 @@ broadly.
   session on this machine, and landed two commits. Expect non-zero agent
   minutes, dollars and requests, a time split whose parts sum to the agent
   minutes, and a `more:` line.
-- Run `just efficiency serve` and open the address it prints. Find by-bajq, open
-  it, open by-bajq.6.9. The four numbers must equal the command's output.
 
 Then check each area.
 
@@ -1719,8 +1643,8 @@ Tokens:
   objects, counting each message id once. `efficiency session` must match.
 - Remove a model from the price table. `coverage` must name it, and sums that
   include it must be marked as lower bounds. Restore it.
-- Find a session whose context was compacted. Its context line on the page must
-  drop, and carrying costs must stop at the drop.
+- Find a session whose context was compacted. Its context size in
+  `efficiency session` must drop, and carrying costs must stop at the drop.
 - For one ticket, `efficiency dollars --by class`, `--by source` and
   `--by purpose` must each sum to the ticket's dollars.
 
@@ -1739,23 +1663,11 @@ CI:
 Changes and findings:
 
 - `just efficiency changes` must list each seeded change with a median before
-  and after and a sample count. The page must show a mark on the matching trend.
+  and after and a sample count.
 - Add an entry with an unknown metric name. The check lane must fail. Remove it.
 - `just efficiency findings` must print three ranked groups. Run the `evidence`
   command of the top finding in each and confirm it prints the numbers the
   finding cites.
-
-The page:
-
-- With the range set to 24 hours, 7 days and all, every number must change
-  together and no section may keep an old range.
-- Open and close sections several levels deep. Nothing may move except the
-  section opened. Use the copy control on a section, paste the command into a
-  terminal and compare the output with the section.
-- Stop the server, delete the store and start it again. The page must render an
-  empty state, start an ingest and fill in, without an error.
-- View the page in light and dark appearance and at a narrow window width. Bars
-  and numbers must stay readable and nothing may overlap.
 
 Isolation and cost:
 

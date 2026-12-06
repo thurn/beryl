@@ -1,6 +1,6 @@
 ---
 name: efficiency
-description: Find out where agent time, CPU, LLM tokens (dollars) or CI cost went for a ticket, epic, session, cohort or day, and find savings opportunities, with `just efficiency` and its local page. Use when asked what a ticket or epic cost, why a session was slow or expensive, what CI or pushes cost, which models or roles spend the most, or what to cut to save time or tokens.
+description: Find out where agent time, CPU, LLM tokens (dollars) or CI cost went for a ticket, epic, session, cohort or day, and find savings opportunities, with `just efficiency`. Use when asked what a ticket or epic cost, why a session was slow or expensive, what CI or pushes cost, which models or roles spend the most, or what to cut to save time or tokens.
 ---
 
 # Efficiency tools
@@ -39,8 +39,8 @@ is `efficiency/` (`efficiency/AGENTS.md`).
 
 A query ingests first when the last ingest is over a minute old, unless another
 ingest is running. Ingest can take a minute or more on a loaded machine, so pass
-`--no-ingest` when the store is recent enough, which it usually is (the page's
-server ingests every five minutes while open). To update it by hand:
+`--no-ingest` when the store is recent enough, which it usually is. To update
+it by hand:
 
 ```bash
 just efficiency ingest
@@ -107,22 +107,6 @@ just efficiency export --since 2026-11-01
 Then copy the file across yourself (`scp`) and run
 `just efficiency import <file>` here. Importing the same rows twice changes
 nothing. An export holds commands and paths: never commit or publish it.
-
-## The page
-
-```bash
-just efficiency serve                     # http://127.0.0.1:8765, --port N, --no-ingest
-just efficiency shot /bead/by-ig5e.16     # PNG under $BERYL_CACHE/efficiency/shots/
-```
-
-A page address is a query: `/bead/<id>?since=7d` is
-`efficiency ticket <id> --since 7d`, `/` is `summary`, and `.json` appended
-returns the JSON. Agents don't open windows, so look at the page with `shot`
-(`--dark`, `--width N`; append `#open` to the address to open every line one
-level deep). `shot` uses an installed Playwright package and a headless
-Chromium or WebKit browser. `serve` runs until it is stopped, so start it in
-the background if you need it at all; the text queries answer the same
-questions.
 
 ## Not findings
 

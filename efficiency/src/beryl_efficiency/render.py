@@ -1,6 +1,6 @@
-"""Results and their text rendering. A query returns a `Result`: plain data for `--json` and
-the page, the lines the command prints, the queries that drill into it, and a description of
-each field, which the page shows on hover. The lines only format numbers the data holds, so
+"""Results and their text rendering. A query returns a `Result`: plain data for `--json`,
+the lines the command prints, the queries that drill into it, and a description of each
+field. The lines only format numbers the data holds, so
 the text and the JSON cannot disagree."""
 
 from __future__ import annotations

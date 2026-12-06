@@ -1,16 +1,15 @@
-"""The Fleet view (`just efficiency fleet` and its pages) over a small synthetic store: each
-day's value covers the 7 days before it, the price index chains from one trailing week to the
-next, and a metric's page draws its trend."""
+"""The fleet metrics (`just efficiency fleet`) over a small synthetic store: each day's value
+covers the 7 days before it, and the price index chains from one trailing week to the next.
+"""
 
 from __future__ import annotations
 
-import json
 from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
 
-from beryl_efficiency import paths, serve, store
+from beryl_efficiency import paths, store
 from tests.test_cpu import _seed_record, _seed_ticket, query
 from tests.test_token_index import OPUS, seed_request
 
@@ -74,25 +73,3 @@ def test_the_fleet_metrics_are_trailing_weeks_by_day(
     one = query(capsys, "fleet", "cpu-price")
     assert one["metric"] == "cpu-price"
     assert [m["name"] for m in one["metrics"]] == ["cpu-price"]  # type: ignore[union-attr]
-
-
-def test_the_fleet_pages_draw_each_metric(
-    tmp_path: Path, cache: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    conn = store.open_store(paths.store())
-    with conn:
-        seed(conn)
-    conn.close()
-
-    overview = serve.respond("/fleet", "").body.decode()
-    assert overview.count('class="tile"') == 5
-    assert 'href="/fleet/cpu-price"' in overview
-    detail = serve.respond("/fleet/cpu-price", "").body.decode()
-    assert 'class="chart"' in detail
-    assert detail.count('class="pt"') == 9
-    assert "2026-12-06: 114.3" in detail
-    assert json.loads(serve.respond("/fleet/cpu-price.json", "").body)["metric"] == (
-        "cpu-price"
-    )
-    with pytest.raises(serve.Refused):
-        serve.respond("/fleet/no-such-metric", "")

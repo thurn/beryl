@@ -1,6 +1,6 @@
 """`just efficiency <query>`: the dashboard's command (docs/efficiency-dashboard.md, "The
-command"). Each query prints a compact text table, or with `--json` the result the page will
-render. A query first ingests when the store's last ingest is over a minute old, unless
+command"). Each query prints a compact text table, or with `--json` the result as
+data. A query first ingests when the store's last ingest is over a minute old, unless
 `--no-ingest` is given."""
 
 from __future__ import annotations
@@ -88,7 +88,7 @@ def update(rebuild: bool = False) -> ingest.Summary:
 
 def fresh(args: argparse.Namespace) -> None:
     """Ingests first when the store is older than `MAX_AGE`, unless `--no-ingest`. When
-    another ingest is already running, such as the page server's, the query answers from
+    another ingest is already running, such as the metrics round's, the query answers from
     the store as it is rather than waiting for it."""
     if not args.no_ingest and ingest.stale(paths.store(), MAX_AGE):
         ingest.run(paths.store(), paths.lock(), sources(), paths.host(), wait=False)
@@ -778,27 +778,13 @@ def parser() -> argparse.ArgumentParser:
     return top
 
 
-# The commands that are not queries: the page's server and its screenshots.
-PAGE_COMMANDS: dict[str, str] = {
-    "serve": "serve the page on 127.0.0.1 (--port N, --no-ingest)",
-    "shot": "render one address of the page to a PNG (--dark, --width N)",
-}
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     given = list(sys.argv[1:] if argv is None else argv)
-    if given and given[0] in PAGE_COMMANDS:
-        from . import serve  # It imports this module.
-
-        return (serve.serve if given[0] == "serve" else serve.shot)(given[1:])
     top = parser()
     args = top.parse_args(given)
     if args.command is None:
         print("just efficiency <query>")
-        for name, (summary, _) in [
-            *QUERIES.items(),
-            *((n, (d, None)) for n, d in PAGE_COMMANDS.items()),
-        ]:
+        for name, (summary, _) in QUERIES.items():
             public_name = "ticket" if name == "bead" else name
             print(f"  {public_name:<10} {summary}")
         return 0

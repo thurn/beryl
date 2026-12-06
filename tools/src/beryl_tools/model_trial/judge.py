@@ -7,8 +7,8 @@ or no preference for quality, initiative and overall, and each pick is appended 
 
 The page never says which arm wrote which side, in its text or in its HTML source: the sides
 are A and B, a pair is addressed by its number on the page, and an image by its side and
-position. It follows `efficiency/src/beryl_efficiency/serve.py` for serving a page with the
-standard library, and also takes a form `POST` to record a verdict.
+position. It serves the page with the standard library's `http.server`, and takes a form
+`POST` to record a verdict.
 """
 
 from __future__ import annotations
