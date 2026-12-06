@@ -579,7 +579,11 @@ fn a_tests_file_plays_the_named_tests_across_recordings_and_locales() {
     let value: Value = serde_json::from_str(&ran.stdout).expect("JSON");
     assert_eq!(value["tests"], 4, "{}{}", ran.stdout, ran.stderr);
 
-    std::fs::write(&file, "verbs-zones/you/1440x900\nverbs-zonez/you/1440x900\n").expect("file");
+    std::fs::write(
+        &file,
+        "verbs-zones/you/1440x900\nverbs-zonez/you/1440x900\n",
+    )
+    .expect("file");
     let unknown = run(&["test", "--tests-file", path]);
     assert_eq!(unknown.code, 2, "{}", unknown.stdout);
     assert!(

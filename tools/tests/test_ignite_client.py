@@ -721,7 +721,10 @@ def test_pseudo_locale_checks_share_the_batch_process(
         command: list[str], cwd: Path = adapter.WORKSPACE, input: str | None = None
     ) -> subprocess.CompletedProcess[str]:
         seen.append((command[1:], input))
-        rows = [{"test": f"client:{t}", "outcome": "pass"} for t in (input or "").split("\n")]
+        rows = [
+            {"test": f"client:{t}", "outcome": "pass"}
+            for t in (input or "").split("\n")
+        ]
         return subprocess.CompletedProcess(
             command, 0, json.dumps({"results": rows}), ""
         )
