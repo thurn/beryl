@@ -27,7 +27,7 @@ use game_table::{faces::FaceList, profiles::Profile, table::HudAnchor};
 use kit_base::data::Card;
 use kit_base::data::profiles::Inspector;
 use kit_base::tokens::{color, size, space, type_style};
-use kit_frame::frame::{Anchor, ElementId, Role};
+use kit_frame::frame::Role;
 use kit_ui::element::{Align, Direction, Element, Shown, column, floats, row, text};
 use kit_ui::input::{FaceId, FaceSize, Rect};
 use kit_ui::layout::{FloatLook, Layer};
@@ -198,12 +198,25 @@ impl<'a> CardInputs<'a> {
         let data = profile.data().table.inspector?;
         let area = profile.slot(SlotName::Inspector)?.rect;
         let card = profile.card();
+        let mut clear = [inspected.targets.as_slice(), inspected.controls.as_slice()].concat();
+        // The log toggle can appear in the same frame as the inspector, before it has a box in
+        // the previous frame. Reserve its profile position even on that first frame.
+        if let Some(super::super::log::Layout::Column { toggle, .. }) =
+            super::super::log::Layout::for_profile(profile, false)
+        {
+            clear.push(Rect {
+                x: toggle.x,
+                y: toggle.y,
+                width: size::ICON_BUTTON,
+                height: size::ICON_BUTTON,
+            });
+        }
         let place = stage_place(
             area,
             (data, card),
             (inspected.x, inspected.origin),
             !view.stack.is_empty() || !inspected.targets.is_empty(),
-            &[inspected.targets.as_slice(), inspected.controls.as_slice()].concat(),
+            &clear,
             transformed_from.is_some(),
         );
         Some(Self {
@@ -241,13 +254,8 @@ impl<'a> CardInputs<'a> {
         self.transformed_from.map(|(_, face)| face)
     }
 
-    pub(super) fn anchor(&self) -> Anchor {
-        Anchor::new(
-            ElementId(u32::from(self.inspected.slot.0)),
-            Vec2::ZERO,
-            Vec2::ZERO,
-            self.place.offset,
-        )
+    pub(super) fn corner(&self) -> Vec2 {
+        self.inspected.origin + self.place.offset
     }
 }
 

@@ -6,22 +6,6 @@
 use beryl_client::autoplay::{Autoplay, REGULAR_WINDOW, Run};
 use beryl_session::Seat;
 
-/// The frame checks, less one known fault, which a ticket under the navigation epic fixes and
-/// then removes from here: the enlarged card shown for the focused hand card is drawn over the
-/// "Show log" button at the top left, which the random autoplayer also finds.
-fn checks(
-    frame: &kit_frame::frame::Frame,
-    context: &kit_probe::agent::Context,
-) -> Vec<kit_probe::agent::Fault> {
-    let mut faults = game_probe::agent::check(frame, context);
-    faults.retain(|fault| {
-        !(fault.message.contains("Show log")
-            && fault.message.contains(", inspected")
-            && fault.message.contains("a press goes through"))
-    });
-    faults
-}
-
 /// The turn the game is played to. Played to its end, the policy's game takes minutes in a test
 /// build (about 20 seconds a turn pair with the checks on every tick), so the test plays to this
 /// turn instead and says so: it covers the mulligan, land drops, spells, targets, mana payment
@@ -40,7 +24,7 @@ fn a_seeded_game_is_played_to_a_late_turn_with_navigation_events_only() {
     match Autoplay::new(run)
         .navigating()
         .until_turn(LAST_TURN)
-        .checking(Box::new(checks))
+        .checking(Box::new(game_probe::agent::check))
         .play()
     {
         Ok(finished) => assert!(
@@ -72,7 +56,7 @@ fn a_seeded_game_is_played_to_a_late_turn_with_controller_events_only() {
     match Autoplay::new(run)
         .padding()
         .until_turn(LAST_TURN)
-        .checking(Box::new(checks))
+        .checking(Box::new(game_probe::agent::check))
         .play()
     {
         Ok(finished) => {

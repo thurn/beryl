@@ -151,14 +151,21 @@ impl StateUpdate<Inspector> for Draw<'_> {
                 ))
             })
         {
-            let anchor = inputs.anchor();
+            let corner = inputs.corner();
             let other = inputs.transformed_from_face();
             self.layer.float(
                 floats::INSPECTOR,
                 Some(Inspector::view(state, Inputs::Card(Box::new(inputs)))),
             );
-            self.layer
-                .anchor_float(floats::INSPECTOR, anchor, FloatLook::default());
+            // A focused hand card rises after this frame. The inspector's chosen screen
+            // position must not follow the card over the log toggle as the hand animates.
+            self.layer.set_float_look(
+                floats::INSPECTOR,
+                FloatLook {
+                    point: corner,
+                    ..FloatLook::default()
+                },
+            );
             (true, [Some(inspected.face), other])
         } else if let Some(side) = player {
             view::show_player_protection(self.layer, self.profile, side);
