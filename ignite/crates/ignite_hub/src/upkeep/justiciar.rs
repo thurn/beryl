@@ -31,7 +31,7 @@ use std::fmt::Write as _;
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::Value;
 
-use ignite_core::ids::MachineId;
+use ignite_core::ids::{MachineId, TicketId};
 use ignite_core::pins::machine_label;
 use ignite_core::protocol::hub::{JusticiarCleared, JusticiarRecovery, JusticiarReport};
 use ignite_core::protocol::tickets::{Status, Ticket, TicketFields, TicketType};
@@ -129,7 +129,14 @@ pub fn report(
         deps: Vec::new(),
         released: true,
     };
-    filing::file(conn, author, &filing, now)
+    if report.subject.starts_with("request:") {
+        filing::file_or(conn, author, &filing, now, |conn| {
+            let mentioned = mentioned_tickets(conn, &report.title, &report.details)?;
+            open_justiciar_for(conn, &mentioned)
+        })
+    } else {
+        filing::file(conn, author, &filing, now)
+    }
 }
 
 /// Which machine-scoped reports have a corresponding daemon recovery observation.
@@ -393,10 +400,93 @@ pub fn released_repeatedly(
         released: true,
     };
     // Verification can finish after a release commits, before the justiciar filing.
-    filing::file_if(conn, UPKEEP, &filing, now, |tx| {
-        let Some(ticket) = tickets::load(tx, ticket)? else {
-            return Ok(false);
-        };
-        Ok(ticket.status != Status::Closed && super::regressions::passing(tx, &ticket)?.is_none())
-    })
+    filing::file_if_or(
+        conn,
+        UPKEEP,
+        &filing,
+        now,
+        |conn| open_justiciar_for(conn, &[ticket.to_owned()]),
+        |tx| {
+            let Some(ticket) = tickets::load(tx, ticket)? else {
+                return Ok(false);
+            };
+            Ok(ticket.status != Status::Closed
+                && super::regressions::passing(tx, &ticket)?.is_none())
+        },
+    )
+}
+
+/// An open justiciar ticket whose title or body names any of `subject_tickets`.
+fn open_justiciar_for(
+    conn: &Connection,
+    subject_tickets: &[String],
+) -> Result<Option<super::filing::Match>> {
+    if subject_tickets.is_empty() {
+        return Ok(None);
+    }
+    let open = filing::open_with_label(conn, LABEL)?;
+    Ok(open
+        .into_iter()
+        .find(|(_, title, body)| {
+            subject_tickets
+                .iter()
+                .any(|id| contains_ticket_id(title, id) || contains_ticket_id(body, id))
+        })
+        .map(|(matched, _, _)| matched))
+}
+
+/// Ticket IDs named in `title` or `details` that exist in the `tickets` table.
+fn mentioned_tickets(conn: &Connection, title: &str, details: &str) -> Result<Vec<String>> {
+    let mut candidates = Vec::new();
+    for text in [title, details] {
+        let bytes = text.as_bytes();
+        let mut i = 0;
+        while i < bytes.len() {
+            if bytes[i].is_ascii_alphanumeric() {
+                let start = i;
+                while i < bytes.len()
+                    && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'.' || bytes[i] == b'-')
+                {
+                    i += 1;
+                }
+                let token = text[start..i].trim_end_matches(['.', '-']);
+                if TicketId::new(token).is_ok() && !candidates.iter().any(|c| c == token) {
+                    candidates.push(token.to_owned());
+                }
+            } else {
+                i += 1;
+            }
+        }
+    }
+    let mut found = Vec::new();
+    let mut stmt = conn.prepare_cached("SELECT 1 FROM tickets WHERE id = ?1")?;
+    for candidate in candidates {
+        if stmt.exists([&candidate])? {
+            found.push(candidate);
+        }
+    }
+    Ok(found)
+}
+
+fn contains_ticket_id(text: &str, ticket_id: &str) -> bool {
+    let bytes = text.as_bytes();
+    let mut start = 0;
+    while let Some(offset) = text[start..].find(ticket_id) {
+        let idx = start + offset;
+        let end = idx + ticket_id.len();
+        let left_ok = idx == 0 || (!is_id_char(bytes[idx - 1]) && bytes[idx - 1] != b'.');
+        let right_ok = end == bytes.len()
+            || !(is_id_char(bytes[end])
+                || (bytes[end] == b'.'
+                    && bytes.get(end + 1).is_some_and(|&byte| is_id_char(byte))));
+        if left_ok && right_ok {
+            return true;
+        }
+        start = end;
+    }
+    false
+}
+
+fn is_id_char(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || byte == b'-'
 }

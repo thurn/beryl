@@ -41,9 +41,8 @@ use std::collections::BTreeMap;
 use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 use serde_json::Value;
 
-use matches::{
-    Match, exploration_matches, load_matches, matching, pending_exploration, saw_exploration,
-};
+pub(super) use matches::{Match, open_with_label};
+use matches::{exploration_matches, load_matches, matching, pending_exploration, saw_exploration};
 
 use ignite_core::config::Os;
 use ignite_core::pins::{from_labels, machine_label};
@@ -237,6 +236,19 @@ pub fn file(
         .ok_or_else(|| StoreError::Invalid("an unconditional filing was skipped".to_owned()))
 }
 
+/// Files `filing` on a matching live ticket, or on `fallback_open` when no ticket with
+/// `filing.signature` is open, or starts a new one.
+pub(super) fn file_or(
+    conn: &mut Connection,
+    author: Author,
+    filing: &Filing,
+    now: Timestamp,
+    fallback_open: impl Fn(&Connection) -> Result<Option<Match>>,
+) -> Result<Filed> {
+    file_if_or(conn, author, filing, now, fallback_open, |_| Ok(true))?
+        .ok_or_else(|| StoreError::Invalid("an unconditional filing was skipped".to_owned()))
+}
+
 /// Files only if `needed` still holds when the write transaction starts.
 pub(super) fn file_if(
     conn: &mut Connection,
@@ -245,7 +257,22 @@ pub(super) fn file_if(
     now: Timestamp,
     needed: impl Fn(&Connection) -> Result<bool>,
 ) -> Result<Option<Filed>> {
-    file_with(conn, author, filing, now, needed, |_, _| Ok(()))
+    file_if_or(conn, author, filing, now, |_| Ok(None), needed)
+}
+
+/// Files only if `needed` still holds when the write transaction starts, commenting on
+/// `fallback_open` when no ticket with `filing.signature` is open.
+pub(super) fn file_if_or(
+    conn: &mut Connection,
+    author: Author,
+    filing: &Filing,
+    now: Timestamp,
+    fallback_open: impl Fn(&Connection) -> Result<Option<Match>>,
+    needed: impl Fn(&Connection) -> Result<bool>,
+) -> Result<Option<Filed>> {
+    file_with(conn, author, filing, now, fallback_open, needed, |_, _| {
+        Ok(())
+    })
 }
 
 /// Records the effect of a new sighting in the transaction that files its ticket.
@@ -255,8 +282,16 @@ pub(super) fn file_then(
     now: Timestamp,
     record: impl FnOnce(&Connection, &str) -> Result<()>,
 ) -> Result<Filed> {
-    file_with(conn, UPKEEP, filing, now, |_| Ok(true), record)?
-        .ok_or_else(|| StoreError::Invalid("an unconditional filing was skipped".to_owned()))
+    file_with(
+        conn,
+        UPKEEP,
+        filing,
+        now,
+        |_| Ok(None),
+        |_| Ok(true),
+        record,
+    )?
+    .ok_or_else(|| StoreError::Invalid("an unconditional filing was skipped".to_owned()))
 }
 
 /// Replaces the summary of the pending batch, or creates it. The caller holds the write
@@ -319,6 +354,7 @@ fn file_with(
     author: Author,
     filing: &Filing,
     now: Timestamp,
+    fallback_open: impl Fn(&Connection) -> Result<Option<Match>>,
     needed: impl Fn(&Connection) -> Result<bool>,
     record: impl FnOnce(&Connection, &str) -> Result<()>,
 ) -> Result<Option<Filed>> {
@@ -329,6 +365,7 @@ fn file_with(
     for _ in 0..ATTEMPTS {
         let seq = feed::current(conn)?;
         let matches;
+        let fallback;
         let live = if let Some(label) = &family_label {
             matches = exploration_matches(conn)?;
             if let Some(seen) = matches
@@ -350,7 +387,12 @@ fn file_with(
                     change: Change::Unchanged,
                 }));
             }
-            live
+            if live.is_some() {
+                live
+            } else {
+                fallback = fallback_open(conn)?;
+                fallback.as_ref()
+            }
         };
         let (ops, change) = match live {
             Some(open)

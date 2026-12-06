@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use ignite_core::ids::MachineId;
 use ignite_core::protocol::hub::{
-    FoundBy, RegressionReport, ReleaseCause, ResultKey, TipState, TipVerified,
+    FoundBy, JusticiarReport, RegressionReport, ReleaseCause, ResultKey, TipState, TipVerified,
 };
 use ignite_core::protocol::tickets::Status;
 use ignite_core::time::Timestamp;
@@ -175,6 +175,87 @@ fn a_third_session_comments_on_the_justiciar_ticket_instead_of_filing_another() 
     let filed = justiciar_tickets(&conn);
     assert_eq!(filed.len(), 1, "{filed:?}");
     assert_eq!(filed[0].2, 1, "the third release adds one comment");
+}
+
+#[test]
+fn released_repeatedly_comments_on_an_open_justiciar_request_instead_of_reopening() {
+    let mut conn = open();
+    let id = file(&mut conn, &[("misrouted", &[], &[])]).remove(0);
+    let id = id.as_str();
+    work_and_release(&mut conn, id, "local_a", "first", None, at(0.0));
+    work_and_release(&mut conn, id, "local_b", "second", None, at(10.0));
+    let first_justiciar = justiciar_tickets(&conn).remove(0).0;
+    update(&mut conn, &first_justiciar, &json!({"status": "closed"}));
+
+    let request = JusticiarReport {
+        subject: "request:cli-1".to_owned(),
+        title: format!("Justiciar asked for: {id} is misrouted"),
+        details: format!("Asked by cli-1:\n\n{id} is misrouted on cygnus."),
+        evidence: "req-1".to_owned(),
+        machine: MachineId::new("m-1").unwrap(),
+        host: "cygnus".to_owned(),
+        on_machine: false,
+    };
+    let request_ticket = justiciar::report(&mut conn, UPKEEP, &request, at(20.0))
+        .unwrap()
+        .ticket;
+    assert_ne!(request_ticket, first_justiciar);
+
+    // Closing `first_justiciar` forgot the earlier releases; two more releases trigger
+    // `released_repeatedly`, which comments on `request_ticket` instead of reopening it.
+    work_and_release(&mut conn, id, "local_c", "third", None, at(30.0));
+    work_and_release(&mut conn, id, "local_d", "fourth", None, at(40.0));
+    let filed = justiciar_tickets(&conn);
+    assert_eq!(filed.len(), 2, "{filed:?}");
+    assert_eq!(
+        tickets::load(&conn, &first_justiciar)
+            .unwrap()
+            .unwrap()
+            .status,
+        Status::Closed
+    );
+    let comments = tickets::comments(&conn, &request_ticket).unwrap();
+    assert_eq!(comments.len(), 1, "{comments:?}");
+    assert!(comments[0].text.contains("local_d"), "{comments:?}");
+}
+
+#[test]
+fn justiciar_request_comments_on_an_open_justiciar_ticket_for_the_same_ticket() {
+    let mut conn = open();
+    let ids = file(&mut conn, &[("first", &[], &[]), ("other", &[], &[])]);
+    let (id, other) = (ids[0].as_str(), ids[1].as_str());
+    work_and_release(&mut conn, id, "local_a", "first", None, at(0.0));
+    work_and_release(&mut conn, id, "local_b", "second", None, at(10.0));
+    let first_justiciar = justiciar_tickets(&conn).remove(0).0;
+
+    let req1 = JusticiarReport {
+        subject: "request:cli-1".to_owned(),
+        title: "Justiciar asked for: misrouted ticket".to_owned(),
+        details: format!("Asked by cli-1:\n\n{id} is misrouted."),
+        evidence: "req-1".to_owned(),
+        machine: MachineId::new("m-1").unwrap(),
+        host: "cygnus".to_owned(),
+        on_machine: false,
+    };
+    let filed1 = justiciar::report(&mut conn, UPKEEP, &req1, at(20.0)).unwrap();
+    assert_eq!(filed1.ticket, first_justiciar);
+
+    let req2 = JusticiarReport {
+        subject: "request:cli-2".to_owned(),
+        title: format!("Justiciar asked for: {id}.1? no, {other}"),
+        details: format!("Asked by cli-2:\n\n{other} has a different fault."),
+        evidence: "req-2".to_owned(),
+        machine: MachineId::new("m-1").unwrap(),
+        host: "cygnus".to_owned(),
+        on_machine: false,
+    };
+    let filed2 = justiciar::report(&mut conn, UPKEEP, &req2, at(30.0)).unwrap();
+    assert_ne!(filed2.ticket, first_justiciar);
+
+    let filed = justiciar_tickets(&conn);
+    assert_eq!(filed.len(), 2, "{filed:?}");
+    assert_eq!(tickets::comments(&conn, &first_justiciar).unwrap().len(), 1);
+    assert_eq!(tickets::comments(&conn, &filed2.ticket).unwrap().len(), 0);
 }
 
 #[test]

@@ -12,7 +12,7 @@ use ignite_store::{Result, StoreError};
 use super::{PENDING_EXPLORATION_LIMIT, SIGHTINGS_KEY, SIGNATURE_KEY, strings};
 
 /// A ticket a report may land on, with the sightings it already holds.
-pub(super) struct Match {
+pub(in crate::upkeep) struct Match {
     pub(super) id: String,
     pub(super) closed: bool,
     /// When the ticket was closed, by anyone; `None` while it is not closed.
@@ -89,30 +89,75 @@ pub(super) fn load_matches(conn: &Connection, condition: &str, value: &str) -> R
         .collect::<rusqlite::Result<Vec<_>>>()?;
     rows.into_iter()
         .map(|(id, status, labels, metadata, closed_at)| {
-            let labels = serde_json::from_str(&labels)
-                .map_err(|error| StoreError::Invalid(format!("labels of {id}: {error}")))?;
-            let metadata: BTreeMap<String, Value> = match metadata {
-                Some(json) => serde_json::from_str(&json)
-                    .map_err(|error| StoreError::Invalid(format!("metadata of {id}: {error}")))?,
-                None => BTreeMap::new(),
-            };
-            let closed = status == "closed";
-            let closed_at =
-                match closed_at.filter(|_| closed) {
-                    Some(at) => Some(Timestamp::parse(&at).map_err(|error| {
-                        StoreError::Invalid(format!("closed_at of {id}: {error}"))
-                    })?),
-                    None => None,
-                };
-            Ok(Match {
-                closed,
-                closed_at,
-                pending: status == "pending_approval",
-                id,
-                labels,
-                sightings: strings(&metadata, SIGHTINGS_KEY),
-                metadata,
-            })
+            parse_match(id, &status, &labels, metadata, closed_at)
         })
         .collect()
+}
+
+/// Every open ticket carrying `label`, oldest first, paired with its title and body.
+pub(in crate::upkeep) fn open_with_label(
+    conn: &Connection,
+    label: &str,
+) -> Result<Vec<(Match, String, String)>> {
+    let mut select = conn.prepare_cached(
+        "SELECT id, status, labels, metadata, closed_at, title, body FROM tickets
+         WHERE status != 'closed'
+           AND EXISTS (SELECT 1 FROM json_each(labels) WHERE value = ?1)
+         ORDER BY created_at ASC, id ASC",
+    )?;
+    let rows = select
+        .query_map(params![label], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, Option<String>>(3)?,
+                row.get::<_, Option<String>>(4)?,
+                row.get::<_, Option<String>>(5)?,
+                row.get::<_, Option<String>>(6)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    rows.into_iter()
+        .map(|(id, status, labels, metadata, closed_at, title, body)| {
+            Ok((
+                parse_match(id, &status, &labels, metadata, closed_at)?,
+                title.unwrap_or_default(),
+                body.unwrap_or_default(),
+            ))
+        })
+        .collect()
+}
+
+fn parse_match(
+    id: String,
+    status: &str,
+    labels: &str,
+    metadata: Option<String>,
+    closed_at: Option<String>,
+) -> Result<Match> {
+    let labels = serde_json::from_str(labels)
+        .map_err(|error| StoreError::Invalid(format!("labels of {id}: {error}")))?;
+    let metadata: BTreeMap<String, Value> = match metadata {
+        Some(json) => serde_json::from_str(&json)
+            .map_err(|error| StoreError::Invalid(format!("metadata of {id}: {error}")))?,
+        None => BTreeMap::new(),
+    };
+    let closed = status == "closed";
+    let closed_at = match closed_at.filter(|_| closed) {
+        Some(at) => Some(
+            Timestamp::parse(&at)
+                .map_err(|error| StoreError::Invalid(format!("closed_at of {id}: {error}")))?,
+        ),
+        None => None,
+    };
+    Ok(Match {
+        closed,
+        closed_at,
+        pending: status == "pending_approval",
+        id,
+        labels,
+        sightings: strings(&metadata, SIGHTINGS_KEY),
+        metadata,
+    })
 }
