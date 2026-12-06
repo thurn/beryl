@@ -81,12 +81,12 @@ pub(crate) fn apply_no_follow(opts: &mut OpenOptions) {
         any(target_os = "linux", target_os = "android"),
         any(target_arch = "aarch64", target_arch = "arm")
     ))]
-    const O_NOFOLLOW: i32 = 0o0100000;
+    const O_NOFOLLOW: i32 = 0o0_100_000;
     #[cfg(all(
         any(target_os = "linux", target_os = "android"),
         not(any(target_arch = "aarch64", target_arch = "arm"))
     ))]
-    const O_NOFOLLOW: i32 = 0o0400000;
+    const O_NOFOLLOW: i32 = 0o0_400_000;
     opts.custom_flags(O_NOFOLLOW);
 }
 
