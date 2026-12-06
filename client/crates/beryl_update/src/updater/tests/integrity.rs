@@ -120,7 +120,7 @@ fn failed_publication_is_retryable_and_omitted_optional_groups_do_not_block_base
         MANIFEST_URL,
         Answer {
             status: 200,
-            etag: Some("\"v11\""),
+            etag: Some("\"v11\"".to_owned()),
             body: bytes.clone(),
         },
     )

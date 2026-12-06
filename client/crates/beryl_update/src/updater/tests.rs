@@ -98,8 +98,12 @@ mod serial;
 /// One answer of the stub.
 struct Answer {
     status: u16,
-    etag: Option<&'static str>,
+    etag: Option<String>,
     body: Vec<u8>,
+}
+
+fn public_validator(bytes: &[u8]) -> String {
+    crate::fetch::public_etag(&sha256(bytes))
 }
 
 fn ok(body: &[u8]) -> Answer {
@@ -163,7 +167,7 @@ impl Http for Stub {
             .ok_or_else(|| io::Error::new(io::ErrorKind::ConnectionRefused, "no answer"))?;
         Ok(Response {
             status: answer.status,
-            etag: answer.etag.map(str::to_owned),
+            etag: answer.etag,
             body: Box::new(Cursor::new(answer.body)),
         })
     }
@@ -487,12 +491,13 @@ fn a_manifest_whose_path_escapes_the_version_folder_writes_nothing() {
 fn an_unchanged_manifest_does_nothing() {
     let dir = tempfile::tempdir().unwrap();
     let bytes = manifest(11, &[("libberyl.dylib", b"library")]);
+    let validator = public_validator(&bytes);
     let stub = Stub::default();
     stub.answer(
         MANIFEST_URL,
         Answer {
             status: 200,
-            etag: Some("\"v11\""),
+            etag: Some(validator.clone()),
             body: bytes.clone(),
         },
     )
@@ -502,7 +507,7 @@ fn an_unchanged_manifest_does_nothing() {
         MANIFEST_URL,
         Answer {
             status: 304,
-            etag: Some("\"v11\""),
+            etag: Some(validator.clone()),
             body: Vec::new(),
         },
     );
@@ -513,8 +518,100 @@ fn an_unchanged_manifest_does_nothing() {
     assert_eq!(poller.poll(), Outcome::Unchanged);
     let seen = stub.seen();
     assert_eq!(seen.len(), requests + 1);
-    assert_eq!(seen.last().unwrap().1.as_deref(), Some("\"v11\""));
+    assert_eq!(seen.last().unwrap().1.as_deref(), Some(validator.as_str()));
     assert_eq!(files_under(dir.path()), before);
+}
+
+#[test]
+fn an_unknown_response_tag_is_not_echoed() {
+    let dir = tempfile::tempdir().unwrap();
+    let bytes = manifest(11, &[("libberyl.dylib", b"library")]);
+    let stub = Stub::default();
+    stub.answer(
+        MANIFEST_URL,
+        Answer {
+            status: 200,
+            etag: Some("\"client-tracking-tag\"".to_owned()),
+            body: bytes.clone(),
+        },
+    )
+    .answer(&format!("{MANIFEST_URL}.sig"), ok(&sign(&bytes)))
+    .file(b"library", ok(b"library"))
+    .manifest(&bytes);
+    let (mut poller, _) = poller(dir.path(), &stub);
+    assert_eq!(poller.poll(), Outcome::Built(SHA.to_owned()));
+    assert_eq!(poller.poll(), Outcome::Present(SHA.to_owned()));
+    let manifest_requests: Vec<_> = stub
+        .seen()
+        .into_iter()
+        .filter(|(url, _, _)| url == MANIFEST_URL)
+        .collect();
+    assert_eq!(manifest_requests.len(), 2);
+    assert_eq!(manifest_requests[1].1, None);
+}
+
+#[test]
+fn an_invalid_signature_does_not_cache_a_validator() {
+    let dir = tempfile::tempdir().unwrap();
+    let bytes = manifest(11, &[("libberyl.dylib", b"library")]);
+    let validator = public_validator(&bytes);
+    let stub = Stub::default();
+    stub.answer(
+        MANIFEST_URL,
+        Answer {
+            status: 200,
+            etag: Some(validator),
+            body: bytes.clone(),
+        },
+    )
+    .answer(&format!("{MANIFEST_URL}.sig"), ok(&sign(b"other")))
+    .manifest(&bytes)
+    .file(b"library", ok(b"library"));
+    let (mut poller, _) = poller(dir.path(), &stub);
+    assert_eq!(poller.poll(), Outcome::Refused(Refusal::Signature));
+    assert_eq!(poller.poll(), Outcome::Built(SHA.to_owned()));
+    let manifest_requests: Vec<_> = stub
+        .seen()
+        .into_iter()
+        .filter(|(url, _, _)| url == MANIFEST_URL)
+        .collect();
+    assert_eq!(manifest_requests.len(), 2);
+    assert_eq!(manifest_requests[1].1, None);
+}
+
+#[test]
+fn a_channel_change_does_not_reuse_the_previous_validator() {
+    let dir = tempfile::tempdir().unwrap();
+    let bytes = manifest(11, &[("libberyl.dylib", b"library")]);
+    let validator = public_validator(&bytes);
+    let canary_url = format!("{ORIGIN}/channel/canary/{PLATFORM}.json");
+    let stub = Stub::default();
+    stub.answer(
+        MANIFEST_URL,
+        Answer {
+            status: 200,
+            etag: Some(validator),
+            body: bytes.clone(),
+        },
+    )
+    .answer(&format!("{MANIFEST_URL}.sig"), ok(&sign(&bytes)))
+    .file(b"library", ok(b"library"))
+    .answer(&canary_url, ok(&bytes))
+    .answer(&format!("{canary_url}.sig"), ok(&sign(&bytes)));
+    let (mut poller, _) = poller(dir.path(), &stub);
+    assert_eq!(poller.poll(), Outcome::Built(SHA.to_owned()));
+
+    let layout = Layout::new(dir.path());
+    Current::new(RUNNING.to_owned(), 10, "canary".to_owned())
+        .write(&layout.current_file())
+        .unwrap();
+    assert_eq!(poller.poll(), Outcome::Present(SHA.to_owned()));
+    let canary_request = stub
+        .seen()
+        .into_iter()
+        .find(|(url, _, _)| url == &canary_url)
+        .expect("canary manifest should be requested");
+    assert_eq!(canary_request.1, None);
 }
 
 #[test]

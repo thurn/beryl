@@ -11,8 +11,8 @@ use beryl_net::Limits;
 pub struct Request<'a> {
     /// The whole address, such as `https://<host>/files/<sha256>`.
     pub url: &'a str,
-    /// The `ETag` of the last answer to the same address, sent as `If-None-Match` so that an
-    /// unchanged manifest comes back as a 304 with no body.
+    /// The public `ETag` validator for `url`, sent as `If-None-Match` so that an unchanged
+    /// manifest comes back as a 304 with no body.
     pub etag: Option<&'a str>,
     /// The first byte wanted. Above zero it is sent as `Range: bytes=<from>-`, to resume a
     /// download whose start is already on disk.
@@ -52,6 +52,11 @@ pub const READ_TIMEOUT: Duration = Limits::UPDATES.read;
 const TLS: ureq::tls::TlsProvider = ureq::tls::TlsProvider::NativeTls;
 #[cfg(target_os = "android")]
 const TLS: ureq::tls::TlsProvider = ureq::tls::TlsProvider::Rustls;
+
+/// Formats a lowercase SHA-256 hex digest as a strong HTTP `ETag` validator.
+pub(crate) fn public_etag(sha256_hex: &str) -> String {
+    format!("\"{sha256_hex}\"")
+}
 
 /// The user agent for the build of commit `sha`: `Beryl/<first 12 characters of the sha>`.
 /// It is the only thing a request says about the install.
@@ -120,6 +125,8 @@ impl Http for Ureq {
             .headers()
             .get("etag")
             .and_then(|value| value.to_str().ok())
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
             .map(str::to_owned);
         Ok(Response {
             status,

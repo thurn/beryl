@@ -437,8 +437,8 @@ pub(crate) struct Poller {
     pub(crate) http: Box<dyn Http>,
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) shared: Arc<Shared>,
-    /// The `ETag` of the last manifest this poller finished with.
-    etag: Option<String>,
+    /// The manifest URL and public `ETag` validator from the last signature-verified manifest.
+    validator: Option<(String, String)>,
     /// The serial floor also lives here while an older host runs and can rewrite the file.
     accepted: Option<Accepted>,
 }
@@ -455,7 +455,7 @@ impl Poller {
             http,
             clock,
             shared,
-            etag: None,
+            validator: None,
             accepted: None,
         }
     }
@@ -478,8 +478,19 @@ impl Poller {
             "{}/channel/{channel}/{}.json",
             self.config.origin, self.config.platform
         );
-        let (manifest, etag) = match self.fetch(&url, self.etag.as_deref()) {
-            Ok(Some(answer)) => answer,
+        if self
+            .validator
+            .as_ref()
+            .is_some_and(|(cached_url, _)| cached_url != &url)
+        {
+            self.validator = None;
+        }
+        let request_etag = self.validator.as_ref().map(|(_, etag)| etag.as_str());
+        let (manifest, response_etag) = match self.fetch(&url, request_etag) {
+            Ok(Some(answer)) => {
+                self.validator = None;
+                answer
+            }
             Ok(None) => return Outcome::Unchanged,
             Err(why) => return Outcome::Failed(why),
         };
@@ -489,13 +500,20 @@ impl Poller {
             Err(why) => return Outcome::Failed(why),
         };
         let outcome = self.accept(&manifest, &signature, channel);
-        // The same bytes would end the same way, so the next poll asks only whether they
-        // changed. After a failure or a bad download it fetches them again.
-        if !matches!(
+        // Only cache a public, content-derived validator from a signature-verified manifest on
+        // this exact URL, and only when the server advertised the same tag.
+        let authenticated = !matches!(
             outcome,
-            Outcome::Failed(_) | Outcome::Mismatch(_) | Outcome::Stopped
-        ) {
-            self.etag = etag;
+            Outcome::Failed(_)
+                | Outcome::Mismatch(_)
+                | Outcome::Stopped
+                | Outcome::Refused(Refusal::Signature | Refusal::SignatureLayout)
+        );
+        if authenticated {
+            let expected = crate::fetch::public_etag(&crate::verify::hash_bytes(&manifest));
+            if response_etag.as_deref() == Some(expected.as_str()) {
+                self.validator = Some((url, expected));
+            }
         }
         outcome
     }
