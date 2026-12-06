@@ -211,3 +211,18 @@ fn the_discard_prompt_wraps_beside_a_crowded_hand() {
     assert_eq!(look(submit.index).background, Some(color::DISABLED));
     assert!(drawn(&page.faults()).is_empty());
 }
+
+/// The bug report's region chooser shows its hint "Drag to select" over the table. The hint's
+/// glyphs were never asked for, so a host that delivers every glyph asked for still drew it
+/// blank, and the autoplayer, which pressed "Report bug", found it.
+#[test]
+fn the_bug_report_hint_asks_for_its_glyphs() {
+    for scale in [1.0, 2.0] {
+        let mut page = table(scale, false);
+        page.chord("Cmd+B");
+        page.still();
+        let checked = page.check_all(Mode::AtCheckTimes);
+        let faults = drawn(&checked.faults);
+        assert!(faults.is_empty(), "at scale {scale}: {faults:#?}");
+    }
+}
