@@ -39,7 +39,7 @@ impl Page {
     }
 
     /// Gives the client a stub cell for every glyph it has asked for since the last call.
-    pub(super) fn deliver_stub_glyphs(&mut self) {
+    pub(super) fn deliver_stub_glyphs(&mut self) -> bool {
         let glyphs: Vec<GlyphCell> = self
             .client
             .wanted_glyphs()
@@ -58,7 +58,9 @@ impl Page {
                 glyphs,
             });
             self.render();
+            return true;
         }
+        false
     }
 
     /// The glyphs the client's laid-out text needs and no page it was given holds, each once:
@@ -95,6 +97,7 @@ impl Page {
     }
 
     pub fn host_assets(&mut self) -> (&mut client::Client, &mut Vec<AssetReady>) {
+        self.render_state = super::RenderState::Dirty;
         (&mut self.client, &mut self.glyphs)
     }
 }

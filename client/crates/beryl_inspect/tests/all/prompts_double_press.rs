@@ -12,13 +12,14 @@ use std::str::FromStr;
 use std::sync::OnceLock;
 
 use app_client::command::{Reply, SessionCommand};
-use app_client::driver::{Duration, Moment, Page, Recording};
+use app_client::driver::{Duration, Moment, Page};
 use beryl_inspect::pages::page;
 use beryl_inspect::recordings;
 use beryl_inspect::runner;
 use beryl_protocol::Seat;
-use beryl_protocol::prompt::{ClickReply, Purpose, ShapeBody};
-use beryl_protocol::protocol::{Side, Status};
+use beryl_protocol::ipc::{FixtureMessage, GAME_UPDATE};
+use beryl_protocol::prompt::{ClickReply, PromptView, Purpose, ShapeBody};
+use beryl_protocol::protocol::Side;
 use glam::Vec2;
 use kit_base::data::profiles::SizeClass;
 use kit_frame::frame::{Role, StateBits};
@@ -69,6 +70,13 @@ struct Shown {
 fn shown() -> &'static BTreeMap<&'static str, Shown> {
     static SHOWN: OnceLock<BTreeMap<&'static str, Shown>> = OnceLock::new();
     SHOWN.get_or_init(|| {
+        struct FoundPrompt {
+            recording: String,
+            seat: Seat,
+            prompt: usize,
+            view: usize,
+            prompt_json: serde_json::Value,
+        }
         let fixtures: serde_json::Value = serde_json::from_slice(
             &beryl_test_files::read("data/client/fixtures.json").expect("fixture list"),
         )
@@ -84,36 +92,48 @@ fn shown() -> &'static BTreeMap<&'static str, Shown> {
             let Ok(messages) = recordings::find(name, *seat) else {
                 return Vec::new();
             };
-            let Ok(views) = Recording(messages.to_vec()).views() else {
-                return Vec::new();
-            };
             let cost = (
                 !listed.iter().any(|entry| entry == name),
                 recordings::weight(name, *seat),
             );
+            let mut view = 0;
             let mut prompts = 0;
             let mut found = Vec::new();
-            for (view, update) in views.iter().enumerate() {
-                let Status::Deciding { decision } = &update.view.status else {
+            for message in messages.iter() {
+                let FixtureMessage::Event { event, payload } = message else {
                     continue;
                 };
-                prompts += 1;
-                let purpose = decision.prompt.purpose.name();
-                found.push((
-                    purpose,
-                    cost,
-                    Shown {
-                        recording: name.clone(),
-                        seat: *seat,
-                        prompt: prompts,
-                        view,
-                        prompt_view: (*decision.prompt).clone(),
-                    },
-                ));
+                if event != GAME_UPDATE {
+                    continue;
+                }
+                let status = payload.get("view").and_then(|v| v.get("status"));
+                if status.and_then(|s| s.get("kind")).and_then(|k| k.as_str()) == Some("deciding") {
+                    prompts += 1;
+                    if let Some(prompt_json) = status
+                        .and_then(|s| s.get("decision"))
+                        .and_then(|d| d.get("prompt"))
+                        && let Some(purpose_str) =
+                            prompt_json.get("purpose").and_then(|p| p.as_str())
+                        && let Some(purpose) = Purpose::ALL.iter().find(|p| p.name() == purpose_str)
+                    {
+                        found.push((
+                            purpose.name(),
+                            cost,
+                            FoundPrompt {
+                                recording: name.clone(),
+                                seat: *seat,
+                                prompt: prompts,
+                                view,
+                                prompt_json: prompt_json.clone(),
+                            },
+                        ));
+                    }
+                }
+                view += 1;
             }
             found
         });
-        let mut best: BTreeMap<&'static str, ((bool, usize), Shown)> = BTreeMap::new();
+        let mut best: BTreeMap<&'static str, ((bool, usize), FoundPrompt)> = BTreeMap::new();
         for found in per_recording {
             for (purpose, cost, at) in found {
                 if best.get(purpose).is_none_or(|(held, _)| cost < *held) {
@@ -121,7 +141,22 @@ fn shown() -> &'static BTreeMap<&'static str, Shown> {
                 }
             }
         }
-        best.into_iter().map(|(k, (_, at))| (k, at)).collect()
+        best.into_iter()
+            .map(|(k, (_, found))| {
+                let prompt_view: PromptView =
+                    serde_json::from_value(found.prompt_json).expect("valid prompt view");
+                (
+                    k,
+                    Shown {
+                        recording: found.recording,
+                        seat: found.seat,
+                        prompt: found.prompt,
+                        view: found.view,
+                        prompt_view,
+                    },
+                )
+            })
+            .collect()
     })
 }
 
@@ -184,7 +219,7 @@ struct Open {
     prompt: beryl_protocol::prompt::PromptView,
 }
 
-fn open(name: &str, class: SizeClass, size: Size, at: &Shown) -> Open {
+fn open(name: &str, class: SizeClass, size: Size, at: &Shown, at_time: Option<u64>) -> (Open, u64) {
     let seen_from = if at.seat == Seat::P0 {
         Side::You
     } else {
@@ -192,15 +227,22 @@ fn open(name: &str, class: SizeClass, size: Size, at: &Shown) -> Open {
     };
     let mut page = page(name, seen_from, class, size).unwrap_or_else(|why| panic!("{why}"));
     page.set_reply_delay(at.view + 1, Duration::from_millis(600_000));
-    let moment = Moment::from_str(&format!("prompt:{}", at.prompt)).expect("a prompt moment");
-    page.seek(&moment).unwrap_or_else(|why| panic!("{why}"));
+    let prompt_time = at_time.unwrap_or_else(|| {
+        let moment = Moment::from_str(&format!("prompt:{}", at.prompt)).expect("a prompt moment");
+        page.time_of(&moment).unwrap_or_else(|why| panic!("{why}"))
+    });
+    page.seek(&Moment::At(Duration(prompt_time)))
+        .unwrap_or_else(|why| panic!("{why}"));
     page.step(Duration::from_millis(300));
     let clock = page.now();
-    Open {
-        page,
-        clock,
-        prompt: at.prompt_view.clone(),
-    }
+    (
+        Open {
+            page,
+            clock,
+            prompt: at.prompt_view.clone(),
+        },
+        prompt_time,
+    )
 }
 
 impl Open {
@@ -306,13 +348,13 @@ fn a_press_delivered_twice_or_ten_times_sends_one_command_on_every_prompt() {
         let mut played = 0;
         let mut submitting = 0;
         let name = &at.recording;
-        let mut first = open(name, class, size, at);
+        let (mut first, prompt_time) = open(name, class, size, at, None);
         // A prompt that takes several picks is meant to be pressed again: each reply opens
         // it at a new revision, and every press after one is a new submit.
         let repeats = matches!(&first.prompt.body, ShapeBody::Pick { most, .. } if *most > 1);
         for (target, point) in first.targets() {
             let context = format!("{purpose} in {name} at {size:?}: {target}");
-            let mut single = open(name, class, size, at);
+            let (mut single, _) = open(name, class, size, at, Some(prompt_time));
             single.tap(point);
             let expected = single.submitted();
             // Every trial runs the same number of ticks, so that a looping animation is at
@@ -320,7 +362,7 @@ fn a_press_delivered_twice_or_ten_times_sends_one_command_on_every_prompt() {
             (0..PRESSES).for_each(|_| _ = single.tick());
             let after_single = single.settled();
 
-            let mut twice = open(name, class, size, at);
+            let (mut twice, _) = open(name, class, size, at, Some(prompt_time));
             twice.tap(point);
             twice.tap(point);
             assert_eq!(twice.submitted(), expected, "twice in one tick, {context}");
@@ -338,7 +380,7 @@ fn a_press_delivered_twice_or_ten_times_sends_one_command_on_every_prompt() {
                 );
             }
 
-            let mut ten = open(name, class, size, at);
+            let (mut ten, _) = open(name, class, size, at, Some(prompt_time));
             let is_card = target.starts_with("Card");
             let mut sent = 0;
             for _ in 0..PRESSES {

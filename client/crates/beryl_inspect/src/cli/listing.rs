@@ -30,7 +30,8 @@ pub(super) fn list(options: &Options) -> Result<Printed, Usage> {
             )));
         }
     };
-    let listed = scene::list(prefix).map_err(Usage)?;
+    let limit = (!options.json && !options.switch("--full")).then_some(MOST_RECORDINGS);
+    let listed = scene::list_limit(prefix, limit).map_err(Usage)?;
     if listed.is_empty() {
         let names = scene::names(prefix).map_err(Usage)?;
         let mut unique: Vec<&str> = names.iter().map(|(n, _)| n.as_str()).collect();

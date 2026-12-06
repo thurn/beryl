@@ -581,11 +581,11 @@ pub fn names(prefix: &str) -> Result<Vec<(String, Seat)>, String> {
 /// # Errors
 ///
 /// When the catalog or the recordings pack cannot be read.
-pub(crate) fn list(prefix: &str) -> Result<Vec<Listed>, String> {
+pub(crate) fn list_limit(prefix: &str, limit: Option<usize>) -> Result<Vec<Listed>, String> {
     let mut listed = if story_prefix(prefix) {
         Vec::new()
     } else {
-        recordings::list(prefix)?
+        recordings::list_limit(prefix, limit)?
     };
     if story_prefix(prefix) || stories::PREFIX.starts_with(prefix) {
         for name in stories::names()?.filter(|name| name.starts_with(prefix)) {

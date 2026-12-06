@@ -12,7 +12,11 @@ pub(super) enum Capture {
 impl Page {
     /// Whether later frames record their elements' looks (`Client::set_looking`), until a restart.
     pub fn set_looking(&mut self, looking: bool) {
+        let was = self.client.last_frame().looking;
         self.client.set_looking(looking);
+        if looking && !was {
+            self.render_state = super::RenderState::Dirty;
+        }
     }
 
     /// Enables inspection before replay so that screen layout records its chosen slots.

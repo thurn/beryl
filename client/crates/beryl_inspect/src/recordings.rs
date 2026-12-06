@@ -157,34 +157,76 @@ pub fn weight(name: &str, seat: Seat) -> usize {
 ///
 /// When the pack cannot be built or read.
 pub fn list(prefix: &str) -> Result<Vec<Listed>, String> {
+    list_limit(prefix, None)
+}
+
+/// Like [`list`], but when `limit` is `Some(n)` only plays the first `n` sorted entries to
+/// compute their lengths, leaving later entries with `length_ms: None` while keeping the full
+/// sorted count and metadata.
+pub(crate) fn list_limit(prefix: &str, limit: Option<usize>) -> Result<Vec<Listed>, String> {
+    enum Candidate<'a> {
+        Pack(&'a Entry<'a>),
+        Made(&'static str),
+    }
+    impl Candidate<'_> {
+        fn key(&self) -> (&str, u8) {
+            match self {
+                Self::Pack(entry) => (entry.name, entry.seat),
+                Self::Made(name) => (name, Seat::P0.get()),
+            }
+        }
+    }
     crate::data::checkout()?;
     let opened = opened()?;
-    let entries: Vec<&Entry> = opened
+    let mut candidates: Vec<Candidate<'_>> = opened
         .entries
         .iter()
         .filter(|entry| entry.name.starts_with(prefix))
+        .map(Candidate::Pack)
+        .chain(
+            (Board::ALL.map(Board::name).into_iter())
+                .chain(screens::ALIASES.map(|(name, _)| name))
+                .filter(|name| name.starts_with(prefix))
+                .map(Candidate::Made),
+        )
+        .collect();
+    candidates.sort_by(|a, b| a.key().cmp(&b.key()));
+    let measure = limit.map_or(candidates.len(), |max| max.min(candidates.len()));
+    let pack_to_measure: Vec<(usize, &Entry)> = candidates[..measure]
+        .iter()
+        .enumerate()
+        .filter_map(|(i, c)| match c {
+            Candidate::Pack(entry) => Some((i, *entry)),
+            Candidate::Made(_) => None,
+        })
         .collect();
     // `each` keeps the default panic hook quiet, so a recording the client cannot play prints
     // no panic here; its tests say why.
-    let lengths = crate::runner::each(&entries, |entry| length(entry));
-    let mut listed: Vec<Listed> = entries
-        .iter()
-        .zip(lengths)
-        .map(|(entry, length_ms)| Listed {
-            name: entry.name.to_owned(),
-            seat: entry.seat(),
-            length_ms,
-            views: entry.views,
-            failure: entry.messages.err().map(str::to_owned),
-        })
-        .collect();
-    listed.extend(
-        (Board::ALL.map(Board::name).into_iter())
-            .chain(screens::ALIASES.map(|(name, _)| name))
-            .filter(|name| name.starts_with(prefix))
-            .map(listed_made),
-    );
-    listed.sort_by(|a, b| (&a.name, a.seat.get()).cmp(&(&b.name, b.seat.get())));
+    let lengths = crate::runner::each(&pack_to_measure, |(_, entry)| length(entry));
+    let mut measured = vec![None; measure];
+    for ((i, _), len) in pack_to_measure.into_iter().zip(lengths) {
+        measured[i] = len;
+    }
+    let mut listed = Vec::with_capacity(candidates.len());
+    for (i, candidate) in candidates.into_iter().enumerate() {
+        match candidate {
+            Candidate::Pack(entry) => listed.push(Listed {
+                name: entry.name.to_owned(),
+                seat: entry.seat(),
+                length_ms: if i < measure { measured[i] } else { None },
+                views: entry.views,
+                failure: entry.messages.err().map(str::to_owned),
+            }),
+            Candidate::Made(name) if i < measure => listed.push(listed_made(name)),
+            Candidate::Made(name) => listed.push(Listed {
+                name: name.to_owned(),
+                seat: Seat::P0,
+                length_ms: None,
+                views: 0,
+                failure: None,
+            }),
+        }
+    }
     Ok(listed)
 }
 

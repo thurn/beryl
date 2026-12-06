@@ -155,6 +155,7 @@ impl Page {
                 panic!("{}", self.error(&message));
             }
             self.now = next;
+            self.render_state = super::RenderState::Dirty;
             self.render();
         }
     }

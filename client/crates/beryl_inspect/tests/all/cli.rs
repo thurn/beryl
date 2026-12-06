@@ -423,7 +423,17 @@ fn list_cuts_its_output_unless_full() {
     let cut = ok(&["list"]);
     assert!(cut.lines().count() <= 100, "{} lines", cut.lines().count());
     assert!(cut.contains("just client list --full"), "{cut}");
-    let full = ok(&["list", "--full"]);
+    let cut_prefix = ok(&["list", "b"]);
+    assert!(
+        cut_prefix.lines().count() <= 100,
+        "{} lines",
+        cut_prefix.lines().count()
+    );
+    assert!(
+        cut_prefix.contains("just client list b --full"),
+        "{cut_prefix}"
+    );
+    let full = ok(&["list", "b", "--full"]);
     assert!(full.lines().count() > 100, "{full}");
 }
 

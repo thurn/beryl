@@ -138,17 +138,37 @@ fn page(name: &str, side: Side) -> Result<app_client::driver::Page, String> {
     Ok(page)
 }
 
-/// The check time, in nanoseconds, at which each kind of light first shows in the recording
-/// `name` from `side`.
+/// The first time, in nanoseconds, at which each kind of light shows in the recording `name`
+/// from `side`, found in a single playback pass. Frames stay non-looking until a frame actually
+/// contains an arrow or a bright fight mark of a kind not yet recorded.
 fn first_lights(name: &str, side: Side) -> Result<BTreeMap<String, u64>, String> {
-    let mut page = page(name, side)?;
+    let mut page = pages::uncached_page(name, side, SizeClass::Regular, WINDOW)?;
+    let step = Duration::from_millis(32);
+    page.set_tick(step);
     let mut first: BTreeMap<String, u64> = BTreeMap::new();
-    for time in page.check_times() {
-        page.seek(&Moment::At(Duration(time)))
-            .map_err(|error| format!("{name}: {error}"))?;
-        for light in lights(page.frame()) {
-            first.entry(light.kind).or_insert(time);
+    loop {
+        let time = page.now();
+        let frame = page.last_frame();
+        let has_new_arrow = frame
+            .resolved
+            .iter()
+            .any(|e| e.role == Role::Arrow && !first.contains_key(frame.name(e.name)));
+        let has_new_mark = frame.draws.iter().any(|d| {
+            d.tint[3] >= LEAST_ALPHA && fight_mark(d).is_some_and(|kind| !first.contains_key(kind))
+        });
+        if has_new_arrow || has_new_mark {
+            page.set_looking(true);
+            for light in lights(page.frame()) {
+                first.entry(light.kind).or_insert(time);
+            }
+            if page.ended() {
+                break;
+            }
+            page.set_looking(false);
+        } else if page.ended() {
+            break;
         }
+        page.step(step);
     }
     Ok(first)
 }

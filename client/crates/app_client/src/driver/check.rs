@@ -245,6 +245,107 @@ impl Page {
         self.check_observing_with(mode, Scope::OverTime, |_| {})
     }
 
+    /// Runs [`Self::check_over_time`] for both [`Mode::AtCheckTimes`] and [`Mode::EveryTick`]
+    /// in a single playback pass, sharing both the initial schedule play-through and every
+    /// frame that both schedules inspect.
+    pub fn check_over_time_both(&mut self) -> (Checked, Checked) {
+        let (played, end) = self.played();
+        let sparse = self.check_schedule(&played, end, Mode::AtCheckTimes);
+        let visibility_only_frames = sparse.visibility_only_frames(self.tick.0, end);
+        let every_checked: BTreeSet<u64> =
+            schedule::every_tick(self.tick.0, end).into_iter().collect();
+        let CheckSchedule {
+            checked: sparse_checked,
+            found,
+            face_checks,
+            mut judged,
+            naming,
+            sampled,
+            all: sparse_all,
+        } = sparse;
+        let sparse_frames = sparse_all.len();
+        let every_frames = every_checked
+            .iter()
+            .chain(&naming)
+            .chain(&sampled)
+            .copied()
+            .collect::<BTreeSet<_>>()
+            .len();
+        let all: BTreeSet<u64> = sparse_all
+            .into_iter()
+            .chain(every_checked.iter().copied())
+            .collect();
+        let history = played.client.history();
+        let audit = played.client.data().audit;
+        let mut sparse_tally = agent::Judged::default();
+        let mut every_tally = agent::Judged::default();
+        for script in history {
+            steps::count_script(&mut sparse_tally, script);
+            steps::count_script(&mut every_tally, script);
+        }
+        let mut page = self.fresh(true);
+        page.set_looking(true);
+        let (mut sparse_faults, mut every_faults) = (Vec::new(), Vec::new());
+        let mut sparse_anchors = game_probe::agent::LifeAnchors::default();
+        let mut every_anchors = game_probe::agent::LifeAnchors::default();
+        let mut named: Vec<Vec<Subject>> = vec![Vec::new(); found.len()];
+        for &t in &all {
+            page.advance_to(t);
+            let mut context = page.context();
+            context.at = t;
+            let size = page.size;
+            page.frame();
+            let frame = page.client.last_frame();
+            if sparse_checked.contains(&t) {
+                game_probe::agent::face_check::check_frame(
+                    &face_checks,
+                    frame,
+                    t,
+                    &mut sparse_faults,
+                );
+                sparse_anchors.check(frame, &context, &mut sparse_tally, &mut sparse_faults);
+            }
+            if every_checked.contains(&t) {
+                game_probe::agent::face_check::check_frame(
+                    &face_checks,
+                    frame,
+                    t,
+                    &mut every_faults,
+                );
+                every_anchors.check(frame, &context, &mut every_tally, &mut every_faults);
+            }
+            if sampled.contains(&t) {
+                sample_judged(&mut judged, history, frame, t, size, audit);
+            }
+            if naming.contains(&t) {
+                record_named(&mut named, &found, frame, t);
+            }
+        }
+        let missing = page.missing_character_fault();
+        let finish = |faults: Vec<Fault>, mut tally: agent::Judged, frames, vis| {
+            let mut faults = unique(faults.into_iter().chain(missing.clone()));
+            faults.extend(found.iter().zip(&named).map(|(f, e)| fault(f, e.clone())));
+            check_shown_steps(&judged, history, audit, &mut tally, &mut faults);
+            faults.sort_by_key(|f| f.at);
+            Checked {
+                faults,
+                frames,
+                visibility_only_frames: vis,
+                line_pairs: 0,
+                judged: tally,
+            }
+        };
+        (
+            finish(
+                sparse_faults,
+                sparse_tally,
+                sparse_frames,
+                visibility_only_frames,
+            ),
+            finish(every_faults, every_tally, every_frames, 0),
+        )
+    }
+
     /// Runs the same audit and lets an inspector observe each checked frame.
     pub fn check_observing(&mut self, mode: Mode, observe: impl FnMut(&Frame)) -> Checked {
         self.check_observing_with(mode, Scope::Every, observe)
@@ -472,26 +573,7 @@ impl Page {
     /// time. Its middle is the time `moments` gives the step.
     pub fn steps(&mut self) -> Vec<StepMoment> {
         if self.steps.is_none() {
-            let (played, _) = self.played();
-            let mut steps = Vec::new();
-            // The client is given one script per view, in order, from the first: the script at
-            // index `i` of the history leads to view `i + 1`.
-            for (number, script) in played.client.history().iter().enumerate() {
-                for step in &script.steps {
-                    let Some((from, to)) = script.span(step) else {
-                        continue;
-                    };
-                    steps.push(StepMoment {
-                        name: Name::Step(number as u32 + 1, step.beat as u32, step.index as u32),
-                        verb: step.verb,
-                        subject: step.subject,
-                        from,
-                        to,
-                        middle: from + (to - from) / 2,
-                    });
-                }
-            }
-            self.steps = Some(steps);
+            let _ = self.named_moments();
         }
         self.steps.clone().unwrap_or_default()
     }
@@ -503,80 +585,9 @@ impl Page {
         self.played().0.heard
     }
 
-    /// Every step of every script the recording plays with no action taken, in the order the
-    /// scripts are given, with the timing the same view's script gives it entry by entry; then
-    /// every step the client made itself while a prompt was open, in the order it made them.
-    pub fn timeline(&mut self) -> Vec<TimelineStep> {
-        let (played, _) = self.played();
-        let mut out = Vec::new();
-        for (number, script) in played.client.history().iter().enumerate() {
-            let timing = self
-                .views
-                .get(number)
-                .and_then(|update| update.view.script.as_ref());
-            // Timing entries run through every step of the first beat, then of the second.
-            let first: Vec<usize> = timing
-                .map(|script| {
-                    script
-                        .beats
-                        .iter()
-                        .scan(0, |sum, beat| {
-                            let at = *sum;
-                            *sum += beat.len();
-                            Some(at)
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            for step in &script.steps {
-                let entry = first
-                    .get(step.beat)
-                    .and_then(|&at| timing?.timing.get(at + step.index));
-                out.push(TimelineStep {
-                    view: number + 1,
-                    beat: step.beat,
-                    index: step.index,
-                    verb: step.verb,
-                    case: entry.and_then(|timing| timing.case.clone()),
-                    from: step.from,
-                    to: step.to,
-                    effects: entry.map_or_else(Vec::new, |timing| {
-                        timing
-                            .effects
-                            .iter()
-                            .map(|effect| (effect.name.clone(), effect.when, effect.into))
-                            .collect()
-                    }),
-                    sounds: step.cues.iter().flatten().copied().collect(),
-                    own: false,
-                });
-            }
-        }
-        out.extend(played.client.own_history().iter().map(|step| {
-            let timing = step.timing.as_ref();
-            TimelineStep {
-                view: step.view,
-                beat: step.beat,
-                index: step.index,
-                verb: step.verb,
-                case: timing.and_then(|timing| timing.case.clone()),
-                from: step.from,
-                to: step.to,
-                effects: timing.map_or_else(Vec::new, |timing| {
-                    (timing.effects.iter())
-                        .map(|effect| (effect.name.clone(), effect.when, effect.into))
-                        .collect()
-                }),
-                sounds: Vec::new(),
-                own: true,
-            }
-        }));
-        out
-    }
-
     /// The recording played to its end with no action taken, the client keeping a record of its
     /// scripts, and the time of its end.
-    fn played(&self) -> (Page, u64) {
+    pub(super) fn played(&self) -> (Page, u64) {
         let mut played = self.fresh(true);
         let moments = played.play_through();
         let end = moments.last().map_or(0, |&(_, time)| time);
@@ -591,6 +602,38 @@ fn times(given_at: &[u64], client: &crate::Client, end: u64) -> Vec<u64> {
         client.own_times(),
         (end, client.data().audit.transparent),
     )
+}
+
+fn sample_judged(
+    judged: &mut [Judged],
+    history: &[ScriptRecord],
+    frame: &Frame,
+    t: u64,
+    size: kit_ui::input::Size,
+    audit: Audit,
+) {
+    for step in judged.iter_mut().filter(|s| s.from <= t && t < s.until) {
+        let slot = history[step.script].steps[step.step]
+            .subject
+            .expect("only steps with a subject are judged");
+        step.evaluated |= t <= step.to;
+        step.under_opening &= t > step.to || steps::opening_up(frame);
+        if let Some(s) = sample(frame, slot, t, size, audit) {
+            step.samples.push(s);
+            step.subject.get_or_insert_with(|| subject(frame, slot));
+        }
+    }
+}
+
+fn record_named(
+    named: &mut [Vec<Subject>],
+    found: &[game_probe::agent::steps::Found],
+    frame: &Frame,
+    t: u64,
+) {
+    for (i, f) in found.iter().enumerate().filter(|(_, f)| f.at == t) {
+        named[i] = f.slots.iter().map(|&slot| subject(frame, slot)).collect();
+    }
 }
 
 /// Every step of `history` that "every step shown" judges: those with a subject whose verb it

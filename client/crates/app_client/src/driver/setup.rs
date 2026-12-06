@@ -112,6 +112,7 @@ impl Page {
             missing_character: None,
             stories: Arc::default(),
             stub_atlas: true,
+            render_state: super::RenderState::Dirty,
         };
         page.begin()
             .map_err(|error| DriverError(error.to_string()))?;
@@ -234,6 +235,7 @@ impl Page {
         self.client = Client::new(Arc::clone(self.client.data()), Config::LARGEST);
         self.responses = Responses::shared(Arc::clone(&self.recording));
         self.now = 0;
+        self.render_state = super::RenderState::Dirty;
         self.released = 0;
         self.batch = 0;
         self.rest_since = None;

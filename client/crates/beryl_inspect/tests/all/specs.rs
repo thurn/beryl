@@ -1,6 +1,6 @@
 //! Every card spec moment opens from the seat it was recorded for and plays to its end.
 
-use app_client::driver::TICK;
+use app_client::driver::Duration;
 use beryl_inspect::pages::{self, Windows};
 use beryl_inspect::runner::{caught, each};
 use beryl_inspect::{recordings, stress};
@@ -13,8 +13,13 @@ use kit_base::data::profiles::SizeClass;
 /// entry is removed with the fix.
 const NOT_RECORDED: &[(&str, &str)] = &[];
 
-/// The most ticks a recording may take to end: a recording that has not ended by then is stuck.
-const MOST_TICKS: u32 = 100_000;
+/// Step size for advancing a spec recording to completion. `Page::advance_to` still stops at
+/// every view release, reply delay and animation end (`Wake::At`), so a coarser step skips only
+/// intermediate animation frames that this test does not inspect.
+const STEP: Duration = Duration::from_millis(64);
+
+/// The most steps a recording may take to end: a recording that has not ended by then is stuck.
+const MOST_STEPS: u32 = 25_000;
 
 /// The card spec moments, as `<card>/<moment>` with the seat each is recorded for. Fixtures
 /// and stress boards have no slash in their names.
@@ -39,13 +44,14 @@ fn play(name: &str, seat: Seat) -> Result<(), String> {
             SizeClass::Regular,
             Windows::Class(SizeClass::Regular).windows()[1].size,
         )?;
-        for _ in 0..MOST_TICKS {
+        page.set_tick(STEP);
+        for _ in 0..MOST_STEPS {
             if page.ended() {
                 return Ok(());
             }
-            page.step(TICK);
+            page.step(STEP);
         }
-        Err(format!("{name}: has not ended after {MOST_TICKS} ticks"))
+        Err(format!("{name}: has not ended after {MOST_STEPS} steps"))
     })
     .and_then(|played| played)
 }

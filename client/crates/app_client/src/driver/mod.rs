@@ -75,6 +75,17 @@ impl fmt::Display for DriverError {
 
 impl std::error::Error for DriverError {}
 
+/// Whether `Page`'s client frame is up to date at `Page::now`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RenderState {
+    /// Needs a `Client::frame(now)` pass before reading frame state.
+    Dirty,
+    /// Rendered at `now` with no pending inputs.
+    Clean,
+    /// Rendered at `now` after an input; one follow-up `Client::frame(now)` settles hover/scroll.
+    NeedsSettle,
+}
+
 /// A recording played through a client, for one seat in one window.
 pub struct Page {
     /// The recording and what is read from it, shared with the pages `fresh` makes, which
@@ -131,6 +142,8 @@ pub struct Page {
     /// Whether the driver answers every glyph and icon the client asks for itself, as it does
     /// unless a host that draws gives the glyphs ([`Page::with_host_atlas`]).
     stub_atlas: bool,
+    /// Whether `self.client`'s last frame already reflects the state at `self.now`.
+    render_state: RenderState,
 }
 
 impl Page {
@@ -181,6 +194,7 @@ impl Page {
     /// so a test that takes this and reads `Client::next_command` itself must not call a
     /// method of the page that renders (`frame`, `step`, `press`) before it has read them.
     pub fn client_mut(&mut self) -> &mut Client {
+        self.render_state = RenderState::Dirty;
         &mut self.client
     }
 
@@ -246,6 +260,13 @@ impl Page {
         &self.inputs
     }
 
+    /// The frame already built by the most recent render at the present time, rendering once if
+    /// needed without triggering an extra settle pass.
+    pub fn last_frame(&mut self) -> &Frame {
+        self.render();
+        self.client.last_frame()
+    }
+
     /// The frame at the present time. With a stub atlas, every glyph its text asked for is
     /// delivered first.
     pub fn frame(&mut self) -> &Frame {
@@ -253,7 +274,13 @@ impl Page {
         if self.stub_atlas {
             self.deliver_stub_glyphs();
         }
-        self.client.frame(self.now)
+        self.render_state = RenderState::Clean;
+        let _ = self.client.frame(self.now);
+        if self.stub_atlas && self.deliver_stub_glyphs() {
+            self.render_state = RenderState::Clean;
+            return self.client.frame(self.now);
+        }
+        self.client.last_frame()
     }
 
     /// The element `locator` names in the present frame.
@@ -415,6 +442,10 @@ impl Page {
     /// anything on the table is moving.
     pub fn position(&mut self) -> (usize, usize, bool) {
         self.render();
+        if self.render_state == RenderState::NeedsSettle {
+            self.render_state = RenderState::Clean;
+            self.client.frame(self.now);
+        }
         (
             self.released,
             self.views.len(),
@@ -556,6 +587,7 @@ impl Page {
     }
 
     fn give(&mut self, input: Input) {
+        self.render_state = RenderState::Dirty;
         let before = self.client.face_generation();
         let listed = self.client.faces().faces().len();
         self.inputs.push(input.clone());
@@ -599,6 +631,10 @@ impl Page {
     /// recording, until it sends none.
     fn render(&mut self) {
         self.give_cues();
+        if self.render_state != RenderState::Dirty {
+            return;
+        }
+        let had_input = self.given_at.last().is_some_and(|&at| at == self.now);
         loop {
             self.client.prepare_scroll(self.now);
             self.client.prepare_story(self.now);
@@ -629,6 +665,11 @@ impl Page {
         } else {
             self.rest_since = None;
         }
+        self.render_state = if had_input {
+            RenderState::NeedsSettle
+        } else {
+            RenderState::Clean
+        };
     }
 
     /// When the recorded reply to the present view is due, if one is.
@@ -666,14 +707,17 @@ impl Page {
                 .next_frame()
                 .min(self.reply_due().unwrap_or(u64::MAX))
                 .min(target);
+            self.render_state = RenderState::Dirty;
             self.render();
         }
     }
 
-    fn named_moments(&mut self) -> &[(Name, u64)] {
+    pub(super) fn named_moments(&mut self) -> &[(Name, u64)] {
         if self.moments.is_none() {
             let mut playing = self.fresh(true);
-            self.moments = Some(playing.play_through());
+            let moments = playing.play_through();
+            self.steps = Some(playthrough::collect_steps(&playing));
+            self.moments = Some(moments);
         }
         self.moments.as_deref().expect("just set")
     }
@@ -720,6 +764,7 @@ impl Page {
             missing_character: self.missing_character,
             stories: Arc::clone(&self.stories),
             stub_atlas: self.stub_atlas,
+            render_state: RenderState::Dirty,
         };
         page.begin()
             .expect("the replay font was already registered");
