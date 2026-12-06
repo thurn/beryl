@@ -6,7 +6,6 @@
 //! also offers Lobby, which leaves it. The guest redials by itself, and the table's next view,
 //! which carries the restored link, unfreezes the input.
 
-use beryl_messages::Msg;
 use beryl_protocol::PlayerView;
 use beryl_protocol::protocol::LinkState;
 use game_table::words::Words;
@@ -47,11 +46,10 @@ pub fn banner(
     words: &Words,
 ) -> Option<Element> {
     let table = view.table.as_ref()?;
-    let opponent = words.format(&Msg::hud_notices_opponent());
-    let peer = table.peer_name.as_deref().unwrap_or(&opponent);
+    let peer = table.peer_name.as_deref().unwrap_or("Opponent");
     let title = match table.link {
-        LinkState::Left => words.format(&Msg::table_remaining_left(peer)),
-        LinkState::Reconnecting => words.format(&Msg::table_remaining_reconnecting(peer)),
+        LinkState::Left => format!("{peer} left the table"),
+        LinkState::Reconnecting => format!("{peer} is reconnecting"),
         LinkState::Alone => words.format(table.ai.as_ref()?.error.as_ref()?),
         LinkState::Connected { .. } => return None,
     };
@@ -61,9 +59,8 @@ pub fn banner(
         .width(width)
         .background(color::PANEL)
         .border((color::METAL, size::BORDER));
-    let lobby = (table.link == LinkState::Left).then(|| {
-        button(&words.format(&Msg::table_command_table_lobby())).on_press(TableMessage::Leave)
-    });
+    let lobby =
+        (table.link == LinkState::Left).then(|| button("Lobby").on_press(TableMessage::Leave));
     let mut shown = column()
         .name("connection")
         .align_items(Align::Center)

@@ -3,7 +3,6 @@
 use glam::Vec2;
 
 use super::{LIST, LogEntry, LogKind, Message, shown};
-use beryl_messages::Msg;
 use game_table::words::Words;
 use kit_base::geometry::Rect;
 use kit_base::tokens::{color, size, space, type_style};
@@ -88,7 +87,7 @@ pub(super) fn sheet(entries: &[LogEntry], area: Rect, words: &Words) -> Element 
     let heading = flex_row()
         .align_items(Align::Center)
         .justify_content(Justify::SpaceBetween)
-        .child(text(&words.format(&Msg::screen_log())).style(type_style::TITLE))
+        .child(text("Log").style(type_style::TITLE))
         .child(icon_button(icons::CLOSE, "Close log").on_press(Message::Toggle));
     let list = (!entries.is_empty()).then(|| {
         panel(entries, words)

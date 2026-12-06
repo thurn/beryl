@@ -1,6 +1,5 @@
 //! The prompt bar while its card browser is put aside.
 
-use beryl_messages::Msg;
 use beryl_protocol::prompt::{PromptView, Purpose};
 use glam::{Vec2, Vec3};
 use kit_base::data::profiles::SlotName;
@@ -18,9 +17,9 @@ pub(super) fn toggle(prompt: &PromptView, input: &HudIn<'_>) -> Option<Element> 
         // The chooser's upper-right button changes its label when pressed (3SEgIYXJgdQ 8:40.9,
         // 9-iWvWANENU 34:27.7, 6aai5sMxV1o 4:33.4).
         let mut toggle = if input.browser_hidden {
-            primary(&input.words.format(&Msg::hud_remaining_view_browser()))
+            primary("View Browser")
         } else {
-            button(&input.words.format(&Msg::hud_game_over_view_battlefield()))
+            button("View Battlefield")
         }
         .width(slot.width)
         .min_width(0.0)

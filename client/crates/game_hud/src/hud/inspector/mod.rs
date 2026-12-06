@@ -51,7 +51,7 @@ pub enum Message {
 
 pub enum Inputs<'a> {
     Card(Box<CardInputs<'a>>),
-    Refusal(&'a Words),
+    Refusal,
 }
 
 #[derive(PartialEq)]
@@ -100,14 +100,14 @@ impl Feature for Inspector {
     fn view_key(_: &Self, input: &Inputs<'_>) -> ViewKey {
         match input {
             Inputs::Card(card) => ViewKey::Card(Box::new(card.key())),
-            Inputs::Refusal(_) => ViewKey::Refusal,
+            Inputs::Refusal => ViewKey::Refusal,
         }
     }
 
     fn view(_: &Self, input: Inputs<'_>) -> Element {
         match input {
             Inputs::Card(card) => view::inspector(&card),
-            Inputs::Refusal(words) => view::notice(words),
+            Inputs::Refusal => view::notice(),
         }
     }
 }
@@ -195,7 +195,6 @@ pub struct RefusalNotice<'a> {
     pub layer: &'a mut Layer,
     pub anchor: Option<Anchor>,
     pub now: u64,
-    pub words: &'a Words,
 }
 
 impl StateUpdate<Inspector> for RefusalNotice<'_> {
@@ -208,7 +207,7 @@ impl StateUpdate<Inspector> for RefusalNotice<'_> {
             floats::REFUSAL,
             shown
                 .as_ref()
-                .map(|_| Inspector::view(state, Inputs::Refusal(self.words))),
+                .map(|_| Inspector::view(state, Inputs::Refusal)),
         );
         if let Some(anchor) = shown {
             self.layer
