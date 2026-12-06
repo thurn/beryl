@@ -233,3 +233,41 @@ fn external_path_dependencies_are_detected_in_root_and_members() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+/// A client workspace whose root manifest is one level above `client/`, where its Cargo
+/// configuration keeps the lock file and the target directory, so that a crate in a sibling
+/// workspace that it depends on by path is under the root. Its target directory is portable,
+/// and every tracked file belongs to it.
+#[test]
+fn a_target_directory_below_its_workspace_root_belongs_to_that_root() {
+    let dir = scratch("root-above-target");
+    write(
+        &dir.join("Cargo.toml"),
+        "[workspace]\nexclude = [\"engine\"]\nmembers = [\"client/crates/a\"]\n\
+         [workspace.dependencies]\ne = { path = \"engine/crates/e\" }\n",
+    );
+    write(
+        &dir.join("client/crates/a/Cargo.toml"),
+        "[package]\nname = \"a\"\n[dependencies]\ne = { path = \"../../../engine/crates/e\" }\n",
+    );
+    write(
+        &dir.join("engine/Cargo.toml"),
+        "[workspace]\nmembers = [\"crates/*\"]\n",
+    );
+    write(
+        &dir.join("engine/crates/e/Cargo.toml"),
+        "[package]\nname = \"e\"\n",
+    );
+
+    assert!(!portable::has_external_path_deps(&dir, "client/target"));
+    assert!(!portable::has_external_path_deps(&dir, "engine/target"));
+    let dirs = ["engine/target".to_owned()];
+    assert_eq!(
+        portable::workspace_prefixes(&dir, &dirs),
+        Some(vec!["engine/".to_owned()])
+    );
+    let dirs = ["engine/target".to_owned(), "client/target".to_owned()];
+    assert_eq!(portable::workspace_prefixes(&dir, &dirs), None);
+
+    let _ = fs::remove_dir_all(&dir);
+}

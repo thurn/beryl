@@ -117,6 +117,42 @@ fn a_closure_follows_cross_workspace_path_dependencies() {
     assert!(paths.contains(&"client/Cargo.toml".to_owned()));
 }
 
+/// A workspace whose root manifest is at the checkout's root while `resolver.lockfile-path`
+/// keeps its lock file in `client/`: the packages' workspace is `client`, where its builds run,
+/// and a crate pattern reads both the lock file there and the root manifest.
+#[test]
+fn a_lock_file_below_the_root_manifest_names_the_workspace() {
+    let mut graph = graph();
+    let client = r#"{
+      "packages": [
+        {"name": "client_ui", "manifest_path": "/repo/client/crates/client_ui/Cargo.toml", "dependencies": [
+          {"name": "core", "kind": null, "path": "/repo/ws/crates/core"}
+        ]}
+      ],
+      "workspace_root": "/repo",
+      "workspace_members": []
+    }"#;
+    graph
+        .add_workspace_at(client, "/repo", Some("client"))
+        .unwrap();
+    let ui = graph.package("client_ui").unwrap();
+    assert_eq!((ui.workspace.as_str(), ui.root.as_str()), ("client", ""));
+    let mut files = tracked();
+    files.extend(["Cargo.toml".to_owned(), "client/Cargo.lock".to_owned()]);
+    let patterns = patterns(&["crate:client_ui"]);
+    let paths = resolve(&patterns, None, &graph, &files).unwrap();
+    for read in [
+        "Cargo.toml",
+        "client/Cargo.lock",
+        "ws/crates/core",
+        "ws/Cargo.lock",
+    ] {
+        assert!(paths.contains(&read.to_owned()), "{read} in {paths:?}");
+    }
+    let changed = ["Cargo.toml".to_owned(), "client/Cargo.lock".to_owned()];
+    assert_eq!(touched(&patterns, &graph, &changed).unwrap(), changed);
+}
+
 #[test]
 fn crate_closure_adds_package_dirs_the_lock_file_and_the_toolchain() {
     let resolved = resolve(

@@ -134,32 +134,30 @@ impl TreeFacts for DirectoryTrees {
         ignite_git::tracked::files(path)
     }
 
-    /// Runs `cargo metadata` for each workspace, which a tracked lock file marks.
+    /// Runs `cargo metadata` for each workspace, which a tracked lock file marks. It runs in the
+    /// lock file's directory, so Cargo finds the workspace's root manifest there or in a parent
+    /// directory (when `resolver.lockfile-path` in that directory's Cargo configuration keeps
+    /// the lock file below the root), and that directory becomes the workspace's home.
     fn crate_graph(&self, path: &Path, tracked: &[String]) -> Result<CrateGraph> {
         let mut graph = CrateGraph::default();
         let root = path.to_string_lossy();
         for lock in tracked.iter().filter(|p| file_name(p) == "Cargo.lock") {
-            let manifest = path.join(lock).with_file_name("Cargo.toml");
+            let home = lock.rsplit_once('/').map_or("", |(dir, _)| dir);
+            let dir = path.join(home);
             let output = Command::new("cargo")
-                .args([
-                    "metadata",
-                    "--format-version",
-                    "1",
-                    "--no-deps",
-                    "--manifest-path",
-                ])
-                .arg(&manifest)
+                .args(["metadata", "--format-version", "1", "--no-deps"])
+                .current_dir(&dir)
                 .output()?;
             if !output.status.success() {
                 return Err(Error::Io(format!(
-                    "cargo metadata for {} failed: {}",
-                    manifest.display(),
+                    "cargo metadata in {} failed: {}",
+                    dir.display(),
                     String::from_utf8_lossy(&output.stderr).trim()
                 )));
             }
             let text = String::from_utf8_lossy(&output.stdout);
             graph
-                .add_workspace(&text, &root)
+                .add_workspace_at(&text, &root, Some(home))
                 .map_err(|e| Error::Invalid(e.to_string()))?;
         }
         Ok(graph)

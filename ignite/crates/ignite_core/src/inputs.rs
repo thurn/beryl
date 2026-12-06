@@ -17,7 +17,10 @@
 //!
 //! A family that reads a Cargo package also reads its workspace's manifest (which holds the
 //! shared dependency versions, lints and profiles), its lock file and the nearest toolchain
-//! file, so all three are added whenever a crate pattern is resolved. A family that reads
+//! file, so all three are added whenever a crate pattern is resolved. A workspace's lock file
+//! need not sit beside its root manifest: Cargo's `resolver.lockfile-path` setting can keep it in
+//! a directory below the root, which [`Package::workspace`] then names and [`Package::root`]
+//! does not. A family that reads
 //! only paths has no use for a Cargo lock file, so none is added for it.
 //!
 //! The crate graph comes from `cargo metadata --format-version 1 --no-deps`, passed in as text,
@@ -56,8 +59,14 @@ pub struct Package {
     pub dep_dirs: Vec<String>,
     /// Path dependency directories relative to the checkout, excluding development dependencies.
     pub runtime_dep_dirs: Vec<String>,
-    /// The directory of the workspace that holds it, relative to the checkout's root.
+    /// The directory that identifies the package's workspace, relative to the checkout's root:
+    /// the directory of the workspace's lock file, where its Cargo configuration and target
+    /// directory are and where its builds run. It is the same as `root` unless the lock file is
+    /// kept below the root manifest.
     pub workspace: String,
+    /// The directory of the workspace's root manifest, relative to the checkout's root: Cargo's
+    /// `workspace_root`, which the compiler's relative paths start from.
+    pub root: String,
 }
 
 /// The workspace packages of every Cargo workspace a family reads.
@@ -116,9 +125,22 @@ impl CrateGraph {
     /// `cargo metadata --format-version 1 --no-deps`. `checkout` is the checkout's absolute
     /// root, which the paths in the JSON are made relative to.
     pub fn add_workspace(&mut self, metadata: &str, checkout: &str) -> Result<(), InputError> {
+        self.add_workspace_at(metadata, checkout, None)
+    }
+
+    /// [`CrateGraph::add_workspace`] for a workspace whose lock file is in `home`, a directory
+    /// relative to the checkout's root, which becomes each package's [`Package::workspace`].
+    /// With `None`, the workspace's root manifest's directory is used.
+    pub fn add_workspace_at(
+        &mut self,
+        metadata: &str,
+        checkout: &str,
+        home: Option<&str>,
+    ) -> Result<(), InputError> {
         let parsed: Metadata = serde_json::from_str(metadata)
             .map_err(|e| input_error("cargo metadata", e.to_string()))?;
-        let workspace = relative(&parsed.workspace_root, checkout)?;
+        let root = relative(&parsed.workspace_root, checkout)?;
+        let workspace = home.map_or_else(|| root.clone(), |home| home.replace('\\', "/"));
         for package in &parsed.packages {
             let manifest = relative(&package.manifest_path, checkout)?;
             let dir = manifest
@@ -145,6 +167,7 @@ impl CrateGraph {
                 dep_dirs,
                 runtime_dep_dirs,
                 workspace: workspace.clone(),
+                root: root.clone(),
             });
         }
         Ok(())
@@ -197,18 +220,21 @@ pub fn resolve(
         }
     }
     let mut workspaces = BTreeSet::new();
+    let mut roots = BTreeSet::new();
     for name in &crates {
         let package = graph
             .package(name)
             .ok_or_else(|| input_error(name.clone(), "is not a workspace package"))?;
         paths.insert(package.dir.clone());
         workspaces.insert(package.workspace.as_str());
+        roots.insert(package.root.as_str());
     }
     for name in &lib_crates {
         let package = graph
             .package(name)
             .ok_or_else(|| input_error(name.clone(), "is not a workspace package"))?;
         workspaces.insert(package.workspace.as_str());
+        roots.insert(package.root.as_str());
         if crates.contains(name) {
             continue;
         }
@@ -231,6 +257,12 @@ pub fn resolve(
         }
         if let Some(toolchain) = toolchain_file(workspace, tracked) {
             paths.insert(toolchain);
+        }
+    }
+    for root in roots {
+        let manifest = join(root, WORKSPACE_MANIFEST);
+        if tracked.contains(&manifest) {
+            paths.insert(manifest);
         }
     }
     Ok(outermost(paths))
@@ -306,12 +338,14 @@ pub fn touched(
     let mut dirs = Vec::new();
     let mut lib_dirs = Vec::new();
     let mut workspaces = BTreeSet::new();
+    let mut roots = BTreeSet::new();
     for name in &crates {
         let package = graph
             .package(name)
             .ok_or_else(|| input_error(name.clone(), "is not a workspace package"))?;
         dirs.push(package.dir.as_str());
         workspaces.insert(package.workspace.as_str());
+        roots.insert(package.root.as_str());
     }
     for name in &lib_crates {
         let package = graph
@@ -321,6 +355,7 @@ pub fn touched(
             lib_dirs.push(package.dir.as_str());
         }
         workspaces.insert(package.workspace.as_str());
+        roots.insert(package.root.as_str());
     }
     let reads = |path: &str| {
         globs.iter().any(|pattern| path_matches(pattern, path))
@@ -334,6 +369,9 @@ pub fn touched(
                     .any(|name| path == join(workspace, name))
                     || is_toolchain_above(path, workspace)
             })
+            || roots
+                .iter()
+                .any(|root| path == join(root, WORKSPACE_MANIFEST))
     };
     Ok(changed.iter().filter(|p| reads(p)).cloned().collect())
 }

@@ -556,7 +556,7 @@ impl Trees {
             path_pair(&tracked::git_dir(from)?, &tracked::git_dir(&to)?),
         ];
         let prefixes = partial
-            .then(|| portable::workspace_prefixes(&dirs))
+            .then(|| portable::workspace_prefixes(&to, &dirs))
             .flatten();
         let times = portable::file_times(from, &to, prefixes.as_deref())?;
         let staging = staging(&to);

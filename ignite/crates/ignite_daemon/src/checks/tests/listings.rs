@@ -265,6 +265,7 @@ fn a_named_test_lists_and_runs_only_its_packages() {
         dep_dirs: Vec::new(),
         runtime_dep_dirs: Vec::new(),
         workspace: "game".to_owned(),
+        root: "game".to_owned(),
     };
     let trees = FakeTrees {
         graph: CrateGraph {
@@ -346,6 +347,7 @@ fn a_name_a_cheap_family_matches_skips_families_whose_listing_needs_a_build() {
                 dep_dirs: Vec::new(),
                 runtime_dep_dirs: Vec::new(),
                 workspace: "game".to_owned(),
+                root: "game".to_owned(),
             }],
         },
         ..FakeTrees::new(&world.dir, &[])
@@ -439,6 +441,7 @@ fn a_new_test_a_cheap_family_lists_skips_families_whose_listing_needs_a_build() 
                 dep_dirs: Vec::new(),
                 runtime_dep_dirs: Vec::new(),
                 workspace: "game".to_owned(),
+                root: "game".to_owned(),
             }],
         },
         ..FakeTrees::new(&world.dir, &[])

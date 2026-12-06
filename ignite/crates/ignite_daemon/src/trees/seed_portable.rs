@@ -10,6 +10,11 @@
 //! paths live under `CARGO_HOME`. Overwriting a tree that already holds its own build of that
 //! workspace destroys its path-hashed units, forces a cold rebuild of every affected crate, and
 //! leaves the donor's unusable artifacts behind to bloat the tree toward its disk ceiling.
+//!
+//! A target directory belongs to the workspace whose root manifest is the nearest one above it
+//! that has a `[workspace]` table. That root can be above the directory's parent, when the
+//! directory holding the target directory has a Cargo configuration (`build.target-dir` and
+//! `resolver.lockfile-path`) but no manifest of its own.
 
 use std::collections::HashSet;
 use std::fs;
@@ -28,12 +33,13 @@ pub(super) fn protected_dirs(tree_root: &Path, dirs: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// The repo-relative directory prefixes of the workspaces owning `dirs`, or `None` when any
-/// copied target directory sits at the repository root (so every tracked file belongs to it).
-pub(super) fn workspace_prefixes(dirs: &[String]) -> Option<Vec<String>> {
+/// The repo-relative directory prefixes of the workspaces owning `dirs` (Cargo target
+/// directories relative to `tree_root`), or `None` when any of those workspaces has its root at
+/// the repository root (so every tracked file belongs to it).
+pub(super) fn workspace_prefixes(tree_root: &Path, dirs: &[String]) -> Option<Vec<String>> {
     let mut prefixes = Vec::with_capacity(dirs.len());
     for dir in dirs {
-        prefixes.push(workspace_prefix(dir)?);
+        prefixes.push(workspace_prefix(tree_root, dir)?);
     }
     Some(prefixes)
 }
@@ -80,10 +86,14 @@ pub(super) fn file_times(
 }
 
 /// The repo-relative directory prefix of the workspace owning `target_dir` (for example `"lib/"`
-/// for `"lib/target"`), or `None` when the target directory sits at the repository root.
-fn workspace_prefix(target_dir: &str) -> Option<String> {
-    let parent = Path::new(target_dir).parent()?;
-    let text = parent.to_string_lossy();
+/// for `"lib/target"`), or `None` when that workspace's root is the repository root.
+fn workspace_prefix(tree_root: &Path, target_dir: &str) -> Option<String> {
+    let (root, _) = owning_workspace(tree_root, target_dir)?;
+    let text = root
+        .strip_prefix(tree_root)
+        .ok()?
+        .to_string_lossy()
+        .replace('\\', "/");
     if text.is_empty() {
         None
     } else {
@@ -91,15 +101,43 @@ fn workspace_prefix(target_dir: &str) -> Option<String> {
     }
 }
 
+/// The root directory and root manifest text of the Cargo workspace that owns `target_dir`
+/// under `tree_root`: the nearest manifest with a `[workspace]` table in the target directory's
+/// parent or above it, up to `tree_root`. When none has one, the nearest manifest is a package
+/// that is its own workspace.
+fn owning_workspace(tree_root: &Path, target_dir: &str) -> Option<(PathBuf, String)> {
+    let target = tree_root.join(target_dir);
+    let mut nearest = None;
+    let mut dir = target.parent();
+    while let Some(current) = dir {
+        if let Ok(text) = fs::read_to_string(current.join("Cargo.toml")) {
+            if declares_workspace(&text) {
+                return Some((current.to_path_buf(), text));
+            }
+            nearest.get_or_insert((current.to_path_buf(), text));
+        }
+        if current == tree_root {
+            break;
+        }
+        dir = current.parent();
+    }
+    nearest
+}
+
+/// Whether `manifest_text` has a `[workspace]` table.
+fn declares_workspace(manifest_text: &str) -> bool {
+    manifest_text
+        .lines()
+        .any(|raw| strip_comment(raw).trim() == "[workspace]")
+}
+
 /// Whether `target_dir` under `tree_root` belongs to a Cargo workspace that declares a path
 /// dependency outside the workspace root.
 pub(super) fn has_external_path_deps(tree_root: &Path, target_dir: &str) -> bool {
-    let target = tree_root.join(target_dir);
-    let ws_root = target.parent().unwrap_or(tree_root);
-    let root_manifest = ws_root.join("Cargo.toml");
-    let Ok(root_text) = fs::read_to_string(&root_manifest) else {
+    let Some((ws_root, root_text)) = owning_workspace(tree_root, target_dir) else {
         return false;
     };
+    let ws_root = ws_root.as_path();
     if manifest_escapes_workspace(&root_text, Path::new("")) {
         return true;
     }

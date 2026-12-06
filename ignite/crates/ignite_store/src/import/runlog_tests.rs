@@ -122,6 +122,7 @@ fn graph() -> CrateGraph {
             dep_dirs: Vec::new(),
             runtime_dep_dirs: Vec::new(),
             workspace: "ws".to_owned(),
+            root: "ws".to_owned(),
         }],
     }
 }

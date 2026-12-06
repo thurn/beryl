@@ -210,17 +210,15 @@ impl Checks {
     }
 
     /// The paths every package's hash covers: each manifest, lock file, toolchain file, Cargo
-    /// configuration and nextest configuration of the workspaces holding `packages` (and at the
-    /// repository root), since a dependent's manifest or Cargo/nextest config can change which
+    /// configuration and nextest configuration of the workspaces holding `packages` (in each
+    /// workspace's home directory and at its root, where nextest reads its configuration, and at
+    /// the repository root), since a dependent's manifest or Cargo/nextest config can change which
     /// tests a package lists. By default, also hash declared paths that its listing may read.
     fn shared_paths(tree: &OpenTree, family: &Family, packages: &[String]) -> Vec<String> {
         let graph = &tree.graph;
-        let workspaces: BTreeSet<&str> = graph
-            .packages
-            .iter()
-            .filter(|p| packages.contains(&p.name))
-            .map(|p| p.workspace.as_str())
-            .collect();
+        let holding = || graph.packages.iter().filter(|p| packages.contains(&p.name));
+        let workspaces: BTreeSet<&str> = holding().map(|p| p.workspace.as_str()).collect();
+        let roots: BTreeSet<&str> = holding().map(|p| p.root.as_str()).collect();
         let mut paths: Vec<String> = Vec::new();
         for package in graph
             .packages
@@ -229,7 +227,7 @@ impl Checks {
         {
             paths.push(join(&package.dir, "Cargo.toml"));
         }
-        for workspace in workspaces {
+        for workspace in workspaces.into_iter().chain(roots) {
             for name in [
                 "Cargo.toml",
                 "Cargo.lock",

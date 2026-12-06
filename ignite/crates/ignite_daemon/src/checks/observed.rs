@@ -77,14 +77,14 @@ pub(crate) fn observe(
     }
     let checkout = checkout.to_str()?;
     // Cargo runs the compiler in the workspace's root and names the workspace's own files
-    // relative to it.
+    // relative to it. The target directory is in the workspace's home directory (beside its lock
+    // file), which can be below the root.
     let workspace = graph
         .packages
         .iter()
-        .map(|p| p.workspace.as_str())
-        .filter(|workspace| within(target, workspace))
-        .max_by_key(|workspace| workspace.len())
-        .unwrap_or("");
+        .filter(|p| within(target, &p.workspace))
+        .max_by_key(|p| p.workspace.len())
+        .map_or("", |p| p.root.as_str());
     Some(reads(
         &Observed {
             checkout,
@@ -353,6 +353,7 @@ mod tests {
             dep_dirs: Vec::new(),
             runtime_dep_dirs: Vec::new(),
             workspace: "rust".to_owned(),
+            root: "rust".to_owned(),
         };
         CrateGraph {
             packages: vec![
