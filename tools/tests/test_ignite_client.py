@@ -57,6 +57,12 @@ def test_each_jsonl_family_is_listed_and_run_by_its_own_name() -> None:
             )
             assert str(family["run"]).endswith(f"{module} {name} run {{checks}}")
             continue
+        if name == "client-startup-counts":
+            # The startup counts list and run through their own module.
+            module = "beryl_tools.ignite.client_startup_counts"
+            assert family["list"] == f"uv run --quiet --project tools python -m {module} list"
+            assert str(family["run"]).endswith(f"{module} run {{checks}}")
+            continue
         if family["kind"] == "exploration":
             assert str(family["next"]).endswith(f"client {name} next")
         # The corpus streams results through its own command dispatch.
