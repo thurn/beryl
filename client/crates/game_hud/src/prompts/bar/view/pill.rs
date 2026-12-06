@@ -88,59 +88,18 @@ pub(super) fn pill(
     // never under the least text size the phone allows.
     let below_size =
         (type_style::BODY.size * style.size / type_style::TITLE.size).max(slots.text_points);
+    let below_text = (!prompt.subtitle.is_empty()).then(|| slots.words.format(&prompt.subtitle));
     let below = super::subtitle(prompt, slots.words, below_size);
-    let mut height = line
-        + below
-            .as_ref()
-            .map_or(0.0, |_| below_size * type_style::BODY.line_height);
-    let room = |taken: f32| {
-        if taken > 0.0 {
-            taken + slots.metrics.gap
-        } else {
-            0.0
-        }
-    };
-    let (left, right) = match place {
-        PillPlace::Middle => (0.0, 0.0),
-        PillPlace::Beside { left, right } => (room(left), room(right)),
-        PillPlace::Over(_) => (0.0, room(slots.metrics.button_min_width)),
-    };
-    let area = if matches!(place, PillPlace::Over(_)) {
-        slots.asked
-    } else {
-        slots.bar
-    };
-    let (x, end) = if matches!(place, PillPlace::Over(_)) {
-        (area.x + left, area.x + area.width - right)
-    } else {
-        // On the middle band's line, the pill stands beside the phase icon and between the
-        // shared piles, if the game has them. Its rounded end may run under the icon by its
-        // padding, which holds no text, so that a crowded band leaves its words more room.
-        let padding = slots.metrics.pill_padding;
-        let (phase_left, phase_right) = slots.phase;
-        let (start, end) = slots.middle_room();
-        let band_end = slots.middle.x + slots.middle.width;
-        let (start, end) = (
-            start.min(phase_right - padding).max(slots.middle.x),
-            end.max(phase_left + padding).min(band_end),
-        );
-        let beside = (
-            (area.x + left).max(start),
-            (area.x + area.width - right).min(end),
-        );
-        // Where that is too narrow for the longest word, the pill takes the icon's room, and
-        // the bar leaves the icon out (`PromptSlots::phase_icon`).
-        if beside.1 - beside.0 - 2.0 * padding >= slots.word_width(asks) {
-            beside
-        } else {
-            (
-                (area.x + left).max(slots.middle.x),
-                (area.x + area.width - right).min(band_end),
-            )
-        }
-    };
-    let between = (matches!(place, PillPlace::Over(_)) && below.is_none())
-        .then(|| fit_between(slots, asks, (line, padding)))
+    let below_line = below_size * type_style::BODY.line_height;
+    let mut height = line + below.as_ref().map_or(0.0, |_| below_line);
+    let (x, end) = pill_span(asks, place, slots);
+    let between = matches!(place, PillPlace::Over(_))
+        .then(|| {
+            let subtitle = below_text
+                .as_deref()
+                .map(|text| (text, below_size, below_line));
+            fit_between(slots, asks, subtitle, (line, padding))
+        })
         .flatten();
     height = between.map_or(height, |(_, tall, _)| tall);
     let one_line = between.is_some_and(|(_, _, fit)| fit);
@@ -174,17 +133,72 @@ pub(super) fn pill(
         None => title,
     }
     .width(bounds.width)
-    .min_height(height)
+    .min_height(if between.is_some() { line } else { height })
     .background(color::PANEL)
     // A pill of two lines keeps the ends of one, rounding only its corners.
     .radius(line / 2.0)
     .passes(true);
     pill.style.padding = [padding / 2.0, padding, padding / 2.0, padding];
-    pill.anchor = Some(match place {
-        PillPlace::Over(_) => Anchor::Point(Vec2::new(bounds.x, bounds.y + bounds.height), Vec2::Y),
-        _ => Anchor::Point(Vec2::new(bounds.x, bounds.y), Vec2::ZERO),
+    pill.anchor = Some(match (between, place) {
+        (Some(gap), _) => Anchor::Point(
+            Vec2::new(bounds.x, gap.y + gap.height / 2.0),
+            Vec2::new(0.0, 0.5),
+        ),
+        (None, PillPlace::Over(_)) => {
+            Anchor::Point(Vec2::new(bounds.x, bounds.y + bounds.height), Vec2::Y)
+        }
+        (None, _) => Anchor::Point(Vec2::new(bounds.x, bounds.y), Vec2::ZERO),
     });
     (pill, bounds)
+}
+
+/// The left and right edges available to the pill at `place` before checking `split_gap`.
+fn pill_span(asks: &str, place: PillPlace, slots: &PromptSlots<'_>) -> (f32, f32) {
+    let room = |taken: f32| {
+        if taken > 0.0 {
+            taken + slots.metrics.gap
+        } else {
+            0.0
+        }
+    };
+    let (left, right) = match place {
+        PillPlace::Middle => (0.0, 0.0),
+        PillPlace::Beside { left, right } => (room(left), room(right)),
+        PillPlace::Over(_) => (0.0, room(slots.metrics.button_min_width)),
+    };
+    let area = if matches!(place, PillPlace::Over(_)) {
+        slots.asked
+    } else {
+        slots.bar
+    };
+    if matches!(place, PillPlace::Over(_)) {
+        return (area.x + left, area.x + area.width - right);
+    }
+    // On the middle band's line, the pill stands beside the phase icon and between the
+    // shared piles, if the game has them. Its rounded end may run under the icon by its
+    // padding, which holds no text, so that a crowded band leaves its words more room.
+    let padding = slots.metrics.pill_padding;
+    let (phase_left, phase_right) = slots.phase;
+    let (start, end) = slots.middle_room();
+    let band_end = slots.middle.x + slots.middle.width;
+    let (start, end) = (
+        start.min(phase_right - padding).max(slots.middle.x),
+        end.max(phase_left + padding).min(band_end),
+    );
+    let beside = (
+        (area.x + left).max(start),
+        (area.x + area.width - right).min(end),
+    );
+    // Where that is too narrow for the longest word, the pill takes the icon's room, and
+    // the bar leaves the icon out (`PromptSlots::phase_icon`).
+    if beside.1 - beside.0 - 2.0 * padding >= slots.word_width(asks) {
+        beside
+    } else {
+        (
+            (area.x + left).max(slots.middle.x),
+            (area.x + area.width - right).min(band_end),
+        )
+    }
 }
 
 /// Fit the instruction between vertical piles, clear of their cards and labels, and whether
@@ -197,14 +211,33 @@ pub(super) fn pill(
 fn fit_between(
     slots: &PromptSlots,
     asks: &str,
+    subtitle: Option<(&str, f32, f32)>,
     (line, padding): (f32, f32),
 ) -> Option<(Rect, f32, bool)> {
     let gap = slots.split_gap?;
     // The boxes' own edges stand clear of their cards and labels, so the words may take the
     // whole height between them.
     let room = gap.height;
-    if gap.width < slots.word_width(asks) + 2.0 * padding {
+    let inner = gap.width - 2.0 * padding;
+    if inner < slots.word_width(asks) {
         return None;
+    }
+    if let Some((sub_text, sub_size, sub_line)) = subtitle {
+        let sub_word = sub_text
+            .split_whitespace()
+            .map(|word| slots.metrics.text_width(word, sub_size))
+            .fold(0.0, f32::max);
+        if inner < sub_word {
+            return None;
+        }
+        let title_lines = (slots.metrics.text_width(asks, slots.metrics.pill_text) / inner)
+            .ceil()
+            .max(1.0);
+        let sub_lines = (slots.metrics.text_width(sub_text, sub_size) / inner)
+            .ceil()
+            .max(1.0);
+        let text_height = (line - padding) * title_lines + sub_line * sub_lines;
+        return (text_height <= room).then_some((gap, text_height + padding, false));
     }
     let lines = (slots.pill_width(asks) / gap.width).ceil().max(1.0);
     if line * lines - padding <= room {

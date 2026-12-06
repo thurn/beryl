@@ -1,22 +1,3 @@
 {
-  "tests": {
-    "client:curate/surveil-puts-both-copies-into-the-graveyard-before-drawing-0/you/375x647/japanese": {
-      "text-overlap": 1
-    },
-    "client:dragons-rage-channeler/rest-in-peace-exiles-the-card-surveilled-by-channeler-ask-1/you/375x647/japanese": {
-      "text-overlap": 1
-    },
-    "client:hedge-maze/generated-1-play-from-hand-0/you/375x647/japanese": {
-      "text-overlap": 1
-    },
-    "client:kaito-bane-of-nightmares/ability-3/you/375x647/japanese": {
-      "text-overlap": 1
-    },
-    "client:shape-surveil/you/375x647/japanese": {
-      "text-overlap": 1
-    },
-    "client:undercity-sewers/surveil-puts-the-top-card-into-the-graveyard-0/you/375x647/japanese": {
-      "text-overlap": 1
-    }
-  }
+  "tests": {}
 }
