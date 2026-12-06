@@ -219,6 +219,13 @@ pub struct Family {
     /// Tip verification runs all of the family's checks in one claimable batch (`0`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub single_batch: bool,
+    /// The most checks of this family that one `ignite test` runs unless it is given `--all`.
+    /// Names that select more are refused before anything runs, with how to narrow them. In
+    /// the week to 2026-12-06, agents' `ignite test client-interface:` (every one of about
+    /// 112,000 interface checks) cost 3,000 to 34,000 CPU-seconds a run, and such runs were
+    /// over half of the CPU agents spent on that family on one machine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub test_limit: Option<usize>,
 }
 
 impl Family {

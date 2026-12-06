@@ -394,3 +394,18 @@ fn digest_changes_run_in_gate_requires_jsonl_and_digest_inputs() {
         "family.rust.digest_changes_run_in_gate"
     );
 }
+
+#[test]
+fn test_limit_caps_the_checks_one_ignite_test_runs() {
+    let plain = Manifest::from_files(&files(&[("checks/rust.toml", RUST)])).unwrap();
+    assert_eq!(plain.families["rust"].family.test_limit, None);
+    let limited = RUST.replacen(
+        "needs = [\"rust-tests\"]\n",
+        "needs = [\"rust-tests\"]\ntest_limit = 2000\n",
+        1,
+    );
+    let (manifest, unknown) =
+        Manifest::from_files_with_unknown(&files(&[("checks/rust.toml", &limited)])).unwrap();
+    assert!(unknown.is_empty(), "{unknown:?}");
+    assert_eq!(manifest.families["rust"].family.test_limit, Some(2000));
+}

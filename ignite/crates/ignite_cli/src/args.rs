@@ -49,6 +49,9 @@ pub enum Command {
         /// Run again even where the result cache has an answer.
         #[arg(long)]
         rerun: bool,
+        /// Run every check the names select, even more than a family's `test_limit`.
+        #[arg(long)]
+        all: bool,
     },
     /// Run what the landing gate would run on the tree as it is.
     Check {

@@ -1610,5 +1610,10 @@
     "label": "Tree seeding no longer overwrites existing Cargo target directories once a tree holds a workspace with external path dependencies (such as the client workspace's `../engine` dependencies), and only copies missing target directories. Cargo hashes external path dependencies by full filesystem path, so cross-tree seeding destroyed each tree's own path-hashed units and triggered cold rebuilds of ~86 to 99 engine and client crates (152.1 CPU-hours across 444 new-session agent builds in 7 days, averaging 600 CPU-seconds after post-split seeds against 25 to 84 CPU-seconds for warm same-tree rebuilds) while leaving dead per-tree copies that bloated trees toward the disk ceiling.",
     "metric": "bead.core-minutes",
     "expect": "down"
+  },
+  {
+    "label": "`ignite test` refuses names that select more than a family's `test_limit` (2,000 for `client-interface`) unless given `--all`. Agents ran every one of the roughly 112,000 interface checks with `ignite test client-interface:` or `'client-interface:*'`, at 2,500 to 34,000 CPU-seconds a run; on jarvis in the week to 2026-12-06 those runs cost about 61 of the 110 CPU-hours agents spent on the family.",
+    "metric": "bead.core-minutes",
+    "expect": "down"
   }
 ]

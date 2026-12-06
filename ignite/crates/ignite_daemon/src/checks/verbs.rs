@@ -20,6 +20,7 @@ use super::gate::scope_line;
 use super::named::{test_families, unlisted_lines};
 use super::plan::{self, GateView};
 use super::scope::GateChanges;
+use super::test_limit;
 use super::time_lines::{Stopwatch, slow_line, took_line};
 pub(crate) use super::time_lines::{built_lines, listed_line};
 use super::why_record;
@@ -32,7 +33,8 @@ const SHOWN_FAILURES: usize = 8;
 
 /// `ignite test <names>`: runs the checks the agent names, in its tree. A name matches every
 /// check whose name contains it, or, when it holds `*` or `?`, every check it matches as a
-/// pattern. Names only in the express families run the express commands instead, in a tree
+/// pattern. A family's `test_limit` caps how many of its checks the names may select unless
+/// `--all` is given ([`test_limit`]). Names only in the express families run the express commands instead, in a tree
 /// that changes only Ignite (see [`super::express`]).
 pub struct TestVerb {
     pub checks: Arc<Checks>,
@@ -48,7 +50,7 @@ impl Verb for TestVerb {
     fn run(&self, ctx: &Context, req: &Request) -> Reply {
         let (words, flags) = split_args(&req.args);
         if words.is_empty() {
-            return Reply::text(Exit::Usage, "usage: ignite test <names> [--rerun]");
+            return Reply::text(Exit::Usage, "usage: ignite test <names> [--rerun] [--all]");
         }
         let options = options("test", req, flags.contains(&"--rerun"));
         let mut run = CheckRun::default();
@@ -104,6 +106,9 @@ impl Verb for TestVerb {
                 |check| words.iter().any(|w| matches(w, check.as_str())),
                 &mut run,
             );
+        }
+        if let Some(reply) = test_limit::refusal(&checks, &prepared, flags.contains(&"--all")) {
+            return reply;
         }
         let running = Stopwatch::start(ctx);
         checks.run_prepared(ctx, &tree, prepared, &options, &mut run);

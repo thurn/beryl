@@ -1997,6 +1997,11 @@ The fields:
 - `single_batch = true` keeps all of the family's checks in a single tip batch
   (`0`) instead of cutting them by `tip.claim_seconds`, for a family whose `run`
   command checks the whole workspace regardless of `{checks}` (such as Clippy).
+- `test_limit = <n>` caps how many of the family's checks one `ignite test`
+  runs. Names that select more are refused before anything runs, with an example
+  of a narrower name; `ignite test --all <names>` runs them all. The 3D client's
+  interface family sets it: `ignite test client-interface:` selected every one
+  of its 112,000 checks and cost up to 34,000 CPU-seconds a run.
 
 The domain tools in `tools/` stay as they are: the oracle exporters, the motion
 capture, the card tools. They become commands that families run. What leaves

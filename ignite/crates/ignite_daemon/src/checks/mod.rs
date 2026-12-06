@@ -65,6 +65,7 @@ mod scope;
 pub mod sources;
 mod spent;
 mod split;
+mod test_limit;
 mod time_lines;
 pub(crate) use time_lines::Stopwatch;
 mod units;
