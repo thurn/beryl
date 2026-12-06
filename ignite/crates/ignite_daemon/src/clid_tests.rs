@@ -84,7 +84,10 @@ impl Turns for FakeTurns {
         match lock(&self.runs).get(&key) {
             None => Recovery::NotStarted,
             Some(run) if run.hung => Recovery::Interrupted,
-            Some(run) => Recovery::Ended { exit: run.exit },
+            Some(run) => Recovery::Ended {
+                exit: run.exit,
+                ended: run.exit.is_none(),
+            },
         }
     }
 

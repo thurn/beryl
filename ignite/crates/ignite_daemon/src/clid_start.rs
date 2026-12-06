@@ -76,8 +76,9 @@ pub enum Recovery {
     NotStarted,
     /// A run names it and its turn lock is held.
     Running,
-    /// A run names it and wrote its result, with this exit code.
-    Ended { exit: Option<i32> },
+    /// A run names it and wrote its result, with this exit code. `ended` is true when the run
+    /// was ended from outside (for example by `ignite tell --now` sending `SIGTERM`).
+    Ended { exit: Option<i32>, ended: bool },
     /// A run names it, its lock is free and it wrote no result, as after a reboot.
     Interrupted,
 }
@@ -170,7 +171,11 @@ pub(super) fn recover_run(run: &Run) -> Recovery {
         .ok()
         .and_then(|bytes| serde_json::from_slice::<crate::supervise::ResultFile>(&bytes).ok())
     {
-        return Recovery::Ended { exit: result.exit };
+        let ended = crate::supervise::ResultFile::ended_from_outside(&dir.join("output.log"));
+        return Recovery::Ended {
+            exit: result.exit,
+            ended,
+        };
     }
     let held = File::open(dir.join("lock"))
         .is_ok_and(|file| matches!(file.try_lock_shared(), Err(TryLockError::WouldBlock)));

@@ -214,7 +214,13 @@ fn a_crash_after_recording_a_turn_starts_it_once() {
     assert_eq!(f.runs(), 1);
 
     let (found, started) = restarted.ensure(&f.session, 1, &command).unwrap();
-    assert_eq!(found, Recovery::Ended { exit: Some(0) });
+    assert_eq!(
+        found,
+        Recovery::Ended {
+            exit: Some(0),
+            ended: false,
+        }
+    );
     assert!(started.is_none());
     assert_eq!(f.runs(), 1);
     assert!(
@@ -266,7 +272,10 @@ fn a_crash_after_starting_a_turn_takes_its_run_over() {
     );
     assert_eq!(
         recover(&f.home, &f.session, 1),
-        Recovery::Ended { exit: Some(0) }
+        Recovery::Ended {
+            exit: Some(0),
+            ended: false,
+        }
     );
     assert!(!turn_running(&f.home, &f.session));
     assert_eq!((f.runs(), f.run_dirs()), (1, 1));
@@ -301,7 +310,10 @@ fn a_second_start_of_a_turn_does_not_run_the_program_twice() {
     assert_eq!(f.runs(), 1);
     assert_eq!(
         recover(&f.home, &f.session, 1),
-        Recovery::Ended { exit: Some(0) }
+        Recovery::Ended {
+            exit: Some(0),
+            ended: false,
+        }
     );
 
     // The next turn runs.

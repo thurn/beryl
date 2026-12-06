@@ -21,6 +21,12 @@ pub(super) enum Step {
     /// Runs a child process, as a CLI runs a shell command for a tool call, and waits for it.
     /// The child, not the program, waits at the turn's gate.
     Shell,
+    /// Installs a termination handler that prints `event` and exits with `exit` when the
+    /// process is ended (as by `ignite tell --now` sending `SIGTERM`).
+    OnTerminate {
+        event: Value,
+        exit: i32,
+    },
     Exit(i32),
 }
 
@@ -111,6 +117,16 @@ fn role_cli() {
                     .status()
                     .unwrap();
                 assert!(status.success());
+            }
+            Step::OnTerminate { event, exit } => {
+                let line = event.to_string();
+                let _ = ignite_os::terminate::on_terminate(Box::new(move || {
+                    use std::io::Write;
+                    let mut out = std::io::stdout().lock();
+                    let _ = writeln!(out, "{line}");
+                    let _ = out.flush();
+                    std::process::exit(exit);
+                }));
             }
             Step::Exit(exit) => std::process::exit(exit),
         }

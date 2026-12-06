@@ -40,13 +40,17 @@ use super::{CliDaemon, CliPool, slot_of};
 
 impl CliDaemon {
     /// Handles the end of the slot's turn: `forced` is the end when the daemon knows it (an
-    /// interrupted or hung turn); otherwise the app classifies the events and `exit`.
+    /// interrupted or hung turn); otherwise the app classifies the events and `exit`. When the
+    /// turn was ended from outside (for example by `ignite tell --now`), any non-clean
+    /// classification becomes `TurnEnd::Interrupted` so a provider that prints a failed result
+    /// event on `SIGTERM` still resumes with the waiting message instead of parking.
     pub(super) fn finish(
         &self,
         row: &CliSlot,
         turn: &CliTurn,
         events: &TurnEvents,
         exit: Option<i32>,
+        ended_from_outside: bool,
         forced: Option<TurnEnd>,
     ) -> Result<()> {
         if row.ticket.is_some()
@@ -55,13 +59,24 @@ impl CliDaemon {
             self.turns.record_worker_memory(&session, number);
         }
         let ended = slot_of(row);
-        if let (Some(session), Ok(number)) = (&ended.session, u32::try_from(turn.turn))
-            && super::lock(&self.cut).remove(&(session.clone(), number))
-        {
-            self.send_cut_note(session, ended.ticket.as_ref(), number);
-        }
+        let cut = match (&ended.session, u32::try_from(turn.turn)) {
+            (Some(session), Ok(number))
+                if super::lock(&self.cut).remove(&(session.clone(), number)) =>
+            {
+                self.send_cut_note(session, ended.ticket.as_ref(), number);
+                true
+            }
+            _ => false,
+        };
         let app = self.app(&row.app)?.app.clone();
-        let end = forced.unwrap_or_else(|| app.classify(events, exit));
+        let end = forced.unwrap_or_else(|| {
+            let classified = app.classify(events, exit);
+            if (cut || ended_from_outside) && classified != TurnEnd::Clean {
+                TurnEnd::Interrupted
+            } else {
+                classified
+            }
+        });
         let mut slot = slot_of(row);
         // The turn was recorded before launching the process. A rollout can be written
         // before the supervisor returns and the slot is marked running.

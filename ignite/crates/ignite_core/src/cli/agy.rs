@@ -318,7 +318,7 @@ fn classify_failure(error: &str) -> TurnEnd {
         reason,
         message: first.clone(),
     };
-    if matches!(error, "INTERRUPTED" | "CANCELED") {
+    if matches!(lower.trim(), "interrupted" | "canceled" | "cancelled") {
         TurnEnd::Interrupted
     } else if has(&[
         "invalid model selection",
@@ -544,6 +544,8 @@ mod tests {
             ),
             TurnEnd::Interrupted
         );
+        assert_eq!(end(&err("interrupted"), Some(1)), TurnEnd::Interrupted);
+        assert_eq!(end(&err("canceled"), Some(1)), TurnEnd::Interrupted);
         assert!(matches!(
             end("", Some(127)),
             TurnEnd::Hold {

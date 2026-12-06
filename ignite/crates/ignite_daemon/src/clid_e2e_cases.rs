@@ -761,3 +761,36 @@ fn cli_e2e_two_repairs_resume_the_same_transcript_with_a_restart_between_them() 
         );
     }
 }
+
+#[test]
+fn cli_e2e_tell_now_resumes_a_provider_that_prints_a_failed_result_when_ended() {
+    let rig = Rig::new("tell-failed-result");
+    let event =
+        json!({"type": "result", "subtype": "error", "is_error": true, "result": "interrupted"});
+    rig.script(1, &[Init, Step::OnTerminate { event, exit: 1 }, Wait]);
+    let session = rig.begin();
+    rig.wait_started(1);
+    let order = "Urgent order about T.1, sent with `ignite tell --now`. Stop and land.";
+    assert_eq!(
+        rig.daemon.message(&session, order, true).unwrap(),
+        messages::Delivery::TurnEnded
+    );
+    rig.wait_turn(&session, 1);
+    #[cfg(unix)]
+    {
+        let log = find_run(&rig.home, &session, 1)
+            .unwrap()
+            .dir()
+            .join("output.log");
+        assert!(
+            fs::read_to_string(log)
+                .unwrap()
+                .contains("\"result\":\"interrupted\"")
+        );
+    }
+    rig.daemon.step().unwrap();
+    rig.wait_turn(&session, 2);
+    assert_eq!(rig.ends(), vec![TurnEnd::Interrupted]);
+    assert_eq!(rig.invocations(), 2);
+    assert!(rig.prompt(2).starts_with(order), "{}", rig.prompt(2));
+}

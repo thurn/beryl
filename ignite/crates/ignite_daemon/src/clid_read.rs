@@ -134,10 +134,10 @@ impl CliDaemon {
                     Ok(())
                 }
             }
-            Recovery::Ended { exit } => self.finish(row, &turn, &events, exit, None),
+            Recovery::Ended { exit, ended } => self.finish(row, &turn, &events, exit, ended, None),
             // A run that is gone, or whose supervisor died without a result, was interrupted.
             Recovery::Interrupted | Recovery::NotStarted => {
-                self.finish(row, &turn, &events, None, Some(TurnEnd::Interrupted))
+                self.finish(row, &turn, &events, None, false, Some(TurnEnd::Interrupted))
             }
         }
     }
