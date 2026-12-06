@@ -2,7 +2,6 @@
 
 use std::sync::Arc;
 
-use beryl_messages::Msg;
 use glam::Vec2;
 
 use super::Client;
@@ -62,14 +61,7 @@ impl Client {
             .border((color::STAT_DOWN, 1.0))
             .radius(size::TIMING_REFUSAL_RADIUS)
             .passes(true)
-            .child(
-                text(
-                    &self
-                        .words
-                        .format(&Msg::screens_remaining_data_reload_failed()),
-                )
-                .style(type_style::TIMING_REFUSAL),
-            );
+            .child(text("Data reload failed").style(type_style::TIMING_REFUSAL));
         let (across, down) = (
             size::TIMING_REFUSAL_PADDING_X,
             size::TIMING_REFUSAL_PADDING_Y,

@@ -4,8 +4,6 @@
 //! table_keys.rs`); the client draws no native dialog, so it stands as a panel in the middle of
 //! the window, which Escape or Cancel closes and Return or Quit answers.
 
-use beryl_messages::Msg;
-use game_table::words::Words;
 use glam::Vec2;
 
 use crate::features::table::Message as TableMessage;
@@ -16,15 +14,11 @@ use kit_ui::widgets::{button, primary};
 
 /// The question, in the middle of a window of `window`'s size.
 #[must_use]
-pub fn question(window: Size, words: &Words) -> Element {
+pub fn question(window: Size) -> Element {
     let buttons = row()
         .gap(space::M)
-        .child(
-            button(&words.format(&Msg::table_cancel()))
-                .name("close")
-                .on_press(TableMessage::Close),
-        )
-        .child(primary(&words.format(&Msg::table_remaining_quit())).on_press(TableMessage::Quit));
+        .child(button("Cancel").name("close").on_press(TableMessage::Close))
+        .child(primary("Quit").on_press(TableMessage::Quit));
     let mut panel = column()
         .name("quit")
         .gap(space::L)
@@ -33,7 +27,7 @@ pub fn question(window: Size, words: &Words) -> Element {
         .background(color::PANEL)
         .border((color::METAL, size::BORDER))
         .radius(size::PANEL_RADIUS)
-        .child(text(&words.format(&Msg::table_remaining_quit_title())).style(type_style::TITLE))
+        .child(text("Quit Beryl?").style(type_style::TITLE))
         .child(buttons);
     panel.anchor = Some(Anchor::Point(
         Vec2::new(window.width / 2.0, window.height / 2.0),

@@ -1,6 +1,6 @@
 //! Mounts the HUD floats and routes their updates.
 
-use app_screens::performance::{FpsMonitor, FrameRates, MonitorInputs, MonitorView};
+use app_screens::performance::{FpsMonitor, FrameRates, MonitorView};
 use beryl_protocol::prompt::Click;
 use game_hud::hud::FloatFeature;
 use game_hud::hud::avatar_glow::AvatarGlows;
@@ -70,14 +70,8 @@ impl Features {
         self.slot::<FpsMonitor>().update(&rates).0
     }
 
-    pub fn fps_monitor_view(
-        &mut self,
-        view: MonitorView,
-        words: &game_table::words::Words,
-    ) -> kit_ui::element::Element {
-        self.slot::<FpsMonitor>()
-            .view(MonitorInputs { view, words })
-            .clone()
+    pub fn fps_monitor_view(&mut self, view: MonitorView) -> kit_ui::element::Element {
+        self.slot::<FpsMonitor>().view(view).clone()
     }
 
     pub fn totals<U: StateUpdate<CountFloats>>(&mut self, update: U) -> U::Output {

@@ -110,15 +110,14 @@ pub struct Inspected {
 
 /// The word at the permanent that holds its controller's opponents to sorcery speed: the web's
 /// `TimingRefusal`.
-pub(super) fn notice(words: &Words) -> Element {
-    let label = words.format(&Msg::hud_remaining_sorcery_speed_only());
+pub(super) fn notice() -> Element {
     let mut word = row()
-        .name(&label)
+        .name("Sorcery speed only")
         .background(color::TIMING_REFUSAL)
         .border((color::STAT_DOWN, 1.0))
         .radius(size::TIMING_REFUSAL_RADIUS)
         .passes(true)
-        .child(text(&label).style(type_style::TIMING_REFUSAL));
+        .child(text("Sorcery speed only").style(type_style::TIMING_REFUSAL));
     let (across, down) = (
         size::TIMING_REFUSAL_PADDING_X,
         size::TIMING_REFUSAL_PADDING_Y,
