@@ -90,7 +90,12 @@ fn a_cloud_tree_whose_ignite_toml_lacks_a_green_skip_still_skips_that_family() {
     git(&work, &["commit", "-q", "-am", "feat: add5"]);
     git(
         &work,
-        &["push", "-q", "origin", &format!("HEAD:refs/ignite/tickets/{id}")],
+        &[
+            "push",
+            "-q",
+            "origin",
+            &format!("HEAD:refs/ignite/tickets/{id}"),
+        ],
     );
 
     // Advance `refs/ignite/green` with a commit whose `ignite.toml` skips `native`. `staging`
@@ -102,7 +107,10 @@ fn a_cloud_tree_whose_ignite_toml_lacks_a_green_skip_still_skips_that_family() {
         config_with_green(&url, r#"native = "runs only on the fleet""#),
     )
     .unwrap();
-    git(&work, &["commit", "-q", "-am", "chore: skip native on green"]);
+    git(
+        &work,
+        &["commit", "-q", "-am", "chore: skip native on green"],
+    );
     git(&work, &["push", "-q", "origin", "HEAD:refs/ignite/green"]);
 
     // Start the cloud session: it resumes the saved commit whose `ignite.toml` lacks the skip.

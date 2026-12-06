@@ -81,7 +81,10 @@ impl Checks {
             let machine = self
                 .cloud_config(ctx)
                 .and_then(|config| config.cloud_machine(&settings.hostname, &settings.manifest))
-                .or_else(|| ctx.config.cloud_machine(&settings.hostname, &settings.manifest));
+                .or_else(|| {
+                    ctx.config
+                        .cloud_machine(&settings.hostname, &settings.manifest)
+                });
             if let Some(machine) = machine {
                 settings.families = machine.families;
                 settings.tip_families = machine.tip_families;
