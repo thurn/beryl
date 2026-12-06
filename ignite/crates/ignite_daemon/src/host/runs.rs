@@ -11,7 +11,7 @@
 //!
 //! A request ID this daemon has not seen may belong to a command an earlier daemon started:
 //! [`RunStarter::find`] looks for the run directory whose `spec.json` names it before anything
-//! is started.
+//! is started, and the run is taken only if it ran the same command in the same directory.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -29,7 +29,7 @@ use crate::handles::lock;
 use crate::sched::Scheduler;
 use crate::server::Context;
 use crate::steps::Activity;
-use crate::supervise::{Run as RunDir, SupervisedLauncher};
+use crate::supervise::{Run as RunDir, SupervisedLauncher, runs_command};
 use crate::trees::head;
 
 impl Host {
@@ -65,7 +65,12 @@ impl Host {
         if let Some(pending) = runs.get(&call.request_id) {
             return Ok(pending.clone());
         }
-        if let Some(run) = self.starter.find(&call.request_id) {
+        // The run must also be of the same command: a verb run again in a new process reuses
+        // the request IDs of the process that died (see `runs_command`).
+        let commit = head::commit_at(&call.spec.cwd).map(|at| at.to_string());
+        if let Some(run) = self.starter.find(&call.request_id).filter(|run| {
+            runs_command(run, &call.spec.args, &call.spec.cwd, commit.as_deref())
+        }) {
             return Err(RunReply::Started { run });
         }
         let Some(activity) = self.remote(ctx, &call.handle) else {

@@ -624,7 +624,10 @@ survive each other's restarts.
   current, leasing and freeing a landing tree, and reporting its step and
   whether it may be stopped. Each call carries a request ID, the handle and a
   counter, so a call cut off by a daemon restart is sent again, for up to five
-  minutes, and answered as the first attempt would have been. A verb process
+  minutes, and answered as the first attempt would have been. A verb run again
+  in a new process counts from 1 again, so a repeated ID is answered with the
+  earlier run only when that run ran the same command in the same directory at
+  the checkout's current commit. A verb process
   waits for its own commands through their run directories, as a restarted
   daemon does.
 - **The hub** runs on jarvis as a login service of its own, `ignite hub`,

@@ -29,6 +29,30 @@ pub fn request_of(spec: &SpecFile) -> Option<&str> {
         .map(|(_, value)| value.as_str())
 }
 
+/// Whether the run in `dir` ran the command `args` names in `cwd`, at `commit` when both the
+/// run and the caller know the checkout's commit. A request ID names a call only within one verb
+/// process: a verb run again in a new process under the same handle counts its calls from 1
+/// again, so an ID it sends can name a different command of the dead process. On 2026-12-06 a
+/// landing run again after its process died asked to list one family with the ID the first
+/// process had used for another family's checks, was handed that run, read its empty output as
+/// a failed listing and stopped with "its list failed" pointing at a log of 0 bytes.
+pub fn runs_command(dir: &Path, args: &[String], cwd: &Path, commit: Option<&str>) -> bool {
+    let Some(spec) = fs::read(dir.join(SPEC))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<SpecFile>(&bytes).ok())
+    else {
+        return false;
+    };
+    let recorded = spec
+        .env
+        .iter()
+        .find(|(name, _)| name == crate::adopt::TREE_COMMIT_VARIABLE)
+        .map(|(_, value)| value.as_str());
+    spec.args == args
+        && spec.cwd == cwd
+        && (recorded.is_none() || commit.is_none() || recorded == commit)
+}
+
 /// Every run directory under `runs` that a `host-run` call started, finished or not, with the
 /// request ID it names. One read of each `spec.json`.
 pub fn requests_in(runs: &Path) -> Vec<(String, PathBuf)> {

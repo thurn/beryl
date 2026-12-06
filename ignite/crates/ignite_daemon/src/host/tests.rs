@@ -35,6 +35,9 @@ use crate::steps::Steps;
 use crate::supervise::{SpecFile, requests_in, unfinished_of_in};
 use crate::trees::TreeLease;
 
+#[path = "reused_id_tests.rs"]
+mod reused_id;
+
 const T0: Timestamp = Timestamp::from_millis(1_800_000_000_000);
 const SESSION: &str = "local_a";
 

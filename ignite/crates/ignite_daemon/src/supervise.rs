@@ -78,7 +78,7 @@ use hang::{Watchdog, signal_group};
 use jobserver::{Jobserver, read_cores};
 use peaks::Peaks;
 use priority::AgentPriority;
-pub use requests::{request_of, requests_in, unfinished_of_in};
+pub use requests::{request_of, requests_in, runs_command, unfinished_of_in};
 pub use retain::{KEEP_JUDGED_S, KEEP_S, keep};
 pub use run_verb::{DEFAULT_HANG_LIMIT_S, PROGRESS_ENV, RunVerb, declared_limit_s};
 pub(crate) use run_verb::{duplicate_run_reply, read_progress};
