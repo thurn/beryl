@@ -341,9 +341,7 @@ impl BuildManager {
                 |_| format!("what {product} has recently needed"),
             );
             if !state.others_running(own) {
-                if !reclaimed
-                    && let Some(trees) = trees
-                {
+                if !reclaimed && let Some(trees) = trees {
                     reclaimed = true;
                     let deficit = needed.saturating_sub(free);
                     drop(state);

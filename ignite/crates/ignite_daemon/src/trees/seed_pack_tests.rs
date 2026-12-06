@@ -502,7 +502,10 @@ fn family_gated_outside_folder_is_deferred_until_its_family_runs_and_checked_for
     let Outcome::Unpacked { outside, .. } = outcome else {
         panic!("not unpacked: {outcome:?}");
     };
-    assert!(outside.is_empty(), "gated outside folder should be deferred");
+    assert!(
+        outside.is_empty(),
+        "gated outside folder should be deferred"
+    );
     assert!(!f.home.join("targets/gate").exists());
     let deferred = super::outside::load_deferred(&f.clone).expect("deferred metadata");
     assert_eq!(deferred.entries.len(), 1);

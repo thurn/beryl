@@ -332,13 +332,13 @@ pub fn cloud_options(repo: PathBuf, ignite: PathBuf, version: String) -> DaemonO
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::trees::ceiling_bytes;
     use ignite_core::capacity::BYTES_PER_GB;
     use ignite_core::config::Config;
     use ignite_core::fakes::{FakeClock, FakeGit, FakeLauncher};
     use ignite_core::fleet::DEFAULT_TREE_CEILING_GB;
     use ignite_core::manifest::Manifest;
     use ignite_core::time::Timestamp;
-    use crate::trees::ceiling_bytes;
 
     #[test]
     fn cloud_tree_uses_configured_tree_ceiling_gb() {

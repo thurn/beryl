@@ -138,7 +138,8 @@ fn mark_placed(checkout: &Path, placed_dirs: &HashSet<String>) {
     let Some(mut data) = load_deferred(checkout) else {
         return;
     };
-    data.entries.retain(|entry| !placed_dirs.contains(&entry.dir));
+    data.entries
+        .retain(|entry| !placed_dirs.contains(&entry.dir));
     let path = deferred_file(checkout);
     if data.entries.is_empty() {
         let _ = fs::remove_file(&path);

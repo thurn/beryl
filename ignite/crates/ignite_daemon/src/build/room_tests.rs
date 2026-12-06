@@ -414,7 +414,10 @@ fn a_lone_tree_below_disk_threshold_reclaims_outputs_and_proceeds_or_fails_at_on
 
     let result = f.manager.ensure(&lease.tree, "tests", &[]);
     assert!(matches!(result, BuildResult::Built { .. }), "{result:?}");
-    assert!(!cache_file.exists(), "incremental cache should be reclaimed");
+    assert!(
+        !cache_file.exists(),
+        "incremental cache should be reclaimed"
+    );
     assert_eq!(room.pauses(), 0);
 
     // If measured growth still exceeds free space even after reclaiming, fail at once without
