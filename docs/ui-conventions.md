@@ -1294,9 +1294,11 @@ recordings do not show them.
   as a scry's top and bottom, Return on the focused card picks it up and it
   lifts as a dragged card does. Left and right carry it to the end of another
   pile that is not closed, Return drops it there as letting go of a drag does,
-  and Escape puts it back. A change to the prompt puts it back too. On a card in
-  your hand, Return plays it as a click does, and on the manual table Return
-  keeps its click.
+  and Escape puts it back. A change to the prompt puts it back too. On the
+  manual table, Return on a holdable card picks it up the same way, moves carry
+  it among the zones the table lets it land in, Return drops it there, and
+  Escape puts it back. On a card in your hand on the game screen, Return plays
+  it as a click does.
 - **Casting free by a rule.** A spell cast without paying its mana cost because
   a rule allows it, as Omniscience does for the spells in its controller's hand,
   is cast from the same click as any other: the click on the card casts it, and

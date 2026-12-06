@@ -85,6 +85,12 @@ impl Client {
             self.dispatch(&action);
             return;
         }
+        if let DeviceInput::Pad(PadEvent::Down(button)) = event
+            && self.pad_table_action(button.name())
+        {
+            self.features.navigation.carried = Some(event);
+            return;
+        }
         let nav = match event {
             DeviceInput::Nav(NavEvent { action, phase }) => {
                 (phase != NavPhase::Up).then_some(action)
@@ -119,14 +125,14 @@ impl Client {
             return None;
         }
         let first = key.phase == KeyPhase::Down;
-        let nav = {
+        let action = {
             let rebinds = self.rebinds();
-            nav_of(rebinds.action_for_key(self.nav_context(), &key, self.mac())?)?
+            key_action(rebinds.action_for_key(self.nav_context(), &key, self.mac())?)?
         };
         // The manual table's own commands keep their keys, Escape aside, whose order Cancel
         // keeps.
         let chord = Chord::of(&key);
-        if nav != Nav::Cancel
+        if action != KeyAction::Nav(Nav::Cancel)
             && self.screen_shown(Screen::Table)
             && table::shortcut(
                 &Bindings::from_input(&self.settings.input),
@@ -137,11 +143,36 @@ impl Client {
         {
             return None;
         }
-        // Only a move repeats while its key is held.
-        if !first && !is_move(nav) {
-            return None;
+        match action {
+            KeyAction::ToggleSelection => {
+                (first && self.toggle_selection_focused()).then_some(KeyResponse::Handled)
+            }
+            KeyAction::ContextMenu => {
+                (first && self.open_context_menu_focused()).then_some(KeyResponse::Handled)
+            }
+            KeyAction::Nav(nav) => {
+                // Only a move repeats while its key is held.
+                if !first && !is_move(nav) {
+                    return None;
+                }
+                self.nav_action(nav)
+            }
         }
-        self.nav_action(nav)
+    }
+
+    /// A manual-table action bound to controller `button`, acted on if one applies now.
+    fn pad_table_action(&mut self, button: &str) -> bool {
+        let action = {
+            let rebinds = self.rebinds();
+            rebinds
+                .action_for_button(self.nav_context(), button)
+                .and_then(key_action)
+        };
+        match action {
+            Some(KeyAction::ToggleSelection) => self.toggle_selection_focused(),
+            Some(KeyAction::ContextMenu) => self.open_context_menu_focused(),
+            _ => false,
+        }
     }
 
     /// The player's bindings over the defaults of the input table.
@@ -323,6 +354,21 @@ impl Client {
             return Some(KeyResponse::Handled);
         }
         None
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum KeyAction {
+    Nav(Nav),
+    ToggleSelection,
+    ContextMenu,
+}
+
+fn key_action(id: &str) -> Option<KeyAction> {
+    match id {
+        "toggle_selection" => Some(KeyAction::ToggleSelection),
+        "context_menu" => Some(KeyAction::ContextMenu),
+        _ => nav_of(id).map(KeyAction::Nav),
     }
 }
 

@@ -42,6 +42,12 @@ impl FrameBuilder<'_> {
 }
 
 impl Frame {
+    /// Every declared empty-space drop region of this frame.
+    #[must_use]
+    pub fn drop_regions(&self) -> &[DropRegion] {
+        &self.drop_regions
+    }
+
     /// The declared drop region at `point`, after the caller has checked for an object hit.
     #[must_use]
     pub fn drop_region_at(&self, point: Vec2) -> Option<DropRegion> {

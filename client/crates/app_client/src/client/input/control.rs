@@ -32,6 +32,11 @@ impl Client {
                 if pickup.in_row() {
                     self.preview_order(None);
                 }
+                if pickup.is_table() && self.features.table().landing.is_some() {
+                    self.features
+                        .update_table(game_manual::features::table::Change::Landing(None));
+                    self.show_screen();
+                }
                 self.release_card_motion(None);
             }
             Control::Card(_, arrange) => {

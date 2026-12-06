@@ -61,6 +61,7 @@ mod manual_assists;
 mod manual_auto_tap;
 mod manual_controls;
 mod manual_drop;
+mod manual_nav;
 mod manual_start;
 mod manual_viewer;
 mod nav_edges;

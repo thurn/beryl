@@ -27,7 +27,8 @@ use game_manual::manual::tokens::TokenChoice;
 use game_manual::manual::viewers::{self, Look, ViewerControl};
 use game_manual::manual::{self, ActionSource, Context, Pending, Sent, Target, commands, pools};
 use game_table::table::Place;
-use kit_ui::input::{Button, PointerPhase};
+use kit_frame::frame::Wake;
+use kit_ui::input::{Button, Modifiers, Pointer, PointerKind, PointerPhase};
 
 impl Client {
     /// An update arrived: it keeps the session it came from, which stop and concede commands
@@ -164,6 +165,58 @@ impl Client {
         self.update_table_menu(&context_menu::Message::Open(menu));
         self.show_screen();
         true
+    }
+
+    /// Synthesises a Cmd-click at the focused card's press point on the manual table, toggling it
+    /// in the selection through `table_click`. Returns whether a focused card was clicked.
+    pub(super) fn toggle_selection_focused(&mut self) -> bool {
+        if !self.at_table() || !self.focus_shown() || self.pickup().is_some() {
+            return false;
+        }
+        let Some(focus) = self.focus() else {
+            return false;
+        };
+        let (target, _, _) = self.pointer_scene().pick(focus.press, None, None);
+        if !matches!(
+            target,
+            Some(SceneTarget {
+                node: Node::Card(_),
+                ..
+            })
+        ) {
+            return false;
+        }
+        let modifiers = Modifiers {
+            command: self.mac(),
+            control: !self.mac(),
+            ..Modifiers::default()
+        };
+        for phase in [PointerPhase::Down, PointerPhase::Up] {
+            self.point(Pointer {
+                id: 0,
+                kind: PointerKind::Mouse,
+                phase,
+                position: focus.press,
+                button: Button::Primary,
+                wheel: Vec2::ZERO,
+                modifiers,
+            });
+        }
+        self.wake = Wake::Now;
+        true
+    }
+
+    /// Opens the manual table's context menu at the focused target's press point. Returns
+    /// whether a menu opened.
+    pub(super) fn open_context_menu_focused(&mut self) -> bool {
+        if !self.at_table() || !self.focus_shown() || self.pickup().is_some() {
+            return false;
+        }
+        let Some(focus) = self.focus() else {
+            return false;
+        };
+        let target = self.manual_target_at(focus.press);
+        self.open_table_menu_at(focus.press, target)
     }
 
     pub(super) fn manual_captured_target(&self, source: Option<SceneTarget>) -> Target {

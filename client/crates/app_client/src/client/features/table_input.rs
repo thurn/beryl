@@ -20,8 +20,10 @@ use game_manual::manual::selection;
 use game_manual::manual::{Target, target_from_hit};
 use game_play::light::{MarkSpan, Span};
 use game_play::verbs::Interval;
-use game_table::table::Place;
-use kit_frame::frame::{Place as FramePlace, Role};
+use game_table::table::{DropZone, Place};
+use glam::Vec2;
+use kit_base::geometry::Rect;
+use kit_frame::frame::{Place as FramePlace, Role, StateBits};
 use kit_ui::input::{Button, PointerPhase};
 
 impl Client {
@@ -256,6 +258,23 @@ impl Client {
             self.show_screen();
             return;
         };
+        self.table_drop_to(slot, at, to);
+    }
+
+    /// Drops the card in `slot` (and any cards it carries) at `to`, let go at `at`, as
+    /// `table_drop` does after finding the destination under the pointer. Used by both pointer
+    /// drags and pick-up mode (`crate::client::pickup`).
+    pub(in crate::client) fn table_drop_to(
+        &mut self,
+        slot: usize,
+        at: Vec2,
+        to: drop::Destination,
+    ) {
+        self.features.update_table(Change::Landing(None));
+        if self.table_frozen() {
+            self.show_screen();
+            return;
+        }
         let Ok(card) = u16::try_from(slot).map(ObjectId) else {
             return;
         };
@@ -277,6 +296,116 @@ impl Client {
         let actions = drop::actions(view, &self.frame, &cards, &to, at);
         self.send_table(drop::batch(actions).into_iter().collect());
         self.show_screen();
+    }
+
+    /// The places where a picked-up manual table card in `slot` (and any cards it carries) can be
+    /// dropped: every pile (with top and bottom halves for a library), every declared empty-space
+    /// drop region (hand and battlefield rows), and the stack when a card is on it, filtered by
+    /// `drop::available`.
+    pub(in crate::client) fn table_drop_places(
+        &self,
+        slot: usize,
+    ) -> Vec<(Vec2, drop::Destination)> {
+        let Some(view) = self.show.latest().map(|update| &update.view) else {
+            return Vec::new();
+        };
+        let Ok(card) = u16::try_from(slot).map(ObjectId) else {
+            return Vec::new();
+        };
+        let cards = self.carried_cards(card);
+        let mut places = Vec::new();
+        let mut push = |at: Vec2, dest: drop::Destination| {
+            if drop::available(view, &dest, &cards) {
+                places.push((at, dest));
+            }
+        };
+        self.push_pile_drop_places(&mut push);
+        for region in self.frame.drop_regions() {
+            let Some(zone) = DropZone::from_id(region.id) else {
+                continue;
+            };
+            let (side, area) = match zone {
+                DropZone::Hand(side) => (side, Area::Hand),
+                DropZone::Row(side, row) => (side, Area::Row(row)),
+            };
+            let rect = region.bounds;
+            push(
+                rect_center(rect),
+                drop::Destination {
+                    area,
+                    side,
+                    rect,
+                    end: None,
+                    on: None,
+                },
+            );
+        }
+        if let Some(element) = self.frame.resolved.iter().find(|element| {
+            element.role == Role::Card
+                && !element.state.has(StateBits::HELD)
+                && matches!(
+                    Place::in_frame(element.place),
+                    Some(Place::Card {
+                        zone: ZoneName::Stack,
+                        ..
+                    })
+                )
+        }) {
+            let rect = corners_bounds(&element.corners);
+            push(
+                rect_center(rect),
+                drop::Destination {
+                    area: Area::Stack,
+                    side: Side::You,
+                    rect,
+                    end: None,
+                    on: None,
+                },
+            );
+        }
+        places
+    }
+
+    fn push_pile_drop_places(&self, push: &mut impl FnMut(Vec2, drop::Destination)) {
+        let table = self.show.table();
+        let camera = table.camera();
+        for side in [Side::You, Side::Opponent] {
+            for zone in [ZoneName::Library, ZoneName::Graveyard, ZoneName::Exile] {
+                let corners = table.pile(Some(side), zone).map_or_else(
+                    || {
+                        let pose = table.pile_top_pose(Some(side), zone, 0);
+                        camera.card_corners(pose.transform())
+                    },
+                    |(_, corners)| corners,
+                );
+                let rect = corners_bounds(&corners);
+                if zone == ZoneName::Library {
+                    for (frac, end) in [(0.25, End::Top), (0.75, End::Bottom)] {
+                        push(
+                            Vec2::new(rect.x + rect.width / 2.0, rect.y + rect.height * frac),
+                            drop::Destination {
+                                area: Area::Pile(ZoneName::Library),
+                                side,
+                                rect,
+                                end: Some(end),
+                                on: None,
+                            },
+                        );
+                    }
+                } else {
+                    push(
+                        rect_center(rect),
+                        drop::Destination {
+                            area: Area::Pile(zone),
+                            side,
+                            rect,
+                            end: None,
+                            on: None,
+                        },
+                    );
+                }
+            }
+        }
     }
 
     /// A Cmd-click on the card in `slot` on the table adds it to the selection or takes it out.
@@ -432,5 +561,20 @@ impl Client {
                 local.push(slot);
             }
         }
+    }
+}
+
+fn rect_center(rect: Rect) -> Vec2 {
+    Vec2::new(rect.x + rect.width / 2.0, rect.y + rect.height / 2.0)
+}
+
+fn corners_bounds(corners: &[Vec2; 4]) -> Rect {
+    let low = (corners.iter()).fold(Vec2::INFINITY, |low, &corner| low.min(corner));
+    let high = (corners.iter()).fold(Vec2::NEG_INFINITY, |high, &corner| high.max(corner));
+    Rect {
+        x: low.x,
+        y: low.y,
+        width: high.x - low.x,
+        height: high.y - low.y,
     }
 }
