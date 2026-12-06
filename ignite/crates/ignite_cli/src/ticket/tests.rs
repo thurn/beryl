@@ -597,7 +597,11 @@ fn comments_matches_show_comments() {
     assert_eq!(via_comments.exit, Exit::Success);
     assert_eq!(via_comments.text, via_show.text);
     assert_eq!(via_comments.json, via_show.json);
-    assert!(via_comments.text.contains("first_note"), "{}", via_comments.text);
+    assert!(
+        via_comments.text.contains("first_note"),
+        "{}",
+        via_comments.text
+    );
 }
 
 #[test]
