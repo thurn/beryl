@@ -1,5 +1,5 @@
-"""`by publish`: building, signing and publishing the app's channels."""
+"""`by publish`: building, signing and publishing the app's channels.
 
-from .cli import register
-
-__all__ = ["register"]
+`beryl_tools.cli` imports `.cli` directly so submodules such as `minisign` can be
+imported without loading the publishing CLI and its transitive dependencies.
+"""

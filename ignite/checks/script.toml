@@ -120,6 +120,9 @@ inputs = [
   "tools/src/beryl_tools/bug_receiver.py",
   "tools/src/beryl_tools/client/key_delays.py",
   "tools/src/beryl_tools/client/pointer_gaps.py",
+  "tools/src/beryl_tools/publish/__init__.py",
+  "tools/src/beryl_tools/publish/ed25519.py",
+  "tools/src/beryl_tools/publish/minisign.py",
 ]
 
 # Build the desktop host with test-hooks and two game libraries with different commits, then
@@ -178,6 +181,9 @@ inputs = [
   "tools/src/beryl_tools/bug_receiver.py",
   "tools/src/beryl_tools/client/key_delays.py",
   "tools/src/beryl_tools/client/pointer_gaps.py",
+  "tools/src/beryl_tools/publish/__init__.py",
+  "tools/src/beryl_tools/publish/ed25519.py",
+  "tools/src/beryl_tools/publish/minisign.py",
 ]
 
 # Build the unsigned arm64 Simulator app with Xcode and check for its executable.
@@ -238,6 +244,9 @@ inputs = [
   "tools/src/beryl_tools/bug_receiver.py",
   "tools/src/beryl_tools/client/key_delays.py",
   "tools/src/beryl_tools/client/pointer_gaps.py",
+  "tools/src/beryl_tools/publish/__init__.py",
+  "tools/src/beryl_tools/publish/ed25519.py",
+  "tools/src/beryl_tools/publish/minisign.py",
 ]
 
 # Build the native arm64 debug APK with Gradle and the pinned Android NDK.
@@ -298,4 +307,7 @@ inputs = [
   "tools/src/beryl_tools/bug_receiver.py",
   "tools/src/beryl_tools/client/key_delays.py",
   "tools/src/beryl_tools/client/pointer_gaps.py",
+  "tools/src/beryl_tools/publish/__init__.py",
+  "tools/src/beryl_tools/publish/ed25519.py",
+  "tools/src/beryl_tools/publish/minisign.py",
 ]

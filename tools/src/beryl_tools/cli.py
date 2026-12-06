@@ -32,7 +32,6 @@ from . import (
     oracle_pack,
     oracles,
     paths,
-    publish,
     set_plan,
     scale,
     system,
@@ -42,6 +41,7 @@ from . import (
     worker_deploy,
 )
 from .client import cli as client_cli
+from .publish import cli as publish_cli
 
 
 def utf8_rerun(argv: list[str] | None) -> int | None:
@@ -84,7 +84,7 @@ MODULES: tuple[ModuleType, ...] = (
     oracle_discovery,
     oracle_pack,
     oracles,
-    publish,
+    publish_cli,
     set_plan,
     scale,
     system,
