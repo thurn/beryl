@@ -170,6 +170,11 @@
       "engine/crates/beryl_words/Cargo.toml",
       "ignite/checks/client.toml"
     ],
+    "tools/src/beryl_tools/ignite/client_profile_digests.py": [
+      "data/client/profiles/desktop.json",
+      "data/client/profiles/landscape.json",
+      "data/client/profiles/phone.json"
+    ],
     "tools/src/beryl_tools/ignite/cygnus_parity.py": [
       "ignite.toml",
       "ignite/checks"

@@ -98,10 +98,12 @@ def test_the_programs_that_reread_their_grant_ask_for_one_that_grows() -> None:
 
 def test_profile_changes_require_the_interface_and_native_tests_in_the_gate() -> None:
     families = manifest()["family"]
-    for name in ("client-interface", "client-test"):
-        family = families[name]
-        assert family["always"] is True
-        assert family["always_when"] == ["data/client/profiles/*.json"]
+    interface = families["client-interface"]
+    assert not interface.get("always")
+    assert "always_when" not in interface
+    native = families["client-test"]
+    assert native["always"] is True
+    assert native["always_when"] == ["data/client/profiles/*.json"]
 
 
 def test_the_validations_use_the_shared_build_and_source_checks_run_anywhere() -> None:
@@ -345,46 +347,161 @@ def test_interface_results_follow_each_tests_outcome() -> None:
     assert "reachable" in results[1].message
 
 
-def test_interface_fault_digests_follow_only_each_scenes_allowance(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    faults: Path = tmp_path / "data/client/test-faults.json"
-    faults.parent.mkdir(parents=True)
+INTERFACE_TESTS = (
+    "spec/moment/you/1440x900",
+    "spec/moment/you/1440x900/japanese",
+    "spec/moment/opponent/375x647/doubled",
+    "spec/moment/opponent/852x393@1.2345679",
+)
+
+
+@pytest.fixture
+def interface_checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    data = tmp_path / "data/client"
+    (data / "profiles").mkdir(parents=True)
+    (data / "test-faults.json").write_text('{"tests": {}}')
     monkeypatch.setattr(adapter.paths, "REPO", tmp_path)
-    monkeypatch.setattr(
-        adapter, "test_names", lambda: ["a/you/1", "b/you/1", "c/you/1"]
-    )
     monkeypatch.setattr(adapter, "cards_by_recording", lambda: {})
+    examples = [
+        ("desktop", [1440.0, 900, 1.0], {}),
+        ("phone", [375, 647, 1], {"shorter_side_below": 500, "touch": True}),
+        (
+            "landscape",
+            [852, 393, 1.23456789],
+            {"shorter_side_below": 500, "orientation": "landscape"},
+        ),
+    ]
+    for name, window, conditions in examples:
+        profile = {
+            "name": name,
+            "hud": {"padding": 12},
+            "test_matrix": {"usual_window": 0, "windows": [window]},
+            **conditions,
+        }
+        (data / "profiles" / f"{name}.json").write_text(json.dumps(profile))
+    monkeypatch.setattr(adapter, "test_names", lambda: list(INTERFACE_TESTS))
+    return data
+
+
+def interface_digests() -> dict[str, str]:
+    return {item.check: item.digest for item in adapter.interface_list()}
+
+
+def test_interface_fault_digests_follow_only_each_scenes_allowance(
+    interface_checkout: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    faults = interface_checkout / "test-faults.json"
+    monkeypatch.setattr(
+        adapter, "test_names", lambda: [f"{name}/you/1440x900" for name in "abc"]
+    )
 
     def listing(entries: dict[str, object]) -> dict[str, str]:
         faults.write_text(json.dumps({"tests": entries}))
-        return {item.check: item.digest for item in adapter.interface_list()}
+        return interface_digests()
 
-    first = listing({"client:a/you/1": {"z": 2, "a": 1}, "client:b/you/1": {"x": 1}})
+    first = listing(
+        {"client:a/you/1440x900": {"z": 2, "a": 1}, "client:b/you/1440x900": {"x": 1}}
+    )
     reordered = listing(
-        {"client:b/you/1": {"x": 1}, "client:a/you/1": {"a": 1, "z": 2}}
+        {"client:b/you/1440x900": {"x": 1}, "client:a/you/1440x900": {"a": 1, "z": 2}}
     )
     assert first == reordered
-    assert (
-        first["client-interface:a/you/1"]
-        == hashlib.sha256(b'{"a":1,"z":2}').hexdigest()
-    )
-    assert first["client-interface:c/you/1"] == hashlib.sha256(b"null").hexdigest()
-    removed = listing({"client:b/you/1": {"x": 1}})
+    profile = {
+        "name": "desktop",
+        "hud": {"padding": 12},
+        "test_matrix": {"usual_window": 0},
+    }
+    conditions = [
+        ["landscape", 500, "landscape", False, None],
+        ["phone", 500, None, True, [[375, 647, 1]]],
+        ["desktop", None, None, False, None],
+    ]
+    for name, allowance in [("a", {"a": 1, "z": 2}), ("c", None)]:
+        expected = json.dumps(
+            [allowance, "desktop", profile, conditions],
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        assert (
+            first[f"client-interface:{name}/you/1440x900"]
+            == hashlib.sha256(expected.encode("utf-8")).hexdigest()
+        )
+    removed = listing({"client:b/you/1440x900": {"x": 1}})
     assert {name for name in first if first[name] != removed[name]} == {
-        "client-interface:a/you/1"
+        "client-interface:a/you/1440x900"
     }
-    changed = listing({"client:b/you/1": {"x": 2}, "client:c/you/1": {"x": 1}})
+    changed = listing(
+        {"client:b/you/1440x900": {"x": 2}, "client:c/you/1440x900": {"x": 1}}
+    )
     assert {name for name in removed if removed[name] != changed[name]} == {
-        "client-interface:b/you/1",
-        "client-interface:c/you/1",
+        "client-interface:b/you/1440x900",
+        "client-interface:c/you/1440x900",
     }
 
 
-def test_interface_fault_digest_inputs_are_required_in_the_gate() -> None:
+def test_adding_a_desktop_window_keeps_existing_digests(
+    interface_checkout: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = interface_digests()
+    desktop = interface_checkout / "profiles/desktop.json"
+    profile = json.loads(desktop.read_text())
+    profile["test_matrix"]["windows"].append([1680, 900, 2.0])
+    desktop.write_text(json.dumps(profile))
+    added = "spec/moment/you/1680x900@2"
+    monkeypatch.setattr(adapter, "test_names", lambda: [*INTERFACE_TESTS, added])
+    after = interface_digests()
+    assert (
+        after.pop(f"client-interface:{added}")
+        == first["client-interface:spec/moment/you/1440x900"]
+    )
+    assert after == first
+
+
+def test_desktop_tuning_changes_only_desktop_digests(interface_checkout: Path) -> None:
+    first = interface_digests()
+    desktop = interface_checkout / "profiles/desktop.json"
+    profile = json.loads(desktop.read_text())
+    profile["hud"]["padding"] = 24
+    desktop.write_text(json.dumps(profile))
+    after = interface_digests()
+    assert {name for name in first if first[name] != after[name]} == {
+        f"client-interface:{name}" for name in INTERFACE_TESTS[:2]
+    }
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [("shorter_side_below", 550), ("orientation", "portrait"), ("touch", False)],
+)
+def test_profile_selection_changes_every_digest(
+    interface_checkout: Path, field: str, value: object
+) -> None:
+    first = interface_digests()
+    phone = interface_checkout / "profiles/phone.json"
+    profile = json.loads(phone.read_text())
+    profile[field] = value
+    phone.write_text(json.dumps(profile))
+    after = interface_digests()
+    assert {name for name in first if first[name] != after[name]} == set(first)
+
+
+def test_touch_windows_affect_profile_selection(interface_checkout: Path) -> None:
+    first = interface_digests()
+    phone = interface_checkout / "profiles/phone.json"
+    profile = json.loads(phone.read_text())
+    profile["test_matrix"]["windows"].append([600, 1000, 1])
+    phone.write_text(json.dumps(profile))
+    after = interface_digests()
+    assert {name for name in first if first[name] != after[name]} == set(first)
+
+
+def test_interface_digest_inputs_are_required_in_the_gate() -> None:
     family = manifest()["family"]["client-interface"]
     assert family["digest_changes_run_in_gate"] is True
-    assert family["digest_inputs"] == ["data/client/test-faults.json"]
+    assert family["digest_inputs"] == [
+        "data/client/test-faults.json",
+        "data/client/profiles/*.json",
+    ]
 
 
 def test_interface_shared_inputs_exclude_faults_and_cover_other_client_json() -> None:
@@ -408,7 +525,12 @@ def test_frame_limits_have_a_separate_native_family_with_all_card_inputs(
     aggregate = families[adapter.FRAME_LIMITS_FAMILY]
     interface = families["client-interface"]
     assert aggregate["needs"] == interface["needs"]
-    assert aggregate["inputs"] == interface["inputs"]
+    aggregate_inputs = set(cast(list[str], aggregate["inputs"]))
+    interface_inputs = set(cast(list[str], interface["inputs"]))
+    assert aggregate_inputs - interface_inputs == {"data/client/profiles/**"}
+    assert interface_inputs - aggregate_inputs == {
+        "tools/src/beryl_tools/ignite/client_profile_digests.py"
+    }
     config = tomllib.loads((paths.REPO / "ignite.toml").read_text())
     # The family's frame limits are calibrated per GPU, so some machine whose OS the family
     # lists must enroll it, or no tip ever runs it.

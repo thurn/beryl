@@ -8,7 +8,6 @@ plays, alongside the shared inputs declared in the manifest.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -343,20 +342,21 @@ def recording_of(test: str) -> str:
 
 
 def interface_list() -> list[Listed]:
-    """List each scene with its card inputs and its own fault allowance digest."""
+    """List each scene with its card inputs and a digest of its allowance and layout."""
+    from .client_profile_digests import ProfileDigests
+
     cards = cards_by_recording()
     faults = json.loads((paths.REPO / "data/client/test-faults.json").read_text())[
         "tests"
     ]
+    profiles = ProfileDigests(paths.REPO / "data/client/profiles")
     return [
         Listed(
             f"{INTERFACE_FAMILY}:{t}",
             cards.get(recording_of(t), []),
-            digest=hashlib.sha256(
-                json.dumps(
-                    faults.get(f"client:{t}"), sort_keys=True, separators=(",", ":")
-                ).encode("utf-8")
-            ).hexdigest(),
+            digest=profiles.digest(
+                split_locale(t)[0].rsplit("/", 1)[1], faults.get(f"client:{t}")
+            ),
         )
         for t in test_names()
     ]

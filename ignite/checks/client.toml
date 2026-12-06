@@ -403,13 +403,9 @@ adapter = "jsonl"
 platforms = ["macos", "windows", "linux"]
 defer_platforms = ["windows", "linux"]
 needs = ["python-env", "client"]
-# Adding a window adds a check for every scene. Require the matrix before landing profile
-# changes, since checks at the new size have no history to earn a place in the scored gate.
-always = true
-always_when = ["data/client/profiles/*.json"]
-# A changed allowance must rerun its scene even when it is outside the scored gate.
+# New windows and changed allowances or layouts need coverage outside the scored gate.
 digest_changes_run_in_gate = true
-digest_inputs = ["data/client/test-faults.json"]
+digest_inputs = ["data/client/test-faults.json", "data/client/profiles/*.json"]
 grows = true
 list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-interface list"
 # The listing comes from what a built program does, which comments cannot change, so a change
@@ -479,7 +475,6 @@ inputs = [
   "data/client/conventions/**",
   "data/client/corpus.txt",
   "data/client/effects/**",
-  "data/client/profiles/**",
   "data/design-tokens.json",
   "data/card-store.tsv",
   "data/catalogs.json",
@@ -494,6 +489,7 @@ inputs = [
   "tools/src/beryl_tools/ignite/__init__.py",
   "tools/src/beryl_tools/ignite/rust.py",
   "tools/src/beryl_tools/ignite/client.py",
+  "tools/src/beryl_tools/ignite/client_profile_digests.py",
   "tools/src/beryl_tools/ignite/client_validation.py",
   "tools/src/beryl_tools/__init__.py",
   "tools/src/beryl_tools/client/__init__.py",

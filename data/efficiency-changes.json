@@ -1580,5 +1580,10 @@
     "label": "A check with a digest no longer hashes the files its family's `digest_inputs` names when it inherits them from a product it needs, so one interface profile or fault allowance edit reruns only the scenes whose digests changed instead of every replay of the client build.",
     "metric": "ignite.gate-seconds",
     "expect": "down"
+  },
+  {
+    "label": "Client interface checks force only new windows and windows with changed profile digests into the landing gate after a profile edit.",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]
