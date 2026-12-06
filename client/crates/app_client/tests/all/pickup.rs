@@ -269,3 +269,125 @@ fn a_prompt_that_changes_puts_a_picked_up_card_back() {
         "nothing is dropped"
     );
 }
+
+/// A client drawing a fan split ("Choose two" between Hand and Bottom), settled: the client
+/// and the Island's slot.
+fn at_fan_split() -> (Client, ObjectId) {
+    let mut builder = ViewBuilder::new();
+    builder.script(ScriptBuilder::reset().build());
+    let names = ["Island", "Plains", "Swamp"];
+    let cards = names.map(|name| builder.card(ZoneName::Library, Side::You, name).slot);
+    let mut view = builder.build();
+    for object in &mut view.objects {
+        if let Some(at) = cards.iter().position(|&slot| slot == object.slot) {
+            object.facing = Facing::Up;
+            object.name = Some(names[at].to_owned());
+        }
+    }
+    let mut prompt = testing::prompt(
+        Purpose::Look,
+        "Choose two",
+        vec![PromptButton {
+            id: ButtonId::Confirm,
+            label: Msg::literal("Done"),
+            caption: Msg::default(),
+            enabled: false,
+            primary: true,
+            kind: beryl_protocol::prompt::ButtonKind::Other,
+        }],
+        ShapeBody::Split {
+            piles: vec![
+                Pile {
+                    label: Msg::literal("Hand"),
+                    place: Some(PlaceName::Hand),
+                    cards: Vec::new(),
+                    exactly: Some(2),
+                    closed: false,
+                },
+                Pile {
+                    label: Msg::literal("Bottom"),
+                    place: Some(PlaceName::Bottom),
+                    cards: cards.to_vec(),
+                    exactly: None,
+                    closed: false,
+                },
+            ],
+        },
+    );
+    prompt.revision = 2;
+    prompt.words.confirm = Msg::literal("Done");
+    prompt.words.piles = [Msg::literal("Hand"), Msg::literal("Bottom")];
+    prompt.count = Some(3);
+    prompt.from = Some(Lies {
+        player: Side::You,
+        zone: ZoneName::Library,
+    });
+    prompt.marks = (cards.iter())
+        .map(|&slot| Marked {
+            on: Subject::Object { slot },
+            mark: Mark::Eligible,
+        })
+        .collect();
+    view.status = Status::Deciding {
+        decision: DecisionView {
+            id: DecisionId {
+                session: SessionId(1),
+                seq: 1,
+            },
+            kind: Kind::ChooseObject,
+            candidates: Vec::new(),
+            resolving: None,
+            prompt: Box::new(prompt),
+            pass_to: None,
+            pass_on: None,
+            source: None,
+            acting_for: None,
+            halt: false,
+            cancellable: false,
+            undo: 0,
+            undo_depth: 0,
+            refused: Vec::new(),
+        },
+    };
+    let mut client = Client::new(
+        crate::test_data::data(),
+        Config {
+            elements: 2048,
+            draws: 2048,
+            name_bytes: 65_536,
+        },
+    );
+    client.handle(Input::Device(DeviceInput::Surface {
+        size: Size {
+            width: 1440.0,
+            height: 900.0,
+        },
+        scale: 1.0,
+        safe_area: Insets::default(),
+    }));
+    client.handle(Input::Update(Box::new(builder.update())));
+    client.frame(0);
+    client.handle(update(view));
+    client.frame(MS);
+    client.frame(5_000 * MS);
+    client.frame(SETTLED);
+    (client, cards[0])
+}
+
+#[test]
+fn confirm_on_a_fan_split_clicks_instead_of_picking_up() {
+    let (mut client, island) = at_fan_split();
+    focus(&mut client, island);
+    nav(&mut client, Nav::Confirm);
+    assert!(
+        !held(&mut client, SETTLED + 2 * MS, island),
+        "Confirm does not pick up a card in a fan split"
+    );
+    assert_eq!(
+        clicks(&mut client),
+        [Click::On {
+            on: Subject::Object { slot: island },
+        }],
+        "Confirm clicks the card so it moves to the other pile"
+    );
+}
