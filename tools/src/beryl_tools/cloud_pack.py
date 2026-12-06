@@ -607,8 +607,7 @@ def outside() -> dict[str, Any]:
     }
 
 
-def write_manifest(root: Path, commit: str, cargo_home: Path, folders: tuple[str, ...]) -> None:
-    """`sizes` lets a container short of disk leave the largest folders out of its extraction."""
+def write_manifest(root: Path, commit: str, cargo_home: Path, *folders: str) -> None:
     paths = {f: root / f for f in folders} | {GATE_PACKED: GATE_TARGET}
     rustc = subprocess.run(
         ["rustc", "-V"], cwd=root / "engine", capture_output=True, text=True, check=True
@@ -627,8 +626,8 @@ def write_manifest(root: Path, commit: str, cargo_home: Path, folders: tuple[str
 
 
 def pack(root: Path, out: Path, folders: tuple[str, ...]) -> None:
-    """Packs the manifest first, so that a container reads it before the rest arrives, then
-    the packed target folders and the count gate's, without `incremental/` directories."""
+    """Packs the manifest first, whose `sizes` let a container short of disk leave the
+    largest folders out, then the folders, without `incremental/` directories."""
     command = ["tar", "--use-compress-program", ZSTD, "-cf", str(out)]
     command += ["--exclude=incremental", "-C", str(root), MANIFEST, *folders]
     command += ["-C", str(GATE_TARGET.parent), GATE_PACKED]
@@ -662,7 +661,7 @@ def build_once() -> str | None:
         for packed in (
             (folders, ("engine/target",)) if "client/target" in folders else (folders,)
         ):
-            write_manifest(CLONE, commit, cargo_home, packed)
+            write_manifest(CLONE, commit, cargo_home, *packed)
             pack(CLONE, out, packed)
             size = out.stat().st_size / 2**20
             print(
