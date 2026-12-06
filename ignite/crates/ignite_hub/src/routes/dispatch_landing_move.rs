@@ -110,10 +110,20 @@ fn kept_by(
             "the ticket continues lane {lane} in one session"
         )));
     }
-    // A machine pin says where the work runs, and a worker that has reached its landing has
-    // finished the work, so the pin does not keep the landing (see `free_finished_landing` in
-    // `dispatch_pins.rs`). A provider pin still does: the worker that moves is of that provider.
+    // A physical machine pin says where the work runs, and a worker that has reached its landing
+    // has finished the work, so the pin does not keep the landing (see `free_finished_landing` in
+    // `dispatch_pins.rs`). `machine:cloud` and provider pins still keep the landing.
     let pinned = pins::of(conn, ticket.id.as_str())?;
+    if pinned
+        .machine
+        .as_deref()
+        .is_some_and(|name| name.eq_ignore_ascii_case(crate::routes::dispatch::CLOUD_MACHINE))
+    {
+        return Ok(Some(format!(
+            "the ticket is pinned to machine {}",
+            crate::routes::dispatch::CLOUD_MACHINE
+        )));
+    }
     if let Some(provider) = pinned.provider {
         return Ok(Some(format!("the ticket is pinned to provider {provider}")));
     }

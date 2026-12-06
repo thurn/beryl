@@ -15,6 +15,8 @@ use ignite_core::time::Timestamp;
 use ignite_store::Result;
 use ignite_store::hub::{fleet, fleet_settings, machine_speeds, pins};
 
+use crate::routes::dispatch::CLOUD_MACHINE;
+
 /// A blocker pinned to a machine can run elsewhere after half an hour of silence.
 const FALLBACK_SECONDS: f64 = 30.0 * 60.0;
 
@@ -62,10 +64,10 @@ pub(super) fn effective(
     }
     let mut pins = pins::of(conn, ticket.id.as_str())?;
     if ticket.fallback
-        && pins
-            .machine
-            .as_ref()
-            .is_some_and(|name| !heard.contains(&name.to_ascii_lowercase()))
+        && pins.machine.as_ref().is_some_and(|name| {
+            !name.eq_ignore_ascii_case(CLOUD_MACHINE)
+                && !heard.contains(&name.to_ascii_lowercase())
+        })
     {
         pins.machine = None;
     }
@@ -77,17 +79,19 @@ pub(super) fn effective(
 /// 0.09 of jarvis) stalled twice. The operator set cygnus to `checks-only` at 22:04Z and it
 /// stopped reporting at 00:46Z, yet the ticket waited, ready and unclaimed, for more than 13
 /// hours while jarvis and multivac had idle workers, because the pin bound it to cygnus alone.
-/// A machine pin says where a ticket's work has to run. Landing finished work needs only the
-/// saved branch, the operating system the ticket requires (`needs_os`) and the check families
+/// A physical machine pin says where a ticket's work has to run. Landing finished work needs only
+/// the saved branch, the operating system the ticket requires (`needs_os`) and the check families
 /// its files need, which dispatch matches separately. So when `saved` is
-/// [`SavedWork::Finished`], a pin to a machine outside `landers` is dropped and any machine that
-/// fits the rest may land the branch.
+/// [`SavedWork::Finished`], a pin to a physical machine outside `landers` is dropped and any
+/// machine that fits the rest may land the branch. `machine:cloud` is kept: `"cloud"` is not a
+/// registered physical machine, so `landers` never contains it, and a cloud pin binds the ticket
+/// (including its landing attribution) to cloud sessions.
 pub(super) fn free_finished_landing(pins: &mut Pins, saved: SavedWork, landers: &HashSet<String>) {
     if saved == SavedWork::Finished
-        && pins
-            .machine
-            .as_ref()
-            .is_some_and(|name| !landers.contains(&name.to_ascii_lowercase()))
+        && pins.machine.as_ref().is_some_and(|name| {
+            !name.eq_ignore_ascii_case(CLOUD_MACHINE)
+                && !landers.contains(&name.to_ascii_lowercase())
+        })
     {
         pins.machine = None;
     }

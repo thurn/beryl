@@ -301,6 +301,35 @@ fn finished_work_stays_with_a_pinned_machine_that_can_land_it() {
     assert_eq!(none, Value::Null);
 }
 
+/// `machine:cloud` is never in the physical `landers` or `heard` sets, so finished work and
+/// fallback tickets pinned to the cloud are never handed to a physical machine.
+#[test]
+fn finished_and_fallback_work_keep_their_cloud_machine_pin() {
+    let mut conn = two_machines();
+    let ids = file(
+        &mut conn,
+        &[("finished cloud", &[], &[]), ("fallback cloud", &[], &[])],
+    );
+    finished_on_jarvis(&mut conn, ids[0].as_str(), 1.0);
+    set(
+        &conn,
+        ids[0].as_str(),
+        "labels",
+        r#"["machine:cloud","provider:codex"]"#,
+    );
+    set(&conn, ids[1].as_str(), "labels", r#"["machine:cloud"]"#);
+    set(&conn, ids[1].as_str(), "fallback", 1);
+    let (_, none) = post(
+        &mut conn,
+        "/next",
+        &free_app(&["local_a"], "codex"),
+        at(3.0),
+    );
+    assert_eq!(none, Value::Null);
+    let (_, none) = post(&mut conn, "/next", &free("m-1", &["local_b"]), at(1800.0));
+    assert_eq!(none, Value::Null);
+}
+
 /// Seen on the fleet: a regression pinned to the culprit's machine waited there while that
 /// machine kept reporting with every slot busy. After ten minutes ready, another machine may take
 /// it, and a release starts the ten minutes again.
