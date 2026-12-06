@@ -83,6 +83,47 @@ pub struct FloatingPrompt {
     pub pill_padding: f32,
 }
 
+impl FloatingPrompt {
+    /// Estimates how wide `text` is in type `size` points tall, before it is laid out: a share
+    /// of an em per character (`character_width`), except that a wide character takes a whole
+    /// em. Kana, kanji and hangul are drawn about one em wide, nearly twice a Latin letter, so
+    /// counting them as Latin letters made a button in a Japanese interface lay out half again
+    /// as wide as the room found for it, and run off the window's edge.
+    #[must_use]
+    pub fn text_width(&self, text: &str, size: f32) -> f32 {
+        let ems: f32 = text
+            .chars()
+            .map(|character| {
+                if is_wide(character) {
+                    1.0
+                } else {
+                    self.character_width
+                }
+            })
+            .sum();
+        ems * size
+    }
+}
+
+/// Whether `character` is drawn about one em wide: the East Asian wide and fullwidth ranges of
+/// Unicode Standard Annex 11 that hold Japanese, Chinese and Korean text.
+const fn is_wide(character: char) -> bool {
+    matches!(
+        character,
+        '\u{1100}'..='\u{115F}'
+            | '\u{2E80}'..='\u{303E}'
+            | '\u{3041}'..='\u{33FF}'
+            | '\u{3400}'..='\u{4DBF}'
+            | '\u{4E00}'..='\u{9FFF}'
+            | '\u{A960}'..='\u{A97F}'
+            | '\u{AC00}'..='\u{D7A3}'
+            | '\u{F900}'..='\u{FAFF}'
+            | '\u{FE30}'..='\u{FE4F}'
+            | '\u{FF00}'..='\u{FF60}'
+            | '\u{FFE0}'..='\u{FFE6}'
+    )
+}
+
 /// The line across the middle of the table on which a centered prompt writes what it asks, with a
 /// dark band behind it that fades toward its ends. Each value is a share of the window less its
 /// safe area, as read off Arena's whole-table frames.

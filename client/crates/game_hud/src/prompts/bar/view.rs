@@ -686,12 +686,7 @@ fn dock(
 impl PromptSlots<'_> {
     /// Estimates how much room a button needs when finding a clear spot for it.
     fn button_width(&self, label: &str) -> f32 {
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "a button's label is a few words"
-        )]
-        let characters = label.chars().count() as f32;
-        (characters * self.metrics.button_text * self.metrics.character_width
+        (self.metrics.text_width(label, self.metrics.button_text)
             + 2.0 * self.metrics.button_padding)
             .max(self.metrics.button_min_width)
     }
@@ -703,24 +698,14 @@ impl PromptSlots<'_> {
 
     /// Estimates how wide the longest word of `asks` is in the pill, which a line must hold.
     fn word_width(&self, asks: &str) -> f32 {
-        #[expect(clippy::cast_precision_loss, reason = "a word is a few letters")]
-        let characters = asks
-            .split_whitespace()
-            .map(|word| word.chars().count())
-            .max()
-            .unwrap_or(0) as f32;
-        characters * self.metrics.pill_text * self.metrics.character_width
+        asks.split_whitespace()
+            .map(|word| self.metrics.text_width(word, self.metrics.pill_text))
+            .fold(0.0, f32::max)
     }
 
     /// Estimates how wide the pill must be to say `asks` on one line.
     fn pill_width(&self, asks: &str) -> f32 {
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "what a prompt asks is a sentence"
-        )]
-        let characters = asks.chars().count() as f32;
-        characters * self.metrics.pill_text * self.metrics.character_width
-            + 2.0 * self.metrics.pill_padding
+        self.metrics.text_width(asks, self.metrics.pill_text) + 2.0 * self.metrics.pill_padding
     }
 
     fn button(&self, button_view: &PromptButton) -> Element {

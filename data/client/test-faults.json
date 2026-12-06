@@ -1,9 +1,5 @@
 {
   "tests": {
-    "client:aangs-iceberg/exiles-a-permanent-until-it-leaves-waterbend-taps-a-creature-to-pay-0/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
     "client:abhorrent-oculus/exiles-six-of-seven-graveyard-cards-as-its-cast-0/you/1024x640": {
       "overlap": 1
     },
@@ -31,10 +27,6 @@
     "client:agathas-soul-cauldron/two-cauldrons-lend-only-from-their-own-exiled-cards-pass/you/1024x640": {
       "reachable": 1
     },
-    "client:angels-feather/generated-2-cast-a-sorcery-on-the-battlefield-ask-2/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
     "client:atraxa-grand-unifier/atraxa-reveals-cards-with-overlapping-types-0/you/1024x640": {
       "text-overlap": 5
     },
@@ -43,14 +35,6 @@
     },
     "client:blood-moon/dryad-arbor-under-blood-moon-and-humility-makes-no-mana/you/1024x640": {
       "reachable": 1
-    },
-    "client:brain-freeze/countered-under-its-storm-trigger-is-still-copied-ask-4/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
-    "client:brain-freeze/does-not-count-copies-ask-3/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
     },
     "client:case-of-the-crimson-pulse/a-copy-of-a-solved-case-is-unsolved-ask-4/opponent/375x647/japanese": {
       "on-screen": 1,
