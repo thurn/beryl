@@ -5,9 +5,11 @@ use crate::common::{
     MS, before, discard, draw, emerge, empty_frame, frame, resolve, show, three_beats, window,
 };
 use beryl_protocol::GameUpdate;
-use beryl_protocol::protocol::{Side, StackItem, Step as TurnStep, Why, ZoneName};
+use beryl_protocol::protocol::{
+    CardType, Combat, Side, StackItem, Step as TurnStep, Why, ZoneName,
+};
 use beryl_protocol::script::{Act, Fact, Subject};
-use beryl_protocol::testing::{ScriptBuilder, step, timing};
+use beryl_protocol::testing::{ScriptBuilder, ViewBuilder, step, timing};
 use game_play::play::Show;
 use kit_frame::frame::Wake;
 
@@ -25,6 +27,69 @@ fn at_rest(show: &Show, update: &GameUpdate, now: u64) {
             "card #{slot} is at its placement"
         );
     }
+}
+
+#[test]
+fn a_blocker_regroups_when_its_attacker_vanishes() {
+    let mut builder = ViewBuilder::new();
+    let attacker = builder.card(ZoneName::Battlefield, Side::You, "Bird Token");
+    attacker.types = vec![CardType::Creature];
+    attacker.token = true;
+    attacker.tapped = true;
+    attacker.combat = Some(Combat::Attacking {
+        planeswalker: None,
+        target_departed: None,
+        blocked: true,
+    });
+    let attacker = attacker.slot;
+    builder
+        .card(ZoneName::Battlefield, Side::You, "Grizzly Bears")
+        .types = vec![CardType::Creature];
+    let blocker = builder.card(ZoneName::Battlefield, Side::Opponent, "Wall of Omens");
+    blocker.types = vec![CardType::Creature];
+    blocker.combat = Some(Combat::Blocking {
+        attacker: Some(attacker),
+    });
+    let mut block_ended = blocker.clone();
+    block_ended.combat = Some(Combat::Blocking { attacker: None });
+    builder.script(ScriptBuilder::reset().build());
+    let start = builder.update();
+
+    let mut end = start.clone();
+    end.view.battlefield.retain(|&slot| slot != attacker);
+    end.view.objects.retain(|object| object.slot != attacker);
+    let final_blocker = end.view.objects.last_mut().expect("the blocker stays");
+    *final_blocker = block_ended.clone();
+    end.view.script = Some(
+        ScriptBuilder::default()
+            .beat([
+                Act::Vanish {
+                    subject: Subject::Object { slot: attacker },
+                    from: ZoneName::Battlefield,
+                    why: Why::StateBased,
+                    object: None,
+                    at: None,
+                },
+                Act::Set {
+                    fact: Fact::Object {
+                        object: block_ended,
+                    },
+                },
+            ])
+            .build(),
+    );
+
+    // Recording compares incremental and full placement after each step, including the
+    // step where the vanished attacker is still named by the blocker.
+    let mut show = show();
+    let mut scratch = empty_frame();
+    show.push(Box::new(start), Vec::new());
+    frame(&mut show, &mut scratch, 0);
+    show.record();
+    show.push(Box::new(end.clone()), vec![timing(100.0), timing(0.0)]);
+    frame(&mut show, &mut scratch, 100 * MS);
+    frame(&mut show, &mut scratch, 500 * MS);
+    at_rest(&show, &end, 500 * MS);
 }
 
 /// A show that has taken the table before and the three-beat script, with one frame at 0.

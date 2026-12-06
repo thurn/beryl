@@ -260,9 +260,10 @@ fn dirty_in_object_order(dirty: &mut [bool]) {
 /// Places each group of `zones` that `dirty` marks, and then again each row that holds a
 /// blocker, once any creatures' row has been laid out again, since a blocker faces where its
 /// attacker rests (`place::blocking_rows`), marking those rows in `dirty` too. Their resting
-/// places go to `fresh` and their slots to `next`. A blocker reads where its attacker rests
-/// from `fresh`, which holds only the groups placed in this step, so an attacker whose row is
-/// not placed again lends it the place it keeps in `rests` while the rows are laid out.
+/// places go to `fresh` and their slots to `next`. A blocker reads its attacker's place
+/// from `fresh`. Only a group that keeps its resting places lends the attacker's old place.
+/// If the attacker vanishes before the blocker's record changes, the blocker regroups with
+/// no attacker, just as it does in a full placement.
 fn place_dirty(
     table: &Table,
     (zones, names, piles, rests): (&Zones<'_>, &NameIds<'_>, &PileRules, &Placement),
@@ -273,6 +274,7 @@ fn place_dirty(
     for attacker in blocked(zones) {
         if fresh.get(attacker).is_none()
             && let Some(rest) = rests.get(attacker)
+            && Group::at(rest.place).is_some_and(|group| !dirty[group.index()])
         {
             fresh.set(attacker, *rest);
             lent.push(attacker);
