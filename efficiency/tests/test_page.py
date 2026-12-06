@@ -129,8 +129,10 @@ ADDRESSES: list[str] = [
     "/metrics/bead.dollars?since=all",
     "/metrics/request.context-tokens?since=all",
 ]
-# The five views the page's header leads to, and the sections they open.
+# The views the page's header leads to, and the sections they open.
 VIEWS: list[str] = [
+    "/fleet",
+    "/fleet/cpu-price",
     "/cards",
     "/machine",
     "/ci",

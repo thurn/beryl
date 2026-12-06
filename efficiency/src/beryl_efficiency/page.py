@@ -574,6 +574,7 @@ TITLES: dict[str, Callable[[Mapping[str, object]], str]] = {}
 STYLES: list[str] = []
 # The views the page's header leads to.
 VIEWS: tuple[tuple[str, str], ...] = (
+    ("fleet", "Fleet"),
     ("cards", "Cards"),
     ("machine", "Machine"),
     ("ci", "CI"),

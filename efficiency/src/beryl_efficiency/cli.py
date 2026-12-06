@@ -29,6 +29,7 @@ from . import (
     findings,
     fleet,
     fleet_cpu,
+    fleet_view,
     ignite,
     ignite_metrics,  # registers its series
     ingest,
@@ -618,6 +619,10 @@ QUERIES: dict[str, tuple[str, Callable[[argparse.Namespace], Result]]] = {
         "fleet CPU instructions per unit of delivered work, by part and week",
         lambda a: answer(a, fleet_cpu.query),
     ),
+    "fleet": (
+        "the fleet's headline CPU and token efficiency metrics, or one metric's trend",
+        lambda a: answer(a, lambda db, f, s: fleet_view.query(db, f, s, a.name)),
+    ),
     "tokens": (
         "fleet dollars per request and per delivered landing, by week",
         lambda a: answer(a, token_index.query),
@@ -670,6 +675,7 @@ SCOPED: dict[str, str] = {
     "machine": "7d",
     "cpu": "7d",
     "tokens": "7d",
+    "fleet": "all",
     "ci": "7d",
     "pushes": "7d",
     "failures": "7d",
@@ -760,6 +766,13 @@ def parser() -> argparse.ArgumentParser:
             )
         if name == "metrics":
             p.add_argument("name", nargs="?", metavar="<name>", help="a metric's name")
+        if name == "fleet":
+            p.add_argument(
+                "name",
+                nargs="?",
+                metavar="<metric>",
+                help="one metric: " + ", ".join(fleet_view.BY_NAME),
+            )
         if name in SCOPED:
             add_arguments(p, SCOPED[name])
     return top

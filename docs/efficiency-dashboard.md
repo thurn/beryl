@@ -1395,6 +1395,7 @@ just efficiency cards --by tier
 just efficiency machine --since 7d
 just efficiency cpu
 just efficiency tokens
+just efficiency fleet cpu-price
 just efficiency ci --lane oracle
 just efficiency pushes --since 24h
 just efficiency failures --since 7d
@@ -1490,7 +1491,7 @@ What the first screen shows, top to bottom:
   are named on hover.
 - The epics active in the range, one line each: id, title, tickets closed out of
   total, dollars, agent hours. "(no ticket)" and "orchestration" are lines too.
-- Six words that lead to the other views: Cards, Machine, Enact, CI, Changes,
+- Words that lead to the other views: Fleet, Cards, Machine, CI, Changes,
   Findings.
 
 Rules that keep the page quiet:
@@ -1515,6 +1516,45 @@ The ticket view's timeline strip is one bar, as wide as the ticket's wall-clock
 time, coloured by category from left to right. Under it, a line shows the
 context size at each request. Together they show at a glance a session that sat
 in a long test run, or one whose context climbed to the limit and was compacted.
+
+### The fleet view
+
+`/fleet` answers whether the fleet as a whole is getting more efficient. It is
+the same result as `just efficiency fleet`, and shows five tiles. Each tile has
+a metric's latest value, its change since 7 days earlier, and a small trend
+line. The change is in bold, with "beyond noise", when it is at least the
+metric's weekly noise level from the backtests in
+[Fleet CPU efficiency](#fleet-cpu-efficiency) and
+[Fleet token efficiency](#fleet-token-efficiency).
+
+| Metric                   | Address                      | What it is                                                                                              |
+| ------------------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------- |
+| CPU price index          | `/fleet/cpu-price`           | The unit cost of a fixed basket of build and check operations, 100 at the first full week. Noise 10%.   |
+| CPU per landing          | `/fleet/cpu-per-landing`     | All fleet CPU in trillions of instructions per delivered landing.                                       |
+| Token price index        | `/fleet/token-price`         | Dollars per request at a fixed mix of models, 100 at the first full week. Noise 5%.                     |
+| Dollars per landing      | `/fleet/dollars-per-landing` | All model dollars at API prices per delivered landing.                                                  |
+| Repairs per 100 landings | `/fleet/repairs-per-100`     | Regression repairs per 100 delivered landings, the guard against work made cheaper by being made worse. |
+
+These five were chosen so that each pair says why a cost moved. A per-landing
+cost is its price index times a volume, so a per-landing cost that moves while
+its price index holds steady is a change in how much is done per landing. The
+repairs line shows whether a cheaper week was also a worse one.
+
+Each day's value covers the 7 days before that day's start, in UTC. A point is
+as steady as a weekly figure, and the line still moves every day. The price
+indexes chain each trailing week to the one a day earlier, using the same Fisher
+step as `just efficiency cpu` and `just efficiency tokens`. The series starts at
+the first whole day covered by both CPU records and model requests, and its
+first point is a week after that. The range control does not apply to this view,
+because every value is already a trailing week.
+
+A tile leads to its metric's page. That page shows the metric's definition, the
+latest value with its change, and a chart of every day's value. The chart has
+round gridlines, a dashed line at 100 for an index, the first, middle and last
+dates, and each point's date and value on hover. Under the chart, a table lists
+the value every seventh day, newest first, so that its weeks do not overlap. The
+chart's labels are text in the page rather than in the SVG, so they keep their
+size on a narrow screen.
 
 ## Ticket pages on the hub
 

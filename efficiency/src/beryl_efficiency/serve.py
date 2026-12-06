@@ -31,7 +31,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
 from . import cli, ingest, page, paths, store
-from . import ci_views, views  # noqa: F401, it adds pages to page
+from . import ci_views, fleet_page, views  # noqa: F401, they add pages to page
 
 HOST = "127.0.0.1"
 PORT = 8765
