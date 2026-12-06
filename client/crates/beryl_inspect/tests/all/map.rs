@@ -248,7 +248,7 @@ fn map_names_the_profile_differences_and_declared_shortcuts() {
         bug_report["detail"]
             .as_str()
             .unwrap()
-            .contains("Cmd+Shift+B")
+            .contains("input bug_report (Report bug)")
     );
     let profile_output = output(&["map", "profiles"]);
     assert!(profile_output.contains("settings.sheet"));
