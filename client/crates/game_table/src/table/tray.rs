@@ -149,6 +149,18 @@ struct Wait {
     script: Option<usize>,
 }
 
+/// Whether the open prompt covers the table (`Table::cover_for_prompt`), as two answers: while
+/// scripts still play, when the flat layer that draws the prompt is closed, and once they have
+/// played out and the layer is open. The client decides the cover before the frame plays its
+/// scripts, and a script can end in that frame, so the table chooses between the answers just
+/// before it writes its cards. A single answer from the frame before let the table's cards take
+/// presses under a ways chooser ("Tap Floodfarm Verge for {W}") that opened in that frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PromptCover {
+    pub playing: bool,
+    pub settled: bool,
+}
+
 impl Table {
     /// Holds up the cards `held` names, or none: from the next placement on, they rest in the
     /// tray rather than in their zones.
@@ -158,9 +170,21 @@ impl Table {
 
     /// Covers the table for the open prompt, or uncovers it: while the prompt lists what it asks
     /// about over the table on a shade of its own, such as an order's waiting triggers, no card
-    /// of the table takes a press (`pressable`).
-    pub fn cover_for_prompt(&mut self, covers: bool) {
-        self.prompt_covers = covers;
+    /// of the table takes a press (`pressable`). Which of `cover`'s answers holds is chosen now
+    /// for `settled`, and again by `settle_cover`.
+    pub fn cover_for_prompt(&mut self, cover: PromptCover, settled: bool) {
+        self.cover = cover;
+        self.settle_cover(settled);
+    }
+
+    /// Chooses the answer of the cover `cover_for_prompt` gave for whether the scripts have
+    /// played out (`settled`), as they may have in the frame being drawn.
+    pub fn settle_cover(&mut self, settled: bool) {
+        self.prompt_covers = if settled {
+            self.cover.settled
+        } else {
+            self.cover.playing
+        };
     }
 
     /// Whether the open prompt lists what it asks about over the table on a shade of its own

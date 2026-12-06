@@ -54,6 +54,21 @@ impl Client {
         }
     }
 
+    /// The pile whose count shows in the frame about to be built: the one the last hit test
+    /// found, if the pointer position, which a move key may have changed since, is still on it
+    /// (`Pointer::pile_still_hovered`). While the bug report is open the table keeps the
+    /// position it had when the report opened, as in `point_hover`.
+    pub(in crate::client) fn hovered_pile(&mut self) -> Option<usize> {
+        let point = if self.bug_open() {
+            self.show.pointer().position()
+        } else {
+            self.pointer_position()
+        };
+        self.show
+            .pointer()
+            .pile_still_hovered(&mut self.frame, point)
+    }
+
     /// Finds what the pointer position is over in the frame just drawn (`Show::point`). While
     /// the bug report is open the table keeps the position it had when the report opened.
     pub(in crate::client) fn point_hover(&mut self, table_now: u64) -> bool {

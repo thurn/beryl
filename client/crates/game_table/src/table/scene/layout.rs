@@ -43,6 +43,7 @@ impl Table {
             tray: TrayMotion::new(),
             shown: Shown::default(),
             prompt_covers: false,
+            cover: crate::table::PromptCover::default(),
             hand_away: false,
         }
     }

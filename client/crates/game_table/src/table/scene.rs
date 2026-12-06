@@ -142,6 +142,8 @@ pub struct Table {
     pub(super) shown: Shown,
     /// Whether the prompt covers the table and prevents presses there.
     pub(super) prompt_covers: bool,
+    /// The cover the client gave, of which `prompt_covers` is the answer chosen.
+    pub(super) cover: crate::table::PromptCover,
     /// Whether the viewer's hand waits below the window (`Table::set_hand_away`).
     hand_away: bool,
 }

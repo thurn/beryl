@@ -13,7 +13,7 @@ use game_hud::hud::steps;
 use game_hud::hud::viewer::{Playback, RevealedFace};
 use game_play::light::Span;
 use game_play::verbs::Interval;
-use game_table::table::{Moves, Place, Relaid, Window, has_attachments};
+use game_table::table::{Moves, Place, PromptCover, Relaid, Window, has_attachments};
 use kit_base::pose::Curve;
 use kit_frame::frame::{ElementId, Place as FramePlace, ShowPlacement};
 
@@ -451,16 +451,28 @@ impl Client {
     /// (`prompts::covers_table`). The table then takes no press, and the piles' and the rows'
     /// counts, which would stand over its list and its pill, are hidden under the shade, as the
     /// web's `.stage-tray` covers them. The phone's open stops panel covers it too: it lies over
-    /// cards, which a press there would reach through it.
-    pub(super) fn prompt_covers_table(&self) -> bool {
-        self.seen_cards_mounted()
-            || self.table_open()
-                && (self
-                    .features
-                    .prompts
-                    .answerable_prompt()
-                    .is_some_and(game_hud::prompts::covers_table)
-                    || self.step_inputs().in_panel())
+    /// cards, which a press there would reach through it. It is answered for the flat layer
+    /// closed while scripts play and open once they have played out (`PromptCover`), except
+    /// under the bug report, which keeps the screen as it was.
+    pub(super) fn prompt_cover(&self) -> PromptCover {
+        let covers = |open: bool| {
+            self.seen_cards_mounted()
+                || open
+                    && ((self.features.prompts.answerable_prompt())
+                        .is_some_and(game_hud::prompts::covers_table)
+                        || self.step_inputs().in_panel())
+        };
+        if self.bug_open() {
+            let covers = covers(self.table_open());
+            return PromptCover {
+                playing: covers,
+                settled: covers,
+            };
+        }
+        PromptCover {
+            playing: covers(false),
+            settled: covers(true),
+        }
     }
 }
 

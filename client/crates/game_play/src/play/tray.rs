@@ -62,8 +62,9 @@ impl Show {
     }
 
     /// Covers the table for the open prompt or uncovers it (`Table::cover_for_prompt`).
-    pub fn cover_table(&mut self, covers: bool) {
-        self.table.cover_for_prompt(covers);
+    pub fn cover_table(&mut self, cover: game_table::table::PromptCover) {
+        let settled = self.settled();
+        self.table.cover_for_prompt(cover, settled);
     }
 
     /// Where each card held up rests in its zone in the view the table shows (`Table::zone_rests`).

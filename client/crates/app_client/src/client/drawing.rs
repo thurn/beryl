@@ -20,6 +20,7 @@ impl Client {
             return &self.frame;
         }
         self.now = now;
+        let hovered_pile = self.hovered_pile();
         self.features.begin_frame(now);
         // The table plays on its own clock, which the bug report stops (`bug`).
         let table_now = self.bug_frame(now);
@@ -31,8 +32,7 @@ impl Client {
         self.settle_pickup();
         self.table_frame(table_now);
         let seen_cards = self.seen_cards_mounted();
-        let covers = self.prompt_covers_table();
-        self.show.cover_table(covers);
+        self.show.cover_table(self.prompt_cover());
         let targets = self.features.prompts.targets(self.table_open());
         let transitioning = self.tick_layer(now)
             | self.shake_button(table_now)
@@ -56,6 +56,8 @@ impl Client {
         builder.camera(self.show.table().camera().view_projection);
         builder.sounds(self.features.update_table(RefusalSound));
         self.show.frame(table_now, &mut builder);
+        // The frame may have played its scripts out, which opens the layer (`PromptCover`).
+        let covers = self.show.table().prompt_covers();
         // Elements anchored to a card, an ability or a player stand where the table drew it.
         let table = self.show.table();
         table.write_hud_anchors(&mut builder, visible);
@@ -69,7 +71,7 @@ impl Client {
             &mut self.layer,
             &self.show,
             (table_now, self.tier),
-            (visible, counted, covers),
+            (visible, counted, covers, hovered_pile),
             targets,
             &self.words,
         );
@@ -207,7 +209,7 @@ fn update_hud_features(
     layer: &mut Layer,
     show: &Show,
     (table_now, tier): (u64, Tier),
-    (visible, counted, covers): (bool, bool, bool),
+    (visible, counted, covers, hovered_pile): (bool, bool, bool, Option<usize>),
     targets: [bool; 2],
     words: &game_table::words::Words,
 ) {
@@ -231,7 +233,7 @@ fn update_hud_features(
     features.update_piles(piles::Draw {
         layer,
         table,
-        hovered: show.pointer().hovered_pile(),
+        hovered: hovered_pile,
         visible: counted && !covers,
         stack_count: show.counts().stack,
         words: show.words(),

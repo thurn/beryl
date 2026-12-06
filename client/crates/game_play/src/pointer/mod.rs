@@ -351,6 +351,23 @@ impl Pointer {
         self.pile
     }
 
+    /// `hovered_pile`, if `point`, where the pointer is now, is still over that pile in `frame`,
+    /// the frame last drawn. The hit test that marks the pile hovered runs after a frame is
+    /// built (`update`), so a move key that takes the focus off the pile would leave its count
+    /// shown for a frame over a pile no longer drawn hovered. Tests nothing while no pile is
+    /// hovered.
+    #[must_use]
+    pub fn pile_still_hovered(&self, frame: &mut Frame, point: Option<Vec2>) -> Option<usize> {
+        let pile = self.pile?;
+        let point = point.filter(|_| self.held().is_none())?;
+        frame.swap_lifted();
+        let reached = hit(frame, point);
+        frame.swap_lifted();
+        let element = &frame.resolved[reached? as usize];
+        let index = element.id.0.checked_sub(PILE_IDS);
+        (element.role == Role::Pile && index == u32::try_from(pile).ok()).then_some(pile)
+    }
+
     /// How far up the hand card in `slot` is at `now`, from 0 in the fan to 1 raised.
     #[must_use]
     pub fn lift(&self, slot: usize, now: u64, tuning: &PointerTuning) -> f32 {

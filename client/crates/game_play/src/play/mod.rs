@@ -638,6 +638,7 @@ impl Show {
                 .filter(|run| run.definition.on_card())
                 .cloned(),
         );
+        self.table.settle_cover(self.settled());
         self.write_table(shown, motion, now, builder);
         // The view shown, its scripts played out, asks something other than priority, as the
         // web stage's `#prompt` says: the line from an ability to its source is hidden then.
@@ -655,8 +656,10 @@ impl Show {
         let scene = Scene::new(self, now);
         scene.register_light_targets(builder);
         // A prompt shades the table when it lists its choices over it or holds cards up in its
-        // tray, and the table's arrows are not drawn over that shade.
-        let covered = over || self.table.prompt_covers() || self.table.held().is_some();
+        // tray, and so does a pile's viewer (`Table::covered`). The table's arrows are not drawn
+        // over that shade.
+        let table = &self.table;
+        let covered = over || table.prompt_covers() || table.covered() || table.held().is_some();
         light::arrows::write(&self.lit, now, prompt, covered, &scene, builder);
         let hover = self.pointer.hovered_since();
         light::marks::write(&self.lit, self.focused, (now, hover), &scene, builder);

@@ -301,7 +301,8 @@ impl Table {
     }
 
     /// Whether the flat layer covers the table, so that no card of the table takes a press.
-    pub(super) fn covered(&self) -> bool {
+    #[must_use]
+    pub fn covered(&self) -> bool {
         self.shown.covered
     }
 }
