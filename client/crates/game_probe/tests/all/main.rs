@@ -10,6 +10,7 @@ mod badges;
 mod badges_manual;
 #[path = "../common/mod.rs"]
 mod common;
+mod crowded_stack;
 mod effects;
 mod effects_card;
 mod effects_light;

@@ -1640,5 +1640,10 @@
     "label": "Split `data/client/test-faults.json` into per-variant files under `data/client/test-faults/<variant>.json` (one file per window, locale or font-scale variant) and moved it out of `data/client/*.json`. Branches touching different windows, locales or font scales no longer conflict on rebase, and fault-allowance edits no longer invalidate unrelated client builds and checks (`client`, `client-tests`, `client-clippy`, `client-gate`).",
     "metric": "ignite.gate-seconds",
     "expect": "down"
+  },
+  {
+    "label": "The client stops listing every table object on each frame while a sheet without a layer of its own keeps keyboard focus pending, which crowded-board interface tests such as storm-nine paid for on every frame",
+    "metric": "ignite.gate-instructions",
+    "expect": "down"
   }
 ]

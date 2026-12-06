@@ -340,10 +340,16 @@ impl Client {
         if nav.sheet_pending {
             // Until the sheet is drawn, the list holds the table's targets, which are not
             // the sheet's first control, so only a target inside a sheet is taken, and the
-            // focus stays where it was until there is one.
-            let first = (nav.targets(&self.frame, scope, &scene).iter())
-                .find(|target| target.group == Group::Sheet)
-                .map(Focus::of);
+            // focus stays where it was until there is one. Only a list made inside a sheet's
+            // layer holds such a target (`Group::Sheet`), so while the layer draws none the
+            // table is not listed: a sheet that the table shows without a layer of its own
+            // kept the focus pending, and every frame listed every object on the table.
+            let first = match scope {
+                Scope::Screen => None,
+                Scope::Within(_) => (nav.targets(&self.frame, scope, &scene).iter())
+                    .find(|target| target.group == Group::Sheet)
+                    .map(Focus::of),
+            };
             nav.sheet_pending = first.is_none();
             if first.is_some() {
                 nav.focus = first;
