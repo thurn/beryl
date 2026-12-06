@@ -30,6 +30,15 @@ impl Layout {
         self.root.join("current.json")
     }
 
+    /// Locks writers of `current.json` across the host and library until the file is dropped.
+    ///
+    /// # Errors
+    ///
+    /// When the lock file cannot be opened or locked.
+    pub fn lock_current(&self) -> io::Result<File> {
+        confined::lock_current(&self.root)
+    }
+
     /// `update/launches.json`, the host's log of its recent launches ([`crate::Launches`]).
     pub fn launches_file(&self) -> PathBuf {
         self.root.join("launches.json")

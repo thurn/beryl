@@ -164,7 +164,7 @@ fn run() -> Result<(), String> {
     let validator = make_validator(Layout::new(&data_dir), &options)?;
     // The launch to mark in the launch log once it has run, when the guard chose the version.
     let mut guarded = None;
-    let source = choose_source(&validator, &options, &mut guarded)?;
+    let (source, seed) = choose_source(&validator, &options, &mut guarded)?;
     let validated = validator.validate(&source)?;
     let api = Api::load(&validated)?;
     let version = Version {
@@ -183,6 +183,7 @@ fn run() -> Result<(), String> {
             version,
             options.fixture.as_deref(),
             offscreen::Plan {
+                seed,
                 for_ms: options.for_ms.unwrap_or(2000),
                 layer: options.layer,
                 swap_to: options.swap_to,
@@ -195,13 +196,14 @@ fn run() -> Result<(), String> {
             validator,
             data_dir,
             version,
+            seed,
             fixture: options.fixture,
         })
     };
-    // A clean end before ten seconds, such as the player quitting at once, is not a crash.
+    // A short clean quit ends the run of crashes.
     if result.is_ok()
         && let Some((mut files, started_ms)) = guarded
-        && let Err(error) = guard::mark_ran(&mut files, started_ms)
+        && let Err(error) = guard::observe(&mut files, started_ms, std::time::Duration::ZERO, true)
     {
         eprintln!("guard: launches.json could not be written: {error}");
     }
@@ -236,16 +238,17 @@ fn choose_source(
     validator: &Validator,
     options: &Options,
     guarded: &mut Option<(Files, u64)>,
-) -> Result<Source, String> {
+) -> Result<(Source, Option<library::SeedAnchor>), String> {
     #[cfg(feature = "test-hooks")]
     if let Some(library) = &options.library {
-        return Ok(Source::Explicit(library.clone()));
+        return Ok((Source::Explicit(library.clone()), None));
     }
     let exe = std::env::current_exe().map_err(|error| format!("no executable: {error}"))?;
     let anchor = seed_anchor(&exe);
     let mut files = Files {
         validator: validator.clone(),
     };
+    let launch_clock = std::time::Instant::now();
     let chosen = guard::guard(
         &mut files,
         &seed_facts(&anchor),
@@ -255,21 +258,22 @@ fn choose_source(
     for note in &chosen.notes {
         eprintln!("guard: {note}");
     }
-    mark_after(files.clone(), chosen.started_ms);
+    mark_after(files.clone(), chosen.started_ms, launch_clock);
     *guarded = Some((files, chosen.started_ms));
-    Ok(match chosen.run {
+    let source = match chosen.run {
         Run::Version(sha) => Source::Version(sha),
-        Run::Seed => Source::Seed(anchor),
-    })
+        Run::Seed => Source::Seed(anchor.clone()),
+    };
+    Ok((source, Some(anchor)))
 }
 
-/// Marks the launch started at `started_ms` as having run once [`guard::RAN_MS`] has passed,
+/// Marks the launch as having survived once [`guard::CRASH_WINDOW`] has passed,
 /// from a thread of its own, so that the window's loop is not involved. If the process dies
 /// first, the entry stays unmarked and counts as a crash.
-fn mark_after(mut files: Files, started_ms: u64) {
+fn mark_after(mut files: Files, started_ms: u64, clock: std::time::Instant) {
     std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(guard::RAN_MS));
-        if let Err(error) = guard::mark_ran(&mut files, started_ms) {
+        std::thread::sleep(guard::CRASH_WINDOW.saturating_sub(clock.elapsed()));
+        if let Err(error) = guard::observe(&mut files, started_ms, clock.elapsed(), false) {
             eprintln!("guard: launches.json could not be written: {error}");
         }
     });
@@ -299,6 +303,7 @@ mod offscreen {
 
     /// How long to run, and the swap to make on the way.
     pub struct Plan {
+        pub seed: Option<crate::library::SeedAnchor>,
         pub for_ms: u64,
         /// On macOS, attach a standalone `CAMetalLayer` with no window instead of offscreen.
         pub layer: bool,
@@ -380,7 +385,7 @@ mod offscreen {
             },
         )?;
         target.attach(&mut client)?;
-        let mut swapper = Swapper::new(Layout::new(data_dir), version);
+        let mut swapper = Swapper::new(Layout::new(data_dir), version, run.seed);
         // A test build checks that a swapped-to library was built from its folder's commit.
         let mut libraries = Libraries {
             validator,

@@ -11,9 +11,9 @@
 //! The new version stays on trial until it has drawn for [`TRIAL_NS`] without failing. Then
 //! it becomes `current`, the old one `previous`, and `pending` is cleared. Its serial becomes
 //! the higher of its folder's manifest serial and the serial the updater accepted for its
-//! commit (`Current::accepted`). If it fails to load,
-//! to start or to draw, its commit is added to `bad`, `pending` is cleared and the version that
-//! ran before is started again the same way. A `RELOAD` request (the GPU device was lost)
+//! commit (`Current::accepted`). If it fails to load, start or draw, its commit is added to
+//! `bad` and `pending` is cleared. The host tries to resume with the version that ran before,
+//! then with the previous download or the seed. A `RELOAD` request (the GPU device was lost)
 //! starts the running version again with the same sequence and changes nothing on disk.
 //!
 //! The library's calls are behind the [`Library`] trait, so that tests can follow the
@@ -25,7 +25,7 @@ use beryl_update::manifest::parse;
 use beryl_update::verify::read_anchored_file;
 use beryl_update::{Current, Layout, is_name};
 
-use crate::library::{LIBRARY, Located, Source};
+use crate::library::{LIBRARY, Located, SeedAnchor, Source, seed_facts};
 
 /// How long, in nanoseconds of the host's clock, a new version draws without failing before it
 /// becomes the current one.
@@ -89,6 +89,7 @@ pub struct Version {
 pub struct Swapper {
     layout: Layout,
     running: Version,
+    seed: Option<SeedAnchor>,
     trial: Option<Trial>,
 }
 
@@ -112,10 +113,11 @@ struct Failed {
 
 impl Swapper {
     /// The swaps under the data folder whose layout is `layout`, starting from `running`.
-    pub fn new(layout: Layout, running: Version) -> Swapper {
+    pub fn new(layout: Layout, running: Version, seed: Option<SeedAnchor>) -> Swapper {
         Swapper {
             layout,
             running,
+            seed,
             trial: None,
         }
     }
@@ -136,7 +138,17 @@ impl Swapper {
         now: u64,
     ) -> Result<(), String> {
         let commit = match kind {
-            Kind::Reload => None,
+            Kind::Reload => {
+                if let Source::Version(sha) = &self.running.source
+                    && Current::read(&self.layout.current_file())?
+                        .is_some_and(|current| current.is_bad(sha))
+                {
+                    return Err(format!(
+                        "the device was lost and version {sha} is marked bad"
+                    ));
+                }
+                None
+            }
             Kind::Swap(commit) => {
                 if !is_name(&commit) {
                     eprintln!("swap: {commit:?} is not a version's name; not swapped");
@@ -149,23 +161,41 @@ impl Swapper {
                 Some(commit)
             }
         };
-        let target = match &commit {
-            None => self.running.clone(),
-            Some(commit) => {
-                let dir = self.layout.version(commit);
-                Version {
-                    source: Source::Version(commit.clone()),
-                    located: Located {
-                        library: dir.join(LIBRARY),
-                        version_dir: Some(dir),
-                    },
-                    commit: Some(commit.clone()),
+        let target = commit
+            .as_deref()
+            .map_or_else(|| self.running.clone(), |commit| self.downloaded(commit));
+        if let Some(commit) = &commit {
+            match Current::read(&self.layout.current_file()) {
+                Ok(Some(current)) if current.is_bad(commit) => {
+                    eprintln!("swap: {commit} is marked bad; skipping swap");
+                    return Ok(());
                 }
+                Err(error) => {
+                    eprintln!("swap: could not check the bad list for {commit}: {error}");
+                    return Ok(());
+                }
+                Ok(_) => {}
             }
-        };
+        }
         let handoff = library.handoff(client);
         if let Some(commit) = &commit {
-            self.write(|current| current.pending = Some(commit.clone()));
+            match self.write(|current| {
+                if current.is_bad(commit) {
+                    return false;
+                }
+                current.pending = Some(commit.clone());
+                true
+            }) {
+                Ok(true) => {}
+                Ok(false) => {
+                    eprintln!("swap: {commit} is marked bad; skipping swap");
+                    return Ok(());
+                }
+                Err(error) => {
+                    eprintln!("swap: could not record a trial of {commit}: {error}");
+                    return Ok(());
+                }
+            }
         }
         library.close(client);
         let result = start(library, client, &target, commit.as_deref(), handoff);
@@ -232,25 +262,51 @@ impl Swapper {
         };
         if let Some(commit) = trial.commit {
             let serial = serial(&self.running);
-            let previous = trial.previous.commit;
-            self.write(|current| {
+            let previous = trial.previous.commit.clone();
+            let promoted = self.write(|current| {
+                if current.is_bad(&commit) {
+                    return false;
+                }
                 // A rollback is a manifest with a higher serial naming an older commit, whose
                 // folder may still hold the older manifest. The updater recorded the serial it
                 // accepted for the commit, and that one is the version's serial now.
                 let accepted = current.accepted_serial(&commit);
                 let old = std::mem::replace(&mut current.current, commit.clone());
-                current.previous = previous.or(Some(old)).filter(|old| !old.is_empty());
+                let usable =
+                    |sha: &String| !sha.is_empty() && sha != &commit && !current.is_bad(sha);
+                current.previous = previous
+                    .or(Some(old))
+                    .filter(usable)
+                    .or_else(|| current.previous.clone().filter(usable));
                 current.pending = None;
                 if let Some(serial) = serial.max(accepted) {
                     current.serial = serial;
                 }
+                true
             });
+            match promoted {
+                Ok(true) => {}
+                Ok(false) => {
+                    let handoff = library.handoff(client);
+                    library.close(client);
+                    self.running = trial.previous;
+                    let failed = Failed {
+                        error: "the trial version was revoked".into(),
+                        handoff,
+                    };
+                    return self.fall_back(library, client, Some(commit), failed);
+                }
+                Err(error) => {
+                    eprintln!("swap: could not record {commit} as current: {error}");
+                }
+            }
         }
         Ok(())
     }
 
     /// After the swap to `commit` failed: marks it bad, clears `pending` and starts the running
-    /// version again with `failed.handoff`. A reload that failed is not retried.
+    /// version again with `failed.handoff`, or tries another recovery version. A reload that
+    /// failed is not retried.
     fn fall_back<L: Library + ?Sized>(
         &mut self,
         library: &mut L,
@@ -262,47 +318,100 @@ impl Swapper {
             return Err(format!("the reload failed: {}", failed.error));
         };
         eprintln!("swap: {commit} failed and is marked bad: {}", failed.error);
-        self.write(|current| {
+        if let Err(error) = self.write(|current| {
             current.pending = None;
-            if !current.bad.contains(&commit) {
-                current.bad.push(commit.clone());
-            }
-        });
+            current.mark_bad(&commit);
+            true
+        }) {
+            eprintln!("swap: could not record the failure of {commit}: {error}");
+        }
+        let current = Current::read(&self.layout.current_file()).ok().flatten();
+        let usable = |sha: &str| !current.as_ref().is_some_and(|current| current.is_bad(sha));
+        let previous = current
+            .as_ref()
+            .and_then(|current| current.previous.as_deref())
+            .filter(|sha| is_name(sha) && *sha != commit && usable(sha))
+            .filter(|sha| self.running.commit.as_deref() != Some(*sha));
         let running = self.running.clone();
-        start(library, client, &running, None, failed.handoff).map_err(|again| {
-            format!(
-                "the swap to {commit} failed ({}), and the version before it did not start \
-                 again: {}",
-                failed.error, again.error
-            )
-        })
+        let try_running = running.commit.as_deref().is_none_or(usable);
+        let candidates = try_running
+            .then_some(running.clone())
+            .into_iter()
+            .chain(previous.map(|sha| self.downloaded(sha)))
+            .chain(if let Source::Seed(_) = running.source {
+                (!try_running).then_some(running)
+            } else {
+                self.seed.clone().map(|anchor| Version {
+                    located: Located {
+                        library: anchor.library_dir.join(LIBRARY),
+                        version_dir: Some(anchor.version_dir.clone()),
+                    },
+                    commit: seed_facts(&anchor).sha,
+                    source: Source::Seed(anchor),
+                })
+            });
+        let mut handoff = failed.handoff;
+        let mut errors = Vec::new();
+        for candidate in candidates {
+            match start(library, client, &candidate, None, handoff) {
+                Ok(()) => {
+                    self.running = candidate;
+                    return Ok(());
+                }
+                Err(again) => {
+                    errors.push(again.error);
+                    handoff = again.handoff;
+                }
+            }
+        }
+        Err(format!(
+            "the swap to {commit} failed ({}); no recovery version could start{}",
+            failed.error,
+            if errors.is_empty() {
+                String::new()
+            } else {
+                format!(": {}", errors.join(", "))
+            },
+        ))
     }
 
-    /// Changes `current.json` with `change`. A missing or unreadable file is replaced by one
-    /// naming the running version. Nothing is written when the result names no version, as when
-    /// a test build runs a library whose commit is unknown and has not swapped yet.
-    fn write(&self, change: impl FnOnce(&mut Current)) {
+    fn downloaded(&self, commit: &str) -> Version {
+        let dir = self.layout.version(commit);
+        Version {
+            source: Source::Version(commit.to_owned()),
+            located: Located {
+                library: dir.join(LIBRARY),
+                version_dir: Some(dir),
+            },
+            commit: Some(commit.to_owned()),
+        }
+    }
+
+    /// Changes the latest `current.json` under the writer lock and writes it before returning.
+    /// When the closure refuses a change, returns `Ok(false)`.
+    fn write(&self, change: impl FnOnce(&mut Current) -> bool) -> Result<bool, String> {
+        let _lock = self
+            .layout
+            .lock_current()
+            .map_err(|error| error.to_string())?;
         let path = self.layout.current_file();
-        let mut current = match Current::read(&path) {
-            Ok(Some(current)) => current,
-            read => {
-                if let Err(error) = read {
-                    eprintln!("swap: {error}; writing a new one");
-                }
-                Current::new(
-                    self.running.commit.clone().unwrap_or_default(),
-                    serial(&self.running).unwrap_or(0),
-                    CHANNEL.into(),
-                )
-            }
-        };
-        change(&mut current);
+        let mut current = Current::read(&path)?.unwrap_or_else(|| {
+            Current::new(
+                self.running.commit.clone().unwrap_or_default(),
+                serial(&self.running).unwrap_or(0),
+                CHANNEL.into(),
+            )
+        });
+        if !change(&mut current) {
+            return Ok(false);
+        }
         if current.current.is_empty() {
-            return;
+            return Err("the running version's commit is unknown".into());
         }
-        if let Err(error) = current.write(&path) {
-            eprintln!("swap: {} could not be written: {error}", path.display());
-        }
+        current
+            .write(&path)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+        Ok(true)
     }
 }
 

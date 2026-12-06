@@ -7,6 +7,7 @@
 //! ```text
 //! update/
 //!   current.json     which version runs (`Current`)
+//!   current.lock     serializes changes to current.json across the host and library
 //!   launches.json    the host's recent launches, to notice a version that crashes (`Launches`)
 //!   versions/<sha>/  one folder per version: manifest.json, manifest.sig and the files it lists
 //!   store/<sha256>   downloaded files by content hash; version folders link or copy from here

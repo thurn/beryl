@@ -129,6 +129,9 @@ impl Groups {
         self.prune(poller, &manifests, manifests.len() == kept.len());
         let mut retry = false;
         for sha in std::iter::once(poller.config.sha.as_str()).chain(ready.as_deref()) {
+            if current.as_ref().is_some_and(|current| current.is_bad(sha)) {
+                continue;
+            }
             let Some(manifest) = manifests.iter().find(|manifest| manifest.sha == sha) else {
                 continue;
             };

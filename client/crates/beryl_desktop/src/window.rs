@@ -42,6 +42,7 @@ pub struct Launch {
     pub data_dir: PathBuf,
     /// The version `api` was loaded from.
     pub version: Version,
+    pub seed: Option<crate::library::SeedAnchor>,
     pub fixture: Option<String>,
 }
 
@@ -67,7 +68,11 @@ pub fn run(launch: Launch) -> Result<(), String> {
             }
         }
     });
-    let swapper = Swapper::new(Layout::new(&launch.data_dir), launch.version.clone());
+    let swapper = Swapper::new(
+        Layout::new(&launch.data_dir),
+        launch.version.clone(),
+        launch.seed.clone(),
+    );
     let mut app = App {
         swapper,
         launch,

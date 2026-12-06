@@ -186,7 +186,7 @@ fn setup(scratch: &Scratch) -> (Layout, Swapper, Fake, Client) {
         },
         commit: Some(OLD.into()),
     };
-    let swapper = Swapper::new(layout.clone(), running);
+    let swapper = Swapper::new(layout.clone(), running, None);
     let fake = Fake::new(&layout);
     (layout, swapper, fake, Client { id: 0 })
 }
@@ -399,7 +399,7 @@ fn a_failure_with_no_version_to_return_to_ends_the_host() {
     let (layout, mut swapper, mut fake, mut client) = setup(&scratch);
     fake.fail_starts = true;
     let error = swap(&mut swapper, &mut fake, &mut client).unwrap_err();
-    assert!(error.contains("did not start again"), "{error}");
+    assert!(error.contains("no recovery version could start"), "{error}");
     assert_eq!(read(&layout), current(OLD, None, &[NEW], 40));
 }
 
@@ -450,6 +450,96 @@ fn a_swap_to_the_running_version_or_a_bad_name_does_nothing() {
             .unwrap();
     }
     assert!(fake.take().is_empty());
+}
+
+#[test]
+fn a_commit_marked_bad_is_never_loaded_by_swap_or_reload() {
+    let scratch = Scratch::new("already-bad");
+    let (layout, mut swapper, mut fake, mut client) = setup(&scratch);
+    current(OLD, None, &[OLD, NEW], 40)
+        .write(&layout.current_file())
+        .unwrap();
+    swap(&mut swapper, &mut fake, &mut client).unwrap();
+    let error = swapper
+        .request(&mut fake, &mut client, Kind::Reload, 0)
+        .unwrap_err();
+
+    assert!(error.contains("marked bad"), "{error}");
+    assert!(fake.take().is_empty());
+    assert_eq!(client.id, 0);
+    assert_eq!(read(&layout).pending, None);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_pending_write_failure_leaves_the_current_client_open() {
+    let scratch = Scratch::new("pending-write-fails");
+    let (layout, mut swapper, mut fake, mut client) = setup(&scratch);
+    // The existing file is readable, but an atomic write refuses to replace the symlink.
+    let path = layout.current_file();
+    let original = path.with_file_name("original.json");
+    std::fs::rename(&path, &original).unwrap();
+    std::os::unix::fs::symlink(original, path).unwrap();
+
+    swap(&mut swapper, &mut fake, &mut client).unwrap();
+
+    assert_eq!(fake.take(), ["handoff 0"]);
+    assert_eq!(client.id, 0);
+    assert!(!swapper.on_trial());
+    assert_eq!(read(&layout).pending, None);
+}
+
+#[test]
+fn a_revoked_trial_is_never_promoted() {
+    let scratch = Scratch::new("revoked-trial");
+    let (layout, mut swapper, mut fake, mut client) = setup(&scratch);
+    swap(&mut swapper, &mut fake, &mut client).unwrap();
+    swapper
+        .after_frame(&mut fake, &mut client, 6 * SECOND)
+        .unwrap();
+
+    let mut state = read(&layout);
+    state.mark_bad(NEW);
+    state.write(&layout.current_file()).unwrap();
+    swapper
+        .after_frame(&mut fake, &mut client, 6 * SECOND + TRIAL_NS)
+        .unwrap();
+
+    assert_eq!(swapper.running.commit.as_deref(), Some(OLD));
+    assert_eq!(read(&layout), current(OLD, None, &[NEW], 40));
+    assert!(!swapper.on_trial());
+}
+
+#[test]
+fn a_failed_swap_does_not_reload_the_revoked_client() {
+    for (name, bad, fallback) in [
+        ("fallback-previous", vec![OLD], "previous"),
+        ("fallback-seed", vec![OLD, "previous"], "seed"),
+    ] {
+        let scratch = Scratch::new(name);
+        let (layout, mut swapper, mut fake, mut client) = setup(&scratch);
+        let seed_dir = scratch.0.join("seed");
+        swapper.seed = Some(SeedAnchor {
+            library_dir: seed_dir.clone(),
+            version_dir: seed_dir,
+        });
+        current(OLD, Some("previous"), &bad, 40)
+            .write(&layout.current_file())
+            .unwrap();
+        fake.fail = Some("load new".into());
+
+        swap(&mut swapper, &mut fake, &mut client).unwrap();
+
+        let loads: Vec<_> = fake
+            .calls
+            .iter()
+            .filter(|call| call.starts_with("load"))
+            .map(String::as_str)
+            .collect();
+        assert_eq!(loads, ["load new", &format!("load {fallback}")]);
+        assert_eq!(client.id, 1);
+        assert!(read(&layout).is_bad(NEW));
+    }
 }
 
 #[test]

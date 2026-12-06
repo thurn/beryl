@@ -85,6 +85,12 @@ fn grouped_manifest(sha: &str, serial: u64, files: &[(&str, &[u8], &str)]) -> Ve
     .unwrap()
 }
 
+fn revoked_manifest(bytes: &[u8], bad: &[&str]) -> Vec<u8> {
+    let mut value: serde_json::Value = serde_json::from_slice(bytes).unwrap();
+    value["bad"] = serde_json::json!(bad);
+    serde_json::to_vec(&value).unwrap()
+}
+
 mod integrity;
 mod optional;
 mod serial;
@@ -331,7 +337,7 @@ fn a_file_whose_hash_differs_is_deleted_and_nothing_of_the_version_stays() {
 #[test]
 fn a_manifest_with_a_bad_signature_writes_nothing() {
     let dir = tempfile::tempdir().unwrap();
-    let bytes = manifest(11, &[("libberyl.dylib", b"library")]);
+    let bytes = revoked_manifest(&manifest(11, &[("libberyl.dylib", b"library")]), &[RUNNING]);
     // A valid signature, but over another manifest.
     let signature = sign(&manifest(12, &[("libberyl.dylib", b"library")]));
     let stub = Stub::default();
@@ -341,6 +347,108 @@ fn a_manifest_with_a_bad_signature_writes_nothing() {
     let (mut poller, _) = poller(dir.path(), &stub);
     assert_eq!(poller.poll(), Outcome::Refused(Refusal::Signature));
     assert!(files_under(dir.path()).is_empty());
+}
+
+#[test]
+fn signed_revocations_clear_a_ready_target_and_reach_the_host() {
+    let dir = tempfile::tempdir().unwrap();
+    let stub = Stub::default();
+    stub.manifest(&manifest(11, &[("libberyl.dylib", b"library")]))
+        .file(b"library", ok(b"library"));
+    let (mut poller, _) = poller(dir.path(), &stub);
+    let signals = Signals(Arc::clone(&poller.shared));
+    assert_eq!(poller.poll(), Outcome::Built(SHA.to_owned()));
+    assert_eq!(signals.ready().as_deref(), Some(SHA));
+    assert!(!signals.running_revoked());
+
+    // Even when the new target is itself revoked, the signed revocations take effect.
+    let refused = revoked_manifest(
+        &manifest(12, &[("libberyl.dylib", b"revoked")]),
+        &[RUNNING, SHA],
+    );
+    stub.manifest(&refused);
+    assert_eq!(
+        poller.poll(),
+        Outcome::Refused(Refusal::Bad(SHA.to_owned()))
+    );
+    assert_eq!(
+        stub.seen().len(),
+        5,
+        "the second poll only fetched the manifest and signature"
+    );
+    assert!(signals.running_revoked());
+    assert_eq!(signals.ready(), None);
+
+    let current = Current::read(&Layout::new(dir.path()).current_file())
+        .unwrap()
+        .unwrap();
+    assert!(current.is_bad(RUNNING));
+    assert!(current.is_bad(SHA));
+}
+
+#[test]
+fn a_revoked_running_version_waits_for_the_latest_accepted_replacement() {
+    const REPLACEMENT: &str = "3333333333333333333333333333333333333333";
+    let dir = tempfile::tempdir().unwrap();
+    let next = grouped_manifest(
+        REPLACEMENT,
+        12,
+        &[("libberyl.dylib", b"replacement", "base")],
+    );
+    let next = revoked_manifest(&next, &[RUNNING]);
+    let stub = Stub::default();
+    stub.manifest(&manifest(11, &[("libberyl.dylib", b"library")]))
+        .file(b"library", ok(b"library"))
+        .manifest(&next);
+    let (mut poller, _) = poller(dir.path(), &stub);
+    let signals = Signals(Arc::clone(&poller.shared));
+    assert_eq!(poller.poll(), Outcome::Built(SHA.to_owned()));
+
+    poller.shared.flags().stop = true;
+    assert_eq!(poller.poll(), Outcome::Stopped);
+    assert!(signals.running_revoked());
+    assert_eq!(signals.ready(), None);
+
+    poller.shared.flags().stop = false;
+    stub.manifest(&next)
+        .file(b"replacement", ok(b"replacement"));
+    assert_eq!(poller.poll(), Outcome::Built(REPLACEMENT.to_owned()));
+    assert_eq!(signals.ready().as_deref(), Some(REPLACEMENT));
+}
+
+#[test]
+fn a_commit_marked_bad_during_the_poll_is_skipped() {
+    struct MarkBadDuringPoll {
+        stub: Stub,
+        layout: Layout,
+    }
+    impl Http for MarkBadDuringPoll {
+        fn get(&self, request: &Request<'_>) -> io::Result<Response> {
+            if request.url.strip_prefix(MANIFEST_URL) == Some(".sig") {
+                let path = self.layout.current_file();
+                let mut current = Current::new(RUNNING.into(), 10, "public".into());
+                current.mark_bad(SHA);
+                current.write(&path).unwrap();
+            }
+            self.stub.get(request)
+        }
+    }
+
+    let dir = tempfile::tempdir().unwrap();
+    let stub = Stub::default();
+    stub.manifest(&manifest(11, &[("libberyl.dylib", b"library")]));
+    let (mut poller, _) = poller(dir.path(), &stub);
+    poller.http = Box::new(MarkBadDuringPoll {
+        stub: stub.clone(),
+        layout: Layout::new(dir.path()),
+    });
+
+    assert_eq!(
+        poller.poll(),
+        Outcome::Refused(Refusal::Bad(SHA.to_owned()))
+    );
+    assert_eq!(stub.seen().len(), 2);
+    assert_eq!(poller.shared.ready(), None);
 }
 
 #[test]

@@ -5,14 +5,17 @@
 //! - A `pending` version in `update/current.json` was being tried when the process ended, since
 //!   a swap clears `pending` only after the new version has drawn for ten seconds. It is added to
 //!   `bad`, `pending` is cleared, and `current` runs.
-//! - Each launch is logged in `update/launches.json` and marked once it has run for ten
-//!   seconds or ended cleanly. When the last three launches each crashed before that, on any
+//! - Each launch is logged in `update/launches.json` and marked once it has run for one
+//!   minute or ended cleanly. When the last three launches each crashed before that, on any
 //!   version, the launch runs `previous`; after three more, the seed.
 //! - A version in `bad` is never run. The seed is the last resort and runs even then.
 //! - `--channel` on the command line writes the release channel into `current.json`.
 //!
 //! The files are behind the [`Disk`] trait and the time is an argument, so that tests follow
 //! the rules without a real folder or clock.
+
+use std::fs::File;
+use std::time::Duration;
 
 use beryl_update::{Choice, Current, Launch, Launches, Reason, Seed, Version, select};
 
@@ -22,14 +25,17 @@ use crate::library::Validator;
 /// `previous` after this many, to the seed after twice as many.
 pub const CRASHES: usize = 3;
 
-/// How long, in milliseconds, a launch runs before it counts as one that did not crash early.
-/// The same ten seconds a swapped-to version is on trial for.
-pub const RAN_MS: u64 = 10_000;
+/// How long a process must survive before an unclean exit stops counting as an early crash.
+pub const CRASH_WINDOW: Duration = Duration::from_mins(1);
 
 /// The files the guard reads and writes.
 pub trait Disk {
     /// `current.json`, as [`Current::read`] gives it.
     fn read_current(&self) -> Result<Option<Current>, String>;
+    /// Holds the writer lock while a launch changes the file. In-memory tests need no file.
+    fn lock_current(&self) -> Result<Option<File>, String> {
+        Ok(None)
+    }
     /// Writes `current.json` atomically.
     fn write_current(&mut self, current: &Current) -> Result<(), String>;
     /// The launch log; empty when it is missing or unreadable.
@@ -62,7 +68,7 @@ pub enum Run {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Guarded {
     pub run: Run,
-    /// When this launch started, which names its entry in the launch log for [`mark_ran`].
+    /// When this launch started, which names its entry in the launch log for [`observe`].
     pub started_ms: u64,
     pub notes: Vec<String>,
 }
@@ -77,26 +83,21 @@ pub fn guard(
 ) -> Guarded {
     let mut notes = Vec::new();
     let mut read = disk.read_current();
-    if let Ok(Some(current)) = &mut read {
-        let mut changed = false;
-        if let Some(pending) = current.pending.take() {
-            notes.push(format!(
-                "{pending} was being tried when the app last ended; it is marked bad"
-            ));
-            current.mark_bad(&pending);
-            changed = true;
+    if channel.is_some()
+        || read
+            .as_ref()
+            .ok()
+            .and_then(Option::as_ref)
+            .is_some_and(|current| current.pending.is_some())
+    {
+        let lock = disk.lock_current();
+        if lock.is_ok() {
+            read = disk.read_current();
         }
-        if let Some(channel) = channel
-            && current.channel != channel
-        {
-            channel.clone_into(&mut current.channel);
-            changed = true;
+        if let Err(error) = &lock {
+            notes.push(format!("current.json could not be locked: {error}"));
         }
-        if changed && let Err(error) = disk.write_current(current) {
-            notes.push(format!("current.json could not be written: {error}"));
-        }
-    } else if let Some(channel) = channel {
-        write_new(disk, seed, channel, &mut notes);
+        update_current(disk, seed, channel, &mut read, lock.is_ok(), &mut notes);
     }
 
     let mut launches = disk.read_launches();
@@ -121,13 +122,61 @@ pub fn guard(
     }
 }
 
-/// Records that the launch started at `started_ms` has run for [`RAN_MS`] or ended cleanly,
-/// so that it does not count as a crash.
+/// Applies the pending crash and channel before version selection.
+fn update_current(
+    disk: &mut impl Disk,
+    seed: &SeedFacts,
+    channel: Option<&str>,
+    read: &mut Result<Option<Current>, String>,
+    can_write: bool,
+    notes: &mut Vec<String>,
+) {
+    if let Ok(Some(current)) = read {
+        let mut changed = false;
+        if let Some(pending) = current.pending.take() {
+            notes.push(format!(
+                "{pending} was being tried when the app last ended; it is marked bad"
+            ));
+            current.mark_bad(&pending);
+            changed = true;
+        }
+        if let Some(channel) = channel
+            && current.channel != channel
+        {
+            channel.clone_into(&mut current.channel);
+            changed = true;
+        }
+        if changed
+            && can_write
+            && let Err(error) = disk.write_current(current)
+        {
+            notes.push(format!("current.json could not be written: {error}"));
+        }
+    } else if let Some(channel) = channel
+        && can_write
+    {
+        write_new(disk, seed, channel, notes);
+    }
+}
+
+/// Records a clean exit or that the process survived the early crash window.
 ///
 /// # Errors
 ///
 /// When the launch log cannot be written.
-pub fn mark_ran(disk: &mut impl Disk, started_ms: u64) -> Result<(), String> {
+pub fn observe(
+    disk: &mut impl Disk,
+    started_ms: u64,
+    elapsed: Duration,
+    clean_exit: bool,
+) -> Result<(), String> {
+    if clean_exit || elapsed >= CRASH_WINDOW {
+        mark_ran(disk, started_ms)?;
+    }
+    Ok(())
+}
+
+fn mark_ran(disk: &mut impl Disk, started_ms: u64) -> Result<(), String> {
     let mut launches = disk.read_launches();
     if launches.mark_ran(started_ms) {
         disk.write_launches(&launches)?;
@@ -172,8 +221,12 @@ fn choose(
         ));
         return Run::Seed;
     }
+    let seed_bad = seed
+        .sha
+        .as_deref()
+        .is_some_and(|sha| current.as_ref().is_some_and(|current| current.is_bad(sha)));
     let seed_serial = Seed {
-        serial: seed.serial,
+        serial: if seed_bad { 0 } else { seed.serial },
     };
     match select(read, &seed_serial, |sha| disk.version(sha)) {
         Choice::Current(current) => Run::Version(current.current),
@@ -188,6 +241,12 @@ fn choose(
             Run::Seed
         }
         Choice::Seed(reason) => {
+            if seed_bad && let Some(previous) = previous() {
+                notes.push(format!(
+                    "the seed is marked bad; running the previous version {previous}"
+                ));
+                return Run::Version(previous);
+            }
             // A `current.json` naming the seed itself has no version folder to find.
             let names_seed = current
                 .as_ref()
@@ -224,6 +283,14 @@ pub struct Files {
 impl Disk for Files {
     fn read_current(&self) -> Result<Option<Current>, String> {
         Current::read(&self.validator.layout().current_file())
+    }
+
+    fn lock_current(&self) -> Result<Option<File>, String> {
+        self.validator
+            .layout()
+            .lock_current()
+            .map(Some)
+            .map_err(|error| error.to_string())
     }
 
     fn write_current(&mut self, current: &Current) -> Result<(), String> {

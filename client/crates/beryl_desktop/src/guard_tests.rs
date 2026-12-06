@@ -76,7 +76,7 @@ fn a_launch_runs_current_and_is_logged_until_it_has_run() {
     assert_eq!(logged.len(), 1);
     assert_eq!(logged[0].commit.as_deref(), Some("ccc"));
     assert!(!logged[0].ran);
-    mark_ran(&mut disk, 1_000).unwrap();
+    observe(&mut disk, 1_000, Duration::ZERO, true).unwrap();
     assert!(disk.launches.launches[0].ran);
 }
 
@@ -108,31 +108,36 @@ fn a_pending_version_at_launch_is_marked_bad_and_current_runs() {
 #[test]
 fn three_quick_crashes_fall_to_previous_then_the_seed() {
     let mut disk = installed();
-    // Three launches of `ccc` that never ran ten seconds.
-    for now in 0..3 {
-        assert_eq!(launch(&mut disk, now), version("ccc"), "launch {now}");
-    }
-    // Then three of `previous`.
-    for now in 3..6 {
-        assert_eq!(launch(&mut disk, now), version("bbb"), "launch {now}");
-    }
-    // Then the seed, for as long as launches keep crashing.
-    for now in 6..9 {
-        assert_eq!(launch(&mut disk, now), Run::Seed, "launch {now}");
+    // Each launch survives the ten-second swap trial, then exits in the first minute.
+    let expected = [
+        version("ccc"),
+        version("ccc"),
+        version("ccc"),
+        version("bbb"),
+        version("bbb"),
+        version("bbb"),
+        Run::Seed,
+        Run::Seed,
+        Run::Seed,
+    ];
+    for (index, expected) in expected.into_iter().enumerate() {
+        let now = index as u64 * 60_000;
+        assert_eq!(launch(&mut disk, now), expected, "launch {index}");
+        observe(&mut disk, now, Duration::from_millis(59_999), false).unwrap();
     }
     let seeds: Vec<bool> = disk.launches.launches.iter().map(|l| l.seed).collect();
     assert_eq!(seeds[6..], [true, true, true]);
-    // A launch that runs for ten seconds ends the run of crashes.
-    mark_ran(&mut disk, 8).unwrap();
-    assert_eq!(launch(&mut disk, 9), version("ccc"));
+    // A launch that survives a full minute ends the run of crashes.
+    observe(&mut disk, 8 * 60_000, Duration::from_secs(60), false).unwrap();
+    assert_eq!(launch(&mut disk, 9 * 60_000), version("ccc"));
 }
 
 #[test]
-fn a_launch_that_ran_breaks_the_run_of_crashes() {
+fn a_short_clean_quit_breaks_the_run_of_crashes() {
     let mut disk = installed();
     launch(&mut disk, 0);
     launch(&mut disk, 1);
-    mark_ran(&mut disk, 1).unwrap();
+    observe(&mut disk, 1, Duration::from_secs(1), true).unwrap();
     launch(&mut disk, 2);
     launch(&mut disk, 3);
     assert_eq!(
@@ -208,6 +213,21 @@ fn a_seed_with_a_higher_serial_wins() {
 }
 
 #[test]
+fn a_revoked_seed_runs_only_when_needed_for_recovery() {
+    let mut disk = installed();
+    let seed = SeedFacts {
+        serial: 42,
+        sha: Some("eee".into()),
+    };
+    disk.current.as_mut().unwrap().mark_bad("eee");
+    assert_eq!(guard(&mut disk, &seed, None, 0).run, version("ccc"));
+    disk.versions.insert("ccc".into(), Version::Incompatible);
+    assert_eq!(guard(&mut disk, &seed, None, 1).run, version("bbb"));
+    disk.current.as_mut().unwrap().mark_bad("bbb");
+    assert_eq!(guard(&mut disk, &seed, None, 2).run, Run::Seed);
+}
+
+#[test]
 fn the_channel_flag_is_written_and_the_launch_goes_on() {
     let mut disk = installed();
     assert_eq!(
@@ -279,6 +299,19 @@ fn real_files_refuse_unsigned_or_altered_versions_and_accept_signed_ones() {
     };
     assert_eq!(guard(&mut prod_files, &SEED, None, 200).run, Run::Seed);
 
-    std::fs::write(layout.version(sha).join("card-store.tsv"), b"altered").unwrap();
+    let cards = layout.version(sha).join("card-store.tsv");
+    std::fs::write(&cards, b"altered").unwrap();
     assert_eq!(guard(&mut files, &SEED, None, 300).run, Run::Seed);
+
+    std::fs::write(cards, b"cards").unwrap();
+    let path = layout.current_file();
+    let mut current = Current::read(&path).unwrap().unwrap();
+    current.mark_bad(sha);
+    current.write(&path).unwrap();
+    let error = files
+        .validator
+        .validate(&crate::library::Source::Version(sha.into()))
+        .unwrap_err();
+    assert!(error.contains("marked bad"), "{error}");
+    assert_eq!(guard(&mut files, &SEED, None, 400).run, Run::Seed);
 }

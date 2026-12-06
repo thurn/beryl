@@ -211,6 +211,11 @@ impl Validator {
             LIBRARY,
         )
         .map_err(|error| format!("version {sha} failed verification: {error}"))?;
+        if beryl_update::Current::read(&self.layout.current_file())?
+            .is_some_and(|current| current.is_bad(sha))
+        {
+            return Err(format!("version {sha} is marked bad"));
+        }
         Ok(ValidatedLibrary {
             library: verified.library,
             version_dir: Some(verified.version_dir),

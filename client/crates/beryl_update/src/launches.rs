@@ -1,5 +1,5 @@
 //! `launches.json`, the host's log of its recent launches. The host adds an entry before it
-//! loads a version and marks it once that launch has run for ten seconds or ended cleanly, so
+//! loads a version and marks it once that launch has run for one minute or ended cleanly, so
 //! an entry left unmarked is a launch that crashed soon after it started.
 
 use std::io;
@@ -34,7 +34,7 @@ pub struct Launch {
     /// Whether it ran the seed version the installed app carries.
     #[serde(default)]
     pub seed: bool,
-    /// Whether it ran for ten seconds or ended cleanly. A launch left `false` crashed early.
+    /// Whether it ran for one minute or ended cleanly. A launch left `false` crashed early.
     #[serde(default)]
     pub ran: bool,
 }

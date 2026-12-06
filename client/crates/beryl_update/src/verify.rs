@@ -112,7 +112,7 @@ impl fmt::Display for VerifyError {
 ///    minisign signature against `keys`.
 /// 3. Parses the manifest and checks that its `sha` matches `sha`, its `platform` matches
 ///    `platform`, its interface major matches `interface_major`, all file paths are safe, and all
-///    file hashes are valid SHA-256 hex strings.
+///    file hashes are valid SHA-256 hex strings. It also checks the manifest's own revocations.
 /// 4. Requires `expected_library` to appear as a `base` file in the manifest.
 /// 5. Verifies every `base` file's regular-file status, size, and SHA-256 without following links.
 /// 6. Resolves the library path inside `update/versions/<sha>/` and returns the canonicalized
@@ -168,6 +168,7 @@ pub fn verify_installed_version(
     manifest::check_platform(&manifest, platform).map_err(VerifyError::Refusal)?;
     manifest::check_interface(&manifest, interface_major).map_err(VerifyError::Refusal)?;
     manifest::check_paths(&manifest).map_err(VerifyError::Refusal)?;
+    manifest::check_not_bad(&manifest, &[]).map_err(VerifyError::Refusal)?;
     if let Some(file) = manifest.files.iter().find(|file| !is_sha256(&file.sha256)) {
         return Err(VerifyError::Refusal(Refusal::Malformed(format!(
             "bad hash {:?}",

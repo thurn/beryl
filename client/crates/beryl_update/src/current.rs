@@ -35,7 +35,7 @@ pub struct Current {
     pub previous: Option<String>,
     /// A version that is downloaded and waits to become `current` at the next start.
     pub pending: Option<String>,
-    /// Versions that failed to run, which are never chosen again.
+    /// Versions that failed to run or were revoked by a signed release manifest.
     #[serde(default)]
     pub bad: Vec<String>,
     /// The manifest serial of `current`, which rises with every release.

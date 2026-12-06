@@ -28,13 +28,14 @@ pub(super) const SEC: u64 = 1_000_000_000;
 struct FakeUpdater {
     ready: Arc<Mutex<Option<String>>>,
     playing: Arc<AtomicBool>,
+    revoked: bool,
 }
 
 impl FakeUpdater {
     fn with_ready(commit: &str) -> Self {
         Self {
             ready: Arc::new(Mutex::new(Some(commit.to_owned()))),
-            playing: Arc::new(AtomicBool::new(false)),
+            ..Self::default()
         }
     }
 
@@ -46,6 +47,10 @@ impl FakeUpdater {
 impl UpdateSource for FakeUpdater {
     fn ready(&self) -> Option<String> {
         self.ready.lock().unwrap().clone()
+    }
+
+    fn running_revoked(&self) -> bool {
+        self.revoked
     }
 
     fn set_playing(&self, playing: bool) {
@@ -213,6 +218,23 @@ fn swaps_once_on_start_screen_after_idle_period_and_input_resets_timer() {
     // Later idle frames do not emit a duplicate swap request for the same commit.
     assert_eq!(step(&mut client, &mut watch, 25 * SEC), None);
     assert_eq!(step(&mut client, &mut watch, 35 * SEC), None);
+}
+
+#[test]
+fn a_revoked_running_version_swaps_as_soon_as_the_start_screen_is_safe() {
+    let mut fake = FakeUpdater::with_ready("new-sha");
+    fake.revoked = true;
+    let mut watch = SwapWatch::new(Box::new(fake), "old-sha", None);
+    let mut client = client_on_start();
+    give(&mut client, &mut watch, key_down(KeyCode::B, true));
+    assert_eq!(step(&mut client, &mut watch, 0), None);
+    assert!(client.sheet_open());
+
+    give(&mut client, &mut watch, key_down(KeyCode::Escape, false));
+    assert_eq!(
+        step(&mut client, &mut watch, SEC),
+        Some(Request::SwapLibrary("new-sha".to_owned()))
+    );
 }
 
 #[test]

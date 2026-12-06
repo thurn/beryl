@@ -378,6 +378,20 @@ pub(crate) fn open_write(root: &Path, rel: &Path, append: bool) -> io::Result<Fi
     Ok(file)
 }
 
+/// Locks the file shared by writers of current.json without following links.
+pub(crate) fn lock_current(root: &Path) -> io::Result<File> {
+    let dir = walk_dirs(root, &[], true)?;
+    let target = dir.join("current.lock");
+    reject_link_file(&target)?;
+    let mut opts = OpenOptions::new();
+    opts.write(true).create(true).truncate(false);
+    apply_no_follow(&mut opts);
+    let file = opts.open(&target)?;
+    check_opened_regular(&file, &target)?;
+    file.lock()?;
+    Ok(file)
+}
+
 /// Creates a brand-new temporary file in `dir` (which must already be verified) with a unique
 /// name using `create_new(true)`, never following a pre-existing symlink.
 pub(crate) fn create_temp_file(dir: &Path, prefix: &str) -> io::Result<(PathBuf, File)> {

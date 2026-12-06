@@ -127,6 +127,8 @@ pub(crate) struct Shared {
     playing: AtomicBool,
     /// The last version this updater built or found complete.
     ready: Mutex<Option<String>>,
+    /// Whether the running version is on the install's bad list.
+    running_revoked: AtomicBool,
     /// Optional groups the app has yet to register.
     groups_ready: Mutex<Vec<ReadyGroup>>,
     /// How many polls have finished, whatever their outcome.
@@ -158,6 +160,22 @@ impl Shared {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
+    }
+
+    fn apply_bad_list(&self, current: &Current, running: &str) {
+        let revoked = current.is_bad(running);
+        let mut ready = self.ready.lock().unwrap_or_else(PoisonError::into_inner);
+        if ready.as_deref().is_some_and(|sha| {
+            current.is_bad(sha)
+                || (revoked
+                    && current
+                        .accepted
+                        .as_ref()
+                        .is_some_and(|release| release.sha != sha))
+        }) {
+            *ready = None;
+        }
+        self.running_revoked.store(revoked, Ordering::Relaxed);
     }
 
     fn set_ready(&self, sha: &str) {
@@ -192,11 +210,12 @@ impl Signals {
     /// The commit of a complete, verified version that the updater built or found on disk, and
     /// that is not the running one.
     pub fn ready(&self) -> Option<String> {
-        self.0
-            .ready
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.0.ready()
+    }
+
+    /// Whether the running commit is in the install's bad list.
+    pub fn running_revoked(&self) -> bool {
+        self.0.running_revoked.load(Ordering::Relaxed)
     }
 
     /// Says whether a game is in progress. While one is, downloads pause between pieces.
@@ -259,6 +278,7 @@ impl Updater {
         let mut poller = Poller::new(config, http, Arc::clone(&clock), Arc::clone(&shared));
         let thread = spawn_named("beryl-updater", move || {
             start();
+            let wake = groups.as_ref().and_then(|options| options.wake.clone());
             let mut groups = groups.map(Groups::new);
             let mut next_poll = Instant::now();
             let mut next_groups = next_poll;
@@ -296,6 +316,11 @@ impl Updater {
                     next_poll = Instant::now() + POLL_INTERVAL;
                     if matches!(outcome, Outcome::Built(_) | Outcome::Present(_)) {
                         next_groups = Instant::now();
+                        if poller.shared.running_revoked.load(Ordering::Relaxed)
+                            && let Some(wake) = &wake
+                        {
+                            wake();
+                        }
                     }
                 }
                 if let Some(groups) = &mut groups
@@ -414,9 +439,7 @@ pub(crate) struct Poller {
     pub(crate) shared: Arc<Shared>,
     /// The `ETag` of the last manifest this poller finished with.
     etag: Option<String>,
-    /// The manifest this poller last accepted, which it also writes to `current.json`. It is
-    /// kept here too so that a host's write of `current.json` racing the updater's cannot let
-    /// an older manifest in before the next poll writes it again.
+    /// The serial floor also lives here while an older host runs and can rewrite the file.
     accepted: Option<Accepted>,
 }
 
@@ -440,10 +463,16 @@ impl Poller {
     /// Polls once: fetches the manifest, and downloads and builds its version when it is
     /// newer, signed and fits this install.
     pub(crate) fn poll(&mut self) -> Outcome {
-        let read = Current::read(&self.config.layout.current_file());
-        let channel = match &read {
-            Ok(Some(current)) if current.channel == "canary" => "canary",
-            _ => "public",
+        let current = Current::read(&self.config.layout.current_file())
+            .ok()
+            .flatten();
+        if let Some(current) = &current {
+            self.shared.apply_bad_list(current, &self.config.sha);
+        }
+        let channel = if current.is_some_and(|current| current.channel == "canary") {
+            "canary"
+        } else {
+            "public"
         };
         let url = format!(
             "{}/channel/{channel}/{}.json",
@@ -459,7 +488,7 @@ impl Poller {
             Ok(None) => return Outcome::Failed(format!("{url}.sig: 304 without a condition")),
             Err(why) => return Outcome::Failed(why),
         };
-        let outcome = self.accept(&manifest, &signature, read, channel);
+        let outcome = self.accept(&manifest, &signature, channel);
         // The same bytes would end the same way, so the next poll asks only whether they
         // changed. After a failure or a bad download it fetches them again.
         if !matches!(
@@ -495,17 +524,9 @@ impl Poller {
         Ok(Some((body, response.etag)))
     }
 
-    /// Checks the manifest in `bytes` against `signature` and this install, whose
-    /// `current.json` read as `read`, records it as accepted, then downloads its files and
-    /// builds its folder.
-    fn accept(
-        &mut self,
-        bytes: &[u8],
-        signature: &[u8],
-        read: Result<Option<Current>, String>,
-        channel: &str,
-    ) -> Outcome {
-        let manifest = match self.admitted(bytes, signature, read, channel) {
+    /// Verifies and records the manifest before downloading its files and building its folder.
+    fn accept(&mut self, bytes: &[u8], signature: &[u8], channel: &str) -> Outcome {
+        let manifest = match self.admitted(bytes, signature, channel) {
             Ok(manifest) => manifest,
             Err(outcome) => return outcome,
         };
@@ -604,13 +625,12 @@ impl Poller {
         }
     }
 
-    /// The manifest in `bytes`, once its signature and every check pass and it is recorded as
-    /// accepted in `current.json`, which read as `read`; otherwise how the poll ends.
+    /// Applies only verified, current-enough releases. The host can change the bad list
+    /// while the HTTP requests run, so admission reads it again before recording the release.
     fn admitted(
         &mut self,
         bytes: &[u8],
         signature: &[u8],
-        read: Result<Option<Current>, String>,
         channel: &str,
     ) -> Result<Manifest, Outcome> {
         let manifest = self
@@ -621,18 +641,42 @@ impl Poller {
             sha: manifest.sha.clone(),
             manifest: crate::verify::hash_bytes(bytes),
         };
-        self.admit(
-            &manifest,
-            &identity,
-            read.as_ref().ok().and_then(Option::as_ref),
-        )
-        .map_err(Outcome::Refused)?;
-        self.remember(read, identity, channel).map_err(|error| {
-            Outcome::Failed(format!(
-                "recording manifest {} as accepted: {error}",
-                manifest.serial
-            ))
-        })?;
+        let path = self.config.layout.current_file();
+        let read = || Current::read(&path).map_err(Outcome::Failed);
+        self.admit(&manifest, &identity, read()?.as_ref())?;
+        let _lock = self
+            .config
+            .layout
+            .lock_current()
+            .map_err(|error| Outcome::Failed(format!("locking {}: {error}", path.display())))?;
+        let mut current = read()?.unwrap_or_else(|| {
+            Current::new(
+                self.config.sha.clone(),
+                self.config.serial,
+                channel.to_owned(),
+            )
+        });
+        self.admit(&manifest, &identity, Some(&current))?;
+        let before = current.clone();
+        // A release can revoke commits even when this install cannot run its target.
+        for sha in &manifest.bad {
+            current.mark_bad(sha);
+        }
+        if current.current == identity.sha && !current.is_bad(&identity.sha) {
+            current.serial = current.serial.max(identity.serial);
+        }
+        current.accepted = Some(identity.clone());
+        if current != before {
+            current.write(&path).map_err(|error| {
+                Outcome::Failed(format!(
+                    "recording manifest {} as accepted: {error}",
+                    manifest.serial
+                ))
+            })?;
+        }
+        self.accepted = Some(identity);
+        self.shared.apply_bad_list(&current, &self.config.sha);
+        manifest::check_not_bad(&manifest, &current.bad).map_err(Outcome::Refused)?;
         Ok(manifest)
     }
 
@@ -646,57 +690,24 @@ impl Poller {
         manifest: &Manifest,
         identity: &Accepted,
         current: Option<&Current>,
-    ) -> Result<(), Refusal> {
-        if let Some(current) = current {
-            manifest::check_not_bad(manifest, &current.bad)?;
+    ) -> Result<(), Outcome> {
+        if manifest.bad.is_empty()
+            && let Some(current) = current
+        {
+            manifest::check_not_bad(manifest, &current.bad).map_err(Outcome::Refused)?;
         }
         let running = current.map_or(0, |current| current.serial);
         let running = running.max(self.config.serial);
-        let accepted = [
-            current.and_then(|current| current.accepted.as_ref()),
-            self.accepted.as_ref(),
-        ]
-        .into_iter()
-        .flatten()
-        .max_by_key(|accepted| accepted.serial);
+        let accepted = current
+            .and_then(|current| current.accepted.as_ref())
+            .into_iter()
+            .chain(self.accepted.as_ref())
+            .max_by_key(|accepted| accepted.serial);
         if accepted == Some(identity) && identity.serial >= running {
             return Ok(());
         }
         let floor = accepted.map_or(running, |accepted| accepted.serial.max(running));
-        manifest::check_serial(manifest, floor)
-    }
-
-    /// Records `accepted` in `current.json`, which read as `read`, before anything of its
-    /// version is downloaded, and raises the serial `current.json` gives the running version
-    /// when the manifest names it (a rollback to the running commit). A missing file is
-    /// created naming the running version; an unreadable one is left for the host to replace,
-    /// and the record is kept in memory only.
-    fn remember(
-        &mut self,
-        read: Result<Option<Current>, String>,
-        accepted: Accepted,
-        channel: &str,
-    ) -> io::Result<()> {
-        self.accepted = Some(accepted.clone());
-        let Ok(read) = read else {
-            return Ok(());
-        };
-        let mut current = read.unwrap_or_else(|| {
-            Current::new(
-                self.config.sha.clone(),
-                self.config.serial,
-                channel.to_owned(),
-            )
-        });
-        let before = current.clone();
-        if current.current == accepted.sha && current.serial < accepted.serial {
-            current.serial = accepted.serial;
-        }
-        current.accepted = Some(accepted);
-        if current == before {
-            return Ok(());
-        }
-        current.write(&self.config.layout.current_file())
+        manifest::check_serial(manifest, floor).map_err(Outcome::Refused)
     }
 
     fn verified_manifest(&self, bytes: &[u8], signature: &[u8]) -> Result<Manifest, Refusal> {
@@ -708,6 +719,11 @@ impl Poller {
         // The commit and each hash become names in the update folder.
         if !is_name(&manifest.sha) {
             return Err(Refusal::Malformed(format!("bad commit {:?}", manifest.sha)));
+        }
+        if let Some(sha) = manifest.bad.iter().find(|sha| !is_name(sha)) {
+            return Err(Refusal::Malformed(format!(
+                "invalid revoked commit {sha:?}"
+            )));
         }
         if let Some(file) = manifest.files.iter().find(|file| !is_sha256(&file.sha256)) {
             return Err(Refusal::Malformed(format!("bad hash {:?}", file.sha256)));

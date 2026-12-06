@@ -4,7 +4,8 @@
 //! A safe moment is when the start screen is showing, no sheet is open, no engine game is in
 //! progress, no manual table is connected, and `Request::Quit` is not pending. It is checked on
 //! the frame a finished match returns to the start screen, and once every [`IDLE_INTERVAL_NS`]
-//! while the start screen sits idle with no user input.
+//! while the start screen sits idle with no user input. A ready replacement for a revoked
+//! running version is requested at the first safe frame, regardless of recent input.
 //!
 //! A manual table refused for a version mismatch (`Input::VersionMismatch`) also starts a check:
 //! the watch asks the updater to poll now. If the updater downloads a newer version, the watch
@@ -40,6 +41,11 @@ pub trait UpdateSource: Send {
     /// The commit of a complete, verified version on disk, if any.
     fn ready(&self) -> Option<String>;
 
+    /// Whether the install already knows the running version is bad.
+    fn running_revoked(&self) -> bool {
+        false
+    }
+
     /// Tells the updater whether a game is in progress so downloads throttle during play.
     fn set_playing(&self, _playing: bool) {}
 
@@ -60,6 +66,10 @@ pub trait UpdateSource: Send {
 impl UpdateSource for beryl_update::Signals {
     fn ready(&self) -> Option<String> {
         beryl_update::Signals::ready(self)
+    }
+
+    fn running_revoked(&self) -> bool {
+        beryl_update::Signals::running_revoked(self)
     }
 
     fn set_playing(&self, playing: bool) {
@@ -226,6 +236,11 @@ impl SwapWatch {
         }
 
         if self.pending.is_some() {
+            self.next_wake = Wake::Never;
+            return;
+        }
+
+        if self.source.running_revoked() && self.check_ready() {
             self.next_wake = Wake::Never;
             return;
         }

@@ -401,6 +401,7 @@ fn live_swap_and_reload_validate_before_loading_and_fall_back_on_tampered_target
             located: validated.located(),
             commit: Some(old.into()),
         },
+        None,
     );
     let mut libraries = Libraries {
         validator: &validator,
