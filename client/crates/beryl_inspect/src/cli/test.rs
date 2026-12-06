@@ -151,20 +151,7 @@ fn audit(options: &Options, prefix: &str) -> Result<Printed, Usage> {
         }
         changes = Some(done);
     }
-    let locale_flag = match locale {
-        Locale::English => String::new(),
-        locale => format!(" --locale {}", locale.name()),
-    };
-    let update = format!(
-        "just client test{}{locale_flag} {UPDATE}",
-        if prefix.is_empty() && all {
-            format!(" {ALL}")
-        } else if prefix.is_empty() {
-            String::new()
-        } else {
-            format!(" {prefix}")
-        }
-    );
+    let update = update_command(prefix, all, locale);
     let comparison = listed
         .as_ref()
         .map(|listed| listed.compare(&outcomes, every_test, &update));
@@ -212,6 +199,24 @@ fn audit(options: &Options, prefix: &str) -> Result<Printed, Usage> {
         report.text()
     };
     Ok(Printed { text, fault })
+}
+
+/// The command that lowers the fault list to what a run of this prefix found.
+fn update_command(prefix: &str, all: bool, locale: Locale) -> String {
+    let locale_flag = match locale {
+        Locale::English => String::new(),
+        locale => format!(" --locale {}", locale.name()),
+    };
+    format!(
+        "just client test{}{locale_flag} {UPDATE}",
+        if prefix.is_empty() && all {
+            format!(" {ALL}")
+        } else if prefix.is_empty() {
+            String::new()
+        } else {
+            format!(" {prefix}")
+        }
+    )
 }
 
 fn list_tests(tests: &[Test]) -> Printed {
@@ -307,14 +312,14 @@ fn reject_with_tests_file(options: &Options) -> Result<(), Usage> {
 ///
 /// When the file cannot be read, names no test, or names a test that does not exist.
 fn named_tests(path: &str) -> Result<Vec<Test>, Usage> {
-    let text = if path == "-" {
+    let content = if path == "-" {
         std::io::read_to_string(std::io::stdin())
     } else {
         std::fs::read_to_string(path)
     }
     .map_err(|error| Usage(format!("cannot read {TESTS_FILE} {path}: {error}")))?;
     let mut names: Vec<String> = Vec::new();
-    for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
+    for line in content.lines().map(str::trim).filter(|line| !line.is_empty()) {
         let name = runner::full_name(line);
         if !names.contains(&name) {
             names.push(name);
