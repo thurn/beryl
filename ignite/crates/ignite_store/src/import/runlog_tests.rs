@@ -119,7 +119,7 @@ fn graph() -> CrateGraph {
         packages: vec![Package {
             name: "core".to_owned(),
             dir: "ws/crates/core".to_owned(),
-            deps: Vec::new(),
+            dep_dirs: Vec::new(),
             workspace: "ws".to_owned(),
         }],
     }

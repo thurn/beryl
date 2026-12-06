@@ -99,10 +99,20 @@ fn workspace_world() -> (World, Arc<Checks>) {
     let world = world(PACKAGES, &[], FakeHistory::default());
     write_workspace(&world, CARDS_V1, 'b');
     *world.launcher.listing.lock().unwrap() = both_packages();
+    let trees = workspace_trees(&world, &[]);
+    let checks = daemon(
+        &world,
+        ignite_store::local::open_in_memory().unwrap(),
+        trees,
+    );
+    (world, checks)
+}
+
+fn workspace_trees(world: &World, extra: &[&str]) -> FakeTrees {
     let package = |name: &str, deps: &[&str]| ignite_core::inputs::Package {
         name: name.to_owned(),
         dir: format!("game/{name}"),
-        deps: deps.iter().map(|d| (*d).to_owned()).collect(),
+        dep_dirs: deps.iter().map(|d| format!("game/{d}")).collect(),
         workspace: "game".to_owned(),
     };
     let mut trees = FakeTrees::new(&world.dir, &[]);
@@ -114,17 +124,14 @@ fn workspace_world() -> (World, Arc<Checks>) {
         "game/cards/Cargo.toml",
         "game/cards/src/lib.rs",
     ]
+    .into_iter()
+    .chain(extra.iter().copied())
     .map(str::to_owned)
-    .to_vec();
+    .collect();
     trees.graph = CrateGraph {
         packages: vec![package("core", &[]), package("cards", &["core"])],
     };
-    let checks = daemon(
-        &world,
-        ignite_store::local::open_in_memory().unwrap(),
-        trees,
-    );
-    (world, checks)
+    trees
 }
 
 /// Lists and keys every family as the landing gate does, and returns the checks it found.
@@ -258,4 +265,105 @@ fn a_merge_with_no_tests_checks_the_whole_family() {
         args.first().is_some_and(|arg| arg == "cargo")
             && args.iter().any(|arg| arg == "--workspace")
     }));
+}
+
+#[test]
+fn compile_inputs_relist_only_the_package_that_read_them() {
+    let manifest =
+        format!("{PACKAGES}\n[family.rs.package_inputs]\ncards = [\"data/decks.json\"]\n").replace(
+            r#"inputs = ["crate-closure"]"#,
+            r#"inputs = ["crate-closure", "data/tuning.json", ".cargo/config.toml"]
+listing_uses_compile_inputs = true"#,
+        );
+    let world = world(&manifest, &[], FakeHistory::default());
+    write_workspace(&world, CARDS_V1, 'b');
+    for (path, text) in [
+        ("data/tuning.json", "{}\n"),
+        ("data/decks.json", "{}\n"),
+        ("data/embedded.json", "{}\n"),
+        (".cargo/config.toml", "[build]\n"),
+    ] {
+        let file = world.dir.join(path);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+        world
+            .git
+            .set_object(path, Oid::new("a".repeat(40)).unwrap());
+    }
+    let deps = world.dir.join("out/debug/deps");
+    fs::create_dir_all(&deps).unwrap();
+    fs::write(
+        deps.join("cards-123.d"),
+        "out/debug/deps/cards-123: game/cards/src/lib.rs data/embedded.json\n",
+    )
+    .unwrap();
+    *world.launcher.listing.lock().unwrap() = both_packages();
+    let trees = workspace_trees(
+        &world,
+        &[
+            "data/tuning.json",
+            "data/decks.json",
+            "data/embedded.json",
+            ".cargo/config.toml",
+        ],
+    );
+    let checks = daemon(
+        &world,
+        ignite_store::local::open_in_memory().unwrap(),
+        trees,
+    );
+
+    let first = gate_listing(&world, &checks);
+    assert_eq!(first, ["rs:cards::b", "rs:core::a", "unit:a"]);
+    let (listed, built) = (list_commands(&world).len(), world.builds.requests().len());
+
+    // Changing runtime data in family.inputs or package_inputs reuses the whole listing and
+    // builds no test binaries.
+    fs::write(world.dir.join("data/tuning.json"), "{\"v\":2}\n").unwrap();
+    fs::write(world.dir.join("data/decks.json"), "{\"v\":2}\n").unwrap();
+    world
+        .git
+        .set_object("data/tuning.json", Oid::new("e".repeat(40)).unwrap());
+    world
+        .git
+        .set_object("data/decks.json", Oid::new("e".repeat(40)).unwrap());
+    assert_eq!(gate_listing(&world, &checks), first);
+    assert_eq!(list_commands(&world).len(), listed, "nothing was listed");
+    assert_eq!(world.builds.requests().len(), built, "nothing was built");
+
+    // This data is embedded in the cards binary. List and build that package alone.
+    fs::write(world.dir.join("data/embedded.json"), "{\"v\":2}\n").unwrap();
+    world
+        .git
+        .set_object("data/embedded.json", Oid::new("f".repeat(40)).unwrap());
+    *world.launcher.listing.lock().unwrap() = cards_only();
+    let second = gate_listing(&world, &checks);
+    assert_eq!(
+        second,
+        ["rs:cards::b", "rs:cards::c", "rs:core::a", "unit:a"]
+    );
+    let lists = list_commands(&world);
+    assert_eq!(lists.len(), listed + 1);
+    assert!(lists[listed].windows(2).any(|args| args == ["-p", "cards"]));
+    let builds = world.builds.requests();
+    assert_eq!(builds.len(), built + 1);
+    assert_eq!(builds[built].2, ["cards"]);
+
+    // Changing .cargo/config.toml can change cfg-gated tests, so it re-lists.
+    fs::write(
+        world.dir.join(".cargo/config.toml"),
+        "[build]\nrustflags = []\n",
+    )
+    .unwrap();
+    world
+        .git
+        .set_object(".cargo/config.toml", Oid::new("f".repeat(40)).unwrap());
+    *world.launcher.listing.lock().unwrap() = both_packages();
+    assert_eq!(gate_listing(&world, &checks), first);
+    assert!(
+        world.builds.requests()[built + 1..]
+            .iter()
+            .any(|(_, _, packages)| packages == &["cards", "core"]),
+        "Cargo configuration should relist both packages"
+    );
 }

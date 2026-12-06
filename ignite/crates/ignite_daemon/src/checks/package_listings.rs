@@ -138,6 +138,9 @@ impl Checks {
         if unknown {
             return None;
         }
+        if family.listing_uses_compile_inputs && listing.reads.is_none() {
+            return None;
+        }
         let reads = listing
             .reads
             .as_ref()
@@ -152,9 +155,11 @@ impl Checks {
             let mut paths = shared.clone();
             paths.push(found.dir.clone());
             paths.extend(reads.get(package).into_iter().flatten().cloned());
-            let extra = family.package_patterns(Some(package));
-            if let Ok(more) = inputs::resolve(extra, Some(package), &tree.graph, &tree.tracked) {
-                paths.extend(more);
+            if !family.listing_uses_compile_inputs {
+                let extra = family.package_patterns(Some(package));
+                paths.extend(
+                    inputs::resolve(extra, Some(package), &tree.graph, &tree.tracked).ok()?,
+                );
             }
             paths.sort();
             paths.dedup();
@@ -204,9 +209,10 @@ impl Checks {
             .collect()
     }
 
-    /// The paths every package's hash covers: each manifest, lock file and toolchain file of
-    /// the workspaces holding `packages`, since a dependent's manifest can turn on a feature
-    /// that adds a test, and the paths the family's `inputs` name outside `crate-closure`.
+    /// The paths every package's hash covers: each manifest, lock file, toolchain file, Cargo
+    /// configuration and nextest configuration of the workspaces holding `packages` (and at the
+    /// repository root), since a dependent's manifest or Cargo/nextest config can change which
+    /// tests a package lists. By default, also hash declared paths that its listing may read.
     fn shared_paths(tree: &OpenTree, family: &Family, packages: &[String]) -> Vec<String> {
         let graph = &tree.graph;
         let workspaces: BTreeSet<&str> = graph
@@ -229,20 +235,36 @@ impl Checks {
                 "Cargo.lock",
                 "rust-toolchain.toml",
                 "rust-toolchain",
+                ".cargo/config.toml",
+                ".cargo/config",
+                ".config/nextest.toml",
             ] {
                 paths.push(join(workspace, name));
             }
         }
-        paths.retain(|p| tree.tracked.contains(p));
-        let declared: Vec<InputPattern> = family
-            .inputs
-            .iter()
-            .filter(|p| matches!(p, InputPattern::Path(_)))
-            .cloned()
-            .collect();
-        if let Ok(more) = inputs::resolve(&declared, None, graph, &tree.tracked) {
-            paths.extend(more);
+        for name in [
+            "rust-toolchain.toml",
+            "rust-toolchain",
+            ".cargo/config.toml",
+            ".cargo/config",
+            ".config/nextest.toml",
+        ] {
+            paths.push(name.to_owned());
         }
+        paths.retain(|p| tree.tracked.contains(p));
+        if !family.listing_uses_compile_inputs {
+            let declared: Vec<InputPattern> = family
+                .inputs
+                .iter()
+                .filter(|p| matches!(p, InputPattern::Path(_)))
+                .cloned()
+                .collect();
+            if let Ok(more) = inputs::resolve(&declared, None, graph, &tree.tracked) {
+                paths.extend(more);
+            }
+        }
+        paths.sort();
+        paths.dedup();
         paths
     }
 }

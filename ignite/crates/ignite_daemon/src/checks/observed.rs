@@ -350,7 +350,7 @@ mod tests {
         let package = |name: &str, dir: &str| Package {
             name: name.to_owned(),
             dir: dir.to_owned(),
-            deps: Vec::new(),
+            dep_dirs: Vec::new(),
             workspace: "rust".to_owned(),
         };
         CrateGraph {

@@ -195,6 +195,10 @@ pub struct Family {
     /// own hashes still cover every file whole.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub listing_ignores_comments: bool,
+    /// For nextest, use Cargo configuration and observed compile inputs to decide which
+    /// packages to relist. Declared family and package inputs still scope and key test runs.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub listing_uses_compile_inputs: bool,
     /// The family's `run` command checks the whole family or workspace regardless of how many
     /// `{checks}` are named (such as `cargo clippy --workspace`), so splitting its checks into
     /// multiple tip batches repeats the entire command once per batch without saving work.
@@ -538,6 +542,12 @@ fn check_family(family: &Family) -> Result<(), (String, String)> {
             if family.defer_platforms.iter().all(|os| platforms.contains(os)))
     {
         return fail("defer_platforms", "must be a subset of the named platforms");
+    }
+    if family.listing_uses_compile_inputs && family.adapter != Adapter::Nextest {
+        return fail(
+            "listing_uses_compile_inputs",
+            "requires adapter = \"nextest\"",
+        );
     }
     if family.inputs.is_empty() {
         return fail("inputs", "must name what the checks read");

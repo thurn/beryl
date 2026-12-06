@@ -24,9 +24,7 @@
 # `record`, and the families that run `client test` say `grows = true`, and the scheduler gives
 # them cores as they free up. Nextest also passes the growing grant to its replay tests.
 #
-# Inputs outside The client's own crates. The client's crates depend on main-workspace crates by
-# path, which `crate:` does not follow out of its own workspace, so the families name those
-# crates' directories. The recordings are played by `beryl_cli`, so the families that read the
+# The recordings are played by `beryl_cli`, so the families that read the
 # recordings pack name every crate `record`, `client` and `gate` are built from
 # (tools/tests/test_ignite_client.py holds the list to the crates' manifests), the files
 # those crates embed or read (the fixture definitions, the sample decks, UI conventions, the
@@ -84,9 +82,6 @@ build = "cargo nextest run --no-run --locked --cargo-quiet {packages}"
 inputs = [
   ".cargo/config.toml",
   "crate-closure",
-  "engine/crates/**",
-  "engine/cards/**",
-  "engine/Cargo.toml",
   "data/client/*.json",
   "data/client/conventions/**",
   "data/client/corpus.txt",
@@ -322,14 +317,12 @@ inputs = [
 ]
 
 # Every test of the workspace that cargo-nextest runs, each hashed over the package that holds
-# it and the client packages it depends on, and over the main workspace, which `crate-closure`
-# does not follow into. The tests read the recordings, so they need the `client` product, whose
-# shared build is the one nextest would make. As for the `rust` family (rust.toml), Ignite
-# appends the filterset of the tests to run and reads their outcomes from the libtest JSON.
-#
-# Ignite hashes a `nextest` family's tests over what their builds were observed to read rather
-# than over the path inputs of the products the family needs (docs/ignite.md, "Observed
-# inputs"), so the script that builds the `client` product and the recordings is listed here too.
+# it and the packages it depends on across workspaces (`crate-closure`). The three packages whose
+# tests read the recordings pack (`beryl_client`, `beryl_inspect`, `beryl_pictures`) also hash
+# `crate:beryl_record`, the sample decks and the build script in `package_inputs`, so engine and
+# card edits only invalidate and rebuild the client packages that actually depend on them. As for
+# the `rust` family (rust.toml), Ignite appends the filterset of the tests to run and reads their
+# outcomes from the libtest JSON.
 # Linux: passed in the spike; deferred like Windows until a Linux verifier exists.
 [family.client-test]
 kind = "regression"
@@ -344,6 +337,9 @@ always_when = ["data/client/profiles/*.json"]
 # The differential replay and full-pack tests use the inspector runner's growing grant.
 grows = true
 list = "cargo nextest list --locked --cargo-quiet {packages} --message-format json"
+# Runtime tuning and recording inputs affect test results. Re-list only packages whose
+# source, Cargo configuration or observed compile inputs can change their test names.
+listing_uses_compile_inputs = true
 # Test names do not depend on comments, so a change that edits only comments keeps the
 # listing and builds nothing to list (docs/ignite.md, "Declaring a family").
 listing_ignores_comments = true
@@ -352,9 +348,6 @@ inputs = [
   ".cargo/config.toml",
   "crate-closure",
   "client/.config/nextest.toml",
-  "engine/crates/**",
-  "engine/cards/**",
-  "engine/Cargo.toml",
   "data/client/*.json",
   "data/client/conventions/**",
   "data/client/corpus.txt",
@@ -370,6 +363,24 @@ inputs = [
   "data/words/**",
   "data/audio/manifest.json",
   "data/audio/loops.json",
+]
+
+# What the packages that read the recordings pack depend on beyond their own `crate-closure`.
+[family.client-test.package_inputs]
+beryl_client = [
+  "crate:beryl_record",
+  "docs/sample-decks/**",
+  "tools/src/beryl_tools/ignite/client.py",
+  "tools/src/beryl_tools/ignite/client_validation.py",
+]
+beryl_inspect = [
+  "crate:beryl_record",
+  "docs/sample-decks/**",
+  "tools/src/beryl_tools/ignite/client.py",
+  "tools/src/beryl_tools/ignite/client_validation.py",
+]
+beryl_pictures = [
+  "crate:beryl_record",
   "docs/sample-decks/**",
   "tools/src/beryl_tools/ignite/client.py",
   "tools/src/beryl_tools/ignite/client_validation.py",

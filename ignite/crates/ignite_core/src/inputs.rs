@@ -45,8 +45,8 @@ pub struct Package {
     pub name: String,
     /// The package's directory, relative to the checkout's root.
     pub dir: String,
-    /// Workspace packages it depends on, development dependencies included.
-    pub deps: Vec<String>,
+    /// Path dependency directories relative to the checkout, including development dependencies.
+    pub dep_dirs: Vec<String>,
     /// The directory of the workspace that holds it, relative to the checkout's root.
     pub workspace: String,
 }
@@ -94,7 +94,6 @@ struct MetadataPackage {
 
 #[derive(Deserialize)]
 struct MetadataDependency {
-    name: String,
     /// Set only for a path dependency, which is how a workspace package depends on another.
     path: Option<String>,
 }
@@ -107,24 +106,22 @@ impl CrateGraph {
         let parsed: Metadata = serde_json::from_str(metadata)
             .map_err(|e| input_error("cargo metadata", e.to_string()))?;
         let workspace = relative(&parsed.workspace_root, checkout)?;
-        let names: BTreeSet<&str> = parsed.packages.iter().map(|p| p.name.as_str()).collect();
         for package in &parsed.packages {
             let manifest = relative(&package.manifest_path, checkout)?;
             let dir = manifest
                 .rsplit_once('/')
                 .map_or(String::new(), |(dir, _)| dir.to_owned());
-            let mut deps: Vec<String> = package
+            let mut dep_dirs: Vec<String> = package
                 .dependencies
                 .iter()
-                .filter(|d| d.path.is_some() && names.contains(d.name.as_str()))
-                .map(|d| d.name.clone())
+                .filter_map(|d| relative(d.path.as_deref()?, checkout).ok())
                 .collect();
-            deps.sort();
-            deps.dedup();
+            dep_dirs.sort();
+            dep_dirs.dedup();
             self.packages.push(Package {
                 name: package.name.clone(),
                 dir,
-                deps,
+                dep_dirs,
                 workspace: workspace.clone(),
             });
         }
@@ -197,19 +194,23 @@ pub fn resolve(
     Ok(outermost(paths))
 }
 
-/// The package and every workspace package it depends on, transitively, sorted.
+/// The package and its transitive dependencies in the configured workspaces, sorted.
 pub fn closure(package: &str, graph: &CrateGraph) -> Result<Vec<String>, InputError> {
     let mut seen = BTreeSet::new();
-    let mut stack = vec![package.to_owned()];
-    while let Some(name) = stack.pop() {
-        if seen.contains(&name) {
+    let start = graph
+        .package(package)
+        .ok_or_else(|| input_error(format!("crate:{package}"), "names no workspace package"))?;
+    let mut stack = vec![start];
+    while let Some(found) = stack.pop() {
+        if !seen.insert(found.name.clone()) {
             continue;
         }
-        let found = graph
-            .package(&name)
-            .ok_or_else(|| input_error(format!("crate:{name}"), "names no workspace package"))?;
-        stack.extend(found.deps.iter().cloned());
-        seen.insert(name);
+        stack.extend(
+            found
+                .dep_dirs
+                .iter()
+                .filter_map(|dir| graph.packages.iter().find(|p| &p.dir == dir)),
+        );
     }
     Ok(seen.into_iter().collect())
 }

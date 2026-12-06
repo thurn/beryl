@@ -1842,9 +1842,10 @@ The fields:
   usual share, for a family whose work runs elsewhere, such as in a virtual
   machine, while its own process only waits.
 - `inputs` lists what the checks read: path patterns, `crate:<package>` for a
-  package with every workspace package it depends on, and `crate-closure` for
-  the same computed per test from the package that holds it. The lock file, the
-  toolchain version and the family's own commands are always included.
+  package with every dependency in the configured Cargo workspaces, and
+  `crate-closure` for the same computed per test from the package that holds it.
+  The lock file, the toolchain version and the family's own commands are always
+  included.
 - `dispatch_paths` can specify the paths that make this family a requirement for
   ordinary tickets. It defaults to the path patterns in `inputs`,
   `package_inputs`, and `digest_inputs`. The family's checks still hash their
@@ -1905,6 +1906,11 @@ The fields:
   kept for the tree's inputs. A package gets no tests from another package's
   code here, since the repository has no procedural macros and no exported macro
   writes a test; a workspace where one did could not use this.
+- `listing_uses_compile_inputs = true` lets a nextest family compare package
+  listings using package sources, Cargo and nextest configuration, and observed
+  compile reads. Use it when the family's declared inputs and package inputs
+  supply runtime data and all other listing inputs are observed during
+  compilation. The declared inputs still scope and key the tests themselves.
 - `digest_inputs` names the files a check's `digest` is computed from, beyond
   `inputs` and the inputs of the products in `needs`. With them declared, the
   family's listing is kept under a hash that covers them, and a landing that

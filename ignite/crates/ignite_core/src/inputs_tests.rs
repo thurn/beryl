@@ -66,8 +66,8 @@ fn metadata_gives_relative_dirs_and_workspace_dependencies() {
     let app = graph.package("app").unwrap();
     assert_eq!(app.dir, "ws/crates/app");
     assert_eq!(app.workspace, "ws");
-    assert_eq!(app.deps, ["core", "testkit"]);
-    assert_eq!(graph.package("core").unwrap().deps, ["base"]);
+    assert_eq!(app.dep_dirs, ["ws/crates/core", "ws/crates/testkit"]);
+    assert_eq!(graph.package("core").unwrap().dep_dirs, ["ws/crates/base"]);
 }
 
 #[test]
@@ -77,6 +77,44 @@ fn a_closure_includes_development_dependencies() {
         ["app", "base", "core", "testkit"]
     );
     assert!(closure("missing", &graph()).is_err());
+}
+
+#[test]
+fn a_closure_follows_cross_workspace_path_dependencies() {
+    let mut graph = graph();
+    let other = r#"{
+      "packages": [
+        {"name": "client_ui", "manifest_path": "/repo/client/crates/client_ui/Cargo.toml", "dependencies": [
+          {"name": "core", "kind": null, "path": "/repo/ws/crates/core"},
+          {"name": "lonely", "kind": null, "path": "/elsewhere/lonely"},
+          {"name": "testkit", "kind": null, "path": "/repo/vendor/testkit"}
+        ]},
+        {"name": "client_pure", "manifest_path": "/repo/client/crates/client_pure/Cargo.toml", "dependencies": []}
+      ],
+      "workspace_root": "/repo/client",
+      "workspace_members": []
+    }"#;
+    graph.add_workspace(other, "/repo").unwrap();
+    assert_eq!(
+        closure("client_ui", &graph).unwrap(),
+        ["base", "client_ui", "core"]
+    );
+    assert_eq!(closure("client_pure", &graph).unwrap(), ["client_pure"]);
+    let mut files = tracked();
+    files.extend([
+        "client/Cargo.toml".to_owned(),
+        "client/Cargo.lock".to_owned(),
+    ]);
+    let paths = resolve(
+        &patterns(&["crate-closure"]),
+        Some("client_ui"),
+        &graph,
+        &files,
+    )
+    .unwrap();
+    assert!(paths.contains(&"ws/crates/core".to_owned()));
+    assert!(paths.contains(&"ws/Cargo.toml".to_owned()));
+    assert!(paths.contains(&"client/Cargo.toml".to_owned()));
 }
 
 #[test]

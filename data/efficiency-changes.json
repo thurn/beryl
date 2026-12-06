@@ -1550,5 +1550,10 @@
     "label": "A tip verifier that cannot list one of a platform's families no longer saves that platform's budget split, so jarvis stops running every client-interface check before master moves when multivac split macOS first.",
     "metric": "ignite.local-tip-round-minutes",
     "expect": "down"
+  },
+  {
+    "label": "Client test listings reuse packages after runtime-only edits and test inputs follow Cargo dependencies across workspaces (beryl_scenario reached 7 of 27 packages), while lowering app_client and beryl_inspect to opt-level 1 saved warm rebuild time (29.5 to 21.2 wall s, 26.4 to 22.7 CPU s) but raised sampled test time (226.3 to 233.1 wall s, 437.4 to 449.9 CPU s), so the test profile keeps opt-level 2.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
   }
 ]
