@@ -57,6 +57,28 @@ def test_nextest_runs_name_no_tests_and_print_libtest_json() -> None:
         assert run[run.index("libtest-json-plus") - 1] == "--message-format", name
 
 
+def manifest_exists(directory: Path, words: list[str], root: Path) -> bool:
+    if "--manifest-path" in words:
+        manifest = words[words.index("--manifest-path") + 1]
+        return (directory / manifest).is_file()
+    # Cargo searches the working directory and its parents for a manifest.
+    return any(
+        (parent / "Cargo.toml").is_file()
+        for parent in (directory, *directory.parents)
+        if parent == root or root in parent.parents
+    )
+
+
+def test_manifest_discovery(tmp_path: Path) -> None:
+    directory = tmp_path / "client"
+    directory.mkdir()
+    assert not manifest_exists(directory, [], tmp_path)
+    (tmp_path / "Cargo.toml").touch()
+    assert manifest_exists(directory, [], tmp_path)
+    assert not manifest_exists(directory, ["--manifest-path", "Cargo.toml"], tmp_path)
+    assert manifest_exists(directory, ["--manifest-path", "../Cargo.toml"], tmp_path)
+
+
 def test_nextest_manifest_paths_resolve_where_the_commands_run() -> None:
     products = tables("product")
     for name, family in families().items():
@@ -66,8 +88,4 @@ def test_nextest_manifest_paths_resolve_where_the_commands_run() -> None:
         dir_name = products[needs[0]].get("dir", "") if needs else ""
         for key in ("list", "run"):
             words = str(family.get(key) or "").split()
-            if "--manifest-path" in words:
-                manifest = words[words.index("--manifest-path") + 1]
-                assert (REPO / dir_name / manifest).is_file(), f"{name}.{key}"
-            else:
-                assert (REPO / dir_name / "Cargo.toml").is_file(), f"{name}.{key}"
+            assert manifest_exists(REPO / dir_name, words, REPO), f"{name}.{key}"
