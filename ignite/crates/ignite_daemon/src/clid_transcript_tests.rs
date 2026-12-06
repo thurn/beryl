@@ -235,6 +235,10 @@ fn a_turn_cut_for_a_message_ends_its_digest_with_a_note() {
     let last = held.last().unwrap();
     assert_eq!(
         (last.index, last.kind, last.text.as_str()),
-        (2, TranscriptKind::Result, crate::clid::transcript::CUT_FOR_MESSAGE)
+        (
+            2,
+            TranscriptKind::Result,
+            crate::clid::transcript::CUT_FOR_MESSAGE
+        )
     );
 }

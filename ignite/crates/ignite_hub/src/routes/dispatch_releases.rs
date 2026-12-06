@@ -41,11 +41,11 @@ use ignite_store::hub::releases::{self, Releases};
 use ignite_store::hub::{emergency, pins, tickets};
 
 use super::landing_move::LANDING_MOVED;
-use super::{CLOUD_MACHINE, CLOUD_MACHINE_PREFIX};
 use super::{
     Answer, Response, SAVED_BRANCH, SAVED_FILES, apply_in, done, failure, holds, load, set_columns,
     sql_failure, store_failure,
 };
+use super::{CLOUD_MACHINE, CLOUD_MACHINE_PREFIX};
 use crate::upkeep::freeze_holds::{self, Held};
 use crate::upkeep::{freeze, regressions};
 

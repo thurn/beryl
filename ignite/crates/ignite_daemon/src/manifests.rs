@@ -159,14 +159,19 @@ pub fn machine_table(
     }))
 }
 
-/// The `ignite.toml` at `repository.green` (or `repository.staging` when `green` is unset or
-/// missing), or `None` when the branch cannot be resolved or its `ignite.toml` is missing or does
-/// not parse.
+/// The `ignite.toml` a cloud session takes its `[pool.cloud]` table from: the one at
+/// `repository.staging`, or at `repository.green` when `staging` cannot be resolved or its file
+/// is missing or does not parse. `None` when neither gives one.
+///
+/// Staging comes first because a cloud landing rebases onto it and gates there. On 2026-12-06 a
+/// Codex Cloud session read its skips from a `green` that lagged staging: the skip of the client
+/// frame counts was on staging but not yet on `green`, so its check listed a family the container
+/// cannot run, and the session gave its ticket back.
 ///
 /// With `fetch`, each candidate branch is fetched from the remote first and falls back to its
 /// last-fetched tracking ref when the remote cannot be reached; without `fetch`, only the
 /// last-fetched tracking ref is read.
-pub fn green_config(git: &dyn Git, repository: &Repository, fetch: bool) -> Option<Config> {
+pub fn cloud_tip_config(git: &dyn Git, repository: &Repository, fetch: bool) -> Option<Config> {
     let tip = |branch: &str| {
         if fetch {
             git.tip(branch).or_else(|_| git.known_tip(branch)).ok()
@@ -174,15 +179,15 @@ pub fn green_config(git: &dyn Git, repository: &Repository, fetch: bool) -> Opti
             git.known_tip(branch).ok()
         }
     };
-    let commit = repository
-        .green
-        .as_deref()
-        .and_then(tip)
-        .or_else(|| tip(&repository.staging))?;
-    let text = git.read_file(&commit, "ignite.toml").ok()??;
-    Config::parse_with_unknown("ignite.toml", &text)
-        .ok()
-        .map(|(config, _)| config)
+    let read = |commit: Commit| {
+        let text = git.read_file(&commit, "ignite.toml").ok()??;
+        Config::parse_with_unknown("ignite.toml", &text)
+            .ok()
+            .map(|(config, _)| config)
+    };
+    tip(&repository.staging)
+        .and_then(read)
+        .or_else(|| repository.green.as_deref().and_then(tip).and_then(read))
 }
 
 /// The `ignite.toml` at `root`, or `None` when there is no such file.

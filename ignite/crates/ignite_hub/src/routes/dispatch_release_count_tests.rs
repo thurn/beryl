@@ -217,8 +217,18 @@ fn releases_by_workers_its_pins_exclude_are_not_counted() {
     work_and_release(&mut conn, id, "local_b", "wrong machine", None, at(10.0));
     let other = file(&mut conn, &[("codex only", &["provider:codex"], &[])]).remove(0);
     let other = other.as_str();
-    for (n, session) in ["cli-claude-0000000a", "cli-claude-0000000b"].iter().enumerate() {
-        work_and_release(&mut conn, other, session, "wrong provider", None, at(20.0 + 10.0 * n as f64));
+    for (n, session) in ["cli-claude-0000000a", "cli-claude-0000000b"]
+        .iter()
+        .enumerate()
+    {
+        work_and_release(
+            &mut conn,
+            other,
+            session,
+            "wrong provider",
+            None,
+            at(20.0 + 10.0 * n as f64),
+        );
     }
     assert!(justiciar_tickets(&conn).is_empty());
     assert!(shown(&mut conn, id)["held_back"].is_null());

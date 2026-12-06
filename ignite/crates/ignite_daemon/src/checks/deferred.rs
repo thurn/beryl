@@ -53,22 +53,22 @@ impl Checks {
 }
 
 impl Checks {
-    /// The `ignite.toml` current on `repository.green` (or `repository.staging`), cached for this
+    /// The `ignite.toml` current on `repository.staging` (or `repository.green`), cached for this
     /// runner so a cloud command fetches it at most once.
     pub(super) fn cloud_config(&self, ctx: &Context) -> Option<&Config> {
         self.cloud_config
             .get_or_init(|| {
-                crate::manifests::green_config(ctx.git.as_ref(), &ctx.config.repository, true)
+                crate::manifests::cloud_tip_config(ctx.git.as_ref(), &ctx.config.repository, true)
             })
             .as_ref()
     }
 
     /// Sets `settings.families` and `settings.tip_families` for `tree`.
     ///
-    /// A cloud session uses `[pool.cloud]` from `repository.green` (falling back to
-    /// `repository.staging` and then the daemon's own config) rather than the tree's
+    /// A cloud session uses `[pool.cloud]` from `repository.staging` (falling back to
+    /// `repository.green` and then the daemon's own config) rather than the tree's
     /// `ignite.toml`, so a tree resumed from an older saved commit still respects skips added
-    /// on `green`. Fleet machines read `[machine.<hostname>]` from the tree's `ignite.toml`,
+    /// since, as the landing that rebases onto staging will. Fleet machines read `[machine.<hostname>]` from the tree's `ignite.toml`,
     /// keeping the daemon's own list when the file does not parse.
     pub(super) fn apply_machine_table(
         &self,

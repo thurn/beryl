@@ -338,3 +338,61 @@ fn a_cloud_tree_uses_greens_skips_instead_of_its_own_ignite_toml() {
         "green skips `unit`, so the cloud tree must not run it"
     );
 }
+
+/// A cloud session takes `[pool.cloud] skips` from `repository.staging` before `repository.green`,
+/// because its landing rebases onto staging: a skip that has reached staging but not yet green
+/// applies already.
+#[test]
+fn a_cloud_tree_uses_stagings_skips_before_greens() {
+    let mut world = held_world();
+    world.ctx.config.repository.green = Some("refs/ignite/green".to_owned());
+    let green = Commit::new("1111111111111111111111111111111111111111").unwrap();
+    world.git.set_tip("refs/ignite/green", green.clone());
+    let green_toml = "[repository]\nremote = \"origin\"\nstaging = \"staging\"\nmaster = \"master\"\n\
+         green = \"refs/ignite/green\"\ntrees = \".trees\"\nchecks = \"checks\"\n\
+         [hub]\nurl = \"http://hub\"\nproject = \"test\"\n\
+         [gate]\nthreshold = 0.004\nseconds = 60\n\
+         [pool.cloud]\nlauncher = \"alpha\"\nenvironment = \"env_test\"\n\
+         repository = \"https://example.invalid/repo\"\nlaunch_tier = \"light\"\n\
+         skips = { unit = \"deferred on cloud\" }\n";
+    ignite_core::config::Config::parse("ignite.toml", green_toml).unwrap();
+    let staging = Commit::new("2222222222222222222222222222222222222222").unwrap();
+    world.git.set_tip("staging", staging.clone());
+    world.git.set_file(&staging, "ignite.toml", green_toml);
+    // `green` lags staging and does not skip `unit` yet.
+    world.git.set_file(
+        &green,
+        "ignite.toml",
+        &green_toml.replace("skips = { unit = \"deferred on cloud\" }", "skips = {}"),
+    );
+    // The tree's own `ignite.toml` does not skip `unit`.
+    let tree_toml = "[repository]\nremote = \"origin\"\nstaging = \"staging\"\nmaster = \"master\"\n\
+         green = \"refs/ignite/green\"\ntrees = \".trees\"\nchecks = \"checks\"\n\
+         [hub]\nurl = \"http://hub\"\nproject = \"test\"\n\
+         [gate]\nthreshold = 0.004\nseconds = 60\n\
+         [pool.cloud]\nlauncher = \"alpha\"\nenvironment = \"env_test\"\n\
+         repository = \"https://example.invalid/repo\"\nlaunch_tier = \"light\"\n\
+         skips = {}\n";
+    ignite_core::config::Config::parse("ignite.toml", tree_toml).unwrap();
+    fs::write(world.dir.join("ignite.toml"), tree_toml).unwrap();
+    let mut settings = world.checks.settings.clone();
+    settings.hostname = "cloud-cse_1".to_owned();
+    settings.os = Os::Linux;
+    settings.families = Some(vec!["unit".to_owned()]);
+    let checks = Checks::new(
+        settings,
+        ResultCache::new(
+            ignite_store::local::open_in_memory().unwrap(),
+            world.hub.clone(),
+            world.ctx.machine.clone(),
+            world.ctx.clock.clone(),
+        ),
+        Box::new(FakeTrees::new(&world.dir, &["src/a.py"])),
+        Box::new(FakeHistory::default()),
+    );
+
+    assert!(
+        runnable_here(&checks, &world).is_empty(),
+        "staging skips `unit`, so the cloud tree must not run it"
+    );
+}

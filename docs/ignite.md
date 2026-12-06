@@ -1422,7 +1422,9 @@ work lost at release has to be done again from nothing.
   emergency ends; it also ends by itself if the emergency lapses. With no
   emergency in force, `--hold-until freeze` holds nothing and the release's
   comment says so. A held release is not counted toward holding the ticket back
-  for a justiciar.
+  for a justiciar. Neither is a release from a machine or provider that the
+  ticket's `machine:` or `provider:` pin excludes, since dispatch sent the
+  ticket to the wrong worker.
 - A ticket that waits on another ticket's work is released with a dependency on
   that ticket, never held while its session watches `staging`. It is handed out
   again when the other ticket closes.
@@ -4596,6 +4598,9 @@ Messages, usage and repair:
   begun its push. An ordinary `tell` waits for the turn's end.
 - A resumed turn's prompt opens with its messages, and the note about how the
   last turn ended ("Your process was interrupted...") follows them.
+- The digest of a turn that an urgent tell ended gets a last line saying that
+  Ignite ended it to deliver the message, after whatever the CLI printed (the
+  Antigravity CLI prints `failed: interrupted`).
 - The holder's daemon records what it did with an urgent tell in the ticket's
   `tell_now_did` metadata. `ignite tell --now` waits up to 45 seconds for that
   record and reports it (it ended the turn, the session is landing, or no turn
@@ -5271,8 +5276,11 @@ While that file exists, every verb that would go to a daemon goes to one that
 the `ignite` command starts in its own process and stops when the verb ends:
 there is no login service and nothing is registered. That daemon is the machine
 `cloud-<session>`, running Linux and every family that runs there except those
-`[pool.cloud] skips` names. Its one tree is the container's checkout, which is also where a
-landing gates. Its tree ceiling is `[pool.cloud] tree_ceiling_gb`, because a
+`[pool.cloud] skips` names. It reads the `[pool.cloud]` table from `staging`'s
+`ignite.toml`, or from `green`'s when `staging` has none, not from its own
+checkout, which may sit on an older saved commit: the landing rebases onto
+`staging`, so a skip added there already applies. Its one tree is the
+container's checkout, which is also where a landing gates. Its tree ceiling is `[pool.cloud] tree_ceiling_gb`, because a
 container hears no fleet notice and the fleet default would make a build wait
 for more free disk than a container has beside its tree. When a lone build sees
 less free disk than its estimate, the daemon first reclaims the tree's own

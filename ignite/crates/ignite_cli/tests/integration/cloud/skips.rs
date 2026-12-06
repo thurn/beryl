@@ -1,6 +1,6 @@
 //! A cloud session's `check` and `land` use the `[pool.cloud] skips` that are current on
-//! `repository.green`, even when the session's tree (for example one resumed from an older saved
-//! commit) has an `ignite.toml` that lacks that skip.
+//! `repository.staging`, even when the session's tree (for example one resumed from an older saved
+//! commit) and `repository.green` have an `ignite.toml` that lacks that skip.
 
 use super::*;
 
@@ -33,7 +33,7 @@ launch_tier = "light"
     )
 }
 
-/// `native` fails if listed, proving a cloud session never lists it once `green` skips it.
+/// `native` fails if listed, proving a cloud session never lists it once `staging` skips it.
 const FAILING_NATIVE_MANIFEST: &str = r#"[family.core]
 kind = "regression"
 adapter = "jsonl"
@@ -53,7 +53,7 @@ inputs = ["crate:alpha"]
 "#;
 
 #[test]
-fn a_cloud_tree_whose_ignite_toml_lacks_a_green_skip_still_skips_that_family() {
+fn a_cloud_tree_whose_ignite_toml_lacks_a_staging_skip_still_skips_that_family() {
     let cloud = Cloud::new("green-skips");
     let url = {
         let toml = std::fs::read_to_string(cloud.root.join("seed/ignite.toml")).unwrap();
@@ -82,7 +82,7 @@ fn a_cloud_tree_whose_ignite_toml_lacks_a_green_skip_still_skips_that_family() {
 
     // Reserve a ticket and save a commit on `refs/ignite/tickets/<id>` based on that older
     // `ignite.toml` (which lacks the skip for `native`).
-    let (id, code) = cloud.reserved("Use green skips on resumed work", SESSION);
+    let (id, code) = cloud.reserved("Use staging skips on resumed work", SESSION);
     let lib = work.join("crates/alpha/src/lib.rs");
     let mut contents = std::fs::read_to_string(&lib).unwrap();
     contents.push_str("\npub fn add5(a: u32, b: u32) -> u32 {\n    add(a, b) + 5\n}\n");
@@ -98,9 +98,9 @@ fn a_cloud_tree_whose_ignite_toml_lacks_a_green_skip_still_skips_that_family() {
         ],
     );
 
-    // Advance `refs/ignite/green` with a commit whose `ignite.toml` skips `native`. `staging`
-    // stays at the older commit without the skip, so both `check` and `land` operate on a tree
-    // whose own `ignite.toml` lacks the skip.
+    // Advance `staging` with a commit whose `ignite.toml` skips `native`, and leave
+    // `refs/ignite/green` at the older commit without the skip, as when green lags staging. Both
+    // `check` and `land` operate on a tree whose own `ignite.toml` lacks the skip.
     git(&work, &["checkout", "-q", "HEAD~1"]);
     std::fs::write(
         work.join("ignite.toml"),
@@ -109,9 +109,10 @@ fn a_cloud_tree_whose_ignite_toml_lacks_a_green_skip_still_skips_that_family() {
     .unwrap();
     git(
         &work,
-        &["commit", "-q", "-am", "chore: skip native on green"],
+        &["commit", "-q", "-am", "chore: skip native on staging"],
     );
-    git(&work, &["push", "-q", "origin", "HEAD:refs/ignite/green"]);
+    git(&work, &["push", "-q", "origin", "HEAD:staging"]);
+    git(&work, &["push", "-q", "origin", "HEAD~1:refs/ignite/green"]);
 
     // Start the cloud session: it resumes the saved commit whose `ignite.toml` lacks the skip.
     let session = cloud.container("box");
@@ -127,7 +128,7 @@ fn a_cloud_tree_whose_ignite_toml_lacks_a_green_skip_still_skips_that_family() {
     let tree_toml = std::fs::read_to_string(session.checkout.join("ignite.toml")).unwrap();
     assert!(
         !tree_toml.contains("runs only on the fleet"),
-        "the tree's own ignite.toml should lack green's skip:\n{tree_toml}"
+        "the tree's own ignite.toml should lack staging's skip:\n{tree_toml}"
     );
 
     // `ignite check` must skip `native` (listing `native` would exit 1).
@@ -136,7 +137,7 @@ fn a_cloud_tree_whose_ignite_toml_lacks_a_green_skip_still_skips_that_family() {
 
     // `ignite land` must also skip `native` and record it as deferred.
     let (status, text, errors) =
-        session.ignite_split(&["--json", "land", "-m", "Landed with green skips."]);
+        session.ignite_split(&["--json", "land", "-m", "Landed with staging skips."]);
     assert_eq!(status, Some(0), "{text}{errors}");
     let landed: serde_json::Value = serde_json::from_str(text.trim())
         .unwrap_or_else(|_| panic!("land answers with JSON: {text}{errors}"));
