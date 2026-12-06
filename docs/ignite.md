@@ -5110,20 +5110,19 @@ stays on the fleet.
 **Which families a container runs.** A container runs every check family whose
 `platforms` include Linux unless `[pool.cloud] skips` names it. Building the
 client in a container took 20 minutes and 14 GB beside the engine's 17 GB on
-2026-12-03.
-The cloud skips the client families (`client-validation`, `client-test`,
-`client-interface`, `client-corpus`, `client-gate`, `client-autoplay`, the three
-frame families,
-`client-clippy`, `native-app` and `native-android`), which tip verification runs
-on the fleet. The condition for restoring these skips fired on 2026-12-06: the
-first cloud landing that ran the client families had a 57-minute gate (2,870 s
-building 5 products and 568 s listing 22 families), and its `ignite land` waited
-at 8 to 12 GB free against the 27.5 GB that `tree_ceiling_gb = 55` requires, so
-it held the cloud's only slot for 6.5 hours. The skips, `refuse_paths` and a
-`tree_ceiling_gb` of 40 are back. The pack then no longer builds the `client`
-and `client-tests` products, because `cloud_pack.py` chooses products from the
-unskipped Linux families. The client families return to
-the cloud only after a container can hold both targets with room to spare.
+2026-12-03. The cloud skips the client families (`client-validation`,
+`client-test`, `client-interface`, `client-corpus`, `client-gate`,
+`client-autoplay`, the three frame families, `client-clippy`, `native-app` and
+`native-android`), which tip verification runs on the fleet. The condition for
+restoring these skips fired on 2026-12-06: the first cloud landing that ran the
+client families had a 57-minute gate (2,870 s building 5 products and 568 s
+listing 22 families), and its `ignite land` waited at 8 to 12 GB free against
+the 27.5 GB that `tree_ceiling_gb = 55` requires, so it held the cloud's only
+slot for 6.5 hours. The skips, `refuse_paths` and a `tree_ceiling_gb` of 40 are
+back. The pack then no longer builds the `client` and `client-tests` products,
+because `cloud_pack.py` chooses products from the unskipped Linux families. The
+client families return to the cloud only after a container can hold both targets
+with room to spare.
 
 `ignite manifest lint` requires each skip to name a Linux family and give a
 reason. `defer_platforms = ["linux"]` lets tip verification proceed without
@@ -5134,11 +5133,10 @@ worker to run the family that regressed.
 **Which tickets the cloud is refused.** `[pool.cloud] refuse_paths` lists the
 paths whose checks a cloud landing would skip: `client/**` and `data/client/**`.
 Dispatch and `ignite fleet cloud launch` refuse an ordinary ticket that names a
-matching file or whose saved branch changes one.
-When a release saves a branch, the ticket's `saved_files` records the files the
-branch changed since it forked from the integration branch. Landing or closing
-the ticket clears the list with the saved branch. Regression tickets follow
-their check-family requirement.
+matching file or whose saved branch changes one. When a release saves a branch,
+the ticket's `saved_files` records the files the branch changed since it forked
+from the integration branch. Landing or closing the ticket clears the list with
+the saved branch. Regression tickets follow their check-family requirement.
 
 A cloud session's `ignite check` and `ignite land` also refuse a change that
 touches a matching file. They exit 1, list the files and tell the worker to
