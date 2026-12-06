@@ -27,6 +27,17 @@ pub enum Direction {
 /// side.
 const SIDEWAYS: f32 = 2.0;
 
+/// How much one point of sideways offset costs against one point of vertical distance when
+/// stepping between rows inside one table group. Below 0.5, so a card moving between two rows
+/// beats the row beyond it while aligned rows still pick the nearest column.
+const ROW_SIDEWAYS: f32 = 0.25;
+
+/// The widest horizontal-to-vertical ratio accepted when stepping up or down inside one table
+/// group to a target that shares part of `from`'s column (their boxes overlap horizontally).
+/// A target that shares none of the column is accepted only within 45 degrees, so Up from a
+/// card does not jump to a pile far to the side of it.
+const ROW_SLOPE: f32 = 2.0;
+
 /// The index of the target that a move in `direction` from `from` lands on, or `None` when
 /// there is none that way or nothing is focused (the caller then uses `initial`).
 ///
@@ -39,12 +50,14 @@ const SIDEWAYS: f32 = 2.0;
 /// out, so that a card of a chooser drawn over the table never moves to a table card partly
 /// hidden behind it.
 ///
-/// Then it looks in `from`'s own group at the targets in the same row or column: those whose
-/// centre lies within 45 degrees of the direction, such as the next card of a hand fan or the
-/// object just above in the row over it. If there is none, it looks at every target whose
-/// centre lies beyond `from`'s centre that way, in any group, which reaches the neighbouring
-/// group. In both, the score is the distance along the direction plus `SIDEWAYS` times the
-/// sideways offset, lowest first.
+/// Then it looks in `from`'s own group at the targets in the same row or column: horizontally
+/// those whose centre lies within 45 degrees of the direction, such as the next card of a hand
+/// fan. Vertically within a table group it takes those within 45 degrees or, when they share
+/// part of `from`'s column, within `ROW_SLOPE`, and scores them with `ROW_SIDEWAYS`, so that a
+/// card moving between two rows beats the aligned card in the row beyond it. If there is none,
+/// it looks at every target whose centre lies beyond `from`'s centre that way, in any group,
+/// which reaches the neighbouring group. The score is the distance along the direction plus a
+/// weight (`SIDEWAYS` unless stated above) times the sideways offset, lowest first.
 #[must_use]
 pub fn nearest(targets: &[Target], from: Option<&Target>, direction: Direction) -> Option<usize> {
     let from = from?;
@@ -61,17 +74,30 @@ pub fn nearest(targets: &[Target], from: Option<&Target>, direction: Direction) 
             Direction::Right => (delta.x, delta.y.abs()),
         }
     };
-    let best = |accept: &dyn Fn(&Target, f32, f32) -> bool| {
+    let best = |sideways_weight: f32, accept: &dyn Fn(&Target, f32, f32) -> bool| {
         best_by(targets, |target| {
             if same(target, from) {
                 return None;
             }
             let (along, sideways) = offsets(target);
-            (along > 0.0 && accept(target, along, sideways)).then_some(along + SIDEWAYS * sideways)
+            (along > 0.0 && accept(target, along, sideways))
+                .then_some(along + sideways_weight * sideways)
         })
     };
-    best(&|target, along, sideways| target.group == from.group && sideways <= along)
-        .or_else(|| best(&|_, _, _| true))
+    let table_vertical = matches!(from.group, Group::Table(_))
+        && matches!(direction, Direction::Up | Direction::Down);
+    if table_vertical {
+        best(ROW_SIDEWAYS, &|target, along, sideways| {
+            target.group == from.group
+                && (sideways <= along
+                    || (shares_column(target, from) && sideways < ROW_SLOPE * along))
+        })
+    } else {
+        best(SIDEWAYS, &|target, along, sideways| {
+            target.group == from.group && sideways <= along
+        })
+    }
+    .or_else(|| best(SIDEWAYS, &|_, _, _| true))
 }
 
 /// The overlapping target a move in `direction` from `from` lands on first (`nearest`).
@@ -188,6 +214,11 @@ fn best_by(targets: &[Target], score: impl Fn(&Target) -> Option<f32>) -> Option
 /// Whether two entries name the same target: the same element in the same place.
 fn same(a: &Target, b: &Target) -> bool {
     a.id == b.id && a.place == b.place
+}
+
+/// Whether the two targets' boxes overlap horizontally, so one lies partly above the other.
+fn shares_column(a: &Target, b: &Target) -> bool {
+    a.rect.x < b.rect.x + b.rect.width && b.rect.x < a.rect.x + a.rect.width
 }
 
 fn centre(target: &Target) -> Vec2 {
@@ -412,5 +443,50 @@ mod tests {
         assert_eq!(step(&row, 23, Direction::Right), Some(91));
         assert_eq!(step(&row, 91, Direction::Left), Some(23));
         assert_eq!(step(&row, 23, Direction::Left), Some(87));
+    }
+
+    #[test]
+    fn a_card_moving_between_rows_is_reached_vertically() {
+        // Two hand rows on a narrow screen with a card moving between them, offset sideways
+        // from the columns directly above and below.
+        let targets = vec![
+            target(1, HAND, 40.0, 560.0, 90.0, 120.0),
+            target(2, HAND, 150.0, 560.0, 90.0, 120.0),
+            target(3, HAND, 260.0, 560.0, 90.0, 120.0),
+            target(4, HAND, 95.0, 625.0, 90.0, 120.0),
+            target(5, HAND, 40.0, 700.0, 90.0, 120.0),
+            target(6, HAND, 150.0, 700.0, 90.0, 120.0),
+            target(7, HAND, 260.0, 700.0, 90.0, 120.0),
+        ];
+        // Horizontal moves stay on the top and bottom rows.
+        assert_eq!(step(&targets, 1, Direction::Right), Some(2));
+        assert_eq!(step(&targets, 2, Direction::Right), Some(3));
+        assert_eq!(step(&targets, 5, Direction::Right), Some(6));
+        assert_eq!(step(&targets, 6, Direction::Right), Some(7));
+        // Vertical moves between the rows land on the moving card instead of skipping over it.
+        assert_eq!(step(&targets, 1, Direction::Down), Some(4));
+        assert_eq!(step(&targets, 2, Direction::Down), Some(4));
+        assert_eq!(step(&targets, 5, Direction::Up), Some(4));
+        assert_eq!(step(&targets, 6, Direction::Up), Some(4));
+        // Farther columns still step directly between the aligned rows.
+        assert_eq!(step(&targets, 3, Direction::Down), Some(7));
+        assert_eq!(step(&targets, 7, Direction::Up), Some(3));
+    }
+
+    #[test]
+    fn up_does_not_jump_to_a_pile_far_to_the_side() {
+        // Two chosen cards side by side in a chooser and a small pile far up and to the right,
+        // all in one table group, with an opponent's permanent straight above. The pile shares
+        // no part of either card's column and lies more than 45 degrees off vertical, so Up
+        // leaves the group for the permanent instead of landing on the pile.
+        let piles = Group::Table(6);
+        let targets = vec![
+            target(1, piles, 593.0, 222.0, 200.0, 280.0),
+            target(2, piles, 807.0, 222.0, 200.0, 280.0),
+            target(3, piles, 1239.0, 15.0, 65.0, 63.0),
+            target(4, THEIRS, 860.0, 100.0, 95.0, 108.0),
+        ];
+        assert_eq!(step(&targets, 2, Direction::Up), Some(4));
+        assert_eq!(step(&targets, 2, Direction::Left), Some(1));
     }
 }
