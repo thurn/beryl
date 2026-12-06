@@ -31,6 +31,10 @@ use super::super::{mix, usage};
 use super::held::{self, Paused};
 use super::{Snapshot, capacity, history, improvements_due, landed_files};
 
+#[path = "dispatch_idle.rs"]
+mod idle;
+pub use idle::idle_machines;
+
 /// A ticket a worker holds, or that is reserved for one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Running {

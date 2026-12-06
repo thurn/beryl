@@ -389,6 +389,43 @@ pub(super) fn owed_lines(conn: &Connection, now: Timestamp) -> Result<Vec<String
         .collect())
 }
 
+/// Active, reporting machines that can take more tickets while no eligible ticket is available
+/// for them.
+fn idle_machine_items(
+    conn: &Connection,
+    root: &str,
+    now: Timestamp,
+) -> Result<Vec<(Tone, String)>, ReadError> {
+    let idle = crate::routes::dispatch::view::idle_machines(conn, now, MACHINE_SILENT_SECONDS)?;
+    if idle.is_empty() {
+        return Ok(Vec::new());
+    }
+    let link = c::link(&format!("{root}available"), "Available", None, "");
+    let names = format_machine_list(&idle);
+    let text = if idle.len() == 1 {
+        format!(
+            "{names} is idle: it can take more tickets, but no eligible tickets are available \
+             ({link})"
+        )
+    } else {
+        format!(
+            "{names} are idle: they can take more tickets, but no eligible tickets are available \
+             ({link})"
+        )
+    };
+    Ok(vec![(Tone::Amber, text)])
+}
+
+fn format_machine_list(names: &[String]) -> String {
+    let escaped: Vec<String> = names.iter().map(|name| esc(name)).collect();
+    match escaped.as_slice() {
+        [] => String::new(),
+        [only] => only.clone(),
+        [first, second] => format!("{first} and {second}"),
+        [head @ .., last] => format!("{} and {last}", head.join(", ")),
+    }
+}
+
 /// Warnings that need a person, each with the tone it is shown in.
 fn warning_items(
     conn: &Connection,
@@ -406,6 +443,7 @@ fn warning_items(
     found.extend(held_items(conn, &settings, root, now)?);
     found.extend(stranded_items(conn, root)?);
     found.extend(long_held_items(conn, root, now)?);
+    found.extend(idle_machine_items(conn, root, now)?);
     Ok(found)
 }
 
