@@ -671,6 +671,68 @@ For Codex, the log gives input, cached input and output per request, and its
 input figure includes the cached part. Cached input is treated as cache read,
 input less cached input as uncached input, and the same three splits apply.
 
+### Fleet token efficiency
+
+Total dollars rise and fall with how much work runs, so, as with CPU (see
+[Fleet CPU efficiency](#fleet-cpu-efficiency)), a fall can mean less work rather
+than cheaper work, and every measure of how much work a ticket was can be moved
+by someone. One command splits dollars per delivered landing into measures that
+need no such measure:
+
+```text
+just efficiency tokens
+```
+
+It counts every model request in `requests` from every machine and provider,
+including operator sessions and subagents, except the client's own `<synthetic>`
+messages. The store held $2,944 of requests in the 7 days to 2026-12-06, against
+$2,722 in `ignite ledger --hours 168`, which counts only what pool machines post
+to the hub. The figures are fleet totals, so they do not depend on attributing
+each request to a ticket.
+
+**The price index** is dollars per request at a fixed mix of models. A request
+is the operation, named by its provider and model, and its unit cost in a week
+is its mean dollars. Consecutive weeks are compared over every model that served
+at least 20 priced requests in each, with a Fisher index (the square root of the
+cost change with the first week's counts held fixed, times the change with the
+second week's counts held fixed), and the comparisons are chained from 100 in
+the first week. A move of work from one model to another changes the counts and
+not the index. Longer contexts, a larger fixed prefix or fewer cache hits on the
+same models raise it. A price index over token classes alone would move only
+when `data/efficiency-prices.json` does, so it would say nothing. Unlike a check
+family, a request is not a standard operation: its context grows with the task,
+so the index still carries some of the mix of work.
+
+**The volume** is dollars per landing divided by the price index, 100 in the
+first week, so dollars per landing equal the price index times the volume. It
+holds the number of requests per landing and the shift between models. Delivered
+landings are as in the CPU measures: landed tickets other than regression
+repairs, fleet faults and vizier rounds.
+
+Beside them, the report shows what drives each, by week:
+
+- Median context tokens and median prefix tokens per request (see
+  [Parts of the context](#parts-of-the-context)), and mean output tokens. The
+  prefix is the overhead the tools set, the same for every task.
+- The share of input tokens read from the cache, out of uncached input, cache
+  writes and cache reads.
+- The share of requests with no price, which count in the requests and not in
+  the dollars. A model missing from `data/efficiency-prices.json` shows here.
+- The three models with the largest shares of dollars.
+- Requests and transcripts per delivered landing.
+- Repairs per 100 delivered landings, the quality guard. Work made cheaper by
+  being made worse shows as more repairs. Repairs before 2026-11-21 were counted
+  by Enact and are not comparable.
+
+The report starts at the first week that begins after the first request.
+
+**Noise.** On 2026-11-23 to 2026-12-05 the day-to-day step of the price index
+had a standard deviation of about 7.5%. The rolling week-to-week steps on
+2026-12-03 to 2026-12-06 were between -3.5% and -1.4%. The steps before that,
+-10% to -19% between 2026-11-26 and 2026-12-02, compare weeks across the switch
+from Enact to Ignite on 2026-11-21. Treat a weekly move under 5% as noise until
+a few more weeks have passed, and measure it again then.
+
 ## CPU accounting
 
 Core minutes come from the CPU sampler, which attributes each minute's CPU to an
@@ -1332,6 +1394,7 @@ just efficiency dollars --by source --epic by-bajq
 just efficiency cards --by tier
 just efficiency machine --since 7d
 just efficiency cpu
+just efficiency tokens
 just efficiency ci --lane oracle
 just efficiency pushes --since 24h
 just efficiency failures --since 7d

@@ -121,6 +121,14 @@ FIELDS: dict[str, str] = {
     "and ignite check), the development loop (ignite test and builds outside a gate) and the rest",
     "fleet_cpu_weeks": "non-overlapping 7-day weeks ending at the range's end, each with its "
     "total and 4-part decomposition per estimated agent-hour",
+    "token_weeks": "7-day weeks ending at the range's end (or the last request): dollars, "
+    "requests and delivered landings; the chained Fisher price index of dollars per request "
+    "at a fixed mix of models (100 in the first week) and the share of dollars it matched; "
+    "dollars per landing and the volume index (dollars per landing divided by the price index); "
+    "requests and transcripts per landing; median context and prefix tokens and mean output "
+    "tokens per request; the share of input tokens read from the cache; the share of requests "
+    "with no price; repairs per 100 delivered landings; and the largest models' shares of "
+    "dollars",
     "fleet_cpu_index_weeks": "the same weeks measured without estimates: the chained Fisher "
     "price index of a fixed basket of operations (100 in the first week, overall and per part), "
     "the share of CPU in operations both weeks ran, CPU per delivered landing, the volume index "

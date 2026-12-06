@@ -21,8 +21,8 @@ from . import (
     changes,
     ci,
     claude,
-    commits,
     codex,
+    commits,
     exchange,
     facts,
     failures,
@@ -41,6 +41,7 @@ from . import (
     session,
     spend,
     store,
+    token_index,
 )
 from .beads import main_checkout
 from .metrics import Mark
@@ -617,6 +618,10 @@ QUERIES: dict[str, tuple[str, Callable[[argparse.Namespace], Result]]] = {
         "fleet CPU instructions per unit of delivered work, by part and week",
         lambda a: answer(a, fleet_cpu.query),
     ),
+    "tokens": (
+        "fleet dollars per request and per delivered landing, by week",
+        lambda a: answer(a, token_index.query),
+    ),
     "ci": (
         "CI's cost, catches and flakiness by script, check lane, family and check",
         run_ci,
@@ -664,6 +669,7 @@ SCOPED: dict[str, str] = {
     "cards": "7d",
     "machine": "7d",
     "cpu": "7d",
+    "tokens": "7d",
     "ci": "7d",
     "pushes": "7d",
     "failures": "7d",
