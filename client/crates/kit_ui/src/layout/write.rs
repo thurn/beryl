@@ -184,7 +184,7 @@ impl Layer {
         // A menu row is drawn highlighted while it has the focus or its submenu is open.
         let active = element.role == Role::MenuItem
             && (state.has(StateBits::FOCUSED) || self.submenu == Some(node.id));
-        let panel = panel(node, top, state, active);
+        let panel = panel(node, top, state, (active, self.rings(node, state)));
         let shadows = box_shadows(node, state, look.parent_control);
         if panel.is_some() || !element.style.backdrop_filter.is_empty() {
             state.0 |= StateBits::PAINTED;

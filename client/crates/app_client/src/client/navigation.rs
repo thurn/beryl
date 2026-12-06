@@ -411,9 +411,13 @@ impl Client {
     }
 
     /// Copies the focus into the flat layer and the table while the highlight shows, and takes
-    /// the table's focus away while it is hidden.
+    /// the table's focus away while it is hidden. The flat layer draws its focus ring only while
+    /// the highlight shows.
     fn mirror_focus(&mut self) {
         let nav = &mut self.features.navigation;
+        if self.layer.show_focus(nav.shown) {
+            self.wake = Wake::Now;
+        }
         let mut drawn = None;
         if nav.shown
             && let Some(focus) = nav.focus

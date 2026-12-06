@@ -19,6 +19,13 @@ impl Layer {
         self.focused
     }
 
+    /// Shows or hides the focus ring on the focused element (`panel::panel`), which is shown
+    /// only while the player moves the focus with keys or a controller, so that a press with the
+    /// pointer leaves no ring behind. Returns whether this changed it.
+    pub fn show_focus(&mut self, shown: bool) -> bool {
+        std::mem::replace(&mut self.focus_shown, shown) != shown
+    }
+
     /// Gives the focus to the element `id`, or takes it away with `None`.
     pub fn focus(&mut self, id: Option<ElementId>) {
         self.focused = id;

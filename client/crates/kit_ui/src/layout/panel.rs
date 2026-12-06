@@ -5,9 +5,9 @@
 
 use glam::Vec2;
 
-use super::Node;
 use super::shadows::{ShadowBox, write_box_shadows};
 use super::write::{Look, clip_inside, intersection, scaled};
+use super::{Layer, Node};
 use crate::element::paint::{blur_of, filtered};
 use crate::element::{BackgroundBox, Border, Filter, Gradient, Shadow, Shown, Stop};
 use crate::input::Rect;
@@ -153,7 +153,54 @@ impl Panel {
 /// brighter (`filter: brightness(1.1)`), while an icon button's rim brightens instead, and
 /// an icon button held down darkens. A highlighted menu row, `active`, is drawn on the gold
 /// tint of `.table-menu-row[data-active]` under a soft gold rim.
-pub(super) fn panel(node: &Node, top: bool, state: StateBits, active: bool) -> Option<Panel> {
+///
+/// With `ring` (`Layer::rings`), the panel's border is the focus ring: every side at least the
+/// border width token wide, in the gold a checked box or a slider's fill is drawn in. An icon
+/// button's rim under the pointer is nearly the color of a text button's usual rim, so a ring in
+/// it would not be seen on a text button. A border is
+/// drawn inside the box, so the ring changes neither the layout nor what the box covers. An
+/// element with no panel is given a clear one to carry the ring.
+pub(super) fn panel(
+    node: &Node,
+    top: bool,
+    state: StateBits,
+    (active, ring): (bool, bool),
+) -> Option<Panel> {
+    let panel = plain_panel(node, top, state, active);
+    if !ring {
+        return panel;
+    }
+    let mut panel = panel.unwrap_or(Panel {
+        tint: [0; 4],
+        border: Border::uniform([0; 4], 0.0),
+        radius: node.element.style.radius,
+        gradients: false,
+        lifted: false,
+        legend: None,
+    });
+    panel.border = Border {
+        color: [color::GOLD; 4],
+        width: panel.border.width.map(|width| width.max(size::BORDER)),
+    };
+    Some(panel)
+}
+
+impl Layer {
+    /// Whether `node`, drawn in `state`, wears the focus ring: it has the focus while the focus
+    /// highlight shows (`Layer::show_focus`), and has no look of its own for the focus. An icon
+    /// button's rim brightens and a menu row turns gold instead, and a text field being edited
+    /// shows its caret.
+    pub(super) fn rings(&self, node: &Node, state: StateBits) -> bool {
+        self.focus_shown
+            && state.has(StateBits::FOCUSED)
+            && node.element.role != Role::MenuItem
+            && !matches!(node.element.shows, Some(Shown::Icon(..)))
+            && self.edited_id() != Some(node.id)
+    }
+}
+
+/// The panel `panel` draws without the focus ring.
+fn plain_panel(node: &Node, top: bool, state: StateBits, active: bool) -> Option<Panel> {
     if active {
         return Some(Panel {
             tint: color::MENU_ACTIVE,

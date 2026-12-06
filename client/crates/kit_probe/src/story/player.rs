@@ -66,6 +66,8 @@ impl Player {
         let window = data.profiles.resolve_window(window);
         let mut layer = Layer::with_tuning(data.flat);
         layer.resize(window);
+        // A story draws each element in the states it names, the focus ring with `focused`.
+        layer.show_focus(true);
         let mut authored = vec![None];
         let mut canvas = kit_ui::widgets::screen::whole_window(window.size, holder().name("Story"));
         let mut effect = None;

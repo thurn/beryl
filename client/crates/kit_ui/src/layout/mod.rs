@@ -145,6 +145,8 @@ pub struct Layer {
     text_runs: u32,
     /// The element that takes the keys (`focus`).
     focused: Option<ElementId>,
+    /// Whether the focused element wears the focus ring (`Layer::show_focus`).
+    focus_shown: bool,
     /// The element a press under the pointer would reach, and the element held down by a
     /// press that has not ended, which the widgets are drawn hovered and pressed by
     /// (`Layer::point_at`).
@@ -218,6 +220,7 @@ impl Layer {
             layout_nodes: 0,
             text_runs: 0,
             focused: None,
+            focus_shown: false,
             hovered: None,
             pressed: None,
             editing: None,
