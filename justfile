@@ -63,6 +63,11 @@ client *args:
 mobile-setup *args:
     {{ by }} mobile-setup "$@"
 
+# Install what cross-building the client for Windows needs: Rust target, cargo-xwin, LLVM, the SDK
+[group('app')]
+windows-setup:
+    {{ by }} windows-setup
+
 # Build the debug iOS app, boot the Beryl iPhone simulator and launch it there (--no-build)
 [group('app')]
 ios *args:
@@ -122,7 +127,7 @@ publish *args:
 dashboards *args:
     {{ by }} dashboards "$@"
 
-# Package the native release app for macOS or Windows
+# Package the native release app for macOS or Windows (--target windows cross-builds on Linux or macOS)
 [group('app')]
 bundle *args:
     {{ by }} bundle "$@"

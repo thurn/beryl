@@ -37,6 +37,7 @@ from . import (
     system,
     video,
     vm_host,
+    windows_cross,
     workspace_hack,
     worker_deploy,
 )
@@ -90,6 +91,7 @@ MODULES: tuple[ModuleType, ...] = (
     system,
     video,
     vm_host,
+    windows_cross,
     worker_deploy,
     workspace_hack,
 )

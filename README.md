@@ -61,11 +61,14 @@ headlessly, the Android build and the native frame gates:
 | ------------------- | ---------------------------------------------------------------------------- |
 | System packages     | `sudo apt-get install build-essential pkg-config libssl-dev libasound2-dev`  |
 |                     | `libvulkan1 mesa-vulkan-drivers zstd valgrind openjdk-21-jdk-headless maven` |
+|                     | `clang lld llvm` (optional, for `just windows-setup`)                        |
 | Rust                | [rustup](https://rustup.rs); `rust-toolchain.toml` pins it                   |
 | uv                  | [the uv installer](https://docs.astral.sh/uv/)                               |
 | just, cargo-nextest | Their prebuilt binaries, or `cargo install` as above                         |
 | Ignite              | As on macOS. `ignite install` writes systemd user units for the daemon and   |
 |                     | the monitor, and enables lingering so they start at boot                     |
+| Windows cross-build | `just windows-setup` (no sudo) installs `cargo-xwin`, LLVM and the SDK;      |
+|                     | then `just bundle --target windows`                                          |
 | Android SDK and NDK | `just mobile-setup`, which downloads Google's command-line tools into        |
 |                     | `~/Android/Sdk` (or `ANDROID_HOME`) and installs the pinned packages         |
 

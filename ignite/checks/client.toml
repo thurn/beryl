@@ -245,6 +245,95 @@ inputs = [
   "tools/src/beryl_tools/xmage_classes.py",
 ]
 
+# A debug cross-build of `beryl` for `x86_64-pc-windows-msvc` with `cargo xwin` (`just
+# windows-setup` installs it), in `client/target/windows-build` so that the native build's cache
+# stays. A debug build still compiles the C++ of `ctt`'s texture encoders and links, so it finds
+# a Windows-only compile or link error that `cargo check` would not. It does not run anything on
+# Windows. Without `cargo-xwin` or the SDK it fails with a message that names `just
+# windows-setup`.
+# Linux only, and deferred like the other Linux families, because cygnus, the only Linux fleet
+# machine, is not yet trusted to hold `master` back.
+[family.client-windows-build]
+kind = "regression"
+adapter = "jsonl"
+platforms = ["linux"]
+defer_platforms = ["linux"]
+needs = ["python-env"]
+always = true
+# A build check: a failure means the code does not type-check, so `green` does not move.
+builds = true
+single_batch = true
+always_when = [
+  "client/**",
+  # The client workspace's root manifest.
+  "Cargo.toml",
+  ".cargo/config.toml",
+  "rust-toolchain.toml",
+  "ignite/checks/client.toml",
+  "tools/src/beryl_tools/ignite/__init__.py",
+  "tools/src/beryl_tools/ignite/rust.py",
+  "tools/src/beryl_tools/ignite/client.py",
+  "tools/src/beryl_tools/windows_cross.py",
+]
+list = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-windows-build list"
+run = "uv run --quiet --project tools python -m beryl_tools.ignite.client client-windows-build run {checks}"
+inputs = [
+  ".cargo/config.toml",
+  "client/.cargo/config.toml",
+  "engine/crates/**",
+  "engine/cards/**",
+  "engine/Cargo.toml",
+  "Cargo.toml",
+  "client/crates/*/Cargo.toml",
+  "data/client/*.json",
+  "data/client/conventions/**",
+  "data/client/corpus.txt",
+  "data/client/effects/**",
+  "data/client/profiles/**",
+  "data/design-tokens.json",
+  "data/card-store.tsv",
+  "data/catalogs.json",
+  "data/audio/manifest.json",
+  "data/audio/loops.json",
+  "data/set-groups.json",
+  "data/table-commands.json",
+  "data/save-breaks.json",
+  "data/ui-conventions.json",
+  "data/words/**",
+  "docs/sample-decks/**",
+  "tools/src/beryl_tools/ignite/__init__.py",
+  "tools/src/beryl_tools/ignite/rust.py",
+  "tools/src/beryl_tools/ignite/client.py",
+  "tools/src/beryl_tools/ignite/client_validation.py",
+  "tools/src/beryl_tools/windows_cross.py",
+  "tools/src/beryl_tools/__init__.py",
+  "tools/src/beryl_tools/client/__init__.py",
+  "tools/src/beryl_tools/client/gate.py",
+  "tools/src/beryl_tools/client/pack.py",
+  "tools/src/beryl_tools/client/paths.py",
+  "tools/src/beryl_tools/client/crate_levels.py",
+  "tools/src/beryl_tools/client/purity.py",
+  "tools/src/beryl_tools/card.py",
+  "tools/src/beryl_tools/card_crates.py",
+  "tools/src/beryl_tools/card_files.py",
+  "tools/src/beryl_tools/card_header.py",
+  "tools/src/beryl_tools/card_names.py",
+  "tools/src/beryl_tools/card_store.py",
+  "tools/src/beryl_tools/card_text.py",
+  "tools/src/beryl_tools/cards.py",
+  "tools/src/beryl_tools/catalogs.py",
+  "tools/src/beryl_tools/nearest.py",
+  "tools/src/beryl_tools/paths.py",
+  "tools/src/beryl_tools/render_diff.py",
+  "tools/src/beryl_tools/rulings.py",
+  "tools/src/beryl_tools/scryfall.py",
+  "tools/src/beryl_tools/set_groups.py",
+  "tools/src/beryl_tools/store_cards.py",
+  "tools/src/beryl_tools/system.py",
+  "tools/src/beryl_tools/vocabulary.py",
+  "tools/src/beryl_tools/xmage_classes.py",
+]
+
 # The source rules of tools/src/beryl_tools/client/purity.py inspect the checkout without
 # building the client. One check per rule, with the checkout paths it reads
 # declared by its listing. The shared inputs cover the adapter and its imports.

@@ -80,11 +80,19 @@ def package_macos(bundle: Path) -> None:
         )
 
 
-def package_windows(folder: Path) -> None:
+# What `cargo xwin build --release` makes on Linux or macOS, in the client's target directory.
+CROSS_WINDOWS_BINARY: Path = (
+    paths.WORKSPACE / "target" / "x86_64-pc-windows-msvc" / "release" / "beryl.exe"
+)
+
+
+def package_windows(folder: Path, binary: Path = RELEASE_BINARY) -> None:
+    """Writes `folder` holding `binary` and `audio/`, and `folder` plus `.zip` beside it."""
     with staging(folder) as staged:
         staged.mkdir()
-        shutil.copy(RELEASE_BINARY, staged)
+        shutil.copy(binary, staged)
         shutil.copytree(audio.OUTPUT, staged / "audio")
+    shutil.make_archive(str(folder), "zip", folder.parent, folder.name)
 
 
 # Where `just bundle --install` puts the app on macOS.

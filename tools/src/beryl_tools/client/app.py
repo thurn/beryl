@@ -23,7 +23,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-from .. import bugs, deps, paths as repo_paths, system
+from .. import bugs, deps, paths as repo_paths, system, windows_cross
 from . import cargo, frame_trace, key_delays, live, packaging, paths, pointer_gaps
 from .command import Command
 from .packaging import (
@@ -92,7 +92,42 @@ def build_release() -> int:
     )
 
 
+def build_release_windows() -> int:
+    """Cross-builds the release app for Windows with `cargo xwin`. It sets the target's linker
+    through `CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER`, which overrides the `rust-lld.exe` that
+    `.cargo/config.toml` names for a native Windows build."""
+    lacking = windows_cross.missing()
+    if lacking is not None:
+        print(f"release: {lacking}", file=sys.stderr)
+        return 1
+    command = windows_cross.build_command(
+        release=True, target_dir=TARGET, features=("--features", "developer-filing")
+    )
+    env = windows_cross.environment({**os.environ, **bugs.bundle_filing_env()})
+    return cargo.build(command[1:], env=env)
+
+
+def run_release_windows() -> int:
+    if build_release_windows() != 0:
+        return deps.CANNOT_RUN
+    folder = packaging.CROSS_WINDOWS_BINARY.parents[1] / MAC_APP_NAME
+    try:
+        with system.file_lock(paths.build_lock()):
+            package_windows(folder, packaging.CROSS_WINDOWS_BINARY)
+    except (OSError, subprocess.CalledProcessError) as error:
+        print(f"release: cannot package {folder}: {error}", file=sys.stderr)
+        return deps.CANNOT_RUN
+    print(f"release: {folder / packaging.CROSS_WINDOWS_BINARY.name}")
+    print(f"release: {folder.with_name(folder.name + '.zip')}")
+    return 0
+
+
 def release_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--target",
+        choices=("windows",),
+        help="cross-build the Windows app on Linux or macOS (`just windows-setup` installs the tools)",
+    )
     parser.add_argument(
         "--install",
         action="store_true",
@@ -106,6 +141,8 @@ def release_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def run_release(args: argparse.Namespace) -> int:
+    if getattr(args, "target", None) == "windows":
+        return run_release_windows()
     if build_release() != 0:
         return deps.CANNOT_RUN
     output = packaging.RELEASE_BINARY

@@ -680,7 +680,10 @@ oracle = 1
 
 # The PC (12 cores, 20 threads, 32 GB, an RTX 4070 Ti) runs Ubuntu 24.04. It ran Windows 11
 # until 2026-12, so the fleet has no Windows machine: every family that lists `windows` defers
-# it, and Windows checks go unverified until one joins. README.md lists the apt packages.
+# it. What is verified for Windows is that the desktop client compiles and links: the
+# `client-windows-build` family cross-builds it with `cargo xwin` (`just windows-setup` installs
+# that). What is not verified is anything that runs on Windows: tests, `just smoke`, DirectX 12
+# and timings. README.md lists the apt packages.
 # Oracle checks use JDK 21 and Maven from apt, built by `just oracle-setup`.
 #
 # `families` lists the checks Cygnus can run, and the landing gate runs all of them for a
@@ -712,13 +715,13 @@ families = [
   "oracle", "oracle-generated",
   "client-clippy", "client-validation", "client-test", "client-interface", "client-autoplay", "client-autoplay-explore", "client-corpus",
   "client-gate", "client-interface-frame-limits", "client-frame-trend", "client-frame-counts",
-  "client-startup-counts",
+  "client-startup-counts", "client-windows-build",
 ]
 tip_families = [
   "counts", "ignite-platform", "ignite-clippy", "native-app", "native-android", "pyre",
   "client-clippy", "client-validation", "client-test", "client-interface", "client-autoplay", "client-autoplay-explore", "client-corpus",
   "client-gate", "client-interface-frame-limits", "client-frame-trend", "client-frame-counts",
-  "client-startup-counts",
+  "client-startup-counts", "client-windows-build",
 ]
 
 [machine.cygnus.resources]

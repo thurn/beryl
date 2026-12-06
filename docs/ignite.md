@@ -6092,7 +6092,9 @@ How the machines divide verification:
   operating systems. The Macs verify native desktop startup, Android builds and
   iOS Simulator builds. Cygnus verifies the families that list Linux. No machine
   runs Windows since cygnus moved to Ubuntu in 2026-12, and every family that
-  lists `windows` defers it.
+  lists `windows` defers it. The `client-windows-build` family cross-builds the
+  desktop client for Windows on Linux (`just windows-setup` installs the tools),
+  so a Windows compile or link error is found, but nothing runs on Windows.
 - A daemon prefers the checks only it can run, then claims portable ones. Fleet
   policy controls which machines can take tickets and verify tips. See
   [Fleet settings](#fleet-settings).

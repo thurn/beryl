@@ -518,7 +518,16 @@ player reads the card.
 
 The texture encoders used by `ctt` include C++ code. The Android app bundles the
 NDK's shared C++ runtime beside the Rust library. The Windows build needs the
-MSVC tools for the same encoders.
+MSVC tools for the same encoders. On Linux or macOS, `just windows-setup`
+installs a cross-compiler and `just bundle --target windows` builds and packages
+the Windows app without sudo: `cargo-xwin` downloads Microsoft's C runtime and
+Windows SDK once, and `clang-cl` and `lld-link` compile and link with them.
+Setup uses the system's `clang`, `lld` and `llvm` packages when present, and
+otherwise downloads a pinned LLVM release into `$BERYL_CACHE`. The result is
+`beryl.exe` and `audio/` in a folder and a `.zip` under
+`client/target/x86_64-pc-windows-msvc/`. The `client-windows-build` check
+cross-builds the debug app, so a compile or link error that only Windows code
+has is found on Linux. Nothing here runs the app: that needs a Windows machine.
 
 ## Threads
 
