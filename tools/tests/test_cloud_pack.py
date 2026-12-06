@@ -485,7 +485,13 @@ def test_the_count_gate_folder_is_where_a_containers_gate_builds() -> None:
     assert cloud_pack.GATE_HOME == f"{home}/{bench.GATE_NAME}"
     build = count_gate.prebuild_command(REPO)
     profile = bench.named_profile(build) or "bench"
-    assert cloud_pack.GATE_STAMP == f"{bench.VM_OWNER}.{profile}"
+    triple = bench.named_target(build)
+    expected_stamp = (
+        f"{bench.VM_OWNER}.{triple}.{profile}"
+        if triple
+        else f"{bench.VM_OWNER}.{profile}"
+    )
+    assert cloud_pack.GATE_STAMP == expected_stamp
     assert cloud_pack.outside()["home"] == cloud_pack.GATE_HOME
     assert cloud_pack.outside()["stamps"] == [cloud_pack.GATE_STAMP]
 

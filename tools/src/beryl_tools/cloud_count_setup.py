@@ -25,7 +25,7 @@ def installed_version(package: str) -> str:
 
 
 def install_valgrind(packages: dict[str, str]) -> None:
-    # Pin the installed compiler and C library in the APT transaction as well.
+    # Pin every probed package (valgrind) in the APT transaction.
     pins = [f"{name}={version}" for name, version in packages.items()]
     prefix = [] if os.geteuid() == 0 else ["sudo", "-n"]
     if os.access(PACKAGE_INSTALLER, os.X_OK):
@@ -83,14 +83,24 @@ def provision(root: Path, profile: calibration.Profile) -> None:
         raise calibration.SetupError(
             "engine/Cargo.lock needs matching Gungraun packages"
         )
+    channel = tomllib.loads((root / "rust-toolchain.toml").read_text(encoding="utf-8"))[
+        "toolchain"
+    ]["channel"]
+    target = bench.count_target(arch)
+    installed_targets = bench.output(
+        "rustup", "target", "list", "--toolchain", channel, "--installed"
+    ).splitlines()
+    if target not in installed_targets:
+        subprocess.run(
+            ["rustup", "target", "add", "--toolchain", channel, target],
+            cwd=root,
+            check=True,
+        )
     runner_command = shutil.which("gungraun-runner")
     if runner_command and bench.output(runner_command, "--version").strip() == (
         f"gungraun-runner {runner}"
     ):
         return
-    channel = tomllib.loads((root / "rust-toolchain.toml").read_text(encoding="utf-8"))[
-        "toolchain"
-    ]["channel"]
     subprocess.run(
         [
             "cargo",

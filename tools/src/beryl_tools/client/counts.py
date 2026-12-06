@@ -26,15 +26,16 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import bench, calibration, count_gate, system, vm_host
+from .. import bench, calibration, system, vm_host
 from . import frame_profiles, gate, source, vm
 
 # In the machine: the build directory the gate keeps warm between runs.
 TARGET = "$HOME/targets/client-gate"
 PROGRAM = "client-frame-counts"
 # The distribution packages the probe reports as `dpkg:<package>`, which a sharer of another
-# verifier's profile must match exactly (`calibration.require_runtime`).
-PROBED_PACKAGES: tuple[str, ...] = count_gate.PROBED_PACKAGES
+# verifier's profile must match exactly (`calibration.require_runtime`). Client frame counts
+# still link dynamically against glibc, so they pin `libc6` and `gcc-13` as well as `valgrind`.
+PROBED_PACKAGES: tuple[str, ...] = ("libc6", "valgrind", "gcc-13")
 
 
 def runtime_script(channel: str) -> str:

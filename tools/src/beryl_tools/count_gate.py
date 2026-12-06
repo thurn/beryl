@@ -86,7 +86,7 @@ def load_gate(root: Path) -> CalibratedGate:
 def gate_cargo(gate: Gate) -> list[str]:
     """Builds and counts only the gated benchmark, printing Gungraun's JSON summary."""
     file = gate.benchmark.split("::")[0]
-    return bench.cargo_bench(
+    return bench.cargo_count_bench(
         ["--bench", file, "--", "--output-format=json", gate.benchmark]
     )
 
@@ -99,7 +99,7 @@ TRACKED = {"dandan": "dandan_counts::dandan_rollout::rollouts::corpus"}
 def tracked_cargo() -> list[list[str]]:
     """Builds and counts each tracked benchmark after the gated one, as JSON."""
     return [
-        bench.cargo_bench(
+        bench.cargo_count_bench(
             ["--bench", name.split("::")[0], "--", "--output-format=json", name]
         )
         for name in TRACKED.values()
@@ -185,13 +185,13 @@ def family_benchmark(side: str, name: str) -> str:
 def family_cargo(names: list[str]) -> list[list[str]]:
     """Counts both sides of each family as Gungraun JSON, then prints their pairings."""
     counts = [
-        bench.cargo_bench(
+        bench.cargo_count_bench(
             ["--bench", FAMILY_BENCH, "--", "--output-format=json"]
             + [family_benchmark("*", name)]
         )
         for name in names
     ]
-    return [*counts, bench.cargo_bench(["--bench", FAMILY_STEPS, "--", *names])]
+    return [*counts, bench.cargo_count_bench(["--bench", FAMILY_STEPS, "--", *names])]
 
 
 def pairing(stdout: str, name: str) -> Pairing | None:
@@ -256,9 +256,9 @@ def vm_ready() -> None:
 
 
 # The distribution packages the probe reports as `dpkg:<package>`, which a profile's sharer must
-# match exactly (calibration.py). Their upstream versions are already in the runtime, but a
-# security update changes the package without changing those.
-PROBED_PACKAGES = ("libc6", "valgrind", "gcc-13")
+# match exactly (calibration.py). Static musl count binaries link no host C library or C compiler,
+# so only Valgrind's distribution package is pinned.
+PROBED_PACKAGES = ("valgrind",)
 
 
 def observe_runtime(root: Path) -> dict[str, str]:
@@ -284,8 +284,6 @@ if [ -f "$HOME/.cargo/env" ]; then . "$HOME/.cargo/env"; fi
 printf 'guest=%s %s\\n' "$ID" "$VERSION_ID"
 printf 'arch=%s\\n' "$(uname -m)"
 printf 'valgrind=%s\\n' "$(valgrind --version)"
-printf 'libc=%s\\n' "$(getconf GNU_LIBC_VERSION)"
-printf 'cc=%s\\n' "$(cc -dumpfullversion)"
 printf 'rustc=%s\\n' "$({rustc} --version)"
 printf 'gungraun=%s\\n' "$(gungraun-runner --version)"
 dpkg-query -W -f='{calibration.PACKAGE_PREFIX}${{Package}}=${{Version}}\\n' {packages} 2>/dev/null || true
@@ -300,7 +298,7 @@ dpkg-query -W -f='{calibration.PACKAGE_PREFIX}${{Package}}=${{Version}}\\n' {pac
             text=True,
             check=False,
         )
-    keys = ("guest", "arch", "valgrind", "libc", "cc", "rustc", "gungraun")
+    keys = ("guest", "arch", "valgrind", "rustc", "gungraun")
     observed: dict[str, str] = {}
     for line in probe.stdout.splitlines():
         key, separator, value = line.partition("=")
@@ -339,7 +337,7 @@ def parallel_gate_build(rollout: Gate | None, families: list[str]) -> list[str]:
             benches += ["--bench", name.split("::")[0]]
     if families:
         benches += ["--bench", FAMILY_BENCH, "--bench", FAMILY_STEPS]
-    return bench.cargo_bench([*benches, "--no-run", "--message-format=json"])
+    return bench.cargo_count_bench([*benches, "--no-run", "--message-format=json"])
 
 
 def prebuild_command(root: Path) -> list[str]:
@@ -497,8 +495,10 @@ SUBGAME_STEPS = "subgame_steps"
 
 def subgame_report() -> int:
     """Counts both sides, divides by the steps `subgame_steps` printed, and reports the ratio."""
-    counts = bench.cargo_bench(["--bench", SUBGAME_BENCH, "--", "--output-format=json"])
-    steps = bench.cargo_bench(["--bench", SUBGAME_STEPS])
+    counts = bench.cargo_count_bench(
+        ["--bench", SUBGAME_BENCH, "--", "--output-format=json"]
+    )
+    steps = bench.cargo_count_bench(["--bench", SUBGAME_STEPS])
     code, out = bench.run_count(counts, bench.GATE_NAME, then=[steps])
     if code != 0:
         return vm_host.vm_failed(code, bench.VM)

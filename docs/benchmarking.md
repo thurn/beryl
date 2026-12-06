@@ -47,12 +47,15 @@ just bench -p beryl_bench --bench example_timing
 - `just bench-count [cargo bench flags]` runs the Gungraun benchmarks (default
   `--bench '*_counts'`) in `beryl-bench` under Lima on macOS or WSL on Windows,
   creating the Linux environment on first use, or on a Linux host itself. The
-  benchmarks are built for the generic CPU of their architecture, with no
-  `target-cpu`, so a build from one x86-64 machine runs and counts the same on
-  another. `just bench --counts` runs the same command. `just bench-count` and
-  `just bench` build `-p beryl_bench` unless the flags name a package: from the
-  whole workspace, Cargo would build in the features other members' tests turn
-  on, such as `coverage`, which no app or search build has.
+  benchmarks are built as static musl binaries for the host architecture
+  (`x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`) with Rust's
+  self-contained linking and no `target-cpu`, so no host C library or C compiler
+  takes part in them and a build from one x86-64 machine runs and counts the
+  same on another. `just bench --counts` runs the same command.
+  `just bench-count` and `just bench` build `-p beryl_bench` unless the flags
+  name a package: from the whole workspace, Cargo would build in the features
+  other members' tests turn on, such as `coverage`, which no app or search build
+  has.
 
 - `just bench [--force] [cargo bench flags] [-- harness flags]` builds, checks
   that the CPU is not slowed (battery, Low Power Mode, throttling), then times
@@ -74,13 +77,14 @@ just bench -p beryl_bench --bench example_timing
 
 - A profile can list sharers, `[profile.<verifier>.sharers.<name>]`:
   environments that count exactly what that verifier counts and so judge against
-  its limits. A sharer must run the same tools as the profile's runtime, except
-  `backend`, and have exactly the Ubuntu package versions the table names
-  (`dpkg-query` of `libc6`, `valgrind` and `gcc-13`), because a security update
-  can change a package without changing its upstream version. Claude Code cloud
-  containers are the sharer `cloud` of cygnus's profile: both are Ubuntu 24.04
-  on x86-64 with the same packages. Counts on two such machines differ only by a
-  few hundred instructions, which come from the checkout's path and the
+  its limits. A sharer must run the same tools as the profile's runtime
+  (`guest`, `arch`, `valgrind`, `rustc`, and `gungraun`), except `backend`, and
+  have exactly the distribution package versions the table names (`dpkg-query`
+  of `valgrind`; because the count benchmarks are static musl binaries, neither
+  `libc` nor a host C compiler is pinned). Claude Code cloud containers are the
+  sharer `cloud` of cygnus's profile: both are Ubuntu 24.04 on x86-64 with the
+  same Valgrind package. Counts on two such machines differ only by a few
+  hundred instructions, which come from the checkout's path and the
   environment's strings. A container is named `cloud` when `IGNITE_MACHINE` is
   `cloud-<session>` or, run by hand, when `CLAUDE_CODE_REMOTE` is `true`. Its
   run is one count, against two builds and two counts for `--relative`: the
@@ -439,9 +443,9 @@ What counts don't tell you:
 - **Instructions aren't time.** A cache miss costs hundreds of cycles; a
   mispredicted branch a dozen; a division more than an addition. "Estimated
   Cycles" is a crude model of that.
-- **The VM runs Linux.** It's the same arm64 instruction set we ship, but glibc,
-  not macOS, provides `malloc`, so allocation-heavy code counts differently from
-  how it runs in the app.
+- **The VM runs Linux with musl.** It's the same arm64 instruction set we ship,
+  but musl, not macOS, provides `malloc`, so allocation-heavy code counts
+  differently from how it runs in the app.
 
 Counts show what changed. Native wall-clock timings measure the effect.
 
@@ -600,7 +604,7 @@ same gap between those stamps (the system sent no events) and how many did not
 5. `just bench` with an ABBA benchmark: is the interval below 1? If it spans 1,
    raise `--rounds` before concluding there is no difference.
 6. If counts and time disagree, find out why before deciding: usually memory
-   (counts miss cache misses) or the allocator (the VM uses glibc).
+   (counts miss cache misses) or the allocator (the count benchmarks use musl).
 7. Delete the old version. Keep the `_counts` and `_timing` benchmarks for
    regressions.
 

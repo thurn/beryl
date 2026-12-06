@@ -211,6 +211,36 @@ def cargo_bench(extra: list[str], *flags: str) -> list[str]:
     return ["cargo", "bench", "--locked", *package, *flags, *extra]
 
 
+def count_target(arch: str | None = None) -> str:
+    """The static musl Rust target triple for count benchmarks on `arch` (by default this
+    machine's architecture, which is also its Linux VM's)."""
+    machine = (platform.machine() if arch is None else arch).lower()
+    if machine in ("x86_64", "amd64"):
+        return "x86_64-unknown-linux-musl"
+    if machine in ("aarch64", "arm64"):
+        return "aarch64-unknown-linux-musl"
+    raise ValueError(f"unsupported architecture for count benchmarks: {machine}")
+
+
+def named_target(cargo: list[str]) -> str | None:
+    """The target triple the cargo flags name, ignoring harness arguments after `--`."""
+    flags = cargo_flags(cargo)
+    for i, a in enumerate(flags):
+        if a.startswith("--target="):
+            return a.removeprefix("--target=")
+        if a == "--target" and i + 1 < len(flags):
+            return flags[i + 1]
+    return None
+
+
+def cargo_count_bench(extra: list[str], *flags: str) -> list[str]:
+    """`cargo bench` for count benchmarks, adding the host architecture's static musl target
+    unless the caller already passed `--target`."""
+    if named_target([*flags, *extra]) is not None:
+        return cargo_bench(extra, *flags)
+    return cargo_bench(extra, "--target", count_target(), *flags)
+
+
 def cargo_flags(cargo: list[str]) -> list[str]:
     """The cargo flags, leaving out harness arguments after `--`."""
     return cargo[: cargo.index("--")] if "--" in cargo else cargo
@@ -378,6 +408,10 @@ if [ -f "$HOME/.cargo/env" ]; then . "$HOME/.cargo/env"; fi
 if ! rustup run {channel} rustc --version >/dev/null 2>&1; then
   rustup toolchain install {channel} --profile minimal >/dev/null 2>&1
 fi
+target="$(uname -m)-unknown-linux-musl"
+if ! rustup target list --toolchain {channel} --installed 2>/dev/null | grep -qxF "$target"; then
+  rustup target add --toolchain {channel} "$target" >/dev/null 2>&1
+fi
 """
     if runner is None:
         return script
@@ -493,7 +527,13 @@ def count_script(
     keep = " ".join(shlex.quote(n) for n in sorted({*live, name, GATE_NAME}))
     owner = shlex.quote(checkout)
     profile = shlex.quote(named_profile(cargo) or "bench")
-    stamp = f"{target}/{VM_OWNER}.{profile}"
+    triple = named_target(cargo)
+    target_flag = f" --target {shlex.quote(triple)}" if triple else ""
+    stamp = (
+        f"{target}/{VM_OWNER}.{shlex.quote(triple)}.{profile}"
+        if triple
+        else f"{target}/{VM_OWNER}.{profile}"
+    )
     fresh = f"rm -rf -- {home}\n" if name == GATE_NAME else ""
     prepare = f"""shopt -s nullglob
 keep=({keep})
@@ -504,7 +544,7 @@ if [ ! -d {target} ] && [ -d {VM_TARGETS}/{GATE_NAME} ]; then
   cp -a {VM_TARGETS}/{GATE_NAME} {target}
 fi
 if [ "$(cat {stamp} 2>/dev/null)" != {owner} ]; then
-  cargo clean --quiet --workspace --profile {profile} --target-dir {target}
+  cargo clean --quiet --workspace --profile {profile}{target_flag} --target-dir {target}
   mkdir -p {target} && printf '%s\\n' {owner} >{stamp}
 fi
 {fresh}"""
@@ -661,7 +701,7 @@ def bench_count(args: argparse.Namespace) -> int:
     code = vm_ensure()
     if code != 0:
         return code
-    cargo = cargo_bench(args.extra or COUNT_BENCHES)
+    cargo = cargo_count_bench(args.extra or COUNT_BENCHES)
     return run_count(cargo, paths.REPO.name, capture=False)[0]
 
 

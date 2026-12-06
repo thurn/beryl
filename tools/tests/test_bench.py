@@ -186,6 +186,23 @@ def test_a_new_owner_cleans_the_profile_it_builds() -> None:
     assert "--profile dev " in clean(["cargo", "bench", "--profile=dev"])
 
 
+def test_count_benchmarks_pass_the_musl_target_and_clean_it() -> None:
+    assert bench.count_target("x86_64") == "x86_64-unknown-linux-musl"
+    assert bench.count_target("AMD64") == "x86_64-unknown-linux-musl"
+    assert bench.count_target("aarch64") == "aarch64-unknown-linux-musl"
+    assert bench.count_target("arm64") == "aarch64-unknown-linux-musl"
+    cmd = bench.cargo_count_bench(["--bench", "rollout_counts"])
+    assert bench.named_target(cmd) == bench.count_target()
+    custom = bench.cargo_count_bench(
+        ["--target", "aarch64-unknown-linux-musl", "--bench", "rollout_counts"]
+    )
+    assert custom.count("--target") == 1
+    script = bench.count_script("", custom, "by-1", "/repo", [])
+    clean = next(line for line in script.splitlines() if "cargo clean" in line)
+    assert "--target aarch64-unknown-linux-musl" in clean
+    assert ".beryl-checkout.aarch64-unknown-linux-musl.bench" in script
+
+
 GATE = count_gate.Gate("rollout_counts::cube_rollout::rollouts::corpus", 1_000_000, 1.0)
 
 

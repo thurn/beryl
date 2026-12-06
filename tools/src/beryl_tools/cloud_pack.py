@@ -106,11 +106,11 @@ UNITS: tuple[str, ...] = ("cloud-pack.service", "cloud-pack.timer")
 # container's.
 GATE_PACKED: str = "count-gate"
 GATE_TARGET: Path = CLONE.parent / GATE_PACKED
-# Where a container's count gate builds, relative to the home directory, and the owner stamp in
-# it whose content must be the container's checkout (`bench.VM_TARGETS`, `bench.GATE_NAME` and
-# `bench.VM_OWNER` for the `bench` profile; tools/tests/test_cloud_pack.py keeps them the same).
+# Where a container's count gate builds, relative to the home directory, and its owner stamp
+# (`bench.VM_TARGETS`, `bench.GATE_NAME`, `bench.VM_OWNER`, and the musl target triple).
 GATE_HOME: str = "targets/count-gate"
-GATE_STAMP: str = ".beryl-checkout.bench"
+GATE_TRIPLE: str = "x86_64-unknown-linux-musl"
+GATE_STAMP: str = f".beryl-checkout.{GATE_TRIPLE}.bench"
 # Prints the count gate's build command (`count_gate.prebuild_command`) of the checkout given.
 # It runs in a separate process because this file runs with the standard library alone, as a
 # script, and cannot import its package.

@@ -33,6 +33,10 @@ beryl_cards = { path = "../beryl_cards", features = ["scenarios"] }
 # Every shared dependency with the whole workspace's features, so that a build of this
 # package's tests alone builds what the whole workspace's does (beryl_workspace_hack).
 beryl_workspace_hack = { path = "../beryl_workspace_hack" }
+
+# Timing benchmarks run on the host, never as static musl binaries. Excluding `criterion` on musl
+# drops its transitive `alloca` C build script so musl count builds need no C cross-compiler.
+[target.'cfg(not(target_env = "musl"))'.dev-dependencies]
 criterion = "0.8.2"
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]

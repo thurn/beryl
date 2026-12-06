@@ -18,3 +18,9 @@ rustflags = ["-C", "debuginfo=line-tables-only"]
 # tree from 31 GB to 26 GB, and a one-line `beryl_rules` test rebuild from 25.3 s to 15.9 s.
 [target.x86_64-unknown-linux-gnu]
 rustflags = ["-C", "link-arg=-Wl,--compress-debug-sections=zstd"]
+
+# Passing `--target x86_64-unknown-linux-musl` explicitly makes Cargo ignore the gnu target
+# section above, so repeat the debug-section compression flag here for the static musl count
+# benchmark binaries.
+[target.x86_64-unknown-linux-musl]
+rustflags = ["-C", "link-arg=-Wl,--compress-debug-sections=zstd"]

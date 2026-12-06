@@ -21,6 +21,8 @@
 #    rule's own path, not in a path every game takes.
 # 3. A Rust toolchain or dependency bump (`rust-toolchain.toml`, `Cargo.lock`)
 #    moved the count with no engine change.
+# 4. A change to how the benchmark is built (such as switching to static musl
+#    binaries) moved the count with no engine change.
 #
 # Never a reason: a mechanic absent from these decks costs anything at all;
 # "it's under 2%"; room for work to come. Never raise `tolerance_percent` to
@@ -42,13 +44,13 @@ tolerance_percent = 1.0
 # give a verifier, by its ID, a lower ratio.
 
 # Cygnus, counting natively on Ubuntu 24.04 with no VM. Two runs at the recorded revision
-# measured 383,468,912 instructions. Until 2026-12 cygnus ran Windows and counted in a WSL guest
-# under the verifier ID m-1d943bdd, whose bar was 436,580,889. Counted natively, that guest's
-# recorded revision (fdeca921) gives 436,580,749: the same tools build the same binary, and the
-# 140 instructions come from the checkout's path and the environment's strings, which the
-# benchmark process reads at startup.
+# measured 367,990,098 instructions. The bar moved from 383,468,912 to 367,990,098 when the
+# benchmark build changed from dynamically linked glibc to static musl (`x86_64-unknown-linux-musl`
+# with Rust's self-contained linking). Counts on two machines with the same binary can still
+# differ by a few hundred instructions from the checkout's path and the environment's strings,
+# which the benchmark process reads at startup.
 [profile.m-7502c9a2]
-revision = "d3700cb3ecde5231b6b0b260616b327d4d145508"
+revision = "68b8fcc8cf25ee8ff4699e325d5281669cef8fac"
 fixture = "wu-control-rollout-and-present-cost/v1"
 
 [profile.m-7502c9a2.runtime]
@@ -56,63 +58,18 @@ backend = "native"
 guest = "ubuntu 24.04"
 arch = "x86_64"
 valgrind = "valgrind-3.22.0"
-libc = "glibc 2.39"
-cc = "13.3.0"
 rustc = "rustc 1.98.1 (48a229cea 2026-09-01)"
 gungraun = "gungraun-runner 0.20.0"
 
 [profile.m-7502c9a2.limits]
-instructions = 383_468_912
+instructions = 367_990_098
 
-# Claude Code cloud containers judge against cygnus's limits (`calibration.CLOUD`). Their image
-# is the same Ubuntu 24.04 on x86-64 as cygnus, and the count gate's benchmarks are built for
-# generic x86-64 (no `target-cpu`), so a container runs the same instructions. On 2026-12-02 a
-# container with these package versions counted 436,580,889 instructions at fdeca921, the count
-# cygnus's WSL guest gave and 140 more than cygnus gives natively there. Counts on different
-# machines can differ by a few hundred instructions because of path and environment strings,
-# far inside `tolerance_percent`. A container whose packages differ falls back to
-# `just count-gate --relative`. When cygnus's runtime changes, count at its new revision in a
+# Cloud containers judge against cygnus's limits (`calibration.CLOUD`). The count benchmarks are
+# built as static musl binaries for generic x86-64 (no `target-cpu`), so no host C library or C
+# compiler takes part in them and a container runs the same instructions. Only Valgrind is pinned
+# here. Counts on different machines can differ by a few hundred instructions because of path and
+# environment strings, far inside `tolerance_percent`. A container whose package differs falls back
+# to `just count-gate --relative`. When cygnus's runtime changes, count at its new revision in a
 # container before keeping this table.
 [profile.m-7502c9a2.sharers.cloud]
-libc6 = "2.39-0ubuntu8.12"
 valgrind = "1:3.22.0-0ubuntu3"
-gcc-13 = "13.3.0-6ubuntu2~24.04.1"
-
-# Jarvis. Two runs at this revision measured 343,230,758 instructions.
-[profile.m-cf83bfb6]
-revision = "16ee17a154f2c6983aad2cabd06c0c8fbd39ebaf"
-fixture = "wu-control-rollout-and-present-cost/v1"
-
-[profile.m-cf83bfb6.runtime]
-backend = "lima"
-guest = "ubuntu 26.04"
-arch = "aarch64"
-valgrind = "valgrind-3.26.0"
-libc = "glibc 2.43"
-cc = "15.2.0"
-rustc = "rustc 1.98.1 (48a229cea 2026-09-01)"
-gungraun = "gungraun-runner 0.20.0"
-
-[profile.m-cf83bfb6.limits]
-instructions = 343_230_758
-
-# Multivac. Two runs at this revision measured 346,335,869 instructions. Its runtime matches
-# Jarvis's, but it has its own profile: Jarvis's bar was measured at an older revision, so the
-# two counts cannot be compared, and the package versions Jarvis ran are not recorded to
-# make Multivac a sharer.
-[profile.m-2c8c786b]
-revision = "19223aff08e9b84c24f71b9e78c03cdc09a1be2d"
-fixture = "wu-control-rollout-and-present-cost/v1"
-
-[profile.m-2c8c786b.runtime]
-backend = "lima"
-guest = "ubuntu 26.04"
-arch = "aarch64"
-valgrind = "valgrind-3.26.0"
-libc = "glibc 2.43"
-cc = "15.2.0"
-rustc = "rustc 1.98.1 (48a229cea 2026-09-01)"
-gungraun = "gungraun-runner 0.20.0"
-
-[profile.m-2c8c786b.limits]
-instructions = 346_335_869

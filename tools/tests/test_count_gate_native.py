@@ -220,7 +220,6 @@ fixture = "wu-control/v1"
 runtime = { backend = "wsl", guest = "ubuntu 24.04", rustc = "1" }
 limits = { instructions = 100 }
 [profile.cygnus.sharers.cloud]
-libc6 = "2.39-0ubuntu8.12"
 valgrind = "1:3.22.0-0ubuntu3"
 """
 
@@ -228,9 +227,7 @@ CLOUD_RUNTIME = {
     "backend": "native",
     "guest": "ubuntu 24.04",
     "rustc": "1",
-    "dpkg:libc6": "2.39-0ubuntu8.12",
     "dpkg:valgrind": "1:3.22.0-0ubuntu3",
-    "dpkg:gcc-13": "13.3.0-6ubuntu2~24.04.1",
 }
 
 
@@ -261,11 +258,11 @@ def test_a_cloud_container_judges_against_the_profile_it_shares(
     assert count_gate.load_gate(tmp_path).profile.sharer == "cloud"
 
     # An Ubuntu update to a shared package leaves the container without a calibration.
-    updated = {**CLOUD_RUNTIME, "dpkg:libc6": "2.39-0ubuntu8.13"}
+    updated = {**CLOUD_RUNTIME, "dpkg:valgrind": "1:3.22.0-0ubuntu4"}
     monkeypatch.setattr(count_gate, "observe_runtime", lambda root: updated)
     with pytest.raises(
         count_gate.calibration.SetupError,
-        match=r"cloud \(sharing cygnus's\).*dpkg:libc6",
+        match=r"cloud \(sharing cygnus's\).*dpkg:valgrind",
     ):
         count_gate.load_gate(tmp_path)
     monkeypatch.setattr(count_gate.paths, "REPO", tmp_path)
@@ -281,7 +278,7 @@ def test_a_cloud_container_judges_against_the_profile_it_shares(
 
     # The owner itself is judged on its tools alone, whatever packages its guest reports.
     monkeypatch.setenv("IGNITE_MACHINE", "cygnus")
-    owner = {**CLOUD_RUNTIME, "backend": "wsl", "dpkg:libc6": "2.39-0ubuntu8.4"}
+    owner = {**CLOUD_RUNTIME, "backend": "wsl", "dpkg:valgrind": "1:3.22.0-0ubuntu1"}
     monkeypatch.setattr(count_gate, "observe_runtime", lambda root: owner)
     setup = count_gate.load_gate(tmp_path)
     assert (setup.profile.verifier, setup.profile.sharer) == ("cygnus", None)
@@ -306,7 +303,7 @@ def test_cloud_counts_probe_and_measure_in_the_same_guest(
     gate.write_text(
         SHARED_GATE.replace(
             'rustc = "1" }',
-            'rustc = "1", arch = "x86_64", valgrind = "v", libc = "l", cc = "c", gungraun = "gungraun-runner 0.99.1" }',
+            'rustc = "1", arch = "x86_64", valgrind = "v", gungraun = "gungraun-runner 0.99.1" }',
         )
     )
     (tmp_path / "rust-toolchain.toml").write_text('[toolchain]\nchannel = "1"\n')
@@ -324,8 +321,6 @@ def test_cloud_counts_probe_and_measure_in_the_same_guest(
         **CLOUD_RUNTIME,
         "arch": "x86_64",
         "valgrind": "v",
-        "libc": "l",
-        "cc": "c",
         "gungraun": "gungraun-runner 0.99.1",
     }
 
@@ -498,12 +493,20 @@ def test_codex_installs_the_locked_tools_only_when_missing(
     installed = {**pins, "valgrind": ""}
     runner = tmp_path / "bin/gungraun-runner"
     commands: list[list[str]] = []
+    installed_targets = ""
     monkeypatch.setenv("CARGO_HOME", str(tmp_path))
     monkeypatch.setattr(cloud_count_setup, "installed_version", installed.__getitem__)
     monkeypatch.setattr(cloud_count_setup.shutil, "which", lambda _: None)
     monkeypatch.setattr(cloud_count_setup.os, "geteuid", lambda: 0, raising=False)
     monkeypatch.setattr(cloud_count_setup.os, "access", lambda *_: True)
     monkeypatch.setattr(subprocess, "run", lambda argv, **_: commands.append(argv))
+    monkeypatch.setattr(
+        bench,
+        "output",
+        lambda *args: (
+            installed_targets if args[0] == "rustup" else "gungraun-runner 0.99.1\n"
+        ),
+    )
     (tmp_path / "engine").mkdir()
     (tmp_path / "engine/Cargo.lock").write_text(
         '[[package]]\nname = "gungraun"\nversion = "0.99.1"\n'
@@ -518,6 +521,14 @@ def test_codex_installs_the_locked_tools_only_when_missing(
         [helper, "install", *(f"{p}={v}" for p, v in pins.items())],
     ]
     assert commands[2] == [
+        "rustup",
+        "target",
+        "add",
+        "--toolchain",
+        "1.99.1",
+        "x86_64-unknown-linux-musl",
+    ]
+    assert commands[3] == [
         "cargo",
         "+1.99.1",
         "install",
@@ -532,14 +543,14 @@ def test_codex_installs_the_locked_tools_only_when_missing(
 
     commands.clear()
     installed.update(pins)
+    installed_targets = "x86_64-unknown-linux-gnu\nx86_64-unknown-linux-musl\n"
     monkeypatch.setattr(cloud_count_setup.shutil, "which", lambda _: str(runner))
-    monkeypatch.setattr(bench, "output", lambda *_: "gungraun-runner 0.99.1\n")
     cloud_count_setup.provision(tmp_path, cloud_profile)
     assert commands == []
 
-    installed["libc6"] += ".1"
+    installed["valgrind"] += ".1"
     with pytest.raises(
-        calibration.SetupError, match="incompatible calibration for libc6"
+        calibration.SetupError, match="incompatible calibration for valgrind"
     ):
         cloud_count_setup.provision(tmp_path, cloud_profile)
     assert commands == []
