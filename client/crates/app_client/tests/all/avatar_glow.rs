@@ -211,7 +211,10 @@ fn reduced_motion_freezes_both_avatar_glows() {
             let after = vfx(next, kind);
             assert_eq!(after.len(), 1);
             if reduced {
-                assert_eq!(before[0].params.map(f32::to_bits), after[0].params.map(f32::to_bits));
+                assert_eq!(
+                    before[0].params.map(f32::to_bits),
+                    after[0].params.map(f32::to_bits)
+                );
                 assert_eq!(after[0].params[0].to_bits(), 0.0_f32.to_bits());
             } else {
                 assert_ne!(before[0].params[0].to_bits(), after[0].params[0].to_bits());
