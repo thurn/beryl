@@ -399,8 +399,7 @@ impl Autoplay {
         let mut kept: Vec<KeptArrow> = Vec::new();
         let mut scripts_checked = 0;
         let mut close_settings: Option<u32> = None;
-        let mut navigator = nav::Navigator::default();
-        let mut pad = pad::Pad::new(&data.input);
+        let (mut navigator, mut pad) = (nav::Navigator::default(), pad::Pad::new(&data.input));
         let mut now = 0;
         let ended = 'run: {
             for tick in 0..MOST_TICKS {
@@ -426,9 +425,10 @@ impl Autoplay {
                 context.at = now;
                 let waiting = client.waiting_for_reply();
                 draw(&mut client, now);
-                let nav_faults = (self.navigating)
-                    .then(|| nav::reachable(&client, &context))
-                    .unwrap_or_default();
+                let mut nav_faults = Vec::new();
+                if self.navigating {
+                    nav_faults = nav::reachable(&client, &context);
+                }
                 let frame = client.last_frame();
                 let mut faults = (self.check)(frame, &context);
                 faults.extend(lines_hold(&kept, frame, &context));
