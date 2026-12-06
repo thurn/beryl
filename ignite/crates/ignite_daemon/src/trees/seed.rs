@@ -351,12 +351,14 @@ impl Trees {
             if ranked.free {
                 self.put_back(&row)?;
             }
-            let dirs = result?;
+            let (dirs, replaced) = result?;
             if dirs.is_empty() {
                 continue;
             }
             self.record_seed(tree, "clone", &ranked.base);
-            self.record_build(tree, &ranked.base)?;
+            if replaced {
+                self.record_build(tree, &ranked.base)?;
+            }
             return Ok(Some(Seeded {
                 donor,
                 built: ranked.base,
@@ -383,6 +385,12 @@ impl Trees {
     fn donors(&self, tree: &TreeId, tip: &Commit, built: Option<&Commit>) -> Result<Vec<Donor>> {
         let rows = store::all(&self.lock().db).map_err(|e| store_error(&e))?;
         let own_row = rows.iter().find(|row| row.id == tree.as_str());
+        let own_dirs = own_row
+            .map(|row| self.cargo_dirs(Path::new(&row.path)))
+            .unwrap_or_default();
+        let has_protected = own_row.is_some_and(|row| {
+            !portable::protected_dirs(Path::new(&row.path), &own_dirs).is_empty()
+        });
         let own = own_row.and_then(|row| match built {
             Some(built) => self.candidate_at(row, false, built.clone(), tip),
             None => self.candidate(row, false, tip),
@@ -402,7 +410,11 @@ impl Trees {
                     return None;
                 }
                 let path = Path::new(&row.path);
-                if Seeding::contains(path) || self.cargo_dirs(path).is_empty() {
+                let donor_dirs = self.cargo_dirs(path);
+                if Seeding::contains(path) || donor_dirs.is_empty() {
+                    return None;
+                }
+                if has_protected && donor_dirs.iter().all(|dir| own_dirs.contains(dir)) {
                     return None;
                 }
                 self.candidate(row, leased, tip)
@@ -422,7 +434,7 @@ impl Trees {
         let mut ranked: Vec<(Cost, &Candidate)> = candidates
             .iter()
             .map(|c| (cost(c), c))
-            .filter(|(cost, _)| own_cost.is_none_or(|own| *cost < own))
+            .filter(|(cost, _)| has_protected || own_cost.is_none_or(|own| *cost < own))
             .collect();
         // Cheapest first, and a free tree before a leased one at the same cost.
         ranked.sort_by(|a, b| (a.0, a.1.leased, &a.1.row.id).cmp(&(b.0, b.1.leased, &b.1.row.id)));
@@ -521,20 +533,32 @@ impl Trees {
     /// target directories, so it builds from nothing rather than from a copy with wrong times.
     /// The copy and the replaced directories stay in the seed directory, which the caller sets
     /// aside and deletes when the seed ends.
-    fn copy_from(&self, donor: &rows::Tree, tree: &TreeId) -> Result<Vec<String>> {
+    fn copy_from(&self, donor: &rows::Tree, tree: &TreeId) -> Result<(Vec<String>, bool)> {
         let donor_id = id_of(donor)?;
         let from = Path::new(&donor.path);
         let to = PathBuf::from(self.row(tree)?.path);
-        let dirs = self.cargo_dirs(from);
+        let own = self.cargo_dirs(&to);
+        let partial = !portable::protected_dirs(&to, &own).is_empty();
+        let dirs: Vec<String> = self
+            .cargo_dirs(from)
+            .into_iter()
+            .filter(|dir| !partial || !own.contains(dir))
+            .collect();
+        if dirs.is_empty() {
+            return Ok((Vec::new(), false));
+        }
         let Some(_locks) = cargo_locks(from, &dirs)? else {
-            return Ok(Vec::new());
+            return Ok((Vec::new(), false));
         };
         // Everything git says is read before the tree is touched.
         let pairs = [
             path_pair(from, &to),
             path_pair(&tracked::git_dir(from)?, &tracked::git_dir(&to)?),
         ];
-        let times = file_times(from, &to)?;
+        let prefixes = partial
+            .then(|| portable::workspace_prefixes(&dirs))
+            .flatten();
+        let times = portable::file_times(from, &to, prefixes.as_deref())?;
         let staging = staging(&to);
         let (new, old) = (staging.join("new"), staging.join("old"));
         clear(&staging)?;
@@ -542,8 +566,8 @@ impl Trees {
             clone_target(&from.join(dir), &new.join(dir))?;
             rewrite_target(&new.join(dir), &pairs)?;
         }
-        let own = self.cargo_dirs(&to);
-        let profiles = tree_profiles(from, &to, &own, &dirs);
+        let replaced_own: &[String] = if partial { &[] } else { &own };
+        let profiles = tree_profiles(from, &to, replaced_own, &dirs);
         let tree_locked = match tree_locks(&profiles) {
             Ok(Some(locks)) => locks,
             locked => {
@@ -558,9 +582,11 @@ impl Trees {
         // Forgotten before the tree's own target directories are moved, and whether or not the
         // swap succeeds: a swap that fails partway leaves none, and a daemon restart during it
         // would otherwise leave the record of builds whose files are gone.
-        self.inner.builds.forget(tree);
+        if !partial {
+            self.inner.builds.forget(tree);
+        }
         let swapped = (|| -> io::Result<()> {
-            for dir in own.iter().chain(&dirs) {
+            for dir in replaced_own.iter().chain(&dirs) {
                 move_dir(&to.join(dir), &old.join(dir))?;
             }
             for dir in &dirs {
@@ -581,12 +607,12 @@ impl Trees {
         })();
         drop(tree_locked);
         if let Err(error) = swapped {
-            for dir in own.iter().chain(&dirs) {
+            for dir in replaced_own.iter().chain(&dirs) {
                 let _ = remove(&to.join(dir));
             }
             return Err(error.into());
         }
-        Ok(dirs)
+        Ok((dirs, !partial))
     }
 }
 
@@ -755,41 +781,12 @@ fn rewrite_dep_info(data: &[u8], old: &[u8], new: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// The modification time each file git lists in the tree at `to` gets: that of the file at the
-/// same path in `from` when their content is the same, and the present time when it is not or
-/// may not be (the paths that differ between the two trees' commits, or that either tree has
-/// uncommitted). Each comes with the file's own modification time when it was read.
-fn file_times(from: &Path, to: &Path) -> Result<Vec<(String, SystemTime, SystemTime)>> {
-    let mut differing: HashSet<String> =
-        changed::between(to, &refs::head(from)?, &refs::head(to)?)?
-            .into_iter()
-            .collect();
-    differing.extend(changed::uncommitted(from)?);
-    differing.extend(changed::uncommitted(to)?);
-    let now = SystemTime::now();
-    let mut times = Vec::new();
-    for file in tracked::files(to)? {
-        let read = match fs::symlink_metadata(to.join(&file)) {
-            Ok(meta) if meta.is_file() => meta.modified()?,
-            _ => continue,
-        };
-        let time = if differing.contains(&file) {
-            now
-        } else {
-            match fs::symlink_metadata(from.join(&file)) {
-                Ok(meta) if meta.is_file() => meta.modified()?,
-                _ => now,
-            }
-        };
-        times.push((file, time, read));
-    }
-    Ok(times)
-}
-
 #[path = "seed_copy.rs"]
 mod copy;
 #[path = "seed_gate.rs"]
 mod gate;
+#[path = "seed_portable.rs"]
+mod portable;
 #[path = "seed_resume.rs"]
 mod resume;
 #[path = "seed_swap.rs"]

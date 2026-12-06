@@ -180,3 +180,56 @@ fn the_file_by_file_copy_keeps_modification_times() {
     assert_eq!(copied.modified().unwrap(), earlier);
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn external_path_dependencies_are_detected_in_root_and_members() {
+    let dir = scratch("external-deps");
+
+    // No Cargo.toml beside the target directory: not a Cargo workspace.
+    assert!(!portable::has_external_path_deps(&dir, "plain/target"));
+
+    // Workspace whose member depends only on a sibling crate inside the workspace.
+    write(
+        &dir.join("self_contained/Cargo.toml"),
+        "[workspace]\nmembers = [\"crates/*\"]\n",
+    );
+    write(
+        &dir.join("self_contained/crates/a/Cargo.toml"),
+        "[package]\nname = \"a\"\n",
+    );
+    write(
+        &dir.join("self_contained/crates/b/Cargo.toml"),
+        "[package]\nname = \"b\"\n[dependencies]\na = { path = \"../a\" }\n",
+    );
+    assert!(!portable::has_external_path_deps(
+        &dir,
+        "self_contained/target"
+    ));
+
+    // Workspace root declaring a path dependency outside the workspace.
+    write(
+        &dir.join("root_ext/Cargo.toml"),
+        "[workspace]\nmembers = [\"crates/a\"]\n[workspace.dependencies]\nshared = { path = \"../shared\" }\n",
+    );
+    assert!(portable::has_external_path_deps(&dir, "root_ext/target"));
+
+    // Workspace member declaring a path dependency outside the workspace.
+    write(
+        &dir.join("member_ext/Cargo.toml"),
+        "[workspace]\nmembers = [\"crates/a\"]\n",
+    );
+    write(
+        &dir.join("member_ext/crates/a/Cargo.toml"),
+        "[package]\nname = \"a\"\n[dependencies]\nshared = { path = \"../../../shared\" }\n",
+    );
+    assert!(portable::has_external_path_deps(&dir, "member_ext/target"));
+
+    // Workspace patch table pointing outside the workspace.
+    write(
+        &dir.join("patch_ext/Cargo.toml"),
+        "[workspace]\nmembers = []\n[patch.crates-io]\nfoo = { path = \"../vendor/foo\" }\n",
+    );
+    assert!(portable::has_external_path_deps(&dir, "patch_ext/target"));
+
+    let _ = fs::remove_dir_all(&dir);
+}

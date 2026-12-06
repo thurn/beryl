@@ -1233,10 +1233,22 @@ Rules for trees:
   whose content is the donor's takes the donor file's time, every other file is
   touched, and the donor's paths in Cargo's dependency files and build-script
   output are rewritten. The leased tree's own target directories are replaced,
-  not merged, so that none of its older units looks current. Measured with two
-  trees 14 commits apart, the `cli`, test-binary and release fuzz-test builds
-  took 5.4, 6.3 and 0.2 CPU-s after the copy, against medians of 947, 1,070 and
-  1,390 CPU-s for a cold build.
+  not merged, so that none of its older units looks current. A Cargo workspace
+  that declares path dependencies outside its own root (such as a separate
+  client workspace depending on sibling engine crates via `../`) is an
+  exception: Cargo hashes external path dependencies by their full filesystem
+  path rather than relative to the workspace root, so every external dependency
+  and every workspace crate that depends on it gets a different metadata hash in
+  each worktree. Seeding such a target directory into a fresh tree still saves
+  compiling registry crates, whose paths live under `CARGO_HOME`, but
+  overwriting a tree that already holds its own build of that workspace destroys
+  its path-hashed units and leaves the donor's unusable artifacts behind. Once a
+  tree holds a target directory for such a workspace, seeding skips replacing
+  its existing target directories and only copies target directories the tree is
+  missing (updating modification times only inside the copied directories'
+  workspaces). Measured with two trees 14 commits apart, the `cli`, test-binary
+  and release fuzz-test builds took 5.4, 6.3 and 0.2 CPU-s after the copy,
+  against medians of 947, 1,070 and 1,390 CPU-s for a cold build.
 - The copy runs after `ignite start` has replied, on the thread that then
   prebuilds the tree. Under load a copy took up to 141 s, and the session could
   do nothing while `ignite start` waited for it. Every build in the tree waits

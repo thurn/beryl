@@ -1605,5 +1605,10 @@
     "label": "Focus listing tests an element's visible centre before building an uncovered-cell grid and reuses a per-frame `Overlaps` index, and the differential check-times test skips `Rule::Navigable` which it does not compare.",
     "metric": "ignite.gate-seconds",
     "expect": "down"
+  },
+  {
+    "label": "Tree seeding no longer overwrites existing Cargo target directories once a tree holds a workspace with external path dependencies (such as the client workspace's `../engine` dependencies), and only copies missing target directories. Cargo hashes external path dependencies by full filesystem path, so cross-tree seeding destroyed each tree's own path-hashed units and triggered cold rebuilds of ~86 to 99 engine and client crates (152.1 CPU-hours across 444 new-session agent builds in 7 days, averaging 600 CPU-seconds after post-split seeds against 25 to 84 CPU-seconds for warm same-tree rebuilds) while leaving dead per-tree copies that bloated trees toward the disk ceiling.",
+    "metric": "bead.core-minutes",
+    "expect": "down"
   }
 ]

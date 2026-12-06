@@ -629,3 +629,126 @@ fn a_gate_where_copies_are_not_clones_seeds_nothing() {
 
     assert!(!lease.path.join("out").exists());
 }
+
+fn fake_target_at(tree: &Path, dir: &str, marker: &str) {
+    let profile = tree.join(dir).join("debug");
+    fs::create_dir_all(profile.join(".fingerprint/foo-1")).unwrap();
+    write(&profile, "deps/marker", marker);
+    write(&profile, ".cargo-lock", "");
+}
+
+/// Sets up a fixture with two workspaces: `lib` (self-contained) and `app` (depending on
+/// `../lib`), committed on the tip, with both target directories in `keep`.
+fn multi_workspace_fixture() -> Fixture {
+    let mut f = Fixture::new(2, 2);
+    write(&f.seed, ".gitignore", "out/\nlib/target/\napp/target/\n");
+    write(&f.seed, "lib/Cargo.toml", "[package]\nname = \"lib\"\n");
+    write(
+        &f.seed,
+        "app/Cargo.toml",
+        "[package]\nname = \"app\"\n[dependencies]\nlib = { path = \"../lib\" }\n",
+    );
+    let tip = commit_all(&f.seed, "workspaces");
+    git(&f.seed, &["push", "--quiet", "origin", "main"]);
+    git(&f.repo, &["fetch", "--quiet", "origin"]);
+    f.commits.push(tip);
+    f.trees
+        .config()
+        .keep
+        .set(["lib/target".to_owned(), "app/target".to_owned()].into());
+    f.trees.record_build(&id("tree-01"), &f.commits[0]).unwrap();
+    f
+}
+
+#[test]
+fn a_warm_workspace_with_external_path_deps_is_not_overwritten_by_seeding() {
+    if !copies_are_clones_here() {
+        return;
+    }
+    let f = multi_workspace_fixture();
+    let own = f.repo.join(".worktrees/tree-01");
+    fake_target_at(&own, "lib/target", "own-lib");
+    fake_target_at(&own, "app/target", "own-app");
+
+    let donor = f.lease("T.1", false);
+    assert_eq!(donor.tree.as_str(), "tree-02");
+    fake_target_at(&donor.path, "lib/target", "donor-lib");
+    fake_target_at(&donor.path, "app/target", "donor-app");
+    f.trees.record_build(&donor.tree, &f.tip()).unwrap();
+
+    let lease = f.lease("T.2", true);
+    super::super::wait_until_seeded(&lease.path).unwrap();
+
+    assert_eq!(lease.tree.as_str(), "tree-01");
+    assert_eq!(
+        fs::read_to_string(lease.path.join("app/target/debug/deps/marker")).unwrap(),
+        "own-app"
+    );
+    assert_eq!(
+        fs::read_to_string(lease.path.join("lib/target/debug/deps/marker")).unwrap(),
+        "own-lib"
+    );
+    assert_eq!(
+        f.trees.seed_for_gate(&lease.tree, &f.commits[0], &f.tip()),
+        None
+    );
+}
+
+#[test]
+fn a_fresh_tree_still_seeds_a_workspace_with_external_path_deps() {
+    if !copies_are_clones_here() {
+        return;
+    }
+    let f = multi_workspace_fixture();
+    let donor = f.lease("T.1", false);
+    assert_eq!(donor.tree.as_str(), "tree-02");
+    fake_target_at(&donor.path, "lib/target", "donor-lib");
+    fake_target_at(&donor.path, "app/target", "donor-app");
+    f.trees.record_build(&donor.tree, &f.tip()).unwrap();
+
+    // tree-01 has neither target directory yet, so seeding still copies both for registry crates.
+    let lease = f.lease("T.2", true);
+    super::super::wait_until_seeded(&lease.path).unwrap();
+
+    assert_eq!(lease.tree.as_str(), "tree-01");
+    assert_eq!(
+        fs::read_to_string(lease.path.join("app/target/debug/deps/marker")).unwrap(),
+        "donor-app"
+    );
+    assert_eq!(
+        fs::read_to_string(lease.path.join("lib/target/debug/deps/marker")).unwrap(),
+        "donor-lib"
+    );
+}
+
+#[test]
+fn a_tree_with_a_path_bound_workspace_copies_only_missing_target_dirs() {
+    if !copies_are_clones_here() {
+        return;
+    }
+    let f = multi_workspace_fixture();
+    let own = f.repo.join(".worktrees/tree-01");
+    // tree-01 already holds the path-bound app target, but is missing lib/target.
+    fake_target_at(&own, "app/target", "own-app");
+
+    let donor = f.lease("T.1", false);
+    assert_eq!(donor.tree.as_str(), "tree-02");
+    fake_target_at(&donor.path, "lib/target", "donor-lib");
+    fake_target_at(&donor.path, "app/target", "donor-app");
+    f.trees.record_build(&donor.tree, &f.tip()).unwrap();
+
+    let lease = f.lease("T.2", true);
+    super::super::wait_until_seeded(&lease.path).unwrap();
+
+    assert_eq!(lease.tree.as_str(), "tree-01");
+    assert_eq!(
+        fs::read_to_string(lease.path.join("app/target/debug/deps/marker")).unwrap(),
+        "own-app",
+        "existing path-bound target directory is preserved"
+    );
+    assert_eq!(
+        fs::read_to_string(lease.path.join("lib/target/debug/deps/marker")).unwrap(),
+        "donor-lib",
+        "missing target directory is copied from the donor"
+    );
+}
