@@ -36,17 +36,9 @@
     "client:blood-moon/dryad-arbor-under-blood-moon-and-humility-makes-no-mana/you/1024x640": {
       "reachable": 1
     },
-    "client:case-of-the-crimson-pulse/a-copy-of-a-solved-case-is-unsolved-ask-4/opponent/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
     "client:cast-exile-choice/you/1024x640": {
       "overlap": 1,
       "text-fits": 2
-    },
-    "client:chains-of-mephistopheles/an-upkeep-draw-is-replaced-the-draw-steps-draw-is-not/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
     },
     "client:choice-look/you/1024x640": {
       "text-overlap": 6
@@ -116,10 +108,6 @@
     "client:crew/you/1024x640": {
       "reachable": 1
     },
-    "client:crew/you/375x647/japanese": {
-      "on-screen": 2,
-      "text-fits": 2
-    },
     "client:cryptolith-rite/a-creature-tapped-for-mana-cannot-attack/you/1024x640": {
       "reachable": 1
     },
@@ -128,10 +116,6 @@
     },
     "client:currency-converter/chooses-among-its-exiled-cards-pass/you/1024x640": {
       "reachable": 1
-    },
-    "client:currency-converter/exiles-its-own-loots-discard-for-a-rogue-0/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
     },
     "client:dragons-rage-channeler/rest-in-peace-exiles-the-card-surveilled-by-channeler-ask-1/you/375x647/japanese": {
       "text-overlap": 1
