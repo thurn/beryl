@@ -5128,7 +5128,17 @@ slot for 6.5 hours. The skips, `refuse_paths` and a `tree_ceiling_gb` of 40 are
 back. The pack then no longer builds the `client` and `client-tests` products,
 because `cloud_pack.py` chooses products from the unskipped Linux families. The
 client families return to the cloud only after a container can hold both targets
-with room to spare.
+with room to spare. On `cygnus` at `7d33890` (`~/cloud-pack/beryl`),
+`engine/target` is 12.020 GB without `incremental/` and `clippy/` (13.595 GB
+total) and `client/target` is 14.353 GB without `incremental/` (17.012 GB
+total). Across their `debug/deps` and `debug/build` directories, 0 bytes match
+by Cargo unit hash (every common unit differs in `profile` hash, and workspace
+crates also differ in `path` and some in `features`), and the candidate upper
+bound across all 547 common units and 90 common build scripts is 1.739 GB (under
+the 8 GB threshold for sharing one target). With ~40 GB of dual-target outputs
+in a container and a 27.5 GB half-ceiling reserve for `tree_ceiling_gb = 55`, a
+container needs about 28 GB of additional disk (~100 GB total) above the 70 GB
+container disk to hold both targets without sharing.
 
 `ignite manifest lint` requires each skip to name a Linux family and give a
 reason. `defer_platforms = ["linux"]` lets tip verification proceed without
