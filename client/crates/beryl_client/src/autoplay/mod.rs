@@ -19,6 +19,7 @@
 mod actions;
 mod driven;
 mod nav;
+mod pad;
 mod recording;
 mod soft_lock;
 
@@ -256,6 +257,8 @@ pub struct Autoplay {
     opens: Option<Opens>,
     recordings: PathBuf,
     navigating: bool,
+    /// Whether the navigation plan is delivered as controller events (`padding`).
+    padding: bool,
     /// The turn at which the run stops as played out, if it is capped.
     last_turn: Option<u16>,
 }
@@ -272,6 +275,7 @@ impl Autoplay {
             opens: Some(Box::new(driven::sync_session)),
             recordings: recording::default_dir(),
             navigating: false,
+            padding: false,
             last_turn: None,
         }
     }
@@ -289,6 +293,16 @@ impl Autoplay {
     #[must_use]
     pub fn navigating(mut self) -> Self {
         self.navigating = true;
+        self
+    }
+
+    /// The same run played with controller events only: the navigation plan, each action
+    /// delivered as the button the default bindings give it, with the controller connected at
+    /// the start and disconnected and connected again in the middle of the game (`pad`).
+    #[must_use]
+    pub fn padding(mut self) -> Self {
+        self.navigating = true;
+        self.padding = true;
         self
     }
 
@@ -386,6 +400,7 @@ impl Autoplay {
         let mut scripts_checked = 0;
         let mut close_settings: Option<u32> = None;
         let mut navigator = nav::Navigator::default();
+        let mut pad = pad::Pad::new(&data.input);
         let mut now = 0;
         let ended = 'run: {
             for tick in 0..MOST_TICKS {
@@ -444,7 +459,9 @@ impl Autoplay {
                 if let Some(why) = verdict {
                     break 'run Err(Why::Verdict(why));
                 }
-                let action = if self.navigating {
+                let action = if self.padding {
+                    pad.next(&client)
+                } else if self.navigating {
                     Action::Nav(navigator.next(&client))
                 } else if close_settings == Some(tick) {
                     close_settings = None;

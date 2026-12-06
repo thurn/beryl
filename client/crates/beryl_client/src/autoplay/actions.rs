@@ -8,7 +8,7 @@ use glam::Vec2;
 use kit_frame::frame::Role;
 use kit_ui::input::{
     Button, Input as DeviceInput, Key, KeyCode, KeyPhase, Modifiers, Nav, NavEvent, NavPhase,
-    Pointer, PointerKind, PointerPhase,
+    PadButton, PadDirection, PadEvent, PadMove, PadStick, Pointer, PointerKind, PointerPhase,
 };
 
 use super::Target;
@@ -25,6 +25,14 @@ pub(super) enum Action {
     Key(KeyCode),
     /// A navigation event, with no pointer.
     Nav(Nav),
+    /// A controller button pressed and let go.
+    PadPress(PadButton),
+    /// A d-pad or left-stick direction pushed and let go.
+    PadMove(PadStick, PadDirection),
+    /// Any other controller event: connecting, disconnecting, the right stick.
+    Pad(PadEvent),
+    /// The controller disconnects while a card is picked up, or while none is.
+    Disconnect { held: bool },
     /// A press on the settings button; Escape closes the sheet `SETTINGS_OPEN` ticks later.
     Settings(Target),
 }
@@ -38,6 +46,11 @@ impl fmt::Display for Action {
             Self::Drag(from, to) => write!(f, "drag {} to {}", from.locator, to.locator),
             Self::Key(code) => write!(f, "key {code:?}"),
             Self::Nav(nav) => write!(f, "nav {nav:?}"),
+            Self::PadPress(button) => write!(f, "pad press {}", button.name()),
+            Self::PadMove(stick, direction) => write!(f, "pad move {stick:?} {direction:?}"),
+            Self::Pad(event) => write!(f, "pad {event:?}"),
+            Self::Disconnect { held: true } => write!(f, "pad Disconnected with a card held"),
+            Self::Disconnect { held: false } => write!(f, "pad Disconnected"),
             Self::Settings(target) => write!(f, "settings {}", target.locator),
         }
     }
@@ -159,6 +172,23 @@ pub(super) fn deliver(client: &mut Client, action: &Action, touch: bool) {
                 client.handle(Input::Device(DeviceInput::Nav(event)));
             }
         }
+        Action::PadPress(button) => {
+            for event in [PadEvent::Down(*button), PadEvent::Up(*button)] {
+                client.handle(Input::Device(DeviceInput::Pad(event)));
+            }
+        }
+        Action::PadMove(stick, direction) => {
+            for phase in [NavPhase::Down, NavPhase::Up] {
+                let event = PadEvent::Move(PadMove {
+                    stick: *stick,
+                    direction: *direction,
+                    phase,
+                });
+                client.handle(Input::Device(DeviceInput::Pad(event)));
+            }
+        }
+        Action::Disconnect { .. } => client.handle(Input::Device(DeviceInput::Pad(PadEvent::Disconnected))),
+        Action::Pad(event) => client.handle(Input::Device(DeviceInput::Pad(*event))),
         Action::Key(code) => {
             for phase in [KeyPhase::Down, KeyPhase::Up] {
                 client.handle(Input::Device(DeviceInput::Key(Key {

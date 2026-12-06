@@ -57,3 +57,52 @@ fn a_seeded_game_is_played_to_a_late_turn_with_navigation_events_only() {
         Err(failure) => panic!("{failure}"),
     }
 }
+
+/// The same seeded game as `a_seeded_game_is_played_to_a_late_turn_with_navigation_events_only`,
+/// with the same policy, played with controller events: south, east and north for confirm, cancel
+/// and primary, d-pad and left-stick directions for moves, the shoulders for groups and the right
+/// stick for scroll, as the default bindings in `input.json` give them (the run reads them from
+/// the loaded data). The controller connects first, and disconnects and connects again in the
+/// middle of the game, which is finished across it. The seeded game offers no prompt that lets a
+/// card be picked up before turn `LAST_TURN`, so the disconnect comes at a fixed tick; the run
+/// would disconnect at the first picked-up card instead, and `release_held` in `app_client` tests
+/// that a picked-up card stays picked up across a disconnect.
+#[test]
+fn a_seeded_game_is_played_to_a_late_turn_with_controller_events_only() {
+    let run = Run {
+        seed: 1,
+        deck: beryl_protocol::DECKS[0].key.to_owned(),
+        seat: Seat::P0,
+        size: REGULAR_WINDOW,
+    };
+    match Autoplay::new(run)
+        .padding()
+        .until_turn(LAST_TURN)
+        .checking(Box::new(checks))
+        .play()
+    {
+        Ok(finished) => {
+            assert!(
+                finished.actions.len() > 100,
+                "{} actions",
+                finished.actions.len()
+            );
+            let position = |event: &str| finished.actions.iter().position(|l| l.contains(event));
+            let connected = finished
+                .actions
+                .iter()
+                .position(|line| line.ends_with(": pad Connected"));
+            assert_eq!(connected, Some(0), "the controller connects first");
+            let gone = position(": pad Disconnected").expect("the controller disconnects");
+            let back = finished.actions[gone..]
+                .iter()
+                .position(|line| line.ends_with(": pad Connected"))
+                .expect("the controller connects again");
+            assert!(
+                finished.actions.len() > gone + back + 20,
+                "the game goes on after the reconnect"
+            );
+        }
+        Err(failure) => panic!("{failure}"),
+    }
+}
