@@ -412,12 +412,54 @@ def test_count_guest_seeds_a_local_target_and_uses_the_live_source(
         in args
     )
     assert (
-        f"cp -a --no-preserve=ownership {cloud_count_guest.PACKED_TARGET}/. {target}/"
+        cloud_count_guest.seed_script(cloud_count_guest.PACKED_TARGET, str(target))
         in args[-1]
     )
     assert all(f"target={target}" not in arg for arg in args)
     assert "GUNGRAUN_ALLOW_ASLR=yes" in args
     assert args[-1].endswith("cargo bench")
+
+
+def test_count_guest_seed_script_copies_executables_and_symlinks_libraries(
+    tmp_path: Path,
+) -> None:
+    packed = tmp_path / "packed"
+    deps = packed / "release/deps"
+    deps.mkdir(parents=True)
+    (packed / "release/.fingerprint/pkg").mkdir(parents=True)
+    (packed / "release/build/pkg/out").mkdir(parents=True)
+    (packed / ".beryl-checkout.bench").write_text("/workspace/beryl\n")
+    (packed / "release/.fingerprint/pkg/stamp").write_text("ok")
+    (packed / "release/build/pkg/out/gen.rs").write_text("// generated\n")
+    (deps / "rollout_counts-abc").write_text("binary")
+    (deps / "rollout_counts-abc").chmod(0o755)
+    (deps / "rollout_counts-abc.d").write_text("deps")
+    (deps / "libberyl.rlib").write_text("rlib")
+    (deps / "libberyl.rmeta").write_text("rmeta")
+    (deps / "libberyl.so").write_text("so")
+
+    dest = tmp_path / "guest-target"
+    marker = tmp_path / "checked"
+    script = cloud_count_guest.seed_script(str(packed), str(dest))
+    inspect = f"""set -e
+{script}
+test -f {dest}/.beryl-checkout.bench
+test ! -L {dest}/.beryl-checkout.bench
+test -f {dest}/release/.fingerprint/pkg/stamp
+test -f {dest}/release/build/pkg/out/gen.rs
+test -x {dest}/release/deps/rollout_counts-abc
+test ! -L {dest}/release/deps/rollout_counts-abc
+test -f {dest}/release/deps/rollout_counts-abc.d
+test ! -L {dest}/release/deps/rollout_counts-abc.d
+test -L {dest}/release/deps/libberyl.rlib
+test -L {dest}/release/deps/libberyl.rmeta
+test -L {dest}/release/deps/libberyl.so
+test "$(readlink {dest}/release/deps/libberyl.rlib)" = "{deps / 'libberyl.rlib'}"
+touch {marker}
+"""
+    subprocess.run(["bash", "-c", inspect], check=True)
+    assert marker.exists()
+    assert not dest.exists()
 
 
 @pytest.fixture

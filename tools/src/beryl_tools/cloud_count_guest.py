@@ -136,6 +136,42 @@ def bind(source: Path, target: Path | str) -> list[str]:
     return ["--mount", f"type=bind,source={source},target={target},readonly"]
 
 
+def seed_script(packed: str, target_path: str) -> str:
+    """Copy executables and metadata into `target_path`, symlinking large library artifacts."""
+    return f"""shopt -s nullglob dotglob
+mkdir -p {target_path}
+trap 'rm -rf -- {target_path}' EXIT
+for entry in {packed}/*; do
+    name="${{entry##*/}}"
+    case "$name" in
+        release)
+            mkdir -p {target_path}/release/deps
+            for item in "$entry"/*; do
+                item_name="${{item##*/}}"
+                case "$item_name" in
+                    deps)
+                        for dep in "$item"/*; do
+                            case "$dep" in
+                                *.rlib|*.rmeta|*.so) ln -sfn "$dep" {target_path}/release/deps/ ;;
+                                *) cp -a --no-preserve=ownership "$dep" {target_path}/release/deps/ ;;
+                            esac
+                        done
+                        ;;
+                    *)
+                        cp -a --no-preserve=ownership "$item" {target_path}/release/
+                        ;;
+                esac
+            done
+            ;;
+        *)
+            cp -a --no-preserve=ownership "$entry" {target_path}/
+            ;;
+    esac
+done
+shopt -u dotglob
+"""
+
+
 def run(
     root: Path,
     channel: str,
@@ -215,10 +251,7 @@ def run(
             target_path = shlex.quote(str(target))
             # Host UIDs are not the guest's. Keep permissions and mtimes, giving the
             # measuring user ownership of the binaries before Callgrind opens them.
-            seed = (
-                f"mkdir -p {target_path}\n"
-                f"cp -a --no-preserve=ownership {PACKED_TARGET}/. {target_path}/\n"
-            )
+            seed = seed_script(PACKED_TARGET, target_path)
         version = shlex.quote(f"gungraun-runner {runner}")
         install = shlex.join(
             [
