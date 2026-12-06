@@ -37,8 +37,7 @@
       "reachable": 1
     },
     "client:cast-exile-choice/you/1024x640": {
-      "overlap": 1,
-      "text-fits": 2
+      "overlap": 1
     },
     "client:choice-look/you/1024x640": {
       "text-overlap": 6
@@ -49,16 +48,8 @@
     "client:choice-trigger-order/you/1024x640": {
       "overlap": 1
     },
-    "client:choice-trigger-order/you/375x647/japanese": {
-      "on-screen": 4,
-      "text-fits": 4
-    },
     "client:combat-blockers/you/1024x640": {
       "reachable": 1
-    },
-    "client:combat-declare/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
     },
     "client:companion-into-hand-other/opponent/5120x1440": {
       "overlap": 1
@@ -93,18 +84,6 @@
     "client:companion-table/you/5120x1440": {
       "overlap": 1
     },
-    "client:converter-choose/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
-    "client:converter-exiled/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
-    "client:converter-may-exile/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
     "client:crew/you/1024x640": {
       "reachable": 1
     },
@@ -120,37 +99,12 @@
     "client:dragons-rage-channeler/rest-in-peace-exiles-the-card-surveilled-by-channeler-ask-1/you/375x647/japanese": {
       "text-overlap": 1
     },
-    "client:emrakul-the-aeons-torn/annihilator-6-against-eight-permanents-leaves-two/you/1440x900/japanese": {
-      "text-overlap": 1
-    },
-    "client:emrakul-the-aeons-torn/annihilator-6-against-four-permanents-leaves-none/you/1440x900/japanese": {
-      "text-overlap": 1
-    },
-    "client:emrakul-the-aeons-torn/annihilator-6-lets-the-defender-choose-six-of-seven-different-permanents-ask-2/you/1440x900/japanese": {
-      "text-overlap": 1
-    },
-    "client:emrakul-the-aeons-torn/annihilator-6-lets-the-defender-choose-six-of-seven-different-permanents/you/1440x900/japanese": {
-      "text-overlap": 1
-    },
-    "client:emrakul-the-aeons-torn/emrakul-sacrificed-from-the-battlefield-shuffles-its-owners-graveyard-away/you/1440x900/japanese": {
-      "text-overlap": 1
-    },
     "client:entomb/finds-a-card-to-escape-with-underworld-breach-0/you/1024x640": {
       "overlap": 1
-    },
-    "client:fable-of-the-mirror-breaker/chapter-two-discards-one-and-draws-one-ask-2/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
     },
     "client:final-fortune/skipping-final-fortunes-extra-turn-prevents-its-loss-trigger-1/you/1024x640": {
       "overlap": 1,
       "reachable": 1
-    },
-    "client:furnace-of-rath/doubles-damage-and-life-gained-from-griselbrand/you/1440x900/japanese": {
-      "text-overlap": 1
-    },
-    "client:furnace-of-rath/doubles-trample-damage-after-assignment/you/1440x900/japanese": {
-      "text-overlap": 1
     },
     "client:greedy-turn-9/you/1024x640": {
       "reachable": 2
@@ -167,25 +121,11 @@
     "client:kaito-bane-of-nightmares/ability-3/you/375x647/japanese": {
       "text-overlap": 1
     },
-    "client:kalonian-hydra/doubling-season-makes-hydra-enter-with-eight-and-attack-with-24-counters/you/1440x900/japanese": {
-      "text-overlap": 1
-    },
-    "client:kalonian-hydra/hardened-scales-makes-hydra-enter-with-five-and-attack-with-11-counters/you/1440x900/japanese": {
-      "text-overlap": 1
-    },
-    "client:karn-liberated/karn-restarts-with-the-linked-non-aura-permanent-cards-0/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
     "client:kozileks-command/for-x2-makes-two-spawn-scries-two-and-draws-0/you/1024x640": {
       "overlap": 5
     },
     "client:late-game/you/1024x640": {
       "reachable": 2
-    },
-    "client:late-game/you/375x647/japanese": {
-      "on-screen": 3,
-      "text-fits": 3
     },
     "client:life-and-limb/a-basic-forest-is-a-creature-under-blood-moon/you/1024x640": {
       "reachable": 1
@@ -226,9 +166,6 @@
     "client:narset-parter-of-veils/narsets-minus-two-takes-a-noncreature-nonland-card-bounced-0/you/1024x640": {
       "text-overlap": 6
     },
-    "client:nethergoyf/escapes-with-five-card-types-and-exiles-only-four-0/you/1024x640": {
-      "text-fits": 1
-    },
     "client:oko-thief-of-crowns/1s-elk-under-a-later-humility-is-11/you/1024x640": {
       "reachable": 1
     },
@@ -244,14 +181,8 @@
     "client:phone-attack/you/1024x640": {
       "reachable": 4
     },
-    "client:phone-attack/you/375x647/japanese": {
-      "text-overlap": 1
-    },
     "client:polluted-delta/ability-0/you/1024x640": {
       "overlap": 1
-    },
-    "client:psychic-frog/exiles-three-cards-to-fly-0/you/1024x640": {
-      "text-fits": 1
     },
     "client:reveal-by-type/you/1024x640": {
       "text-overlap": 5
@@ -269,16 +200,8 @@
     "client:shape-divide/you/1024x640": {
       "reachable": 3
     },
-    "client:shape-order/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
     "client:shape-pay/you/1024x640": {
       "reachable": 2
-    },
-    "client:shape-pay/you/375x647/japanese": {
-      "on-screen": 3,
-      "text-fits": 3
     },
     "client:shape-pile/you/1024x640": {
       "reachable": 2
@@ -289,18 +212,9 @@
     "client:shape-surveil/you/375x647/japanese": {
       "text-overlap": 1
     },
-    "client:shape-yes/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
     "client:shape-zone/you/1024x640": {
       "overlap": 1,
-      "text-fits": 1,
       "text-overlap": 6
-    },
-    "client:shared-verbs-piles-theirs/opponent/375x647/japanese": {
-      "overlap": 1,
-      "text-overlap": 1
     },
     "client:sheoldreds-edict/opponent-chooses-a-nontoken-creature-to-sacrifice-0/you/1024x640": {
       "overlap": 2
@@ -308,23 +222,11 @@
     "client:sheoldreds-edict/you-choose-a-nontoken-creature-to-sacrifice-0/opponent/1024x640": {
       "overlap": 2
     },
-    "client:sneak-attack/puts-a-creature-onto-the-battlefield-and-sacrifices-it-0/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
     "client:stack-tall/you/1024x640": {
       "reachable": 1
     },
-    "client:stack-tall/you/375x647/japanese": {
-      "on-screen": 2,
-      "text-fits": 2
-    },
     "client:stock-up/takes-two-of-five-and-orders-the-rest-on-the-bottom-0/you/1024x640": {
       "overlap": 1
-    },
-    "client:storm-nine/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
     },
     "client:story/app_client/failure-game-stopped/you/1024x640": {
       "overlap": 8,
@@ -377,42 +279,6 @@
     "client:stress-hand/you/1024x640": {
       "on-screen": 2
     },
-    "client:sylvan-library/declined-yes-1/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
-    "client:sylvan-library/one-card-back-one-kept-for-4-life-ask-1/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
-    "client:sylvan-library/one-card-back-one-kept-for-4-life-ask-2/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
-    "client:target-up-to-one/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
-    "client:teferi-time-raveler/ability-2/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
-    "client:teferi-time-raveler/combat-damage-removes-teferi-while-other-attacks-remain-0/opponent/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
-    "client:tendrils-of-agony/countered-under-its-storm-trigger-is-still-copied-ask-4/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
-    "client:tendrils-of-agony/with-storm-2-ask-4/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
-    "client:the-wandering-emperor/ability-1/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
     "client:thundertrap-trainer/an-unaffordable-offspring-cost-is-not-offered/you/1024x640": {
       "text-overlap": 6
     },
@@ -449,8 +315,7 @@
       "text-overlap": 1
     },
     "client:uro-titan-of-natures-wrath/uro-escapes-by-exiling-five-of-six-cards-0/you/1024x640": {
-      "overlap": 1,
-      "text-fits": 1
+      "overlap": 1
     },
     "client:vampiric-tutor/predict-names-the-card-put-on-top-by-vampiric-tutor-0/you/1024x640": {
       "overlap": 1
@@ -458,24 +323,8 @@
     "client:verbs-dig/you/1024x640": {
       "overlap": 1
     },
-    "client:verbs-piles-theirs/opponent/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
-    "client:verbs-piles/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
-    "client:verbs-place/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
-    },
     "client:walkers/you/1024x640": {
       "reachable": 5
-    },
-    "client:waterbend-tap/you/375x647/japanese": {
-      "on-screen": 1,
-      "text-fits": 1
     }
   }
 }

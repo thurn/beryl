@@ -114,16 +114,19 @@ fn overlapping(targets: &[Target], from: &Target, direction: Direction) -> Optio
             Direction::Right => (delta.x, delta.y.abs()),
         };
         let coincident = delta == Vec2::ZERO && (key(target) > key(from)) == forward;
-        ((along > 0.0 && sideways <= along) || coincident).then_some(along.max(0.0))
+        ((along > 0.0 && sideways <= along) || coincident).then_some((along.max(0.0), sideways))
     };
     (targets.iter().enumerate())
         .filter(|(_, target)| target.group == from.group && target.id != from.id)
         .filter(|(_, target)| overlap(target.rect, from.rect))
-        .filter_map(|(index, target)| ahead(target).map(|along| (index, along)))
-        .min_by(|(a, a_along), (b, b_along)| {
+        .filter_map(|(index, target)| ahead(target).map(|score| (index, score)))
+        .min_by(|(a, (a_along, a_sideways)), (b, (b_along, b_sideways))| {
             let (a, b) = (key(&targets[*a]), key(&targets[*b]));
             let order = if forward { a.cmp(&b) } else { b.cmp(&a) };
-            a_along.total_cmp(b_along).then(order)
+            a_along
+                .total_cmp(b_along)
+                .then_with(|| a_sideways.total_cmp(b_sideways))
+                .then(order)
         })
         .map(|(index, _)| index)
 }
@@ -488,5 +491,19 @@ mod tests {
         ];
         assert_eq!(step(&targets, 2, Direction::Up), Some(4));
         assert_eq!(step(&targets, 2, Direction::Left), Some(1));
+    }
+
+    #[test]
+    fn overlapping_prefers_aligned_target_over_diagonal_tie() {
+        // A two-row stack fan where the top-right card (#1) sits directly above the bottom-right
+        // card (#3) and diagonally from the card beside it (#2). Both Down from #1 and Right from
+        // #2 must land on #3 instead of cycling between #1 and #2 by element id.
+        let targets = vec![
+            target(1, STACK, 841.0, 170.0, 145.0, 203.0),
+            target(2, STACK, 811.0, 200.0, 145.0, 203.0),
+            target(3, STACK, 841.0, 200.0, 145.0, 203.0),
+        ];
+        assert_eq!(step(&targets, 1, Direction::Down), Some(3));
+        assert_eq!(step(&targets, 2, Direction::Right), Some(3));
     }
 }
