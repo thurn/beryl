@@ -409,7 +409,7 @@ needed it.
 | Clipping          | A table object shown in an element is cut to its clip                                                                   |
 | Paint             | Layered and inset shadows, drop shadows, linear and radial gradients, masks, blur and backdrop blur, grayscale, borders |
 | Text              | Styled spans, inline symbols, truncation, entry and selection                                                           |
-| Focus and keys    | A focus order, and shortcuts that each feature declares and `just b3d map` lists                                        |
+| Focus and keys    | A focus target list across table and flat UI, directional search, group jumps, and one bindings table with overrides    |
 | Pointer and touch | Hover, press, long press, wheel and drag, recognized in one place                                                       |
 | Drag and drop     | Dragging an item from one container to another                                                                          |
 
@@ -422,16 +422,24 @@ clock before it draws.
 A style truncates text with `Style::truncate` (`kit_text::text::Truncate`): the
 text keeps to a number of lines and the last one ends with an ellipsis, as CSS's
 `text-overflow: ellipsis` and `line-clamp` cut it, so a caller no longer
-shortens its own string to pass the "text fits" check. Tab and Shift+Tab move
-the focus through the pressable elements in tree order, and an element with
+shortens its own string to pass the "text fits" check.
+`kit_scene::targets::focus_targets` builds the frame's focus target list as a
+pure function of the `Frame`, the modal `Scope`, and a table-group mapping. It
+covers interactive controls in the flat layer and objects on the table (cards,
+piles, and players), each with its uncovered press point and group (`Table`,
+`Edge`, or `Sheet`). `kit_scene::focus_search::nearest` moves focus to the
+nearest target whose center lies within 45 degrees of the requested direction
+(scoring distance along the direction plus sideways offset), while group keys
+(`Tab`/`Shift+Tab` and `1`–`5`) cycle or jump between groups. An element with
 `holds_focus` (a sheet, an overlay, the pile viewer) or an open context menu
-keeps the focus inside it. A feature declares its keyboard shortcuts as data on
-its registry entry (`kit_scene::Shortcut`: a binding or a command's keys, a
-label, and whether it answers only while the feature is shown or on every
-screen), and the client's router in `app_client`'s `features::keys` sends a key
-no focused element took to the feature that declared it. `Client::shortcuts`
-lists every declaration, and `Shortcut::describe` gives a binding's words for a
-menu row or tooltip. `Client` matches no chord of its own.
+scopes focus to itself. Actions and their default keyboard chords, aliases, and
+controller button names live in `data/client/input.json`, layered under the
+player's saved `Overrides` via `kit_scene::rebinds` and editable in the Settings
+Input tab. Features declare their shortcuts as data on their registry entry
+(`kit_scene::Shortcut`), and the client's router in `app_client`'s
+`features::keys` sends a key no focused element took to the matching feature.
+`Client::shortcuts` lists every declaration, and `Shortcut::describe` gives a
+binding's words for a menu row or tooltip. `Client` matches no chord of its own.
 
 Stories exercise each capability's drawing and layout.
 

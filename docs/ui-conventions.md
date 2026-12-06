@@ -1346,6 +1346,15 @@ recordings do not show them.
   attacking a player or planeswalker its controller chooses gets an explicit
   choice of what it attacks, and its line stays drawn throughout (by-l26,
   by-y3sp).
+- **Controller play.** Desktop hosts support game controllers using a snapping
+  focus highlight rather than a stick-driven cursor. The d-pad and left stick
+  move focus, the bottom face button confirms, the right face button cancels,
+  the left face button inspects, the top face button triggers the primary
+  action, the shoulders cycle groups, the right stick scrolls, the left trigger
+  undoes, the right trigger holds full control while held, and Start opens
+  Settings. Button prompts use Xbox positional names in the Input tab and are
+  not drawn on the table. Arena has a few keyboard shortcuts and no controller
+  support.
 - **Controlling another player.** While the viewer controls the opponent's turn,
   each decision they make for the opponent says "For opponent" before what it
   asks; a priority says only that.
@@ -1378,6 +1387,12 @@ recordings do not show them.
   cost opens "Sacrifice a creature." or "Sacrifice three creatures." with
   "Cancel" and a counting "Submit". As the spell resolves, it is exiled from the
   stack.
+- **Focus highlight.** While keyboard or controller navigation is active, one
+  focus highlight is shown on the current target: a focused card uses its
+  existing focused state, and every flat control (text buttons, sliders,
+  toggles, tabs, list rows, icon buttons, and menu rows) uses the same focus
+  ring. Moving the mouse hides the focus highlight and returns hover behavior to
+  the pointer. Arena has a few keyboard shortcuts and no controller support.
 - **Focus highlight on table targets.** While keyboard or controller navigation
   is in use, the focused card, stack ability or pile wears the hover-colored
   outline ring, and a focused player wears the hover-colored highlight on their
@@ -1392,8 +1407,18 @@ recordings do not show them.
   bottom." The player orders any cards they put on the bottom and can press Done
   with all their cards in hand. The opponent resolves the spell and draws cards.
   Their choice is hidden (kvVLJ_cS_KE 21:54.5).
+- **Input tab.** The Settings sheet includes an Input tab listing every action
+  in two columns, Keyboard and Controller. Choosing a cell waits for the next
+  key chord or controller button and stores the override, warns before taking
+  over a binding already used in the same context, and offers Reset to restore
+  defaults. Arena has a few keyboard shortcuts and no controller support.
 - **Inspecting a face-down manual card.** The table shows a card back. Pointing
   at the card opens a face preview only if the viewer knows the card's identity.
+- **Jumping between groups.** Tab and Shift+Tab (or the controller shoulder
+  buttons) cycle focus between groups on the table and at the screen edge, and
+  keys 1 through 5 jump directly to the player's hand, the player's battlefield,
+  the stack, the opponent's battlefield, and the players. Arena has a few
+  keyboard shortcuts and no controller support.
 - **Known cards in a library.** A known top card shows face up on its library.
   Clicking a library opens its browser, headed "Library" (or "Opponent's
   Library") and "N Cards": every card in library order, top first, each known
@@ -1461,6 +1486,12 @@ recordings do not show them.
 - **Phased-out permanents.** A phased-out permanent stays where it lay, faded.
   It is never offered as a candidate, and its inspection panel says "Phased
   out".
+- **Pick-up mode.** Pressing Confirm on a card or item that must be dragged to a
+  destination picks it up, lifting it as a drag does; directional moves then
+  step only among valid drop targets, Confirm drops it, and Cancel puts it back.
+  When arranging cards inside one pile or row, Confirm picks a card up, Left and
+  Right move it one place, and Confirm sets it down. Arena has a few keyboard
+  shortcuts and no controller support.
 - **Restricted mana.** Mana that may be spent only on some things, such as
   Eldrazi Temple's second ability, shows nothing apart from other mana: the land
   bursts and streaks as any land does, and Auto Pay and the payment never offer

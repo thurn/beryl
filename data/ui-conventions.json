@@ -2855,6 +2855,14 @@
     },
     {
       "kind": "not-seen",
+      "name": "Controller play",
+      "rule": "Desktop hosts support game controllers using a snapping focus highlight rather than a stick-driven cursor. The d-pad and left stick move focus, the bottom face button confirms, the right face button cancels, the left face button inspects, the top face button triggers the primary action, the shoulders cycle groups, the right stick scrolls, the left trigger undoes, the right trigger holds full control while held, and Start opens Settings. Button prompts use Xbox positional names in the Input tab and are not drawn on the table.",
+      "arena": {
+        "does": "Arena has a few keyboard shortcuts and no controller support."
+      }
+    },
+    {
+      "kind": "not-seen",
       "name": "Controlling another player",
       "rule": "While the viewer controls the opponent's turn, each decision they make for the opponent says \"For opponent\" before what it asks; a priority says only that."
     },
@@ -2911,6 +2919,14 @@
     },
     {
       "kind": "not-seen",
+      "name": "Focus highlight",
+      "rule": "While keyboard or controller navigation is active, one focus highlight is shown on the current target: a focused card uses its existing focused state, and every flat control (text buttons, sliders, toggles, tabs, list rows, icon buttons, and menu rows) uses the same focus ring. Moving the mouse hides the focus highlight and returns hover behavior to the pointer.",
+      "arena": {
+        "does": "Arena has a few keyboard shortcuts and no controller support."
+      }
+    },
+    {
+      "kind": "not-seen",
       "name": "Focus highlight on table targets",
       "rule": "While keyboard or controller navigation is in use, the focused card, stack ability or pile wears the hover-colored outline ring, and a focused player wears the hover-colored highlight on their life orb. Moving the mouse or touching the screen hides the highlight."
     },
@@ -2935,8 +2951,24 @@
     },
     {
       "kind": "not-seen",
+      "name": "Input tab",
+      "rule": "The Settings sheet includes an Input tab listing every action in two columns, Keyboard and Controller. Choosing a cell waits for the next key chord or controller button and stores the override, warns before taking over a binding already used in the same context, and offers Reset to restore defaults.",
+      "arena": {
+        "does": "Arena has a few keyboard shortcuts and no controller support."
+      }
+    },
+    {
+      "kind": "not-seen",
       "name": "Inspecting a face-down manual card",
       "rule": "The table shows a card back. Pointing at the card opens a face preview only if the viewer knows the card's identity."
+    },
+    {
+      "kind": "not-seen",
+      "name": "Jumping between groups",
+      "rule": "Tab and Shift+Tab (or the controller shoulder buttons) cycle focus between groups on the table and at the screen edge, and keys 1 through 5 jump directly to the player's hand, the player's battlefield, the stack, the opponent's battlefield, and the players.",
+      "arena": {
+        "does": "Arena has a few keyboard shortcuts and no controller support."
+      }
     },
     {
       "kind": "not-seen",
@@ -3036,6 +3068,14 @@
       "kind": "not-seen",
       "name": "Phased-out permanents",
       "rule": "A phased-out permanent stays where it lay, faded. It is never offered as a candidate, and its inspection panel says \"Phased out\"."
+    },
+    {
+      "kind": "not-seen",
+      "name": "Pick-up mode",
+      "rule": "Pressing Confirm on a card or item that must be dragged to a destination picks it up, lifting it as a drag does; directional moves then step only among valid drop targets, Confirm drops it, and Cancel puts it back. When arranging cards inside one pile or row, Confirm picks a card up, Left and Right move it one place, and Confirm sets it down.",
+      "arena": {
+        "does": "Arena has a few keyboard shortcuts and no controller support."
+      }
     },
     {
       "kind": "not-seen",

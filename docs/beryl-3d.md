@@ -150,6 +150,15 @@ app connects it to the session and platform services.
   schedules drawing, and the app's fullscreen mode uses a composed window that
   covers the display. Display changes update the surface and the client's
   logical size and scale.
+- **Controllers (desktop only).** On macOS and Windows, `beryl_host::gamepad`
+  reads controllers on a dedicated thread via `gilrs` (Linux has no controller
+  source, and phone hosts do not read controllers). It translates d-pad presses
+  and left-stick deflections—using the dead zone, hysteresis, and repeat timing
+  from `data/client/input.json`—into direction events, turns right-stick
+  deflections into scroll events, and forwards raw button events (`PadEvent`) to
+  the client, which maps them through the player's bindings. Disconnecting a
+  controller or losing window focus releases any held inputs while leaving a
+  picked-up object picked up so play can continue with keyboard or mouse.
 - **iOS.** The Swift host owns its Metal view, `CADisplayLink`, touches and
   native platform requests.
 - **Android.** The Kotlin host owns the `SurfaceView`, `Choreographer`, touches
@@ -1013,8 +1022,8 @@ boundary so upgrades stay local.
 
 ## Out of scope
 
-- Screen-reader support and complete keyboard-only play. Named elements still
-  carry roles for inspection and input.
+- Screen-reader support. Named elements still carry roles for inspection and
+  input.
 - Writing systems outside the bundled and registered script fonts.
 - Maintaining a second renderer or checking exact images for every board.
 - A physical floor-device test in the landing gate.
