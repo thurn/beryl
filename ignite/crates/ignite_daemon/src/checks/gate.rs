@@ -1,5 +1,5 @@
 //! The landing gate: which checks a change can affect, listed and run from the cache where
-//! they can be, stopping at the first fault (see "Landing" in `docs/ignite.md`).
+//! they can be (see "Landing" in `docs/ignite.md`).
 //!
 //! The gate spends the first budget, `[gate] seconds` of running checks (see "Where regression
 //! checks run"). The budget belongs to the change: a gate after one that passed for the same
@@ -324,9 +324,9 @@ impl Checks {
 
     /// Runs every family at once, each on a thread of its own, started in the order given,
     /// which ranks them by the failures they are likely to find first. Once a failure is
-    /// confirmed, the landing is refused: no further command starts in any family, and what
-    /// already passed stays in the cache. What each family found is added to `run` in that
-    /// order. On 2026-11-19 the gate of a one-card comment change ran its families one after
+    /// confirmed during a landing, no further command starts in any family, and what
+    /// already passed stays in the cache. `check` runs every selected check. What each family
+    /// found is added to `run` in that order. On 2026-11-19 the gate of a one-card comment change ran its families one after
     /// another for 123 s, though no single family took more than 41 s.
     pub(super) fn run_families(
         &self,
@@ -337,8 +337,9 @@ impl Checks {
         run: &mut CheckRun,
     ) {
         let stop = AtomicBool::new(false);
+        let stop = (options.verb != "check").then_some(&stop);
         let ran = super::prepare::on_threads(families, |(family, items), own| {
-            self.execute(ctx, tree, &family, items, options, own, Some(&stop));
+            self.execute(ctx, tree, &family, items, options, own, stop);
         });
         for ((), own) in ran {
             run.absorb(own);

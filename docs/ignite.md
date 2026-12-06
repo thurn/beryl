@@ -404,7 +404,8 @@ The verbs an agent uses while working:
   accounted for 130 s, and its three products had built one after another.
 
 - `ignite check` runs what the landing gate would run on the tree as it is, and
-  is what a change needs before landing. When the gate passes with nothing
+  is what a change needs before landing. It runs every selected check even after
+  a confirmed check failure. When the gate passes with nothing
   incomplete, it stores a verdict for the tree (see [Processes](#processes)) and
   says so on a `verdict  stored for this tree` line, or
   `verdict  not stored: <reason>`. Its express path stores none. In verdict mode
@@ -2662,7 +2663,8 @@ outside the score threshold and time budget, even if it needs a product the tree
 has never built. The gate reports an unresolved required input by name and marks
 the check incomplete.
 
-The gate stops at the first fault it knows of:
+The landing gate stops at the first fault it knows of. `ignite check` also stops
+for listing faults, but runs every selected check after check failures:
 
 - After scoping, it lists first the families that need no build to be listed
   (those with a kept listing, or whose `list` needs no product), each on a
@@ -2674,7 +2676,7 @@ The gate stops at the first fault it knows of:
 - It starts every family at once, each on a thread of its own, in order of cost
   per expected failure, cheapest first, with families answered wholly from the
   cache first.
-- Once a check's failure is confirmed by its rerun, it starts no further command
+- Once a check's failure is confirmed by its rerun, a landing starts no further command
   in any family. What already passed stays in the result cache, and the
   `stopped` line says how many checks it did not run.
 - Its output ends, as `ignite test`'s does, with a `slow` line and a `took` line

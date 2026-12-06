@@ -1,5 +1,10 @@
 [
   {
+    "label": "Ignite check reports all selected check failures before landing",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
+  },
+  {
     "label": "Slow CI reuses one worktree and keeps its build tree between runs",
     "metric": "slow-ci.cpu-seconds-per-run",
     "expect": "down",
@@ -1557,17 +1562,17 @@
     "expect": "down"
   },
   {
-    "label": "Engine test builds use unpacked split debuginfo and x86_64 Linux links compress ELF debug sections with zstd, cutting engine test binaries from 5.42 GB to 2.01 GB and client binaries from 0.76 GB to 0.44 GB so Linux trees stay under the 75 GB build ceiling.",
-    "metric": "bead.agent-minutes",
-    "expect": "down"
-  },
-  {
     "label": "Client interface checks hash each scene’s fault allowance separately, so changing one allowance no longer invalidates the shared cache for every replay.",
     "metric": "ignite.gate-instructions",
     "expect": "down"
   },
   {
     "label": "The app_client build script watches story directories, story files and crate manifests instead of all of client/crates, so a Rust edit in an unrelated crate no longer reruns it: the warm app_client build after such an edit went from rebuilding the build unit (6.6 s of cargo time) to 0.23 s, while story edits, additions, renames and removals still rebuild it in 5 to 6 s.",
+    "metric": "bead.agent-minutes",
+    "expect": "down"
+  },
+  {
+    "label": "Engine test builds use unpacked split debuginfo and x86_64 Linux links compress ELF debug sections with zstd, cutting engine test binaries from 5.42 GB to 2.01 GB and client binaries from 0.76 GB to 0.44 GB so Linux trees stay under the 75 GB build ceiling.",
     "metric": "bead.agent-minutes",
     "expect": "down"
   }

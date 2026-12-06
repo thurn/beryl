@@ -1,6 +1,6 @@
 //! Fast pre-pass of the landing gate: runs always-set families that need no compiled or unbuilt
 //! product before starting heavy builds, so cheap failures (formatting, commit rules, source
-//! rules, line-cap checks) refuse a check or landing in seconds instead of after minutes of
+//! rules, line-cap checks) refuse a landing in seconds instead of after minutes of
 //! compilation.
 
 use std::collections::BTreeSet;
@@ -104,7 +104,8 @@ impl Checks {
         let (fast, rest): (Vec<_>, Vec<_>) = among.iter().copied().partition(|(_, family)| {
             self.is_fast_prepass(family, shared.changes.paths, shared.unbuilt)
         });
-        if fast.is_empty() || rest.is_empty() {
+        // A check must list and run the remaining families even if a fast check fails.
+        if options.verb == "check" || fast.is_empty() || rest.is_empty() {
             return match self.list_group(ctx, tree, among, options, cold, shared, run) {
                 Ok((prepared, hits)) => PreparedGate::Ready {
                     prepared,
